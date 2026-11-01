@@ -12,6 +12,8 @@ load(":apk.bzl", "stamp_setting")
 kt_kotlinc_options(
     name = "agp_kotlinc_options",
     api_version = "2.2",
+    # 2.5 deprecates API 2.2, which AGP's stdlib (2.2.10) pins these tools to.
+    x_suppress_version_warnings = True,
     warn = "error",
     x_lambdas = "indy",
 )

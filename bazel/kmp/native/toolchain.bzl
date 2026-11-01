@@ -266,3 +266,10 @@ kotlin_native_platform_cache = rule(
         "target": attr.string(mandatory = True, doc = "konan's target name (`macos_arm64`)."),
     },
 )
+
+# Kotlin 2.5 warns about every discarded result, `getOrPut` as a put-if-absent included, and -Werror makes each a
+# failure. The JVM compiles turn the same two diagnostics off in //bazel/kmp:kotlinc_options.
+UNUSED_RETURN_VALUE_FLAGS = [
+    "-Xwarning-level=RETURN_VALUE_NOT_USED:disabled",
+    "-Xwarning-level=RETURN_VALUE_NOT_USED_COERCION:disabled",
+]

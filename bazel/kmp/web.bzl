@@ -8,7 +8,7 @@ plugins are the native ones, and a program is linked from klibs into JavaScript 
 """
 
 load(":native.bzl", "fragment_args", "non_jvm_chain", "unique_name")
-load("//bazel/kmp/native:toolchain.bzl", "TOOLCHAIN_TYPE", "exec_path_separator", "kotlin_native_toolchain_info", "run_kotlinc")
+load("//bazel/kmp/native:toolchain.bzl", "TOOLCHAIN_TYPE", "UNUSED_RETURN_VALUE_FLAGS", "exec_path_separator", "kotlin_native_toolchain_info", "run_kotlinc")
 load("//bazel/kmp/plugins:plugins.bzl", "NativePluginInfo", "native_plugin_args")
 
 # The browser targets, by KGP's target name: Kotlin/Wasm for browsers (not WASI), and Kotlin/JS's IR compiler.
@@ -98,7 +98,7 @@ def _compile_klib(ctx, out, chain, deps, friends, module_name, mnemonic):
     # The klib is `<ir-output-dir>/<ir-output-name>.klib`.
     args.add_all(["-ir-output-dir", out.dirname, "-ir-output-name", out.basename[:-len(".klib")]])
     args.add("-Xir-module-name=" + module_name)
-    args.add_all(["-Werror", "-Xexpect-actual-classes"])
+    args.add_all(["-Werror", "-Xexpect-actual-classes"] + UNUSED_RETURN_VALUE_FLAGS)
     if ctx.attr.target == "js":
         # The link's ES modules, so the frontend checks `@JsModule` declarations as ES imports, not UMD ones.
         args.add_all(["-target", "es2015"])
@@ -186,7 +186,7 @@ def link_web(ctx, out, base_name, include, libraries, production, mnemonic):
         args.add_all(["-target", "es2015"])
     args.add_all(["-ir-output-dir", out.path, "-ir-output-name", base_name])
     args.add("-Xir-module-name=" + base_name)
-    args.add_all(["-Werror", "-Xpartial-linkage-loglevel=ERROR"])
+    args.add_all(["-Werror", "-Xpartial-linkage-loglevel=ERROR"] + UNUSED_RETURN_VALUE_FLAGS)
     if production:
         args.add("-Xir-dce")
     args.add("-Xinclude=" + include.path)

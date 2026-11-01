@@ -94,11 +94,6 @@ use_repo(
 # Its javac (rules_java's toolchains run javac on remotejdk_25).
 register_toolchains("//bazel/kmp/java:all")
 
-# Kotlin/Native for the exec host, at rules_kotlin's Kotlin version, with every konan dependency pinned in
-# bazel/kmp/native/pins.bzl (#998). After a Kotlin bump: bazel run @kotlin_native_repin//:repin
-kotlin_native = use_extension("//bazel/kmp/native:extensions.bzl", "kotlin_native")
-use_repo(kotlin_native, "kotlin_native_linux_x64", "kotlin_native_macos_arm64", "kotlin_native_mingw_x64", "kotlin_native_repin")
-
 # The SQLite amalgamation utils/sqlite3 builds (#1012). The release number in sqlite.org's download naming
 # (3.54.0 = 3540000), its year directory and the zip's SHA-256 move together.
 sqlite_amalgamation = use_extension("//bazel/kmp/sqlite:extensions.bzl", "sqlite_amalgamation")
@@ -252,7 +247,7 @@ JNA = "5.19.1"  # renovate: net.java.dev.jna:jna
 JSR305 = "3.0.2"  # renovate: com.google.code.findbugs:jsr305
 JUNIT = "4.13.2"  # renovate: junit:junit
 KERMIT = "2.2.0"  # renovate: co.touchlab:kermit
-KOTLIN = "2.4.21"  # renovate: org.jetbrains.kotlin:kotlin-stdlib
+KOTLIN = "2.5.0"  # renovate: org.jetbrains.kotlin:kotlin-stdlib
 KOTLINX_BROWSER = "0.6.1"  # renovate: org.jetbrains.kotlinx:kotlinx-browser
 KOTLINX_COROUTINES = "1.11.0"  # renovate: org.jetbrains.kotlinx:kotlinx-coroutines-android
 KOTLINX_DATETIME = "0.8.0"  # renovate: org.jetbrains.kotlinx:kotlinx-datetime
@@ -284,6 +279,37 @@ JS_JODA_CORE = "6.3.2"  # renovate-npm: @js-joda/core
 JS_JODA_TIMEZONE = "3.2.1"  # renovate-npm: @js-joda/timezone
 SQLITE_WASM = "3.54.1-build1"  # renovate-npm: @sqlite.org/sqlite-wasm
 EMBEDPDF_PDFIUM = "2.15.1"  # renovate-npm: @embedpdf/pdfium
+
+# KOTLIN is a release rules_kotlin has none for yet (2.5.0: Java 27 bytecode needs 2.5), so rules_kotlin runs it
+# in place of its own compiler: the compiler distribution, and the Build Tools API record (the implementation, the
+# embeddable compiler and its plugins, the libraries) with each jar's SHA-256. Drop both once rules_kotlin releases
+# KOTLIN, along with kotlin_native.compiler below.
+rules_kotlin_extensions = use_extension(
+    "@rules_kotlin//src/main/starlark/core/repositories:bzlmod_setup.bzl",
+    "rules_kotlin_extensions",
+)
+rules_kotlin_extensions.kotlinc_version(
+    sha256 = "eed3e0c994d7588d27f74e80c5623a97118006d78ed2c5bb756af97903815a27",
+    version = KOTLIN,
+)
+rules_kotlin_extensions.btapi_impl_version(
+    name = "btapi_impl",
+    annotation_processing_sha256 = "fccf95e531a595c656222ebea9ad35219551c28efbdcdf92bf2eaf3a544f1b55",
+    build_tools_impl_sha256 = "8cc03d8c0021b0794f5b8f4d383081bb9f9a8b0b9b7cdd5de9430a822de4317e",
+    compiler_sha256 = "16f389272d6bfd2a02dde9b2f5b99048de8a55ffa03877accb45ec46fba15b81",
+    daemon_client_sha256 = "08e9ecbf0a46fd02a8e6936d63ec07dead9603c516fbf3658a207e8626666e47",
+    jvm_abi_gen_sha256 = "0a47da865c8597feb66eec64b0fbfa596384f4db806ae00f7667aa92c7407639",
+    reflect_sha256 = "ab765c9368e133d98b6de21f90c629248733b1a844147d0631321e4a79d8ca75",
+    script_runtime_sha256 = "a990932c6a7e24c06da8138f1641366f3ccf6b767c79a703c893e4d198789e21",
+    stdlib_sha256 = "6163cdd7e635d01bf9f0329f9b4e7f67bb46454497c235e82d129fee470183a7",
+    version = KOTLIN,
+)
+
+# Kotlin/Native for the exec host, at rules_kotlin's Kotlin version, with every konan dependency pinned in
+# bazel/kmp/native/pins.bzl (#998). After a Kotlin bump: bazel run @kotlin_native_repin//:repin
+kotlin_native = use_extension("//bazel/kmp/native:extensions.bzl", "kotlin_native")
+kotlin_native.compiler(version = KOTLIN)
+use_repo(kotlin_native, "kotlin_native_linux_x64", "kotlin_native_macos_arm64", "kotlin_native_mingw_x64", "kotlin_native_repin")
 
 maven_kmp = use_extension("//bazel/kmp/deps:extensions.bzl", "maven_kmp")
 maven_kmp.install(

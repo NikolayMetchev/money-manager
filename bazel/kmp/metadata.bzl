@@ -11,7 +11,7 @@ module with browser targets compiles against `metadataWeb`, the source sets the 
 compiler is konan's (`run_kotlinc`), so the plugins are the native ones.
 """
 
-load("//bazel/kmp/native:toolchain.bzl", "TOOLCHAIN_TYPE", "exec_path_separator", "kotlin_native_toolchain_info", "run_kotlinc")
+load("//bazel/kmp/native:toolchain.bzl", "TOOLCHAIN_TYPE", "UNUSED_RETURN_VALUE_FLAGS", "exec_path_separator", "kotlin_native_toolchain_info", "run_kotlinc")
 load("//bazel/kmp/plugins:plugins.bzl", "NativePluginInfo", "native_plugin_args")
 
 KtMetadataInfo = provider(
@@ -73,7 +73,7 @@ def _library_impl(ctx):
 
     # Common code compiles for every platform; KGP names them all, and -Werror holds as in the platform compiles.
     platforms = "JVM,Native" + (",JS,WasmJs" if ctx.attr.web else "")
-    args.add_all(["-Xmulti-platform", "-Xtarget-platform=" + platforms, "-Werror", "-Xexpect-actual-classes"])
+    args.add_all(["-Xmulti-platform", "-Xtarget-platform=" + platforms, "-Werror", "-Xexpect-actual-classes"] + UNUSED_RETURN_VALUE_FLAGS)
     plugin_jars = native_plugin_args(args, ctx.attr.plugins)
     args.add_joined("-classpath", transitive.classpath, join_with = exec_path_separator(kotlin_native_toolchain_info(ctx)))
     args.add_all(srcs, expand_directories = True)

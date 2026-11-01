@@ -12,6 +12,7 @@ load(
     "KONAN_TARGETS",
     "KonanCacheInfo",
     "TOOLCHAIN_TYPE",
+    "UNUSED_RETURN_VALUE_FLAGS",
     "exec_path_separator",
     "kotlin_native_toolchain_info",
     "run_konan",
@@ -61,7 +62,7 @@ def _compile_klib(ctx, kgp_target, out, chain, fragment_suffix, deps, friends, m
     args = ctx.actions.args()
     args.add_all(["-target", target, "-produce", "library", "-o", out])
     # KGP compiles every klib as debug, whatever the binary that later links it.
-    args.add_all(["-g", "-enable-assertions", "-Werror", "-Xexpect-actual-classes"])
+    args.add_all(["-g", "-enable-assertions", "-Werror", "-Xexpect-actual-classes"] + UNUSED_RETURN_VALUE_FLAGS)
     args.add_all(["-module-name", module_name, "-Xshort-module-name=" + short_name])
     plugin_jars = native_plugin_args(args, plugins)
 
@@ -224,7 +225,7 @@ def _test_impl(ctx):
     exe = ctx.actions.declare_file(ctx.label.name + (".exe" if target == "mingw_x64" else ".kexe"))
     args = ctx.actions.args()
     args.add_all(["-target", target, "-produce", "program", "-o", exe])
-    args.add_all(["-g", "-enable-assertions", "-Werror", "-generate-test-runner"])
+    args.add_all(["-g", "-enable-assertions", "-Werror", "-generate-test-runner"] + UNUSED_RETURN_VALUE_FLAGS)
     if associate.klib:
         args.add("-friend-modules", associate.klib)
     args.add("-Xinclude=" + test_klib.path)
@@ -469,7 +470,7 @@ def _executable_impl(ctx):
             cached = True
             args.add("-g")
             args.add_all(caches, format_each = "-Xcache-directory=%s", expand_directories = False)
-    args.add_all(["-Werror", "-Xmulti-platform", "-Xexpect-actual-classes"])
+    args.add_all(["-Werror", "-Xmulti-platform", "-Xexpect-actual-classes"] + UNUSED_RETURN_VALUE_FLAGS)
     args.add("-Xinclude=" + library.klib.path)
     args.add_all([k for k in library.transitive_klibs.to_list() if k != library.klib], before_each = "-library")
     args.add("-Xpartial-linkage-loglevel=ERROR")
