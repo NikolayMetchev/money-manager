@@ -1,0 +1,57 @@
+package com.moneymanager.bazel.kmp.constants
+
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertTrue
+
+// The generator's cases (ported from the Gradle build's GenerateKotlinConstantsTaskTest).
+class KotlinConstantsGeneratorTest {
+    @Test
+    fun shortValuesRenderAsConstValsWithEscapes() {
+        val source = render("a.b", "Gen", ":m:gen", mapOf("V" to "x\t\"$\\\né"), emptyMap())
+
+        for (want in listOf("const val V: String = \"x\\t\\\"$\\\\\\n\\u00e9\"", "package a.b", "internal object Gen {")) {
+            assertTrue(want in source, "no $want in\n$source")
+        }
+        assertFalse("decode" in source, source)
+    }
+
+    @Test
+    fun dollarIsEscapedOnlyWhereItWouldStartATemplate() {
+        assertEquals("\"a\\\$b \\\${c} \$1 \$\"", kotlinStringLiteral("a\$b \${c} \$1 \$"))
+    }
+
+    @Test
+    fun longValuesAreSplitIntoLiteralsThatJoinBackToTheValue() {
+        val value = "a".repeat(MAX_LITERAL_CHARS - 1) + "😀" + "b".repeat(MAX_LITERAL_CHARS)
+
+        val chunks = chunkLiteral(value)
+
+        chunks.forEach { assertTrue(it.length <= MAX_LITERAL_CHARS, "chunk of ${it.length}") }
+        assertEquals(value, chunks.joinToString(""))
+        assertFalse(chunks[0].last().isHighSurrogate(), "a surrogate pair was split")
+        val source = render("a", "Gen", ":gen", mapOf("BIG" to value), emptyMap())
+        assertTrue("val BIG: String =\n        listOf(" in source, source.take(200))
+    }
+
+    @Test
+    fun obfuscatedValuesDecodeBackAndNeverContainThePlaintext() {
+        val secret = "GOCSPX-secret"
+        val hex = xorObfuscate(secret)
+
+        val source = render("a", "Gen", ":gen", emptyMap(), mapOf("SECRET" to hex))
+
+        assertFalse("GOCSPX" in source, source)
+        assertTrue("val SECRET: String = decode(intArrayOf(" in source, source)
+        // Mirrors the generated decode().
+        val decoded =
+            hex.chunked(4).mapIndexed { i, code -> (code.toInt(16) xor ((XOR_BASE + i) and 0xFFFF)).toChar() }
+        assertEquals(secret, decoded.joinToString(""))
+    }
+
+    // The obfuscation google_oauth.bzl does in Starlark.
+    private fun xorObfuscate(value: String): String =
+        value.mapIndexed { i, c -> (c.code xor ((XOR_BASE + i) and 0xFFFF)).toString(16).padStart(4, '0') }
+            .joinToString("")
+}

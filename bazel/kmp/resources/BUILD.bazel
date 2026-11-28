@@ -1,22 +1,24 @@
-load("@rules_go//go:def.bzl", "go_binary", "go_library", "go_test")
+load("@rules_java//java:java_binary.bzl", "java_binary")
+load("@rules_kotlin//kotlin:jvm.bzl", "kt_jvm_library", "kt_jvm_test")
 
 # kmp_resource_jar's tool (//bazel/kmp:resources.bzl).
-go_library(
+kt_jvm_library(
     name = "resources_lib",
-    srcs = ["main.go"],
-    importpath = "github.com/NikolayMetchev/money-manager/bazel/kmp/resources",
-    visibility = ["//visibility:private"],
+    srcs = ["src/com/moneymanager/bazel/kmp/resources/ResourceJar.kt"],
 )
 
-go_binary(
+java_binary(
     name = "resources",
-    embed = [":resources_lib"],
+    main_class = "com.moneymanager.bazel.kmp.resources.ResourceJarKt",
     visibility = ["//visibility:public"],
+    runtime_deps = [":resources_lib"],
 )
 
-go_test(
+kt_jvm_test(
     name = "resources_test",
     size = "small",
-    srcs = ["main_test.go"],
-    embed = [":resources_lib"],
+    srcs = ["tests/com/moneymanager/bazel/kmp/resources/ResourceJarTest.kt"],
+    associates = [":resources_lib"],
+    test_class = "com.moneymanager.bazel.kmp.resources.ResourceJarTest",
+    deps = ["//bazel/kmp/deps:kotlin_test_jvm"],
 )
