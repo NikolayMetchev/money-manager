@@ -126,7 +126,8 @@ Releases: `//app/main/android:release` (R8, unsigned), `//app/main/jvm:installer
 **CI**: every workflow sets Bazel up through `.github/actions/bazel-setup` (on RBE without the disk cache, which
 BuildBuddy's cache already holds). `build.yml`'s Build and Test, on Linux (RBE), is `bazel/ci/build_and_test.sh`:
 `bazel test //...` (plus the cross-linked linuxArm64 and mingwX64 test binaries) with `--config=coverage`, then the Kotlin
-JVM and Android tests' merged coverage (`coverage.sh`). It runs on a BuildBuddy runner (`bb remote`, Remote Bazel) resumed from a snapshot of an earlier run,
+JVM and Android tests' merged coverage (`coverage.sh`). It also fails when the configured graph holds a deprecated target
+(`cquery 'attr(deprecation, ".+", deps(//...))'`): Bazel only warns about one, and has no flag making that an error. It runs on a BuildBuddy runner (`bb remote`, Remote Bazel) resumed from a snapshot of an earlier run,
 warm Bazel server and all, and the job fetches its outputs (`bazel/ci/fetch_artifacts.sh`); a fork's PR runs it on the
 GitHub runner. Native Tests run the cross-linked binaries on arm64 and Windows and build and test macOS on its
 own runner. Android Instrumented Tests use an API 36 emulator. Desktop Installer runs on Linux, macOS and Windows.
