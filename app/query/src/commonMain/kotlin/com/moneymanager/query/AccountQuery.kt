@@ -38,8 +38,12 @@ class AccountQuery(
             transactionRepository.getAccountBalances(),
             personRepository.getAllPeople(),
             personAccountOwnershipRepository.getAllOwnerships(),
-            accountAttributeRepository.getByType(AttributeTypeId(WellKnownIds.ACCOUNT_RECONCILIATION_SOURCE_ATTR_TYPE_ID)),
-        ) { accounts, balances, people, ownerships, shadowAttributes ->
+            combine(
+                accountAttributeRepository.getByType(AttributeTypeId(WellKnownIds.ACCOUNT_RECONCILIATION_SOURCE_ATTR_TYPE_ID)),
+                transactionRepository.getAccountIdsWithTransactions(),
+                ::Pair,
+            ),
+        ) { accounts, balances, people, ownerships, (shadowAttributes, withTransactions) ->
             val peopleById = people.associateBy { it.id }
             val ownersByAccount =
                 ownerships.groupBy({ it.accountId }, { it.personId }).mapValues { (_, ids) -> ids.mapNotNull { peopleById[it] } }
@@ -53,6 +57,7 @@ class AccountQuery(
                             owners = ownersByAccount[account.id].orEmpty(),
                             balances = balancesByAccount[account.id].orEmpty(),
                             isShadow = account.id in shadowAccountIds,
+                            hiddenOnly = account.id !in balancesByAccount && account.id in withTransactions,
                         )
                     },
                 people = people,
@@ -68,6 +73,8 @@ data class AccountWithBalances(
     val balances: List<Money>,
     /** A reconciliation source's copy of an account (see [AccountQueryCriteria.includeShadow]). */
     val isShadow: Boolean,
+    /** The account has transactions, but every one is excluded from balances, so it shows none until they are shown. */
+    val hiddenOnly: Boolean = false,
 )
 
 data class AccountSnapshot(

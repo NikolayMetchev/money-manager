@@ -20,11 +20,13 @@ class AccountQueryTest {
     private val current = account(1, "Current")
     private val wallet = account(2, "Wallet")
     private val koinly = account(3, "Koinly Wallet")
+    private val placeholder = account(4, "Curve card 6002")
+    private val unused = account(5, "Unused")
 
     private val query =
         AccountQuery(
             accountRepository =
-                mock { every { getAllAccounts() } returns flowOf(listOf(current, wallet, koinly)) },
+                mock { every { getAllAccounts() } returns flowOf(listOf(current, wallet, koinly, placeholder, unused)) },
             accountAttributeRepository =
                 mock {
                     val type =
@@ -43,6 +45,8 @@ class AccountQueryTest {
                                 AccountBalance(koinly.id, money("1", btc)),
                             ),
                         )
+                    // The placeholder has transactions, all excluded: the balance view has no row for it.
+                    every { getAccountIdsWithTransactions() } returns flowOf(setOf(current.id, wallet.id, koinly.id, placeholder.id))
                 },
             personRepository = mock { every { getAllPeople() } returns flowOf(listOf(alice, bob)) },
             personAccountOwnershipRepository =
@@ -59,7 +63,7 @@ class AccountQueryTest {
         )
 
     @Test
-    fun snapshotJoinsAccountsOwnersBalancesAndShadowFlag() =
+    fun snapshotJoinsAccountsOwnersBalancesAndFlags() =
         runTest {
             val snapshot = query.snapshot().first()
 
@@ -68,6 +72,8 @@ class AccountQueryTest {
                     AccountWithBalances(current, listOf(alice), listOf(money("10", gbp)), isShadow = false),
                     AccountWithBalances(wallet, listOf(alice, bob), listOf(money("1", btc), money("-2", gbp)), isShadow = false),
                     AccountWithBalances(koinly, emptyList(), listOf(money("1", btc)), isShadow = true),
+                    AccountWithBalances(placeholder, emptyList(), emptyList(), isShadow = false, hiddenOnly = true),
+                    AccountWithBalances(unused, emptyList(), emptyList(), isShadow = false),
                 ),
                 snapshot.accounts,
             )

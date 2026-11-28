@@ -14,12 +14,14 @@ import com.moneymanager.domain.model.observation.ObservationEnd
 import com.moneymanager.domain.model.observation.ObservationFacts
 import com.moneymanager.domain.model.observation.ObservationId
 import com.moneymanager.domain.model.observation.ObservationOwner
+import com.moneymanager.domain.model.observation.ObservationSplit
 import com.moneymanager.domain.model.observation.ObservedAssetId
 import com.moneymanager.domain.model.observation.ObservedValues
 import com.moneymanager.domain.model.rules.SettlementWindow
 import com.moneymanager.importengineapi.AccountBridge
 import com.moneymanager.importengineapi.DedupePolicy
 import com.moneymanager.importengineapi.Materializer
+import com.moneymanager.importengineapi.ObservationSlot
 import kotlin.random.Random
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -132,6 +134,83 @@ class CrossSourceRulesTest {
         assertSameTransaction(result, a, b)
         assertSeparate(result, a, far)
         assertEquals(listOf("same accounts"), result.joins.map { it.rule })
+    }
+
+    @Test
+    fun `two exports of one card payment through a conduit book its onward leg once`() {
+        val xlsx = transfer(1, MONZO, from = CARD, to = CONDUIT)
+        val csv = transfer(2, SANTANDER, from = CARD, to = CONDUIT, hour = 1)
+        val xlsxOnward = onward(1, MONZO, from = CONDUIT, to = SHOP)
+        val csvOnward = onward(2, SANTANDER, from = CONDUIT, to = SHOP, hour = 1)
+
+        for (order in listOf(listOf(xlsx, xlsxOnward, csv, csvOnward), listOf(csvOnward, csv, xlsxOnward, xlsx))) {
+            val result = matcher().match(order)
+            assertSameTransaction(result, xlsx, csv)
+            assertSameTransaction(result, xlsxOnward, csvOnward)
+            assertSeparate(result, xlsx, xlsxOnward)
+            assertEquals(listOf("same accounts", ObservationMatcher.ONWARD_LEG), result.joins.map { it.rule })
+        }
+    }
+
+    @Test
+    fun `an onward leg stays apart when its records are two payments or it pays someone else`() {
+        val payment = transfer(1, MONZO, from = CARD, to = CONDUIT)
+        val later = transfer(2, SANTANDER, from = CARD, to = CONDUIT, hour = 10)
+        val result =
+            matcher().match(
+                listOf(payment, onward(1, MONZO, CONDUIT, SHOP), later, onward(2, SANTANDER, CONDUIT, SHOP, hour = 10)),
+            )
+        assertSeparate(result, onward(1, MONZO, CONDUIT, SHOP), onward(2, SANTANDER, CONDUIT, SHOP, hour = 10))
+
+        val twin = transfer(2, SANTANDER, from = CARD, to = CONDUIT, hour = 1)
+        val elsewhere = onward(2, SANTANDER, from = CONDUIT, to = WALLET, hour = 1)
+        val split = matcher().match(listOf(payment, onward(1, MONZO, CONDUIT, SHOP), twin, elsewhere))
+        assertSameTransaction(split, payment, twin)
+        assertSeparate(split, onward(1, MONZO, CONDUIT, SHOP), elsewhere)
+    }
+
+    @Test
+    fun `a split between onward legs still lets the others join`() {
+        val a = transfer(1, MONZO, from = CARD, to = CONDUIT)
+        val b = transfer(2, SANTANDER, from = CARD, to = CONDUIT)
+        val c = transfer(3, MARCUS, from = CARD, to = CONDUIT)
+        val (onwardA, onwardB, onwardC) = listOf(1L to MONZO, 2L to SANTANDER, 3L to MARCUS).map { (r, f) -> onward(r, f, CONDUIT, SHOP) }
+        val splits = listOf(split(onwardA, onwardB), split(onwardA, onwardC))
+
+        val result = matcher().match(listOf(a, b, c, onwardA, onwardB, onwardC), splits = splits)
+
+        assertSameTransaction(result, a, b)
+        assertSameTransaction(result, a, c)
+        assertSameTransaction(result, onwardB, onwardC)
+        assertSeparate(result, onwardA, onwardB)
+    }
+
+    @Test
+    fun `a leg after two onward legs a person split stays on its own chain`() {
+        val a = transfer(1, MONZO, from = CARD, to = CONDUIT)
+        val b = transfer(2, SANTANDER, from = CARD, to = CONDUIT)
+        val firstA = onward(1, MONZO, CONDUIT, PAYPAL)
+        val firstB = onward(2, SANTANDER, CONDUIT, PAYPAL)
+        val nextA = onward(1, MONZO, PAYPAL, SHOP, conduit = 1)
+        val nextB = onward(2, SANTANDER, PAYPAL, SHOP, conduit = 1)
+
+        val result = matcher().match(listOf(a, b, firstA, firstB, nextA, nextB), splits = listOf(split(firstA, firstB)))
+
+        assertSameTransaction(result, a, b)
+        assertSeparate(result, firstA, firstB)
+        assertSeparate(result, nextA, nextB)
+
+        val joined = matcher().match(listOf(a, b, firstA, firstB, nextA, nextB))
+        assertSameTransaction(joined, firstA, firstB)
+        assertSameTransaction(joined, nextA, nextB)
+    }
+
+    private fun split(
+        x: MatchObservation,
+        y: MatchObservation,
+    ): ObservationSplit {
+        val (first, second) = listOf(requireNotNull(x.storedId), requireNotNull(y.storedId)).sortedBy { it.id }
+        return ObservationSplit(first, second)
     }
 
     @Test
@@ -316,6 +395,23 @@ class CrossSourceRulesTest {
         crossSource = CrossSourceFacts(approximateUntil = until),
     )
 
+    /** The leg record [record] books out of its conduit, onward to the merchant: stored in a transaction of its own. */
+    private fun onward(
+        record: Long,
+        family: String,
+        from: AccountId,
+        to: AccountId,
+        hour: Int = 0,
+        conduit: Int = 0,
+    ) = transfer(record, family, from, to, hour = hour).let { main ->
+        main.copy(
+            ref = main.ref.copy(slot = ObservationSlot.conduit(conduit)),
+            storedId = ObservationId(record + ONWARD_IDS * (conduit + 1)),
+            current = TransferId(record + ONWARD_IDS * (conduit + 1)),
+            crossSource = main.crossSource.copy(passThrough = true),
+        )
+    }
+
     private companion object {
         val START = Instant.parse("2026-03-02T09:00:00Z")
 
@@ -344,6 +440,9 @@ class CrossSourceRulesTest {
         val EXCHANGE_ACCOUNT = AccountId(14)
         val APP_ACCOUNT = AccountId(15)
         val ADDRESS = AccountId(16)
+        val CONDUIT = AccountId(17)
+        val PAYPAL = AccountId(18)
+        const val ONWARD_IDS = 1000L
 
         val EXCLUDED = ObservationAttribute(AttributeTypeId(WellKnownIds.EXCLUDED_ATTR_TYPE_ID), "", "declined")
 

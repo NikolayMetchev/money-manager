@@ -712,6 +712,36 @@ class AccountsScreenTest {
     }
 
     @Test
+    fun accountsScreen_accountWithOnlyExcludedTransactions_saysTheyAreHidden() {
+        runMoneyManagerComposeUiTest {
+            val now = Clock.System.now()
+            val placeholder = Account(id = AccountId(1L), name = "Curve card 6002", openingDate = now)
+            val unused = Account(id = AccountId(2L), name = "Unused", openingDate = now)
+
+            setContent {
+                ProvideSchemaAwareScope {
+                    AccountsScreen(
+                        accountRepository = createAccountRepository(listOf(placeholder, unused)),
+                        accountAttributeRepository = createAccountAttributeRepository(),
+                        attributeTypeRepository = createAttributeTypeRepository(),
+                        categoryRepository = createCategoryRepository(),
+                        // The placeholder's transactions are all excluded, so it has no balance.
+                        transactionRepository = createTransactionRepository(withTransactions = setOf(placeholder.id)),
+                        personRepository = createPersonRepository(),
+                        personAccountOwnershipRepository = createPersonAccountOwnershipRepository(),
+                        maintenance = createMaintenance(),
+                        scrollToAccountId = null,
+                        onAccountClick = {},
+                    )
+                }
+            }
+
+            onNodeWithText("Only hidden transactions").assertIsDisplayed()
+            onNodeWithText("No transactions yet").assertIsDisplayed()
+        }
+    }
+
+    @Test
     fun accountsScreen_assetFilter_isDisplayed_whenAccountsHaveBalances() {
         runMoneyManagerComposeUiTest {
             // Given
@@ -939,13 +969,17 @@ class AccountsScreenTest {
             everySuspend { getAccountIdsByAttribute(any(), any()) } returns emptySet()
         }
 
-    private fun createTransactionRepository(balances: List<AccountBalance> = emptyList()): TransactionWriteRepository =
+    private fun createTransactionRepository(
+        balances: List<AccountBalance> = emptyList(),
+        withTransactions: Set<AccountId> = emptySet(),
+    ): TransactionWriteRepository =
         mock(MockMode.autoUnit) {
             every { getTransactionById(any()) } returns flowOf(null)
             every { getTransactionsByAccount(any()) } returns flowOf(emptyList())
             every { getTransactionsByDateRange(any(), any()) } returns flowOf(emptyList())
             every { getTransactionsByAccountAndDateRange(any(), any(), any()) } returns flowOf(emptyList())
             every { getAccountBalances() } returns flowOf(balances)
+            every { getAccountIdsWithTransactions() } returns flowOf(withTransactions)
             everySuspend { getRunningBalanceByAccountPaginated(any(), any(), any(), any()) } returns
                 PagingResult(emptyList(), PagingInfo(null, null, false))
             everySuspend { getRunningBalanceByAccountPaginatedBackward(any(), any(), any(), any(), any()) } returns

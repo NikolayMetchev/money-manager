@@ -240,6 +240,7 @@ fun AccountsScreen(
                             balances = entry.balances,
                             owners = entry.owners,
                             isReconciliationAccount = entry.isShadow,
+                            hiddenOnly = entry.hiddenOnly,
                             accountRepository = accountRepository,
                             maintenance = maintenance,
                             onClick = { onAccountClick(account) },
@@ -289,6 +290,7 @@ fun AccountCard(
     balances: List<Money>,
     owners: List<Person>,
     isReconciliationAccount: Boolean,
+    hiddenOnly: Boolean = false,
     accountRepository: AccountReadRepository,
     maintenance: Maintenance,
     onClick: () -> Unit,
@@ -416,7 +418,7 @@ fun AccountCard(
             } else {
                 Spacer(modifier = Modifier.height(4.dp))
                 Text(
-                    text = "No transactions yet",
+                    text = if (hiddenOnly) "Only hidden transactions" else "No transactions yet",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
