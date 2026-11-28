@@ -14,6 +14,7 @@ import com.moneymanager.domain.model.observation.ObservationEnd
 import com.moneymanager.domain.model.observation.ObservationFacts
 import com.moneymanager.domain.model.observation.ObservationId
 import com.moneymanager.domain.model.observation.ObservationOwner
+import com.moneymanager.domain.model.observation.ObservationSplit
 import com.moneymanager.domain.model.observation.ObservedAssetId
 import com.moneymanager.domain.model.observation.ObservedValues
 import com.moneymanager.domain.model.rules.SettlementWindow
@@ -166,6 +167,50 @@ class CrossSourceRulesTest {
         val split = matcher().match(listOf(payment, onward(1, MONZO, CONDUIT, SHOP), twin, elsewhere))
         assertSameTransaction(split, payment, twin)
         assertSeparate(split, onward(1, MONZO, CONDUIT, SHOP), elsewhere)
+    }
+
+    @Test
+    fun `a split between onward legs still lets the others join`() {
+        val a = transfer(1, MONZO, from = CARD, to = CONDUIT)
+        val b = transfer(2, SANTANDER, from = CARD, to = CONDUIT)
+        val c = transfer(3, MARCUS, from = CARD, to = CONDUIT)
+        val (onwardA, onwardB, onwardC) = listOf(1L to MONZO, 2L to SANTANDER, 3L to MARCUS).map { (r, f) -> onward(r, f, CONDUIT, SHOP) }
+        val splits = listOf(split(onwardA, onwardB), split(onwardA, onwardC))
+
+        val result = matcher().match(listOf(a, b, c, onwardA, onwardB, onwardC), splits = splits)
+
+        assertSameTransaction(result, a, b)
+        assertSameTransaction(result, a, c)
+        assertSameTransaction(result, onwardB, onwardC)
+        assertSeparate(result, onwardA, onwardB)
+    }
+
+    @Test
+    fun `a leg after two onward legs a person split stays on its own chain`() {
+        val a = transfer(1, MONZO, from = CARD, to = CONDUIT)
+        val b = transfer(2, SANTANDER, from = CARD, to = CONDUIT)
+        val firstA = onward(1, MONZO, CONDUIT, PAYPAL)
+        val firstB = onward(2, SANTANDER, CONDUIT, PAYPAL)
+        val nextA = onward(1, MONZO, PAYPAL, SHOP, conduit = 1)
+        val nextB = onward(2, SANTANDER, PAYPAL, SHOP, conduit = 1)
+
+        val result = matcher().match(listOf(a, b, firstA, firstB, nextA, nextB), splits = listOf(split(firstA, firstB)))
+
+        assertSameTransaction(result, a, b)
+        assertSeparate(result, firstA, firstB)
+        assertSeparate(result, nextA, nextB)
+
+        val joined = matcher().match(listOf(a, b, firstA, firstB, nextA, nextB))
+        assertSameTransaction(joined, firstA, firstB)
+        assertSameTransaction(joined, nextA, nextB)
+    }
+
+    private fun split(
+        x: MatchObservation,
+        y: MatchObservation,
+    ): ObservationSplit {
+        val (first, second) = listOf(requireNotNull(x.storedId), requireNotNull(y.storedId)).sortedBy { it.id }
+        return ObservationSplit(first, second)
     }
 
     @Test
@@ -357,11 +402,12 @@ class CrossSourceRulesTest {
         from: AccountId,
         to: AccountId,
         hour: Int = 0,
+        conduit: Int = 0,
     ) = transfer(record, family, from, to, hour = hour).let { main ->
         main.copy(
-            ref = main.ref.copy(slot = ObservationSlot.conduit(0)),
-            storedId = ObservationId(record + ONWARD_IDS),
-            current = TransferId(record + ONWARD_IDS),
+            ref = main.ref.copy(slot = ObservationSlot.conduit(conduit)),
+            storedId = ObservationId(record + ONWARD_IDS * (conduit + 1)),
+            current = TransferId(record + ONWARD_IDS * (conduit + 1)),
             crossSource = main.crossSource.copy(passThrough = true),
         )
     }
@@ -395,6 +441,7 @@ class CrossSourceRulesTest {
         val APP_ACCOUNT = AccountId(15)
         val ADDRESS = AccountId(16)
         val CONDUIT = AccountId(17)
+        val PAYPAL = AccountId(18)
         const val ONWARD_IDS = 1000L
 
         val EXCLUDED = ObservationAttribute(AttributeTypeId(WellKnownIds.EXCLUDED_ATTR_TYPE_ID), "", "declined")

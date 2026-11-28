@@ -177,9 +177,11 @@ class ObservationMatcher(
     /**
      * Records whose own movements are one transaction are one pass-through chain, so their onward legs are one too: two
      * exports of a card that paid through Curve both book `Curve → merchant`, and that payment happened once. No rule
-     * pairs onward legs (the cross-source rules read a record's own movement only), so they follow their records here:
-     * the legs of one conduit slot that move the same amount of one asset between the same accounts join. A leg
-     * reporting something else stays apart, and pins and splits are honoured as for any join.
+     * pairs onward legs (the cross-source rules read a record's own movement only), so they follow their records here,
+     * one conduit slot at a time from the movement outwards: legs whose previous leg along the chain is now one
+     * transaction join when they move the same amount of one asset between the same accounts. So a leg only joins legs
+     * that continue the same chain, and an onward leg never hangs off two transactions. A leg reporting something else
+     * stays apart, and pins and splits are honoured as for any join.
      */
     private fun joinOnwardLegs(
         observations: List<MatchObservation>,
@@ -188,35 +190,63 @@ class ObservationMatcher(
         apart: Set<Set<Int>>,
         joins: MutableList<Join>,
     ) {
-        val onwardByOwner =
+        // Each record's chain: its own movement, then its conduit legs in order.
+        val movementOf =
+            observations.indices
+                .filter { observations[it].ref.slot == ObservationSlot.MAIN }
+                .associateBy { observations[it].ref.owner }
+        val chains =
             observations.indices
                 .filter { observations[it].ref.slot.startsWith(ObservationSlot.CONDUIT_PREFIX) }
                 .groupBy { observations[it].ref.owner }
-        if (onwardByOwner.isEmpty()) return
-        val movementGroups =
-            observations.indices
-                .filter { observations[it].ref.slot == ObservationSlot.MAIN && observations[it].ref.owner in onwardByOwner }
-                .groupBy { groups.find(it) }
-                .values
-                .filter { members -> members.size > 1 }
-        for (movement in movementGroups) {
-            val legs =
-                movement
-                    .flatMap { onwardByOwner[observations[it].ref.owner].orEmpty() }
-                    .groupBy { observations[it].onwardKey() }
-            for ((key, sameLeg) in legs) {
-                if (key == null) continue
-                val first = sameLeg.min()
-                for (other in sameLeg.sorted()) {
-                    val x = groups.find(first)
-                    val y = groups.find(other)
-                    if (x == y || !canFollow(groups.members(x), groups.members(y), pinned, apart)) continue
-                    groups.union(x, y)
-                    joins += Join(observations[first].ref, observations[other].ref, ONWARD_LEG)
+                .mapNotNull { (owner, legs) ->
+                    movementOf[owner]?.let { listOf(it) + legs.sortedBy { leg -> observations[leg].conduitIndex() } }
                 }
+        val depth = chains.maxOfOrNull { it.size } ?: return
+        for (step in 1 until depth) {
+            chains
+                .mapNotNull { chain ->
+                    chain.getOrNull(step)?.let { leg ->
+                        (groups.find(chain[step - 1]) to observations[leg].onwardKey()) to
+                            leg
+                    }
+                }.filter { (key, _) -> key.second != null }
+                .groupBy({ it.first }, { it.second })
+                .values
+                .forEach { sameLeg -> joinEach(sameLeg.sorted(), observations, groups, pinned, apart, joins) }
+        }
+    }
+
+    /**
+     * Joins [legs] into as few groups as pins and splits allow: each leg joins the first group gathered so far that it
+     * may, so a leg split from one of the others still lets the rest join.
+     */
+    private fun joinEach(
+        legs: List<Int>,
+        observations: List<MatchObservation>,
+        groups: Groups,
+        pinned: Map<Int, TransactionId>,
+        apart: Set<Set<Int>>,
+        joins: MutableList<Join>,
+    ) {
+        val gathered = mutableListOf<Int>()
+        for (leg in legs) {
+            val into =
+                gathered.firstOrNull { other ->
+                    val x = groups.find(other)
+                    val y = groups.find(leg)
+                    x == y || canFollow(groups.members(x), groups.members(y), pinned, apart)
+                }
+            if (into == null) {
+                gathered += leg
+            } else if (groups.find(into) != groups.find(leg)) {
+                groups.union(into, leg)
+                joins += Join(observations[into].ref, observations[leg].ref, ONWARD_LEG)
             }
         }
     }
+
+    private fun MatchObservation.conduitIndex(): Int = ref.slot.removePrefix(ObservationSlot.CONDUIT_PREFIX).toIntOrNull() ?: Int.MAX_VALUE
 
     /** What an onward leg must agree on to be another record's: its slot, both accounts, the asset and the amount. */
     private fun MatchObservation.onwardKey(): Any? {
