@@ -770,13 +770,23 @@ class CurveCsvE2ETest : DbTest() {
             "Amount Requested",
         )
 
+    /** A row of the Excel export at 22:28:06 on 27 Feb 2022, when the subscription's refund settled. */
     private fun cardXlsxRow(
-        date: String,
-        time: String,
         description: String,
         amount: String,
     ): List<String> =
-        listOf(date, time, "POS", "CRV*3 YEAR SUBSCRIPTION  London         GBR", description, "5734", amount, "0", "GBP", amount)
+        listOf(
+            "02/27/2022",
+            "22:28:06",
+            "POS",
+            "CRV*3 YEAR SUBSCRIPTION  London         GBR",
+            description,
+            "5734",
+            amount,
+            "0",
+            "GBP",
+            amount,
+        )
 
     @Test
     fun `a sync re-links each onward leg to the movement its records are on`() =
@@ -788,19 +798,9 @@ class CurveCsvE2ETest : DbTest() {
                     "Card Transaction History.xlsx",
                     cardXlsxHeaders,
                     listOf(
-                        cardXlsxRow(
-                            "02/27/2022",
-                            "22:28:06",
-                            "Reversal Transaction [Credit Hold Transaction- POS Signature Purchase]",
-                            "259",
-                        ),
-                        cardXlsxRow(
-                            "02/27/2022",
-                            "22:28:06",
-                            "Reversal Transaction [Pending Credit Transaction- POS Signature Return]",
-                            "-259",
-                        ),
-                        cardXlsxRow("02/27/2022", "22:28:06", "POS Signature Return", "259"),
+                        cardXlsxRow("Reversal Transaction [Credit Hold Transaction- POS Signature Purchase]", "259"),
+                        cardXlsxRow("Reversal Transaction [Pending Credit Transaction- POS Signature Return]", "-259"),
+                        cardXlsxRow("POS Signature Return", "259"),
                     ),
                 )
             val csv =
@@ -874,6 +874,6 @@ class CurveCsvE2ETest : DbTest() {
 
     private suspend fun merchantRows(account: AccountId) =
         repositories.transactionRepository
-            .getRunningBalanceByAccountPaginated(account, pageSize = 50, pagingInfo = null, assetId = null)
+            .getRunningBalanceByAccountPaginated(account, pageSize = 50, pagingInfo = null)
             .items
 }
