@@ -650,6 +650,7 @@ class AccountTransactionsScreenTest {
                 mock(MockMode.autoUnit) {
                     every { getTransactionById(any()) } calls { (id: Long) -> flowOf(transfers.find { it.id.id == id }) }
                     every { getAccountBalances() } returns flowOf(emptyList())
+                    every { getAccountIdsWithTransactions() } returns flowOf(emptySet())
                     everySuspend { getRunningBalanceByAccountPaginated(any(), any(), any(), any()) } returns
                         PagingResult(emptyList(), PagingInfo(null, null, hasMore = false))
                     everySuspend { getPageContainingTransaction(any(), any(), any(), any()) } calls
@@ -746,6 +747,7 @@ class AccountTransactionsScreenTest {
             val transactionRepository: TransactionWriteRepository =
                 mock(MockMode.autoUnit) {
                     every { getAccountBalances() } returns flowOf(emptyList())
+                    every { getAccountIdsWithTransactions() } returns flowOf(emptySet())
                     everySuspend { getPageContainingTransaction(any(), any(), any(), any()) } calls
                         { throw IllegalArgumentException("Transaction not found") }
                 }
@@ -946,6 +948,7 @@ class AccountTransactionsScreenTest {
                     every { getTransactionsByDateRange(any(), any()) } returns flowOf(emptyList())
                     every { getTransactionsByAccountAndDateRange(any(), any(), any()) } returns flowOf(emptyList())
                     every { getAccountBalances() } returns flowOf(emptyList())
+                    every { getAccountIdsWithTransactions() } returns flowOf(emptySet())
                     everySuspend { getRunningBalanceByAccountPaginated(any(), any(), any(), any()) } returns
                         PagingResult(items = legs, pagingInfo = PagingInfo(null, null, hasMore = false))
                     everySuspend { getRunningBalanceByAccountPaginatedBackward(any(), any(), any(), any(), any()) } returns
@@ -1858,6 +1861,7 @@ class AccountTransactionsScreenTest {
             every { getTransactionsByDateRange(any(), any()) } returns flowOf(emptyList())
             every { getTransactionsByAccountAndDateRange(any(), any(), any()) } returns flowOf(emptyList())
             every { getAccountBalances() } returns flowOf(emptyList())
+            every { getAccountIdsWithTransactions() } returns flowOf(emptySet())
             everySuspend { getRunningBalanceByAccountPaginated(any(), any(), any(), any()) } calls
                 { args ->
                     val accountId = args.arg<AccountId>(0)

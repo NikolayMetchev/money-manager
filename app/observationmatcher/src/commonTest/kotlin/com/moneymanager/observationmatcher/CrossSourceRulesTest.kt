@@ -20,6 +20,7 @@ import com.moneymanager.domain.model.rules.SettlementWindow
 import com.moneymanager.importengineapi.AccountBridge
 import com.moneymanager.importengineapi.DedupePolicy
 import com.moneymanager.importengineapi.Materializer
+import com.moneymanager.importengineapi.ObservationSlot
 import kotlin.random.Random
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -132,6 +133,39 @@ class CrossSourceRulesTest {
         assertSameTransaction(result, a, b)
         assertSeparate(result, a, far)
         assertEquals(listOf("same accounts"), result.joins.map { it.rule })
+    }
+
+    @Test
+    fun `two exports of one card payment through a conduit book its onward leg once`() {
+        val xlsx = transfer(1, MONZO, from = CARD, to = CONDUIT)
+        val csv = transfer(2, SANTANDER, from = CARD, to = CONDUIT, hour = 1)
+        val xlsxOnward = onward(1, MONZO, from = CONDUIT, to = SHOP)
+        val csvOnward = onward(2, SANTANDER, from = CONDUIT, to = SHOP, hour = 1)
+
+        for (order in listOf(listOf(xlsx, xlsxOnward, csv, csvOnward), listOf(csvOnward, csv, xlsxOnward, xlsx))) {
+            val result = matcher().match(order)
+            assertSameTransaction(result, xlsx, csv)
+            assertSameTransaction(result, xlsxOnward, csvOnward)
+            assertSeparate(result, xlsx, xlsxOnward)
+            assertEquals(listOf("same accounts", ObservationMatcher.ONWARD_LEG), result.joins.map { it.rule })
+        }
+    }
+
+    @Test
+    fun `an onward leg stays apart when its records are two payments or it pays someone else`() {
+        val payment = transfer(1, MONZO, from = CARD, to = CONDUIT)
+        val later = transfer(2, SANTANDER, from = CARD, to = CONDUIT, hour = 10)
+        val result =
+            matcher().match(
+                listOf(payment, onward(1, MONZO, CONDUIT, SHOP), later, onward(2, SANTANDER, CONDUIT, SHOP, hour = 10)),
+            )
+        assertSeparate(result, onward(1, MONZO, CONDUIT, SHOP), onward(2, SANTANDER, CONDUIT, SHOP, hour = 10))
+
+        val twin = transfer(2, SANTANDER, from = CARD, to = CONDUIT, hour = 1)
+        val elsewhere = onward(2, SANTANDER, from = CONDUIT, to = WALLET, hour = 1)
+        val split = matcher().match(listOf(payment, onward(1, MONZO, CONDUIT, SHOP), twin, elsewhere))
+        assertSameTransaction(split, payment, twin)
+        assertSeparate(split, onward(1, MONZO, CONDUIT, SHOP), elsewhere)
     }
 
     @Test
@@ -316,6 +350,22 @@ class CrossSourceRulesTest {
         crossSource = CrossSourceFacts(approximateUntil = until),
     )
 
+    /** The leg record [record] books out of its conduit, onward to the merchant: stored in a transaction of its own. */
+    private fun onward(
+        record: Long,
+        family: String,
+        from: AccountId,
+        to: AccountId,
+        hour: Int = 0,
+    ) = transfer(record, family, from, to, hour = hour).let { main ->
+        main.copy(
+            ref = main.ref.copy(slot = ObservationSlot.conduit(0)),
+            storedId = ObservationId(record + ONWARD_IDS),
+            current = TransferId(record + ONWARD_IDS),
+            crossSource = main.crossSource.copy(passThrough = true),
+        )
+    }
+
     private companion object {
         val START = Instant.parse("2026-03-02T09:00:00Z")
 
@@ -344,6 +394,8 @@ class CrossSourceRulesTest {
         val EXCHANGE_ACCOUNT = AccountId(14)
         val APP_ACCOUNT = AccountId(15)
         val ADDRESS = AccountId(16)
+        val CONDUIT = AccountId(17)
+        const val ONWARD_IDS = 1000L
 
         val EXCLUDED = ObservationAttribute(AttributeTypeId(WellKnownIds.EXCLUDED_ATTR_TYPE_ID), "", "declined")
 

@@ -65,6 +65,13 @@ JOIN account ON account_balance_materialized_view.account_id = account.id
 JOIN asset_details ON account_balance_materialized_view.asset_id = asset_details.id
 ORDER BY asset_details.code, account.name;
 
+-- Every account some transfer or trade touches, counted or excluded: an account with no balance may still have hidden ones.
+selectAccountIdsWithTransactions:
+SELECT source_account_id AS account_id FROM transfer
+UNION SELECT target_account_id FROM transfer
+UNION SELECT from_account_id FROM trade
+UNION SELECT to_account_id FROM trade;
+
 -- The three paginated account-transaction queries below all read the `account_row_source` view
 -- (:app:db:schema, Transfer.sq) and differ only in their cursor predicate and ordering. They are kept
 -- as three separate statements on purpose: folding the cursors into one guarded-predicate query risks

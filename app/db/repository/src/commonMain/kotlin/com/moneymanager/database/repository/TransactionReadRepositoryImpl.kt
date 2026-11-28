@@ -189,6 +189,13 @@ class TransactionReadRepositoryImpl(
             .mapToList(Dispatchers.Default)
             .map(AccountBalanceMapper::mapList)
 
+    override fun getAccountIdsWithTransactions(): Flow<Set<AccountId>> =
+        transferSelectQueries
+            .selectAccountIdsWithTransactions()
+            .asFlow()
+            .mapToList(Dispatchers.Default)
+            .map { ids -> ids.mapTo(mutableSetOf(), ::AccountId) }
+
     override suspend fun getRunningBalanceByAccountPaginated(
         accountId: AccountId,
         pageSize: Int,

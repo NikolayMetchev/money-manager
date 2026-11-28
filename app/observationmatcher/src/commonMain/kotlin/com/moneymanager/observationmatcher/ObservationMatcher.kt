@@ -5,6 +5,8 @@ import com.moneymanager.domain.model.TransactionId
 import com.moneymanager.domain.model.observation.ObservationOwner
 import com.moneymanager.domain.model.observation.ObservationPin
 import com.moneymanager.domain.model.observation.ObservationSplit
+import com.moneymanager.domain.model.observation.ObservedValues
+import com.moneymanager.importengineapi.ObservationSlot
 
 /**
  * Assigns observations to transactions: which records are the same movement, decided over a whole scope at once.
@@ -88,6 +90,7 @@ class ObservationMatcher(
                 }
             }
         }
+        joinOnwardLegs(observations, groups, pinned, apart, joins)
 
         val targets = targetsOf(observations, groups, pinned)
         val assignments = observations.indices.associate { i -> observations[i].ref to targets.getValue(groups.find(i)) }
@@ -107,8 +110,9 @@ class ObservationMatcher(
 
     /**
      * The scope a change needs: the [changed] observations (new content, or new altogether), every [stored] one that
-     * shares a transaction with one in the scope (including what [removed] observations leave behind), and every stored
-     * one some rule pairs with one in the scope, until nothing more joins. [changed] replaces a stored observation with
+     * shares a transaction or a record with one in the scope (a record's onward legs follow its movement), including what
+     * [removed] observations leave behind, and every stored one some rule pairs with one in the scope, until nothing
+     * more joins. [changed] replaces a stored observation with
      * the same ref, and [removed] ones are left out.
      */
     fun scopeOf(
@@ -119,6 +123,7 @@ class ObservationMatcher(
         val gone = removed.mapTo(mutableSetOf()) { it.ref } + changed.map { it.ref }
         val pool = stored.filter { it.ref !in gone }
         val byTransaction = pool.filter { it.current != null }.groupBy { it.current }
+        val byOwner = pool.groupBy { it.ref.owner }
         val byBucket = rules.map { rule -> pool.mapNotNull { o -> rule.bucket(o)?.let { it to o } }.groupBy({ it.first }, { it.second }) }
         val byStageKey =
             stages.map { stage -> pool.flatMap { o -> stage.scopeKeys(o).map { it to o } }.groupBy({ it.first }, { it.second }) }
@@ -134,6 +139,7 @@ class ObservationMatcher(
         while (queue.isNotEmpty()) {
             val next = queue.removeFirst()
             next.current?.let { id -> byTransaction[id].orEmpty().forEach(::add) }
+            byOwner[next.ref.owner].orEmpty().forEach(::add)
             rules.forEachIndexed { rank, rule ->
                 val bucket = rule.bucket(next) ?: return@forEachIndexed
                 byBucket[rank][bucket].orEmpty().filter { rule.distance(next, it) != null }.forEach(::add)
@@ -166,6 +172,68 @@ class ObservationMatcher(
                 ExclusionLink(stage.reason, match.by.flatMap { it.members }.mapTo(linkedSetOf()) { it.ref } + excluded, excluded)
             }
         }
+    }
+
+    /**
+     * Records whose own movements are one transaction are one pass-through chain, so their onward legs are one too: two
+     * exports of a card that paid through Curve both book `Curve → merchant`, and that payment happened once. No rule
+     * pairs onward legs (the cross-source rules read a record's own movement only), so they follow their records here:
+     * the legs of one conduit slot that move the same amount of one asset between the same accounts join. A leg
+     * reporting something else stays apart, and pins and splits are honoured as for any join.
+     */
+    private fun joinOnwardLegs(
+        observations: List<MatchObservation>,
+        groups: Groups,
+        pinned: Map<Int, TransactionId>,
+        apart: Set<Set<Int>>,
+        joins: MutableList<Join>,
+    ) {
+        val onwardByOwner =
+            observations.indices
+                .filter { observations[it].ref.slot.startsWith(ObservationSlot.CONDUIT_PREFIX) }
+                .groupBy { observations[it].ref.owner }
+        if (onwardByOwner.isEmpty()) return
+        val movementGroups =
+            observations.indices
+                .filter { observations[it].ref.slot == ObservationSlot.MAIN && observations[it].ref.owner in onwardByOwner }
+                .groupBy { groups.find(it) }
+                .values
+                .filter { members -> members.size > 1 }
+        for (movement in movementGroups) {
+            val legs =
+                movement
+                    .flatMap { onwardByOwner[observations[it].ref.owner].orEmpty() }
+                    .groupBy { observations[it].onwardKey() }
+            for ((key, sameLeg) in legs) {
+                if (key == null) continue
+                val first = sameLeg.min()
+                for (other in sameLeg.sorted()) {
+                    val x = groups.find(first)
+                    val y = groups.find(other)
+                    if (x == y || !canFollow(groups.members(x), groups.members(y), pinned, apart)) continue
+                    groups.union(x, y)
+                    joins += Join(observations[first].ref, observations[other].ref, ONWARD_LEG)
+                }
+            }
+        }
+    }
+
+    /** What an onward leg must agree on to be another record's: its slot, both accounts, the asset and the amount. */
+    private fun MatchObservation.onwardKey(): Any? {
+        val values = content.values as? ObservedValues.Transfer ?: return null
+        return listOf(ref.slot, values.sourceAccountId, values.targetAccountId, values.assetId, values.amount)
+    }
+
+    /** Whether two groups of onward legs may become one: no two pins disagree and no two members are split apart. */
+    private fun canFollow(
+        x: List<Int>,
+        y: List<Int>,
+        pinned: Map<Int, TransactionId>,
+        apart: Set<Set<Int>>,
+    ): Boolean {
+        val pinX = x.firstNotNullOfOrNull { pinned[it] }
+        val pinY = y.firstNotNullOfOrNull { pinned[it] }
+        return (pinX == null || pinY == null || pinX == pinY) && x.none { i -> y.any { j -> setOf(i, j) in apart } }
     }
 
     private data class Candidate(
@@ -402,6 +470,9 @@ class ObservationMatcher(
         /** Bounds on the search for a larger set of pairs, so a huge bucket of like records costs a fixed amount. */
         private const val MATCHING_WORK_LIMIT = 2_000_000
         private const val MATCHING_DEPTH_LIMIT = 200
+
+        /** [Join.rule] of two onward legs joined because their records' own movements are one ([joinOnwardLegs]). */
+        const val ONWARD_LEG = "onward leg"
 
         /**
          * The matcher's order of observations: by record key, then slot. Only observations of records with the same

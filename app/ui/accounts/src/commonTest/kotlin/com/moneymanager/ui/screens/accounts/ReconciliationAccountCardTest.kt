@@ -47,7 +47,11 @@ class ReconciliationAccountCardTest {
             val accounts: AccountWriteRepository = mock { every { getAllAccounts() } returns flowOf(listOf(account)) }
             val attributes: AccountAttributeWriteRepository = mock { every { getByType(any()) } returns flowOf(listOf(attribute)) }
             val categories: CategoryWriteRepository = mock { every { getAllCategories() } returns flowOf(emptyList()) }
-            val transactions: TransactionWriteRepository = mock { every { getAccountBalances() } returns flowOf(emptyList()) }
+            val transactions: TransactionWriteRepository =
+                mock {
+                    every { getAccountBalances() } returns flowOf(emptyList())
+                    every { getAccountIdsWithTransactions() } returns flowOf(emptySet())
+                }
             val people: PersonWriteRepository = mock { every { getAllPeople() } returns flowOf(emptyList()) }
             val ownerships: PersonAccountOwnershipWriteRepository = mock { every { getAllOwnerships() } returns flowOf(emptyList()) }
             val types: AttributeTypeWriteRepository = mock(MockMode.autoUnit)

@@ -66,6 +66,7 @@ internal class MatchSync(
         onProgress?.invoke(stepProgress("Matching every source's records", 0, MATCH_STEPS))
         val plan = plan()
         if (!plan.hasChanges) {
+            syncChainLinks(plan.scope) { it.current }
             onProgress?.invoke(stepProgress("No matches changed", MATCH_STEPS, MATCH_STEPS))
             return MaterializationReport()
         }
@@ -93,8 +94,82 @@ internal class MatchSync(
         val resolved = known + destinations.mapNotNull { (from, to) -> newIdOf(to, report)?.let { from to it } }
         onProgress?.invoke(stepProgress("Pointing the staged rows at their transactions", 3, MATCH_STEPS))
         relinkRows(result.changes, resolved)
+        syncChainLinks(plan.scope) { observation ->
+            when (val target = result.assignments[observation.ref]) {
+                is TransactionTarget.Existing -> target.id
+                is TransactionTarget.New -> newIdOf(target, report)
+                null -> observation.current
+            }
+        }
         onProgress?.invoke(stepProgress("Matched", MATCH_STEPS, MATCH_STEPS))
         return report
+    }
+
+    /**
+     * Makes the `pass-through` links of every pass-through chain in [scope] what its record's observations say: its own
+     * movement's transaction, then each conduit leg's in order, each linked to the next. The importer writes them when it
+     * books a record, against the transactions the record's legs are on then; a match that moves a record's movement onto
+     * another transaction (its twin's) would leave the link on the old one, and an onward leg two records share would hang
+     * off two movements. Only links into a chain's onward legs are touched: a pass-through two rows' own movements make
+     * (PayPal's card deposit and payment) is a strategy's leg group, not a chain.
+     */
+    private suspend fun syncChainLinks(
+        scope: List<MatchObservation>,
+        transactionOf: (MatchObservation) -> TransactionId?,
+    ) {
+        val repository = relationships ?: return
+        // Each onward leg's transaction and the one before it along its chain; a leg two records share takes the
+        // lowest, which is the same one whenever the records' movements are one transaction.
+        val previous = mutableMapOf<Long, TransactionId>()
+        val onward = mutableMapOf<Long, TransactionId>()
+        for (observations in scope.groupBy { it.ref.owner }.values) {
+            val legs =
+                observations
+                    .filter { it.ref.slot.startsWith(ObservationSlot.CONDUIT_PREFIX) }
+                    .sortedBy {
+                        it.ref.slot
+                            .removePrefix(ObservationSlot.CONDUIT_PREFIX)
+                            .toIntOrNull() ?: Int.MAX_VALUE
+                    }
+            if (legs.isEmpty()) continue
+            val chain = listOf(observations.firstOrNull { it.ref.slot == ObservationSlot.MAIN }) + legs
+            chain.zipWithNext().forEach { (before, leg) ->
+                val from = before?.let(transactionOf) ?: return@forEach
+                val to = leg?.let(transactionOf) ?: return@forEach
+                if (from.id == to.id) return@forEach
+                onward[to.id] = to
+                val known = previous[to.id]
+                if (known == null || from.id < known.id) previous[to.id] = from
+            }
+        }
+        if (onward.isEmpty()) return
+        val stored =
+            repository
+                .getByTransactions(onward.values)
+                .filter { it.relationshipType.id.id == WellKnownIds.PASS_THROUGH_RELATIONSHIP_TYPE_ID }
+                .filter { relationship -> relationship.related?.id in onward && relationship.members.size == 2 }
+        val kept = mutableSetOf<Long>()
+        val deletes =
+            stored.filter { relationship ->
+                val related = requireNotNull(relationship.related).id
+                val keep = relationship.primary?.id == previous[related]?.id && kept.add(related)
+                !keep
+            }
+        val creates = previous.filterKeys { it !in kept }
+        if (deletes.isEmpty() && creates.isEmpty()) return
+        repository.apply(
+            deletes.map { RelationshipWrite.Delete(it.id) } +
+                creates.map { (related, primary) ->
+                    RelationshipWrite.Create(
+                        RelationshipTypeId(WellKnownIds.PASS_THROUGH_RELATIONSHIP_TYPE_ID),
+                        listOf(
+                            RelationshipMember(primary, RelationshipRole.PRIMARY),
+                            RelationshipMember(onward.getValue(related), RelationshipRole.RELATED),
+                        ),
+                        Source.Reconciler,
+                    )
+                },
+        )
     }
 
     private suspend fun plan(): MatchPlan {

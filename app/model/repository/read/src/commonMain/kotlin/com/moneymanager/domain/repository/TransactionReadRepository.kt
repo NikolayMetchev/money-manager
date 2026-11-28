@@ -53,6 +53,9 @@ interface TransactionReadRepository {
 
     fun getAccountBalances(): Flow<List<AccountBalance>>
 
+    /** Every account a transfer or trade touches, including those excluded from balances. */
+    fun getAccountIdsWithTransactions(): Flow<Set<AccountId>>
+
     /**
      * Transfers a manual-entry rule tagged [entryName] (the `manual-entry` attribute) that have no
      * [relationshipTypeName] relationship with them as the primary yet: the entries still to be typed in.
