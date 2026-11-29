@@ -693,9 +693,16 @@ jobs:
     runs-on: ubuntu-latest
     defaults: *desktop-defaults
     steps: &measure-steps
+      # Only what the steps below read (its 8s on Windows were most of the tree's files): the top-level files a sparse
+      # checkout always has (MODULE.bazel, for the JDK), download-desktop, the benchmark and the macOS hostname script.
       - uses: actions/checkout@v7
         with:
           persist-credentials: false
+          sparse-checkout: |
+            .github/actions
+            bazel/ci
+            bazel/perf
+          filter: blob:none
       - uses: ./.github/actions/download-desktop
         with:
           platform: ${{ runner.os }}
