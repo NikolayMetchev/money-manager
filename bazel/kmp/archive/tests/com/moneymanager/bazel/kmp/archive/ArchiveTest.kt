@@ -45,6 +45,23 @@ class ArchiveTest {
     }
 
     @Test
+    fun aLongNameSplitsWhereItsUtf8BytesFit() {
+        // The last slash leaves a 161-byte prefix; the first, 120 bytes and a 91-byte name.
+        val path = "é".repeat(60) + "/" + "b".repeat(40) + "/" + "c".repeat(50)
+
+        assertEquals("é".repeat(60) to "b".repeat(40) + "/" + "c".repeat(50), split(path))
+        assertFailsWith<IllegalArgumentException> { split("x".repeat(101)) }
+    }
+
+    @Test
+    fun anEntryMayStartWithTwoDashes() {
+        val options = parse(listOf("--out", "a.jar", "--weird=file", "--mode", "x=0755"))
+
+        assertEquals(mapOf("--weird" to "file"), options.entries)
+        assertEquals(mapOf("x" to "0755"), options.modes)
+    }
+
+    @Test
     fun aModeForNoEntryIsRefused() {
         assertFailsWith<IllegalArgumentException> { tar(mapOf("mm" to temp("x").path), mapOf("other" to "0755")) }
     }

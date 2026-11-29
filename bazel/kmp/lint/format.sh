@@ -20,7 +20,10 @@ git ls-files --eol --cached --others --exclude-standard -- 'BUILD.bazel' '*/BUIL
         *"attr/"*"eol=lf"* | *"attr/"*"-text"* | *"attr/"*"binary"*) continue ;;
         *) [[ "$autocrlf" == "true" ]] || continue ;;
         esac
-        [[ "$info" == *"w/crlf"* ]] || sed -i 's/\r*$/\r/' "$file"
+        # awk, not `sed -i`: BSD sed (macOS) reads neither `-i` without a suffix nor `\r`.
+        [[ "$info" == *"w/crlf"* ]] || {
+            awk '{ sub(/\r+$/, ""); printf "%s\r\n", $0 }' "$file" > "$file.crlf" && mv "$file.crlf" "$file"
+        }
     done
 
 exec "$ktlint" -F "**/src/*/kotlin/**/*.kt" "!**/build/**" "!bazel-*/**" "!gradle/**" "!bazel/kmp/sqldelight/**" \

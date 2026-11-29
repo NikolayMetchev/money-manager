@@ -45,7 +45,8 @@ internal fun parse(args: List<String>): Options {
     var i = 0
     while (i < args.size) {
         val arg = args[i]
-        if (!arg.startsWith("--")) {
+        // No flag has an `=`, so `--x=y` is an entry, whatever its name starts with.
+        if (!arg.startsWith("--") || '=' in arg) {
             entries += arg
             i++
             continue
@@ -170,12 +171,15 @@ private fun header(
     return header
 }
 
-private fun split(path: String): Pair<String, String> {
+// The fields hold bytes, so a name in a multi-byte script is measured as UTF-8: the longest prefix that fits wins.
+internal fun split(path: String): Pair<String, String> {
     if (path.toByteArray().size <= 100) return "" to path
-    val cut = (path.lastIndexOf('/', 155).takeIf { it > 0 }) ?: throw IllegalArgumentException("$path is too long for a tar")
-    val name = path.substring(cut + 1)
-    require(name.toByteArray().size <= 100 && cut <= 155) { "$path is too long for a tar" }
-    return path.substring(0, cut) to name
+    return path.indices
+        .reversed()
+        .filter { path[it] == '/' && it > 0 }
+        .map { path.substring(0, it) to path.substring(it + 1) }
+        .firstOrNull { (prefix, name) -> prefix.toByteArray().size <= 155 && name.toByteArray().size <= 100 }
+        ?: throw IllegalArgumentException("$path is too long for a tar")
 }
 
 private fun octal(
