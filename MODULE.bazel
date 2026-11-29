@@ -12,31 +12,12 @@ bazel_dep(name = "bazel_skylib", version = "1.9.2")
 bazel_dep(name = "platforms", version = "1.1.0")
 bazel_dep(name = "rules_java", version = "9.9.0")
 bazel_dep(name = "rules_jvm_external", version = "7.2")
-bazel_dep(name = "rules_pkg", version = "1.3.0")
 bazel_dep(name = "rules_kotlin", version = "2.4.21")
 bazel_dep(name = "rules_nodejs", version = "6.7.7")
 bazel_dep(name = "rules_shell", version = "0.10.0")
 
 # Not used by our BUILD files: the Android Studio Bazel plugin's query-sync aspect loads @rules_cc from the main repo.
 bazel_dep(name = "rules_cc", version = "0.2.28")
-
-# `--config=rbe` from a Windows or macOS machine: there the detected C toolchain only builds for that OS, but under
-# rbe the host is `rbe_linux_x64`, and every java_binary, py_binary and sh_binary still builds Bazel's launcher maker
-# (a cc_binary) for it. BuildBuddy's toolchain is the RBE image's gcc (its base is BuildBuddy's Ubuntu 24.04 image,
-# gcc 13), described without looking at the machine running Bazel. The detected toolchains are registered here first,
-# so a Linux machine (CI's job) keeps its own: only where nothing detected builds for Linux does BuildBuddy's resolve.
-bazel_dep(name = "toolchains_buildbuddy", version = "0.0.4")
-
-cc_configure = use_extension("@rules_cc//cc:extensions.bzl", "cc_configure_extension")
-use_repo(cc_configure, "local_config_cc_toolchains")
-
-register_toolchains("@local_config_cc_toolchains//:all")
-
-buildbuddy = use_extension("@toolchains_buildbuddy//:extensions.bzl", "buildbuddy")
-buildbuddy.gcc_toolchain(gcc_major_version = "13")
-use_repo(buildbuddy, "buildbuddy_toolchain")
-
-register_toolchains("@buildbuddy_toolchain//:ubuntu_cc_toolchain")
 
 # rules_go hosts the Gazelle language extension (//bazel/gazelle/kmp: Gazelle extensions are Go), the Maven resolver
 # (//bazel/kmp/resolver, run only by `@maven_kmp//:pin`) and the module checks (//bazel/kmp/checks). Nothing an app

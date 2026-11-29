@@ -30,7 +30,7 @@ kmp_resource_jar = rule(
     attrs = {
         "roots": attr.string_list(mandatory = True, doc = "Package-relative resource dirs, root source set first."),
         "srcs": attr.label_list(allow_files = True),
-        "_tool": attr.label(default = "//bazel/kmp/resources", executable = True, cfg = "exec"),
+        "_tool": attr.label(default = "//bazel/kmp/archive", executable = True, cfg = "exec"),
     },
 )
 
@@ -66,6 +66,6 @@ file_resource_jar = rule(
           "as a runtime dep.",
     attrs = {
         "entries": attr.label_keyed_string_dict(allow_files = True, doc = "File → its path in the jar, or files → their directory."),
-        "_tool": attr.label(default = "//bazel/kmp/resources", executable = True, cfg = "exec"),
+        "_tool": attr.label(default = "//bazel/kmp/archive", executable = True, cfg = "exec"),
     },
 )

@@ -1,0 +1,25 @@
+load("@rules_java//java:java_binary.bzl", "java_binary")
+load("@rules_kotlin//kotlin:jvm.bzl", "kt_jvm_library", "kt_jvm_test")
+
+# The archives the build writes the same on every machine: kmp_resource_jar's jars (//bazel/kmp:resources.bzl) and
+# kmp_tar's release tarballs (//bazel/kmp:tar.bzl).
+kt_jvm_library(
+    name = "archive_lib",
+    srcs = ["src/com/moneymanager/bazel/kmp/archive/Archive.kt"],
+)
+
+java_binary(
+    name = "archive",
+    main_class = "com.moneymanager.bazel.kmp.archive.ArchiveKt",
+    visibility = ["//visibility:public"],
+    runtime_deps = [":archive_lib"],
+)
+
+kt_jvm_test(
+    name = "archive_test",
+    size = "small",
+    srcs = ["tests/com/moneymanager/bazel/kmp/archive/ArchiveTest.kt"],
+    associates = [":archive_lib"],
+    test_class = "com.moneymanager.bazel.kmp.archive.ArchiveTest",
+    deps = ["//bazel/kmp/deps:kotlin_test_jvm"],
+)

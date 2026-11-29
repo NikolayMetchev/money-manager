@@ -2,7 +2,7 @@
 
 `<name>/lib/` holds the runtime classpath, in classpath order, and `<name>/bin/` the start scripts Gradle's
 application plugin writes: `<name>` for Unix and `<name>.bat` for Windows. The desktop installer bundles it
-(jpackage's `--add-launcher`), and `pkg_tar` over it gives the archive.
+(jpackage's `--add-launcher`), and `kmp_tar` (tar.bzl) over it gives the archive.
 """
 
 load("@rules_java//java/common:java_info.bzl", "JavaInfo")

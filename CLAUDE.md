@@ -84,8 +84,10 @@ Flags and configs:
   it: the `kmp_*` macros add it to what they emit, so Gazelle needs no change, and a hand-written Android, native or browser target adds
   `target_compatible_with = ANDROID_ONLY` (and so on) itself.
 - `--config=rbe` runs every action on BuildBuddy (Linux), from any OS (a Windows or macOS client builds and tests for
-  Linux: the `rbe` config sets the executors' PATH and shell, and BuildBuddy's gcc toolchain in `MODULE.bazel` resolves
-  where the machine's own C toolchain can't build for Linux), `--config=cache` only uses its cache (any OS), and
+  Linux: the `rbe` config sets the executors' PATH and shell). It works from any OS because the build has no Python or
+  C++: a `py_binary` brings Bazel's C++ launcher maker, which a non-Linux machine has no toolchain to analyse for Linux,
+  so release tarballs are `kmp_tar` (`bazel/kmp/tar.bzl`, not rules_pkg) and the Java toolchain's proguard allowlister is
+  a stub. `--config=cache` only uses its cache (any OS), and
   `--config=rbe-mac` (macOS) runs only the Kotlin/Native klib compiles there, on its Linux toolchain. Copy
   `user.bazelrc.example` to `user.bazelrc` and put your API key in `~/.bazelrc`
   (`common --remote_header=x-buildbuddy-api-key=…`). Without a key pass neither: invocations would still stream to

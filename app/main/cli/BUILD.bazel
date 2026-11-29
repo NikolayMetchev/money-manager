@@ -4,9 +4,9 @@
 # gazelle:kmp_keep_dep @maven_kmp//:mosaic_terminal jvmMain
 
 load("@rules_java//java:java_library.bzl", "java_library")
-load("@rules_pkg//pkg:tar.bzl", "pkg_tar")
 load("//bazel/kmp:defs.bzl", "kmp_library", "kmp_native_executable", "kmp_test")
 load("//bazel/kmp:distribution.bzl", "jvm_distribution")
+load("//bazel/kmp:tar.bzl", "kmp_tar")
 
 kmp_library(
     name = "cli",
@@ -162,10 +162,7 @@ jvm_distribution(
     ],
 )
 
-pkg_tar(
+kmp_tar(
     name = "mm-jvm_tar",
     srcs = [":mm-jvm"],
-    extension = "tar.gz",
-    package_file_name = "mm-jvm.tar.gz",
-    strip_prefix = ".",
 )

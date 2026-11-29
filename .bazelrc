@@ -89,9 +89,6 @@ common:rbe --jobs=100
 common:rbe --action_env=PATH=/bin:/usr/bin:/usr/local/bin
 common:rbe --host_action_env=PATH=/bin:/usr/bin:/usr/local/bin
 common:rbe --shell_executable=/bin/bash
-# A Windows client packs every py_binary into a zip by default (rules_pkg's build_tar, for the pkg_tar archives), with
-# Bazel's zipper compiled from C++ for the Linux executors. Linux takes the runfiles tree instead, as it does on CI.
-common:rbe --build_python_zip=false
 
 # `rbe-mac`: CI's macOS job (#1089). Everything runs on the Mac but Kotlin/Native klib compiles: listing the bare
 # host first keeps every other target on the Mac's own tools (Xcode, the Android SDK, its C++ toolchain), and
