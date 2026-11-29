@@ -318,7 +318,7 @@ jobs:
           persist-credentials: false  # read-only job, no git push
 
       # Straight from the BuildBuddy runner's outputs, this target's archive alone; the other target's job fetches its
-      # own at the same time. `--force-local`: on Windows, tar would read `D:\…` as a remote host.
+      # own at the same time. tar takes the temp directory's POSIX path: Git for Windows' tar can't open `D:\a\_temp`.
       - name: Fetch test binaries from BuildBuddy
         if: needs.build.outputs.remote == 'true'
         env:
@@ -326,9 +326,10 @@ jobs:
           URI: ${{ needs.build.outputs[format('native-{0}', matrix.target)] }}
         run: |
           [ -n "$URI" ] || { echo "Build and Test found no native-tests-${{ matrix.target }}.tar.zst" >&2; exit 1; }
-          bazel/ci/fetch_artifacts.sh --file "$URI" "$RUNNER_TEMP/native-tests.tar.zst"
-          mkdir -p "$RUNNER_TEMP/native-tests"
-          tar --force-local --zstd -xf "$RUNNER_TEMP/native-tests.tar.zst" -C "$RUNNER_TEMP/native-tests"
+          temp="$(cygpath -u "$RUNNER_TEMP" 2> /dev/null || echo "$RUNNER_TEMP")"
+          bazel/ci/fetch_artifacts.sh --file "$URI" "$temp/native-tests.tar.zst"
+          mkdir -p "$temp/native-tests"
+          tar --zstd -xf "$temp/native-tests.tar.zst" -C "$temp/native-tests"
 
       # When Bazel ran on Build and Test's own runner (a fork's PR), it uploaded them as artifacts.
       - name: Download test binaries
