@@ -162,4 +162,12 @@ class CopyToMoneyManagerTest {
                     .map { create -> create.members.map { it.transactionId } },
             )
         }
+
+    @Test
+    fun `a side chosen to be the wallets own account is refused`() {
+        assertEquals(
+            CopyPlan.Blocked("Both sides would be Coinbase"),
+            planCopy(withdrawnToExternal, shadows, links, names, chosen = mapOf(external to coinbase)),
+        )
+    }
 }

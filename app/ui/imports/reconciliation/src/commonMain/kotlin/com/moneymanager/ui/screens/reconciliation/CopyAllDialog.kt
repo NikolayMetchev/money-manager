@@ -2,11 +2,14 @@ package com.moneymanager.ui.screens.reconciliation
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.moneymanager.domain.model.AccountId
 import com.moneymanager.reconciliation.BulkCopyPlan
@@ -34,7 +37,8 @@ internal fun CopyAllDialog(
         onDismissRequest = onDismiss,
         title = { Text("Copy to Money Manager") },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            // Scrolls when there are many accounts to choose for, or many reasons rows can't be copied.
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.verticalScroll(rememberScrollState())) {
                 Text(
                     if (count == 0) {
                         if (plan.needsAccount.isEmpty()) {

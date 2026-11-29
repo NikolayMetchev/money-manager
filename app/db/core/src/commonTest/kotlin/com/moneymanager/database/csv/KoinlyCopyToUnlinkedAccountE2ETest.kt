@@ -7,6 +7,7 @@ import com.moneymanager.domain.model.AccountId
 import com.moneymanager.domain.model.Source
 import com.moneymanager.domain.model.WellKnownIds
 import com.moneymanager.domain.model.csv.CsvImport
+import com.moneymanager.domain.model.reconciliation.ReconciliationLeg
 import com.moneymanager.importengineapi.createAccount
 import com.moneymanager.importengineapi.setReconciliationLinks
 import com.moneymanager.reconciliation.CopyPlan
@@ -118,41 +119,52 @@ class KoinlyCopyToUnlinkedAccountE2ETest : DbTest() {
             ).missingInMm.filter { it.walletAccountId == wallet }.map { it.leg }
         }
 
+    private suspend fun importKoinly(): CsvImport {
+        val file = stage()
+        bulkApplyCsv(
+            imports = listOf(file),
+            sourceAccountOverride = null,
+            strategies = repositories.csvImportStrategyRepository.getAllStrategies().first(),
+            currencies = repositories.currencyRepository.getAllCurrencies().first(),
+            accountMappingRepository = repositories.accountMappingRepository,
+            accountRepository = repositories.accountRepository,
+            csvImportRepository = repositories.csvImportRepository,
+            maintenance = repositories.maintenanceService,
+            importEngine = repositories.importEngine,
+            onProgress = { },
+            cryptoRepository = repositories.cryptoRepository,
+            tradeRepository = repositories.tradeRepository,
+        )
+        return file
+    }
+
+    private suspend fun plan(
+        wallet: AccountId,
+        chosen: Map<AccountId, AccountId> = emptyMap(),
+    ): Pair<List<ReconciliationLeg>, CopyPlan> {
+        val reconciliation = repositories.reconciliationLinkRepository
+        val names =
+            repositories.accountRepository
+                .getAllAccounts()
+                .first()
+                .associate { it.id to it.name }
+        val movement = unmatchedOnWallet(wallet)
+        return movement to planCopy(movement, reconciliation.getShadowAccounts().first(), reconciliation.getLinks().first(), names, chosen)
+    }
+
     @Test
     fun theAccountChosenForKoinlysExternalSideIsWhereTheCopyLandsAndStays() =
         runDbTest {
-            val file = stage()
-            bulkApplyCsv(
-                imports = listOf(file),
-                sourceAccountOverride = null,
-                strategies = repositories.csvImportStrategyRepository.getAllStrategies().first(),
-                currencies = repositories.currencyRepository.getAllCurrencies().first(),
-                accountMappingRepository = repositories.accountMappingRepository,
-                accountRepository = repositories.accountRepository,
-                csvImportRepository = repositories.csvImportRepository,
-                maintenance = repositories.maintenanceService,
-                importEngine = repositories.importEngine,
-                onProgress = { },
-                cryptoRepository = repositories.cryptoRepository,
-                tradeRepository = repositories.tradeRepository,
-            )
+            val file = importKoinly()
             val gemini = account("Gemini")
             val bank = account("Bank")
             val wallet = accountId("Koinly · Gemini")
             val external = accountId("Koinly: External")
             repositories.importEngine.setReconciliationLinks(wallet, setOf(gemini))
-            val reconciliation = repositories.reconciliationLinkRepository
-            val shadows = reconciliation.getShadowAccounts().first()
-            val links = reconciliation.getLinks().first()
-            val names =
-                repositories.accountRepository
-                    .getAllAccounts()
-                    .first()
-                    .associate { it.id to it.name }
-            val movement = unmatchedOnWallet(wallet)
 
-            assertEquals(CopyPlan.NeedsAccount(external, "Koinly: External"), planCopy(movement, shadows, links, names))
-            val plan = assertIs<CopyPlan.Ready>(planCopy(movement, shadows, links, names, chosen = mapOf(external to bank)))
+            assertEquals(CopyPlan.NeedsAccount(external, "Koinly: External"), plan(wallet).second)
+            val (movement, ready) = plan(wallet, chosen = mapOf(external to bank))
+            val plan = assertIs<CopyPlan.Ready>(ready)
             val copy = repositories.importEngine.copyToMoneyManager(movement, plan).single()
 
             suspend fun copied() = repositories.transactionRepository.getTransactionsByAccount(bank).first()
@@ -173,5 +185,43 @@ class KoinlyCopyToUnlinkedAccountE2ETest : DbTest() {
             val sources = repositories.transferSourceRepository.getSourcesForTransaction(after.id).map { it.source }
             assertTrue(sources.isNotEmpty())
             assertEquals(setOf<Source>(Source.Reconciliation(copiedFrom = Source.Csv(file.id, 1))), sources.toSet())
+        }
+
+    @Test
+    fun theChosenAccountStaysWhenTheWalletIsLinkedToAnotherAccount() =
+        runDbTest {
+            val file = importKoinly()
+            val gemini = account("Gemini")
+            val bank = account("Bank")
+            val wallet = accountId("Koinly · Gemini")
+            val external = accountId("Koinly: External")
+            repositories.importEngine.setReconciliationLinks(wallet, setOf(gemini))
+            val (movement, plan) = plan(wallet, chosen = mapOf(external to bank))
+            val copy = repositories.importEngine.copyToMoneyManager(movement, assertIs<CopyPlan.Ready>(plan)).single()
+
+            // The wallet now mirrors another account: its side follows the link, External's stays where it was chosen.
+            val geminiUk = account("Gemini UK")
+            repositories.importEngine.setReconciliationLinks(wallet, setOf(geminiUk))
+            repositories.reimports(skipUnchanged = false).reimportFile(file.id)
+
+            val after =
+                repositories.transactionRepository
+                    .getTransactionsByAccount(bank)
+                    .first()
+                    .single()
+            assertEquals(copy, after.id)
+            assertEquals(geminiUk to bank, after.sourceAccountId to after.targetAccountId)
+        }
+
+    @Test
+    fun aSideCannotBeChosenToBeTheWalletsOwnAccount() =
+        runDbTest {
+            importKoinly()
+            val gemini = account("Gemini")
+            val wallet = accountId("Koinly · Gemini")
+            val external = accountId("Koinly: External")
+            repositories.importEngine.setReconciliationLinks(wallet, setOf(gemini))
+
+            assertEquals(CopyPlan.Blocked("Both sides would be Gemini"), plan(wallet, chosen = mapOf(external to gemini)).second)
         }
 }

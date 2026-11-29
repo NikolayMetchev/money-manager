@@ -127,6 +127,8 @@ fun planCopy(
                         } else {
                             CopyPlan.Blocked(problem(counterparty))
                         }
+                // Two wallets linked to one account, or a side chosen to be the wallet's own account: no transfer moves money to its own account.
+                if (other == own) return CopyPlan.Blocked("Both sides would be ${name(own.account)}")
                 val outgoing = first.amount.isNegative()
                 transfers +=
                     CopiedTransfer(

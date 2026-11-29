@@ -70,7 +70,7 @@ internal class ReconciliationCopier(
 
     /**
      * What [copy] books now: what its record says again at the copied slot, mapped onto the real accounts (an end no link
-     * decides keeps the account the copy had there), or null when it says nothing there any more.
+     * decides keeps the account the copy had at that end, whatever the links now say of the other), or null when it says nothing there any more.
      */
     private suspend fun recopiedContent(
         copy: Observation,
@@ -82,9 +82,9 @@ internal class ReconciliationCopier(
             observations.getObservationsOf(copy.owner).firstOrNull {
                 it.slot == base && (copy.owner is ObservationOwner.Group || !observations.isReserved(it.id))
             } ?: return null
-        val previous = (copy.content.values as? ObservedValues.Transfer)?.let { setOf(it.sourceAccountId, it.targetAccountId) }.orEmpty()
+        val previous = copy.content.values as? ObservedValues.Transfer
         return ends
-            .contentOf(said.transactionId) { _, otherEnd -> previous.singleOrNull { it != otherEnd } }
+            .contentOf(said.transactionId) { _, atSource -> previous?.let { if (atSource) it.sourceAccountId else it.targetAccountId } }
             ?.takeIf { it.values.kind == copy.content.values.kind }
     }
 
@@ -132,12 +132,12 @@ internal class ReconciliationCopier(
 
         /**
          * What a copy of [shadow] says: its values on the real accounts, or null when it is excluded or doesn't map. A transfer's
-         * end no link decides ([CopyEnds.isUnlinked]) lands where [chosen] says, given the shadow end and the real account
-         * the other end landed on.
+         * end no link decides ([CopyEnds.isUnlinked]) lands where [chosen] says, given the shadow end and whether it is the
+         * source. A transfer whose two ends land on one account has no copy: no transfer moves money to its own account.
          */
         suspend fun contentOf(
             shadow: TransactionId,
-            chosen: (shadowEnd: AccountId, otherEnd: AccountId?) -> AccountId?,
+            chosen: (shadowEnd: AccountId, atSource: Boolean) -> AccountId?,
         ): ObservationContent? {
             val materialized = observationRepository.getMaterialized(shadow) ?: return null
             if (materialized.attributes.any { it.typeId.id == WellKnownIds.EXCLUDED_ATTR_TYPE_ID }) return null
@@ -150,12 +150,12 @@ internal class ReconciliationCopier(
                         fun orChosen(
                             mapped: AccountId?,
                             end: AccountId,
-                            otherEnd: AccountId?,
-                        ) = mapped ?: chosen(end, otherEnd)?.takeIf { ends.isUnlinked(end) }
-                        v.copy(
-                            sourceAccountId = orChosen(source, v.sourceAccountId, target) ?: return null,
-                            targetAccountId = orChosen(target, v.targetAccountId, source) ?: return null,
-                        )
+                            atSource: Boolean,
+                        ) = mapped ?: chosen(end, atSource)?.takeIf { ends.isUnlinked(end) }
+                        val sourceAccount = orChosen(source, v.sourceAccountId, atSource = true) ?: return null
+                        val targetAccount = orChosen(target, v.targetAccountId, atSource = false) ?: return null
+                        if (sourceAccount == targetAccount) return null
+                        v.copy(sourceAccountId = sourceAccount, targetAccountId = targetAccount)
                     }
 
                     is ObservedValues.Trade -> {
