@@ -129,7 +129,7 @@ internal class Fetcher(
         c: Coordinate,
         resolving: Set<Coordinate> = emptySet(),
     ): EffectivePom {
-        check(c !in resolving) { "$c: a parent or BOM cycle (${(resolving + c).joinToString(" -> ")})" }
+        check(c !in resolving) { "$c: a parent or BOM cycle (${resolving.joinToString(" -> ")} -> $c)" }
         val dir = moduleDir(c)
         val body = get("$dir/${c.artifact}-${c.version}.pom")
         val pom = failingAs("$c.pom") { parsePom(body) }
