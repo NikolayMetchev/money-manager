@@ -1,35 +1,25 @@
-load("@rules_go//go:def.bzl", "go_binary", "go_library", "go_test")
+load("@rules_java//java:java_binary.bzl", "java_binary")
+load("@rules_kotlin//kotlin:jvm.bzl", "kt_jvm_library", "kt_jvm_test")
 
-# The KMP Maven resolver (#1000). Run through `bazel run @maven_kmp//:pin`.
-go_library(
+# The KMP Maven resolver (#1000). Run through `bazel run @maven_kmp//:pin`. It depends on the JDK alone: what it
+# resolves is @maven_kmp, so it can't build against any of it.
+kt_jvm_library(
     name = "resolver_lib",
-    srcs = [
-        "common.go",
-        "coordinate.go",
-        "main.go",
-        "metadata.go",
-        "npm.go",
-        "packages.go",
-        "resolve.go",
-    ],
-    importpath = "github.com/NikolayMetchev/money-manager/bazel/kmp/resolver",
-    visibility = ["//visibility:private"],
+    srcs = glob(["src/**/*.kt"]),
 )
 
-go_binary(
+java_binary(
     name = "resolver",
-    embed = [":resolver_lib"],
+    main_class = "com.moneymanager.bazel.kmp.resolver.MainKt",
     visibility = ["//visibility:public"],
+    runtime_deps = [":resolver_lib"],
 )
 
-go_test(
+kt_jvm_test(
     name = "resolver_test",
     size = "small",
-    srcs = [
-        "common_test.go",
-        "metadata_test.go",
-        "npm_test.go",
-        "resolve_test.go",
-    ],
-    embed = [":resolver_lib"],
+    srcs = glob(["tests/**/*.kt"]),
+    associates = [":resolver_lib"],
+    test_class = "com.moneymanager.bazel.kmp.resolver.AllTests",
+    deps = ["//bazel/kmp/deps:kotlin_test_jvm"],
 )
