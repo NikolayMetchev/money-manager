@@ -83,7 +83,9 @@ Flags and configs:
   (`--config=no-jvm --config=android` is Android alone). Incompatibility spreads to whatever depends on a target, so only a platform's roots need
   it: the `kmp_*` macros add it to what they emit, so Gazelle needs no change, and a hand-written Android, native or browser target adds
   `target_compatible_with = ANDROID_ONLY` (and so on) itself.
-- `--config=rbe` runs every action on BuildBuddy (Linux), `--config=cache` only uses its cache (any OS), and
+- `--config=rbe` runs every action on BuildBuddy (Linux), from any OS (a Windows or macOS client builds and tests for
+  Linux: the `rbe` config sets the executors' PATH and shell, and BuildBuddy's gcc toolchain in `MODULE.bazel` resolves
+  where the machine's own C toolchain can't build for Linux), `--config=cache` only uses its cache (any OS), and
   `--config=rbe-mac` (macOS) runs only the Kotlin/Native klib compiles there, on its Linux toolchain. Copy
   `user.bazelrc.example` to `user.bazelrc` and put your API key in `~/.bazelrc`
   (`common --remote_header=x-buildbuddy-api-key=…`). Without a key pass neither: invocations would still stream to
@@ -802,7 +804,7 @@ set of writes.
 
 - **Split a file that passes 1000 lines.** Break it along its real seams into cohesive files (one concept each, named for it, in the same package) rather than letting it grow; a file already over the limit is split before more is added to it
 - **No redundant prefix on a name.** A file or class whose package already carries a prefix in some form drops it: in `com.moneymanager.csvimporter` write `LegLinking.kt`, not `CsvLegLinking.kt`; the package says it's CSV. Rename an offender when you touch it
-- **No Python in the repo** (#1264): write a script as a subcommand of `tools/repo-scripts` (Kotlin), Starlark or small shell. Don't commit `.py` files or call `python`; `bazel test //bazel/checks:no_python_test` fails on it. The test reads the working tree, so it runs locally even with `--config=rbe`
+- **No Python in the repo** (#1264): write a script as a subcommand of `tools/repo-scripts` (Kotlin), Starlark or small shell. Don't commit `.py` files or call `python`; `bazel test //bazel/checks:no_python_test` fails on it. The test reads the working tree, so it runs locally even with `--config=rbe`, and only when the build targets the machine running Bazel (`HOST_CONSTRAINTS`): `--config=rbe` from Windows or macOS skips it
 - Run `bazel run //:format` before committing
 - Import types explicitly, never use fully qualified names in code
 - Comments should explain "why", not "what" - prefer self-documenting code

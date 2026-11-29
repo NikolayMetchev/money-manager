@@ -8,7 +8,7 @@ plugins are the native ones, and a program is linked from klibs into JavaScript 
 """
 
 load(":native.bzl", "fragment_args", "non_jvm_chain", "unique_name")
-load("//bazel/kmp/native:toolchain.bzl", "TOOLCHAIN_TYPE", "run_kotlinc")
+load("//bazel/kmp/native:toolchain.bzl", "TOOLCHAIN_TYPE", "exec_path_separator", "kotlin_native_toolchain_info", "run_kotlinc")
 load("//bazel/kmp/plugins:plugins.bzl", "NativePluginInfo", "native_plugin_args")
 
 # The browser targets, by KGP's target name: Kotlin/Wasm for browsers (not WASI), and Kotlin/JS's IR compiler.
@@ -104,10 +104,10 @@ def _compile_klib(ctx, out, chain, deps, friends, module_name, mnemonic):
         args.add_all(["-target", "es2015"])
     plugin_jars = native_plugin_args(args, ctx.attr.plugins)
     srcs = fragment_args(args, chain)
-    args.add_joined("-libraries", transitive, join_with = ctx.configuration.host_path_separator)
+    args.add_joined("-libraries", transitive, join_with = exec_path_separator(kotlin_native_toolchain_info(ctx)))
     friend_klibs = [f[WebKlibInfo].klib for f in friends if f[WebKlibInfo].klib]
     if friend_klibs:
-        args.add_joined(friend_klibs, join_with = ctx.configuration.host_path_separator, format_joined = "-Xfriend-modules=%s")
+        args.add_joined(friend_klibs, join_with = exec_path_separator(kotlin_native_toolchain_info(ctx)), format_joined = "-Xfriend-modules=%s")
     run_kotlinc(
         ctx,
         tool = compiler.tool,
@@ -194,7 +194,7 @@ def link_web(ctx, out, base_name, include, libraries, production, mnemonic):
     # on js kotlinx-browser redeclares kotlin-dom-api-compat's DOM classes with the overloads libraries are compiled
     # against (`EventTarget.addEventListener(String, (Event) -> Unit)`, which Compose and ktor call).
     ordered = depset(order = "topological", transitive = [libraries])
-    args.add_joined("-libraries", [k for k in ordered.to_list() if k != include], join_with = ctx.configuration.host_path_separator)
+    args.add_joined("-libraries", [k for k in ordered.to_list() if k != include], join_with = exec_path_separator(kotlin_native_toolchain_info(ctx)))
     run_kotlinc(
         ctx,
         tool = compiler.tool,

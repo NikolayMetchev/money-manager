@@ -77,13 +77,21 @@ common:cache --experimental_remote_cache_chunking
 common:cache --remote_grpc_log=bazel-remote-grpc.log
 common:cache --execution_log_compact_file=execution_log.binpb.zst
 
-# `rbe`: the cache, and every action run on BuildBuddy's Linux x64 executors (the Linux job only: macOS and
-# Windows actions run on their GitHub runners, with the cache).
+# `rbe`: the cache, and every action run on BuildBuddy's Linux x64 executors: CI's Linux job, and a person's build from
+# any machine, Windows and macOS included (CI's macOS and Windows jobs build for their own OS: `rbe-mac`, `rbe-windows`).
 common:rbe --config=cache
 common:rbe --remote_executor=grpcs://remote.buildbuddy.io
 common:rbe --host_platform=//bazel/platforms:rbe_linux_x64
 common:rbe --extra_execution_platforms=//bazel/platforms:rbe_linux_x64
 common:rbe --jobs=100
+# The executor's PATH and shell, not the client's: from Windows, actions would get a Windows PATH (gcc then can't find
+# `as`) and genrules Git's bash.exe. These are what a Linux client gets already, so CI's actions don't change.
+common:rbe --action_env=PATH=/bin:/usr/bin:/usr/local/bin
+common:rbe --host_action_env=PATH=/bin:/usr/bin:/usr/local/bin
+common:rbe --shell_executable=/bin/bash
+# A Windows client packs every py_binary into a zip by default (rules_pkg's build_tar, for the pkg_tar archives), with
+# Bazel's zipper compiled from C++ for the Linux executors. Linux takes the runfiles tree instead, as it does on CI.
+common:rbe --build_python_zip=false
 
 # `rbe-mac`: CI's macOS job (#1089). Everything runs on the Mac but Kotlin/Native klib compiles: listing the bare
 # host first keeps every other target on the Mac's own tools (Xcode, the Android SDK, its C++ toolchain), and
