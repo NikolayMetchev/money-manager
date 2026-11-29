@@ -56,14 +56,21 @@ class FetcherTest {
                     "lib",
                     "1",
                     "<parent><groupId>g</groupId><artifactId>parent</artifactId><version>1</version></parent>" +
-                        "<dependencies><dependency><groupId>g</groupId><artifactId>dep</artifactId><version>\${dep.version}</version></dependency></dependencies>",
+                        $$"<dependencies><dependency><groupId>g</groupId><artifactId>dep</artifactId><version>${dep.version}</version></dependency></dependencies>",
                 ),
             )
 
         val e = repository(files).effectivePom(Coordinate("g", "lib", "1"))
 
-        assertEquals("4.2", e.expand(e.pom.dependencies.single().version))
-        assertEquals("1", e.expand("\${project.version}"))
+        assertEquals(
+            "4.2",
+            e.expand(
+                e.pom.dependencies
+                    .single()
+                    .version,
+            ),
+        )
+        assertEquals("1", e.expand($$"${project.version}"))
     }
 
     @Test
@@ -106,7 +113,7 @@ class FetcherTest {
             )
 
         assertFailsWith<NotFoundException> { f.get("$REPO/missing") }
-        assertFailsWith<IllegalStateException> { f.get("$REPO/broken") }
+        assertFailsWith<FetchException> { f.get("$REPO/broken") }
         assertEquals(1 + 6, calls, "a 404 is asked once, a 503 six times")
     }
 

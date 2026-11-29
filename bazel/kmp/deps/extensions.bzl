@@ -65,12 +65,12 @@ sh_binary(
     name = "pin",
     srcs = ["pin.sh"],
     args = [
-        "$(rootpath @money_manager//bazel/kmp/resolver)",
+        "$(rootpath @money_manager//bazel/kmp/resolver:resolver-tool)",
         "$(rootpath :pin.args)",
     ],
     data = [
         "pin.args",
-        "@money_manager//bazel/kmp/resolver",
+        "@money_manager//bazel/kmp/resolver:resolver-tool",
     ],
 )
 

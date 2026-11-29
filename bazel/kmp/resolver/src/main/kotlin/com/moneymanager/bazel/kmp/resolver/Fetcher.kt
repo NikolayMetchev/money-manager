@@ -1,13 +1,17 @@
 package com.moneymanager.bazel.kmp.resolver
 
+import com.moneymanager.httpclient.platformHttpClient
+import io.ktor.client.HttpClient
+import io.ktor.client.request.get
+import io.ktor.client.request.header
+import io.ktor.client.statement.bodyAsBytes
+import io.ktor.http.HttpHeaders
+import kotlinx.coroutines.runBlocking
 import org.w3c.dom.Element
 import org.w3c.dom.Node
-import java.net.URI
-import java.net.http.HttpClient
-import java.net.http.HttpRequest
-import java.net.http.HttpResponse
 import java.security.MessageDigest
 import java.util.concurrent.CompletableFuture
+import java.util.concurrent.CompletionException
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.Semaphore
 import javax.xml.parsers.DocumentBuilderFactory
@@ -32,13 +36,16 @@ internal class Response(
 /** GETs a URL; the tests answer from memory. */
 internal typealias Transport = (url: String) -> Response
 
-private val client: HttpClient = HttpClient.newBuilder().followRedirects(HttpClient.Redirect.NORMAL).build()
+/** The app's own HTTP client (utils/httpclient): Ktor on OkHttp. It follows redirects, and a 404 is an answer. */
+internal val client: HttpClient by lazy { platformHttpClient() }
 
+// The resolver walks the graph on one thread per platform; each fetch blocks its thread, a few at a time (Fetcher).
 internal val httpTransport: Transport = { url ->
-    // Maven Central turns a default User-Agent away with 429.
-    val request = HttpRequest.newBuilder(URI(url)).header("User-Agent", "money-manager-kmp-resolver/1").GET().build()
-    val response = client.send(request, HttpResponse.BodyHandlers.ofByteArray())
-    Response(response.statusCode(), response.body())
+    runBlocking {
+        // Maven Central turns a default User-Agent away with 429.
+        val response = client.get(url) { header(HttpHeaders.UserAgent, "money-manager-kmp-resolver/1") }
+        Response(response.status.value, response.bodyAsBytes())
+    }
 }
 
 /**
@@ -53,19 +60,14 @@ internal class Fetcher(
     private val slots = Semaphore(4)
     private val calls = ConcurrentHashMap<String, CompletableFuture<ByteArray>>()
 
+    /** [url]'s body, or a [FetchException] ([NotFoundException] for a 404). */
     fun get(url: String): ByteArray {
         val mine = CompletableFuture<ByteArray>()
         val call = calls.putIfAbsent(url, mine)
-        if (call == null) {
-            try {
-                mine.complete(download(url))
-            } catch (e: Exception) {
-                mine.completeExceptionally(e)
-            }
-        }
+        if (call == null) runCatching { download(url) }.fold(mine::complete, mine::completeExceptionally)
         try {
             return (call ?: mine).join()
-        } catch (e: java.util.concurrent.CompletionException) {
+        } catch (e: CompletionException) {
             throw e.cause ?: e
         }
     }
@@ -78,14 +80,9 @@ internal class Fetcher(
             while (true) {
                 val result = runCatching { transport(url) }
                 val status = result.getOrNull()?.status
-                val retry = result.isFailure || status == 429 || (status != null && status >= 500)
-                if (!retry || attempt == 6) {
-                    val response = result.getOrThrow()
-                    return when (response.status) {
-                        404 -> throw NotFoundException()
-                        200 -> response.body
-                        else -> throw IllegalStateException("GET $url: HTTP ${response.status}")
-                    }
+                val retry = result.isFailure || status == HTTP_TOO_MANY_REQUESTS || (status != null && status >= HTTP_SERVER_ERROR)
+                if (!retry || attempt == ATTEMPTS) {
+                    return result.getOrElse { throw FetchException("GET $url: ${it.message}", it) }.bodyOf(url)
                 }
                 Thread.sleep(delay)
                 delay *= 2
@@ -98,27 +95,21 @@ internal class Fetcher(
 
     /** Where a module version's files live, in the first repository that has its POM. */
     fun moduleDir(c: Coordinate): String {
-        for (repo in repos) {
-            if (!repo.serves(c.group)) continue
+        for (repo in repos.filter { it.serves(c.group) }) {
             val dir = "${repo.url.removeSuffix("/")}/${c.group.replace('.', '/')}/${c.artifact}/${c.version}"
             try {
                 get("$dir/${c.artifact}-${c.version}.pom")
                 return dir
-            } catch (e: NotFoundException) {
-                continue
+            } catch (expected: NotFoundException) {
+                // The next repository may have it.
             }
         }
-        throw IllegalStateException("$c: not found in any repository")
+        error("$c: not found in any repository")
     }
 
     /** Hashes a file the metadata doesn't give a checksum for (a POM-only library's jar). */
     fun sha256Of(url: String): String {
-        val body =
-            try {
-                get(url)
-            } catch (e: Exception) {
-                throw Wrapped("GET $url", e)
-            }
+        val body = failingAs("GET $url") { get(url) }
         return MessageDigest.getInstance("SHA-256").digest(body).joinToString("") { "%02x".format(it) }
     }
 
@@ -127,32 +118,16 @@ internal class Fetcher(
         c: Coordinate,
     ): GradleModule {
         val body = get("$dir/${c.artifact}-${c.version}.module")
-        val json =
-            try {
-                parseJsonObject(body.decodeToString())
-            } catch (e: IllegalArgumentException) {
-                throw Wrapped("$c.module", e)
-            }
-        return GradleModule(json.objects("variants").map(::variant))
+        return failingAs("$c.module") { reading.decodeFromString<GradleModule>(body.decodeToString()) }
     }
 
     fun effectivePom(c: Coordinate): EffectivePom {
         val dir = moduleDir(c)
         val body = get("$dir/${c.artifact}-${c.version}.pom")
-        val pom =
-            try {
-                parsePom(body)
-            } catch (e: Exception) {
-                throw Wrapped("$c.pom", e)
-            }
+        val pom = failingAs("$c.pom") { parsePom(body) }
         val e = EffectivePom(pom)
         pom.parent?.let { parent ->
-            val inherited =
-                try {
-                    effectivePom(parent)
-                } catch (ex: Exception) {
-                    throw Wrapped("$c parent", ex)
-                }
+            val inherited = failingAs("$c parent") { effectivePom(parent) }
             e.properties += inherited.properties
             e.managed += inherited.managed
         }
@@ -168,20 +143,15 @@ internal class Fetcher(
             val version = e.expand(d.version)
             if (d.scope == "import" && d.type == "pom") {
                 boms += Coordinate(group, artifact, version)
-                continue
+            } else {
+                e.managed["$group:$artifact"] = version
+                own += "$group:$artifact"
             }
-            e.managed["$group:$artifact"] = version
-            own += "$group:$artifact"
         }
         // A BOM's managed versions are this POM's too, over its parent's, unless the POM itself (or an earlier BOM)
         // manages the module.
         for (coordinate in boms) {
-            val bom =
-                try {
-                    effectivePom(coordinate)
-                } catch (ex: Exception) {
-                    throw Wrapped("$c BOM", ex)
-                }
+            val bom = failingAs("$c BOM") { effectivePom(coordinate) }
             for ((k, v) in bom.managed) {
                 if (own.add(k)) e.managed[k] = v
             }
@@ -190,65 +160,19 @@ internal class Fetcher(
     }
 }
 
-/** Gradle Module Metadata (the `.module` file): the part we read. */
-internal class GradleModule(
-    val variants: List<Variant>,
-)
+/** The body of a 200, a [NotFoundException] for a 404, else a [FetchException]. */
+private fun Response.bodyOf(url: String): ByteArray =
+    when (status) {
+        HTTP_NOT_FOUND -> throw NotFoundException()
+        HTTP_OK -> body
+        else -> throw FetchException("GET $url: HTTP $status")
+    }
 
-internal class AvailableAt(
-    val group: String,
-    val module: String,
-    val version: String,
-)
-
-internal class ModuleFile(
-    val name: String,
-    val url: String,
-    val sha256: String,
-)
-
-internal class Variant(
-    val name: String,
-    val attributes: Map<String, Any?>?,
-    val availableAt: AvailableAt? = null,
-    val dependencies: List<Dependency> = emptyList(),
-    /** Raise a module's version when something else brings it in; they never add it. */
-    val dependencyConstraints: List<Dependency> = emptyList(),
-    val files: List<ModuleFile> = emptyList(),
-)
-
-internal class Dependency(
-    val group: String,
-    val module: String,
-    private val requires: String,
-    private val strictly: String,
-    private val prefers: String,
-    val attributes: Map<String, Any?>?,
-) {
-    val version: String get() = listOf(strictly, requires, prefers).firstOrNull { it.isNotEmpty() }.orEmpty()
-}
-
-private fun variant(json: Map<String, Any?>): Variant =
-    Variant(
-        name = json.string("name"),
-        attributes = json.obj("attributes"),
-        availableAt = json.obj("available-at")?.let { AvailableAt(it.string("group"), it.string("module"), it.string("version")) },
-        dependencies = json.objects("dependencies").map(::dependency),
-        dependencyConstraints = json.objects("dependencyConstraints").map(::dependency),
-        files = json.objects("files").map { ModuleFile(it.string("name"), it.string("url"), it.string("sha256")) },
-    )
-
-private fun dependency(json: Map<String, Any?>): Dependency {
-    val version = json.obj("version").orEmpty()
-    return Dependency(
-        json.string("group"),
-        json.string("module"),
-        version.string("requires"),
-        version.string("strictly"),
-        version.string("prefers"),
-        json.obj("attributes"),
-    )
-}
+private const val ATTEMPTS = 6
+private const val HTTP_OK = 200
+private const val HTTP_NOT_FOUND = 404
+private const val HTTP_TOO_MANY_REQUESTS = 429
+private const val HTTP_SERVER_ERROR = 500
 
 /** The part of a POM we read, for libraries that publish no Gradle Module Metadata. */
 internal class Pom(
@@ -280,7 +204,7 @@ internal class EffectivePom(
     fun expand(s: String): String {
         var out = s
         var i = 0
-        while (i < 10 && "\${" in out) {
+        while (i < 10 && $$"${" in out) {
             out = PROPERTY.replace(out) { m -> properties[m.groupValues[1]] ?: m.value }
             i++
         }
@@ -288,7 +212,7 @@ internal class EffectivePom(
     }
 }
 
-private val PROPERTY = Regex("""\$\{([^}]+)\}""")
+private val PROPERTY = Regex("""\$\{([^}]+)}""")
 
 private val documents =
     DocumentBuilderFactory.newInstance().apply {
@@ -303,7 +227,12 @@ internal fun parsePom(body: ByteArray): Pom {
     return Pom(
         parent = parent?.let { Coordinate(it.text("groupId"), it.text("artifactId"), it.text("version")) },
         packaging = project.text("packaging"),
-        properties = project.child("properties")?.children()?.map { localName(it) to directText(it) }.orEmpty(),
+        properties =
+            project
+                .child("properties")
+                ?.children()
+                ?.map { localName(it) to directText(it) }
+                .orEmpty(),
         dependencyManagement = project.children("dependencyManagement").flatMap(::pomDependencies),
         dependencies = pomDependencies(project),
     )
@@ -315,8 +244,7 @@ private fun pomDependencies(parent: Element): List<PomDependency> =
         PomDependency(it.text("groupId"), it.text("artifactId"), it.text("version"), it.text("scope"), it.text("type"), it.text("optional"))
     }
 
-private fun Element.children(): List<Element> =
-    (0 until childNodes.length).map { childNodes.item(it) }.filterIsInstance<Element>()
+private fun Element.children(): List<Element> = (0 until childNodes.length).map { childNodes.item(it) }.filterIsInstance<Element>()
 
 private fun Element.children(name: String): List<Element> = children().filter { localName(it) == name }
 

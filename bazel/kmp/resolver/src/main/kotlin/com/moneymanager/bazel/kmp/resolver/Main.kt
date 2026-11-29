@@ -5,56 +5,21 @@
 // file points each platform at another module (`-jvm` jar, `-linuxx64` klib, …). This follows those variants the way
 // Gradle does, per platform, and records every file with its sha256.
 //
-// It uses the JDK alone: it's what pins the Maven libraries, so it can't depend on any of them.
+// It builds against the libraries it pins (kotlinx-serialization, Ktor), at the versions the committed lockfile has:
+// a stale lock still builds it. A lockfile Bazel can't read at all (a merge conflict) is restored from git first.
 //
 // Run it through `bazel run @maven_kmp//:pin`, which passes MODULE.bazel's `maven_kmp.install` settings.
 package com.moneymanager.bazel.kmp.resolver
 
 import java.io.File
 import java.util.concurrent.Callable
+import java.util.concurrent.ExecutionException
 import java.util.concurrent.Executors
 import kotlin.system.exitProcess
 
-/**
- * The command line: `--name=value` or `--name value`, each repeatable flag in order. An `@file` argument is the file's
- * lines (`pin` passes them so: too many for a Windows command line).
- */
-internal class Args(
-    commandLine: Array<String>,
-) {
-    private val values = mutableMapOf<String, MutableList<String>>()
-
-    init {
-        val args =
-            commandLine.flatMap { arg ->
-                if (arg.startsWith("@")) File(arg.substring(1)).readLines().filter { it.isNotEmpty() } else listOf(arg)
-            }
-        var i = 0
-        while (i < args.size) {
-            val arg = args[i++]
-            require(arg.startsWith("-")) { "unexpected argument $arg" }
-            val flag = arg.trimStart('-')
-            val (name, value) =
-                if ('=' in flag) {
-                    flag.substringBefore('=') to flag.substringAfter('=')
-                } else {
-                    require(i < args.size) { "$arg needs a value" }
-                    flag to args[i++]
-                }
-            values.getOrPut(name) { mutableListOf() } += value
-        }
-    }
-
-    fun all(name: String): List<String> = values[name].orEmpty()
-
-    fun one(
-        name: String,
-        default: String = "",
-    ): String = values[name]?.last() ?: default
-}
-
 private val NON_IDENT = Regex("[^A-Za-z0-9_]")
 
+@Suppress("TooGenericExceptionCaught") // The command's one handler: whatever failed is reported, and it exits 1.
 fun main(args: Array<String>) {
     try {
         val parsed = Args(args)
@@ -63,12 +28,14 @@ fun main(args: Array<String>) {
         System.err.println("resolver: ${e.message}")
         exitProcess(1)
     }
+    // Now: OkHttp's idle connections would hold the JVM open for another minute.
+    exitProcess(0)
 }
 
 internal fun repositories(specs: List<String>): List<Repository> =
     specs.map { spec ->
         val groups = spec.substringAfter('=', "")
-        Repository(spec.substringBefore('='), if (groups.isEmpty()) emptyList() else groups.split(',').map { Regex("^(?:$it)$") })
+        Repository(spec.substringBefore('='), if (groups.isEmpty()) emptyList() else groups.split(',').map(::Regex))
     }
 
 private fun forces(
@@ -112,12 +79,7 @@ internal fun run(
     for (spec in args.all("library")) {
         require('=' in spec) { "--library $spec: want alias=group:artifact:version" }
         val alias = spec.substringBefore('=')
-        val c =
-            try {
-                Coordinate.parse(spec.substringAfter('='))
-            } catch (e: IllegalArgumentException) {
-                throw Wrapped("--library $spec", e)
-            }
+        val c = failingAs("--library $spec") { Coordinate.parse(spec.substringAfter('=')) }
         roots += c
         rootAliases += alias
         libraries[alias] = c.toString()
@@ -155,8 +117,9 @@ internal fun run(
                 }.mapIndexed { i, future ->
                     try {
                         future.get()
-                    } catch (e: java.util.concurrent.ExecutionException) {
-                        throw Wrapped(platformNames[i], e.cause ?: e)
+                    } catch (e: ExecutionException) {
+                        val cause = e.cause ?: e
+                        throw Wrapped("${platformNames[i]}: ${cause.message}", cause)
                     }
                 }
         } finally {
@@ -217,60 +180,43 @@ internal fun run(
     }
     checkNames(names)
 
-    val inputs =
-        JsonObject(
-            listOfNotNull(
-                "libraries" to libraries,
-                "forces" to forced,
-                classpathForced.ifEmpty { null }?.let { "classpath_forces" to it },
-                "platforms" to platformNames.ifEmpty { null },
-                libraryPlatforms.ifEmpty { null }?.let { "library_platforms" to it },
-                "excludes" to excludes,
-                androidAars.ifEmpty { null }?.let { "android_aars" to it },
-                inputsNpm.ifEmpty { null }?.let { "npm" to it },
-                npm.forces.ifEmpty { null }?.let { "npm_forces" to it },
-            ),
-        )
     val lock =
-        JsonObject(
-            listOfNotNull(
-                "version" to 1,
-                "inputs" to inputs,
-                "names" to names,
-                "packages" to packages,
-                skipped.ifEmpty { null }?.let { "skipped" to it },
-                "artifacts" to artifacts.mapValues { (_, byPlatform) -> byPlatform.mapValues { (_, res) -> json(res) } },
-                npm.into.ifEmpty { null }?.let { "npm" to it.mapValues { (_, pkg) -> json(pkg) } },
-                npmLibraries.ifEmpty { null }?.let { "npm_libraries" to it },
-            ),
+        Lock(
+            version = 1,
+            inputs =
+                Inputs(
+                    libraries = libraries.sorted(),
+                    forces = forced.sorted(),
+                    classpathForces = classpathForced.sorted(),
+                    // The Go resolver's nil slice when there were none.
+                    platforms = platformNames.ifEmpty { null },
+                    libraryPlatforms = libraryPlatforms.sorted(),
+                    excludes = excludes,
+                    androidAars = androidAars,
+                    npm = inputsNpm.sorted(),
+                    npmForces = npm.forces.sorted(),
+                ),
+            names = names.sorted(),
+            packages = packages.sorted(),
+            skipped = skipped.sorted(),
+            artifacts = artifacts.mapValues { (_, byPlatform) -> byPlatform.mapValues { (_, res) -> locked(res) }.sorted() }.sorted(),
+            npm = npm.into.mapValues { (_, pkg) -> pkg.copy(deps = pkg.deps.sorted()) }.sorted(),
+            npmLibraries = npmLibraries.sorted(),
         )
-    File(out).writeText(writeJson(lock) + "\n")
+    File(out).writeText(writing.encodeToString(lock) + "\n")
     println("Resolved ${roots.size} libraries (${artifacts.size} modules) for ${platformNames.joinToString(", ")} into $out")
 }
 
-private fun json(res: Resolved): JsonObject =
-    JsonObject(
-        listOfNotNull(
-            "version" to res.version,
-            // Go wrote a nil slice, a variant with no files, as null.
-            "files" to res.files.ifEmpty { null }?.map { JsonObject(listOf("name" to it.name, "url" to it.url, "sha256" to it.sha256)) },
-            res.deps.ifEmpty { null }?.let { "deps" to it },
-            res.runtime.ifEmpty { null }?.let { "runtime_deps" to it },
-            res.compileOnly.ifEmpty { null }?.let { "compile_only_deps" to it },
-            res.sourceSets.ifEmpty { null }?.let { "source_sets" to it },
-            res.npm.ifEmpty { null }?.let { "npm" to it },
-        ),
-    )
-
-private fun json(pkg: NpmPackage): JsonObject =
-    JsonObject(
-        listOfNotNull(
-            "name" to pkg.name,
-            "version" to pkg.version,
-            "url" to pkg.url,
-            "integrity" to pkg.integrity,
-            pkg.deps.ifEmpty { null }?.let { "deps" to it },
-        ),
+internal fun locked(res: Resolved): LockedArtifact =
+    LockedArtifact(
+        version = res.version,
+        // The Go resolver's nil slice: a variant with no files.
+        files = res.files.ifEmpty { null },
+        deps = res.deps,
+        runtime = res.runtime,
+        compileOnly = res.compileOnly,
+        sourceSets = res.sourceSets,
+        npm = res.npm.sorted(),
     )
 
 private fun checkNames(names: Map<String, String>) {

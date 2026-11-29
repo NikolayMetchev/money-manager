@@ -32,7 +32,12 @@ class NpmTest {
         val r =
             npm(
                 mapOf(
-                    "/@js-joda/timezone/3.1.0" to npmMeta("{}", """{"@js-joda/core":">=5.7.0","optional-peer":"^1.0.0"}""", """{"optional-peer":{"optional":true}}"""),
+                    "/@js-joda/timezone/3.1.0" to
+                        npmMeta(
+                            "{}",
+                            """{"@js-joda/core":">=5.7.0","optional-peer":"^1.0.0"}""",
+                            """{"optional-peer":{"optional":true}}""",
+                        ),
                     "/@js-joda/core/6.3.0" to npmMeta("{}", "{}", "{}"),
                 ),
                 forces = mapOf("@js-joda/core" to "6.3.0"),

@@ -1,21 +1,17 @@
 package com.moneymanager.bazel.kmp.resolver
 
-import org.junit.runner.RunWith
-import org.junit.runners.Suite
+import kotlinx.serialization.json.JsonPrimitive
 import java.io.ByteArrayOutputStream
 import java.util.zip.ZipEntry
 import java.util.zip.ZipOutputStream
 
-@RunWith(Suite::class)
-@Suite.SuiteClasses(ResolveTest::class, MetadataTest::class, FetcherTest::class, NpmTest::class, JsonTest::class)
-class AllTests
-
 internal const val REPO = "http://repo"
 
 /** Serves [files] by path, as a Maven repository does, from memory. */
-internal fun transport(files: Map<String, ByteArray>): Transport = { url ->
-    files[url.removePrefix(REPO)]?.let { Response(200, it) } ?: Response(404, ByteArray(0))
-}
+internal fun transport(files: Map<String, ByteArray>): Transport =
+    { url ->
+        files[url.removePrefix(REPO)]?.let { Response(200, it) } ?: Response(404, ByteArray(0))
+    }
 
 internal fun repository(files: Map<String, ByteArray>): Fetcher = Fetcher(listOf(Repository(REPO)), transport(files), retryDelayMillis = 0)
 
@@ -44,5 +40,5 @@ internal fun zip(entries: Map<String, ByteArray>): ByteArray {
 
 internal fun variant(
     name: String,
-    vararg attributes: Pair<String, Any?>,
-): Variant = Variant(name, mapOf(*attributes))
+    vararg attributes: Pair<String, String>,
+): Variant = Variant(name, attributes.associate { (k, v) -> k to JsonPrimitive(v) })

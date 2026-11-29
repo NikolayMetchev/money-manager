@@ -1,5 +1,7 @@
 package com.moneymanager.bazel.kmp.resolver
 
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.JsonElement
 import java.util.concurrent.ConcurrentHashMap
 
 /** One compilation target, and how Gradle picks a library's variant for it. */
@@ -45,6 +47,7 @@ internal val PLATFORMS: Map<String, Platform> =
 internal const val JVM_VERSION = 25
 
 /** One downloaded file of a resolved library. */
+@Serializable
 internal data class LibraryFile(
     val name: String,
     val url: String,
@@ -74,18 +77,6 @@ internal data class Resolved(
 internal fun fromToolchain(module: String): Boolean =
     module.startsWith("org.jetbrains.kotlin:kotlin-stdlib") || module.startsWith("org.jetbrains.kotlin:kotlin-test")
 
-/** A Gradle attribute's value as a string, if the attributes name it (a number as an integer, as Go read it). */
-internal fun Map<String, Any?>?.attr(key: String): String? {
-    if (this == null || !containsKey(key)) return null
-    return when (val v = this[key]) {
-        is String -> v
-        is Double -> v.toInt().toString()
-        is Int -> v.toString()
-        null -> "<nil>"
-        else -> v.toString()
-    }
-}
-
 /**
  * Whether a variant fits the platform (and usage), and how well: 2 = it names the platform, 1 = it fits without
  * naming one (a plain Java library, or one that names no usage either), 0 = it doesn't fit. As in Gradle, an attribute
@@ -94,7 +85,7 @@ internal fun Map<String, Any?>?.attr(key: String): String? {
 internal fun wants(
     p: Platform,
     usage: String,
-    a: Map<String, Any?>?,
+    a: Map<String, JsonElement>?,
 ): Int {
     fun isOrAbsent(
         key: String,
@@ -119,7 +110,7 @@ internal fun wants(
 /** [wants] for a browser platform: Kotlin/Wasm's `js` target (not WASI), or Kotlin/JS's IR compiler (not the legacy one). */
 private fun wantsWeb(
     p: Platform,
-    a: Map<String, Any?>?,
+    a: Map<String, JsonElement>?,
     platform: String,
 ): Int {
     if (platform != p.web) return 0
@@ -136,7 +127,7 @@ private fun wantsWeb(
  * its jre one). An AAR is as good as a jar: AGP transforms it to its classes.
  */
 private fun wantsAndroid(
-    a: Map<String, Any?>?,
+    a: Map<String, JsonElement>?,
     platform: String?,
 ): Int {
     var score =
@@ -149,9 +140,15 @@ private fun wantsAndroid(
     a.attr("org.gradle.libraryelements")?.let { if (it != "jar" && it != "aar") return 0 }
     a.attr("org.gradle.jvm.version")?.toIntOrNull()?.let { if (it > JVM_VERSION) return 0 }
     when (a.attr("org.gradle.jvm.environment").orEmpty()) {
-        "android" -> score++
+        "android" -> {
+            score++
+        }
+
         "", "standard-jvm" -> {}
-        else -> return 0
+
+        else -> {
+            return 0
+        }
     }
     if (a.attr("org.gradle.usage") == null && score > 1) score = 1
     return score
@@ -233,16 +230,18 @@ internal class Resolver(
             try {
                 fetch.gradleModule(dir, c)
             } catch (e: NotFoundException) {
-                if (p.isKlib || p.common) throw NoVariantException("$c (it has no Gradle Module Metadata)")
+                if (p.isKlib || p.common) noVariant("$c (it has no Gradle Module Metadata)")
                 return loadPom(p, c, dir)
             }
         if (p.common) return loadMetadata(p, c, dir, module)
         val (compileUsage, runtimeUsage) =
             when {
                 p.konan.isNotEmpty() -> "kotlin-api" to ""
+
                 // A browser program links its runtime closure, which can name more than the api one: ktor's wasmJs
                 // runtime variant alone brings kotlinx-browser, where Kotlin 2.4's wasm DOM declarations live.
                 p.web.isNotEmpty() -> "kotlin-api" to "kotlin-runtime"
+
                 else -> "java-api" to "java-runtime"
             }
         // Gradle's Java ecosystem takes a runtime variant for a compile classpath when there's no api one: the Compose
@@ -250,9 +249,9 @@ internal class Resolver(
         val api =
             pick(p, compileUsage, module.variants)
                 ?: (if (runtimeUsage.isNotEmpty()) pick(p, runtimeUsage, module.variants) else null)
-                ?: throw NoVariantException("$c")
+                ?: noVariant("$c")
         val runtime = if (runtimeUsage.isNotEmpty()) pick(p, runtimeUsage, module.variants) else null
-        if (isStubs(api)) throw NoVariantException("$c (only stubs)")
+        if (isStubs(api)) noVariant("$c (only stubs)")
         // A KMP library's root module points at a per-platform module (`kotlinx-coroutines-core-jvm`).
         api.availableAt?.let { at ->
             // The toolchain's own modules (the stdlib on the web) still redirect to their platform module.
@@ -334,8 +333,10 @@ internal class Resolver(
         val ext =
             when (pom.pom.packaging) {
                 "", "jar", "bundle" -> if (p.android && c.module in androidAars) "aar" else "jar"
+
                 // A POM-only Android library (Play services): Android only.
-                "aar" -> if (p.android) "aar" else throw NoVariantException("$c (an AAR)")
+                "aar" -> if (p.android) "aar" else noVariant("$c (an AAR)")
+
                 else -> ""
             }
         val files =
@@ -347,23 +348,17 @@ internal class Resolver(
             }
         val api = mutableListOf<Coordinate>()
         val runtime = mutableListOf<Coordinate>()
-        for (d in pom.pom.dependencies) {
-            val aar = p.android && d.type == "aar"
-            if (d.optional == "true" || (d.type.isNotEmpty() && d.type != "jar" && !aar) || (d.scope.isNotEmpty() && d.scope != "compile" && d.scope != "runtime")) {
-                continue
+        val wanted =
+            pom.pom.dependencies.filter { d ->
+                val aar = p.android && d.type == "aar"
+                d.optional != "true" && (d.type.isEmpty() || d.type == "jar" || aar) && d.scope in setOf("", "compile", "runtime")
             }
+        for (d in wanted) {
             var dep = Coordinate(pom.expand(d.groupId), pom.expand(d.artifactId), pom.expand(d.version))
             if (dep.version.isEmpty()) dep = dep.copy(version = pom.managed[dep.module].orEmpty())
             if (excluded(dep.module)) continue
-            if (dep.version.isEmpty() || "\${" in dep.version) {
-                throw IllegalStateException("$c.pom: can't resolve the version of ${dep.module}")
-            }
-            dep =
-                try {
-                    dep.copy(version = pomVersion(dep.version))
-                } catch (e: IllegalArgumentException) {
-                    throw Wrapped("$c.pom: ${dep.module}", e)
-                }
+            check(dep.version.isNotEmpty() && $$"${" !in dep.version) { "$c.pom: can't resolve the version of ${dep.module}" }
+            dep = failingAs("$c.pom: ${dep.module}") { dep.copy(version = pomVersion(dep.version)) }
             when (d.scope) {
                 "", "compile" -> api += dep
                 "runtime" -> runtime += dep
@@ -421,12 +416,9 @@ internal class Resolver(
         for (root in roots) {
             try {
                 node(p, root)
-            } catch (e: Exception) {
-                if (e.isNoVariant()) {
-                    skipped += root.module
-                    continue
-                }
-                throw e
+            } catch (expected: NoVariantException) {
+                skipped += root.module
+                continue
             }
             if (request(root)) queue += root
         }
@@ -435,11 +427,10 @@ internal class Resolver(
             val n =
                 try {
                     node(p, c)
-                } catch (e: Exception) {
+                } catch (expected: NoVariantException) {
                     // Gradle drops what only a superseded version asked for (kotlin-stdlib 1.6's POM wants
                     // kotlin-stdlib-common, which has no JVM variant since 1.9). The walk below fails if it's still reached.
-                    if (e.isNoVariant()) continue
-                    throw e
+                    continue
                 }
             n.constraints.forEach(::constrain)
             n.platforms.forEach(::applyPlatform)
@@ -458,17 +449,26 @@ internal class Resolver(
             val n = node(p, c)
             val res = Resolved(version = n.version.ifEmpty { c.version }, files = n.files, sourceSets = n.sourceSets)
             out[module] = res
-            res.deps = n.api.map { it.module }.sorted().distinct()
+            res.deps =
+                n.api
+                    .map { it.module }
+                    .sorted()
+                    .distinct()
             // A browser runtime can name a plain archive, not a klib (Compose's skiko-js-wasm-runtime: the program's own
             // JavaScript and wasm, which the app ships itself).
-            res.runtime = n.runtime.filter { p.web.isEmpty() || hasKlib(p, it.module, version) }.map { it.module }.sorted().distinct()
-            res.compileOnly = n.compileOnly.map { it.module }.sorted().distinct()
+            res.runtime =
+                n.runtime
+                    .filter { p.web.isEmpty() || hasKlib(p, it.module, version) }
+                    .map { it.module }
+                    .sorted()
+                    .distinct()
+            res.compileOnly =
+                n.compileOnly
+                    .map { it.module }
+                    .sorted()
+                    .distinct()
             for (d in res.deps + res.runtime + res.compileOnly) {
-                try {
-                    walk(d)
-                } catch (e: Exception) {
-                    throw Wrapped0("${e.message}\n  needed by $c", e)
-                }
+                failingAs({ "${it.message}\n  needed by $c" }) { walk(d) }
             }
         }
         for (root in roots) {
@@ -488,17 +488,11 @@ internal class Resolver(
         return try {
             node(p, Coordinate(ga[0], ga[1], version[module].orEmpty()))
             true
-        } catch (e: Exception) {
-            !e.isNoVariant()
+        } catch (expected: NoVariantException) {
+            false
         }
     }
 }
-
-/** A message that already says what [cause] did, keeping [cause] for [isNoVariant] (Go's `%w` at the front). */
-internal class Wrapped0(
-    message: String,
-    cause: Throwable,
-) : Exception(message, cause)
 
 /**
  * An AndroidX variant that only stands in for a platform the library doesn't support (Compose Foundation's
@@ -508,7 +502,11 @@ internal class Wrapped0(
  */
 internal fun isStubs(v: Variant): Boolean = "Stubs" in v.name || v.availableAt?.module?.endsWith("stubs") == true
 
-private fun isPlatform(d: Dependency): Boolean = d.attributes.attr("org.gradle.category").let { it == "platform" || it == "enforced-platform" }
+private fun isPlatform(d: Dependency): Boolean =
+    d.attributes.attr("org.gradle.category").let {
+        it == "platform" ||
+            it == "enforced-platform"
+    }
 
 /**
  * Drops each dependency that closes a cycle (AGP's gradle-api has a runtime dependency on gradle, which depends on
@@ -528,15 +526,22 @@ internal fun breakCycles(
     fun visit(module: String) {
         state[module] = walking
         val res = out.getValue(module)
+
         fun keep(deps: List<String>): List<String> =
             deps.filter { d ->
                 when (state[d]) {
-                    walking -> false
+                    walking -> {
+                        false
+                    }
+
                     null -> {
                         visit(d)
                         true
                     }
-                    else -> true
+
+                    else -> {
+                        true
+                    }
                 }
             }
         res.deps = keep(res.deps)
@@ -578,8 +583,21 @@ private fun tail(part: String): Int = if (part.toLongOrNull() != null || qualifi
 
 private val QUALIFIERS =
     mapOf(
-        "dev" to 0, "alpha" to 1, "a" to 1, "beta" to 2, "b" to 2, "milestone" to 3, "m" to 3, "rc" to 4, "cr" to 4,
-        "snapshot" to 5, "" to 6, "final" to 7, "ga" to 7, "release" to 7, "sp" to 8,
+        "dev" to 0,
+        "alpha" to 1,
+        "a" to 1,
+        "beta" to 2,
+        "b" to 2,
+        "milestone" to 3,
+        "m" to 3,
+        "rc" to 4,
+        "cr" to 4,
+        "snapshot" to 5,
+        "" to 6,
+        "final" to 7,
+        "ga" to 7,
+        "release" to 7,
+        "sp" to 8,
     )
 
 // An unknown qualifier sorts like a snapshot: below the release.
@@ -628,7 +646,7 @@ private fun versionParts(v: String): List<String> {
  * that version. A real range would need the repository's version listing, as Gradle reads.
  */
 internal fun pomVersion(v: String): String {
-    if (v.none { it in "[](),"}) return v
+    if (v.none { it in "[]()," }) return v
     if (v.startsWith("[") && v.endsWith("]") && ',' !in v) return v.substring(1, v.length - 1)
     throw IllegalArgumentException("version range $v isn't supported, only an exact [version]")
 }

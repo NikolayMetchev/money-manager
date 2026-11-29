@@ -1,5 +1,7 @@
 package com.moneymanager.bazel.kmp.resolver
 
+import kotlinx.serialization.Serializable
+
 /** Where a browser klib's npm packages come from, as KGP's Yarn setup fetches them. */
 internal const val NPM_REGISTRY = "https://registry.npmjs.org"
 
@@ -7,6 +9,7 @@ internal const val NPM_REGISTRY = "https://registry.npmjs.org"
  * One npm package a browser klib needs at runtime (kotlinx-datetime's `@js-joda/core`), pinned by the registry's
  * tarball and its SRI integrity.
  */
+@Serializable
 internal data class NpmPackage(
     val name: String,
     val version: String,
@@ -22,18 +25,11 @@ internal fun npmKey(
 
 /** The npm dependencies a browser klib declares in its `package.json`, which KGP installs with Yarn. */
 internal fun Fetcher.npmDepsOf(file: LibraryFile): Map<String, String> {
-    val body =
-        try {
-            get(file.url)
-        } catch (e: Exception) {
-            throw Wrapped(file.name, e)
-        }
+    val body = failingAs(file.name) { get(file.url) }
     return withZip(body) { zip ->
         val entry = zip.getEntry("package.json") ?: return@withZip emptyMap()
-        try {
-            parseJsonObject(zip.getInputStream(entry).readBytes().decodeToString()).stringMap("dependencies").orEmpty()
-        } catch (e: IllegalArgumentException) {
-            throw Wrapped("${file.name} package.json", e)
+        failingAs("${file.name} package.json") {
+            reading.decodeFromString<PackageJson>(zip.getInputStream(entry).readBytes().decodeToString()).dependencies
         }
     }
 }
@@ -61,23 +57,11 @@ internal class NpmResolver(
             require(EXACT_VERSION.matches(version)) { "npm $name@$version: only exact versions are supported; force one with npm_forces" }
             val key = npmKey(name, version)
             if (key in into) continue
-            val meta =
-                try {
-                    parseJsonObject(fetch.get("$registry/$name/$version").decodeToString())
-                } catch (e: Exception) {
-                    throw Wrapped("npm $key", e)
-                }
-            val dist = meta.obj("dist").orEmpty()
-            val integrity = dist.string("integrity")
-            check(integrity.startsWith("sha512-")) { "npm $key: no sha512 integrity" }
-            val peerMeta = meta.obj("peerDependenciesMeta").orEmpty()
-            val needs = mutableMapOf<String, String>()
-            for ((n, v) in meta.stringMap("peerDependencies").orEmpty()) {
-                if ((peerMeta[n] as? Map<*, *>)?.get("optional") != true) needs[n] = v
-            }
-            needs += meta.stringMap("dependencies").orEmpty()
+            val meta = failingAs("npm $key") { reading.decodeFromString<NpmMeta>(fetch.get("$registry/$name/$version").decodeToString()) }
+            check(meta.dist.integrity.startsWith("sha512-")) { "npm $key: no sha512 integrity" }
+            val needs = meta.peerDependencies.filterKeys { meta.peerDependenciesMeta[it]?.optional != true } + meta.dependencies
             val pinned = pinned(needs)
-            into[key] = NpmPackage(name, version, dist.string("tarball"), integrity, pinned)
+            into[key] = NpmPackage(name, version, meta.dist.tarball, meta.dist.integrity, pinned)
             closure(pinned)
         }
     }

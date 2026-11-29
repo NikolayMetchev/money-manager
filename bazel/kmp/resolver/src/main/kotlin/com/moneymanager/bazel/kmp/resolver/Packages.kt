@@ -12,20 +12,23 @@ private const val LINKDATA = "/linkdata/package_"
  * it: a jar's class directories, a klib's `default/linkdata/package_<name>` entries.
  */
 internal fun Fetcher.packagesOf(file: LibraryFile): List<String> {
-    val body =
-        try {
-            get(file.url)
-        } catch (e: Exception) {
-            throw Wrapped(file.name, e)
-        }
+    val body = failingAs(file.name) { get(file.url) }
     return withZip(body) { zip ->
         val names = zip.entries().toList()
         // An AAR's classes are its classes.jar (and any libs/*.jar), which is what an Android compile sees.
         if (file.name.endsWith(".aar")) {
             return@withZip names
                 .filter { it.name == "classes.jar" || (it.name.startsWith("libs/") && it.name.endsWith(".jar")) }
-                .flatMap { jar -> classPackages(ZipInputStream(zip.getInputStream(jar)).use { generateSequence { it.nextEntry }.map { e -> e.name }.toList() }) }
-                .toSortedSet()
+                .flatMap { jar ->
+                    classPackages(
+                        ZipInputStream(zip.getInputStream(jar)).use {
+                            generateSequence { it.nextEntry }
+                                .map { e ->
+                                    e.name
+                                }.toList()
+                        },
+                    )
+                }.toSortedSet()
                 .toList()
         }
         val set = classPackages(names.map { it.name }).toMutableSet()

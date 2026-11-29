@@ -7,10 +7,23 @@ class MetadataTest {
     private fun library(
         jar: ByteArray,
         module: String,
-    ): Fetcher = repository(mapOf(pom("g", "lib", "1", ""), "/g/lib/1/lib-1.module" to module.encodeToByteArray(), "/g/lib/1/lib-1.jar" to jar))
+    ): Fetcher =
+        repository(
+            mapOf(
+                pom("g", "lib", "1", ""),
+                "/g/lib/1/lib-1.module" to module.encodeToByteArray(),
+                "/g/lib/1/lib-1.jar" to jar,
+            ),
+        )
 
-    private fun jar(structure: String, vararg sourceSets: String): ByteArray =
-        zip(sourceSets.associate { "$it/default/manifest" to ByteArray(0) } + ("META-INF/kotlin-project-structure-metadata.json" to structure.encodeToByteArray()))
+    private fun jar(
+        structure: String,
+        vararg sourceSets: String,
+    ): ByteArray =
+        zip(
+            sourceSets.associate { "$it/default/manifest" to ByteArray(0) } +
+                ("META-INF/kotlin-project-structure-metadata.json" to structure.encodeToByteArray()),
+        )
 
     @Test
     fun commonMetadataSeesSharedSourceSetsAndTheirDependencies() {

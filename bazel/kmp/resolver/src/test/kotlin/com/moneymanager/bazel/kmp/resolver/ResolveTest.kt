@@ -1,5 +1,6 @@
 package com.moneymanager.bazel.kmp.resolver
 
+import kotlinx.serialization.json.JsonPrimitive
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
@@ -30,8 +31,18 @@ class ResolveTest {
                     "org.jetbrains.kotlin.platform.type" to "jvm",
                     "org.gradle.jvm.environment" to "standard-jvm",
                 ),
-                variant("jvmRuntimeElements-published", "org.gradle.usage" to "java-runtime", "org.gradle.category" to "library", "org.jetbrains.kotlin.platform.type" to "jvm"),
-                variant("androidReleaseApiElements", "org.gradle.usage" to "java-api", "org.gradle.category" to "library", "org.jetbrains.kotlin.platform.type" to "androidJvm"),
+                variant(
+                    "jvmRuntimeElements-published",
+                    "org.gradle.usage" to "java-runtime",
+                    "org.gradle.category" to "library",
+                    "org.jetbrains.kotlin.platform.type" to "jvm",
+                ),
+                variant(
+                    "androidReleaseApiElements",
+                    "org.gradle.usage" to "java-api",
+                    "org.gradle.category" to "library",
+                    "org.jetbrains.kotlin.platform.type" to "androidJvm",
+                ),
                 variant(
                     "linuxX64ApiElements-published",
                     "org.gradle.usage" to "kotlin-api",
@@ -91,7 +102,16 @@ class ResolveTest {
 
     @Test
     fun pickVariantRejectsNewerJvm() {
-        val variants = listOf(variant("jdk99", "org.gradle.usage" to "java-api", "org.gradle.jvm.version" to 99.0))
+        val variants =
+            listOf(
+                Variant(
+                    "jdk99",
+                    mapOf(
+                        "org.gradle.usage" to JsonPrimitive("java-api"),
+                        "org.gradle.jvm.version" to JsonPrimitive(99),
+                    ),
+                ),
+            )
         assertNull(pick(PLATFORMS.getValue("jvm"), "java-api", variants))
     }
 
@@ -110,6 +130,7 @@ class ResolveTest {
     @Test
     fun constraintsRaiseVersionsButAddNothing() {
         val files = mutableMapOf<String, ByteArray>()
+
         fun library(
             artifact: String,
             version: String,
@@ -152,13 +173,21 @@ class ResolveTest {
     @Test
     fun pomBomConstrainsItsManagedVersions() {
         val files = mutableMapOf<String, ByteArray>()
-        files += pom("g", "bom", "1", "<packaging>pom</packaging>" + managed("<dependency><groupId>g</groupId><artifactId>dep</artifactId><version>2</version></dependency>"))
+        files +=
+            pom(
+                "g",
+                "bom",
+                "1",
+                "<packaging>pom</packaging>" +
+                    managed("<dependency><groupId>g</groupId><artifactId>dep</artifactId><version>2</version></dependency>"),
+            )
         files += pom("g", "lib", "1", "")
         files["/g/lib/1/lib-1.module"] =
             """{"variants": [{"name": "jvmApiElements",
             "attributes": {"org.gradle.usage": "java-api", "org.jetbrains.kotlin.platform.type": "jvm"},
             "dependencies": [{"group": "g", "module": "dep", "version": {"requires": "1"}},
-                {"group": "g", "module": "bom", "version": {"requires": "1"}, "attributes": {"org.gradle.category": "platform"}}]}]}""".encodeToByteArray()
+                {"group": "g", "module": "bom", "version": {"requires": "1"},
+                    "attributes": {"org.gradle.category": "platform"}}]}]}""".encodeToByteArray()
         for (v in listOf("1", "2")) {
             files += pom("g", "dep", v, "")
             files["/g/dep/$v/dep-$v.jar"] = "jar".encodeToByteArray()
@@ -175,7 +204,9 @@ class ResolveTest {
         // kotlin-stdlib-common's only variant: no files, a dependency on kotlin-stdlib.
         val common = listOf(variant("stdlibCommonElements", "org.gradle.category" to "library"))
         assertNotNull(pick(PLATFORMS.getValue("jvm"), "java-runtime", common))
-        val withJvm = listOf(variant("jvmRuntimeElements", "org.gradle.usage" to "java-runtime", "org.jetbrains.kotlin.platform.type" to "jvm")) + common
+        val withJvm =
+            listOf(variant("jvmRuntimeElements", "org.gradle.usage" to "java-runtime", "org.jetbrains.kotlin.platform.type" to "jvm")) +
+                common
         assertEquals("jvmRuntimeElements", pick(PLATFORMS.getValue("jvm"), "java-runtime", withJvm)?.name)
     }
 
@@ -187,7 +218,8 @@ class ResolveTest {
                 "/g/lib/2/lib-2.module" to
                     """{"variants": [{"name": "jvmApiElements-published",
                     "attributes": {"org.gradle.usage": "java-api", "org.jetbrains.kotlin.platform.type": "jvm"},
-                    "available-at": {"url": "../../lib-jvm/2/lib-jvm-2.module", "group": "g", "module": "lib-jvm", "version": "2"}}]}""".encodeToByteArray(),
+                    "available-at": {"url": "../../lib-jvm/2/lib-jvm-2.module",
+                        "group": "g", "module": "lib-jvm", "version": "2"}}]}""".encodeToByteArray(),
                 "/g/lib-jvm/1/lib-jvm-1.module" to
                     """{"variants": [{"name": "jvmApiElements",
                     "attributes": {"org.gradle.usage": "java-api", "org.jetbrains.kotlin.platform.type": "jvm"},
@@ -290,7 +322,13 @@ class ResolveTest {
                 "org.jetbrains.kotlin.platform.type" to "androidJvm",
                 "org.gradle.libraryelements" to "aar",
             )
-        val native = variant("linuxX64ApiElements-published", "org.gradle.usage" to "kotlin-api", "org.gradle.category" to "library", "org.jetbrains.kotlin.platform.type" to "native")
+        val native =
+            variant(
+                "linuxX64ApiElements-published",
+                "org.gradle.usage" to "kotlin-api",
+                "org.gradle.category" to "library",
+                "org.jetbrains.kotlin.platform.type" to "native",
+            )
         val onAndroid = PLATFORMS.getValue("android")
         // KGP's androidJvm variant first, an AAR included.
         assertEquals(android.name, pick(onAndroid, "java-api", listOf(jvm, android, native))?.name)

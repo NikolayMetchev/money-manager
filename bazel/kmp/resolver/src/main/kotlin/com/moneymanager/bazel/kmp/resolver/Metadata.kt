@@ -41,8 +41,9 @@ internal fun Resolver.loadMetadata(
 ): Node {
     val variant =
         module.variants.firstOrNull {
-            it.attributes.attr("org.gradle.usage") == "kotlin-metadata" && it.attributes.attr("org.jetbrains.kotlin.platform.type") == "common"
-        } ?: throw NoVariantException("$c")
+            it.attributes.attr("org.gradle.usage") == "kotlin-metadata" &&
+                it.attributes.attr("org.jetbrains.kotlin.platform.type") == "common"
+        } ?: noVariant("$c")
     variant.availableAt?.let { return node(p, Coordinate(it.group, it.module, it.version)) }
     check(variant.files.size == 1) { "$c: its common metadata variant has ${variant.files.size} files, want 1" }
     val f = variant.files[0]
@@ -67,36 +68,26 @@ private fun Resolver.visibleSourceSets(
     module: GradleModule,
     file: LibraryFile,
 ): Pair<List<String>, Set<String>> {
-    val body =
-        try {
-            fetch.get(file.url)
-        } catch (e: Exception) {
-            throw Wrapped(file.name, e)
-        }
+    val body = failingAs(file.name) { fetch.get(file.url) }
     // A source set with no declarations of its own is listed but not published.
     val published = mutableSetOf<String>()
-    var structure: Map<String, Any?>? = null
+    var structure: ProjectStructureFile? = null
     withZip(body) { zip ->
         for (entry in zip.entries()) {
             val set = entry.name.removeSuffix("/default/manifest")
             if (set != entry.name && '/' !in set) published += set
-            if (entry.name != STRUCTURE_METADATA) continue
-            structure =
-                try {
-                    parseJsonObject(zip.getInputStream(entry).readBytes().decodeToString())
-                } catch (e: IllegalArgumentException) {
-                    throw Wrapped("${file.name} $STRUCTURE_METADATA", e)
-                }
+            if (entry.name == STRUCTURE_METADATA) {
+                structure =
+                    failingAs("${file.name} $STRUCTURE_METADATA") {
+                        reading.decodeFromString<ProjectStructureFile>(zip.getInputStream(entry).readBytes().decodeToString())
+                    }
+            }
         }
     }
-    val projectStructure =
-        (structure ?: throw IllegalStateException("${file.name}: no $STRUCTURE_METADATA (a pre-granular-metadata library)"))
-            .obj("projectStructure")
-            .orEmpty()
-    val byVariant = projectStructure.objects("variants").associate { it.string("name") to it.strings("sourceSet") }
+    val projectStructure = (structure ?: error("${file.name}: no $STRUCTURE_METADATA (a pre-granular-metadata library)")).projectStructure
+    val byVariant = projectStructure.variants.associate { it.name to it.sourceSet }
     var visible: Set<String>? = null
-    for (consumer in consumers) {
-        if (consumer.web.isNotEmpty() && !p.seesWeb) continue
+    for (consumer in consumers.filter { it.web.isEmpty() || p.seesWeb }) {
         // No module that uses the library targets a platform it doesn't publish (that compile couldn't resolve it), so
         // that platform doesn't narrow what they share: Compose's UI has no Linux or Windows variant. Nor does a variant
         // whose code is another module (JetBrains Compose's Android one is AndroidX's).
@@ -105,7 +96,7 @@ private fun Resolver.visibleSourceSets(
         val previous = visible
         visible = sets.filter { previous == null || it in previous }.toSet()
     }
-    var shared = visible ?: throw NoVariantException("$c: no variant for any consumer platform in its project structure")
+    var shared = visible ?: noVariant("$c: no variant for any consumer platform in its project structure")
     // Android resolves a library's Android variant when it has one (the JVM one otherwise, counted above).
     for (name in listOf("androidReleaseApiElements", "androidApiElements")) {
         val sets = byVariant[name]
@@ -117,7 +108,10 @@ private fun Resolver.visibleSourceSets(
     // None (Ktor's engine defaults, only dependencies): the library is what it depends on.
     val out = shared.filter { it in published }.sorted()
     val needs =
-        projectStructure.objects("sourceSets").filter { it.string("name") in shared }.flatMap { it.strings("moduleDependency") }.toSet()
+        projectStructure.sourceSets
+            .filter { it.name in shared }
+            .flatMap { it.moduleDependency }
+            .toSet()
     return out to needs
 }
 
