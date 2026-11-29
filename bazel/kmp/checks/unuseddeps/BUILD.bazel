@@ -1,22 +1,24 @@
-load("@rules_go//go:def.bzl", "go_binary", "go_library", "go_test")
+load("@rules_java//java:java_binary.bzl", "java_binary")
+load("@rules_kotlin//kotlin:jvm.bzl", "kt_jvm_library", "kt_jvm_test")
 
 # kmp_unused_deps's tool (//bazel/kmp/checks:checks.bzl).
-go_library(
+kt_jvm_library(
     name = "unuseddeps_lib",
-    srcs = ["main.go"],
-    importpath = "github.com/NikolayMetchev/money-manager/bazel/kmp/checks/unuseddeps",
-    visibility = ["//visibility:private"],
+    srcs = ["src/com/moneymanager/bazel/kmp/checks/unuseddeps/UnusedDeps.kt"],
 )
 
-go_binary(
+java_binary(
     name = "unuseddeps",
-    embed = [":unuseddeps_lib"],
+    main_class = "com.moneymanager.bazel.kmp.checks.unuseddeps.UnusedDepsKt",
     visibility = ["//visibility:public"],
+    runtime_deps = [":unuseddeps_lib"],
 )
 
-go_test(
+kt_jvm_test(
     name = "unuseddeps_test",
     size = "small",
-    srcs = ["main_test.go"],
-    embed = [":unuseddeps_lib"],
+    srcs = ["tests/com/moneymanager/bazel/kmp/checks/unuseddeps/UnusedDepsTest.kt"],
+    associates = [":unuseddeps_lib"],
+    test_class = "com.moneymanager.bazel.kmp.checks.unuseddeps.UnusedDepsTest",
+    deps = ["//bazel/kmp/deps:kotlin_test_jvm"],
 )

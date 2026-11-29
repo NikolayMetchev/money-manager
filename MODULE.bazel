@@ -19,9 +19,9 @@ bazel_dep(name = "rules_shell", version = "0.10.0")
 # Not used by our BUILD files: the Android Studio Bazel plugin's query-sync aspect loads @rules_cc from the main repo.
 bazel_dep(name = "rules_cc", version = "0.2.28")
 
-# rules_go hosts the Gazelle language extension (//bazel/gazelle/kmp: Gazelle extensions are Go), the Maven resolver
-# (//bazel/kmp/resolver, run only by `@maven_kmp//:pin`) and the module checks (//bazel/kmp/checks). Nothing an app
-# build compiles needs Go: the build tools it runs are Kotlin.
+# rules_go hosts the Gazelle language extension (//bazel/gazelle/kmp: Gazelle extensions are Go) and the Maven resolver
+# (//bazel/kmp/resolver, run only by `@maven_kmp//:pin`), and their tests. Nothing a module's build runs needs Go: the
+# build tools and the module checks are Kotlin.
 bazel_dep(name = "rules_go", version = "0.65.0")
 bazel_dep(name = "gazelle", version = "0.54.0")
 
