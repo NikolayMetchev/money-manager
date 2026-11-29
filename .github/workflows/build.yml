@@ -285,11 +285,14 @@ jobs:
         shell: bash
 
     steps:
-      # Some tests read files from the tree at run time, from the workspace root (the runfiles' working directory).
+      # Only bazel/ci (the fetch script) and the repository's git metadata (Codecov's upload reads the commit): no native
+      # test reads the tree, their data is compiled in. `blob:none` so not even the other files' contents are fetched.
       - name: Checkout code
         uses: actions/checkout@v7
         with:
           persist-credentials: false  # read-only job, no git push
+          sparse-checkout: bazel/ci
+          filter: blob:none
 
       # Straight from the BuildBuddy runner's outputs, this target's archive alone; the other target's job fetches its
       # own at the same time. tar takes the temp directory's POSIX path: Git for Windows' tar can't open `D:\a\_temp`.
