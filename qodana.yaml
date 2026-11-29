@@ -221,6 +221,7 @@ exclude:
       - app/ui/imports/reconciliation/src/commonMain/kotlin/com/moneymanager/ui/screens/reconciliation/CardLast4Screen.kt
       - app/ui/imports/reconciliation/src/commonMain/kotlin/com/moneymanager/ui/screens/reconciliation/BalanceReconciliationScreen.kt
       - app/ui/imports/reconciliation/src/commonMain/kotlin/com/moneymanager/ui/screens/reconciliation/ReconciliationScreen.kt
+      - app/ui/imports/reconciliation/src/commonMain/kotlin/com/moneymanager/ui/screens/reconciliation/ReconciliationRows.kt
       - app/ui/people/src/commonMain/kotlin/com/moneymanager/ui/screens/people/PeopleScreen.kt
       - app/ui/settings/src/commonMain/kotlin/com/moneymanager/ui/screens/settings/StrategyCatalogScreen.kt
       - app/ui/transactions/src/commonMain/kotlin/com/moneymanager/ui/screens/transactions/ManualEntriesScreen.kt
@@ -259,8 +260,8 @@ exclude:
       - app/db/repository/src/commonMain/kotlin/com/moneymanager/database/repository/ApiSessionReadRepositoryImpl.kt
       - app/db/repository/src/commonMain/kotlin/com/moneymanager/database/repository/QifImportReadRepositoryImpl.kt
       - app/db/write/src/commonMain/kotlin/com/moneymanager/database/write/CsvImportStrategyInsert.kt
-      # [5] — legGroups calls LazyListScope.item; showConnections and show call ComposeUiTest.setContent.
-      - app/ui/imports/reconciliation/src/commonMain/kotlin/com/moneymanager/ui/screens/reconciliation/ReconciliationScreen.kt
+      # [5] — sectionHeading, linkedWallets and legGroups call LazyListScope.item(s).
+      - app/ui/imports/reconciliation/src/commonMain/kotlin/com/moneymanager/ui/screens/reconciliation/ReconciliationRows.kt
       # [2] — ReportedBalanceSeries.key reads accountId and asset; RevolutCsvE2ETest's List<ReportedBalance>.amounts() maps it.
       - app/ui/imports/reconciliation/src/commonMain/kotlin/com/moneymanager/ui/screens/reconciliation/BalanceReconciliationScreen.kt
       - app/db/core/src/commonTest/kotlin/com/moneymanager/database/csv/RevolutCsvE2ETest.kt
@@ -351,6 +352,9 @@ exclude:
       # RecordApplication's strategyName is each applied strategy's own name (CsvImportApplier, in app/csvimporter); in
       # pull request mode only the changed files' constant test callers are seen.
       - app/importengineapi/src/commonMain/kotlin/com/moneymanager/importengineapi/ImportConfigIntents.kt
+      # recordSource's entityType is each write repository's own (CATEGORY, RELATIONSHIP, …); in pull request mode only
+      # the changed files' TRANSFER test callers are seen.
+      - app/db/write/src/commonMain/kotlin/com/moneymanager/database/write/SourceRecording.kt
 
   # [4] — platform capability methods and an interface default that intentionally return a
   # constant (both platforms support every provider; non-token backends return null), plus test

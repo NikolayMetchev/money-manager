@@ -230,7 +230,7 @@ suspend fun ImportEngine.copyToMoneyManager(copies: List<MovementCopy>): List<Li
         }
     val copied = import(ImportBatch(reconciliationCopies = sources.flatten())).copiedTransactionIds
     var next = 0
-    val byMovement = sources.map { copied.subList(next, next + it.size).also { next += it.size } }
+    val byMovement = sources.map { movement -> copied.subList(next, next + movement.size).also { next += movement.size } }
     acceptMatches(copies.zip(byMovement) { copy, ids -> copy.movement.map { it.transactionRef }.distinct() + ids })
     return byMovement
 }

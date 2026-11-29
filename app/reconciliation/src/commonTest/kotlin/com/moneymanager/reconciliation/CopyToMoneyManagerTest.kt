@@ -68,18 +68,16 @@ class CopyToMoneyManagerTest {
         amount: Long,
     ) = ReconciliationLeg(id, LegTransactionKind.TRANSFER, at, "transfer $id", account, counterparty, money(btc, amount))
 
-    private fun tradeLegs(id: Long) =
-        listOf(
-            ReconciliationLeg(id, LegTransactionKind.TRADE, at, "trade $id", coinbaseWallet, null, money(gbp, -500)),
-            ReconciliationLeg(id, LegTransactionKind.TRADE, at, "trade $id", coinbaseWallet, null, money(btc, 1)),
-        )
-
     // A transfer between two linked wallets is unmatched on each of them.
     private val sentFromCoinbase = listOf(transferLeg(5, coinbaseWallet, krakenWallet, -2))
     private val receivedOnKraken = listOf(transferLeg(5, krakenWallet, coinbaseWallet, 2))
     private val withdrawnToExternal = listOf(transferLeg(6, coinbaseWallet, external, -3))
     private val sentToNexo = listOf(transferLeg(8, coinbaseWallet, nexoWallet, -4))
-    private val trade = tradeLegs(7)
+    private val trade =
+        listOf(
+            ReconciliationLeg(7, LegTransactionKind.TRADE, at, "trade 7", coinbaseWallet, null, money(gbp, -500)),
+            ReconciliationLeg(7, LegTransactionKind.TRADE, at, "trade 7", coinbaseWallet, null, money(btc, 1)),
+        )
 
     private val movements = listOf(sentFromCoinbase, receivedOnKraken, withdrawnToExternal, sentToNexo, trade)
     private val plan = planCopies(movements, shadows, links, names)
@@ -127,7 +125,7 @@ class CopyToMoneyManagerTest {
             batchSize: Int,
         ): ImportResult {
             batches += batch
-            return ImportResult(copiedTransactionIds = batch.reconciliationCopies.mapIndexed { index, _ -> TradeId(100L + index) })
+            return ImportResult(copiedTransactionIds = List(batch.reconciliationCopies.size) { TradeId(100L + it) })
         }
     }
 
@@ -153,7 +151,7 @@ class CopyToMoneyManagerTest {
             )
             assertEquals(
                 listOf(
-                    listOf<TransactionId>(TransferId(5), TradeId(100)),
+                    listOf(TransferId(5), TradeId(100)),
                     listOf(TransferId(6), TradeId(101)),
                     listOf(TradeId(7), TradeId(102)),
                 ),

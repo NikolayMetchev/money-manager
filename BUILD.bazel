@@ -233,6 +233,7 @@ kmp_modules(
         "//app/model/accountmapping:test_module",
         "//bazel/kmp/resolver:resolver_module",
         "//bazel/kmp/resolver:test_module",
+        "//app/ui/audit:test_module",
     ],
     visibility = ["//visibility:public"],
 )

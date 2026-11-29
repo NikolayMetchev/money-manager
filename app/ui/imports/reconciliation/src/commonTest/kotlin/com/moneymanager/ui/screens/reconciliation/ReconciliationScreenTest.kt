@@ -2,18 +2,13 @@
 
 package com.moneymanager.ui.screens.reconciliation
 
-import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
 import androidx.compose.ui.semantics.ProgressBarRangeInfo
-import androidx.compose.ui.test.ComposeUiTest
-import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.hasProgressBarRangeInfo
-import androidx.compose.ui.test.hasScrollAction
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
@@ -23,15 +18,11 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
-import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTextReplacement
 import com.moneymanager.bigdecimal.BigDecimal
 import com.moneymanager.domain.model.Account
 import com.moneymanager.domain.model.AccountId
-import com.moneymanager.domain.model.AttributeTypeId
-import com.moneymanager.domain.model.CryptoAsset
-import com.moneymanager.domain.model.CryptoId
 import com.moneymanager.domain.model.Money
 import com.moneymanager.domain.model.RelationshipId
 import com.moneymanager.domain.model.RelationshipMember
@@ -39,46 +30,29 @@ import com.moneymanager.domain.model.RelationshipRole
 import com.moneymanager.domain.model.RelationshipTypeId
 import com.moneymanager.domain.model.Source
 import com.moneymanager.domain.model.TradeId
-import com.moneymanager.domain.model.TransactionId
 import com.moneymanager.domain.model.TransferId
 import com.moneymanager.domain.model.WellKnownIds
-import com.moneymanager.domain.model.reconciliation.IGNORED_IN_RECONCILIATION
-import com.moneymanager.domain.model.reconciliation.LegTransactionKind
 import com.moneymanager.domain.model.reconciliation.ReconciliationFocus
 import com.moneymanager.domain.model.reconciliation.ReconciliationLeg
 import com.moneymanager.domain.model.reconciliation.ReconciliationLink
 import com.moneymanager.domain.model.reconciliation.ReconciliationSource
 import com.moneymanager.domain.model.reconciliation.ShadowAccount
 import com.moneymanager.domain.model.reconciliation.reconciliationMonth
-import com.moneymanager.domain.repository.AccountReadRepository
-import com.moneymanager.domain.repository.CategoryReadRepository
-import com.moneymanager.domain.repository.PersonReadRepository
-import com.moneymanager.domain.repository.ReconciliationReadRepository
-import com.moneymanager.domain.repository.TransactionReadRepository
 import com.moneymanager.importengineapi.AccountRef
 import com.moneymanager.importengineapi.ImportBatch
-import com.moneymanager.importengineapi.ImportEngine
 import com.moneymanager.importengineapi.ImportResult
 import com.moneymanager.importengineapi.ReconciliationLinkMutation
 import com.moneymanager.importengineapi.RelationshipMutation
-import com.moneymanager.importengineapi.TradeAttributeMutation
-import com.moneymanager.presenter.error.ProvideSchemaAwareScope
 import com.moneymanager.tasks.TaskManager
 import com.moneymanager.ui.foundation.LocalImportEngine
 import com.moneymanager.ui.foundation.ReconciliationFocusState
 import com.moneymanager.ui.tasks.LocalTaskManager
 import com.moneymanager.ui.test.runMoneyManagerComposeUiTest
-import dev.mokkery.answering.calls
-import dev.mokkery.answering.returns
-import dev.mokkery.every
-import dev.mokkery.everySuspend
 import dev.mokkery.matcher.any
-import dev.mokkery.mock
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.awaitCancellation
-import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.flowOf
 import kotlin.math.abs
@@ -88,55 +62,8 @@ import kotlin.test.assertSame
 import kotlin.test.assertTrue
 import kotlin.time.Duration.Companion.days
 import kotlin.time.Duration.Companion.hours
-import kotlin.time.Instant
 
-/** The schema-aware scope the screen needs, and the task manager an app-level host would provide. */
-@Composable
-private fun provideScreenScopes(content: @Composable () -> Unit) {
-    val tasks = remember { TaskManager(CoroutineScope(Dispatchers.Default)) }
-    CompositionLocalProvider(LocalTaskManager provides tasks) { ProvideSchemaAwareScope(content) }
-}
-
-class ReconciliationScreenTest {
-    private val epoch = Instant.fromEpochMilliseconds(0)
-    private val koinly = ReconciliationSource("Koinly", listOf("Koinly"), linkableAccountPrefix = "Koinly · ")
-
-    private fun reconciliationRepository(
-        sources: List<ReconciliationSource>,
-        shadowAccounts: List<ShadowAccount> = emptyList(),
-        links: Flow<List<ReconciliationLink>> = flowOf(emptyList()),
-        legs: (Collection<AccountId>) -> List<ReconciliationLeg> = { emptyList() },
-    ): ReconciliationReadRepository =
-        mock {
-            every { getSources() } returns flowOf(sources)
-            every { getShadowAccounts() } returns flowOf(shadowAccounts)
-            every { getLinks() } returns links
-            everySuspend { getLegs(any()) } calls { (ids: Collection<AccountId>) -> legs(ids) }
-        }
-
-    private val transactionRepository: TransactionReadRepository = mock()
-
-    private fun accountRepository(accounts: List<Account>): AccountReadRepository =
-        mock {
-            every { getAllAccounts() } returns flowOf(accounts)
-            everySuspend { getAccountIdsByAttribute(any(), any()) } returns emptySet()
-        }
-
-    private fun importEngine(onImport: suspend (ImportBatch) -> ImportResult): ImportEngine =
-        mock {
-            val writes = MutableStateFlow(0L)
-            every { writeVersion } returns writes
-            everySuspend { import(any(), any(), any()) } calls { (batch: ImportBatch) ->
-                onImport(batch).also { writes.value += 1 }
-            }
-        }
-
-    private val categoryRepository: CategoryReadRepository =
-        mock { every { getAllCategories() } returns flowOf(emptyList()) }
-
-    private val personRepository: PersonReadRepository =
-        mock { every { getAllPeople() } returns flowOf(emptyList()) }
-
+class ReconciliationScreenTest : ReconciliationScreenFixture() {
     @Test
     fun explainsHowToStartWhenThereAreNoSources() {
         runMoneyManagerComposeUiTest {
@@ -474,113 +401,6 @@ class ReconciliationScreenTest {
         }
     }
 
-    private val ada = CryptoAsset(id = CryptoId(1), code = "ADA", name = "Cardano")
-    private val eth = CryptoAsset(id = CryptoId(2), code = "ETH", name = "Ether")
-    private val t0 = Instant.parse("2024-01-10T12:00:00Z")
-    private val wallet = ShadowAccount(AccountId(100), "Koinly · Binance", "Koinly")
-    private val binance = AccountId(1)
-
-    private fun leg(
-        id: Long,
-        account: AccountId,
-        amount: String,
-        at: Instant,
-        trade: Boolean = false,
-        matchIds: Set<Long> = emptySet(),
-    ) = ReconciliationLeg(
-        transactionId = id,
-        kind = if (trade) LegTransactionKind.TRADE else LegTransactionKind.TRANSFER,
-        timestamp = at,
-        description = "leg $id",
-        accountId = account,
-        counterpartyAccountId = if (trade) null else AccountId(999),
-        amount = Money.fromDisplayValue(BigDecimal(amount), ada),
-        matchIds = matchIds,
-    )
-
-    /** Shows the screen over one linked Binance wallet and records every batch the engine gets. */
-    private fun ComposeUiTest.showLegs(
-        sourceLegs: List<ReconciliationLeg>,
-        realLegs: List<ReconciliationLeg>,
-        opened: MutableList<ReconciliationLeg> = mutableListOf(),
-        openedSources: MutableList<ReconciliationLeg> = mutableListOf(),
-        focus: ReconciliationFocusState = ReconciliationFocusState(),
-    ): List<ImportBatch> {
-        val batches = mutableListOf<ImportBatch>()
-        val engine =
-            importEngine { batch ->
-                batches += batch
-                ImportResult()
-            }
-        showLegsWith(engine, sourceLegs, realLegs, opened, openedSources, focus)
-        return batches
-    }
-
-    private fun ComposeUiTest.showLegsWith(
-        engine: ImportEngine,
-        sourceLegs: List<ReconciliationLeg>,
-        realLegs: List<ReconciliationLeg>,
-        opened: MutableList<ReconciliationLeg> = mutableListOf(),
-        openedSources: MutableList<ReconciliationLeg> = mutableListOf(),
-        focus: ReconciliationFocusState = ReconciliationFocusState(),
-        onLoadLegs: () -> Unit = {},
-    ) {
-        val accounts =
-            listOf(
-                Account(id = binance, name = "Binance", openingDate = epoch),
-                Account(id = wallet.accountId, name = wallet.name, openingDate = epoch),
-            )
-        setContent {
-            CompositionLocalProvider(LocalImportEngine provides engine) {
-                provideScreenScopes {
-                    ReconciliationScreen(
-                        reconciliationRepository =
-                            reconciliationRepository(
-                                listOf(koinly),
-                                listOf(wallet),
-                                flowOf(listOf(ReconciliationLink(wallet.accountId, binance))),
-                            ) { ids ->
-                                onLoadLegs()
-                                if (wallet.accountId in ids) sourceLegs else realLegs
-                            },
-                        accountRepository = accountRepository(accounts),
-                        categoryRepository = categoryRepository,
-                        personRepository = personRepository,
-                        transactionRepository = transactionRepository,
-                        onOpenLeg = { opened += it },
-                        onOpenSource = { openedSources += it },
-                        focus = focus,
-                    )
-                }
-            }
-        }
-        waitForIdle()
-    }
-
-    /** Opens every collapsed wallet and month group of the visible tab. */
-    private fun ComposeUiTest.expandAll() {
-        waitUntil(timeoutMillis = LOAD_TIMEOUT_MS) { reveal(hasText("Unmatched")) }
-        val collapsed = hasText("▸", substring = true) and !hasText("Linked wallets", substring = true)
-        repeat(MAX_GROUPS) {
-            if (!reveal(collapsed)) return
-            onAllNodes(collapsed)[0].performClick()
-            waitForIdle()
-        }
-    }
-
-    /** Scrolls the screen's list until a node matching [matcher] is composed; false when there's none. */
-    private fun ComposeUiTest.reveal(matcher: SemanticsMatcher): Boolean =
-        runCatching { onAllNodes(hasScrollAction())[0].performScrollToNode(matcher) }.isSuccess
-
-    private fun ComposeUiTest.clickText(text: String) {
-        // The screen reconciles off the test clock, so idling doesn't wait for what it then shows.
-        waitUntil(timeoutMillis = LOAD_TIMEOUT_MS) {
-            reveal(hasText(text)) || onAllNodesWithText(text).fetchSemanticsNodes().isNotEmpty()
-        }
-        onNodeWithText(text).performClick()
-        waitForIdle()
-    }
-
     @Test
     fun acceptingANearMatchStoresItAsAMatch() {
         runMoneyManagerComposeUiTest {
@@ -861,50 +681,6 @@ class ReconciliationScreenTest {
     }
 
     @Test
-    fun ignoreAllAtTheSectionExcludesEveryMovementBeneathIt() {
-        runMoneyManagerComposeUiTest {
-            val batches =
-                showLegs(
-                    listOf(leg(11, wallet.accountId, "7", t0, trade = true), leg(12, wallet.accountId, "8", t0 + 1.hours, trade = true)),
-                    // ADA is known on the linked account, so the default hide-unknown-assets filter keeps both rows.
-                    listOf(leg(20, binance, "1", t0 + 30.days)),
-                )
-            reveal(hasText("Only in Koinly (2)"))
-
-            onAllNodesWithText("Ignore all (2)")[0].performScrollTo().performClick()
-            // A bulk run is a background task, so wait for its writes.
-            waitUntil(timeoutMillis = 10_000) { batches.size >= 2 }
-
-            assertEquals(
-                listOf(11L, 12L).map {
-                    TradeAttributeMutation.Set(TradeId(it), AttributeTypeId(WellKnownIds.EXCLUDED_ATTR_TYPE_ID), IGNORED_IN_RECONCILIATION)
-                },
-                batches.flatMap { it.tradeAttributeMutations },
-            )
-        }
-    }
-
-    @Test
-    fun ignoringASourceOnlyTradeExcludesIt() {
-        runMoneyManagerComposeUiTest {
-            val batches = showLegs(listOf(leg(11, wallet.accountId, "7", t0, trade = true)), listOf(leg(20, binance, "5", t0)))
-            reveal(hasText("Only in Koinly (1)"))
-            onNodeWithText("Only in Koinly (1)").assertIsDisplayed()
-            expandAll()
-
-            clickText("Ignore")
-            onAllNodesWithText("Ignoring failed", substring = true).assertCountEquals(0)
-
-            assertEquals(
-                listOf(
-                    TradeAttributeMutation.Set(TradeId(11), AttributeTypeId(WellKnownIds.EXCLUDED_ATTR_TYPE_ID), IGNORED_IN_RECONCILIATION),
-                ),
-                batches.single().tradeAttributeMutations,
-            )
-        }
-    }
-
-    @Test
     fun thePickerOffersOnlyUnclaimedLegsAndStoresTheSelection() {
         runMoneyManagerComposeUiTest {
             val batches =
@@ -977,69 +753,6 @@ class ReconciliationScreenTest {
                     .members
                     .map { it.transactionId },
             )
-        }
-    }
-
-    @Test
-    fun thePickerCopiesASourceOnlyTradeToTheLinkedAccountAndMatchesIt() {
-        runMoneyManagerComposeUiTest {
-            val batches = mutableListOf<ImportBatch>()
-            val engine =
-                importEngine { batch ->
-                    batches += batch
-                    ImportResult(copiedTransactionIds = batch.reconciliationCopies.map { TradeId(77) })
-                }
-            showLegsWith(
-                engine,
-                listOf(
-                    leg(30, wallet.accountId, "-5", t0, trade = true),
-                    leg(30, wallet.accountId, "2", t0, trade = true).copy(amount = Money.fromDisplayValue(BigDecimal("2"), eth)),
-                ),
-                listOf(leg(40, binance, "1", t0 + 1.hours)),
-            )
-            expandAll()
-
-            reveal(hasText("Select matching transactions…"))
-            onAllNodesWithText("Select matching transactions…")[0].performClick()
-            waitForIdle()
-            onNodeWithTag(PICKER_COPY_TAG).performClick()
-            waitForIdle()
-
-            // The engine books the copy from the source's own trade, on the account its wallet is linked to (#1475).
-            assertEquals(
-                listOf<TransactionId>(TradeId(30)),
-                batches
-                    .single {
-                        it.reconciliationCopies.isNotEmpty()
-                    }.reconciliationCopies
-                    .map { it.shadow },
-            )
-            assertEquals(
-                listOf(TradeId(30), TradeId(77)),
-                batches
-                    .last()
-                    .relationshipMutations
-                    .filterIsInstance<RelationshipMutation.Create>()
-                    .single()
-                    .members
-                    .map { it.transactionId },
-            )
-        }
-    }
-
-    @Test
-    fun thePickerAsksWhereACopyGoesOnAnAccountNoLinkDecides() {
-        runMoneyManagerComposeUiTest {
-            val batches = showLegs(listOf(leg(10, wallet.accountId, "-5", t0)), listOf(leg(40, binance, "1", t0 + 1.hours)))
-            expandAll()
-
-            clickText("Select matching transactions…")
-
-            // Account 999 is no wallet and no link decides it, so the person chooses where the copy goes first.
-            onNodeWithTag(PICKER_COPY_TAG).assertIsNotEnabled()
-            onNodeWithTag(COPY_ACCOUNT_CHOOSER_TAG).assertExists()
-            onNodeWithText("Create new account").assertExists()
-            assertEquals(emptyList(), batches)
         }
     }
 
@@ -1214,10 +927,5 @@ class ReconciliationScreenTest {
             ) { onAllNodes(hasTestTag("link-error"), useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty() }
             onNodeWithText("Linking failed: refused", useUnmergedTree = true).assertIsDisplayed()
         }
-    }
-
-    private companion object {
-        const val MAX_GROUPS = 20
-        const val LOAD_TIMEOUT_MS = 10_000L
     }
 }
