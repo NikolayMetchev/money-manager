@@ -4,3 +4,6 @@ bazel/kmp/sqldelight/tests/golden/** text eol=lf
 bazel/stamp/*.bat -text
 # A PDF's cross-reference table holds byte offsets, so no checkout may rewrite its line endings.
 *.pdf binary
+# Shell scripts run on Linux too (BuildBuddy's executors under --config=rbe, from any machine): a CRLF checkout's `\r`
+# becomes part of the interpreter's name (`bash\r`). Git for Windows' bash reads LF.
+*.sh text eol=lf

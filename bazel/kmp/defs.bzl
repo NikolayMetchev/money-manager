@@ -20,8 +20,7 @@ The native compile is `native.bzl`, on the toolchain in `//bazel/kmp/native`.
 load("@rules_java//java:java_test.bzl", "java_test")
 load("@rules_kotlin//kotlin:jvm.bzl", "kt_jvm_library")
 load("@bazel_skylib//rules:copy_file.bzl", "copy_file")
-load("@rules_pkg//pkg:mappings.bzl", "pkg_attributes", "pkg_files")
-load("@rules_pkg//pkg:tar.bzl", "pkg_tar")
+load(":tar.bzl", "kmp_tar")
 load(":ide.bzl", "kmp_ide_module")
 load(":metadata.bzl", "kt_metadata_library")
 load(":module_info.bzl", "module_info")
@@ -943,18 +942,9 @@ def kmp_native_executable(name, library, entry_point, base_name, native_targets,
                 visibility = visibility,
             )
         else:
-            pkg_files(
-                name = asset + "_files",
-                srcs = [name + "_" + target],
-                attributes = pkg_attributes(mode = "0755"),
-                renames = {name + "_" + target: base_name},
-                tags = ["manual"],
-                target_compatible_with = BUILDS_ON.get(target, []) + NATIVE_ONLY,
-            )
-            pkg_tar(
+            kmp_tar(
                 name = asset,
-                srcs = [asset + "_files"],
-                extension = "tar.gz",
+                renames = {name + "_" + target: base_name},
                 tags = ["manual"],
                 target_compatible_with = BUILDS_ON.get(target, []) + NATIVE_ONLY,
                 visibility = visibility,

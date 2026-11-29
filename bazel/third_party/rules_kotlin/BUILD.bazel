@@ -8,7 +8,13 @@
 #
 # jvm_target.patch: drops the value lists of `jvm_target` (and `x_jdk_release`), which stop at 25, so they take any
 # version the Kotlin compiler does: it rejects the rest itself, and repo-scripts repin bytecode picks the newest it has.
+#
+# unix_launcher_classpath.patch: kt_jvm_binary's and kt_jvm_test's Unix shell launcher joins its classpath with `:`,
+# not the separator of the machine running Bazel: under `--config=rbe` from Windows the launcher runs on Linux, and a
+# `;` ends the shell command instead (the jars were then run as commands). Upstream rules_java's java_binary does this
+# already.
 exports_files([
     "fragments.patch",
     "jvm_target.patch",
+    "unix_launcher_classpath.patch",
 ])

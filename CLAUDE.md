@@ -83,7 +83,11 @@ Flags and configs:
   (`--config=no-jvm --config=android` is Android alone). Incompatibility spreads to whatever depends on a target, so only a platform's roots need
   it: the `kmp_*` macros add it to what they emit, so Gazelle needs no change, and a hand-written Android, native or browser target adds
   `target_compatible_with = ANDROID_ONLY` (and so on) itself.
-- `--config=rbe` runs every action on BuildBuddy (Linux), `--config=cache` only uses its cache (any OS), and
+- `--config=rbe` runs every action on BuildBuddy (Linux), from any OS (a Windows or macOS client builds and tests for
+  Linux: the `rbe` config sets the executors' PATH and shell). It works from any OS because the build has no Python or
+  C++: a `py_binary` brings Bazel's C++ launcher maker, which a non-Linux machine has no toolchain to analyse for Linux,
+  so release tarballs are `kmp_tar` (`bazel/kmp/tar.bzl`, not rules_pkg) and the Java toolchain's proguard allowlister is
+  a stub. `--config=cache` only uses its cache (any OS), and
   `--config=rbe-mac` (macOS) runs only the Kotlin/Native klib compiles there, on its Linux toolchain. Copy
   `user.bazelrc.example` to `user.bazelrc` and put your API key in `~/.bazelrc`
   (`common --remote_header=x-buildbuddy-api-key=…`). Without a key pass neither: invocations would still stream to
@@ -126,7 +130,8 @@ Releases: `//app/main/android:release` (R8, unsigned), `//app/main/jvm:installer
 **CI**: every workflow sets Bazel up through `.github/actions/bazel-setup` (on RBE without the disk cache, which
 BuildBuddy's cache already holds). `build.yml`'s Build and Test, on Linux (RBE), is `bazel/ci/build_and_test.sh`:
 `bazel test //...` (plus the cross-linked linuxArm64 and mingwX64 test binaries) with `--config=coverage`, then the Kotlin
-JVM and Android tests' merged coverage (`coverage.sh`). It runs on a BuildBuddy runner (`bb remote`, Remote Bazel) resumed from a snapshot of an earlier run,
+JVM and Android tests' merged coverage (`coverage.sh`). It also fails when the configured graph holds a deprecated target
+(`cquery 'attr(deprecation, ".+", deps(//...))'`): Bazel only warns about one, and has no flag making that an error. It runs on a BuildBuddy runner (`bb remote`, Remote Bazel) resumed from a snapshot of an earlier run,
 warm Bazel server and all, and the job fetches its outputs (`bazel/ci/fetch_artifacts.sh`); a fork's PR runs it on the
 GitHub runner. Native Tests run the cross-linked binaries on arm64 and Windows and build and test macOS on its
 own runner. Android Instrumented Tests use an API 36 emulator. Desktop Installer runs on Linux, macOS and Windows.
@@ -801,7 +806,7 @@ set of writes.
 
 - **Split a file that passes 1000 lines.** Break it along its real seams into cohesive files (one concept each, named for it, in the same package) rather than letting it grow; a file already over the limit is split before more is added to it
 - **No redundant prefix on a name.** A file or class whose package already carries a prefix in some form drops it: in `com.moneymanager.csvimporter` write `LegLinking.kt`, not `CsvLegLinking.kt`; the package says it's CSV. Rename an offender when you touch it
-- **No Python in the repo** (#1264): write a script as a subcommand of `tools/repo-scripts` (Kotlin), Starlark or small shell. Don't commit `.py` files or call `python`; `bazel test //bazel/checks:no_python_test` fails on it. The test reads the working tree, so it runs locally even with `--config=rbe`
+- **No Python in the repo** (#1264): write a script as a subcommand of `tools/repo-scripts` (Kotlin), Starlark or small shell. Don't commit `.py` files or call `python`; `bazel test //bazel/checks:no_python_test` fails on it. The test reads the working tree, so it runs locally even with `--config=rbe`, and only when the build targets the machine running Bazel (`HOST_CONSTRAINTS`): `--config=rbe` from Windows or macOS skips it
 - Run `bazel run //:format` before committing
 - Import types explicitly, never use fully qualified names in code
 - Comments should explain "why", not "what" - prefer self-documenting code

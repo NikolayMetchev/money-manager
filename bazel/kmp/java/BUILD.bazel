@@ -1,4 +1,5 @@
 load("@rules_java//toolchains:default_java_toolchain.bzl", "default_java_toolchain")
+load("@rules_shell//shell:sh_binary.bzl", "sh_binary")
 
 # rules_java's own toolchains run javac on the newest JDK rules_java knows (remotejdk_25), which can't read a newer
 # JDK's class files. This one runs it on the JDK every other tool runs on (MODULE.bazel's JDK, through
@@ -6,7 +7,16 @@ load("@rules_java//toolchains:default_java_toolchain.bzl", "default_java_toolcha
 default_java_toolchain(
     name = "java_toolchain",
     java_runtime = "@bazel_tools//tools/jdk:current_java_runtime",
+    # Bazel's allowlister only checks java_library's `proguard_specs`, which nothing here sets (R8 takes its keep rules
+    # itself, //bazel/kmp/r8), and it's a py_binary: the build would carry Python, and Bazel's C++ launcher maker with
+    # it. (None would mean the default.)
+    proguard_allowlister = ":no_proguard_specs",
     # .bazelrc's java_language_version (repo-scripts repin bytecode).
     source_version = "26",
     target_version = "26",
+)
+
+sh_binary(
+    name = "no_proguard_specs",
+    srcs = ["no_proguard_specs.sh"],
 )

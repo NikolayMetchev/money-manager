@@ -73,5 +73,4 @@ bzl_library(
         "repository.bzl",
         "toolchain.bzl",
     ],
-    deps = ["@rules_java//java/common"],
 )

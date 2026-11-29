@@ -1,3 +1,4 @@
+load("@platforms//host:constraints.bzl", "HOST_CONSTRAINTS")
 load("@rules_shell//shell:sh_test.bzl", "sh_test")
 
 # No Python is committed (#1264): scripts are Kotlin (//tools/repo-scripts), Starlark or shell.
@@ -13,4 +14,7 @@ sh_test(
         "local",
         "no-sandbox",
     ],
+    # It runs on this machine, so it's only built for this machine: under `--config=rbe` from Windows or macOS it
+    # would be a Linux test this machine can't run. It's skipped there, and CI's Linux job runs it.
+    target_compatible_with = HOST_CONSTRAINTS,
 )

@@ -67,6 +67,18 @@ bep=$(mktemp)
 bazel test "${flags[@]}" --build_event_json_file="$bep" -- //... "${extra[@]}" 2>&1 | tee "$out/test.log"
 status=${PIPESTATUS[0]}
 
+# No dependency on a deprecated target, ours or another repository's (rules_java's bzl_libraries on rules_cc's
+# deprecated //cc/common). Bazel only warns, and nothing turns its warnings into errors, and a resumed runner's warm
+# analysis cache doesn't print them again anyway. The configured graph, not `query`'s every select branch: rules_java's
+# unused singlejar-from-source branch reaches zlib's deprecated @bazel_tools//tools/cpp:compiler, and nothing warns.
+deprecated=$(bazel cquery "${flags[@]}" 'attr(deprecation, ".+", deps(//...))' 2> "$out/deprecations.log") ||
+  { cat "$out/deprecations.log"; status=1; }
+if [ -n "$deprecated" ]; then
+  echo "Deprecated targets in the build (depend on their replacements instead):" >&2
+  echo "$deprecated" >&2
+  status=1
+fi
+
 # The JVM and Android host tests' coverage reports, merged into one XML report. It credits code to every test that
 # runs it, not only its own module's.
 ANDROID="$ANDROID" bazel/kmp/testing/coverage.sh "$out/coverage.xml" "${flags[@]}" 2>&1 | tee "$out/coverage.log"

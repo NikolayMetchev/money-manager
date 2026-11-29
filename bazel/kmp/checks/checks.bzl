@@ -105,7 +105,7 @@ kmp_reference_check = rule(
     attrs = {
         "allowed": attr.string_list(doc = "Module-relative paths exempt from the check."),
         "reason": attr.string(mandatory = True, doc = "Why, for the message."),
-        "regex": attr.string(mandatory = True, doc = "A Go (RE2) regular expression."),
+        "regex": attr.string(mandatory = True, doc = "A Java regular expression."),
         "srcs": attr.label_list(allow_files = [".kt"]),
         "_tool": attr.label(default = "//bazel/kmp/checks/reference", executable = True, cfg = "exec"),
     },
