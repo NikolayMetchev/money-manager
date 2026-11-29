@@ -48,7 +48,6 @@ import com.moneymanager.ui.foundation.LocalImportEngine
 import com.moneymanager.ui.foundation.ReconciliationFocusState
 import com.moneymanager.ui.tasks.LocalTaskManager
 import com.moneymanager.ui.test.runMoneyManagerComposeUiTest
-import dev.mokkery.matcher.any
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -329,7 +328,8 @@ class ReconciliationScreenTest : ReconciliationScreenFixture() {
                 }
             }
 
-            waitForIdle()
+            // The wallet plans load off the test clock, so idling doesn't wait for the card.
+            waitUntil(timeoutMillis = LOAD_TIMEOUT_MS) { onAllNodesWithText("Create new account").fetchSemanticsNodes().isNotEmpty() }
             onNodeWithText("Create new account").performClick()
             waitForIdle()
             onNodeWithText("Create New Account").assertIsDisplayed()
@@ -393,7 +393,7 @@ class ReconciliationScreenTest : ReconciliationScreenFixture() {
                 }
             }
 
-            waitForIdle()
+            awaitText("Create all (1)")
             onNodeWithText("Create all (1)").performClick()
             waitForIdle()
             onNodeWithText("Create new account").assertIsNotEnabled()
@@ -405,7 +405,7 @@ class ReconciliationScreenTest : ReconciliationScreenFixture() {
     fun acceptingANearMatchStoresItAsAMatch() {
         runMoneyManagerComposeUiTest {
             val batches = showLegs(listOf(leg(10, wallet.accountId, "5", t0)), listOf(leg(20, binance, "5", t0 + 1.hours)))
-            reveal(hasText("Near matches (1)"))
+            waitUntil(timeoutMillis = LOAD_TIMEOUT_MS) { reveal(hasText("Near matches (1)")) }
             onNodeWithText("Near matches (1)").assertIsDisplayed()
             expandAll()
 
@@ -438,7 +438,7 @@ class ReconciliationScreenTest : ReconciliationScreenFixture() {
             showLegs(listOf(leg(10, wallet.accountId, "5", t0)), listOf(leg(20, binance, "9", t0 + 100.days)), focus = focus)
 
             // Nothing was expanded by hand, yet the movement is in view.
-            reveal(hasText("leg 10", substring = true))
+            waitUntil(timeoutMillis = LOAD_TIMEOUT_MS) { reveal(hasText("leg 10", substring = true)) }
             onNodeWithText("leg 10", substring = true).assertIsDisplayed()
             assertEquals(null, focus.request)
         }
@@ -491,10 +491,10 @@ class ReconciliationScreenTest : ReconciliationScreenFixture() {
                     listOf(leg(10, wallet.accountId, "5", t0), leg(11, wallet.accountId, "6", t0 + 1.hours)),
                     listOf(leg(20, binance, "5", t0 + 1.hours), leg(21, binance, "6", t0 + 2.hours)),
                 )
-            reveal(hasText("Near matches (2)"))
+            waitUntil(timeoutMillis = LOAD_TIMEOUT_MS) { reveal(hasText("Near matches (2)")) }
             expandAll()
             // The month header's button sits in the same row, so it is composed once the month is revealed.
-            reveal(hasText("2024-01 (2)", substring = true))
+            waitUntil(timeoutMillis = LOAD_TIMEOUT_MS) { reveal(hasText("2024-01 (2)", substring = true)) }
             val buttons = onAllNodesWithText("Accept all (2)")
             buttons[buttons.fetchSemanticsNodes().size - 1].performClick()
             // A bulk run is a background task, so wait for its writes.
@@ -514,7 +514,7 @@ class ReconciliationScreenTest : ReconciliationScreenFixture() {
                     listOf(leg(10, wallet.accountId, "5", t0), leg(11, wallet.accountId, "6", t0 + 1.hours)),
                     listOf(leg(20, binance, "5", t0), leg(21, binance, "6", t0 + 2.hours)),
                 )
-            reveal(hasText("Near matches (1)"))
+            waitUntil(timeoutMillis = LOAD_TIMEOUT_MS) { reveal(hasText("Near matches (1)")) }
 
             onAllNodesWithText("Accept all (1)")[0].performClick()
             // A bulk run is a background task, so wait for its writes.
@@ -611,7 +611,7 @@ class ReconciliationScreenTest : ReconciliationScreenFixture() {
                     ImportResult()
                 }
             showLegsWith(engine, listOf(leg(10, wallet.accountId, "5", t0)), listOf(leg(20, binance, "5", t0 + 1.hours)))
-            reveal(hasText("Near matches (1)"))
+            waitUntil(timeoutMillis = LOAD_TIMEOUT_MS) { reveal(hasText("Near matches (1)")) }
 
             onAllNodesWithText("Accept all (1)")[0].performClick()
             waitForIdle()
@@ -698,7 +698,7 @@ class ReconciliationScreenTest : ReconciliationScreenFixture() {
             onNodeWithText("Near match for", substring = true).assertExists()
             picker.performScrollToNode(isToggleable() and hasText("leg 21", substring = true))
             onNode(isToggleable() and hasText("leg 21", substring = true)).performClick()
-            waitForIdle()
+            awaitText("Match (1)")
             onNodeWithText("Match (1)").performClick()
             waitForIdle()
 
@@ -799,7 +799,7 @@ class ReconciliationScreenTest : ReconciliationScreenFixture() {
             clickText("Matched")
             expandAll()
 
-            reveal(hasText("Matched by hand"))
+            waitUntil(timeoutMillis = LOAD_TIMEOUT_MS) { reveal(hasText("Matched by hand")) }
             onNodeWithText("Matched by hand").assertIsDisplayed()
             clickText("Unmatch")
 
@@ -868,7 +868,7 @@ class ReconciliationScreenTest : ReconciliationScreenFixture() {
                 }
             }
 
-            waitForIdle()
+            awaitText("Select...")
             onNodeWithText("Select...").performClick()
             waitForIdle()
             waitUntil(timeoutMillis = LOAD_TIMEOUT_MS) {
@@ -914,7 +914,7 @@ class ReconciliationScreenTest : ReconciliationScreenFixture() {
                 }
             }
 
-            waitForIdle()
+            awaitText("Select...")
             onNodeWithText("Select...").performClick()
             waitForIdle()
             waitUntil(timeoutMillis = LOAD_TIMEOUT_MS) {

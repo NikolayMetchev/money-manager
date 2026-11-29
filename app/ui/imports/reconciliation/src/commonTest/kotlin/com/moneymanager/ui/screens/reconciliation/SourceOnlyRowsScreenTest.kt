@@ -15,7 +15,6 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import com.moneymanager.bigdecimal.BigDecimal
-import com.moneymanager.domain.model.Account
 import com.moneymanager.domain.model.AccountId
 import com.moneymanager.domain.model.AttributeTypeId
 import com.moneymanager.domain.model.Money
@@ -30,7 +29,6 @@ import com.moneymanager.importengineapi.ReconciliationCopy
 import com.moneymanager.importengineapi.RelationshipMutation
 import com.moneymanager.importengineapi.TradeAttributeMutation
 import com.moneymanager.ui.test.runMoneyManagerComposeUiTest
-import dev.mokkery.matcher.any
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
@@ -48,7 +46,7 @@ class SourceOnlyRowsScreenTest : ReconciliationScreenFixture() {
                     // ADA is known on the linked account, so the default hide-unknown-assets filter keeps both rows.
                     listOf(leg(20, binance, "1", t0 + 30.days)),
                 )
-            reveal(hasText("Only in Koinly (2)"))
+            waitUntil(timeoutMillis = LOAD_TIMEOUT_MS) { reveal(hasText("Only in Koinly (2)")) }
 
             onAllNodesWithText("Ignore all (2)")[0].performScrollTo().performClick()
             // A bulk run is a background task, so wait for its writes.
@@ -67,7 +65,7 @@ class SourceOnlyRowsScreenTest : ReconciliationScreenFixture() {
     fun ignoringASourceOnlyTradeExcludesIt() {
         runMoneyManagerComposeUiTest {
             val batches = showLegs(listOf(leg(11, wallet.accountId, "7", t0, trade = true)), listOf(leg(20, binance, "5", t0)))
-            reveal(hasText("Only in Koinly (1)"))
+            waitUntil(timeoutMillis = LOAD_TIMEOUT_MS) { reveal(hasText("Only in Koinly (1)")) }
             onNodeWithText("Only in Koinly (1)").assertIsDisplayed()
             expandAll()
 
@@ -102,7 +100,7 @@ class SourceOnlyRowsScreenTest : ReconciliationScreenFixture() {
             )
             expandAll()
 
-            reveal(hasText("Select matching transactions…"))
+            waitUntil(timeoutMillis = LOAD_TIMEOUT_MS) { reveal(hasText("Select matching transactions…")) }
             onAllNodesWithText("Select matching transactions…")[0].performClick()
             waitForIdle()
             onNodeWithTag(PICKER_COPY_TAG).performClick()
@@ -159,7 +157,7 @@ class SourceOnlyRowsScreenTest : ReconciliationScreenFixture() {
             expandAll()
             clickText("Select matching transactions…")
 
-            chooseAccount("Bank")
+            chooseBank()
             onNodeWithTag(PICKER_COPY_TAG).performClick()
             waitUntil(timeoutMillis = LOAD_TIMEOUT_MS) { batches.any { it.reconciliationCopies.isNotEmpty() } }
 
@@ -190,7 +188,7 @@ class SourceOnlyRowsScreenTest : ReconciliationScreenFixture() {
                 listOf(leg(40, binance, "1", t0 + 30.days)),
             )
             // The ETH legs are hidden (an asset the linked account never saw), but each trade is copied whole.
-            reveal(hasText("Only in Koinly (2)"))
+            waitUntil(timeoutMillis = LOAD_TIMEOUT_MS) { reveal(hasText("Only in Koinly (2)")) }
 
             onAllNodesWithText("Copy all to Money Manager (2)")[0].performScrollTo().performClick()
             waitForIdle()
@@ -218,14 +216,14 @@ class SourceOnlyRowsScreenTest : ReconciliationScreenFixture() {
                     ImportResult(copiedTransactionIds = batch.reconciliationCopies.map { TransferId(88) })
                 }
             showLegsWith(engine, listOf(leg(10, wallet.accountId, "-5", t0)), listOf(leg(40, binance, "1", t0 + 30.days)))
-            reveal(hasText("Only in Koinly (1)"))
+            waitUntil(timeoutMillis = LOAD_TIMEOUT_MS) { reveal(hasText("Only in Koinly (1)")) }
 
             onAllNodesWithText("Copy all to Money Manager (1)")[0].performScrollTo().performClick()
             waitForIdle()
             onNodeWithText("Choose where these Koinly rows go.").assertExists()
             onNodeWithText("Copy").assertIsNotEnabled()
 
-            chooseAccount("Bank")
+            chooseBank()
             onNodeWithText("Copy 1").performClick()
             waitUntil(timeoutMillis = LOAD_TIMEOUT_MS) { batches.any { it.reconciliationCopies.isNotEmpty() } }
 
@@ -236,8 +234,9 @@ class SourceOnlyRowsScreenTest : ReconciliationScreenFixture() {
         }
     }
 
-    /** Picks [name] in the copy's account chooser. */
-    private fun ComposeUiTest.chooseAccount(name: String) {
+    /** Picks the fixture's Bank account in the copy's account chooser. */
+    private fun ComposeUiTest.chooseBank() {
+        val name = "Bank"
         onNode(hasText("Select...") and hasAnyAncestor(hasTestTag(COPY_ACCOUNT_CHOOSER_TAG))).performClick()
         waitForIdle()
         waitUntil(timeoutMillis = LOAD_TIMEOUT_MS) { onAllNodesWithText(name, useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty() }

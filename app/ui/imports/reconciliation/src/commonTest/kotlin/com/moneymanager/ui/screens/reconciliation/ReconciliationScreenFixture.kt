@@ -200,6 +200,11 @@ abstract class ReconciliationScreenFixture {
     protected fun ComposeUiTest.reveal(matcher: SemanticsMatcher): Boolean =
         runCatching { onAllNodes(hasScrollAction())[0].performScrollToNode(matcher) }.isSuccess
 
+    /** Waits until [text] is on screen: the screen reconciles off the test clock, so idling doesn't wait for it. */
+    protected fun ComposeUiTest.awaitText(text: String) {
+        waitUntil(timeoutMillis = LOAD_TIMEOUT_MS) { onAllNodesWithText(text).fetchSemanticsNodes().isNotEmpty() }
+    }
+
     protected fun ComposeUiTest.clickText(text: String) {
         // The screen reconciles off the test clock, so idling doesn't wait for what it then shows.
         waitUntil(timeoutMillis = LOAD_TIMEOUT_MS) {
