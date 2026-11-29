@@ -133,7 +133,7 @@ BuildBuddy's cache already holds). `build.yml`'s Build and Test, on Linux (RBE),
 JVM and Android tests' merged coverage (`coverage.sh`). It also fails when the configured graph holds a deprecated target
 (`cquery 'attr(deprecation, ".+", deps(//...))'`): Bazel only warns about one, and has no flag making that an error. It runs on a BuildBuddy runner (`bb remote`, Remote Bazel) resumed from a snapshot of an earlier run,
 warm Bazel server and all, and the job fetches its outputs (`bazel/ci/fetch_artifacts.sh`); a fork's PR runs it on the
-GitHub runner. Native Tests run the cross-linked binaries on arm64 and Windows (each fetches its own target's archive straight from BuildBuddy, by the URI Build and Test hands it, so the two download at once; after a fork's local run they are GitHub artifacts) and build and test macOS on its
+GitHub runner. Native Tests run the cross-linked binaries on arm64 and Windows (each fetches its own target's archive straight from BuildBuddy, by the URI Build and Test hands it, so the two download at once; a fork's PR, with no BuildBuddy key, skips them) and build and test macOS on its
 own runner. Android Instrumented Tests use an API 36 emulator. Desktop Installer runs on Linux, macOS and Windows.
 Auto-format PR runs `//:format` on every PR and pushes the fixes, so a stale BUILD file is regenerated, not reported. Dependency submission reads the lockfiles (`repo-scripts dependency-snapshot`), and
 `renovate-pins.yml` re-pins Renovate's PRs.

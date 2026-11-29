@@ -235,34 +235,6 @@ jobs:
           disable_search: true
           fail_ci_if_error: false
 
-      # Only when Bazel ran here (a fork's PR, no BuildBuddy key), so the Native Tests jobs can't fetch them from
-      # BuildBuddy: they're this job's artifacts.
-      - name: Unpack native test binaries
-        if: needs.changes.outputs.native == 'true' && steps.where.outputs.remote == 'false'
-        run: |
-          for target in linuxArm64 mingwX64; do
-            mkdir -p "native-tests/$target" && tar --zstd -xf "ci-out/native-tests-$target.tar.zst" -C "native-tests/$target"
-          done
-          find native-tests -type f | sort
-
-      - name: Upload linuxArm64 test binaries
-        if: needs.changes.outputs.native == 'true' && steps.where.outputs.remote == 'false'
-        uses: actions/upload-artifact@v7
-        with:
-          name: linuxArm64-test-binaries
-          path: native-tests/linuxArm64
-          if-no-files-found: error
-          retention-days: 1
-
-      - name: Upload mingwX64 test binaries
-        if: needs.changes.outputs.native == 'true' && steps.where.outputs.remote == 'false'
-        uses: actions/upload-artifact@v7
-        with:
-          name: mingwX64-test-binaries
-          path: native-tests/mingwX64
-          if-no-files-found: error
-          retention-days: 1
-
       - name: Build results
         if: always()
         uses: ./.github/actions/bazel-summary
@@ -297,7 +269,9 @@ jobs:
     name: Native Tests (${{ matrix.target }})
     runs-on: ${{ matrix.os }}
     needs: [ changes, build ]
-    if: needs.changes.outputs.native == 'true' && needs.build.result == 'success'
+    # Their binaries are the BuildBuddy runner's outputs, so a fork's PR (no BuildBuddy key: Bazel ran on Build and
+    # Test's own runner) skips them.
+    if: needs.changes.outputs.native == 'true' && needs.build.result == 'success' && needs.build.outputs.remote == 'true'
     strategy:
       fail-fast: false
       matrix:
@@ -320,7 +294,6 @@ jobs:
       # Straight from the BuildBuddy runner's outputs, this target's archive alone; the other target's job fetches its
       # own at the same time. tar takes the temp directory's POSIX path: Git for Windows' tar can't open `D:\a\_temp`.
       - name: Fetch test binaries from BuildBuddy
-        if: needs.build.outputs.remote == 'true'
         env:
           BUILDBUDDY_API_KEY: ${{ secrets.BUILDBUDDY_API_KEY }}
           URI: ${{ needs.build.outputs[format('native-{0}', matrix.target)] }}
@@ -330,14 +303,6 @@ jobs:
           bazel/ci/fetch_artifacts.sh --file "$URI" "$temp/native-tests.tar.zst"
           mkdir -p "$temp/native-tests"
           tar --zstd -xf "$temp/native-tests.tar.zst" -C "$temp/native-tests"
-
-      # When Bazel ran on Build and Test's own runner (a fork's PR), it uploaded them as artifacts.
-      - name: Download test binaries
-        if: needs.build.outputs.remote == 'false'
-        uses: actions/download-artifact@v8
-        with:
-          name: ${{ matrix.target }}-test-binaries
-          path: ${{ runner.temp }}/native-tests
 
       # Through Bazel's own launcher (`//bazel/kmp/testing/launcher`, a Kotlin/Native program built for this target), so
       # each binary writes the JUnit XML a `bazel test` run would. Windows needs Windows paths.
