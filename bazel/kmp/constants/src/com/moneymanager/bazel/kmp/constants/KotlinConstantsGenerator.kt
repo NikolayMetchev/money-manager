@@ -155,7 +155,7 @@ internal fun kotlinStringLiteral(value: String): String =
                 c == '\n' -> append("\\n")
                 c == '\t' -> append("\\t")
                 c == '\r' -> append("\\r")
-                c.code < 0x20 || c.code > 0x7E -> append("\\u").append(c.code.toString(16).padStart(4, '0'))
+                c.code !in 0x20..0x7E -> append("\\u").append(c.code.toString(16).padStart(4, '0'))
                 else -> append(c)
             }
         }

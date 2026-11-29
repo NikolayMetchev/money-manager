@@ -19,7 +19,8 @@ class KotlinConstantsGeneratorTest {
 
     @Test
     fun dollarIsEscapedOnlyWhereItWouldStartATemplate() {
-        assertEquals("\"a\\\$b \\\${c} \$1 \$\"", kotlinStringLiteral("a\$b \${c} \$1 \$"))
+        // `$$"…"`: a lone `$` is a plain dollar.
+        assertEquals($$"\"a\\$b \\${c} $1 $\"", kotlinStringLiteral($$"a$b ${c} $1 $"))
     }
 
     @Test
@@ -38,7 +39,11 @@ class KotlinConstantsGeneratorTest {
     @Test
     fun obfuscatedValuesDecodeBackAndNeverContainThePlaintext() {
         val secret = "GOCSPX-secret"
-        val hex = xorObfuscate(secret)
+        // The obfuscation google_oauth.bzl does in Starlark.
+        val hex =
+            secret
+                .mapIndexed { i, c -> (c.code xor ((XOR_BASE + i) and 0xFFFF)).toString(16).padStart(4, '0') }
+                .joinToString("")
 
         val source = render("a", "Gen", ":gen", emptyMap(), mapOf("SECRET" to hex))
 
@@ -49,9 +54,4 @@ class KotlinConstantsGeneratorTest {
             hex.chunked(4).mapIndexed { i, code -> (code.toInt(16) xor ((XOR_BASE + i) and 0xFFFF)).toChar() }
         assertEquals(secret, decoded.joinToString(""))
     }
-
-    // The obfuscation google_oauth.bzl does in Starlark.
-    private fun xorObfuscate(value: String): String =
-        value.mapIndexed { i, c -> (c.code xor ((XOR_BASE + i) and 0xFFFF)).toString(16).padStart(4, '0') }
-            .joinToString("")
 }
