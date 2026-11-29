@@ -5,8 +5,9 @@
 # caches. On a fork's PR (no BuildBuddy key) the job runs this script on its own runner instead.
 #
 # What the job's later steps read goes into $BUILDBUDDY_ARTIFACTS_DIRECTORY (the runner uploads it; build.yml
-# downloads it): the logs, coverage.xml, the test reports (testlogs.tar), and the cross-linked native test binaries
-# (native-tests.tar.zst). The exit code is the build's and tests'.
+# downloads it): the logs, coverage.xml, the test reports (testlogs.tar), and the cross-linked native test binaries,
+# an archive per target (native-tests-<target>.tar.zst) that its Native Tests job fetches alone. The exit code is the
+# build's and tests'.
 #
 # Usage: bazel/ci/build_and_test.sh <bazel flags>
 set -uo pipefail
@@ -100,9 +101,11 @@ if [ "$status" -eq 0 ]; then
       done
       launcher=$(bazel cquery "${flags[@]}" --output=files "//bazel/kmp/testing/launcher:launcher_$target")
       cp "$launcher" "native-tests/$target/test-launcher.${launcher##*.}"
+      # 1.6 GB as they are, a quarter of that compressed. Each target's own archive, its files at the root: its Native
+      # Tests job fetches that one alone, straight from BuildBuddy, while the other target's job fetches its own.
+      tar --zstd -cf "$out/native-tests-$target.tar.zst" -C "native-tests/$target" .
     done
-    # 1.6 GB as they are, a quarter of that compressed.
-    tar --zstd -cf "$out/native-tests.tar.zst" native-tests && rm -rf native-tests
+    rm -rf native-tests
   fi
 fi
 exit "$status"

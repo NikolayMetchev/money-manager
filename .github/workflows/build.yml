@@ -117,6 +117,12 @@ jobs:
       needs.changes.outputs.code == 'true' &&
       (github.event_name == 'pull_request' || github.event_name == 'workflow_dispatch' ||
        (github.event_name == 'push' && github.ref == 'refs/heads/main'))
+    # Where the Native Tests jobs find their test binaries: each target's archive among the BuildBuddy runner's
+    # outputs, or this job's artifacts.
+    outputs:
+      remote: ${{ steps.where.outputs.remote }}
+      native-linuxArm64: ${{ steps.fetch.outputs.linuxArm64 }}
+      native-mingwX64: ${{ steps.fetch.outputs.mingwX64 }}
     # The default desktop Google OAuth client, read by the @google_oauth repository. Empty on forks/PRs without the
     # secrets: the build still compiles and Google Drive reports "not configured".
     env:
@@ -191,11 +197,19 @@ jobs:
             --invocation_id_file=remote-run.id \
             --script="bazel/ci/build_and_test.sh $BAZEL_FLAGS"
 
+      # Not the native test binaries: each Native Tests job fetches its own target's from BuildBuddy, in parallel,
+      # rather than this job uploading both as artifacts one after the other (a minute) before either can start.
       - name: Fetch the BuildBuddy runner's outputs
+        id: fetch
         if: ${{ !cancelled() && steps.where.outputs.remote == 'true' && hashFiles('remote-run.id') != '' }}
         env:
           BUILDBUDDY_API_KEY: ${{ secrets.BUILDBUDDY_API_KEY }}
-        run: bazel/ci/fetch_artifacts.sh "$(cat remote-run.id)" ci-out
+          SKIP: ^native-tests-
+        run: |
+          bazel/ci/fetch_artifacts.sh "$(cat remote-run.id)" ci-out
+          for target in linuxArm64 mingwX64; do
+            echo "$target=$(awk -v name="native-tests-$target.tar.zst" '$1 == name { print $2 }' ci-out/artifacts.txt)" >> "$GITHUB_OUTPUT"
+          done
 
       - name: Build and Test
         if: steps.where.outputs.remote == 'false'
@@ -221,12 +235,18 @@ jobs:
           disable_search: true
           fail_ci_if_error: false
 
+      # Only when Bazel ran here (a fork's PR, no BuildBuddy key), so the Native Tests jobs can't fetch them from
+      # BuildBuddy: they're this job's artifacts.
       - name: Unpack native test binaries
-        if: needs.changes.outputs.native == 'true'
-        run: tar --zstd -xf ci-out/native-tests.tar.zst && find native-tests -type f | sort
+        if: needs.changes.outputs.native == 'true' && steps.where.outputs.remote == 'false'
+        run: |
+          for target in linuxArm64 mingwX64; do
+            mkdir -p "native-tests/$target" && tar --zstd -xf "ci-out/native-tests-$target.tar.zst" -C "native-tests/$target"
+          done
+          find native-tests -type f | sort
 
       - name: Upload linuxArm64 test binaries
-        if: needs.changes.outputs.native == 'true'
+        if: needs.changes.outputs.native == 'true' && steps.where.outputs.remote == 'false'
         uses: actions/upload-artifact@v7
         with:
           name: linuxArm64-test-binaries
@@ -235,7 +255,7 @@ jobs:
           retention-days: 1
 
       - name: Upload mingwX64 test binaries
-        if: needs.changes.outputs.native == 'true'
+        if: needs.changes.outputs.native == 'true' && steps.where.outputs.remote == 'false'
         uses: actions/upload-artifact@v7
         with:
           name: mingwX64-test-binaries
@@ -297,7 +317,22 @@ jobs:
         with:
           persist-credentials: false  # read-only job, no git push
 
+      # Straight from the BuildBuddy runner's outputs, this target's archive alone; the other target's job fetches its
+      # own at the same time. `--force-local`: on Windows, tar would read `D:\…` as a remote host.
+      - name: Fetch test binaries from BuildBuddy
+        if: needs.build.outputs.remote == 'true'
+        env:
+          BUILDBUDDY_API_KEY: ${{ secrets.BUILDBUDDY_API_KEY }}
+          URI: ${{ needs.build.outputs[format('native-{0}', matrix.target)] }}
+        run: |
+          [ -n "$URI" ] || { echo "Build and Test found no native-tests-${{ matrix.target }}.tar.zst" >&2; exit 1; }
+          bazel/ci/fetch_artifacts.sh --file "$URI" "$RUNNER_TEMP/native-tests.tar.zst"
+          mkdir -p "$RUNNER_TEMP/native-tests"
+          tar --force-local --zstd -xf "$RUNNER_TEMP/native-tests.tar.zst" -C "$RUNNER_TEMP/native-tests"
+
+      # When Bazel ran on Build and Test's own runner (a fork's PR), it uploaded them as artifacts.
       - name: Download test binaries
+        if: needs.build.outputs.remote == 'false'
         uses: actions/download-artifact@v8
         with:
           name: ${{ matrix.target }}-test-binaries
