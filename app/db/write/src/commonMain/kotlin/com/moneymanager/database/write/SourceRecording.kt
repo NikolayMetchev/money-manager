@@ -89,12 +89,27 @@ suspend fun MoneyManagerDatabaseWrapper.recordSource(
             }
         }
 
+        // A copy names the file row it copies, so its audit trail links back to it as an import's would (and a re-download
+        // that renumbers the rows renumbers this one too). Only when this revision's source is the copy's own.
+        is Source.Reconciliation -> {
+            val copied = source.copiedFrom
+            if (copied != null) {
+                val entitySource = entitySourceSelectQueries.selectEntitySourceForRevision(entityType.id, entityId, revisionId).awaitAsOne()
+                if (entitySource.source_type_id == SourceType.RECONCILIATION.id.toLong()) {
+                    entitySourceWriteQueries.insertCsvSource(
+                        id = entitySource.id,
+                        csv_import_id = copied.importId.id.toString(),
+                        csv_row_index = copied.rowIndex,
+                    )
+                }
+            }
+        }
+
         Source.Manual,
         Source.SampleGenerator,
         Source.System,
         Source.Merge,
         Source.Unmerge,
-        Source.Reconciliation,
         Source.Reconciler,
         -> {}
     }

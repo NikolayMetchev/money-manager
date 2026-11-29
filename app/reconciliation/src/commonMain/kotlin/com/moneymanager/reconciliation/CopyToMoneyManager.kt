@@ -12,6 +12,7 @@ import com.moneymanager.importengineapi.CopyEnd
 import com.moneymanager.importengineapi.CopyEnds
 import com.moneymanager.importengineapi.ImportBatch
 import com.moneymanager.importengineapi.ImportEngine
+import com.moneymanager.importengineapi.ReconciliationCopy
 import com.moneymanager.importengineapi.feeAccounts
 import kotlin.time.Instant
 
@@ -40,6 +41,17 @@ sealed interface CopyPlan {
     data class Ready(
         val trades: List<CopiedTrade>,
         val transfers: List<CopiedTransfer>,
+        /** The real account a person chose for each shadow account no link decides that the transfers land on. */
+        val chosen: Map<AccountId, AccountId> = emptyMap(),
+    ) : CopyPlan
+
+    /**
+     * The movement reaches [shadow], an account no link decides ([CopyEnds.isUnlinked]: the source's "External", a
+     * reward account), so a person chooses the real account it lands on: an existing one, or one they create.
+     */
+    data class NeedsAccount(
+        val shadow: AccountId,
+        val name: String,
     ) : CopyPlan
 
     data class Blocked(
@@ -60,8 +72,10 @@ fun copyEnds(
 /**
  * Plans copying a source [movement] (its trades, and its transfers such as a trade's fee) onto the real accounts
  * ([CopyEnds]): each wallet becomes the one real account linked to it, and a wallet's fee account becomes that real
- * account's fee account. A movement touching anything else (the source's "External" or income accounts) has no real
- * counterpart, so it is [CopyPlan.Blocked], as is one with only part of a trade unmatched or one the source excludes.
+ * account's fee account. A transfer to or from an account no link decides (the source's "External" or income
+ * accounts) lands on the real account [chosen] names for it, and [CopyPlan.NeedsAccount] asks for one when it names
+ * none. A movement on a wallet linked to no account, or to several, is [CopyPlan.Blocked], as is one with only part of
+ * a trade unmatched or one the source excludes.
  */
 @Suppress("ReturnCount")
 fun planCopy(
@@ -69,6 +83,7 @@ fun planCopy(
     shadowAccounts: List<ShadowAccount>,
     links: List<ReconciliationLink>,
     accountNames: Map<AccountId, String>,
+    chosen: Map<AccountId, AccountId> = emptyMap(),
 ): CopyPlan {
     if (movement.isEmpty()) return CopyPlan.Blocked("Nothing to copy")
     if (movement.any { it.isExcluded }) return CopyPlan.Blocked("The source excludes this row")
@@ -87,6 +102,7 @@ fun planCopy(
 
     val trades = mutableListOf<CopiedTrade>()
     val transfers = mutableListOf<CopiedTransfer>()
+    val used = mutableMapOf<AccountId, AccountId>()
     for ((_, legs) in movement.groupBy { it.kind to it.transactionId }) {
         val first = legs.first()
         val own = ends.end(first.accountId) as? CopyEnd.Real ?: return CopyPlan.Blocked(problem(first.accountId))
@@ -100,7 +116,17 @@ fun planCopy(
 
             LegTransactionKind.TRANSFER -> {
                 val counterparty = first.counterpartyAccountId ?: return CopyPlan.Blocked("The transfer has no other side")
-                val other = ends.end(counterparty) ?: return CopyPlan.Blocked(problem(counterparty))
+                val other =
+                    ends.end(counterparty)
+                        ?: chosen[counterparty]?.takeIf { ends.isUnlinked(counterparty) }?.let {
+                            used[counterparty] = it
+                            CopyEnd.Real(it)
+                        }
+                        ?: return if (ends.isUnlinked(counterparty)) {
+                            CopyPlan.NeedsAccount(counterparty, name(counterparty))
+                        } else {
+                            CopyPlan.Blocked(problem(counterparty))
+                        }
                 val outgoing = first.amount.isNegative()
                 transfers +=
                     CopiedTransfer(
@@ -114,24 +140,97 @@ fun planCopy(
             }
         }
     }
-    return CopyPlan.Ready(trades, transfers)
+    return CopyPlan.Ready(trades, transfers, used)
+}
+
+/** One source movement and the copy [planCopy] made of it. */
+data class MovementCopy(
+    val movement: List<ReconciliationLeg>,
+    val plan: CopyPlan.Ready,
+)
+
+/**
+ * What copying many source movements at once would book, how many can't be copied, by reason, and how many wait for a
+ * person to choose the account a shadow account no link decides lands on ([needsAccount], by that shadow account).
+ */
+data class BulkCopyPlan(
+    val copies: List<MovementCopy>,
+    val blocked: Map<String, Int>,
+    val needsAccount: Map<CopyPlan.NeedsAccount, Int> = emptyMap(),
+) {
+    val blockedCount: Int get() = blocked.values.sum()
 }
 
 /**
- * Books [plan] on the real accounts and stores the copies as the match of [movement], so the source row they copy
- * counts as reconciled ([acceptMatches] pins the copies with the rest of the match). Each copy is
- * [ImportBatch.reconciliationCopies]' [Source.Reconciliation] transaction, observed by the source row's own record, so a
- * re-import of the source brings it up to date or removes it (#1475). Returns the copies.
+ * Plans copying each of [movements] (as [planCopy] does one), for "Copy all to Money Manager". A transaction is
+ * copied once: a transfer between two linked wallets is unmatched on both, and the copy the first wallet's movement
+ * makes stands for the second's as well (its match holds the transaction), so a movement whose every transaction an
+ * earlier one copies is left out, and one that shares only some copies the rest. An account in [chosen] is where every
+ * movement to or from that shadow account lands.
+ */
+fun planCopies(
+    movements: List<List<ReconciliationLeg>>,
+    shadowAccounts: List<ShadowAccount>,
+    links: List<ReconciliationLink>,
+    accountNames: Map<AccountId, String>,
+    chosen: Map<AccountId, AccountId> = emptyMap(),
+): BulkCopyPlan {
+    val copied = mutableSetOf<TransactionId>()
+    val copies = mutableListOf<MovementCopy>()
+    val blocked = mutableMapOf<String, Int>()
+    val needsAccount = mutableMapOf<CopyPlan.NeedsAccount, Int>()
+    for (movement in movements) {
+        val remaining = movement.filter { it.transactionRef !in copied }
+        if (remaining.isEmpty()) continue
+        when (val plan = planCopy(remaining, shadowAccounts, links, accountNames, chosen)) {
+            is CopyPlan.Ready -> {
+                copies += MovementCopy(remaining, plan)
+                remaining.mapTo(copied) { it.transactionRef }
+            }
+
+            is CopyPlan.Blocked -> {
+                blocked[plan.reason] = (blocked[plan.reason] ?: 0) + 1
+            }
+
+            is CopyPlan.NeedsAccount -> {
+                needsAccount[plan] = (needsAccount[plan] ?: 0) + 1
+            }
+        }
+    }
+    return BulkCopyPlan(copies, blocked, needsAccount)
+}
+
+/**
+ * Books [plan] on the real accounts and stores the copies as the match of [movement]; see the bulk
+ * [copyToMoneyManager]. Returns the copies.
  */
 suspend fun ImportEngine.copyToMoneyManager(
     movement: List<ReconciliationLeg>,
     plan: CopyPlan.Ready,
-): List<TransactionId> {
-    val feeOwners = plan.transfers.flatMap { listOf(it.from, it.to) }.filterIsInstance<CopyEnd.FeeAccountOf>()
-    feeAccounts(feeOwners.mapTo(mutableSetOf()) { it.account }, Source.Reconciliation)
-    val copies =
-        import(ImportBatch(reconciliationCopies = plan.trades.map { it.copies } + plan.transfers.map { it.copies }))
-            .copiedTransactionIds
-    acceptMatches(listOf(movement.map { it.transactionRef }.distinct() + copies))
-    return copies
+): List<TransactionId> = copyToMoneyManager(listOf(MovementCopy(movement, plan))).single()
+
+/**
+ * Books each of [copies] on the real accounts and stores each movement's copies as its match, so the source row they
+ * copy counts as reconciled ([acceptMatches] pins the copies with the rest of the match). Each copy is
+ * [ImportBatch.reconciliationCopies]' [Source.Reconciliation] transaction, observed by the source row's own record, so a
+ * re-import of the source brings it up to date or removes it (#1475). One engine write books them all. Returns each
+ * movement's copies, in order.
+ */
+suspend fun ImportEngine.copyToMoneyManager(copies: List<MovementCopy>): List<List<TransactionId>> {
+    if (copies.isEmpty()) return emptyList()
+    val feeOwners =
+        copies
+            .flatMap { copy -> copy.plan.transfers.flatMap { listOf(it.from, it.to) } }
+            .filterIsInstance<CopyEnd.FeeAccountOf>()
+    feeAccounts(feeOwners.mapTo(mutableSetOf()) { it.account }, Source.Reconciliation())
+    val sources =
+        copies.map { copy ->
+            copy.plan.trades.map { ReconciliationCopy(it.copies) } +
+                copy.plan.transfers.map { ReconciliationCopy(it.copies, copy.plan.chosen) }
+        }
+    val copied = import(ImportBatch(reconciliationCopies = sources.flatten())).copiedTransactionIds
+    var next = 0
+    val byMovement = sources.map { copied.subList(next, next + it.size).also { next += it.size } }
+    acceptMatches(copies.zip(byMovement) { copy, ids -> copy.movement.map { it.transactionRef }.distinct() + ids })
+    return byMovement
 }

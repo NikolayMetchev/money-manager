@@ -652,7 +652,8 @@ class KoinlyReconciliationE2ETest : DbTest() {
     @Test
     fun copyingATradeBooksItOnTheRealAccountWithItsFeeAndMatchesIt() =
         runDbTest {
-            applyAll(listOf(stage("transactions.csv", listOf(coinbaseTrade))))
+            val file = stage("transactions.csv", listOf(coinbaseTrade))
+            applyAll(listOf(file))
             val coinbase =
                 repositories.importEngine.createAccount(
                     Account(id = AccountId(0), name = "Coinbase", openingDate = now),
@@ -702,8 +703,9 @@ class KoinlyReconciliationE2ETest : DbTest() {
                     .value,
             )
             val fee = copies.filterIsInstance<TransferId>().single()
+            // Its provenance names the Koinly row it copies, which the audit trail links to.
             assertEquals(
-                listOf(Source.Reconciliation),
+                listOf(Source.Reconciliation(copiedFrom = Source.Csv(file.id, 1))),
                 repositories.transferSourceRepository.getSourcesForTransaction(fee).map { it.source },
             )
             // A copy is said by the source row it copies (#1475), in a copy slot, and the match pins every member's observations.
@@ -732,7 +734,7 @@ class KoinlyReconciliationE2ETest : DbTest() {
         }
 
     @Test
-    fun aMovementThroughAnAccountWithNoRealCounterpartCannotBeCopied() =
+    fun aMovementThroughAnAccountNoLinkDecidesAsksWhereItGoes() =
         runDbTest {
             applyAll(listOf(stage("transactions.csv", listOf(withdrawal))))
             val coinbase =
@@ -756,7 +758,8 @@ class KoinlyReconciliationE2ETest : DbTest() {
                         .associate { it.id to it.name },
                 )
 
-            assertEquals(CopyPlan.Blocked("Koinly: External is linked to no Money Manager account"), plan)
+            val external = assertNotNull(accountByName("Koinly: External")).id
+            assertEquals(CopyPlan.NeedsAccount(external, "Koinly: External"), plan)
         }
 
     @Test

@@ -1,11 +1,13 @@
 package com.moneymanager.database.repository
 
 import com.moneymanager.bigdecimal.BigDecimal
+import com.moneymanager.database.write.recordSource
 import com.moneymanager.domain.model.Account
 import com.moneymanager.domain.model.AccountId
 import com.moneymanager.domain.model.CsvImportId
 import com.moneymanager.domain.model.CsvImportStrategyId
 import com.moneymanager.domain.model.Currency
+import com.moneymanager.domain.model.EntityType
 import com.moneymanager.domain.model.Money
 import com.moneymanager.domain.model.Source
 import com.moneymanager.domain.model.Transfer
@@ -72,24 +74,6 @@ class ImportTimelineRepositoryImplTest : DbTest() {
             .first { it.description == transfer.description }
     }
 
-    private suspend fun attachCsvProvenance(
-        transfer: Transfer,
-        importId: CsvImportId,
-        rowIndex: Long,
-    ) {
-        val source =
-            repositories.transferSourceRepository.getSourceByRevision(
-                transactionId = transfer.id,
-                revisionId = transfer.revisionId,
-            )
-        assertNotNull(source)
-        entitySourceQueries.insertCsvSource(
-            id = source.id,
-            csv_import_id = importId.id.toString(),
-            csv_row_index = rowIndex,
-        )
-    }
-
     private suspend fun createCsvImport(fileName: String): CsvImportId =
         repositories.csvImportRepository.createImport(
             fileName = fileName,
@@ -123,8 +107,8 @@ class ImportTimelineRepositoryImplTest : DbTest() {
             val importId = createCsvImport("statement.csv")
             val strategy = createStrategy()
             repositories.csvImportRepository.recordImportApplication(importId, strategy.id, strategy.name, appliedAt)
-            attachCsvProvenance(createTransferAt(earliestTimestamp), importId, rowIndex = 0)
-            attachCsvProvenance(createTransferAt(latestTimestamp), importId, rowIndex = 1)
+            createTransferAt(earliestTimestamp, source = Source.Csv(importId, 0))
+            createTransferAt(latestTimestamp, source = Source.Csv(importId, 1))
 
             val ranges = repositories.importTimelineRepository.getCsvImportDateRanges().first()
 
@@ -143,28 +127,14 @@ class ImportTimelineRepositoryImplTest : DbTest() {
         runDbTest {
             setupAccountsAndCurrency()
             val importId = createCsvImport("statement.csv")
-            val transfer = createTransferAt(earliestTimestamp)
-            attachCsvProvenance(transfer, importId, rowIndex = 0)
+            val transfer = createTransferAt(earliestTimestamp, source = Source.Csv(importId, 0))
             // A re-import records fresh provenance under the next revision for the same transfer.
-            // Sample-generator type keeps getSourceByRevision reconstructable before the CSV side
-            // row lands; the timeline join only follows csv_entity_source, not the source type.
-            entitySourceQueries.insertSource(
-                entity_type_id = 7,
-                entity_id = transfer.id.id,
-                revision_id = transfer.revisionId + 1,
-                source_type_id = 3,
-                device_id = repositories.deviceId.id,
-            )
-            val reimportSource =
-                repositories.transferSourceRepository.getSourceByRevision(
-                    transactionId = transfer.id,
-                    revisionId = transfer.revisionId + 1,
-                )
-            assertNotNull(reimportSource)
-            entitySourceQueries.insertCsvSource(
-                id = reimportSource.id,
-                csv_import_id = importId.id.toString(),
-                csv_row_index = 0,
+            database.recordSource(
+                repositories.deviceId,
+                EntityType.TRANSFER,
+                transfer.id.id,
+                transfer.revisionId + 1,
+                Source.Csv(importId, 0),
             )
 
             val range =
@@ -277,7 +247,7 @@ class ImportTimelineRepositoryImplTest : DbTest() {
         runDbTest {
             setupAccountsAndCurrency()
             val importId = createCsvImport("statement.csv")
-            attachCsvProvenance(createTransferAt(earliestTimestamp), importId, rowIndex = 0)
+            createTransferAt(earliestTimestamp, source = Source.Csv(importId, 0))
             createTransferAt(latestTimestamp, source = Source.Manual)
 
             val all = repositories.importTimelineRepository.getAllDateRanges().first()
@@ -290,7 +260,7 @@ class ImportTimelineRepositoryImplTest : DbTest() {
         runDbTest {
             setupAccountsAndCurrency()
             val importId = createCsvImport("statement.csv")
-            attachCsvProvenance(createTransferAt(earliestTimestamp), importId, rowIndex = 0)
+            createTransferAt(earliestTimestamp, source = Source.Csv(importId, 0))
             createTransferAt(latestTimestamp, source = Source.Manual)
             val accounts =
                 repositories.accountRepository

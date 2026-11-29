@@ -145,6 +145,17 @@ class ReconciliationModelTest {
     }
 
     @Test
+    fun eachMovementIsListedOnceWithAllItsUnmatchedLegs() {
+        val trade = leg(wallet, "5", t0, movement = "c1:3")
+        val fee = leg(wallet, "-0.1", t0, movement = "c1:3")
+        val other = leg(wallet, "7", t0, movement = "c1:4")
+        val unmatched = listOf(trade, fee, other).map { UnmatchedSourceLeg(it, wallet, assetUnknownToMm = false) }
+        val result = ReconciliationResult(null, emptyList(), unmatched, emptyList())
+
+        assertEquals(listOf(listOf(trade, fee), listOf(other)), result.eachMovementOf(listOf(unmatched[1], unmatched[2], unmatched[0])))
+    }
+
+    @Test
     fun selectionTotalsArePerAsset() {
         val movement = listOf(leg(wallet, "5", t0), leg(wallet, "-0.1", t0, asset = eth))
         val selected = listOf(leg(binance, "3", t0), leg(binance, "1.5", t0))

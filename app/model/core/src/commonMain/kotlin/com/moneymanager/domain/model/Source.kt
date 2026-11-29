@@ -28,9 +28,13 @@ sealed interface Source {
 
     /**
      * Copied from a reconciliation source (Koinly, Accointing) onto real accounts, for a record the real accounts' own
-     * sources lack. The copy is matched to the source's record by a `reconciliation-match` relationship.
+     * sources lack. The copy is matched to the source's record by a `reconciliation-match` relationship. [copiedFrom] is
+     * the source's file row the copy is of, when one row says it (a row group's copy has none); null for anything else
+     * written for a copy, such as the fee account it needs.
      */
-    data object Reconciliation : Source
+    data class Reconciliation(
+        val copiedFrom: File? = null,
+    ) : Source
 
     /**
      * The observation matcher, which alone owns the exclusion links of shape-changing matches (a gross leg against a
@@ -77,6 +81,9 @@ sealed interface Source {
     ) : Source
 }
 
+/** What opening this source shows: a copy's copied file row ([Source.Reconciliation.copiedFrom]), else the source itself. */
+val Source.opened: Source get() = (this as? Source.Reconciliation)?.copiedFrom ?: this
+
 /**
  * Maps a [Source] to its persisted [SourceType] discriminator. [Source.Unmerge] keeps the historical
  * `MERGE_UNDO` source type so existing audit-trail labels remain stable.
@@ -88,7 +95,7 @@ fun Source.toSourceType(): SourceType =
         Source.System -> SourceType.SYSTEM
         Source.Merge -> SourceType.MERGE
         Source.Unmerge -> SourceType.MERGE_UNDO
-        Source.Reconciliation -> SourceType.RECONCILIATION
+        is Source.Reconciliation -> SourceType.RECONCILIATION
         Source.Reconciler -> SourceType.RECONCILER
         is Source.Sqlite -> SourceType.SQLITE_IMPORT
         is Source.Csv -> SourceType.CSV_IMPORT

@@ -2,6 +2,9 @@
 -- narrows to one file's rows, and CROSS JOIN fixes that order: without statistics (nothing runs ANALYZE) SQLite
 -- otherwise drives them from entity_source's entity-type index and walks every row of the type, ~4x slower on a
 -- real database whatever the file's size.
+--
+-- They also keep to the rows an import wrote (source types CSV_IMPORT 2 and SQLITE_IMPORT 11): a reconciliation copy
+-- (RECONCILIATION 9) names the file row it copies in csv_entity_source too, but the file didn't create it.
 
 -- Accounts (entity_type_id = 1) whose creation was recorded against the given CSV import — the
 -- accounts the import auto-created, used by re-import to scope merges/deletes to them.
@@ -9,7 +12,7 @@ selectAccountIdsCreatedByCsvImport:
 SELECT DISTINCT entity_source.entity_id
 FROM csv_entity_source
 CROSS JOIN entity_source ON entity_source.id = csv_entity_source.id
-WHERE csv_entity_source.csv_import_id = ? AND entity_source.entity_type_id = 1;
+WHERE csv_entity_source.csv_import_id = ? AND entity_source.entity_type_id = 1 AND entity_source.source_type_id IN (2, 11);
 
 -- Transfers (entity_type_id = 7) created (not merely updated) by the given CSV import, still-existing
 -- only: revision_id = 1 is the creating write, so a transfer another file created and this one only
@@ -23,7 +26,8 @@ CROSS JOIN entity_source ON entity_source.id = csv_entity_source.id
 JOIN transfer ON transfer.id = entity_source.entity_id
 WHERE csv_entity_source.csv_import_id = ?
   AND entity_source.entity_type_id = 7
-  AND entity_source.revision_id = 1;
+  AND entity_source.revision_id = 1
+  AND entity_source.source_type_id IN (2, 11);
 
 -- The account whose statement (or API feed) each of the given transfers came from: their creating records' own accounts.
 selectStatementAccountsOfTransfers:
@@ -43,7 +47,8 @@ CROSS JOIN entity_source ON entity_source.id = csv_entity_source.id
 JOIN trade ON trade.id = entity_source.entity_id
 WHERE csv_entity_source.csv_import_id = ?
   AND entity_source.entity_type_id = 11
-  AND entity_source.revision_id = 1;
+  AND entity_source.revision_id = 1
+  AND entity_source.source_type_id IN (2, 11);
 
 -- Accounts (entity_type_id = 1) created (not merely touched) by the given API session — revision_id = 1
 -- means the entity's creating write is still its only recorded revision. Joined against `account` so a
@@ -143,7 +148,8 @@ CROSS JOIN entity_source ON entity_source.id = csv_entity_source.id
 JOIN transfer ON transfer.id = entity_source.entity_id
 WHERE csv_entity_source.csv_import_id = ?
   AND entity_source.entity_type_id = 7
-  AND entity_source.revision_id = 1;
+  AND entity_source.revision_id = 1
+  AND entity_source.source_type_id IN (2, 11);
 
 -- The API analogue of selectCreatedTransferRowsByCsvImport: a record is a response node.
 selectCreatedTransferNodesByApiSession:
@@ -165,6 +171,7 @@ JOIN trade ON trade.id = entity_source.entity_id
 WHERE csv_entity_source.csv_import_id = ?
   AND entity_source.entity_type_id = 11
   AND entity_source.revision_id = 1
+  AND entity_source.source_type_id IN (2, 11)
 ORDER BY entity_source.id;
 
 selectCreatedTradeNodesByApiSession:

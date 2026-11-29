@@ -1,6 +1,7 @@
 package com.moneymanager.importengineapi
 
 import com.moneymanager.domain.model.AccountId
+import com.moneymanager.domain.model.TransactionId
 
 /** Where a copied transaction's end lands among the real accounts (#1475). */
 sealed interface CopyEnd {
@@ -38,4 +39,19 @@ class CopyEnds(
 
     /** How many real accounts [shadow] is linked to. */
     fun linkCount(shadow: AccountId): Int = realOf[shadow]?.distinct()?.size ?: 0
+
+    /**
+     * Whether no link decides where [shadow] lands, so a person chooses the account for it: a source's catch-all such as
+     * "Koinly: External", which no wallet stands for. A fee account follows its wallet's links instead.
+     */
+    fun isUnlinked(shadow: AccountId): Boolean = shadow !in walletOfFeeAccount && linkCount(shadow) == 0
 }
+
+/**
+ * A source transaction to copy onto the real accounts (#1475), with the real account a person chose for each of its
+ * ends that no link decides ([CopyEnds.isUnlinked]), keyed by that shadow account.
+ */
+data class ReconciliationCopy(
+    val shadow: TransactionId,
+    val chosen: Map<AccountId, AccountId> = emptyMap(),
+)

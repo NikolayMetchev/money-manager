@@ -110,7 +110,10 @@ private fun SourceColumns.reconstructSource(sourceType: SourceType): Pair<Source
         }
 
         SourceType.RECONCILIATION -> {
-            Source.Reconciliation to null
+            // The file row the copy is of, when it names one.
+            Source.Reconciliation(
+                copiedFrom = csvImportId?.let { Source.Csv(importId = CsvImportId(Uuid.parse(it)), rowIndex = csvRowIndex) },
+            ) to csvFileName
         }
 
         SourceType.RECONCILER -> {

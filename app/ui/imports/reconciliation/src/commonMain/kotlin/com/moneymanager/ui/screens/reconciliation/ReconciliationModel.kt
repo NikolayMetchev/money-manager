@@ -99,6 +99,17 @@ fun ReconciliationResult.movementsOf(legs: List<UnmatchedSourceLeg>): List<Recon
     return (missingInMm.filter { (it.walletAccountId to it.leg.movementKey) in movements } + legs).map { it.leg }.distinct()
 }
 
+/**
+ * Each movement of [legs] once, as [movementOf] gives it (the row and, say, its fee on that wallet): what a bulk copy
+ * covers, one match per movement.
+ */
+fun ReconciliationResult.eachMovementOf(legs: List<UnmatchedSourceLeg>): List<List<ReconciliationLeg>> {
+    val byMovement = missingInMm.groupBy({ it.walletAccountId to it.leg.movementKey }, { it.leg })
+    return legs
+        .distinctBy { it.walletAccountId to it.leg.movementKey }
+        .map { byMovement[it.walletAccountId to it.leg.movementKey] ?: listOf(it.leg) }
+}
+
 /** Every transaction a near match spans, each once: the members of its `reconciliation-match` relationship. */
 fun LegMatch.memberTransactions(): List<TransactionId> = (sourceLegs + realLegs).map { it.transactionRef }.distinct()
 

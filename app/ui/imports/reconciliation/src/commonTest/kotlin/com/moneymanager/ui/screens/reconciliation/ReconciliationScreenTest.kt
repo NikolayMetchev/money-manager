@@ -1006,7 +1006,14 @@ class ReconciliationScreenTest {
             waitForIdle()
 
             // The engine books the copy from the source's own trade, on the account its wallet is linked to (#1475).
-            assertEquals(listOf<TransactionId>(TradeId(30)), batches.single { it.reconciliationCopies.isNotEmpty() }.reconciliationCopies)
+            assertEquals(
+                listOf<TransactionId>(TradeId(30)),
+                batches
+                    .single {
+                        it.reconciliationCopies.isNotEmpty()
+                    }.reconciliationCopies
+                    .map { it.shadow },
+            )
             assertEquals(
                 listOf(TradeId(30), TradeId(77)),
                 batches
@@ -1021,15 +1028,17 @@ class ReconciliationScreenTest {
     }
 
     @Test
-    fun thePickerSaysWhyAMovementCannotBeCopied() {
+    fun thePickerAsksWhereACopyGoesOnAnAccountNoLinkDecides() {
         runMoneyManagerComposeUiTest {
             val batches = showLegs(listOf(leg(10, wallet.accountId, "-5", t0)), listOf(leg(40, binance, "1", t0 + 1.hours)))
             expandAll()
 
             clickText("Select matching transactions…")
 
+            // Account 999 is no wallet and no link decides it, so the person chooses where the copy goes first.
             onNodeWithTag(PICKER_COPY_TAG).assertIsNotEnabled()
-            onNodeWithText("Can't copy: account 999 is linked to no Money Manager account").assertExists()
+            onNodeWithTag(COPY_ACCOUNT_CHOOSER_TAG).assertExists()
+            onNodeWithText("Create new account").assertExists()
             assertEquals(emptyList(), batches)
         }
     }

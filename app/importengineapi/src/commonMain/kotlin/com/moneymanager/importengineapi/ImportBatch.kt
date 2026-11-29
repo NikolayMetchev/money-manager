@@ -698,10 +698,11 @@ data class ImportBatch(
     /**
      * Shadow transactions of a reconciliation source to copy onto the real accounts (#1475, "Copy to Money Manager"): each
      * becomes a [Source.Reconciliation] transaction its record observes in a [ObservationSlot.copy] slot, its wallets mapped
-     * through `reconciliation_account_link` ([CopyEnds]). Every fee account a copy needs must exist. The copies come back,
+     * through `reconciliation_account_link` ([CopyEnds]), and an end no link decides to the account the person chose for it
+     * ([ReconciliationCopy.chosen]), which a re-import keeps. Every fee account a copy needs must exist. The copies come back,
      * in order, as [ImportResult.copiedTransactionIds].
      */
-    val reconciliationCopies: List<TransactionId> = emptyList(),
+    val reconciliationCopies: List<ReconciliationCopy> = emptyList(),
     /**
      * The balances the batch's records report their own account holding after them (the `balance` rule action). Each
      * is the record's, whatever it books, and stored with it: a re-import updates the ones that changed and, once
