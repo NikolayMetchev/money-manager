@@ -121,13 +121,22 @@ internal class Fetcher(
         return failingAs("$c.module") { reading.decodeFromString<GradleModule>(body.decodeToString()) }
     }
 
-    fun effectivePom(c: Coordinate): EffectivePom {
+    /**
+     * [c]'s POM with its parents' and imported BOMs' properties and managed versions. [resolving] are the POMs this one
+     * is a parent or BOM of: one that comes back round (a BOM importing its importer) is a cycle, not a stack overflow.
+     */
+    fun effectivePom(
+        c: Coordinate,
+        resolving: Set<Coordinate> = emptySet(),
+    ): EffectivePom {
+        check(c !in resolving) { "$c: a parent or BOM cycle (${(resolving + c).joinToString(" -> ")})" }
         val dir = moduleDir(c)
         val body = get("$dir/${c.artifact}-${c.version}.pom")
         val pom = failingAs("$c.pom") { parsePom(body) }
         val e = EffectivePom(pom)
+        val path = resolving + c
         pom.parent?.let { parent ->
-            val inherited = failingAs("$c parent") { effectivePom(parent) }
+            val inherited = failingAs("$c parent") { effectivePom(parent, path) }
             e.properties += inherited.properties
             e.managed += inherited.managed
         }
@@ -151,7 +160,7 @@ internal class Fetcher(
         // A BOM's managed versions are this POM's too, over its parent's, unless the POM itself (or an earlier BOM)
         // manages the module.
         for (coordinate in boms) {
-            val bom = failingAs("$c BOM") { effectivePom(coordinate) }
+            val bom = failingAs("$c BOM") { effectivePom(coordinate, path) }
             for ((k, v) in bom.managed) {
                 if (own.add(k)) e.managed[k] = v
             }
@@ -214,11 +223,15 @@ internal class EffectivePom(
 
 private val PROPERTY = Regex("""\$\{([^}]+)}""")
 
+// A POM is a repository's content, so the parser opens nothing it names: no external DTD, and no external entity,
+// general or parameter (one declared in the internal subset would otherwise be fetched).
 private val documents =
     DocumentBuilderFactory.newInstance().apply {
         isNamespaceAware = false
         isExpandEntityReferences = false
         setFeature("http://apache.org/xml/features/nonvalidating/load-external-dtd", false)
+        setFeature("http://xml.org/sax/features/external-general-entities", false)
+        setFeature("http://xml.org/sax/features/external-parameter-entities", false)
     }
 
 internal fun parsePom(body: ByteArray): Pom {

@@ -3,6 +3,7 @@ package com.moneymanager.bazel.kmp.resolver
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
+import kotlin.test.assertTrue
 
 class FetcherTest {
     @Test
@@ -101,12 +102,12 @@ class FetcherTest {
 
     @Test
     fun aMissingFileIsNotFoundAndAServerErrorIsRetriedThenReported() {
-        var calls = 0
+        val calls = mutableMapOf<String, Int>()
         val f =
             Fetcher(
                 listOf(Repository(REPO)),
                 { url ->
-                    calls++
+                    calls[url] = (calls[url] ?: 0) + 1
                     if (url.endsWith("/missing")) Response(404, ByteArray(0)) else Response(503, ByteArray(0))
                 },
                 retryDelayMillis = 0,
@@ -114,7 +115,19 @@ class FetcherTest {
 
         assertFailsWith<NotFoundException> { f.get("$REPO/missing") }
         assertFailsWith<FetchException> { f.get("$REPO/broken") }
-        assertEquals(1 + 6, calls, "a 404 is asked once, a 503 six times")
+        assertEquals(mapOf("$REPO/missing" to 1, "$REPO/broken" to 6), calls, "a 404 is asked once, a 503 six times")
+    }
+
+    @Test
+    fun aBomImportingItsImporterIsACycle() {
+        val bom =
+            "<dependency><groupId>g</groupId><artifactId>%s</artifactId><version>1</version>" +
+                "<type>pom</type><scope>import</scope></dependency>"
+        val files = mapOf(pom("g", "a", "1", managed(bom.format("b"))), pom("g", "b", "1", managed(bom.format("a"))))
+
+        val e = assertFailsWith<Wrapped> { repository(files).effectivePom(Coordinate("g", "a", "1")) }
+
+        assertTrue("cycle (g:a:1 -> g:b:1 -> g:a:1)" in e.message.orEmpty(), e.message)
     }
 
     @Test

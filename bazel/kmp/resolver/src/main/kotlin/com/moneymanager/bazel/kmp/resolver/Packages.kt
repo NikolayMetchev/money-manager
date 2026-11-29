@@ -1,7 +1,5 @@
 package com.moneymanager.bazel.kmp.resolver
 
-import java.util.zip.ZipInputStream
-
 // A package fragment with no declarations: its header and name, nothing else.
 private const val EMPTY_FRAGMENT = 64
 
@@ -15,19 +13,14 @@ internal fun Fetcher.packagesOf(file: LibraryFile): List<String> {
     val body = failingAs(file.name) { get(file.url) }
     return withZip(body) { zip ->
         val names = zip.entries().toList()
-        // An AAR's classes are its classes.jar (and any libs/*.jar), which is what an Android compile sees.
+        // An AAR's classes are its classes.jar (and any libs/*.jar), which is what an Android compile sees. Each read from
+        // its central directory too: a stream rejects a STORED entry with a data descriptor, which a jar may have.
         if (file.name.endsWith(".aar")) {
             return@withZip names
                 .filter { it.name == "classes.jar" || (it.name.startsWith("libs/") && it.name.endsWith(".jar")) }
                 .flatMap { jar ->
-                    classPackages(
-                        ZipInputStream(zip.getInputStream(jar)).use {
-                            generateSequence { it.nextEntry }
-                                .map { e ->
-                                    e.name
-                                }.toList()
-                        },
-                    )
+                    val inner = zip.getInputStream(jar).use { it.readBytes() }
+                    classPackages(withZip(inner) { nested -> nested.entries().toList().map { it.name } })
                 }.toSortedSet()
                 .toList()
         }
