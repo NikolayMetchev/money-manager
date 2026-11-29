@@ -1,6 +1,5 @@
 package com.moneymanager.bazel.kmp.resolver
 
-import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
@@ -22,7 +21,6 @@ internal val reading =
  * Writes the lockfile as the Go resolver did, so a re-pin with nothing changed rewrites the same bytes: two-space
  * indents, fields in their order, a field at its default (empty) left out, and the maps sorted ([sorted]).
  */
-@OptIn(ExperimentalSerializationApi::class)
 internal val writing =
     Json {
         prettyPrint = true
@@ -82,27 +80,15 @@ internal class Versions(
 /** A Gradle attribute's value as a string, if the attributes name it: a number as an integer, as Go read it. */
 internal fun Map<String, JsonElement>?.attr(key: String): String? {
     val value = this?.get(key) ?: return null
-    return when {
-        value is JsonNull -> {
-            "<nil>"
-        }
-
-        value is JsonPrimitive && value.isString -> {
-            value.content
-        }
-
-        value is JsonPrimitive -> {
-            value.content
-                .toDoubleOrNull()
-                ?.toLong()
-                ?.toString() ?: value.content
-        }
-
-        else -> {
-            value.toString()
-        }
+    return when (value) {
+        is JsonNull -> "<nil>"
+        is JsonPrimitive -> if (value.isString) value.content else integral(value.content)
+        else -> value.toString()
     }
 }
+
+// A number (or a boolean) as Go's encoding/json read it into an int: 8.0 is "8".
+private fun integral(number: String): String = number.toDoubleOrNull()?.toLong()?.toString() ?: number
 
 /** A metadata jar's `META-INF/kotlin-project-structure-metadata.json`. */
 @Serializable

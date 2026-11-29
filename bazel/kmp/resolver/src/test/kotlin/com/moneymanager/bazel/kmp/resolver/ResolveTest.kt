@@ -345,7 +345,7 @@ class ResolveTest {
     @Test
     fun stubVariantsAreNoVariant() {
         assertTrue(isStubs(variant("jvmStubsApiElements-published")))
-        assertTrue(isStubs(Variant("linuxx64ApiElements", null, AvailableAt("", "foundation-linuxx64stubs", ""))))
+        assertTrue(isStubs(Variant("linuxx64ApiElements", availableAt = AvailableAt(module = "foundation-linuxx64stubs"))))
         assertTrue(!isStubs(variant("jvmApiElements-published")))
     }
 

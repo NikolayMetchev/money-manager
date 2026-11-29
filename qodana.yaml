@@ -496,6 +496,9 @@ exclude:
       - app/ui/foundation/src/commonMain/kotlin/com/moneymanager/ui/navigation/Screen.kt
   - name: UnusedSymbol
     paths:
+      # The lockfile's @Serializable classes (Lock, Inputs, LockedArtifact): their properties are only read by the
+      # serializer the kotlinx-serialization plugin generates, which the linter doesn't see. LockTest writes them all.
+      - bazel/kmp/resolver/src/main/kotlin/com/moneymanager/bazel/kmp/resolver/Model.kt
       # [2][5] — the domain model every module reads: the IDE build of 2026-11 (QDJVM-262.12654) stopped finding its
       # other modules' usages in a full scan, reporting 91 symbols of 41 files unused (Money, Person, WellKnownIds, …),
       # each of which other modules reference. Its native sources are listed below.
