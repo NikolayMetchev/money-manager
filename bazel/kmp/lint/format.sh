@@ -27,4 +27,4 @@ git ls-files --eol --cached --others --exclude-standard -- 'BUILD.bazel' '*/BUIL
     done
 
 exec "$ktlint" -F "**/src/*/kotlin/**/*.kt" "!**/build/**" "!bazel-*/**" "!gradle/**" "!bazel/kmp/sqldelight/**" \
-    "!bazel/kmp/constants/**" "!bazel/gazelle/**" "!bazel/kmp/resolver/**"
+    "!bazel/kmp/constants/**" "!bazel/gazelle/**"

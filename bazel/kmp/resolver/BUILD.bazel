@@ -1,35 +1,40 @@
-load("@rules_go//go:def.bzl", "go_binary", "go_library", "go_test")
+load("@rules_java//java:java_binary.bzl", "java_binary")
+load("//bazel/kmp:defs.bzl", "kmp_library", "kmp_test")
 
-# The KMP Maven resolver (#1000). Run through `bazel run @maven_kmp//:pin`.
-go_library(
-    name = "resolver_lib",
-    srcs = [
-        "common.go",
-        "coordinate.go",
-        "main.go",
-        "metadata.go",
-        "npm.go",
-        "packages.go",
-        "resolve.go",
-    ],
-    importpath = "github.com/NikolayMetchev/money-manager/bazel/kmp/resolver",
-    visibility = ["//visibility:private"],
-)
+# gazelle:kmp_generate true
 
-go_binary(
+kmp_library(
     name = "resolver",
-    embed = [":resolver_lib"],
+    jvm_deps = [
+        "//utils/httpclient",
+        "@maven_kmp//:kotlinx_coroutines_core",
+        "@maven_kmp//:kotlinx_serialization_core",
+        "@maven_kmp//:kotlinx_serialization_json",
+        "@maven_kmp//:ktor_client_core",
+        "@maven_kmp//:ktor_http",
+    ],
+    jvm_srcs = glob(["src/main/kotlin/**/*.kt"]),
+    plugins = ["serialization"],
     visibility = ["//visibility:public"],
 )
 
-go_test(
-    name = "resolver_test",
-    size = "small",
-    srcs = [
-        "common_test.go",
-        "metadata_test.go",
-        "npm_test.go",
-        "resolve_test.go",
+# The KMP Maven resolver (#1000). Run through `bazel run @maven_kmp//:pin`.
+java_binary(
+    name = "resolver-tool",
+    # Ktor logs through SLF4J, which, with no provider here, warns on every run; the resolver logs nothing through it.
+    jvm_flags = ["-Dslf4j.internal.verbosity=ERROR"],
+    main_class = "com.moneymanager.bazel.kmp.resolver.MainKt",
+    visibility = ["//visibility:public"],
+    runtime_deps = [":resolver_jvm"],
+)
+
+kmp_test(
+    name = "test",
+    associate = ":resolver",
+    jvm_deps = [
+        "//bazel/kmp/deps:kotlin_test",
+        "@maven_kmp//:kotlinx_serialization_json",
     ],
-    embed = [":resolver_lib"],
+    jvm_srcs = glob(["src/test/kotlin/**/*.kt"]),
+    plugins = ["serialization"],
 )

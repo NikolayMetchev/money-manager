@@ -64,8 +64,14 @@ package(default_visibility = ["//visibility:public"])
 sh_binary(
     name = "pin",
     srcs = ["pin.sh"],
-    args = {pin_args},
-    data = ["@money_manager//bazel/kmp/resolver"],
+    args = [
+        "$(rootpath @money_manager//bazel/kmp/resolver:resolver-tool)",
+        "$(rootpath :pin.args)",
+    ],
+    data = [
+        "pin.args",
+        "@money_manager//bazel/kmp/resolver:resolver-tool",
+    ],
 )
 
 sh_test(
@@ -216,18 +222,26 @@ def _target(name, platform, resolved, names, artifacts):
         npm,
     )
 
+# The resolver's arguments are a file, one a line (`@file`), never the command line: there are over a hundred
+# libraries, and on Windows the binaries' launchers pass a command line through cmd.exe, which cuts it at 8191
+# characters. A copy in the workspace, so the path is relative: the JVM reads it on Windows too (MSYS translates no
+# path inside `@…`).
 _PIN_SH = """\
 #!/usr/bin/env bash
 set -euo pipefail
 resolver="$(pwd)/$1"
-shift
+pin_args="$(pwd)/$2"
 cd "$BUILD_WORKSPACE_DIRECTORY"
-exec "$resolver" "$@"
+args="$(mktemp -p . .pin-args.XXXXXX)"
+trap 'rm -f "$args"' EXIT
+cp "$pin_args" "$args"
+"$resolver" "@$args"
 """
 
 def _hub_impl(rctx):
     rctx.file("BUILD.bazel", rctx.attr.build_file_content)
     rctx.file("pin.sh", _PIN_SH, executable = True)
+    rctx.file("pin.args", "".join([a + "\n" for a in rctx.attr.pin_args]))
     if rctx.attr.stale:
         # A quoted heredoc: the message names commands in backticks, which `echo "…"` would run.
         script = "#!/usr/bin/env bash\ncat >&2 <<'EOF'\n%s\nEOF\nexit 1\n" % rctx.attr.stale
@@ -239,6 +253,7 @@ _hub = repository_rule(
     implementation = _hub_impl,
     attrs = {
         "build_file_content": attr.string(),
+        "pin_args": attr.string_list(doc = "The resolver's arguments, which `pin` passes as a file."),
         "stale": attr.string(doc = "Why the lockfile is out of date, or empty."),
     },
 )
@@ -277,7 +292,7 @@ def _install(module_ctx, install, files, archives, npm):
                     files[_file_repo(f)] = f
             targets.append(_target(names[module], platform, resolved, names, lock["artifacts"]))
 
-    pin_args = ["$(rootpath @money_manager//bazel/kmp/resolver)", "--lock", lock_path]
+    pin_args = ["--lock", lock_path]
     pin_args += ["--kotlin", install.kotlin]
     pin_args += ["--library=%s=%s" % (a, c) for a, c in sorted(install.artifacts.items())]
     pin_args += ["--library-platforms=%s=%s" % (a, ",".join(p)) for a, p in sorted(install.library_platforms.items())]
@@ -295,7 +310,7 @@ def _install(module_ctx, install, files, archives, npm):
             targets.append('kt_web_group(name = "%s_%s", target = "%s", npm = ["@%s//:package"])\n' % (name, platform, platform, _npm_repo(key)))
     for alias, actual in sorted(install.aliases.items()):
         targets.append('alias(name = "%s", actual = ":%s")\n' % (alias, actual))
-    return _HEADER.format(pin_args = repr(pin_args)) + "\n" + "\n".join(targets), stale
+    return _HEADER + "\n" + "\n".join(targets), stale, pin_args
 
 def _maven_kmp_impl(module_ctx):
     installs = [tag for mod in module_ctx.modules if mod.is_root for tag in mod.tags.install]
@@ -306,8 +321,8 @@ def _maven_kmp_impl(module_ctx):
     archives = {}
     npm = {}
     for install in installs:
-        content, stale = _install(module_ctx, install, files, archives, npm)
-        _hub(name = install.name, build_file_content = content, stale = stale)
+        content, stale, pin_args = _install(module_ctx, install, files, archives, npm)
+        _hub(name = install.name, build_file_content = content, stale = stale, pin_args = pin_args)
     for repo, f in files.items():
         http_file(name = repo, urls = [f["url"]], sha256 = f["sha256"], downloaded_file_path = f["name"])
     for repo, (f, build) in archives.items():

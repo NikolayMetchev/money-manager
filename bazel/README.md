@@ -14,7 +14,7 @@ read what the upstream plugin passes, then pass the same.
 | `kmp/` | `kmp_library`, `kmp_test` and the rules around them (`defs.bzl`), the Kotlin toolchain |
 | `kmp/plugins/` | Compiler plugins: serialization, Compose, Metro, Mappie, Mokkery |
 | `kmp/native/` | The Kotlin/Native toolchain (konan), its pins and the repin tool |
-| `kmp/resolver/`, `kmp/deps/` | `maven_kmp`, the Maven resolver (Go), its lockfiles and the dependency snapshot |
+| `kmp/resolver/`, `kmp/deps/` | `maven_kmp`, the Maven resolver (Kotlin, built against the committed lockfile), its lockfiles and the dependency snapshot |
 | `kmp/sqldelight/`, `kmp/constants/`, `kmp/sqlite/` | SQLDelight, generated Kotlin constants, the bundled SQLite |
 | `kmp/checks/`, `kmp/lint/` | The module checks, unused deps, ktlint and detekt |
 | `kmp/android/` | The Android SDK, library compiles, host tests, APKs, device tests and lint |
@@ -151,7 +151,7 @@ PR, and `renovate-pins.yml` runs the script on it. 3 is by hand.
 
 ## Maven (`maven_kmp`)
 
-rules_jvm_external reads POMs, which name no KMP platform's files, so `kmp/resolver` (Go) follows each library's
+rules_jvm_external reads POMs, which name no KMP platform's files, so `kmp/resolver` (Kotlin, built against the libraries it pins at the committed lockfile's versions) follows each library's
 Gradle Module Metadata (the `.module` files Maven Central carries) to its per-platform variant: the `-jvm` jar, the
 `-linuxx64` klib plus any cinterop klibs, the `androidJvm` AAR.
 

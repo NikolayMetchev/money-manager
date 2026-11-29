@@ -231,6 +231,8 @@ kmp_modules(
         "//tools/android-device-test:android-device-test_module",
         "//tools/android-device-test:test_module",
         "//app/model/accountmapping:test_module",
+        "//bazel/kmp/resolver:resolver_module",
+        "//bazel/kmp/resolver:test_module",
     ],
     visibility = ["//visibility:public"],
 )
