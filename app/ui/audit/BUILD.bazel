@@ -1,8 +1,11 @@
-load("//bazel/kmp:defs.bzl", "kmp_library")
+load("//bazel/kmp:defs.bzl", "kmp_library", "kmp_test")
 
 # gazelle:kmp_generate true
 # gazelle:kmp_targets android web
 # gazelle:kmp_web_tests false
+# gazelle:kmp_android_host_tests false
+# gazelle:kmp_keep_dep //bazel/kmp/deps:compose_desktop_current_os jvmTest
+# gazelle:kmp_test_jvm_flags -Djava.awt.headless=true -Dskiko.test.harness=true
 # gazelle:kmp_device_test_srcs src/commonTest/kotlin
 # gazelle:kmp_device_test_resources src/commonTest/resources
 
@@ -32,5 +35,31 @@ kmp_library(
         "@maven_kmp//:kotlinx_datetime",
         "@maven_kmp//:org_jetbrains_compose_foundation_foundation_layout",
         "@maven_kmp//:org_jetbrains_compose_ui_ui_text",
+    ],
+)
+
+kmp_test(
+    name = "test",
+    associate = ":audit",
+    common_srcs = glob(["src/commonTest/kotlin/**/*.kt"]),
+    device_deps = [
+        "//app/model/core",
+        "//bazel/kmp/deps:kotlin_test",
+        "//test/app/ui",
+        "@maven_kmp//:androidx_compose_ui_test",
+    ],
+    device_srcs = glob(["src/commonTest/kotlin/**/*.kt"]),
+    jvm_deps = ["//bazel/kmp/deps:compose_desktop_current_os"],
+    jvm_flags = [
+        "-Djava.awt.headless=true",
+        "-Dskiko.test.harness=true",
+    ],
+    keep_deps = ["//bazel/kmp/deps:compose_desktop_current_os"],
+    plugins = ["compose"],
+    deps = [
+        "//app/model/core",
+        "//bazel/kmp/deps:kotlin_test",
+        "//test/app/ui",
+        "@maven_kmp//:compose_ui_test_desktop",
     ],
 )

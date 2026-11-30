@@ -206,8 +206,34 @@ fun SourceInfoSection(
                 FieldValueRow("Origin", "System", labelWidth = labelWidth)
             }
 
-            Source.Reconciliation -> {
-                FieldValueRow("Origin", "Reconciliation$deviceSuffix", labelWidth = labelWidth)
+            is Source.Reconciliation -> {
+                val copied = origin.copiedFrom
+                FieldValueRow(
+                    "Origin",
+                    (
+                        if (copied !=
+                            null
+                        ) {
+                            "Reconciliation copy"
+                        } else {
+                            "Reconciliation"
+                        }
+                    ) + deviceSuffix,
+                    labelWidth = labelWidth,
+                )
+                // The source's file row the copy is of (Koinly's, say), linked like an import's own.
+                if (copied != null) {
+                    val fileName = source.fileName ?: "Unknown file"
+                    val rowIndex = copied.rowIndex
+                    if (onCsvSourceClick != null) {
+                        CsvSourceLinkRow("Copied from", fileName, copied.importId, rowIndex ?: 0, onCsvSourceClick, labelWidth)
+                        if (rowIndex != null) {
+                            CsvSourceLinkRow("Row", rowIndex.toString(), copied.importId, rowIndex, onCsvSourceClick, labelWidth)
+                        }
+                    } else {
+                        FieldValueRow("Copied from", fileName, labelWidth = labelWidth)
+                    }
+                }
                 DeviceInfoRows(source.deviceInfo, labelWidth)
             }
 

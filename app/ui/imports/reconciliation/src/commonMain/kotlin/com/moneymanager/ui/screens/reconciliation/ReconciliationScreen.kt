@@ -1,7 +1,5 @@
 package com.moneymanager.ui.screens.reconciliation
 
-import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.scrollBy
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -10,20 +8,14 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyItemScope
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.material3.AssistChip
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilterChip
-import androidx.compose.material3.InputChip
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.SecondaryTabRow
@@ -42,10 +34,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import com.moneymanager.domain.model.Account
 import com.moneymanager.domain.model.AccountId
 import com.moneymanager.domain.model.RelationshipId
 import com.moneymanager.domain.model.TradeId
@@ -54,7 +43,6 @@ import com.moneymanager.domain.model.reconciliation.IGNORED_IN_RECONCILIATION
 import com.moneymanager.domain.model.reconciliation.ReconciliationLeg
 import com.moneymanager.domain.model.reconciliation.ReconciliationLink
 import com.moneymanager.domain.model.reconciliation.ReconciliationSource
-import com.moneymanager.domain.model.reconciliation.ShadowAccount
 import com.moneymanager.domain.repository.AccountReadRepository
 import com.moneymanager.domain.repository.CategoryReadRepository
 import com.moneymanager.domain.repository.PersonReadRepository
@@ -67,9 +55,10 @@ import com.moneymanager.importengineapi.setTradeExcluded
 import com.moneymanager.importengineapi.setTransferExcluded
 import com.moneymanager.presenter.error.rememberFlowAsStateWithSchemaErrorHandling
 import com.moneymanager.presenter.error.rememberSchemaAwareCoroutineScope
+import com.moneymanager.reconciliation.BulkCopyPlan
+import com.moneymanager.reconciliation.CopyPlan
 import com.moneymanager.reconciliation.LegMatch
 import com.moneymanager.reconciliation.ReconciliationResult
-import com.moneymanager.reconciliation.UnlinkedWallet
 import com.moneymanager.reconciliation.UnmatchedSourceLeg
 import com.moneymanager.reconciliation.acceptMatches
 import com.moneymanager.reconciliation.applyAutoLinks
@@ -77,20 +66,17 @@ import com.moneymanager.reconciliation.copyToMoneyManager
 import com.moneymanager.reconciliation.createAndLinkAccounts
 import com.moneymanager.reconciliation.planAccountCreation
 import com.moneymanager.reconciliation.planAutoLinks
+import com.moneymanager.reconciliation.planCopies
 import com.moneymanager.reconciliation.planCopy
 import com.moneymanager.reconciliation.planSuggestedLinks
 import com.moneymanager.reconciliation.realAccounts
 import com.moneymanager.reconciliation.reconcile
 import com.moneymanager.reconciliation.unlinkedWallets
 import com.moneymanager.tasks.Progress
-import com.moneymanager.ui.components.AccountPicker
-import com.moneymanager.ui.components.CreateAccountDialog
 import com.moneymanager.ui.foundation.LocalImportEngine
 import com.moneymanager.ui.foundation.ReconciliationFocusState
 import com.moneymanager.ui.foundation.rememberPersistedState
 import com.moneymanager.ui.tasks.LocalTaskManager
-import com.moneymanager.ui.util.displayDateTime
-import com.moneymanager.ui.util.formatAmount
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ensureActive
@@ -478,6 +464,7 @@ private fun SourceReconciliation(
         title: String,
         what: String,
         items: List<T>,
+        afterAll: suspend () -> Unit = {},
         apply: suspend (List<T>) -> Unit,
     ) {
         if (writing) return
@@ -492,6 +479,7 @@ private fun SourceReconciliation(
                         done += chunk.size
                     }
                     report(Progress.counted(what, done, items.size))
+                    afterAll()
                     "$done done"
                 } finally {
                     refresh()
@@ -508,6 +496,30 @@ private fun SourceReconciliation(
 
     fun ignoreAll(legs: List<ReconciliationLeg>) =
         runBulk("Ignoring ${legs.size} rows", "Ignoring rows", legs) { chunk -> applyIgnored(chunk, ignored = true) }
+
+    // The rows a "Copy all" click covers, and where the person said rows to or from an account no link decides go:
+    // the dialog plans from them, so it says what it will book and what it can't before anything is written.
+    var copyAllRequest by remember(source) { mutableStateOf<List<List<ReconciliationLeg>>?>(null) }
+    var copyAllChosen by remember(source) { mutableStateOf(emptyMap<AccountId, AccountId>()) }
+    val copyChoices =
+        remember(source, existingNames, allShadowIds) {
+            CopyAccountChoices(source.name, accountRepository, categoryRepository, personRepository, existingNames) {
+                it.id !in allShadowIds
+            }
+        }
+
+    fun planCopyAll(movements: List<List<ReconciliationLeg>>) {
+        copyAllChosen = emptyMap()
+        copyAllRequest = movements
+    }
+
+    fun copyAllToMoneyManager(plan: BulkCopyPlan) =
+        runBulk(
+            "Copying ${plan.copies.size} rows to Money Manager",
+            "Copying to Money Manager",
+            plan.copies,
+            afterAll = refreshViews,
+        ) { chunk -> importEngine.copyToMoneyManager(chunk) }
 
     fun createAll(plan: Map<AccountId, String>) {
         creatingAll = true
@@ -720,6 +732,9 @@ private fun SourceReconciliation(
                         val onlyInSource = prepared.onlyInSource
                         sectionHeading("source-only", "Only in ${source.comparisonLabel} (${onlyInSource.size})") {
                             BulkButton("Ignore all", onlyInSource.size, enabled = !writing) { ignoreAll(loaded.movementsOf(onlyInSource)) }
+                            BulkButton("Copy all to Money Manager", onlyInSource.size, enabled = !writing) {
+                                planCopyAll(loaded.eachMovementOf(onlyInSource))
+                            }
                         }
                         item {
                             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -740,6 +755,9 @@ private fun SourceReconciliation(
                                 _,
                                 ->
                                 BulkButton("Ignore all", rows.size, enabled = !writing) { ignoreAll(loaded.movementsOf(rows)) }
+                                BulkButton("Copy all to Money Manager", rows.size, enabled = !writing) {
+                                    planCopyAll(loaded.eachMovementOf(rows))
+                                }
                             },
                         ) { unmatched ->
                             LegRow(unmatched.leg, accountNames, onOpenLeg) {
@@ -828,10 +846,42 @@ private fun SourceReconciliation(
         }
     }
 
+    copyAllRequest?.let { request ->
+        val unchosen = remember(request, shadowAccounts, links, accountNames) { planCopies(request, shadowAccounts, links, accountNames) }
+        val plan =
+            remember(unchosen, copyAllChosen) {
+                if (copyAllChosen.isEmpty()) unchosen else planCopies(request, shadowAccounts, links, accountNames, copyAllChosen)
+            }
+        CopyAllDialog(
+            sourceName = source.name,
+            plan = plan,
+            needs = plan.needsAccount + unchosen.needsAccount,
+            chosen = copyAllChosen,
+            choices = copyChoices,
+            onChoose = { shadow, account -> copyAllChosen += shadow to account },
+            onDismiss = { copyAllRequest = null },
+            onConfirm = {
+                copyAllRequest = null
+                copyAllToMoneyManager(plan)
+            },
+        )
+    }
+
     val loaded = result
     val picked = pickerState.pickedKey?.let { key -> loaded?.missingInMm?.firstOrNull { it.pickerKey == key } }
+    // Keyed on the picked row, not its reload: creating an account for the copy reloads the comparison, which must not
+    // forget the account just chosen.
+    var chosen by remember(pickerState.pickedKey) { mutableStateOf(emptyMap<AccountId, AccountId>()) }
     if (loaded != null && picked != null) {
         val movement = remember(loaded, picked) { loaded.movementOf(picked) }
+        val unchosenCopy =
+            remember(movement, shadowAccounts, links, accountNames) { planCopy(movement, shadowAccounts, links, accountNames) }
+        val copyPlan =
+            remember(unchosenCopy, chosen) {
+                if (chosen.isEmpty()) unchosenCopy else planCopy(movement, shadowAccounts, links, accountNames, chosen)
+            }
+        // Every account no link decides that the movement reaches, so a chooser stays to change once an account is chosen.
+        val copyNeeds = listOfNotNull(unchosenCopy as? CopyPlan.NeedsAccount, copyPlan as? CopyPlan.NeedsAccount).distinct()
         MatchPickerDialog(
             sourceName = source.name,
             movement = movement,
@@ -858,7 +908,15 @@ private fun SourceReconciliation(
             },
             onOpenLeg = onOpenLeg,
             onOpenSource = onOpenSource,
-            copyPlan = remember(movement, shadowAccounts, links, accountNames) { planCopy(movement, shadowAccounts, links, accountNames) },
+            copyPlan = copyPlan,
+            copyChoice =
+                copyNeeds.takeIf { it.isNotEmpty() }?.let { needs ->
+                    {
+                        needs.forEach { need ->
+                            CopyAccountChooser(need, chosen[need.shadow], copyChoices, onChosen = { chosen += need.shadow to it })
+                        }
+                    }
+                },
             onCopy = { plan ->
                 pickerState.close()
                 write("Copying to Money Manager") {
@@ -870,320 +928,6 @@ private fun SourceReconciliation(
     }
 }
 
-private val ReconciliationSource.comparisonLabel: String
-    get() = if (name == "Money Manager") "imported Money Manager" else name
-
-private fun LazyListScope.sectionHeading(
-    key: String,
-    text: String,
-    action: (@Composable () -> Unit)? = null,
-) {
-    item(key = "heading-$key") {
-        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 16.dp, bottom = 4.dp)) {
-            Text(text, style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
-            action?.invoke()
-        }
-    }
-}
-
-/** A header's bulk button, covering the [count] rows beneath it; absent when there are none. */
-@Composable
-private fun BulkButton(
-    label: String,
-    count: Int,
-    enabled: Boolean = true,
-    onClick: () -> Unit,
-) {
-    if (count > 0) TextButton(onClick = onClick, enabled = enabled) { Text("$label ($count)") }
-}
-
-@Composable
-private fun SummaryHeader(
-    source: ReconciliationSource,
-    result: ReconciliationResult?,
-    hideUnknownAssets: Boolean,
-    onRefresh: () -> Unit,
-) {
-    Column(modifier = Modifier.padding(top = 12.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(source.name, style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f))
-            TextButton(onClick = onRefresh) { Text("Refresh") }
-        }
-        Text(
-            "Strategies: ${source.strategyNames.joinToString()}" +
-                (result?.sourceRange?.let { " · data from ${it.start.displayDateTime()} to ${it.endInclusive.displayDateTime()}" } ?: ""),
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-        if (result != null) {
-            val missingInMm = result.missingInMm.count { !hideUnknownAssets || !it.assetUnknownToMm }
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 4.dp)) {
-                AssistChip(onClick = {}, label = { Text("Matched: ${result.matched.size}") })
-                AssistChip(onClick = {}, label = { Text("Near matches: ${result.nearMatches.size}") })
-                AssistChip(onClick = {}, label = { Text("Only in ${source.comparisonLabel}: $missingInMm") })
-                AssistChip(onClick = {}, label = { Text("Only in Money Manager: ${result.missingInSource.size}") })
-                AssistChip(onClick = {}, label = { Text("Ignored: ${result.ignored.size}") })
-            }
-        }
-    }
-}
-
-@Composable
-private fun UnlinkedWalletCard(
-    wallet: UnlinkedWallet,
-    walletName: String,
-    accountRepository: AccountReadRepository,
-    categoryRepository: CategoryReadRepository,
-    personRepository: PersonReadRepository,
-    existingNames: Set<String>,
-    enabled: Boolean,
-    isReal: (Account) -> Boolean,
-    linkError: String?,
-    onLink: (AccountId) -> Unit,
-) {
-    val declined = wallet.wallet.autoLinkDeclined
-    var showCreateDialog by remember { mutableStateOf(false) }
-    Card(
-        colors =
-            CardDefaults.cardColors(
-                containerColor = if (declined) MaterialTheme.colorScheme.surfaceVariant else MaterialTheme.colorScheme.errorContainer,
-            ),
-        modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
-    ) {
-        Column(modifier = Modifier.padding(12.dp)) {
-            Text(walletName, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
-            Text(
-                if (declined) {
-                    "You removed this wallet's links, so it isn't compared or linked automatically. Link it again to compare it."
-                } else {
-                    "Pick the Money Manager account this wallet mirrors, or create it."
-                },
-                style = MaterialTheme.typography.bodySmall,
-            )
-            wallet.suggestion?.let { suggestion ->
-                TextButton(
-                    onClick = { onLink(suggestion.id) },
-                    enabled = enabled,
-                ) { Text("Link to suggested account \"${suggestion.name}\"") }
-            }
-            AccountPicker(
-                selectedAccountId = null,
-                onAccountSelected = onLink,
-                label = "Link to account",
-                accountRepository = accountRepository,
-                categoryRepository = categoryRepository,
-                personRepository = personRepository,
-                enabled = enabled,
-                accountFilter = isReal,
-            )
-            linkError?.let { LinkError(it) }
-            TextButton(onClick = { showCreateDialog = true }, enabled = enabled) { Text("Create new account") }
-        }
-    }
-    if (showCreateDialog) {
-        CreateAccountDialog(
-            categoryRepository = categoryRepository,
-            personRepository = personRepository,
-            onDismiss = { showCreateDialog = false },
-            onAccountCreated = onLink,
-            initialName = walletName,
-            existingNames = existingNames,
-        )
-    }
-}
-
-private fun LazyListScope.linkedWallets(
-    source: ReconciliationSource,
-    linked: List<ShadowAccount>,
-    linksByWallet: Map<AccountId, List<AccountId>>,
-    open: Boolean,
-    onToggle: () -> Unit,
-    enabled: Boolean,
-    accountNames: Map<AccountId, String>,
-    counts: Map<AccountId, WalletCounts>,
-    accountRepository: AccountReadRepository,
-    categoryRepository: CategoryReadRepository,
-    personRepository: PersonReadRepository,
-    isReal: (Account) -> Boolean,
-    linkErrors: Map<AccountId, String>,
-    onSetLinks: (AccountId, Set<AccountId>) -> Unit,
-) {
-    if (linked.isEmpty()) return
-    item(key = "linked-wallets-heading") {
-        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 12.dp).clickable(onClick = onToggle)) {
-            Text(
-                "${if (open) "▾" else "▸"} Linked wallets (${linked.size})",
-                style = MaterialTheme.typography.titleSmall,
-            )
-        }
-    }
-    if (!open) return
-    items(linked, key = { "linked-wallet-${it.accountId.id}" }) { wallet ->
-        val realIds = linksByWallet[wallet.accountId].orEmpty().toSet()
-        val count = counts[wallet.accountId]
-        Column(modifier = Modifier.padding(vertical = 6.dp)) {
-            Text(
-                source.walletName(wallet) +
-                    (
-                        count?.let {
-                            " — ${it.missingInMm} to import into Money Manager, ${it.missingInSource} into ${source.name}"
-                        } ?: ""
-                    ),
-                fontWeight = FontWeight.Medium,
-            )
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                realIds.forEach { realId ->
-                    InputChip(
-                        selected = false,
-                        enabled = enabled,
-                        onClick = { onSetLinks(wallet.accountId, realIds - realId) },
-                        label = { Text("${accountNames[realId] ?: realId}  ✕") },
-                    )
-                }
-            }
-            Row(modifier = Modifier.width(360.dp)) {
-                AccountPicker(
-                    selectedAccountId = null,
-                    onAccountSelected = { onSetLinks(wallet.accountId, realIds + it) },
-                    label = "Also compare with…",
-                    accountRepository = accountRepository,
-                    categoryRepository = categoryRepository,
-                    personRepository = personRepository,
-                    accountFilter = { isReal(it) && it.id !in realIds },
-                    enabled = enabled,
-                )
-            }
-            linkErrors[wallet.accountId]?.let { LinkError(it) }
-        }
-    }
-}
-
-private fun <T> LazyListScope.legGroups(
-    prefix: String,
-    groups: List<WalletGroup<T>>,
-    expanded: MutableMap<String, Boolean>,
-    leafIds: (T) -> List<Long>,
-    highlight: Long?,
-    empty: String,
-    headerAction: (@Composable (items: List<T>, wallet: AccountId, month: String?) -> Unit)? = null,
-    row: @Composable (T) -> Unit,
-) {
-    if (groups.isEmpty()) {
-        item { Text(empty, modifier = Modifier.padding(vertical = 12.dp)) }
-        return
-    }
-    groups.forEach { group ->
-        val walletKey = "$prefix-${group.walletAccountId.id}"
-        item(key = walletKey) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(
-                    "${if (expanded[walletKey] == true) "▾" else "▸"} ${group.walletName} (${group.count})",
-                    style = MaterialTheme.typography.titleSmall,
-                    modifier =
-                        Modifier
-                            .weight(1f)
-                            .clickable { expanded[walletKey] = expanded[walletKey] != true }
-                            .padding(vertical = 8.dp),
-                )
-                headerAction?.invoke(group.months.flatMap { it.items }, group.walletAccountId, null)
-            }
-        }
-        if (expanded[walletKey] != true) return@forEach
-        group.months.forEach { month ->
-            val monthKey = "$walletKey-${month.month}"
-            item(key = monthKey) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(
-                        "${if (expanded[monthKey] == true) "▾" else "▸"} ${month.month} (${month.items.size})",
-                        style = MaterialTheme.typography.bodyMedium,
-                        modifier =
-                            Modifier
-                                .weight(1f)
-                                .clickable { expanded[monthKey] = expanded[monthKey] != true }
-                                .padding(start = 16.dp, top = 4.dp, bottom = 4.dp),
-                    )
-                    headerAction?.invoke(month.items, group.walletAccountId, month.month)
-                }
-            }
-            if (expanded[monthKey] == true) {
-                items(month.items.size, key = { leafKey(leafIds(month.items[it]), monthKey, it) }) {
-                    val marked = highlight != null && highlight in leafIds(month.items[it])
-                    Row(
-                        modifier =
-                            Modifier
-                                .fillMaxWidth()
-                                .then(
-                                    if (marked) {
-                                        Modifier
-                                            .background(
-                                                MaterialTheme.colorScheme.primaryContainer,
-                                            ).testTag(HIGHLIGHTED_TAG)
-                                    } else {
-                                        Modifier
-                                    },
-                                ).padding(start = 32.dp),
-                    ) { row(month.items[it]) }
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun LegRow(
-    leg: ReconciliationLeg,
-    accountNames: Map<AccountId, String>,
-    onOpenLeg: (ReconciliationLeg) -> Unit,
-    actions: (@Composable () -> Unit)? = null,
-) {
-    Column(modifier = Modifier.fillMaxWidth()) {
-        Row(
-            modifier = Modifier.fillMaxWidth().clickable { onOpenLeg(leg) }.padding(vertical = 2.dp),
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
-            Text(leg.timestamp.displayDateTime(), modifier = Modifier.width(140.dp), style = MaterialTheme.typography.bodySmall)
-            Text(formatAmount(leg.amount), modifier = Modifier.width(180.dp), style = MaterialTheme.typography.bodySmall)
-            Text(
-                leg.description + (leg.counterpartyAccountId?.let { "  ·  ${accountNames[it].orEmpty()}" } ?: "  ·  trade"),
-                style = MaterialTheme.typography.bodySmall,
-                modifier = Modifier.weight(1f),
-            )
-        }
-        // On a line of their own, so a phone-width row still has room for them.
-        if (actions != null) {
-            Row(modifier = Modifier.align(Alignment.End)) { actions() }
-        }
-    }
-}
-
-@Composable
-private fun MatchRow(
-    match: LegMatch,
-    accountNames: Map<AccountId, String>,
-    onOpenLeg: (ReconciliationLeg) -> Unit,
-    action: (@Composable () -> Unit)? = null,
-) {
-    Column(modifier = Modifier.fillMaxWidth().padding(vertical = 2.dp)) {
-        match.sourceLegs.forEach { LegRow(it, accountNames, onOpenLeg) }
-        match.realLegs.forEach { real ->
-            Row {
-                Text("↳ ", style = MaterialTheme.typography.bodySmall)
-                LegRow(real, accountNames, onOpenLeg)
-            }
-        }
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            when {
-                match.matchId != null -> "Matched by hand"
-                !match.exact -> "Δt ${formatDelta(match.timeDelta)}"
-                else -> null
-            }?.let {
-                Text(it, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.tertiary)
-            }
-            action?.invoke()
-        }
-    }
-}
-
 /**
  * [runCatching] that lets cancellation propagate. A write here routinely updates the very flows its
  * effect is keyed on, restarting (so cancelling) it before `import()` returns; that is not a failure.
@@ -1192,24 +936,6 @@ internal inline fun <T> runCatchingUnlessCancelled(block: () -> T): Result<T> =
     runCatching(block).onFailure { if (it is CancellationException) throw it }
 
 internal fun formatDelta(delta: Duration): String = delta.absoluteValue.toString().let { if (delta.isNegative()) "-$it" else "+$it" }
-
-/** The bar and step shown while reconciling or applying a bulk action. */
-@Composable
-private fun ReconciliationProgress(progress: Progress?) {
-    Column(modifier = Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        val fraction = progress?.fraction
-        if (fraction != null) {
-            LinearProgressIndicator(progress = { fraction }, modifier = Modifier.fillMaxWidth())
-        } else {
-            LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
-        }
-        Text(
-            progress?.detail.orEmpty(),
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-    }
-}
 
 /** Frames to wait for a row to appear in the list before giving up on scrolling to it. */
 private const val SCROLL_ATTEMPTS = 30
@@ -1246,7 +972,7 @@ private fun locateLeaf(
 }
 
 /** The key of a row of a list: the transactions it shows, then where it sits, so it is unique and can be searched for. */
-private fun leafKey(
+internal fun leafKey(
     transactionIds: List<Long>,
     month: String,
     index: Int,
@@ -1300,13 +1026,3 @@ private class IndexingScope(
 
 /** Test tag of the row a link named, which is marked in the list. */
 internal const val HIGHLIGHTED_TAG = "reconciliation-highlighted"
-
-@Composable
-private fun LinkError(message: String) {
-    Text(
-        message,
-        color = MaterialTheme.colorScheme.error,
-        style = MaterialTheme.typography.bodySmall,
-        modifier = Modifier.padding(vertical = 4.dp).testTag("link-error"),
-    )
-}

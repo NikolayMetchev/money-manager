@@ -52,6 +52,7 @@ import com.moneymanager.domain.model.PersonId
 import com.moneymanager.domain.model.Source
 import com.moneymanager.domain.model.TradeId
 import com.moneymanager.domain.model.TransferId
+import com.moneymanager.domain.model.opened
 import com.moneymanager.domain.model.timeline.TimelineSourceKind
 import com.moneymanager.domain.strategy.StrategyKind
 import com.moneymanager.importfilesource.DriveFolderBrowser
@@ -456,9 +457,9 @@ fun MoneyManagerApp(
                             val onCsvSourceClick: (CsvImportId, Long) -> Unit = { importId, rowIndex ->
                                 navigationHistory.navigateTo(Screen.CsvImportDetail(importId, rowIndex))
                             }
-                            // Opens what a source names: its file row, its API item, or the file or session as a whole.
-                            val onSourceClick: (Source) -> Unit = { source ->
-                                when (source) {
+                            // Opens what a source names: its file row, its API item, or the file or session as a whole (a copy's, the row it copies).
+                            val onSourceClick: (Source) -> Unit = { clicked ->
+                                when (val source = clicked.opened) {
                                     is Source.File -> {
                                         val rowIndex = source.rowIndex
                                         if (rowIndex != null) {
@@ -787,7 +788,7 @@ fun MoneyManagerApp(
                                                                 else -> {
                                                                     emptyList()
                                                                 }
-                                                            }.sortedBy { it.revisionId }.map { it.source }
+                                                            }.sortedBy { it.revisionId }.map { it.source.opened }
                                                         (
                                                             sources.firstOrNull { it is Source.File }
                                                                 ?: sources.firstOrNull { it is Source.Api }

@@ -22,6 +22,7 @@ import com.moneymanager.importengineapi.MaterializationRequest
 import com.moneymanager.importengineapi.ObservationMutation
 import com.moneymanager.importengineapi.ObservationSlot
 import com.moneymanager.importengineapi.ObservationTransaction
+import com.moneymanager.importengineapi.ReconciliationCopy
 import com.moneymanager.importengineapi.ReservedTransactions
 import kotlinx.coroutines.flow.first
 
@@ -62,12 +63,15 @@ internal class ReconciliationCopier(
         val report =
             materialize(
                 emptyList(),
-                MaterializationRequest(Source.Reconciliation, ids, priorMerges = reserved.priorMerges.filterKeys { it in ids }),
+                MaterializationRequest(Source.Reconciliation(), ids, priorMerges = reserved.priorMerges.filterKeys { it in ids }),
             )
         return Recopied(ids, report)
     }
 
-    /** What [copy] books now: what its record says again at the copied slot, mapped onto the real accounts, or null when it says nothing there any more. */
+    /**
+     * What [copy] books now: what its record says again at the copied slot, mapped onto the real accounts (an end no link
+     * decides keeps the account the copy had at that end, whatever the links now say of the other), or null when it says nothing there any more.
+     */
     private suspend fun recopiedContent(
         copy: Observation,
         observations: ObservationWriteRepository,
@@ -78,20 +82,24 @@ internal class ReconciliationCopier(
             observations.getObservationsOf(copy.owner).firstOrNull {
                 it.slot == base && (copy.owner is ObservationOwner.Group || !observations.isReserved(it.id))
             } ?: return null
-        return ends.contentOf(said.transactionId)?.takeIf { it.values.kind == copy.content.values.kind }
+        val previous = copy.content.values as? ObservedValues.Transfer
+        return ends
+            .contentOf(said.transactionId) { _, atSource -> previous?.let { if (atSource) it.sourceAccountId else it.targetAccountId } }
+            ?.takeIf { it.values.kind == copy.content.values.kind }
     }
 
     /**
-     * Copies each of [shadowTransactions] onto the real accounts (#1475, [ImportBatch.reconciliationCopies]): the record that
+     * Copies each of [copies] onto the real accounts (#1475, [ImportBatch.reconciliationCopies]): the record that
      * says the shadow transaction says its copy too, in the [ObservationSlot.copy] of its slot, and the copy is materialized
      * as a [Source.Reconciliation] transaction.
      */
-    suspend fun copyToRealAccounts(shadowTransactions: List<TransactionId>): List<TransactionId> {
+    suspend fun copyToRealAccounts(copies: List<ReconciliationCopy>): List<TransactionId> {
         val observations = observationRepository
         val ends = loadCopyAccounts()
-        val keys = shadowTransactions.indices.map { LocalTransactionKey("copy-$it") }
+        val keys = copies.indices.map { LocalTransactionKey("copy-$it") }
         val mutations =
-            shadowTransactions.mapIndexed { index, shadow ->
+            copies.mapIndexed { index, copy ->
+                val shadow = copy.shadow
                 val said =
                     observations
                         .getObservationsOfTransaction(shadow)
@@ -100,10 +108,13 @@ internal class ReconciliationCopier(
                 requireNotNull(said) { "No record of a reconciliation source says $shadow" }
                 val slot = ObservationSlot.copy(said.slot)
                 require(observations.getObservationsOf(said.owner).none { it.slot == slot }) { "$shadow is copied already" }
-                val content = requireNotNull(ends.contentOf(shadow)) { "$shadow can't be copied onto the real accounts" }
+                val content =
+                    requireNotNull(
+                        ends.contentOf(shadow) { end, _ -> copy.chosen[end] },
+                    ) { "$shadow can't be copied onto the real accounts" }
                 ObservationMutation.Upsert(said.owner, slot, ObservationTransaction.New(keys[index]), content)
             }
-        val report = materialize(mutations, MaterializationRequest(Source.Reconciliation))
+        val report = materialize(mutations, MaterializationRequest(Source.Reconciliation()))
         return keys.map { requireNotNull(report.newTransactionIds[it]) { "A copy was not booked" } }
     }
 
@@ -119,17 +130,32 @@ internal class ReconciliationCopier(
                 null -> null
             }
 
-        /** What a copy of [shadow] says: its values on the real accounts, or null when it is excluded or doesn't map. */
-        suspend fun contentOf(shadow: TransactionId): ObservationContent? {
+        /**
+         * What a copy of [shadow] says: its values on the real accounts, or null when it is excluded or doesn't map. A transfer's
+         * end no link decides ([CopyEnds.isUnlinked]) lands where [chosen] says, given the shadow end and whether it is the
+         * source. A transfer whose two ends land on one account has no copy: no transfer moves money to its own account.
+         */
+        suspend fun contentOf(
+            shadow: TransactionId,
+            chosen: (shadowEnd: AccountId, atSource: Boolean) -> AccountId?,
+        ): ObservationContent? {
             val materialized = observationRepository.getMaterialized(shadow) ?: return null
             if (materialized.attributes.any { it.typeId.id == WellKnownIds.EXCLUDED_ATTR_TYPE_ID }) return null
             val values =
                 when (val v = materialized.values) {
                     is ObservedValues.Transfer -> {
-                        v.copy(
-                            sourceAccountId = accountOf(v.sourceAccountId) ?: return null,
-                            targetAccountId = accountOf(v.targetAccountId) ?: return null,
-                        )
+                        val source = accountOf(v.sourceAccountId)
+                        val target = accountOf(v.targetAccountId)
+
+                        fun orChosen(
+                            mapped: AccountId?,
+                            end: AccountId,
+                            atSource: Boolean,
+                        ) = mapped ?: chosen(end, atSource)?.takeIf { ends.isUnlinked(end) }
+                        val sourceAccount = orChosen(source, v.sourceAccountId, atSource = true) ?: return null
+                        val targetAccount = orChosen(target, v.targetAccountId, atSource = false) ?: return null
+                        if (sourceAccount == targetAccount) return null
+                        v.copy(sourceAccountId = sourceAccount, targetAccountId = targetAccount)
                     }
 
                     is ObservedValues.Trade -> {

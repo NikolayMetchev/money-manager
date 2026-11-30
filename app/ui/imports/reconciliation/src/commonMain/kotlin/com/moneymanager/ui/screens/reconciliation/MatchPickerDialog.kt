@@ -62,7 +62,8 @@ private val CHECKBOX_SLOT = 48.dp
  * selection is from the source's, which may differ when the two sides book fees differently. When the only gap is a fee
  * the source took on top of what was entered, "Add missing fee" books it and matches in one go. When Money Manager lacks
  * the movement altogether (its own source never reported it), "Copy to Money Manager" books [copyPlan] on the real
- * accounts and matches it.
+ * accounts and matches it. [copyChoice] asks where the copy goes on an account no link decides
+ * (the source's "External"), for a [CopyPlan.NeedsAccount] plan.
  */
 @Composable
 fun MatchPickerDialog(
@@ -80,6 +81,7 @@ fun MatchPickerDialog(
     onOpenSource: (ReconciliationLeg) -> Unit = {},
     copyPlan: CopyPlan = CopyPlan.Blocked("Nothing to copy"),
     onCopy: (CopyPlan.Ready) -> Unit = {},
+    copyChoice: (@Composable () -> Unit)? = null,
 ) {
     val window = state.window
     val sameAssetOnly = state.sameAssetOnly
@@ -144,6 +146,7 @@ fun MatchPickerDialog(
                         )
                     }
                 }
+                copyChoice?.invoke()
                 LazyColumn(
                     modifier = Modifier.weight(1f).testTag(PICKER_CANDIDATES_TAG),
                     verticalArrangement = Arrangement.spacedBy(4.dp),

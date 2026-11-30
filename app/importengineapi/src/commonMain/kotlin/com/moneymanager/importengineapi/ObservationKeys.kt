@@ -92,7 +92,7 @@ fun Source.recordKey(rowKey: ImportRowKey): ImportRecordKey? =
         Source.System,
         Source.Merge,
         Source.Unmerge,
-        Source.Reconciliation,
+        is Source.Reconciliation,
         Source.Reconciler,
         -> {
             null

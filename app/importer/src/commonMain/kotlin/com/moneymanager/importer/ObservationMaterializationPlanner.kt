@@ -31,6 +31,7 @@ import com.moneymanager.importengineapi.MaterializationReport
 import com.moneymanager.importengineapi.MaterializationRequest
 import com.moneymanager.importengineapi.Materializer
 import com.moneymanager.importengineapi.ObservationMutation
+import com.moneymanager.importengineapi.ObservationSlot
 import com.moneymanager.importengineapi.ObservationTransaction
 import com.moneymanager.importengineapi.TransactionOverrides
 import kotlin.time.Instant
@@ -80,13 +81,25 @@ internal class ObservationMaterializationPlanner(
             val merge = merged[id]?.let { if (id.id in excludedByLink) it.excludedAsReconciled() else it }
             val personal = if (isNew) TransactionOverrides() else overridesOf(id)
             val effective = merge?.let { Materializer.applyOverrides(it, personal) }
+            // Who says the transaction now, as (owner, slot).
+            val sayers =
+                stored[id].orEmpty().filterNot { it.id in replaced }.map { it.owner to it.slot } +
+                    changes[id].orEmpty().map { it.owner to it.slot }
             val source =
-                if (current == null && effective != null && request.source == Source.Reconciler) {
-                    val owners =
-                        stored[id].orEmpty().filterNot { it.id in replaced }.map { it.owner } + changes[id].orEmpty().map { it.owner }
-                    creatorOf(owners) ?: request.source
-                } else {
-                    request.source
+                when {
+                    current == null && effective != null && request.source == Source.Reconciler -> {
+                        creatorOf(sayers.map { it.first }) ?: request.source
+                    }
+
+                    // A copy is of the file row whose record says it in a copy slot (#1475), which its provenance links to.
+                    request.source is Source.Reconciliation -> {
+                        val copier = sayers.filter { (_, slot) -> slot.startsWith(ObservationSlot.COPY_PREFIX) }.map { it.first }
+                        Source.Reconciliation(copiedFrom = creatorOf(copier) as? Source.File)
+                    }
+
+                    else -> {
+                        request.source
+                    }
                 }
             Materializer.write(id.id, id.kind(), current, effective, source)?.let(writes::add)
             if (!personal.isEmpty) {
@@ -156,7 +169,10 @@ internal class ObservationMaterializationPlanner(
             }
     }
 
-    /** A transaction split off by the matcher belongs to its record if no other record or group reports it. */
+    /**
+     * The record [owners] name, if they name just one record (no group): the creator of a transaction the matcher split
+     * off, and the file row a copy is of.
+     */
     private suspend fun creatorOf(owners: List<ObservationOwner>): Source? {
         val owner = owners.distinct().singleOrNull() as? ObservationOwner.Record ?: return null
         return when (val key = records?.getRecord(owner.recordId)?.key) {
