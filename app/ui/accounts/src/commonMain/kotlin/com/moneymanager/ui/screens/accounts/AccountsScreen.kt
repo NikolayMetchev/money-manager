@@ -608,7 +608,9 @@ fun DeleteAccountDialog(
                     ),
                 )
                 maintenance.fullRefreshMaterializedViews()
-                onMerged(setOf(selectedTargetAccount!!.id))
+                // Without the name mapping a re-import books rows naming the deleted account onto a new account of
+                // that name, recreating what the merge removed, so only a mapped merge offers one.
+                if (mapDeletedName) onMerged(setOf(selectedTargetAccount!!.id))
             } else {
                 importEngine.import(
                     ImportBatch.manualEdits(
