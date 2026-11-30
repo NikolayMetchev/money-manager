@@ -21,10 +21,12 @@ import com.moneymanager.presenter.error.rememberSchemaAwareCoroutineScope
 import com.moneymanager.session.SessionImports
 import com.moneymanager.session.StrategyReimport
 import com.moneymanager.session.findAccountMappingReimport
+import com.moneymanager.session.findAccountMergeReimport
 import com.moneymanager.session.findStrategyReimports
 import com.moneymanager.session.reimportUpdatedStrategies
 import com.moneymanager.tasks.TaskManager
 import com.moneymanager.ui.screens.accountmapping.OnAccountMappingSaved
+import com.moneymanager.ui.screens.accounts.OnAccountsMerged
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 
@@ -32,6 +34,7 @@ import kotlinx.coroutines.launch
 internal class ReimportOffers(
     val onStrategiesUpdated: (Set<StrategyKey>) -> Unit,
     val onAccountMappingSaved: OnAccountMappingSaved,
+    val onAccountsMerged: OnAccountsMerged,
 )
 
 /** An offer waiting for an answer: the imports to re-run and, for a mapping, the accounts it takes over. */
@@ -39,6 +42,7 @@ private data class PendingReimport(
     val reimport: StrategyReimport,
     val capturedAccounts: List<String> = emptyList(),
     val strategiesUpdated: Boolean = false,
+    val accountsMerged: Boolean = false,
 )
 
 /** Hosts the offers above navigation so saving in an editor can still return to the screen it came from. */
@@ -82,6 +86,7 @@ internal fun rememberReimportOffers(
                                 ),
                             capturedAccounts = (previous?.capturedAccounts.orEmpty() + found.capturedAccounts).distinct(),
                             strategiesUpdated = previous?.strategiesUpdated == true || found.strategiesUpdated,
+                            accountsMerged = previous?.accountsMerged == true || found.accountsMerged,
                         )
                 } catch (cancelled: CancellationException) {
                     throw cancelled
@@ -108,6 +113,14 @@ internal fun rememberReimportOffers(
                         ?.let { found -> PendingReimport(found.reimport, found.accounts.map { it.name }) }
                 }
             },
+            onAccountsMerged = { accountIds ->
+                offer {
+                    imports
+                        .findAccountMergeReimport(accountIds)
+                        .takeUnless { it.isEmpty }
+                        ?.let { PendingReimport(it, accountsMerged = true) }
+                }
+            },
         )
     }
 }
@@ -132,8 +145,15 @@ private fun ReimportOfferDialog(
         title = { Text("Re-import previous imports?") },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                if (offer.accountsMerged) {
+                    Text(
+                        "Re-import the $sources that booked onto the merged accounts? Records of one transaction that " +
+                            "were booked onto both accounts stay separate transactions until their sources are imported " +
+                            "again, which finds and joins the duplicates.",
+                    )
+                }
                 if (offer.capturedAccounts.isEmpty()) {
-                    Text("Apply the updated strategies to $sources already imported?")
+                    if (offer.strategiesUpdated) Text("Apply the updated strategies to $sources already imported?")
                 } else {
                     val count = offer.capturedAccounts.size
                     val takesOver = "The mapping takes over $count existing account${if (count == 1) "" else "s"}."

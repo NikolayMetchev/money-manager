@@ -2,15 +2,19 @@ package com.moneymanager.database.csv
 
 import com.moneymanager.bigdecimal.BigDecimal
 import com.moneymanager.csvimporter.bulkApplyCsv
+import com.moneymanager.csvimporter.stageQifImport
 import com.moneymanager.domain.model.Account
 import com.moneymanager.domain.model.AccountId
 import com.moneymanager.domain.model.Source
 import com.moneymanager.domain.model.WellKnownIds
 import com.moneymanager.domain.model.csv.CsvImport
 import com.moneymanager.domain.model.reconciliation.ReconciliationLeg
+import com.moneymanager.importengineapi.AccountMergeRequest
+import com.moneymanager.importengineapi.ImportBatch
 import com.moneymanager.importengineapi.createAccount
 import com.moneymanager.importengineapi.setReconciliationLinks
 import com.moneymanager.reconciliation.CopyPlan
+import com.moneymanager.reconciliation.acceptMatches
 import com.moneymanager.reconciliation.copyToMoneyManager
 import com.moneymanager.reconciliation.planCopy
 import com.moneymanager.reconciliation.reconcile
@@ -31,6 +35,10 @@ import kotlin.time.Clock
  * re-import.
  */
 class KoinlyCopyToUnlinkedAccountE2ETest : DbTest() {
+    private companion object {
+        const val RECEIPT_PAYEE = "FASTER PAYMENTS RECEIPT REF.TRANSFER FROM GEMINI"
+    }
+
     override val installBuiltInStrategies: Boolean = true
 
     private val now = Clock.System.now()
@@ -211,6 +219,85 @@ class KoinlyCopyToUnlinkedAccountE2ETest : DbTest() {
                     .single()
             assertEquals(copy, after.id)
             assertEquals(geminiUk to bank, after.sourceAccountId to after.targetAccountId)
+        }
+
+    /** Stages and imports the bank's statement of the wire, received on [account]; returns the staged file. */
+    private suspend fun importBankStatement(account: AccountId): CsvImport {
+        val id =
+            repositories.importEngine.stageQifImport(
+                fileName = "santander.qif",
+                content = "!Type:Bank\nD23/08/2021\nT100.00\nP$RECEIPT_PAYEE\n^\n",
+                fileChecksum = "checksum-santander-qif",
+                fileLastModified = now,
+            )
+        val file = repositories.csvImportRepository.getImport(id).first()!!
+        bulkApplyCsv(
+            imports = listOf(file),
+            sourceAccountOverride = account,
+            strategies = repositories.csvImportStrategyRepository.getAllStrategies().first(),
+            currencies = repositories.currencyRepository.getAllCurrencies().first(),
+            accountMappingRepository = repositories.accountMappingRepository,
+            accountRepository = repositories.accountRepository,
+            csvImportRepository = repositories.csvImportRepository,
+            maintenance = repositories.maintenanceService,
+            importEngine = repositories.importEngine,
+            onProgress = { },
+        )
+        return file
+    }
+
+    @Test
+    fun aCopyJoinsTheRecordAnotherSourceKeepsOfTheSameMovementOnceAMergeBringsThemTogether() =
+        runDbTest {
+            val koinly = importKoinly()
+            val gemini = account("Gemini")
+            val bank = account("Bank")
+            val wallet = accountId("Koinly · Gemini")
+            val external = accountId("Koinly: External")
+            repositories.importEngine.setReconciliationLinks(wallet, setOf(gemini))
+            val (movement, plan) = plan(wallet, chosen = mapOf(external to bank))
+            val copy = repositories.importEngine.copyToMoneyManager(movement, assertIs<CopyPlan.Ready>(plan)).single()
+            val copied = repositories.observationRepository.getObservationsOfTransaction(copy).single()
+
+            // The bank's statement records the wire from an account named after its payee, and a person accepts it into the
+            // copy's match too: Koinly's row, the copy and the bank's record, every observation pinned to its own transaction.
+            val statement = importBankStatement(bank)
+            val payee = accountId(RECEIPT_PAYEE)
+            val received =
+                repositories.transactionRepository
+                    .getTransactionsByAccount(payee)
+                    .first()
+                    .single()
+            repositories.importEngine.acceptMatches(listOf(listOf(movement.single().transactionRef, received.id)))
+
+            suspend fun onBank() = repositories.transactionRepository.getTransactionsByAccount(bank).first()
+            assertEquals(2, onBank().size)
+
+            // Merging the payee's account into Gemini makes the two one movement: the re-import the merge offers joins them.
+            repositories.importEngine.import(
+                ImportBatch.manualEdits(
+                    accountMerges = listOf(AccountMergeRequest(deletedId = payee, survivingId = gemini, mapDeletedName = true)),
+                ),
+            )
+            repositories.reimports(skipUnchanged = false).reimportFile(statement.id)
+
+            val joined = onBank().single()
+            assertEquals(gemini to bank, joined.sourceAccountId to joined.targetAccountId)
+            assertEquals(2, repositories.observationRepository.getObservationsOfTransaction(joined.id).size)
+            assertEquals(
+                joined.id,
+                repositories.personOverrideRepository
+                    .getAllPins()
+                    .single { it.observationId == copied.id }
+                    .transactionId,
+            )
+            assertTrue(unmatchedOnWallet(wallet).isEmpty())
+
+            // Koinly's re-import brings its copy up to date in place: still one transfer.
+            repositories.reimports(skipUnchanged = false).reimportFile(koinly.id)
+
+            assertEquals(listOf(joined.id), onBank().map { it.id })
+            assertTrue(unmatchedOnWallet(wallet).isEmpty())
         }
 
     @Test

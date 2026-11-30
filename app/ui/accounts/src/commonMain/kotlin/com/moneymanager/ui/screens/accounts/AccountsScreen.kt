@@ -78,6 +78,7 @@ fun AccountsScreen(
     scrollToAccountId: AccountId?,
     onAccountClick: (Account) -> Unit,
     onAuditClick: (Account) -> Unit = {},
+    onAccountsMerged: OnAccountsMerged = {},
 ) {
     // The filters and what they keep live in the shared presenter (the TUI's Accounts tab renders the same
     // model); this screen adds the dialogs, categories and scroll position.
@@ -246,6 +247,7 @@ fun AccountsScreen(
                             onClick = { onAccountClick(account) },
                             onEditClick = { accountToEdit = account },
                             onAuditClick = { onAuditClick(account) },
+                            onAccountsMerged = onAccountsMerged,
                         )
                     }
                 }
@@ -296,6 +298,7 @@ fun AccountCard(
     onClick: () -> Unit,
     onEditClick: () -> Unit,
     onAuditClick: () -> Unit = {},
+    onAccountsMerged: OnAccountsMerged = {},
 ) {
     var showDeleteDialog by remember { mutableStateOf(false) }
 
@@ -432,6 +435,7 @@ fun AccountCard(
             accountRepository = accountRepository,
             maintenance = maintenance,
             onDismiss = { showDeleteDialog = false },
+            onMerged = onAccountsMerged,
         )
     }
 }
@@ -442,6 +446,7 @@ fun DeleteAccountDialog(
     accountRepository: AccountReadRepository,
     maintenance: Maintenance,
     onDismiss: () -> Unit,
+    onMerged: OnAccountsMerged = {},
 ) {
     var transferCount by remember { mutableStateOf<Long?>(null) }
     var conflictingTransfers by remember { mutableStateOf(emptyList<Transfer>()) }
@@ -603,6 +608,7 @@ fun DeleteAccountDialog(
                     ),
                 )
                 maintenance.fullRefreshMaterializedViews()
+                onMerged(setOf(selectedTargetAccount!!.id))
             } else {
                 importEngine.import(
                     ImportBatch.manualEdits(
@@ -630,6 +636,7 @@ fun UnmergeAccountDialog(
     survivingAccountName: String,
     maintenance: Maintenance,
     onDismiss: () -> Unit,
+    onUnmerged: OnAccountsMerged = {},
 ) {
     var isUnmerging by remember { mutableStateOf(false) }
     var errorMessage by remember { mutableStateOf<String?>(null) }
@@ -671,6 +678,7 @@ fun UnmergeAccountDialog(
                         try {
                             importEngine.import(ImportBatch.manualEdits(accountUnmerges = listOf(merge.id)))
                             maintenance.fullRefreshMaterializedViews()
+                            onUnmerged(setOf(merge.survivingAccountId, merge.deletedAccountId))
                             onDismiss()
                         } catch (cancelled: CancellationException) {
                             throw cancelled

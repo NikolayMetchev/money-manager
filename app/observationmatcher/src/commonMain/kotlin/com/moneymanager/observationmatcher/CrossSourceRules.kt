@@ -10,6 +10,7 @@ import com.moneymanager.domain.model.rules.SettlementWindow
 import com.moneymanager.domain.model.rules.meets
 import com.moneymanager.importengineapi.AccountBridge
 import com.moneymanager.importengineapi.DedupePolicy
+import com.moneymanager.importengineapi.ObservationSlot
 import kotlin.time.Instant
 
 /**
@@ -136,7 +137,7 @@ internal class Context(
 
     /** The transfer the cross-source rules may read, or null when [observation] is never a cross-source twin. */
     fun eligible(observation: MatchObservation): ObservedValues.Transfer? {
-        if (observation.family !in policies || observation.ref.slot != MAIN_SLOT) return null
+        if (observation.family !in policies || observation.ref.slot !in MOVEMENT_SLOTS) return null
         if (observation.excluded || observation.crossSource.shadow) return null
         return observation.content.values as? ObservedValues.Transfer
     }
@@ -170,7 +171,9 @@ internal class Context(
     }
 
     companion object {
-        const val MAIN_SLOT = "main"
+        // A record's own movement, and a reconciliation source's copy of one (#1475): the copy stands for a person's booking of
+        // the movement, so another source's record of it is its twin, as it was before copies moved to their own slot.
+        private val MOVEMENT_SLOTS = setOf(ObservationSlot.MAIN, ObservationSlot.copy(ObservationSlot.MAIN))
         private val NONE = CrossSourcePolicy()
     }
 }

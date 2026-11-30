@@ -510,6 +510,7 @@ fun MoneyManagerApp(
                                                 onAuditClick = { account ->
                                                     navigationHistory.navigateTo(Screen.AccountAuditHistory(account.id, account.name))
                                                 },
+                                                onAccountsMerged = reimportOffers.onAccountsMerged,
                                             )
                                         }
                                         entry<Screen.Currencies> {
@@ -923,6 +924,7 @@ fun MoneyManagerApp(
                                                         ),
                                                     )
                                                 },
+                                                onAccountsUnmerged = reimportOffers.onAccountsMerged,
                                                 onBack = { navigationHistory.navigateBack() },
                                             )
                                         }

@@ -137,6 +137,22 @@ class CrossSourceRulesTest {
     }
 
     @Test
+    fun `a reconciliation copy and a bank record of the same movement are one`() {
+        // A copy (#1475) is a reconciliation source's row booked on the real accounts, matched as a person's own booking.
+        val copy =
+            transfer(1, MANUAL, from = MONZO_ACCOUNT, to = SANTANDER_ACCOUNT, hour = 1).let {
+                it.copy(ref = it.ref.copy(slot = ObservationSlot.copy(ObservationSlot.MAIN)))
+            }
+        val bank = transfer(2, SANTANDER, from = MONZO_ACCOUNT, to = SANTANDER_ACCOUNT, own = ObservationEnd.TARGET)
+
+        for (order in listOf(listOf(copy, bank), listOf(bank, copy))) {
+            val result = matcher().match(order)
+            assertSameTransaction(result, copy, bank)
+            assertEquals(listOf("same accounts"), result.joins.map { it.rule })
+        }
+    }
+
+    @Test
     fun `two exports of one card payment through a conduit book its onward leg once`() {
         val xlsx = transfer(1, MONZO, from = CARD, to = CONDUIT)
         val csv = transfer(2, SANTANDER, from = CARD, to = CONDUIT, hour = 1)
@@ -423,6 +439,7 @@ class CrossSourceRulesTest {
         const val EXCHANGE = "Exchange"
         const val STATEMENT = "Statement"
         const val APP = "App"
+        const val MANUAL = "manual"
 
         val MONZO_ACCOUNT = AccountId(1)
         val FREETRADE_LIMITED = AccountId(2)
@@ -486,6 +503,7 @@ class CrossSourceRulesTest {
                 APP to BANK,
                 STATEMENT to STATEMENTS,
                 EXCHANGE to EXCHANGE_POLICY,
+                MANUAL to DedupePolicy.None,
             )
     }
 }

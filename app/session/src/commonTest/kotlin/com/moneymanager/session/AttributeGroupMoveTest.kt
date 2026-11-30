@@ -21,6 +21,8 @@ import com.moneymanager.domain.model.rules.RuleAction
 import com.moneymanager.domain.model.rules.StrategyRule
 import com.moneymanager.domain.strategy.StrategyKey
 import com.moneymanager.domain.strategy.StrategyKind
+import com.moneymanager.importengineapi.AccountMergeRequest
+import com.moneymanager.importengineapi.ImportBatch
 import com.moneymanager.importengineapi.createAccountMapping
 import com.moneymanager.importengineapi.createApiSession
 import com.moneymanager.importengineapi.ensureApiCredential
@@ -309,6 +311,31 @@ class AttributeGroupMoveTest : DbTest() {
             }
             assertTrue(result.await().startsWith("Re-imported 1 file"))
             assertEquals(mapOf("Marcus account" to "22.5", "Savings" to "-22.5"), balances())
+        }
+
+    @Test
+    fun `a merge offers the files that booked onto the merged accounts`() =
+        runDbTest {
+            account("Marcus account", listOf(numberType(MARCUS_NUMBER)))
+            val bank = account("Bank", listOf(numberType(BANK_NUMBER)))
+            val file = stage(listOf(deposit))
+            importFile(file)
+            val savings = account("Savings")
+            val untouched = account("Untouched")
+            val imports = sessionImports()
+            assertTrue(imports.findAccountMergeReimport(setOf(savings)).isEmpty)
+
+            repositories.importEngine.import(
+                ImportBatch.manualEdits(
+                    accountMerges = listOf(AccountMergeRequest(deletedId = bank, survivingId = savings, mapDeletedName = true)),
+                ),
+            )
+
+            val offer = imports.findAccountMergeReimport(setOf(savings))
+            assertEquals(listOf(file.id), offer.files.map { it.id })
+            assertTrue(offer.sessions.isEmpty())
+            assertTrue(imports.findAccountMergeReimport(setOf(untouched)).isEmpty)
+            assertTrue(imports.findAccountMergeReimport(emptySet()).isEmpty)
         }
 
     @Test

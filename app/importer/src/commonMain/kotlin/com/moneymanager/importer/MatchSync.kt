@@ -14,13 +14,14 @@ import com.moneymanager.domain.model.calendar.BusinessDayCalendar
 import com.moneymanager.domain.model.csv.ImportStatus
 import com.moneymanager.domain.model.observation.ImportRecordKey
 import com.moneymanager.domain.model.observation.ObservationOwner
+import com.moneymanager.domain.model.observation.ObservationPin
 import com.moneymanager.domain.repository.AccountReadRepository
 import com.moneymanager.domain.repository.ApiImportStrategyReadRepository
 import com.moneymanager.domain.repository.AttributeTypeReadRepository
 import com.moneymanager.domain.repository.CsvImportStrategyReadRepository
 import com.moneymanager.domain.repository.ImportRecordReadRepository
-import com.moneymanager.domain.repository.PersonOverrideReadRepository
 import com.moneymanager.domain.repository.write.CsvImportWriteRepository
+import com.moneymanager.domain.repository.write.PersonOverrideWriteRepository
 import com.moneymanager.domain.repository.write.RelationshipWrite
 import com.moneymanager.domain.repository.write.RelationshipWriteRepository
 import com.moneymanager.importengineapi.LocalTransactionKey
@@ -58,7 +59,7 @@ internal class MatchSync(
     private val records: ImportRecordReadRepository,
     private val csvImports: CsvImportWriteRepository,
     private val relationships: RelationshipWriteRepository?,
-    private val overrides: PersonOverrideReadRepository?,
+    private val overrides: PersonOverrideWriteRepository?,
     private val calendarFor: (List<AccountId>) -> BusinessDayCalendar,
     private val materialize: suspend (List<ObservationMutation>, MaterializationRequest) -> MaterializationReport,
 ) {
@@ -85,6 +86,8 @@ internal class MatchSync(
                 .groupBy({ requireNotNull(it.from) }, { it.to })
                 .mapValues { (_, targets) -> targets.distinct().singleOrNull() }
 
+        val movedCopyPins = plan.copyPins.filterKeys { ref -> result.changes.any { it.ref == ref } }
+        movedCopyPins.values.forEach { overrides?.unpin(it.observationId) }
         val known = destinations.mapNotNull { (from, to) -> (to as? TransactionTarget.Existing)?.let { from to it.id } }.toMap()
         moveRelationships(known)
         onProgress?.invoke(
@@ -92,6 +95,7 @@ internal class MatchSync(
         )
         val report = materialize(mutations, MaterializationRequest(Source.Reconciler, plan.links.affected))
         val resolved = known + destinations.mapNotNull { (from, to) -> newIdOf(to, report)?.let { from to it } }
+        repinCopies(movedCopyPins, result, report)
         onProgress?.invoke(stepProgress("Pointing the staged rows at their transactions", 3, MATCH_STEPS))
         relinkRows(result.changes, resolved)
         syncChainLinks(plan.scope) { observation ->
@@ -193,7 +197,18 @@ internal class MatchSync(
         val scope = loaded.filter { it.current !in frozen && (it.current != null || it.family in families) }
         // A person's pins and splits (#1430) are given: a pinned observation is never shape-linked away from its
         // transaction, and no link holds two observations a person split.
-        val pins = overrides?.getAllPins().orEmpty()
+        // A reconciliation copy (#1475) is pinned by the match it was stored as, but it only stands in for a record the real
+        // accounts' own source lacked: once another source records the same movement, the copy joins that record rather than
+        // double-count it, and its pin follows it there ([repinCopies]), so the match still names the transaction it is on.
+        val copyRefs =
+            scope
+                .filter { it.ref.slot.startsWith(ObservationSlot.COPY_PREFIX) }
+                .mapNotNull { o ->
+                    o.storedId?.let { it to o.ref }
+                }.toMap()
+        val allPins = overrides?.getAllPins().orEmpty()
+        val copyPins = allPins.mapNotNull { pin -> copyRefs[pin.observationId]?.let { it to pin } }.toMap()
+        val pins = allPins.filterNot { it.observationId in copyRefs }
         val splits = overrides?.getAllSplits().orEmpty()
         val pinned = pins.mapTo(mutableSetOf()) { it.observationId }
         val refOf = scope.mapNotNull { o -> o.storedId?.let { it to o.ref } }.toMap()
@@ -217,13 +232,14 @@ internal class MatchSync(
         val moved = result.changes.mapTo(mutableSetOf()) { it.ref }
         val wanted = links + result.exclusions.filterNot { it.holdsApart(apart) }
         val (writable, held) = wanted.partition { link -> (link.matched + link.excluded).none { it in moved } }
-        return MatchPlan(result, scope, planLinks(writable, held, scope))
+        return MatchPlan(result, scope, planLinks(writable, held, scope), copyPins)
     }
 
     private data class MatchPlan(
         val result: MatchResult,
         val scope: List<MatchObservation>,
         val links: LinkChanges,
+        val copyPins: Map<ObservationRef, ObservationPin> = emptyMap(),
     ) {
         val hasChanges: Boolean get() = result.changes.isNotEmpty() || links.writes.isNotEmpty()
     }
@@ -325,6 +341,26 @@ internal class MatchSync(
             }
         }
         return excluded.map { PlannedLink(it, related) }
+    }
+
+    /**
+     * Pins each moved copy to the transaction the match put it on: the pin of the reconciliation match it was stored as, which
+     * was released before the move so its old transaction could go.
+     */
+    private suspend fun repinCopies(
+        moved: Map<ObservationRef, ObservationPin>,
+        result: MatchResult,
+        report: MaterializationReport,
+    ) {
+        val repository = overrides ?: return
+        moved.forEach { (ref, pin) ->
+            val to =
+                when (val target = result.assignments.getValue(ref)) {
+                    is TransactionTarget.Existing -> target.id
+                    is TransactionTarget.New -> newIdOf(target, report)
+                } ?: return@forEach
+            repository.pin(pin.copy(transactionId = to))
+        }
     }
 
     /** Relationships of each released transaction other than its link to the one it joins, moved onto that one. */
