@@ -3,8 +3,11 @@
 package com.moneymanager.ui.screens.accounts
 
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onLast
 import androidx.compose.ui.test.onNodeWithText
@@ -188,7 +191,7 @@ class AccountsScreenTest {
     }
 
     @Test
-    fun createAccountDialog_addsOwnersFromDropdown() {
+    fun createAccountDialog_searchesOwners() {
         runMoneyManagerComposeUiTest {
             // Given
             val repository = createAccountRepository(emptyList())
@@ -217,17 +220,19 @@ class AccountsScreenTest {
             }
 
             onNodeWithText("+ Add Account").performClick()
-            onNodeWithText("Select owner").performClick()
-            onNodeWithText("Alice").performClick()
-            onNodeWithText("+ Add Owner").performClick()
+            onNodeWithText("Add owner").performClick()
+            onNode(hasSetTextAction() and hasText("Add owner")).performTextInput("ali")
 
-            // Then
+            // Then - typing narrows the list to the matching person, and picking her fills an owner row
+            onNodeWithText("Bob").assertDoesNotExist()
+            onNodeWithText("Alice").performClick()
+            onNode(hasSetTextAction() and hasText("Owner 1")).assert(hasText("Alice"))
             onNodeWithText("Remove").assertIsDisplayed()
         }
     }
 
     @Test
-    fun editAccountDialog_picksOwnersFromSearchableDropdown() {
+    fun editAccountDialog_addsOwnersOnePickerEach() {
         runMoneyManagerComposeUiTest {
             // Given
             val account = Account(id = AccountId(1L), name = "My Checking", openingDate = Clock.System.now())
@@ -257,12 +262,20 @@ class AccountsScreenTest {
             // When
             onNodeWithText("✏️").performClick()
             onNodeWithText("Edit Account").assertIsDisplayed()
-            onNodeWithText("No owners").performClick()
+            onNodeWithText("Add owner").performClick()
             onNodeWithText("Alice").performClick()
+            onNodeWithText("Add owner").performClick()
             onNodeWithText("Bob").performClick()
 
-            // Then - the menu stays open across picks, so Bob was still reachable after Alice
-            onNodeWithText("Bob").assertIsDisplayed()
+            // Then - each owner has its own picker
+            onNode(hasSetTextAction() and hasText("Owner 1")).assert(hasText("Alice"))
+            onNode(hasSetTextAction() and hasText("Owner 2")).assert(hasText("Bob"))
+            onAllNodesWithText("Remove").assertCountEquals(2)
+
+            // And the empty picker creates a new person
+            onNodeWithText("Add owner").performClick()
+            onNodeWithText("+ Create New Person").performClick()
+            onNodeWithText("Create New Person").assertIsDisplayed()
         }
     }
 

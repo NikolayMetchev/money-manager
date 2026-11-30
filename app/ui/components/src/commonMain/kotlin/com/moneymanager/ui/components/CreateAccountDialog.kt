@@ -1,17 +1,6 @@
-@file:OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
-
 package com.moneymanager.ui.components
 
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.ExposedDropdownMenuAnchorType
-import androidx.compose.material3.ExposedDropdownMenuBox
-import androidx.compose.material3.ExposedDropdownMenuDefaults
-import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -38,7 +27,6 @@ import com.moneymanager.importengineapi.LocalAccountKey
 import com.moneymanager.presenter.error.rememberFlowAsStateWithSchemaErrorHandling
 import com.moneymanager.presenter.error.rememberSchemaAwareCoroutineScope
 import com.moneymanager.ui.foundation.LocalImportEngine
-import com.moneymanager.ui.util.ExposedDropdownMenu
 import com.moneymanager.ui.util.onEnterKeyDown
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
@@ -66,8 +54,6 @@ fun CreateAccountDialog(
 ) {
     val accountState = rememberAccountDialogState(initialName = initialName, initialCategoryId = -1L)
     var selectedOwnerIds by remember { mutableStateOf(setOf<Long>()) }
-    var selectedOwnerIdForAddition by remember { mutableStateOf<Long?>(null) }
-    var ownerDropdownExpanded by remember { mutableStateOf(false) }
 
     val categories by rememberFlowAsStateWithSchemaErrorHandling(initial = emptyList()) {
         categoryRepository.getAllCategories()
@@ -153,83 +139,14 @@ fun CreateAccountDialog(
                 nameFocusRequester = nameFocusRequester,
                 onNameSubmit = submit,
             ) {
-                AccountOwnersSection(hasPeople = people.isNotEmpty()) {
-                    if (people.isNotEmpty()) {
-                        ExposedDropdownMenuBox(
-                            expanded = ownerDropdownExpanded,
-                            onExpandedChange = { ownerDropdownExpanded = !ownerDropdownExpanded && !accountState.isSaving },
-                        ) {
-                            OutlinedTextField(
-                                value = people.find { it.id.id == selectedOwnerIdForAddition }?.fullName ?: "Select owner",
-                                onValueChange = {},
-                                readOnly = true,
-                                label = { Text("Owner") },
-                                trailingIcon = {
-                                    ExposedDropdownMenuDefaults.TrailingIcon(expanded = ownerDropdownExpanded)
-                                },
-                                modifier = Modifier.fillMaxWidth().menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable),
-                                enabled = !accountState.isSaving && people.any { !selectedOwnerIds.contains(it.id.id) },
-                            )
-                            ExposedDropdownMenu(
-                                expanded = ownerDropdownExpanded,
-                                onDismissRequest = { ownerDropdownExpanded = false },
-                            ) {
-                                DropdownMenuItem(
-                                    text = { Text("+ Create New Person") },
-                                    onClick = {
-                                        ownerDropdownExpanded = false
-                                        accountState.showCreatePersonDialog = true
-                                    },
-                                )
-                                HorizontalDivider()
-                                people
-                                    .filterNot { selectedOwnerIds.contains(it.id.id) }
-                                    .forEach { person ->
-                                        DropdownMenuItem(
-                                            text = { Text(person.fullName) },
-                                            onClick = {
-                                                selectedOwnerIdForAddition = person.id.id
-                                                ownerDropdownExpanded = false
-                                            },
-                                        )
-                                    }
-                            }
-                        }
-                        TextButton(
-                            onClick = {
-                                selectedOwnerIdForAddition?.let { personId ->
-                                    selectedOwnerIds = selectedOwnerIds + personId
-                                    selectedOwnerIdForAddition = null
-                                }
-                            },
-                            enabled = !accountState.isSaving && selectedOwnerIdForAddition != null,
-                        ) {
-                            Text("+ Add Owner")
-                        }
-
-                        selectedOwnerIds.forEach { selectedOwnerId ->
-                            val person = people.find { it.id.id == selectedOwnerId } ?: return@forEach
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
-                            ) {
-                                Text(
-                                    text = person.fullName,
-                                    style = MaterialTheme.typography.bodyMedium,
-                                    modifier = Modifier.weight(1f),
-                                )
-                                TextButton(
-                                    onClick = {
-                                        selectedOwnerIds = selectedOwnerIds - person.id.id
-                                    },
-                                    enabled = !accountState.isSaving,
-                                ) {
-                                    Text("Remove")
-                                }
-                            }
-                        }
-                    }
-                }
+                AccountOwnersSection(
+                    people = people,
+                    selectedOwnerIds = selectedOwnerIds,
+                    isSaving = accountState.isSaving,
+                    onSelectionChange = { selectedOwnerIds = it },
+                    personAttributeRepository = personAttributeRepository,
+                    attributeTypeRepository = attributeTypeRepository,
+                )
 
                 accountState.errorMessage?.let { error -> ErrorMessageText(error) }
             }
@@ -257,18 +174,6 @@ fun CreateAccountDialog(
             categoryRepository = categoryRepository,
             onCategoryCreated = accountState::selectCreatedCategory,
             onDismiss = { accountState.showCreateCategoryDialog = false },
-        )
-    }
-
-    if (accountState.showCreatePersonDialog) {
-        EditPersonDialog(
-            personToEdit = null,
-            onPersonCreated = { personId ->
-                selectedOwnerIdForAddition = personId.id
-            },
-            onDismiss = { accountState.showCreatePersonDialog = false },
-            personAttributeRepository = personAttributeRepository,
-            attributeTypeRepository = attributeTypeRepository,
         )
     }
 }

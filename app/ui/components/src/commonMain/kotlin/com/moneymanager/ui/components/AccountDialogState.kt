@@ -25,7 +25,6 @@ internal class AccountDialogState(
     var selectedCategoryName by mutableStateOf<String?>(null)
     var categoryExpanded by mutableStateOf(false)
     var showCreateCategoryDialog by mutableStateOf(false)
-    var showCreatePersonDialog by mutableStateOf(false)
     var errorMessage by mutableStateOf<String?>(null)
     var isSaving by mutableStateOf(false)
 

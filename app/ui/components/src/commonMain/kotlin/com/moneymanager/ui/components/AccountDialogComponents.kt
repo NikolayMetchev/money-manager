@@ -4,6 +4,7 @@ package com.moneymanager.ui.components
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.DropdownMenuItem
@@ -14,12 +15,18 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.key
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.unit.dp
 import com.moneymanager.domain.model.Category
+import com.moneymanager.domain.model.Person
+import com.moneymanager.domain.repository.AttributeTypeReadRepository
+import com.moneymanager.domain.repository.PersonAttributeReadRepository
 import com.moneymanager.ui.util.ExposedDropdownMenu
 import com.moneymanager.ui.util.onEnterKeyDown
 
@@ -101,25 +108,60 @@ internal fun AccountBasicsFields(
     )
 }
 
+/**
+ * The account dialogs' owners: a [PersonPicker] per owner, each with a Remove button, and an empty one
+ * below them that adds another. Each picker offers only the people no other row has picked.
+ */
 @Composable
 internal fun AccountOwnersSection(
-    hasPeople: Boolean,
-    content: @Composable () -> Unit,
+    people: List<Person>,
+    selectedOwnerIds: Set<Long>,
+    isSaving: Boolean,
+    onSelectionChange: (Set<Long>) -> Unit,
+    personAttributeRepository: PersonAttributeReadRepository?,
+    attributeTypeRepository: AttributeTypeReadRepository?,
 ) {
-    Column(modifier = Modifier.fillMaxWidth()) {
-        Text(
-            text = "Owners",
-            style = MaterialTheme.typography.labelMedium,
-            modifier = Modifier.padding(bottom = 8.dp),
-        )
-        if (!hasPeople) {
-            Text(
-                text = "No people available. Create one first.",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
+    val owners = selectedOwnerIds.toList()
+    Column(
+        modifier = Modifier.fillMaxWidth(),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Text(text = "Owners", style = MaterialTheme.typography.labelMedium)
+        owners.forEachIndexed { index, ownerId ->
+            key(ownerId) {
+                Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    PersonPicker(
+                        people = people.filter { it.id.id == ownerId || it.id.id !in selectedOwnerIds },
+                        // A person just created, or still loading, isn't in people yet.
+                        selectedName = people.find { it.id.id == ownerId }?.fullName ?: "Loading…",
+                        onPersonSelected = { picked ->
+                            onSelectionChange(owners.map { if (it == ownerId) picked.id else it }.toSet())
+                        },
+                        label = "Owner ${index + 1}",
+                        modifier = Modifier.weight(1f),
+                        enabled = !isSaving,
+                        personAttributeRepository = personAttributeRepository,
+                        attributeTypeRepository = attributeTypeRepository,
+                    )
+                    TextButton(
+                        onClick = { onSelectionChange(selectedOwnerIds - ownerId) },
+                        enabled = !isSaving,
+                    ) {
+                        Text("Remove")
+                    }
+                }
+            }
         }
-        content()
+        PersonPicker(
+            people = people.filter { it.id.id !in selectedOwnerIds },
+            selectedName = "",
+            onPersonSelected = { picked -> onSelectionChange(selectedOwnerIds + picked.id) },
+            label = "Add owner",
+            modifier = Modifier.fillMaxWidth(),
+            enabled = !isSaving,
+            personAttributeRepository = personAttributeRepository,
+            attributeTypeRepository = attributeTypeRepository,
+        )
     }
 }
 
