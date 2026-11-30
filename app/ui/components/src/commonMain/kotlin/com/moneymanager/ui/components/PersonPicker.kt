@@ -27,12 +27,12 @@ import com.moneymanager.ui.util.ExposedDropdownMenu
  * menu's first row creates a new person, who is then picked.
  *
  * @param people the people the menu offers; the caller leaves out the ones it can't take.
- * @param selectedPerson the person shown while collapsed, or null for an empty picker.
+ * @param selectedName the name shown while collapsed, empty for an empty picker.
  */
 @Composable
 fun PersonPicker(
     people: List<Person>,
-    selectedPerson: Person?,
+    selectedName: String,
     onPersonSelected: (PersonId) -> Unit,
     label: String,
     modifier: Modifier = Modifier,
@@ -55,7 +55,7 @@ fun PersonPicker(
         modifier = modifier,
     ) {
         OutlinedTextField(
-            value = if (expanded) searchQuery else selectedPerson?.fullName.orEmpty(),
+            value = if (expanded) searchQuery else selectedName,
             onValueChange = { searchQuery = it },
             label = { Text(label) },
             placeholder = { Text("Type to search...") },

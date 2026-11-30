@@ -132,7 +132,8 @@ internal fun AccountOwnersSection(
                 Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                     PersonPicker(
                         people = people.filter { it.id.id == ownerId || it.id.id !in selectedOwnerIds },
-                        selectedPerson = people.find { it.id.id == ownerId },
+                        // A person just created, or still loading, isn't in people yet.
+                        selectedName = people.find { it.id.id == ownerId }?.fullName ?: "Loading…",
                         onPersonSelected = { picked ->
                             onSelectionChange(owners.map { if (it == ownerId) picked.id else it }.toSet())
                         },
@@ -153,7 +154,7 @@ internal fun AccountOwnersSection(
         }
         PersonPicker(
             people = people.filter { it.id.id !in selectedOwnerIds },
-            selectedPerson = null,
+            selectedName = "",
             onPersonSelected = { picked -> onSelectionChange(selectedOwnerIds + picked.id) },
             label = "Add owner",
             modifier = Modifier.fillMaxWidth(),
