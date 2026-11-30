@@ -262,25 +262,14 @@ fun EditAccountDialog(
                 nameFocusRequester = nameFocusRequester,
                 onNameSubmit = submit,
             ) {
-                AccountOwnersSection(hasPeople = people.isNotEmpty()) {
-                    MultiSelectFilterDropdown(
-                        items = people,
-                        selectedKeys = selectedOwnerIds,
-                        itemKey = { it.id.id },
-                        itemLabel = { it.fullName },
-                        itemNoun = "owner",
-                        onSelectionChange = { if (!accountState.isSaving) selectedOwnerIds = it },
-                        modifier = Modifier.fillMaxWidth(),
-                        fieldLabel = "Owners",
-                        allLabel = "No owners",
-                    )
-                    TextButton(
-                        onClick = { accountState.showCreatePersonDialog = true },
-                        enabled = !accountState.isSaving,
-                    ) {
-                        Text("+ Add New Person")
-                    }
-                }
+                AccountOwnersSection(
+                    people = people,
+                    selectedOwnerIds = selectedOwnerIds,
+                    isSaving = accountState.isSaving,
+                    onSelectionChange = { selectedOwnerIds = it },
+                    personAttributeRepository = personAttributeRepository,
+                    attributeTypeRepository = attributeTypeRepository,
+                )
 
                 if (holidayCalendarRepository != null) {
                     // The picker edits the same attribute row the list below shows, so one save path writes both.
@@ -377,15 +366,6 @@ fun EditAccountDialog(
             categoryRepository = categoryRepository,
             onCategoryCreated = accountState::selectCreatedCategory,
             onDismiss = { accountState.showCreateCategoryDialog = false },
-        )
-    }
-
-    if (accountState.showCreatePersonDialog) {
-        EditPersonDialog(
-            personToEdit = null,
-            onDismiss = { accountState.showCreatePersonDialog = false },
-            personAttributeRepository = personAttributeRepository,
-            attributeTypeRepository = attributeTypeRepository,
         )
     }
 }
