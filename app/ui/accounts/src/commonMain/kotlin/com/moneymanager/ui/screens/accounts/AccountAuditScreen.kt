@@ -62,6 +62,7 @@ fun AccountAuditScreen(
     onCsvSourceClick: (CsvImportId, Long) -> Unit = { _, _ -> },
     onOwnerClick: (PersonId) -> Unit = {},
     onBack: () -> Unit,
+    onAccountsUnmerged: OnAccountsMerged = {},
 ) {
     // All merges where this account is the survivor (reversed or not). The merge/unmerge only modify
     // the merged-away account + the transfers, so the survivor's own audit rows show nothing about
@@ -107,6 +108,7 @@ fun AccountAuditScreen(
             survivingAccountName = currentAccount?.name ?: "this account",
             maintenance = maintenance,
             onDismiss = { mergeToUndo = null },
+            onUnmerged = onAccountsUnmerged,
         )
     }
 }
