@@ -30,6 +30,7 @@ import com.moneymanager.bigdecimal.BigDecimal
 import com.moneymanager.builtin.UkPayslipStrategies
 import com.moneymanager.builtin.UkPayslipStrategies.ManualItem
 import com.moneymanager.builtin.UkPayslipStrategies.ManualPayslip
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 import kotlinx.datetime.LocalDate
 
@@ -124,6 +125,7 @@ internal fun FillInPayslipDialog(
                         try {
                             onSave(toSave)
                         } catch (e: IllegalStateException) {
+                            if (e is CancellationException) throw e
                             error = e.message ?: "Couldn't save the payslip"
                             saving = false
                         }

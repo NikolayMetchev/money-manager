@@ -81,7 +81,7 @@ class PayslipsScreenTest {
     )
 
     @Test
-    fun `a missing week is flagged and filled in from the payslip before it`() =
+    fun `a missing week is flagged and filled in from the payslip before it`() {
         runMoneyManagerComposeUiTest {
             // Weekly pay (Weeks 12 and 13 are a week apart), so Week 11 is missing.
             val transfers =
@@ -127,4 +127,5 @@ class PayslipsScreenTest {
                 saved.single(),
             )
         }
+    }
 }

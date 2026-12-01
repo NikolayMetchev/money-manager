@@ -264,13 +264,12 @@ object UkPayslipStrategies {
                         uniqueIdentifier = true,
                     ),
                 ),
-                rule(RuleAction.Attribute(WellKnownIds.PAYSLIP_ATTR_TYPE_NAME, RuleValue.Template("{employer} #{employeeNumber}"), false)),
-                rule(RuleAction.Attribute(WellKnownIds.PAYSLIP_LINE_ATTR_TYPE_NAME, RuleValue.Template("{$LINE_KIND}"), false)),
+                rule(RuleAction.Attribute(WellKnownIds.PAYSLIP_ATTR_TYPE_NAME, RuleValue.Template("{employer} #{employeeNumber}"))),
+                rule(RuleAction.Attribute(WellKnownIds.PAYSLIP_LINE_ATTR_TYPE_NAME, RuleValue.Template("{$LINE_KIND}"))),
                 rule(
                     RuleAction.Attribute(
                         WellKnownIds.PAYSLIP_PERIOD_ATTR_TYPE_NAME,
                         RuleValue.Template("{periodKind} {periodNumber}"),
-                        false,
                     ),
                 ),
                 // Money comes into the payroll when it is earned, and goes back when an earning or a deduction is negative.

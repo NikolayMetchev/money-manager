@@ -9,7 +9,6 @@ import com.moneymanager.csvimporter.bulkApplyCsv
 import com.moneymanager.domain.Maintenance
 import com.moneymanager.domain.model.Account
 import com.moneymanager.domain.model.AccountId
-import com.moneymanager.domain.model.Category
 import com.moneymanager.domain.model.CsvImportStrategyId
 import com.moneymanager.domain.model.PayslipLine
 import com.moneymanager.domain.model.Source
@@ -133,7 +132,7 @@ class UkPayslipE2ETest : DbTest() {
                                     DateTimeParsingMapping(TransferField.TIMESTAMP, dateColumnName = "Date", dateFormat = "yyyy-MM-dd"),
                                 TransferField.SOURCE_ACCOUNT to HardCodedAccountMapping(TransferField.SOURCE_ACCOUNT, bank),
                                 TransferField.TARGET_ACCOUNT to
-                                    AccountFromRulesMapping(TransferField.TARGET_ACCOUNT, Category.UNCATEGORIZED_ID),
+                                    AccountFromRulesMapping(TransferField.TARGET_ACCOUNT),
                                 TransferField.DESCRIPTION to
                                     DirectColumnMapping(TransferField.DESCRIPTION, value = ValueExpr(listOf("Description"))),
                                 TransferField.AMOUNT to
