@@ -230,6 +230,9 @@ class CsvImportReadRepositoryImpl(
             }
         }
 
+    override suspend fun getPdfFile(id: CsvImportId): ByteArray? =
+        withContext(coroutineContext) { csvImportSelectQueries.selectPdfFile(id.id.toString()).awaitAsOneOrNull() }
+
     override suspend fun getPdfImportIds(): Set<CsvImportId> =
         withContext(coroutineContext) {
             csvImportSelectQueries.selectPdfImportIds().awaitAsList().mapTo(mutableSetOf()) { CsvImportId(Uuid.parse(it)) }

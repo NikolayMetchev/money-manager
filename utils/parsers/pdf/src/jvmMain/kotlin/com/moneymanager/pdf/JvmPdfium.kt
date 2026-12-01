@@ -46,7 +46,23 @@ internal class JvmPdfium(
     // double* x, double* y out.
     private val getCharOrigin = function("FPDFText_GetCharOrigin", FunctionDescriptor.of(int, pointer, int, pointer, pointer))
 
-    // The out-parameters, reused: calls take turns (PdfiumTextExtractor).
+    private val getPageWidth = function("FPDF_GetPageWidthF", FunctionDescriptor.of(ValueLayout.JAVA_FLOAT, pointer))
+    private val getPageHeight = function("FPDF_GetPageHeightF", FunctionDescriptor.of(ValueLayout.JAVA_FLOAT, pointer))
+
+    // width, height, format, first_scan (our buffer), stride.
+    private val createBitmap = function("FPDFBitmap_CreateEx", FunctionDescriptor.of(pointer, int, int, int, pointer, int))
+
+    // The colour is an FPDF_DWORD, C's unsigned long: 64 bits on Linux and macOS, 32 on Windows.
+    private val dword = linker.canonicalLayouts().getValue("long") as ValueLayout
+    private val white: Any = if (dword.byteSize() == Long.SIZE_BYTES.toLong()) PDFIUM_WHITE else PDFIUM_WHITE.toInt()
+    private val fillRect = function("FPDFBitmap_FillRect", FunctionDescriptor.of(int, pointer, int, int, int, int, dword))
+
+    // bitmap, page, start_x, start_y, size_x, size_y, rotate, flags.
+    private val renderPageBitmap =
+        function("FPDF_RenderPageBitmap", FunctionDescriptor.ofVoid(pointer, pointer, int, int, int, int, int, int))
+    private val destroyBitmap = function("FPDFBitmap_Destroy", FunctionDescriptor.ofVoid(pointer))
+
+    // The out-parameters, reused: calls take turns (PdfiumSession).
     private val box = Arena.global().allocate(ValueLayout.JAVA_FLOAT, 4)
     private val x = Arena.global().allocate(ValueLayout.JAVA_DOUBLE)
     private val y = Arena.global().allocate(ValueLayout.JAVA_DOUBLE)
@@ -118,6 +134,29 @@ internal class JvmPdfium(
         textPage: MemorySegment,
         index: Int,
     ) = getFontSize.invokeWithArguments(textPage, index) as Double
+
+    override fun pageWidth(page: MemorySegment) = getPageWidth.invokeWithArguments(page) as Float
+
+    override fun pageHeight(page: MemorySegment) = getPageHeight.invokeWithArguments(page) as Float
+
+    override fun renderPage(
+        page: MemorySegment,
+        width: Int,
+        height: Int,
+    ): ByteArray =
+        Arena.ofConfined().use { arena ->
+            val stride = width * RGBA_BYTES
+            val buffer = arena.allocate(stride.toLong() * height)
+            val bitmap = createBitmap.invokeWithArguments(width, height, PDFIUM_BITMAP_BGRA, buffer, stride) as MemorySegment
+            if (bitmap == MemorySegment.NULL) throw PdfParseException("Can't draw a page at $width × $height pixels")
+            try {
+                fillRect.invokeWithArguments(bitmap, 0, 0, width, height, white)
+                renderPageBitmap.invokeWithArguments(bitmap, page, 0, 0, width, height, 0, PDFIUM_RENDER_FLAGS)
+            } finally {
+                destroyBitmap.invokeWithArguments(bitmap)
+            }
+            buffer.toArray(ValueLayout.JAVA_BYTE)
+        }
 
     private fun MemorySegment.orNull() = takeUnless { it == MemorySegment.NULL }
 }

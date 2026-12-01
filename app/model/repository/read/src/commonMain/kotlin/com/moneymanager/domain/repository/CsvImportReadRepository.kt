@@ -99,6 +99,9 @@ interface CsvImportReadRepository {
      */
     suspend fun getPdfLines(id: CsvImportId): List<PdfTextLine>?
 
+    /** The original file of a PDF-backed import, or null for any other (empty for a payslip typed in by hand). */
+    suspend fun getPdfFile(id: CsvImportId): ByteArray?
+
     /** The imports staged from a PDF, which only a PDF strategy reads. */
     suspend fun getPdfImportIds(): Set<CsvImportId>
 }

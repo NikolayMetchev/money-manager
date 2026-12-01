@@ -69,7 +69,13 @@ const char* mm_pdfium_file_name(void) { return MM_PDFIUM_FILE_NAME; }
     X(FPDFText_IsGenerated)                                                                                        \
     X(FPDFText_GetFontSize)                                                                                        \
     X(FPDFText_GetLooseCharBox)                                                                                    \
-    X(FPDFText_GetCharOrigin)
+    X(FPDFText_GetCharOrigin)                                                                                      \
+    X(FPDF_GetPageWidthF)                                                                                          \
+    X(FPDF_GetPageHeightF)                                                                                         \
+    X(FPDFBitmap_CreateEx)                                                                                         \
+    X(FPDFBitmap_FillRect)                                                                                         \
+    X(FPDF_RenderPageBitmap)                                                                                       \
+    X(FPDFBitmap_Destroy)
 
 #define MM_POINTER(name) static __typeof__(&name) mm_##name;
 MM_PDFIUM_FUNCTIONS(MM_POINTER)
@@ -137,5 +143,20 @@ int mm_pdfium_position(void* text_page, int index, double* position) {
     position[0] = box.left;
     position[1] = box.right;
     position[2] = y;
+    return 1;
+}
+
+float mm_pdfium_page_width(void* page) { return mm_FPDF_GetPageWidthF(page); }
+
+float mm_pdfium_page_height(void* page) { return mm_FPDF_GetPageHeightF(page); }
+
+// Draws the page on white into `out`, `width` × `height` RGBA pixels with no row padding: 0 when pdfium can't make
+// the bitmap.
+int mm_pdfium_render(void* page, int width, int height, void* out) {
+    FPDF_BITMAP bitmap = mm_FPDFBitmap_CreateEx(width, height, FPDFBitmap_BGRA, out, width * 4);
+    if (!bitmap) return 0;
+    mm_FPDFBitmap_FillRect(bitmap, 0, 0, width, height, 0xFFFFFFFF);
+    mm_FPDF_RenderPageBitmap(bitmap, page, 0, 0, width, height, 0, FPDF_ANNOT | FPDF_REVERSE_BYTE_ORDER);
+    mm_FPDFBitmap_Destroy(bitmap);
     return 1;
 }
