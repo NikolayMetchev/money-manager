@@ -68,6 +68,7 @@ kmp_library(
         "//app/remotestorage/core",
         "//app/remotestorage/sync",
         "//app/session",
+        "//app/strategies",
         "//app/strategycatalog",
         "//app/tasks",
         "//app/ui/accounts",

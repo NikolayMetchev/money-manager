@@ -12,6 +12,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import com.moneymanager.apiimport.ApiImportService
+import com.moneymanager.builtin.UkPayslipStrategies.ManualPayslip
 import com.moneymanager.csvimporter.BulkReimportResult
 import com.moneymanager.csvimporter.executeCsvUnimport
 import com.moneymanager.csvimporter.planCsvUnimport
@@ -48,6 +49,7 @@ import com.moneymanager.domain.repository.ReconciliationReadRepository
 import com.moneymanager.domain.repository.ReportedBalanceReadRepository
 import com.moneymanager.domain.repository.TradeReadRepository
 import com.moneymanager.domain.repository.TransactionReadRepository
+import com.moneymanager.domain.repository.TransferSourceReadRepository
 import com.moneymanager.importdirectory.ImportDirectoryService
 import com.moneymanager.importengineapi.ImportEngine
 import com.moneymanager.importengineapi.deleteCsvImport
@@ -64,6 +66,7 @@ import com.moneymanager.ui.screens.accountmapping.OnAccountMappingSaved
 import com.moneymanager.ui.screens.apistrategy.ApiSessionsScreen
 import com.moneymanager.ui.screens.csv.ImportFilesScreen
 import com.moneymanager.ui.screens.importdirectory.ImportDirectoriesSection
+import com.moneymanager.ui.screens.payslips.PayslipEditor
 import com.moneymanager.ui.screens.payslips.PayslipsScreen
 import com.moneymanager.ui.screens.payslips.stageManualPayslip
 import com.moneymanager.ui.screens.reconciliation.BalanceCheckCache
@@ -108,6 +111,7 @@ fun ImportsScreen(
     importRecordRepository: ImportRecordReadRepository,
     transactionRepository: TransactionReadRepository,
     tradeRepository: TradeReadRepository,
+    transferSourceRepository: TransferSourceReadRepository,
     maintenance: Maintenance,
     personRepository: PersonReadRepository,
     personAccountOwnershipRepository: PersonAccountOwnershipReadRepository,
@@ -329,21 +333,54 @@ fun ImportsScreen(
                     onOpenTransfer = onOpenTransfer,
                     onOpenSource = onOpenTransferSource,
                     onFillIn = { payslip ->
-                        val staged = stageManualPayslip(importEngine, payslip)
-                        val import = checkNotNull(csvImportRepository.getImport(staged).first()) { "The payslip wasn't staged" }
-                        val plan = importDirectoryService.planCsvImportAll(listOf(import))
-                        val result = importDirectoryService.applyCsvImportAll(plan, sourceAccountOverride = null, onProgress = {})
-                        // A payslip no strategy imported is dropped again, so saving it once more stages only one copy.
-                        if (result.filesImported != 1) importEngine.deleteCsvImport(staged)
-                        check(result.filesImported == 1) {
-                            "The payslip wasn't imported: install the UK Payslips strategy from the catalog and " +
-                                "fill it in again."
+                        importTypedPayslip(payslip, false, importEngine, csvImportRepository, importDirectoryService)
+                        onTransactionsImported()
+                    },
+                    onEdit = { original, edited ->
+                        PayslipEditor(
+                            transferSourceRepository,
+                            csvImportRepository,
+                            accountRepository,
+                            tradeRepository,
+                            maintenance,
+                            importEngine,
+                        ).replace(
+                            original,
+                            edited,
+                            importTyped = { payslip, edit ->
+                                importTypedPayslip(payslip, edit, importEngine, csvImportRepository, importDirectoryService)
+                            },
+                        ) { file ->
+                            importDirectoryService.applyCsvImportAll(
+                                importDirectoryService.planCsvImportAll(listOf(file)),
+                                sourceAccountOverride = null,
+                                onProgress = {},
+                            )
                         }
                         onTransactionsImported()
                     },
                 )
             }
         }
+    }
+}
+
+/** Stages a payslip a person typed (or edited) and imports it with UK Payslips, as a PDF of its lines would be. */
+private suspend fun importTypedPayslip(
+    payslip: ManualPayslip,
+    edited: Boolean,
+    importEngine: ImportEngine,
+    csvImportRepository: CsvImportReadRepository,
+    importDirectoryService: ImportDirectoryService,
+) {
+    val staged = stageManualPayslip(importEngine, payslip, edited)
+    val import = checkNotNull(csvImportRepository.getImport(staged).first()) { "The payslip wasn't staged" }
+    val plan = importDirectoryService.planCsvImportAll(listOf(import))
+    val result = importDirectoryService.applyCsvImportAll(plan, sourceAccountOverride = null, onProgress = {})
+    // A payslip no strategy imported is dropped again, so saving it once more stages only one copy.
+    if (result.filesImported != 1) importEngine.deleteCsvImport(staged)
+    check(result.filesImported == 1) {
+        "The payslip wasn't imported: install the UK Payslips strategy from the catalog and save it again."
     }
 }
 

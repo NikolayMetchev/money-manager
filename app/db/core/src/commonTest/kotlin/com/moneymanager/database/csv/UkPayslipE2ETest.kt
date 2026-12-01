@@ -6,9 +6,12 @@ import com.moneymanager.builtin.UkPayslipStrategies
 import com.moneymanager.csvimporter.PdfRowAssembler
 import com.moneymanager.csvimporter.applyStagedCsv
 import com.moneymanager.csvimporter.bulkApplyCsv
+import com.moneymanager.csvimporter.executeCsvUnimport
+import com.moneymanager.csvimporter.planCsvUnimport
 import com.moneymanager.domain.Maintenance
 import com.moneymanager.domain.model.Account
 import com.moneymanager.domain.model.AccountId
+import com.moneymanager.domain.model.CsvImportId
 import com.moneymanager.domain.model.CsvImportStrategyId
 import com.moneymanager.domain.model.PayslipLine
 import com.moneymanager.domain.model.Source
@@ -85,7 +88,10 @@ class UkPayslipE2ETest : DbTest() {
             "Amount Paid          740.00",
         )
 
-    private suspend fun importPayslip(text: List<String> = payslip) {
+    private suspend fun importPayslip(
+        text: List<String> = payslip,
+        checksum: String = "payslip",
+    ): CsvImportId {
         val lines = text.mapIndexed { index, text -> PdfTextLine(1, index + 1, text) }
         val staged = PdfRowAssembler.rawLines(lines)
         val id =
@@ -93,7 +99,7 @@ class UkPayslipE2ETest : DbTest() {
                 fileName = "2024-06-28.pdf",
                 headers = staged.headers,
                 rows = staged.rows,
-                fileChecksum = "payslip",
+                fileChecksum = checksum,
                 fileLastModified = now,
                 pdf = PdfImportSource(ByteArray(0), lines),
             )
@@ -113,6 +119,7 @@ class UkPayslipE2ETest : DbTest() {
                 tradeRepository = repositories.tradeRepository,
             )
         assertEquals(1, result.filesImported, "payslip import: $result")
+        return id
     }
 
     /** The bank's statement of the salary arriving: it names the employer, as a bank does, and not the payroll. */
@@ -301,6 +308,35 @@ class UkPayslipE2ETest : DbTest() {
             val payslip = repositories.transactionRepository.getPayslipTransfers().first()
             assertEquals(6, payslip.size)
             assertEquals(2, payslip.single { it.line == PayslipLine.NET }.observationCount)
+        }
+
+    @Test
+    fun `an imported payslip is replaced by its edit, and the bank's salary pairs with the edit`() =
+        runDbTest {
+            val bank = bank()
+            importBankStatement(bank)
+            val original = importPayslip()
+
+            // What editing does: unimport the payslip's file, then import the edited payslip.
+            executeCsvUnimport(
+                planCsvUnimport(original, repositories.csvImportRepository),
+                repositories.accountRepository,
+                repositories.tradeRepository,
+                maintenance,
+                repositories.importEngine,
+            )
+            importPayslip(payslip.map { it.replace("150.00", "140.00").replace("  60.00", "  70.00") }, checksum = "edited")
+
+            assertEquals(expectedBalances, balances())
+            val lines = repositories.transactionRepository.getPayslipTransfers().first()
+            assertEquals(6, lines.size, "only the edit's lines: $lines")
+            assertEquals(
+                setOf("140", "70"),
+                lines.filter { it.line == PayslipLine.DEDUCTION }.map { it.amount.toDisplayValue().toString() }.toSet(),
+            )
+            val net = lines.single { it.line == PayslipLine.NET }
+            assertEquals(transfers().single { it.targetAccountId == bank }.id, net.transferId)
+            assertEquals(2, net.observationCount, "the edit and the bank both observe the net pay")
         }
 
     private companion object {

@@ -8,6 +8,7 @@ import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.waitUntilAtLeastOneExists
 import com.moneymanager.bigdecimal.BigDecimal
 import com.moneymanager.builtin.UkPayslipStrategies.ManualItem
@@ -23,6 +24,7 @@ import com.moneymanager.domain.model.Transfer
 import com.moneymanager.domain.model.TransferId
 import com.moneymanager.domain.repository.TransactionReadRepository
 import com.moneymanager.presenter.error.ProvideSchemaAwareScope
+import com.moneymanager.reconciliation.Payslip
 import com.moneymanager.ui.test.runMoneyManagerComposeUiTest
 import dev.mokkery.answering.returns
 import dev.mokkery.every
@@ -169,6 +171,51 @@ class PayslipsScreenTest {
 
             assertEquals(LocalDate(2024, 7, 12), saved.single().payDate)
             assertEquals(14, saved.single().periodNumber)
+        }
+    }
+
+    @Test
+    fun `an imported payslip is edited from its own lines`() {
+        runMoneyManagerComposeUiTest {
+            val repository =
+                mock<TransactionReadRepository> {
+                    every { getPayslipTransfers() } returns flowOf(payslip(LocalDate(2024, 6, 14), "Week 10"))
+                    every { getTransactionsByAccount(any()) } returns flowOf(emptyList())
+                }
+            val edits = mutableListOf<Pair<Payslip, ManualPayslip>>()
+            setContent {
+                ProvideSchemaAwareScope {
+                    PayslipsScreen(
+                        transactionRepository = repository,
+                        onOpenTransfer = { _, _ -> },
+                        onOpenSource = {},
+                        onFillIn = {},
+                        onEdit = { original, edited -> edits += original to edited },
+                    )
+                }
+            }
+
+            waitUntilAtLeastOneExists(hasTestTag("payslip-edit"))
+            onNodeWithTag("payslip-edit").performClick()
+            waitUntilAtLeastOneExists(hasTestTag("payslip-save"))
+            onNodeWithTag("payslip-deduction-amount").performTextReplacement("250.00")
+            onNodeWithTag("payslip-save").performClick()
+            waitUntil { edits.isNotEmpty() }
+
+            val (original, edited) = edits.single()
+            assertEquals(LocalDate(2024, 6, 14), original.payDate)
+            assertEquals(
+                ManualPayslip(
+                    employer = "ACME WIDGETS LIMITED",
+                    employeeNumber = "4711",
+                    payDate = LocalDate(2024, 6, 14),
+                    periodKind = "Week",
+                    periodNumber = 10,
+                    earnings = listOf(ManualItem("Salary", BigDecimal("1000.00"))),
+                    deductions = listOf(ManualItem("Tax", BigDecimal("250.00"))),
+                ),
+                edited,
+            )
         }
     }
 }

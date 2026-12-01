@@ -3,6 +3,7 @@ load("//bazel/kmp:defs.bzl", "kmp_library", "kmp_test")
 # gazelle:kmp_generate true
 # gazelle:kmp_targets android web
 # gazelle:kmp_export //app/strategies
+# gazelle:kmp_export //app/reconciliation
 # gazelle:kmp_web_tests false
 # gazelle:kmp_android_host_tests false
 # gazelle:kmp_keep_dep //bazel/kmp/deps:compose_desktop_current_os jvmTest
@@ -24,7 +25,10 @@ kmp_library(
         "wasmJs",
         "js",
     ],
-    exports = ["//app/strategies"],
+    exports = [
+        "//app/reconciliation",
+        "//app/strategies",
+    ],
     deps = [
         "//app/csvimporter",
         "//app/importengineapi",
@@ -32,7 +36,6 @@ kmp_library(
         "//app/model/csv",
         "//app/model/repository/read",
         "//app/presenter/core",
-        "//app/reconciliation",
         "//app/ui/foundation",
         "//utils/bigdecimal",
         "@maven_kmp//:androidx_compose_runtime",
@@ -65,6 +68,7 @@ kmp_test(
         "//app/model/core",
         "//app/model/repository/read",
         "//app/presenter/core",
+        "//app/reconciliation",
         "//app/strategies",
         "//bazel/kmp/deps:kotlin_test",
         "//test/app/ui",

@@ -83,7 +83,8 @@ private sealed interface PayslipEntry {
  * tax period missing between two payslips (which can be filled in from the payslip before it), a salary payment from
  * the employer that no payslip's net pay explains, and net pay that no bank record matched.
  *
- * Each line of a payslip opens its transaction, and the payslip opens the file it came from.
+ * Each line of a payslip opens its transaction, and the payslip opens the file it came from. [onEdit] replaces an imported
+ * payslip with the one a person edited it into.
  */
 @Composable
 fun PayslipsScreen(
@@ -91,6 +92,7 @@ fun PayslipsScreen(
     onOpenTransfer: (AccountId, TransferId) -> Unit,
     onOpenSource: (TransferId) -> Unit,
     onFillIn: suspend (ManualPayslip) -> Unit,
+    onEdit: suspend (Payslip, ManualPayslip) -> Unit = { _, _ -> },
 ) {
     val plan by rememberFlowAsStateWithSchemaErrorHandling(initial = null) { payslipPlan(transactionRepository) }
     val loaded = plan ?: return
@@ -109,8 +111,7 @@ fun PayslipsScreen(
     ) { entries.first().key }
     val selected = entries.firstOrNull { it.key == selectedKey } ?: entries.first()
     val expanded = remember { mutableStateMapOf<String, Boolean>() }
-    // The payslip being filled in, and what the bank received when it is filled in for a salary payment.
-    var filling by remember { mutableStateOf<Pair<MissingPayslip, Money?>?>(null) }
+    var filling by remember { mutableStateOf<Filling?>(null) }
 
     Row(modifier = Modifier.fillMaxSize()) {
         LazyColumn(
@@ -126,35 +127,48 @@ fun PayslipsScreen(
         Column(modifier = Modifier.fillMaxSize().padding(16.dp)) {
             when (selected) {
                 is PayslipEntry.Imported -> {
-                    PayslipDetail(selected.payslip, onOpenTransfer, onOpenSource)
+                    PayslipDetail(selected.payslip, onOpenTransfer, onOpenSource) {
+                        draftOf(selected.payslip)?.let { filling = Filling(it, null, replacing = selected.payslip) }
+                    }
                 }
 
                 is PayslipEntry.Missing -> {
-                    MissingDetail(selected.missing) { filling = selected.missing to null }
+                    MissingDetail(selected.missing) { filling = Filling(draftFrom(selected.missing)) }
                 }
 
                 is PayslipEntry.SalaryPayment -> {
                     SalaryPaymentDetail(
                         selected.transfer,
                         onOpenTransfer,
-                        selected.fillIn?.let { fillIn -> { filling = fillIn to selected.transfer.amount } },
+                        selected.fillIn?.let { fillIn -> { filling = Filling(draftFrom(fillIn), paid = selected.transfer.amount) } },
                     )
                 }
             }
         }
     }
-    filling?.let { (missing, paid) ->
+    filling?.let { current ->
         FillInPayslipDialog(
-            draft = draftFrom(missing),
-            paid = paid,
+            draft = current.draft,
+            paid = current.paid,
+            editing = current.replacing != null,
             onDismiss = { filling = null },
             onSave = { payslip ->
-                onFillIn(payslip)
+                current.replacing?.let { onEdit(it, payslip) } ?: onFillIn(payslip)
                 filling = null
             },
         )
     }
 }
+
+/**
+ * The payslip the form is open on: [draft] to start from, what the bank received when it is filled in for a salary
+ * payment, and the imported payslip it replaces when it edits one.
+ */
+private data class Filling(
+    val draft: ManualPayslip,
+    val paid: Money? = null,
+    val replacing: Payslip? = null,
+)
 
 /** The payslip transfers, planned, and the salary payments out of every employer a payslip names. */
 private fun payslipPlan(transactionRepository: TransactionReadRepository): Flow<List<EmploymentPayslips>> =
@@ -288,6 +302,7 @@ private fun PayslipDetail(
     payslip: Payslip,
     onOpenTransfer: (AccountId, TransferId) -> Unit,
     onOpenSource: (TransferId) -> Unit,
+    onEdit: () -> Unit,
 ) {
     Text("${payslip.employment} — ${payslip.payDate}", style = MaterialTheme.typography.titleMedium)
     Row(verticalAlignment = Alignment.CenterVertically) {
@@ -297,6 +312,9 @@ private fun PayslipDetail(
             TextButton(onClick = { onOpenSource(first.transferId) }, modifier = Modifier.testTag("payslip-open-source")) {
                 Text("Open payslip")
             }
+        }
+        if (payslip.period != null) {
+            TextButton(onClick = onEdit, modifier = Modifier.testTag("payslip-edit")) { Text("Edit payslip…") }
         }
     }
     LazyColumn(verticalArrangement = Arrangement.spacedBy(2.dp)) {

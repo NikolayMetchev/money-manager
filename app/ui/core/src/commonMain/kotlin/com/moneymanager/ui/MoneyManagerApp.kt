@@ -693,6 +693,7 @@ fun MoneyManagerApp(
                                                 importRecordRepository = services.imports.importRecordRepository,
                                                 transactionRepository = services.transactions.transactionRepository,
                                                 tradeRepository = services.transactions.tradeRepository,
+                                                transferSourceRepository = services.transactions.transferSourceRepository,
                                                 maintenance = services.imports.maintenance,
                                                 personRepository = services.people.personRepository,
                                                 personAccountOwnershipRepository = services.people.personAccountOwnershipRepository,

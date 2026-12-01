@@ -61,12 +61,13 @@ private fun amountOf(text: String): BigDecimal? =
 /**
  * Fills in a missing payslip, starting from [draft] (the nearest payslip, at the missing pay day): its pay day, tax
  * period and every earning and deduction can be changed, added or removed. [paid] is what the bank received, when it
- * is filled in for a salary payment. Saving books it as UK Payslips books a PDF.
+ * is filled in for a salary payment, and [editing] says it replaces an imported payslip. Saving books it as UK Payslips books a PDF.
  */
 @Composable
 internal fun FillInPayslipDialog(
     draft: ManualPayslip,
     paid: Money?,
+    editing: Boolean,
     onDismiss: () -> Unit,
     onSave: suspend (ManualPayslip) -> Unit,
 ) {
@@ -98,14 +99,21 @@ internal fun FillInPayslipDialog(
 
     AlertDialog(
         onDismissRequest = { if (!saving) onDismiss() },
-        title = { Text("Fill in a payslip for ${draft.employer}") },
+        title = { Text((if (editing) "Edit a payslip for " else "Fill in a payslip for ") + draft.employer) },
         text = {
             Column(
                 modifier = Modifier.heightIn(max = 560.dp).verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 Text(
-                    "Started from the nearest payslip. Check every amount against what was paid; the net pay is matched " +
+                    (
+                        if (editing) {
+                            "Saving unimports its file (left ignored) and books this instead. "
+                        } else {
+                            "Started from the nearest payslip. "
+                        }
+                    ) +
+                        "Check every amount against what was paid; the net pay is matched " +
                         "to the bank's record of the salary.",
                     style = MaterialTheme.typography.bodySmall,
                 )
