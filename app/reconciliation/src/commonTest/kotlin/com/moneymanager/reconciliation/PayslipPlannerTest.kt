@@ -99,7 +99,7 @@ class PayslipPlannerTest {
         val transfers =
             listOf(
                 line("ACME #1", LocalDate(2026, 9, 29), "Month 6", PayslipLine.NET, "800.00", observations = 2),
-                line("ACME #1", LocalDate(2026, 9, 30), "Month 6", PayslipLine.NET, "800.00", observations = 1),
+                line("ACME #1", LocalDate(2026, 9, 30), "Month 6", PayslipLine.NET, "800.00"),
             )
         val plan = planPayslips(transfers, zone = zone).single()
         assertEquals(2, plan.payslips.size)
