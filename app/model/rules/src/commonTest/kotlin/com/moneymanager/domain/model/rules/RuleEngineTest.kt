@@ -131,7 +131,13 @@ class RuleEngineTest {
                 rule(RuleAction.Capture("From", """(?<other>.+)""", CaptureTarget.ROW)),
             )
         val outcome = engine.evaluate(rules, row("Card", "1", "2 Jan", "B", ""))
-        assertEquals(CaptureTarget.NEW_ROW, outcome.capture)
+        assertEquals(
+            listOf(
+                RuleCapture(CaptureTarget.NEW_ROW, mapOf("day" to "2", "mon" to "Jan", "date" to "2-Jan")),
+                RuleCapture(CaptureTarget.ROW, mapOf("other" to "2 Jan")),
+            ),
+            outcome.captures,
+        )
         assertEquals(mapOf("day" to "2", "mon" to "Jan", "date" to "2-Jan", "other" to "2 Jan"), outcome.rewrites)
     }
 
@@ -145,7 +151,7 @@ class RuleEngineTest {
                 ),
             )
         val outcome = engine.evaluate(rules, row("Card", "1", "Jan", "B", ""))
-        assertNull(outcome.capture)
+        assertTrue(outcome.captures.isEmpty())
         assertTrue(outcome.rewrites.isEmpty())
     }
 

@@ -798,6 +798,29 @@ fun MoneyManagerApp(
                                                 },
                                                 onSourceClick = onSourceClick,
                                                 balanceCheckCache = balanceCheckCache,
+                                                onOpenTransfer = { accountId, transferId ->
+                                                    navigationHistory.navigateTo(
+                                                        Screen.AccountTransactions(
+                                                            accountId = accountId,
+                                                            accountName =
+                                                                accounts
+                                                                    .find {
+                                                                        it.id == accountId
+                                                                    }?.name ?: accountId.toString(),
+                                                            scrollToTransferId = transferId,
+                                                        ),
+                                                    )
+                                                },
+                                                onOpenTransferSource = { transferId ->
+                                                    scope.launch {
+                                                        services.transactions.transferSourceRepository
+                                                            .getSourcesForTransaction(transferId)
+                                                            .sortedBy { it.revisionId }
+                                                            .map { it.source.opened }
+                                                            .firstOrNull { it is Source.File }
+                                                            ?.let(onSourceClick)
+                                                    }
+                                                },
                                                 reportedBalanceRepository = services.imports.reportedBalanceRepository,
                                                 // Folders need an import file source, which the browser doesn't have yet.
                                                 showImportDirectories = importFileSourceFactory != null,

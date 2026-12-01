@@ -265,6 +265,24 @@ fun AccountTransactionCard(
                         onClick = { onFeeLinkClick(linkedFundingId) },
                     )
                 }
+                // A breakdown (a payslip's gross pay into its earnings): the whole shows how many items it has and jumps
+                // to the first, which sits beside the others; each item, excluded from balances, jumps back to its whole.
+                runningBalance.breakdownFirstItemId?.let { firstItemId ->
+                    FeeBadge(
+                        text = "Breakdown (${runningBalance.breakdownCount})",
+                        containerColor = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = mutedAlpha),
+                        contentColor = MaterialTheme.colorScheme.onSecondaryContainer.copy(alpha = mutedAlpha),
+                        onClick = { onFeeLinkClick(firstItemId) },
+                    )
+                }
+                runningBalance.breakdownWholeId?.let { wholeId ->
+                    FeeBadge(
+                        text = "Part of",
+                        containerColor = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = mutedAlpha),
+                        contentColor = MaterialTheme.colorScheme.onSecondaryContainer.copy(alpha = mutedAlpha),
+                        onClick = { onFeeLinkClick(wholeId) },
+                    )
+                }
                 // A trade that fills an exchange order links to that order's detail screen.
                 runningBalance.exchangeOrderId?.let { orderId ->
                     FeeBadge(

@@ -33,5 +33,7 @@ kmp_library(
     deps = [
         "//app/model/ofx",
         "//app/model/rules",
+        "//utils/bigdecimal",
+        "@maven_kmp//:kotlinx_datetime",
     ],
 )

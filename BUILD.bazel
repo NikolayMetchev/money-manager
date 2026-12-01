@@ -234,6 +234,8 @@ kmp_modules(
         "//bazel/kmp/resolver:resolver_module",
         "//bazel/kmp/resolver:test_module",
         "//app/ui/audit:test_module",
+        "//app/ui/imports/payslips:payslips_module",
+        "//app/ui/imports/payslips:test_module",
     ],
     visibility = ["//visibility:public"],
 )

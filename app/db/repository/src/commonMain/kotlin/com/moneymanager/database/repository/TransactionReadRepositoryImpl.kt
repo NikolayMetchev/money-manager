@@ -8,6 +8,7 @@ import app.cash.sqldelight.coroutines.mapToList
 import app.cash.sqldelight.coroutines.mapToOneOrNull
 import com.moneymanager.database.mapper.AccountBalanceMapper
 import com.moneymanager.database.mapper.AccountRowMapper
+import com.moneymanager.database.mapper.PayslipTransferMapper
 import com.moneymanager.database.mapper.PendingManualEntryMapper
 import com.moneymanager.database.mapper.TransferMapper
 import com.moneymanager.database.sql.read.MoneyManagerDatabase
@@ -21,6 +22,7 @@ import com.moneymanager.domain.model.Money
 import com.moneymanager.domain.model.PageWithTargetIndex
 import com.moneymanager.domain.model.PagingInfo
 import com.moneymanager.domain.model.PagingResult
+import com.moneymanager.domain.model.PayslipTransfer
 import com.moneymanager.domain.model.PendingManualEntry
 import com.moneymanager.domain.model.RelationshipTypeId
 import com.moneymanager.domain.model.TransactionId
@@ -179,6 +181,16 @@ class TransactionReadRepositoryImpl(
                 entryName,
                 relationshipTypeName,
                 PendingManualEntryMapper::mapRaw,
+            ).asFlow()
+            .mapToList(Dispatchers.Default)
+
+    override fun getPayslipTransfers(): Flow<List<PayslipTransfer>> =
+        transferSelectQueries
+            .selectPayslipTransfers(
+                WellKnownIds.PAYSLIP_LINE_ATTR_TYPE_NAME,
+                WellKnownIds.PAYSLIP_PERIOD_ATTR_TYPE_NAME,
+                WellKnownIds.PAYSLIP_ATTR_TYPE_NAME,
+                PayslipTransferMapper::mapRaw,
             ).asFlow()
             .mapToList(Dispatchers.Default)
 

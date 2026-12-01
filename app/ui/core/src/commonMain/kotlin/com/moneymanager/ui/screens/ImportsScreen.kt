@@ -17,11 +17,13 @@ import com.moneymanager.csvimporter.executeCsvUnimport
 import com.moneymanager.csvimporter.planCsvUnimport
 import com.moneymanager.database.service.AccountMappingExportService
 import com.moneymanager.domain.Maintenance
+import com.moneymanager.domain.model.AccountId
 import com.moneymanager.domain.model.ApiSession
 import com.moneymanager.domain.model.AppVersion
 import com.moneymanager.domain.model.CsvImportId
 import com.moneymanager.domain.model.DeviceId
 import com.moneymanager.domain.model.Source
+import com.moneymanager.domain.model.TransferId
 import com.moneymanager.domain.model.importdirectory.ImportDirectory
 import com.moneymanager.domain.model.reconciliation.ReconciliationFocus
 import com.moneymanager.domain.model.reconciliation.ReconciliationLeg
@@ -61,6 +63,8 @@ import com.moneymanager.ui.screens.accountmapping.OnAccountMappingSaved
 import com.moneymanager.ui.screens.apistrategy.ApiSessionsScreen
 import com.moneymanager.ui.screens.csv.ImportFilesScreen
 import com.moneymanager.ui.screens.importdirectory.ImportDirectoriesSection
+import com.moneymanager.ui.screens.payslips.PayslipsScreen
+import com.moneymanager.ui.screens.payslips.stageManualPayslip
 import com.moneymanager.ui.screens.reconciliation.BalanceCheckCache
 import com.moneymanager.ui.screens.reconciliation.BalanceReconciliationScreen
 import com.moneymanager.ui.screens.reconciliation.CardLast4Screen
@@ -123,6 +127,9 @@ fun ImportsScreen(
     onReconciliationLegClick: (ReconciliationLeg) -> Unit = {},
     onReconciliationSourceClick: (ReconciliationLeg) -> Unit = {},
     onSourceClick: (Source) -> Unit = {},
+    // Opens a transfer in an account's transactions, and the file a transfer was imported from.
+    onOpenTransfer: (AccountId, TransferId) -> Unit = { _, _ -> },
+    onOpenTransferSource: (TransferId) -> Unit = {},
     matchPickerState: MatchPickerState = remember { MatchPickerState() },
     reconciliationCache: ReconciliationCache = remember { ReconciliationCache() },
     manualEntrySuggestionCache: ManualEntrySuggestionCache = remember { ManualEntrySuggestionCache() },
@@ -314,6 +321,25 @@ fun ImportsScreen(
                     },
                 )
             }
+
+            ImportTab.PAYSLIPS -> {
+                PayslipsScreen(
+                    transactionRepository = transactionRepository,
+                    onOpenTransfer = onOpenTransfer,
+                    onOpenSource = onOpenTransferSource,
+                    onFillIn = { payslip ->
+                        val staged = stageManualPayslip(importEngine, payslip)
+                        val import = checkNotNull(csvImportRepository.getImport(staged).first()) { "The payslip wasn't staged" }
+                        val plan = importDirectoryService.planCsvImportAll(listOf(import))
+                        val result = importDirectoryService.applyCsvImportAll(plan, sourceAccountOverride = null, onProgress = {})
+                        check(result.filesImported == 1) {
+                            "The payslip was staged but not imported: install the UK Payslips strategy from the catalog, then " +
+                                "import it from the Files tab."
+                        }
+                        onTransactionsImported()
+                    },
+                )
+            }
         }
     }
 }
@@ -408,4 +434,5 @@ private val ImportTab.label: String
             ImportTab.MISC -> "Misc"
             ImportTab.TIMELINE -> "Timeline"
             ImportTab.RECONCILIATION -> "Reconciliation"
+            ImportTab.PAYSLIPS -> "Payslips"
         }

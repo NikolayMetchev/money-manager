@@ -26,5 +26,10 @@ data class AccountRow(
     val passThroughFundingId: TransferId? = null,
     /** When this row is a trade filling an exchange order, the id of that order. */
     val exchangeOrderId: ExchangeOrderId? = null,
+    /** When this row is broken down into items (a payslip's gross pay into its earnings), how many, and the first. */
+    val breakdownCount: Int = 0,
+    val breakdownFirstItemId: TransferId? = null,
+    /** When this row IS an item of a breakdown, the row it breaks down. */
+    val breakdownWholeId: TransferId? = null,
     val kind: TransactionKind = TransactionKind.TRANSFER,
 )

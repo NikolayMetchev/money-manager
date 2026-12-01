@@ -154,6 +154,22 @@ SELECT
     -- The exchange order this trade fills, when any (exchange_order_trade.trade_id is UNIQUE, so
     -- the join never multiplies rows and is a point index lookup).
     order_link.order_id AS exchange_order_id,
+    -- Breakdown links (BREAKDOWN_RELATIONSHIP_TYPE_ID = 7: a payslip's earnings under its gross pay, a receipt's items
+    -- under its bill). Each item is the PRIMARY of its own link and the whole the RELATED: a whole counts its items and
+    -- links to the first; an item links to its whole. Items are excluded from balances, so they never count twice.
+    (
+        SELECT COUNT(*) FROM relationship_member bd_self
+        JOIN relationship bd ON bd.id = bd_self.relationship_id AND bd.relationship_type_id = 7
+        JOIN relationship_member bd_item ON bd_item.relationship_id = bd_self.relationship_id AND bd_item.role = 0
+        WHERE bd_self.transaction_id = running_balance_materialized_view.id AND bd_self.role = 1
+    ) AS breakdown_count,
+    (
+        SELECT MIN(bd_item.transaction_id) FROM relationship_member bd_self
+        JOIN relationship bd ON bd.id = bd_self.relationship_id AND bd.relationship_type_id = 7
+        JOIN relationship_member bd_item ON bd_item.relationship_id = bd_self.relationship_id AND bd_item.role = 0
+        WHERE bd_self.transaction_id = running_balance_materialized_view.id AND bd_self.role = 1
+    ) AS breakdown_first_item_id,
+    bd_whole.transaction_id AS breakdown_whole_id,
     -- Whether this row is a trade (same-transaction asset conversion) or a plain transfer.
     CASE WHEN trade.id IS NOT NULL THEN 'TRADE' ELSE 'TRANSFER' END AS transaction_kind
 FROM running_balance_materialized_view
@@ -185,4 +201,9 @@ LEFT JOIN relationship_member pt_self_spend
    AND EXISTS (SELECT 1 FROM relationship r WHERE r.id = pt_self_spend.relationship_id AND r.relationship_type_id = 3)
 LEFT JOIN relationship_member pt_funding
     ON pt_funding.relationship_id = pt_self_spend.relationship_id AND pt_funding.role = 0
+LEFT JOIN relationship_member bd_self_item
+    ON bd_self_item.transaction_id = running_balance_materialized_view.id AND bd_self_item.role = 0
+   AND EXISTS (SELECT 1 FROM relationship r WHERE r.id = bd_self_item.relationship_id AND r.relationship_type_id = 7)
+LEFT JOIN relationship_member bd_whole
+    ON bd_whole.relationship_id = bd_self_item.relationship_id AND bd_whole.role = 1
 LEFT JOIN exchange_order_trade order_link ON order_link.trade_id = running_balance_materialized_view.id;

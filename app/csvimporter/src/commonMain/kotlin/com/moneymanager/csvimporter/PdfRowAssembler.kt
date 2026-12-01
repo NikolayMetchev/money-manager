@@ -15,9 +15,11 @@ data class PdfStagedRows(
 
 /**
  * Turns a PDF's text lines into the rows a strategy reads, by running its [PdfLineConfig.rules] over each line in
- * reading order. A line's [com.moneymanager.domain.model.rules.RuleAction.Capture] either starts a row, adds to
- * the row in progress or records a value of the whole document, which every row then carries where it has none
- * of its own. A line nothing captures from is dropped, as is a value captured for a row before any row started.
+ * reading order. Each rule whose [com.moneymanager.domain.model.rules.RuleAction.Capture] matches a line either starts a
+ * row, adds to the row in progress or records a value of the whole document, which every row then carries where it has
+ * none of its own. Captures apply in rule order, so one line can start several rows (a payslip prints an earning and a
+ * deduction side by side), each with its own rule's values. A line nothing captures from is dropped, as is a value
+ * captured for a row before any row started.
  */
 class PdfRowAssembler(
     private val config: PdfLineConfig,
@@ -38,15 +40,13 @@ class PdfRowAssembler(
                 )
             val outcome = engine.evaluate(config.rules, LineRecord(base, document))
             if (outcome.skipped) continue
-            val captured =
-                outcome.rewrites
-                    .filterKeys { it !in PdfLineConfig.BASE_COLUMNS }
-                    .mapNotNull { (path, value) -> value?.let { path to it } }
-            when (outcome.capture) {
-                CaptureTarget.NEW_ROW -> current = LinkedHashMap(base + captured).also(rows::add)
-                CaptureTarget.ROW -> current?.putAll(captured)
-                CaptureTarget.DOCUMENT -> captured.forEach { (path, value) -> document.getOrPut(path) { value } }
-                null -> Unit
+            for (capture in outcome.captures) {
+                val captured = capture.values.filterKeys { it !in PdfLineConfig.BASE_COLUMNS }
+                when (capture.target) {
+                    CaptureTarget.NEW_ROW -> current = LinkedHashMap(base + captured).also(rows::add)
+                    CaptureTarget.ROW -> current?.putAll(captured)
+                    CaptureTarget.DOCUMENT -> captured.forEach { (path, value) -> document.getOrPut(path) { value } }
+                }
             }
         }
         return PdfStagedRows(columns, rows.map { row -> columns.map { row[it] ?: document[it].orEmpty() } })

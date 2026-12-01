@@ -78,6 +78,7 @@ kmp_library(
         "//app/ui/imports/api",
         "//app/ui/imports/csv",
         "//app/ui/imports/importDirectory",
+        "//app/ui/imports/payslips",
         "//app/ui/imports/reconciliation",
         "//app/ui/imports/timeline",
         "//app/ui/people",

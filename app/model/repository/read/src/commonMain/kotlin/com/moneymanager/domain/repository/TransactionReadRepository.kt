@@ -8,6 +8,7 @@ import com.moneymanager.domain.model.Money
 import com.moneymanager.domain.model.PageWithTargetIndex
 import com.moneymanager.domain.model.PagingInfo
 import com.moneymanager.domain.model.PagingResult
+import com.moneymanager.domain.model.PayslipTransfer
 import com.moneymanager.domain.model.PendingManualEntry
 import com.moneymanager.domain.model.RelationshipTypeId
 import com.moneymanager.domain.model.TransactionId
@@ -64,6 +65,9 @@ interface TransactionReadRepository {
         entryName: String,
         relationshipTypeName: String,
     ): Flow<List<PendingManualEntry>>
+
+    /** Every transfer of a payslip (see [PayslipTransfer]), oldest first. */
+    fun getPayslipTransfers(): Flow<List<PayslipTransfer>>
 
     /**
      * Transfers touching any of [accountIds] (as source or target) whose amount is one of [amounts]
