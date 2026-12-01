@@ -88,6 +88,8 @@ fun AccountTransactionCard(
     onFeeLinkClick: (TransferId) -> Unit = {},
     onOrderLinkClick: (ExchangeOrderId) -> Unit = {},
     loadBreakdown: (suspend (TransferId) -> List<Transfer>)? = null,
+    // Null hides "Break down…"; a trade or a breakdown item never offers it.
+    onBreakDownClick: ((TransferId) -> Unit)? = null,
 ) {
     var breakdownOpen by remember(runningBalance.transactionId) { mutableStateOf(false) }
     // Determine which account to display based on the current view
@@ -387,6 +389,24 @@ fun AccountTransactionCard(
                 }
             }
 
+            if (onBreakDownClick != null && runningBalance.kind == TransactionKind.TRANSFER && runningBalance.breakdownWholeId == null) {
+                TooltipBox(
+                    positionProvider = TooltipDefaults.rememberTooltipPositionProvider(TooltipAnchorPosition.Above),
+                    tooltip = { PlainTooltip { Text("Break down\u2026") } },
+                    state = rememberTooltipState(),
+                ) {
+                    IconButton(
+                        onClick = { onBreakDownClick(runningBalance.transactionId as TransferId) },
+                        modifier = Modifier.size(24.dp).testTag("breakDownButton"),
+                    ) {
+                        Text(
+                            text = "\uD83E\uDDFE",
+                            style = MaterialTheme.typography.bodyLarge,
+                        )
+                    }
+                }
+            }
+
             // Audit button - show audit history for this transaction
             TooltipBox(
                 positionProvider = TooltipDefaults.rememberTooltipPositionProvider(TooltipAnchorPosition.Above),
@@ -426,6 +446,7 @@ fun AccountTransactionCard(
         if (breakdownOpen && loadBreakdown != null) {
             BreakdownItemList(
                 whole = runningBalance.transactionId as TransferId,
+                firstItem = runningBalance.breakdownFirstItemId,
                 loadBreakdown = loadBreakdown,
                 onItemClick = onFeeLinkClick,
             )
@@ -459,10 +480,12 @@ private fun FeeBadge(
 @Composable
 private fun BreakdownItemList(
     whole: TransferId,
+    // An edit books new items, so a new first item reloads the list.
+    firstItem: TransferId?,
     loadBreakdown: suspend (TransferId) -> List<Transfer>,
     onItemClick: (TransferId) -> Unit,
 ) {
-    val items by produceState<List<Transfer>?>(initialValue = null, whole) { value = loadBreakdown(whole) }
+    val items by produceState<List<Transfer>?>(initialValue = null, whole, firstItem) { value = loadBreakdown(whole) }
     Column(
         modifier = Modifier.fillMaxWidth().padding(start = 64.dp, end = 16.dp, bottom = 12.dp).testTag("breakdown-items"),
         verticalArrangement = Arrangement.spacedBy(4.dp),
