@@ -111,12 +111,7 @@ fun planPayslips(
     return transfers
         .groupBy { it.employment }
         .map { (employment, lines) ->
-            val payslips =
-                lines
-                    // Two payslips of one pay day (a correction run beside the usual one) stay apart by their periods.
-                    .groupBy { it.timestamp.toLocalDateTime(zone).date to it.period }
-                    .map { (key, dayLines) -> Payslip(employment, key.first, period(key.first, dayLines), dayLines) }
-                    .sortedWith(compareBy({ it.payDate }, { it.period?.number }))
+            val payslips = payslipsOf(employment, lines, zone)
             val employers =
                 payslips.mapNotNullTo(mutableSetOf()) { payslip ->
                     payslip.lines
@@ -292,3 +287,37 @@ private fun LocalDate.plusPeriods(
 
 private const val DAYS_PER_WEEK = 7
 private const val MONTHS_PER_YEAR = 12
+
+/**
+ * Groups one employment's lines into payslips by pay day and period (two payslips of one pay day, a correction run
+ * beside the usual one, stay apart by their periods).
+ *
+ * A net line takes the date of its transaction, and once the bank's record of the net pay is merged into it, that is the
+ * day the money arrived, which can be a day after the payslip's own pay day. So the other lines decide the payslips, and a
+ * net line joins the one of its period whose pay day is nearest (within [PAY_DAY_SLACK_DAYS]), else stands alone.
+ */
+private fun payslipsOf(
+    employment: String,
+    lines: List<PayslipTransfer>,
+    zone: TimeZone,
+): List<Payslip> {
+    val (netLines, otherLines) = lines.partition { it.line == PayslipLine.NET }
+    val groups =
+        otherLines
+            .groupBy { it.timestamp.toLocalDateTime(zone).date to it.period }
+            .mapValuesTo(linkedMapOf()) { it.value.toMutableList() }
+    // Only these can take a net line in: a net line standing alone never absorbs another.
+    val payslipKeys = groups.keys.toList()
+    for (net in netLines) {
+        val date = net.timestamp.toLocalDateTime(zone).date
+        val home =
+            payslipKeys
+                .filter { it.second == net.period }
+                .minByOrNull { (it.first.toEpochDays() - date.toEpochDays()).absoluteValue }
+                ?.takeIf { (it.first.toEpochDays() - date.toEpochDays()).absoluteValue <= PAY_DAY_SLACK_DAYS }
+        groups.getOrPut(home ?: (date to net.period)) { mutableListOf() }.add(net)
+    }
+    return groups
+        .map { (key, dayLines) -> Payslip(employment, key.first, period(key.first, dayLines), dayLines) }
+        .sortedWith(compareBy({ it.payDate }, { it.period?.number }))
+}
