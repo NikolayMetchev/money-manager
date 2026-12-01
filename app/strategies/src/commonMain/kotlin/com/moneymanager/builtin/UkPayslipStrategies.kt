@@ -59,6 +59,13 @@ object UkPayslipStrategies {
     private const val STATUTORY = "Tax\\b|NI\\b|National Insurance|Student Loan|Postgraduate Loan"
     private const val STATUTORY_LABEL = "^(?:$STATUTORY)"
 
+    // A salary sacrifice into a pension (`SS-Royal London Employee`, `Salary Exchange - Royal London`), naming the provider.
+    private const val SACRIFICE_LABEL =
+        "^(?:SS-|Salary (?:Exchange|Sacrifice)\\s*-\\s*)(?<provider>.+?)(?:\\s+Employee)?$"
+
+    // Marks a salary sacrifice row (see [SACRIFICE_LABEL]).
+    private const val SACRIFICE = "pensionSacrifice"
+
     // What a deduction standing alone on its line is called. Such a line has lost the spaces that placed it in the
     // deductions column, so only its label says it isn't an earning: tax, National Insurance and loan repayments,
     // which the employer pays to HMRC, and pension contributions. A label never spans the two or more spaces between
@@ -253,8 +260,10 @@ object UkPayslipStrategies {
      * pay leaves for a placeholder that reconciles against the bank's own record of the salary, so that record becomes
      * `Payroll: … → bank`.
      *
-     * The earnings lines (salary, bonus, a salary sacrifice's negative line) are a `breakdown` of the
-     * gross pay: booked, linked to it and excluded from balances, as the gross pay already counts them. A notional
+     * The earnings lines (salary, bonus, a salary sacrifice's negative line) are a `breakdown` of the gross pay: booked,
+     * linked to it and excluded from balances, as the gross pay already counts them. A salary sacrifice into a pension
+     * (`SS-<provider>`, `Salary Exchange - <provider>`) is the exception: the employer pays it into `<provider> Pension`
+     * instead of the payroll, so it is booked from the employer to that account and counted. A notional
      * item (`*Payrolled Medical`), which the gross pay leaves out, is not booked.
      *
      * One line can hold an earning and a deduction side by side, each its own row. Every row carries the `payslip`
@@ -297,14 +306,33 @@ object UkPayslipStrategies {
                         RuleValue.Template("{periodKind} {periodNumber}"),
                     ),
                 ),
+                // A salary sacrifice the employer pays into the pension rather than the payroll: it stays a line of the gross
+                // pay's breakdown, but is counted, as the money really moves from the employer to the pension.
+                rule(
+                    RuleAction.SetValue(SACRIFICE, RuleValue.constant("yes")),
+                    conditions =
+                        listOf(
+                            isKind(PayslipLine.EARNING),
+                            Condition(AMOUNT, ConditionOp.NEGATIVE),
+                            Condition(ITEM, ConditionOp.MATCHES, SACRIFICE_LABEL),
+                        ),
+                ),
                 // Money comes into the payroll when it is earned, and goes back when an earning or a deduction is negative.
+                incomingWhen(Condition(SACRIFICE, ConditionOp.NOT_BLANK)),
                 incomingWhen(earningSide, Condition(AMOUNT, ConditionOp.POSITIVE)),
                 incomingWhen(isKind(PayslipLine.DEDUCTION), Condition(AMOUNT, ConditionOp.NEGATIVE)),
                 rule(
                     RuleAction.Exclude(RuleValue.constant(WellKnownIds.BREAKDOWN_EXCLUSION_REASON)),
-                    conditions = listOf(isKind(PayslipLine.EARNING)),
+                    conditions = listOf(isKind(PayslipLine.EARNING), Condition(SACRIFICE, ConditionOp.BLANK)),
                 ),
                 rule(RuleAction.Leg(GROUP, LegRole.Member), conditions = listOf(earningSide)),
+                // The pension is the sacrifice's own account, not the employer: the employer is the other side of the bank's
+                // record of the net pay, which the payslip's own accounts never touch.
+                accounts(
+                    AccountSide.SOURCE,
+                    naming(ITEM, pattern = SACRIFICE_LABEL, name = "\${provider} Pension"),
+                    conditions = listOf(Condition(SACRIFICE, ConditionOp.NOT_BLANK)),
+                ),
                 accounts(AccountSide.SOURCE, naming(EMPLOYMENT, name = "Payroll: {value}")),
                 accounts(AccountSide.TARGET, naming("employer"), conditions = listOf(earningSide)),
                 accounts(

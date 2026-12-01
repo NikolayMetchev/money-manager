@@ -199,7 +199,13 @@ class UkPayslipE2ETest : DbTest() {
             .distinctBy { it.id }
 
     // The payroll nets to zero and the salary arrives in the bank from it; the earnings lines count nothing.
-    private val expectedBalances = mapOf("Monzo" to "740", "ACME WIDGETS LIMITED" to "-950", "HMRC" to "210")
+    private val expectedBalances =
+        mapOf(
+            "Monzo" to "740",
+            "ACME WIDGETS LIMITED" to "-1000",
+            "HMRC" to "210",
+            "Royal London Pension" to "50",
+        )
 
     @Test
     fun `a payslip after the bank statement pays the salary out of its payroll`() =
@@ -218,7 +224,7 @@ class UkPayslipE2ETest : DbTest() {
             val net = payslip.single { it.line == PayslipLine.NET }
             assertEquals(salary.id, net.transferId)
             assertEquals(2, net.observationCount, "the payslip and the bank both observe the net pay")
-            assertEquals(2, payslip.count { it.excluded })
+            assertEquals(1, payslip.count { it.excluded }, "the salary; the salary sacrifice is paid into the pension")
             assertEquals(setOf("Week 12"), payslip.map { it.period }.toSet())
         }
 

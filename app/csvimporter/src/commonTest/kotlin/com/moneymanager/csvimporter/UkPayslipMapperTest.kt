@@ -141,19 +141,23 @@ class UkPayslipMapperTest {
     }
 
     @Test
-    fun `the earnings are an excluded breakdown of the gross pay`() {
+    fun `the earnings are a breakdown of the gross pay`() {
         val rows = map(*weekly2024)
         val gross = rows.single { it.line() == PayslipLine.GROSS }
         assertNull(gross.attribute(EXCLUDED_ATTRIBUTE_TYPE_NAME))
         assertTrue(assertNotNull(gross.groupLeg).funding)
         val earnings = rows.filter { it.line() == PayslipLine.EARNING }
-        earnings.forEach {
-            assertEquals(WellKnownIds.BREAKDOWN_EXCLUSION_REASON, it.attribute(EXCLUDED_ATTRIBUTE_TYPE_NAME))
-            assertEquals(gross.groupLeg.key, assertNotNull(it.groupLeg).key)
-        }
-        // A salary sacrifice's negative line goes back to the employer.
-        val sacrifice = earnings.single { it.transfer.description.startsWith("Salary Exchange") }
-        assertEquals(payroll.id to employer.id, sacrifice.transfer.sourceAccountId to sacrifice.transfer.targetAccountId)
+        earnings.forEach { assertEquals(gross.groupLeg.key, assertNotNull(it.groupLeg).key) }
+        val (sacrifice, salary) =
+            earnings.partition { it.transfer.description.startsWith("Salary Exchange") }.let {
+                it.first.single() to
+                    it.second.single()
+            }
+        assertEquals(WellKnownIds.BREAKDOWN_EXCLUSION_REASON, salary.attribute(EXCLUDED_ATTRIBUTE_TYPE_NAME))
+        // A salary sacrifice is paid by the employer into the pension it names, so it counts.
+        assertNull(sacrifice.attribute(EXCLUDED_ATTRIBUTE_TYPE_NAME))
+        assertEquals(employer.id, sacrifice.transfer.sourceAccountId)
+        assertEquals("Royal London Pension", sacrifice.newAccounts.single().name)
         assertEquals(gbp("50.00"), sacrifice.transfer.amount)
         rows.filter { it.line() == PayslipLine.DEDUCTION || it.line() == PayslipLine.NET }.forEach { assertNull(it.groupLeg) }
     }
@@ -230,6 +234,9 @@ class UkPayslipMapperTest {
         )
         val earnings = rows.filter { it.line() == PayslipLine.EARNING }.map { it.transfer.description }
         assertEquals(listOf("Salary", "SS-Royal London Employee"), earnings)
+        val sacrifice = rows.single { it.transfer.description == "SS-Royal London Employee" }
+        assertEquals(employer.id, sacrifice.transfer.sourceAccountId)
+        assertEquals("Royal London Pension", sacrifice.newAccounts.single().name)
         assertEquals("Month 8", rows.first().attribute(WellKnownIds.PAYSLIP_PERIOD_ATTR_TYPE_NAME))
     }
 

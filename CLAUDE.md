@@ -516,7 +516,8 @@ which reconciles with the bank's record of the salary (`OtherSideRule`), in eith
 earning, deduction, net) and `payslip-period` (`Week 12`, `Month 8`) attributes, so the Payslips tab reads any payslip
 strategy. Earnings are a **breakdown** of the gross pay: relationship type 7 (`BREAKDOWN_RELATIONSHIP_TYPE_ID`), each
 item the PRIMARY of a link to its whole (a `Linked` `LegGroupRule`), and every item `Exclude`d, so it is shown but
-never counted. The transactions list badges a whole "Breakdown (N)", which opens its items under its row (`breakdownItems`), and each item "Part of" (`account_row_source`). The
+never counted. A salary sacrifice into a pension (`SS-<provider>`, `Salary Exchange - <provider>`) stays an item but is counted:
+it is booked from the employer into `<provider> Pension`, its own account, so the bank's record of the net pay still pairs. The transactions list badges a whole "Breakdown (N)", which opens its items under its row (`breakdownItems`), and each item "Part of" (`account_row_source`). The
 same relationship is meant for a grocery receipt's items under its bill.
 
 **One editor:** `StrategyRulesEditor` (`app/ui/components`) edits every rule list: an ordered list of rule cards,
