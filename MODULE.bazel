@@ -17,7 +17,7 @@ bazel_dep(name = "rules_nodejs", version = "6.7.7")
 bazel_dep(name = "rules_shell", version = "0.10.0")
 
 # Not used by our BUILD files: the Android Studio Bazel plugin's query-sync aspect loads @rules_cc from the main repo.
-bazel_dep(name = "rules_cc", version = "0.2.28")
+bazel_dep(name = "rules_cc", version = "0.2.29")
 
 # rules_go only hosts the Gazelle language extension (//bazel/gazelle/kmp) and its tests: Gazelle extensions are Go.
 # Everything else the build runs, the Maven resolver and the module checks included, is Kotlin.
