@@ -52,7 +52,8 @@ interface DatabaseMaintenanceService : Maintenance {
      *
      * This is the "shrink" step before exporting a database snapshot for remote storage: the views
      * are derived data and can be rebuilt on the other side with [fullRefreshMaterializedViews], so
-     * dropping them keeps the uploaded archive small.
+     * dropping them keeps the uploaded archive small. It also drops the `transfer_attribute` secondary indexes,
+     * which [fullRefreshMaterializedViews] recreates.
      *
      * @return The duration the operation took to complete
      */

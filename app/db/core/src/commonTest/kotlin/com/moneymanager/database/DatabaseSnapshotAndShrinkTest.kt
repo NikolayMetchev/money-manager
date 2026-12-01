@@ -12,6 +12,7 @@ import com.moneymanager.test.database.createAccount
 import com.moneymanager.test.database.createTestDatabaseLocation
 import com.moneymanager.test.database.createTestDatabaseManager
 import com.moneymanager.test.database.deleteTestDatabase
+import com.moneymanager.test.database.read.selectIndexDefinitions
 import com.moneymanager.test.database.read.testReads
 import com.moneymanager.test.database.upsertCurrencyByCode
 import kotlinx.coroutines.flow.first
@@ -73,6 +74,23 @@ class DatabaseSnapshotAndShrinkTest : DbTest() {
             repositories.maintenanceService.fullRefreshMaterializedViews()
             assertTrue(database.countRows("account_balance_materialized_view") > 0, "MV should rebuild")
             assertTrue(database.countRows("running_balance_materialized_view") > 0, "running MV should rebuild")
+        }
+
+    @Test
+    fun truncateDropsTransferAttributeIndexesAndFullRefreshRestoresThemAsInTheSchema() =
+        runDbTest {
+            val fromSchema = database.selectIndexDefinitions("transfer_attribute")
+            assertTrue(fromSchema.isNotEmpty(), "the schema should create transfer_attribute indexes")
+
+            repositories.maintenanceService.truncateMaterializedViews()
+            assertEquals(emptyMap(), database.selectIndexDefinitions("transfer_attribute"), "a shrunk database has no secondary indexes")
+
+            repositories.maintenanceService.fullRefreshMaterializedViews()
+            assertEquals(
+                fromSchema,
+                database.selectIndexDefinitions("transfer_attribute"),
+                "the rebuild must recreate the schema's indexes",
+            )
         }
 
     @Test
