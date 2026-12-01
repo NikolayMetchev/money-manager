@@ -1,0 +1,249 @@
+package com.moneymanager.reconciliation
+
+import com.moneymanager.bigdecimal.BigDecimal
+import com.moneymanager.domain.model.AccountId
+import com.moneymanager.domain.model.Currency
+import com.moneymanager.domain.model.CurrencyId
+import com.moneymanager.domain.model.CurrencyScaleFactors
+import com.moneymanager.domain.model.Money
+import com.moneymanager.domain.model.PayslipLine
+import com.moneymanager.domain.model.PayslipTransfer
+import com.moneymanager.domain.model.Transfer
+import com.moneymanager.domain.model.TransferId
+import kotlinx.datetime.LocalDate
+import kotlinx.datetime.TimeZone
+import kotlinx.datetime.atStartOfDayIn
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertNotNull
+import kotlin.test.assertTrue
+
+class PayslipPlannerTest {
+    private val gbp =
+        Currency(id = CurrencyId(1), code = "GBP", name = "British Pound", scaleFactor = CurrencyScaleFactors.DEFAULT_SCALE_FACTOR)
+    private val zone = TimeZone.of("Europe/London")
+    private val employer = AccountId(1)
+    private val payroll = AccountId(2)
+    private val hmrc = AccountId(3)
+    private val bank = AccountId(4)
+    private var nextId = 1L
+
+    private fun gbp(amount: String) = Money.fromDisplayValue(BigDecimal(amount), gbp)
+
+    private fun line(
+        employment: String,
+        date: LocalDate,
+        period: String,
+        line: PayslipLine,
+        amount: String,
+        observations: Int = 1,
+    ) = PayslipTransfer(
+        transferId = TransferId(nextId++),
+        timestamp = date.atStartOfDayIn(zone),
+        description = line.value,
+        sourceAccountId = if (line == PayslipLine.GROSS || line == PayslipLine.EARNING) employer else payroll,
+        sourceAccountName = "",
+        targetAccountId =
+            when (line) {
+                PayslipLine.GROSS, PayslipLine.EARNING -> payroll
+                PayslipLine.DEDUCTION -> hmrc
+                PayslipLine.NET -> bank
+            },
+        targetAccountName = "",
+        amount = gbp(amount),
+        employment = employment,
+        line = line,
+        period = period,
+        excluded = line == PayslipLine.EARNING,
+        observationCount = observations,
+    )
+
+    private fun payslip(
+        date: LocalDate,
+        period: String,
+        employment: String = "ACME #1",
+        netObservations: Int = 2,
+    ) = listOf(
+        line(employment, date, period, PayslipLine.EARNING, "1000.00"),
+        line(employment, date, period, PayslipLine.GROSS, "1000.00"),
+        line(employment, date, period, PayslipLine.DEDUCTION, "200.00"),
+        line(employment, date, period, PayslipLine.NET, "800.00", netObservations),
+    )
+
+    @Test
+    fun `a payslip adds up and its net pay is matched when the bank observes it`() {
+        val plan = planPayslips(payslip(LocalDate(2024, 6, 28), "Week 12"), zone = zone).single()
+        val payslip = plan.payslips.single()
+        assertEquals(PayPeriod(2024, PayPeriodKind.WEEK, 12), payslip.period)
+        assertEquals(gbp("1000.00"), payslip.gross)
+        assertTrue(payslip.imbalance!!.isZero())
+        assertTrue(payslip.netMatched)
+        assertEquals(0, plan.needsAttention)
+    }
+
+    @Test
+    fun `a skipped tax period is missing and dated from the payslip before it`() {
+        val transfers =
+            payslip(LocalDate(2024, 6, 14), "Week 10") +
+                payslip(LocalDate(2024, 6, 28), "Week 12") +
+                payslip(LocalDate(2024, 7, 5), "Week 13")
+        val missing = planPayslips(transfers, zone = zone).single().missing.single()
+        assertEquals(PayPeriod(2024, PayPeriodKind.WEEK, 11), missing.period)
+        assertEquals(LocalDate(2024, 6, 21), missing.expectedDate)
+        assertEquals(LocalDate(2024, 6, 14), missing.basis.payDate)
+    }
+
+    @Test
+    fun `fortnightly pay is not a gap across a tax year's end`() {
+        // Numbered by the fortnight's last week, so the year's last pay day is Week 54 and the next year's first Week 2.
+        val transfers =
+            payslip(LocalDate(2024, 3, 22), "Week 52") +
+                payslip(LocalDate(2024, 4, 5), "Week 54") +
+                payslip(LocalDate(2024, 4, 19), "Week 2") +
+                payslip(LocalDate(2024, 5, 3), "Week 4")
+        assertEquals(emptyList(), planPayslips(transfers, zone = zone).single().missing)
+    }
+
+    @Test
+    fun `periods skipped across a tax year's end are missing in the year each falls in`() {
+        val transfers =
+            payslip(LocalDate(2021, 2, 12), "Week 46") +
+                payslip(LocalDate(2021, 2, 26), "Week 48") +
+                payslip(LocalDate(2021, 5, 7), "Week 6") +
+                payslip(LocalDate(2021, 5, 21), "Week 8")
+        val missing = planPayslips(transfers, zone = zone).single().missing
+        assertEquals(
+            listOf(
+                PayPeriod(2020, PayPeriodKind.WEEK, 50),
+                PayPeriod(2020, PayPeriodKind.WEEK, 52),
+                PayPeriod(2021, PayPeriodKind.WEEK, 2),
+                PayPeriod(2021, PayPeriodKind.WEEK, 4),
+            ),
+            missing.map { it.period },
+        )
+        assertEquals(
+            listOf(LocalDate(2021, 3, 12), LocalDate(2021, 3, 26), LocalDate(2021, 4, 9), LocalDate(2021, 4, 23)),
+            missing.map { it.expectedDate },
+        )
+        missing.forEach { assertEquals(LocalDate(2021, 2, 26), it.basis.payDate) }
+    }
+
+    @Test
+    fun `a salary payment is filled in from the nearest payslip in its own tax period`() {
+        val plan =
+            planPayslips(
+                payslip(LocalDate(2021, 2, 26), "Week 48") + payslip(LocalDate(2021, 3, 12), "Week 50"),
+                zone = zone,
+            ).single()
+        // In the same tax year: counted on from the payslip of that year.
+        val sameYear = assertNotNull(plan.fillInOn(LocalDate(2021, 1, 29)))
+        assertEquals(PayPeriod(2020, PayPeriodKind.WEEK, 44), sameYear.period)
+        assertEquals(LocalDate(2021, 2, 26), sameYear.basis.payDate)
+        // A year before any payslip: numbered from 6 April as the employment numbers its weeks (one on).
+        val yearBefore = assertNotNull(plan.fillInOn(LocalDate(2020, 3, 27)))
+        assertEquals(PayPeriod(2019, PayPeriodKind.WEEK, 52), yearBefore.period)
+        assertEquals(LocalDate(2020, 3, 27), yearBefore.expectedDate)
+    }
+
+    @Test
+    fun `a change from weekly to fortnightly pay is not a gap`() {
+        val transfers =
+            payslip(LocalDate(2024, 6, 14), "Week 10") +
+                payslip(LocalDate(2024, 6, 21), "Week 11") +
+                payslip(LocalDate(2024, 7, 5), "Week 13") +
+                payslip(LocalDate(2024, 7, 19), "Week 15")
+        assertEquals(emptyList(), planPayslips(transfers, zone = zone).single().missing)
+    }
+
+    @Test
+    fun `a refund of a deduction adds up`() {
+        val date = LocalDate(2024, 6, 28)
+        val refund =
+            line(
+                "ACME #1",
+                date,
+                "Week 12",
+                PayslipLine.DEDUCTION,
+                "50.00",
+            ).copy(sourceAccountId = hmrc, targetAccountId = payroll)
+        val transfers =
+            listOf(
+                line("ACME #1", date, "Week 12", PayslipLine.GROSS, "1000.00"),
+                line("ACME #1", date, "Week 12", PayslipLine.DEDUCTION, "150.00"),
+                refund,
+                line("ACME #1", date, "Week 12", PayslipLine.NET, "900.00"),
+            )
+        assertTrue(
+            planPayslips(transfers, zone = zone)
+                .single()
+                .payslips
+                .single()
+                .imbalance!!
+                .isZero(),
+        )
+    }
+
+    @Test
+    fun `two payslips of one pay day stay apart`() {
+        val transfers = payslip(LocalDate(2024, 6, 28), "Week 12") + payslip(LocalDate(2024, 6, 28), "Week 13")
+        val payslips = planPayslips(transfers, zone = zone).single().payslips
+        assertEquals(listOf(12, 13), payslips.map { it.period?.number })
+        payslips.forEach { assertTrue(it.imbalance!!.isZero()) }
+    }
+
+    @Test
+    fun `monthly gaps count on in months`() {
+        val transfers =
+            payslip(LocalDate(2026, 5, 29), "Month 2") + payslip(LocalDate(2026, 8, 28), "Month 5") +
+                payslip(LocalDate(2026, 9, 30), "Month 6")
+        val missing = planPayslips(transfers, zone = zone).single().missing
+        assertEquals(listOf(3, 4), missing.map { it.period.number })
+        assertEquals(listOf(LocalDate(2026, 6, 29), LocalDate(2026, 7, 29)), missing.map { it.expectedDate })
+    }
+
+    @Test
+    fun `each employment is planned apart`() {
+        val transfers = payslip(LocalDate(2024, 6, 28), "Week 12") + payslip(LocalDate(2024, 6, 28), "Month 3", employment = "GLOBEX #2")
+        assertEquals(listOf("ACME #1", "GLOBEX #2"), planPayslips(transfers, zone = zone).map { it.employment })
+    }
+
+    @Test
+    fun `net pay nobody else records and salary no payslip explains need attention`() {
+        val transfers = payslip(LocalDate(2024, 6, 28), "Week 12", netObservations = 1)
+        val bonus =
+            Transfer(
+                id = TransferId(999),
+                timestamp = LocalDate(2024, 7, 1).atStartOfDayIn(zone),
+                description = "ACME",
+                sourceAccountId = employer,
+                targetAccountId = bank,
+                amount = gbp("300.00"),
+            )
+        val plan = planPayslips(transfers, salaryPayments = listOf(bonus), zone = zone).single()
+        assertEquals(1, plan.unmatchedNetPay.size)
+        assertEquals(listOf(bonus), plan.unmatchedSalaryPayments)
+        assertEquals(2, plan.needsAttention)
+    }
+
+    @Test
+    fun `a skipped period the bank paid is listed once, as its salary payment`() {
+        val transfers =
+            payslip(LocalDate(2021, 5, 21), "Week 7") +
+                payslip(LocalDate(2021, 6, 18), "Week 11") +
+                payslip(LocalDate(2021, 7, 2), "Week 13")
+        // Fortnightly pay skips week 9, due on 2021-06-04, and the bank received its pay a day late.
+        val paid =
+            Transfer(
+                id = TransferId(999),
+                timestamp = LocalDate(2021, 6, 5).atStartOfDayIn(zone),
+                description = "ACME",
+                sourceAccountId = employer,
+                targetAccountId = bank,
+                amount = gbp("800.00"),
+            )
+        val plan = planPayslips(transfers, salaryPayments = listOf(paid), zone = zone).single()
+        assertEquals(listOf(paid), plan.unmatchedSalaryPayments)
+        assertEquals(emptyList(), plan.missing)
+        assertEquals(1, plan.needsAttention)
+    }
+}

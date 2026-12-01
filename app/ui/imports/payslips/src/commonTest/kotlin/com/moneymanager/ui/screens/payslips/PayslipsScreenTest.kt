@@ -1,0 +1,265 @@
+@file:OptIn(androidx.compose.ui.test.ExperimentalTestApi::class)
+
+package com.moneymanager.ui.screens.payslips
+
+import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.onAllNodesWithTag
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTextReplacement
+import androidx.compose.ui.test.waitUntilAtLeastOneExists
+import androidx.compose.ui.test.waitUntilDoesNotExist
+import com.moneymanager.bigdecimal.BigDecimal
+import com.moneymanager.builtin.UkPayslipStrategies.ManualItem
+import com.moneymanager.builtin.UkPayslipStrategies.ManualPayslip
+import com.moneymanager.domain.model.AccountId
+import com.moneymanager.domain.model.Currency
+import com.moneymanager.domain.model.CurrencyId
+import com.moneymanager.domain.model.CurrencyScaleFactors
+import com.moneymanager.domain.model.Money
+import com.moneymanager.domain.model.PayslipLine
+import com.moneymanager.domain.model.PayslipTransfer
+import com.moneymanager.domain.model.Transfer
+import com.moneymanager.domain.model.TransferId
+import com.moneymanager.domain.repository.TransactionReadRepository
+import com.moneymanager.presenter.error.ProvideSchemaAwareScope
+import com.moneymanager.reconciliation.Payslip
+import com.moneymanager.ui.test.runMoneyManagerComposeUiTest
+import dev.mokkery.answering.returns
+import dev.mokkery.every
+import dev.mokkery.matcher.any
+import dev.mokkery.mock
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.datetime.LocalDate
+import kotlinx.datetime.TimeZone
+import kotlinx.datetime.atStartOfDayIn
+import kotlin.test.Test
+import kotlin.test.assertEquals
+
+class PayslipsScreenTest {
+    private val gbp =
+        Currency(id = CurrencyId(1), code = "GBP", name = "British Pound", scaleFactor = CurrencyScaleFactors.DEFAULT_SCALE_FACTOR)
+    private val employer = AccountId(1)
+    private val payroll = AccountId(2)
+    private val hmrc = AccountId(3)
+    private val bank = AccountId(4)
+    private var nextId = 1L
+
+    private fun line(
+        date: LocalDate,
+        period: String,
+        line: PayslipLine,
+        description: String,
+        amount: String,
+    ) = PayslipTransfer(
+        transferId = TransferId(nextId++),
+        timestamp = date.atStartOfDayIn(TimeZone.of("Europe/London")),
+        description = description,
+        sourceAccountId = if (line == PayslipLine.GROSS || line == PayslipLine.EARNING) employer else payroll,
+        sourceAccountName = "",
+        targetAccountId =
+            when (line) {
+                PayslipLine.GROSS, PayslipLine.EARNING -> payroll
+                PayslipLine.DEDUCTION -> hmrc
+                PayslipLine.NET -> bank
+            },
+        targetAccountName = "",
+        amount = Money.fromDisplayValue(BigDecimal(amount), gbp),
+        employment = "ACME WIDGETS LIMITED #4711",
+        line = line,
+        period = period,
+        excluded = line == PayslipLine.EARNING,
+        observationCount = if (line == PayslipLine.NET) 2 else 1,
+    )
+
+    private fun payslip(
+        date: LocalDate,
+        period: String,
+    ) = listOf(
+        line(date, period, PayslipLine.EARNING, "Salary", "1000.00"),
+        line(date, period, PayslipLine.GROSS, "Gross pay", "1000.00"),
+        line(date, period, PayslipLine.DEDUCTION, "Tax", "200.00"),
+        line(date, period, PayslipLine.NET, "Net pay", "800.00"),
+    )
+
+    @Test
+    fun `a missing week is flagged and filled in from the payslip before it`() {
+        runMoneyManagerComposeUiTest {
+            // Weekly pay (Weeks 12 and 13 are a week apart), so Week 11 is missing.
+            val transfers =
+                payslip(LocalDate(2024, 6, 14), "Week 10") +
+                    payslip(LocalDate(2024, 6, 28), "Week 12") +
+                    payslip(LocalDate(2024, 7, 5), "Week 13")
+            val repository =
+                mock<TransactionReadRepository> {
+                    every { getPayslipTransfers() } returns flowOf(transfers)
+                    every { getTransactionsByAccount(any()) } returns flowOf(emptyList())
+                }
+            val saved = mutableListOf<ManualPayslip>()
+            setContent {
+                ProvideSchemaAwareScope {
+                    PayslipsScreen(
+                        transactionRepository = repository,
+                        onOpenTransfer = { _, _ -> },
+                        onOpenSource = {},
+                        onFillIn = { saved += it },
+                    )
+                }
+            }
+
+            waitUntilAtLeastOneExists(hasText("Missing payslip"))
+            onNodeWithText("ACME WIDGETS LIMITED #4711 (3) · 1 to check").assertExists()
+            onNodeWithText("Missing payslip").performClick()
+            onNodeWithTag("payslip-fill-in").performClick()
+            waitUntilAtLeastOneExists(hasTestTag("payslip-save"))
+            assertEquals(1, onAllNodesWithTag("payslip-earning-label").fetchSemanticsNodes().size)
+            onNodeWithTag("payslip-save").performClick()
+            waitUntil { saved.isNotEmpty() }
+
+            assertEquals(
+                ManualPayslip(
+                    employer = "ACME WIDGETS LIMITED",
+                    employeeNumber = "4711",
+                    payDate = LocalDate(2024, 6, 21),
+                    periodKind = "Week",
+                    periodNumber = 11,
+                    earnings = listOf(ManualItem("Salary", BigDecimal("1000.00"))),
+                    deductions = listOf(ManualItem("Tax", BigDecimal("200.00"))),
+                ),
+                saved.single(),
+            )
+        }
+    }
+
+    @Test
+    fun `a salary payment with no payslip is filled in on its pay day`() {
+        runMoneyManagerComposeUiTest {
+            val transfers = payslip(LocalDate(2024, 6, 14), "Week 10") + payslip(LocalDate(2024, 6, 28), "Week 12")
+            val payment =
+                Transfer(
+                    id = TransferId(999),
+                    timestamp = LocalDate(2024, 7, 12).atStartOfDayIn(TimeZone.of("Europe/London")),
+                    description = "ACME WIDGETS",
+                    sourceAccountId = employer,
+                    targetAccountId = bank,
+                    amount = Money.fromDisplayValue(BigDecimal("850.00"), gbp),
+                )
+            val repository =
+                mock<TransactionReadRepository> {
+                    every { getPayslipTransfers() } returns flowOf(transfers)
+                    every { getTransactionsByAccount(any()) } returns flowOf(listOf(payment))
+                }
+            val saved = mutableListOf<ManualPayslip>()
+            setContent {
+                ProvideSchemaAwareScope {
+                    PayslipsScreen(
+                        transactionRepository = repository,
+                        onOpenTransfer = { _, _ -> },
+                        onOpenSource = {},
+                        onFillIn = { saved += it },
+                    )
+                }
+            }
+
+            waitUntilAtLeastOneExists(hasText("with no payslip", substring = true))
+            onNodeWithText("with no payslip", substring = true).performClick()
+            onNodeWithTag("payslip-fill-in").performClick()
+            waitUntilAtLeastOneExists(hasTestTag("payslip-paid"))
+            onNodeWithTag("payslip-save").performClick()
+            waitUntil { saved.isNotEmpty() }
+
+            assertEquals(LocalDate(2024, 7, 12), saved.single().payDate)
+            assertEquals(14, saved.single().periodNumber)
+        }
+    }
+
+    @Test
+    fun `an imported payslip is edited from its own lines`() {
+        runMoneyManagerComposeUiTest {
+            val repository =
+                mock<TransactionReadRepository> {
+                    every { getPayslipTransfers() } returns flowOf(payslip(LocalDate(2024, 6, 14), "Week 10"))
+                    every { getTransactionsByAccount(any()) } returns flowOf(emptyList())
+                }
+            val edits = mutableListOf<Pair<Payslip, ManualPayslip>>()
+            setContent {
+                ProvideSchemaAwareScope {
+                    PayslipsScreen(
+                        transactionRepository = repository,
+                        onOpenTransfer = { _, _ -> },
+                        onOpenSource = {},
+                        onFillIn = {},
+                        onEdit = { original, edited -> edits += original to edited },
+                    )
+                }
+            }
+
+            waitUntilAtLeastOneExists(hasTestTag("payslip-edit"))
+            onNodeWithTag("payslip-edit").performClick()
+            waitUntilAtLeastOneExists(hasTestTag("payslip-save"))
+            onNodeWithTag("payslip-deduction-amount").performTextReplacement("250.00")
+            onNodeWithTag("payslip-save").performClick()
+            waitUntil { edits.isNotEmpty() }
+
+            val (original, edited) = edits.single()
+            assertEquals(LocalDate(2024, 6, 14), original.payDate)
+            assertEquals(
+                ManualPayslip(
+                    employer = "ACME WIDGETS LIMITED",
+                    employeeNumber = "4711",
+                    payDate = LocalDate(2024, 6, 14),
+                    periodKind = "Week",
+                    periodNumber = 10,
+                    earnings = listOf(ManualItem("Salary", BigDecimal("1000.00"))),
+                    deductions = listOf(ManualItem("Tax", BigDecimal("250.00"))),
+                ),
+                edited,
+            )
+        }
+    }
+
+    @Test
+    fun `saving an edit shows its progress, then closes the form while the payslips reload`() {
+        runMoneyManagerComposeUiTest {
+            val importing = CompletableDeferred<Unit>()
+            val week10 = payslip(LocalDate(2024, 6, 14), "Week 10")
+            val week12 = payslip(LocalDate(2024, 6, 28), "Week 12")
+            val transfers = MutableStateFlow(week10 + week12)
+            val repository =
+                mock<TransactionReadRepository> {
+                    every { getPayslipTransfers() } returns transfers
+                    every { getTransactionsByAccount(any()) } returns flowOf(emptyList())
+                }
+            setContent {
+                ProvideSchemaAwareScope {
+                    PayslipsScreen(
+                        transactionRepository = repository,
+                        onOpenTransfer = { _, _ -> },
+                        onOpenSource = {},
+                        onFillIn = {},
+                        onEdit = { _, _ ->
+                            // As replacing it does: the payslip goes, then its edit comes back.
+                            transfers.value = week12
+                            importing.await()
+                            transfers.value = week10 + week12
+                        },
+                    )
+                }
+            }
+
+            waitUntilAtLeastOneExists(hasTestTag("payslip-edit"))
+            onNodeWithTag("payslip-edit").performClick()
+            waitUntilAtLeastOneExists(hasTestTag("payslip-save"))
+            onNodeWithTag("payslip-save").performClick()
+            // Saving takes a while on a large database, so the form says it is working.
+            waitUntilAtLeastOneExists(hasTestTag("payslip-saving"))
+            importing.complete(Unit)
+            waitUntilDoesNotExist(hasTestTag("payslip-save"), timeoutMillis = 5_000)
+            waitForIdle()
+        }
+    }
+}

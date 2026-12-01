@@ -86,23 +86,10 @@ import com.moneymanager.ui.navigation.Screen
 import com.moneymanager.ui.navigation.ScreenSavedStateConfiguration
 import com.moneymanager.ui.navigation.mouseButtonNavigation
 import com.moneymanager.ui.screens.ImportsScreen
-import com.moneymanager.ui.screens.accounts.AccountAuditScreen
 import com.moneymanager.ui.screens.accounts.AccountsScreen
-import com.moneymanager.ui.screens.apistrategy.ApiConnectionsScreen
-import com.moneymanager.ui.screens.apistrategy.ApiImportStrategyAuditScreen
-import com.moneymanager.ui.screens.apistrategy.ApiSessionTrafficScreen
 import com.moneymanager.ui.screens.categories.CategoriesScreen
-import com.moneymanager.ui.screens.categories.CategoryAuditScreen
-import com.moneymanager.ui.screens.csv.CsvImportDetailScreen
-import com.moneymanager.ui.screens.csvstrategy.CsvImportStrategyAuditScreen
 import com.moneymanager.ui.screens.currencies.AssetsScreen
-import com.moneymanager.ui.screens.currencies.CurrencyAuditScreen
-import com.moneymanager.ui.screens.importdirectory.ImportDirectoryAuditScreen
-import com.moneymanager.ui.screens.orders.ExchangeOrderAuditScreen
-import com.moneymanager.ui.screens.orders.OrderDetailScreen
-import com.moneymanager.ui.screens.orders.OrdersScreen
 import com.moneymanager.ui.screens.people.PeopleScreen
-import com.moneymanager.ui.screens.people.PersonAuditScreen
 import com.moneymanager.ui.screens.reconciliation.BalanceCheckCache
 import com.moneymanager.ui.screens.reconciliation.MatchPickerState
 import com.moneymanager.ui.screens.reconciliation.ReconciliationCache
@@ -113,7 +100,6 @@ import com.moneymanager.ui.screens.setup.SetupWizardScreen
 import com.moneymanager.ui.screens.transactions.AccountTransactionsScreen
 import com.moneymanager.ui.screens.transactions.ManualEntrySuggestionCache
 import com.moneymanager.ui.screens.transactions.TradeEntryDialog
-import com.moneymanager.ui.screens.transactions.TransactionAuditScreen
 import com.moneymanager.ui.screens.transactions.TransactionEditDialog
 import com.moneymanager.ui.tasks.LocalTaskManager
 import com.moneymanager.ui.tasks.TaskPanel
@@ -656,51 +642,13 @@ fun MoneyManagerApp(
                                                 onBack = { navigationHistory.navigateBack() },
                                             )
                                         }
-                                        entry<Screen.ExchangeOrders> { screen ->
-                                            OrdersScreen(
-                                                accountId = screen.accountId,
-                                                exchangeOrderRepository = services.transactions.exchangeOrderRepository,
-                                                onOrderClick = { orderId ->
-                                                    navigationHistory.navigateTo(Screen.ExchangeOrderDetail(orderId))
-                                                },
-                                                onBack = { navigationHistory.navigateBack() },
-                                            )
-                                        }
-                                        entry<Screen.ExchangeOrderDetail> { screen ->
-                                            OrderDetailScreen(
-                                                orderId = screen.orderId,
-                                                exchangeOrderRepository = services.transactions.exchangeOrderRepository,
-                                                onFillTradeClick = { fill ->
-                                                    // A trade shares the transaction_id space, so the transactions
-                                                    // screen's scroll-to accepts its id as a TransferId.
-                                                    val account = accounts.find { it.id == fill.fromAccountId }
-                                                    navigationHistory.navigateTo(
-                                                        Screen.AccountTransactions(
-                                                            accountId = fill.fromAccountId,
-                                                            accountName = account?.name ?: fill.fromAccountId.toString(),
-                                                            scrollToTransferId = TransferId(fill.id.id),
-                                                        ),
-                                                    )
-                                                },
-                                                onFillTradeAuditClick = { fill ->
-                                                    // The trade audit screen resolves a trade by its shared
-                                                    // transaction id, so its TransferId reaches its trade_audit trail.
-                                                    navigationHistory.navigateTo(Screen.AuditHistory(TransferId(fill.id.id)))
-                                                },
-                                                onAuditClick = { orderId ->
-                                                    navigationHistory.navigateTo(Screen.ExchangeOrderAuditHistory(orderId))
-                                                },
-                                                onBack = { navigationHistory.navigateBack() },
-                                            )
-                                        }
-                                        entry<Screen.ExchangeOrderAuditHistory> { screen ->
-                                            ExchangeOrderAuditScreen(
-                                                orderId = screen.orderId,
-                                                auditRepository = services.audit.auditRepository,
-                                                onApiSourceClick = onApiSourceClick,
-                                                onBack = { navigationHistory.navigateBack() },
-                                            )
-                                        }
+                                        exchangeOrderEntries(
+                                            entries = this,
+                                            services = services,
+                                            accounts = { accounts },
+                                            navigationHistory = navigationHistory,
+                                            onApiSourceClick = onApiSourceClick,
+                                        )
                                         entry<Screen.Imports>(clazzContentKey = { "Imports" }) { screen ->
                                             resetViewedIds()
                                             ImportsScreen(
@@ -745,6 +693,7 @@ fun MoneyManagerApp(
                                                 importRecordRepository = services.imports.importRecordRepository,
                                                 transactionRepository = services.transactions.transactionRepository,
                                                 tradeRepository = services.transactions.tradeRepository,
+                                                transferSourceRepository = services.transactions.transferSourceRepository,
                                                 maintenance = services.imports.maintenance,
                                                 personRepository = services.people.personRepository,
                                                 personAccountOwnershipRepository = services.people.personAccountOwnershipRepository,
@@ -798,6 +747,29 @@ fun MoneyManagerApp(
                                                 },
                                                 onSourceClick = onSourceClick,
                                                 balanceCheckCache = balanceCheckCache,
+                                                onOpenTransfer = { accountId, transferId ->
+                                                    navigationHistory.navigateTo(
+                                                        Screen.AccountTransactions(
+                                                            accountId = accountId,
+                                                            accountName =
+                                                                accounts
+                                                                    .find {
+                                                                        it.id == accountId
+                                                                    }?.name ?: accountId.toString(),
+                                                            scrollToTransferId = transferId,
+                                                        ),
+                                                    )
+                                                },
+                                                onOpenTransferSource = { transferId ->
+                                                    scope.launch {
+                                                        services.transactions.transferSourceRepository
+                                                            .getSourcesForTransaction(transferId)
+                                                            .sortedBy { it.revisionId }
+                                                            .map { it.source.opened }
+                                                            .firstOrNull { it is Source.File }
+                                                            ?.let(onSourceClick)
+                                                    }
+                                                },
                                                 reportedBalanceRepository = services.imports.reportedBalanceRepository,
                                                 // Folders need an import file source, which the browser doesn't have yet.
                                                 showImportDirectories = importFileSourceFactory != null,
@@ -853,153 +825,26 @@ fun MoneyManagerApp(
                                             onAccountMappingSaved = reimportOffers.onAccountMappingSaved,
                                             resetViewedIds = resetViewedIds,
                                         )
-                                        entry<Screen.CsvImportDetail>(
-                                            clazzContentKey = { "CsvImportDetail:${it.importId}" },
-                                        ) { screen ->
-                                            CsvImportDetailScreen(
-                                                importId = screen.importId,
-                                                scrollToRowIndex = screen.scrollToRowIndex,
-                                                columnFilter = screen.columnFilter,
-                                                csvImportRepository = services.imports.csvImportRepository,
-                                                csvImportStrategyRepository = services.imports.csvImportStrategyRepository,
-                                                accountMappingRepository = services.imports.accountMappingRepository,
-                                                accountRepository = services.accounts.accountRepository,
-                                                accountAttributeRepository = services.accounts.accountAttributeRepository,
-                                                categoryRepository = services.accounts.categoryRepository,
-                                                currencyRepository = services.accounts.currencyRepository,
-                                                personRepository = services.people.personRepository,
-                                                passThroughAccountRepository = services.imports.passThroughAccountRepository,
-                                                cryptoRepository = services.accounts.cryptoRepository,
-                                                importDirectoryRepository = services.imports.importDirectoryRepository,
-                                                maintenance = services.imports.maintenance,
-                                                transferSourceRepository = services.transactions.transferSourceRepository,
-                                                tradeRepository = services.transactions.tradeRepository,
-                                                auditRepository = services.audit.auditRepository,
-                                                importEngine = services.transactions.importEngine,
-                                                reimports = importDirectoryService.reimports,
-                                                onBack = { navigationHistory.navigateBack() },
-                                                onDeleted = { navigationHistory.navigateTo(Screen.Imports(ImportTab.FILES)) },
-                                                onCreateStrategy = { importId ->
-                                                    navigationHistory.navigateTo(Screen.CsvStrategyEditor(importId))
-                                                },
-                                                onCsvSourceClick = onCsvSourceClick,
-                                                onTransferClick = ::navigateToTransferAccount,
-                                            )
-                                        }
-                                        entry<Screen.AuditHistory> { screen ->
-                                            TransactionAuditScreen(
-                                                transferId = screen.transferId,
-                                                auditRepository = services.audit.auditRepository,
-                                                accountRepository = services.accounts.accountRepository,
-                                                transactionRepository = services.transactions.transactionRepository,
-                                                currentDeviceId = services.deviceId,
-                                                onCsvSourceClick = onCsvSourceClick,
-                                                onApiSourceClick = onApiSourceClick,
-                                                onAccountClick = { accountId ->
-                                                    val account = accounts.find { it.id == accountId }
-                                                    navigationHistory.navigateTo(
-                                                        Screen.AccountTransactions(
-                                                            accountId = accountId,
-                                                            accountName = account?.name ?: "#${accountId.id}",
-                                                        ),
-                                                    )
-                                                },
-                                                observations = { id -> detailQuery.observations(id) },
-                                                onBack = { navigationHistory.navigateBack() },
-                                            )
-                                        }
-                                        entry<Screen.AccountAuditHistory> { screen ->
-                                            AccountAuditScreen(
-                                                accountId = screen.accountId,
-                                                auditRepository = services.audit.auditRepository,
-                                                accountRepository = services.accounts.accountRepository,
-                                                categoryRepository = services.accounts.categoryRepository,
-                                                maintenance = services.imports.maintenance,
-                                                onApiSourceClick = onApiSourceClick,
-                                                onCsvSourceClick = onCsvSourceClick,
-                                                onOwnerClick = { personId ->
-                                                    navigationHistory.navigateTo(
-                                                        Screen.PeopleScroll(
-                                                            personId = personId,
-                                                        ),
-                                                    )
-                                                },
-                                                onAccountsUnmerged = reimportOffers.onAccountsMerged,
-                                                onBack = { navigationHistory.navigateBack() },
-                                            )
-                                        }
-                                        entry<Screen.PersonAuditHistory> { screen ->
-                                            PersonAuditScreen(
-                                                personId = screen.personId,
-                                                auditRepository = services.audit.auditRepository,
-                                                personRepository = services.people.personRepository,
-                                                onApiSourceClick = onApiSourceClick,
-                                                onCsvSourceClick = onCsvSourceClick,
-                                                onBack = { navigationHistory.navigateBack() },
-                                            )
-                                        }
-                                        entry<Screen.CurrencyAuditHistory> { screen ->
-                                            CurrencyAuditScreen(
-                                                currencyId = screen.currencyId,
-                                                auditRepository = services.audit.auditRepository,
-                                                currencyRepository = services.accounts.currencyRepository,
-                                                onBack = { navigationHistory.navigateBack() },
-                                            )
-                                        }
-                                        entry<Screen.CategoryAuditHistory> { screen ->
-                                            CategoryAuditScreen(
-                                                categoryId = screen.categoryId,
-                                                auditRepository = services.audit.auditRepository,
-                                                categoryRepository = services.accounts.categoryRepository,
-                                                onBack = { navigationHistory.navigateBack() },
-                                            )
-                                        }
-                                        entry<Screen.ApiStrategyAuditHistory> { screen ->
-                                            ApiImportStrategyAuditScreen(
-                                                strategyId = screen.strategyId,
-                                                auditRepository = services.audit.auditRepository,
-                                                apiImportStrategyRepository = services.imports.apiImportStrategyRepository,
-                                                onBack = { navigationHistory.navigateBack() },
-                                            )
-                                        }
-                                        entry<Screen.CsvStrategyAuditHistory> { screen ->
-                                            CsvImportStrategyAuditScreen(
-                                                strategyId = screen.strategyId,
-                                                auditRepository = services.audit.auditRepository,
-                                                csvImportStrategyRepository = services.imports.csvImportStrategyRepository,
-                                                onBack = { navigationHistory.navigateBack() },
-                                            )
-                                        }
-                                        entry<Screen.ImportDirectoryAuditHistory> { screen ->
-                                            ImportDirectoryAuditScreen(
-                                                directoryId = screen.directoryId,
-                                                auditRepository = services.audit.auditRepository,
-                                                importDirectoryRepository = services.imports.importDirectoryRepository,
-                                                onBack = { navigationHistory.navigateBack() },
-                                            )
-                                        }
-                                        entry<Screen.ConnectApi> {
-                                            resetViewedIds()
-                                            ApiConnectionsScreen(
-                                                apiImportStrategyRepository = services.imports.apiImportStrategyRepository,
-                                                apiSessionRepository = services.imports.apiSessionRepository,
-                                                apiImportService = apiImportService,
-                                                onBack = { navigationHistory.navigateBack() },
-                                            )
-                                        }
-
-                                        entry<Screen.ApiSessionTraffic>(
-                                            clazzContentKey = { "ApiSessionTraffic:${it.sessionId}" },
-                                        ) { screen ->
-                                            resetViewedIds()
-                                            ApiSessionTrafficScreen(
-                                                apiSessionRepository = services.imports.apiSessionRepository,
-                                                sessionId = screen.sessionId,
-                                                highlightRequestId = screen.highlightRequestId,
-                                                highlightJsonPath = screen.highlightJsonPath,
-                                                onBack = { navigationHistory.navigateBack() },
-                                            )
-                                        }
+                                        importSourceEntries(
+                                            entries = this,
+                                            services = services,
+                                            importDirectoryService = importDirectoryService,
+                                            apiImportService = apiImportService,
+                                            navigationHistory = navigationHistory,
+                                            onCsvSourceClick = onCsvSourceClick,
+                                            onTransferClick = ::navigateToTransferAccount,
+                                            resetViewedIds = resetViewedIds,
+                                        )
+                                        auditHistoryEntries(
+                                            entries = this,
+                                            services = services,
+                                            accounts = { accounts },
+                                            detailQuery = detailQuery,
+                                            navigationHistory = navigationHistory,
+                                            onCsvSourceClick = onCsvSourceClick,
+                                            onApiSourceClick = onApiSourceClick,
+                                            onAccountsUnmerged = reimportOffers.onAccountsMerged,
+                                        )
                                     },
                             )
                             TaskPanel(

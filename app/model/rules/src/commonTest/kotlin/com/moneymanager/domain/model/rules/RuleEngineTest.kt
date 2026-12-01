@@ -131,8 +131,32 @@ class RuleEngineTest {
                 rule(RuleAction.Capture("From", """(?<other>.+)""", CaptureTarget.ROW)),
             )
         val outcome = engine.evaluate(rules, row("Card", "1", "2 Jan", "B", ""))
-        assertEquals(CaptureTarget.NEW_ROW, outcome.capture)
+        assertEquals(
+            listOf(
+                RuleCapture(CaptureTarget.NEW_ROW, mapOf("day" to "2", "mon" to "Jan", "date" to "2-Jan")),
+                RuleCapture(CaptureTarget.ROW, mapOf("other" to "2 Jan")),
+            ),
+            outcome.captures,
+        )
         assertEquals(mapOf("day" to "2", "mon" to "Jan", "date" to "2-Jan", "other" to "2 Jan"), outcome.rewrites)
+    }
+
+    @Test
+    fun `a value set before the first capture starts every capture`() {
+        val rules =
+            listOf(
+                rule(RuleAction.SetValue("currency", RuleValue.constant("GBP"))),
+                rule(RuleAction.Capture("From", """^(?<day>\d+)""", CaptureTarget.NEW_ROW)),
+                rule(RuleAction.Capture("From", """(?<mon>[A-Z][a-z]+)$""", CaptureTarget.NEW_ROW)),
+            )
+        val outcome = engine.evaluate(rules, row("Card", "1", "2 Jan", "B", ""))
+        assertEquals(
+            listOf(
+                RuleCapture(CaptureTarget.NEW_ROW, mapOf("currency" to "GBP", "day" to "2")),
+                RuleCapture(CaptureTarget.NEW_ROW, mapOf("currency" to "GBP", "mon" to "Jan")),
+            ),
+            outcome.captures,
+        )
     }
 
     @Test
@@ -145,7 +169,7 @@ class RuleEngineTest {
                 ),
             )
         val outcome = engine.evaluate(rules, row("Card", "1", "Jan", "B", ""))
-        assertNull(outcome.capture)
+        assertTrue(outcome.captures.isEmpty())
         assertTrue(outcome.rewrites.isEmpty())
     }
 

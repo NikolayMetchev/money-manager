@@ -18,6 +18,7 @@ object BuiltInCsvStrategies {
             SantanderQifStrategies.buildSantanderQifStrategy(now, qifCurrencyId),
             AmexStrategies.buildAmexQifStrategy(now, qifCurrencyId),
             AmexStrategies.buildAmexPdfStrategy(now, qifCurrencyId),
+            UkPayslipStrategies.buildUkPayslipStrategy(now, qifCurrencyId),
             BarclaycardStrategies.buildBarclaycardOfxStrategy(now),
             BarclaycardStrategies.buildBarclaycardCsvStrategy(now, qifCurrencyId),
             WiseStrategies.buildWiseCsvStrategy(now),

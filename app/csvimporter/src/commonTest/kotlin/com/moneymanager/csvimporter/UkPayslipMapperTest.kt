@@ -1,0 +1,329 @@
+package com.moneymanager.csvimporter
+
+import com.moneymanager.bigdecimal.BigDecimal
+import com.moneymanager.builtin.UkPayslipStrategies
+import com.moneymanager.domain.model.Account
+import com.moneymanager.domain.model.AccountId
+import com.moneymanager.domain.model.Currency
+import com.moneymanager.domain.model.CurrencyId
+import com.moneymanager.domain.model.CurrencyScaleFactors
+import com.moneymanager.domain.model.Money
+import com.moneymanager.domain.model.PayslipLine
+import com.moneymanager.domain.model.WellKnownIds
+import com.moneymanager.domain.model.csv.CsvColumn
+import com.moneymanager.domain.model.csv.CsvColumnId
+import com.moneymanager.domain.model.csv.CsvRow
+import com.moneymanager.domain.model.csv.PdfTextLine
+import com.moneymanager.domain.model.rules.EXCLUDED_ATTRIBUTE_TYPE_NAME
+import kotlinx.datetime.LocalDate
+import kotlinx.datetime.TimeZone
+import kotlinx.datetime.toLocalDateTime
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertIs
+import kotlin.test.assertNotNull
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
+import kotlin.time.Clock
+import kotlin.uuid.Uuid
+
+/** The built-in UK payslip strategy (`UkPayslipStrategies.buildUkPayslipStrategy`) over its payslips' layouts. */
+class UkPayslipMapperTest {
+    private val now = Clock.System.now()
+    private val strategy = UkPayslipStrategies.buildUkPayslipStrategy(now, CurrencyId(1))
+
+    private val gbp =
+        Currency(id = CurrencyId(1), code = "GBP", name = "British Pound", scaleFactor = CurrencyScaleFactors.DEFAULT_SCALE_FACTOR)
+    private val payroll = Account(id = AccountId(1), name = "Payroll: ACME WIDGETS LIMITED #4711", openingDate = now)
+    private val employer = Account(id = AccountId(2), name = "ACME WIDGETS LIMITED", openingDate = now)
+    private val hmrc = Account(id = AccountId(3), name = "HMRC", openingDate = now)
+
+    private fun lines(vararg texts: String) = texts.mapIndexed { index, text -> PdfTextLine(1, index + 1, text) }
+
+    private fun map(vararg texts: String): List<MappingResult.Success> {
+        val staged = PdfRowAssembler(checkNotNull(strategy.config.pdfLines)).assemble(lines(*texts))
+        val columns = staged.headers.mapIndexed { index, name -> CsvColumn(CsvColumnId(Uuid.random()), index, name) }
+        val mapper =
+            TransferMapper(
+                strategy = strategy,
+                columns = columns,
+                existingAccounts = listOf(payroll, employer, hmrc).associateBy { it.name },
+                existingCurrencies = mapOf(gbp.id to gbp),
+                existingCurrenciesByCode = mapOf(gbp.code to gbp),
+            )
+        return staged.rows
+            .mapIndexed { index, values -> mapper.mapRow(CsvRow(index + 1L, values)) }
+            .filterNot { it is MappingResult.Skipped }
+            .map { assertIs<MappingResult.Success>(it, "mapping failed: $it") }
+    }
+
+    private fun MappingResult.Success.attribute(name: String) = attributes.toMap()[name]
+
+    private fun MappingResult.Success.line() = attribute(WellKnownIds.PAYSLIP_LINE_ATTR_TYPE_NAME)?.let(PayslipLine::of)
+
+    private fun gbp(amount: String) = Money.fromDisplayValue(BigDecimal(amount), gbp)
+
+    private val header2024 =
+        arrayOf(
+            "PRIVATE & CONFIDENTIAL",
+            "4711                                        Ms Jane DOE                       Pay Day   28/06/2024",
+            "ACME WIDGETS LIMITED            Tax Week 12             ACME WIDGETS LIMITED",
+            "Earnings                    Units          Rate      Amount      Deductions                   Amount",
+        )
+
+    // The year to date: none of it is this payslip's, and its amount paid repeats the payslip's own.
+    private val yearToDate =
+        arrayOf(
+            "Running Totals                                               Amount Paid",
+            "Tax Year to Date                                    Accumulations             Earnings                   11,400.00",
+            "Gross Pay                    11,400.00       Employer Pension - Royal London        600.00   Deductions     2,520.00",
+            "Net Pay                     740.00",
+            "Tax                          1,800.00",
+            "Student Loan                                                                            Payment Method                Bacs",
+            "NI (Category A)                   720.00",
+        )
+
+    private val weekly2024 =
+        arrayOf(
+            *header2024,
+            "Salary                                       52,000.0000         1,000.00   Tax (Code 1257L W1)                       150.00",
+            "Salary Exchange - Royal London                                    -50.00   NI (Category A)                             60.00",
+            "Total                                  Earnings          950.00     Total      Deductions         210.00",
+            *yearToDate,
+            "Amount Paid                 740.00",
+            "Annual Salary               52,000.00",
+            "Amount Paid          740.00",
+        )
+
+    @Test
+    fun `a payslip books gross pay in deductions and net pay out of the payroll account`() {
+        val rows = map(*weekly2024)
+        assertEquals(
+            listOf(
+                PayslipLine.EARNING,
+                PayslipLine.DEDUCTION,
+                PayslipLine.EARNING,
+                PayslipLine.DEDUCTION,
+                PayslipLine.GROSS,
+                PayslipLine.NET,
+            ),
+            rows.map { it.line() },
+        )
+        assertEquals(
+            listOf("Salary", "Tax (Code 1257L W1)", "Salary Exchange - Royal London", "NI (Category A)", "Gross pay", "Net pay"),
+            rows.map { it.transfer.description },
+        )
+        val byDescription = rows.associateBy { it.transfer.description }
+        val gross = byDescription.getValue("Gross pay")
+        assertEquals(employer.id to payroll.id, gross.transfer.sourceAccountId to gross.transfer.targetAccountId)
+        assertEquals(gbp("950.00"), gross.transfer.amount)
+        assertEquals(
+            LocalDate(2024, 6, 28),
+            gross.transfer.timestamp
+                .toLocalDateTime(TimeZone.of("Europe/London"))
+                .date,
+        )
+
+        val tax = byDescription.getValue("Tax (Code 1257L W1)")
+        assertEquals(payroll.id to hmrc.id, tax.transfer.sourceAccountId to tax.transfer.targetAccountId)
+        assertEquals(hmrc.id, byDescription.getValue("NI (Category A)").transfer.targetAccountId)
+
+        val net = byDescription.getValue("Net pay")
+        assertEquals(payroll.id, net.transfer.sourceAccountId)
+        assertEquals(gbp("740.00"), net.transfer.amount)
+        assertEquals(net.transfer.targetAccountId, net.unidentifiedCounterpartyAccountId)
+        assertEquals("Salary paid", net.newAccounts.single().name)
+
+        rows.forEach {
+            assertEquals("ACME WIDGETS LIMITED #4711", it.attribute(WellKnownIds.PAYSLIP_ATTR_TYPE_NAME))
+            assertEquals("Week 12", it.attribute(WellKnownIds.PAYSLIP_PERIOD_ATTR_TYPE_NAME))
+        }
+    }
+
+    @Test
+    fun `the earnings are a breakdown of the gross pay`() {
+        val rows = map(*weekly2024)
+        val gross = rows.single { it.line() == PayslipLine.GROSS }
+        assertNull(gross.attribute(EXCLUDED_ATTRIBUTE_TYPE_NAME))
+        assertTrue(assertNotNull(gross.groupLeg).funding)
+        val earnings = rows.filter { it.line() == PayslipLine.EARNING }
+        earnings.forEach { assertEquals(gross.groupLeg.key, assertNotNull(it.groupLeg).key) }
+        val (sacrifice, salary) =
+            earnings.partition { it.transfer.description.startsWith("Salary Exchange") }.let {
+                it.first.single() to
+                    it.second.single()
+            }
+        assertEquals(WellKnownIds.BREAKDOWN_EXCLUSION_REASON, salary.attribute(EXCLUDED_ATTRIBUTE_TYPE_NAME))
+        // A salary sacrifice is paid by the employer into the pension it names, so it counts.
+        assertNull(sacrifice.attribute(EXCLUDED_ATTRIBUTE_TYPE_NAME))
+        assertEquals(employer.id, sacrifice.transfer.sourceAccountId)
+        assertEquals("Royal London Pension", sacrifice.newAccounts.single().name)
+        assertEquals(gbp("50.00"), sacrifice.transfer.amount)
+        rows.filter { it.line() == PayslipLine.DEDUCTION || it.line() == PayslipLine.NET }.forEach { assertNull(it.groupLeg) }
+    }
+
+    @Test
+    fun `deductions alone on their line go to HMRC or the pension they name`() {
+        val rows =
+            map(
+                "4711     Ms Jane DOE     Pay Day   08/10/2021",
+                "ACME WIDGETS LIMITED            Tax Week 28             ACME WIDGETS LIMITED",
+                "Earnings                    Units          Rate      Amount      Deductions                   Amount",
+                "Salary                                       52,000.0000         2,000.00   Tax (Code K485 W1)                       300.00",
+                "NI (Category A)                             120.00",
+                "Employees Nest Pension                     80.00",
+                "Total                                 Earnings          2,000.00     Total      Deductions         500.00",
+                *yearToDate,
+                "Amount Paid                 1,500.00",
+            )
+        val deductions = rows.filter { it.line() == PayslipLine.DEDUCTION }
+        assertEquals(listOf("Tax (Code K485 W1)", "NI (Category A)", "Employees Nest Pension"), deductions.map { it.transfer.description })
+        assertEquals(listOf(hmrc.id, hmrc.id), deductions.take(2).map { it.transfer.targetAccountId })
+        assertEquals(
+            "Employees Nest Pension",
+            deductions
+                .last()
+                .newAccounts
+                .single()
+                .name,
+        )
+        assertEquals(listOf(gbp("300.00"), gbp("120.00"), gbp("80.00")), deductions.map { it.transfer.amount })
+        assertEquals(gbp("1500.00"), rows.single { it.line() == PayslipLine.NET }.transfer.amount)
+        assertEquals("Week 28", rows.first().attribute(WellKnownIds.PAYSLIP_PERIOD_ATTR_TYPE_NAME))
+    }
+
+    @Test
+    fun `a tax refund alone on its line comes back from HMRC`() {
+        val rows =
+            map(
+                "4711     Ms Jane DOE     Pay Day   08/10/2021",
+                "ACME WIDGETS LIMITED            Tax Week 28             ACME WIDGETS LIMITED",
+                "Earnings                    Units          Rate      Amount      Deductions                   Amount",
+                "Salary                                       52,000.0000         1,000.00   NI (Category A)                       60.00",
+                "Tax (Code 1257L W1)                         -50.00",
+                "Total                                 Earnings          1,000.00     Total      Deductions         10.00",
+                *yearToDate,
+                "Amount Paid                 990.00",
+            )
+        val refund = rows.single { it.transfer.description == "Tax (Code 1257L W1)" }
+        assertEquals(PayslipLine.DEDUCTION, refund.line())
+        assertEquals(hmrc.id to payroll.id, refund.transfer.sourceAccountId to refund.transfer.targetAccountId)
+        assertEquals(gbp("50.00"), refund.transfer.amount)
+        assertNull(refund.attribute(EXCLUDED_ATTRIBUTE_TYPE_NAME))
+    }
+
+    @Test
+    fun `a monthly payslip leaves its notional items out`() {
+        val rows =
+            map(
+                "4711                                        Ms Jane DOE                       Pay Day   30/11/2026",
+                "ACME WIDGETS LIMITED             Tax Month 8                 Acme Widgets Ltd GB01",
+                "Earnings                    Units          Rate      Amount      Deductions                   Amount",
+                "*Payrolled Medical                                                  100.00   Tax (Code K100 M1)                       900.00",
+                "Salary                                       60,000.0000         5,000.00   NI (Category A)                             300.00",
+                "SS-Royal London Employee                                        -250.00",
+                "Total                                  Earnings         4,750.00     Total      Deductions         1,200.00",
+                "*Notional pay items have been shown but not paid*",
+                *yearToDate,
+                "Amount Paid                 3,550.00",
+            )
+        assertEquals(
+            listOf("Tax (Code K100 M1)", "Salary", "NI (Category A)", "SS-Royal London Employee", "Gross pay", "Net pay")
+                .sorted(),
+            rows.map { it.transfer.description }.sorted(),
+        )
+        val earnings = rows.filter { it.line() == PayslipLine.EARNING }.map { it.transfer.description }
+        assertEquals(listOf("Salary", "SS-Royal London Employee"), earnings)
+        val sacrifice = rows.single { it.transfer.description == "SS-Royal London Employee" }
+        assertEquals(employer.id, sacrifice.transfer.sourceAccountId)
+        assertEquals("Royal London Pension", sacrifice.newAccounts.single().name)
+        assertEquals("Month 8", rows.first().attribute(WellKnownIds.PAYSLIP_PERIOD_ATTR_TYPE_NAME))
+    }
+
+    @Test
+    fun `each employment books through its own payroll account`() {
+        val rows =
+            map(
+                "90210                                        Ms Jane DOE                       Pay Day   28/06/2024",
+                "GLOBEX CORPORATION LTD            Tax Week 12             GLOBEX CORPORATION LTD",
+                "Earnings                    Units          Rate      Amount      Deductions                   Amount",
+                "Salary                                       26,000.0000           500.00   Tax (Code BR W1)                       100.00",
+                "Total                                  Earnings          500.00     Total      Deductions         100.00",
+                *yearToDate,
+                "Amount Paid                 400.00",
+            )
+        assertEquals(
+            setOf("Payroll: GLOBEX CORPORATION LTD #90210", "GLOBEX CORPORATION LTD", "Salary paid"),
+            rows.flatMap { row -> row.newAccounts.map { it.name } }.toSet(),
+        )
+        rows.forEach { assertEquals("GLOBEX CORPORATION LTD #90210", it.attribute(WellKnownIds.PAYSLIP_ATTR_TYPE_NAME)) }
+    }
+
+    @Test
+    fun `an earning beside a pension deduction stays two rows`() {
+        val rows =
+            map(
+                *header2024,
+                "Salary                                       52,000.0000         1,000.00   Employees Nest Pension                       80.00",
+                "Total                                  Earnings        1,000.00     Total      Deductions          80.00",
+                *yearToDate,
+                "Amount Paid                 920.00",
+            )
+        assertEquals(
+            listOf("Salary" to PayslipLine.EARNING, "Employees Nest Pension" to PayslipLine.DEDUCTION),
+            rows.take(2).map { it.transfer.description to it.line() },
+        )
+    }
+
+    @Test
+    fun `a payslip filled in by hand reads back as the payslip it describes`() {
+        val manual =
+            UkPayslipStrategies.ManualPayslip(
+                employer = "ACME WIDGETS LIMITED",
+                employeeNumber = "4711",
+                payDate = LocalDate(2024, 7, 5),
+                periodKind = "Week",
+                periodNumber = 13,
+                earnings =
+                    listOf(
+                        UkPayslipStrategies.ManualItem("Salary", BigDecimal("1000")),
+                        UkPayslipStrategies.ManualItem("Salary Exchange - Royal London", BigDecimal("-50.5")),
+                    ),
+                deductions =
+                    listOf(
+                        UkPayslipStrategies.ManualItem("Tax (Code 1257L W1)", BigDecimal("150.00")),
+                        UkPayslipStrategies.ManualItem("NI (Category A)", BigDecimal("60")),
+                        UkPayslipStrategies.ManualItem("Cycle Scheme", BigDecimal("20.25")),
+                    ),
+            )
+        val rows = map(*UkPayslipStrategies.manualPayslipLines(manual).toTypedArray())
+        assertEquals(
+            listOf(
+                "Salary" to PayslipLine.EARNING,
+                "Tax (Code 1257L W1)" to PayslipLine.DEDUCTION,
+                "Salary Exchange - Royal London" to PayslipLine.EARNING,
+                "NI (Category A)" to PayslipLine.DEDUCTION,
+                "Cycle Scheme" to PayslipLine.DEDUCTION,
+                "Gross pay" to PayslipLine.GROSS,
+                "Net pay" to PayslipLine.NET,
+            ),
+            rows.map { it.transfer.description to it.line() },
+        )
+        val byDescription = rows.associateBy { it.transfer.description }
+        assertEquals(gbp("949.50"), byDescription.getValue("Gross pay").transfer.amount)
+        assertEquals(gbp("719.25"), byDescription.getValue("Net pay").transfer.amount)
+        assertEquals(gbp("50.50"), byDescription.getValue("Salary Exchange - Royal London").transfer.amount)
+        assertEquals(
+            LocalDate(2024, 7, 5),
+            byDescription
+                .getValue("Net pay")
+                .transfer.timestamp
+                .toLocalDateTime(TimeZone.of("Europe/London"))
+                .date,
+        )
+        rows.forEach {
+            assertEquals("ACME WIDGETS LIMITED #4711", it.attribute(WellKnownIds.PAYSLIP_ATTR_TYPE_NAME))
+            assertEquals("Week 13", it.attribute(WellKnownIds.PAYSLIP_PERIOD_ATTR_TYPE_NAME))
+        }
+    }
+}

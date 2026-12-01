@@ -1,0 +1,383 @@
+package com.moneymanager.builtin
+
+import com.moneymanager.bigdecimal.BigDecimal
+import com.moneymanager.builtin.StatementDefaults.QIF_STATEMENT_RECONCILE_WINDOW_SECONDS
+import com.moneymanager.builtin.StatementDefaults.STATEMENT_PLACEHOLDER_WINDOW
+import com.moneymanager.domain.model.CsvImportStrategyId
+import com.moneymanager.domain.model.CurrencyId
+import com.moneymanager.domain.model.PayslipLine
+import com.moneymanager.domain.model.WellKnownIds
+import com.moneymanager.domain.model.csvstrategy.AmountMode
+import com.moneymanager.domain.model.csvstrategy.AmountParsingMapping
+import com.moneymanager.domain.model.csvstrategy.CsvImportStrategy
+import com.moneymanager.domain.model.csvstrategy.CsvStrategyConfig
+import com.moneymanager.domain.model.csvstrategy.DateTimeParsingMapping
+import com.moneymanager.domain.model.csvstrategy.DirectColumnMapping
+import com.moneymanager.domain.model.csvstrategy.HardCodedCurrencyMapping
+import com.moneymanager.domain.model.csvstrategy.HardCodedTimezoneMapping
+import com.moneymanager.domain.model.csvstrategy.LegAssembly
+import com.moneymanager.domain.model.csvstrategy.LegGroupRule
+import com.moneymanager.domain.model.csvstrategy.PdfLineConfig
+import com.moneymanager.domain.model.csvstrategy.TransferField
+import com.moneymanager.domain.model.rules.AccountSide
+import com.moneymanager.domain.model.rules.CaptureTarget
+import com.moneymanager.domain.model.rules.Condition
+import com.moneymanager.domain.model.rules.ConditionOp
+import com.moneymanager.domain.model.rules.LegRole
+import com.moneymanager.domain.model.rules.RuleAction
+import com.moneymanager.domain.model.rules.RuleValue
+import com.moneymanager.domain.model.rules.SettlementWindow
+import com.moneymanager.domain.model.rules.StrategyRule
+import com.moneymanager.domain.model.rules.ValueExpr
+import kotlinx.datetime.LocalDate
+import kotlinx.datetime.number
+import kotlin.math.abs
+import kotlin.time.Instant
+import kotlin.uuid.Uuid
+
+/** The built-in UK payslip strategy. */
+object UkPayslipStrategies {
+    private val ukPayslipStrategyId: Uuid = Uuid.parse("00000000-0000-0000-0000-00000000001d")
+
+    /** The column the line rules put each row's [PayslipLine] in. */
+    const val LINE_KIND: String = "lineKind"
+
+    /** The column holding each row's item: the payslip's own label (`Salary`, `Tax (Code 1257L)`), or the total it is. */
+    const val ITEM: String = "item"
+
+    /** The column holding each row's amount, signed as the payslip prints it. */
+    const val AMOUNT: String = "amount"
+
+    private const val GROUP = "payslip"
+
+    // An employment: its employer and employee number, so two jobs at one employer keep their own payroll accounts.
+    private const val EMPLOYMENT = "employment"
+    private const val MONEY = "-?[\\d,]+\\.\\d\\d"
+    private const val POSITIVE_MONEY = "[\\d,]+\\.\\d\\d"
+
+    // The deductions HMRC collects through the payroll.
+    private const val STATUTORY = "Tax\\b|NI\\b|National Insurance|Student Loan|Postgraduate Loan"
+    private const val STATUTORY_LABEL = "^(?:$STATUTORY)"
+
+    // A salary sacrifice into a pension (`SS-Royal London Employee`, `Salary Exchange - Royal London`), naming the provider.
+    private const val SACRIFICE_LABEL =
+        "^(?:SS-|Salary (?:Exchange|Sacrifice)\\s*-\\s*)(?<provider>.+?)(?:\\s+Employee)?$"
+
+    // Marks a salary sacrifice row (see [SACRIFICE_LABEL]).
+    private const val SACRIFICE = "pensionSacrifice"
+
+    // What a deduction standing alone on its line is called. Such a line has lost the spaces that placed it in the
+    // deductions column, so only its label says it isn't an earning: tax, National Insurance and loan repayments,
+    // which the employer pays to HMRC, and pension contributions. A label never spans the two or more spaces between
+    // columns, or an earning beside a pension deduction would read as one deduction.
+    private const val IN_LABEL = "(?:(?! {2}).)"
+    private const val DEDUCTION_LABEL =
+        "(?:$STATUTORY|$IN_LABEL*\\bPension\\b|$IN_LABEL*\\bAVC\\b)"
+
+    private fun lineKind(kind: PayslipLine) = RuleAction.SetValue(LINE_KIND, RuleValue.constant(kind.value))
+
+    private val inItems =
+        listOf(Condition("itemsStarted", ConditionOp.EXISTS), Condition("totalsSeen", ConditionOp.MISSING))
+
+    private fun isKind(vararg kinds: PayslipLine) = Condition(LINE_KIND, ConditionOp.IN, kinds.joinToString(",") { it.value })
+
+    private val lineRules: List<StrategyRule> =
+        listOf(
+            rule(
+                RuleAction.Capture(
+                    PdfLineConfig.TEXT,
+                    "^(?<employeeNumber>\\d+) {2,}.*\\bPay Day {2,}(?<payDate>\\d{2}/\\d{2}/\\d{4})\\b",
+                    CaptureTarget.DOCUMENT,
+                ),
+                name = "Employee number and pay day",
+            ),
+            rule(
+                RuleAction.Capture(
+                    PdfLineConfig.TEXT,
+                    "^(?<employer>\\S.*?) {2,}Tax (?<periodKind>Week|Month) +(?<periodNumber>\\d+)\\b",
+                    CaptureTarget.DOCUMENT,
+                ),
+                name = "Employer and tax period",
+            ),
+            rule(
+                RuleAction.Capture(
+                    PdfLineConfig.TEXT,
+                    "\\bRate\\b.*\\bAmount\\b.*\\b(?<itemsStarted>Deductions)\\b",
+                    CaptureTarget.DOCUMENT,
+                ),
+                name = "Items start",
+            ),
+            rule(
+                RuleAction.Capture(PdfLineConfig.TEXT, "^Total +Earnings +(?<amount>$MONEY)\\b", CaptureTarget.NEW_ROW),
+                RuleAction.SetValue(ITEM, RuleValue.constant("Gross pay")),
+                lineKind(PayslipLine.GROSS),
+                RuleAction.SetValue("lineTaken", RuleValue.constant("yes")),
+                conditions = listOf(Condition("totalsSeen", ConditionOp.MISSING)),
+                name = "Gross pay",
+            ),
+            // A deduction alone on its line (its earnings column is empty). It marks the line, so the earnings rule
+            // below leaves it alone. A negative amount is a salary sacrifice, which payslips print as an earning.
+            rule(
+                RuleAction.Capture(
+                    PdfLineConfig.TEXT,
+                    "^(?<item>$DEDUCTION_LABEL$IN_LABEL*?) {2,}(?<amount>$POSITIVE_MONEY)$",
+                    CaptureTarget.NEW_ROW,
+                ),
+                lineKind(PayslipLine.DEDUCTION),
+                RuleAction.SetValue("lineTaken", RuleValue.constant("yes")),
+                conditions = inItems,
+                name = "Deduction alone on its line",
+            ),
+            // A tax, National Insurance or loan refund alone on its line: a deduction going back the other way, where any
+            // other negative amount is a salary sacrifice, an earning.
+            rule(
+                RuleAction.Capture(
+                    PdfLineConfig.TEXT,
+                    "^(?<item>(?:$STATUTORY)$IN_LABEL*?) {2,}(?<amount>-$POSITIVE_MONEY)$",
+                    CaptureTarget.NEW_ROW,
+                ),
+                lineKind(PayslipLine.DEDUCTION),
+                RuleAction.SetValue("lineTaken", RuleValue.constant("yes")),
+                conditions = inItems,
+                name = "Refund alone on its line",
+            ),
+            rule(
+                RuleAction.Capture(
+                    PdfLineConfig.TEXT,
+                    "^(?<item>[A-Za-z].*?) {2,}(?:(?<rate>[\\d,]+\\.\\d{3,4}) {2,})?(?<amount>$MONEY)(?: {2,}.*)?$",
+                    CaptureTarget.NEW_ROW,
+                ),
+                lineKind(PayslipLine.EARNING),
+                conditions = inItems + Condition("lineTaken", ConditionOp.MISSING),
+                name = "Earning",
+            ),
+            rule(
+                RuleAction.Capture(
+                    PdfLineConfig.TEXT,
+                    "^.*?$MONEY {2,}(?<item>[A-Za-z].*?) {2,}(?<amount>$MONEY)$",
+                    CaptureTarget.NEW_ROW,
+                ),
+                lineKind(PayslipLine.DEDUCTION),
+                conditions = inItems + Condition("lineTaken", ConditionOp.MISSING),
+                name = "Deduction beside an earning",
+            ),
+            // Everything below the totals is the year to date.
+            rule(
+                RuleAction.Capture(PdfLineConfig.TEXT, "^Total +Earnings +(?<totalsSeen>$MONEY)\\b", CaptureTarget.DOCUMENT),
+                name = "Totals",
+            ),
+            rule(
+                RuleAction.Capture(PdfLineConfig.TEXT, "^Amount Paid {2,}(?<amount>$MONEY)$", CaptureTarget.NEW_ROW),
+                RuleAction.SetValue(ITEM, RuleValue.constant("Net pay")),
+                lineKind(PayslipLine.NET),
+                conditions = listOf(Condition("totalsSeen", ConditionOp.EXISTS), Condition("netSeen", ConditionOp.MISSING)),
+                name = "Net pay",
+            ),
+            // The amount paid is printed twice.
+            rule(
+                RuleAction.Capture(PdfLineConfig.TEXT, "^Amount Paid {2,}(?<netSeen>$MONEY)$", CaptureTarget.DOCUMENT),
+                name = "Net pay seen",
+            ),
+        )
+
+    /** One line of a payslip a person fills in: its label and amount, signed as a payslip prints it. */
+    data class ManualItem(
+        val label: String,
+        val amount: BigDecimal,
+    )
+
+    /**
+     * A payslip a person fills in (the Payslips tab offers one for each period missing between two payslips), in the
+     * terms its rows are booked from.
+     */
+    data class ManualPayslip(
+        val employer: String,
+        val employeeNumber: String,
+        val payDate: LocalDate,
+        val periodKind: String,
+        val periodNumber: Int,
+        val earnings: List<ManualItem>,
+        val deductions: List<ManualItem>,
+    ) {
+        val gross: BigDecimal get() = earnings.fold(BigDecimal.ZERO) { total, item -> total + item.amount }
+        val net: BigDecimal get() = deductions.fold(gross) { total, item -> total - item.amount }
+    }
+
+    /**
+     * Whether the line rules read [label] back as one item: it starts with a letter and never holds the two spaces that
+     * part a payslip's columns.
+     */
+    fun readableLabel(label: String): Boolean = label.firstOrNull()?.isLetter() == true && "  " !in label
+
+    /**
+     * The text lines of [payslip] laid out as this strategy's line rules read a payslip, so it is staged and imported like
+     * a PDF one: it is matched to this strategy, its net pay reconciles with the bank's record and its earnings break
+     * down its gross pay. Each earning shares a line with a deduction, as payslips print them; a deduction left over sits
+     * after a zero amount, which no rule reads as an earning.
+     */
+    fun manualPayslipLines(payslip: ManualPayslip): List<String> {
+        val gap = "   "
+        val items =
+            (0 until maxOf(payslip.earnings.size, payslip.deductions.size)).map { index ->
+                val earning = payslip.earnings.getOrNull(index)?.let { "${it.label}$gap${money(it.amount)}" } ?: money(BigDecimal.ZERO)
+                val deduction =
+                    payslip.deductions
+                        .getOrNull(index)
+                        ?.let { "$gap${it.label}$gap${money(it.amount)}" }
+                        .orEmpty()
+                earning + deduction
+            }
+        val deductions = payslip.deductions.fold(BigDecimal.ZERO) { total, item -> total + item.amount }
+        return listOf(
+            "${payslip.employeeNumber}${gap}Filled in by hand${gap}Pay Day$gap${payDate(payslip.payDate)}",
+            "${payslip.employer}${gap}Tax ${payslip.periodKind} ${payslip.periodNumber}",
+            "Earnings${gap}Rate${gap}Amount${gap}Deductions${gap}Amount",
+        ) + items +
+            listOf(
+                "Total${gap}Earnings$gap${money(payslip.gross)}${gap}Total${gap}Deductions$gap${money(deductions)}",
+                "Amount Paid$gap${money(payslip.net)}",
+            )
+    }
+
+    private fun payDate(date: LocalDate): String =
+        "${date.day.toString().padStart(2, '0')}/${date.month.number.toString().padStart(2, '0')}/${date.year}"
+
+    /** [amount] at two decimal places, as the line rules read it (truncating any further places). */
+    fun money(amount: BigDecimal): String {
+        val cents = (amount * BigDecimal(CENTS_PER_UNIT.toString())).toLong()
+        val units = abs(cents) / CENTS_PER_UNIT
+        val fraction = (abs(cents) % CENTS_PER_UNIT).toString().padStart(2, '0')
+        return "${if (cents < 0) "-" else ""}$units.$fraction"
+    }
+
+    private const val CENTS_PER_UNIT = 100L
+
+    /**
+     * Built-in PDF strategy for UK payslips (the layout ADP's iHCM prints, weekly, fortnightly or monthly). Each payslip is
+     * booked through its employment's payroll account, `Payroll: <employer> #<employee number>`, which every payslip
+     * leaves at zero: the gross pay arrives from the employer, every deduction leaves for whoever it's paid to (tax,
+     * National Insurance and loan repayments to HMRC, a pension contribution to an account named after it), and the net
+     * pay leaves for a placeholder that reconciles against the bank's own record of the salary, so that record becomes
+     * `Payroll: … → bank`.
+     *
+     * The earnings lines (salary, bonus, a salary sacrifice's negative line) are a `breakdown` of the gross pay: booked,
+     * linked to it and excluded from balances, as the gross pay already counts them. A salary sacrifice into a pension
+     * (`SS-<provider>`, `Salary Exchange - <provider>`) is the exception: the employer pays it into `<provider> Pension`
+     * instead of the payroll, so it is booked from the employer to that account and counted. A notional
+     * item (`*Payrolled Medical`), which the gross pay leaves out, is not booked.
+     *
+     * One line can hold an earning and a deduction side by side, each its own row. Every row carries the `payslip`
+     * attribute naming its employment (employer and employee number), its `payslip-line` and the tax period, which the
+     * Payslips tab reads.
+     */
+    fun buildUkPayslipStrategy(
+        now: Instant,
+        currencyId: CurrencyId,
+    ): CsvImportStrategy {
+        val fieldMappings =
+            mapOf(
+                accountFromRules(TransferField.SOURCE_ACCOUNT),
+                accountFromRules(TransferField.TARGET_ACCOUNT),
+                TransferField.TIMESTAMP to
+                    DateTimeParsingMapping(fieldType = TransferField.TIMESTAMP, dateColumnName = "payDate", dateFormat = "dd/MM/yyyy"),
+                TransferField.DESCRIPTION to DirectColumnMapping(fieldType = TransferField.DESCRIPTION, value = ValueExpr.of(ITEM)),
+                TransferField.AMOUNT to
+                    AmountParsingMapping(fieldType = TransferField.AMOUNT, mode = AmountMode.SINGLE_COLUMN, amountColumnName = AMOUNT),
+                TransferField.CURRENCY to HardCodedCurrencyMapping(fieldType = TransferField.CURRENCY, currencyId = currencyId),
+                TransferField.TIMEZONE to HardCodedTimezoneMapping(fieldType = TransferField.TIMEZONE, timezoneId = "Europe/London"),
+            )
+        val earningSide = isKind(PayslipLine.GROSS, PayslipLine.EARNING)
+        val rules =
+            listOf(
+                rule(RuleAction.Skip, conditions = listOf(Condition(LINE_KIND, ConditionOp.BLANK))),
+                rule(RuleAction.SetValue(EMPLOYMENT, RuleValue.Template("{employer} #{employeeNumber}"))),
+                rule(
+                    RuleAction.Attribute(
+                        "payslip-line-id",
+                        RuleValue.Template("{employer} #{employeeNumber} {payDate} {page}:{line} {$LINE_KIND}"),
+                        uniqueIdentifier = true,
+                    ),
+                ),
+                rule(RuleAction.Attribute(WellKnownIds.PAYSLIP_ATTR_TYPE_NAME, RuleValue.Template("{$EMPLOYMENT}"))),
+                rule(RuleAction.Attribute(WellKnownIds.PAYSLIP_LINE_ATTR_TYPE_NAME, RuleValue.Template("{$LINE_KIND}"))),
+                rule(
+                    RuleAction.Attribute(
+                        WellKnownIds.PAYSLIP_PERIOD_ATTR_TYPE_NAME,
+                        RuleValue.Template("{periodKind} {periodNumber}"),
+                    ),
+                ),
+                // A salary sacrifice the employer pays into the pension rather than the payroll: it stays a line of the gross
+                // pay's breakdown, but is counted, as the money really moves from the employer to the pension.
+                rule(
+                    RuleAction.SetValue(SACRIFICE, RuleValue.constant("yes")),
+                    conditions =
+                        listOf(
+                            isKind(PayslipLine.EARNING),
+                            Condition(AMOUNT, ConditionOp.NEGATIVE),
+                            Condition(ITEM, ConditionOp.MATCHES, SACRIFICE_LABEL),
+                        ),
+                ),
+                // Money comes into the payroll when it is earned, and goes back when an earning or a deduction is negative.
+                incomingWhen(Condition(SACRIFICE, ConditionOp.NOT_BLANK)),
+                incomingWhen(earningSide, Condition(AMOUNT, ConditionOp.POSITIVE)),
+                incomingWhen(isKind(PayslipLine.DEDUCTION), Condition(AMOUNT, ConditionOp.NEGATIVE)),
+                rule(
+                    RuleAction.Exclude(RuleValue.constant(WellKnownIds.BREAKDOWN_EXCLUSION_REASON)),
+                    conditions = listOf(isKind(PayslipLine.EARNING), Condition(SACRIFICE, ConditionOp.BLANK)),
+                ),
+                rule(RuleAction.Leg(GROUP, LegRole.Member), conditions = listOf(earningSide)),
+                // The pension is the sacrifice's own account, not the employer: the employer is the other side of the bank's
+                // record of the net pay, which the payslip's own accounts never touch.
+                accounts(
+                    AccountSide.SOURCE,
+                    naming(ITEM, pattern = SACRIFICE_LABEL, name = $$"${provider} Pension"),
+                    conditions = listOf(Condition(SACRIFICE, ConditionOp.NOT_BLANK)),
+                ),
+                accounts(AccountSide.SOURCE, naming(EMPLOYMENT, name = "Payroll: {value}")),
+                accounts(AccountSide.TARGET, naming("employer"), conditions = listOf(earningSide)),
+                accounts(
+                    AccountSide.TARGET,
+                    naming(ITEM, pattern = STATUTORY_LABEL, name = "HMRC"),
+                    naming(ITEM),
+                    conditions = listOf(isKind(PayslipLine.DEDUCTION)),
+                ),
+                accounts(
+                    AccountSide.TARGET,
+                    // The payslip names no bank: the bank's own record of the salary says which.
+                    fixedNaming(ITEM, "Salary paid", unidentified = true),
+                    conditions = listOf(isKind(PayslipLine.NET)),
+                ),
+            )
+        return CsvImportStrategy(
+            id = CsvImportStrategyId(ukPayslipStrategyId),
+            name = "UK Payslips",
+            config =
+                CsvStrategyConfig(
+                    identificationColumns = PdfLineConfig.BASE_COLUMNS.toSet(),
+                    fieldMappings = fieldMappings,
+                    rules = rules,
+                    legGroups =
+                        listOf(
+                            LegGroupRule(
+                                name = GROUP,
+                                key = listOf(ValueExpr.of("employer"), ValueExpr.of("employeeNumber"), ValueExpr.of("payDate")),
+                                assembly =
+                                    LegAssembly.Linked(
+                                        relationshipTypeName = WellKnownIds.BREAKDOWN_RELATIONSHIP_TYPE_NAME,
+                                        anchorWhen = listOf(isKind(PayslipLine.GROSS)),
+                                    ),
+                            ),
+                        ),
+                    contentMatchRules =
+                        listOf(
+                            Condition(PdfLineConfig.TEXT, ConditionOp.MATCHES, "\\bPay Day {2,}\\d{2}/\\d{2}/\\d{4}\\b"),
+                        ),
+                    crossSourceReconcileWindow = SettlementWindow.Elapsed(QIF_STATEMENT_RECONCILE_WINDOW_SECONDS),
+                    placeholderReconcileWindow = STATEMENT_PLACEHOLDER_WINDOW,
+                    pdfLines = PdfLineConfig(lineRules),
+                ),
+            createdAt = now,
+            updatedAt = now,
+        )
+    }
+}

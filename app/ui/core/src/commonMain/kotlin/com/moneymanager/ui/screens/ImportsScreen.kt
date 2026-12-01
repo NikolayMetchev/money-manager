@@ -12,16 +12,20 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import com.moneymanager.apiimport.ApiImportService
+import com.moneymanager.builtin.UkPayslipStrategies.ManualPayslip
+import com.moneymanager.coroutines.ioDispatcher
 import com.moneymanager.csvimporter.BulkReimportResult
 import com.moneymanager.csvimporter.executeCsvUnimport
 import com.moneymanager.csvimporter.planCsvUnimport
 import com.moneymanager.database.service.AccountMappingExportService
 import com.moneymanager.domain.Maintenance
+import com.moneymanager.domain.model.AccountId
 import com.moneymanager.domain.model.ApiSession
 import com.moneymanager.domain.model.AppVersion
 import com.moneymanager.domain.model.CsvImportId
 import com.moneymanager.domain.model.DeviceId
 import com.moneymanager.domain.model.Source
+import com.moneymanager.domain.model.TransferId
 import com.moneymanager.domain.model.importdirectory.ImportDirectory
 import com.moneymanager.domain.model.reconciliation.ReconciliationFocus
 import com.moneymanager.domain.model.reconciliation.ReconciliationLeg
@@ -46,8 +50,10 @@ import com.moneymanager.domain.repository.ReconciliationReadRepository
 import com.moneymanager.domain.repository.ReportedBalanceReadRepository
 import com.moneymanager.domain.repository.TradeReadRepository
 import com.moneymanager.domain.repository.TransactionReadRepository
+import com.moneymanager.domain.repository.TransferSourceReadRepository
 import com.moneymanager.importdirectory.ImportDirectoryService
 import com.moneymanager.importengineapi.ImportEngine
+import com.moneymanager.importengineapi.deleteCsvImport
 import com.moneymanager.importengineapi.setCsvImportIgnored
 import com.moneymanager.importfilesource.DriveFolderBrowser
 import com.moneymanager.ui.components.imports.resolveImportDirectories
@@ -61,6 +67,9 @@ import com.moneymanager.ui.screens.accountmapping.OnAccountMappingSaved
 import com.moneymanager.ui.screens.apistrategy.ApiSessionsScreen
 import com.moneymanager.ui.screens.csv.ImportFilesScreen
 import com.moneymanager.ui.screens.importdirectory.ImportDirectoriesSection
+import com.moneymanager.ui.screens.payslips.PayslipEditor
+import com.moneymanager.ui.screens.payslips.PayslipsScreen
+import com.moneymanager.ui.screens.payslips.stageManualPayslip
 import com.moneymanager.ui.screens.reconciliation.BalanceCheckCache
 import com.moneymanager.ui.screens.reconciliation.BalanceReconciliationScreen
 import com.moneymanager.ui.screens.reconciliation.CardLast4Screen
@@ -71,6 +80,7 @@ import com.moneymanager.ui.screens.timeline.ImportTimelineScreen
 import com.moneymanager.ui.screens.transactions.ManualEntriesScreen
 import com.moneymanager.ui.screens.transactions.ManualEntrySuggestionCache
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.withContext
 import kotlinx.serialization.builtins.serializer
 
 @Composable
@@ -103,6 +113,7 @@ fun ImportsScreen(
     importRecordRepository: ImportRecordReadRepository,
     transactionRepository: TransactionReadRepository,
     tradeRepository: TradeReadRepository,
+    transferSourceRepository: TransferSourceReadRepository,
     maintenance: Maintenance,
     personRepository: PersonReadRepository,
     personAccountOwnershipRepository: PersonAccountOwnershipReadRepository,
@@ -123,6 +134,9 @@ fun ImportsScreen(
     onReconciliationLegClick: (ReconciliationLeg) -> Unit = {},
     onReconciliationSourceClick: (ReconciliationLeg) -> Unit = {},
     onSourceClick: (Source) -> Unit = {},
+    // Opens a transfer in an account's transactions, and the file a transfer was imported from.
+    onOpenTransfer: (AccountId, TransferId) -> Unit = { _, _ -> },
+    onOpenTransferSource: (TransferId) -> Unit = {},
     matchPickerState: MatchPickerState = remember { MatchPickerState() },
     reconciliationCache: ReconciliationCache = remember { ReconciliationCache() },
     manualEntrySuggestionCache: ManualEntrySuggestionCache = remember { ManualEntrySuggestionCache() },
@@ -314,7 +328,67 @@ fun ImportsScreen(
                     },
                 )
             }
+
+            ImportTab.PAYSLIPS -> {
+                PayslipsScreen(
+                    transactionRepository = transactionRepository,
+                    onOpenTransfer = onOpenTransfer,
+                    onOpenSource = onOpenTransferSource,
+                    // Off the UI thread: matching and refreshing the views take a while on a large database, and the
+                    // form shows a moving progress bar meanwhile.
+                    onFillIn = { payslip ->
+                        withContext(ioDispatcher) {
+                            importTypedPayslip(payslip, false, importEngine, csvImportRepository, importDirectoryService)
+                        }
+                        onTransactionsImported()
+                    },
+                    onEdit = { original, edited ->
+                        withContext(ioDispatcher) {
+                            PayslipEditor(
+                                transferSourceRepository,
+                                csvImportRepository,
+                                accountRepository,
+                                tradeRepository,
+                                maintenance,
+                                importEngine,
+                            ).replace(
+                                original,
+                                edited,
+                                importTyped = { payslip, edit ->
+                                    importTypedPayslip(payslip, edit, importEngine, csvImportRepository, importDirectoryService)
+                                },
+                            ) { file ->
+                                importDirectoryService.applyCsvImportAll(
+                                    importDirectoryService.planCsvImportAll(listOf(file)),
+                                    sourceAccountOverride = null,
+                                    onProgress = {},
+                                )
+                            }
+                        }
+                        onTransactionsImported()
+                    },
+                )
+            }
         }
+    }
+}
+
+/** Stages a payslip a person typed (or edited) and imports it with UK Payslips, as a PDF of its lines would be. */
+private suspend fun importTypedPayslip(
+    payslip: ManualPayslip,
+    edited: Boolean,
+    importEngine: ImportEngine,
+    csvImportRepository: CsvImportReadRepository,
+    importDirectoryService: ImportDirectoryService,
+) {
+    val staged = stageManualPayslip(importEngine, payslip, edited)
+    val import = checkNotNull(csvImportRepository.getImport(staged).first()) { "The payslip wasn't staged" }
+    val plan = importDirectoryService.planCsvImportAll(listOf(import))
+    val result = importDirectoryService.applyCsvImportAll(plan, sourceAccountOverride = null, onProgress = {})
+    // A payslip no strategy imported is dropped again, so saving it once more stages only one copy.
+    if (result.filesImported != 1) importEngine.deleteCsvImport(staged)
+    check(result.filesImported == 1) {
+        "The payslip wasn't imported: install the UK Payslips strategy from the catalog and save it again."
     }
 }
 
@@ -408,4 +482,5 @@ private val ImportTab.label: String
             ImportTab.MISC -> "Misc"
             ImportTab.TIMELINE -> "Timeline"
             ImportTab.RECONCILIATION -> "Reconciliation"
+            ImportTab.PAYSLIPS -> "Payslips"
         }

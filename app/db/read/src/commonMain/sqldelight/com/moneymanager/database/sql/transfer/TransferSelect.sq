@@ -210,3 +210,50 @@ WHERE entry_type.name = :entryAttributeTypeName
       AND pair_type.name = :relationshipTypeName
   )
 ORDER BY transfer.timestamp DESC, transfer.id DESC;
+
+-- Every transfer of a payslip (the `payslip` attribute, naming its employment), with its line, tax period, whether it
+-- is excluded and how many records observe it (more than one: another source, the bank, records it too).
+selectPayslipTransfers:
+SELECT
+    transfer.id,
+    transfer.timestamp,
+    transfer.description,
+    transfer.amount,
+    source_account.id AS source_account_id,
+    source_account.name AS source_account_name,
+    target_account.id AS target_account_id,
+    target_account.name AS target_account_name,
+    asset_details.id AS asset_id,
+    asset_details.code AS asset_code,
+    asset_details.name AS asset_name,
+    asset_details.scale_factor AS asset_scale_factor,
+    asset_details.fraction_digits AS asset_fraction_digits,
+    asset_details.kind AS asset_kind,
+    payslip_attr.attribute_value AS employment,
+    COALESCE((
+        SELECT line_attr.attribute_value
+        FROM transfer_attribute line_attr
+        JOIN attribute_type line_type ON line_attr.attribute_type_id = line_type.id
+        WHERE line_attr.transaction_id = transfer.id AND line_type.name = :lineAttributeTypeName
+        LIMIT 1
+    ), '') AS line,
+    COALESCE((
+        SELECT period_attr.attribute_value
+        FROM transfer_attribute period_attr
+        JOIN attribute_type period_type ON period_attr.attribute_type_id = period_type.id
+        WHERE period_attr.transaction_id = transfer.id AND period_type.name = :periodAttributeTypeName
+        LIMIT 1
+    ), '') AS period,
+    EXISTS (
+        SELECT 1 FROM transfer_attribute excluded_attr
+        WHERE excluded_attr.transaction_id = transfer.id AND excluded_attr.attribute_type_id = -1
+    ) AS excluded,
+    (SELECT COUNT(*) FROM observation WHERE observation.transaction_id = transfer.id) AS observation_count
+FROM transfer
+JOIN transfer_attribute payslip_attr ON payslip_attr.transaction_id = transfer.id
+JOIN attribute_type payslip_type ON payslip_attr.attribute_type_id = payslip_type.id
+JOIN account source_account ON transfer.source_account_id = source_account.id
+JOIN account target_account ON transfer.target_account_id = target_account.id
+JOIN asset_details ON transfer.asset_id = asset_details.id
+WHERE payslip_type.name = :payslipAttributeTypeName
+ORDER BY transfer.timestamp, transfer.id;

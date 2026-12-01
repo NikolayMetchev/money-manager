@@ -105,6 +105,31 @@ class PdfRowAssemblerTest {
     }
 
     @Test
+    fun `each column of a two-column line starts its own row`() {
+        val columns =
+            PdfLineConfig(
+                listOf(
+                    capture(
+                        """^(?<item>Salary) {2,}(?<amount>[\d,]+\.\d\d)\b""",
+                        CaptureTarget.NEW_ROW,
+                        RuleAction.SetValue("kind", RuleValue.constant("earning")),
+                    ),
+                    capture(
+                        """ {2,}(?<item>Tax) {2,}(?<amount>[\d,]+\.\d\d)$""",
+                        CaptureTarget.NEW_ROW,
+                        RuleAction.SetValue("kind", RuleValue.constant("deduction")),
+                    ),
+                ),
+            )
+        val staged = PdfRowAssembler(columns).assemble(lines("Salary   100.00   Tax   20.00", "Salary   50.00"))
+        val pick = { name: String -> staged.rows.map { it[staged.headers.indexOf(name)] } }
+        assertEquals(listOf("Salary", "Tax", "Salary"), pick("item"))
+        assertEquals(listOf("100.00", "20.00", "50.00"), pick("amount"))
+        assertEquals(listOf("earning", "deduction", "earning"), pick("kind"))
+        assertEquals(listOf("1", "1", "2"), pick("line"))
+    }
+
+    @Test
     fun `raw lines stage one row per line`() {
         val staged = PdfRowAssembler.rawLines(listOf(PdfTextLine(2, 7, "hello")))
         assertEquals(PdfLineConfig.BASE_COLUMNS, staged.headers)

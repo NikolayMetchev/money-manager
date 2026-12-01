@@ -154,4 +154,30 @@ object WellKnownIds {
      * name (get-or-create), so a database seeded before the type existed self-heals on first use.
      */
     const val CONVERSION_RELATIONSHIP_TYPE_NAME: String = "conversion"
+
+    /**
+     * "breakdown" relationship type (seeded id 7): the primary member is one item of a transaction's breakdown (an
+     * earnings line of a payslip, an item on a receipt) and the related one the transaction it breaks down. The
+     * items are excluded from balances, as the transaction they break down already counts them: they are only
+     * there to look into it.
+     */
+    const val BREAKDOWN_RELATIONSHIP_TYPE_ID: Long = 7
+
+    /** The name of the [BREAKDOWN_RELATIONSHIP_TYPE_ID] type, for configs that link by name. */
+    const val BREAKDOWN_RELATIONSHIP_TYPE_NAME: String = "breakdown"
+
+    /** The exclusion reason of a breakdown item. */
+    const val BREAKDOWN_EXCLUSION_REASON: String = "breakdown"
+
+    /**
+     * Attribute type (get-or-create by name) that marks a transfer as part of a payslip; its value names the
+     * employment, `<employer> #<employee number>`. The Payslips tab reads it, whichever strategy (or person) booked it.
+     */
+    const val PAYSLIP_ATTR_TYPE_NAME: String = "payslip"
+
+    /** Attribute type: which line of its payslip a transfer is, one of [PayslipLine]'s values. */
+    const val PAYSLIP_LINE_ATTR_TYPE_NAME: String = "payslip-line"
+
+    /** Attribute type: the tax period a payslip pays, `Week <n>` or `Month <n>`. */
+    const val PAYSLIP_PERIOD_ATTR_TYPE_NAME: String = "payslip-period"
 }

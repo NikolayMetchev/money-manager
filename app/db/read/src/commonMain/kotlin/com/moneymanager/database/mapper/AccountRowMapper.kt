@@ -35,6 +35,9 @@ object AccountRowMapper {
         passThroughSpendId: Long?,
         passThroughFundingId: Long?,
         exchangeOrderId: Long?,
+        breakdownCount: Long,
+        breakdownFirstItemId: Long?,
+        breakdownWholeId: Long?,
         transactionKind: String,
     ): AccountRow {
         val asset = AssetRowMapper.buildAsset(assetId, assetCode, assetName, assetScaleFactor, assetFractionDigits, assetKind)
@@ -54,6 +57,9 @@ object AccountRowMapper {
             passThroughSpendId = passThroughSpendId?.let { TransferId(it) },
             passThroughFundingId = passThroughFundingId?.let { TransferId(it) },
             exchangeOrderId = exchangeOrderId?.let { ExchangeOrderId(it) },
+            breakdownCount = breakdownCount.toInt(),
+            breakdownFirstItemId = breakdownFirstItemId?.let { TransferId(it) },
+            breakdownWholeId = breakdownWholeId?.let { TransferId(it) },
             kind = TransactionKind.valueOf(transactionKind),
         )
     }

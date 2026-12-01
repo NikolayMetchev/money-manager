@@ -215,7 +215,7 @@ workflow because label events start it: any other label's run skips, without can
 | `app/importfilesource/di/` | Platform factories for import file sources (not Metro — the entry points call these directly) |
 | `app/ui/core/` | Compose UI shell: app, navigation, setup wizard (JVM/Android only) |
 | `app/ui/{foundation,components}/` | Platform UI helpers; shared widgets and editors (pickers, `ConditionsEditor`, `StrategyRulesEditor`, …) |
-| `app/ui/{accounts,audit,categories,currencies,people,settings,transactions}/`, `app/ui/imports/{api,csv,importDirectory,reconciliation,timeline}/` | One module per feature screen |
+| `app/ui/{accounts,audit,categories,currencies,people,settings,transactions}/`, `app/ui/imports/{api,csv,importDirectory,payslips,reconciliation,timeline}/` | One module per feature screen |
 | `tools/{strategy-catalog,crypto-dataset}/` | Build-time tools: catalog site renderer; crypto dataset builder |
 | `tools/repo-scripts/` | The repository's scripts, in Kotlin: `repin` (what a version bump leaves stale, run by `bazel/renovate/repin.sh`), `dependency-snapshot` (GitHub's dependency graph from the lockfiles), `startup-bench` (the installed launchers' startup times) and `accept-android-license` (records the Android SDK License, so Bazel downloads the SDK). Run with `bazel run //tools/repo-scripts:repo-scripts-tool -- <script> <args>` |
 | `test/app/db/read/`, `test/app/db/write/` | SQLDelight queries only tests need (row counts, audit history, schema introspection; fixture writes): `testReads`/`testWrites` on `MoneyManagerDatabaseWrapper`. Kept apart from `app/db/{read,write}` so production code can't reach them |
@@ -467,7 +467,7 @@ exchange pipelines read the same `RuleOutcome`, so an action means the same thin
 | `Leg(group, role)` | the row is a debit/credit/by-sign leg of the named `LegGroupRule` | `legWhen`, `LegSide` |
 | `LedgerTradeLeg` | a ledger row feeds `ApiLedgerTrades` instead of booking a transfer | Kraken/Coinbase `excludeWhen` |
 | `ManualEntry(name, description, relationshipType, excludedFromBalances)` | the record needs an amount only a person has (Wise's interest on an accrual charge, a Binance withdrawal whose fee is included): it is tagged with the `manual-entry` attribute, and Manual Entries asks for the amount and books a `Source.Manual` transfer linked to it by a `relationshipType` relationship (the record is the primary, so it stops being pending). A `fee` entry books into the record's own account's fee account (the one `Fee` charges go to); any other reverses the record. `excludedFromBalances` books the entry excluded, because the record's own amount already contains it | `CompanionTransactionRule` |
-| `Capture(path, pattern, target)` | a PDF line's named regex groups become columns; the line starts a row (`NEW_ROW`), continues it (`ROW`) or holds a value for every row (`DOCUMENT`) | — |
+| `Capture(path, pattern, target)` | a PDF line's named regex groups become columns; the line starts a row (`NEW_ROW`), continues it (`ROW`) or holds a value for every row (`DOCUMENT`). Every rule whose capture matches applies, in rule order, so one line can start several rows (a payslip's earning and deduction side by side), each carrying its own rule's `SetValue`s | — |
 | `Balance(amount, currency, at)` | the balance the record's own account holds once it has happened, signed (`currency` defaults to the record's own; `at` is when the statement's running balance counts the record, read in the record's own timestamp format, else the record's time: Revolut's balance runs by `Completed Date`). Stored in `reported_balance` against the record (`ReportedBalanceWriter`), with the record's row or API item as its source, so it goes with the record whatever the record books, a re-import revises or deletes it, and an account merge moves it. CSV rows, the API bank feed, and an exchange's transfer and ledger items (its one account's balance, ledger trade legs included: Kraken's Ledgers `balance`, spot rows only, as an Earn sub-holding's row reports that sub-holding alone) | a column read only for ids or identification (Revolut's `Balance`) |
 
 `ConditionOp` has `POSITIVE`/`NEGATIVE` for amount signs, plus `EXISTS`/`MISSING` for paths. Built-ins write
@@ -507,6 +507,18 @@ without a year on each row use `DateTimeParsingMapping.yearFrom` (`ReferenceDate
 reference column (the statement date). A unique-id export's placeholder (a card statement's "PAYMENT RECEIVED")
 reconciles against the paying bank's record, in either order, as on `FuzzyAllFields`. The built-in American Express
 (PDF) strategy is all configuration.
+
+**Payslips** are PDF strategies too (the built-in UK Payslips, `UkPayslipStrategies`, all configuration). Each
+employment (employer + employee number) books through its own `Payroll: <employer> #<employee number>` account, which nets to zero: the
+employer pays the gross into it, and it pays each deduction out (HMRC, a pension, a loan) and the net to a placeholder,
+which reconciles with the bank's record of the salary (`OtherSideRule`), in either order, so that record becomes
+`Payroll -> bank`. Every payslip row carries the `payslip` (the employment), `payslip-line` (`PayslipLine`: gross,
+earning, deduction, net) and `payslip-period` (`Week 12`, `Month 8`) attributes, so the Payslips tab reads any payslip
+strategy. Earnings are a **breakdown** of the gross pay: relationship type 7 (`BREAKDOWN_RELATIONSHIP_TYPE_ID`), each
+item the PRIMARY of a link to its whole (a `Linked` `LegGroupRule`), and every item `Exclude`d, so it is shown but
+never counted. A salary sacrifice into a pension (`SS-<provider>`, `Salary Exchange - <provider>`) stays an item but is counted:
+it is booked from the employer into `<provider> Pension`, its own account, so the bank's record of the net pay still pairs. The transactions list badges a whole "Breakdown (N)", which opens its items under its row (`breakdownItems`), and each item "Part of" (`account_row_source`). The
+same relationship is meant for a grocery receipt's items under its bill.
 
 **One editor:** `StrategyRulesEditor` (`app/ui/components`) edits every rule list: an ordered list of rule cards,
 each with `ConditionsEditor` as "If" and its actions as "Then". A complete rule shows collapsed as its one-line `summary()` (`RuleSummary.kt`) until opened; one
@@ -603,6 +615,16 @@ source** (built-ins: Koinly, Accointing). Its data never touches real accounts:
 - A source's tickers map onto Money Manager's through the assets' aliases (Koinly `KNCL` → `KNC`, in `coins.tsv`).
 - Shadow accounts are hidden by default in the Accounts screen and in `AccountPicker` (tickbox to show).
 - Keep it source-agnostic: no Koinly-specific code outside the built-in strategy's config.
+
+**The Payslips tab** (Imports → Payslips, `app/ui/imports/payslips`) lists every employment's payslips from those
+attributes, planned by `planPayslips` (`app/reconciliation`): a skipped tax period is missing (counted by pay day across a tax year's end, numbered in the year it falls in) where the pay
+either side of the gap is more frequent (so fortnightly pay, or a change to it, is no gap), net pay no bank record observes is unmatched,
+and so is a salary payment out of an employer's account that no payslip explains. A missing payslip is filled in from the
+one before it, and an unexplained salary payment from the nearest payslip (`fillInOn`, on the payment's day, its tax period counted on from a payslip of the same tax year, else from 6 April as that employment numbers them): `manualPayslipLines` renders it as the text lines UK Payslips reads, staged as a PDF import with no bytes
+(`stageManualPayslip`) and imported like any other, so it matches and breaks down as a PDF one would. An imported payslip
+is edited in the same form, from its own lines (`PayslipEditor`): its file is unimported (and left ignored, so it can be
+restored; its records' history still names it, so it can't be deleted) and the edit imported in its place, or the file
+imported again if the edit fails. A file holding more than that payslip is refused.
 
 **The Reconciliation tab** (Imports → Reconciliation) holds everything an import leaves for a person to
 resolve, as sub-tabs: External Account Reconciliation (the sources above), Manual Entries (the

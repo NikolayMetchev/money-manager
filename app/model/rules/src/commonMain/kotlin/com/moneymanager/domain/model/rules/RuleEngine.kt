@@ -10,6 +10,12 @@ data class RuleAttribute(
     val uniqueIdentifier: Boolean,
 )
 
+/** One matched [RuleAction.Capture]: where its [values] go, and the values themselves, by path. */
+data class RuleCapture(
+    val target: CaptureTarget,
+    val values: Map<String, String>,
+)
+
 /** A [RuleAction.Leg] claim. */
 data class RuleLeg(
     val group: String,
@@ -28,7 +34,9 @@ data class RuleLeg(
  *   applies (see [AccountNaming]).
  * @property rewrites Every value the rules set or rewrote, by path, in the order first written.
  * @property balance The claimed [RuleAction.Balance]: the statement balance after the record.
- * @property capture The claimed [RuleAction.Capture] target.
+ * @property captures Every [RuleAction.Capture] that matched, in rule order: one per rule, holding that rule's
+ *   named groups and the values its later actions set (a rule without a capture adds its values to the last one).
+ *   Values set before the first capture start every capture.
  */
 data class RuleOutcome(
     val record: Record,
@@ -50,7 +58,7 @@ data class RuleOutcome(
     val legs: List<RuleLeg> = emptyList(),
     val ledgerTradeLeg: Boolean = false,
     val rewrites: Map<String, String?> = emptyMap(),
-    val capture: CaptureTarget? = null,
+    val captures: List<RuleCapture> = emptyList(),
 ) {
     val excludedValue: String? get() = if (excluded) excludedAttributeValue(excludeReason) else null
 
@@ -90,6 +98,7 @@ class RuleEngine(
         val state = State(record)
         for (rule in rules) {
             if (!evaluator.all(rule.conditions, state.current)) continue
+            state.ruleCapture = null
             for (action in rule.actions) {
                 if (!apply(action, state)) break
                 if (state.skipped) return state.toOutcome()
@@ -215,11 +224,11 @@ class RuleEngine(
         val value = state.current.text(action.path) ?: return false
         val match = evaluator.regex(action.pattern).firstMatch(value) ?: return false
         val groups = match.groups as? MatchNamedGroupCollection
+        state.ruleCapture = RuleCaptureBuilder(action.target, state.beforeCapture).also(state.captures::add)
         for (name in captureGroupNames(action.pattern)) {
             // A group the pattern names but this match skipped (an optional part) sets nothing.
             groups?.get(name)?.value?.let { state.rewrite(name, it.trim()) }
         }
-        state.capture = state.capture ?: action.target
         return true
     }
 
@@ -246,13 +255,19 @@ class RuleEngine(
         var tradeBuy: Boolean? = null
         val legs = mutableListOf<RuleLeg>()
         var ledgerTradeLeg = false
-        var capture: CaptureTarget? = null
+        val captures = mutableListOf<RuleCaptureBuilder>()
+        var ruleCapture: RuleCaptureBuilder? = null
+
+        // What rules set before the line's first capture: every capture starts with it, as the one capture used to.
+        val beforeCapture = LinkedHashMap<String, String>()
 
         fun rewrite(
             path: String,
             value: String?,
         ) {
             overrides[path] = value
+            val values = (ruleCapture ?: captures.lastOrNull())?.values ?: beforeCapture
+            if (value == null) values.remove(path) else values[path] = value
             current = RewrittenRecord(base, overrides.toMap())
         }
 
@@ -277,9 +292,16 @@ class RuleEngine(
                 legs = legs.toList(),
                 ledgerTradeLeg = ledgerTradeLeg,
                 rewrites = overrides.toMap(),
-                capture = capture,
+                captures = captures.map { RuleCapture(it.target, it.values.toMap()) },
             )
     }
+}
+
+private class RuleCaptureBuilder(
+    val target: CaptureTarget,
+    initial: Map<String, String>,
+) {
+    val values = LinkedHashMap(initial)
 }
 
 // The closing brace is a character class: Android's ICU regex rejects a bare `}`, and Qodana flags `\}` as redundant.

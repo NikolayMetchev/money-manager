@@ -36,6 +36,7 @@ kmp_library(
         "//app/tasks",
         "//utils/bigdecimal",
         "@maven_kmp//:kotlinx_coroutines_core",
+        "@maven_kmp//:kotlinx_datetime",
     ],
 )
 
@@ -67,5 +68,6 @@ kmp_test(
         "//bazel/kmp/deps:kotlin_test",
         "//utils/bigdecimal",
         "@maven_kmp//:kotlinx_coroutines_test",
+        "@maven_kmp//:kotlinx_datetime",
     ],
 )
