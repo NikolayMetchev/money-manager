@@ -96,7 +96,8 @@ data class EmploymentPayslips(
  * - **missing payslips**: a tax period skipped within a tax year, judged by how often the payslips either side of the
  *   gap come, so a change from weekly to fortnightly pay isn't a gap;
  * - **unmatched salary payments**: [salaryPayments] (transfers out of an employer's account, the account its gross pay
- *   comes from) that no payslip's net pay became;
+ *   comes from) that no payslip's net pay became. A missing payslip one of them pays (within a few days) is listed
+ *   only as that payment;
  * - **net pay no other record observes**, read from [Payslip.netMatched].
  *
  * Pay days are read in [zone].
@@ -123,14 +124,20 @@ fun planPayslips(
                             it.line == PayslipLine.GROSS
                         }?.sourceAccountId
                 }
+            val unmatched =
+                salaryPayments
+                    .filter { it.sourceAccountId in employers && it.id !in payslipTransferIds }
+                    .sortedBy { it.timestamp }
+            val paidOn = unmatched.map { it.timestamp.toLocalDateTime(zone).date }
             EmploymentPayslips(
                 employment = employment,
                 payslips = payslips,
-                missing = missingPayslips(employment, payslips),
-                unmatchedSalaryPayments =
-                    salaryPayments
-                        .filter { it.sourceAccountId in employers && it.id !in payslipTransferIds }
-                        .sortedBy { it.timestamp },
+                // A skipped period the bank paid is listed once, as its salary payment, which says what was received.
+                missing =
+                    missingPayslips(employment, payslips).filterNot { missing ->
+                        paidOn.any { (it.toEpochDays() - missing.expectedDate.toEpochDays()).absoluteValue <= PAY_DAY_SLACK_DAYS }
+                    },
+                unmatchedSalaryPayments = unmatched,
             )
         }.sortedBy { it.employment }
 }
@@ -139,6 +146,9 @@ fun planPayslips(
 fun taxYearOf(date: LocalDate): Int = if (date >= LocalDate(date.year, Month.APRIL, TAX_YEAR_START_DAY)) date.year else date.year - 1
 
 private const val TAX_YEAR_START_DAY = 6
+
+// How far a pay day moves from its usual weekday (a bank holiday, a weekend).
+private const val PAY_DAY_SLACK_DAYS = 3
 
 private val PERIOD = Regex("""^(\w+)\s+(\d+)$""")
 

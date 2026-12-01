@@ -224,4 +224,26 @@ class PayslipPlannerTest {
         assertEquals(listOf(bonus), plan.unmatchedSalaryPayments)
         assertEquals(2, plan.needsAttention)
     }
+
+    @Test
+    fun `a skipped period the bank paid is listed once, as its salary payment`() {
+        val transfers =
+            payslip(LocalDate(2021, 5, 21), "Week 7") +
+                payslip(LocalDate(2021, 6, 18), "Week 11") +
+                payslip(LocalDate(2021, 7, 2), "Week 13")
+        // Fortnightly pay skips week 9, due on 2021-06-04, and the bank received its pay a day late.
+        val paid =
+            Transfer(
+                id = TransferId(999),
+                timestamp = LocalDate(2021, 6, 5).atStartOfDayIn(zone),
+                description = "ACME",
+                sourceAccountId = employer,
+                targetAccountId = bank,
+                amount = gbp("800.00"),
+            )
+        val plan = planPayslips(transfers, salaryPayments = listOf(paid), zone = zone).single()
+        assertEquals(listOf(paid), plan.unmatchedSalaryPayments)
+        assertEquals(emptyList(), plan.missing)
+        assertEquals(1, plan.needsAttention)
+    }
 }
