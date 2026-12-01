@@ -330,7 +330,7 @@ object UkPayslipStrategies {
                 // record of the net pay, which the payslip's own accounts never touch.
                 accounts(
                     AccountSide.SOURCE,
-                    naming(ITEM, pattern = SACRIFICE_LABEL, name = "\${provider} Pension"),
+                    naming(ITEM, pattern = SACRIFICE_LABEL, name = $$"${provider} Pension"),
                     conditions = listOf(Condition(SACRIFICE, ConditionOp.NOT_BLANK)),
                 ),
                 accounts(AccountSide.SOURCE, naming(EMPLOYMENT, name = "Payroll: {value}")),

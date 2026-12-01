@@ -151,7 +151,7 @@ private fun PayslipBrowser(
             when (selected) {
                 is PayslipEntry.Imported -> {
                     PayslipDetail(selected.payslip, onOpenTransfer, onOpenSource) {
-                        draftOf(selected.payslip)?.let { onFill(Filling(it, null, replacing = selected.payslip)) }
+                        draftOf(selected.payslip)?.let { onFill(Filling(it, replacing = selected.payslip)) }
                     }
                 }
 
