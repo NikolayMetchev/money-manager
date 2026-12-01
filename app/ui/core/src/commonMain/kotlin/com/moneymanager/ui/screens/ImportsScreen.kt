@@ -13,6 +13,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import com.moneymanager.apiimport.ApiImportService
 import com.moneymanager.builtin.UkPayslipStrategies.ManualPayslip
+import com.moneymanager.coroutines.ioDispatcher
 import com.moneymanager.csvimporter.BulkReimportResult
 import com.moneymanager.csvimporter.executeCsvUnimport
 import com.moneymanager.csvimporter.planCsvUnimport
@@ -79,6 +80,7 @@ import com.moneymanager.ui.screens.timeline.ImportTimelineScreen
 import com.moneymanager.ui.screens.transactions.ManualEntriesScreen
 import com.moneymanager.ui.screens.transactions.ManualEntrySuggestionCache
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.withContext
 import kotlinx.serialization.builtins.serializer
 
 @Composable
@@ -332,30 +334,36 @@ fun ImportsScreen(
                     transactionRepository = transactionRepository,
                     onOpenTransfer = onOpenTransfer,
                     onOpenSource = onOpenTransferSource,
+                    // Off the UI thread: matching and refreshing the views take a while on a large database, and the
+                    // form shows a moving progress bar meanwhile.
                     onFillIn = { payslip ->
-                        importTypedPayslip(payslip, false, importEngine, csvImportRepository, importDirectoryService)
+                        withContext(ioDispatcher) {
+                            importTypedPayslip(payslip, false, importEngine, csvImportRepository, importDirectoryService)
+                        }
                         onTransactionsImported()
                     },
                     onEdit = { original, edited ->
-                        PayslipEditor(
-                            transferSourceRepository,
-                            csvImportRepository,
-                            accountRepository,
-                            tradeRepository,
-                            maintenance,
-                            importEngine,
-                        ).replace(
-                            original,
-                            edited,
-                            importTyped = { payslip, edit ->
-                                importTypedPayslip(payslip, edit, importEngine, csvImportRepository, importDirectoryService)
-                            },
-                        ) { file ->
-                            importDirectoryService.applyCsvImportAll(
-                                importDirectoryService.planCsvImportAll(listOf(file)),
-                                sourceAccountOverride = null,
-                                onProgress = {},
-                            )
+                        withContext(ioDispatcher) {
+                            PayslipEditor(
+                                transferSourceRepository,
+                                csvImportRepository,
+                                accountRepository,
+                                tradeRepository,
+                                maintenance,
+                                importEngine,
+                            ).replace(
+                                original,
+                                edited,
+                                importTyped = { payslip, edit ->
+                                    importTypedPayslip(payslip, edit, importEngine, csvImportRepository, importDirectoryService)
+                                },
+                            ) { file ->
+                                importDirectoryService.applyCsvImportAll(
+                                    importDirectoryService.planCsvImportAll(listOf(file)),
+                                    sourceAccountOverride = null,
+                                    onProgress = {},
+                                )
+                            }
                         }
                         onTransactionsImported()
                     },

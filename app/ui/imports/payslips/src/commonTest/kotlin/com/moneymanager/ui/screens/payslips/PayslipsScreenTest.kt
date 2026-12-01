@@ -10,6 +10,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.waitUntilAtLeastOneExists
+import androidx.compose.ui.test.waitUntilDoesNotExist
 import com.moneymanager.bigdecimal.BigDecimal
 import com.moneymanager.builtin.UkPayslipStrategies.ManualItem
 import com.moneymanager.builtin.UkPayslipStrategies.ManualPayslip
@@ -30,6 +31,8 @@ import dev.mokkery.answering.returns
 import dev.mokkery.every
 import dev.mokkery.matcher.any
 import dev.mokkery.mock
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.TimeZone
@@ -216,6 +219,47 @@ class PayslipsScreenTest {
                 ),
                 edited,
             )
+        }
+    }
+
+    @Test
+    fun `saving an edit shows its progress, then closes the form while the payslips reload`() {
+        runMoneyManagerComposeUiTest {
+            val importing = CompletableDeferred<Unit>()
+            val week10 = payslip(LocalDate(2024, 6, 14), "Week 10")
+            val week12 = payslip(LocalDate(2024, 6, 28), "Week 12")
+            val transfers = MutableStateFlow(week10 + week12)
+            val repository =
+                mock<TransactionReadRepository> {
+                    every { getPayslipTransfers() } returns transfers
+                    every { getTransactionsByAccount(any()) } returns flowOf(emptyList())
+                }
+            setContent {
+                ProvideSchemaAwareScope {
+                    PayslipsScreen(
+                        transactionRepository = repository,
+                        onOpenTransfer = { _, _ -> },
+                        onOpenSource = {},
+                        onFillIn = {},
+                        onEdit = { _, _ ->
+                            // As replacing it does: the payslip goes, then its edit comes back.
+                            transfers.value = week12
+                            importing.await()
+                            transfers.value = week10 + week12
+                        },
+                    )
+                }
+            }
+
+            waitUntilAtLeastOneExists(hasTestTag("payslip-edit"))
+            onNodeWithTag("payslip-edit").performClick()
+            waitUntilAtLeastOneExists(hasTestTag("payslip-save"))
+            onNodeWithTag("payslip-save").performClick()
+            // Saving takes a while on a large database, so the form says it is working.
+            waitUntilAtLeastOneExists(hasTestTag("payslip-saving"))
+            importing.complete(Unit)
+            waitUntilDoesNotExist(hasTestTag("payslip-save"), timeoutMillis = 5_000)
+            waitForIdle()
         }
     }
 }

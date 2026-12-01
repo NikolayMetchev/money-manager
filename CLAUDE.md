@@ -622,9 +622,9 @@ either side of the gap is more frequent (so fortnightly pay, or a change to it, 
 and so is a salary payment out of an employer's account that no payslip explains. A missing payslip is filled in from the
 one before it, and an unexplained salary payment from the nearest payslip (`fillInOn`, on the payment's day, its tax period counted on from a payslip of the same tax year, else from 6 April as that employment numbers them): `manualPayslipLines` renders it as the text lines UK Payslips reads, staged as a PDF import with no bytes
 (`stageManualPayslip`) and imported like any other, so it matches and breaks down as a PDF one would. An imported payslip
-is edited in the same form, from its own lines (`PayslipEditor`): its file is unimported (and left ignored, so a PDF can be
-restored; a typed one is deleted) and the edit imported in its place, or the file imported again if the edit fails. A file
-holding more than that payslip is refused.
+is edited in the same form, from its own lines (`PayslipEditor`): its file is unimported (and left ignored, so it can be
+restored; its records' history still names it, so it can't be deleted) and the edit imported in its place, or the file
+imported again if the edit fails. A file holding more than that payslip is refused.
 
 **The Reconciliation tab** (Imports → Reconciliation) holds everything an import leaves for a person to
 resolve, as sub-tabs: External Account Reconciliation (the sources above), Manual Entries (the

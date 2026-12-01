@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
@@ -99,7 +100,22 @@ internal fun FillInPayslipDialog(
 
     AlertDialog(
         onDismissRequest = { if (!saving) onDismiss() },
-        title = { Text((if (editing) "Edit a payslip for " else "Fill in a payslip for ") + draft.employer) },
+        title = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text((if (editing) "Edit a payslip for " else "Fill in a payslip for ") + draft.employer)
+                if (saving) {
+                    Text(
+                        if (editing) {
+                            "Saving: unimporting the old payslip, importing this one and matching it to the bank's records…"
+                        } else {
+                            "Saving: importing the payslip and matching it to the bank's records…"
+                        },
+                        style = MaterialTheme.typography.bodySmall,
+                    )
+                    LinearProgressIndicator(modifier = Modifier.fillMaxWidth().testTag("payslip-saving"))
+                }
+            }
+        },
         text = {
             Column(
                 modifier = Modifier.heightIn(max = 560.dp).verticalScroll(rememberScrollState()),

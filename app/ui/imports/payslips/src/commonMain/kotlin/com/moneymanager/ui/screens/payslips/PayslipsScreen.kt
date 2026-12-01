@@ -95,14 +95,38 @@ fun PayslipsScreen(
     onEdit: suspend (Payslip, ManualPayslip) -> Unit = { _, _ -> },
 ) {
     val plan by rememberFlowAsStateWithSchemaErrorHandling(initial = null) { payslipPlan(transactionRepository) }
-    val loaded = plan ?: return
-    if (loaded.isEmpty()) {
+    // Kept above the list, which empties while the only payslip is replaced, so the form and its save stay put.
+    var filling by remember { mutableStateOf<Filling?>(null) }
+    val loaded = plan
+    if (loaded != null && loaded.isEmpty()) {
         Text(
             "No payslips yet. Import a payslip PDF with a payslip strategy (UK Payslips) to see it here.",
             modifier = Modifier.padding(16.dp).testTag("payslips-empty"),
         )
-        return
+    } else if (loaded != null) {
+        PayslipBrowser(loaded, onOpenTransfer, onOpenSource) { filling = it }
     }
+    filling?.let { current ->
+        FillInPayslipDialog(
+            draft = current.draft,
+            paid = current.paid,
+            editing = current.replacing != null,
+            onDismiss = { filling = null },
+            onSave = { payslip ->
+                current.replacing?.let { onEdit(it, payslip) } ?: onFillIn(payslip)
+                filling = null
+            },
+        )
+    }
+}
+
+@Composable
+private fun PayslipBrowser(
+    loaded: List<EmploymentPayslips>,
+    onOpenTransfer: (AccountId, TransferId) -> Unit,
+    onOpenSource: (TransferId) -> Unit,
+    onFill: (Filling) -> Unit,
+) {
     val entries = loaded.flatMap { it.entries() }
     var selectedKey by rememberPersistedState(
         "imports.payslips.selected",
@@ -111,7 +135,6 @@ fun PayslipsScreen(
     ) { entries.first().key }
     val selected = entries.firstOrNull { it.key == selectedKey } ?: entries.first()
     val expanded = remember { mutableStateMapOf<String, Boolean>() }
-    var filling by remember { mutableStateOf<Filling?>(null) }
 
     Row(modifier = Modifier.fillMaxSize()) {
         LazyColumn(
@@ -128,35 +151,23 @@ fun PayslipsScreen(
             when (selected) {
                 is PayslipEntry.Imported -> {
                     PayslipDetail(selected.payslip, onOpenTransfer, onOpenSource) {
-                        draftOf(selected.payslip)?.let { filling = Filling(it, null, replacing = selected.payslip) }
+                        draftOf(selected.payslip)?.let { onFill(Filling(it, null, replacing = selected.payslip)) }
                     }
                 }
 
                 is PayslipEntry.Missing -> {
-                    MissingDetail(selected.missing) { filling = Filling(draftFrom(selected.missing)) }
+                    MissingDetail(selected.missing) { onFill(Filling(draftFrom(selected.missing))) }
                 }
 
                 is PayslipEntry.SalaryPayment -> {
                     SalaryPaymentDetail(
                         selected.transfer,
                         onOpenTransfer,
-                        selected.fillIn?.let { fillIn -> { filling = Filling(draftFrom(fillIn), paid = selected.transfer.amount) } },
+                        selected.fillIn?.let { fillIn -> { onFill(Filling(draftFrom(fillIn), paid = selected.transfer.amount)) } },
                     )
                 }
             }
         }
-    }
-    filling?.let { current ->
-        FillInPayslipDialog(
-            draft = current.draft,
-            paid = current.paid,
-            editing = current.replacing != null,
-            onDismiss = { filling = null },
-            onSave = { payslip ->
-                current.replacing?.let { onEdit(it, payslip) } ?: onFillIn(payslip)
-                filling = null
-            },
-        )
     }
 }
 

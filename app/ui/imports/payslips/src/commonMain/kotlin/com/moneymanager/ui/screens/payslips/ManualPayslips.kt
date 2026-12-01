@@ -24,7 +24,6 @@ import com.moneymanager.importengineapi.CsvImportMutation
 import com.moneymanager.importengineapi.ImportBatch
 import com.moneymanager.importengineapi.ImportEngine
 import com.moneymanager.importengineapi.createPdfImport
-import com.moneymanager.importengineapi.deleteCsvImport
 import com.moneymanager.reconciliation.MissingPayslip
 import com.moneymanager.reconciliation.PayPeriod
 import com.moneymanager.reconciliation.Payslip
@@ -33,6 +32,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withContext
 import kotlinx.datetime.LocalDate
 import kotlin.time.Clock
+import kotlin.uuid.Uuid
 
 /** An employment's employer and employee number, from the `payslip` attribute's `<employer> #<number>`. */
 internal fun splitEmployment(employment: String): Pair<String, String> {
@@ -93,7 +93,8 @@ suspend fun stageManualPayslip(
         fileName = "${payslip.payDate} ${payslip.employer} (${if (edited) "edited" else "filled in"}).pdf",
         headers = staged.headers,
         rows = staged.rows,
-        fileChecksum = TYPED_CHECKSUM_PREFIX + lines.joinToString("\n") { it.text }.hashCode().toString(),
+        // Unique, as no file stands behind it: a payslip typed twice the same, or an edit undone, is still saved.
+        fileChecksum = TYPED_CHECKSUM_PREFIX + Uuid.random(),
         fileLastModified = Clock.System.now(),
         pdf = PdfImportSource(ByteArray(0), lines),
     )
@@ -120,9 +121,10 @@ class PayslipEditor(
 ) {
     /**
      * Replaces [original] with [edited]: unimports the file [original] came from, then [importTyped] books [edited] as
-     * a typed payslip, so it matches and breaks down as any payslip does. The file is left ignored, so a PDF can be
-     * restored by un-ignoring and importing it; a typed one is deleted once its replacement is in. If the edited payslip
-     * isn't imported, the file is imported again as it was. Refused when the file holds more than [original].
+     * a typed payslip, so it matches and breaks down as any payslip does. The file, PDF or typed, is left ignored, so it
+     * can be restored by un-ignoring and importing it (an imported file can't be deleted: its records' history names
+     * it). If the edited payslip isn't imported, the file is imported again as it was. Refused when the file holds more
+     * than [original].
      */
     suspend fun replace(
         original: Payslip,
@@ -160,6 +162,5 @@ class PayslipEditor(
                 }
             }
         }
-        if (file.fileChecksum.startsWith(TYPED_CHECKSUM_PREFIX)) importEngine.deleteCsvImport(importId)
     }
 }
