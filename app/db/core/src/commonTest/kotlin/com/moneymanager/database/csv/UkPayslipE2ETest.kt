@@ -311,7 +311,7 @@ class UkPayslipE2ETest : DbTest() {
         }
 
     @Test
-    fun `an imported payslip is replaced by its edit, and the bank's salary pairs with the edit`() =
+    fun `an imported payslip is replaced by its edit and the bank's salary pairs with the edit`() =
         runDbTest {
             val bank = bank()
             importBankStatement(bank)

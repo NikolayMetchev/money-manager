@@ -223,7 +223,7 @@ class PayslipsScreenTest {
     }
 
     @Test
-    fun `saving an edit shows its progress, then closes the form while the payslips reload`() {
+    fun `saving an edit shows its progress then closes the form while the payslips reload`() {
         runMoneyManagerComposeUiTest {
             val importing = CompletableDeferred<Unit>()
             val week10 = payslip(LocalDate(2024, 6, 14), "Week 10")

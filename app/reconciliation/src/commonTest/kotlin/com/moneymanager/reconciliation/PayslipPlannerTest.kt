@@ -226,7 +226,7 @@ class PayslipPlannerTest {
     }
 
     @Test
-    fun `a skipped period the bank paid is listed once, as its salary payment`() {
+    fun `a skipped period the bank paid is listed once as its salary payment`() {
         val transfers =
             payslip(LocalDate(2021, 5, 21), "Week 7") +
                 payslip(LocalDate(2021, 6, 18), "Week 11") +

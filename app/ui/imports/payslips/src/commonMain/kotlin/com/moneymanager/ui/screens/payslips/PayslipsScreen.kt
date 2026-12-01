@@ -3,7 +3,9 @@ package com.moneymanager.ui.screens.payslips
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -136,18 +138,13 @@ private fun PayslipBrowser(
     val selected = entries.firstOrNull { it.key == selectedKey } ?: entries.first()
     val expanded = remember { mutableStateMapOf<String, Boolean>() }
 
-    Row(modifier = Modifier.fillMaxSize()) {
-        LazyColumn(
-            modifier =
-                Modifier
-                    .width(340.dp)
-                    .fillMaxHeight()
-                    .padding(8.dp)
-                    .testTag("payslips-list"),
-        ) {
+    val list: @Composable (Modifier) -> Unit = { modifier ->
+        LazyColumn(modifier = modifier.padding(8.dp).testTag("payslips-list")) {
             loaded.forEach { employment -> employmentBranch(employment, expanded, selected.key) { selectedKey = it } }
         }
-        Column(modifier = Modifier.fillMaxSize().padding(16.dp)) {
+    }
+    val detail: @Composable (Modifier) -> Unit = { modifier ->
+        Column(modifier = modifier.padding(16.dp)) {
             when (selected) {
                 is PayslipEntry.Imported -> {
                     PayslipDetail(selected.payslip, onOpenTransfer, onOpenSource) {
@@ -169,7 +166,25 @@ private fun PayslipBrowser(
             }
         }
     }
+    // Side by side the list takes 340dp, which on a phone would leave the detail too narrow for its buttons.
+    BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
+        if (maxWidth < SIDE_BY_SIDE_MIN_WIDTH) {
+            Column(modifier = Modifier.fillMaxSize()) {
+                list(Modifier.fillMaxWidth().weight(NARROW_LIST_WEIGHT))
+                detail(Modifier.fillMaxWidth().weight(1f - NARROW_LIST_WEIGHT))
+            }
+        } else {
+            Row(modifier = Modifier.fillMaxSize()) {
+                list(Modifier.width(LIST_WIDTH).fillMaxHeight())
+                detail(Modifier.fillMaxSize())
+            }
+        }
+    }
 }
+
+private val LIST_WIDTH = 340.dp
+private val SIDE_BY_SIDE_MIN_WIDTH = 600.dp
+private const val NARROW_LIST_WEIGHT = 0.4f
 
 /**
  * The payslip the form is open on: [draft] to start from, what the bank received when it is filled in for a salary
@@ -316,7 +331,8 @@ private fun PayslipDetail(
     onEdit: () -> Unit,
 ) {
     Text("${payslip.employment} — ${payslip.payDate}", style = MaterialTheme.typography.titleMedium)
-    Row(verticalAlignment = Alignment.CenterVertically) {
+    // Wraps rather than squeezing a button out of reach on a narrow screen.
+    FlowRow(itemVerticalAlignment = Alignment.CenterVertically) {
         Text(payslip.period?.toString().orEmpty(), modifier = Modifier.padding(end = 16.dp))
         // The net pay line may be the bank's record too; every other line came from the payslip alone.
         payslip.lines.firstOrNull { it.line != PayslipLine.NET }?.let { first ->

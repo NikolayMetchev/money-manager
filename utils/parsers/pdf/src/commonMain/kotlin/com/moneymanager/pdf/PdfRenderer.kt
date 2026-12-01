@@ -14,8 +14,8 @@ class PdfPageImage(
 )
 
 /**
- * Draws a PDF's pages, with the pdfium [PdfTextExtractor] reads them with. Every call opens [bytes] afresh, so a
- * caller keeps only the file.
+ * Draws a PDF's pages, with the pdfium [PdfTextExtractor] reads them with. Every call opens the file's bytes afresh,
+ * so a caller keeps only the file.
  */
 interface PdfRenderer {
     /**
