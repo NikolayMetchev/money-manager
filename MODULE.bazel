@@ -117,10 +117,10 @@ NODE = "26.14.0"
 node = use_extension("@rules_nodejs//nodejs:extensions.bzl", "node")
 node.toolchain(
     node_repositories = {
-        NODE + "-darwin_arm64": ["node-v" + NODE + "-darwin-arm64.tar.xz", "node-v" + NODE + "-darwin-arm64", "af6202f5370a3a5209e85dc543758dfd9f44c8726626a236730cd603a67a8559"],
-        NODE + "-linux_amd64": ["node-v" + NODE + "-linux-x64.tar.xz", "node-v" + NODE + "-linux-x64", "5c063e46bab0fbc1c17cc445d7ff129cbdcd0471be6ed83b6ab864f8143bc864"],
-        NODE + "-linux_arm64": ["node-v" + NODE + "-linux-arm64.tar.xz", "node-v" + NODE + "-linux-arm64", "89e1853138db51e8b82d3e98ba9c0d3f2956a28e5e55ea1b7e12d25aae92d5dd"],
-        NODE + "-windows_amd64": ["node-v" + NODE + "-win-x64.zip", "node-v" + NODE + "-win-x64", "e2edda75bfb089654705cf65a13b58933bfd5f57148e8ebda916f58a2474f1f7"],
+        NODE + "-darwin_arm64": ["node-v" + NODE + "-darwin-arm64.tar.xz", "node-v" + NODE + "-darwin-arm64", "57b68150e469154b550b3c7cc37311c53daeeb8517641d601e40c53e4c8ce26a"],
+        NODE + "-linux_amd64": ["node-v" + NODE + "-linux-x64.tar.xz", "node-v" + NODE + "-linux-x64", "9d71dc178e15eb59247e7acfc863b1ad501d0c8feffbec81ff775d43cfb0e8f1"],
+        NODE + "-linux_arm64": ["node-v" + NODE + "-linux-arm64.tar.xz", "node-v" + NODE + "-linux-arm64", "99064162db575e6a4cf77a6c34ea278b41d535808078766ec6ebd833915e872b"],
+        NODE + "-windows_amd64": ["node-v" + NODE + "-win-x64.zip", "node-v" + NODE + "-win-x64", "3a86e25cddbf8d669289f91130c59ba6b0d4a0f4726a5a1d85f26ea50806920c"],
     },
     node_version = NODE,
 )
