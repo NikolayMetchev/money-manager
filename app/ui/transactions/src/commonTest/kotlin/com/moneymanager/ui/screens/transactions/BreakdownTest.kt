@@ -14,6 +14,7 @@ import com.moneymanager.domain.model.AccountId
 import com.moneymanager.domain.model.AccountRow
 import com.moneymanager.domain.model.Currency
 import com.moneymanager.domain.model.CurrencyId
+import com.moneymanager.domain.model.EntityType
 import com.moneymanager.domain.model.Money
 import com.moneymanager.domain.model.Relationship
 import com.moneymanager.domain.model.RelationshipId
@@ -21,12 +22,15 @@ import com.moneymanager.domain.model.RelationshipMember
 import com.moneymanager.domain.model.RelationshipRole
 import com.moneymanager.domain.model.RelationshipType
 import com.moneymanager.domain.model.RelationshipTypeId
+import com.moneymanager.domain.model.Source
+import com.moneymanager.domain.model.SourceRecord
 import com.moneymanager.domain.model.TransactionKind
 import com.moneymanager.domain.model.Transfer
 import com.moneymanager.domain.model.TransferId
 import com.moneymanager.domain.model.WellKnownIds
 import com.moneymanager.domain.repository.RelationshipReadRepository
 import com.moneymanager.domain.repository.TransactionReadRepository
+import com.moneymanager.domain.repository.TransferSourceReadRepository
 import com.moneymanager.importengineapi.BreakdownItemInput
 import com.moneymanager.presenter.error.ProvideSchemaAwareScope
 import com.moneymanager.ui.test.runMoneyManagerComposeUiTest
@@ -99,6 +103,37 @@ class BreakdownTest {
                 }
             assertEquals(listOf(salary, bonus), breakdownItems(relationships, transactions, gross))
         }
+
+    private fun record(source: Source) = SourceRecord(1L, EntityType.TRANSFER, 11L, 1L, source, 1L, null, null, now)
+
+    private fun loadEdit(itemSource: Source): BreakdownEdit? {
+        var edit: BreakdownEdit? = null
+        runTest {
+            val relationships =
+                mock<RelationshipReadRepository> {
+                    every { getByTransaction(gross) } returns
+                        flowOf(listOf(link(1, WellKnownIds.BREAKDOWN_RELATIONSHIP_TYPE_ID, salary.id, gross)))
+                }
+            val transactions =
+                mock<TransactionReadRepository> {
+                    every { getTransactionById(gross.id) } returns flowOf(item(10L, "Gross pay", 100_000))
+                    everySuspend { getTransactionsByIds(any()) } returns mapOf(salary.id to salary)
+                }
+            val sources =
+                mock<TransferSourceReadRepository> {
+                    everySuspend { getSourcesForTransaction(salary.id) } returns listOf(record(itemSource))
+                }
+            edit = loadBreakdownEdit(relationships, transactions, sources, gross)
+        }
+        return edit
+    }
+
+    @Test
+    fun aBreakdownIsImportedWhenAnItemCameFromAnImport() {
+        assertEquals(true, loadEdit(Source.SampleGenerator)?.imported)
+        assertEquals(false, loadEdit(Source.Manual)?.imported)
+        assertEquals(listOf(salary), loadEdit(Source.Manual)?.items)
+    }
 
     @Test
     fun theBreakdownPillOpensTheItemsUnderTheRow() {

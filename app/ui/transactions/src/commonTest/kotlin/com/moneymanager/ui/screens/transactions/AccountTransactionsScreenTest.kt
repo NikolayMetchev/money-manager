@@ -10,6 +10,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithText
@@ -44,6 +45,7 @@ import com.moneymanager.domain.model.PageWithTargetIndex
 import com.moneymanager.domain.model.PagingInfo
 import com.moneymanager.domain.model.PagingResult
 import com.moneymanager.domain.model.PersonId
+import com.moneymanager.domain.model.RelationshipRole
 import com.moneymanager.domain.model.Source
 import com.moneymanager.domain.model.Trade
 import com.moneymanager.domain.model.TradeId
@@ -53,6 +55,8 @@ import com.moneymanager.domain.model.Transfer
 import com.moneymanager.domain.model.TransferId
 import com.moneymanager.domain.repository.CryptoReadRepository
 import com.moneymanager.domain.repository.ExchangeOrderReadRepository
+import com.moneymanager.domain.repository.RelationshipReadRepository
+import com.moneymanager.domain.repository.TransferSourceReadRepository
 import com.moneymanager.domain.repository.write.AccountAttributeWriteRepository
 import com.moneymanager.domain.repository.write.AccountWriteRepository
 import com.moneymanager.domain.repository.write.AttributeTypeWriteRepository
@@ -65,6 +69,8 @@ import com.moneymanager.importengineapi.ImportBatch
 import com.moneymanager.importengineapi.ImportEngine
 import com.moneymanager.importengineapi.ImportOperation
 import com.moneymanager.importengineapi.ImportResult
+import com.moneymanager.importengineapi.ImportRowKey
+import com.moneymanager.importengineapi.RelationshipMutation
 import com.moneymanager.presenter.error.ProvideSchemaAwareScope
 import com.moneymanager.test.database.createTestDatabaseLocation
 import com.moneymanager.test.database.createTestDatabaseManager
@@ -1897,6 +1903,76 @@ class AccountTransactionsScreenTest {
             waitUntil(timeoutMillis = 5_000) { reached.isNotEmpty() }
             waitForIdle()
             assertEquals(listOf(StartupMilestone.TRANSACTIONS_READY), reached)
+        }
+    }
+
+    @Test
+    fun breakDownButton_booksTheItemsTypedThroughTheImportEngine() {
+        runMoneyManagerComposeUiTest {
+            val now = Clock.System.now()
+            val gbp = Currency(id = CurrencyId(1L), code = "GBP", name = "Pound", scaleFactor = 100)
+            val own = Account(id = AccountId(1L), name = "Bank", openingDate = now)
+            val shop = Account(id = AccountId(2L), name = "Grocer", openingDate = now)
+            val transfer =
+                Transfer(
+                    id = TransferId(10L),
+                    timestamp = now,
+                    description = "Groceries",
+                    sourceAccountId = own.id,
+                    targetAccountId = shop.id,
+                    amount = Money.fromDisplayValue("50", gbp),
+                )
+            val relationships =
+                mock<RelationshipReadRepository> {
+                    every { getByTransaction(any()) } returns flowOf(emptyList())
+                }
+            val sources = mock<TransferSourceReadRepository>(MockMode.autoUnit)
+            val transactions = createTransactionRepository(listOf(transfer))
+            everySuspend { transactions.getTransactionsByIds(any()) } returns emptyMap()
+            val batches = mutableListOf<ImportBatch>()
+            val importEngine = mock<ImportEngine>(MockMode.autoUnit)
+            everySuspend { importEngine.import(any()) } calls { args ->
+                batches += args.arg<ImportBatch>(0)
+                ImportResult(createdTransferIds = mapOf(ImportRowKey.Manual(0) to TransferId(77L)))
+            }
+
+            setContent {
+                CompositionLocalProvider(LocalImportEngine provides importEngine) {
+                    ProvideSchemaAwareScope {
+                        AccountTransactionsScreen(
+                            accountId = own.id,
+                            transactionRepository = transactions,
+                            accountRepository = createAccountRepository(listOf(own, shop)),
+                            accountAttributeRepository = createAccountAttributeRepository(),
+                            categoryRepository = createCategoryRepository(),
+                            currencyRepository = createCurrencyRepository(listOf(gbp)),
+                            attributeTypeRepository = createAttributeTypeRepository(),
+                            personRepository = createPersonRepository(),
+                            personAccountOwnershipRepository = createPersonAccountOwnershipRepository(),
+                            exchangeOrderRepository = createExchangeOrderRepository(),
+                            maintenance = createMaintenance(),
+                            relationshipRepository = relationships,
+                            transferSourceRepository = sources,
+                        )
+                    }
+                }
+            }
+
+            waitUntilAtLeastOneExists(hasTestTag("breakDownButton"), timeoutMillis = 5_000)
+            onNodeWithTag("breakDownButton").performClick()
+            waitUntilAtLeastOneExists(hasTestTag("breakdown-item-label"), timeoutMillis = 5_000)
+            onNodeWithTag("breakdown-item-label").performTextInput("Everything")
+            onNodeWithTag("breakdown-item-amount").performTextInput("50")
+            waitForIdle()
+            onNodeWithTag("breakdown-save").performClick()
+            waitUntil(timeoutMillis = 5_000) { batches.size >= 2 }
+
+            val links = batches.last().relationshipMutations
+            assertEquals(1, links.size)
+            assertEquals(
+                transfer.id,
+                (links.single() as RelationshipMutation.Create).members.single { it.role == RelationshipRole.RELATED }.transactionId,
+            )
         }
     }
 
