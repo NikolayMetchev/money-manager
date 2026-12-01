@@ -21,7 +21,8 @@ import com.moneymanager.ui.screens.people.PersonAuditScreen
 import com.moneymanager.ui.screens.transactions.TransactionAuditScreen
 
 /** The audit history screens: one per kind of thing the engine records changes to. */
-internal fun EntryProviderScope<NavKey>.auditHistoryEntries(
+internal fun auditHistoryEntries(
+    entries: EntryProviderScope<NavKey>,
     services: AppServices,
     accounts: () -> List<Account>,
     detailQuery: TransactionDetailQuery,
@@ -30,7 +31,7 @@ internal fun EntryProviderScope<NavKey>.auditHistoryEntries(
     onApiSourceClick: (ApiSessionId, ApiRequestId, String) -> Unit,
     onAccountsUnmerged: OnAccountsMerged,
 ) {
-    entry<Screen.AuditHistory> { screen ->
+    entries.entry<Screen.AuditHistory> { screen ->
         TransactionAuditScreen(
             transferId = screen.transferId,
             auditRepository = services.audit.auditRepository,
@@ -52,7 +53,7 @@ internal fun EntryProviderScope<NavKey>.auditHistoryEntries(
             onBack = { navigationHistory.navigateBack() },
         )
     }
-    entry<Screen.AccountAuditHistory> { screen ->
+    entries.entry<Screen.AccountAuditHistory> { screen ->
         AccountAuditScreen(
             accountId = screen.accountId,
             auditRepository = services.audit.auditRepository,
@@ -72,7 +73,7 @@ internal fun EntryProviderScope<NavKey>.auditHistoryEntries(
             onBack = { navigationHistory.navigateBack() },
         )
     }
-    entry<Screen.PersonAuditHistory> { screen ->
+    entries.entry<Screen.PersonAuditHistory> { screen ->
         PersonAuditScreen(
             personId = screen.personId,
             auditRepository = services.audit.auditRepository,
@@ -82,7 +83,7 @@ internal fun EntryProviderScope<NavKey>.auditHistoryEntries(
             onBack = { navigationHistory.navigateBack() },
         )
     }
-    entry<Screen.CurrencyAuditHistory> { screen ->
+    entries.entry<Screen.CurrencyAuditHistory> { screen ->
         CurrencyAuditScreen(
             currencyId = screen.currencyId,
             auditRepository = services.audit.auditRepository,
@@ -90,7 +91,7 @@ internal fun EntryProviderScope<NavKey>.auditHistoryEntries(
             onBack = { navigationHistory.navigateBack() },
         )
     }
-    entry<Screen.CategoryAuditHistory> { screen ->
+    entries.entry<Screen.CategoryAuditHistory> { screen ->
         CategoryAuditScreen(
             categoryId = screen.categoryId,
             auditRepository = services.audit.auditRepository,
@@ -98,7 +99,7 @@ internal fun EntryProviderScope<NavKey>.auditHistoryEntries(
             onBack = { navigationHistory.navigateBack() },
         )
     }
-    entry<Screen.ApiStrategyAuditHistory> { screen ->
+    entries.entry<Screen.ApiStrategyAuditHistory> { screen ->
         ApiImportStrategyAuditScreen(
             strategyId = screen.strategyId,
             auditRepository = services.audit.auditRepository,
@@ -106,7 +107,7 @@ internal fun EntryProviderScope<NavKey>.auditHistoryEntries(
             onBack = { navigationHistory.navigateBack() },
         )
     }
-    entry<Screen.CsvStrategyAuditHistory> { screen ->
+    entries.entry<Screen.CsvStrategyAuditHistory> { screen ->
         CsvImportStrategyAuditScreen(
             strategyId = screen.strategyId,
             auditRepository = services.audit.auditRepository,
@@ -114,7 +115,7 @@ internal fun EntryProviderScope<NavKey>.auditHistoryEntries(
             onBack = { navigationHistory.navigateBack() },
         )
     }
-    entry<Screen.ImportDirectoryAuditHistory> { screen ->
+    entries.entry<Screen.ImportDirectoryAuditHistory> { screen ->
         ImportDirectoryAuditScreen(
             directoryId = screen.directoryId,
             auditRepository = services.audit.auditRepository,

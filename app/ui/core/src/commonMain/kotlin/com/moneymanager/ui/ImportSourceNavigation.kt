@@ -16,7 +16,8 @@ import com.moneymanager.ui.screens.apistrategy.ApiSessionTrafficScreen
 import com.moneymanager.ui.screens.csv.CsvImportDetailScreen
 
 /** Where imported records come from: a staged file's rows, the API connections and one API session's traffic. */
-internal fun EntryProviderScope<NavKey>.importSourceEntries(
+internal fun importSourceEntries(
+    entries: EntryProviderScope<NavKey>,
     services: AppServices,
     importDirectoryService: ImportDirectoryService,
     apiImportService: ApiImportService,
@@ -25,7 +26,7 @@ internal fun EntryProviderScope<NavKey>.importSourceEntries(
     onTransferClick: (TransferId, Boolean) -> Unit,
     resetViewedIds: @Composable () -> Unit,
 ) {
-    entry<Screen.CsvImportDetail>(
+    entries.entry<Screen.CsvImportDetail>(
         clazzContentKey = { "CsvImportDetail:${it.importId}" },
     ) { screen ->
         CsvImportDetailScreen(
@@ -58,7 +59,7 @@ internal fun EntryProviderScope<NavKey>.importSourceEntries(
             onTransferClick = onTransferClick,
         )
     }
-    entry<Screen.ConnectApi> {
+    entries.entry<Screen.ConnectApi> {
         resetViewedIds()
         ApiConnectionsScreen(
             apiImportStrategyRepository = services.imports.apiImportStrategyRepository,
@@ -68,7 +69,7 @@ internal fun EntryProviderScope<NavKey>.importSourceEntries(
         )
     }
 
-    entry<Screen.ApiSessionTraffic>(
+    entries.entry<Screen.ApiSessionTraffic>(
         clazzContentKey = { "ApiSessionTraffic:${it.sessionId}" },
     ) { screen ->
         resetViewedIds()

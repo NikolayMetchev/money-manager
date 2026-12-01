@@ -34,7 +34,10 @@ class AuditNavigationTest : DbTest() {
     @BeforeTest
     fun openDatabase() = runTest { openTestDatabase() }
 
-    private fun ComposeUiTest.openApp(start: Screen) {
+    private fun openApp(
+        test: ComposeUiTest,
+        start: Screen,
+    ) {
         val services = repositories.toAppServices(repositories.importEngine)
         runBlocking {
             repositories.settingsRepository.setSetupWizardCompleted(true)
@@ -47,7 +50,7 @@ class AuditNavigationTest : DbTest() {
             )
         }
         val uiState = UiStateStore(MemoryLocalSettings()).apply { put("lastScreen", Screen.serializer(), start) }
-        setContent {
+        test.setContent {
             CompositionLocalProvider(LocalUiStateStore provides uiState) {
                 MoneyManagerApp(
                     appVersion = AppVersion("test"),
@@ -59,28 +62,29 @@ class AuditNavigationTest : DbTest() {
         }
     }
 
-    private fun ComposeUiTest.openFirstAudit(
-        button: String,
+    private fun openFirstAudit(
+        test: ComposeUiTest,
         title: String,
     ) {
-        waitUntilAtLeastOneExists(hasTextExactly(button), timeoutMillis = 20_000)
-        onAllNodes(hasTextExactly(button)).onFirst().performClick()
-        waitUntilAtLeastOneExists(hasText(title, substring = true), timeoutMillis = 20_000)
+        // The currency and category lists mark their audit buttons with a clipboard.
+        test.waitUntilAtLeastOneExists(hasTextExactly("📋"), timeoutMillis = 20_000)
+        test.onAllNodes(hasTextExactly("📋")).onFirst().performClick()
+        test.waitUntilAtLeastOneExists(hasText(title, substring = true), timeoutMillis = 20_000)
     }
 
     @Test
     fun aCurrencysAuditButtonOpensItsHistory() {
         runMoneyManagerComposeUiTest {
-            openApp(Screen.Currencies)
-            openFirstAudit("📋", "Currency Audit:")
+            openApp(this, Screen.Currencies)
+            openFirstAudit(this, "Currency Audit:")
         }
     }
 
     @Test
     fun aCategorysAuditButtonOpensItsHistory() {
         runMoneyManagerComposeUiTest {
-            openApp(Screen.Categories)
-            openFirstAudit("📋", "Category Audit:")
+            openApp(this, Screen.Categories)
+            openFirstAudit(this, "Category Audit:")
         }
     }
 
@@ -95,7 +99,7 @@ class AuditNavigationTest : DbTest() {
                         .first { it.code == "GBP" }
                 repositories.importEngine.createCsvStrategy(UkPayslipStrategies.buildUkPayslipStrategy(Clock.System.now(), gbp.id))
             }
-            openApp(Screen.CsvStrategies)
+            openApp(this, Screen.CsvStrategies)
             waitUntilAtLeastOneExists(hasContentDescription("View audit history"), timeoutMillis = 20_000)
             onAllNodes(hasContentDescription("View audit history")).onFirst().performClick()
             waitUntilAtLeastOneExists(hasText("CSV Strategy Audit:", substring = true), timeoutMillis = 20_000)
