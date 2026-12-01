@@ -306,10 +306,12 @@ private fun payslipsOf(
         otherLines
             .groupBy { it.timestamp.toLocalDateTime(zone).date to it.period }
             .mapValuesTo(linkedMapOf()) { it.value.toMutableList() }
+    // Only these can take a net line in: a net line standing alone never absorbs another.
+    val payslipKeys = groups.keys.toList()
     for (net in netLines) {
         val date = net.timestamp.toLocalDateTime(zone).date
         val home =
-            groups.keys
+            payslipKeys
                 .filter { it.second == net.period }
                 .minByOrNull { (it.first.toEpochDays() - date.toEpochDays()).absoluteValue }
                 ?.takeIf { (it.first.toEpochDays() - date.toEpochDays()).absoluteValue <= PAY_DAY_SLACK_DAYS }
