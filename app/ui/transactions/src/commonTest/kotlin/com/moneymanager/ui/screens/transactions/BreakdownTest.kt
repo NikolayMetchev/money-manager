@@ -1,10 +1,12 @@
 package com.moneymanager.ui.screens.transactions
 
 import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.waitUntilAtLeastOneExists
 import androidx.compose.ui.test.waitUntilDoesNotExist
 import com.moneymanager.domain.model.Account
@@ -25,6 +27,7 @@ import com.moneymanager.domain.model.TransferId
 import com.moneymanager.domain.model.WellKnownIds
 import com.moneymanager.domain.repository.RelationshipReadRepository
 import com.moneymanager.domain.repository.TransactionReadRepository
+import com.moneymanager.importengineapi.BreakdownItemInput
 import com.moneymanager.presenter.error.ProvideSchemaAwareScope
 import com.moneymanager.ui.test.runMoneyManagerComposeUiTest
 import com.moneymanager.ui.util.ScreenSizeClass
@@ -137,6 +140,31 @@ class BreakdownTest {
             waitUntilDoesNotExist(hasText("Salary"))
             waitForIdle()
             onNodeWithTag("breakdown-items").assertDoesNotExist()
+        }
+    }
+
+    @Test
+    fun theDialogTotalsTheItemsAndAddsTheRemainder() {
+        runMoneyManagerComposeUiTest {
+            val whole = item(20L, "Groceries", 5_000)
+            var saved: List<BreakdownItemInput>? = null
+            setContent {
+                BreakdownDialog(whole = whole, existing = emptyList(), onDismiss = {}, onSave = { saved = it })
+            }
+
+            onNodeWithTag("breakdown-item-label").performTextInput("Bread")
+            onNodeWithTag("breakdown-item-amount").performTextInput("30.00")
+            waitUntilAtLeastOneExists(hasTestTag("breakdown-mismatch"))
+            onNodeWithTag("breakdown-add-remainder").performClick()
+            waitUntilDoesNotExist(hasTestTag("breakdown-mismatch"))
+            waitForIdle()
+            onNodeWithTag("breakdown-save").performClick()
+            waitUntil { saved != null }
+
+            assertEquals(
+                listOf(BreakdownItemInput("Bread", Money(3_000, gbp)), BreakdownItemInput("Other", Money(2_000, gbp))),
+                saved,
+            )
         }
     }
 }

@@ -605,6 +605,7 @@ fun MoneyManagerApp(
                                                 maintenance = services.imports.maintenance,
                                                 tradeRepository = services.transactions.tradeRepository,
                                                 relationshipRepository = services.transactions.relationshipRepository,
+                                                transferSourceRepository = services.transactions.transferSourceRepository,
                                                 cryptoRepository = services.accounts.cryptoRepository,
                                                 onAccountIdChange = { accountId ->
                                                     currentlyViewedAccountId = accountId

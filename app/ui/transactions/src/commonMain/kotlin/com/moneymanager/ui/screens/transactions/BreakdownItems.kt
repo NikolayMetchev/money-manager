@@ -1,11 +1,13 @@
 package com.moneymanager.ui.screens.transactions
 
 import com.moneymanager.domain.model.RelationshipRole
+import com.moneymanager.domain.model.Source
 import com.moneymanager.domain.model.Transfer
 import com.moneymanager.domain.model.TransferId
 import com.moneymanager.domain.model.WellKnownIds
 import com.moneymanager.domain.repository.RelationshipReadRepository
 import com.moneymanager.domain.repository.TransactionReadRepository
+import com.moneymanager.domain.repository.TransferSourceReadRepository
 import kotlinx.coroutines.flow.first
 
 /**
@@ -27,4 +29,23 @@ internal suspend fun breakdownItems(
             .distinct()
     val items = transactions.getTransactionsByIds(itemIds)
     return itemIds.mapNotNull { items[it] }.sortedBy { it.id.id }
+}
+
+/** What "Break down…" edits: the [whole], its [items], and whether any came from an import, which only a re-import changes. */
+internal class BreakdownEdit(
+    val whole: Transfer,
+    val items: List<Transfer>,
+    val imported: Boolean,
+)
+
+internal suspend fun loadBreakdownEdit(
+    relationships: RelationshipReadRepository,
+    transactions: TransactionReadRepository,
+    sources: TransferSourceReadRepository,
+    whole: TransferId,
+): BreakdownEdit? {
+    val transfer = transactions.getTransactionById(whole.id).first() ?: return null
+    val items = breakdownItems(relationships, transactions, whole)
+    val imported = items.any { item -> sources.getSourcesForTransaction(item.id).any { it.source != Source.Manual } }
+    return BreakdownEdit(transfer, items, imported)
 }

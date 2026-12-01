@@ -20,6 +20,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Info
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -74,7 +75,9 @@ import com.moneymanager.domain.repository.PersonReadRepository
 import com.moneymanager.domain.repository.RelationshipReadRepository
 import com.moneymanager.domain.repository.TradeReadRepository
 import com.moneymanager.domain.repository.TransactionReadRepository
+import com.moneymanager.domain.repository.TransferSourceReadRepository
 import com.moneymanager.importengineapi.deleteTransaction
+import com.moneymanager.importengineapi.setBreakdown
 import com.moneymanager.presenter.error.rememberFlowAsStateWithSchemaErrorHandling
 import com.moneymanager.presenter.error.rememberSchemaAwareCoroutineScope
 import com.moneymanager.ui.components.DateRangeFilterFields
@@ -108,6 +111,8 @@ fun AccountTransactionsScreen(
     tradeRepository: TradeReadRepository? = null,
     relationshipRepository: RelationshipReadRepository? = null,
     cryptoRepository: CryptoReadRepository? = null,
+    // With [relationshipRepository], enables "Break down…" (it tells a hand-made breakdown from an imported one).
+    transferSourceRepository: TransferSourceReadRepository? = null,
     onAccountIdChange: (AccountId) -> Unit = {},
     onAssetIdChange: (AssetId?) -> Unit = {},
     onAccountClick: (AccountId, String, AssetId?, TransferId?) -> Unit = { _, _, _, _ -> },
@@ -150,6 +155,10 @@ fun AccountTransactionsScreen(
 
     // Refresh trigger - increment to force reload after edits
     var refreshTrigger by remember { mutableStateOf(0) }
+
+    // The transfer being broken down by hand, and what its breakdown is now
+    var breakdownWholeId by remember { mutableStateOf<TransferId?>(null) }
+    var breakdownEdit by remember { mutableStateOf<BreakdownEdit?>(null) }
 
     // The row whose delete is awaiting confirmation
     var rowToDelete by remember { mutableStateOf<AccountRow?>(null) }
@@ -778,6 +787,12 @@ fun AccountTransactionsScreen(
                                     relationshipRepository?.let { relationships ->
                                         { whole -> breakdownItems(relationships, transactionRepository, whole) }
                                     },
+                                onBreakDownClick =
+                                    if (relationshipRepository != null && transferSourceRepository != null) {
+                                        { whole -> breakdownWholeId = whole }
+                                    } else {
+                                        null
+                                    },
                                 onFeeLinkClick = { linkedTransferId ->
                                     val targetIndex =
                                         displayedRunningBalances.indexOfFirst { it.transactionId.id == linkedTransferId.id }
@@ -863,6 +878,38 @@ fun AccountTransactionsScreen(
                 feeTransfers = tradeFees,
                 onDismiss = { tradeIdToEdit = null },
                 onSaved = { refreshTrigger++ },
+            )
+        }
+    }
+
+    LaunchedEffect(breakdownWholeId) {
+        val whole = breakdownWholeId
+        breakdownEdit =
+            if (whole != null && relationshipRepository != null && transferSourceRepository != null) {
+                loadBreakdownEdit(relationshipRepository, transactionRepository, transferSourceRepository, whole)
+            } else {
+                null
+            }
+    }
+    breakdownEdit?.let { edit ->
+        if (edit.imported) {
+            AlertDialog(
+                onDismissRequest = { breakdownWholeId = null },
+                title = { Text("Imported breakdown") },
+                text = { Text("This breakdown came with an import. Change it at its source and re-import.") },
+                confirmButton = { TextButton(onClick = { breakdownWholeId = null }) { Text("OK") } },
+            )
+        } else {
+            BreakdownDialog(
+                whole = edit.whole,
+                existing = edit.items,
+                onDismiss = { breakdownWholeId = null },
+                onSave = { items ->
+                    importEngine.setBreakdown(edit.whole, items, replacing = edit.items.map { it.id })
+                    maintenance.refreshMaterializedViews()
+                    refreshTrigger++
+                    breakdownWholeId = null
+                },
             )
         }
     }
