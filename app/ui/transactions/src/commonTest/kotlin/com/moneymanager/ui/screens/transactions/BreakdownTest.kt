@@ -106,34 +106,31 @@ class BreakdownTest {
 
     private fun record(source: Source) = SourceRecord(1L, EntityType.TRANSFER, 11L, 1L, source, 1L, null, null, now)
 
-    private fun loadEdit(itemSource: Source): BreakdownEdit? {
-        var edit: BreakdownEdit? = null
-        runTest {
-            val relationships =
-                mock<RelationshipReadRepository> {
-                    every { getByTransaction(gross) } returns
-                        flowOf(listOf(link(1, WellKnownIds.BREAKDOWN_RELATIONSHIP_TYPE_ID, salary.id, gross)))
-                }
-            val transactions =
-                mock<TransactionReadRepository> {
-                    every { getTransactionById(gross.id) } returns flowOf(item(10L, "Gross pay", 100_000))
-                    everySuspend { getTransactionsByIds(any()) } returns mapOf(salary.id to salary)
-                }
-            val sources =
-                mock<TransferSourceReadRepository> {
-                    everySuspend { getSourcesForTransaction(salary.id) } returns listOf(record(itemSource))
-                }
-            edit = loadBreakdownEdit(relationships, transactions, sources, gross)
-        }
-        return edit
+    private suspend fun loadEdit(itemSource: Source): BreakdownEdit? {
+        val relationships =
+            mock<RelationshipReadRepository> {
+                every { getByTransaction(gross) } returns
+                    flowOf(listOf(link(1, WellKnownIds.BREAKDOWN_RELATIONSHIP_TYPE_ID, salary.id, gross)))
+            }
+        val transactions =
+            mock<TransactionReadRepository> {
+                every { getTransactionById(gross.id) } returns flowOf(item(10L, "Gross pay", 100_000))
+                everySuspend { getTransactionsByIds(any()) } returns mapOf(salary.id to salary)
+            }
+        val sources =
+            mock<TransferSourceReadRepository> {
+                everySuspend { getSourcesForTransaction(salary.id) } returns listOf(record(itemSource))
+            }
+        return loadBreakdownEdit(relationships, transactions, sources, gross)
     }
 
     @Test
-    fun aBreakdownIsImportedWhenAnItemCameFromAnImport() {
-        assertEquals(true, loadEdit(Source.SampleGenerator)?.imported)
-        assertEquals(false, loadEdit(Source.Manual)?.imported)
-        assertEquals(listOf(salary), loadEdit(Source.Manual)?.items)
-    }
+    fun aBreakdownIsImportedWhenAnItemCameFromAnImport() =
+        runTest {
+            assertEquals(true, loadEdit(Source.SampleGenerator)?.imported)
+            assertEquals(false, loadEdit(Source.Manual)?.imported)
+            assertEquals(listOf(salary), loadEdit(Source.Manual)?.items)
+        }
 
     @Test
     fun theBreakdownPillOpensTheItemsUnderTheRow() {

@@ -905,8 +905,24 @@ fun AccountTransactionsScreen(
                 existing = edit.items,
                 onDismiss = { breakdownWholeId = null },
                 onSave = { items ->
-                    importEngine.setBreakdown(edit.whole, items, replacing = edit.items.map { it.id })
-                    maintenance.refreshMaterializedViews()
+                    try {
+                        importEngine.setBreakdown(edit.whole, items, replacing = edit.items.map { it.id })
+                    } catch (expected: Exception) {
+                        if (expected is kotlinx.coroutines.CancellationException) throw expected
+                        // A failed write may have left some of it in place, so a retry must replace what is there now.
+                        if (relationshipRepository != null && transferSourceRepository != null) {
+                            breakdownEdit =
+                                loadBreakdownEdit(relationshipRepository, transactionRepository, transferSourceRepository, edit.whole.id)
+                        }
+                        throw expected
+                    }
+                    // Committed: a failed refresh only leaves the list stale, and must not offer a retry that books it again.
+                    try {
+                        maintenance.refreshMaterializedViews()
+                    } catch (expected: Exception) {
+                        if (expected is kotlinx.coroutines.CancellationException) throw expected
+                        logger.w(expected) { "Refreshing the views after a breakdown failed" }
+                    }
                     refreshTrigger++
                     breakdownWholeId = null
                 },

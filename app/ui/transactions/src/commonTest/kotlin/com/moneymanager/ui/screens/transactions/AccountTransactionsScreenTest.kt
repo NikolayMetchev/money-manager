@@ -1967,12 +1967,12 @@ class AccountTransactionsScreenTest {
             onNodeWithTag("breakdown-save").performClick()
             waitUntil(timeoutMillis = 5_000) { batches.size >= 2 }
 
-            val links = batches.last().relationshipMutations
-            assertEquals(1, links.size)
-            assertEquals(
-                transfer.id,
-                (links.single() as RelationshipMutation.Create).members.single { it.role == RelationshipRole.RELATED }.transactionId,
-            )
+            val created = batches.first().transfers.single()
+            assertEquals("Everything", created.description)
+            assertEquals(Money.fromDisplayValue("50", gbp), created.amount)
+            val link = batches.last().relationshipMutations.single() as RelationshipMutation.Create
+            assertEquals(TransferId(77L), link.members.single { it.role == RelationshipRole.PRIMARY }.transactionId)
+            assertEquals(transfer.id, link.members.single { it.role == RelationshipRole.RELATED }.transactionId)
         }
     }
 

@@ -21,7 +21,8 @@ data class BreakdownItemInput(
 
 /**
  * Breaks [whole] down by hand into [items] (a grocery bill into the shopping on its receipt), in place of [replacing]:
- * the hand-made items it had, which are deleted. With no [items] the breakdown is removed.
+ * the hand-made items it had, which are deleted once the new ones are linked (a failure before that leaves the old
+ * breakdown as it was). With no [items] the breakdown is removed.
  *
  * Each item is a [Source.Manual] transfer between the whole's accounts at the whole's time, excluded from balances
  * ([WellKnownIds.BREAKDOWN_EXCLUSION_REASON]) because the whole already counts it, and linked to the whole by a
@@ -67,8 +68,8 @@ suspend fun ImportEngine.setBreakdown(
         )
     val itemIds =
         items.indices.map { requireNotNull(created.createdTransferIds[ImportRowKey.Manual(it.toLong())]) { "Item $it was not created" } }
-    // The links need the items' ids, so they are a second write, which also deletes the items replaced: until it
-    // succeeds the old breakdown stands, and if it fails the new items go, so a retry doesn't book them twice.
+    // The links need the items' ids, so they are a second write. Nothing is deleted before the new items are linked:
+    // if either write fails the new items go and the old breakdown stands untouched, so a retry doesn't book them twice.
     var linked = false
     try {
         val links =
@@ -83,7 +84,7 @@ suspend fun ImportEngine.setBreakdown(
                     source = Source.Manual,
                 )
             }
-        import(ImportBatch(transfers = deletes, dedupePolicy = DedupePolicy.None, relationshipMutations = links))
+        import(ImportBatch(relationshipMutations = links))
         linked = true
     } finally {
         if (!linked) {
@@ -104,5 +105,8 @@ suspend fun ImportEngine.setBreakdown(
             }
         }
     }
+    // The new breakdown is complete and linked, so the old items go last. If this write fails the error surfaces with both
+    // sets in place (nothing is lost); the caller reloads the breakdown it now has.
+    if (deletes.isNotEmpty()) import(ImportBatch(transfers = deletes, dedupePolicy = DedupePolicy.None))
     return itemIds
 }
