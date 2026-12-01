@@ -82,6 +82,19 @@ class PayslipPlannerTest {
     }
 
     @Test
+    fun `net pay the bank dated a day later stays on its payslip`() {
+        val day = LocalDate(2026, 9, 29)
+        val transfers =
+            payslip(day, "Month 6").filterNot { it.line == PayslipLine.NET } +
+                line("ACME #1", LocalDate(2026, 9, 30), "Month 6", PayslipLine.NET, "800.00", observations = 2)
+        val plan = planPayslips(transfers, zone = zone).single()
+        val payslip = plan.payslips.single()
+        assertEquals(day, payslip.payDate)
+        assertTrue(payslip.imbalance!!.isZero())
+        assertTrue(payslip.netMatched)
+    }
+
+    @Test
     fun `a skipped tax period is missing and dated from the payslip before it`() {
         val transfers =
             payslip(LocalDate(2024, 6, 14), "Week 10") +
