@@ -21,8 +21,7 @@ import com.moneymanager.ui.screens.people.PersonAuditScreen
 import com.moneymanager.ui.screens.transactions.TransactionAuditScreen
 
 /** The audit history screens: one per kind of thing the engine records changes to. */
-internal fun auditHistoryEntries(
-    entries: EntryProviderScope<NavKey>,
+internal fun EntryProviderScope<NavKey>.auditHistoryEntries(
     services: AppServices,
     accounts: () -> List<Account>,
     detailQuery: TransactionDetailQuery,
@@ -30,7 +29,7 @@ internal fun auditHistoryEntries(
     onCsvSourceClick: (CsvImportId, Long) -> Unit,
     onApiSourceClick: (ApiSessionId, ApiRequestId, String) -> Unit,
     onAccountsUnmerged: OnAccountsMerged,
-) = with(entries) {
+) {
     entry<Screen.AuditHistory> { screen ->
         TransactionAuditScreen(
             transferId = screen.transferId,

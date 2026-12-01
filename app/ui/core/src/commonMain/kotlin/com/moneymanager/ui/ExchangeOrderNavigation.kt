@@ -14,13 +14,12 @@ import com.moneymanager.ui.screens.orders.OrderDetailScreen
 import com.moneymanager.ui.screens.orders.OrdersScreen
 
 /** An exchange account's orders, one order's fills, and its audit history. */
-internal fun exchangeOrderEntries(
-    entries: EntryProviderScope<NavKey>,
+internal fun EntryProviderScope<NavKey>.exchangeOrderEntries(
     services: AppServices,
     accounts: () -> List<Account>,
     navigationHistory: NavigationHistory,
     onApiSourceClick: (ApiSessionId, ApiRequestId, String) -> Unit,
-) = with(entries) {
+) {
     entry<Screen.ExchangeOrders> { screen ->
         OrdersScreen(
             accountId = screen.accountId,

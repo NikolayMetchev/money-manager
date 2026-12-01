@@ -643,7 +643,6 @@ fun MoneyManagerApp(
                                             )
                                         }
                                         exchangeOrderEntries(
-                                            entries = this,
                                             services = services,
                                             accounts = { accounts },
                                             navigationHistory = navigationHistory,
@@ -825,7 +824,6 @@ fun MoneyManagerApp(
                                             resetViewedIds = resetViewedIds,
                                         )
                                         importSourceEntries(
-                                            entries = this,
                                             services = services,
                                             importDirectoryService = importDirectoryService,
                                             apiImportService = apiImportService,
@@ -835,7 +833,6 @@ fun MoneyManagerApp(
                                             resetViewedIds = resetViewedIds,
                                         )
                                         auditHistoryEntries(
-                                            entries = this,
                                             services = services,
                                             accounts = { accounts },
                                             detailQuery = detailQuery,
