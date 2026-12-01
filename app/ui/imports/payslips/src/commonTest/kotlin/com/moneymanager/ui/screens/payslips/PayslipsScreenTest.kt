@@ -19,6 +19,7 @@ import com.moneymanager.domain.model.CurrencyScaleFactors
 import com.moneymanager.domain.model.Money
 import com.moneymanager.domain.model.PayslipLine
 import com.moneymanager.domain.model.PayslipTransfer
+import com.moneymanager.domain.model.Transfer
 import com.moneymanager.domain.model.TransferId
 import com.moneymanager.domain.repository.TransactionReadRepository
 import com.moneymanager.presenter.error.ProvideSchemaAwareScope
@@ -126,6 +127,48 @@ class PayslipsScreenTest {
                 ),
                 saved.single(),
             )
+        }
+    }
+
+    @Test
+    fun `a salary payment with no payslip is filled in on its pay day`() {
+        runMoneyManagerComposeUiTest {
+            val transfers = payslip(LocalDate(2024, 6, 14), "Week 10") + payslip(LocalDate(2024, 6, 28), "Week 12")
+            val payment =
+                Transfer(
+                    id = TransferId(999),
+                    timestamp = LocalDate(2024, 7, 12).atStartOfDayIn(TimeZone.of("Europe/London")),
+                    description = "ACME WIDGETS",
+                    sourceAccountId = employer,
+                    targetAccountId = bank,
+                    amount = Money.fromDisplayValue(BigDecimal("850.00"), gbp),
+                )
+            val repository =
+                mock<TransactionReadRepository> {
+                    every { getPayslipTransfers() } returns flowOf(transfers)
+                    every { getTransactionsByAccount(any()) } returns flowOf(listOf(payment))
+                }
+            val saved = mutableListOf<ManualPayslip>()
+            setContent {
+                ProvideSchemaAwareScope {
+                    PayslipsScreen(
+                        transactionRepository = repository,
+                        onOpenTransfer = { _, _ -> },
+                        onOpenSource = {},
+                        onFillIn = { saved += it },
+                    )
+                }
+            }
+
+            waitUntilAtLeastOneExists(hasText("with no payslip", substring = true))
+            onNodeWithText("with no payslip", substring = true).performClick()
+            onNodeWithTag("payslip-fill-in").performClick()
+            waitUntilAtLeastOneExists(hasTestTag("payslip-paid"))
+            onNodeWithTag("payslip-save").performClick()
+            waitUntil { saved.isNotEmpty() }
+
+            assertEquals(LocalDate(2024, 7, 12), saved.single().payDate)
+            assertEquals(14, saved.single().periodNumber)
         }
     }
 }

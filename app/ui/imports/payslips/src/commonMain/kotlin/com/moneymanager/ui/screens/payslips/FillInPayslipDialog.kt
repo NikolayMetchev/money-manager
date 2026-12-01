@@ -30,6 +30,8 @@ import com.moneymanager.bigdecimal.BigDecimal
 import com.moneymanager.builtin.UkPayslipStrategies
 import com.moneymanager.builtin.UkPayslipStrategies.ManualItem
 import com.moneymanager.builtin.UkPayslipStrategies.ManualPayslip
+import com.moneymanager.domain.model.Money
+import com.moneymanager.ui.util.formatAmount
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 import kotlinx.datetime.LocalDate
@@ -57,16 +59,19 @@ private fun amountOf(text: String): BigDecimal? =
         ?.let { BigDecimal(it) }
 
 /**
- * Fills in a missing payslip, starting from [draft] (the payslip before it, at the missing period's pay day): its pay
- * day and every earning and deduction can be changed, added or removed. Saving books it as UK Payslips books a PDF.
+ * Fills in a missing payslip, starting from [draft] (the nearest payslip, at the missing pay day): its pay day, tax
+ * period and every earning and deduction can be changed, added or removed. [paid] is what the bank received, when it
+ * is filled in for a salary payment. Saving books it as UK Payslips books a PDF.
  */
 @Composable
 internal fun FillInPayslipDialog(
     draft: ManualPayslip,
+    paid: Money?,
     onDismiss: () -> Unit,
     onSave: suspend (ManualPayslip) -> Unit,
 ) {
     var payDate by remember { mutableStateOf(draft.payDate.toString()) }
+    var periodNumber by remember { mutableStateOf(draft.periodNumber.toString()) }
     val earnings = remember { draft.earnings.map { ItemDraft(it.label, UkPayslipStrategies.money(it.amount)) }.toMutableStateList() }
     val deductions = remember { draft.deductions.map { ItemDraft(it.label, UkPayslipStrategies.money(it.amount)) }.toMutableStateList() }
     var saving by remember { mutableStateOf(false) }
@@ -74,36 +79,61 @@ internal fun FillInPayslipDialog(
     val scope = rememberCoroutineScope()
 
     val date = runCatching { LocalDate.parse(payDate.trim()) }.getOrNull()
+    val period = periodNumber.trim().toIntOrNull()?.takeIf { it > 0 }
     val parsedEarnings = earnings.map { it.parsed() }
     val parsedDeductions = deductions.map { it.parsed() }
     val payslip =
-        if (date != null && parsedEarnings.all { it != null } && parsedDeductions.all { it != null } && earnings.isNotEmpty()) {
-            draft.copy(payDate = date, earnings = parsedEarnings.filterNotNull(), deductions = parsedDeductions.filterNotNull())
+        if (date != null && period != null && parsedEarnings.all { it != null } && parsedDeductions.all { it != null } &&
+            earnings.isNotEmpty()
+        ) {
+            draft.copy(
+                payDate = date,
+                periodNumber = period,
+                earnings = parsedEarnings.filterNotNull(),
+                deductions = parsedDeductions.filterNotNull(),
+            )
         } else {
             null
         }
 
     AlertDialog(
         onDismissRequest = { if (!saving) onDismiss() },
-        title = { Text("Fill in ${draft.periodKind} ${draft.periodNumber} for ${draft.employer}") },
+        title = { Text("Fill in a payslip for ${draft.employer}") },
         text = {
             Column(
                 modifier = Modifier.heightIn(max = 560.dp).verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 Text(
-                    "Started from the payslip before it. Check every amount against what was paid; the net pay is matched " +
+                    "Started from the nearest payslip. Check every amount against what was paid; the net pay is matched " +
                         "to the bank's record of the salary.",
                     style = MaterialTheme.typography.bodySmall,
                 )
-                OutlinedTextField(
-                    value = payDate,
-                    onValueChange = { payDate = it },
-                    label = { Text("Pay day (YYYY-MM-DD)") },
-                    isError = date == null,
-                    singleLine = true,
-                    modifier = Modifier.testTag("payslip-pay-day"),
-                )
+                paid?.let {
+                    Text(
+                        "The bank received ${formatAmount(it)}.",
+                        fontWeight = FontWeight.Bold,
+                        modifier = Modifier.testTag("payslip-paid"),
+                    )
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedTextField(
+                        value = payDate,
+                        onValueChange = { payDate = it },
+                        label = { Text("Pay day (YYYY-MM-DD)") },
+                        isError = date == null,
+                        singleLine = true,
+                        modifier = Modifier.weight(2f).testTag("payslip-pay-day"),
+                    )
+                    OutlinedTextField(
+                        value = periodNumber,
+                        onValueChange = { periodNumber = it },
+                        label = { Text("Tax ${draft.periodKind.lowercase()}") },
+                        isError = period == null,
+                        singleLine = true,
+                        modifier = Modifier.weight(1f).testTag("payslip-period"),
+                    )
+                }
                 ItemList("Earnings", earnings, "payslip-earning")
                 ItemList("Deductions", deductions, "payslip-deduction")
                 payslip?.let {

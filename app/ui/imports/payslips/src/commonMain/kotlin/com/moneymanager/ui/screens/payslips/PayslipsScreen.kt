@@ -32,6 +32,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.moneymanager.builtin.UkPayslipStrategies.ManualPayslip
 import com.moneymanager.domain.model.AccountId
+import com.moneymanager.domain.model.Money
 import com.moneymanager.domain.model.PayslipLine
 import com.moneymanager.domain.model.PayslipTransfer
 import com.moneymanager.domain.model.Transfer
@@ -41,12 +42,15 @@ import com.moneymanager.presenter.error.rememberFlowAsStateWithSchemaErrorHandli
 import com.moneymanager.reconciliation.EmploymentPayslips
 import com.moneymanager.reconciliation.MissingPayslip
 import com.moneymanager.reconciliation.Payslip
+import com.moneymanager.reconciliation.fillInOn
 import com.moneymanager.reconciliation.planPayslips
 import com.moneymanager.ui.foundation.rememberPersistedState
 import com.moneymanager.ui.util.formatAmount
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flow
+import kotlinx.datetime.TimeZone
+import kotlinx.datetime.toLocalDateTime
 import kotlinx.serialization.builtins.serializer
 
 /** What the payslip list is showing, by the key it is selected and remembered by. */
@@ -68,6 +72,7 @@ private sealed interface PayslipEntry {
     data class SalaryPayment(
         val employment: String,
         val transfer: Transfer,
+        val fillIn: MissingPayslip?,
     ) : PayslipEntry {
         override val key = "$employment|payment|${transfer.id.id}"
     }
@@ -104,7 +109,8 @@ fun PayslipsScreen(
     ) { entries.first().key }
     val selected = entries.firstOrNull { it.key == selectedKey } ?: entries.first()
     val expanded = remember { mutableStateMapOf<String, Boolean>() }
-    var filling by remember { mutableStateOf<MissingPayslip?>(null) }
+    // The payslip being filled in, and what the bank received when it is filled in for a salary payment.
+    var filling by remember { mutableStateOf<Pair<MissingPayslip, Money?>?>(null) }
 
     Row(modifier = Modifier.fillMaxSize()) {
         LazyColumn(
@@ -119,15 +125,28 @@ fun PayslipsScreen(
         }
         Column(modifier = Modifier.fillMaxSize().padding(16.dp)) {
             when (selected) {
-                is PayslipEntry.Imported -> PayslipDetail(selected.payslip, onOpenTransfer, onOpenSource)
-                is PayslipEntry.Missing -> MissingDetail(selected.missing) { filling = selected.missing }
-                is PayslipEntry.SalaryPayment -> SalaryPaymentDetail(selected.transfer, onOpenTransfer)
+                is PayslipEntry.Imported -> {
+                    PayslipDetail(selected.payslip, onOpenTransfer, onOpenSource)
+                }
+
+                is PayslipEntry.Missing -> {
+                    MissingDetail(selected.missing) { filling = selected.missing to null }
+                }
+
+                is PayslipEntry.SalaryPayment -> {
+                    SalaryPaymentDetail(
+                        selected.transfer,
+                        onOpenTransfer,
+                        selected.fillIn?.let { fillIn -> { filling = fillIn to selected.transfer.amount } },
+                    )
+                }
             }
         }
     }
-    filling?.let { missing ->
+    filling?.let { (missing, paid) ->
         FillInPayslipDialog(
             draft = draftFrom(missing),
+            paid = paid,
             onDismiss = { filling = null },
             onSave = { payslip ->
                 onFillIn(payslip)
@@ -158,7 +177,13 @@ private fun payslipPlan(transactionRepository: TransactionReadRepository): Flow<
 private fun EmploymentPayslips.entries(): List<PayslipEntry> =
     payslips.map { PayslipEntry.Imported(it) } +
         missing.map { PayslipEntry.Missing(it) } +
-        unmatchedSalaryPayments.map { PayslipEntry.SalaryPayment(employment, it) }
+        unmatchedSalaryPayments.map { salaryPaymentEntry(it) }
+
+// A salary payment is filled in as the payslip of its own pay day.
+private fun EmploymentPayslips.salaryPaymentEntry(transfer: Transfer) =
+    PayslipEntry.SalaryPayment(employment, transfer, fillInOn(transfer.timestamp.toLocalDateTime(PAY_DAY_ZONE).date))
+
+private val PAY_DAY_ZONE = TimeZone.of("Europe/London")
 
 private fun LazyListScope.employmentBranch(
     employment: EmploymentPayslips,
@@ -191,7 +216,7 @@ private fun LazyListScope.employmentBranch(
             employment.payslips.map { it.payDate to PayslipEntry.Imported(it) } +
                 employment.missing.map { it.expectedDate to PayslipEntry.Missing(it) } +
                 employment.unmatchedSalaryPayments.map {
-                    it.timestamp.toString().take(DATE_LENGTH) to PayslipEntry.SalaryPayment(employment.employment, it)
+                    it.timestamp.toString().take(DATE_LENGTH) to employment.salaryPaymentEntry(it)
                 }
         ).sortedByDescending { it.first.toString() }.map { it.second }
     items(rows, key = { it.key }) { entry ->
@@ -334,7 +359,7 @@ private fun MissingDetail(
 ) {
     Text("${missing.employment} — ${missing.period} missing", style = MaterialTheme.typography.titleMedium)
     Text(
-        "The payslips either side of it are ${missing.previous.period} on ${missing.previous.payDate} and later ones; " +
+        "The payslip before it is ${missing.basis.period} on ${missing.basis.payDate}, and a later one follows; " +
             "this period's would be paid about ${missing.expectedDate}. Import its PDF if you have it, or fill it in " +
             "from the payslip before it.",
         modifier = Modifier.padding(vertical = 8.dp),
@@ -346,6 +371,7 @@ private fun MissingDetail(
 private fun SalaryPaymentDetail(
     transfer: Transfer,
     onOpenTransfer: (AccountId, TransferId) -> Unit,
+    onFillIn: (() -> Unit)?,
 ) {
     Text("Salary payment with no payslip", style = MaterialTheme.typography.titleMedium)
     Text(
@@ -354,4 +380,5 @@ private fun SalaryPaymentDetail(
         modifier = Modifier.padding(vertical = 8.dp),
     )
     TextButton(onClick = { onOpenTransfer(transfer.targetAccountId, transfer.id) }) { Text("Open transaction") }
+    onFillIn?.let { TextButton(onClick = it, modifier = Modifier.testTag("payslip-fill-in")) { Text("Fill in payslip…") } }
 }

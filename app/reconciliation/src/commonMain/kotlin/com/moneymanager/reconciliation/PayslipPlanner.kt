@@ -11,6 +11,7 @@ import kotlinx.datetime.Month
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.plus
 import kotlinx.datetime.toLocalDateTime
+import kotlin.math.absoluteValue
 
 /** How often an employment pays: the unit of its `payslip-period` attribute. */
 enum class PayPeriodKind(
@@ -68,14 +69,15 @@ data class Payslip(
 }
 
 /**
- * A payslip an employment should have between two it has: a tax period skipped in the steps its neighbours take.
- * [expectedDate] is its pay day counted on from [previous]'s, the payslip a person fills it in from.
+ * A payslip an employment should have and doesn't: a tax period skipped in the steps its neighbours take, or one a
+ * person fills in for a salary payment no payslip explains. [expectedDate] is its pay day and [basis] the payslip a
+ * person fills it in from: the one before a skipped period, else the nearest.
  */
 data class MissingPayslip(
     val employment: String,
     val period: PayPeriod,
     val expectedDate: LocalDate,
-    val previous: Payslip,
+    val basis: Payslip,
 )
 
 /** One employment's payslips, oldest first, with what is missing or unmatched. */
@@ -155,21 +157,111 @@ private fun missingPayslips(
 ): List<MissingPayslip> =
     payslips
         .filter { it.period != null }
-        .groupBy { checkNotNull(it.period).taxYear to it.period.kind }
-        .flatMap { (_, year) ->
-            val numbered = year.distinctBy { checkNotNull(it.period).number }.sortedBy { checkNotNull(it.period).number }
-            val gaps = numbered.zipWithNext { a, b -> checkNotNull(b.period).number - checkNotNull(a.period).number }
-            numbered.zipWithNext().flatMapIndexed { index, (previous, next) ->
-                val from = checkNotNull(previous.period)
+        .groupBy { checkNotNull(it.period).kind }
+        .flatMap { (kind, ofKind) ->
+            // In pay-day order across tax years, so the periods skipped at a tax year's end count too.
+            val dated = ofKind.distinctBy { it.period }.sortedWith(compareBy({ it.payDate }, { it.period?.number }))
+            val gaps = dated.zipWithNext { a, b -> periodsBetween(a, b) }
+            dated.zipWithNext().flatMapIndexed { index, (previous, next) ->
                 val step = cadence(gaps, index)
-                generateSequence(from.number + step) { it + step }
-                    .takeWhile { it < checkNotNull(next.period).number }
-                    .map { number ->
-                        val period = from.copy(number = number)
-                        MissingPayslip(employment, period, previous.payDate.plusPeriods(from.kind, number - from.number), previous)
+                if (step <= 0) return@flatMapIndexed emptyList()
+                generateSequence(step) { it + step }
+                    .takeWhile { it < gaps[index] }
+                    .map { count ->
+                        val date = previous.payDate.plusPeriods(kind, count)
+                        MissingPayslip(employment, periodBetween(previous, next, date, count, gaps[index]), date, previous)
                     }.toList()
             }
         }
+
+/**
+ * The payslip to fill in for pay on [date] (a salary payment no payslip explains): started from the nearest payslip,
+ * its tax period counted on from that payslip, or from one of the same tax year when there is one. Null when no
+ * payslip says its period.
+ */
+fun EmploymentPayslips.fillInOn(date: LocalDate): MissingPayslip? {
+    val numbered = payslips.filter { it.period != null }
+    val basis = numbered.minByOrNull { (it.payDate.toEpochDays() - date.toEpochDays()).absoluteValue } ?: return null
+    val kind = checkNotNull(basis.period).kind
+    val sameYear =
+        numbered
+            .filter { checkNotNull(it.period).kind == kind && it.period.taxYear == taxYearOf(date) }
+            .minByOrNull { (it.payDate.toEpochDays() - date.toEpochDays()).absoluteValue }
+    val counted = sameYear ?: basis
+    val period =
+        if (sameYear != null) {
+            checkNotNull(counted.period).copy(number = counted.period.number + periodsBetween(kind, counted.payDate, date))
+        } else {
+            periodOn(date, kind, offsetOf(counted))
+        }
+    return MissingPayslip(employment, period, date, basis)
+}
+
+// The period a skipped pay day [date], [count] periods after [previous] and [gap] before [next], falls in: counted from
+// whichever of the two shares its tax year, else from the start of its own.
+private fun periodBetween(
+    previous: Payslip,
+    next: Payslip,
+    date: LocalDate,
+    count: Int,
+    gap: Int,
+): PayPeriod {
+    val from = checkNotNull(previous.period)
+    val to = checkNotNull(next.period)
+    return when (taxYearOf(date)) {
+        from.taxYear -> from.copy(number = from.number + count)
+        to.taxYear -> to.copy(number = to.number - (gap - count))
+        else -> periodOn(date, from.kind, offsetOf(previous))
+    }
+}
+
+// How many periods [b] comes after [a]: their period numbers' difference within a tax year, else counted by date.
+private fun periodsBetween(
+    a: Payslip,
+    b: Payslip,
+): Int {
+    val from = checkNotNull(a.period)
+    val to = checkNotNull(b.period)
+    return if (from.taxYear == to.taxYear) to.number - from.number else periodsBetween(from.kind, a.payDate, b.payDate)
+}
+
+private fun periodsBetween(
+    kind: PayPeriodKind,
+    from: LocalDate,
+    to: LocalDate,
+): Int =
+    when (kind) {
+        PayPeriodKind.WEEK -> (to.toEpochDays() - from.toEpochDays() + DAYS_PER_WEEK / 2).toInt().floorDiv(DAYS_PER_WEEK)
+        PayPeriodKind.MONTH -> (to.year - from.year) * MONTHS_PER_YEAR + (to.month.ordinal - from.month.ordinal)
+    }
+
+// The period [date] falls in, numbered as the employment numbers its periods: [offset] from the tax year's own count
+// (an employer may number a fortnight by its last week).
+private fun periodOn(
+    date: LocalDate,
+    kind: PayPeriodKind,
+    offset: Int,
+): PayPeriod {
+    val taxYear = taxYearOf(date)
+    return PayPeriod(taxYear, kind, taxPeriodIndex(date, kind) + offset)
+}
+
+private fun offsetOf(payslip: Payslip): Int {
+    val period = checkNotNull(payslip.period)
+    return period.number - taxPeriodIndex(payslip.payDate, period.kind)
+}
+
+// The tax week or month [date] falls in, counting from 1 at 6 April.
+private fun taxPeriodIndex(
+    date: LocalDate,
+    kind: PayPeriodKind,
+): Int {
+    val start = LocalDate(taxYearOf(date), Month.APRIL, TAX_YEAR_START_DAY)
+    return when (kind) {
+        PayPeriodKind.WEEK -> (date.toEpochDays() - start.toEpochDays()).toInt() / DAYS_PER_WEEK + 1
+        PayPeriodKind.MONTH -> periodsBetween(kind, start, date) - (if (date.day < TAX_YEAR_START_DAY) 1 else 0) + 1
+    }
+}
 
 // How many periods apart an employment pays around gap [index]: the wider of the gaps either side of it (the gap
 // itself when it has no neighbour). So a gap counts as missing payslips only where the pay on both sides of it is more
@@ -189,3 +281,4 @@ private fun LocalDate.plusPeriods(
     }
 
 private const val DAYS_PER_WEEK = 7
+private const val MONTHS_PER_YEAR = 12

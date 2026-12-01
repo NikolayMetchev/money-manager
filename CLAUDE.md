@@ -617,10 +617,10 @@ source** (built-ins: Koinly, Accointing). Its data never touches real accounts:
 - Keep it source-agnostic: no Koinly-specific code outside the built-in strategy's config.
 
 **The Payslips tab** (Imports → Payslips, `app/ui/imports/payslips`) lists every employment's payslips from those
-attributes, planned by `planPayslips` (`app/reconciliation`): a tax period skipped within a tax year is missing where the pay
+attributes, planned by `planPayslips` (`app/reconciliation`): a skipped tax period is missing (counted by pay day across a tax year's end, numbered in the year it falls in) where the pay
 either side of the gap is more frequent (so fortnightly pay, or a change to it, is no gap), net pay no bank record observes is unmatched,
 and so is a salary payment out of an employer's account that no payslip explains. A missing payslip is filled in from the
-one before it: `manualPayslipLines` renders it as the text lines UK Payslips reads, staged as a PDF import with no bytes
+one before it, and an unexplained salary payment from the nearest payslip (`fillInOn`, on the payment's day, its tax period counted on from a payslip of the same tax year, else from 6 April as that employment numbers them): `manualPayslipLines` renders it as the text lines UK Payslips reads, staged as a PDF import with no bytes
 (`stageManualPayslip`) and imported like any other, so it matches and breaks down as a PDF one would.
 
 **The Reconciliation tab** (Imports → Reconciliation) holds everything an import leaves for a person to

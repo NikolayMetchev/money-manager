@@ -15,6 +15,7 @@ import kotlinx.datetime.TimeZone
 import kotlinx.datetime.atStartOfDayIn
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
 
 class PayslipPlannerTest {
@@ -89,17 +90,59 @@ class PayslipPlannerTest {
         val missing = planPayslips(transfers, zone = zone).single().missing.single()
         assertEquals(PayPeriod(2024, PayPeriodKind.WEEK, 11), missing.period)
         assertEquals(LocalDate(2024, 6, 21), missing.expectedDate)
-        assertEquals(LocalDate(2024, 6, 14), missing.previous.payDate)
+        assertEquals(LocalDate(2024, 6, 14), missing.basis.payDate)
     }
 
     @Test
-    fun `fortnightly pay is not a gap and tax years are counted apart`() {
+    fun `fortnightly pay is not a gap across a tax year's end`() {
+        // Numbered by the fortnight's last week, so the year's last pay day is Week 54 and the next year's first Week 2.
         val transfers =
-            payslip(LocalDate(2024, 3, 22), "Week 50") +
-                payslip(LocalDate(2024, 4, 12), "Week 1") +
-                payslip(LocalDate(2024, 4, 26), "Week 3") +
-                payslip(LocalDate(2024, 5, 10), "Week 5")
+            payslip(LocalDate(2024, 3, 22), "Week 52") +
+                payslip(LocalDate(2024, 4, 5), "Week 54") +
+                payslip(LocalDate(2024, 4, 19), "Week 2") +
+                payslip(LocalDate(2024, 5, 3), "Week 4")
         assertEquals(emptyList(), planPayslips(transfers, zone = zone).single().missing)
+    }
+
+    @Test
+    fun `periods skipped across a tax year's end are missing in the year each falls in`() {
+        val transfers =
+            payslip(LocalDate(2021, 2, 12), "Week 46") +
+                payslip(LocalDate(2021, 2, 26), "Week 48") +
+                payslip(LocalDate(2021, 5, 7), "Week 6") +
+                payslip(LocalDate(2021, 5, 21), "Week 8")
+        val missing = planPayslips(transfers, zone = zone).single().missing
+        assertEquals(
+            listOf(
+                PayPeriod(2020, PayPeriodKind.WEEK, 50),
+                PayPeriod(2020, PayPeriodKind.WEEK, 52),
+                PayPeriod(2021, PayPeriodKind.WEEK, 2),
+                PayPeriod(2021, PayPeriodKind.WEEK, 4),
+            ),
+            missing.map { it.period },
+        )
+        assertEquals(
+            listOf(LocalDate(2021, 3, 12), LocalDate(2021, 3, 26), LocalDate(2021, 4, 9), LocalDate(2021, 4, 23)),
+            missing.map { it.expectedDate },
+        )
+        missing.forEach { assertEquals(LocalDate(2021, 2, 26), it.basis.payDate) }
+    }
+
+    @Test
+    fun `a salary payment is filled in from the nearest payslip in its own tax period`() {
+        val plan =
+            planPayslips(
+                payslip(LocalDate(2021, 2, 26), "Week 48") + payslip(LocalDate(2021, 3, 12), "Week 50"),
+                zone = zone,
+            ).single()
+        // In the same tax year: counted on from the payslip of that year.
+        val sameYear = assertNotNull(plan.fillInOn(LocalDate(2021, 1, 29)))
+        assertEquals(PayPeriod(2020, PayPeriodKind.WEEK, 44), sameYear.period)
+        assertEquals(LocalDate(2021, 2, 26), sameYear.basis.payDate)
+        // A year before any payslip: numbered from 6 April as the employment numbers its weeks (one on).
+        val yearBefore = assertNotNull(plan.fillInOn(LocalDate(2020, 3, 27)))
+        assertEquals(PayPeriod(2019, PayPeriodKind.WEEK, 52), yearBefore.period)
+        assertEquals(LocalDate(2020, 3, 27), yearBefore.expectedDate)
     }
 
     @Test

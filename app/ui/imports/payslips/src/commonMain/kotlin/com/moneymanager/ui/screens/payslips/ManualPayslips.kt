@@ -28,7 +28,7 @@ internal fun splitEmployment(employment: String): Pair<String, String> {
  * back the other way is negative).
  */
 internal fun draftFrom(missing: MissingPayslip): ManualPayslip {
-    val previous = missing.previous
+    val previous = missing.basis
     val (employer, employeeNumber) = splitEmployment(previous.employment)
     val payroll = previous.lines.firstOrNull { it.line == PayslipLine.GROSS }?.targetAccountId
     return ManualPayslip(
