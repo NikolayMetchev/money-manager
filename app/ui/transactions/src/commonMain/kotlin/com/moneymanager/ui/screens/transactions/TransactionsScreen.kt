@@ -769,6 +769,10 @@ fun AccountTransactionsScreen(
                                 onAuditClick = onAuditClick,
                                 onDeleteClick = { rowToDelete = it },
                                 onOrderLinkClick = onOrderLinkClick,
+                                loadBreakdown =
+                                    relationshipRepository?.let { relationships ->
+                                        { whole -> breakdownItems(relationships, transactionRepository, whole) }
+                                    },
                                 onFeeLinkClick = { linkedTransferId ->
                                     val targetIndex =
                                         displayedRunningBalances.indexOfFirst { it.transactionId.id == linkedTransferId.id }

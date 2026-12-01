@@ -6,6 +6,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -29,6 +30,11 @@ import androidx.compose.material3.TooltipBox
 import androidx.compose.material3.TooltipDefaults
 import androidx.compose.material3.rememberTooltipState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -81,7 +87,9 @@ fun AccountTransactionCard(
     onDeleteClick: (AccountRow) -> Unit = {},
     onFeeLinkClick: (TransferId) -> Unit = {},
     onOrderLinkClick: (ExchangeOrderId) -> Unit = {},
+    loadBreakdown: (suspend (TransferId) -> List<Transfer>)? = null,
 ) {
+    var breakdownOpen by remember(runningBalance.transactionId) { mutableStateOf(false) }
     // Determine which account to display based on the current view
     // The account column should show the OTHER account in the transaction
     // runningBalance.accountId tells us which account's perspective we're viewing
@@ -246,9 +254,9 @@ fun AccountTransactionCard(
                         onClick = { onFeeLinkClick(linkedParentId) },
                     )
                 }
-                // Pass-through (conduit) links, e.g. Curve. The funding leg (card → conduit) shows
-                // "Pass-through" → its merchant spend; the spend leg (conduit → merchant) shows
-                // "Via conduit" → its funding leg. Clicking either jumps to the linked transfer.
+                // Pass-through (conduit) links, e.g. Curve. The funding leg (card â conduit) shows
+                // "Pass-through" â its merchant spend; the spend leg (conduit â merchant) shows
+                // "Via conduit" â its funding leg. Clicking either jumps to the linked transfer.
                 runningBalance.passThroughSpendId?.let { linkedSpendId ->
                     FeeBadge(
                         text = "Pass-through",
@@ -265,14 +273,17 @@ fun AccountTransactionCard(
                         onClick = { onFeeLinkClick(linkedFundingId) },
                     )
                 }
-                // A breakdown (a payslip's gross pay into its earnings): the whole shows how many items it has and jumps
-                // to the first, which sits beside the others; each item, excluded from balances, jumps back to its whole.
+                // A breakdown (a payslip's gross pay into its earnings): the whole shows how many items it has and opens
+                // them under its row (without a loader, it jumps to the first); each item, excluded from balances, jumps
+                // back to its whole.
                 runningBalance.breakdownFirstItemId?.let { firstItemId ->
                     FeeBadge(
-                        text = "Breakdown (${runningBalance.breakdownCount})",
+                        text = "Breakdown (${runningBalance.breakdownCount}) " + if (breakdownOpen) "\u25B4" else "\u25BE",
                         containerColor = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = mutedAlpha),
                         contentColor = MaterialTheme.colorScheme.onSecondaryContainer.copy(alpha = mutedAlpha),
-                        onClick = { onFeeLinkClick(firstItemId) },
+                        onClick = {
+                            if (loadBreakdown == null) onFeeLinkClick(firstItemId) else breakdownOpen = !breakdownOpen
+                        },
                     )
                 }
                 runningBalance.breakdownWholeId?.let { wholeId ->
@@ -412,6 +423,13 @@ fun AccountTransactionCard(
                 }
             }
         }
+        if (breakdownOpen && loadBreakdown != null) {
+            BreakdownItemList(
+                whole = runningBalance.transactionId as TransferId,
+                loadBreakdown = loadBreakdown,
+                onItemClick = onFeeLinkClick,
+            )
+        }
     }
 }
 
@@ -435,4 +453,33 @@ private fun FeeBadge(
                 .clickable(onClick = onClick)
                 .padding(horizontal = 6.dp, vertical = 2.dp),
     )
+}
+
+/** A breakdown's items under its whole's row: each item's description and amount, tapping one jumps to it. */
+@Composable
+private fun BreakdownItemList(
+    whole: TransferId,
+    loadBreakdown: suspend (TransferId) -> List<Transfer>,
+    onItemClick: (TransferId) -> Unit,
+) {
+    val items by produceState<List<Transfer>?>(initialValue = null, whole) { value = loadBreakdown(whole) }
+    Column(
+        modifier = Modifier.fillMaxWidth().padding(start = 64.dp, end = 16.dp, bottom = 12.dp).testTag("breakdown-items"),
+        verticalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
+        val loaded = items
+        if (loaded == null) {
+            Text("Loading\u2026", style = MaterialTheme.typography.bodySmall)
+        } else {
+            loaded.forEach { item ->
+                Row(
+                    modifier = Modifier.fillMaxWidth().clickable { onItemClick(item.id) },
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                ) {
+                    Text(item.description, style = MaterialTheme.typography.bodySmall, modifier = Modifier.weight(1f))
+                    Text(formatAmount(item.amount), style = MaterialTheme.typography.bodySmall)
+                }
+            }
+        }
+    }
 }
