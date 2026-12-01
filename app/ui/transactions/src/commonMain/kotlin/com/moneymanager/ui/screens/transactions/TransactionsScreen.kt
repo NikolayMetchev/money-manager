@@ -256,8 +256,13 @@ fun AccountTransactionsScreen(
     LaunchedEffect(scrollToTransferId) {
         if (scrollToTransferId != null) dateRange = TransactionDateRange()
     }
+    // The transfer jumped to is shown even when it is excluded and excluded rows are hidden (a payslip's earnings).
     val displayedRunningBalances =
-        if (showExcluded) runningBalances else runningBalances.filter { !it.isExcluded }
+        if (showExcluded) {
+            runningBalances
+        } else {
+            runningBalances.filter { !it.isExcluded || it.transactionId == scrollToTransferId }
+        }
 
     BoxWithConstraints(
         modifier =
@@ -648,8 +653,8 @@ fun AccountTransactionsScreen(
                                 }.indexOfFirst { it.transactionId.id == targetTransferId.id }
 
                         if (index < 0) {
-                            // The target is loaded but not rendered (e.g. excluded while excluded rows
-                            // are hidden) — give up so pagination (gated on the latch) isn't blocked.
+                            // The target is loaded but not rendered (e.g. in another currency's page)
+                            // — give up so pagination (gated on the latch) isn't blocked.
                             hasScrolledToTarget = true
                             return@let
                         }

@@ -776,6 +776,70 @@ class AccountTransactionsScreenTest {
     }
 
     @Test
+    fun navigatingToAnExcludedTransfer_showsItWhileOtherExcludedRowsStayHidden() {
+        runMoneyManagerComposeUiTest {
+            val now = Clock.System.now()
+            val usd = Currency(id = CurrencyId(1L), code = "USD", name = "US Dollar", scaleFactor = 100)
+            val account = Account(id = AccountId(1L), name = "Payroll", openingDate = now)
+
+            fun row(
+                id: Long,
+                description: String,
+                excluded: Boolean,
+            ) = AccountRow(
+                transactionId = TransferId(id),
+                timestamp = now - id.minutes,
+                description = description,
+                accountId = account.id,
+                transactionAmount = Money(100, usd),
+                runningBalance = Money(100, usd),
+                sourceAccountId = AccountId(2L),
+                targetAccountId = account.id,
+                isExcluded = excluded,
+            )
+            val rows = listOf(row(1L, "Gross pay", false), row(2L, "Salary", true), row(3L, "Bonus", true))
+            val transactionRepository: TransactionWriteRepository =
+                mock(MockMode.autoUnit) {
+                    every { getAccountBalances() } returns flowOf(emptyList())
+                    every { getAccountIdsWithTransactions() } returns flowOf(emptySet())
+                    everySuspend { getRunningBalanceByAccountPaginated(any(), any(), any(), any()) } returns
+                        PagingResult(rows, PagingInfo(null, null, hasMore = false))
+                    everySuspend { getRunningBalanceByAccountPaginatedBackward(any(), any(), any(), any(), any()) } returns
+                        PagingResult(emptyList(), PagingInfo(null, null, false))
+                    everySuspend { getPageContainingTransaction(any(), any(), any(), any()) } returns
+                        PageWithTargetIndex(
+                            items = rows,
+                            pagingInfo = PagingInfo(rows.last().timestamp, rows.last().transactionId, hasMore = false),
+                            hasPrevious = false,
+                        )
+                }
+
+            setContent {
+                ProvideSchemaAwareScope {
+                    AccountTransactionsScreen(
+                        accountId = account.id,
+                        transactionRepository = transactionRepository,
+                        accountRepository = createAccountRepository(listOf(account)),
+                        accountAttributeRepository = createAccountAttributeRepository(),
+                        categoryRepository = createCategoryRepository(),
+                        currencyRepository = createCurrencyRepository(listOf(usd)),
+                        attributeTypeRepository = createAttributeTypeRepository(),
+                        personRepository = createPersonRepository(),
+                        personAccountOwnershipRepository = createPersonAccountOwnershipRepository(),
+                        exchangeOrderRepository = createExchangeOrderRepository(),
+                        maintenance = createMaintenance(),
+                        scrollToTransferId = TransferId(2L),
+                    )
+                }
+            }
+
+            waitUntilAtLeastOneExists(hasText("Salary"), timeoutMillis = 5_000)
+            onNodeWithText("Gross pay").assertExists()
+            onNodeWithText("Bonus").assertDoesNotExist()
+        }
+    }
+
+    @Test
     fun feeBadges_distinguishMainAndFee_andEachLinksToTheOther() {
         runMoneyManagerComposeUiTest {
             val now = Clock.System.now()
