@@ -52,12 +52,18 @@ data class Payslip(
     val net: PayslipTransfer? get() = lines.firstOrNull { it.line == PayslipLine.NET }
     val netMatched: Boolean get() = (net?.observationCount ?: 0) > 1
 
-    /** Gross pay less deductions less net pay: zero when the payslip adds up. */
+    /**
+     * Gross pay less deductions less net pay: zero when the payslip adds up. A deduction coming back into the payroll
+     * account (a tax refund) adds to it.
+     */
     val imbalance: Money?
         get() {
-            val gross = gross ?: return null
+            val grossLine = lines.firstOrNull { it.line == PayslipLine.GROSS } ?: return null
             val net = net?.amount ?: return null
-            return deductions.fold(gross - net) { total, line -> total - line.amount }
+            val payroll = grossLine.targetAccountId
+            return deductions.fold(grossLine.amount - net) { total, line ->
+                if (line.targetAccountId == payroll) total + line.amount else total - line.amount
+            }
         }
 }
 
@@ -85,8 +91,8 @@ data class EmploymentPayslips(
 
 /**
  * Groups payslip transfers (every transfer with the `payslip` attribute) into payslips per employment and flags:
- * - **missing payslips**: a tax period skipped within a tax year. The step is the smallest one between that year's
- *   payslips of one period kind, so a change from weekly to fortnightly pay isn't a gap;
+ * - **missing payslips**: a tax period skipped within a tax year, judged by how often the payslips either side of the
+ *   gap come, so a change from weekly to fortnightly pay isn't a gap;
  * - **unmatched salary payments**: [salaryPayments] (transfers out of an employer's account, the account its gross pay
  *   comes from) that no payslip's net pay became;
  * - **net pay no other record observes**, read from [Payslip.netMatched].
@@ -104,9 +110,10 @@ fun planPayslips(
         .map { (employment, lines) ->
             val payslips =
                 lines
-                    .groupBy { it.timestamp.toLocalDateTime(zone).date }
-                    .map { (date, dayLines) -> Payslip(employment, date, period(date, dayLines), dayLines) }
-                    .sortedBy { it.payDate }
+                    // Two payslips of one pay day (a correction run beside the usual one) stay apart by their periods.
+                    .groupBy { it.timestamp.toLocalDateTime(zone).date to it.period }
+                    .map { (key, dayLines) -> Payslip(employment, key.first, period(key.first, dayLines), dayLines) }
+                    .sortedWith(compareBy({ it.payDate }, { it.period?.number }))
             val employers =
                 payslips.mapNotNullTo(mutableSetOf()) { payslip ->
                     payslip.lines
@@ -151,10 +158,10 @@ private fun missingPayslips(
         .groupBy { checkNotNull(it.period).taxYear to it.period.kind }
         .flatMap { (_, year) ->
             val numbered = year.distinctBy { checkNotNull(it.period).number }.sortedBy { checkNotNull(it.period).number }
-            val step = numbered.zipWithNext { a, b -> checkNotNull(b.period).number - checkNotNull(a.period).number }.minOrNull()
-            if (step == null) return@flatMap emptyList()
-            numbered.zipWithNext().flatMap { (previous, next) ->
+            val gaps = numbered.zipWithNext { a, b -> checkNotNull(b.period).number - checkNotNull(a.period).number }
+            numbered.zipWithNext().flatMapIndexed { index, (previous, next) ->
                 val from = checkNotNull(previous.period)
+                val step = cadence(gaps, index)
                 generateSequence(from.number + step) { it + step }
                     .takeWhile { it < checkNotNull(next.period).number }
                     .map { number ->
@@ -163,6 +170,14 @@ private fun missingPayslips(
                     }.toList()
             }
         }
+
+// How many periods apart an employment pays around gap [index]: the wider of the gaps either side of it (the gap
+// itself when it has no neighbour). So a gap counts as missing payslips only where the pay on both sides of it is more
+// frequent, and a change from weekly to fortnightly pay is no gap.
+private fun cadence(
+    gaps: List<Int>,
+    index: Int,
+): Int = listOfNotNull(gaps.getOrNull(index - 1), gaps.getOrNull(index + 1)).maxOrNull() ?: gaps[index]
 
 private fun LocalDate.plusPeriods(
     kind: PayPeriodKind,

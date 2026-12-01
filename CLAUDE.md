@@ -509,7 +509,7 @@ reconciles against the paying bank's record, in either order, as on `FuzzyAllFie
 (PDF) strategy is all configuration.
 
 **Payslips** are PDF strategies too (the built-in UK Payslips, `UkPayslipStrategies`, all configuration). Each
-employment (employer + employee number) books through its own `Payroll: <employer>` account, which nets to zero: the
+employment (employer + employee number) books through its own `Payroll: <employer> #<employee number>` account, which nets to zero: the
 employer pays the gross into it, and it pays each deduction out (HMRC, a pension, a loan) and the net to a placeholder,
 which reconciles with the bank's record of the salary (`OtherSideRule`), in either order, so that record becomes
 `Payroll -> bank`. Every payslip row carries the `payslip` (the employment), `payslip-line` (`PayslipLine`: gross,
@@ -616,8 +616,8 @@ source** (built-ins: Koinly, Accointing). Its data never touches real accounts:
 - Keep it source-agnostic: no Koinly-specific code outside the built-in strategy's config.
 
 **The Payslips tab** (Imports → Payslips, `app/ui/imports/payslips`) lists every employment's payslips from those
-attributes, planned by `planPayslips` (`app/reconciliation`): a tax period skipped within a tax year is missing (the step is
-the smallest between that year's payslips, so fortnightly pay is no gap), net pay no bank record observes is unmatched,
+attributes, planned by `planPayslips` (`app/reconciliation`): a tax period skipped within a tax year is missing where the pay
+either side of the gap is more frequent (so fortnightly pay, or a change to it, is no gap), net pay no bank record observes is unmatched,
 and so is a salary payment out of an employer's account that no payslip explains. A missing payslip is filled in from the
 one before it: `manualPayslipLines` renders it as the text lines UK Payslips reads, staged as a PDF import with no bytes
 (`stageManualPayslip`) and imported like any other, so it matches and breaks down as a PDF one would.

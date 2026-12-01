@@ -36,6 +36,7 @@ data class RuleLeg(
  * @property balance The claimed [RuleAction.Balance]: the statement balance after the record.
  * @property captures Every [RuleAction.Capture] that matched, in rule order: one per rule, holding that rule's
  *   named groups and the values its later actions set (a rule without a capture adds its values to the last one).
+ *   Values set before the first capture start every capture.
  */
 data class RuleOutcome(
     val record: Record,
@@ -223,7 +224,7 @@ class RuleEngine(
         val value = state.current.text(action.path) ?: return false
         val match = evaluator.regex(action.pattern).firstMatch(value) ?: return false
         val groups = match.groups as? MatchNamedGroupCollection
-        state.ruleCapture = RuleCaptureBuilder(action.target).also(state.captures::add)
+        state.ruleCapture = RuleCaptureBuilder(action.target, state.beforeCapture).also(state.captures::add)
         for (name in captureGroupNames(action.pattern)) {
             // A group the pattern names but this match skipped (an optional part) sets nothing.
             groups?.get(name)?.value?.let { state.rewrite(name, it.trim()) }
@@ -257,14 +258,16 @@ class RuleEngine(
         val captures = mutableListOf<RuleCaptureBuilder>()
         var ruleCapture: RuleCaptureBuilder? = null
 
+        // What rules set before the line's first capture: every capture starts with it, as the one capture used to.
+        val beforeCapture = LinkedHashMap<String, String>()
+
         fun rewrite(
             path: String,
             value: String?,
         ) {
             overrides[path] = value
-            (ruleCapture ?: captures.lastOrNull())?.let { capture ->
-                if (value == null) capture.values.remove(path) else capture.values[path] = value
-            }
+            val values = (ruleCapture ?: captures.lastOrNull())?.values ?: beforeCapture
+            if (value == null) values.remove(path) else values[path] = value
             current = RewrittenRecord(base, overrides.toMap())
         }
 
@@ -296,8 +299,9 @@ class RuleEngine(
 
 private class RuleCaptureBuilder(
     val target: CaptureTarget,
+    initial: Map<String, String>,
 ) {
-    val values = LinkedHashMap<String, String>()
+    val values = LinkedHashMap(initial)
 }
 
 // The closing brace is a character class: Android's ICU regex rejects a bare `}`, and Qodana flags `\}` as redundant.

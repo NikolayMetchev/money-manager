@@ -103,6 +103,52 @@ class PayslipPlannerTest {
     }
 
     @Test
+    fun `a change from weekly to fortnightly pay is not a gap`() {
+        val transfers =
+            payslip(LocalDate(2024, 6, 14), "Week 10") +
+                payslip(LocalDate(2024, 6, 21), "Week 11") +
+                payslip(LocalDate(2024, 7, 5), "Week 13") +
+                payslip(LocalDate(2024, 7, 19), "Week 15")
+        assertEquals(emptyList(), planPayslips(transfers, zone = zone).single().missing)
+    }
+
+    @Test
+    fun `a refund of a deduction adds up`() {
+        val date = LocalDate(2024, 6, 28)
+        val refund =
+            line(
+                "ACME #1",
+                date,
+                "Week 12",
+                PayslipLine.DEDUCTION,
+                "50.00",
+            ).copy(sourceAccountId = hmrc, targetAccountId = payroll)
+        val transfers =
+            listOf(
+                line("ACME #1", date, "Week 12", PayslipLine.GROSS, "1000.00"),
+                line("ACME #1", date, "Week 12", PayslipLine.DEDUCTION, "150.00"),
+                refund,
+                line("ACME #1", date, "Week 12", PayslipLine.NET, "900.00"),
+            )
+        assertTrue(
+            planPayslips(transfers, zone = zone)
+                .single()
+                .payslips
+                .single()
+                .imbalance!!
+                .isZero(),
+        )
+    }
+
+    @Test
+    fun `two payslips of one pay day stay apart`() {
+        val transfers = payslip(LocalDate(2024, 6, 28), "Week 12") + payslip(LocalDate(2024, 6, 28), "Week 13")
+        val payslips = planPayslips(transfers, zone = zone).single().payslips
+        assertEquals(listOf(12, 13), payslips.map { it.period?.number })
+        payslips.forEach { assertTrue(it.imbalance!!.isZero()) }
+    }
+
+    @Test
     fun `monthly gaps count on in months`() {
         val transfers =
             payslip(LocalDate(2026, 5, 29), "Month 2") + payslip(LocalDate(2026, 8, 28), "Month 5") +

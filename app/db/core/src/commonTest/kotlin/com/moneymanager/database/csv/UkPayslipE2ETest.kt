@@ -210,7 +210,7 @@ class UkPayslipE2ETest : DbTest() {
 
             assertEquals(expectedBalances, balances())
             val salary = transfers().single { it.targetAccountId == bank }
-            assertEquals("Payroll: ACME WIDGETS LIMITED", accounts().single { it.id == salary.sourceAccountId }.name)
+            assertEquals("Payroll: ACME WIDGETS LIMITED #4711", accounts().single { it.id == salary.sourceAccountId }.name)
 
             val payslip = repositories.transactionRepository.getPayslipTransfers().first()
             assertEquals(6, payslip.size)
@@ -252,7 +252,7 @@ class UkPayslipE2ETest : DbTest() {
 
             // The payroll's transactions list shows the gross pay's breakdown and each item's whole.
             repositories.maintenanceService.refreshMaterializedViews()
-            val payroll = accounts().single { it.name == "Payroll: ACME WIDGETS LIMITED" }.id
+            val payroll = accounts().single { it.name == "Payroll: ACME WIDGETS LIMITED #4711" }.id
             val rows =
                 repositories.transactionRepository
                     .getRunningBalanceByAccountPaginated(payroll, pageSize = 50, pagingInfo = null)

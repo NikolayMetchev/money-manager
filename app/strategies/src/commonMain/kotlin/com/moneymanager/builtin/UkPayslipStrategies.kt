@@ -49,8 +49,15 @@ object UkPayslipStrategies {
     const val AMOUNT: String = "amount"
 
     private const val GROUP = "payslip"
+
+    // An employment: its employer and employee number, so two jobs at one employer keep their own payroll accounts.
+    private const val EMPLOYMENT = "employment"
     private const val MONEY = "-?[\\d,]+\\.\\d\\d"
     private const val POSITIVE_MONEY = "[\\d,]+\\.\\d\\d"
+
+    // The deductions HMRC collects through the payroll.
+    private const val STATUTORY = "Tax\\b|NI\\b|National Insurance|Student Loan|Postgraduate Loan"
+    private const val STATUTORY_LABEL = "^(?:$STATUTORY)"
 
     // What a deduction standing alone on its line is called. Such a line has lost the spaces that placed it in the
     // deductions column, so only its label says it isn't an earning: tax, National Insurance and loan repayments,
@@ -58,10 +65,7 @@ object UkPayslipStrategies {
     // columns, or an earning beside a pension deduction would read as one deduction.
     private const val IN_LABEL = "(?:(?! {2}).)"
     private const val DEDUCTION_LABEL =
-        "(?:Tax\\b|NI\\b|National Insurance|Student Loan|Postgraduate Loan|$IN_LABEL*\\bPension\\b|$IN_LABEL*\\bAVC\\b)"
-
-    // The deductions HMRC collects through the payroll.
-    private const val STATUTORY_LABEL = "^(?:Tax\\b|NI\\b|National Insurance|Student Loan|Postgraduate Loan)"
+        "(?:$STATUTORY|$IN_LABEL*\\bPension\\b|$IN_LABEL*\\bAVC\\b)"
 
     private fun lineKind(kind: PayslipLine) = RuleAction.SetValue(LINE_KIND, RuleValue.constant(kind.value))
 
@@ -116,6 +120,19 @@ object UkPayslipStrategies {
                 RuleAction.SetValue("lineTaken", RuleValue.constant("yes")),
                 conditions = inItems,
                 name = "Deduction alone on its line",
+            ),
+            // A tax, National Insurance or loan refund alone on its line: a deduction going back the other way, where any
+            // other negative amount is a salary sacrifice, an earning.
+            rule(
+                RuleAction.Capture(
+                    PdfLineConfig.TEXT,
+                    "^(?<item>(?:$STATUTORY)$IN_LABEL*?) {2,}(?<amount>-$POSITIVE_MONEY)$",
+                    CaptureTarget.NEW_ROW,
+                ),
+                lineKind(PayslipLine.DEDUCTION),
+                RuleAction.SetValue("lineTaken", RuleValue.constant("yes")),
+                conditions = inItems,
+                name = "Refund alone on its line",
             ),
             rule(
                 RuleAction.Capture(
@@ -180,6 +197,12 @@ object UkPayslipStrategies {
     }
 
     /**
+     * Whether the line rules read [label] back as one item: it starts with a letter and never holds the two spaces that
+     * part a payslip's columns.
+     */
+    fun readableLabel(label: String): Boolean = label.firstOrNull()?.isLetter() == true && "  " !in label
+
+    /**
      * The text lines of [payslip] laid out as this strategy's line rules read a payslip, so it is staged and imported like
      * a PDF one: it is matched to this strategy, its net pay reconciles with the bank's record and its earnings break
      * down its gross pay. Each earning shares a line with a deduction, as payslips print them; a deduction left over sits
@@ -224,10 +247,11 @@ object UkPayslipStrategies {
 
     /**
      * Built-in PDF strategy for UK payslips (the layout ADP's iHCM prints, weekly, fortnightly or monthly). Each payslip is
-     * booked through its employment's payroll account, `Payroll: <employer>`, which every payslip leaves at zero: the gross
-     * pay arrives from the employer, every deduction leaves for whoever it's paid to (tax, National Insurance and loan
-     * repayments to HMRC, a pension contribution to an account named after it), and the net pay leaves for a placeholder
-     * that reconciles against the bank's own record of the salary, so that record becomes `Payroll: <employer> → bank`.
+     * booked through its employment's payroll account, `Payroll: <employer> #<employee number>`, which every payslip
+     * leaves at zero: the gross pay arrives from the employer, every deduction leaves for whoever it's paid to (tax,
+     * National Insurance and loan repayments to HMRC, a pension contribution to an account named after it), and the net
+     * pay leaves for a placeholder that reconciles against the bank's own record of the salary, so that record becomes
+     * `Payroll: … → bank`.
      *
      * The earnings lines (salary, bonus, a salary sacrifice's negative line) are a `breakdown` of the
      * gross pay: booked, linked to it and excluded from balances, as the gross pay already counts them. A notional
@@ -257,6 +281,7 @@ object UkPayslipStrategies {
         val rules =
             listOf(
                 rule(RuleAction.Skip, conditions = listOf(Condition(LINE_KIND, ConditionOp.BLANK))),
+                rule(RuleAction.SetValue(EMPLOYMENT, RuleValue.Template("{employer} #{employeeNumber}"))),
                 rule(
                     RuleAction.Attribute(
                         "payslip-line-id",
@@ -264,7 +289,7 @@ object UkPayslipStrategies {
                         uniqueIdentifier = true,
                     ),
                 ),
-                rule(RuleAction.Attribute(WellKnownIds.PAYSLIP_ATTR_TYPE_NAME, RuleValue.Template("{employer} #{employeeNumber}"))),
+                rule(RuleAction.Attribute(WellKnownIds.PAYSLIP_ATTR_TYPE_NAME, RuleValue.Template("{$EMPLOYMENT}"))),
                 rule(RuleAction.Attribute(WellKnownIds.PAYSLIP_LINE_ATTR_TYPE_NAME, RuleValue.Template("{$LINE_KIND}"))),
                 rule(
                     RuleAction.Attribute(
@@ -280,7 +305,7 @@ object UkPayslipStrategies {
                     conditions = listOf(isKind(PayslipLine.EARNING)),
                 ),
                 rule(RuleAction.Leg(GROUP, LegRole.Member), conditions = listOf(earningSide)),
-                accounts(AccountSide.SOURCE, naming("employer", name = "Payroll: {value}")),
+                accounts(AccountSide.SOURCE, naming(EMPLOYMENT, name = "Payroll: {value}")),
                 accounts(AccountSide.TARGET, naming("employer"), conditions = listOf(earningSide)),
                 accounts(
                     AccountSide.TARGET,

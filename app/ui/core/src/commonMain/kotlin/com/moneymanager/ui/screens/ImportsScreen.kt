@@ -50,6 +50,7 @@ import com.moneymanager.domain.repository.TradeReadRepository
 import com.moneymanager.domain.repository.TransactionReadRepository
 import com.moneymanager.importdirectory.ImportDirectoryService
 import com.moneymanager.importengineapi.ImportEngine
+import com.moneymanager.importengineapi.deleteCsvImport
 import com.moneymanager.importengineapi.setCsvImportIgnored
 import com.moneymanager.importfilesource.DriveFolderBrowser
 import com.moneymanager.ui.components.imports.resolveImportDirectories
@@ -332,9 +333,11 @@ fun ImportsScreen(
                         val import = checkNotNull(csvImportRepository.getImport(staged).first()) { "The payslip wasn't staged" }
                         val plan = importDirectoryService.planCsvImportAll(listOf(import))
                         val result = importDirectoryService.applyCsvImportAll(plan, sourceAccountOverride = null, onProgress = {})
+                        // A payslip no strategy imported is dropped again, so saving it once more stages only one copy.
+                        if (result.filesImported != 1) importEngine.deleteCsvImport(staged)
                         check(result.filesImported == 1) {
-                            "The payslip was staged but not imported: install the UK Payslips strategy from the catalog, then " +
-                                "import it from the Files tab."
+                            "The payslip wasn't imported: install the UK Payslips strategy from the catalog and " +
+                                "fill it in again."
                         }
                         onTransactionsImported()
                     },

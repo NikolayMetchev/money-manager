@@ -34,7 +34,7 @@ class UkPayslipMapperTest {
 
     private val gbp =
         Currency(id = CurrencyId(1), code = "GBP", name = "British Pound", scaleFactor = CurrencyScaleFactors.DEFAULT_SCALE_FACTOR)
-    private val payroll = Account(id = AccountId(1), name = "Payroll: ACME WIDGETS LIMITED", openingDate = now)
+    private val payroll = Account(id = AccountId(1), name = "Payroll: ACME WIDGETS LIMITED #4711", openingDate = now)
     private val employer = Account(id = AccountId(2), name = "ACME WIDGETS LIMITED", openingDate = now)
     private val hmrc = Account(id = AccountId(3), name = "HMRC", openingDate = now)
 
@@ -189,6 +189,26 @@ class UkPayslipMapperTest {
     }
 
     @Test
+    fun `a tax refund alone on its line comes back from HMRC`() {
+        val rows =
+            map(
+                "4711     Ms Jane DOE     Pay Day   08/10/2021",
+                "ACME WIDGETS LIMITED            Tax Week 28             ACME WIDGETS LIMITED",
+                "Earnings                    Units          Rate      Amount      Deductions                   Amount",
+                "Salary                                       52,000.0000         1,000.00   NI (Category A)                       60.00",
+                "Tax (Code 1257L W1)                         -50.00",
+                "Total                                 Earnings          1,000.00     Total      Deductions         10.00",
+                *yearToDate,
+                "Amount Paid                 990.00",
+            )
+        val refund = rows.single { it.transfer.description == "Tax (Code 1257L W1)" }
+        assertEquals(PayslipLine.DEDUCTION, refund.line())
+        assertEquals(hmrc.id to payroll.id, refund.transfer.sourceAccountId to refund.transfer.targetAccountId)
+        assertEquals(gbp("50.00"), refund.transfer.amount)
+        assertNull(refund.attribute(EXCLUDED_ATTRIBUTE_TYPE_NAME))
+    }
+
+    @Test
     fun `a monthly payslip leaves its notional items out`() {
         val rows =
             map(
@@ -226,7 +246,7 @@ class UkPayslipMapperTest {
                 "Amount Paid                 400.00",
             )
         assertEquals(
-            setOf("Payroll: GLOBEX CORPORATION LTD", "GLOBEX CORPORATION LTD", "Salary paid"),
+            setOf("Payroll: GLOBEX CORPORATION LTD #90210", "GLOBEX CORPORATION LTD", "Salary paid"),
             rows.flatMap { row -> row.newAccounts.map { it.name } }.toSet(),
         )
         rows.forEach { assertEquals("GLOBEX CORPORATION LTD #90210", it.attribute(WellKnownIds.PAYSLIP_ATTR_TYPE_NAME)) }

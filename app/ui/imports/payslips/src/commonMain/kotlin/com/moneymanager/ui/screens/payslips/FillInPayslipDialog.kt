@@ -3,9 +3,9 @@ package com.moneymanager.ui.screens.payslips
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
@@ -42,7 +42,8 @@ private class ItemDraft(
     var label by mutableStateOf(label)
     var amount by mutableStateOf(amount)
 
-    fun parsed(): ManualItem? = amountOf(amount)?.let { ManualItem(label.trim(), it) }?.takeIf { it.label.isNotEmpty() }
+    fun parsed(): ManualItem? =
+        amountOf(amount)?.let { ManualItem(label.trim(), it) }?.takeIf { UkPayslipStrategies.readableLabel(it.label) }
 }
 
 // Up to two decimal places, as a payslip prints them; a minus for a line going the other way.
@@ -124,9 +125,9 @@ internal fun FillInPayslipDialog(
                     scope.launch {
                         try {
                             onSave(toSave)
-                        } catch (e: IllegalStateException) {
-                            if (e is CancellationException) throw e
-                            error = e.message ?: "Couldn't save the payslip"
+                        } catch (expected: Exception) {
+                            if (expected is CancellationException) throw expected
+                            error = expected.message ?: "Couldn't save the payslip"
                             saving = false
                         }
                     }
@@ -148,20 +149,26 @@ private fun ItemList(
 ) {
     Text(title, fontWeight = FontWeight.Bold)
     items.forEachIndexed { index, item ->
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
             OutlinedTextField(
                 value = item.label,
                 onValueChange = { item.label = it },
                 singleLine = true,
-                isError = item.label.isBlank(),
-                modifier = Modifier.width(260.dp).testTag("$tag-label"),
+                isError = !UkPayslipStrategies.readableLabel(item.label.trim()),
+                supportingText =
+                    if (UkPayslipStrategies.readableLabel(item.label.trim())) null else ({ Text("Start with a letter; no double spaces") }),
+                modifier = Modifier.weight(2f).testTag("$tag-label"),
             )
             OutlinedTextField(
                 value = item.amount,
                 onValueChange = { item.amount = it },
                 singleLine = true,
                 isError = amountOf(item.amount) == null,
-                modifier = Modifier.width(140.dp).testTag("$tag-amount"),
+                modifier = Modifier.weight(1f).testTag("$tag-amount"),
             )
             TextButton(onClick = { items.removeAt(index) }) { Text("Remove") }
         }
