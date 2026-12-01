@@ -71,9 +71,44 @@ internal class AndroidPdfium private constructor(
             x: DoubleArray,
             y: DoubleArray,
         ): Int
+
+        fun FPDF_GetPageWidthF(page: Pointer): Float
+
+        fun FPDF_GetPageHeightF(page: Pointer): Float
+
+        fun FPDFBitmap_CreateEx(
+            width: Int,
+            height: Int,
+            format: Int,
+            firstScan: Pointer,
+            stride: Int,
+        ): Pointer?
+
+        // The colour is an FPDF_DWORD, C's unsigned long.
+        fun FPDFBitmap_FillRect(
+            bitmap: Pointer,
+            left: Int,
+            top: Int,
+            width: Int,
+            height: Int,
+            color: NativeLong,
+        ): Int
+
+        fun FPDF_RenderPageBitmap(
+            bitmap: Pointer,
+            page: Pointer,
+            startX: Int,
+            startY: Int,
+            sizeX: Int,
+            sizeY: Int,
+            rotate: Int,
+            flags: Int,
+        )
+
+        fun FPDFBitmap_Destroy(bitmap: Pointer)
     }
 
-    // The out-parameters, reused: calls take turns (PdfiumTextExtractor).
+    // The out-parameters, reused: calls take turns (PdfiumSession).
     private val box = FloatArray(BOX_FIELDS)
     private val x = DoubleArray(1)
     private val y = DoubleArray(1)
@@ -134,6 +169,30 @@ internal class AndroidPdfium private constructor(
         textPage: Pointer,
         index: Int,
     ) = api.FPDFText_GetFontSize(textPage, index)
+
+    override fun pageWidth(page: Pointer) = api.FPDF_GetPageWidthF(page)
+
+    override fun pageHeight(page: Pointer) = api.FPDF_GetPageHeightF(page)
+
+    override fun renderPage(
+        page: Pointer,
+        width: Int,
+        height: Int,
+    ): ByteArray {
+        val stride = width * RGBA_BYTES
+        Memory(stride.toLong() * height).use { buffer ->
+            val bitmap =
+                api.FPDFBitmap_CreateEx(width, height, PDFIUM_BITMAP_BGRA, buffer, stride)
+                    ?: throw PdfParseException("Can't draw a page at $width × $height pixels")
+            try {
+                api.FPDFBitmap_FillRect(bitmap, 0, 0, width, height, NativeLong(PDFIUM_WHITE, true))
+                api.FPDF_RenderPageBitmap(bitmap, page, 0, 0, width, height, 0, PDFIUM_RENDER_FLAGS)
+            } finally {
+                api.FPDFBitmap_Destroy(bitmap)
+            }
+            return buffer.getByteArray(0, stride * height)
+        }
+    }
 
     companion object {
         private const val BOX_FIELDS = 4

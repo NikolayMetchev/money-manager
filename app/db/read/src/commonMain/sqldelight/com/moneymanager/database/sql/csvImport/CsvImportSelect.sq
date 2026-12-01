@@ -158,6 +158,9 @@ SELECT file_bytes, worksheet_name FROM xlsx_import_blob WHERE csv_import_id = ?;
 selectPdfBlob:
 SELECT file_bytes, staged_rules_hash FROM pdf_import_blob WHERE csv_import_id = ?;
 
+selectPdfFile:
+SELECT file_bytes FROM pdf_import_blob WHERE csv_import_id = ?;
+
 selectPdfImportIds:
 SELECT csv_import_id FROM pdf_import_blob;
 

@@ -59,6 +59,17 @@ internal abstract class Pdfium<H : Any> {
         index: Int,
     ): Double
 
+    protected abstract fun pageWidth(page: H): Float
+
+    protected abstract fun pageHeight(page: H): Float
+
+    /** The page drawn on white into a [width] × [height] RGBA buffer, row after row with no padding. */
+    protected abstract fun renderPage(
+        page: H,
+        width: Int,
+        height: Int,
+    ): ByteArray
+
     protected data class CharPosition(
         val left: Double,
         val right: Double,
@@ -67,15 +78,41 @@ internal abstract class Pdfium<H : Any> {
 
     fun extract(bytes: ByteArray): List<PdfPage> =
         withDocument(bytes) { document ->
+            (0 until pageCount(document)).map { index -> withPage(document, index) { PdfPage(index + 1, glyphs(it)) } }
+        }
+
+    fun pageSizes(bytes: ByteArray): List<PdfPageSize> =
+        withDocument(bytes) { document ->
             (0 until pageCount(document)).map { index ->
-                val page = loadPage(document, index) ?: throw PdfParseException("Page ${index + 1} can't be read")
-                try {
-                    PdfPage(index + 1, glyphs(page))
-                } finally {
-                    closePage(page)
-                }
+                withPage(document, index) { PdfPageSize(pageWidth(it), pageHeight(it)) }
             }
         }
+
+    fun render(
+        bytes: ByteArray,
+        pageIndex: Int,
+        width: Int,
+        height: Int,
+    ): PdfPageImage {
+        requireRenderSize(width, height)
+        return withDocument(bytes) { document ->
+            if (pageIndex !in 0 until pageCount(document)) throw PdfParseException("No page ${pageIndex + 1}")
+            withPage(document, pageIndex) { PdfPageImage(width, height, renderPage(it, width, height)) }
+        }
+    }
+
+    private fun <R> withPage(
+        document: H,
+        index: Int,
+        block: (H) -> R,
+    ): R {
+        val page = loadPage(document, index) ?: throw PdfParseException("Page ${index + 1} can't be read")
+        try {
+            return block(page)
+        } finally {
+            closePage(page)
+        }
+    }
 
     private fun glyphs(page: H): List<PdfGlyph> {
         val textPage = loadTextPage(page) ?: return emptyList()
@@ -98,14 +135,29 @@ internal abstract class Pdfium<H : Any> {
     }
 }
 
-/** A [PdfTextExtractor] over the [Pdfium] [load] binds on first use. pdfium isn't thread-safe: one call at a time. */
-internal class PdfiumTextExtractor(
+/**
+ * The [PdfTextExtractor] and [PdfRenderer] over the [Pdfium] [load] binds on first use. pdfium isn't thread-safe, so
+ * reading and drawing share one: one call at a time.
+ */
+internal class PdfiumSession(
     private val load: () -> Pdfium<*>,
-) : PdfTextExtractor {
+) : PdfTextExtractor,
+    PdfRenderer {
     private val lock = Mutex()
     private var pdfium: Pdfium<*>? = null
 
-    override suspend fun extract(bytes: ByteArray): List<PdfPage> = lock.withLock { (pdfium ?: load().also { pdfium = it }).extract(bytes) }
+    private suspend fun <R> use(block: (Pdfium<*>) -> R): R = lock.withLock { block(pdfium ?: load().also { pdfium = it }) }
+
+    override suspend fun extract(bytes: ByteArray): List<PdfPage> = use { it.extract(bytes) }
+
+    override suspend fun pageSizes(bytes: ByteArray): List<PdfPageSize> = use { it.pageSizes(bytes) }
+
+    override suspend fun render(
+        bytes: ByteArray,
+        pageIndex: Int,
+        width: Int,
+        height: Int,
+    ): PdfPageImage = use { it.render(bytes, pageIndex, width, height) }
 }
 
 private const val MAX_CODE_POINT = 0x10FFFF

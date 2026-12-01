@@ -24,3 +24,6 @@ unsigned int mm_pdfium_unicode(void* text_page, int index);
 int mm_pdfium_is_generated(void* text_page, int index);
 double mm_pdfium_font_size(void* text_page, int index);
 int mm_pdfium_position(void* text_page, int index, double* position);
+float mm_pdfium_page_width(void* page);
+float mm_pdfium_page_height(void* page);
+int mm_pdfium_render(void* page, int width, int height, void* out);

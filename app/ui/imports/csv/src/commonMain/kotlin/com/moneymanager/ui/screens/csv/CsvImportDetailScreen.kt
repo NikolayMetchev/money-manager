@@ -65,6 +65,7 @@ import com.moneymanager.presenter.error.rememberFlowAsStateWithSchemaErrorHandli
 import com.moneymanager.presenter.error.rememberSchemaAwareCoroutineScope
 import com.moneymanager.ui.components.csv.CsvPreviewTable
 import com.moneymanager.ui.components.csv.PdfLinesTable
+import com.moneymanager.ui.components.csv.PdfViewer
 import com.moneymanager.ui.components.imports.ReimportDialog
 import com.moneymanager.ui.components.imports.ReimportRepositories
 import com.moneymanager.ui.util.displayDateTime
@@ -126,7 +127,9 @@ fun CsvImportDetailScreen(
             sqliteRefs = scrollToRowIndex?.let { csvImportRepository.getSqliteRefs(importId, it) }.orEmpty()
         }
     }
-    var showPdfText by remember { mutableStateOf(false) }
+    var pdfView by remember { mutableStateOf(PdfView.ROWS) }
+    // Empty for a payslip typed in by hand, which has no file to show.
+    var pdfFile by remember(importId) { mutableStateOf<ByteArray?>(null) }
 
     // Observe strategies to re-check when new ones are added
     val strategies by rememberFlowAsStateWithSchemaErrorHandling(initial = emptyList()) {
@@ -175,6 +178,7 @@ fun CsvImportDetailScreen(
     // Restaging (after the strategy's line rules change) re-emits the import too.
     LaunchedEffect(import) {
         pdfLines = if (import == null) null else csvImportRepository.getPdfLines(importId)
+        pdfFile = if (import == null) null else csvImportRepository.getPdfFile(importId)?.takeIf { it.isNotEmpty() }
     }
 
     // Determine amount column index by looking for common amount column names
@@ -419,10 +423,13 @@ fun CsvImportDetailScreen(
 
                 // A PDF import keeps its text lines beside the rows its strategy assembled from them.
                 val lines = pdfLines
+                val file = pdfFile
                 if (lines != null) {
-                    SecondaryTabRow(selectedTabIndex = if (showPdfText) 1 else 0) {
-                        Tab(selected = !showPdfText, onClick = { showPdfText = false }, text = { Text("Rows") })
-                        Tab(selected = showPdfText, onClick = { showPdfText = true }, text = { Text("Text") })
+                    val views = PdfView.entries.filter { it != PdfView.FILE || file != null }
+                    SecondaryTabRow(selectedTabIndex = views.indexOf(pdfView).coerceAtLeast(0)) {
+                        views.forEach { view ->
+                            Tab(selected = pdfView == view, onClick = { pdfView = view }, text = { Text(view.label) })
+                        }
                     }
                     Spacer(modifier = Modifier.height(8.dp))
                 }
@@ -438,8 +445,10 @@ fun CsvImportDetailScreen(
                 // Data table
                 if (snapshot != null && showTables) {
                     SqliteTables(snapshot.bytes, sqliteRefs)
-                } else if (lines != null && showPdfText) {
+                } else if (lines != null && pdfView == PdfView.TEXT) {
                     PdfLinesTable(lines = lines, modifier = Modifier.fillMaxSize())
+                } else if (lines != null && pdfView == PdfView.FILE && file != null) {
+                    PdfViewer(bytes = file, modifier = Modifier.fillMaxSize())
                 } else if (isLoading) {
                     Box(
                         modifier = Modifier.fillMaxSize(),
@@ -634,3 +643,12 @@ private fun CsvImportHistory(history: List<CsvImportHistoryEvent>) {
 }
 
 private val HISTORY_MAX_HEIGHT = 120.dp
+
+/** What a PDF import's detail shows: the rows its strategy assembled, the text lines they came from, or the file. */
+private enum class PdfView(
+    val label: String,
+) {
+    ROWS("Rows"),
+    TEXT("Text"),
+    FILE("PDF"),
+}

@@ -539,6 +539,10 @@ exclude:
       # sanity check flags as unresolved), and `codesByName` from app/csvimporter and app/apiimporter: two scans in a row
       # reported both unused.
       - app/model/core/src/commonMain/kotlin/com/moneymanager/domain/model/AssetAlias.kt
+      # [2][5] — pdfium's bitmap constants (`PDFIUM_BITMAP_BGRA`, `PDFIUM_WHITE`, `PDFIUM_RENDER_FLAGS`) are read by
+      # JvmPdfium, AndroidPdfium and WebPdfium, and `PdfPageImage.rgba` by PdfViewer (app/ui/imports/csv) and
+      # PdfiumRendererTest: the PR scan of #1646 reported all four unused.
+      - utils/parsers/pdf/src/commonMain/kotlin/com/moneymanager/pdf/PdfRenderer.kt
       # [5] — openInSystemBrowser's jvm and android actuals: no JVM module links them to the expect in commonMain.
       - utils/browser/src/androidMain/kotlin/com/moneymanager/browser/OpenInSystemBrowser.android.kt
       - utils/browser/src/jvmMain/kotlin/com/moneymanager/browser/OpenInSystemBrowser.jvm.kt

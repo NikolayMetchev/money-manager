@@ -17,7 +17,10 @@ import com.moneymanager.pdf.pdfium.mm_pdfium_load_document
 import com.moneymanager.pdf.pdfium.mm_pdfium_load_page
 import com.moneymanager.pdf.pdfium.mm_pdfium_load_text_page
 import com.moneymanager.pdf.pdfium.mm_pdfium_page_count
+import com.moneymanager.pdf.pdfium.mm_pdfium_page_height
+import com.moneymanager.pdf.pdfium.mm_pdfium_page_width
 import com.moneymanager.pdf.pdfium.mm_pdfium_position
+import com.moneymanager.pdf.pdfium.mm_pdfium_render
 import com.moneymanager.pdf.pdfium.mm_pdfium_unicode
 import com.moneymanager.pdf.pdfium.mm_pdfium_version
 import kotlinx.cinterop.COpaquePointer
@@ -45,7 +48,7 @@ import kotlinx.cinterop.value
 internal object NativePdfium : Pdfium<COpaquePointer>() {
     private const val POSITION_FIELDS = 3
 
-    // The out-parameter, reused: calls take turns (PdfiumTextExtractor).
+    // The out-parameter, reused: calls take turns (PdfiumSession).
     private val position = nativeHeap.allocArray<DoubleVar>(POSITION_FIELDS)
 
     fun load(): NativePdfium {
@@ -119,4 +122,19 @@ internal object NativePdfium : Pdfium<COpaquePointer>() {
         textPage: COpaquePointer,
         index: Int,
     ) = mm_pdfium_font_size(textPage, index)
+
+    override fun pageWidth(page: COpaquePointer) = mm_pdfium_page_width(page)
+
+    override fun pageHeight(page: COpaquePointer) = mm_pdfium_page_height(page)
+
+    override fun renderPage(
+        page: COpaquePointer,
+        width: Int,
+        height: Int,
+    ): ByteArray {
+        val pixels = ByteArray(width * height * RGBA_BYTES)
+        val drawn = pixels.usePinned { mm_pdfium_render(page, width, height, it.addressOf(0)) }
+        if (drawn == 0) throw PdfParseException("Can't draw a page at $width × $height pixels")
+        return pixels
+    }
 }
