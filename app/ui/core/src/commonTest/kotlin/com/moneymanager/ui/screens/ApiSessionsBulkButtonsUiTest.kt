@@ -154,9 +154,10 @@ class ApiSessionsBulkButtonsUiTest : DbTest() {
             waitUntilDoesNotExist(hasText("Re-import complete"), timeoutMillis = 10_000)
             waitForIdle()
 
-            // "Re-import all" re-runs every imported session of the connection and reports the plan the same way.
-            waitUntilAtLeastOneExists(hasText("Re-import all (1)") and isEnabled(), timeoutMillis = 10_000)
-            onNodeWithText("Re-import all (1)").performClick()
+            // "Re-import all" re-runs every imported session and reports the plan the same way. The screen has one for all
+            // its connections (listed first) and each connection card has its own.
+            waitUntil(timeoutMillis = 10_000) { onAllNodesWithText("Re-import all (1)").fetchSemanticsNodes().size == 2 }
+            onAllNodesWithText("Re-import all (1)")[0].performClick()
             waitUntilAtLeastOneExists(hasText("Re-import all sessions"), timeoutMillis = 10_000)
             onNodeWithText("already-imported session retroactively", substring = true).assertExists()
             onNodeWithText("Re-import 1 session").performClick()
