@@ -39,22 +39,16 @@ import com.moneymanager.builtin.UkPayslipStrategies.ManualPayslip
 import com.moneymanager.domain.model.AccountId
 import com.moneymanager.domain.model.Money
 import com.moneymanager.domain.model.PayslipLine
-import com.moneymanager.domain.model.Transfer
 import com.moneymanager.domain.model.TransferId
 import com.moneymanager.domain.repository.TransactionReadRepository
 import com.moneymanager.presenter.error.rememberFlowAsStateWithSchemaErrorHandling
 import com.moneymanager.reconciliation.EmploymentPayslips
-import com.moneymanager.reconciliation.MissingPayslip
 import com.moneymanager.reconciliation.Payslip
-import com.moneymanager.reconciliation.fillInOn
 import com.moneymanager.reconciliation.planPayslips
 import com.moneymanager.ui.foundation.rememberPersistedState
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flow
-import kotlinx.datetime.LocalDate
-import kotlinx.datetime.TimeZone
-import kotlinx.datetime.toLocalDateTime
 import kotlinx.serialization.builtins.serializer
 
 /**
