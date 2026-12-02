@@ -112,7 +112,7 @@ class PayslipsScreenTest {
             }
 
             waitUntilAtLeastOneExists(hasText("Missing payslip"))
-            onNodeWithText("ACME WIDGETS LIMITED #4711 (3) · 1 to check").assertExists()
+            onNode(hasTestTag("payslip-employment") and hasText("ACME WIDGETS LIMITED") and hasText("1 to check")).assertExists()
             onNodeWithText("Missing payslip").performClick()
             onNodeWithTag("payslip-fill-in").performClick()
             waitUntilAtLeastOneExists(hasTestTag("payslip-save"))
@@ -132,6 +132,45 @@ class PayslipsScreenTest {
                 ),
                 saved.single(),
             )
+        }
+    }
+
+    @Test
+    fun `matched payslips fold away until every payslip is asked for`() {
+        runMoneyManagerComposeUiTest {
+            // Week 11 is missing. Weeks 10 and 12 fold into one row; Week 13 is selected, so it stays.
+            val transfers =
+                payslip(LocalDate(2024, 6, 14), "Week 10") +
+                    payslip(LocalDate(2024, 6, 28), "Week 12") +
+                    payslip(LocalDate(2024, 7, 5), "Week 13")
+            val repository =
+                mock<TransactionReadRepository> {
+                    every { getPayslipTransfers() } returns flowOf(transfers)
+                    every { getTransactionsByAccount(any()) } returns flowOf(emptyList())
+                }
+            setContent {
+                ProvideSchemaAwareScope {
+                    PayslipsScreen(
+                        transactionRepository = repository,
+                        onOpenTransfer = { _, _ -> },
+                        onOpenSource = {},
+                        onFillIn = {},
+                    )
+                }
+            }
+
+            waitUntilAtLeastOneExists(hasTestTag("payslip-settled-fold"))
+            assertEquals(1, onAllNodesWithTag("payslip-settled-fold").fetchSemanticsNodes().size)
+            assertEquals(2, onAllNodesWithTag("payslip-row").fetchSemanticsNodes().size)
+
+            onAllNodesWithTag("payslip-settled-fold")[0].performClick()
+            waitForIdle()
+            assertEquals(4, onAllNodesWithTag("payslip-row").fetchSemanticsNodes().size)
+
+            onNodeWithTag("payslips-filter-all").performClick()
+            waitForIdle()
+            assertEquals(0, onAllNodesWithTag("payslip-settled-fold").fetchSemanticsNodes().size)
+            assertEquals(4, onAllNodesWithTag("payslip-row").fetchSemanticsNodes().size)
         }
     }
 
