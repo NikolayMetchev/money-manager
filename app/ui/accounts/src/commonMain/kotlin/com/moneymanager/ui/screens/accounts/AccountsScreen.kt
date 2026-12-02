@@ -34,6 +34,7 @@ import com.moneymanager.domain.repository.AccountReadRepository
 import com.moneymanager.domain.repository.AttributeTypeReadRepository
 import com.moneymanager.domain.repository.CategoryReadRepository
 import com.moneymanager.domain.repository.HolidayCalendarReadRepository
+import com.moneymanager.domain.repository.ObservationReadRepository
 import com.moneymanager.domain.repository.PersonAccountOwnershipReadRepository
 import com.moneymanager.domain.repository.PersonReadRepository
 import com.moneymanager.domain.repository.TransactionReadRepository
@@ -74,6 +75,7 @@ fun AccountsScreen(
     personRepository: PersonReadRepository,
     personAccountOwnershipRepository: PersonAccountOwnershipReadRepository,
     maintenance: Maintenance,
+    observationRepository: ObservationReadRepository? = null,
     holidayCalendarRepository: HolidayCalendarReadRepository? = null,
     scrollToAccountId: AccountId?,
     onAccountClick: (Account) -> Unit,
@@ -115,11 +117,18 @@ fun AccountsScreen(
     }
     var showCreateDialog by remember { mutableStateOf(false) }
     var accountToEdit by remember { mutableStateOf<Account?>(null) }
+    var showDeleteEmptyDialog by remember { mutableStateOf(false) }
 
     val accounts = model.all
     val people = model.people
     val availableAssets = model.availableAssets
     val displayedAccounts = model.displayed
+    // Balance-less accounts are only candidates: the button counts those the engine would really delete.
+    val emptyAccountCandidates =
+        remember(accounts) { accounts.filter { it.balances.isEmpty() && !it.hiddenOnly && !it.isShadow }.map { it.account } }
+    val emptyAccounts by produceState(emptyList<Account>(), emptyAccountCandidates) {
+        value = deletableEmptyAccounts(emptyAccountCandidates, accountRepository, observationRepository)
+    }
 
     val categoriesById = remember(categories) { categories.associateBy { it.id } }
 
@@ -138,8 +147,18 @@ fun AccountsScreen(
                 text = "Your Accounts",
                 style = MaterialTheme.typography.headlineMedium,
             )
-            TextButton(onClick = { showCreateDialog = true }) {
-                Text("+ Add Account")
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                if (emptyAccounts.isNotEmpty()) {
+                    TextButton(
+                        onClick = { showDeleteEmptyDialog = true },
+                        modifier = Modifier.testTag("deleteEmptyAccountsButton"),
+                    ) {
+                        Text("Delete empty accounts (${emptyAccounts.size})")
+                    }
+                }
+                TextButton(onClick = { showCreateDialog = true }) {
+                    Text("+ Add Account")
+                }
             }
         }
         Spacer(modifier = Modifier.height(16.dp))
@@ -244,6 +263,7 @@ fun AccountsScreen(
                             hiddenOnly = entry.hiddenOnly,
                             accountRepository = accountRepository,
                             maintenance = maintenance,
+                            observationRepository = observationRepository,
                             onClick = { onAccountClick(account) },
                             onEditClick = { accountToEdit = account },
                             onAuditClick = { onAuditClick(account) },
@@ -257,6 +277,15 @@ fun AccountsScreen(
                 )
             }
         }
+    }
+
+    if (showDeleteEmptyDialog) {
+        DeleteEmptyAccountsDialog(
+            candidates = emptyAccounts,
+            accountRepository = accountRepository,
+            observationRepository = observationRepository,
+            onDismiss = { showDeleteEmptyDialog = false },
+        )
     }
 
     if (showCreateDialog) {
@@ -295,6 +324,7 @@ fun AccountCard(
     hiddenOnly: Boolean = false,
     accountRepository: AccountReadRepository,
     maintenance: Maintenance,
+    observationRepository: ObservationReadRepository? = null,
     onClick: () -> Unit,
     onEditClick: () -> Unit,
     onAuditClick: () -> Unit = {},
@@ -436,6 +466,7 @@ fun AccountCard(
             maintenance = maintenance,
             onDismiss = { showDeleteDialog = false },
             onMerged = onAccountsMerged,
+            observationRepository = observationRepository,
         )
     }
 }
@@ -447,9 +478,14 @@ fun DeleteAccountDialog(
     maintenance: Maintenance,
     onDismiss: () -> Unit,
     onMerged: OnAccountsMerged = {},
+    observationRepository: ObservationReadRepository? = null,
 ) {
     var transferCount by remember { mutableStateOf<Long?>(null) }
+    // Imported records can still name an account no transaction books (another source's name for the same movement won
+    // the merge). The engine never deletes such an account, so it can only be merged away.
+    var observed by remember { mutableStateOf<Boolean?>(null) }
     var conflictingTransfers by remember { mutableStateOf(emptyList<Transfer>()) }
+    var conflictingObservations by remember { mutableStateOf(0L) }
     var selectedTargetAccount by remember { mutableStateOf<Account?>(null) }
     var dropdownExpanded by remember { mutableStateOf(false) }
     var targetSearchQuery by remember { mutableStateOf("") }
@@ -468,6 +504,7 @@ fun DeleteAccountDialog(
         }
 
     LaunchedEffect(Unit) {
+        observed = observationRepository?.getAccountsWithObservations(listOf(account.id))?.contains(account.id) ?: false
         transferCount = accountRepository.countTransfersByAccount(account.id)
     }
 
@@ -479,30 +516,41 @@ fun DeleteAccountDialog(
             } else {
                 emptyList()
             }
+        conflictingObservations =
+            if (target != null) observationRepository?.countObservationsBetweenAccounts(account.id, target.id) ?: 0L else 0L
     }
 
+    val loaded = transferCount != null && observed != null
     val hasTransactions = (transferCount ?: 0) > 0
-    val hasConflicts = conflictingTransfers.isNotEmpty()
-    val canDelete = !hasTransactions || (selectedTargetAccount != null && !hasConflicts)
-    val noOtherAccounts = hasTransactions && otherAccounts.isEmpty()
+    val needsMerge = hasTransactions || observed == true
+    val hasConflicts = conflictingTransfers.isNotEmpty() || conflictingObservations > 0
+    val canDelete = !needsMerge || (selectedTargetAccount != null && !hasConflicts)
+    val noOtherAccounts = needsMerge && otherAccounts.isEmpty()
 
     DestructiveConfirmDialog(
-        title = if (hasTransactions) "Merge Account?" else "Delete Account?",
+        title = if (needsMerge) "Merge Account?" else "Delete Account?",
         targetName = account.name,
-        confirmLabel = if (hasTransactions) "Merge" else "Delete",
-        confirmEnabled = canDelete && !noOtherAccounts && transferCount != null,
+        confirmLabel = if (needsMerge) "Merge" else "Delete",
+        confirmEnabled = canDelete && !noOtherAccounts && loaded,
         failureMessage = "Failed to remove account",
         body = { isBusy ->
-            if (transferCount == null) {
+            if (!loaded) {
                 CircularProgressIndicator(
                     modifier = Modifier.size(24.dp).align(Alignment.CenterHorizontally),
                     strokeWidth = 2.dp,
                 )
-            } else if (hasTransactions) {
+            } else if (needsMerge) {
                 Text(
                     text =
-                        "\"${account.name}\" will be deleted and its $transferCount transaction(s) merged into the " +
-                            "surviving account you choose below. You can undo this later from the surviving account.",
+                        if (hasTransactions) {
+                            "\"${account.name}\" will be deleted and its $transferCount transaction(s) merged into the " +
+                                "surviving account you choose below. You can undo this later from the surviving account."
+                        } else {
+                            "\"${account.name}\" has no transactions, but imported records still name it (another " +
+                                "record of the same movement named the account that was booked), so it can't simply be " +
+                                "deleted. Merge it into the account those records were booked to. You can undo this " +
+                                "later from the surviving account."
+                        },
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -571,8 +619,8 @@ fun DeleteAccountDialog(
                         Text(
                             text =
                                 "Cannot merge into \"${selectedTargetAccount?.name}\": " +
-                                    "${conflictingTransfers.size} transaction(s) between these accounts " +
-                                    "would become invalid. Choose a different account.",
+                                    "${conflictingTransfers.size.toLong() + conflictingObservations} transaction(s) or " +
+                                    "imported record(s) between these accounts would become invalid. Choose a different account.",
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.error,
                         )
@@ -594,7 +642,7 @@ fun DeleteAccountDialog(
             }
         },
         onConfirm = {
-            if (hasTransactions) {
+            if (needsMerge) {
                 importEngine.import(
                     ImportBatch.manualEdits(
                         accountMerges =
@@ -712,4 +760,73 @@ fun UnmergeAccountDialog(
             }
         },
     )
+}
+
+@Composable
+fun DeleteEmptyAccountsDialog(
+    candidates: List<Account>,
+    accountRepository: AccountReadRepository,
+    observationRepository: ObservationReadRepository?,
+    onDismiss: () -> Unit,
+) {
+    val importEngine = LocalImportEngine.current
+    var empty by remember { mutableStateOf<List<Account>?>(null) }
+
+    // Checked again on opening: the list may have changed since the button counted it.
+    LaunchedEffect(candidates) { empty = deletableEmptyAccounts(candidates, accountRepository, observationRepository) }
+
+    val toDelete = empty.orEmpty()
+    DestructiveConfirmDialog(
+        title = "Delete Empty Accounts?",
+        targetName = "${toDelete.size} empty account(s)",
+        confirmLabel = "Delete all",
+        confirmEnabled = toDelete.isNotEmpty(),
+        failureMessage = "Failed to delete empty accounts",
+        body = {
+            if (empty == null) {
+                CircularProgressIndicator(
+                    modifier = Modifier.size(24.dp).align(Alignment.CenterHorizontally),
+                    strokeWidth = 2.dp,
+                )
+            } else {
+                Text(
+                    text = "Accounts without any transactions: ${toDelete.joinToString { it.name }}. This action cannot be undone.",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        },
+        onConfirm = {
+            importEngine.import(
+                ImportBatch.manualEdits(
+                    accounts =
+                        toDelete.map { account ->
+                            ImportAccountIntent(
+                                key = LocalAccountKey("delete-${account.id.id}"),
+                                source = Source.Manual,
+                                operation = ImportOperation.DELETE,
+                                existingId = account.id,
+                            )
+                        },
+                ),
+            )
+            onDismiss()
+        },
+        onDismiss = onDismiss,
+    )
+}
+
+/**
+ * The [candidates] the engine would really delete: no transfer touches them, and no import observation names them (the
+ * engine keeps an account an observation names, even with no transactions).
+ */
+private suspend fun deletableEmptyAccounts(
+    candidates: List<Account>,
+    accountRepository: AccountReadRepository,
+    observationRepository: ObservationReadRepository?,
+): List<Account> {
+    if (candidates.isEmpty()) return emptyList()
+    val ids = candidates.map { it.id }
+    val used = accountRepository.accountsWithTransfers(ids) + observationRepository?.getAccountsWithObservations(ids).orEmpty()
+    return candidates.filter { it.id !in used }
 }

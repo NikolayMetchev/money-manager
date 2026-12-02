@@ -978,6 +978,7 @@ class AccountsScreenTest {
             everySuspend { updateAccount(any(), any()) } returns 1L
             everySuspend { updateAccountWithAttributes(any(), any(), any(), any(), any(), any()) } returns 1L
             everySuspend { countTransfersByAccount(any()) } returns 0L
+            everySuspend { accountsWithTransfers(any()) } returns emptySet()
             everySuspend { getTransfersBetweenAccounts(any(), any()) } returns emptyList()
             everySuspend { getAccountIdsByAttribute(any(), any()) } returns emptySet()
         }

@@ -61,6 +61,12 @@ interface ObservationReadRepository {
     /** The accounts among [accountIds] that some observation names. */
     suspend fun getAccountsWithObservations(accountIds: Collection<AccountId>): Set<AccountId>
 
+    /** How many observations join [accountA] and [accountB] in a way merging one into the other would make invalid. */
+    suspend fun countObservationsBetweenAccounts(
+        accountA: AccountId,
+        accountB: AccountId,
+    ): Long
+
     /**
      * The observations a re-run reserved (#1430) on a transaction nothing else says: the ids its records may take back. The
      * transaction's row stays as it was until the re-run settles (#1510). Reservations only exist while a re-run is under way.

@@ -486,6 +486,7 @@ fun MoneyManagerApp(
                                                 personAccountOwnershipRepository = services.people.personAccountOwnershipRepository,
                                                 maintenance = services.imports.maintenance,
                                                 holidayCalendarRepository = services.settings.holidayCalendarRepository,
+                                                observationRepository = services.transactions.observationRepository,
                                                 scrollToAccountId = screen.scrollToAccountId,
                                                 onAccountClick = { account ->
                                                     // Replace current screen with one that remembers the clicked account

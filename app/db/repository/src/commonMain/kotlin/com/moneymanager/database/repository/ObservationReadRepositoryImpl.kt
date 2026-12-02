@@ -225,6 +225,11 @@ class ObservationReadRepositoryImpl(
             queries.selectAccountsWithObservations(accountIds.map { it.id }).awaitAsList().mapTo(mutableSetOf(), ::AccountId)
         }
 
+    override suspend fun countObservationsBetweenAccounts(
+        accountA: AccountId,
+        accountB: AccountId,
+    ): Long = queries.countObservationsBetweenAccounts(accountA.id, accountB.id).awaitAsOne()
+
     override suspend fun getVacantReserved(): List<VacantObservation> = queries.selectVacantReserved(::vacantObservation).awaitAsList()
 
     override suspend fun getVacantReservedRecords(recordIds: Collection<ImportRecordId>): List<VacantObservation> =
