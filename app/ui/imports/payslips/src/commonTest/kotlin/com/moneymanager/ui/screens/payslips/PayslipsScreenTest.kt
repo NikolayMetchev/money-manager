@@ -136,6 +136,42 @@ class PayslipsScreenTest {
     }
 
     @Test
+    fun `a refund joins the gross pay in where the pay went so the shares add up`() {
+        runMoneyManagerComposeUiTest {
+            val date = LocalDate(2024, 6, 14)
+            // 1000 gross + a 200 tax refund pays out 900 net and 300 tax: shares of 1200, not of 1000 (90% and 30%).
+            val transfers =
+                listOf(
+                    line(date, "Week 10", PayslipLine.EARNING, "Salary", "1000.00"),
+                    line(date, "Week 10", PayslipLine.GROSS, "Gross pay", "1000.00"),
+                    line(date, "Week 10", PayslipLine.DEDUCTION, "Tax", "300.00"),
+                    line(date, "Week 10", PayslipLine.DEDUCTION, "Tax refund", "200.00")
+                        .copy(sourceAccountId = hmrc, targetAccountId = payroll),
+                    line(date, "Week 10", PayslipLine.NET, "Net pay", "900.00"),
+                )
+            val repository =
+                mock<TransactionReadRepository> {
+                    every { getPayslipTransfers() } returns flowOf(transfers)
+                    every { getTransactionsByAccount(any()) } returns flowOf(emptyList())
+                }
+            setContent {
+                ProvideSchemaAwareScope {
+                    PayslipsScreen(
+                        transactionRepository = repository,
+                        onOpenTransfer = { _, _ -> },
+                        onOpenSource = {},
+                        onFillIn = {},
+                    )
+                }
+            }
+
+            waitUntilAtLeastOneExists(hasText("WHERE THE GROSS PAY AND REFUNDS WENT"))
+            onNodeWithText("75%").assertExists()
+            onNodeWithText("25%").assertExists()
+        }
+    }
+
+    @Test
     fun `matched payslips fold away until every payslip is asked for`() {
         runMoneyManagerComposeUiTest {
             // Week 11 is missing. Weeks 10 and 12 fold into one row; Week 13 is selected, so it stays.

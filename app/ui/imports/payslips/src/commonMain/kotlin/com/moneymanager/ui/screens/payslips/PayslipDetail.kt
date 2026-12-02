@@ -56,14 +56,14 @@ internal fun PayslipDetail(
     val deductionColors = deductionPalette()
     // A deduction paid back into the payroll account (a tax refund) adds to the pay rather than taking from it.
     val payroll = grossLine?.targetAccountId
-    val outgoing = payslip.deductions.filter { it.targetAccountId != payroll }
+    val (refunds, outgoing) = payslip.deductions.partition { it.targetAccountId == payroll }
     val colorOf = outgoing.withIndex().associate { (index, line) -> line.transferId to deductionColors[index % deductionColors.size] }
 
     Column(verticalArrangement = Arrangement.spacedBy(24.dp)) {
         Header(payslip, onOpenSource, onEdit)
         Totals(payslip, grossLine, wide = width >= TILES_IN_A_ROW_MIN_WIDTH)
         if (grossLine != null && payslip.imbalance?.isZero() == true) {
-            WhereItWent(grossLine.amount, payslip.net, outgoing, colorOf)
+            WhereItWent(grossLine.amount, refunds, payslip.net, outgoing, colorOf)
         }
         payslip.imbalance?.takeUnless { it.isZero() }?.let { Imbalance(it) }
         val earnings: @Composable (Modifier) -> Unit = { modifier ->
@@ -225,10 +225,14 @@ private fun Tile(
 
 private const val MUTED = 0.75f
 
-/** A bar of the gross pay split into the net pay and each deduction, with a legend. */
+/**
+ * A bar of the gross pay split into the net pay and each deduction, with a legend. A refund paid back into the payroll
+ * account is paid out again with the rest, so it joins the [gross] as the whole the shares are taken of.
+ */
 @Composable
 private fun WhereItWent(
     gross: Money,
+    refunds: List<PayslipTransfer>,
     net: PayslipTransfer?,
     outgoing: List<PayslipTransfer>,
     colorOf: Map<TransferId, Color>,
@@ -236,16 +240,17 @@ private fun WhereItWent(
     val segments =
         listOfNotNull(net?.let { Triple("Net pay", it.amount, MaterialTheme.colorScheme.primary) }) +
             outgoing.map { Triple(it.description, it.amount, colorOf.getValue(it.transferId)) }
-    val shown = segments.filter { share(it.second, gross) > 0f }
+    val whole = refunds.fold(gross) { total, refund -> total + refund.amount }
+    val shown = segments.filter { share(it.second, whole) > 0f }
     if (shown.isEmpty()) return
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        Overline("Where the gross pay went")
+        Overline(if (refunds.isEmpty()) "Where the gross pay went" else "Where the gross pay and refunds went")
         Row(
             modifier = Modifier.fillMaxWidth().height(12.dp).clip(RoundedCornerShape(6.dp)),
             horizontalArrangement = Arrangement.spacedBy(2.dp),
         ) {
             shown.forEach { (_, amount, color) ->
-                Box(Modifier.weight(share(amount, gross)).height(12.dp).background(color))
+                Box(Modifier.weight(share(amount, whole)).height(12.dp).background(color))
             }
         }
         FlowRow(horizontalArrangement = Arrangement.spacedBy(18.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -254,7 +259,7 @@ private fun WhereItWent(
                     Dot(color)
                     Text(label, style = MaterialTheme.typography.bodySmall)
                     Text(
-                        percentOf(amount, gross),
+                        percentOf(amount, whole),
                         style = MaterialTheme.typography.bodySmall.tabular(),
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
