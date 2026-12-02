@@ -16,7 +16,7 @@
     "com.squareup:javawriter": -1918113173,
     "commons-io:commons-io": 1226199767,
     "org.apache.httpcomponents:httpclient": -214613560,
-    "org.checkerframework:checker-qual": 1958736171,
+    "org.checkerframework:checker-qual": 161784812,
     "org.ow2.asm:asm": 485102723,
     "org.ow2.asm:asm-analysis": 892053804,
     "org.ow2.asm:asm-commons": -1014527714,
@@ -43,7 +43,7 @@
     "com.android.tools.build:builder-model": -1011961614,
     "com.android.tools.build:builder-test-api": 1048235925,
     "com.android.tools.build:bundletool": 1060461393,
-    "com.android.tools.build:gradle": 1622747007,
+    "com.android.tools.build:gradle": 1896317515,
     "com.android.tools.build:gradle-api": 1378928624,
     "com.android.tools.build:gradle-common-api": 621319198,
     "com.android.tools.build:gradle-settings-api": 1362819970,
@@ -99,7 +99,7 @@
     "org.bouncycastle:bcpkix-jdk18on": 1667777654,
     "org.bouncycastle:bcprov-jdk18on": 80772800,
     "org.bouncycastle:bcutil-jdk18on": 525659397,
-    "org.checkerframework:checker-qual": -863272591,
+    "org.checkerframework:checker-qual": -112080050,
     "org.glassfish.jaxb:jaxb-runtime": -1363105419,
     "org.glassfish.jaxb:txw2": 1008506230,
     "org.jdom:jdom2": 2016421531,
@@ -136,7 +136,7 @@
     "org.ow2.asm:asm-tree": -1950755079,
     "org.ow2.asm:asm-util": 450118060,
     "org.slf4j:slf4j-api": -736053657,
-    "org.tensorflow:tensorflow-lite-metadata": 1215341501
+    "org.tensorflow:tensorflow-lite-metadata": 1039008093
   },
   "artifacts": {
     "androidx.databinding:databinding-common": {
@@ -579,9 +579,9 @@
     },
     "org.checkerframework:checker-qual": {
       "shasums": {
-        "jar": "5fcfce0ac50f42b17b7d75023d5afd64211f1bc8ee9a1dea3b4d9e637ae97e9e"
+        "jar": "1e75841c20bfb389fcd21eb89e84b2f7849577e2470124e9a7b8f65874643d20"
       },
-      "version": "4.4.0"
+      "version": "4.5.0"
     },
     "org.glassfish.jaxb:jaxb-runtime": {
       "shasums": {
