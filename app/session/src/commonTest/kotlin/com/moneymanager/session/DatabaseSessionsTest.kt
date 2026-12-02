@@ -1,12 +1,22 @@
 package com.moneymanager.session
 
+import app.cash.sqldelight.async.coroutines.awaitAsOne
 import com.moneymanager.credentialvault.CredentialVault
 import com.moneymanager.credentialvault.testing.InMemoryLocalSettings
 import com.moneymanager.credentialvault.testing.inMemoryCredentialVault
 import com.moneymanager.database.DatabaseManager
+import com.moneymanager.domain.model.Currency
+import com.moneymanager.domain.model.CurrencyScaleFactors
 import com.moneymanager.domain.model.DbLocation
+import com.moneymanager.domain.model.Money
+import com.moneymanager.domain.model.Source
+import com.moneymanager.importengineapi.AccountRef
 import com.moneymanager.importengineapi.EditingLockedException
+import com.moneymanager.importengineapi.ImportAccountIntent
 import com.moneymanager.importengineapi.ImportBatch
+import com.moneymanager.importengineapi.ImportRowKey
+import com.moneymanager.importengineapi.ImportTransfer
+import com.moneymanager.importengineapi.LocalAccountKey
 import com.moneymanager.importengineapi.createCurrency
 import com.moneymanager.localsettings.KEY_LAST_DATABASE
 import com.moneymanager.remotestorage.RemoteFile
@@ -19,6 +29,7 @@ import com.moneymanager.remotestorage.testing.SingleProviderFactory
 import com.moneymanager.test.database.createTestDatabaseLocation
 import com.moneymanager.test.database.createTestDatabaseManager
 import com.moneymanager.test.database.deleteTestDatabase
+import com.moneymanager.test.database.read.testReads
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
@@ -28,6 +39,7 @@ import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
+import kotlin.time.Instant
 
 class DatabaseSessionsTest {
     private val manager: DatabaseManager = createTestDatabaseManager()
@@ -264,6 +276,69 @@ class DatabaseSessionsTest {
             assertTrue(outcome.keptLocal)
             assertTrue(manager.databaseExists(location))
         }
+
+    @Test
+    fun closingWithTheLocalCopyKeptLeavesItsViewsPopulated() =
+        withLocations(1) { (location) ->
+            val controller = controller()
+            val session = sessions(controller).open(location)
+            controller.createRemote(OneFileProvider.ID, null, "db.mmdb", location, session.database, "pw")
+            val engine = session.importEngine
+            val gbp =
+                Currency(
+                    id = engine.createCurrency("GBP", "Pound Sterling", 2),
+                    code = "GBP",
+                    name = "Pound Sterling",
+                    scaleFactor = CurrencyScaleFactors.DEFAULT_SCALE_FACTOR,
+                )
+            engine.import(
+                ImportBatch(
+                    accountsToCreate = listOf("Current", "Shop").map { newAccount(it) },
+                    transfers =
+                        listOf(
+                            ImportTransfer(
+                                source = Source.Manual,
+                                rowKey = ImportRowKey.Manual(1),
+                                fromAccount = AccountRef.Local(LocalAccountKey("Current")),
+                                toAccount = AccountRef.Local(LocalAccountKey("Shop")),
+                                timestamp = Instant.parse("2024-01-01T00:00:00Z"),
+                                description = "Groceries",
+                                amount = Money.fromDisplayValue("1", gbp),
+                            ),
+                        ),
+                ),
+            )
+            session.services.imports.maintenance
+                .refreshMaterializedViews()
+
+            val outcome = controller.performClose(session.database, upload = true, keepLocal = true, password = null, localChanged = true)
+            assertEquals(SyncResult.UPLOADED, outcome.syncResult)
+
+            // The push truncated the views for its snapshot; a kept copy must reopen with them rebuilt.
+            val reopened = manager.openDatabase(location)
+            try {
+                assertTrue(
+                    reopened.testReads.rowCountSelectQueries
+                        .countRunningBalanceMaterializedViewRows()
+                        .awaitAsOne() > 0,
+                )
+                assertTrue(
+                    reopened.testReads.rowCountSelectQueries
+                        .countAccountBalanceMaterializedViewRows()
+                        .awaitAsOne() > 0,
+                )
+            } finally {
+                reopened.close()
+            }
+        }
+
+    private fun newAccount(name: String) =
+        ImportAccountIntent(
+            key = LocalAccountKey(name),
+            source = Source.Manual,
+            name = name,
+            openingDate = Instant.parse("2023-12-01T00:00:00Z"),
+        )
 
     private fun binding(cache: DbLocation) =
         RemoteDatabaseBinding(
