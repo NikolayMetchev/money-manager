@@ -86,6 +86,21 @@ class RepinTest {
     }
 
     @Test
+    fun `skiko re-pins the browser runtime's checksum to its release`() {
+        val file =
+            tempFile(
+                "COMPOSE_PLUGIN = \"1.12.0\"\nSKIKO = \"0.1.0\"\n" +
+                    "http_file(\n    name = \"skiko_wasm_runtime\",\n    downloaded_file_path = \"skiko-runtime.jar\",\n" +
+                    "    sha256 = \"${"0".repeat(64)}\",\n)\n",
+            )
+        val gradleModule =
+            """{"variants":[{"dependencies":[{"group":"org.jetbrains.skiko","module":"skiko","version":{"requires":"0.9.99"}}]},{}]}"""
+        repinSkiko(file, { version -> "${"f".repeat(64)}\n".also { assertEquals("0.9.99", version) } }) { gradleModule }
+        assertEquals(true, file.readText().contains("sha256 = \"${"f".repeat(64)}\""))
+        assertEquals(true, file.readText().contains("SKIKO = \"0.9.99\""))
+    }
+
+    @Test
     fun `a current JDK pin is kept without asking Azul`() {
         val module =
             File.createTempFile("module", ".bazel").also {

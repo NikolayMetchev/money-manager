@@ -454,7 +454,7 @@ internal class Resolver(
                     .map { it.module }
                     .sorted()
                     .distinct()
-            // A browser runtime can name a plain archive, not a klib (Compose's skiko-js-wasm-runtime: the program's own
+            // A browser runtime can name a plain archive, not a klib (the program's own
             // JavaScript and wasm, which the app ships itself).
             res.runtime =
                 n.runtime
