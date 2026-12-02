@@ -3,12 +3,12 @@
   "__INPUT_ARTIFACTS_HASH": {
     "com.android.tools:r8": 823095161,
     "org.jetbrains.compose.hot-reload:hot-reload-gradle-plugin": -1127274232,
-    "org.jetbrains.compose:compose-gradle-plugin": 2033285453,
+    "org.jetbrains.compose:compose-gradle-plugin": -443724276,
     "repositories": -2059591001
   },
   "__RESOLVED_ARTIFACTS_HASH": {
     "com.android.tools:r8": -845716882,
-    "org.jetbrains.compose:compose-gradle-plugin": 1809370360
+    "org.jetbrains.compose:compose-gradle-plugin": 1912408221
   },
   "artifacts": {
     "com.android.tools:r8": {
@@ -19,9 +19,9 @@
     },
     "org.jetbrains.compose:compose-gradle-plugin": {
       "shasums": {
-        "jar": "676e47ac7664ddd9ca5be8c80de2a7f66b36e05a3f8087f7e950ab32b1d6c54a"
+        "jar": "f949a82220be5efca5c591e1eec514a399246eeb0526ff91641bad966573f776"
       },
-      "version": "1.12.2"
+      "version": "1.13.0"
     }
   },
   "dependencies": {},

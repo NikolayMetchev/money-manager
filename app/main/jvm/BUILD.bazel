@@ -33,6 +33,7 @@ kmp_library(
         "@maven_kmp//:compose_foundation",
         "@maven_kmp//:compose_foundation_layout_desktop",
         "@maven_kmp//:compose_material3_desktop",
+        "@maven_kmp//:compose_ui_unit_desktop",
     ],
     jvm_srcs = glob(["src/main/kotlin/**/*.kt"]),
     plugins = ["compose"],
