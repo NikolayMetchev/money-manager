@@ -4,6 +4,7 @@ androidx.a2ui.compose.runtime
 androidx.a2ui.compose.ui
 androidx.a2ui.compose.ui.catalog
 androidx.a2ui.compose.ui.testing
+androidx.a2ui.compose.ui.tooling.preview
 androidx.a2ui.engine.catalog
 androidx.a2ui.engine.model
 androidx.a2ui.engine.platform
@@ -207,6 +208,7 @@ androidx.compose.remote.foundation.icon
 androidx.compose.remote.foundation.image
 androidx.compose.remote.foundation.layout
 androidx.compose.remote.foundation.text
+androidx.compose.remote.generator
 androidx.compose.remote.tooling.preview
 androidx.compose.runtime
 androidx.compose.runtime.annotation
@@ -359,6 +361,8 @@ androidx.core.view.insets
 androidx.core.viewtree
 androidx.core.widget
 androidx.credentials
+androidx.credentials.agesignals
+androidx.credentials.agesignals.exceptions
 androidx.credentials.e2ee
 androidx.credentials.exceptions
 androidx.credentials.exceptions.domerrors
@@ -417,6 +421,7 @@ androidx.glance.action
 androidx.glance.adaptive.appwidget
 androidx.glance.adaptive.appwidget.selection
 androidx.glance.adaptive.core
+androidx.glance.adaptive.core.action
 androidx.glance.adaptive.core.selection
 androidx.glance.adaptive.core.templates
 androidx.glance.appwidget
@@ -902,6 +907,7 @@ androidx.wear.watchfacepush
 androidx.wear.widget
 androidx.wear.widget.drawer
 androidx.web
+androidx.web.compose
 androidx.webgpu
 androidx.webgpu.helper
 androidx.webkit
