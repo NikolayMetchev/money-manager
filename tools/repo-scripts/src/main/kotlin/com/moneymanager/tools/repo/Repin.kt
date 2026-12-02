@@ -251,6 +251,9 @@ private class GradleVersion(
 
 fun repinSkiko(
     file: File,
+    runtimeChecksum: (String) -> String = {
+        String(httpGet("https://repo1.maven.org/maven2/org/jetbrains/skiko/skiko-wasm-js/$it/skiko-wasm-js-$it-skiko-runtime.jar.sha256"))
+    },
     gradleModule: (String) -> String = {
         String(httpGet("https://repo1.maven.org/maven2/org/jetbrains/compose/ui/ui-graphics/$it/ui-graphics-$it.module"))
     },
@@ -273,8 +276,16 @@ fun repinSkiko(
                 it.groupValues[2]
         }
     if (count != 1) fail("no SKIKO constant in $file")
-    if (writeIfChanged(file, module, updated)) println("Set Skiko to $version, Compose $compose's")
+    // The browser runtime's checksum, when the file downloads it (MODULE.bazel's `skiko_wasm_runtime`).
+    val (pinned, _) =
+        SKIKO_RUNTIME_CHECKSUM.replaceCounting(updated) { it.groupValues[1] + runtimeChecksum(version).trim() + it.groupValues[2] }
+    if (writeIfChanged(file, module, pinned)) println("Set Skiko to $version, Compose $compose's")
 }
+
+private val SKIKO_RUNTIME_CHECKSUM =
+    Regex(
+        """(name = "skiko_wasm_runtime",\n(?: {4}downloaded_file_path = "[^"]+",\n)? {4}sha256 = ")[0-9a-f]{64}(")""",
+    )
 
 // --- pdfium: the SHA-256 of each archive MODULE.bazel downloads for its PDFIUM build (no checksum file is published).
 

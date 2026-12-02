@@ -33,31 +33,31 @@
       "bignum": "com.ionspin.kotlin:bignum:0.4.0",
       "clikt": "com.github.ajalt.clikt:clikt:5.2.1",
       "clikt-core": "com.github.ajalt.clikt:clikt-core:5.2.1",
-      "compose-animation-core-desktop": "org.jetbrains.compose.animation:animation-core-desktop:1.12.2",
-      "compose-animation-desktop": "org.jetbrains.compose.animation:animation-desktop:1.12.2",
+      "compose-animation-core-desktop": "org.jetbrains.compose.animation:animation-core-desktop:1.13.0",
+      "compose-animation-desktop": "org.jetbrains.compose.animation:animation-desktop:1.13.0",
       "compose-charts": "io.github.ehsannarmani:compose-charts:1.0.0",
       "compose-charts-desktop": "io.github.ehsannarmani:compose-charts-desktop:1.0.0",
-      "compose-desktop-linux-arm64": "org.jetbrains.compose.desktop:desktop-jvm-linux-arm64:1.12.2",
-      "compose-desktop-linux-x64": "org.jetbrains.compose.desktop:desktop-jvm-linux-x64:1.12.2",
-      "compose-desktop-macos-arm64": "org.jetbrains.compose.desktop:desktop-jvm-macos-arm64:1.12.2",
-      "compose-desktop-macos-x64": "org.jetbrains.compose.desktop:desktop-jvm-macos-x64:1.12.2",
-      "compose-desktop-windows-x64": "org.jetbrains.compose.desktop:desktop-jvm-windows-x64:1.12.2",
-      "compose-foundation": "org.jetbrains.compose.foundation:foundation:1.12.2",
-      "compose-foundation-desktop": "org.jetbrains.compose.foundation:foundation-desktop:1.12.2",
-      "compose-foundation-layout-desktop": "org.jetbrains.compose.foundation:foundation-layout-desktop:1.12.2",
+      "compose-desktop-linux-arm64": "org.jetbrains.compose.desktop:desktop-jvm-linux-arm64:1.13.0",
+      "compose-desktop-linux-x64": "org.jetbrains.compose.desktop:desktop-jvm-linux-x64:1.13.0",
+      "compose-desktop-macos-arm64": "org.jetbrains.compose.desktop:desktop-jvm-macos-arm64:1.13.0",
+      "compose-desktop-macos-x64": "org.jetbrains.compose.desktop:desktop-jvm-macos-x64:1.13.0",
+      "compose-desktop-windows-x64": "org.jetbrains.compose.desktop:desktop-jvm-windows-x64:1.13.0",
+      "compose-foundation": "org.jetbrains.compose.foundation:foundation:1.13.0",
+      "compose-foundation-desktop": "org.jetbrains.compose.foundation:foundation-desktop:1.13.0",
+      "compose-foundation-layout-desktop": "org.jetbrains.compose.foundation:foundation-layout-desktop:1.13.0",
       "compose-material-icons-core": "org.jetbrains.compose.material:material-icons-core:1.7.3",
       "compose-material-icons-core-desktop": "org.jetbrains.compose.material:material-icons-core-desktop:1.7.3",
       "compose-material3": "org.jetbrains.compose.material3:material3:1.13.0",
       "compose-material3-desktop": "org.jetbrains.compose.material3:material3-desktop:1.13.0",
-      "compose-runtime": "org.jetbrains.compose.runtime:runtime:1.12.2",
-      "compose-ui": "org.jetbrains.compose.ui:ui:1.12.2",
-      "compose-ui-desktop": "org.jetbrains.compose.ui:ui-desktop:1.12.2",
-      "compose-ui-geometry-desktop": "org.jetbrains.compose.ui:ui-geometry-desktop:1.12.2",
-      "compose-ui-graphics-desktop": "org.jetbrains.compose.ui:ui-graphics-desktop:1.12.2",
-      "compose-ui-test-desktop": "org.jetbrains.compose.ui:ui-test-desktop:1.12.2",
-      "compose-ui-text-desktop": "org.jetbrains.compose.ui:ui-text-desktop:1.12.2",
-      "compose-ui-unit-desktop": "org.jetbrains.compose.ui:ui-unit-desktop:1.12.2",
-      "compose-ui-util-desktop": "org.jetbrains.compose.ui:ui-util-desktop:1.12.2",
+      "compose-runtime": "org.jetbrains.compose.runtime:runtime:1.13.0",
+      "compose-ui": "org.jetbrains.compose.ui:ui:1.13.0",
+      "compose-ui-desktop": "org.jetbrains.compose.ui:ui-desktop:1.13.0",
+      "compose-ui-geometry-desktop": "org.jetbrains.compose.ui:ui-geometry-desktop:1.13.0",
+      "compose-ui-graphics-desktop": "org.jetbrains.compose.ui:ui-graphics-desktop:1.13.0",
+      "compose-ui-test-desktop": "org.jetbrains.compose.ui:ui-test-desktop:1.13.0",
+      "compose-ui-text-desktop": "org.jetbrains.compose.ui:ui-text-desktop:1.13.0",
+      "compose-ui-unit-desktop": "org.jetbrains.compose.ui:ui-unit-desktop:1.13.0",
+      "compose-ui-util-desktop": "org.jetbrains.compose.ui:ui-util-desktop:1.13.0",
       "cryptography-bigint": "dev.whyoleg.cryptography:cryptography-bigint:0.6.0",
       "cryptography-core": "dev.whyoleg.cryptography:cryptography-core:0.6.0",
       "cryptography-provider-jdk": "dev.whyoleg.cryptography:cryptography-provider-jdk:0.6.0",
@@ -109,7 +109,6 @@
       "play-services-auth": "com.google.android.gms:play-services-auth:22.0.0",
       "poi": "org.apache.poi:poi:6.0.0",
       "poi-ooxml": "org.apache.poi:poi-ooxml:6.0.0",
-      "skiko-js-wasm-runtime": "org.jetbrains.skiko:skiko-js-wasm-runtime:0.150.2",
       "sqldelight-android-driver": "app.cash.sqldelight:android-driver:2.4.1",
       "sqldelight-async-extensions": "app.cash.sqldelight:async-extensions:2.4.1",
       "sqldelight-compiler-env": "app.cash.sqldelight:compiler-env:2.4.1",
@@ -130,8 +129,8 @@
       "com.squareup:javawriter": "2.5.1",
       "commons-io:commons-io": "2.22.0",
       "dev.drewhamilton.poko:poko-annotations": "0.23.2",
-      "org.jetbrains.skiko:skiko": "0.150.2",
-      "org.jetbrains.skiko:skiko-wasm-js": "0.150.2"
+      "org.jetbrains.skiko:skiko": "0.156.1",
+      "org.jetbrains.skiko:skiko-wasm-js": "0.156.1"
     },
     "classpath_forces": {
       "androidx.activity:activity": "1.13.0",
@@ -370,9 +369,6 @@
       ],
       "play-services-auth": [
         "android"
-      ],
-      "skiko-js-wasm-runtime": [
-        "jvm"
       ],
       "sqldelight-android-driver": [
         "android"
@@ -691,14 +687,7 @@
     "org.jetbrains.kotlinx:kotlinx-serialization-json": "kotlinx_serialization_json",
     "org.jetbrains.runtime:jbr-api": "org_jetbrains_runtime_jbr_api",
     "org.jetbrains.skiko:skiko": "org_jetbrains_skiko_skiko",
-    "org.jetbrains.skiko:skiko-awt": "org_jetbrains_skiko_skiko_awt",
     "org.jetbrains.skiko:skiko-awt-runtime-all": "org_jetbrains_skiko_skiko_awt_runtime_all",
-    "org.jetbrains.skiko:skiko-awt-runtime-linux-arm64": "org_jetbrains_skiko_skiko_awt_runtime_linux_arm64",
-    "org.jetbrains.skiko:skiko-awt-runtime-linux-x64": "org_jetbrains_skiko_skiko_awt_runtime_linux_x64",
-    "org.jetbrains.skiko:skiko-awt-runtime-macos-arm64": "org_jetbrains_skiko_skiko_awt_runtime_macos_arm64",
-    "org.jetbrains.skiko:skiko-awt-runtime-macos-x64": "org_jetbrains_skiko_skiko_awt_runtime_macos_x64",
-    "org.jetbrains.skiko:skiko-awt-runtime-windows-x64": "org_jetbrains_skiko_skiko_awt_runtime_windows_x64",
-    "org.jetbrains.skiko:skiko-js-wasm-runtime": "skiko_js_wasm_runtime",
     "org.jetbrains.skiko:skiko-wasm-js": "org_jetbrains_skiko_skiko_wasm_js",
     "org.jetbrains:annotations": "org_jetbrains_annotations",
     "org.jgrapht:jgrapht-core": "org_jgrapht_jgrapht_core",
@@ -3639,7 +3628,8 @@
     ],
     "org.jetbrains.compose.animation:animation-core-desktop": [
       "androidx.compose.animation.core",
-      "androidx.compose.animation.core.internal"
+      "androidx.compose.animation.core.internal",
+      "androidx.compose.animation.core.tooling"
     ],
     "org.jetbrains.compose.animation:animation-desktop": [
       "androidx.compose.animation",
@@ -3916,11 +3906,13 @@
     "org.jetbrains.compose.ui:ui-graphics-desktop": [
       "androidx.compose.ui.graphics",
       "androidx.compose.ui.graphics.awt",
+      "androidx.compose.ui.graphics.blur",
       "androidx.compose.ui.graphics.colorspace",
       "androidx.compose.ui.graphics.drawscope",
       "androidx.compose.ui.graphics.internal",
       "androidx.compose.ui.graphics.layer",
       "androidx.compose.ui.graphics.painter",
+      "androidx.compose.ui.graphics.platform",
       "androidx.compose.ui.graphics.shadow",
       "androidx.compose.ui.graphics.vector"
     ],
@@ -4216,60 +4208,30 @@
       "org.jetbrains.skia.impl",
       "org.jetbrains.skia.paragraph",
       "org.jetbrains.skia.shaper",
-      "org.jetbrains.skia.skottie",
-      "org.jetbrains.skia.sksg",
       "org.jetbrains.skia.svg",
       "org.jetbrains.skia.webext",
       "org.jetbrains.skiko",
-      "org.jetbrains.skiko.context",
       "org.jetbrains.skiko.graphicapi",
       "org.jetbrains.skiko.internal",
       "org.jetbrains.skiko.node",
-      "org.jetbrains.skiko.redrawer",
+      "org.jetbrains.skiko.renderer",
       "org.jetbrains.skiko.swing",
       "org.jetbrains.skiko.wasm",
       "org.jetbrains.skiko.windows"
     ],
-    "org.jetbrains.skiko:skiko-awt": [
-      "org.jetbrains.skia",
-      "org.jetbrains.skia.icu",
-      "org.jetbrains.skia.impl",
-      "org.jetbrains.skia.paragraph",
-      "org.jetbrains.skia.shaper",
-      "org.jetbrains.skia.skottie",
-      "org.jetbrains.skia.sksg",
-      "org.jetbrains.skia.svg",
-      "org.jetbrains.skiko",
-      "org.jetbrains.skiko.context",
-      "org.jetbrains.skiko.graphicapi",
-      "org.jetbrains.skiko.internal",
-      "org.jetbrains.skiko.node",
-      "org.jetbrains.skiko.redrawer",
-      "org.jetbrains.skiko.swing",
-      "org.jetbrains.skiko.windows"
-    ],
     "org.jetbrains.skiko:skiko-awt-runtime-all": null,
-    "org.jetbrains.skiko:skiko-awt-runtime-linux-arm64": null,
-    "org.jetbrains.skiko:skiko-awt-runtime-linux-x64": null,
-    "org.jetbrains.skiko:skiko-awt-runtime-macos-arm64": null,
-    "org.jetbrains.skiko:skiko-awt-runtime-macos-x64": null,
-    "org.jetbrains.skiko:skiko-awt-runtime-windows-x64": null,
-    "org.jetbrains.skiko:skiko-js-wasm-runtime": null,
     "org.jetbrains.skiko:skiko-wasm-js": [
       "org.jetbrains.skia",
       "org.jetbrains.skia.icu",
       "org.jetbrains.skia.impl",
       "org.jetbrains.skia.paragraph",
       "org.jetbrains.skia.shaper",
-      "org.jetbrains.skia.skottie",
-      "org.jetbrains.skia.sksg",
       "org.jetbrains.skia.svg",
       "org.jetbrains.skia.webext",
       "org.jetbrains.skiko",
-      "org.jetbrains.skiko.context",
+      "org.jetbrains.skiko.graphicapi",
       "org.jetbrains.skiko.internal",
       "org.jetbrains.skiko.node",
-      "org.jetbrains.skiko.redrawer",
       "org.jetbrains.skiko.wasm"
     ],
     "org.jetbrains:annotations": [
@@ -18369,12 +18331,12 @@
     },
     "org.jetbrains.compose.animation:animation-core-desktop": {
       "jvm": {
-        "version": "1.12.2",
+        "version": "1.13.0",
         "files": [
           {
-            "name": "animation-core-desktop-1.12.2.jar",
-            "url": "https://repo1.maven.org/maven2/org/jetbrains/compose/animation/animation-core-desktop/1.12.2/animation-core-desktop-1.12.2.jar",
-            "sha256": "d988b6b7d867146825a9da38e1522fc50580aa14986ab22a8b724fcdcef17875"
+            "name": "animation-core-desktop-1.13.0.jar",
+            "url": "https://repo1.maven.org/maven2/org/jetbrains/compose/animation/animation-core-desktop/1.13.0/animation-core-desktop-1.13.0.jar",
+            "sha256": "5813734d596bff434ce2d4350afed30870d708a423e9871e0bf63e48491e4344"
           }
         ],
         "deps": [
@@ -18392,12 +18354,12 @@
     },
     "org.jetbrains.compose.animation:animation-desktop": {
       "jvm": {
-        "version": "1.12.2",
+        "version": "1.13.0",
         "files": [
           {
-            "name": "animation-desktop-1.12.2.jar",
-            "url": "https://repo1.maven.org/maven2/org/jetbrains/compose/animation/animation-desktop/1.12.2/animation-desktop-1.12.2.jar",
-            "sha256": "755ca81764d5aae7afb2d5f72e3253a44a1cc9c0f890d1dcc319f0eb8f00736b"
+            "name": "animation-desktop-1.13.0.jar",
+            "url": "https://repo1.maven.org/maven2/org/jetbrains/compose/animation/animation-desktop/1.13.0/animation-desktop-1.13.0.jar",
+            "sha256": "528f62670ac244cd73677bc7bc499b185a6c4fe67358c4b40e5ce0699a94c2a0"
           }
         ],
         "deps": [
@@ -18583,12 +18545,12 @@
     },
     "org.jetbrains.compose.desktop:desktop": {
       "jvm": {
-        "version": "1.12.2",
+        "version": "1.13.0",
         "files": [
           {
-            "name": "desktop-jvm-1.12.2.jar",
-            "url": "https://repo1.maven.org/maven2/org/jetbrains/compose/desktop/desktop-jvm/1.12.2/desktop-jvm-1.12.2.jar",
-            "sha256": "adaea6ec630420712dcfd52a356b46aef603129ca7f76cba204569112fa80e1c"
+            "name": "desktop-jvm-1.13.0.jar",
+            "url": "https://repo1.maven.org/maven2/org/jetbrains/compose/desktop/desktop-jvm/1.13.0/desktop-jvm-1.13.0.jar",
+            "sha256": "ccf74d60d6d48ab7d89eca28cf287aecc405e9d536bec877c76e4163799a4f50"
           }
         ],
         "deps": [
@@ -18606,61 +18568,46 @@
     },
     "org.jetbrains.compose.desktop:desktop-jvm-linux-arm64": {
       "jvm": {
-        "version": "1.12.2",
+        "version": "1.13.0",
         "files": null,
         "deps": [
           "org.jetbrains.compose.desktop:desktop"
-        ],
-        "runtime_deps": [
-          "org.jetbrains.skiko:skiko-awt-runtime-linux-arm64"
         ]
       }
     },
     "org.jetbrains.compose.desktop:desktop-jvm-linux-x64": {
       "jvm": {
-        "version": "1.12.2",
+        "version": "1.13.0",
         "files": null,
         "deps": [
           "org.jetbrains.compose.desktop:desktop"
-        ],
-        "runtime_deps": [
-          "org.jetbrains.skiko:skiko-awt-runtime-linux-x64"
         ]
       }
     },
     "org.jetbrains.compose.desktop:desktop-jvm-macos-arm64": {
       "jvm": {
-        "version": "1.12.2",
+        "version": "1.13.0",
         "files": null,
         "deps": [
           "org.jetbrains.compose.desktop:desktop"
-        ],
-        "runtime_deps": [
-          "org.jetbrains.skiko:skiko-awt-runtime-macos-arm64"
         ]
       }
     },
     "org.jetbrains.compose.desktop:desktop-jvm-macos-x64": {
       "jvm": {
-        "version": "1.12.2",
+        "version": "1.13.0",
         "files": null,
         "deps": [
           "org.jetbrains.compose.desktop:desktop"
-        ],
-        "runtime_deps": [
-          "org.jetbrains.skiko:skiko-awt-runtime-macos-x64"
         ]
       }
     },
     "org.jetbrains.compose.desktop:desktop-jvm-windows-x64": {
       "jvm": {
-        "version": "1.12.2",
+        "version": "1.13.0",
         "files": null,
         "deps": [
           "org.jetbrains.compose.desktop:desktop"
-        ],
-        "runtime_deps": [
-          "org.jetbrains.skiko:skiko-awt-runtime-windows-x64"
         ]
       }
     },
@@ -18811,12 +18758,12 @@
     },
     "org.jetbrains.compose.foundation:foundation-desktop": {
       "jvm": {
-        "version": "1.12.2",
+        "version": "1.13.0",
         "files": [
           {
-            "name": "foundation-desktop-1.12.2.jar",
-            "url": "https://repo1.maven.org/maven2/org/jetbrains/compose/foundation/foundation-desktop/1.12.2/foundation-desktop-1.12.2.jar",
-            "sha256": "e1dc29cd9de2f1628a741866a112eedc62fec43bc548d0e4f434bf31207fd1e3"
+            "name": "foundation-desktop-1.13.0.jar",
+            "url": "https://repo1.maven.org/maven2/org/jetbrains/compose/foundation/foundation-desktop/1.13.0/foundation-desktop-1.13.0.jar",
+            "sha256": "7942d12e715ddfac601df2e994addef958915665cd2feb36ccc0074297e01c38"
           }
         ],
         "deps": [
@@ -18824,9 +18771,10 @@
           "org.jetbrains.compose.animation:animation",
           "org.jetbrains.compose.runtime:runtime",
           "org.jetbrains.compose.ui:ui",
-          "org.jetbrains.skiko:skiko"
+          "org.jetbrains.compose.ui:ui-skiko"
         ],
         "runtime_deps": [
+          "androidx.graphics:graphics-shapes",
           "org.jetbrains.compose.foundation:foundation-layout",
           "org.jetbrains.compose.ui:ui-text",
           "org.jetbrains.compose.ui:ui-util",
@@ -18952,12 +18900,12 @@
     },
     "org.jetbrains.compose.foundation:foundation-layout-desktop": {
       "jvm": {
-        "version": "1.12.2",
+        "version": "1.13.0",
         "files": [
           {
-            "name": "foundation-layout-desktop-1.12.2.jar",
-            "url": "https://repo1.maven.org/maven2/org/jetbrains/compose/foundation/foundation-layout-desktop/1.12.2/foundation-layout-desktop-1.12.2.jar",
-            "sha256": "57b54c104bae9eea0e90bb26487f8b64ead09a473f1b32cbed8579084f485e7b"
+            "name": "foundation-layout-desktop-1.13.0.jar",
+            "url": "https://repo1.maven.org/maven2/org/jetbrains/compose/foundation/foundation-layout-desktop/1.13.0/foundation-layout-desktop-1.13.0.jar",
+            "sha256": "43da49b9520b1ba4b6f4b608e2ff68e2dddfeee8721fa1c4972f448a12a8fc4b"
           }
         ],
         "deps": [
@@ -19178,12 +19126,12 @@
     },
     "org.jetbrains.compose.material:material": {
       "jvm": {
-        "version": "1.12.2",
+        "version": "1.13.0",
         "files": [
           {
-            "name": "material-desktop-1.12.2.jar",
-            "url": "https://repo1.maven.org/maven2/org/jetbrains/compose/material/material-desktop/1.12.2/material-desktop-1.12.2.jar",
-            "sha256": "0c1dd397b45a7cd830234ddf30d253b586259e726a5cd816cca2e79119a47fa2"
+            "name": "material-desktop-1.13.0.jar",
+            "url": "https://repo1.maven.org/maven2/org/jetbrains/compose/material/material-desktop/1.13.0/material-desktop-1.13.0.jar",
+            "sha256": "2b7a1185dc43c09c25438c636201abfd483ddd4ae1cff6ec81c51c148f51f7c0"
           }
         ],
         "deps": [
@@ -19357,12 +19305,12 @@
     },
     "org.jetbrains.compose.runtime:runtime": {
       "android": {
-        "version": "1.12.2",
+        "version": "1.13.0",
         "files": [
           {
             "name": "runtime.aar",
-            "url": "https://repo1.maven.org/maven2/org/jetbrains/compose/runtime/runtime-android/1.12.2/runtime-android-1.12.2.aar",
-            "sha256": "5732b59bc214b94c5a0c2c29410eda6ca8a28c52bc57ba20964f0259910bd9fe"
+            "url": "https://repo1.maven.org/maven2/org/jetbrains/compose/runtime/runtime-android/1.13.0/runtime-android-1.13.0.aar",
+            "sha256": "296fbd792a4c8f16af530c835a02f18fd3dac978fa04224dd1865caf4bc7c3bb"
           }
         ],
         "deps": [
@@ -19388,12 +19336,12 @@
         "files": null
       },
       "linuxArm64": {
-        "version": "1.12.2",
+        "version": "1.13.0",
         "files": [
           {
-            "name": "runtime-linuxArm64Main-1.12.2.klib",
-            "url": "https://repo1.maven.org/maven2/org/jetbrains/compose/runtime/runtime-linuxarm64/1.12.2/runtime-linuxarm64-1.12.2.klib",
-            "sha256": "ed00ab819e49daa365c6bc6cb273a9665ba2d24a65828e511558cda5cc70413b"
+            "name": "runtime-linuxArm64Main-1.13.0.klib",
+            "url": "https://repo1.maven.org/maven2/org/jetbrains/compose/runtime/runtime-linuxarm64/1.13.0/runtime-linuxarm64-1.13.0.klib",
+            "sha256": "86d90fe18d4d5813b099b87b6cbb39ac5039bc9a48ccb73489a72cfa26d5b49f"
           }
         ],
         "deps": [
@@ -19401,12 +19349,12 @@
         ]
       },
       "linuxX64": {
-        "version": "1.12.2",
+        "version": "1.13.0",
         "files": [
           {
-            "name": "runtime-linuxX64Main-1.12.2.klib",
-            "url": "https://repo1.maven.org/maven2/org/jetbrains/compose/runtime/runtime-linuxx64/1.12.2/runtime-linuxx64-1.12.2.klib",
-            "sha256": "ae63b705725abd196b80e364d09e66954bb323c117af5dfc1e2267a3a5f94cd7"
+            "name": "runtime-linuxX64Main-1.13.0.klib",
+            "url": "https://repo1.maven.org/maven2/org/jetbrains/compose/runtime/runtime-linuxx64/1.13.0/runtime-linuxx64-1.13.0.klib",
+            "sha256": "d863ebbe454393e57c090d684f37f72c78e0e3aa7720a4b8ddec1cd7f3e50d1a"
           }
         ],
         "deps": [
@@ -19414,12 +19362,12 @@
         ]
       },
       "macosArm64": {
-        "version": "1.12.2",
+        "version": "1.13.0",
         "files": [
           {
-            "name": "runtime-macosArm64Main-1.12.2.klib",
-            "url": "https://repo1.maven.org/maven2/org/jetbrains/compose/runtime/runtime-macosarm64/1.12.2/runtime-macosarm64-1.12.2.klib",
-            "sha256": "cc11eba5fead90c22ee56b9019ea31345e5429edf3c1c7e1755774ff64b73524"
+            "name": "runtime-macosArm64Main-1.13.0.klib",
+            "url": "https://repo1.maven.org/maven2/org/jetbrains/compose/runtime/runtime-macosarm64/1.13.0/runtime-macosarm64-1.13.0.klib",
+            "sha256": "245d6bf7ff1ff5124e43bd3d713ccb9fb484e0b4d6db6ee5d2fd6198623f9038"
           }
         ],
         "deps": [
@@ -19427,12 +19375,12 @@
         ]
       },
       "metadata": {
-        "version": "1.12.2",
+        "version": "1.13.0",
         "files": [
           {
-            "name": "runtime-metadata-1.12.2.jar",
-            "url": "https://repo1.maven.org/maven2/org/jetbrains/compose/runtime/runtime/1.12.2/runtime-1.12.2.jar",
-            "sha256": "6ac0a3c72f0f2324308bbb26d2bf3781fb48206b275638168fcf540e6ba58cd4"
+            "name": "runtime-metadata-1.13.0.jar",
+            "url": "https://repo1.maven.org/maven2/org/jetbrains/compose/runtime/runtime/1.13.0/runtime-1.13.0.jar",
+            "sha256": "de84a6ac1c3f258317f2730d9a567df01a4696a6afc81099ce051f059a5a6abb"
           }
         ],
         "deps": [
@@ -19459,12 +19407,12 @@
         ]
       },
       "mingwX64": {
-        "version": "1.12.2",
+        "version": "1.13.0",
         "files": [
           {
-            "name": "runtime-mingwX64Main-1.12.2.klib",
-            "url": "https://repo1.maven.org/maven2/org/jetbrains/compose/runtime/runtime-mingwx64/1.12.2/runtime-mingwx64-1.12.2.klib",
-            "sha256": "7b962c83bb7ceceb337b6f1c8823a17c7d9992db70dcb52a771f00a53ed103ef"
+            "name": "runtime-mingwX64Main-1.13.0.klib",
+            "url": "https://repo1.maven.org/maven2/org/jetbrains/compose/runtime/runtime-mingwx64/1.13.0/runtime-mingwx64-1.13.0.klib",
+            "sha256": "3695f0ce9b2159579188a3bb862c2445209579009cd7b5a3fa65154217719a98"
           }
         ],
         "deps": [
@@ -19487,12 +19435,12 @@
     },
     "org.jetbrains.compose.runtime:runtime-saveable": {
       "android": {
-        "version": "1.12.2",
+        "version": "1.13.0",
         "files": [
           {
             "name": "runtime-saveable.aar",
-            "url": "https://repo1.maven.org/maven2/org/jetbrains/compose/runtime/runtime-saveable-android/1.12.2/runtime-saveable-android-1.12.2.aar",
-            "sha256": "ac260d459f82f654b7336bc18c9f835c9f0d2b2adc5096dfc729aad386eac5c5"
+            "url": "https://repo1.maven.org/maven2/org/jetbrains/compose/runtime/runtime-saveable-android/1.13.0/runtime-saveable-android-1.13.0.aar",
+            "sha256": "8ebe7274b0e28fa3ef7ba293193b793422f988b652d4452a577f91dfc16c452e"
           }
         ],
         "deps": [
@@ -19542,12 +19490,12 @@
         ]
       },
       "metadata": {
-        "version": "1.12.2",
+        "version": "1.13.0",
         "files": [
           {
-            "name": "runtime-saveable-metadata-1.12.2.jar",
-            "url": "https://repo1.maven.org/maven2/org/jetbrains/compose/runtime/runtime-saveable/1.12.2/runtime-saveable-1.12.2.jar",
-            "sha256": "df706f39cb0cceab1b580c32c0b87d855224758dfac2d98ddd6243e2ba628a36"
+            "name": "runtime-saveable-metadata-1.13.0.jar",
+            "url": "https://repo1.maven.org/maven2/org/jetbrains/compose/runtime/runtime-saveable/1.13.0/runtime-saveable-1.13.0.jar",
+            "sha256": "0101c05a119b3a2c49d9ef4ce0d0dc3090693ed1360d22bb825b8a63b9438607"
           }
         ],
         "deps": [
@@ -19877,12 +19825,12 @@
     },
     "org.jetbrains.compose.ui:ui-desktop": {
       "jvm": {
-        "version": "1.12.2",
+        "version": "1.13.0",
         "files": [
           {
-            "name": "ui-desktop-1.12.2.jar",
-            "url": "https://repo1.maven.org/maven2/org/jetbrains/compose/ui/ui-desktop/1.12.2/ui-desktop-1.12.2.jar",
-            "sha256": "eaee42812c81cf1f1a925088bd7e847a343decbc3ccb1682f00f203123a51a17"
+            "name": "ui-desktop-1.13.0.jar",
+            "url": "https://repo1.maven.org/maven2/org/jetbrains/compose/ui/ui-desktop/1.13.0/ui-desktop-1.13.0.jar",
+            "sha256": "d939767df8875027498ec809fc832cb3735c8d741c5074b50c4e725d45ea8605"
           }
         ],
         "deps": [
@@ -19893,10 +19841,10 @@
           "org.jetbrains.compose.runtime:runtime-saveable",
           "org.jetbrains.compose.ui:ui-geometry",
           "org.jetbrains.compose.ui:ui-graphics",
+          "org.jetbrains.compose.ui:ui-skiko",
           "org.jetbrains.compose.ui:ui-text",
           "org.jetbrains.compose.ui:ui-unit",
-          "org.jetbrains.compose.ui:ui-util",
-          "org.jetbrains.skiko:skiko"
+          "org.jetbrains.compose.ui:ui-util"
         ],
         "runtime_deps": [
           "androidx.collection:collection",
@@ -20003,12 +19951,12 @@
     },
     "org.jetbrains.compose.ui:ui-geometry-desktop": {
       "jvm": {
-        "version": "1.12.2",
+        "version": "1.13.0",
         "files": [
           {
-            "name": "ui-geometry-desktop-1.12.2.jar",
-            "url": "https://repo1.maven.org/maven2/org/jetbrains/compose/ui/ui-geometry-desktop/1.12.2/ui-geometry-desktop-1.12.2.jar",
-            "sha256": "2cde44d95ba21654dcced3a3098bdd171b3ef5b17ef7fc6cec0d25983dbc9fa0"
+            "name": "ui-geometry-desktop-1.13.0.jar",
+            "url": "https://repo1.maven.org/maven2/org/jetbrains/compose/ui/ui-geometry-desktop/1.13.0/ui-geometry-desktop-1.13.0.jar",
+            "sha256": "2e8fabd49660ca72835679b6227cc3257cb2ccb4d3a611e1749ce00eda3992bb"
           }
         ],
         "runtime_deps": [
@@ -20148,12 +20096,12 @@
     },
     "org.jetbrains.compose.ui:ui-graphics-desktop": {
       "jvm": {
-        "version": "1.12.2",
+        "version": "1.13.0",
         "files": [
           {
-            "name": "ui-graphics-desktop-1.12.2.jar",
-            "url": "https://repo1.maven.org/maven2/org/jetbrains/compose/ui/ui-graphics-desktop/1.12.2/ui-graphics-desktop-1.12.2.jar",
-            "sha256": "92fddd7609d77a803f7083b1b7dd5a651cba10be27c105361a5d0b3894932085"
+            "name": "ui-graphics-desktop-1.13.0.jar",
+            "url": "https://repo1.maven.org/maven2/org/jetbrains/compose/ui/ui-graphics-desktop/1.13.0/ui-graphics-desktop-1.13.0.jar",
+            "sha256": "f07735f0407ff1c320b0c470b86a64f7367b3edc3c1b69e4eda5e53134102bd3"
           }
         ],
         "deps": [
@@ -20164,7 +20112,8 @@
         "runtime_deps": [
           "androidx.collection:collection",
           "org.jetbrains.compose.runtime:runtime",
-          "org.jetbrains.compose.ui:ui-util"
+          "org.jetbrains.compose.ui:ui-util",
+          "org.jetbrains.kotlinx:atomicfu"
         ]
       }
     },
@@ -20250,12 +20199,12 @@
     },
     "org.jetbrains.compose.ui:ui-test-desktop": {
       "jvm": {
-        "version": "1.12.2",
+        "version": "1.13.0",
         "files": [
           {
-            "name": "ui-test-desktop-1.12.2.jar",
-            "url": "https://repo1.maven.org/maven2/org/jetbrains/compose/ui/ui-test-desktop/1.12.2/ui-test-desktop-1.12.2.jar",
-            "sha256": "660fa942dca3fad63d2436841eba124a8908b686961a912f4a0dcddd29469e52"
+            "name": "ui-test-desktop-1.13.0.jar",
+            "url": "https://repo1.maven.org/maven2/org/jetbrains/compose/ui/ui-test-desktop/1.13.0/ui-test-desktop-1.13.0.jar",
+            "sha256": "73bcc56e59641a9748fc2855dd55e6ad2ca4bcb889cd9456e0a13af0043376c2"
           }
         ],
         "deps": [
@@ -20273,6 +20222,7 @@
           "org.jetbrains.androidx.lifecycle:lifecycle-runtime-compose",
           "org.jetbrains.androidx.lifecycle:lifecycle-viewmodel",
           "org.jetbrains.androidx.lifecycle:lifecycle-viewmodel-savedstate",
+          "org.jetbrains.compose.ui:ui-skiko",
           "org.jetbrains.compose.ui:ui-util",
           "org.jetbrains.kotlinx:atomicfu",
           "org.jetbrains.skiko:skiko"
@@ -20420,18 +20370,17 @@
     },
     "org.jetbrains.compose.ui:ui-text-desktop": {
       "jvm": {
-        "version": "1.12.2",
+        "version": "1.13.0",
         "files": [
           {
-            "name": "ui-text-desktop-1.12.2.jar",
-            "url": "https://repo1.maven.org/maven2/org/jetbrains/compose/ui/ui-text-desktop/1.12.2/ui-text-desktop-1.12.2.jar",
-            "sha256": "672331d7e1440f2406f6a9b6d3d61475316cf622d0dbbe910e47bdbd69861c38"
+            "name": "ui-text-desktop-1.13.0.jar",
+            "url": "https://repo1.maven.org/maven2/org/jetbrains/compose/ui/ui-text-desktop/1.13.0/ui-text-desktop-1.13.0.jar",
+            "sha256": "f39e48ec0c896b502187bef8c707ef6c8922f63c46d2d47045f94f8575669315"
           }
         ],
         "deps": [
           "org.jetbrains.compose.ui:ui-graphics",
-          "org.jetbrains.compose.ui:ui-unit",
-          "org.jetbrains.skiko:skiko"
+          "org.jetbrains.compose.ui:ui-unit"
         ],
         "runtime_deps": [
           "androidx.collection:collection",
@@ -20581,12 +20530,12 @@
     },
     "org.jetbrains.compose.ui:ui-unit-desktop": {
       "jvm": {
-        "version": "1.12.2",
+        "version": "1.13.0",
         "files": [
           {
-            "name": "ui-unit-desktop-1.12.2.jar",
-            "url": "https://repo1.maven.org/maven2/org/jetbrains/compose/ui/ui-unit-desktop/1.12.2/ui-unit-desktop-1.12.2.jar",
-            "sha256": "7c4998f1224f241dbe88fa59701d697d598fe8979a4acaed717b8365d4cd9300"
+            "name": "ui-unit-desktop-1.13.0.jar",
+            "url": "https://repo1.maven.org/maven2/org/jetbrains/compose/ui/ui-unit-desktop/1.13.0/ui-unit-desktop-1.13.0.jar",
+            "sha256": "18aed0065bc9e36100cd98a713ac9547994e334fb7e0016f46631d854bd3d015"
           }
         ],
         "deps": [
@@ -20694,12 +20643,12 @@
     },
     "org.jetbrains.compose.ui:ui-util-desktop": {
       "jvm": {
-        "version": "1.12.2",
+        "version": "1.13.0",
         "files": [
           {
-            "name": "ui-util-desktop-1.12.2.jar",
-            "url": "https://repo1.maven.org/maven2/org/jetbrains/compose/ui/ui-util-desktop/1.12.2/ui-util-desktop-1.12.2.jar",
-            "sha256": "bb81e9748c9bcadeaeb99bab647e21442e62e253a3a497a213c68e040cb2b385"
+            "name": "ui-util-desktop-1.13.0.jar",
+            "url": "https://repo1.maven.org/maven2/org/jetbrains/compose/ui/ui-util-desktop/1.13.0/ui-util-desktop-1.13.0.jar",
+            "sha256": "24835324992e80e395d44844ab3c04cab48ca8a6fec132f3de18096d94db6e8c"
           }
         ],
         "runtime_deps": [
@@ -22083,12 +22032,12 @@
     },
     "org.jetbrains.skiko:skiko": {
       "js": {
-        "version": "0.150.2",
+        "version": "0.156.1",
         "files": [
           {
-            "name": "skiko-js-0.150.2.klib",
-            "url": "https://repo1.maven.org/maven2/org/jetbrains/skiko/skiko-js/0.150.2/skiko-js-0.150.2.klib",
-            "sha256": "1a5980e5b79ebfa5d670d7f311b06a8d4ff7a5b34cad0d3e3eb32e5519a78ebe"
+            "name": "skiko-js-0.156.1.klib",
+            "url": "https://repo1.maven.org/maven2/org/jetbrains/skiko/skiko-js/0.156.1/skiko-js-0.156.1.klib",
+            "sha256": "4bbe71d2d70c0cbb700aabd4528388459ac3757162859c716fe640b79cd3ad24"
           }
         ],
         "deps": [
@@ -22100,12 +22049,12 @@
         ]
       },
       "jvm": {
-        "version": "0.150.2",
+        "version": "0.156.1",
         "files": [
           {
-            "name": "skiko-awt-0.150.2.jar",
-            "url": "https://repo1.maven.org/maven2/org/jetbrains/skiko/skiko-awt/0.150.2/skiko-awt-0.150.2.jar",
-            "sha256": "6b36a9d9a931f5b4aedc3722ae9e769d13e945a8f18bd480340e625ea10e0171"
+            "name": "skiko-awt-0.156.1.jar",
+            "url": "https://repo1.maven.org/maven2/org/jetbrains/skiko/skiko-awt/0.156.1/skiko-awt-0.156.1.jar",
+            "sha256": "7a86a4b649127c944a0e3117b9115f5ff256162b84a768019665bbac1aa38322"
           }
         ],
         "runtime_deps": [
@@ -22115,12 +22064,12 @@
         ]
       },
       "metadataWeb": {
-        "version": "0.150.2",
+        "version": "0.156.1",
         "files": [
           {
-            "name": "skiko-metadata-0.150.2.jar",
-            "url": "https://repo1.maven.org/maven2/org/jetbrains/skiko/skiko/0.150.2/skiko-0.150.2.jar",
-            "sha256": "7f5100bb4aac99ff4b896ddf5a59e8c73cfe4c0f83c5951762a08f848565a8a8"
+            "name": "skiko-metadata-0.156.1.jar",
+            "url": "https://repo1.maven.org/maven2/org/jetbrains/skiko/skiko/0.156.1/skiko-0.156.1.jar",
+            "sha256": "f9a1b10dd9307775a48953f5f36b74daf729966a4d62a02961cccf6eb3194eee"
           }
         ],
         "deps": [
@@ -22131,34 +22080,17 @@
         ]
       },
       "wasmJs": {
-        "version": "0.150.2",
+        "version": "0.156.1",
         "files": [
           {
-            "name": "skiko-wasm-js-0.150.2.klib",
-            "url": "https://repo1.maven.org/maven2/org/jetbrains/skiko/skiko-wasm-js/0.150.2/skiko-wasm-js-0.150.2.klib",
-            "sha256": "fb74865dff63368b8f6b5de04ca5e03fa2ae0d1ff9e798c3d77adebe56260d4a"
+            "name": "skiko-wasm-js-0.156.1.klib",
+            "url": "https://repo1.maven.org/maven2/org/jetbrains/skiko/skiko-wasm-js/0.156.1/skiko-wasm-js-0.156.1.klib",
+            "sha256": "ff260a969fad6ff0e854076b1c9a8f6b51d131e60ddde05849eac5f3fd8cbdeb"
           }
         ],
         "runtime_deps": [
           "org.jetbrains.kotlinx:kotlinx-browser",
           "org.jetbrains.kotlinx:kotlinx-coroutines-core"
-        ]
-      }
-    },
-    "org.jetbrains.skiko:skiko-awt": {
-      "jvm": {
-        "version": "0.150.2",
-        "files": [
-          {
-            "name": "skiko-awt-0.150.2.jar",
-            "url": "https://repo1.maven.org/maven2/org/jetbrains/skiko/skiko-awt/0.150.2/skiko-awt-0.150.2.jar",
-            "sha256": "6b36a9d9a931f5b4aedc3722ae9e769d13e945a8f18bd480340e625ea10e0171"
-          }
-        ],
-        "runtime_deps": [
-          "org.jetbrains.kotlinx:kotlinx-coroutines-core",
-          "org.jetbrains.kotlinx:kotlinx-coroutines-core-jvm",
-          "org.jetbrains.runtime:jbr-api"
         ]
       }
     },
@@ -22174,101 +22106,14 @@
         ]
       }
     },
-    "org.jetbrains.skiko:skiko-awt-runtime-linux-arm64": {
-      "jvm": {
-        "version": "0.150.2",
-        "files": [
-          {
-            "name": "skiko-awt-runtime-linux-arm64-0.150.2.jar",
-            "url": "https://repo1.maven.org/maven2/org/jetbrains/skiko/skiko-awt-runtime-linux-arm64/0.150.2/skiko-awt-runtime-linux-arm64-0.150.2.jar",
-            "sha256": "aa124057c6e50bdea9e0deb4e85649f0c3d78ecd66e3b1b5751bcbe251dfba59"
-          }
-        ],
-        "deps": [
-          "org.jetbrains.skiko:skiko-awt"
-        ]
-      }
-    },
-    "org.jetbrains.skiko:skiko-awt-runtime-linux-x64": {
-      "jvm": {
-        "version": "0.150.2",
-        "files": [
-          {
-            "name": "skiko-awt-runtime-linux-x64-0.150.2.jar",
-            "url": "https://repo1.maven.org/maven2/org/jetbrains/skiko/skiko-awt-runtime-linux-x64/0.150.2/skiko-awt-runtime-linux-x64-0.150.2.jar",
-            "sha256": "c6c1f9fa37464fd0bcca6e486a6b35307b6e2436199de9d009f877121de1c5c2"
-          }
-        ],
-        "deps": [
-          "org.jetbrains.skiko:skiko-awt"
-        ]
-      }
-    },
-    "org.jetbrains.skiko:skiko-awt-runtime-macos-arm64": {
-      "jvm": {
-        "version": "0.150.2",
-        "files": [
-          {
-            "name": "skiko-awt-runtime-macos-arm64-0.150.2.jar",
-            "url": "https://repo1.maven.org/maven2/org/jetbrains/skiko/skiko-awt-runtime-macos-arm64/0.150.2/skiko-awt-runtime-macos-arm64-0.150.2.jar",
-            "sha256": "abea519fa519f7245412011cc3ab7a5852cb333b3dc3cac08a83f5bd806c7bec"
-          }
-        ],
-        "deps": [
-          "org.jetbrains.skiko:skiko-awt"
-        ]
-      }
-    },
-    "org.jetbrains.skiko:skiko-awt-runtime-macos-x64": {
-      "jvm": {
-        "version": "0.150.2",
-        "files": [
-          {
-            "name": "skiko-awt-runtime-macos-x64-0.150.2.jar",
-            "url": "https://repo1.maven.org/maven2/org/jetbrains/skiko/skiko-awt-runtime-macos-x64/0.150.2/skiko-awt-runtime-macos-x64-0.150.2.jar",
-            "sha256": "f77b1f3a76e94daba2676780e37807697d51d300e31cacc43699709f3ccdff96"
-          }
-        ],
-        "deps": [
-          "org.jetbrains.skiko:skiko-awt"
-        ]
-      }
-    },
-    "org.jetbrains.skiko:skiko-awt-runtime-windows-x64": {
-      "jvm": {
-        "version": "0.150.2",
-        "files": [
-          {
-            "name": "skiko-awt-runtime-windows-x64-0.150.2.jar",
-            "url": "https://repo1.maven.org/maven2/org/jetbrains/skiko/skiko-awt-runtime-windows-x64/0.150.2/skiko-awt-runtime-windows-x64-0.150.2.jar",
-            "sha256": "eebad490c2828198e86e641cbd44958617867ce70f893b21852f07d0be099c0a"
-          }
-        ],
-        "deps": [
-          "org.jetbrains.skiko:skiko-awt"
-        ]
-      }
-    },
-    "org.jetbrains.skiko:skiko-js-wasm-runtime": {
-      "jvm": {
-        "version": "0.150.2",
-        "files": [
-          {
-            "name": "skiko-js-wasm-runtime-0.150.2.jar",
-            "url": "https://repo1.maven.org/maven2/org/jetbrains/skiko/skiko-js-wasm-runtime/0.150.2/skiko-js-wasm-runtime-0.150.2.jar",
-            "sha256": "811eaada148b986be198ad5d966f239ce0b3fbdd05994c1efbd0aa5f8074ff79"
-          }
-        ]
-      }
-    },
     "org.jetbrains.skiko:skiko-wasm-js": {
       "wasmJs": {
-        "version": "0.150.2",
+        "version": "0.156.1",
         "files": [
           {
-            "name": "skiko-wasm-js-0.150.2.klib",
-            "url": "https://repo1.maven.org/maven2/org/jetbrains/skiko/skiko-wasm-js/0.150.2/skiko-wasm-js-0.150.2.klib",
-            "sha256": "fb74865dff63368b8f6b5de04ca5e03fa2ae0d1ff9e798c3d77adebe56260d4a"
+            "name": "skiko-wasm-js-0.156.1.klib",
+            "url": "https://repo1.maven.org/maven2/org/jetbrains/skiko/skiko-wasm-js/0.156.1/skiko-wasm-js-0.156.1.klib",
+            "sha256": "ff260a969fad6ff0e854076b1c9a8f6b51d131e60ddde05849eac5f3fd8cbdeb"
           }
         ],
         "runtime_deps": [

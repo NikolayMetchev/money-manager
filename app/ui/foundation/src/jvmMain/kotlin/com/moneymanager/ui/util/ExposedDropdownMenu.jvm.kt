@@ -5,8 +5,8 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExposedDropdownMenuBoxScope
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.material3.ExposedDropdownMenu as MaterialExposedDropdownMenu
 
-// Resolves to the box scope's own member, which takes precedence over this extension.
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 actual fun ExposedDropdownMenuBoxScope.ExposedDropdownMenu(
@@ -15,5 +15,5 @@ actual fun ExposedDropdownMenuBoxScope.ExposedDropdownMenu(
     modifier: Modifier,
     content: @Composable ColumnScope.() -> Unit,
 ) {
-    ExposedDropdownMenu(expanded = expanded, onDismissRequest = onDismissRequest, modifier = modifier, content = content)
+    MaterialExposedDropdownMenu(expanded = expanded, onDismissRequest = onDismissRequest, modifier = modifier, content = content)
 }

@@ -170,7 +170,7 @@ Gradle Module Metadata (the `.module` files Maven Central carries) to its per-pl
   target (never WASI), `js` Kotlin/JS's IR compiler. Their hub targets are `kt_web_import`/`kt_web_group`
   (`kmp/web.bzl`, `WebKlibInfo`). Unlike native they also follow the `kotlin-runtime` variant, as a program links
   its runtime closure: ktor's wasmJs runtime variant alone brings kotlinx-browser. A runtime dependency with no klib
-  (Compose's `skiko-js-wasm-runtime`, the program's own JavaScript and wasm) is left out.
+  (a runtime archive, the program's own JavaScript and wasm) is left out.
 - A browser klib names the npm packages it needs in its `package.json` (kotlinx-datetime: `@js-joda/core`; ktor:
   `ws`), which KGP installs with Yarn. The resolver records them per klib (`npm` on its entry) and pins each one, and
   what it depends on (required peers too, as npm 7 does), from registry.npmjs.org by tarball URL and SRI `integrity`
@@ -287,8 +287,8 @@ kotlinx-browser redeclares `kotlin-dom-api-compat`'s DOM classes with the overlo
 
 **The app** (`app/main/web`) is `kmp_main_platform web`: its `src/main` compiles for the browser targets alone, and
 `kt_web_executable` links it once per target. `kt_web_dist` lays out the site (`:dist`): `index.html` and `loader.mjs`
-(`site/`) at the root, each program in `wasmJs/` or `js/` with Compose's `skiko-js-wasm-runtime` jar unpacked beside it
-(`skiko.mjs`, `skiko.wasm`; the jar is a `jvm`-only library in `@maven_kmp`, and Skiko's klibs are forced to the same
+(`site/`) at the root, each program in `wasmJs/` or `js/` with Skiko's runtime jar unpacked beside it
+(`skiko.mjs`, `skiko.wasm`; `@skiko_wasm_runtime`, the `skiko-runtime` jar of skiko-wasm-js, and Skiko's klibs are forced to the same
 `SKIKO` version, which `repo-scripts repin skiko` sets to the one Compose was built against: Compose's klibs link
 against no other), and the programs' npm packages under `node_modules/`. Browsers don't resolve bare imports and a
 worker can't use an import map, so `web/dist.mjs` rewrites each bare import to a relative path, resolved as a bundler would

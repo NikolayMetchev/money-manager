@@ -136,6 +136,7 @@ register_execution_platforms("//bazel/platforms:host_klibs")
 # The WiX toolset jpackage builds the Windows installer with (#1020): the one the Compose Gradle plugin downloads
 # (`wix311`, its downloadWix task).
 http_archive = use_repo_rule("@bazel_tools//tools/build_defs/repo:http.bzl", "http_archive")
+http_file = use_repo_rule("@bazel_tools//tools/build_defs/repo:http.bzl", "http_file")
 
 http_archive(
     name = "wix",
@@ -242,7 +243,7 @@ COMMONS_IO = "2.22.0"  # renovate: commons-io:commons-io
 COMPOSE_CHARTS = "1.0.0"  # renovate: io.github.ehsannarmani:compose-charts
 COMPOSE_MATERIAL3_DESKTOP = "1.13.0"  # renovate: org.jetbrains.compose.material3:material3-desktop
 COMPOSE_MATERIAL_ICONS_DESKTOP = "1.7.3"  # renovate: org.jetbrains.compose.material:material-icons-core-desktop
-COMPOSE_PLUGIN = "1.12.2"  # renovate: org.jetbrains.compose.animation:animation-core-desktop
+COMPOSE_PLUGIN = "1.13.0"  # renovate: org.jetbrains.compose.animation:animation-core-desktop
 CRYPTOGRAPHY = "0.6.0"  # renovate: dev.whyoleg.cryptography:cryptography-bigint
 ERRORPRONE = "2.53.0"  # renovate: com.google.errorprone:error_prone_annotations
 JAVAWRITER = "2.5.1"  # renovate: com.squareup:javawriter
@@ -272,7 +273,17 @@ POKO = "0.23.2"  # renovate: dev.drewhamilton.poko:poko-annotations
 # Skiko's web klibs and the runtime they load (skiko.mjs and skiko.wasm, which the browser app ships beside its program)
 # must be one release, as the Compose Gradle plugin keeps them: the version is forced on the klibs too. It is the one
 # COMPOSE_PLUGIN was built against (Compose's klibs link against no other), which repo-scripts repin skiko writes.
-SKIKO = "0.150.2"
+SKIKO = "0.156.1"
+
+# Skiko's browser runtime (skiko.mjs and skiko.wasm), which the browser app ships beside its programs: the
+# `skiko-runtime` jar of skiko-wasm-js, no Gradle library; `repo-scripts repin skiko` keeps it and the checksum on SKIKO.
+http_file(
+    name = "skiko_wasm_runtime",
+    downloaded_file_path = "skiko-runtime.jar",
+    sha256 = "a9578fa5a70c27b701d9b755acd771afe01f9a8eb6c8448a4e6680e285f748c9",
+    url = "https://repo1.maven.org/maven2/org/jetbrains/skiko/skiko-wasm-js/" + SKIKO + "/skiko-wasm-js-" + SKIKO + "-skiko-runtime.jar",
+)
+
 SLF4J = "2.0.20"  # renovate: org.slf4j:slf4j-api
 SQLDELIGHT = "2.4.1"  # renovate: app.cash.sqldelight:android-driver
 STRATA = "2.12.78"  # renovate: com.opengamma.strata:strata-basics
@@ -403,7 +414,6 @@ maven_kmp.install(
         "play-services-auth": "com.google.android.gms:play-services-auth:" + PLAY_SERVICES_AUTH,
         "poi": "org.apache.poi:poi:" + POI,
         "poi-ooxml": "org.apache.poi:poi-ooxml:" + POI,
-        "skiko-js-wasm-runtime": "org.jetbrains.skiko:skiko-js-wasm-runtime:" + SKIKO,
         "sqldelight-android-driver": "app.cash.sqldelight:android-driver:" + SQLDELIGHT,
         "sqldelight-compiler-env": "app.cash.sqldelight:compiler-env:" + SQLDELIGHT,
         "sqldelight-async-extensions": "app.cash.sqldelight:async-extensions:" + SQLDELIGHT,
@@ -544,8 +554,6 @@ maven_kmp.install(
         "metro-compiler": ["jvm"],
         "mokkery-plugin": ["jvm"],
         "play-services-auth": ["android"],
-        # A jar of browser files, not a library: one copy is enough.
-        "skiko-js-wasm-runtime": ["jvm"],
         "sqldelight-android-driver": ["android"],
         "sqldelight-compiler-env": ["jvm"],
         "sqldelight-dialect-sqlite": ["jvm"],
