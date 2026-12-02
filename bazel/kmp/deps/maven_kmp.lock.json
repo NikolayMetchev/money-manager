@@ -4,22 +4,22 @@
     "libraries": {
       "androidx-activity": "androidx.activity:activity:1.13.0",
       "androidx-activity-compose": "androidx.activity:activity-compose:1.13.0",
-      "androidx-compose-animation": "androidx.compose.animation:animation:1.13.0",
-      "androidx-compose-animation-core": "androidx.compose.animation:animation-core:1.13.0",
-      "androidx-compose-foundation": "androidx.compose.foundation:foundation:1.13.0",
-      "androidx-compose-foundation-layout": "androidx.compose.foundation:foundation-layout:1.13.0",
+      "androidx-compose-animation": "androidx.compose.animation:animation:1.13.1",
+      "androidx-compose-animation-core": "androidx.compose.animation:animation-core:1.13.1",
+      "androidx-compose-foundation": "androidx.compose.foundation:foundation:1.13.1",
+      "androidx-compose-foundation-layout": "androidx.compose.foundation:foundation-layout:1.13.1",
       "androidx-compose-material-icons-core": "androidx.compose.material:material-icons-core:1.7.8",
       "androidx-compose-material3": "androidx.compose.material3:material3:1.5.0",
-      "androidx-compose-runtime": "androidx.compose.runtime:runtime:1.13.0",
-      "androidx-compose-runtime-annotation": "androidx.compose.runtime:runtime-annotation:1.13.0",
-      "androidx-compose-runtime-desktop": "androidx.compose.runtime:runtime-desktop:1.13.0",
-      "androidx-compose-ui": "androidx.compose.ui:ui:1.13.0",
-      "androidx-compose-ui-geometry": "androidx.compose.ui:ui-geometry:1.13.0",
-      "androidx-compose-ui-graphics": "androidx.compose.ui:ui-graphics:1.13.0",
-      "androidx-compose-ui-test": "androidx.compose.ui:ui-test:1.13.0",
-      "androidx-compose-ui-text": "androidx.compose.ui:ui-text:1.13.0",
-      "androidx-compose-ui-tooling": "androidx.compose.ui:ui-tooling:1.13.0",
-      "androidx-compose-ui-unit": "androidx.compose.ui:ui-unit:1.13.0",
+      "androidx-compose-runtime": "androidx.compose.runtime:runtime:1.13.1",
+      "androidx-compose-runtime-annotation": "androidx.compose.runtime:runtime-annotation:1.13.1",
+      "androidx-compose-runtime-desktop": "androidx.compose.runtime:runtime-desktop:1.13.1",
+      "androidx-compose-ui": "androidx.compose.ui:ui:1.13.1",
+      "androidx-compose-ui-geometry": "androidx.compose.ui:ui-geometry:1.13.1",
+      "androidx-compose-ui-graphics": "androidx.compose.ui:ui-graphics:1.13.1",
+      "androidx-compose-ui-test": "androidx.compose.ui:ui-test:1.13.1",
+      "androidx-compose-ui-text": "androidx.compose.ui:ui-text:1.13.1",
+      "androidx-compose-ui-tooling": "androidx.compose.ui:ui-tooling:1.13.1",
+      "androidx-compose-ui-unit": "androidx.compose.ui:ui-unit:1.13.1",
       "androidx-navigation3-runtime": "androidx.navigation3:navigation3-runtime:1.2.2",
       "androidx-navigation3-runtime-desktop": "androidx.navigation3:navigation3-runtime-desktop:1.2.2",
       "androidx-navigation3-ui": "androidx.navigation3:navigation3-ui:1.2.2",
@@ -4903,12 +4903,12 @@
     },
     "androidx.compose.animation:animation": {
       "android": {
-        "version": "1.13.0",
+        "version": "1.13.1",
         "files": [
           {
             "name": "animation.aar",
-            "url": "https://dl.google.com/dl/android/maven2/androidx/compose/animation/animation-android/1.13.0/animation-android-1.13.0.aar",
-            "sha256": "2ee220773b320285f19ae6234c01912e46aaf10eda55a7099875e4f9f22ce873"
+            "url": "https://dl.google.com/dl/android/maven2/androidx/compose/animation/animation-android/1.13.1/animation-android-1.13.1.aar",
+            "sha256": "c2e72e00cc93b0896806988712bcbc5b76cafcb7ad1c8649b67453d92efc8300"
           }
         ],
         "deps": [
@@ -4929,12 +4929,12 @@
     },
     "androidx.compose.animation:animation-core": {
       "android": {
-        "version": "1.13.0",
+        "version": "1.13.1",
         "files": [
           {
             "name": "animation-core.aar",
-            "url": "https://dl.google.com/dl/android/maven2/androidx/compose/animation/animation-core-android/1.13.0/animation-core-android-1.13.0.aar",
-            "sha256": "2b8fc2beedd30bff72faeb44515110ad5c0b651304dcf5b25fc61f251d589b79"
+            "url": "https://dl.google.com/dl/android/maven2/androidx/compose/animation/animation-core-android/1.13.1/animation-core-android-1.13.1.aar",
+            "sha256": "dae3960050695b3f73a9eb685eeacfdcafecf460a85a9c2a8582685411c6eeea"
           }
         ],
         "deps": [
@@ -4953,12 +4953,12 @@
     },
     "androidx.compose.foundation:foundation": {
       "android": {
-        "version": "1.13.0",
+        "version": "1.13.1",
         "files": [
           {
             "name": "foundation.aar",
-            "url": "https://dl.google.com/dl/android/maven2/androidx/compose/foundation/foundation-android/1.13.0/foundation-android-1.13.0.aar",
-            "sha256": "9c97dbb937321607311a081ac095551f160293b78624df51129e17b25b627f2c"
+            "url": "https://dl.google.com/dl/android/maven2/androidx/compose/foundation/foundation-android/1.13.1/foundation-android-1.13.1.aar",
+            "sha256": "e591e63ca950ae6d8caa0134e12bf5be76915d3e50fe1adb58aeb001849e49ee"
           }
         ],
         "deps": [
@@ -4981,12 +4981,12 @@
     },
     "androidx.compose.foundation:foundation-layout": {
       "android": {
-        "version": "1.13.0",
+        "version": "1.13.1",
         "files": [
           {
             "name": "foundation-layout.aar",
-            "url": "https://dl.google.com/dl/android/maven2/androidx/compose/foundation/foundation-layout-android/1.13.0/foundation-layout-android-1.13.0.aar",
-            "sha256": "32d2dd25683e8b18fd88370241072acab1cf275646e37cfb6b7677f52e107975"
+            "url": "https://dl.google.com/dl/android/maven2/androidx/compose/foundation/foundation-layout-android/1.13.1/foundation-layout-android-1.13.1.aar",
+            "sha256": "db923ea4ed384175d801a23c796fc31fd9f72821fa3160fe0a308fea3d56dc6f"
           }
         ],
         "deps": [
@@ -5096,12 +5096,12 @@
     },
     "androidx.compose.runtime:runtime": {
       "android": {
-        "version": "1.13.0",
+        "version": "1.13.1",
         "files": [
           {
             "name": "runtime.aar",
-            "url": "https://dl.google.com/dl/android/maven2/androidx/compose/runtime/runtime-android/1.13.0/runtime-android-1.13.0.aar",
-            "sha256": "39caa686185abd9b3366c04eb4691eb38828af9469d5df1cd6455b89d3b43bd3"
+            "url": "https://dl.google.com/dl/android/maven2/androidx/compose/runtime/runtime-android/1.13.1/runtime-android-1.13.1.aar",
+            "sha256": "245e70e0f13d63b590cbe165704cc8158d241ee726525844bc2277bffa9b4c99"
           }
         ],
         "deps": [
@@ -5115,11 +5115,11 @@
         ]
       },
       "js": {
-        "version": "1.13.0",
+        "version": "1.13.1",
         "files": [
           {
-            "name": "runtime-js-1.13.0.klib",
-            "url": "https://dl.google.com/dl/android/maven2/androidx/compose/runtime/runtime-js/1.13.0/runtime-js-1.13.0.klib",
+            "name": "runtime-js-1.13.1.klib",
+            "url": "https://dl.google.com/dl/android/maven2/androidx/compose/runtime/runtime-js/1.13.1/runtime-js-1.13.1.klib",
             "sha256": "2b582682c7d94adca9a444f8f1af1325d04b9fbbdc098874ecdcb9bedf48ceaf"
           }
         ],
@@ -5134,11 +5134,11 @@
         ]
       },
       "jvm": {
-        "version": "1.13.0",
+        "version": "1.13.1",
         "files": [
           {
-            "name": "runtime-desktop-1.13.0.jar",
-            "url": "https://dl.google.com/dl/android/maven2/androidx/compose/runtime/runtime-desktop/1.13.0/runtime-desktop-1.13.0.jar",
+            "name": "runtime-desktop-1.13.1.jar",
+            "url": "https://dl.google.com/dl/android/maven2/androidx/compose/runtime/runtime-desktop/1.13.1/runtime-desktop-1.13.1.jar",
             "sha256": "b40c6e62669a9e7408183d7f3485531c51e873cd8cdfbde6df9494097f27c16d"
           }
         ],
@@ -5151,11 +5151,11 @@
         ]
       },
       "linuxArm64": {
-        "version": "1.13.0",
+        "version": "1.13.1",
         "files": [
           {
-            "name": "runtime-linuxArm64Main-1.13.0.klib",
-            "url": "https://dl.google.com/dl/android/maven2/androidx/compose/runtime/runtime-linuxarm64/1.13.0/runtime-linuxarm64-1.13.0.klib",
+            "name": "runtime-linuxArm64Main-1.13.1.klib",
+            "url": "https://dl.google.com/dl/android/maven2/androidx/compose/runtime/runtime-linuxarm64/1.13.1/runtime-linuxarm64-1.13.1.klib",
             "sha256": "413b2a45750f1538798f5325bf3f592516015ab1e2b8cd9b6a3fa938793c295d"
           }
         ],
@@ -5167,11 +5167,11 @@
         ]
       },
       "linuxX64": {
-        "version": "1.13.0",
+        "version": "1.13.1",
         "files": [
           {
-            "name": "runtime-linuxX64Main-1.13.0.klib",
-            "url": "https://dl.google.com/dl/android/maven2/androidx/compose/runtime/runtime-linuxx64/1.13.0/runtime-linuxx64-1.13.0.klib",
+            "name": "runtime-linuxX64Main-1.13.1.klib",
+            "url": "https://dl.google.com/dl/android/maven2/androidx/compose/runtime/runtime-linuxx64/1.13.1/runtime-linuxx64-1.13.1.klib",
             "sha256": "96e402d0ff446770d6a20516e0301fa7a6b8af22e341e4d39f4499757f4b6d5e"
           }
         ],
@@ -5183,11 +5183,11 @@
         ]
       },
       "macosArm64": {
-        "version": "1.13.0",
+        "version": "1.13.1",
         "files": [
           {
-            "name": "runtime-macosArm64Main-1.13.0.klib",
-            "url": "https://dl.google.com/dl/android/maven2/androidx/compose/runtime/runtime-macosarm64/1.13.0/runtime-macosarm64-1.13.0.klib",
+            "name": "runtime-macosArm64Main-1.13.1.klib",
+            "url": "https://dl.google.com/dl/android/maven2/androidx/compose/runtime/runtime-macosarm64/1.13.1/runtime-macosarm64-1.13.1.klib",
             "sha256": "fd97b7ae53a55517e851b7b4dccd4173ed0583857fa202fec876b456b30c853e"
           }
         ],
@@ -5199,11 +5199,11 @@
         ]
       },
       "metadata": {
-        "version": "1.13.0",
+        "version": "1.13.1",
         "files": [
           {
-            "name": "runtime-metadata-1.13.0.jar",
-            "url": "https://dl.google.com/dl/android/maven2/androidx/compose/runtime/runtime/1.13.0/runtime-1.13.0.jar",
+            "name": "runtime-metadata-1.13.1.jar",
+            "url": "https://dl.google.com/dl/android/maven2/androidx/compose/runtime/runtime/1.13.1/runtime-1.13.1.jar",
             "sha256": "053fde1d3f6e6457d0e31f9704349b8223c2e3fad706d067d6760a5a88d4b051"
           }
         ],
@@ -5217,11 +5217,11 @@
         ]
       },
       "metadataWeb": {
-        "version": "1.13.0",
+        "version": "1.13.1",
         "files": [
           {
-            "name": "runtime-metadata-1.13.0.jar",
-            "url": "https://dl.google.com/dl/android/maven2/androidx/compose/runtime/runtime/1.13.0/runtime-1.13.0.jar",
+            "name": "runtime-metadata-1.13.1.jar",
+            "url": "https://dl.google.com/dl/android/maven2/androidx/compose/runtime/runtime/1.13.1/runtime-1.13.1.jar",
             "sha256": "053fde1d3f6e6457d0e31f9704349b8223c2e3fad706d067d6760a5a88d4b051"
           }
         ],
@@ -5235,11 +5235,11 @@
         ]
       },
       "mingwX64": {
-        "version": "1.13.0",
+        "version": "1.13.1",
         "files": [
           {
-            "name": "runtime-mingwX64Main-1.13.0.klib",
-            "url": "https://dl.google.com/dl/android/maven2/androidx/compose/runtime/runtime-mingwx64/1.13.0/runtime-mingwx64-1.13.0.klib",
+            "name": "runtime-mingwX64Main-1.13.1.klib",
+            "url": "https://dl.google.com/dl/android/maven2/androidx/compose/runtime/runtime-mingwx64/1.13.1/runtime-mingwx64-1.13.1.klib",
             "sha256": "7172fa0a837628bd4ec8c4d7b7a06ecfc4552cdae1a5501c6fee1c1f960f01f5"
           }
         ],
@@ -5251,11 +5251,11 @@
         ]
       },
       "wasmJs": {
-        "version": "1.13.0",
+        "version": "1.13.1",
         "files": [
           {
-            "name": "runtime-wasm-js-1.13.0.klib",
-            "url": "https://dl.google.com/dl/android/maven2/androidx/compose/runtime/runtime-wasm-js/1.13.0/runtime-wasm-js-1.13.0.klib",
+            "name": "runtime-wasm-js-1.13.1.klib",
+            "url": "https://dl.google.com/dl/android/maven2/androidx/compose/runtime/runtime-wasm-js/1.13.1/runtime-wasm-js-1.13.1.klib",
             "sha256": "06e84ae8b5737ccfb76eb4b109b593eb39ec64691cc8092147c4e54e998ddb38"
           }
         ],
@@ -5272,21 +5272,21 @@
     },
     "androidx.compose.runtime:runtime-annotation": {
       "android": {
-        "version": "1.13.0",
+        "version": "1.13.1",
         "files": [
           {
             "name": "runtime-annotation.aar",
-            "url": "https://dl.google.com/dl/android/maven2/androidx/compose/runtime/runtime-annotation-android/1.13.0/runtime-annotation-android-1.13.0.aar",
-            "sha256": "e2a54a464a34924dd824d54c4208cc69b3765adc981ad773bdc11297b1ce0781"
+            "url": "https://dl.google.com/dl/android/maven2/androidx/compose/runtime/runtime-annotation-android/1.13.1/runtime-annotation-android-1.13.1.aar",
+            "sha256": "3084d96cdbf2f1f6d7783bc12c38928cca55328ef4045e9bee6f9ea5409f94a0"
           }
         ]
       },
       "js": {
-        "version": "1.13.0",
+        "version": "1.13.1",
         "files": [
           {
-            "name": "runtime-annotation-js-1.13.0.klib",
-            "url": "https://dl.google.com/dl/android/maven2/androidx/compose/runtime/runtime-annotation-js/1.13.0/runtime-annotation-js-1.13.0.klib",
+            "name": "runtime-annotation-js-1.13.1.klib",
+            "url": "https://dl.google.com/dl/android/maven2/androidx/compose/runtime/runtime-annotation-js/1.13.1/runtime-annotation-js-1.13.1.klib",
             "sha256": "5d71d1707b08074e3d186e5839e049d337782f6ae9880fc34cb7110caabeddb1"
           }
         ],
@@ -5295,51 +5295,51 @@
         ]
       },
       "jvm": {
-        "version": "1.13.0",
+        "version": "1.13.1",
         "files": [
           {
-            "name": "runtime-annotation-jvm-1.13.0.jar",
-            "url": "https://dl.google.com/dl/android/maven2/androidx/compose/runtime/runtime-annotation-jvm/1.13.0/runtime-annotation-jvm-1.13.0.jar",
+            "name": "runtime-annotation-jvm-1.13.1.jar",
+            "url": "https://dl.google.com/dl/android/maven2/androidx/compose/runtime/runtime-annotation-jvm/1.13.1/runtime-annotation-jvm-1.13.1.jar",
             "sha256": "d5afbc509919492ddfbb7dddd480a0fbcb5ed1e641a2c3fb52d17d1789921b89"
           }
         ]
       },
       "linuxArm64": {
-        "version": "1.13.0",
+        "version": "1.13.1",
         "files": [
           {
-            "name": "runtime-annotation-linuxArm64Main-1.13.0.klib",
-            "url": "https://dl.google.com/dl/android/maven2/androidx/compose/runtime/runtime-annotation-linuxarm64/1.13.0/runtime-annotation-linuxarm64-1.13.0.klib",
+            "name": "runtime-annotation-linuxArm64Main-1.13.1.klib",
+            "url": "https://dl.google.com/dl/android/maven2/androidx/compose/runtime/runtime-annotation-linuxarm64/1.13.1/runtime-annotation-linuxarm64-1.13.1.klib",
             "sha256": "dd076cac6abdd2353c8a43bf6c7f6dfedc90b0b5b56e9b1263d6c6c5ff84fce1"
           }
         ]
       },
       "linuxX64": {
-        "version": "1.13.0",
+        "version": "1.13.1",
         "files": [
           {
-            "name": "runtime-annotation-linuxX64Main-1.13.0.klib",
-            "url": "https://dl.google.com/dl/android/maven2/androidx/compose/runtime/runtime-annotation-linuxx64/1.13.0/runtime-annotation-linuxx64-1.13.0.klib",
+            "name": "runtime-annotation-linuxX64Main-1.13.1.klib",
+            "url": "https://dl.google.com/dl/android/maven2/androidx/compose/runtime/runtime-annotation-linuxx64/1.13.1/runtime-annotation-linuxx64-1.13.1.klib",
             "sha256": "7ce6af854c7954b09496764a348ed3633dd10f7120fcf1a1e37a3b72222351c5"
           }
         ]
       },
       "macosArm64": {
-        "version": "1.13.0",
+        "version": "1.13.1",
         "files": [
           {
-            "name": "runtime-annotation-macosArm64Main-1.13.0.klib",
-            "url": "https://dl.google.com/dl/android/maven2/androidx/compose/runtime/runtime-annotation-macosarm64/1.13.0/runtime-annotation-macosarm64-1.13.0.klib",
+            "name": "runtime-annotation-macosArm64Main-1.13.1.klib",
+            "url": "https://dl.google.com/dl/android/maven2/androidx/compose/runtime/runtime-annotation-macosarm64/1.13.1/runtime-annotation-macosarm64-1.13.1.klib",
             "sha256": "53448ff6938e11a0148d8e146bf8564f4f67bb2d466edfef25168cb694e3b5d0"
           }
         ]
       },
       "metadata": {
-        "version": "1.13.0",
+        "version": "1.13.1",
         "files": [
           {
-            "name": "runtime-annotation-metadata-1.13.0.jar",
-            "url": "https://dl.google.com/dl/android/maven2/androidx/compose/runtime/runtime-annotation/1.13.0/runtime-annotation-1.13.0.jar",
+            "name": "runtime-annotation-metadata-1.13.1.jar",
+            "url": "https://dl.google.com/dl/android/maven2/androidx/compose/runtime/runtime-annotation/1.13.1/runtime-annotation-1.13.1.jar",
             "sha256": "3d1dc8614d09bf4e084527244bcef7a0eeb556d781d39b53e98f9ebcc835e36e"
           }
         ],
@@ -5348,11 +5348,11 @@
         ]
       },
       "metadataWeb": {
-        "version": "1.13.0",
+        "version": "1.13.1",
         "files": [
           {
-            "name": "runtime-annotation-metadata-1.13.0.jar",
-            "url": "https://dl.google.com/dl/android/maven2/androidx/compose/runtime/runtime-annotation/1.13.0/runtime-annotation-1.13.0.jar",
+            "name": "runtime-annotation-metadata-1.13.1.jar",
+            "url": "https://dl.google.com/dl/android/maven2/androidx/compose/runtime/runtime-annotation/1.13.1/runtime-annotation-1.13.1.jar",
             "sha256": "3d1dc8614d09bf4e084527244bcef7a0eeb556d781d39b53e98f9ebcc835e36e"
           }
         ],
@@ -5361,21 +5361,21 @@
         ]
       },
       "mingwX64": {
-        "version": "1.13.0",
+        "version": "1.13.1",
         "files": [
           {
-            "name": "runtime-annotation-mingwX64Main-1.13.0.klib",
-            "url": "https://dl.google.com/dl/android/maven2/androidx/compose/runtime/runtime-annotation-mingwx64/1.13.0/runtime-annotation-mingwx64-1.13.0.klib",
+            "name": "runtime-annotation-mingwX64Main-1.13.1.klib",
+            "url": "https://dl.google.com/dl/android/maven2/androidx/compose/runtime/runtime-annotation-mingwx64/1.13.1/runtime-annotation-mingwx64-1.13.1.klib",
             "sha256": "786a4e48ba46de9eccac0930610af08279927da2ff27d2ff30b062202284ebe9"
           }
         ]
       },
       "wasmJs": {
-        "version": "1.13.0",
+        "version": "1.13.1",
         "files": [
           {
-            "name": "runtime-annotation-wasm-js-1.13.0.klib",
-            "url": "https://dl.google.com/dl/android/maven2/androidx/compose/runtime/runtime-annotation-wasm-js/1.13.0/runtime-annotation-wasm-js-1.13.0.klib",
+            "name": "runtime-annotation-wasm-js-1.13.1.klib",
+            "url": "https://dl.google.com/dl/android/maven2/androidx/compose/runtime/runtime-annotation-wasm-js/1.13.1/runtime-annotation-wasm-js-1.13.1.klib",
             "sha256": "73df7ff2379bd97234b8c2090f6a11d627277dccf3b2d0f333c34bee58005797"
           }
         ]
@@ -5383,11 +5383,11 @@
     },
     "androidx.compose.runtime:runtime-desktop": {
       "jvm": {
-        "version": "1.13.0",
+        "version": "1.13.1",
         "files": [
           {
-            "name": "runtime-desktop-1.13.0.jar",
-            "url": "https://dl.google.com/dl/android/maven2/androidx/compose/runtime/runtime-desktop/1.13.0/runtime-desktop-1.13.0.jar",
+            "name": "runtime-desktop-1.13.1.jar",
+            "url": "https://dl.google.com/dl/android/maven2/androidx/compose/runtime/runtime-desktop/1.13.1/runtime-desktop-1.13.1.jar",
             "sha256": "b40c6e62669a9e7408183d7f3485531c51e873cd8cdfbde6df9494097f27c16d"
           }
         ],
@@ -5402,12 +5402,12 @@
     },
     "androidx.compose.runtime:runtime-retain": {
       "android": {
-        "version": "1.13.0",
+        "version": "1.13.1",
         "files": [
           {
             "name": "runtime-retain.aar",
-            "url": "https://dl.google.com/dl/android/maven2/androidx/compose/runtime/runtime-retain-android/1.13.0/runtime-retain-android-1.13.0.aar",
-            "sha256": "cdd5001eaf098540aa7bf8d8b0b52c6d0f34deb116cdbd1eb6ef5bb02fa95c0b"
+            "url": "https://dl.google.com/dl/android/maven2/androidx/compose/runtime/runtime-retain-android/1.13.1/runtime-retain-android-1.13.1.aar",
+            "sha256": "aaa94e4f3edc8152cc78b95dababefab433c21bbd0e76db52f7a8a2d2910fe7d"
           }
         ],
         "deps": [
@@ -5419,11 +5419,11 @@
         ]
       },
       "js": {
-        "version": "1.13.0",
+        "version": "1.13.1",
         "files": [
           {
-            "name": "runtime-retain-js-1.13.0.klib",
-            "url": "https://dl.google.com/dl/android/maven2/androidx/compose/runtime/runtime-retain-js/1.13.0/runtime-retain-js-1.13.0.klib",
+            "name": "runtime-retain-js-1.13.1.klib",
+            "url": "https://dl.google.com/dl/android/maven2/androidx/compose/runtime/runtime-retain-js/1.13.1/runtime-retain-js-1.13.1.klib",
             "sha256": "e737118ce668783f87d36db7dcd3afc2450cbd891df4fa366eabc5a6797a9b2f"
           }
         ],
@@ -5438,11 +5438,11 @@
         ]
       },
       "jvm": {
-        "version": "1.13.0",
+        "version": "1.13.1",
         "files": [
           {
-            "name": "runtime-retain-desktop-1.13.0.jar",
-            "url": "https://dl.google.com/dl/android/maven2/androidx/compose/runtime/runtime-retain-desktop/1.13.0/runtime-retain-desktop-1.13.0.jar",
+            "name": "runtime-retain-desktop-1.13.1.jar",
+            "url": "https://dl.google.com/dl/android/maven2/androidx/compose/runtime/runtime-retain-desktop/1.13.1/runtime-retain-desktop-1.13.1.jar",
             "sha256": "7bdca5d4fb5eeb8940ef2105da33a3e50624e4a1460e27f78b04cd9d98261f28"
           }
         ],
@@ -5455,11 +5455,11 @@
         ]
       },
       "metadata": {
-        "version": "1.13.0",
+        "version": "1.13.1",
         "files": [
           {
-            "name": "runtime-retain-metadata-1.13.0.jar",
-            "url": "https://dl.google.com/dl/android/maven2/androidx/compose/runtime/runtime-retain/1.13.0/runtime-retain-1.13.0.jar",
+            "name": "runtime-retain-metadata-1.13.1.jar",
+            "url": "https://dl.google.com/dl/android/maven2/androidx/compose/runtime/runtime-retain/1.13.1/runtime-retain-1.13.1.jar",
             "sha256": "c0a72090b10f5010aa7407bf80df9956cb39f6d21dfa9a2f7d795552373a1b0c"
           }
         ],
@@ -5473,11 +5473,11 @@
         ]
       },
       "metadataWeb": {
-        "version": "1.13.0",
+        "version": "1.13.1",
         "files": [
           {
-            "name": "runtime-retain-metadata-1.13.0.jar",
-            "url": "https://dl.google.com/dl/android/maven2/androidx/compose/runtime/runtime-retain/1.13.0/runtime-retain-1.13.0.jar",
+            "name": "runtime-retain-metadata-1.13.1.jar",
+            "url": "https://dl.google.com/dl/android/maven2/androidx/compose/runtime/runtime-retain/1.13.1/runtime-retain-1.13.1.jar",
             "sha256": "c0a72090b10f5010aa7407bf80df9956cb39f6d21dfa9a2f7d795552373a1b0c"
           }
         ],
@@ -5491,11 +5491,11 @@
         ]
       },
       "wasmJs": {
-        "version": "1.13.0",
+        "version": "1.13.1",
         "files": [
           {
-            "name": "runtime-retain-wasm-js-1.13.0.klib",
-            "url": "https://dl.google.com/dl/android/maven2/androidx/compose/runtime/runtime-retain-wasm-js/1.13.0/runtime-retain-wasm-js-1.13.0.klib",
+            "name": "runtime-retain-wasm-js-1.13.1.klib",
+            "url": "https://dl.google.com/dl/android/maven2/androidx/compose/runtime/runtime-retain-wasm-js/1.13.1/runtime-retain-wasm-js-1.13.1.klib",
             "sha256": "6029f8b2de99411cd4616f73b829869e8257300f5c4a8c4bd4901e771a17598a"
           }
         ],
@@ -5512,12 +5512,12 @@
     },
     "androidx.compose.runtime:runtime-saveable": {
       "android": {
-        "version": "1.13.0",
+        "version": "1.13.1",
         "files": [
           {
             "name": "runtime-saveable.aar",
-            "url": "https://dl.google.com/dl/android/maven2/androidx/compose/runtime/runtime-saveable-android/1.13.0/runtime-saveable-android-1.13.0.aar",
-            "sha256": "b4adce846e4c5c5f557cb727897a329a46b8293d772b9f2f1be6e860b016ae49"
+            "url": "https://dl.google.com/dl/android/maven2/androidx/compose/runtime/runtime-saveable-android/1.13.1/runtime-saveable-android-1.13.1.aar",
+            "sha256": "ed6bab1da36afa5b3d0937a33a3129727c4e9d53a8df0031f8db24a24b486af5"
           }
         ],
         "deps": [
@@ -5531,11 +5531,11 @@
         ]
       },
       "js": {
-        "version": "1.13.0",
+        "version": "1.13.1",
         "files": [
           {
-            "name": "runtime-saveable-js-1.13.0.klib",
-            "url": "https://dl.google.com/dl/android/maven2/androidx/compose/runtime/runtime-saveable-js/1.13.0/runtime-saveable-js-1.13.0.klib",
+            "name": "runtime-saveable-js-1.13.1.klib",
+            "url": "https://dl.google.com/dl/android/maven2/androidx/compose/runtime/runtime-saveable-js/1.13.1/runtime-saveable-js-1.13.1.klib",
             "sha256": "8ca2e2ea4b3d545525b3715234bdd219633d7fbc65d1507cd0fec63e73107522"
           }
         ],
@@ -5550,11 +5550,11 @@
         ]
       },
       "jvm": {
-        "version": "1.13.0",
+        "version": "1.13.1",
         "files": [
           {
-            "name": "runtime-saveable-desktop-1.13.0.jar",
-            "url": "https://dl.google.com/dl/android/maven2/androidx/compose/runtime/runtime-saveable-desktop/1.13.0/runtime-saveable-desktop-1.13.0.jar",
+            "name": "runtime-saveable-desktop-1.13.1.jar",
+            "url": "https://dl.google.com/dl/android/maven2/androidx/compose/runtime/runtime-saveable-desktop/1.13.1/runtime-saveable-desktop-1.13.1.jar",
             "sha256": "9e3c5b17c993b10bc082c277c5074b632e57701cbec2ea8b8aac6a98896bf7aa"
           }
         ],
@@ -5568,11 +5568,11 @@
         ]
       },
       "linuxArm64": {
-        "version": "1.13.0",
+        "version": "1.13.1",
         "files": [
           {
-            "name": "runtime-saveable-linuxArm64Main-1.13.0.klib",
-            "url": "https://dl.google.com/dl/android/maven2/androidx/compose/runtime/runtime-saveable-linuxarm64/1.13.0/runtime-saveable-linuxarm64-1.13.0.klib",
+            "name": "runtime-saveable-linuxArm64Main-1.13.1.klib",
+            "url": "https://dl.google.com/dl/android/maven2/androidx/compose/runtime/runtime-saveable-linuxarm64/1.13.1/runtime-saveable-linuxarm64-1.13.1.klib",
             "sha256": "7e55658fc97bf3cb3a98ea8efe8da9a8e9e8e1957d038c79c7fb25f05088cb8d"
           }
         ],
@@ -5584,11 +5584,11 @@
         ]
       },
       "linuxX64": {
-        "version": "1.13.0",
+        "version": "1.13.1",
         "files": [
           {
-            "name": "runtime-saveable-linuxX64Main-1.13.0.klib",
-            "url": "https://dl.google.com/dl/android/maven2/androidx/compose/runtime/runtime-saveable-linuxx64/1.13.0/runtime-saveable-linuxx64-1.13.0.klib",
+            "name": "runtime-saveable-linuxX64Main-1.13.1.klib",
+            "url": "https://dl.google.com/dl/android/maven2/androidx/compose/runtime/runtime-saveable-linuxx64/1.13.1/runtime-saveable-linuxx64-1.13.1.klib",
             "sha256": "480d138ab0af9a82ad0604a6f450383006c0b69ef9adb2742a98e93eb80ead80"
           }
         ],
@@ -5600,11 +5600,11 @@
         ]
       },
       "macosArm64": {
-        "version": "1.13.0",
+        "version": "1.13.1",
         "files": [
           {
-            "name": "runtime-saveable-macosArm64Main-1.13.0.klib",
-            "url": "https://dl.google.com/dl/android/maven2/androidx/compose/runtime/runtime-saveable-macosarm64/1.13.0/runtime-saveable-macosarm64-1.13.0.klib",
+            "name": "runtime-saveable-macosArm64Main-1.13.1.klib",
+            "url": "https://dl.google.com/dl/android/maven2/androidx/compose/runtime/runtime-saveable-macosarm64/1.13.1/runtime-saveable-macosarm64-1.13.1.klib",
             "sha256": "91d0728546e2ac3b9be4dea134b94c477a2479570eb368b2519229ab8e8708cf"
           }
         ],
@@ -5616,11 +5616,11 @@
         ]
       },
       "metadata": {
-        "version": "1.13.0",
+        "version": "1.13.1",
         "files": [
           {
-            "name": "runtime-saveable-metadata-1.13.0.jar",
-            "url": "https://dl.google.com/dl/android/maven2/androidx/compose/runtime/runtime-saveable/1.13.0/runtime-saveable-1.13.0.jar",
+            "name": "runtime-saveable-metadata-1.13.1.jar",
+            "url": "https://dl.google.com/dl/android/maven2/androidx/compose/runtime/runtime-saveable/1.13.1/runtime-saveable-1.13.1.jar",
             "sha256": "1c77d77ffaaa0704acc5dd619dfacd8832efea4356be4efe4df989036b81f3ce"
           }
         ],
@@ -5635,11 +5635,11 @@
         ]
       },
       "metadataWeb": {
-        "version": "1.13.0",
+        "version": "1.13.1",
         "files": [
           {
-            "name": "runtime-saveable-metadata-1.13.0.jar",
-            "url": "https://dl.google.com/dl/android/maven2/androidx/compose/runtime/runtime-saveable/1.13.0/runtime-saveable-1.13.0.jar",
+            "name": "runtime-saveable-metadata-1.13.1.jar",
+            "url": "https://dl.google.com/dl/android/maven2/androidx/compose/runtime/runtime-saveable/1.13.1/runtime-saveable-1.13.1.jar",
             "sha256": "1c77d77ffaaa0704acc5dd619dfacd8832efea4356be4efe4df989036b81f3ce"
           }
         ],
@@ -5654,11 +5654,11 @@
         ]
       },
       "mingwX64": {
-        "version": "1.13.0",
+        "version": "1.13.1",
         "files": [
           {
-            "name": "runtime-saveable-mingwX64Main-1.13.0.klib",
-            "url": "https://dl.google.com/dl/android/maven2/androidx/compose/runtime/runtime-saveable-mingwx64/1.13.0/runtime-saveable-mingwx64-1.13.0.klib",
+            "name": "runtime-saveable-mingwX64Main-1.13.1.klib",
+            "url": "https://dl.google.com/dl/android/maven2/androidx/compose/runtime/runtime-saveable-mingwx64/1.13.1/runtime-saveable-mingwx64-1.13.1.klib",
             "sha256": "cc9a188831bffbe81818b1a3ebd5c6150f1c4f2ea099b00506c70bc7a0ad490c"
           }
         ],
@@ -5670,11 +5670,11 @@
         ]
       },
       "wasmJs": {
-        "version": "1.13.0",
+        "version": "1.13.1",
         "files": [
           {
-            "name": "runtime-saveable-wasm-js-1.13.0.klib",
-            "url": "https://dl.google.com/dl/android/maven2/androidx/compose/runtime/runtime-saveable-wasm-js/1.13.0/runtime-saveable-wasm-js-1.13.0.klib",
+            "name": "runtime-saveable-wasm-js-1.13.1.klib",
+            "url": "https://dl.google.com/dl/android/maven2/androidx/compose/runtime/runtime-saveable-wasm-js/1.13.1/runtime-saveable-wasm-js-1.13.1.klib",
             "sha256": "82c25cbb866d4c07dd7150c601f6095f8fe34a143a6538ba9de29ae1dd392fac"
           }
         ],
@@ -5690,12 +5690,12 @@
     },
     "androidx.compose.ui:ui": {
       "android": {
-        "version": "1.13.0",
+        "version": "1.13.1",
         "files": [
           {
             "name": "ui.aar",
-            "url": "https://dl.google.com/dl/android/maven2/androidx/compose/ui/ui-android/1.13.0/ui-android-1.13.0.aar",
-            "sha256": "b5d23c05886f9c441e3cb004f8ac4614f96e9c1901795742bd9ddb5b8bad1b61"
+            "url": "https://dl.google.com/dl/android/maven2/androidx/compose/ui/ui-android/1.13.1/ui-android-1.13.1.aar",
+            "sha256": "f8794175155520e06cbdff2e16d6bbe7a36e91710dd58f67ffb4cb1db30e2929"
           }
         ],
         "deps": [
@@ -5733,12 +5733,12 @@
     },
     "androidx.compose.ui:ui-geometry": {
       "android": {
-        "version": "1.13.0",
+        "version": "1.13.1",
         "files": [
           {
             "name": "ui-geometry.aar",
-            "url": "https://dl.google.com/dl/android/maven2/androidx/compose/ui/ui-geometry-android/1.13.0/ui-geometry-android-1.13.0.aar",
-            "sha256": "d86f77f8f78b27c50755753d3e68bf4215c7071f9ee9ce6d3335f30b91eb0b18"
+            "url": "https://dl.google.com/dl/android/maven2/androidx/compose/ui/ui-geometry-android/1.13.1/ui-geometry-android-1.13.1.aar",
+            "sha256": "1037ce0bf6112e29adb024fd45a448362d13d7a71f5bd17e7ae1f7cadc64ab39"
           }
         ],
         "deps": [
@@ -5752,12 +5752,12 @@
     },
     "androidx.compose.ui:ui-graphics": {
       "android": {
-        "version": "1.13.0",
+        "version": "1.13.1",
         "files": [
           {
             "name": "ui-graphics.aar",
-            "url": "https://dl.google.com/dl/android/maven2/androidx/compose/ui/ui-graphics-android/1.13.0/ui-graphics-android-1.13.0.aar",
-            "sha256": "4b0db977082ad677338f471a2b97776162e7fcbf578c74a55af712c843cc5917"
+            "url": "https://dl.google.com/dl/android/maven2/androidx/compose/ui/ui-graphics-android/1.13.1/ui-graphics-android-1.13.1.aar",
+            "sha256": "9e08311527120c308670e422b291fe034be8ff282958cef4414bdbb36072ad4c"
           }
         ],
         "deps": [
@@ -5776,12 +5776,12 @@
     },
     "androidx.compose.ui:ui-test": {
       "android": {
-        "version": "1.13.0",
+        "version": "1.13.1",
         "files": [
           {
             "name": "ui-test.aar",
-            "url": "https://dl.google.com/dl/android/maven2/androidx/compose/ui/ui-test-android/1.13.0/ui-test-android-1.13.0.aar",
-            "sha256": "ba4f5f4ba9366d2faf7967c7a603b0e2738636f8d744cb40393e47033d96bb90"
+            "url": "https://dl.google.com/dl/android/maven2/androidx/compose/ui/ui-test-android/1.13.1/ui-test-android-1.13.1.aar",
+            "sha256": "a9f0f0de8e17c04f06e57758493a1eecaf97ef6dfa7c24fe8b0c63330a4865e8"
           }
         ],
         "deps": [
@@ -5807,12 +5807,12 @@
     },
     "androidx.compose.ui:ui-text": {
       "android": {
-        "version": "1.13.0",
+        "version": "1.13.1",
         "files": [
           {
             "name": "ui-text.aar",
-            "url": "https://dl.google.com/dl/android/maven2/androidx/compose/ui/ui-text-android/1.13.0/ui-text-android-1.13.0.aar",
-            "sha256": "da7a21ac01fde97c5377926719e8731ee4035e30a9bde77fae8ec56d1a09d115"
+            "url": "https://dl.google.com/dl/android/maven2/androidx/compose/ui/ui-text-android/1.13.1/ui-text-android-1.13.1.aar",
+            "sha256": "95c7bf8dfbf5863c8c5d8afa82ad3228fc08e17fa65e353c12ea28a50138b406"
           }
         ],
         "deps": [
@@ -5834,12 +5834,12 @@
     },
     "androidx.compose.ui:ui-tooling": {
       "android": {
-        "version": "1.13.0",
+        "version": "1.13.1",
         "files": [
           {
             "name": "ui-tooling.aar",
-            "url": "https://dl.google.com/dl/android/maven2/androidx/compose/ui/ui-tooling-android/1.13.0/ui-tooling-android-1.13.0.aar",
-            "sha256": "ad04a7cd352aa7733bf90f8c06d98b4a097e44b827cea2dfd91827e819cc7107"
+            "url": "https://dl.google.com/dl/android/maven2/androidx/compose/ui/ui-tooling-android/1.13.1/ui-tooling-android-1.13.1.aar",
+            "sha256": "1a558208eaa653ddd7cdd17995c2be38752ec5a6e0606b33b72cbce7659780df"
           }
         ],
         "deps": [
@@ -5862,12 +5862,12 @@
     },
     "androidx.compose.ui:ui-tooling-data": {
       "android": {
-        "version": "1.13.0",
+        "version": "1.13.1",
         "files": [
           {
             "name": "ui-tooling-data.aar",
-            "url": "https://dl.google.com/dl/android/maven2/androidx/compose/ui/ui-tooling-data-android/1.13.0/ui-tooling-data-android-1.13.0.aar",
-            "sha256": "50502529511d4a78e1aa28497a96891ffc38009a3e6576f84e6bfe8527d85ed7"
+            "url": "https://dl.google.com/dl/android/maven2/androidx/compose/ui/ui-tooling-data-android/1.13.1/ui-tooling-data-android-1.13.1.aar",
+            "sha256": "bf9d270c9723c1488266d8e7f9c4b60c6e9065e0bf2cd3bdda4a997028f10b1a"
           }
         ],
         "deps": [
@@ -5881,12 +5881,12 @@
     },
     "androidx.compose.ui:ui-tooling-preview": {
       "android": {
-        "version": "1.13.0",
+        "version": "1.13.1",
         "files": [
           {
             "name": "ui-tooling-preview.aar",
-            "url": "https://dl.google.com/dl/android/maven2/androidx/compose/ui/ui-tooling-preview-android/1.13.0/ui-tooling-preview-android-1.13.0.aar",
-            "sha256": "898124443aca4ad75450b1f0ed03244a3cc340f028631eb2b827b41dd8fbe6a6"
+            "url": "https://dl.google.com/dl/android/maven2/androidx/compose/ui/ui-tooling-preview-android/1.13.1/ui-tooling-preview-android-1.13.1.aar",
+            "sha256": "0c8bb8179553ad827225c1ce0d71532e19600d28e810e272373ac61c2cdd9de8"
           }
         ],
         "deps": [
@@ -5897,12 +5897,12 @@
     },
     "androidx.compose.ui:ui-unit": {
       "android": {
-        "version": "1.13.0",
+        "version": "1.13.1",
         "files": [
           {
             "name": "ui-unit.aar",
-            "url": "https://dl.google.com/dl/android/maven2/androidx/compose/ui/ui-unit-android/1.13.0/ui-unit-android-1.13.0.aar",
-            "sha256": "51dbb2719c5ffca99fb96afc7531b22225a69d2c455677558a4c6a89f40fe70e"
+            "url": "https://dl.google.com/dl/android/maven2/androidx/compose/ui/ui-unit-android/1.13.1/ui-unit-android-1.13.1.aar",
+            "sha256": "10fbc628a400dd2b2a29a416b34a73c9e40c20fd345ec1cff7715c164d7ed798"
           }
         ],
         "deps": [
@@ -5920,12 +5920,12 @@
     },
     "androidx.compose.ui:ui-util": {
       "android": {
-        "version": "1.13.0",
+        "version": "1.13.1",
         "files": [
           {
             "name": "ui-util.aar",
-            "url": "https://dl.google.com/dl/android/maven2/androidx/compose/ui/ui-util-android/1.13.0/ui-util-android-1.13.0.aar",
-            "sha256": "ef6862049e8eafc4e478e295aee38e015e11f6e35e3026c5ff45cdd626879f34"
+            "url": "https://dl.google.com/dl/android/maven2/androidx/compose/ui/ui-util-android/1.13.1/ui-util-android-1.13.1.aar",
+            "sha256": "130b04cb44767a1565e7adaf622733530dc7ca56ffae13d8bf30212c22325d9f"
           }
         ],
         "deps": [
