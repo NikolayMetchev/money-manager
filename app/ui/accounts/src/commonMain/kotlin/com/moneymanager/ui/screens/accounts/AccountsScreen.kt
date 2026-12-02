@@ -138,16 +138,17 @@ fun AccountsScreen(
                 .fillMaxSize()
                 .padding(16.dp),
     ) {
-        Row(
+        // Wraps on a narrow screen, so "+ Add Account" stays reachable when the delete-empty button appears beside it.
+        FlowRow(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically,
+            itemVerticalAlignment = Alignment.CenterVertically,
         ) {
             Text(
                 text = "Your Accounts",
                 style = MaterialTheme.typography.headlineMedium,
             )
-            Row(verticalAlignment = Alignment.CenterVertically) {
+            FlowRow(itemVerticalAlignment = Alignment.CenterVertically) {
                 if (emptyAccounts.isNotEmpty()) {
                     TextButton(
                         onClick = { showDeleteEmptyDialog = true },
