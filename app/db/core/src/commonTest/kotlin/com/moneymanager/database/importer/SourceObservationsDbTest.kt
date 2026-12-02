@@ -109,6 +109,32 @@ class SourceObservationsDbTest : DbTest() {
         }
 
     @Test
+    fun `accounts an observation names are found and counted between the two it joins`() =
+        runDbTest {
+            val gbp = currency("GBP")
+            val bank = account("Bank")
+            val shop = account("Shop")
+            val unrelated = account("Unrelated")
+            book(
+                ImportTransfer(
+                    source = Source.Manual,
+                    rowKey = ImportRowKey.Manual(0),
+                    fromAccount = AccountRef.Existing(bank),
+                    toAccount = AccountRef.Existing(shop),
+                    timestamp = now,
+                    description = "Coffee",
+                    amount = Money(350, gbp),
+                ),
+            )
+            val observations = repositories.observationRepository
+
+            assertEquals(setOf(bank, shop), observations.getAccountsWithObservations(listOf(bank, shop, unrelated)))
+            assertEquals(1L, observations.countObservationsBetweenAccounts(bank, shop))
+            assertEquals(1L, observations.countObservationsBetweenAccounts(shop, bank))
+            assertEquals(0L, observations.countObservationsBetweenAccounts(bank, unrelated))
+        }
+
+    @Test
     fun `an api transfer is observed by its item record`() =
         runDbTest {
             val gbp = currency("GBP")

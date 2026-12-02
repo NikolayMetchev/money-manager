@@ -167,6 +167,11 @@ class ObservationMaterializationPlannerTest {
         override suspend fun getAccountsWithObservations(accountIds: Collection<AccountId>): Nothing =
             error("Unexpected lookup: $accountIds")
 
+        override suspend fun countObservationsBetweenAccounts(
+            accountA: AccountId,
+            accountB: AccountId,
+        ): Nothing = error("Unexpected lookup: $accountA, $accountB")
+
         override suspend fun getVacantReserved(): Nothing = error("Unexpected reservation lookup")
 
         override suspend fun getVacantReservedRecords(recordIds: Collection<ImportRecordId>): Nothing =

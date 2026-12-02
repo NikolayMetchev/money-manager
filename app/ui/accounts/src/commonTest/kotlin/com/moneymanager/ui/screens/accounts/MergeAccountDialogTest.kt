@@ -4,6 +4,7 @@ package com.moneymanager.ui.screens.accounts
 
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.test.ComposeUiTest
+import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.hasText
@@ -16,6 +17,7 @@ import com.moneymanager.domain.Maintenance
 import com.moneymanager.domain.model.Account
 import com.moneymanager.domain.model.AccountId
 import com.moneymanager.domain.repository.AccountReadRepository
+import com.moneymanager.domain.repository.ObservationReadRepository
 import com.moneymanager.importengineapi.AccountMergeRequest
 import com.moneymanager.importengineapi.ImportBatch
 import com.moneymanager.importengineapi.ImportEngine
@@ -55,19 +57,35 @@ class MergeAccountDialogTest {
     private val old = Account(id = AccountId(1L), name = "Old Bank", openingDate = now)
     private val current = Account(id = AccountId(2L), name = "Current Bank", openingDate = now)
 
-    private fun ComposeUiTest.showDialog(engine: RecordingEngine) {
+    private fun ComposeUiTest.showDialog(
+        engine: RecordingEngine,
+        transfers: Long = 3L,
+        observed: Boolean = false,
+        observationsBetween: Long = 0L,
+    ) {
         val accounts: AccountReadRepository =
             mock(MockMode.autoUnit) {
                 every { getAllAccounts() } returns flowOf(listOf(old, current))
-                everySuspend { countTransfersByAccount(any()) } returns 3L
+                everySuspend { countTransfersByAccount(any()) } returns transfers
                 everySuspend { getTransfersBetweenAccounts(any(), any()) } returns emptyList()
+            }
+        val observations: ObservationReadRepository =
+            mock(MockMode.autoUnit) {
+                everySuspend { getAccountsWithObservations(any()) } returns if (observed) setOf(old.id) else emptySet()
+                everySuspend { countObservationsBetweenAccounts(any(), any()) } returns observationsBetween
             }
         val maintenance: Maintenance =
             mock(MockMode.autoUnit) { everySuspend { fullRefreshMaterializedViews() } returns Duration.ZERO }
         setContent {
             ProvideSchemaAwareScope {
                 CompositionLocalProvider(LocalImportEngine provides engine) {
-                    DeleteAccountDialog(account = old, accountRepository = accounts, maintenance = maintenance, onDismiss = {})
+                    DeleteAccountDialog(
+                        account = old,
+                        accountRepository = accounts,
+                        maintenance = maintenance,
+                        onDismiss = {},
+                        observationRepository = observations,
+                    )
                 }
             }
         }
@@ -107,6 +125,26 @@ class MergeAccountDialogTest {
             onNode(isToggleable()).assertIsOff()
 
             assertEquals(AccountMergeRequest(deletedId = old.id, survivingId = current.id), merge(engine))
+        }
+    }
+
+    @Test
+    fun anAccountOnlyImportedRecordsNameIsMergedNotDeleted() {
+        runMoneyManagerComposeUiTest {
+            val engine = RecordingEngine()
+            showDialog(engine, transfers = 0L, observed = true)
+
+            assertEquals(AccountMergeRequest(deletedId = old.id, survivingId = current.id, mapDeletedName = true), merge(engine))
+        }
+    }
+
+    @Test
+    fun recordsBetweenTheTwoAccountsBlockTheMerge() {
+        runMoneyManagerComposeUiTest {
+            val engine = RecordingEngine()
+            showDialog(engine, transfers = 0L, observed = true, observationsBetween = 2L)
+
+            onNodeWithText("Merge").assertIsNotEnabled()
         }
     }
 }

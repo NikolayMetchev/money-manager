@@ -17,8 +17,6 @@ import com.moneymanager.apiimporter.ApiImportReads
 import com.moneymanager.apiimporter.bulkReimportApiSessions
 import com.moneymanager.csvimporter.Reimports
 import com.moneymanager.domain.Maintenance
-import com.moneymanager.domain.model.ApiCredentialId
-import com.moneymanager.domain.model.apistrategy.ApiImportStrategy
 import com.moneymanager.importengineapi.ImportEngine
 import com.moneymanager.presenter.error.rememberSchemaAwareCoroutineScope
 import com.moneymanager.tasks.Progress
@@ -37,9 +35,7 @@ private val logger = Logger.withTag("ApiReimportAllDialog")
  */
 @Composable
 fun ApiReimportAllDialog(
-    credentialId: ApiCredentialId,
-    importedSessionCount: Int,
-    strategy: ApiImportStrategy,
+    targets: List<ApiReimportTarget>,
     apiReads: ApiImportReads,
     reimports: Reimports,
     maintenance: Maintenance,
@@ -47,6 +43,7 @@ fun ApiReimportAllDialog(
     onDismiss: () -> Unit,
     onComplete: () -> Unit,
 ) {
+    val importedSessionCount = targets.sumOf { it.importedSessionCount }
     val scope = rememberSchemaAwareCoroutineScope()
     val accountName = rememberAccountNamer(apiReads.accountRepository)
     var isRunning by remember { mutableStateOf(false) }
@@ -68,15 +65,26 @@ fun ApiReimportAllDialog(
                 try {
                     result =
                         reimports.exclusively {
-                            bulkReimportApiSessions(
-                                credentialId = credentialId,
-                                strategy = strategy,
-                                apiReads = apiReads,
-                                reads = reimports.reads,
-                                maintenance = maintenance,
-                                importEngine = importEngine,
-                                onProgress = { progress = it },
-                            )
+                            var total = ApiBulkReimportResult(sessionsReimported = 0)
+                            targets.forEach { target ->
+                                val done =
+                                    bulkReimportApiSessions(
+                                        credentialId = target.credentialId,
+                                        strategy = target.strategy,
+                                        apiReads = apiReads,
+                                        reads = reimports.reads,
+                                        maintenance = maintenance,
+                                        importEngine = importEngine,
+                                        onProgress = { progress = it },
+                                    )
+                                total =
+                                    ApiBulkReimportResult(
+                                        sessionsReimported = total.sessionsReimported + done.sessionsReimported,
+                                        failures = total.failures + done.failures,
+                                        plan = total.plan + done.plan,
+                                    )
+                            }
+                            total
                         }
                 } catch (expected: CancellationException) {
                     throw expected
@@ -93,7 +101,9 @@ fun ApiReimportAllDialog(
         onComplete = onComplete,
         report = { finished ->
             Text(
-                text = "Re-imported ${finished.sessionsReimported} session(s) under \"${strategy.name}\".",
+                text = "Re-imported ${finished.sessionsReimported} session(s) under ${targets.map {
+                    it.strategy.name
+                }.distinct().joinToString { "\"$it\"" }}.",
                 style = MaterialTheme.typography.bodyMedium,
             )
             ImportPlanReport(finished.plan, accountName)

@@ -437,6 +437,37 @@ fun ApiSessionsScreen(
                     ) {
                         Text("Import all ($importableCount)")
                     }
+                    // Every imported session of the filtered connections, as each card's own "Re-import all" does for one.
+                    val reimportableByCredential =
+                        filteredCredentials
+                            .filter { it.strategyId != null }
+                            .associateWith { credential ->
+                                snapshot.sessionsByCredential[credential.id].orEmpty().count {
+                                    it.id in snapshot.everImportedSessionIds
+                                }
+                            }.filterValues { it > 0 }
+                    val reimportableCount = reimportableByCredential.values.sum()
+                    Button(
+                        onClick = {
+                            scope.launch {
+                                val targets =
+                                    reimportableByCredential.mapNotNull { (credential, count) ->
+                                        apiImportService.resolveStrategy(credential)?.let {
+                                            ApiReimportTarget(credential.id, it, count)
+                                        }
+                                    }
+                                if (targets.isNotEmpty()) pendingReimportAll = PendingApiReimportAll(targets)
+                            }
+                        },
+                        enabled =
+                            reimportableCount > 0 &&
+                                !tasks.isRunning(API_IMPORT_ALL_TASK_KEY) &&
+                                filteredCredentials.none { credential ->
+                                    snapshot.sessionsByCredential[credential.id].orEmpty().any { isImporting(it.id) }
+                                },
+                    ) {
+                        Text("Re-import all ($reimportableCount)")
+                    }
                 }
 
                 Spacer(modifier = Modifier.height(12.dp))
@@ -619,9 +650,7 @@ fun ApiSessionsScreen(
                                         val strategy = apiImportService.resolveStrategy(credential) ?: return@launch
                                         pendingReimportAll =
                                             PendingApiReimportAll(
-                                                credentialId = credential.id,
-                                                strategy = strategy,
-                                                importedSessionCount = importedCount,
+                                                listOf(ApiReimportTarget(credential.id, strategy, importedCount)),
                                             )
                                     }
                                 },
@@ -693,9 +722,7 @@ fun ApiSessionsScreen(
 
     pendingReimportAll?.let { reimportAll ->
         ApiReimportAllDialog(
-            credentialId = reimportAll.credentialId,
-            importedSessionCount = reimportAll.importedSessionCount,
-            strategy = reimportAll.strategy,
+            targets = reimportAll.targets,
             apiReads = apiReads,
             reimports = reimports,
             maintenance = maintenance,

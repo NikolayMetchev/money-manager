@@ -39,10 +39,15 @@ internal data class PendingApiReimport(
     val strategy: ApiImportStrategy,
 )
 
-internal data class PendingApiReimportAll(
+/** One connection whose imported sessions a "Re-import all" run covers. */
+data class ApiReimportTarget(
     val credentialId: ApiCredentialId,
     val strategy: ApiImportStrategy,
     val importedSessionCount: Int,
+)
+
+internal data class PendingApiReimportAll(
+    val targets: List<ApiReimportTarget>,
 )
 
 @Composable
