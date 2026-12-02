@@ -126,7 +126,7 @@ fun AccountsScreen(
     // Balance-less accounts are only candidates: the button counts those the engine would really delete.
     val emptyAccountCandidates =
         remember(accounts) { accounts.filter { it.balances.isEmpty() && !it.hiddenOnly && !it.isShadow }.map { it.account } }
-    val emptyAccounts by produceState(emptyList<Account>(), emptyAccountCandidates) {
+    val emptyAccounts by produceState(emptyList(), emptyAccountCandidates) {
         value = deletableEmptyAccounts(emptyAccountCandidates, accountRepository, observationRepository)
     }
 
