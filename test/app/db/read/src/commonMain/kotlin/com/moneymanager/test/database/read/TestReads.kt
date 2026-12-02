@@ -177,5 +177,16 @@ suspend fun MoneyManagerDatabaseWrapper.selectTableAndViewNames(): List<String> 
 suspend fun MoneyManagerDatabaseWrapper.selectAuditTableNames(): List<String> =
     selectNames("SELECT name FROM sqlite_master WHERE type = 'table' AND name LIKE '%\\_audit' ESCAPE '\\'")
 
+/** The `CREATE INDEX` text of each explicitly created index on [table], by index name (a constraint's autoindex has none). */
+suspend fun MoneyManagerDatabaseWrapper.selectIndexDefinitions(table: String): Map<String, String> =
+    RawSql(driver)
+        .query(
+            "SELECT name, sql FROM sqlite_master WHERE type = 'index' AND tbl_name = ? AND sql IS NOT NULL ORDER BY name",
+            parameters = 1,
+            binders = { bindString(0, table) },
+        ) { checkNotNull(it.getString(0)) to checkNotNull(it.getString(1)) }
+        .awaitAsList()
+        .toMap()
+
 private suspend fun MoneyManagerDatabaseWrapper.selectNames(sql: String): List<String> =
     RawSql(driver).query(sql) { checkNotNull(it.getString(0)) }.awaitAsList()

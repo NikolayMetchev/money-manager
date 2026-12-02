@@ -8,3 +8,30 @@ VACUUM;
 
 analyze:
 ANALYZE;
+
+-- The transfer_attribute secondary indexes are derived data: a shrunk snapshot leaves them out (they are over twice the
+-- table's own footprint) and hydrating rebuilds them. The create statements must match TransferAttribute.sq; the
+-- shrink test compares them with a fresh database's.
+dropTransferAttributeTransactionIndex:
+DROP INDEX IF EXISTS idx_transfer_attribute_transaction;
+
+dropTransferAttributeTypeIndex:
+DROP INDEX IF EXISTS idx_transfer_attribute_type;
+
+dropTransferAttributeGroupIndex:
+DROP INDEX IF EXISTS idx_transfer_attribute_group;
+
+dropTransferAttributeValueIndex:
+DROP INDEX IF EXISTS idx_transfer_attribute_value;
+
+createTransferAttributeTransactionIndex:
+CREATE INDEX IF NOT EXISTS idx_transfer_attribute_transaction ON transfer_attribute(transaction_id);
+
+createTransferAttributeTypeIndex:
+CREATE INDEX IF NOT EXISTS idx_transfer_attribute_type ON transfer_attribute(attribute_type_id);
+
+createTransferAttributeGroupIndex:
+CREATE INDEX IF NOT EXISTS idx_transfer_attribute_group ON transfer_attribute(transaction_id, group_key);
+
+createTransferAttributeValueIndex:
+CREATE INDEX IF NOT EXISTS idx_transfer_attribute_value ON transfer_attribute(attribute_value);

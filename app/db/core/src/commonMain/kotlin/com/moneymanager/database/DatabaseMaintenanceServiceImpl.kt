@@ -60,14 +60,33 @@ class DatabaseMaintenanceServiceImpl(
                     transferWriteQueries.deleteAllAccountBalances()
                     transferWriteQueries.deleteAllRunningBalances()
                     transferWriteQueries.clearPendingChanges()
+                    dropDerivedIndexes()
                 }
             }
         }
 
     override suspend fun fullRefreshMaterializedViews(): Duration =
         withContext(Dispatchers.Default) {
-            measureTime { recompute() }
+            measureTime {
+                recompute()
+                createDerivedIndexes()
+            }
         }
+
+    // Secondary indexes only speed up reads, so a shrunk snapshot leaves them out and a rebuild puts them back.
+    private suspend fun dropDerivedIndexes() {
+        maintenanceWriteQueries.dropTransferAttributeTransactionIndex()
+        maintenanceWriteQueries.dropTransferAttributeTypeIndex()
+        maintenanceWriteQueries.dropTransferAttributeGroupIndex()
+        maintenanceWriteQueries.dropTransferAttributeValueIndex()
+    }
+
+    private suspend fun createDerivedIndexes() {
+        maintenanceWriteQueries.createTransferAttributeTransactionIndex()
+        maintenanceWriteQueries.createTransferAttributeTypeIndex()
+        maintenanceWriteQueries.createTransferAttributeGroupIndex()
+        maintenanceWriteQueries.createTransferAttributeValueIndex()
+    }
 
     /**
      * Rebuilds both materialized views from scratch by enumerating every transaction leg

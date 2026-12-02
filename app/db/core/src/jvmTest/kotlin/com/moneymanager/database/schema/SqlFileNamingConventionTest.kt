@@ -26,7 +26,7 @@ class SqlFileNamingConventionTest {
 
     // A label line is an identifier alone on its own line, e.g. `selectAll:`.
     private val labelRegex = Regex("^([A-Za-z][A-Za-z0-9_]*):\\s*$")
-    private val writeKeywords = setOf("INSERT", "UPDATE", "DELETE", "REPLACE", "REINDEX", "VACUUM", "ANALYZE")
+    private val writeKeywords = setOf("INSERT", "UPDATE", "DELETE", "REPLACE", "REINDEX", "VACUUM", "ANALYZE", "CREATE", "DROP")
 
     // The .sq files now live in two sibling modules: schema + *Select.sq in :app:db:read and *Write.sq
     // in :app:db:write. This test scans both. Working dir under Gradle is the module dir (app/db/core),

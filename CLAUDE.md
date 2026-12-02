@@ -373,7 +373,7 @@ the engine.
 A database can optionally be backed by remote storage (currently **Google Drive**). SQLite can't run
 against a remote file, so a "cloud-backed database" is a **local working copy hydrated from the cloud on
 open and pushed back on close** (plus an explicit "Sync now"). Before upload the DB is **shrunk**
-(materialized views truncated + VACUUM via the snapshot path), **compressed and encrypted**; opening
+(materialized views truncated, the `transfer_attribute` secondary indexes dropped, + VACUUM via the snapshot path; hydrating rebuilds both in `fullRefreshMaterializedViews`), **compressed and encrypted**; opening
 re-hydrates it (decrypt → inflate → write local `.db` → rebuild materialized views).
 
 **Layering — keep these separate (do not collapse them):**
