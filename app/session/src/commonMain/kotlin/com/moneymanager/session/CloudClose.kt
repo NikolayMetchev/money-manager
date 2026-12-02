@@ -2,6 +2,7 @@ package com.moneymanager.session
 
 import co.touchlab.kermit.Logger
 import com.moneymanager.coroutines.runCatchingCancellable
+import com.moneymanager.database.DatabaseMaintenanceServiceImpl
 import com.moneymanager.database.write.MoneyManagerDatabaseWrapper
 import com.moneymanager.remotestorage.sync.RemoteDatabaseController
 import com.moneymanager.remotestorage.sync.SyncResult
@@ -83,6 +84,15 @@ suspend fun RemoteDatabaseController.performClose(
                 .getOrDefault(false)
     }
     onProgress(Progress.counted("Finishing…", 95, 100))
+    // The push truncated the derived views for its snapshot and skipped the rebuild, expecting the local copy to be
+    // deleted. A copy that stays (kept on request, or the upload failed) must be reopenable, so rebuild them first:
+    // otherwise every account with transactions reads as "only hidden" and lists none.
+    val localWillBeDeleted = !keepLocal && remoteCurrent
+    if (upload && !localWillBeDeleted && syncResult != SyncResult.BLOCKED && syncResult != SyncResult.NO_SESSION) {
+        onProgress(Progress.counted("Rebuilding views…", 90, 100))
+        runCatchingCancellable { DatabaseMaintenanceServiceImpl(database).fullRefreshMaterializedViews() }
+            .onFailure { logger.e(it) { "Failed to rebuild views on close" } }
+    }
     database.close()
     var keptLocal = true
     when {
