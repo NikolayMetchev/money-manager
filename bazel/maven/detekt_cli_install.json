@@ -4,7 +4,7 @@
     "com.google.errorprone:error_prone_annotations": -145426073,
     "dev.detekt:detekt-cli": -664935450,
     "dev.drewhamilton.poko:poko-annotations-jvm": 1531784200,
-    "org.checkerframework:checker-qual": 1958736171,
+    "org.checkerframework:checker-qual": 161784812,
     "org.jetbrains.kotlin:kotlin-stdlib": -85595127,
     "org.jetbrains.kotlin:kotlin-stdlib-common": -1997958569,
     "org.jetbrains.kotlin:kotlin-stdlib-jdk7": -1754760516,
@@ -13,19 +13,19 @@
     "repositories": -1949687017
   },
   "__RESOLVED_ARTIFACTS_HASH": {
-    "com.github.ben-manes.caffeine:caffeine": -1048933982,
+    "com.github.ben-manes.caffeine:caffeine": -1225267390,
     "com.google.errorprone:error_prone_annotations": 88463668,
-    "dev.detekt:detekt-api": 625493530,
-    "dev.detekt:detekt-cli": 1827416763,
-    "dev.detekt:detekt-core": -1765263050,
-    "dev.detekt:detekt-kotlin-analysis-api": -1025271031,
+    "dev.detekt:detekt-api": 180146456,
+    "dev.detekt:detekt-cli": 2107148914,
+    "dev.detekt:detekt-core": -688819507,
+    "dev.detekt:detekt-kotlin-analysis-api": 288898631,
     "dev.detekt:detekt-kotlin-analysis-api-standalone": 1792988730,
-    "dev.detekt:detekt-metrics": -670779888,
+    "dev.detekt:detekt-metrics": -29369822,
     "dev.detekt:detekt-parser": 103573970,
     "dev.detekt:detekt-psi-utils": -2074480221,
     "dev.detekt:detekt-report-checkstyle": 1224772071,
     "dev.detekt:detekt-report-html": 1215111632,
-    "dev.detekt:detekt-report-markdown": -1427191540,
+    "dev.detekt:detekt-report-markdown": -1996432657,
     "dev.detekt:detekt-report-sarif": 1988980874,
     "dev.detekt:detekt-rules": 549539975,
     "dev.detekt:detekt-rules-comments": -912088072,
@@ -37,11 +37,11 @@
     "dev.detekt:detekt-rules-performance": -1394814680,
     "dev.detekt:detekt-rules-potential-bugs": -119149878,
     "dev.detekt:detekt-rules-style": 518954678,
-    "dev.detekt:detekt-tooling": 75517040,
+    "dev.detekt:detekt-tooling": 716927106,
     "dev.detekt:detekt-utils": 1733092599,
     "dev.drewhamilton.poko:poko-annotations-jvm": 550186451,
     "io.github.detekt.sarif4k:sarif4k-jvm": 183721774,
-    "org.checkerframework:checker-qual": -863272591,
+    "org.checkerframework:checker-qual": -112080050,
     "org.jcommander:jcommander": 2144713982,
     "org.jetbrains.intellij.deps.kotlinx:kotlinx-coroutines-core": -1017859488,
     "org.jetbrains.intellij.deps.kotlinx:kotlinx-coroutines-core-jvm": -182032509,
@@ -232,9 +232,9 @@
     },
     "org.checkerframework:checker-qual": {
       "shasums": {
-        "jar": "5fcfce0ac50f42b17b7d75023d5afd64211f1bc8ee9a1dea3b4d9e637ae97e9e"
+        "jar": "1e75841c20bfb389fcd21eb89e84b2f7849577e2470124e9a7b8f65874643d20"
       },
-      "version": "4.4.0"
+      "version": "4.5.0"
     },
     "org.jcommander:jcommander": {
       "shasums": {
