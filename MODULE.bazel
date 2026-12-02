@@ -240,7 +240,7 @@ BIGNUM_MINGWX64 = "0.4.0"  # renovate: com.ionspin.kotlin:bignum-mingwx64
 CLIKT = "5.2.1"  # renovate: com.github.ajalt.clikt:clikt
 COMMONS_IO = "2.22.0"  # renovate: commons-io:commons-io
 COMPOSE_CHARTS = "1.0.0"  # renovate: io.github.ehsannarmani:compose-charts
-COMPOSE_MATERIAL3_DESKTOP = "1.9.0"  # renovate: org.jetbrains.compose.material3:material3-desktop
+COMPOSE_MATERIAL3_DESKTOP = "1.13.0"  # renovate: org.jetbrains.compose.material3:material3-desktop
 COMPOSE_MATERIAL_ICONS_DESKTOP = "1.7.3"  # renovate: org.jetbrains.compose.material:material-icons-core-desktop
 COMPOSE_PLUGIN = "1.12.2"  # renovate: org.jetbrains.compose.animation:animation-core-desktop
 CRYPTOGRAPHY = "0.6.0"  # renovate: dev.whyoleg.cryptography:cryptography-bigint
@@ -691,7 +691,7 @@ maven.install(
     name = "r8",
     artifacts = [
         "com.android.tools:r8:9.5.34",
-        "org.jetbrains.compose:compose-gradle-plugin:1.12.2",
+        "org.jetbrains.compose:compose-gradle-plugin:1.13.0",
     ],
     # Optional in the plugin's POM, and Gradle-only.
     excluded_artifacts = ["org.jetbrains.compose.hot-reload:hot-reload-gradle-plugin"],
