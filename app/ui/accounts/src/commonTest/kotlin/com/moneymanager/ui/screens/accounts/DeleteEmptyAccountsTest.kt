@@ -129,6 +129,7 @@ class DeleteEmptyAccountsTest {
                 }
             }
         }
+        waitForIdle()
     }
 
     @Test
