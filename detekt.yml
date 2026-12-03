@@ -28,8 +28,6 @@ naming:
     ignoreAnnotated:
       - 'Composable'
       - 'Test'
-  VariableNaming:
-    active: false
 
 potential-bugs:
   ImplicitDefaultLocale:
