@@ -1,3 +1,9 @@
+
+  # The runner has no GITHUB_TOKEN, so the job passes one in as a secret env override.
+  if [ -n "${GITHUB_PACKAGES_TOKEN:-}" ]; then
+    NETRC=$(bazel/ci/github_packages_netrc.sh) || exit 1
+    export NETRC
+  fi
 #!/usr/bin/env bash
 # CI's Build and Test (build.yml): every Bazel command the job runs, so they can run on a BuildBuddy remote runner
 # (`bb remote --script`). The runner resumes from a snapshot of the last run, Bazel server and all, so its analysis

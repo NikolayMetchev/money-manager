@@ -262,7 +262,7 @@ KOTLINX_IO = "0.9.3"  # renovate: org.jetbrains.kotlinx:kotlinx-io-core
 KOTLINX_SERIALIZATION = "1.13.0"  # renovate: org.jetbrains.kotlinx:kotlinx-serialization-core
 KTOR = "3.6.2"  # renovate: io.ktor:ktor-client-auth
 LOG4J = "2.26.1"  # renovate: org.apache.logging.log4j:log4j-core
-MAPPIE = "2.4.21-2.4.5"  # renovate: tech.mappie:mappie-api
+MAPPIE = "2.5.0-2.4.5"  # renovate: tech.mappie:mappie-api
 METRO = "1.6.0"  # renovate: dev.zacsweers.metro:compiler
 MOKKERY = "3.6.0"  # renovate: dev.mokkery:mokkery-core
 MOLECULE = "2.2.0"  # renovate: app.cash.molecule:molecule-runtime
@@ -591,6 +591,9 @@ maven_kmp.install(
     ],
     # Google's repository only for these groups, Maven Central for everything.
     repositories = [
+        # Mappie built from its Kotlin 2.5.0 PR (Mr-Mappie/mappie#462), until a release carries it. GitHub Packages answers 401
+        # to an anonymous read, so Bazel and the resolver both read it with a ~/.netrc entry (bazel/README.md, "Mappie").
+        "https://maven.pkg.github.com/NikolayMetchev/money-manager=tech[.]mappie",
         "https://dl.google.com/dl/android/maven2=androidx[.].*,com[.]android[.].*,com[.]google[.].*",
         "https://repo1.maven.org/maven2",
     ],
