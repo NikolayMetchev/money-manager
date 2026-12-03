@@ -1,4 +1,6 @@
 load("@bazel_skylib//:bzl_library.bzl", "bzl_library")
+load("@bazel_skylib//lib:selects.bzl", "selects")
+load("@bazel_skylib//rules:common_settings.bzl", "bool_flag")
 load("@rules_java//java:java_binary.bzl", "java_binary")
 load("@rules_shell//shell:sh_binary.bzl", "sh_binary")
 
@@ -36,5 +38,24 @@ sh_binary(
 bzl_library(
     name = "lint",
     srcs = ["lint.bzl"],
+    visibility = ["//visibility:public"],
+)
+
+bool_flag(
+    name = "full_analysis",
+    build_setting_default = False,
+)
+
+config_setting(
+    name = "full_analysis_requested",
+    flag_values = {":full_analysis": "True"},
+)
+
+selects.config_setting_group(
+    name = "full_jvm_analysis",
+    match_all = [
+        ":full_analysis_requested",
+        "//bazel/kmp/platforms:jvm_enabled",
+    ],
     visibility = ["//visibility:public"],
 )

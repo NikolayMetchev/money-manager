@@ -316,7 +316,13 @@ def kmp_library(
     module_only = JVM_ONLY if jvm else []
     if not jvm:
         module_only = (ANDROID_ONLY if android else []) + (NATIVE_ONLY if native_targets else []) + (WEB_ONLY if web_targets else [])
-    kmp_lint(name, hand_written, module_only)
+    kmp_lint(
+        name,
+        hand_written,
+        module_only,
+        jvm_srcs = common_srcs + jvm_android_srcs + jvm_srcs,
+        jvm_target = ":" + name + "_jvm" if jvm else None,
+    )
     module_info(name, None, {
         "deps": deps,
         "exports": exports,
@@ -613,7 +619,13 @@ def kmp_test(
         device_resources: the test APK's Java resources (`src/androidDeviceTest/resources` and shared dirs).
     """
     srcs = common_srcs + jvm_android_srcs + jvm_srcs + android_srcs + native_srcs + linux_srcs + apple_srcs + mingw_srcs
-    kmp_lint(name, srcs + [s for s in device_srcs if s not in srcs], JVM_ONLY if jvm_android_srcs or jvm_srcs else [])
+    kmp_lint(
+        name,
+        srcs + [s for s in device_srcs if s not in srcs],
+        JVM_ONLY if jvm_android_srcs or jvm_srcs else [],
+        jvm_srcs = common_srcs + jvm_android_srcs + jvm_srcs,
+        jvm_target = ":" + name + "_jvm_lib",
+    )
     module_info(name, name, {
         "deps": deps,
         "jvm_android_deps": jvm_android_deps,
