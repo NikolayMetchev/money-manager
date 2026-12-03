@@ -55,8 +55,6 @@ style:
     active: false
   ReturnCount:
     active: false
-  WildcardImport:
-    active: false
 
 empty-blocks:
   EmptyFunctionBlock:
