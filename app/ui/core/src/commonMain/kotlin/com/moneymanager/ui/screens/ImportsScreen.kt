@@ -83,6 +83,7 @@ import com.moneymanager.ui.screens.reconciliation.ReconciliationScreen
 import com.moneymanager.ui.screens.timeline.ImportTimelineScreen
 import com.moneymanager.ui.screens.transactions.ManualEntriesScreen
 import com.moneymanager.ui.screens.transactions.ManualEntrySuggestionCache
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.builtins.serializer
@@ -362,11 +363,13 @@ fun ImportsScreen(
                                     importTypedPayslip(payslip, edit, importEngine, csvImportRepository, importDirectoryService)
                                 },
                             ) { file ->
-                                importDirectoryService.applyCsvImportAll(
-                                    importDirectoryService.planCsvImportAll(listOf(file)),
-                                    sourceAccountOverride = null,
-                                    onProgress = {},
-                                )
+                                val restored =
+                                    importDirectoryService.applyCsvImportAll(
+                                        importDirectoryService.planCsvImportAll(listOf(file)),
+                                        sourceAccountOverride = null,
+                                        onProgress = {},
+                                    )
+                                check(restored.filesImported == 1) { "The original P60 couldn't be restored: re-import its file." }
                             }
                         }
                         onTransactionsImported()
@@ -401,11 +404,13 @@ fun ImportsScreen(
                                     importTypedP60(p60, edit, importEngine, csvImportRepository, importDirectoryService)
                                 },
                             ) { file ->
-                                importDirectoryService.applyCsvImportAll(
-                                    importDirectoryService.planCsvImportAll(listOf(file)),
-                                    sourceAccountOverride = null,
-                                    onProgress = {},
-                                )
+                                val restored =
+                                    importDirectoryService.applyCsvImportAll(
+                                        importDirectoryService.planCsvImportAll(listOf(file)),
+                                        sourceAccountOverride = null,
+                                        onProgress = {},
+                                    )
+                                check(restored.filesImported == 1) { "The original P60 couldn't be restored: re-import its file." }
                             }
                         }
                         onTransactionsImported()
@@ -447,8 +452,16 @@ private suspend fun importTyped(
     stage: suspend () -> CsvImportId,
 ) {
     val staged = stage()
-    val import = checkNotNull(csvImportRepository.getImport(staged).first()) { "The $what wasn't staged" }
-    val plan = importDirectoryService.planCsvImportAll(listOf(import))
+    val plan =
+        try {
+            val import = checkNotNull(csvImportRepository.getImport(staged).first()) { "The $what wasn't staged" }
+            importDirectoryService.planCsvImportAll(listOf(import))
+        } catch (expected: Exception) {
+            // Planning failed before anything was booked, so the staged document must not wait for a later import run.
+            if (expected is CancellationException) throw expected
+            importEngine.deleteCsvImport(staged)
+            throw expected
+        }
     val result = importDirectoryService.applyCsvImportAll(plan, sourceAccountOverride = null, onProgress = {})
     // A document no strategy imported is dropped again, so saving it once more stages only one copy.
     if (result.filesImported != 1) importEngine.deleteCsvImport(staged)

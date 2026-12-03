@@ -121,6 +121,7 @@ internal fun FillInP60Dialog(
                         label = { Text("Tax year starting (YYYY)") },
                         isError = year == null,
                         singleLine = true,
+                        enabled = !saving,
                         modifier = Modifier.weight(1f).testTag("p60-tax-year"),
                     )
                     OutlinedTextField(
@@ -129,6 +130,7 @@ internal fun FillInP60Dialog(
                         label = { Text("Final tax code") },
                         isError = !TAX_CODE.matches(taxCode.trim()),
                         singleLine = true,
+                        enabled = !saving,
                         modifier = Modifier.weight(1f).testTag("p60-tax-code"),
                     )
                     OutlinedTextField(
@@ -137,14 +139,15 @@ internal fun FillInP60Dialog(
                         label = { Text("NI letter") },
                         isError = !NI_LETTER.matches(niLetter.trim()),
                         singleLine = true,
+                        enabled = !saving,
                         modifier = Modifier.weight(1f).testTag("p60-ni-letter"),
                     )
                 }
                 Text("Earnings at the LEL, up to the PT and up to the UEL (whole £)", fontWeight = FontWeight.Bold)
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    BandField("LEL", lel, { lel = it }, Modifier.weight(1f))
-                    BandField("PT", pt, { pt = it }, Modifier.weight(1f))
-                    BandField("UEL", uel, { uel = it }, Modifier.weight(1f))
+                    BandField("LEL", lel, { lel = it }, !saving, Modifier.weight(1f))
+                    BandField("PT", pt, { pt = it }, !saving, Modifier.weight(1f))
+                    BandField("UEL", uel, { uel = it }, !saving, Modifier.weight(1f))
                 }
                 P60Figure.entries.forEach { figure ->
                     val state = amounts.getValue(figure)
@@ -153,8 +156,12 @@ internal fun FillInP60Dialog(
                         onValueChange = { state.value = it },
                         label = { Text(figure.label) },
                         isError = p60AmountOf(state.value) == null,
-                        supportingText = payslips[figure]?.let { ({ Text("Payslips add up to ${formatAmount(it)}") }) },
+                        supportingText =
+                            payslips[figure]?.let {
+                                ({ Text("${taxYearLabel(draft.taxYear)} payslips add up to ${formatAmount(it)}") })
+                            },
                         singleLine = true,
+                        enabled = !saving,
                         modifier = Modifier.fillMaxWidth().testTag("p60-amount-${figure.line.value}"),
                     )
                 }
@@ -198,6 +205,7 @@ private fun BandField(
     label: String,
     value: String,
     onChange: (String) -> Unit,
+    enabled: Boolean,
     modifier: Modifier,
 ) {
     OutlinedTextField(
@@ -206,6 +214,7 @@ private fun BandField(
         label = { Text(label) },
         isError = value.trim().toLongOrNull()?.let { it >= 0 } != true,
         singleLine = true,
+        enabled = enabled,
         modifier = modifier.testTag("p60-band-$label"),
     )
 }

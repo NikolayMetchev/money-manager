@@ -141,7 +141,7 @@ fun planP60s(
                             taxYear = year,
                             p60 = yearP60,
                             payslips = yearPayslips,
-                            missing = plan?.missing.orEmpty().filter { it.period.taxYear == year },
+                            missing = plan?.gaps.orEmpty().filter { it.period.taxYear == year },
                             figures = figureChecks(yearP60, yearPayslips),
                         )
                     },

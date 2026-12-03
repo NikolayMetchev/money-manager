@@ -86,7 +86,7 @@ object UkP60Strategies {
             ),
             document("^(?<payeSeen>Pay ?As ?You ?Earn)$", "Employer follows"),
             document(EMPLOYEE_NUMBER, "Employee number"),
-            document("^Final Tax Code {2,}(?<taxCode>\\S+)$", "Tax code"),
+            document("^Final Tax Code {2,}(?<taxCode>\\S+(?: \\S+)*)$", "Tax code"),
             document(
                 "^(?<niLetter>[A-Z]) {2,}(?<niLel>\\d+) {2,}(?<niPt>\\d+) {2,}(?<niUel>\\d+) {2,}$MONEY\\b",
                 "National Insurance bands",
@@ -94,7 +94,7 @@ object UkP60Strategies {
             row("^Total for year +(?<amount>$MONEY) +$MONEY\\b", P60Line.PAY, "Pay", "Pay"),
             row("^Total for year +$MONEY +(?<amount>$MONEY)\\b", P60Line.TAX, "Income tax", "Tax"),
             row(
-                "^[A-Z] {2,}\\d+ {2,}\\d+ {2,}\\d+ {2,}(?<amount>$MONEY)\\b",
+                "^(?<niRow>[A-Z]) {2,}\\d+ {2,}\\d+ {2,}\\d+ {2,}(?<amount>$MONEY)\\b",
                 P60Line.NATIONAL_INSURANCE,
                 "National Insurance",
                 "National Insurance",
@@ -189,7 +189,7 @@ object UkP60Strategies {
                 rule(
                     RuleAction.Attribute(
                         "p60-line-id",
-                        RuleValue.Template("{employer} #{employeeNumber} {taxYear} {$LINE_KIND}"),
+                        RuleValue.Template("{employer} #{employeeNumber} {taxYear} {$LINE_KIND} {niRow}"),
                         uniqueIdentifier = true,
                     ),
                 ),
