@@ -132,7 +132,7 @@ private fun FigureCard(check: FigureCheck) {
             check.agrees -> PayslipStatus.SETTLED
             else -> PayslipStatus.PROBLEM
         }
-    val tone = toneOf(PayslipStatus.UNMATCHED)
+    val tone = toneOf(status)
     Column(
         modifier =
             Modifier
