@@ -2,7 +2,10 @@ complexity:
   CyclomaticComplexMethod:
     active: false
   LongMethod:
-    active: false
+    active: true
+    allowedLines: 200
+    ignoreAnnotated: [Composable, Test]
+    excludes: ["**/app/strategies/src/**"]
   LongParameterList:
     active: true
     allowedFunctionParameters: 8
