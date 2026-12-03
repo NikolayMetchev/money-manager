@@ -109,6 +109,8 @@ common:rbe-windows --remote_executor=grpcs://remote.buildbuddy.io
 common:rbe-windows --extra_execution_platforms=@platforms//host,//bazel/platforms:rbe_linux_x64
 common:rbe-windows --spawn_strategy=worker,local
 common:rbe-windows --strategy=KotlinNativeCompile=remote
+# A test's klib compile, which the native tests' links (also remote) read.
+common:rbe-windows --strategy=KotlinNativeTestCompile=remote
 common:rbe-windows --strategy=KotlinNativeLink=remote
 common:rbe-windows --jobs=100
 
