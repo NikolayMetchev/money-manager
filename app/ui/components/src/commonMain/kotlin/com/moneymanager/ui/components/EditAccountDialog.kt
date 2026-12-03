@@ -131,7 +131,7 @@ fun EditAccountDialog(
 
     // Focus the name field on open so Enter has a focused field to route through (the key-event handler
     // only fires while a field inside the dialog is focused).
-    LaunchedEffect(Unit) { runCatching { nameFocusRequester.requestFocus() } }
+    LaunchedEffect(Unit) { val _ = runCatching { nameFocusRequester.requestFocus() } }
 
     val submit: () -> Unit = submit@{
         if (accountState.isSaving) return@submit

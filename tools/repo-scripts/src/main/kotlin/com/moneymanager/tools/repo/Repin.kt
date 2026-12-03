@@ -324,7 +324,7 @@ fun repinAapt2(
     val pins = pinsFile.readText()
     val properties =
         ZipInputStream(ByteArrayInputStream(download("$MAVEN/gradle/$agp/gradle-$agp.jar"))).use { zip ->
-            generateSequence { zip.nextEntry }.first { it.name == "com/android/build/gradle/internal/res/aapt2_version.properties" }
+            val _ = generateSequence { zip.nextEntry }.first { it.name == "com/android/build/gradle/internal/res/aapt2_version.properties" }
             String(zip.readBytes())
         }
     val build = Regex("""^aapt2Version=(\S+)""", MULTILINE).find(properties)?.groupValues?.get(1) ?: fail("no aapt2Version")

@@ -32,7 +32,7 @@ class WebDatabaseManagerTest {
             val location = createTestDatabaseLocation()
             val database = manager.openDatabase(location)
             try {
-                block(database)
+                val _ = block(database)
             } finally {
                 database.close()
                 deleteTestDatabase(location)

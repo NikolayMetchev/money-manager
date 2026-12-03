@@ -55,10 +55,11 @@ private class FileLogWriter(
     private val file: Path,
 ) : LogWriter() {
     init {
-        runCatching {
-            val size = SystemFileSystem.metadataOrNull(file)?.size ?: 0
-            if (size > MAX_LOG_BYTES) SystemFileSystem.atomicMove(file, Path(file.parent ?: Path("."), "${file.name}.1"))
-        }
+        val _ =
+            runCatching {
+                val size = SystemFileSystem.metadataOrNull(file)?.size ?: 0
+                if (size > MAX_LOG_BYTES) SystemFileSystem.atomicMove(file, Path(file.parent ?: Path("."), "${file.name}.1"))
+            }
     }
 
     override fun isLoggable(
@@ -84,7 +85,7 @@ private class FileLogWriter(
                 throwable?.let { append(it.stackTraceToString()).append('\n') }
             }
         // A log line must never fail the command (read-only home, full disk).
-        runCatching { appendText(file, line) }
+        val _ = runCatching { appendText(file, line) }
     }
 }
 

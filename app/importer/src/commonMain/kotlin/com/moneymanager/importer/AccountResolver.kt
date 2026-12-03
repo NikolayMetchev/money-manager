@@ -227,7 +227,7 @@ internal class AccountResolver(
                 val groupKey = storedGroupKey(attr)
                 accountAttributeRepository.upsertInCreationMode(id, attr.typeId, attr.value, groupKey)
                 if (session != null) accountAttributeRepository.claimForApiSession(id, attr.typeId, groupKey, session)
-                index.byAttr.getOrPut(attr.typeId to attr.value) { id }
+                (attr.typeId to attr.value).let { slot -> if (slot !in index.byAttr) index.byAttr[slot] = id }
             } else if (session != null && accountAttributeRepository.isClaimed(present.id)) {
                 accountAttributeRepository.claimForApiSession(id, attr.typeId, present.groupKey, session)
             }

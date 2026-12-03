@@ -590,7 +590,7 @@ internal fun linkGroups(links: List<ReconciliationLink>): LinkGroups {
         while (parent.getValue(root) != root) root = parent.getValue(root)
         return root
     }
-    links.forEach { parent.getOrPut(it.shadowAccountId) { it.shadowAccountId } }
+    links.forEach { if (it.shadowAccountId !in parent) parent[it.shadowAccountId] = it.shadowAccountId }
 
     // Every root is its set's lowest wallet id, so a group's name doesn't depend on the order of the links.
     fun union(

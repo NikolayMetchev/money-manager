@@ -452,7 +452,7 @@ class ImportEngineDbTest : DbTest() {
             assertEquals(2, afterSecond.count { it.groupKey.isNotEmpty() } / 2)
             // Stored group keys are opaque UUIDs (minted by the engine), not the natural key seeded by the
             // intent — and stable across the re-import, which is what keeps it idempotent.
-            afterSecond.filter { it.groupKey.isNotEmpty() }.forEach { Uuid.parse(it.groupKey) }
+            afterSecond.filter { it.groupKey.isNotEmpty() }.forEach { val _ = Uuid.parse(it.groupKey) }
         }
 
     /**
@@ -491,7 +491,7 @@ class ImportEngineDbTest : DbTest() {
             assertEquals(1, groupKeys.size)
             val groupKey = groupKeys.single()
             assertTrue(groupKey.isNotEmpty())
-            Uuid.parse(groupKey)
+            val _ = Uuid.parse(groupKey)
         }
 
     /**

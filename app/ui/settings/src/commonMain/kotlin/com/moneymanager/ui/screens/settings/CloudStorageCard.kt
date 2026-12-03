@@ -505,7 +505,7 @@ private fun PasswordDialog(
     var password by remember { mutableStateOf("") }
     val submit = { if (password.isNotEmpty()) onConfirm(password) }
     val passwordFocusRequester = remember { FocusRequester() }
-    LaunchedEffect(Unit) { runCatching { passwordFocusRequester.requestFocus() } }
+    LaunchedEffect(Unit) { val _ = runCatching { passwordFocusRequester.requestFocus() } }
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text("Enter sync password") },

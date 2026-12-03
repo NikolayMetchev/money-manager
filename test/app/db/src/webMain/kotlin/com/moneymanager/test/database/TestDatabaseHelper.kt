@@ -7,7 +7,7 @@ import kotlin.random.Random
 actual fun createTestDatabaseLocation(): DbLocation = DbLocation("/moneymanager-test-${Random.nextLong().toULong()}.db")
 
 actual fun deleteTestDatabase(location: DbLocation) {
-    runCatching { MemorySqliteChannel.post(sqliteRequest("delete", location.path)) }
+    val _ = runCatching { MemorySqliteChannel.post(sqliteRequest("delete", location.path)) }
 }
 
 actual val testDatabasesAreFiles: Boolean = false

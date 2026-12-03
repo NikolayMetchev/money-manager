@@ -204,7 +204,7 @@ internal class EmulatorLauncher private constructor(
         try {
             if (process.isAlive) {
                 // The emulator saves nothing (-no-snapshot), so killing it through adb is quick; wait, then insist.
-                runCatching { adb.withSerial(serial).capture("emu", "kill") }
+                val _ = runCatching { adb.withSerial(serial).capture("emu", "kill") }
                 if (!process.waitFor(30, TimeUnit.SECONDS)) {
                     process.destroyForcibly()
                     process.waitFor(30, TimeUnit.SECONDS)
@@ -213,7 +213,7 @@ internal class EmulatorLauncher private constructor(
         } finally {
             // Whatever adb did (it may not even start), nothing is left running.
             process.destroyForcibly()
-            runCatching { Runtime.getRuntime().removeShutdownHook(shutdownHook) } // already running, if the JVM is exiting
+            val _ = runCatching { Runtime.getRuntime().removeShutdownHook(shutdownHook) } // already running, if the JVM is exiting
             root.toFile().deleteRecursively()
         }
     }

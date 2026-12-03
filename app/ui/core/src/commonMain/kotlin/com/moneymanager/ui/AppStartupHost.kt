@@ -448,7 +448,9 @@ internal fun RemoteDatabaseUnlockDialog(
     var password by remember { mutableStateOf("") }
     val passwordFocusRequester = remember { FocusRequester() }
     LaunchedEffect(state.needsReconnect) {
-        if (!state.needsReconnect) runCatching { passwordFocusRequester.requestFocus() }
+        if (!state.needsReconnect) {
+            val _ = runCatching { passwordFocusRequester.requestFocus() }
+        }
     }
     AlertDialog(
         // Non-dismissible: the local copy was deleted on close, so the password is required to proceed.

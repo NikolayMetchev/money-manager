@@ -7,11 +7,12 @@ load("//bazel/kmp:optional.bzl", "ANDROID_ONLY")
 load(":apk.bzl", "stamp_setting")
 
 # The Kotlin tools below run on AGP's classpath, whose Kotlin stdlib (2.2) comes before the toolchain's: they are
-# compiled for that stdlib's API, so code using anything newer fails to compile rather than at runtime. The
+# compiled for the oldest API the compiler still takes (2.3; 2.2 is deprecated, and -Werror makes that an error), so keep
+# them to stdlib calls 2.2 has: a newer one fails at runtime, not in the compile. The
 # rest is //bazel/kmp:kotlinc_options, which a target's own options replace.
 kt_kotlinc_options(
     name = "agp_kotlinc_options",
-    api_version = "2.2",
+    api_version = "2.3",
     warn = "error",
     x_lambdas = "indy",
 )

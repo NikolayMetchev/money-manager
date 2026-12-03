@@ -201,7 +201,7 @@ object Materializer {
             observation.attributes.sortedWith(ATTRIBUTE_ORDER).forEach { attribute ->
                 // A trade's attributes have no group: one value per type.
                 val slot = attribute.typeId to if (kind == TransactionKind.TRADE) "" else attribute.groupKey
-                bySlot.getOrPut(slot) { attribute.copy(groupKey = slot.second) }
+                if (slot !in bySlot) bySlot[slot] = attribute.copy(groupKey = slot.second)
             }
         }
         return bySlot.values.toSet()

@@ -230,7 +230,7 @@ fun TransactionEditDialog(
 
     // Focus the first field on open so Enter has a focused field to route through (the key-event handler
     // only fires while a field inside the dialog is focused).
-    LaunchedEffect(Unit) { runCatching { sourceFocusRequester.requestFocus() } }
+    LaunchedEffect(Unit) { val _ = runCatching { sourceFocusRequester.requestFocus() } }
 
     val submit: () -> Unit = submit@{
         if (isSaving) return@submit

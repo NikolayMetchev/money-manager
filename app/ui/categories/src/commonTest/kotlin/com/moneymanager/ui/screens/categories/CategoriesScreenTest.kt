@@ -42,6 +42,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlin.test.Test
+import kotlin.test.assertTrue
 
 class CategoriesScreenTest {
     // A real engine wrapping the test's category repository: edits route through it (as in production),
@@ -455,8 +456,8 @@ class CategoriesScreenTest {
 
             // Then - should show available categories in the dropdown
             // Use onAllNodesWithText since category names also appear in the tree behind the dialog
-            onAllNodesWithText("Food").fetchSemanticsNodes().isNotEmpty()
-            onAllNodesWithText("Transport").fetchSemanticsNodes().isNotEmpty()
+            assertTrue(onAllNodesWithText("Food").fetchSemanticsNodes().isNotEmpty())
+            assertTrue(onAllNodesWithText("Transport").fetchSemanticsNodes().isNotEmpty())
         }
     }
 

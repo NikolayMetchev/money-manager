@@ -45,7 +45,7 @@ class PdfRowAssembler(
                 when (capture.target) {
                     CaptureTarget.NEW_ROW -> current = LinkedHashMap(base + captured).also(rows::add)
                     CaptureTarget.ROW -> current?.putAll(captured)
-                    CaptureTarget.DOCUMENT -> captured.forEach { (path, value) -> document.getOrPut(path) { value } }
+                    CaptureTarget.DOCUMENT -> captured.forEach { (path, value) -> document.putIfMissing(path, value) }
                 }
             }
         }
@@ -70,4 +70,12 @@ class PdfRowAssembler(
         /** Names [config]'s line rules, so a PDF staged with them isn't assembled again until they change. */
         suspend fun rulesHash(config: PdfLineConfig): String = sha256Hex(Json.encodeToString(PdfLineConfig.serializer(), config))
     }
+}
+
+/** Keeps the first value a key gets: `getOrPut` without its result, which the unused return value checker flags. */
+private fun <K, V> MutableMap<K, V>.putIfMissing(
+    key: K,
+    value: V,
+) {
+    if (key !in this) this[key] = value
 }

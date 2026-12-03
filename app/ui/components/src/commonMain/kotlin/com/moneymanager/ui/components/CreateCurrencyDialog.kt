@@ -59,7 +59,7 @@ fun CreateCurrencyDialog(
 
     // Focus the first field on open so the user can type immediately and Enter has a focused field to
     // route through (the key-event handler only fires while a field inside the dialog is focused).
-    LaunchedEffect(Unit) { runCatching { codeFocusRequester.requestFocus() } }
+    LaunchedEffect(Unit) { val _ = runCatching { codeFocusRequester.requestFocus() } }
 
     val submit: () -> Unit = submit@{
         if (saveState.isSaving) return@submit

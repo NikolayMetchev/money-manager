@@ -116,7 +116,9 @@ internal class Fetcher(
     fun get(url: String): ByteArray {
         val mine = CompletableFuture<ByteArray>()
         val call = calls.putIfAbsent(url, mine)
-        if (call == null) runCatching { download(url) }.fold(mine::complete, mine::completeExceptionally)
+        if (call == null) {
+            val _ = runCatching { download(url) }.fold(mine::complete, mine::completeExceptionally)
+        }
         try {
             return (call ?: mine).join()
         } catch (e: CompletionException) {
