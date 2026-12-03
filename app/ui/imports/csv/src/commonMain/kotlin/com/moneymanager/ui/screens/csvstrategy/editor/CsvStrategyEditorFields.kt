@@ -85,7 +85,7 @@ internal fun buildStrategyFromEditorState(
                 TransferField.TIMESTAMP,
                 DateTimeParsingMapping(
                     fieldType = TransferField.TIMESTAMP,
-                    dateColumnName = state.dateColumnName!!,
+                    dateColumnName = checkNotNull(state.dateColumnName),
                     dateFormat = state.dateFormat,
                     timeColumnName = timeColumnName,
                     timeFormat = timeColumnName?.let { state.timeFormat },
@@ -99,7 +99,7 @@ internal fun buildStrategyFromEditorState(
                     fieldType = TransferField.DESCRIPTION,
                     value =
                         ValueExpr(
-                            listOf(state.descriptionColumnName!!) + state.descriptionFallbackColumns,
+                            listOf(checkNotNull(state.descriptionColumnName)) + state.descriptionFallbackColumns,
                             extraction = state.descriptionExtraction,
                         ),
                 ),
@@ -123,7 +123,7 @@ internal fun buildStrategyFromEditorState(
                     CurrencyMode.HARDCODED -> {
                         HardCodedCurrencyMapping(
                             fieldType = TransferField.CURRENCY,
-                            currencyId = state.selectedCurrencyId!!,
+                            currencyId = checkNotNull(state.selectedCurrencyId),
                         )
                     }
 
@@ -132,7 +132,8 @@ internal fun buildStrategyFromEditorState(
                             fieldType = TransferField.CURRENCY,
                             value =
                                 ValueExpr(
-                                    listOf(state.currencyColumnName!!) + (state.currencyFallbackColumns - state.currencyColumnName!!),
+                                    listOf(checkNotNull(state.currencyColumnName)) +
+                                        (state.currencyFallbackColumns - checkNotNull(state.currencyColumnName)),
                                     extraction = state.currencyExtraction,
                                 ),
                         )
@@ -153,7 +154,7 @@ internal fun buildStrategyFromEditorState(
                     TimezoneMode.FROM_COLUMN -> {
                         TimezoneLookupMapping(
                             fieldType = TransferField.TIMEZONE,
-                            columnName = state.timezoneColumnName!!,
+                            columnName = checkNotNull(state.timezoneColumnName),
                             aliases = parseAliases(state.timezoneAliasesText),
                         )
                     }

@@ -138,7 +138,7 @@ class CsvTableManager(
             .query(sql) { cursor ->
                 val importStatusStr = cursor.getString(2)
                 CsvRow(
-                    rowIndex = cursor.getLong(0)!!,
+                    rowIndex = checkNotNull(cursor.getLong(0)),
                     values = (0 until columnCount).map { i -> cursor.getString(i + 4).orEmpty() },
                     transferId = cursor.getLong(1)?.let { TransferId(it) },
                     importStatus = importStatusStr?.let { ImportStatus.valueOf(it) },

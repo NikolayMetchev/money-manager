@@ -140,7 +140,10 @@ internal class BatchAccountResolver {
                 }
             byExternalId[externalId]?.let { key ->
                 if (bankKey != null) {
-                    mergeAttributes(key, listOf(externalIdAttr(externalId)) + bankAttrs(sortCode!!, accountNumber!!))
+                    mergeAttributes(
+                        key,
+                        listOf(externalIdAttr(externalId)) + bankAttrs(checkNotNull(sortCode), checkNotNull(accountNumber)),
+                    )
                     if (bankKey !in byPersonalKey) byPersonalKey[bankKey] = key
                 }
                 sourceAccountKeys += key
@@ -152,7 +155,10 @@ internal class BatchAccountResolver {
             if (bankKey != null) {
                 byPersonalKey[bankKey]?.let { key ->
                     byExternalId[externalId] = key
-                    mergeAttributes(key, listOf(externalIdAttr(externalId)) + bankAttrs(sortCode!!, accountNumber!!))
+                    mergeAttributes(
+                        key,
+                        listOf(externalIdAttr(externalId)) + bankAttrs(checkNotNull(sortCode), checkNotNull(accountNumber)),
+                    )
                     sourceAccountKeys += key
                     return@withLock key
                 }
@@ -161,7 +167,7 @@ internal class BatchAccountResolver {
             val attributes =
                 buildList {
                     add(externalIdAttr(externalId))
-                    if (bankKey != null) addAll(bankAttrs(sortCode!!, accountNumber!!))
+                    if (bankKey != null) addAll(bankAttrs(checkNotNull(sortCode), checkNotNull(accountNumber)))
                 }
             intents[key] =
                 ImportAccountIntent(

@@ -100,7 +100,7 @@ internal suspend fun runImportEngine(
                                 transfer.attributes.firstOrNull { it.attributeType.name == fieldName }?.value
                             }
                         // Skip existing transfers missing any unique field (matches indexByUniqueTransactionFields).
-                        if (key.values.any { it == null }) null else key.mapValues { it.value!! }
+                        if (key.values.any { it == null }) null else key.mapValues { checkNotNull(it.value) }
                     }
                 },
         )

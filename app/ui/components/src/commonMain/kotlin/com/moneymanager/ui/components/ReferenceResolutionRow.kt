@@ -128,7 +128,7 @@ fun ReferenceResolutionRow(
                                 value =
                                     when {
                                         selectedOption?.startsWith("existing:") == true -> {
-                                            val id = selectedOption!!.removePrefix("existing:").toLongOrNull()
+                                            val id = checkNotNull(selectedOption).removePrefix("existing:").toLongOrNull()
                                             accounts.find { it.id.id == id }?.name ?: "Select..."
                                         }
 
@@ -229,7 +229,7 @@ fun ReferenceResolutionRow(
                                     }
 
                                     selectedOption?.startsWith("existing:") == true -> {
-                                        val id = selectedOption!!.removePrefix("existing:").toLongOrNull()
+                                        val id = checkNotNull(selectedOption).removePrefix("existing:").toLongOrNull()
                                         categories.find { it.id == id }?.name ?: "Select..."
                                     }
 
@@ -306,7 +306,7 @@ fun ReferenceResolutionRow(
                                     }
 
                                     selectedOption?.startsWith("existing:") == true -> {
-                                        val id = selectedOption!!.removePrefix("existing:")
+                                        val id = checkNotNull(selectedOption).removePrefix("existing:")
                                         currencies.find { it.id.id.toString() == id }?.let { "${it.code} - ${it.name}" }
                                             ?: "Select..."
                                     }

@@ -104,7 +104,7 @@ fun <D : Any> AuditScreen(
         } else if (errorMessage != null) {
             header()
             Text(
-                text = errorMessage!!,
+                text = checkNotNull(errorMessage),
                 color = MaterialTheme.colorScheme.error,
             )
         } else {

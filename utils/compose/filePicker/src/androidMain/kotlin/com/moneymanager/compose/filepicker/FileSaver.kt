@@ -23,7 +23,7 @@ actual fun rememberFileSaver(
             contract = ActivityResultContracts.CreateDocument(mimeType),
         ) { uri: Uri? ->
             if (uri != null && pendingContent != null) {
-                writeContentToUri(context, uri, pendingContent!!)
+                writeContentToUri(context, uri, checkNotNull(pendingContent))
             }
             onResult()
             pendingContent = null

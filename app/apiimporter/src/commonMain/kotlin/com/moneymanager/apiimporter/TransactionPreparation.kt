@@ -224,14 +224,14 @@ internal suspend fun prepareValidTransactionItem(
         source =
             when {
                 passThrough != null -> if (data.isIncoming) passThrough.conduit else ownAccountRef
-                data.isIncoming -> counterpartyRef!!
+                data.isIncoming -> checkNotNull(counterpartyRef)
                 else -> ownAccountRef
             },
         target =
             when {
                 passThrough != null -> if (data.isIncoming) ownAccountRef else passThrough.conduit
                 data.isIncoming -> ownAccountRef
-                else -> counterpartyRef!!
+                else -> checkNotNull(counterpartyRef)
             },
         timestamp = item.created,
         description = data.description,

@@ -11,13 +11,13 @@ internal fun pairDebitsToCredits(
     window: Duration,
     relationshipTypeName: String,
 ): List<Pair<Long, BatchRelationship>> {
-    val credits = legs.filter { it.groupLeg!!.side == GroupLegSide.CREDIT }
+    val credits = legs.filter { checkNotNull(it.groupLeg).side == GroupLegSide.CREDIT }
     return legs
-        .filter { it.groupLeg!!.side == GroupLegSide.DEBIT }
+        .filter { checkNotNull(it.groupLeg).side == GroupLegSide.DEBIT }
         .mapNotNull { debit ->
             val match =
                 credits
-                    .filter { it.groupLeg!!.key == debit.groupLeg!!.key }
+                    .filter { checkNotNull(it.groupLeg).key == checkNotNull(debit.groupLeg).key }
                     .minByOrNull { (it.transfer.timestamp - debit.transfer.timestamp).absoluteValue }
                     ?.takeIf { (it.transfer.timestamp - debit.transfer.timestamp).absoluteValue <= window }
                     ?: return@mapNotNull null
@@ -33,10 +33,10 @@ internal fun linkMembersToAnchors(
     legs: List<MappingResult.Success>,
     relationshipTypeName: String,
 ): List<Pair<Long, BatchRelationship>> {
-    val [anchors, members] = legs.filter { it.groupLeg!!.key.isNotBlank() }.partition { it.groupLeg!!.funding }
-    val anchorByKey = anchors.sortedBy { it.rowIndex }.groupBy { it.groupLeg!!.key }.mapValues { [_, group] -> group.first() }
+    val [anchors, members] = legs.filter { checkNotNull(it.groupLeg).key.isNotBlank() }.partition { checkNotNull(it.groupLeg).funding }
+    val anchorByKey = anchors.sortedBy { it.rowIndex }.groupBy { checkNotNull(it.groupLeg).key }.mapValues { [_, group] -> group.first() }
     return members.mapNotNull { member ->
-        val anchor = anchorByKey[member.groupLeg!!.key] ?: return@mapNotNull null
+        val anchor = anchorByKey[checkNotNull(member.groupLeg).key] ?: return@mapNotNull null
         member.rowIndex to BatchRelationship(ImportRowKey.CsvRow(anchor.rowIndex), relationshipTypeName)
     }
 }
@@ -52,14 +52,14 @@ internal fun pairFundingLegs(
     relationshipTypeName: String,
 ): List<Pair<Long, BatchRelationship>> {
     val counted = legs.filter { leg -> leg.attributes.none { [name, _] -> name == EXCLUDED_ATTRIBUTE_TYPE_NAME } }
-    val [funding, others] = counted.partition { it.groupLeg!!.funding }
+    val [funding, others] = counted.partition { checkNotNull(it.groupLeg).funding }
     val claimed = mutableSetOf<Long>()
     return funding.sortedBy { it.transfer.timestamp }.mapNotNull { leg ->
         val match =
             others
                 .filter {
                     it.rowIndex !in claimed &&
-                        it.groupLeg!!.key == leg.groupLeg!!.key &&
+                        checkNotNull(it.groupLeg).key == checkNotNull(leg.groupLeg).key &&
                         it.groupLeg.side != leg.groupLeg.side &&
                         (it.transfer.timestamp - leg.transfer.timestamp).absoluteValue <= window
                 }.minByOrNull { (it.transfer.timestamp - leg.transfer.timestamp).absoluteValue }

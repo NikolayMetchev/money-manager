@@ -80,12 +80,12 @@ internal fun FillInP60Dialog(
                 taxYear = year,
                 taxCode = taxCode.trim(),
                 niLetter = niLetter.trim(),
-                niBands = Triple(bands[0]!!, bands[1]!!, bands[2]!!),
-                pay = parsed.getValue(P60Figure.PAY)!!,
-                tax = parsed.getValue(P60Figure.TAX)!!,
-                employeeNi = parsed.getValue(P60Figure.NATIONAL_INSURANCE)!!,
-                studentLoan = parsed.getValue(P60Figure.STUDENT_LOAN)!!,
-                postgraduateLoan = parsed.getValue(P60Figure.POSTGRADUATE_LOAN)!!,
+                niBands = Triple(checkNotNull(bands[0]), checkNotNull(bands[1]), checkNotNull(bands[2])),
+                pay = checkNotNull(parsed.getValue(P60Figure.PAY)),
+                tax = checkNotNull(parsed.getValue(P60Figure.TAX)),
+                employeeNi = checkNotNull(parsed.getValue(P60Figure.NATIONAL_INSURANCE)),
+                studentLoan = checkNotNull(parsed.getValue(P60Figure.STUDENT_LOAN)),
+                postgraduateLoan = checkNotNull(parsed.getValue(P60Figure.POSTGRADUATE_LOAN)),
             )
         } else {
             null
