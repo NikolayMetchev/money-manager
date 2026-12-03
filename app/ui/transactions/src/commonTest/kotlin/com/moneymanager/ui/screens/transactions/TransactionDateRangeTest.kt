@@ -22,6 +22,7 @@ class TransactionDateRangeTest {
         val to = Instant.fromEpochSeconds(100)
         val range = TransactionDateRange(from = from, to = to)
         assertTrue(range.isActive)
-        assertEquals(TransactionRange(from, to + 1.nanoseconds), range.toRange())
+        val expected = TransactionRange(from, to + 1.nanoseconds)
+        assertEquals(expected, range.toRange())
     }
 }

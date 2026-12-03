@@ -540,7 +540,7 @@ fun AccountTransactionsScreen(
                 // pagination prepends/appends don't re-fire it, so they can't yank the viewport back
                 // to the anchor. The latch stops later reloads (e.g. after edits) from re-centering.
                 var hasScrolledToTarget by remember(scrollToTransferId) { mutableStateOf(false) }
-                LaunchedEffect(scrollToTransferId, model.generation, hasLoadedFirstPage) {
+                LaunchedEffect(scrollToTransferId, model.generation) {
                     if (hasScrolledToTarget) return@LaunchedEffect
                     scrollToTransferId?.let { targetTransferId ->
                         // Set highlighted transaction (TransferId implements TransactionId)
@@ -551,7 +551,7 @@ fun AccountTransactionsScreen(
                         if (transaction == null) {
                             // Absent from a fully loaded page means it doesn't exist in this account;
                             // latch anyway so pagination (gated on the latch) isn't blocked forever.
-                            if (hasLoadedFirstPage && !isLoadingPage && runningBalances.isNotEmpty()) {
+                            if (!isLoadingPage && runningBalances.isNotEmpty()) {
                                 hasScrolledToTarget = true
                             }
                             return@let
