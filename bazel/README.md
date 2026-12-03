@@ -60,7 +60,7 @@ at it, delete that repository line, the netrc step in `.github/actions/bazel-set
 - **Tests**: JVM tests run through `KmpJUnitRunner` (JUnit 4) as `:test_jvm`. Native tests link with konan's test
   runner and run through the test launcher (`testing/launcher`, a Kotlin/Native program, so CI runs it on a runner
   with no JDK), which turns its TeamCity output into `test.xml`, as `:test_<target>`, only where the binary runs (on
-  Linux x64, `_linuxX64`; CI cross-links `_linuxArm64` and its launcher and runs them on an arm64 runner). The
+  Linux x64, `_linuxX64`). `_linuxArm64` is a manual test built for `linux_arm64` by `kmp_launcher_test`'s `platform` transition and run on `//bazel/platforms:rbe_linux_arm64` (BuildBuddy's arm64 executors, in `--config=rbe`'s execution platforms), so its result is cached like any test's. The
   launcher builds whenever the native or the web flag is on, as the browser tests run through it too.
   Tests default to `medium`; a slower suite sets `# gazelle:kmp_test_size`, and one that reads files from the tree
   at run time `# gazelle:kmp_test_data` (paths relative to the workspace root, the runfiles' working directory).
@@ -236,9 +236,10 @@ SDK and linker, from `xcrun`: the Command Line Tools are enough, as the macOS re
 that way. One toolchain per exec host carries every target it
 builds (Linux and Windows hosts: linuxX64, linuxArm64, mingwX64; macOS adds macosArm64; Linux also compiles macosArm64
 klibs, from the macOS distribution's platform klibs, but can't cinterop or link them: `KLIB_ONLY_TARGETS`), picked by name rather than
-by platform, which is how a Linux x64 host cross-links for `//bazel/platforms:linux_arm64`: `kmp_test`'s `:<name>_<target>_cross`
-(manual, for linuxArm64 and mingwX64: `CROSS_PLATFORMS`) transitions that target's test binary to its platform, so CI
-links them in its one `bazel build` and only runs them on an arm64 and a Windows runner.
+by platform, which is how a Linux x64 host cross-links for `//bazel/platforms:linux_arm64`: `kmp_launcher_test`'s `platform`
+transitions a linuxArm64 test to `linux_arm64` (`REMOTE_TEST_PLATFORMS`), so one invocation on Linux x64 links it and runs it on
+`//bazel/platforms:rbe_linux_arm64`. A Windows runner's `rbe-windows` links its mingwX64 test binaries remotely
+(`exec_compatible_with` `compiles_klibs`, as for `mm`) and runs only the tests.
 
 Test binaries link against **compiler caches**, as KGP's debug binaries do: without one, konan compiles every library a
 binary links (stdlib and every Maven library included) to machine code in each link, minutes per test binary. An

@@ -82,7 +82,8 @@ common:cache --execution_log_compact_file=execution_log.binpb.zst
 common:rbe --config=cache
 common:rbe --remote_executor=grpcs://remote.buildbuddy.io
 common:rbe --host_platform=//bazel/platforms:rbe_linux_x64
-common:rbe --extra_execution_platforms=//bazel/platforms:rbe_linux_x64
+# The arm64 executors only run what asks for them (the linuxArm64 tests); x64 comes first, so all else stays on it.
+common:rbe --extra_execution_platforms=//bazel/platforms:rbe_linux_x64,//bazel/platforms:rbe_linux_arm64
 common:rbe --jobs=100
 # The executor's PATH and shell, not the client's: from Windows, actions would get a Windows PATH (gcc then can't find
 # `as`) and genrules Git's bash.exe. These are what a Linux client gets already, so CI's actions don't change.

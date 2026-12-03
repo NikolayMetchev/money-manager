@@ -5,9 +5,7 @@
 # caches. On a fork's PR (no BuildBuddy key) the job runs this script on its own runner instead.
 #
 # What the job's later steps read goes into $BUILDBUDDY_ARTIFACTS_DIRECTORY (the runner uploads it; build.yml
-# downloads it): the logs, coverage.xml, the test reports (testlogs.tar), and the cross-linked native test binaries,
-# an archive per target (native-tests-<target>.tar.zst) that its Native Tests job fetches alone. The exit code is the
-# build's and tests'.
+# downloads it): the logs, coverage.xml and the test reports (testlogs.tar). The exit code is the build's and tests'.
 #
 # Usage: bazel/ci/build_and_test.sh <bazel flags>
 set -uo pipefail
@@ -19,10 +17,6 @@ flags=("$@")
 # On a remote runner: what the GitHub job's setup (bazel-setup, the packaging tools) provides. The snapshot keeps
 # both, so only a new runner installs them.
 if [ -n "${BUILDBUDDY_CI_RUNNER_ROOT_DIR:-}" ]; then
-  # The native test binaries are transferred with zstd.
-  command -v zstd > /dev/null ||
-    { sudo apt-get update -q && sudo apt-get install -yq zstd; } || exit 1
-
   bazel/ci/accept_android_license.sh || exit 1
 
   # The runner gets BuildBuddy's org secret GITHUB_PACKAGES_TOKEN (a PAT with read:packages) because build.yml passes
@@ -64,13 +58,17 @@ for lock in bazel/maven/*_install.json; do
 done
 bazel fetch "${hubs[@]}"
 
-# The manual cross-linked test binaries and their JUnit launchers run on the native test runners.
+# The linuxArm64 tests are manual Bazel tests that run on BuildBuddy's arm64 executors (cached like any other). The
+# Windows and macOS tests run on their own runners (build.yml).
 extra=()
 if [ "$NATIVE" = true ]; then
-  cross=$(bazel query "${flags[@]}" 'attr(name, "_(linuxArm64|mingwX64)_cross$", //...)') || exit 1
   # The production job or a PR installer already links mm. A native-only PR still checks the link here.
   if [ "${LINK_MM:-true}" = false ]; then extra+=(-//app/main/cli:mm); fi
-  extra+=(//bazel/kmp/testing/launcher:launcher_linuxArm64 //bazel/kmp/testing/launcher:launcher_mingwX64 $cross)
+  # A fork's PR has no BuildBuddy key, so no arm64 executor to run them on.
+  if [ -n "${BUILDBUDDY_API_KEY:-}" ]; then
+    arm64_tests=$(bazel query "${flags[@]}" 'attr(name, "_linuxArm64$", tests(//...))') || exit 1
+    extra+=($arm64_tests)
+  fi
 fi
 # The build event file names the tests this invocation ran (a skipped one has no testSummary), so the reports below
 # leave out what bazel-testlogs keeps from earlier runs: a remote runner resumes a snapshot with its output tree.
@@ -102,20 +100,4 @@ grep -o '"testSummary":{"label":"[^"]*"' "$bep" | sed 's/.*"label":"//; s/"$//' 
     tar --null -cf "$out/testlogs.tar" -T -)
 rm -f "$bep"
 
-if [ "$status" -eq 0 ]; then
-  if [ "$NATIVE" = true ]; then
-    for target in linuxArm64 mingwX64; do
-      for binary in $(bazel cquery "${flags[@]}" --output=files "attr(name, \"_${target}_cross\$\", //...)"); do
-        dir="native-tests/$target/$(dirname "${binary#bazel-out/*/bin/}")"
-        mkdir -p "$dir" && cp "$binary" "$dir/"
-      done
-      launcher=$(bazel cquery "${flags[@]}" --output=files "//bazel/kmp/testing/launcher:launcher_$target")
-      cp "$launcher" "native-tests/$target/test-launcher.${launcher##*.}"
-      # 1.6 GB as they are, a quarter of that compressed. Each target's own archive, its files at the root: its Native
-      # Tests job fetches that one alone, straight from BuildBuddy, while the other target's job fetches its own.
-      tar --zstd -cf "$out/native-tests-$target.tar.zst" -C "native-tests/$target" .
-    done
-    rm -rf native-tests
-  fi
-fi
 exit "$status"

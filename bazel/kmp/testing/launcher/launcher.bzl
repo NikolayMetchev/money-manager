@@ -1,5 +1,17 @@
 """`kmp_launcher_test`: a native or browser test, run by the Kotlin/Native test launcher (`:launcher`)."""
 
+def _platform_impl(settings, attr):
+    # Without a `platform` the test stays on the build's own.
+    if not attr.platform:
+        return {"//command_line_option:platforms": settings["//command_line_option:platforms"]}
+    return {"//command_line_option:platforms": [str(attr.platform)]}
+
+_platform_transition = transition(
+    implementation = _platform_impl,
+    inputs = ["//command_line_option:platforms"],
+    outputs = ["//command_line_option:platforms"],
+)
+
 def _impl(ctx):
     launcher = ctx.executable._launcher
 
@@ -14,8 +26,14 @@ def _impl(ctx):
 
 kmp_launcher_test = rule(
     implementation = _impl,
-    doc = "Runs `args` through the test launcher, which turns their TeamCity output into `test.xml`.",
+    doc = """Runs `args` through the test launcher, which turns their TeamCity output into `test.xml`.
+
+    With a `platform` the test (its binary and launcher too) is built for that platform from whatever one the build
+    targets, so one `bazel test` on Linux x64 links a linuxArm64 test binary and runs it on an arm64 executor
+    (`exec_compatible_with`), and Bazel caches its result like any other test's.""",
+    cfg = _platform_transition,
     attrs = {
+        "platform": attr.label(doc = "The platform to build and run the test for, when not the build's own."),
         "data": attr.label_list(allow_files = True, doc = "The test binary or program, and what the tests read."),
         "_launcher": attr.label(
             default = Label("//bazel/kmp/testing/launcher"),
