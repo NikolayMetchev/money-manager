@@ -8,6 +8,7 @@ import java.nio.file.Files
 import java.time.Instant
 import java.time.ZoneOffset
 import java.time.format.DateTimeFormatter
+import java.util.Locale
 import java.util.concurrent.TimeUnit
 import kotlin.math.roundToLong
 
@@ -298,6 +299,7 @@ fun startupBench(argv: List<String>) {
                     lines.append(Json.encodeToString(record(args, date, scenario, variant, metric, values))).append('\n')
                     System.err.println(
                         "%-8s %-20s %-8s %-18s median %8.0f ms  (min %.0f, max %.0f)".format(
+                            Locale.ROOT,
                             scenario.runtime,
                             scenario.name,
                             variant,

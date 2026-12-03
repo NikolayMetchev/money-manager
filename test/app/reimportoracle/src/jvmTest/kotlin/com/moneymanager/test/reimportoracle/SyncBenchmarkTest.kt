@@ -5,6 +5,7 @@ import kotlinx.coroutines.test.runTest
 import java.io.File
 import java.nio.file.Files
 import java.nio.file.StandardCopyOption
+import java.util.Locale
 import kotlin.random.Random
 import kotlin.test.Test
 import kotlin.time.Duration
@@ -70,10 +71,10 @@ class SyncBenchmarkTest {
                 val joint = mutableListOf<List<String>>()
                 repeat(rows) { row ->
                     val day = file * rows + row
-                    val date = "%02d/%02d/%04d".format(day % 28 + 1, day / 28 % 12 + 1, 2010 + day / (28 * 12))
-                    val time = "%02d:%02d:00".format(row / 60 % 24, row % 60)
+                    val date = "%02d/%02d/%04d".format(Locale.ROOT, day % 28 + 1, day / 28 % 12 + 1, 2010 + day / (28 * 12))
+                    val time = "%02d:%02d:00".format(Locale.ROOT, row / 60 % 24, row % 60)
                     val pence = random.nextInt(100, 100_000)
-                    val amount = "${pence / 100}.%02d".format(pence % 100)
+                    val amount = "${pence / 100}.%02d".format(Locale.ROOT, pence % 100)
                     if (row % TRANSFER_EVERY == 0) {
                         personal += monzoRow("tx_p_${file}_$row", date, time, "Monzo Joint", "-$amount", "To joint")
                         joint += monzoRow("tx_j_${file}_$row", date, time, "Monzo", amount, "From personal")

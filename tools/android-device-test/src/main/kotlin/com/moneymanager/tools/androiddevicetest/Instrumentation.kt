@@ -2,6 +2,7 @@ package com.moneymanager.tools.androiddevicetest
 
 import java.nio.file.Files
 import java.nio.file.Path
+import java.util.Locale
 
 /** One test's status blocks: its start (code 1) and its end (0 passed, -3 ignored, -4 assumption, else failed). */
 internal data class TestResult(
@@ -102,7 +103,7 @@ internal fun junitXml(
             append(
                 """    <testcase classname="${escape(
                     r.className,
-                )}" name="${escape(r.name)}" time="${"%.3f".format(r.millis / 1000.0)}"""",
+                )}" name="${escape(r.name)}" time="${"%.3f".format(Locale.ROOT, r.millis / 1000.0)}"""",
             )
             when {
                 r.failed -> {
