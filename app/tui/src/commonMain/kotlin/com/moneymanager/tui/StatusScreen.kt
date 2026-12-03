@@ -42,6 +42,7 @@ val StatusScreen =
 
         fun key(event: KeyEvent): Boolean {
             val cloud = model.cloud
+            if (event.key !in setOf("l", "c", "s", "r", "D")) return false
             when (event.key) {
                 "l" -> {
                     when (model.vault) {
@@ -83,10 +84,6 @@ val StatusScreen =
                             controller.reloadFromRemote()
                         }
                     }
-                }
-
-                else -> {
-                    return false
                 }
             }
             return true

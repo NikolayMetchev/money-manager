@@ -404,11 +404,9 @@ class StrategySyncController(
         val localChanged = entry.contentHash != baseline.syncedHash
         val remoteChanged = remoteEffectivelyChanged(contents, library, entry.key, remoteFile, baseline) ?: return false
         // Auto-upload local-ahead; a conflict (both changed) only uploads when the user forced it.
-        if (localChanged && (!remoteChanged || entry.key in forceUpload)) {
-            upload(provider, entry, remoteFile.id)
-            return true
-        }
-        return false
+        val shouldUpload = localChanged && (!remoteChanged || entry.key in forceUpload)
+        if (shouldUpload) upload(provider, entry, remoteFile.id)
+        return shouldUpload
     }
 
     private suspend fun upload(

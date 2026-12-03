@@ -94,17 +94,27 @@ internal fun wants(
     if (!isOrAbsent("org.gradle.usage", usage)) return 0
     if (!isOrAbsent("org.gradle.category", "library")) return 0
     val platform = a.attr("org.jetbrains.kotlin.platform.type")
-    if (p.android) return wantsAndroid(a, platform)
-    if (p.web.isNotEmpty()) return wantsWeb(p, a, platform.orEmpty())
-    if (p.konan.isEmpty()) {
-        if (platform != null && platform != "jvm") return 0
-        if (!isOrAbsent("org.gradle.jvm.environment", "standard-jvm") || !isOrAbsent("org.gradle.libraryelements", "jar")) return 0
-        a.attr("org.gradle.jvm.version")?.toIntOrNull()?.let { if (it > JVM_VERSION) return 0 }
-        return if (platform != null && a.attr("org.gradle.usage") != null) 2 else 1
+    return when {
+        p.android -> wantsAndroid(a, platform)
+        p.web.isNotEmpty() -> wantsWeb(p, a, platform.orEmpty())
+        p.konan.isEmpty() -> wantsJvm(a, platform)
+        platform == "native" && a.attr("org.jetbrains.kotlin.native.target") == p.konan -> 2
+        else -> 0
     }
-    if (platform != "native") return 0
-    if (a.attr("org.jetbrains.kotlin.native.target").orEmpty() != p.konan) return 0
-    return 2
+}
+
+private fun wantsJvm(
+    attributes: Map<String, JsonElement>?,
+    platform: String?,
+): Int {
+    if (platform != null && platform != "jvm") return 0
+    val environment = attributes.attr("org.gradle.jvm.environment")
+    val elements = attributes.attr("org.gradle.libraryelements")
+    if (environment != null && environment != "standard-jvm") return 0
+    if (elements != null && elements != "jar") return 0
+    val version = attributes.attr("org.gradle.jvm.version")?.toIntOrNull()
+    if (version != null && version > JVM_VERSION) return 0
+    return if (platform != null && attributes.attr("org.gradle.usage") != null) 2 else 1
 }
 
 /** [wants] for a browser platform: Kotlin/Wasm's `js` target (not WASI), or Kotlin/JS's IR compiler (not the legacy one). */

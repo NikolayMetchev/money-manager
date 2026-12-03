@@ -95,8 +95,9 @@ internal fun parsePatternedTimestamp(
         }
     }
     if (vi != value.length) return null
-    if (month !in 1..12 || day !in 1..31) return null
-    if (hour !in 0..23 || minute !in 0..59 || second !in 0..60) return null
+    val validDate = month in 1..12 && day in 1..31
+    val validTime = hour in 0..23 && minute in 0..59 && second in 0..60
+    if (!validDate || !validTime) return null
     val epochDay = daysFromCivil(year, month, day)
     val epochSeconds = epochDay * 86_400L + hour * 3_600L + minute * 60L + second
     return Instant.fromEpochSeconds(epochSeconds)

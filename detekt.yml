@@ -41,5 +41,7 @@ style:
     active: true
     maxLineLength: 160
   ReturnCount:
-    active: false
+    active: true
+    max: 6
+    excludeGuardClauses: true
 
