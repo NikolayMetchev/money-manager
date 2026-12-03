@@ -60,7 +60,7 @@ internal fun parseDateOption(
     try {
         parseDateBound(value, zone, through)
     } catch (expectedInvalid: IllegalArgumentException) {
-        throw UsageError(expectedInvalid.message.orEmpty())
+        throw UsageError(expectedInvalid.message)
     }
 
 /** Every account with owners, balances and the shadow flag, read the way the Accounts screen reads them. */
@@ -83,5 +83,5 @@ internal inline fun <T> resolvingNames(block: () -> T): T =
     try {
         block()
     } catch (expectedUnresolved: UnresolvedReferenceException) {
-        throw UsageError(expectedUnresolved.message.orEmpty())
+        throw UsageError(expectedUnresolved.message)
     }

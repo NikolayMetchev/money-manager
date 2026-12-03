@@ -33,6 +33,21 @@ class SourceInfoSectionTest {
     )
 
     @Test
+    fun missingSourceAndOrdinaryFieldRenderWithDefaultLabels() {
+        runMoneyManagerComposeUiTest {
+            setContent {
+                FieldValueRow("Description", "Imported transfer")
+                SourceInfoSection(source = null)
+            }
+
+            onNodeWithText("Description:").assertExists()
+            onNodeWithText("Imported transfer").assertExists()
+            onNodeWithText("Source:").assertExists()
+            onNodeWithText("Source data missing").assertExists()
+        }
+    }
+
+    @Test
     fun aCopyLinksToTheSourceFileRowItCopies() {
         runMoneyManagerComposeUiTest {
             val opened = mutableListOf<Pair<CsvImportId, Long>>()
