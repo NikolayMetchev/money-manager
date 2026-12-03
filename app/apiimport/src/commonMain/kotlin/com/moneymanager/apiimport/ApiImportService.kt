@@ -377,7 +377,7 @@ class ApiImportService(
             val passThroughAccounts = passThroughAccountRepository.getAll().first()
             var result = ApiBulkReimportResult(sessionsReimported = 0)
             val byCredential = sessions.groupBy { it.credentialId }
-            for ((credentialId, group) in byCredential) {
+            for ([credentialId, group] in byCredential) {
                 val credential = credentialId?.let { credentials[it] }
                 val strategy = credential?.let { resolveStrategy(it) }
                 if (credentialId == null || strategy == null) {

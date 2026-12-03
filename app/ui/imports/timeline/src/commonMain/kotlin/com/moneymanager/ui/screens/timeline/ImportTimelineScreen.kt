@@ -235,7 +235,7 @@ private fun GapsTable(
         return
     }
     GapsTableRow(strategy = columnLabel, from = "From", to = "To", days = "Days", header = true)
-    gaps.forEach { (label, gap) ->
+    gaps.forEach { [label, gap] ->
         GapsTableRow(
             strategy = label,
             from = LocalDate.fromEpochDays(gap.startDay).toString(),
@@ -521,7 +521,7 @@ private fun TimelineAxis(
         Spacer(modifier = Modifier.width(ROW_LABEL_WIDTH))
         BoxWithConstraints(modifier = Modifier.weight(1f).height(24.dp)) {
             val widthPx = constraints.maxWidth
-            ticks.forEach { (day, label) ->
+            ticks.forEach { [day, label] ->
                 val fraction = (day - minDay).toFloat() / spanDays
                 Column(
                     modifier = Modifier.offset { IntOffset(x = (fraction * widthPx).roundToInt(), y = 0) },

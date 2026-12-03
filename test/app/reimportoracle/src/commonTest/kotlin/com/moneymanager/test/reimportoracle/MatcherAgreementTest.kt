@@ -154,6 +154,6 @@ class MatcherAgreementTest {
         return db.observationRepository
             .getObservationsOnAccounts(accounts)
             .groupBy { it.transactionId }
-            .count { (_, observations) -> observations.map { it.owner }.distinct().size > 1 }
+            .count { [_, observations] -> observations.map { it.owner }.distinct().size > 1 }
     }
 }

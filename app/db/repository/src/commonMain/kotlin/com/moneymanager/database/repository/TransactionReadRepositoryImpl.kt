@@ -51,7 +51,7 @@ class TransactionReadRepositoryImpl(
                 .selectByTransactionIds(ids)
                 .awaitAsList()
                 .groupBy { TransferId(it.transaction_id) }
-                .mapValues { (_, rows) ->
+                .mapValues { [_, rows] ->
                     rows.map { row ->
                         TransferAttribute(
                             id = row.id,

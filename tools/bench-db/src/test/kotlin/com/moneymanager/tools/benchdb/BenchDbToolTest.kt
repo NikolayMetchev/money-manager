@@ -27,7 +27,7 @@ class BenchDbToolTest {
         db.writeText("a stale file the tool replaces")
         main(arrayOf(db.path))
 
-        val (people, accounts, benchTransfers) =
+        val [people, accounts, benchTransfers] =
             read(db) { component ->
                 val accounts = component.accountRepository.getAllAccounts().first()
                 val bench = accounts.single { it.name == BENCH_ACCOUNT }

@@ -95,7 +95,7 @@ object ObservationExpander {
         relationshipTypeIds: Map<String, RelationshipTypeId>,
     ): List<ExpandedRow> {
         val keys = rows.map { it.transfer.observationKey() }
-        val mainKeyByRowKey = rows.zip(keys).mapNotNull { (row, key) -> row.transfer.rowKey?.let { it to key } }.toMap()
+        val mainKeyByRowKey = rows.zip(keys).mapNotNull { [row, key] -> row.transfer.rowKey?.let { it to key } }.toMap()
         val expanded = rows.mapIndexed { index, row -> expand(row, keys[index], mainKeyByRowKey, relationshipTypeIds) }
         // An observation is unique per (owner, slot): two legs of one slot would be one observation overwriting another.
         expanded
@@ -113,7 +113,7 @@ object ObservationExpander {
         val conversion = transfer.conversion ?: return null
         val amount = requireNotNull(transfer.amount)
         val account = (if (conversion.incoming) transfer.toAccount else transfer.fromAccount).requireId()
-        val (from, to) = if (conversion.incoming) amount to conversion.settled else conversion.settled to amount
+        val [from, to] = if (conversion.incoming) amount to conversion.settled else conversion.settled to amount
         return ExpandedTrade(
             key = ObservationKey(transfer.observationOwner(), ObservationSlot.TRADE),
             timestamp = requireNotNull(transfer.timestamp),

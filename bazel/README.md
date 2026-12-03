@@ -214,7 +214,7 @@ Gradle Module Metadata (the `.module` files Maven Central carries) to its per-pl
 The JVM tools the build runs are plain Maven artifacts, so they need no variant resolution: each is a
 rules_jvm_external `maven.install` in `MODULE.bazel` (`@detekt_cli`, `@ktlint_cli`, `@dokka`, `@schemaspy`,
 `@r8`, `@android_tools`, `@android_lint`), its own resolution and hub, with the versions written right there and
-bumped by Renovate. Targets are rules_jvm_external's names (`@ktlint_cli//:com_pinterest_ktlint_ktlint_cli`).
+bumped by Renovate. Targets are rules_jvm_external's names (`@ktlint_cli//:io_github_ktlint_core_ktlint_cli`).
 
 - Each pins into `bazel/maven/<name>_install.json`. After changing an install run `REPIN=1 bazel run @<name>//:pin`
   (or `bazel/renovate/repin.sh`); a lockfile its install no longer matches fails the build.

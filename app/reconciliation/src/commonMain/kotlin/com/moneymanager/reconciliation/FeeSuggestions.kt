@@ -106,5 +106,5 @@ suspend fun ImportEngine.acceptFeeSuggestions(
     } finally {
         if (!matched) withContext(NonCancellable) { deleteManualEntries(entries) }
     }
-    links.forEach { (wallet, real) -> setReconciliationLinks(wallet, setOf(real)) }
+    links.forEach { [wallet, real] -> setReconciliationLinks(wallet, setOf(real)) }
 }

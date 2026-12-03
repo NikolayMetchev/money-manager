@@ -24,7 +24,7 @@ fun acceptAndroidLicense(args: List<String> = emptyList()) {
             "arm" -> true
             else -> fail("usage: accept-android-license [arm]")
         }
-    val (text, record) = if (arm) ARM_LICENSE_TEXT to ARM_LICENSE_RECORD else LICENSE_TEXT to LICENSE_RECORD
+    val [text, record] = if (arm) ARM_LICENSE_TEXT to ARM_LICENSE_RECORD else LICENSE_TEXT to LICENSE_RECORD
     val accepted = acceptAndroidLicense(workspaceFile(text), File(home, record), ::println, ::readlnOrNull)
     if (!accepted) fail("Not accepted: Android targets won't build.")
 }

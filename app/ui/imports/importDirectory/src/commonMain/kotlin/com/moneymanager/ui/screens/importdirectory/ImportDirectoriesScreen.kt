@@ -251,7 +251,7 @@ fun ImportDirectoriesSection(
                 }
             }
 
-        ordered.forEach { (directory, indent) ->
+        ordered.forEach { [directory, indent] ->
             key(directory.id) {
                 ImportDirectoryRow(
                     directory = directory,
@@ -480,7 +480,7 @@ private fun ImportDirectoryRow(
                 Text("Configured on another device — download from that device.", style = MaterialTheme.typography.bodySmall)
             }
             if (isDownloading) {
-                val (done, total) = scanProgress
+                val [done, total] = scanProgress
                 Text(
                     if (total > 0) "Downloading… $done / $total files" else "Connecting…",
                     style = MaterialTheme.typography.bodySmall,

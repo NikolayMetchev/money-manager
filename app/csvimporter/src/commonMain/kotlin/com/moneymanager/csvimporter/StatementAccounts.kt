@@ -39,7 +39,7 @@ internal class StatementAccounts(
     private val rules: RuleEvaluator,
 ) {
     private val ownerNameKeys: Map<AccountId, Set<String>> =
-        accountOwnerNames.mapValues { (_, names) -> names.mapTo(mutableSetOf(), ::normalizeNameKey) }
+        accountOwnerNames.mapValues { [_, names] -> names.mapTo(mutableSetOf(), ::normalizeNameKey) }
 
     // A reconciliation source (see ReconciliationConfig) must only ever resolve onto its own shadow
     // accounts, which the caller passes as [existingAccounts] (see accountsVisibleTo). Persisted mappings

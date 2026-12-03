@@ -56,7 +56,7 @@ class StrategyCatalogControllerTest {
         var failOnKey: StrategyKey? = null
 
         override suspend fun listLocal(appVersion: AppVersion): List<LocalStrategyEntry> =
-            installed.map { (key, json) -> LocalStrategyEntry(key, json, canonicalHash(key, json)) }
+            installed.map { [key, json] -> LocalStrategyEntry(key, json, canonicalHash(key, json)) }
 
         override fun canonicalHash(
             key: StrategyKey,

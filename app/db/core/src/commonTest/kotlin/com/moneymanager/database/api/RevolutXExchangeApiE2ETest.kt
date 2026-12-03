@@ -135,7 +135,7 @@ class RevolutXExchangeApiE2ETest : DbTest() {
             .first()
             .filter { it.balance.amount != BigInteger.ZERO }
             .groupBy { names.getValue(it.accountId) }
-            .mapValues { (_, rows) -> rows.associate { it.balance.asset.code to it.balance.toDisplayValue().toString() } }
+            .mapValues { [_, rows] -> rows.associate { it.balance.asset.code to it.balance.toDisplayValue().toString() } }
     }
 
     private fun List<TransferAttribute>.excludedValues() =

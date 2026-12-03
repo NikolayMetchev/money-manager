@@ -44,7 +44,7 @@ suspend fun stagedInputsHash(
                 .sorted()
                 .forEach(::appendLine)
             assetAliases.entries
-                .map { (alias, code) -> "alias=$alias|$code" }
+                .map { [alias, code] -> "alias=$alias|$code" }
                 .sorted()
                 .forEach(::appendLine)
             strategy.config
@@ -53,7 +53,7 @@ suspend fun stagedInputsHash(
                 .forEach { type -> appendLine("attribute=$type|${attributeAccountMatchers[type]?.fingerprint.orEmpty()}") }
             appendLine(CANONICAL_JSON.encodeToString(PASS_THROUGHS_SERIALIZER, passThroughAccounts.sortedBy { it.id.value }))
             accountOwnerNames.entries
-                .flatMap { (account, names) -> names.map { "owner=${account.id}|$it" } }
+                .flatMap { [account, names] -> names.map { "owner=${account.id}|$it" } }
                 .sorted()
                 .forEach(::appendLine)
         }
@@ -89,7 +89,7 @@ suspend fun isUnchanged(
     if (file.lastAppliedAt == null || rows.isEmpty() || records.size != rows.size) return false
     if (rows.any { it.importStatus == ImportStatus.ERROR }) return false
     val recorded = records.associate { (it.key as ImportRecordKey.CsvRow).rowIndex to it.contentHash }
-    return rowContentHashes(rows, inputsHash).all { (rowIndex, hash) -> recorded[rowIndex] == hash }
+    return rowContentHashes(rows, inputsHash).all { [rowIndex, hash] -> recorded[rowIndex] == hash }
 }
 
 /** The account-attribute types the strategy matches row values against: its funding match and its account rules'. */

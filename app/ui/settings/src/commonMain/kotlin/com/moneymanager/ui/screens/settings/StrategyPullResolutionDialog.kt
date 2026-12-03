@@ -85,7 +85,7 @@ fun StrategyPullResolutionDialog(
         confirmButton = {
             TextButton(
                 onClick = {
-                    val byKey = unresolvedByKey.mapValues { (_, refs) -> refs.associateWith { resolutions.getValue(it) } }
+                    val byKey = unresolvedByKey.mapValues { [_, refs] -> refs.associateWith { resolutions.getValue(it) } }
                     onConfirm(byKey)
                 },
             ) {

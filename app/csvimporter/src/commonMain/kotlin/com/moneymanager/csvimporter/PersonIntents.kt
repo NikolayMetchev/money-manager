@@ -48,7 +48,7 @@ internal fun personIntentsFor(
             (previous?.first ?: counterpartyAccountId) to minOf(previous?.second ?: row.rowIndex, row.rowIndex)
     }
     val peopleToCreate =
-        personLinks.map { (name, link) ->
+        personLinks.map { [name, link] ->
             val parts = name.split(Regex("\\s+"))
             ImportPersonIntent(
                 key = LocalPersonKey(name),
@@ -59,7 +59,7 @@ internal fun personIntentsFor(
             )
         }
     val personOwnerships =
-        personLinks.map { (name, link) ->
+        personLinks.map { [name, link] ->
             ImportOwnershipIntent(
                 personKey = LocalPersonKey(name),
                 account = AccountRef.Existing(link.first),

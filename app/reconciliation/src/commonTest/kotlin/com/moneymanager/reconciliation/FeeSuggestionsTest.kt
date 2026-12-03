@@ -25,7 +25,7 @@ class FeeSuggestionsTest {
     private val onChain = Instant.parse("2021-05-26T19:48:36Z")
 
     private fun btc(decimal: String): Money {
-        val (whole, fraction) = decimal.split('.').let { it[0] to it.getOrElse(1) { "" } }
+        val [whole, fraction] = decimal.split('.').let { it[0] to it.getOrElse(1) { "" } }
         return Money(BigInteger(whole + fraction.padEnd(18, '0')), btc)
     }
 

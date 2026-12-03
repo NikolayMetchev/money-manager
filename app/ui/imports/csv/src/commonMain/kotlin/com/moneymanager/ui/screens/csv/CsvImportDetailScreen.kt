@@ -482,7 +482,7 @@ fun CsvImportDetailScreen(
                                     transferSourceRepository
                                         .getSourcesForTransaction(transferId)
                                         .mapNotNull { record -> (record.source as? Source.File)?.let { record to it } }
-                                        .minByOrNull { (record, _) -> record.revisionId }
+                                        .minByOrNull { [record, _] -> record.revisionId }
                                         ?.second
                                 if (csvSource != null) {
                                     onCsvSourceClick(csvSource.importId, csvSource.rowIndex ?: 0)

@@ -56,8 +56,8 @@ internal fun PayslipDetail(
     val deductionColors = deductionPalette()
     // A deduction paid back into the payroll account (a tax refund) adds to the pay rather than taking from it.
     val payroll = grossLine?.targetAccountId
-    val (refunds, outgoing) = payslip.deductions.partition { it.targetAccountId == payroll }
-    val colorOf = outgoing.withIndex().associate { (index, line) -> line.transferId to deductionColors[index % deductionColors.size] }
+    val [refunds, outgoing] = payslip.deductions.partition { it.targetAccountId == payroll }
+    val colorOf = outgoing.withIndex().associate { [index, line] -> line.transferId to deductionColors[index % deductionColors.size] }
 
     Column(verticalArrangement = Arrangement.spacedBy(24.dp)) {
         Header(payslip, onOpenSource, onEdit)
@@ -249,12 +249,12 @@ private fun WhereItWent(
             modifier = Modifier.fillMaxWidth().height(12.dp).clip(RoundedCornerShape(6.dp)),
             horizontalArrangement = Arrangement.spacedBy(2.dp),
         ) {
-            shown.forEach { (_, amount, color) ->
+            shown.forEach { [_, amount, color] ->
                 Box(Modifier.weight(share(amount, whole)).height(12.dp).background(color))
             }
         }
         FlowRow(horizontalArrangement = Arrangement.spacedBy(18.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            shown.forEach { (label, amount, color) ->
+            shown.forEach { [label, amount, color] ->
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     Dot(color)
                     Text(label, style = MaterialTheme.typography.bodySmall)

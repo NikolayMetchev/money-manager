@@ -77,7 +77,7 @@ fun splitSessionsByImportState(
     val outstanding = mutableMapOf<ApiCredentialId, List<ApiSession>>()
     val imported = mutableMapOf<ApiCredentialId, List<ApiSession>>()
     credentials.forEach { credential ->
-        val (importedSessions, outstandingSessions) =
+        val [importedSessions, outstandingSessions] =
             sessionsByCredential[credential.id].orEmpty().partition { session ->
                 sessionImportedAtCurrentRevision(
                     sessionId = session.id,

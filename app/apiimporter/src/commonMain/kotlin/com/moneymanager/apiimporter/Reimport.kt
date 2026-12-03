@@ -224,7 +224,7 @@ internal suspend fun reimportSessionsResiliently(
     val bar = PhasedProgress(onProgress)
     val runFailure =
         runCatching {
-            for ((index, session) in sessions.withIndex()) {
+            for ([index, session] in sessions.withIndex()) {
                 // Each session owns the slice of the bar its position gives it; its own phases sweep
                 // that slice, so the run reads as one bar rather than one that restarts per session.
                 val base = index.toFloat() / sessions.size

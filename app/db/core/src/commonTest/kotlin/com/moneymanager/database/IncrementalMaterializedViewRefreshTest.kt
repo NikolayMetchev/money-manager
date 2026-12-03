@@ -93,7 +93,7 @@ class IncrementalMaterializedViewRefreshTest : DbTest() {
         )
 
         // Verify each row matches
-        materializedBalances.zip(viewBalances).forEach { (materialized, view) ->
+        materializedBalances.zip(viewBalances).forEach { [materialized, view] ->
             assertEquals(
                 view.accountId,
                 materialized.account_id,
@@ -134,7 +134,7 @@ class IncrementalMaterializedViewRefreshTest : DbTest() {
     @Test
     fun `INSERT with timestamp after all existing transactions should trigger incremental refresh`() =
         runDbTest {
-            val (account1Id, account2Id) = createTestAccounts()
+            val [account1Id, account2Id] = createTestAccounts()
             val currencyId = repositories.currencyRepository.upsertCurrencyByCode("USD", "US Dollar")
             val currency = repositories.currencyRepository.getCurrencyById(currencyId).first()!!
 
@@ -187,7 +187,7 @@ class IncrementalMaterializedViewRefreshTest : DbTest() {
     @Test
     fun `INSERT with timestamp in middle of existing transactions should trigger incremental refresh`() =
         runDbTest {
-            val (account1Id, account2Id) = createTestAccounts()
+            val [account1Id, account2Id] = createTestAccounts()
             val currencyId = repositories.currencyRepository.upsertCurrencyByCode("USD", "US Dollar")
             val currency = repositories.currencyRepository.getCurrencyById(currencyId).first()!!
 
@@ -239,7 +239,7 @@ class IncrementalMaterializedViewRefreshTest : DbTest() {
     @Test
     fun `INSERT with timestamp before all existing transactions should trigger incremental refresh`() =
         runDbTest {
-            val (account1Id, account2Id) = createTestAccounts()
+            val [account1Id, account2Id] = createTestAccounts()
             val currencyId = repositories.currencyRepository.upsertCurrencyByCode("USD", "US Dollar")
             val currency = repositories.currencyRepository.getCurrencyById(currencyId).first()!!
 
@@ -281,7 +281,7 @@ class IncrementalMaterializedViewRefreshTest : DbTest() {
     @Test
     fun `UPDATE changing timestamp to after all transactions should trigger incremental refresh`() =
         runDbTest {
-            val (account1Id, account2Id) = createTestAccounts()
+            val [account1Id, account2Id] = createTestAccounts()
             val currencyId = repositories.currencyRepository.upsertCurrencyByCode("USD", "US Dollar")
             val currency = repositories.currencyRepository.getCurrencyById(currencyId).first()!!
 
@@ -422,7 +422,7 @@ class IncrementalMaterializedViewRefreshTest : DbTest() {
     @Test
     fun `DELETE should trigger incremental refresh`() =
         runDbTest {
-            val (account1Id, account2Id) = createTestAccounts()
+            val [account1Id, account2Id] = createTestAccounts()
             val currencyId = repositories.currencyRepository.upsertCurrencyByCode("USD", "US Dollar")
             val currency = repositories.currencyRepository.getCurrencyById(currencyId).first()!!
 
@@ -471,7 +471,7 @@ class IncrementalMaterializedViewRefreshTest : DbTest() {
     @Test
     fun `DELETE removing all transfers for account-currency pair should remove from materialized view`() =
         runDbTest {
-            val (account1Id, account2Id) = createTestAccounts()
+            val [account1Id, account2Id] = createTestAccounts()
             val currencyId = repositories.currencyRepository.upsertCurrencyByCode("USD", "US Dollar")
             val currency = repositories.currencyRepository.getCurrencyById(currencyId).first()!!
 
@@ -580,7 +580,7 @@ class IncrementalMaterializedViewRefreshTest : DbTest() {
     fun `INSERT for new currency should be handled correctly`() =
         runDbTest {
             val now = Clock.System.now()
-            val (account1Id, account2Id) = createTestAccounts()
+            val [account1Id, account2Id] = createTestAccounts()
 
             // Insert transfer with USD
             val usdId = repositories.currencyRepository.upsertCurrencyByCode("USD", "US Dollar")
@@ -629,7 +629,7 @@ class IncrementalMaterializedViewRefreshTest : DbTest() {
     @Test
     fun `Multiple changes between refreshes should be batched correctly`() =
         runDbTest {
-            val (account1Id, account2Id) = createTestAccounts()
+            val [account1Id, account2Id] = createTestAccounts()
             val currencyId = repositories.currencyRepository.upsertCurrencyByCode("USD", "US Dollar")
             val currency = repositories.currencyRepository.getCurrencyById(currencyId).first()!!
 
@@ -707,7 +707,7 @@ class IncrementalMaterializedViewRefreshTest : DbTest() {
     @Test
     fun `Incremental refresh should produce same results as full refresh`() =
         runDbTest {
-            val (account1Id, account2Id) = createTestAccounts()
+            val [account1Id, account2Id] = createTestAccounts()
             val currencyId = repositories.currencyRepository.upsertCurrencyByCode("USD", "US Dollar")
             val currency = repositories.currencyRepository.getCurrencyById(currencyId).first()!!
 
@@ -750,7 +750,7 @@ class IncrementalMaterializedViewRefreshTest : DbTest() {
                 "Incremental and full refresh should produce same number of rows",
             )
 
-            fullBalances.zip(incrementalBalances).forEach { (full, incremental) ->
+            fullBalances.zip(incrementalBalances).forEach { [full, incremental] ->
                 assertEquals(
                     full.account_id,
                     incremental.account_id,

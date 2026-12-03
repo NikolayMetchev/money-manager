@@ -61,7 +61,7 @@ fun buildSourceRecord(columns: SourceColumns): SourceRecord? {
     val deviceId = columns.deviceId ?: return null
     val createdAt = columns.createdAt ?: return null
 
-    val (source, fileName) = columns.reconstructSource(SourceType.fromName(sourceTypeName))
+    val [source, fileName] = columns.reconstructSource(SourceType.fromName(sourceTypeName))
 
     return SourceRecord(
         id = sourceId,

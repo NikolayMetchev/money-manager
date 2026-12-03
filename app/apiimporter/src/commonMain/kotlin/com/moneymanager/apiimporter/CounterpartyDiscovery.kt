@@ -47,7 +47,7 @@ suspend fun discoverApiCounterpartiesToCreate(
             onProgress(Progress(detail = "Finding new counterparties ($done/$total)..."))
         },
     ).filterKeys { it !in existingCounterpartyIds }
-        .map { (counterpartyId, names) ->
+        .map { [counterpartyId, names] ->
             ApiCounterpartySuggestion(
                 counterpartyId = counterpartyId,
                 suggestedAccountName = suggestCounterpartyName(names),
@@ -102,7 +102,7 @@ internal suspend fun precreateCounterparties(
                 .groupBy { it.counterpartyId }
         }
 
-    for ((counterpartyId, candidates) in counterparties) {
+    for ([counterpartyId, candidates] in counterparties) {
         val accountName =
             counterpartyAccountNames[counterpartyId]
                 ?.trim()
@@ -142,7 +142,7 @@ internal suspend fun collectCounterpartiesFromResponses(
         }.groupBy(
             keySelector = { it.first },
             valueTransform = { it.second },
-        ).mapValues { (_, names) -> names.filterNotNull() }
+        ).mapValues { [_, names] -> names.filterNotNull() }
 
 internal suspend fun loadCounterpartyIdIndex(accountAttributeRepository: AccountAttributeReadRepository): Map<String, AccountId> =
     loadAccountExternalIdIndex(accountAttributeRepository)

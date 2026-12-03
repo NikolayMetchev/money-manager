@@ -137,7 +137,7 @@ private fun timeCli(
     home: File,
     javaFlags: List<String>,
 ): Map<String, Double> {
-    val (elapsed, code, output) = run(listOf(launcher) + args, home, javaFlags, CLI_TIMEOUT_S)
+    val [elapsed, code, output] = run(listOf(launcher) + args, home, javaFlags, CLI_TIMEOUT_S)
     check(code == 0) { "$launcher ${args.joinToString(" ")} exited $code:\n$output" }
     return mapOf("wall" to elapsed)
 }
@@ -151,7 +151,7 @@ private fun timeDesktop(
     val probe = File(home, "probe.json")
     val extra = mutableMapOf("MM_STARTUP_PROBE" to probe.path)
     if (account != null) extra["MM_STARTUP_PROBE_ACCOUNT"] = account
-    val (elapsed, code, output) = run(listOf(launcher), home, javaFlags, DESKTOP_TIMEOUT_S, extra)
+    val [elapsed, code, output] = run(listOf(launcher), home, javaFlags, DESKTOP_TIMEOUT_S, extra)
     check(probe.exists()) { "$launcher exited $code without writing the probe:\n${output.takeLast(4000)}" }
     val metrics = Json.decodeFromString<Map<String, Double>>(probe.readText())
     return metrics + ("wall" to elapsed)
@@ -168,17 +168,17 @@ private class Scenario(
 private fun scenarios(args: BenchArgs): List<Scenario> {
     val out = mutableListOf<Scenario>()
     val dbs = listOf("bench" to args.benchDb) + listOfNotNull(args.emptyDb?.let { "empty" to it })
-    for ((dbName, db) in dbs) {
+    for ([dbName, db] in dbs) {
         val cli = mutableListOf("accounts" to listOf("--format", "json", "accounts"))
         if (dbName == "bench") {
             cli += "transactions" to listOf("--format", "json", "transactions", "--account", "^$BENCH_ACCOUNT$")
         }
-        for ((runtime, launcher, variants) in listOf(
+        for ([runtime, launcher, variants] in listOf(
             Triple("mm-jvm", args.mmJvm, args.variants),
             Triple("mm", args.mm, listOf("native")),
         )) {
             if (launcher == null) continue
-            for ((scenario, cliArgs) in cli) {
+            for ([scenario, cliArgs] in cli) {
                 out += Scenario(runtime, "$scenario-$dbName", variants, db) { home, flags -> timeCli(launcher, cliArgs, home, flags) }
             }
         }
@@ -281,7 +281,7 @@ private fun sample(
         val metrics = scenario.measure(home, VARIANT_FLAGS[variant].orEmpty())
         home.deleteRecursively()
         if (run == 0) continue
-        for ((metric, ms) in metrics) samples.getOrPut(metric) { mutableListOf() } += ms
+        for ([metric, ms] in metrics) samples.getOrPut(metric) { mutableListOf() } += ms
     }
     return samples
 }
@@ -294,7 +294,7 @@ fun startupBench(argv: List<String>) {
     try {
         for (scenario in scenarios(args)) {
             for (variant in scenario.variants) {
-                for ((metric, values) in sample(args, root, scenario, variant)) {
+                for ([metric, values] in sample(args, root, scenario, variant)) {
                     lines.append(Json.encodeToString(record(args, date, scenario, variant, metric, values))).append('\n')
                     System.err.println(
                         "%-8s %-20s %-8s %-18s median %8.0f ms  (min %.0f, max %.0f)".format(

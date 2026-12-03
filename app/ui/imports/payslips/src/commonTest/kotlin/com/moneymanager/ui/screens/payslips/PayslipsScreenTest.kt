@@ -280,7 +280,7 @@ class PayslipsScreenTest {
             onNodeWithTag("payslip-save").performClick()
             waitUntil { edits.isNotEmpty() }
 
-            val (original, edited) = edits.single()
+            val [original, edited] = edits.single()
             assertEquals(LocalDate(2024, 6, 14), original.payDate)
             assertEquals(
                 ManualPayslip(

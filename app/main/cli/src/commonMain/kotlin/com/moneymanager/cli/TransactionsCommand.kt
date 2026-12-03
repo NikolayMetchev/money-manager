@@ -40,7 +40,7 @@ internal class TransactionsCommand(
     override fun help(context: Context): String = "List one account's transactions with running balances, newest first"
 
     override suspend fun run() {
-        val (rows, next) =
+        val [rows, next] =
             runtime.withSession { session ->
                 val services = session.services
                 services.refreshBalances()

@@ -36,7 +36,7 @@ class TradeReconciler(
     private val buckets: Map<BucketKey, List<Trade>> =
         existing
             .groupBy { BucketKey(it.fromAccountId, it.toAccountId, it.from.asset.id, it.to.asset.id) }
-            .mapValues { (_, trades) -> trades.sortedBy { it.timestamp } }
+            .mapValues { [_, trades] -> trades.sortedBy { it.timestamp } }
 
     private val claimed = mutableSetOf<TradeId>()
 

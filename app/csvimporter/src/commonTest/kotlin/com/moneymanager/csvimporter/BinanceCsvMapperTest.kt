@@ -108,7 +108,7 @@ class BinanceCsvMapperTest {
                 "Simple Earn Locked Rewards" to "Binance Earn Rewards",
                 "Simple Earn Flexible Airdrop" to "Binance Earn Rewards",
             )
-        for ((operation, account) in expected) {
+        for ([operation, account] in expected) {
             assertEquals(account, counterpartyName(map(row(operation, "GBP", "-1.00"))), "routing for '$operation'")
         }
     }

@@ -351,7 +351,7 @@ class Reimports(
      */
     private fun refuseUnrunnable(files: List<Triple<CsvImport, CsvImportStrategy?, ImportedSettings>>) {
         val blocked =
-            files.mapNotNull { (file, strategy, settings) ->
+            files.mapNotNull { [file, strategy, settings] ->
                 when {
                     file.lastAppliedAt == null -> null
                     strategy == null -> "its strategy no longer exists"

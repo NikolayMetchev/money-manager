@@ -115,7 +115,7 @@ fun <K : Any> stagedImportStrategyOptions(
                 if (import.lastAppliedStrategyId != null) import.lastAppliedStrategyName else matchedStrategies?.get(import.id)?.name
             StagedImportStrategyOption(id, if (id == null) NO_STRATEGY_LABEL else name ?: id.toString())
         }
-    val (none, named) = options.distinctBy { it.id }.partition { it.id == null }
+    val [none, named] = options.distinctBy { it.id }.partition { it.id == null }
     return named.sortedBy { it.label.lowercase() } + none
 }
 

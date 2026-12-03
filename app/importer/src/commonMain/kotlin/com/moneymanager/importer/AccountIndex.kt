@@ -184,7 +184,7 @@ internal class AccountIndex private constructor(
                     }
                 }
                 if (needsPersonalKeys) {
-                    for ((accountId, attrs) in all.groupBy { it.accountId }) {
+                    for ([accountId, attrs] in all.groupBy { it.accountId }) {
                         // Index EVERY identity: an account that owns two bank identities must be reachable by both, or
                         // the second one silently forks a duplicate account on the next import.
                         existingBankKeys(attrs).forEach { key -> byPersonalKey.putIfMissing(key, accountId) }

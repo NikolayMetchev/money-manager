@@ -47,14 +47,14 @@ class RepinTest {
         val rc = tempFile("build --java_runtime_version=remotejdk_27\n")
         val tools = tempFile("java zulu-27.30.109\n")
         val asked = mutableListOf<String>()
-        repinJdk(module, rc, tools) { _, (os, _, _) ->
+        repinJdk(module, rc, tools) { _, [os, _, _] ->
             asked += os
             val version = if (os == "macos") "27.0.1.0.3" else "27.0.1.1"
             "zulu27.30.201-ca-jdk$version-$os.tar.gz" to "d".repeat(64)
         }
         assertEquals(5, asked.size)
         asked.clear()
-        repinJdk(module, rc, tools) { _, (os, _, _) ->
+        repinJdk(module, rc, tools) { _, [os, _, _] ->
             asked += os
             "zulu27.30.201-ca-jdk27.0.1.1-$os.tar.gz" to "e".repeat(64)
         }

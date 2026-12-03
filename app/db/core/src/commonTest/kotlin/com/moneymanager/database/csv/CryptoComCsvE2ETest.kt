@@ -390,7 +390,7 @@ class CryptoComCsvE2ETest : DbTest() {
             // placeholder counterparty. Nothing links the two records but the wallet account, the
             // direction and the amount — so without the unidentified-counterparty reconcile the deposit
             // lands in the wallet twice.
-            val (cashId, deposit) = importBankDepositThenTheWalletsRecord()
+            val [cashId, deposit] = importBankDepositThenTheWalletsRecord()
             assertTrue(deposit.attributes.none { it.attributeType.name == "excluded" }, "the deposit counts")
 
             // The wallet balance reflects one deposit: +2000 in, -400 to the card, -5055.89 withdrawn,
@@ -408,8 +408,8 @@ class CryptoComCsvE2ETest : DbTest() {
     @Test
     fun separatingTheReconciledDepositRecords_dropsTheLink_andBothCount() =
         runDbTest {
-            val (cashId, deposit) = importBankDepositThenTheWalletsRecord()
-            val (first, second) = repositories.observationRepository.getObservationsOfTransaction(deposit.id)
+            val [cashId, deposit] = importBankDepositThenTheWalletsRecord()
+            val [first, second] = repositories.observationRepository.getObservationsOfTransaction(deposit.id)
             repositories.importEngine.separateObservations(first.id, second.id)
 
             val deposits = depositsOf2000(cashId)
@@ -422,8 +422,8 @@ class CryptoComCsvE2ETest : DbTest() {
     @Test
     fun rerunningAnotherFile_leavesTheSeparatedRecordOfAStoppedRerunStanding() =
         runDbTest {
-            val (cashId, deposit) = importBankDepositThenTheWalletsRecord()
-            val (first, second) = repositories.observationRepository.getObservationsOfTransaction(deposit.id)
+            val [cashId, deposit] = importBankDepositThenTheWalletsRecord()
+            val [first, second] = repositories.observationRepository.getObservationsOfTransaction(deposit.id)
             repositories.importEngine.separateObservations(first.id, second.id)
             val card = stage("card_transactions_record_20231120_210200.csv", cardRows)
             assertEquals(1, applyAll(listOf(card)).filesImported)

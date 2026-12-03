@@ -45,7 +45,7 @@ class PdfRowAssembler(
                 when (capture.target) {
                     CaptureTarget.NEW_ROW -> current = LinkedHashMap(base + captured).also(rows::add)
                     CaptureTarget.ROW -> current?.putAll(captured)
-                    CaptureTarget.DOCUMENT -> captured.forEach { (path, value) -> document.putIfMissing(path, value) }
+                    CaptureTarget.DOCUMENT -> captured.forEach { [path, value] -> document.putIfMissing(path, value) }
                 }
             }
         }

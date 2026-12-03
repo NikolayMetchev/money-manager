@@ -91,7 +91,7 @@ class MetadataTest {
                 "org.jetbrains.kotlin.wasm.target": "js"}}]}"""
         val r = Resolver(library(jar, module), consumers = listOf(PLATFORMS.getValue("jvm"), PLATFORMS.getValue("wasmJs")))
 
-        for ((platform, want) in mapOf(METADATA_PLATFORM to listOf("commonMain", "concurrentMain"), METADATA_WEB to listOf("commonMain"))) {
+        for ([platform, want] in mapOf(METADATA_PLATFORM to listOf("commonMain", "concurrentMain"), METADATA_WEB to listOf("commonMain"))) {
             assertEquals(want, r.node(PLATFORMS.getValue(platform), Coordinate("g", "lib", "1")).sourceSets, platform)
         }
     }

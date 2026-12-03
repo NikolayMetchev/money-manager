@@ -45,7 +45,7 @@ internal fun parseApiTimestamp(
 internal fun parseIsoInstant(value: String): Instant? =
     runCatching { Instant.parse(value) }.getOrNull()
         ?: basicOffset.find(value)?.let { offset ->
-            val (hours, minutes) = offset.destructured
+            val [hours, minutes] = offset.destructured
             runCatching { Instant.parse(value.substring(0, offset.range.first) + "$hours:$minutes") }.getOrNull()
         }
 

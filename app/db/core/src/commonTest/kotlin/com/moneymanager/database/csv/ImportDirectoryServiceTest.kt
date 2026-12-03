@@ -185,7 +185,7 @@ class ImportDirectoryServiceTest : DbTest() {
                     ),
                 )
 
-            val (result, tasks) = backgroundScope.runTask { service(factory).downloadAll(this) }
+            val [result, tasks] = backgroundScope.runTask { service(factory).downloadAll(this) }
 
             assertEquals(1, result.created, "the subfolder with a CSV becomes a directory")
             assertEquals(2, result.filesDownloaded, "both the root's and the discovered subfolder's file are staged")
@@ -215,7 +215,7 @@ class ImportDirectoryServiceTest : DbTest() {
                     failing = setOf("/fake/bad"),
                 )
 
-            val (result, tasks) = backgroundScope.runTask { service(factory).downloadAll(this) }
+            val [result, tasks] = backgroundScope.runTask { service(factory).downloadAll(this) }
 
             assertEquals(1, result.filesDownloaded, "the reachable folder still downloads")
             assertTrue(
@@ -236,7 +236,7 @@ class ImportDirectoryServiceTest : DbTest() {
                     failing = setOf("/fake/root/sub"),
                 )
 
-            val (result, tasks) = backgroundScope.runTask { service(factory).downloadDirectory(this, root) }
+            val [result, tasks] = backgroundScope.runTask { service(factory).downloadDirectory(this, root) }
 
             assertEquals(1, result.scan.filesDownloaded, "the folder's own file still downloads")
             assertEquals(null, result.createdSubfolders, "the failed search created nothing")
@@ -299,7 +299,7 @@ class ImportDirectoryServiceTest : DbTest() {
                 FakeFileSourceFactory(mapOf(withAccount.folderRef to FakeFolder(files = mapOf("main.csv" to monzoCsv("tx_1")))))
             stageLooseMonzoFile()
 
-            val (result, tasks) = backgroundScope.runTask { service(factory).importAll(this) }
+            val [result, tasks] = backgroundScope.runTask { service(factory).importAll(this) }
 
             assertEquals(1, result.csv.filesImported, "the folder's file imports onto its account")
             val file = result.csv.files.single()
@@ -338,7 +338,7 @@ class ImportDirectoryServiceTest : DbTest() {
                     ),
                 )
 
-            val (result, _) = backgroundScope.runTask { service(factory).importAll(this) }
+            val [result, _] = backgroundScope.runTask { service(factory).importAll(this) }
 
             assertEquals(emptyList(), result.needsAttention, "every file's folder names its account")
             assertEquals(3, result.csv.filesImported, "two QIF files and one CSV")
@@ -368,7 +368,7 @@ class ImportDirectoryServiceTest : DbTest() {
             val dir = directory("Monzo Main")
             val factory = FakeFileSourceFactory(mapOf(dir.folderRef to FakeFolder(files = mapOf("nov.csv" to monzoCsv("tx_1")))))
 
-            val (result, _) = backgroundScope.runTask { service(factory).importAll(this) }
+            val [result, _] = backgroundScope.runTask { service(factory).importAll(this) }
 
             assertEquals(1, result.csv.filesImported)
             assertEquals(
@@ -400,7 +400,7 @@ class ImportDirectoryServiceTest : DbTest() {
                     ),
                 )
 
-            val (result, _) = backgroundScope.runTask { service(factory).importAll(this) }
+            val [result, _] = backgroundScope.runTask { service(factory).importAll(this) }
 
             assertEquals(1, result.csv.filesImported)
             assertEquals(
@@ -429,7 +429,7 @@ class ImportDirectoryServiceTest : DbTest() {
                 )
             stageLooseMonzoFile()
 
-            val (result, _) = backgroundScope.runTask { service(factory).importAll(this, directories = listOf(picked)) }
+            val [result, _] = backgroundScope.runTask { service(factory).importAll(this, directories = listOf(picked)) }
 
             assertEquals(listOf(picked.id), result.download.results.map { it.first.id }, "only the picked folder downloads")
             assertEquals(listOf("picked.csv"), result.csv.files.map { it.fileName })
@@ -443,7 +443,7 @@ class ImportDirectoryServiceTest : DbTest() {
             val dir = directory("main", accountId = account)
             val factory = FakeFileSourceFactory(mapOf(dir.folderRef to FakeFolder(files = mapOf("main.csv" to monzoCsv("tx_1")))))
 
-            val (result, _) = backgroundScope.runTask { service(factory).importAll(this, apply = false) }
+            val [result, _] = backgroundScope.runTask { service(factory).importAll(this, apply = false) }
 
             assertEquals(1, result.download.filesDownloaded)
             assertEquals(emptyList(), result.csv.files)
@@ -467,7 +467,7 @@ class ImportDirectoryServiceTest : DbTest() {
             // The new copy no longer has the imported row.
             val changed = FakeFileSourceFactory(mapOf(dir.folderRef to FakeFolder(files = mapOf("main.csv" to monzoCsv("tx_2")))))
 
-            val (result, _) = backgroundScope.runTask { service(changed).importAll(this, redownloadFirst = true) }
+            val [result, _] = backgroundScope.runTask { service(changed).importAll(this, redownloadFirst = true) }
 
             assertEquals(listOf("main.csv"), result.redownload?.blocked)
             assertEquals(
@@ -489,7 +489,7 @@ class ImportDirectoryServiceTest : DbTest() {
             val factory =
                 FakeFileSourceFactory(mapOf(dir.folderRef to FakeFolder(files = mapOf("Transaction History 2023-11-19.csv" to curveCsv))))
 
-            val (result, _) = backgroundScope.runTask { service(factory).importAll(this) }
+            val [result, _] = backgroundScope.runTask { service(factory).importAll(this) }
 
             assertEquals(
                 BulkFileStatus.IMPORTED,

@@ -180,7 +180,7 @@ class TradeWriteRepositoryImpl(
                     writeQueries.upsertAttribute(id.id, typeId.id, value)
                 }
                 // audit_type ids: 1 INSERT (the new value), 2 UPDATE and 3 DELETE (the value before).
-                val (auditType, auditValue) =
+                val [auditType, auditValue] =
                     when {
                         before == null -> AUDIT_INSERT to checkNotNull(value)
                         value == null -> AUDIT_DELETE to before

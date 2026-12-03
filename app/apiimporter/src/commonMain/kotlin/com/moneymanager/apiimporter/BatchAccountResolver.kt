@@ -325,7 +325,7 @@ internal class BatchAccountResolver {
             val key = allocateKey()
             val identity =
                 personalIdentity
-                    ?: dedupeKey?.let { bankIdentityFromDedupeKey(it) }?.let { (sortCode, accountNumber) ->
+                    ?: dedupeKey?.let { bankIdentityFromDedupeKey(it) }?.let { [sortCode, accountNumber] ->
                         PersonalCounterpartyIdentity(normalizedName, sortCode, accountNumber)
                     }
             val match =

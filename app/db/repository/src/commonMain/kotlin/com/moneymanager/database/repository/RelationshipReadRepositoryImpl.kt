@@ -77,7 +77,7 @@ class RelationshipReadRepositoryImpl(
     private fun toRelationships(rows: List<MemberRow>): List<Relationship> =
         rows
             .groupBy { it.id }
-            .map { (id, members) ->
+            .map { [id, members] ->
                 val first = members.first()
                 Relationship(
                     id = RelationshipId(id),

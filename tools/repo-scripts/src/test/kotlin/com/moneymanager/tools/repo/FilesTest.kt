@@ -33,7 +33,7 @@ class FilesTest {
 
     @Test
     fun `replaceCounting counts the matches`() {
-        val (text, count) = Regex("a").replaceCounting("banana") { "o" }
+        val [text, count] = Regex("a").replaceCounting("banana") { "o" }
         assertEquals("bonono", text)
         assertEquals(3, count)
     }

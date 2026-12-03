@@ -77,7 +77,7 @@ class TimelineModelTest {
             ),
             segments,
         )
-        assertTrue(segments.zipWithNext().all { (a, b) -> a.endDay + 1 == b.startDay })
+        assertTrue(segments.zipWithNext().all { [a, b] -> a.endDay + 1 == b.startDay })
     }
 
     @Test

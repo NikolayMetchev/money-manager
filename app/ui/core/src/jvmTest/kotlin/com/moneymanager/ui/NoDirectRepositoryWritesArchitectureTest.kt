@@ -53,7 +53,7 @@ class NoDirectRepositoryWritesArchitectureTest {
                 .walkTopDown()
                 .filter { it.isFile && it.extension == "kt" }
                 .flatMap { file ->
-                    file.readLines().withIndex().mapNotNull { (i, line) ->
+                    file.readLines().withIndex().mapNotNull { [i, line] ->
                         forbidden.find(line)?.let { "${file.relativeTo(sourceRoot)}:${i + 1}: ${line.trim()}" }
                     }
                 }.toList()

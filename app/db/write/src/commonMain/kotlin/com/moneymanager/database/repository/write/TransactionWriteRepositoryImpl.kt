@@ -121,7 +121,7 @@ class TransactionWriteRepositoryImpl(
                 }
 
                 // Update attributes
-                updatedAttributes.forEach { (id, attr) ->
+                updatedAttributes.forEach { [id, attr] ->
                     // Check if type changed (requires delete + insert)
                     val current = transferAttributeSelectQueries.selectById(id).awaitAsOneOrNull()
                     val slot = current?.let { it.attribute_type_id to it.group_key }
@@ -212,14 +212,14 @@ class TransactionWriteRepositoryImpl(
                                 .selectByTransaction(updatedTransfer.id.id) { rowId, _, typeId, value, _, _, _ ->
                                     Triple(rowId, typeId, value)
                                 }.awaitAsList()
-                                .filter { (_, typeId, value) ->
+                                .filter { [_, typeId, value] ->
                                     typeId in removable && removable[typeId].let { values -> values == null || value in values }
-                                }.map { (rowId, typeId, _) -> rowId to typeId }
+                                }.map { [rowId, typeId, _] -> rowId to typeId }
                         // In creation mode, like the additions below: the field update already bumped the
                         // revision once for this update.
                         database.beginCreationMode()
                         try {
-                            rowIds.forEach { (rowId, _) -> transferAttributeWriteQueries.deleteById(rowId) }
+                            rowIds.forEach { [rowId, _] -> transferAttributeWriteQueries.deleteById(rowId) }
                         } finally {
                             database.endCreationMode()
                         }
@@ -247,8 +247,8 @@ class TransactionWriteRepositoryImpl(
                             // both take the insert path and hit the
                             // UNIQUE(transaction_id, attribute_type_id, group_key) constraint. Last value wins,
                             // matching how the attribute would be stored.
-                            update.newAttributes.associateBy { it.typeId.id to it.groupKey }.forEach { (slot, attr) ->
-                                val (typeId, groupKey) = slot
+                            update.newAttributes.associateBy { it.typeId.id to it.groupKey }.forEach { [slot, attr] ->
+                                val [typeId, groupKey] = slot
                                 val existing = existingBySlot[slot]
                                 when {
                                     existing == null -> {
@@ -393,7 +393,7 @@ class TransactionWriteRepositoryImpl(
                 current.amount.asset.id == transfer.amount.asset.id &&
                 current.amount.amount == transfer.amount.amount
         // What else it carries (another record's attributes, a link's exclusion) the materializer settles after the import.
-        if (sameFields && wanted.all { (slot, value) -> stored[slot]?.second == value }) return true
+        if (sameFields && wanted.all { [slot, value] -> stored[slot]?.second == value }) return true
         transferWriteQueries.update(
             timestamp = transfer.timestamp.toEpochMilliseconds(),
             description = transfer.description,
@@ -403,7 +403,7 @@ class TransactionWriteRepositoryImpl(
             amount = transfer.amount.amount.toString(),
             id = id.id,
         )
-        wanted.forEach { (slot, value) ->
+        wanted.forEach { [slot, value] ->
             val row = stored[slot]
             when {
                 row == null -> {

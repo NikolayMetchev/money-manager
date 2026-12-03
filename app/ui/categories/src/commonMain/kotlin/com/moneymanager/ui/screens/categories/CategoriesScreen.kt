@@ -293,9 +293,9 @@ fun CategoriesScreen(
                                 val currentY = (itemPositions[node.category.id]?.first ?: 0f) + dragOffset.y
                                 var newDropTarget: Long? = null
 
-                                for ((id, positions) in itemPositions) {
+                                for ([id, positions] in itemPositions) {
                                     if (id != draggedCategoryId && id !in draggedDescendants) {
-                                        val (top, bottom) = positions
+                                        val [top, bottom] = positions
                                         if (currentY in top..bottom) {
                                             newDropTarget = id
                                             break

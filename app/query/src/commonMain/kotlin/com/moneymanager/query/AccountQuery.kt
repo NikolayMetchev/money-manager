@@ -43,10 +43,10 @@ class AccountQuery(
                 transactionRepository.getAccountIdsWithTransactions(),
                 ::Pair,
             ),
-        ) { accounts, balances, people, ownerships, (shadowAttributes, withTransactions) ->
+        ) { accounts, balances, people, ownerships, [shadowAttributes, withTransactions] ->
             val peopleById = people.associateBy { it.id }
             val ownersByAccount =
-                ownerships.groupBy({ it.accountId }, { it.personId }).mapValues { (_, ids) -> ids.mapNotNull { peopleById[it] } }
+                ownerships.groupBy({ it.accountId }, { it.personId }).mapValues { [_, ids] -> ids.mapNotNull { peopleById[it] } }
             val balancesByAccount = balances.groupBy({ it.accountId }, { it.balance })
             val shadowAccountIds = shadowAttributes.mapTo(mutableSetOf()) { it.accountId }
             AccountSnapshot(

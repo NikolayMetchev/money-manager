@@ -241,7 +241,7 @@ fun reconcile(
         .groupBy({ it.first }, { it.second })
         .toList()
         .sortedBy { it.first.second }
-        .forEach { (key, sourceSide) ->
+        .forEach { [key, sourceSide] ->
             val sourceLegs = sourceSide.filter { it !in matchedSource }
             val realLegs = storedRealByKey[key].orEmpty().filter { it !in consumed }
             if (sourceLegs.isEmpty() || realLegs.isEmpty()) return@forEach
@@ -268,7 +268,7 @@ fun reconcile(
     inScopeSource
         .filter { it !in matchedSource }
         .groupBy(::keyOf)
-        .forEach { (key, legs) ->
+        .forEach { [key, legs] ->
             val candidates = realByKey[key]?.filter { it !in consumed } ?: return@forEach
             legs
                 .flatMap { leg ->
@@ -276,7 +276,7 @@ fun reconcile(
                         .filter { (it.timestamp - leg.timestamp).absoluteValue <= fuzzyWindow }
                         .map { Triple(leg, it, (it.timestamp - leg.timestamp).absoluteValue) }
                 }.sortedBy { it.third }
-                .forEach { (leg, real, _) ->
+                .forEach { [leg, real, _] ->
                     if (leg !in matchedSource && real !in consumed) {
                         consumed += real
                         matchedSource += leg
@@ -298,7 +298,7 @@ fun reconcile(
                 .filter { (it.timestamp - bundle.timestamp).absoluteValue <= fuzzyWindow }
                 .map { Triple(bundle, it, (it.timestamp - bundle.timestamp).absoluteValue) }
         }.sortedBy { it.third }
-        .forEach { (sourceBundle, realBundle, _) ->
+        .forEach { [sourceBundle, realBundle, _] ->
             if (sourceBundle.legs.none { it in matchedSource } && realBundle !in usedRealBundles) {
                 usedRealBundles += realBundle
                 consumed += realBundle.legs
@@ -395,7 +395,7 @@ fun reconcile(
                 .filter { (it.timestamp - leg.timestamp).absoluteValue <= fuzzyWindow }
                 .map { Triple(leg, it, (it.timestamp - leg.timestamp).absoluteValue) }
         }.sortedBy { it.third }
-        .forEach { (leg, real, _) ->
+        .forEach { [leg, real, _] ->
             if (leg !in matchedSource && real !in consumed) {
                 consumed += real
                 matchedSource += leg
@@ -449,7 +449,7 @@ private fun bundles(
 ): List<LegBundle> =
     legs
         .groupBy { Triple(groupOf(it), it.amount.asset.id, it.movementKey) }
-        .map { (key, bundleLegs) ->
+        .map { [key, bundleLegs] ->
             LegBundle(bundleLegs, MatchKey(key.first, key.second, bundleLegs.map { it.amount.amount }.reduce { a, b -> a + b }))
         }
 
@@ -459,7 +459,7 @@ private fun secondBundles(
 ): List<LegBundle> =
     legs
         .groupBy { Triple(groupOf(it), it.amount.asset.id, it.timestamp.epochSeconds) }
-        .map { (key, bundleLegs) ->
+        .map { [key, bundleLegs] ->
             LegBundle(bundleLegs, MatchKey(key.first, key.second, bundleLegs.map { it.amount.amount }.reduce { a, b -> a + b }))
         }
 
@@ -535,7 +535,7 @@ private fun decimalsKept(
 ): Map<Pair<AccountId, AssetId>, Int> =
     legs
         .groupBy { groupOf(it) to it.amount.asset.id }
-        .mapValues { (_, groupLegs) -> groupLegs.maxOf { it.amount.decimalsShown() } }
+        .mapValues { [_, groupLegs] -> groupLegs.maxOf { it.amount.decimalsShown() } }
 
 /** Stored amounts are in units of one over the asset's scale factor, a power of ten, so decimal places are digits to count. */
 private fun Money.scaleDigits(): Int = asset.scaleFactor.toString().length - 1
@@ -597,11 +597,11 @@ internal fun linkGroups(links: List<ReconciliationLink>): LinkGroups {
         a: AccountId,
         b: AccountId,
     ) {
-        val (low, high) = listOf(find(a), find(b)).sortedBy { it.id }
+        val [low, high] = listOf(find(a), find(b)).sortedBy { it.id }
         parent[high] = low
     }
     links.groupBy({ it.realAccountId }, { it.shadowAccountId }).values.forEach { wallets ->
-        wallets.zipWithNext().forEach { (a, b) -> union(a, b) }
+        wallets.zipWithNext().forEach { [a, b] -> union(a, b) }
     }
     val wallets = parent.keys.associateWith(::find)
     val reals = links.associate { it.realAccountId to wallets.getValue(it.shadowAccountId) }

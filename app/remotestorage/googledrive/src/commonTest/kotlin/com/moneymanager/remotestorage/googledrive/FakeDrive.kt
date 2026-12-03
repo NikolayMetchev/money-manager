@@ -245,7 +245,7 @@ class FakeDrive(
             modifiedTime?.let { put("modifiedTime", it) }
             md5Checksum?.let { put("md5Checksum", it) }
             if (appProperties.isNotEmpty()) {
-                put("appProperties", buildJsonObject { appProperties.forEach { (key, value) -> put(key, value) } })
+                put("appProperties", buildJsonObject { appProperties.forEach { [key, value] -> put(key, value) } })
             }
         }
 

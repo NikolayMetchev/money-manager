@@ -144,7 +144,7 @@ fun buildFirstRowByAccountName(
  * whole file, losing the rows that are fine.
  */
 internal fun ImportPreparation.withUnresolvedAccountsAsErrors(): ImportPreparation {
-    val (unresolved, resolved) =
+    val [unresolved, resolved] =
         validTransfers.partition {
             it.transfer.sourceAccountId == UNRESOLVED_ACCOUNT_ID || it.transfer.targetAccountId == UNRESOLVED_ACCOUNT_ID
         }

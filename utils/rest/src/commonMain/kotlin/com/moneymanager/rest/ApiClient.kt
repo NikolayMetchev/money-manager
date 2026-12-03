@@ -85,7 +85,7 @@ class ApiClient(
                 this.method = HttpMethod.parse(method)
                 recordUrl?.let { attributes.put(apiRecordUrlKey, it) }
                 if (!storeResponse) attributes.put(apiSkipStoreKey, true)
-                headers.forEach { (name, value) -> header(name, value) }
+                headers.forEach { [name, value] -> header(name, value) }
                 if (body != null) {
                     contentType?.let { header(HttpHeaders.ContentType, it) }
                     setBody(body)
@@ -143,7 +143,7 @@ fun createApiClient(
                     headers =
                         request.headers
                             .entries()
-                            .associate { (key, values) -> key to values.joinToString(",") }
+                            .associate { [key, values] -> key to values.joinToString(",") }
                             .filterKeys { !isSensitiveHeader(it) },
                 )
             }

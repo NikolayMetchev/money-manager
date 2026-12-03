@@ -44,7 +44,7 @@ suspend fun ImportEngine.createManualEntries(
         }
     val openingDate = inputs.minOf { input -> input.original.timestamp }
     val accounts =
-        feeAccountKeys.map { (account, key) ->
+        feeAccountKeys.map { [account, key] ->
             ImportAccountIntent(
                 key = key,
                 source = Source.Manual,
@@ -59,7 +59,7 @@ suspend fun ImportEngine.createManualEntries(
             emptyList()
         }
     val transfers =
-        inputs.mapIndexed { index, (original, amount) ->
+        inputs.mapIndexed { index, [original, amount] ->
             val counterparty = feeAccountKeys[original.sourceAccountId]?.let { AccountRef.Local(it) }
             ImportTransfer(
                 source = Source.Manual,

@@ -10,7 +10,7 @@ per-source-set detekt tasks do.
 
 load("@rules_java//java:java_test.bzl", "java_test")
 
-_KTLINT = Label("@ktlint_cli//:com_pinterest_ktlint_ktlint_cli")
+_KTLINT = Label("@ktlint_cli//:io_github_ktlint_core_ktlint_cli")
 _DETEKT = Label("@detekt_cli//:dev_detekt_detekt_cli")
 _DETEKT_CONFIG = Label("//:detekt.yml")
 _EDITORCONFIGS = Label("//:editorconfigs")
@@ -63,5 +63,5 @@ def kmp_lint(name, srcs, only = []):
         return
     # ktlint reads every .editorconfig above a file (app/terminal's lets Mosaic composables be PascalCase).
     editorconfigs = native.glob([".editorconfig"], allow_empty = True) + [_EDITORCONFIGS]
-    _lint_test(name + "_ktlint", "ktlint", srcs, "com.pinterest.ktlint.Main", _KTLINT, data = editorconfigs, only = only)
+    _lint_test(name + "_ktlint", "ktlint", srcs, "io.github.ktlint.core.Main", _KTLINT, data = editorconfigs, only = only)
     _lint_test(name + "_detekt", "detekt", srcs, "dev.detekt.cli.Main", _DETEKT, config = _DETEKT_CONFIG, only = only)

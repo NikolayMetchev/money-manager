@@ -24,8 +24,8 @@ internal class DateFormats {
         value: String,
         pattern: String,
     ): LocalDateTime {
-        val (monthText, monthPattern) = withMonthNumbers(value, pattern)
-        val (text, numeric) = withTwentyFourHourClock(monthText, monthPattern)
+        val [monthText, monthPattern] = withMonthNumbers(value, pattern)
+        val [text, numeric] = withTwentyFourHourClock(monthText, monthPattern)
         return dateTimeFormats.getOrPut(numeric) { LocalDateTime.Format { byUnicodePattern(numeric) } }.parse(text)
     }
 
@@ -33,7 +33,7 @@ internal class DateFormats {
         value: String,
         pattern: String,
     ): LocalTime {
-        val (text, numeric) = withTwentyFourHourClock(value.trim(), pattern)
+        val [text, numeric] = withTwentyFourHourClock(value.trim(), pattern)
         return timeFormats.getOrPut(numeric) { LocalTime.Format { byUnicodePattern(numeric) } }.parse(text)
     }
 
@@ -46,7 +46,7 @@ internal class DateFormats {
         pattern: String,
         reference: (() -> LocalDate)? = null,
     ): LocalDate {
-        val (text, numeric) = withMonthNumbers(value, pattern)
+        val [text, numeric] = withMonthNumbers(value, pattern)
         if (YEAR_FIELD.containsMatchIn(numeric)) return format(numeric).parse(text)
         val referenceDate = requireNotNull(reference?.invoke()) { "Date format '$pattern' has no year and nothing to take one from" }
         val withYear = format("$numeric yyyy")
@@ -108,7 +108,7 @@ internal class DateFormats {
         ): Pair<String, String> {
             if (!TWELVE_HOUR_PATTERN.containsMatchIn(pattern)) return value to pattern
             val time = requireNotNull(TWELVE_HOUR_VALUE.find(value)) { "'$value' has no 12-hour time" }
-            val (hour, rest, marker) = time.destructured
+            val [hour, rest, marker] = time.destructured
             val offset = if (marker.equals("p", ignoreCase = true)) HOURS_PER_HALF_DAY else 0
             val twentyFourHour = (hour.toInt() % HOURS_PER_HALF_DAY + offset).toString().padStart(2, '0') + rest
             return value.replaceRange(time.range, twentyFourHour) to

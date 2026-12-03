@@ -93,7 +93,7 @@ suspend fun <T, C> runBulkReimport(
     tracker.started(detail = startDetail)
     val context = prepare { index -> tracker.prepared(index, "Prepared", fileName(imports[index])) }
 
-    for ((index, file) in imports.withIndex()) {
+    for ([index, file] in imports.withIndex()) {
         if (stopRequested()) {
             result = result.copy(filesNotStarted = imports.size - index)
             break

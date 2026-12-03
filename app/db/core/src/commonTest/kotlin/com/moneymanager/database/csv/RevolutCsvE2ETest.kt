@@ -418,7 +418,7 @@ class RevolutCsvE2ETest : DbTest() {
             val after = reportedBalances("EUR")
             assertEquals(money("-22.35", "-200", currency = "EUR"), after.amounts())
             assertEquals(before.map { it.id }, after.map { it.id })
-            assertTrue(after.zip(before).all { (now, then) -> now.revisionId > then.revisionId })
+            assertTrue(after.zip(before).all { [now, then] -> now.revisionId > then.revisionId })
             // Each revision keeps its old value in the audit history, and every one names the row that reported it.
             val history = repositories.auditRepository.getAuditHistoryForReportedBalance(after.first().id)
             assertEquals(after.first().revisionId, history.maxOf { it.revisionId })

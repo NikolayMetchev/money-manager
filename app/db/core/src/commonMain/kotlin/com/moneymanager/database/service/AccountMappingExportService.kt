@@ -89,7 +89,7 @@ class AccountMappingExportService(
         val accountIntents =
             resolutions
                 .filterValues { it is CsvResolution.CreateNew }
-                .map { (name, resolution) ->
+                .map { [name, resolution] ->
                     ImportAccountIntent(
                         key = LocalAccountKey(name),
                         source = source,
@@ -109,7 +109,7 @@ class AccountMappingExportService(
                 .first()
                 .associateBy { it.name }
                 .toMutableMap()
-        for ((name, resolution) in resolutions) {
+        for ([name, resolution] in resolutions) {
             if (resolution is CsvResolution.MapToExisting) {
                 accountsByName.values.find { it.id.id == resolution.id }?.let { accountsByName[name] = it }
             }

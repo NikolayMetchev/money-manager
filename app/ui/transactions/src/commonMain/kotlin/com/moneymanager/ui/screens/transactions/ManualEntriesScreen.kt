@@ -306,7 +306,7 @@ fun ManualEntriesScreen(
                             onCreate = { entries ->
                                 runSave("Failed to create transactions") {
                                     createEntries(entry = group.entry, entries = entries, importEngine = importEngine)
-                                    entries.forEach { (matched, _) -> amounts.remove(matched.transferId) }
+                                    entries.forEach { [matched, _] -> amounts.remove(matched.transferId) }
                                 }
                             },
                         )
@@ -414,7 +414,7 @@ private suspend fun createEntries(
     entries: List<Pair<PendingManualEntry, BigDecimal>>,
     importEngine: ImportEngine,
 ) = importEngine.createManualEntries(
-    inputs = entries.map { (original, amount) -> ManualEntryInput(original, Money.fromDisplayValue(amount, original.amount.asset)) },
+    inputs = entries.map { [original, amount] -> ManualEntryInput(original, Money.fromDisplayValue(amount, original.amount.asset)) },
     description = entry.description,
     relationshipType = entry.relationshipType,
     excludedFromBalances = entry.excludedFromBalances,

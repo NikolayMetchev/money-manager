@@ -33,8 +33,8 @@ internal fun linkMembersToAnchors(
     legs: List<MappingResult.Success>,
     relationshipTypeName: String,
 ): List<Pair<Long, BatchRelationship>> {
-    val (anchors, members) = legs.filter { it.groupLeg!!.key.isNotBlank() }.partition { it.groupLeg!!.funding }
-    val anchorByKey = anchors.sortedBy { it.rowIndex }.groupBy { it.groupLeg!!.key }.mapValues { (_, group) -> group.first() }
+    val [anchors, members] = legs.filter { it.groupLeg!!.key.isNotBlank() }.partition { it.groupLeg!!.funding }
+    val anchorByKey = anchors.sortedBy { it.rowIndex }.groupBy { it.groupLeg!!.key }.mapValues { [_, group] -> group.first() }
     return members.mapNotNull { member ->
         val anchor = anchorByKey[member.groupLeg!!.key] ?: return@mapNotNull null
         member.rowIndex to BatchRelationship(ImportRowKey.CsvRow(anchor.rowIndex), relationshipTypeName)
@@ -51,8 +51,8 @@ internal fun pairFundingLegs(
     window: Duration,
     relationshipTypeName: String,
 ): List<Pair<Long, BatchRelationship>> {
-    val counted = legs.filter { leg -> leg.attributes.none { (name, _) -> name == EXCLUDED_ATTRIBUTE_TYPE_NAME } }
-    val (funding, others) = counted.partition { it.groupLeg!!.funding }
+    val counted = legs.filter { leg -> leg.attributes.none { [name, _] -> name == EXCLUDED_ATTRIBUTE_TYPE_NAME } }
+    val [funding, others] = counted.partition { it.groupLeg!!.funding }
     val claimed = mutableSetOf<Long>()
     return funding.sortedBy { it.transfer.timestamp }.mapNotNull { leg ->
         val match =

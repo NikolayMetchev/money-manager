@@ -118,10 +118,10 @@ class IncrementalApiDownloadE2ETest : DbTest() {
         runDbTest {
             val credentialId = apiConnection("Wise", now)
 
-            val (_, firstPages) = download(credentialId)
+            val [_, firstPages] = download(credentialId)
             assertTrue(firstPages > 1, "the first download sweeps the full lookback in windows")
 
-            val (_, secondPages) = download(credentialId)
+            val [_, secondPages] = download(credentialId)
             assertTrue(
                 secondPages < firstPages,
                 "the second download must be shorter than the first ($secondPages vs $firstPages pages)",
@@ -137,8 +137,8 @@ class IncrementalApiDownloadE2ETest : DbTest() {
         runDbTest {
             val credentialId = apiConnection("Wise", now)
 
-            val (_, firstPages) = download(credentialId)
-            val (_, forcedPages) = download(credentialId, forceFullDownload = true)
+            val [_, firstPages] = download(credentialId)
+            val [_, forcedPages] = download(credentialId, forceFullDownload = true)
 
             assertEquals(firstPages, forcedPages, "a forced download sweeps the full lookback again")
         }

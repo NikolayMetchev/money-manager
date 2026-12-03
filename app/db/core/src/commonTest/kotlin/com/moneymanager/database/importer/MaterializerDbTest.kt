@@ -122,7 +122,7 @@ class MaterializerDbTest : DbTest() {
             val gbp = gbp()
             val bank = account("Bank")
             val shop = account("Shop")
-            val (record) = records(1)
+            val [record] = records(1)
             val created = materialize(upsert(record, ObservationTransaction.New(key), content(bank, shop, gbp))).materialization
             val id = created.newTransactionIds.getValue(key)
             assertEquals(setOf(id), created.inserted)
@@ -141,7 +141,7 @@ class MaterializerDbTest : DbTest() {
             val gbp = gbp()
             val bank = account("Bank")
             val shop = account("Shop")
-            val (first, second) = records(2)
+            val [first, second] = records(2)
             val id =
                 materialize(upsert(first, ObservationTransaction.New(key), content(bank, shop, gbp)))
                     .materialization.newTransactionIds
@@ -169,7 +169,7 @@ class MaterializerDbTest : DbTest() {
             val bank = account("Bank")
             val shop = account("Shop")
             val type = repositories.attributeTypeRepository.getOrCreate("reference")
-            val (record) = records(1)
+            val [record] = records(1)
             val id =
                 materialize(
                     upsert(
@@ -202,7 +202,7 @@ class MaterializerDbTest : DbTest() {
             val bank = account("Bank")
             val shop = account("Shop")
             val type = repositories.attributeTypeRepository.getOrCreate("category")
-            val (record) = records(1)
+            val [record] = records(1)
             val id =
                 materialize(
                     upsert(record, ObservationTransaction.New(key), content(bank, shop, gbp)),
@@ -247,7 +247,7 @@ class MaterializerDbTest : DbTest() {
                 AttributeTypeId(WellKnownIds.ACCOUNT_FEE_ACCOUNT_FOR_ATTR_TYPE_ID),
                 shop.id.toString(),
             )
-            val (first, second) = records(2)
+            val [first, second] = records(2)
             val doomed =
                 materialize(
                     upsert(first, ObservationTransaction.New(key), content(bank, shop, gbp)),
@@ -298,7 +298,7 @@ class MaterializerDbTest : DbTest() {
             val bank = account("Bank")
             val shop = account("Shop")
             val store = account("Store")
-            val (record) = records(1)
+            val [record] = records(1)
             val id =
                 materialize(
                     upsert(record, ObservationTransaction.New(key), content(bank, shop, gbp)),

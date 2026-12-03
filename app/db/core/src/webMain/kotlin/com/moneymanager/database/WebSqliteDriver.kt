@@ -95,7 +95,7 @@ class WebSqliteDriver internal constructor(
         channel.send(
             sqliteRequest("exec", name) {
                 this.sql = sql
-                statement?.let { (values, types) ->
+                statement?.let { [values, types] ->
                     params = values
                     this.types = types
                 }

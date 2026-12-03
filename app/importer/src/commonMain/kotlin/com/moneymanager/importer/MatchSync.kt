@@ -84,17 +84,17 @@ internal class MatchSync(
             result.changes
                 .filter { it.from in result.released }
                 .groupBy({ requireNotNull(it.from) }, { it.to })
-                .mapValues { (_, targets) -> targets.distinct().singleOrNull() }
+                .mapValues { [_, targets] -> targets.distinct().singleOrNull() }
 
         val movedCopyPins = plan.copyPins.filterKeys { ref -> result.changes.any { it.ref == ref } }
         movedCopyPins.values.forEach { overrides?.unpin(it.observationId) }
-        val known = destinations.mapNotNull { (from, to) -> (to as? TransactionTarget.Existing)?.let { from to it.id } }.toMap()
+        val known = destinations.mapNotNull { [from, to] -> (to as? TransactionTarget.Existing)?.let { from to it.id } }.toMap()
         moveRelationships(known)
         onProgress?.invoke(
             stepProgress("Moving ${mutations.size} records and rebuilding ${plan.links.affected.size} linked transactions", 2, MATCH_STEPS),
         )
         val report = materialize(mutations, MaterializationRequest(Source.Reconciler, plan.links.affected))
-        val resolved = known + destinations.mapNotNull { (from, to) -> newIdOf(to, report)?.let { from to it } }
+        val resolved = known + destinations.mapNotNull { [from, to] -> newIdOf(to, report)?.let { from to it } }
         repinCopies(movedCopyPins, result, report)
         onProgress?.invoke(stepProgress("Pointing the staged rows at their transactions", 3, MATCH_STEPS))
         relinkRows(result.changes, resolved)
@@ -137,7 +137,7 @@ internal class MatchSync(
                     }
             if (legs.isEmpty()) continue
             val chain = listOf(observations.firstOrNull { it.ref.slot == ObservationSlot.MAIN }) + legs
-            chain.zipWithNext().forEach { (before, leg) ->
+            chain.zipWithNext().forEach { [before, leg] ->
                 val from = before?.let(transactionOf) ?: return@forEach
                 val to = leg?.let(transactionOf) ?: return@forEach
                 if (from.id == to.id) return@forEach
@@ -163,7 +163,7 @@ internal class MatchSync(
         if (deletes.isEmpty() && creates.isEmpty()) return
         repository.apply(
             deletes.map { RelationshipWrite.Delete(it.id) } +
-                creates.map { (related, primary) ->
+                creates.map { [related, primary] ->
                     RelationshipWrite.Create(
                         RelationshipTypeId(WellKnownIds.PASS_THROUGH_RELATIONSHIP_TYPE_ID),
                         listOf(
@@ -231,7 +231,7 @@ internal class MatchSync(
                 ).match(twins, pins, splits)
         val moved = result.changes.mapTo(mutableSetOf()) { it.ref }
         val wanted = links + result.exclusions.filterNot { it.holdsApart(apart) }
-        val (writable, held) = wanted.partition { link -> (link.matched + link.excluded).none { it in moved } }
+        val [writable, held] = wanted.partition { link -> (link.matched + link.excluded).none { it in moved } }
         return MatchPlan(result, scope, planLinks(writable, held, scope), copyPins)
     }
 
@@ -353,7 +353,7 @@ internal class MatchSync(
         report: MaterializationReport,
     ) {
         val repository = overrides ?: return
-        moved.forEach { (ref, pin) ->
+        moved.forEach { [ref, pin] ->
             val to =
                 when (val target = result.assignments.getValue(ref)) {
                     is TransactionTarget.Existing -> target.id
@@ -406,7 +406,7 @@ internal class MatchSync(
             val key = record.key as? ImportRecordKey.CsvRow
             if (key != null) links.getOrPut(key.csvImportId) { mutableSetOf() } += key.rowIndex
         }
-        links.forEach { (csvImportId, rows) -> csvImports.updateRowStatusesBatch(csvImportId, ImportStatus.DUPLICATE.name, rows) }
+        links.forEach { [csvImportId, rows] -> csvImports.updateRowStatusesBatch(csvImportId, ImportStatus.DUPLICATE.name, rows) }
     }
 
     private fun TransactionTarget.asTransaction(): ObservationTransaction =
@@ -437,5 +437,5 @@ private const val MATCH_STEPS = 4
 /** Whether this link would hold together two observations a person split (#1430). */
 private fun ExclusionLink.holdsApart(apart: List<Pair<ObservationRef, ObservationRef>>): Boolean {
     val members = matched + excluded
-    return apart.any { (a, b) -> a in members && b in members }
+    return apart.any { [a, b] -> a in members && b in members }
 }

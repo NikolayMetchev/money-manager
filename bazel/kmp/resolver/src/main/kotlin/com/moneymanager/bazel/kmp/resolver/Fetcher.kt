@@ -197,7 +197,7 @@ internal class Fetcher(
         e.properties["project.version"] = c.version
         e.properties["project.groupId"] = c.group
         e.properties["pom.version"] = c.version
-        for ((name, value) in pom.properties) e.properties[name] = value
+        for ([name, value] in pom.properties) e.properties[name] = value
         val boms = mutableListOf<Coordinate>()
         val own = mutableSetOf<String>()
         for (d in pom.dependencyManagement) {
@@ -215,7 +215,7 @@ internal class Fetcher(
         // manages the module.
         for (coordinate in boms) {
             val bom = failingAs("$c BOM") { effectivePom(coordinate, path) }
-            for ((k, v) in bom.managed) {
+            for ([k, v] in bom.managed) {
                 if (own.add(k)) e.managed[k] = v
             }
         }

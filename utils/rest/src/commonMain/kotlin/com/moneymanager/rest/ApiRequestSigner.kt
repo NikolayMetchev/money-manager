@@ -128,7 +128,7 @@ class ApiRequestSigner(
 
         val finalQuery = encodeQuery(queryParams)
         val finalUrl = if (finalQuery.isEmpty()) endpointUrl else "$endpointUrl?$finalQuery"
-        val (finalBody, contentType) = finalBody(params, bodyFields)
+        val [finalBody, contentType] = finalBody(params, bodyFields)
         return SignedRequest(url = finalUrl, headers = headers, body = finalBody, contentType = contentType)
     }
 
@@ -177,7 +177,7 @@ class ApiRequestSigner(
         tokens: Map<String, String>,
     ): String =
         fields.joinToString(",", "{", "}") { field ->
-            val value = tokens.entries.fold(field.template) { acc, (token, v) -> acc.replace(token, v) }
+            val value = tokens.entries.fold(field.template) { acc, [token, v] -> acc.replace(token, v) }
             val rendered =
                 if (field.numeric) {
                     // Re-render the parsed Long: toLongOrNull accepts forms like "+5" that are not valid JSON numbers.
@@ -312,7 +312,7 @@ class ApiRequestSigner(
         bodyFields: Map<String, String>,
     ): String {
         val entries = mutableListOf<String>()
-        for ((k, v) in bodyFields) entries += "${jsonString(k)}:${jsonString(v)}"
+        for ([k, v] in bodyFields) entries += "${jsonString(k)}:${jsonString(v)}"
         config.paramsEnvelopeKey?.let { key ->
             val paramObj = params.entries.joinToString(",", "{", "}") { "${jsonString(it.key)}:${jsonString(it.value)}" }
             entries += "${jsonString(key)}:$paramObj"

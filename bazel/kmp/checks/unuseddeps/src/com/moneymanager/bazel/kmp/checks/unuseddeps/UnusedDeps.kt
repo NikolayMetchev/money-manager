@@ -16,7 +16,7 @@ internal class Dep(
 )
 
 fun main(args: Array<String>) {
-    val options = args.toList().chunked(2).associate { (flag, value) -> flag.removePrefix("--") to value }
+    val options = args.toList().chunked(2).associate { [flag, value] -> flag.removePrefix("--") to value }
     try {
         val used = usedJars(File(options.getValue("jdeps")).readBytes())
         val unused = unusedDeps(readDeps(File(options.getValue("deps"))), used)

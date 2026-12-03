@@ -1277,7 +1277,7 @@ class ImportEngineDbTest : DbTest() {
                             ),
                         dedupePolicy = DedupePolicy.FuzzyAllFields(),
                         accountsToCreate =
-                            listOf("curve" to "Curve", "merchant" to "National Lottery").map { (key, name) ->
+                            listOf("curve" to "Curve", "merchant" to "National Lottery").map { [key, name] ->
                                 ImportAccountIntent(
                                     key = LocalAccountKey(key),
                                     match = AccountMatchKey.ByName(name),

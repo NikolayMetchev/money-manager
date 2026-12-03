@@ -30,7 +30,7 @@ class AttributeAccountMatcher private constructor(
     val fingerprint: String =
         tokens.entries
             .sortedBy { it.key.id }
-            .joinToString(";") { (accountId, values) -> "${accountId.id}=${values.sorted().joinToString(",")}" }
+            .joinToString(";") { [accountId, values] -> "${accountId.id}=${values.sorted().joinToString(",")}" }
 
     /** The single account whose pattern matches [value], or null when none or more than one does. */
     fun match(value: String): AccountId? = matchingAccounts(value).singleOrNull()
@@ -48,7 +48,7 @@ class AttributeAccountMatcher private constructor(
     ): Boolean = tokens[accountId].orEmpty().any { it.equals(value.trim(), ignoreCase = true) }
 
     private fun matchingAccounts(value: String): Set<AccountId> =
-        patterns.mapNotNull { (regex, accountId) -> accountId.takeIf { regex.containsMatchIn(value) } }.toSet()
+        patterns.mapNotNull { [regex, accountId] -> accountId.takeIf { regex.containsMatchIn(value) } }.toSet()
 
     companion object {
         /** Splits an attribute value into its individual pattern tokens (whitespace/comma-separated). */
@@ -58,10 +58,10 @@ class AttributeAccountMatcher private constructor(
 
         /** A matcher over attribute [values] (each account with one attribute value), as [from] reads them from attributes. */
         fun of(values: List<Pair<AccountId, String>>): AttributeAccountMatcher {
-            val tokens = values.map { (accountId, value) -> accountId to attributeTokens(value) }
+            val tokens = values.map { [accountId, value] -> accountId to attributeTokens(value) }
             return AttributeAccountMatcher(
-                tokens.flatMap { (accountId, values) -> values.map { compileToken(it) to accountId } },
-                tokens.groupBy({ it.first }, { it.second }).mapValues { (_, lists) -> lists.flatten().toSet() },
+                tokens.flatMap { [accountId, values] -> values.map { compileToken(it) to accountId } },
+                tokens.groupBy({ it.first }, { it.second }).mapValues { [_, lists] -> lists.flatten().toSet() },
             )
         }
 
@@ -74,6 +74,6 @@ class AttributeAccountMatcher private constructor(
 
         /** Builds a registry keyed by attribute-type name from a mixed list of account attributes. */
         fun registry(attributes: List<AccountAttribute>): Map<String, AttributeAccountMatcher> =
-            attributes.groupBy { it.attributeType.name }.mapValues { (_, attrs) -> from(attrs) }
+            attributes.groupBy { it.attributeType.name }.mapValues { [_, attrs] -> from(attrs) }
     }
 }

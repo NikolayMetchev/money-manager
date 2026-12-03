@@ -94,7 +94,7 @@ internal suspend fun ObservationReads.observationsOf(
             emptyList()
         } else {
             personOverrideRepository.getSplits(ids).map { split ->
-                val (mine, other) = if (split.first in own) split.first to split.second else split.second to split.first
+                val [mine, other] = if (split.first in own) split.first to split.second else split.second to split.first
                 DetailSplit(mine, other, observationRepository.getObservation(other)?.transactionId)
             }
         }
@@ -133,7 +133,7 @@ private suspend fun ObservationReads.overridesOf(transactionId: TransactionId): 
     val fields = (transactionId as? TransferId)?.let { personOverrideRepository.getTransferOverrides(it) }.orEmpty()
     val typeNames: Map<AttributeTypeId, String> =
         if (attributes.isEmpty()) emptyMap() else attributeTypeRepository.getAll().first().associate { it.id to it.name }
-    return fields.entries.sortedBy { it.key.ordinal }.map { (field, value) -> DetailOverride(field.label(), value) } +
+    return fields.entries.sortedBy { it.key.ordinal }.map { [field, value] -> DetailOverride(field.label(), value) } +
         attributes.map { override ->
             val name = typeNames[override.typeId] ?: "attribute ${override.typeId.id}"
             val label = if (override.groupKey.isEmpty()) name else "$name [${override.groupKey}]"

@@ -136,7 +136,7 @@ internal class SourceObservations(
 
     suspend fun recordTransfers(legs: List<TransferObservation>): Set<TransactionId> =
         recordAll(
-            legs.map { (leg, id, approximate) ->
+            legs.map { [leg, id, approximate] ->
                 SourceBooking(leg.key, leg.provenance, id) { transferContent(leg, approximate) }
             },
         )
@@ -157,7 +157,7 @@ internal class SourceObservations(
         suspend fun flushFresh() {
             if (pending.isEmpty()) return
             val inserted = observations.insertRecordObservations(RECORD_UNHASHED, pending.values.toList())
-            for ((key, id) in inserted) recordsOf(key)[key] = id
+            for ([key, id] in inserted) recordsOf(key)[key] = id
             pending.clear()
         }
 
@@ -239,7 +239,7 @@ internal class SourceObservations(
         content: () -> ObservationContent,
     ): TransactionId? {
         val slot = key?.slot ?: ObservationSlot.TRADE
-        val (owner, fresh) = owner(key?.owner, provenance, transactionId) ?: return null
+        val [owner, fresh] = owner(key?.owner, provenance, transactionId) ?: return null
         val existing = if (fresh) null else observations.getObservationsOf(owner).firstOrNull { it.slot == slot }
         if (existing != null) {
             // A slot its file's re-run reserved (#1430) is said again: it takes what the record says now, where it says it.

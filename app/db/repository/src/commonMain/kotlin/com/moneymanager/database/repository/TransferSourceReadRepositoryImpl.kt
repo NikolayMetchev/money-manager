@@ -91,6 +91,6 @@ class TransferSourceReadRepositoryImpl(
                     }
                 }
             // The first record of each trade: the rows are in creation order.
-            records.groupBy({ it.first }, { it.second }).mapValues { (_, sources) -> sources.first() }
+            records.groupBy({ it.first }, { it.second }).mapValues { [_, sources] -> sources.first() }
         }
 }

@@ -13,7 +13,7 @@ const val EXCLUDED_ATTRIBUTE_TYPE_NAME = "excluded"
 fun List<StrategyRule>.ownedAttributeValues(): Map<String, Set<String>?> {
     val owned = LinkedHashMap<String, MutableList<String?>>()
     for (action in asSequence().flatMap { it.actions }) {
-        val (typeName, value) =
+        val [typeName, value] =
             when (action) {
                 is RuleAction.Attribute -> action.typeName to action.value.constantOrNull()
                 is RuleAction.Exclude -> EXCLUDED_ATTRIBUTE_TYPE_NAME to action.excludedValueOrNull()
@@ -22,7 +22,7 @@ fun List<StrategyRule>.ownedAttributeValues(): Map<String, Set<String>?> {
             }
         owned.getOrPut(typeName) { mutableListOf() } += value
     }
-    return owned.mapValues { (_, values) -> if (values.all { it != null }) values.filterNotNull().toSet() else null }
+    return owned.mapValues { [_, values] -> if (values.all { it != null }) values.filterNotNull().toSet() else null }
 }
 
 /** The value an exclusion with [reason] writes: the reason, or the type's own name when it has none. */

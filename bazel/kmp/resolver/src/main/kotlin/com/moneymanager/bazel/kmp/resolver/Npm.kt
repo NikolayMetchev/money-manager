@@ -45,7 +45,7 @@ internal class NpmResolver(
     val into: MutableMap<String, NpmPackage> = mutableMapOf(),
 ) {
     /** [deps] with the forced versions. */
-    fun pinned(deps: Map<String, String>): Map<String, String> = deps.mapValues { (name, version) -> forces[name] ?: version }
+    fun pinned(deps: Map<String, String>): Map<String, String> = deps.mapValues { [name, version] -> forces[name] ?: version }
 
     /**
      * Pins [deps] (already pinned) and every package they depend on, required peers included, as npm 7 installs them.
@@ -53,7 +53,7 @@ internal class NpmResolver(
      * out rather than guessed at.
      */
     fun closure(deps: Map<String, String>) {
-        for ((name, version) in deps) {
+        for ([name, version] in deps) {
             require(EXACT_VERSION.matches(version)) { "npm $name@$version: only exact versions are supported; force one with npm_forces" }
             val key = npmKey(name, version)
             if (key in into) continue

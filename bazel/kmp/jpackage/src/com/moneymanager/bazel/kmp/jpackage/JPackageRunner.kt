@@ -107,7 +107,7 @@ private fun jpackage(
     out: Path,
     args: List<String>,
 ) {
-    val (options, jpackageArgs) = splitOptions(args)
+    val [options, jpackageArgs] = splitOptions(args)
     val work = Files.createTempDirectory("jpackage")
     try {
         val values = linkedMapOf<String, String>()
@@ -132,7 +132,7 @@ private fun jpackage(
         val jpackage = Path.of(System.getProperty("java.home"), "bin", HOST_OS.executable("jpackage"))
         val command = mutableListOf(jpackage.toString())
         for (arg in jpackageArgs) {
-            command += values.entries.fold(arg) { text, (key, value) -> text.replace(key, value) }
+            command += values.entries.fold(arg) { text, [key, value] -> text.replace(key, value) }
         }
         if (HOST_OS == OS.MAC) {
             if (mode == "image") {
@@ -233,7 +233,7 @@ private fun aot(
     out: Path,
     args: List<String>,
 ) {
-    val (options, trainingLines) = splitOptions(args)
+    val [options, trainingLines] = splitOptions(args)
     val trainings = Training.parse(trainingLines)
     val name = options.one("--name")
     val database = Path.of(options.one("--database")).absolute()
@@ -296,7 +296,7 @@ private class Training(
                     line.startsWith("@launcher ") -> trainings += Training(line.removePrefix("@launcher "))
                     trainings.isEmpty() -> throw IllegalArgumentException("training line before any @launcher: $line")
                     line.startsWith("@env ") -> {
-                        val (key, value) = line.removePrefix("@env ").split("=", limit = 2)
+                        val [key, value] = line.removePrefix("@env ").split("=", limit = 2)
                         trainings.last().env[key] = value
                     }
                     else -> trainings.last().args += line
@@ -333,7 +333,7 @@ private fun run(
     val env = process.environment()
     isolate(env, home)
     env.putAll(display)
-    for ((key, value) in training.env) {
+    for ([key, value] in training.env) {
         env[key] = value.replace("{probe}", run.resolve("probe.json").toString())
     }
     env["JAVA_TOOL_OPTIONS"] = "-Duser.home=$home $jvmOptions"
@@ -695,7 +695,7 @@ private fun writeInfoPlist(
             appendLine("\"https://www.apple.com/DTDs/PropertyList-1.0.dtd\">")
             appendLine("<plist version=\"1.0\">")
             appendLine("  <dict>")
-            for ((key, value) in values) {
+            for ([key, value] in values) {
                 appendLine("    <key>$key</key>")
                 appendLine("    <string>$value</string>")
             }

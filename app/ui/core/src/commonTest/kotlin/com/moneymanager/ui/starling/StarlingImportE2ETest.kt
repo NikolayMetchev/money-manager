@@ -350,7 +350,7 @@ class StarlingImportE2ETest : DbTest() {
             assertEquals(0, importResult.errorCount, "No import errors expected")
 
             assertEquals(3, feedRequestUrls.size)
-            val (first, retry, next) = feedRequestUrls.map { Url(it) }
+            val [first, retry, next] = feedRequestUrls.map { Url(it) }
             assertEquals(first, retry)
             assertEquals(first.host, next.host)
             assertEquals(first.encodedPath, next.encodedPath)

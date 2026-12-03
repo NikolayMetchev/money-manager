@@ -31,8 +31,8 @@ class LocalFolderImportFileSource(
     override suspend fun list(): List<ImportFileEntry> =
         withContext(ioDispatcher) {
             requireListing()
-                .filter { (_, metadata) -> metadata.isRegularFile }
-                .map { (file, metadata) ->
+                .filter { [_, metadata] -> metadata.isRegularFile }
+                .map { [file, metadata] ->
                     ImportFileEntry(
                         ref = file.name,
                         name = file.name,
@@ -45,8 +45,8 @@ class LocalFolderImportFileSource(
     override suspend fun listSubfolders(): List<ImportSubfolder> =
         withContext(ioDispatcher) {
             requireListing()
-                .filter { (_, metadata) -> metadata.isDirectory }
-                .map { (dir, _) -> ImportSubfolder(ref = absolutePath(dir).toString(), name = dir.name) }
+                .filter { [_, metadata] -> metadata.isDirectory }
+                .map { [dir, _] -> ImportSubfolder(ref = absolutePath(dir).toString(), name = dir.name) }
                 .sortedBy { it.name }
         }
 

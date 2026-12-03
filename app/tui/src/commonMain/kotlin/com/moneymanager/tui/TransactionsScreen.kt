@@ -346,7 +346,7 @@ private fun DetailPane(
         Text(fit("Loading…", width), textStyle = TextStyle.Dim)
         return
     }
-    detailLines(detail, names, zone, highlighted).take(rows).forEach { (text, style) -> Text(fit(text, width), textStyle = style) }
+    detailLines(detail, names, zone, highlighted).take(rows).forEach { [text, style] -> Text(fit(text, width), textStyle = style) }
 }
 
 /** The detail as lines, each with its style: headings bold, the highlighted link inverted. */

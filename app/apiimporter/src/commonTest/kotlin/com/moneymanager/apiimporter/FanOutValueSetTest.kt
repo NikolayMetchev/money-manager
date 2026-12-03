@@ -12,7 +12,7 @@ import kotlin.test.assertEquals
  * [com.moneymanager.domain.model.apistrategy.ApiFanOut] (e.g. Binance `myTrades`'s per-symbol sweep).
  */
 class FanOutValueSetTest {
-    private fun obj(vararg pairs: Pair<String, String>): JsonObject = buildJsonObject { pairs.forEach { (k, v) -> put(k, v) } }
+    private fun obj(vararg pairs: Pair<String, String>): JsonObject = buildJsonObject { pairs.forEach { [k, v] -> put(k, v) } }
 
     @Test
     fun `static values pass through - uppercased and blank-filtered`() {

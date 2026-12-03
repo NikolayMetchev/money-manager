@@ -133,7 +133,7 @@ fun BalanceReconciliationScreen(
     }
 
     // A series not checked yet counts as not reconciled until its check lands.
-    val (reconciled, notReconciled) = loaded.partition { checks[it.key]?.isReconciled == true }
+    val [reconciled, notReconciled] = loaded.partition { checks[it.key]?.isReconciled == true }
     val tree = BalanceTree(mutableStateMapOf(), checks, selected.key) { selectedKey = it }
 
     Row(modifier = Modifier.fillMaxSize()) {
@@ -192,7 +192,7 @@ private fun LazyListScope.balanceGroup(
         )
     }
     if (!open) return
-    series.groupBy { it.accountId }.forEach { (accountId, assets) ->
+    series.groupBy { it.accountId }.forEach { [accountId, assets] ->
         val accountNode = "$id/account-${accountId.id}"
         val accountOpen = tree.isOpen(accountNode, defaultOpen = true)
         item(key = accountNode) {

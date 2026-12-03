@@ -309,7 +309,7 @@ private fun rJar(flags: Flags) {
     val app = SymbolIo.readFromAapt(File(flags.one("r-txt")), namespace)
     val tables = mutableListOf(SymbolTable.builder().tablePackage(namespace).build())
     for (lib in flags.all("lib")) {
-        val (manifest, rTxtPath) = lib.split(":", limit = 2)
+        val [manifest, rTxtPath] = lib.split(":", limit = 2)
         val pkg = packageOf(Path.of(manifest))
         val rTxt = File(rTxtPath)
         val own =
@@ -427,7 +427,7 @@ private fun packageApk(flags: Flags) {
         collect(Path.of(root, "jni"), "lib/", files)
     }
     for (file in flags.all("file")) {
-        val (path, source) = file.split("=", limit = 2)
+        val [path, source] = file.split("=", limit = 2)
         files[path] = File(source)
     }
     val minSdk = flags.one("min-sdk").toInt()
@@ -471,14 +471,14 @@ private fun packageApk(flags: Flags) {
             }
         }
         dexes.forEachIndexed { i, dex -> apk.writeFile(dex.toFile(), if (i == 0) "classes.dex" else "classes${i + 1}.dex") }
-        for ((path, file) in files) {
+        for ([path, file] in files) {
             apk.writeFile(file, path)
         }
         // AGP's merged Java resources are an apkzlib jar, whose compressor stores an entry deflating doesn't shrink,
         // and writeZip keeps each entry's compression.
         val resJar = scratch.resolve("java-res.jar")
         ZipOutputStream(Files.newOutputStream(resJar)).use { jar ->
-            for ((path, bytes) in javaRes) {
+            for ([path, bytes] in javaRes) {
                 val entry = ZipEntry(path)
                 if (deflatedSize(bytes) >= bytes.size) {
                     entry.method = ZipEntry.STORED
@@ -505,7 +505,7 @@ private fun packageApk(flags: Flags) {
  */
 private fun javaRes(flags: Flags) {
     ZipOutputStream(Files.newOutputStream(Path.of(flags.one("out")))).use { out ->
-        for ((path, bytes) in mergeJavaRes(flags.all("jar"))) {
+        for ([path, bytes] in mergeJavaRes(flags.all("jar"))) {
             out.putNextEntry(ZipEntry(path).apply { timeLocal = ZIP_EPOCH })
             out.write(bytes)
             out.closeEntry()

@@ -92,7 +92,7 @@ internal class LoopbackRedirectReceiver private constructor(
 
         // A request that isn't the expected callback gets a 404, so nothing but the real redirect sees a page.
         private fun response(outcome: Result<String>?): String {
-            val (status, message) =
+            val [status, message] =
                 when {
                     outcome == null -> "404 Not Found" to "Not found."
                     outcome.isSuccess -> "200 OK" to SIGNED_IN_PAGE

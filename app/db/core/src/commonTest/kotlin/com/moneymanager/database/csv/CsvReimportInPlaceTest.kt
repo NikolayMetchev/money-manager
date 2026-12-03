@@ -70,7 +70,7 @@ class CsvReimportInPlaceTest : DbTest() {
             val fixtures = listOf(stage(suffix = "-qif", extension = "qif"), stage(suffix = "-ofx", extension = "ofx"))
             val existing = fixtures.map { transfer(it.id).id }.toSet()
             val engine = repositories.importEngine
-            fixtures.forEach { (_, strategy) -> engine.updateCsvStrategy(corrected(strategy)) }
+            fixtures.forEach { [_, strategy] -> engine.updateCsvStrategy(corrected(strategy)) }
             val files = fixtures.map { assertNotNull(repositories.csvImportRepository.getImport(it.id).first()) }
             val reimports = repositories.reimports()
             val before = transferAuditCount()
@@ -85,7 +85,7 @@ class CsvReimportInPlaceTest : DbTest() {
     @Test
     fun reimportCorrectsAnAssembledTradeUnderItsExistingId() =
         runDbTest {
-            val (id, strategy) = stage(grouped = true)
+            val [id, strategy] = stage(grouped = true)
             val tradeIds = repositories.csvImportRepository.getTradeIdsCreatedByImport(id)
             val previous = repositories.tradeRepository.getTradesByIds(tradeIds).single()
             repositories.importEngine.updateCsvStrategy(corrected(strategy))
@@ -103,7 +103,7 @@ class CsvReimportInPlaceTest : DbTest() {
     @Test
     fun reimportChangesTheDateAccountAndCurrencyUnderTheExistingId() =
         runDbTest {
-            val (id, strategy) = stage()
+            val [id, strategy] = stage()
             val engine = repositories.importEngine
             val original = transfer(id)
             val target = engine.createAccount(Account(id = AccountId(0), name = "New destination", openingDate = now), Source.Manual)
@@ -135,7 +135,7 @@ class CsvReimportInPlaceTest : DbTest() {
     @Test
     fun reimportOfAReplacedFileOnlyInsertsTheNewRow() =
         runDbTest {
-            val (id) = stage()
+            val [id] = stage()
             val original = rows(id).single()
             repositories.importEngine.applyCsvImportMutations(
                 listOf(
@@ -169,7 +169,7 @@ class CsvReimportInPlaceTest : DbTest() {
     @Test
     fun forcedReimportRunsAFileNothingItReadsChanged() =
         runDbTest {
-            val (id, _) = stage(includeUnchangedRow = true)
+            val [id, _] = stage(includeUnchangedRow = true)
             val reimports = repositories.reimports()
             // Nothing changed: a normal run leaves the file alone, a forced one runs it.
             val skipped = reimports.reimportFile(id)
@@ -186,7 +186,7 @@ class CsvReimportInPlaceTest : DbTest() {
     @Test
     fun standardReimportUpdatesOnlyTheChangedTransfer() =
         runDbTest {
-            val (id, strategy) = stage(includeUnchangedRow = true)
+            val [id, strategy] = stage(includeUnchangedRow = true)
             val staged = rows(id)
             val correctedId = assertNotNull(staged[0].transferId)
             val unchangedId = assertNotNull(staged[1].transferId)
@@ -285,7 +285,7 @@ class CsvReimportInPlaceTest : DbTest() {
             val fixtures = listOf(stage(includeUnchangedRow = true), stage(includeUnchangedRow = true, suffix = "-second"))
             val originalRows = fixtures.map { rows(it.id) }
             val engine = repositories.importEngine
-            fixtures.forEach { (_, strategy) -> engine.updateCsvStrategy(skipFirst(strategy)) }
+            fixtures.forEach { [_, strategy] -> engine.updateCsvStrategy(skipFirst(strategy)) }
             val reimports = repositories.reimports()
             val files = fixtures.map { assertNotNull(repositories.csvImportRepository.getImport(it.id).first()) }
             val before = transferAuditCount()
@@ -301,7 +301,7 @@ class CsvReimportInPlaceTest : DbTest() {
                     .toSet(),
             )
             assertEquals(before + 2, transferAuditCount())
-            fixtures.forEach { (_, strategy) -> engine.updateCsvStrategy(strategy) }
+            fixtures.forEach { [_, strategy] -> engine.updateCsvStrategy(strategy) }
 
             val restored = reimports.runPlan(reimports.planAll(files))
 
@@ -322,7 +322,7 @@ class CsvReimportInPlaceTest : DbTest() {
     @Test
     fun standardReimportRemovesAndRestoresOnlyTheRowAffectedByASkipRule() =
         runDbTest {
-            val (id, strategy) = stage(includeUnchangedRow = true)
+            val [id, strategy] = stage(includeUnchangedRow = true)
             val staged = rows(id)
             val removedId = assertNotNull(staged[0].transferId)
             val neighbor = staged[1]
@@ -368,7 +368,7 @@ class CsvReimportInPlaceTest : DbTest() {
     fun reimportKeepsIdsAndOverridesAndAnUnchangedRunWritesNothing() =
         runDbTest {
             val fixture = stage()
-            val (id, strategy) = fixture
+            val [id, strategy] = fixture
             val original = transfer(id)
             editDescriptionByHand(original)
             repositories.importEngine.updateCsvStrategy(corrected(strategy))

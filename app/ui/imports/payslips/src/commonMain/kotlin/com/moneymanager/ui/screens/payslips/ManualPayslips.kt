@@ -56,7 +56,7 @@ private fun draftFrom(
     payDate: LocalDate,
     period: PayPeriod,
 ): ManualPayslip {
-    val (employer, employeeNumber) = splitEmployment(basis.employment)
+    val [employer, employeeNumber] = splitEmployment(basis.employment)
     val payroll = basis.lines.firstOrNull { it.line == PayslipLine.GROSS }?.targetAccountId
     return ManualPayslip(
         employer = employer,

@@ -52,7 +52,7 @@ internal fun LazyListScope.employmentBranch(
     }
     if (!open) return
     val byTaxYear = employment.entries().sortedByDescending { it.date }.groupBy { it.taxYear }
-    byTaxYear.forEach { (taxYear, rows) ->
+    byTaxYear.forEach { [taxYear, rows] ->
         val yearKey = "employment|${employment.employment}|$taxYear"
         item(key = yearKey) {
             Overline("Tax year $taxYear", modifier = Modifier.padding(start = 28.dp, top = 14.dp, bottom = 4.dp))

@@ -90,7 +90,7 @@ fun <K> resolveImportDirectories(
 ): Map<K, List<ImportDirectory>> {
     val byId = directories.associateBy { it.id }
     return importDirectories
-        .mapValues { (_, ids) -> ids.distinct().mapNotNull(byId::get).sortedBy { it.listLabel() } }
+        .mapValues { [_, ids] -> ids.distinct().mapNotNull(byId::get).sortedBy { it.listLabel() } }
         .filterValues { it.isNotEmpty() }
 }
 
@@ -108,13 +108,13 @@ fun <K : Any, F : StagedImport<K>> buildUnimportedDirectoryTree(
     matches: Map<K, CsvImportStrategy?>?,
 ): List<StagedImportDirectoryNode<F>> {
     val byId = directories.associateBy { it.id }
-    val (placed, manual) = unimported.partition { importDirectories[it.id]?.firstOrNull() != null }
+    val [placed, manual] = unimported.partition { importDirectories[it.id]?.firstOrNull() != null }
     val roots =
         placed
             .groupBy { import ->
                 val directory = importDirectories.getValue(import.id).first()
                 directory.parentId?.let(byId::get) ?: directory
-            }.map { (root, files) ->
+            }.map { [root, files] ->
                 val entries = files.map { relativeSegments(importDirectories.getValue(it.id).first(), root) to it }
                 val tree = directories.filter { it.id == root.id || it.parentId == root.id }.map { relativeSegments(it, root) to it }
                 buildNode("dir:${root.id}", root.listLabel(), root.provider, entries, matches, tree)
@@ -148,11 +148,11 @@ private fun <K : Any, F : StagedImport<K>> buildNode(
     // Every import directory at or beneath this folder, by its path relative to this folder.
     tree: List<Pair<List<String>, ImportDirectory>> = emptyList(),
 ): StagedImportDirectoryNode<F> {
-    val (here, deeper) = entries.partition { it.first.isEmpty() }
+    val [here, deeper] = entries.partition { it.first.isEmpty() }
     val children =
         deeper
             .groupBy { it.first.first() }
-            .map { (segment, items) ->
+            .map { [segment, items] ->
                 val subtree = tree.filter { it.first.firstOrNull() == segment }.map { it.first.drop(1) to it.second }
                 buildNode("$key/$segment", segment, provider, items.map { it.first.drop(1) to it.second }, matches, subtree)
                     .compacted()
@@ -176,7 +176,7 @@ private tailrec fun <F : StagedImport<*>> StagedImportDirectoryNode<F>.compacted
 fun <F : StagedImport<*>> buildImportedStrategyGroups(importedList: List<F>): List<StagedImportStrategyGroup<F>> =
     importedList
         .groupBy { it.lastAppliedStrategyId }
-        .map { (id, files) ->
+        .map { [id, files] ->
             val label = files.firstOrNull { !it.lastAppliedStrategyName.isNullOrBlank() }?.lastAppliedStrategyName
             StagedImportStrategyGroup(key = id, label = label ?: "Unknown strategy", imports = files)
         }.sortedBy { it.label.lowercase() }
@@ -203,7 +203,7 @@ fun <K : Any, F : StagedImport<K>> buildUnimportedStrategyGroups(
     val withStrategy =
         byStrategyId.entries
             .filter { it.key != null }
-            .map { (id, files) ->
+            .map { [id, files] ->
                 StagedImportStrategyGroup(key = id, label = strategyById[id]?.name ?: "Unknown strategy", imports = files)
             }.sortedBy { it.label.lowercase() }
     return buildList {

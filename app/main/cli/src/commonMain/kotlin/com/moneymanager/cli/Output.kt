@@ -56,5 +56,5 @@ internal fun keyValueTable(rows: List<Pair<String, String>>): Widget =
             whitespace = Whitespace.NORMAL
             overflowWrap = OverflowWrap.BREAK_WORD
         }
-        body { rows.forEach { (key, value) -> row(key, value) } }
+        body { rows.forEach { [key, value] -> row(key, value) } }
     }

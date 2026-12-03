@@ -138,7 +138,7 @@ class CsvReimportHistoricalSourceAccountE2ETest : DbTest() {
     @Test
     fun reimportAll_resolvesSourceAccountFromHistory_withNoOverride() =
         runDbTest {
-            val (monzoAccount, imported) =
+            val [monzoAccount, imported] =
                 importMonzo(
                     listOf(row("tx_1", "Coffee Shop", "-3.50", "Coffee"), row("tx_2", "Book Store", "-12.00", "Books")),
                     checksum = "checksum-monzo-hist",
@@ -165,7 +165,7 @@ class CsvReimportHistoricalSourceAccountE2ETest : DbTest() {
     @Test
     fun reimport_ofSingleRowFile_needsNoSourceAccount() =
         runDbTest {
-            val (monzoAccount, imported) =
+            val [monzoAccount, imported] =
                 importMonzo(listOf(row("tx_1", "Coffee Shop", "-3.50", "Coffee")), checksum = "checksum-monzo-single")
 
             val reimports = repositories.reimports(maintenance)

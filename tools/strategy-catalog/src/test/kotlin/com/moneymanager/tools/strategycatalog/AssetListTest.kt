@@ -52,7 +52,7 @@ class AssetListTest {
     @Test
     fun `the published list has this JDK's currencies and the dataset's coins and aliases`() {
         val json = builtInArtifacts().getValue(StrategyKey(StrategyKind.ASSET_LIST, StrategyFileNaming.ASSET_LIST_NAME))
-        val (currencies, coins) = AssetListExportCodec.decode(json).assets.partition { it.kind == AssetExportKind.CURRENCY }
+        val [currencies, coins] = AssetListExportCodec.decode(json).assets.partition { it.kind == AssetExportKind.CURRENCY }
         val coinsByCode = coins.associateBy { it.code }
         val currenciesByCode = currencies.associateBy { it.code }
 

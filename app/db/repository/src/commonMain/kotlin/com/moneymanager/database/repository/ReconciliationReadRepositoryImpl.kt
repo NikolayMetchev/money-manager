@@ -41,7 +41,7 @@ class ReconciliationReadRepositoryImpl(
                 .filter { it.config.sqliteQuery == null || it.id.id.toString() in applied }
                 .mapNotNull { strategy -> strategy.config.reconciliation?.let { it to strategy.name } }
                 .groupBy { it.first.sourceName }
-                .map { (source, entries) ->
+                .map { [source, entries] ->
                     ReconciliationSource(
                         name = source,
                         strategyNames = entries.map { it.second }.sorted(),

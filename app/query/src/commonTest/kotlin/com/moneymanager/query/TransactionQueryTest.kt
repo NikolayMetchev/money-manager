@@ -28,11 +28,11 @@ class TransactionQueryTest {
         TransactionQuery(
             mock {
                 everySuspend { getRunningBalanceByAccountPaginated(any(), any(), any(), any()) } calls
-                    { (_: AccountId, size: Int, paging: PagingInfo?) -> pageOf(size, paging) }
+                    { [_: AccountId, size: Int, paging: PagingInfo?] -> pageOf(size, paging) }
                 everySuspend { getRunningBalanceByAccountPaginatedBackward(any(), any(), any(), any(), any()) } calls
                     { args -> newerPageOf(args.arg(1), args.arg(2), args.arg<TransactionId>(3).id) }
                 everySuspend { getPageContainingTransaction(any(), any(), any(), any()) } calls
-                    { (_: AccountId, target: TransferId, size: Int) -> pageAround(target, size) }
+                    { [_: AccountId, target: TransferId, size: Int] -> pageAround(target, size) }
             },
         )
 

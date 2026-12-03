@@ -171,7 +171,7 @@ class KoinlyCopyToUnlinkedAccountE2ETest : DbTest() {
             repositories.importEngine.setReconciliationLinks(wallet, setOf(gemini))
 
             assertEquals(CopyPlan.NeedsAccount(external, "Koinly: External"), plan(wallet).second)
-            val (movement, ready) = plan(wallet, chosen = mapOf(external to bank))
+            val [movement, ready] = plan(wallet, chosen = mapOf(external to bank))
             val plan = assertIs<CopyPlan.Ready>(ready)
             val copy = repositories.importEngine.copyToMoneyManager(movement, plan).single()
 
@@ -204,7 +204,7 @@ class KoinlyCopyToUnlinkedAccountE2ETest : DbTest() {
             val wallet = accountId("Koinly · Gemini")
             val external = accountId("Koinly: External")
             repositories.importEngine.setReconciliationLinks(wallet, setOf(gemini))
-            val (movement, plan) = plan(wallet, chosen = mapOf(external to bank))
+            val [movement, plan] = plan(wallet, chosen = mapOf(external to bank))
             val copy = repositories.importEngine.copyToMoneyManager(movement, assertIs<CopyPlan.Ready>(plan)).single()
 
             // The wallet now mirrors another account: its side follows the link, External's stays where it was chosen.
@@ -255,7 +255,7 @@ class KoinlyCopyToUnlinkedAccountE2ETest : DbTest() {
             val wallet = accountId("Koinly · Gemini")
             val external = accountId("Koinly: External")
             repositories.importEngine.setReconciliationLinks(wallet, setOf(gemini))
-            val (movement, plan) = plan(wallet, chosen = mapOf(external to bank))
+            val [movement, plan] = plan(wallet, chosen = mapOf(external to bank))
             val copy = repositories.importEngine.copyToMoneyManager(movement, assertIs<CopyPlan.Ready>(plan)).single()
             val copied = repositories.observationRepository.getObservationsOfTransaction(copy).single()
 

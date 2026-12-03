@@ -165,7 +165,7 @@ fun TransactionEditDialog(
         // Check if any original attributes were removed
         if (originalMap.keys.any { it !in editableAttributes.keys }) return true
         // Check if any attribute values changed
-        return editableAttributes.any { (id, attribute) ->
+        return editableAttributes.any { [id, attribute] ->
             val original = originalMap[id]
             original == null || original != attribute
         }
@@ -318,8 +318,8 @@ fun TransactionEditDialog(
 
                             // Build updated attributes map (id -> NewAttribute)
                             val updatedAttributes = mutableMapOf<Long, NewAttribute>()
-                            editableAttributes.filter { (id, _) -> id > 0 }.forEach { (id, attribute) ->
-                                val (typeName, value, groupKey) = attribute
+                            editableAttributes.filter { [id, _] -> id > 0 }.forEach { [id, attribute] ->
+                                val [typeName, value, groupKey] = attribute
                                 val original = originalAttributes.find { it.id == id }
                                 if (original != null) {
                                     val typeChanged = original.attributeType.name != typeName
@@ -333,8 +333,8 @@ fun TransactionEditDialog(
 
                             // Build new attributes list
                             val newAttributes = mutableListOf<NewAttribute>()
-                            editableAttributes.filter { (id, _) -> id < 0 }.forEach { (_, attribute) ->
-                                val (typeName, value, groupKey) = attribute
+                            editableAttributes.filter { [id, _] -> id < 0 }.forEach { [_, attribute] ->
+                                val [typeName, value, groupKey] = attribute
                                 if (typeName.isNotBlank() && value.isNotBlank()) {
                                     val typeId = importEngine.getOrCreateAttributeType(typeName)
                                     newAttributes.add(NewAttribute(typeId, value, groupKey))
@@ -388,8 +388,8 @@ fun TransactionEditDialog(
                             // CREATE MODE: build attributes to save (only non-blank ones).
                             val attributesToSave =
                                 editableAttributes
-                                    .filter { (_, attr) -> attr.typeName.isNotBlank() && attr.value.isNotBlank() }
-                                    .map { (_, attr) ->
+                                    .filter { [_, attr] -> attr.typeName.isNotBlank() && attr.value.isNotBlank() }
+                                    .map { [_, attr] ->
                                         val typeId = importEngine.getOrCreateAttributeType(attr.typeName.trim())
                                         NewAttribute(typeId, attr.value.trim(), attr.groupKey)
                                     }.toMutableList()

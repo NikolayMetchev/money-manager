@@ -148,7 +148,7 @@ class UkPayslipMapperTest {
         assertTrue(assertNotNull(gross.groupLeg).funding)
         val earnings = rows.filter { it.line() == PayslipLine.EARNING }
         earnings.forEach { assertEquals(gross.groupLeg.key, assertNotNull(it.groupLeg).key) }
-        val (sacrifice, salary) =
+        val [sacrifice, salary] =
             earnings.partition { it.transfer.description.startsWith("Salary Exchange") }.let {
                 it.first.single() to
                     it.second.single()

@@ -295,7 +295,7 @@ private fun AppStartupContent(
         }
     }
 
-    switchError?.let { (location, error) ->
+    switchError?.let { [location, error] ->
         AlertDialog(
             onDismissRequest = { switchError = null },
             confirmButton = {
@@ -388,7 +388,7 @@ private fun AppStartupContent(
         )
     }
 
-    effectiveSchemaError?.let { (location, error) ->
+    effectiveSchemaError?.let { [location, error] ->
         // Hide the dialog while a recreate is running so its buttons can't fire a second, racing delete.
         if (!isRecreatingDatabase) {
             DatabaseSchemaErrorDialog(

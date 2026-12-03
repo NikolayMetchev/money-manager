@@ -82,7 +82,7 @@ class JsonPrimitivesTest {
             "LG2": { "asset": "ZUSD", "amount": "100" }
         } } }"""
         val items = responseItemsWithKeys(json, "result.ledger", responseObjectValues = true, itemKeyField = "ledger_id")
-        assertEquals(listOf("LG1", "LG2"), items?.map { (key, _) -> key })
+        assertEquals(listOf("LG1", "LG2"), items?.map { [key, _] -> key })
         assertEquals(JsonPath("$.result.ledger.LG1"), keyedItemJsonPath("result.ledger", "LG1"))
 
         // Round-trips through the app's own path resolver, proving the audit link actually finds it.
@@ -107,7 +107,7 @@ class JsonPrimitivesTest {
         assertEquals(2, items?.size)
         assertEquals(
             listOf("XRP", "ADA"),
-            items.orEmpty().map { (_, item) -> ((item as JsonObject)["fromAsset"] as JsonPrimitive).content },
+            items.orEmpty().map { [_, item] -> ((item as JsonObject)["fromAsset"] as JsonPrimitive).content },
         )
 
         val firstKey = items.orEmpty().first().first
@@ -130,7 +130,7 @@ class JsonPrimitivesTest {
     fun `plain array items report no key - falling back to index paths`() {
         val json = """{ "trades": [ { "id": "T1" }, { "id": "T2" } ] }"""
         val items = responseItemsWithKeys(json, "trades")
-        assertEquals(listOf<String?>(null, null), items?.map { (key, _) -> key })
+        assertEquals(listOf<String?>(null, null), items?.map { [key, _] -> key })
     }
 
     @Test

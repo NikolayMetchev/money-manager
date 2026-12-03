@@ -218,7 +218,7 @@ object ApiSessionsArchive {
                 request.response?.let { engine.insertApiResponse(requestId, sessionId, it) }
                 onRequestWritten()
             }
-            for ((endpoint, until) in session.coverage) {
+            for ([endpoint, until] in session.coverage) {
                 engine.recordApiDownloadCoverage(sessionId, endpoint, Instant.fromEpochMilliseconds(until))
             }
         } catch (failure: Throwable) {

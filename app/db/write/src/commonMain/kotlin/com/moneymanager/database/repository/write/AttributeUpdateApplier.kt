@@ -20,7 +20,7 @@ internal suspend fun applyAttributeChangesInCreationMode(
             deleteById(id)
         }
 
-        updatedAttributes.forEach { (id, attr) ->
+        updatedAttributes.forEach { [id, attr] ->
             val currentSlot = selectCurrentSlot(id)
             // The (type, group) pair is the row's UNIQUE slot. Changing either moves the row to a
             // different slot, which an in-place UPDATE cannot express — it would keep the old group

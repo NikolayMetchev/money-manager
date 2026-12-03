@@ -90,7 +90,7 @@ class ApiSessionWriteRepositoryImpl(
                     )
                     val requestId = writeQueries.lastInsertRowId().awaitAsOne()
 
-                    headers.forEach { (key, value) ->
+                    headers.forEach { [key, value] ->
                         writeQueries.insertRequestHeader(
                             request_id = requestId,
                             key = key,

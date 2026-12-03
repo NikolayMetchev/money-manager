@@ -70,7 +70,7 @@ fun planAutoLinks(
     // Several wallets resolving to one real account is ambiguous: link none of them, the user chooses.
     val claims = candidates.groupingBy { it.second }.eachCount()
     return candidates
-        .filter { (_, realId) -> realId !in takenReal && claims.getValue(realId) == 1 }
+        .filter { [_, realId] -> realId !in takenReal && claims.getValue(realId) == 1 }
         .toMap()
 }
 
@@ -103,7 +103,7 @@ fun planSuggestedLinks(
     takenReal: Set<AccountId>,
 ): Map<AccountId, AccountId> {
     val candidates =
-        unlinked.mapNotNull { (wallet, suggestion) ->
+        unlinked.mapNotNull { [wallet, suggestion] ->
             suggestion?.takeIf { !wallet.autoLinkDeclined && it.id !in takenReal }?.let { wallet.accountId to it.id }
         }
     val claims = candidates.groupingBy { it.second }.eachCount()
@@ -153,7 +153,7 @@ suspend fun ImportEngine.applyAutoLinks(plan: Map<AccountId, AccountId>) {
     if (plan.isEmpty()) return
     import(
         ImportBatch(
-            reconciliationLinkMutations = plan.map { (shadow, real) -> ReconciliationLinkMutation.SetLinks(shadow, setOf(real)) },
+            reconciliationLinkMutations = plan.map { [shadow, real] -> ReconciliationLinkMutation.SetLinks(shadow, setOf(real)) },
         ),
     )
 }
@@ -176,9 +176,9 @@ fun planAccountCreation(
     val candidates =
         wallets
             .map { it.accountId to source.walletName(it) }
-            .filter { (_, name) -> nameKey(name).isNotEmpty() && walletNameKeys(name).none { it in takenKeys } }
+            .filter { [_, name] -> nameKey(name).isNotEmpty() && walletNameKeys(name).none { it in takenKeys } }
     val claims = candidates.groupingBy { nameKey(it.second) }.eachCount()
-    return candidates.filter { (_, name) -> claims.getValue(nameKey(name)) == 1 }.toMap()
+    return candidates.filter { [_, name] -> claims.getValue(nameKey(name)) == 1 }.toMap()
 }
 
 /**
@@ -191,7 +191,7 @@ suspend fun ImportEngine.createAndLinkAccounts(
 ) {
     if (plan.isEmpty()) return
     val intents =
-        plan.entries.associate { (walletId, name) ->
+        plan.entries.associate { [walletId, name] ->
             walletId to
                 ImportAccountIntent(
                     key = LocalAccountKey("reconciliation-${walletId.id}"),
@@ -201,5 +201,5 @@ suspend fun ImportEngine.createAndLinkAccounts(
                 )
         }
     val created = import(ImportBatch.manualEdits(accounts = intents.values.toList())).createdAccountIds
-    applyAutoLinks(intents.mapValues { (_, intent) -> created.getValue(intent.key) })
+    applyAutoLinks(intents.mapValues { [_, intent] -> created.getValue(intent.key) })
 }

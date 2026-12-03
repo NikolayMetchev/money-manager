@@ -237,7 +237,7 @@ fun StrategyCatalogScreen(
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             FilterChip(selected = kindFilter == null, onClick = { kindFilter = null }, label = { Text("All") })
-            for ((kind, label) in kindFilterChips) {
+            for ([kind, label] in kindFilterChips) {
                 FilterChip(selected = kindFilter == kind, onClick = { kindFilter = kind }, label = { Text(label) })
             }
         }

@@ -64,7 +64,7 @@ class TransactionDetailQueryTest {
         id = RelationshipId(id),
         relationshipType = RelationshipType(RelationshipTypeId(id), type),
         members =
-            members.map { (txn, role) -> RelationshipMember(TransferId(txn), role) } +
+            members.map { [txn, role] -> RelationshipMember(TransferId(txn), role) } +
                 listOfNotNull(trade?.let { RelationshipMember(TradeId(it), RelationshipRole.MEMBER) }),
     )
 
@@ -84,7 +84,7 @@ class TransactionDetailQueryTest {
                         mock {
                             every { getTransactionById(10) } returns flowOf(transfers.getValue(TransferId(10)))
                             everySuspend { getTransactionsByIds(any()) } calls
-                                { (ids: Collection<TransferId>) -> transfers.filterKeys { it in ids } }
+                                { [ids: Collection<TransferId>] -> transfers.filterKeys { it in ids } }
                         },
                     tradeRepository = mock(),
                     relationshipRepository = mock { every { getByTransaction(TransferId(10)) } returns flowOf(relationships) },

@@ -24,7 +24,7 @@ internal fun RuleOutcome.rewrittenValues(
 ): List<String> {
     if (record is ColumnRecord) return original
     val rewritten = original.toMutableList()
-    for ((name, index) in columnIndexByName) {
+    for ([name, index] in columnIndexByName) {
         while (rewritten.size <= index) rewritten.add("")
         rewritten[index] = record.text(name).orEmpty()
     }

@@ -170,7 +170,7 @@ class AutoLinkerTest {
                     ): ImportResult {
                         batches += batch
                         return ImportResult(
-                            createdAccountIds = batch.accountsToCreate.withIndex().associate { (i, it) -> it.key to AccountId(500L + i) },
+                            createdAccountIds = batch.accountsToCreate.withIndex().associate { [i, it] -> it.key to AccountId(500L + i) },
                         )
                     }
                 }

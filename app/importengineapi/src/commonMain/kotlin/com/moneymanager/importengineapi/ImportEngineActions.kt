@@ -236,7 +236,7 @@ suspend fun ImportEngine.feeAccounts(
     if (accounts.isEmpty()) return emptyMap()
     val keys = accounts.associateWith { LocalAccountKey("fee-account-of-${it.id}") }
     val intents =
-        keys.map { (account, key) ->
+        keys.map { [account, key] ->
             ImportAccountIntent(
                 key = key,
                 source = source,
@@ -245,7 +245,7 @@ suspend fun ImportEngine.feeAccounts(
             )
         }
     val result = import(ImportBatch(accountsToCreate = intents, shadowSource = shadowSource))
-    return keys.mapValues { (account, key) -> requireNotNull(result.createdAccountIds[key]) { "No fee account for $account" } }
+    return keys.mapValues { [account, key] -> requireNotNull(result.createdAccountIds[key]) { "No fee account for $account" } }
 }
 
 /** Gets or creates a single account by name (see [createAccounts]) and returns its id. */

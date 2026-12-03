@@ -73,8 +73,8 @@ class WeightedProgressTest {
             tracker.item(0, "a.csv", Progress("Importing transactions", fraction = 0.2f))
             tracker.itemStarted(1, "b.csv")
 
-            assertTrue(emitted.zipWithNext().all { (previous, next) -> next.fraction!! >= previous.fraction!! })
-            assertTrue(emitted.zipWithNext().all { (previous, next) -> next.processed!! >= previous.processed!! })
+            assertTrue(emitted.zipWithNext().all { [previous, next] -> next.fraction!! >= previous.fraction!! })
+            assertTrue(emitted.zipWithNext().all { [previous, next] -> next.processed!! >= previous.processed!! })
             assertEquals(0.5f, emitted.last().fraction)
             assertEquals(10, emitted.last().processed)
         }

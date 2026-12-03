@@ -311,7 +311,7 @@ class OracleDatabase private constructor(
 
         val touched = setOf(edited.id) + matched.map { it.id }
         val copies = copySourceTrade()
-        val (pins, splits) = decideTwins(real.filter { it.id !in touched })
+        val [pins, splits] = decideTwins(real.filter { it.id !in touched })
         return HandWork(
             transfers = touched,
             trades = setOfNotNull(excludedTrade?.id),
@@ -334,7 +334,7 @@ class OracleDatabase private constructor(
         val splits = mutableSetOf<ObservationSplit>()
         val pins = mutableListOf<ObservationPin>()
         twins.firstOrNull()?.let { twin ->
-            val (a, b) = observed.getValue(twin).take(2)
+            val [a, b] = observed.getValue(twin).take(2)
             db.importEngine.separateObservations(a.id, b.id)
             splits += ObservationSplit.of(a.id, b.id)
         }
@@ -355,7 +355,7 @@ class OracleDatabase private constructor(
                             singles.getValue(y).single().owner != singles.getValue(x).single().owner
                     }?.let { x to it }
             }
-        apart?.let { (x, y) ->
+        apart?.let { [x, y] ->
             val ids = listOf(singles.getValue(x).single().id, singles.getValue(y).single().id)
             db.importEngine.pinObservations(ids, x.id)
             pins += ids.map { ObservationPin(it, x.id) }
@@ -477,7 +477,7 @@ class OracleDatabase private constructor(
         val strategy = apiStrategy(file)
         val credential = db.importEngine.ensureApiCredential(strategy.id, FILE_TIME)
         val sessionId = db.importEngine.createApiSession(db.deviceId, FILE_TIME + (++sessionsCreated).seconds, credential)
-        for ((url, json) in file.responses) {
+        for ([url, json] in file.responses) {
             val request = db.importEngine.insertApiRequest(sessionId, "GET", url, emptyMap())
             db.importEngine.insertApiResponse(request, sessionId, json)
         }
@@ -562,7 +562,7 @@ class OracleDatabase private constructor(
         }
         if (scenario.cardLast4.isNotEmpty()) {
             db.importEngine.setAccountAttributeValues(
-                scenario.cardLast4.map { (account, last4) ->
+                scenario.cardLast4.map { [account, last4] ->
                     AccountAttributeEdit(
                         accountId = accountId(account),
                         typeId = AttributeTypeId(WellKnownIds.ACCOUNT_CARD_LAST4_ATTR_TYPE_ID),

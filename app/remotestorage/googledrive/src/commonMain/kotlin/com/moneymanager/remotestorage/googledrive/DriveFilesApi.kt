@@ -58,7 +58,7 @@ internal suspend fun <T> fetchAllDrivePages(
                         pageToken?.let { parameters.append("pageToken", it) }
                     }
                 }.requireDriveBody(action)
-        val (items, next) = decodePage(body)
+        val [items, next] = decodePage(body)
         all += items
         pageToken = next
     } while (pageToken != null)

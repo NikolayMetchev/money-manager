@@ -405,7 +405,7 @@ private fun appendUnsignedQueryParams(
     params: Map<String, String>,
 ): String {
     if (params.isEmpty()) return baseUrl
-    val query = params.entries.joinToString("&") { (k, v) -> "$k=${v.encodeURLParameter()}" }
+    val query = params.entries.joinToString("&") { [k, v] -> "$k=${v.encodeURLParameter()}" }
     return "$baseUrl?$query"
 }
 

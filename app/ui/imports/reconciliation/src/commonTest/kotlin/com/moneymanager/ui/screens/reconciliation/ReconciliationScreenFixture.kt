@@ -72,7 +72,7 @@ abstract class ReconciliationScreenFixture {
             every { getSources() } returns flowOf(sources)
             every { getShadowAccounts() } returns flowOf(shadowAccounts)
             every { getLinks() } returns links
-            everySuspend { getLegs(any()) } calls { (ids: Collection<AccountId>) -> legs(ids) }
+            everySuspend { getLegs(any()) } calls { [ids: Collection<AccountId>] -> legs(ids) }
         }
 
     protected val transactionRepository: TransactionReadRepository = mock()
@@ -87,7 +87,7 @@ abstract class ReconciliationScreenFixture {
         mock {
             val writes = MutableStateFlow(0L)
             every { writeVersion } returns writes
-            everySuspend { import(any(), any(), any()) } calls { (batch: ImportBatch) ->
+            everySuspend { import(any(), any(), any()) } calls { [batch: ImportBatch] ->
                 onImport(batch).also { writes.value += 1 }
             }
         }

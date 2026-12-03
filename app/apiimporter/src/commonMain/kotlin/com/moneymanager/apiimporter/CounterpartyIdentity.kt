@@ -76,7 +76,7 @@ internal fun JsonObject.bankIdentity(peopleMappings: ApiPeopleMappings): String?
  */
 internal fun bankDedupeKeyFromCounterpartyId(counterpartyId: String?): String? {
     if (counterpartyId == null || !counterpartyId.startsWith("bank:")) return null
-    val (sortCode, accountNumber) = counterpartyId.removePrefix("bank:").split(":").takeIf { it.size == 2 } ?: return null
+    val [sortCode, accountNumber] = counterpartyId.removePrefix("bank:").split(":").takeIf { it.size == 2 } ?: return null
     return if (sortCode.isNotBlank() && accountNumber.isNotBlank()) {
         personalCounterpartyKey(sortCode, accountNumber)
     } else {
@@ -92,6 +92,6 @@ internal fun bankDedupeKeyFromCounterpartyId(counterpartyId: String?): String? {
  */
 internal fun bankIdentityFromDedupeKey(dedupeKey: String?): Pair<String, String>? {
     val parts = dedupeKey?.split("|")?.takeIf { it.size == 2 } ?: return null
-    val (sortCode, accountNumber) = parts
+    val [sortCode, accountNumber] = parts
     return if (sortCode.isNotBlank() && accountNumber.isNotBlank()) sortCode to accountNumber else null
 }

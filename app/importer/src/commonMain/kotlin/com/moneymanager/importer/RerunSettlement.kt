@@ -97,7 +97,7 @@ internal class RerunSettlement(
             observations
                 .getObservationsOfTransactions(overridden)
                 .groupBy({ it.transactionId }, { it.content })
-                .mapNotNull { (id, contents) ->
+                .mapNotNull { [id, contents] ->
                     Materializer.merge(contents, placeholderTypeId)?.let { id to it }
                 }.toMap()
         // What its import related them to waits with them, for the re-run to say again (#1510).

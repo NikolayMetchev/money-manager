@@ -348,7 +348,7 @@ internal fun computeAccountAuditDiffs(
         ownershipEntries
             .filterNot { it.id in matchedOwnershipIds }
             .groupBy { it.auditTimestamp.toEpochMilliseconds() }
-            .map { (_, group) -> ownershipOnlyDiff(group) }
+            .map { [_, group] -> ownershipOnlyDiff(group) }
 
     return (accountDiffs + ownershipOnlyDiffs)
         .sortedWith(compareByDescending<AccountAuditDiff> { it.auditTimestamp }.thenByDescending { it.id })

@@ -71,7 +71,7 @@ internal class ObservationMaterializationPlanner(
                 val incoming = changes[id].orEmpty().map { checkNotNull(it.after).content }
                 Materializer.merge(remaining + incoming, placeholderTypeId)
             }
-        val (gone, live) = merged.keys.partition { merged[it] == null }
+        val [gone, live] = merged.keys.partition { merged[it] == null }
         val excludedByLink = excludedByLinks(live.filterNot(overlay::isNew), gone.mapTo(mutableSetOf()) { it.id })
         val writes = mutableListOf<MaterializedWrite>()
         val conflicts = mutableListOf<MaterializationConflict>()
@@ -93,7 +93,7 @@ internal class ObservationMaterializationPlanner(
 
                     // A copy is of the file row whose record says it in a copy slot (#1475), which its provenance links to.
                     request.source is Source.Reconciliation -> {
-                        val copier = sayers.filter { (_, slot) -> slot.startsWith(ObservationSlot.COPY_PREFIX) }.map { it.first }
+                        val copier = sayers.filter { [_, slot] -> slot.startsWith(ObservationSlot.COPY_PREFIX) }.map { it.first }
                         Source.Reconciliation(copiedFrom = creatorOf(copier) as? Source.File)
                     }
 
@@ -135,7 +135,7 @@ internal class ObservationMaterializationPlanner(
                 overrides.getPinsOnTransactions(deleted).filterNot { it.observationId in removedObservations }
             }
         val lostMembers = if (deleted.isEmpty()) emptyList() else relationships?.getByTransactions(deleted).orEmpty()
-        val (matches, others) =
+        val [matches, others] =
             lostMembers.partition { it.relationshipType.id.id == WellKnownIds.RECONCILIATION_MATCH_RELATIONSHIP_TYPE_ID }
         return MaterializationReport(
             inserted = writes.idsOf<MaterializedWrite.Insert>(affected),

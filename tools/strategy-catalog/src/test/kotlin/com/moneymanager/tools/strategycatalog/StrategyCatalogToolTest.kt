@@ -21,7 +21,7 @@ class StrategyCatalogToolTest {
     fun `every built-in artifact round-trips its codec and matches its file name`() {
         val artifacts = builtInArtifacts()
         assertTrue(artifacts.isNotEmpty())
-        for ((key, json) in artifacts) {
+        for ([key, json] in artifacts) {
             assertEquals(key.name, StrategyArtifactCodec.embeddedName(key.kind, json))
             assertEquals(key, StrategyFileNaming.parse(StrategyFileNaming.fileName(key)) ?: fail("unparseable file name for $key"))
         }
@@ -76,7 +76,7 @@ class StrategyCatalogToolTest {
         val published =
             builtInArtifacts()
                 .filterKeys { it.kind == StrategyKind.HOLIDAY_CALENDAR }
-                .map { (key, json) -> key.name to HolidayCalendarExportCodec.decode(json).calendar }
+                .map { [key, json] -> key.name to HolidayCalendarExportCodec.decode(json).calendar }
                 .toMap()
         assertEquals(strataCalendarIds(), published.keys)
         assertTrue(LocalDate(2021, 4, 5) in published.getValue("GBLO").holidays, "Easter Monday 2021")
@@ -88,7 +88,7 @@ class StrategyCatalogToolTest {
         // a strategy that imports differently from the built-in.
         val strategies = builtInArtifacts().filterKeys { it.kind in RULE_KINDS }
         assertTrue(strategies.isNotEmpty())
-        for ((key, json) in strategies) {
+        for ([key, json] in strategies) {
             assertTrue(Json.parseToJsonElement(json).ruleCount() > 0, "${key.name} publishes no rules")
         }
     }

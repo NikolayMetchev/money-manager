@@ -168,8 +168,8 @@ fun EditAccountDialog(
                     val deletedAttributeIds = originalIds - editableIds
 
                     val updatedAttributes = mutableMapOf<Long, NewAttribute>()
-                    editableAttributes.filter { (id, _) -> id > 0 }.forEach { (id, attribute) ->
-                        val (typeName, value, groupKey) = attribute
+                    editableAttributes.filter { [id, _] -> id > 0 }.forEach { [id, attribute] ->
+                        val [typeName, value, groupKey] = attribute
                         val original = originalAttributeList.find { it.id == id }
                         if (original != null) {
                             val typeChanged = original.attributeType.name != typeName
@@ -185,8 +185,8 @@ fun EditAccountDialog(
                     }
 
                     val newAttributes = mutableListOf<NewAttribute>()
-                    editableAttributes.filter { (id, _) -> id < 0 }.forEach { (_, attribute) ->
-                        val (typeName, value, groupKey) = attribute
+                    editableAttributes.filter { [id, _] -> id < 0 }.forEach { [_, attribute] ->
+                        val [typeName, value, groupKey] = attribute
                         if (typeName.isNotBlank() && value.isNotBlank()) {
                             val typeId = importEngine.getOrCreateAttributeType(typeName.trim())
                             newAttributes.add(NewAttribute(typeId, value.trim(), groupKey))
@@ -377,7 +377,7 @@ private fun unchangedGroupKeys(
 ): Set<String> {
     val stored = original.filter { it.groupKey.isNotEmpty() }.groupBy { it.groupKey }
     return stored
-        .filter { (key, members) ->
+        .filter { [key, members] ->
             val current = edited.filterValues { it.groupKey == key }
             current.size == members.size &&
                 members.all { member ->

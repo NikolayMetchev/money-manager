@@ -67,7 +67,7 @@ class DatabaseSessionsTest {
 
     @Test
     fun explicitLocationWinsOverEverything() =
-        withLocations(2) { (stored, explicit) ->
+        withLocations(2) { [stored, explicit] ->
             manager.openDatabase(stored).close()
             settings.putString(KEY_LAST_DATABASE, stored.toString())
 
@@ -77,7 +77,7 @@ class DatabaseSessionsTest {
 
     @Test
     fun opensTheLastDatabaseWhenItExists() =
-        withLocations(1) { (stored) ->
+        withLocations(1) { [stored] ->
             manager.openDatabase(stored).close()
             settings.putString(KEY_LAST_DATABASE, stored.toString())
 
@@ -87,7 +87,7 @@ class DatabaseSessionsTest {
 
     @Test
     fun asksForADatabaseWhenTheLastOneIsGone() =
-        withLocations(1) { (missing) ->
+        withLocations(1) { [missing] ->
             settings.putString(KEY_LAST_DATABASE, missing.toString())
 
             assertEquals(StartupTarget.ChooseDatabase, sessions().resolveStartup())
@@ -95,7 +95,7 @@ class DatabaseSessionsTest {
 
     @Test
     fun opensTheKeptWorkingCopyOfACloudDatabase() =
-        withLocations(1) { (cache) ->
+        withLocations(1) { [cache] ->
             manager.openDatabase(cache).close()
             val controller = controller()
             RemoteDatabaseSyncService(manager, settings).bind(binding(cache))
@@ -106,7 +106,7 @@ class DatabaseSessionsTest {
 
     @Test
     fun needsThePasswordWhenACloudDatabaseHasNoLocalCopy() =
-        withLocations(1) { (cache) ->
+        withLocations(1) { [cache] ->
             val binding = binding(cache)
             RemoteDatabaseSyncService(manager, settings).bind(binding)
 
@@ -116,7 +116,7 @@ class DatabaseSessionsTest {
 
     @Test
     fun openBuildsTheSessionAndRemembersTheDatabase() =
-        withLocations(1) { (location) ->
+        withLocations(1) { [location] ->
             val session = sessions().open(location)
             try {
                 assertEquals(location, session.location)
@@ -130,7 +130,7 @@ class DatabaseSessionsTest {
 
     @Test
     fun theEngineRefusesWritesWhileTheCloudCopyIsAhead() =
-        withLocations(1) { (location) ->
+        withLocations(1) { [location] ->
             val provider = OneFileProvider()
             val controller = controller(provider)
             val session = sessions(controller).open(location)
@@ -149,7 +149,7 @@ class DatabaseSessionsTest {
 
     @Test
     fun restoreRemoteOpensTheHydratedCopyInSync() =
-        withLocations(2) { (source, cache) ->
+        withLocations(2) { [source, cache] ->
             val provider = OneFileProvider()
             val creator = controller(provider)
             val created = sessions(creator).open(source)
@@ -169,7 +169,7 @@ class DatabaseSessionsTest {
 
     @Test
     fun reloadFromRemoteReplacesTheOpenWorkingCopy() =
-        withLocations(1) { (location) ->
+        withLocations(1) { [location] ->
             val controller = controller()
             val session = sessions(controller).open(location)
             controller.createRemote(OneFileProvider.ID, null, "db.mmdb", location, session.database, "pw")
@@ -191,7 +191,7 @@ class DatabaseSessionsTest {
 
     @Test
     fun replaceOpenClosesTheDatabaseBeforeReplacingIt() =
-        withLocations(2) { (current, replacement) ->
+        withLocations(2) { [current, replacement] ->
             sessions().open(replacement).database.close()
             val session = sessions().open(current)
 
@@ -211,7 +211,7 @@ class DatabaseSessionsTest {
 
     @Test
     fun recreateKeepsABackupAndOpensAFreshDatabase() =
-        withLocations(1) { (location) ->
+        withLocations(1) { [location] ->
             sessions().open(location).database.close()
 
             val session = sessions().recreate(location, backup = true)
@@ -225,7 +225,7 @@ class DatabaseSessionsTest {
 
     @Test
     fun aLocalDatabaseHasNoCloseDecision() =
-        withLocations(1) { (location) ->
+        withLocations(1) { [location] ->
             val controller = controller()
             val session = sessions(controller).open(location)
             try {
@@ -237,7 +237,7 @@ class DatabaseSessionsTest {
 
     @Test
     fun closingUploadsTheChangedCopyAndDropsItWhenAsked() =
-        withLocations(1) { (location) ->
+        withLocations(1) { [location] ->
             val provider = OneFileProvider()
             val controller = controller(provider)
             val session = sessions(controller).open(location)
@@ -264,7 +264,7 @@ class DatabaseSessionsTest {
 
     @Test
     fun closingKeepsTheLocalCopyWhenAnotherDevicePushedFirst() =
-        withLocations(1) { (location) ->
+        withLocations(1) { [location] ->
             val provider = OneFileProvider()
             val controller = controller(provider)
             val session = sessions(controller).open(location)
@@ -279,7 +279,7 @@ class DatabaseSessionsTest {
 
     @Test
     fun closingWithTheLocalCopyKeptLeavesItsViewsPopulated() =
-        withLocations(1) { (location) ->
+        withLocations(1) { [location] ->
             val controller = controller()
             val session = sessions(controller).open(location)
             controller.createRemote(OneFileProvider.ID, null, "db.mmdb", location, session.database, "pw")

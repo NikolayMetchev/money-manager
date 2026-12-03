@@ -188,7 +188,7 @@ internal suspend fun setupImportSession(
         accountOnlyResponses
             .flatMap { response ->
                 val requestId = accountsRequestsById[response.requestId]?.id ?: return@flatMap emptyList()
-                parseAccountsWithPaths(response.json, strategy).map { (account, jsonPath) ->
+                parseAccountsWithPaths(response.json, strategy).map { [account, jsonPath] ->
                     account.id to AccountApiSource(resolvedAccountsSessionId, requestId, jsonPath)
                 }
             }.toMap()
@@ -390,7 +390,7 @@ internal suspend fun resolveOwnAccountKey(
     setup: ImportSetup,
     account: ApiImportAccount,
 ): LocalAccountKey {
-    val (sortCode, accountNumber) = account.bankDetails()
+    val [sortCode, accountNumber] = account.bankDetails()
     return setup.accountResolver.resolveSourceAccount(
         externalId = account.externalId,
         name = account.displayName(setup.accountsById.values),

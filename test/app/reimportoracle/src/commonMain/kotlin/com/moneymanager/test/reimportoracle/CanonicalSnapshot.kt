@@ -134,7 +134,7 @@ private suspend fun DatabaseComponent.dailyClosingBalances(accountId: AccountId)
         val slot = row.runningBalance.asset.code to day
         if (slot !in closing) closing[slot] = row.runningBalance
     }
-    return closing.map { (key, balance) -> "${key.second} | ${key.first} | ${balance.plain()}" }
+    return closing.map { [key, balance] -> "${key.second} | ${key.first} | ${balance.plain()}" }
 }
 
 private const val BALANCE_PAGE_SIZE = 10_000

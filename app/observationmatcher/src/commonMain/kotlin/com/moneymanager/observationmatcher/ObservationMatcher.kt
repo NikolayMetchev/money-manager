@@ -44,7 +44,7 @@ class ObservationMatcher(
     ): MatchResult {
         val observations = scope.sortedWith(ORDER)
         require(observations.map { it.ref }.toSet().size == observations.size) { "an observation appears twice in the scope" }
-        val indexById = observations.withIndex().mapNotNull { (i, o) -> o.storedId?.let { it to i } }.toMap()
+        val indexById = observations.withIndex().mapNotNull { [i, o] -> o.storedId?.let { it to i } }.toMap()
         val pinned = pins.mapNotNull { pin -> indexById[pin.observationId]?.let { it to pin.transactionId } }.toMap()
         val apart =
             splits
@@ -62,7 +62,7 @@ class ObservationMatcher(
             .values
             .forEach { members ->
                 val sorted = members.sorted()
-                sorted.zipWithNext().forEach { (a, b) ->
+                sorted.zipWithNext().forEach { [a, b] ->
                     groups.union(a, b)
                     joins += Join(observations[a].ref, observations[b].ref, Join.PIN)
                 }
@@ -163,7 +163,7 @@ class ObservationMatcher(
         val transactions =
             observations
                 .groupBy { assignments.getValue(it.ref) }
-                .map { (target, members) -> MatchedTransaction(target, members) }
+                .map { [target, members] -> MatchedTransaction(target, members) }
         val claimed = mutableSetOf<TransactionTarget>()
         return stages.flatMap { stage ->
             stage.exclusions(transactions, claimed).map { match ->
@@ -199,7 +199,7 @@ class ObservationMatcher(
             observations.indices
                 .filter { observations[it].ref.slot.startsWith(ObservationSlot.CONDUIT_PREFIX) }
                 .groupBy { observations[it].ref.owner }
-                .mapNotNull { (owner, legs) ->
+                .mapNotNull { [owner, legs] ->
                     movementOf[owner]?.let { listOf(it) + legs.sortedBy { leg -> observations[leg].conduitIndex() } }
                 }
         val depth = chains.maxOfOrNull { it.size } ?: return
@@ -210,7 +210,7 @@ class ObservationMatcher(
                         (groups.find(chain[step - 1]) to observations[leg].onwardKey()) to
                             leg
                     }
-                }.filter { (key, _) -> key.second != null }
+                }.filter { [key, _] -> key.second != null }
                 .groupBy({ it.first }, { it.second })
                 .values
                 .forEach { sameLeg -> joinEach(sameLeg.sorted(), observations, groups, pinned, apart, joins) }
@@ -278,7 +278,7 @@ class ObservationMatcher(
         buildList {
             rules.forEachIndexed { rank, rule ->
                 val buckets = mutableMapOf<Any, MutableList<Int>>()
-                for ((index, observation) in observations.withIndex()) {
+                for ([index, observation] in observations.withIndex()) {
                     val key = rule.bucket(observation) ?: continue
                     buckets.getOrPut(key) { mutableListOf() }.add(index)
                 }
@@ -363,7 +363,7 @@ class ObservationMatcher(
         for (start in neighbours.keys.sorted()) {
             if (start !in mate) augment(start, mutableSetOf(start), 0)
         }
-        val (matched, rest) = candidates.partition { mate[it.a] == it.b }
+        val [matched, rest] = candidates.partition { mate[it.a] == it.b }
         return matched + rest
     }
 
@@ -442,7 +442,7 @@ class ObservationMatcher(
                         .mapNotNull { observations[it].current }
                         .groupingBy { it }
                         .eachCount()
-                        .map { (transaction, count) -> Claim(root, root, transaction, count) }
+                        .map { [transaction, count] -> Claim(root, root, transaction, count) }
                 }.sortedWith(
                     compareByDescending<Claim> { it.members }
                         .thenBy { it.first }
@@ -488,7 +488,7 @@ class ObservationMatcher(
             val x = find(a)
             val y = find(b)
             if (x == y) return
-            val (keep, drop) = if (x < y) x to y else y to x
+            val [keep, drop] = if (x < y) x to y else y to x
             parent[drop] = keep
             members[keep] += members[drop]
             members[keep].sort()

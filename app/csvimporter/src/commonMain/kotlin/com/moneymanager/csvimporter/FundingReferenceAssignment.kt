@@ -41,7 +41,7 @@ suspend fun planFundingReferenceMoves(
     observed: List<FundingReference>,
     accountAttributeRepository: AccountAttributeReadRepository,
 ): FundingReferenceMoves {
-    val moves = assignments.filter { (reference, accountId) -> reference.owner != accountId }
+    val moves = assignments.filter { [reference, accountId] -> reference.owner != accountId }
     for (reference in moves.keys) {
         require(reference.owner == null || reference.ownedByToken) {
             "${reference.value} is matched by a pattern on its account; change it in the account editor"
@@ -58,8 +58,8 @@ suspend fun planFundingReferenceMoves(
 
     val attributes = accountAttributeRepository.getAll().first().filter { it.attributeType.name in typeNames }
     val original = attributes.associateBy { Slot(it.accountId, it.attributeType.name, it.groupKey) }
-    val current = original.mapValuesTo(linkedMapOf()) { (_, attribute) -> attribute.value }
-    for ((reference, accountId) in moves) {
+    val current = original.mapValuesTo(linkedMapOf()) { [_, attribute] -> attribute.value }
+    for ([reference, accountId] in moves) {
         reference.owner?.let { owner ->
             for (slot in current.keys.filter { it.accountId == owner && it.typeName == reference.attributeTypeName }) {
                 current[slot] = removeAttributeToken(current[slot], reference.value)
@@ -72,7 +72,7 @@ suspend fun planFundingReferenceMoves(
     val before =
         typeNames.associateWith { name ->
             AttributeAccountMatcher.of(
-                original.filterKeys { it.typeName == name }.map { (slot, a) ->
+                original.filterKeys { it.typeName == name }.map { [slot, a] ->
                     slot.accountId to
                         a.value
                 },
@@ -81,13 +81,13 @@ suspend fun planFundingReferenceMoves(
     val after =
         typeNames.associateWith { name ->
             AttributeAccountMatcher.of(
-                current.filterKeys { it.typeName == name }.map { (slot, value) ->
+                current.filterKeys { it.typeName == name }.map { [slot, value] ->
                     slot.accountId to
                         value
                 },
             )
         }
-    for ((reference, accountId) in moves) {
+    for ([reference, accountId] in moves) {
         require(after.getValue(reference.attributeTypeName).match(reference.value) == accountId) {
             "${reference.value} would still be matched by a pattern on another account; change it in the account editor"
         }
@@ -101,8 +101,8 @@ suspend fun planFundingReferenceMoves(
             }
     val values =
         current
-            .filter { (slot, value) -> value != original[slot]?.value }
-            .map { (slot, value) ->
+            .filter { [slot, value] -> value != original[slot]?.value }
+            .map { [slot, value] ->
                 val existing = original[slot]
                 PlannedAttributeValue(slot.accountId, slot.typeName, slot.groupKey, value, existing?.let { it.id to it.attributeType.id })
             }

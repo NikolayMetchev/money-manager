@@ -46,7 +46,7 @@ class BigDecimalSemanticsTest {
                 "123456789012345678901234567890.123456789012345678901234567890" to
                     "123456789012345678901234567890.12345678901234567890123456789",
             )
-        for ((text, expected) in accepted) {
+        for ([text, expected] in accepted) {
             assertEquals(expected, BigDecimal(text).toString(), "BigDecimal(\"$text\")")
         }
     }

@@ -220,7 +220,7 @@ class StrategySyncController(
 
             val contents = prefetchComparisons(provider, local.keys, remote)
             var uploaded = 0
-            for ((_, entry) in local) {
+            for ([_, entry] in local) {
                 step("Syncing ${entry.key.name}…")
                 if (reconcileUpload(provider, contents, library, entry, remote[entry.key], forceUpload)) uploaded++
             }

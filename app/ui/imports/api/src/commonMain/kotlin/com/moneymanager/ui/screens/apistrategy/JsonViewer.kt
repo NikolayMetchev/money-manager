@@ -68,7 +68,7 @@ internal fun JsonViewer(
         remember(responseTransactions) {
             responseTransactions
                 .groupBy { it.jsonPath.value }
-                .mapValues { (_, transactions) ->
+                .mapValues { [_, transactions] ->
                     transactions.maxBy { it.id.id }
                 }
         }
@@ -274,7 +274,7 @@ private fun JsonTreeNode(
     if (expanded) {
         when (element) {
             is JsonObject -> {
-                element.entries.forEach { (key, value) ->
+                element.entries.forEach { [key, value] ->
                     val nextSegments =
                         when {
                             remainingHighlightSegments.isNullOrEmpty() -> null

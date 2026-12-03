@@ -115,7 +115,7 @@ fun EditPersonDialog(
                             .toSet()
                             .minus(keptIds)
                             .forEach { deletedAttributeIds.add(it) }
-                        editableAttributes.filterKeys { it > 0 }.forEach { (id, attribute) ->
+                        editableAttributes.filterKeys { it > 0 }.forEach { [id, attribute] ->
                             val typeName = attribute.typeName.trim()
                             val value = attribute.value.trim()
                             val original = originalAttributeList.find { it.id == id } ?: return@forEach
@@ -134,7 +134,7 @@ fun EditPersonDialog(
                                 }
                             }
                         }
-                        editableAttributes.filterKeys { it < 0 }.forEach { (_, attribute) ->
+                        editableAttributes.filterKeys { it < 0 }.forEach { [_, attribute] ->
                             val typeName = attribute.typeName.trim()
                             val value = attribute.value.trim()
                             if (typeName.isNotEmpty() && value.isNotEmpty()) {

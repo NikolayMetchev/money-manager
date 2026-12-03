@@ -22,7 +22,7 @@ class FundingReferenceMovesTest {
     private fun repository(vararg values: Pair<AccountId, String>) =
         object : AccountAttributeReadRepository {
             val attributes =
-                values.mapIndexed { index, (accountId, value) -> AccountAttribute(index + 1L, accountId, type, value) }
+                values.mapIndexed { index, [accountId, value] -> AccountAttribute(index + 1L, accountId, type, value) }
 
             override fun getByAccount(accountId: AccountId): Flow<List<AccountAttribute>> =
                 flowOf(attributes.filter { it.accountId == accountId })

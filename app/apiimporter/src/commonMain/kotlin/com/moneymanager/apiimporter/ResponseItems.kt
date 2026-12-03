@@ -53,7 +53,7 @@ internal fun responseItemsArray(
     nestedItemsKey: String? = null,
 ): JsonArray? =
     responseItemsWithKeys(json, responseArrayKey, responseObjectValues, itemKeyField, nestedItemsKey)
-        ?.let { items -> JsonArray(items.map { (_, item) -> item }) }
+        ?.let { items -> JsonArray(items.map { [_, item] -> item }) }
 
 /**
  * Like [responseItemsArray], but pairs each item with the real JSON-path key it lives at: the
@@ -81,7 +81,7 @@ internal fun responseItemsWithKeys(
                 }
             }
         } else if (responseObjectValues) {
-            (resolved as? JsonObject)?.entries?.map { (key, value) ->
+            (resolved as? JsonObject)?.entries?.map { [key, value] ->
                 val item =
                     if (itemKeyField != null && value is JsonObject) {
                         JsonObject(value.toMutableMap().apply { put(itemKeyField, JsonPrimitive(key)) })

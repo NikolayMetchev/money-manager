@@ -130,7 +130,7 @@ fun NamedConfigAuditDiffCard(diff: NamedConfigAuditDiff) {
                     if (nameChange is FieldChange.Changed) {
                         FieldChangeRow("Name", nameChange.oldValue, nameChange.newValue, labelWidth = 200.dp)
                     }
-                    diff.configChanges.forEach { (label, change) ->
+                    diff.configChanges.forEach { [label, change] ->
                         FieldChangeRow(label, change.oldValue, change.newValue, labelWidth = 200.dp)
                     }
                 }

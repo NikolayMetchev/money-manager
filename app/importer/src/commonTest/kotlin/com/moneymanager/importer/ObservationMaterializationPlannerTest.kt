@@ -64,7 +64,7 @@ class ObservationMaterializationPlannerTest {
             assertNotEquals(existingId, provisional)
             assertEquals(setOf(provisional), plan.report.inserted)
             assertEquals(setOf(existingId), plan.report.updated)
-            val (updated, inserted) = plan.rows
+            val [updated, inserted] = plan.rows
             assertEquals(MaterializedTransaction(content("My edit", "120").values), assertIs<MaterializedWrite.Update>(updated).after)
             assertEquals(MaterializedTransaction(added.values), assertIs<MaterializedWrite.Insert>(inserted).row)
             assertEquals(

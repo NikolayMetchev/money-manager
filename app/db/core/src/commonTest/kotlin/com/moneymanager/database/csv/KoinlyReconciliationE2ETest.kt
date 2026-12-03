@@ -318,7 +318,7 @@ class KoinlyReconciliationE2ETest : DbTest() {
             assertEquals(emptyList(), parentLinks)
         }
 
-    private fun List<String>.deleted(): List<String> = headers.zip(this).map { (name, value) -> if (name == "Deleted") "true" else value }
+    private fun List<String>.deleted(): List<String> = headers.zip(this).map { [name, value] -> if (name == "Deleted") "true" else value }
 
     @Test
     fun deletedRowsAreImportedButExcluded() =

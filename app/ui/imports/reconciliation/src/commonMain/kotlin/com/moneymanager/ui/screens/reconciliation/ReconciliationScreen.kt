@@ -280,7 +280,7 @@ private fun SourceReconciliation(
     LaunchedEffect(cache, linkInputs, walletRefreshKey) {
         val inputs = linkInputs ?: return@LaunchedEffect
         if (walletPlans != null) return@LaunchedEffect
-        val (automatic, prepared) =
+        val [automatic, prepared] =
             withContext(Dispatchers.Default) {
                 val automatic = planAutoLinks(source, shadowAccounts, links, real)
                 val unlinked = unlinkedWallets(source, shadowAccounts, links, real)
@@ -326,7 +326,7 @@ private fun SourceReconciliation(
                         realIds.any { accountNames[it]?.contains(accountQuery, ignoreCase = true) == true }
                 }.sortedBy { it.name.lowercase() }
         }
-    val (withSuggestion, withoutSuggestion) = remember(visibleUnlinked) { visibleUnlinked.partition { it.suggestion != null } }
+    val [withSuggestion, withoutSuggestion] = remember(visibleUnlinked) { visibleUnlinked.partition { it.suggestion != null } }
     var suggestionTab by rememberSaveable(source.name) { mutableStateOf<Boolean?>(null) }
     val showSuggestions = suggestionTab ?: unlinked.any { it.suggestion != null }
     val walletsInTab = if (showSuggestions) withSuggestion else withoutSuggestion
@@ -600,11 +600,11 @@ private fun SourceReconciliation(
                 }
             }
             // Wallets the user deliberately unlinked aren't a problem to fix, just not compared.
-            val (declined, needsAttention) = walletsInTab.partition { it.wallet.autoLinkDeclined }
+            val [declined, needsAttention] = walletsInTab.partition { it.wallet.autoLinkDeclined }
             listOf(
                 needsAttention to "Needs attention: ${needsAttention.size} ${source.name} wallet(s) not linked to an account",
                 declined to "Not compared: ${declined.size} wallet(s) whose links you removed",
-            ).forEach { (wallets, heading) ->
+            ).forEach { [wallets, heading] ->
                 if (wallets.isEmpty()) return@forEach
                 item {
                     Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 12.dp, bottom = 4.dp)) {

@@ -38,7 +38,7 @@ fun <T> groupByWalletAndMonth(
 ): List<WalletGroup<T>> =
     items
         .groupBy(walletOf)
-        .map { (wallet, walletItems) ->
+        .map { [wallet, walletItems] ->
             WalletGroup(
                 walletAccountId = wallet,
                 walletName = walletName(wallet),
@@ -46,7 +46,7 @@ fun <T> groupByWalletAndMonth(
                     walletItems
                         .sortedBy(timeOf)
                         .groupBy { monthKey(timeOf(it)) }
-                        .map { (month, monthItems) -> MonthGroup(month, monthItems) },
+                        .map { [month, monthItems] -> MonthGroup(month, monthItems) },
             )
         }.sortedBy { it.walletName.lowercase() }
 

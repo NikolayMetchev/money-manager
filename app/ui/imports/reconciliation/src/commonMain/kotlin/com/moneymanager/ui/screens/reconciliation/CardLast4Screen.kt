@@ -207,7 +207,7 @@ fun CardLast4Screen(
             }
 
             else -> {
-                val (assigned, unassigned) = current.partition { it.assigned }
+                val [assigned, unassigned] = current.partition { it.assigned }
                 LazyColumn(modifier = Modifier.fillMaxSize()) {
                     item(key = "unassigned-header") {
                         ImportSectionHeader(

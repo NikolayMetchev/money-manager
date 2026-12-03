@@ -39,7 +39,7 @@ object StringSimilarity {
         if (b.isEmpty()) return a.length
 
         // Iterate columns over the shorter string to keep the rolling rows small.
-        val (shorter, longer) = if (a.length <= b.length) a to b else b to a
+        val [shorter, longer] = if (a.length <= b.length) a to b else b to a
         var previous = IntArray(shorter.length + 1) { it }
         var current = IntArray(shorter.length + 1)
 

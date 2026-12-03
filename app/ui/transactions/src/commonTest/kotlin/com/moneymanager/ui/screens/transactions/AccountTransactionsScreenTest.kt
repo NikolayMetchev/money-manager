@@ -314,7 +314,7 @@ class AccountTransactionsScreenTest {
                 }
             val batches = mutableListOf<ImportBatch>()
             val importEngine = mock<ImportEngine>(MockMode.autoUnit)
-            everySuspend { importEngine.import(any()) } calls { (batch: ImportBatch) ->
+            everySuspend { importEngine.import(any()) } calls { [batch: ImportBatch] ->
                 batches += batch
                 ImportResult()
             }
@@ -654,7 +654,7 @@ class AccountTransactionsScreenTest {
             var backwardCalls = 0
             val transactionRepository: TransactionWriteRepository =
                 mock(MockMode.autoUnit) {
-                    every { getTransactionById(any()) } calls { (id: Long) -> flowOf(transfers.find { it.id.id == id }) }
+                    every { getTransactionById(any()) } calls { [id: Long] -> flowOf(transfers.find { it.id.id == id }) }
                     every { getAccountBalances() } returns flowOf(emptyList())
                     every { getAccountIdsWithTransactions() } returns flowOf(emptySet())
                     everySuspend { getRunningBalanceByAccountPaginated(any(), any(), any(), any()) } returns
@@ -1196,7 +1196,7 @@ class AccountTransactionsScreenTest {
         runMoneyManagerComposeUiTest {
             val batches = mutableListOf<ImportBatch>()
             val importEngine = mock<ImportEngine>(MockMode.autoUnit)
-            everySuspend { importEngine.import(any()) } calls { (batch: ImportBatch) ->
+            everySuspend { importEngine.import(any()) } calls { [batch: ImportBatch] ->
                 batches += batch
                 ImportResult()
             }
@@ -1221,7 +1221,7 @@ class AccountTransactionsScreenTest {
         runMoneyManagerComposeUiTest {
             val batches = mutableListOf<ImportBatch>()
             val importEngine = mock<ImportEngine>(MockMode.autoUnit)
-            everySuspend { importEngine.import(any()) } calls { (batch: ImportBatch) ->
+            everySuspend { importEngine.import(any()) } calls { [batch: ImportBatch] ->
                 batches += batch
                 ImportResult()
             }
@@ -1979,7 +1979,7 @@ class AccountTransactionsScreenTest {
     private fun createAccountRepository(accounts: List<Account>): AccountWriteRepository =
         mock(MockMode.autoUnit) {
             every { getAllAccounts() } returns flowOf(accounts)
-            every { getAccountById(any()) } calls { (id: AccountId) -> flowOf(accounts.find { it.id == id }) }
+            every { getAccountById(any()) } calls { [id: AccountId] -> flowOf(accounts.find { it.id == id }) }
             everySuspend { getAccountIdsByAttribute(any(), any()) } returns emptySet()
             everySuspend { createAccount(any(), any()) } returns AccountId(999L)
             everySuspend { createAccountsBatch(any(), any()) } returns emptyList()
@@ -1994,8 +1994,8 @@ class AccountTransactionsScreenTest {
         feeLinks: Map<Long, Long> = emptyMap(),
     ): TransactionWriteRepository =
         mock(MockMode.autoUnit) {
-            every { getTransactionById(any()) } calls { (id: Long) -> flowOf(transfers.find { it.id.id == id }) }
-            every { getTransactionsByAccount(any()) } calls { (accountId: AccountId) ->
+            every { getTransactionById(any()) } calls { [id: Long] -> flowOf(transfers.find { it.id.id == id }) }
+            every { getTransactionsByAccount(any()) } calls { [accountId: AccountId] ->
                 flowOf(transfers.filter { it.sourceAccountId == accountId || it.targetAccountId == accountId })
             }
             every { getTransactionsByDateRange(any(), any()) } returns flowOf(emptyList())
@@ -2087,8 +2087,8 @@ class AccountTransactionsScreenTest {
     private fun createCurrencyRepository(currencies: List<Currency>): CurrencyWriteRepository =
         mock(MockMode.autoUnit) {
             every { getAllCurrencies() } returns flowOf(currencies)
-            every { getCurrencyById(any()) } calls { (id: CurrencyId) -> flowOf(currencies.find { it.id == id }) }
-            every { getCurrencyByCode(any()) } calls { (code: String) -> flowOf(currencies.find { it.code == code }) }
+            every { getCurrencyById(any()) } calls { [id: CurrencyId] -> flowOf(currencies.find { it.id == id }) }
+            every { getCurrencyByCode(any()) } calls { [code: String] -> flowOf(currencies.find { it.code == code }) }
             everySuspend { upsertCurrencyByCode(any(), any(), any(), any()) } returns CurrencyId(1L)
         }
 
@@ -2102,9 +2102,9 @@ class AccountTransactionsScreenTest {
                 )
             every { getAllCategories() } returns flowOf(categories)
             every { getCategoryBalances() } returns flowOf(emptyList())
-            every { getCategoryById(any()) } calls { (id: Long) -> flowOf(categories.find { it.id == id }) }
+            every { getCategoryById(any()) } calls { [id: Long] -> flowOf(categories.find { it.id == id }) }
             every { getTopLevelCategories() } returns flowOf(categories.filter { it.parentId == null })
-            every { getCategoriesByParent(any()) } calls { (parentId: Long) -> flowOf(categories.filter { it.parentId == parentId }) }
+            every { getCategoriesByParent(any()) } calls { [parentId: Long] -> flowOf(categories.filter { it.parentId == parentId }) }
             everySuspend { createCategory(any(), any()) } returns 0L
         }
 

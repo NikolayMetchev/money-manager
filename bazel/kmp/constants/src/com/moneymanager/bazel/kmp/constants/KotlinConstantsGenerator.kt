@@ -57,7 +57,7 @@ private fun read(
     files: Map<String, String>,
     trim: Set<String>,
 ): Map<String, String> =
-    files.mapValues { (name, path) ->
+    files.mapValues { [name, path] ->
         val text = File(path).readText()
         if (name in trim) text.trim() else text
     }

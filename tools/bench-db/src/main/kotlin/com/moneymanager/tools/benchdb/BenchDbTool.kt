@@ -163,7 +163,7 @@ private suspend fun createAccountsAndOwners(engine: ImportEngine): Map<String, A
                         )
                     },
                 peopleToCreate =
-                    PEOPLE.mapIndexed { index, (first, last) ->
+                    PEOPLE.mapIndexed { index, [first, last] ->
                         ImportPersonIntent(
                             key = personKeys[index],
                             source = Source.SampleGenerator,
@@ -201,7 +201,7 @@ private suspend fun writeTransfers(
         (0 until TRANSFERS).map { index ->
             val timestamp = START + (index * MINUTES_PER_TRANSFER).minutes
             val roll = random.nextInt(100)
-            val (from, to, assetCode) =
+            val [from, to, assetCode] =
                 when {
                     // Monthly-ish salary into the benchmark account.
                     index % 400 == 0 -> Triple("Employer", BENCH_ACCOUNT, "GBP")

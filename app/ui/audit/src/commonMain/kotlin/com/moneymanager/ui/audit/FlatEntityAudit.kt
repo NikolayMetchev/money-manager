@@ -161,7 +161,7 @@ fun <E> FlatEntityAuditDiffCard(
                 } else {
                     AuditSectionLabel("Changed:")
                     diff.fields.forEach { field ->
-                        field.changedValues?.let { (old, new) ->
+                        field.changedValues?.let { [old, new] ->
                             FieldChangeRow(field.label, old, new, labelWidth = labelWidth)
                         }
                     }

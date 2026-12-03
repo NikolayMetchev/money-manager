@@ -156,7 +156,7 @@ internal fun ReversalLinkSection(
             accounts = accounts,
             busy = busy,
             onLink = { other, excludeBoth ->
-                val (original, reversing) = listOf(transfer, other).sortedBy { it.timestamp }
+                val [original, reversing] = listOf(transfer, other).sortedBy { it.timestamp }
                 write { importEngine.linkReversal(original, reversing, excludeBoth) }
             },
             onDismiss = { picking = false },

@@ -38,7 +38,7 @@ private fun walkElement(
 ) {
     when (element) {
         is JsonObject -> {
-            element.forEach { (key, value) ->
+            element.forEach { [key, value] ->
                 walkElement(value, if (path.isEmpty()) key else "$path.$key", results)
             }
         }

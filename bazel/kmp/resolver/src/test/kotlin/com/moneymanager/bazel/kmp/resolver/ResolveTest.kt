@@ -12,7 +12,7 @@ class ResolveTest {
     @Test
     fun compareVersions() {
         val ordered = listOf("1.0-dev1", "1.0-alpha01", "1.0-beta2", "1.0-rc1", "1.0", "1.0.1", "1.2", "1.10", "2.0.0-RC", "2.0.0")
-        for ((a, b) in ordered.zipWithNext()) {
+        for ([a, b] in ordered.zipWithNext()) {
             assertTrue(compareVersions(a, b) < 0, "$a < $b")
             assertTrue(compareVersions(b, a) > 0, "$b > $a")
         }
@@ -95,7 +95,7 @@ class ResolveTest {
                 Triple("wasmJs", "kotlin-api", "wasmJsApiElements-published"),
                 Triple("js", "kotlin-api", "jsApiElements-published"),
             )
-        for ((platform, usage, want) in cases) {
+        for ([platform, usage, want] in cases) {
             assertEquals(want, pick(PLATFORMS.getValue(platform), usage, variants)?.name, "pick($platform, $usage)")
         }
     }
@@ -165,7 +165,7 @@ class ResolveTest {
         for (v in listOf("1", "3")) library("other", v, jvm("", ""))
         val r = Resolver(repository(files))
 
-        val (got, _) = r.resolve(PLATFORMS.getValue("jvm"), listOf(Coordinate("g", "lib", "1")))
+        val [got, _] = r.resolve(PLATFORMS.getValue("jvm"), listOf(Coordinate("g", "lib", "1")))
 
         assertEquals(mapOf("g:lib" to "1", "g:dep" to "2", "g:other" to "3"), got.mapValues { it.value.version })
     }
@@ -194,7 +194,7 @@ class ResolveTest {
         }
         val r = Resolver(repository(files))
 
-        val (got, _) = r.resolve(PLATFORMS.getValue("jvm"), listOf(Coordinate("g", "lib", "1")))
+        val [got, _] = r.resolve(PLATFORMS.getValue("jvm"), listOf(Coordinate("g", "lib", "1")))
 
         assertEquals("2", got["g:dep"]?.version)
     }
@@ -230,7 +230,7 @@ class ResolveTest {
         files += pom("g", "lib-jvm", "1", "")
         val r = Resolver(repository(files), forces = mapOf("g:lib-jvm" to "1"))
 
-        val (got, _) = r.resolve(PLATFORMS.getValue("jvm"), listOf(Coordinate("g", "lib", "2")))
+        val [got, _] = r.resolve(PLATFORMS.getValue("jvm"), listOf(Coordinate("g", "lib", "2")))
 
         val lib = got.getValue("g:lib")
         assertEquals("1", lib.version)
@@ -251,7 +251,7 @@ class ResolveTest {
             )
         files += pom("g", "plugin", "1", "")
 
-        val (got, _) = Resolver(repository(files)).resolve(PLATFORMS.getValue("jvm"), listOf(Coordinate("g", "plugin", "1")))
+        val [got, _] = Resolver(repository(files)).resolve(PLATFORMS.getValue("jvm"), listOf(Coordinate("g", "plugin", "1")))
 
         assertEquals(listOf("plugin-1.jar"), got["g:plugin"]?.files?.map { it.name })
     }
@@ -263,8 +263,8 @@ class ResolveTest {
         files += pom("g", "jna", "1", "")
         val r = Resolver(repository(files), androidAars = setOf("g:jna"))
 
-        for ((platform, want) in mapOf("android" to "jna-1.aar", "jvm" to "jna-1.jar")) {
-            val (got, _) = r.resolve(PLATFORMS.getValue(platform), listOf(Coordinate("g", "jna", "1")))
+        for ([platform, want] in mapOf("android" to "jna-1.aar", "jvm" to "jna-1.jar")) {
+            val [got, _] = r.resolve(PLATFORMS.getValue(platform), listOf(Coordinate("g", "jna", "1")))
             assertEquals(listOf(want), got["g:jna"]?.files?.map { it.name }, platform)
         }
     }
@@ -287,7 +287,7 @@ class ResolveTest {
             files["/g/$m/1/$m-1.jar"] = "jar".encodeToByteArray()
         }
 
-        val (got, _) = Resolver(repository(files)).resolve(PLATFORMS.getValue("jvm"), listOf(Coordinate("g", "lib", "1")))
+        val [got, _] = Resolver(repository(files)).resolve(PLATFORMS.getValue("jvm"), listOf(Coordinate("g", "lib", "1")))
 
         val lib = got.getValue("g:lib")
         assertEquals(listOf("g:api"), lib.deps)

@@ -227,7 +227,7 @@ object SantanderQifStrategies {
                 "^INTEREST" to "INTEREST",
                 "^LOAN\\b" to "LOAN",
                 "^(MONTHLY ACCOUNT FEE|MAINTAINING THE ACCOUNT)" to "ACCOUNT_FEE",
-            ).map { (pattern, label) ->
+            ).map { [pattern, label] ->
                 attribute(QifColumns.COL_PAYEE, "santander-transaction-type", extraction = Extraction(pattern = pattern), label = label)
             }
         val rules =
