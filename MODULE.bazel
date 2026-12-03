@@ -34,6 +34,7 @@ single_version_override(
     patches = [
         "//bazel/third_party/rules_kotlin:fragments.patch",
         "//bazel/third_party/rules_kotlin:jvm_target.patch",
+        "//bazel/third_party/rules_kotlin:kotlin_2_5.patch",
         "//bazel/third_party/rules_kotlin:unix_launcher_classpath.patch",
     ],
 )
