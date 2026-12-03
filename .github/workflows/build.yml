@@ -118,12 +118,8 @@ jobs:
       needs.changes.outputs.code == 'true' &&
       (github.event_name == 'pull_request' || github.event_name == 'workflow_dispatch' ||
        (github.event_name == 'push' && github.ref == 'refs/heads/main'))
-    # Where the Native Tests jobs find their test binaries: each target's archive among the BuildBuddy runner's
-    # outputs, or this job's artifacts.
     outputs:
       remote: ${{ steps.where.outputs.remote }}
-      native-linuxArm64: ${{ steps.fetch.outputs.linuxArm64 }}
-      native-mingwX64: ${{ steps.fetch.outputs.mingwX64 }}
     # The default desktop Google OAuth client, read by the @google_oauth repository. Empty on forks/PRs without the
     # secrets: the build still compiles and Google Drive reports "not configured".
     env:
@@ -199,19 +195,11 @@ jobs:
             --invocation_id_file=remote-run.id \
             --script="bazel/ci/build_and_test.sh $BAZEL_FLAGS"
 
-      # Not the native test binaries: each Native Tests job fetches its own target's from BuildBuddy, in parallel,
-      # rather than this job uploading both as artifacts one after the other (a minute) before either can start.
       - name: Fetch the BuildBuddy runner's outputs
-        id: fetch
         if: ${{ !cancelled() && steps.where.outputs.remote == 'true' && hashFiles('remote-run.id') != '' }}
         env:
           BUILDBUDDY_API_KEY: ${{ secrets.BUILDBUDDY_API_KEY }}
-          SKIP: ^native-tests-
-        run: |
-          bazel/ci/fetch_artifacts.sh "$(cat remote-run.id)" ci-out
-          for target in linuxArm64 mingwX64; do
-            echo "$target=$(awk -v name="native-tests-$target.tar.zst" '$1 == name { print $2 }' ci-out/artifacts.txt)" >> "$GITHUB_OUTPUT"
-          done
+        run: bazel/ci/fetch_artifacts.sh "$(cat remote-run.id)" ci-out
 
       - name: Build and Test
         if: steps.where.outputs.remote == 'false'
@@ -265,74 +253,52 @@ jobs:
           fail_ci_if_error: false
 
   # Kotlin/Native: each target's common tests run natively on a host of that platform. linuxX64's run in the
-  # Build and Test job, which also cross-links linuxArm64's (there is no Kotlin/Native compiler for Linux arm64
-  # hosts) and mingwX64's (a Windows runner builds far slower than BuildBuddy); these jobs only run them.
-  native-cross:
-    name: Native Tests (${{ matrix.target }})
-    runs-on: ${{ matrix.os }}
-    needs: [ changes, build ]
-    # Their binaries are the BuildBuddy runner's outputs, so a fork's PR (no BuildBuddy key: Bazel ran on Build and
-    # Test's own runner) skips them.
-    if: needs.changes.outputs.native == 'true' && needs.build.result == 'success' && needs.build.outputs.remote == 'true'
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - target: linuxArm64
-            os: ubuntu-26.04-arm
-          - target: mingwX64
-            os: windows-latest
+  # Build and Test job, which also runs linuxArm64's on BuildBuddy's arm64 executors; macOS and Windows have no
+  # BuildBuddy executors, so their tests run Bazel on a runner of their own (below). All are cached like any Bazel test.
+
+  # Windows: the mingwX64 native tests. `rbe-windows` sends the Kotlin/Native klib compiles and links, the test
+  # binaries and the launcher included, to BuildBuddy's Linux executors (they link for Windows from any host); only
+  # the tests run on the runner, and an unchanged binary's result comes from the remote cache.
+  native-windows:
+    name: Native Tests (mingwX64)
+    runs-on: windows-latest
+    needs: changes
+    if: >-
+      needs.changes.outputs.code == 'true' &&
+      needs.changes.outputs.native == 'true' &&
+      (github.event_name == 'pull_request' || github.event_name == 'workflow_dispatch' ||
+       (github.event_name == 'push' && github.ref == 'refs/heads/main'))
     defaults:
       run:
         shell: bash
 
     steps:
-      # Only bazel/ci (the fetch script) and the repository's git metadata (Codecov's upload reads the commit): no native
-      # test reads the tree, their data is compiled in. `blob:none` so not even the other files' contents are fetched.
       - name: Checkout code
         uses: actions/checkout@v7
         with:
           persist-credentials: false  # read-only job, no git push
-          sparse-checkout: bazel/ci
-          filter: blob:none
 
-      # Straight from the BuildBuddy runner's outputs, this target's archive alone; the other target's job fetches its
-      # own at the same time. tar takes the temp directory's POSIX path: Git for Windows' tar can't open `D:\a\_temp`.
-      - name: Fetch test binaries from BuildBuddy
-        env:
-          BUILDBUDDY_API_KEY: ${{ secrets.BUILDBUDDY_API_KEY }}
-          URI: ${{ needs.build.outputs[format('native-{0}', matrix.target)] }}
-        run: |
-          [ -n "$URI" ] || { echo "Build and Test found no native-tests-${{ matrix.target }}.tar.zst" >&2; exit 1; }
-          temp="$(cygpath -u "$RUNNER_TEMP" 2> /dev/null || echo "$RUNNER_TEMP")"
-          bazel/ci/fetch_artifacts.sh --file "$URI" "$temp/native-tests.tar.zst"
-          mkdir -p "$temp/native-tests"
-          tar --zstd -xf "$temp/native-tests.tar.zst" -C "$temp/native-tests"
+      - name: Set up Bazel
+        uses: ./.github/actions/bazel-setup
+        with:
+          buildbuddy-api-key: ${{ secrets.BUILDBUDDY_API_KEY }}
+          config: rbe-windows
+          cache-name: windows-native
 
-      # Through Bazel's own launcher (`//bazel/kmp/testing/launcher`, a Kotlin/Native program built for this target), so
-      # each binary writes the JUnit XML a `bazel test` run would. Windows needs Windows paths.
-      - name: Run test binaries
-        run: |
-          native_path() { if command -v cygpath > /dev/null; then cygpath -w "$1"; else echo "$1"; fi; }
-          tests="$RUNNER_TEMP/native-tests"
-          launcher="$(find "$tests" -maxdepth 1 -name 'test-launcher.*')"
-          chmod +x "$launcher"
-          status=0
-          while IFS= read -r -d '' binary; do
-            rel="${binary#"$tests"/}"
-            echo "::group::$rel"
-            chmod +x "$binary"
-            mkdir -p "native-test-results/$(dirname "$rel")"
-            XML_OUTPUT_FILE="$(native_path "$PWD/native-test-results/$(dirname "$rel")/test.xml")" \
-              "$launcher" "$(native_path "$binary")" || status=1
-            echo "::endgroup::"
-          done < <(find "$tests" -type f \( -name '*.kexe' -o -name '*.exe' \) ! -name 'test-launcher.*' -print0)
-          exit $status
+      - name: Test
+        run: bazel test --config=native --define=native_optimize=false $(bazel query 'attr(name, "_mingwX64$", tests(//...))') 2>&1 | tee test.log
 
+      - name: Build results
+        if: always()
+        uses: ./.github/actions/bazel-summary
+        with:
+          title: Windows
+
+      # Codecov's `files` takes paths, not globs, so list the reports (bazel-testlogs is a symlink).
       - name: List test reports
         id: test-reports
         if: ${{ !cancelled() }}
-        run: echo "files=$(find native-test-results -name test.xml | paste -sd, -)" >> "$GITHUB_OUTPUT"
+        run: echo "files=$(find -L bazel-testlogs/ -name test.xml | paste -sd, -)" >> "$GITHUB_OUTPUT"
 
       - name: Upload test results to Codecov
         if: ${{ !cancelled() && steps.test-reports.outputs.files != '' }}
@@ -340,7 +306,7 @@ jobs:
         with:
           token: ${{ secrets.CODECOV_TOKEN }}
           flags: native
-          name: native-${{ matrix.target }}-test-results
+          name: native-mingwX64-test-results
           report_type: test_results
           files: ${{ steps.test-reports.outputs.files }}
           disable_search: true
@@ -961,7 +927,7 @@ jobs:
   ci-passed:
     name: CI Passed
     runs-on: ubuntu-latest
-    needs: [ changes, build, native-cross, native-macos, lint-format, android-test, mm-linux, jvm-linux, mm-macos, jvm-macos, mm-windows, jvm-windows, mm-linux-arm64, installer-linux, installer-macos, installer-windows ]
+    needs: [ changes, build, native-windows, native-macos, lint-format, android-test, mm-linux, jvm-linux, mm-macos, jvm-macos, mm-windows, jvm-windows, mm-linux-arm64, installer-linux, installer-macos, installer-windows ]
     if: always() && needs.changes.outputs.noise != 'true'
     permissions:
       checks: read

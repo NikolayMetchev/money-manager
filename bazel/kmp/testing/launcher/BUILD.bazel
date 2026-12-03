@@ -5,8 +5,8 @@ load("//bazel/kmp/lint:lint.bzl", "kmp_lint")
 package(default_visibility = ["//visibility:public"])
 
 # The native and browser tests' runner (Main.kt), a Kotlin/Native program: `kmp_launcher_test` (launcher.bzl) makes
-# it the test's executable, and CI runs the cross-linked test binaries through `:launcher_linuxArm64` and
-# `:launcher_mingwX64` on their own runners, with no JDK. Written by hand rather than by Gazelle: a `kmp_library`
+# it the test's executable, so a test runs through the launcher for the platform it runs on (`:launcher_linuxArm64`
+# on BuildBuddy's arm64 executors, `:launcher_mingwX64` on a Windows runner), with no JDK. Written by hand rather than by Gazelle: a `kmp_library`
 # is native-only, and the browser tests need it too, so it builds whenever either platform is on.
 
 _TARGETS = [

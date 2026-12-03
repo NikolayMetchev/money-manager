@@ -32,7 +32,7 @@ load("//bazel/kmp/testing/launcher:launcher.bzl", "kmp_launcher_test")
 load(":optional.bzl", "ANDROID_ONLY", "JVM_ONLY", "NATIVE_ONLY", "WEB_ONLY")
 load(":resources.bzl", "kmp_resource_jar")
 load(":web.bzl", "kt_web_klib", "kt_web_test_program")
-load(":native.bzl", "BUILDS_ON", "CROSS_PLATFORMS", "FAMILIES", "RUNS_ON", "konan_static_library", "kt_native_cinterop", "kt_native_cross_test_binary", "kt_native_executable", "kt_native_klib", "kt_native_test_binary")
+load(":native.bzl", "BUILDS_ON", "FAMILIES", "REMOTE_TEST_PLATFORMS", "RUNS_ON", "konan_static_library", "kt_native_cinterop", "kt_native_executable", "kt_native_klib", "kt_native_test_binary")
 load("//bazel/kmp/plugins:plugins.bzl", "plugin_deps", "plugin_labels")
 load("//bazel/kmp/android:apk.bzl", "android_apk")
 load("//bazel/kmp/android:device_test.bzl", "INSTRUMENTATION_RUNNER", "android_device_test")
@@ -554,8 +554,7 @@ def kmp_test(
         device_manifest = None,
         device_resources = []):
     """A module's tests. Emits `:<name>_jvm`, `:<name>_android`, `:<name>_device`, `:<name>_<target>` per native and
-    browser target, and `:<name>_<target>_cross` (manual) per target in `CROSS_PLATFORMS`, its test binary built for
-    that platform.
+    browser target.
 
     JVM tests are JUnit 4, run by `//bazel/kmp/testing:KmpJUnitRunner`. Android host tests (AGP's
     `testAndroidHostTest`) are `commonTest ← jvmAndroidTest ← androidHostTest` compiled against the module's
@@ -700,23 +699,25 @@ def kmp_test(
             family_srcs = _family(target, linux_srcs, apple_srcs, mingw_srcs),
             deps = _on(target, deps + non_jvm_deps + native_deps + _family(target, linux_deps, apple_deps, mingw_deps)),
             plugins = plugin_labels(plugins, "native"),
+            # Every host links a Windows binary, so `rbe-windows` links it on BuildBuddy's executors and only runs it
+            # on the runner, as it does the native `mm`.
+            exec_compatible_with = ["//bazel/platforms:compiles_klibs"] if target == "mingwX64" else [],
             target_compatible_with = RUNS_ON[target] + NATIVE_ONLY,
         )
+
+        # A target in REMOTE_TEST_PLATFORMS is no wildcard's: its test is built for its own platform, so it needs an
+        # executor of it (`--config=rbe` has one) that a local build lacks.
+        remote = REMOTE_TEST_PLATFORMS.get(target)
         kmp_launcher_test(
             name = "%s_%s" % (name, target),
             size = size,
             args = ["$(rootpath :%s)" % binary],
             data = [":" + binary] + data,
+            exec_compatible_with = remote[1] if remote else [],
+            platform = remote[0] if remote else None,
+            tags = ["manual"] if remote else [],
             target_compatible_with = RUNS_ON[target] + NATIVE_ONLY,
         )
-        if target in CROSS_PLATFORMS:
-            kt_native_cross_test_binary(
-                name = "%s_%s_cross" % (name, target),
-                testonly = True,
-                binary = ":" + binary,
-                platform = CROSS_PLATFORMS[target],
-                tags = ["manual"],
-            )
 
     for target in web_targets:
         program = "%s_%s_bin" % (name, target)
