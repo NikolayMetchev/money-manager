@@ -38,6 +38,7 @@ kotlin.sequences
 kotlin.streams
 kotlin.system
 kotlin.text
+kotlin.text.unicode
 kotlin.time
 kotlin.uuid
 kotlin.wasm
