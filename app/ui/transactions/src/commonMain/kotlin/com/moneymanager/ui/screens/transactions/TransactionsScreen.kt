@@ -37,6 +37,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
@@ -282,9 +283,12 @@ fun AccountTransactionsScreen(
                 transferId = scrollToTransferId,
             )
         val eventSink = model.eventSink
-        LaunchedEffect(range) {
+        // Also when the account changes: the presenter starts that account again with no range.
+        LaunchedEffect(range, model.accountId) {
             if (range != model.range) eventSink(TransactionsEvent.SetRange(range))
         }
+        // The collectors below outlive a recomposition, so they read the model through this, never the one they started with.
+        val latestModel by rememberUpdatedState(model)
 
         // Edits (this screen's and the parent's) already refreshed the balances; read the list again from the top.
         var reloadsSeen by remember { mutableStateOf(refreshTrigger + externalRefreshTrigger) }
@@ -619,8 +623,8 @@ fun AccountTransactionsScreen(
                         val [lastVisibleIndex, totalItemsCount] = indexAndCount ?: return@collect
                         // Load more when within 10 items of the end
                         if (lastVisibleIndex >= totalItemsCount - 10 &&
-                            !isLoadingPage &&
-                            model.hasOlder
+                            !latestModel.extending &&
+                            latestModel.hasOlder
                         ) {
                             eventSink(TransactionsEvent.LoadOlder)
                         }
@@ -637,8 +641,8 @@ fun AccountTransactionsScreen(
                         // Load previous when within 5 items of the start
                         if (firstVisibleIndex != null &&
                             firstVisibleIndex <= 5 &&
-                            !isLoadingPage &&
-                            model.hasNewer
+                            !latestModel.extending &&
+                            latestModel.hasNewer
                         ) {
                             eventSink(TransactionsEvent.LoadNewer)
                         }
