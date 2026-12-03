@@ -88,7 +88,8 @@ data class TransactionsModel(
  * One account's transactions with running balances, shared by the TUI and (to follow) the desktop/Android
  * transactions screen. [pageSize] is how many rows a page load reads, from the view's viewport; the window keeps up
  * to [MAX_PAGES] pages and drops the far end as it grows. [refreshViews] brings the running-balance materialized
- * view up to date before a load that the person asked for (the first one and [TransactionsEvent.Refresh]).
+ * view up to date before a load the person asked for ([TransactionsEvent.Refresh]). Opening an account does not: a
+ * refresh rebuilds every balance in the database, and whatever writes (an import) already refreshes when it finishes.
  */
 @Composable
 fun presentTransactions(
@@ -277,7 +278,7 @@ private data class Target(
     val range: TransactionRange = TransactionRange(),
     val anchor: Anchor = Anchor.Newest,
     val generation: Int = 0,
-    val refresh: Boolean = true,
+    val refresh: Boolean = false,
 ) {
     fun next(
         range: TransactionRange,

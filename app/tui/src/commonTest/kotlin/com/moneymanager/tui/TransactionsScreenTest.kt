@@ -74,7 +74,11 @@ class TransactionsScreenTest {
                     ),
                 )
 
-                // Enter on an account in Accounts opens it here; the balances are refreshed on the way in.
+                // Balances come from the materialized views, which an import run refreshes once it's done.
+                session.services.imports.maintenance
+                    .refreshMaterializedViews()
+
+                // Enter on an account in Accounts opens it here.
                 press("2")
                 screen { it.contains("Accounts · 3 of 3") }
                 press("ArrowDown")
