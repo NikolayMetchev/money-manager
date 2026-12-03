@@ -264,7 +264,7 @@ private data class Filling(
 )
 
 /** The payslip transfers, planned, and the salary payments out of every employer a payslip names. */
-private fun payslipPlan(transactionRepository: TransactionReadRepository): Flow<List<EmploymentPayslips>> =
+internal fun payslipPlan(transactionRepository: TransactionReadRepository): Flow<List<EmploymentPayslips>> =
     flow {
         transactionRepository.getPayslipTransfers().collect { transfers ->
             val grossLines = transfers.filter { it.line == PayslipLine.GROSS }

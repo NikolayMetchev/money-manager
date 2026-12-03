@@ -257,3 +257,66 @@ JOIN account target_account ON transfer.target_account_id = target_account.id
 JOIN asset_details ON transfer.asset_id = asset_details.id
 WHERE payslip_type.name = :payslipAttributeTypeName
 ORDER BY transfer.timestamp, transfer.id;
+
+-- Every transfer of a P60 (the `p60` attribute, naming its employment), with the figure it is, its tax year, and the
+-- tax code, National Insurance letter and bands the certificate carries.
+selectP60Transfers:
+SELECT
+    transfer.id,
+    transfer.timestamp,
+    transfer.description,
+    transfer.amount,
+    source_account.id AS source_account_id,
+    source_account.name AS source_account_name,
+    target_account.id AS target_account_id,
+    target_account.name AS target_account_name,
+    asset_details.id AS asset_id,
+    asset_details.code AS asset_code,
+    asset_details.name AS asset_name,
+    asset_details.scale_factor AS asset_scale_factor,
+    asset_details.fraction_digits AS asset_fraction_digits,
+    asset_details.kind AS asset_kind,
+    p60_attr.attribute_value AS employment,
+    COALESCE((
+        SELECT year_attr.attribute_value
+        FROM transfer_attribute year_attr
+        JOIN attribute_type year_type ON year_attr.attribute_type_id = year_type.id
+        WHERE year_attr.transaction_id = transfer.id AND year_type.name = :taxYearAttributeTypeName
+        LIMIT 1
+    ), '') AS tax_year,
+    COALESCE((
+        SELECT line_attr.attribute_value
+        FROM transfer_attribute line_attr
+        JOIN attribute_type line_type ON line_attr.attribute_type_id = line_type.id
+        WHERE line_attr.transaction_id = transfer.id AND line_type.name = :lineAttributeTypeName
+        LIMIT 1
+    ), '') AS line,
+    COALESCE((
+        SELECT code_attr.attribute_value
+        FROM transfer_attribute code_attr
+        JOIN attribute_type code_type ON code_attr.attribute_type_id = code_type.id
+        WHERE code_attr.transaction_id = transfer.id AND code_type.name = :taxCodeAttributeTypeName
+        LIMIT 1
+    ), '') AS tax_code,
+    COALESCE((
+        SELECT letter_attr.attribute_value
+        FROM transfer_attribute letter_attr
+        JOIN attribute_type letter_type ON letter_attr.attribute_type_id = letter_type.id
+        WHERE letter_attr.transaction_id = transfer.id AND letter_type.name = :niLetterAttributeTypeName
+        LIMIT 1
+    ), '') AS ni_letter,
+    COALESCE((
+        SELECT bands_attr.attribute_value
+        FROM transfer_attribute bands_attr
+        JOIN attribute_type bands_type ON bands_attr.attribute_type_id = bands_type.id
+        WHERE bands_attr.transaction_id = transfer.id AND bands_type.name = :niBandsAttributeTypeName
+        LIMIT 1
+    ), '') AS ni_bands
+FROM transfer
+JOIN transfer_attribute p60_attr ON p60_attr.transaction_id = transfer.id
+JOIN attribute_type p60_type ON p60_attr.attribute_type_id = p60_type.id
+JOIN account source_account ON transfer.source_account_id = source_account.id
+JOIN account target_account ON transfer.target_account_id = target_account.id
+JOIN asset_details ON transfer.asset_id = asset_details.id
+WHERE p60_type.name = :p60AttributeTypeName
+ORDER BY transfer.timestamp, transfer.id;

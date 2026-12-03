@@ -12,6 +12,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import com.moneymanager.apiimport.ApiImportService
+import com.moneymanager.builtin.UkP60Strategies.ManualP60
 import com.moneymanager.builtin.UkPayslipStrategies.ManualPayslip
 import com.moneymanager.coroutines.ioDispatcher
 import com.moneymanager.csvimporter.BulkReimportResult
@@ -67,8 +68,11 @@ import com.moneymanager.ui.screens.accountmapping.OnAccountMappingSaved
 import com.moneymanager.ui.screens.apistrategy.ApiSessionsScreen
 import com.moneymanager.ui.screens.csv.ImportFilesScreen
 import com.moneymanager.ui.screens.importdirectory.ImportDirectoriesSection
+import com.moneymanager.ui.screens.payslips.P60Editor
+import com.moneymanager.ui.screens.payslips.P60Screen
 import com.moneymanager.ui.screens.payslips.PayslipEditor
 import com.moneymanager.ui.screens.payslips.PayslipsScreen
+import com.moneymanager.ui.screens.payslips.stageManualP60
 import com.moneymanager.ui.screens.payslips.stageManualPayslip
 import com.moneymanager.ui.screens.reconciliation.BalanceCheckCache
 import com.moneymanager.ui.screens.reconciliation.BalanceReconciliationScreen
@@ -369,6 +373,45 @@ fun ImportsScreen(
                     },
                 )
             }
+
+            ImportTab.P60 -> {
+                P60Screen(
+                    transactionRepository = transactionRepository,
+                    onOpenTransfer = onOpenTransfer,
+                    onOpenSource = onOpenTransferSource,
+                    onFillIn = { p60 ->
+                        withContext(ioDispatcher) {
+                            importTypedP60(p60, false, importEngine, csvImportRepository, importDirectoryService)
+                        }
+                        onTransactionsImported()
+                    },
+                    onEdit = { original, edited ->
+                        withContext(ioDispatcher) {
+                            P60Editor(
+                                transferSourceRepository,
+                                csvImportRepository,
+                                accountRepository,
+                                tradeRepository,
+                                maintenance,
+                                importEngine,
+                            ).replace(
+                                original,
+                                edited,
+                                importTyped = { p60, edit ->
+                                    importTypedP60(p60, edit, importEngine, csvImportRepository, importDirectoryService)
+                                },
+                            ) { file ->
+                                importDirectoryService.applyCsvImportAll(
+                                    importDirectoryService.planCsvImportAll(listOf(file)),
+                                    sourceAccountOverride = null,
+                                    onProgress = {},
+                                )
+                            }
+                        }
+                        onTransactionsImported()
+                    },
+                )
+            }
         }
     }
 }
@@ -380,15 +423,37 @@ private suspend fun importTypedPayslip(
     importEngine: ImportEngine,
     csvImportRepository: CsvImportReadRepository,
     importDirectoryService: ImportDirectoryService,
+) = importTyped("payslip", "UK Payslips", importEngine, csvImportRepository, importDirectoryService) {
+    stageManualPayslip(importEngine, payslip, edited)
+}
+
+/** Stages a P60 a person typed (or edited) and imports it with UK P60, as a PDF of its lines would be. */
+private suspend fun importTypedP60(
+    p60: ManualP60,
+    edited: Boolean,
+    importEngine: ImportEngine,
+    csvImportRepository: CsvImportReadRepository,
+    importDirectoryService: ImportDirectoryService,
+) = importTyped("P60", "UK P60", importEngine, csvImportRepository, importDirectoryService) {
+    stageManualP60(importEngine, p60, edited)
+}
+
+private suspend fun importTyped(
+    what: String,
+    strategy: String,
+    importEngine: ImportEngine,
+    csvImportRepository: CsvImportReadRepository,
+    importDirectoryService: ImportDirectoryService,
+    stage: suspend () -> CsvImportId,
 ) {
-    val staged = stageManualPayslip(importEngine, payslip, edited)
-    val import = checkNotNull(csvImportRepository.getImport(staged).first()) { "The payslip wasn't staged" }
+    val staged = stage()
+    val import = checkNotNull(csvImportRepository.getImport(staged).first()) { "The $what wasn't staged" }
     val plan = importDirectoryService.planCsvImportAll(listOf(import))
     val result = importDirectoryService.applyCsvImportAll(plan, sourceAccountOverride = null, onProgress = {})
-    // A payslip no strategy imported is dropped again, so saving it once more stages only one copy.
+    // A document no strategy imported is dropped again, so saving it once more stages only one copy.
     if (result.filesImported != 1) importEngine.deleteCsvImport(staged)
     check(result.filesImported == 1) {
-        "The payslip wasn't imported: install the UK Payslips strategy from the catalog and save it again."
+        "The $what wasn't imported: install the $strategy strategy from the catalog and save it again."
     }
 }
 
@@ -483,4 +548,5 @@ private val ImportTab.label: String
             ImportTab.TIMELINE -> "Timeline"
             ImportTab.RECONCILIATION -> "Reconciliation"
             ImportTab.PAYSLIPS -> "Payslips"
+            ImportTab.P60 -> "P60"
         }

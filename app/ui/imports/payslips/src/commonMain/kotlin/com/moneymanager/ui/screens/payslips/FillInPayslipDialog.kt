@@ -52,7 +52,7 @@ private class ItemDraft(
 // Up to two decimal places, as a payslip prints them; a minus for a line going the other way.
 private val AMOUNT = Regex("""^-?\d+(\.\d{1,2})?$""")
 
-private fun amountOf(text: String): BigDecimal? =
+internal fun amountOf(text: String): BigDecimal? =
     text
         .trim()
         .replace(",", "")

@@ -292,6 +292,7 @@ internal fun ListFilter(
     toCheck: Int,
     onChange: (Boolean) -> Unit,
     modifier: Modifier = Modifier,
+    tagPrefix: String = "payslips",
 ) {
     val colors = MaterialTheme.colorScheme
     Row(
@@ -301,12 +302,12 @@ internal fun ListFilter(
                 .background(colors.surfaceContainerHigh, RoundedCornerShape(50))
                 .padding(3.dp),
     ) {
-        Segment("To check", selected = toCheckOnly, tag = "payslips-filter-to-check", modifier = Modifier.weight(1f), onClick = {
+        Segment("To check", selected = toCheckOnly, tag = "$tagPrefix-filter-to-check", modifier = Modifier.weight(1f), onClick = {
             onChange(true)
         }) {
             if (toCheck > 0) Pill("$toCheck", toneOf(PayslipStatus.PROBLEM))
         }
-        Segment("All", selected = !toCheckOnly, tag = "payslips-filter-all", modifier = Modifier.weight(1f), onClick = {
+        Segment("All", selected = !toCheckOnly, tag = "$tagPrefix-filter-all", modifier = Modifier.weight(1f), onClick = {
             onChange(false)
         })
     }

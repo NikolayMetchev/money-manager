@@ -8,6 +8,7 @@ import app.cash.sqldelight.coroutines.mapToList
 import app.cash.sqldelight.coroutines.mapToOneOrNull
 import com.moneymanager.database.mapper.AccountBalanceMapper
 import com.moneymanager.database.mapper.AccountRowMapper
+import com.moneymanager.database.mapper.P60TransferMapper
 import com.moneymanager.database.mapper.PayslipTransferMapper
 import com.moneymanager.database.mapper.PendingManualEntryMapper
 import com.moneymanager.database.mapper.TransferMapper
@@ -19,6 +20,7 @@ import com.moneymanager.domain.model.AssetId
 import com.moneymanager.domain.model.AttributeType
 import com.moneymanager.domain.model.AttributeTypeId
 import com.moneymanager.domain.model.Money
+import com.moneymanager.domain.model.P60Transfer
 import com.moneymanager.domain.model.PageWithTargetIndex
 import com.moneymanager.domain.model.PagingInfo
 import com.moneymanager.domain.model.PagingResult
@@ -191,6 +193,19 @@ class TransactionReadRepositoryImpl(
                 WellKnownIds.PAYSLIP_PERIOD_ATTR_TYPE_NAME,
                 WellKnownIds.PAYSLIP_ATTR_TYPE_NAME,
                 PayslipTransferMapper::mapRaw,
+            ).asFlow()
+            .mapToList(Dispatchers.Default)
+
+    override fun getP60Transfers(): Flow<List<P60Transfer>> =
+        transferSelectQueries
+            .selectP60Transfers(
+                WellKnownIds.P60_TAX_YEAR_ATTR_TYPE_NAME,
+                WellKnownIds.P60_LINE_ATTR_TYPE_NAME,
+                WellKnownIds.P60_TAX_CODE_ATTR_TYPE_NAME,
+                WellKnownIds.P60_NI_LETTER_ATTR_TYPE_NAME,
+                WellKnownIds.P60_NI_BANDS_ATTR_TYPE_NAME,
+                WellKnownIds.P60_ATTR_TYPE_NAME,
+                P60TransferMapper::mapRaw,
             ).asFlow()
             .mapToList(Dispatchers.Default)
 

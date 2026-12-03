@@ -622,6 +622,17 @@ is edited in the same form, from its own lines (`PayslipEditor`): its file is un
 restored; its records' history still names it, so it can't be deleted) and the edit imported in its place, or the file
 imported again if the edit fails. A file holding more than that payslip is refused.
 
+**P60s** (the Imports → P60 tab, in `app/ui/imports/payslips`, which holds both) are PDF strategies too: the built-in UK P60
+(`UkP60Strategies`, all configuration, read from an eP60's pdfium lines) books each figure of the year (pay, income tax, employee
+National Insurance, and a loan when typed) through the same `Payroll: <employer> #<employee number>` account its payslips use,
+dated 5 April and **excluded** (`P60_EXCLUSION_REASON`), so it is shown and never counted. Its rows carry the `p60` (employment),
+`p60-line` (`P60Line`), `p60-tax-year` and the tax code, NI letter and NI bands attributes, read by `getP60Transfers`. A printed
+P60's loan boxes put label and amount on different lines, so loans are read from a typed P60 only. `planP60s` (`app/reconciliation`)
+checks each employment's tax year: the P60's pay, tax, NI and loans against the sums of that year's payslips (pay is the gross
+pay; a deduction is classified by its label; within a pound agrees), and lists a P60 with no payslips, payslips with no P60 and the
+payslips' missing periods. A year with no P60 is filled in from its payslips (`TaxYearP60.suggested`) and an imported P60 edited in
+the same form (`P60Editor`), sharing `TypedImportEditor` and `stageTypedPdf` with the payslips.
+
 **The Reconciliation tab** (Imports → Reconciliation) holds everything an import leaves for a person to
 resolve, as sub-tabs: External Account Reconciliation (the sources above), Manual Entries (the
 `ManualEntry` rule action: records waiting for an amount a person types), Card Last-4, and Statement Balances. Statement Balances compares, per account and asset, the balances statements report (the `Balance` rule action) with the running balance of the account's counted legs (`checkBalances`, `app/reconciliation`), each leg counted at its record's balance time (`getTransactionBalanceTimes`) where a statement reports one: per instant, never per record, so the order of one second's records never shows; the first difference is the opening offset, and every later change in the difference is a break, listing the legs since the previous statement balance (each opens the account's transactions on it) and the statement balance's own row or API item. Card Last-4 Card Last-4 lists the funding references imports carry
