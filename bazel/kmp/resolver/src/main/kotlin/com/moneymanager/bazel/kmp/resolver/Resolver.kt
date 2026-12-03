@@ -234,7 +234,7 @@ internal class Resolver(
                 return loadPom(p, c, dir)
             }
         if (p.common) return loadMetadata(p, c, dir, module)
-        val (compileUsage, runtimeUsage) =
+        val [compileUsage, runtimeUsage] =
             when {
                 p.konan.isNotEmpty() -> "kotlin-api" to ""
 
@@ -284,7 +284,7 @@ internal class Resolver(
             // The variants are one when they're the same (a POM-only library, or the api variant Gradle falls back to).
             // A klib has no compile-only dependencies: a web program links what it compiled against.
             if (runtime !== api && !p.isKlib) {
-                val (kept, only) = apiDeps.partition { it.module in runtimeSet }
+                val [kept, only] = apiDeps.partition { it.module in runtimeSet }
                 apiDeps = kept
                 compileOnly += only
             }
@@ -315,7 +315,7 @@ internal class Resolver(
                 fetch.gradleModule(dir, c).variants.flatMap { constraints(it.dependencyConstraints) }
             } catch (e: NotFoundException) {
                 // A POM BOM (kotlinx-serialization-bom) constrains what its dependencyManagement lists.
-                fetch.effectivePom(c).managed.mapNotNull { (module, version) ->
+                fetch.effectivePom(c).managed.mapNotNull { [module, version] ->
                     val ga = module.split(':', limit = 2)
                     if (ga.size == 2 && !excluded(module) && version.isNotEmpty()) Coordinate(ga[0], ga[1], version) else null
                 }

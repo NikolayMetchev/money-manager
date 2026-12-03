@@ -16,11 +16,12 @@ actual fun createTestDatabaseLocation(): DbLocation {
 
 actual fun deleteTestDatabase(location: DbLocation) {
     val file = Path(location.path)
-    runCatching {
-        listOf(file, Path("${location.path}-wal"), Path("${location.path}-shm"))
-            .forEach { SystemFileSystem.delete(it, mustExist = false) }
-        file.parent?.let { SystemFileSystem.delete(it, mustExist = false) }
-    }
+    val _ =
+        runCatching {
+            listOf(file, Path("${location.path}-wal"), Path("${location.path}-shm"))
+                .forEach { SystemFileSystem.delete(it, mustExist = false) }
+            file.parent?.let { SystemFileSystem.delete(it, mustExist = false) }
+        }
 }
 
 actual val testDatabasesAreFiles: Boolean = true

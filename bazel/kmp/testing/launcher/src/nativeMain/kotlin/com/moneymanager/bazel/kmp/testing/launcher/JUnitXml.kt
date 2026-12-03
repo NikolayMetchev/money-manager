@@ -29,7 +29,7 @@ class JUnitXml {
     fun render(): String =
         buildString {
             append("<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<testsuites>\n")
-            for ((suite, cases) in suites) {
+            for ([suite, cases] in suites) {
                 val failures = cases.values.count { it.failed }
                 val skipped = cases.values.count { it.skipped }
                 val millis = cases.values.sumOf { it.millis }

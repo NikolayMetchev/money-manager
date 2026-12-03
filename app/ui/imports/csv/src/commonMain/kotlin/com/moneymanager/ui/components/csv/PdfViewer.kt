@@ -152,7 +152,7 @@ private fun PdfPageImageView(
 ) {
     val height = width * (size.height / size.width)
     val density = LocalDensity.current
-    val (pixelWidth, pixelHeight) = with(density) { renderSize(width.toPx(), height.toPx()) }
+    val [pixelWidth, pixelHeight] = with(density) { renderSize(width.toPx(), height.toPx()) }
     // The last drawing stays, stretched, while the page is drawn again at a new zoom.
     var image by remember(bytes, index) { mutableStateOf<ImageBitmap?>(null) }
     var failure by remember(bytes, index) { mutableStateOf<String?>(null) }

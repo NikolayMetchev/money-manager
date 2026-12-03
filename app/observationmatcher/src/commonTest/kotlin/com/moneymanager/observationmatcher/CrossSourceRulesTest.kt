@@ -190,7 +190,7 @@ class CrossSourceRulesTest {
         val a = transfer(1, MONZO, from = CARD, to = CONDUIT)
         val b = transfer(2, SANTANDER, from = CARD, to = CONDUIT)
         val c = transfer(3, MARCUS, from = CARD, to = CONDUIT)
-        val (onwardA, onwardB, onwardC) = listOf(1L to MONZO, 2L to SANTANDER, 3L to MARCUS).map { (r, f) -> onward(r, f, CONDUIT, SHOP) }
+        val [onwardA, onwardB, onwardC] = listOf(1L to MONZO, 2L to SANTANDER, 3L to MARCUS).map { [r, f] -> onward(r, f, CONDUIT, SHOP) }
         val splits = listOf(split(onwardA, onwardB), split(onwardA, onwardC))
 
         val result = matcher().match(listOf(a, b, c, onwardA, onwardB, onwardC), splits = splits)
@@ -225,7 +225,7 @@ class CrossSourceRulesTest {
         x: MatchObservation,
         y: MatchObservation,
     ): ObservationSplit {
-        val (first, second) = listOf(requireNotNull(x.storedId), requireNotNull(y.storedId)).sortedBy { it.id }
+        val [first, second] = listOf(requireNotNull(x.storedId), requireNotNull(y.storedId)).sortedBy { it.id }
         return ObservationSplit(first, second)
     }
 

@@ -12,8 +12,8 @@ default_java_toolchain(
     # it. (None would mean the default.)
     proguard_allowlister = ":no_proguard_specs",
     # .bazelrc's java_language_version (repo-scripts repin bytecode).
-    source_version = "26",
-    target_version = "26",
+    source_version = "27",
+    target_version = "27",
 )
 
 sh_binary(

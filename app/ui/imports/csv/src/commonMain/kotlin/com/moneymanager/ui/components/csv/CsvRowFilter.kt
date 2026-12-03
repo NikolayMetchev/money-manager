@@ -21,7 +21,7 @@ internal data class CsvRowFilter(
 
     fun matches(row: CsvRow): Boolean =
         (statuses.isEmpty() || row.importStatus in statuses) &&
-            columns.all { (index, values) -> values.isEmpty() || row.values.getOrElse(index) { "" } in values }
+            columns.all { [index, values] -> values.isEmpty() || row.values.getOrElse(index) { "" } in values }
 
     fun apply(rows: List<CsvRow>): List<CsvRow> = if (isActive) rows.filter(::matches) else rows
 

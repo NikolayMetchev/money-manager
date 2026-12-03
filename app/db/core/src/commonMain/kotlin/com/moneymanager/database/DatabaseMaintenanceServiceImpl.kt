@@ -103,7 +103,7 @@ class DatabaseMaintenanceServiceImpl(
                 val key = leg.account_id to leg.asset_id
                 balances[key] = (balances[key] ?: BigInteger.ZERO) + signedAmount(leg.amount, leg.sign)
             }
-            for ((key, balance) in balances) {
+            for ([key, balance] in balances) {
                 transferWriteQueries.insertAccountBalance(key.first, key.second, balance.toString())
             }
 
@@ -111,7 +111,7 @@ class DatabaseMaintenanceServiceImpl(
             // non-excluded amounts. Excluded rows are listed but do not move the running balance.
             transferWriteQueries.deleteAllRunningBalances()
             val byAccountAsset = legs.groupBy { it.account_id to it.asset_id }
-            for ((key, rows) in byAccountAsset) {
+            for ([key, rows] in byAccountAsset) {
                 var running = BigInteger.ZERO
                 rows.sortedWith(compareBy({ it.timestamp }, { it.id })).forEach { row ->
                     val signed = signedAmount(row.amount, row.sign)

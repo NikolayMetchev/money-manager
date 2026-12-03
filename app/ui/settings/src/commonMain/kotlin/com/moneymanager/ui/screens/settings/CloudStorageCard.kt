@@ -446,7 +446,7 @@ private fun BoundState(
 
 @Composable
 private fun SyncStatusLine(status: SyncStatus) {
-    val (text, highlight) =
+    val [text, highlight] =
         when (status) {
             SyncStatus.IN_SYNC -> "✓ Everything is synced" to true
             SyncStatus.LOCAL_AHEAD -> "Local changes not uploaded" to false
@@ -468,7 +468,7 @@ private fun ConflictConfirmDialog(
     onConfirm: () -> Unit,
     onDismiss: () -> Unit,
 ) {
-    val (title, body, confirmLabel) =
+    val [title, body, confirmLabel] =
         when (action) {
             ConflictAction.UploadOverwrite -> {
                 Triple(
@@ -505,7 +505,7 @@ private fun PasswordDialog(
     var password by remember { mutableStateOf("") }
     val submit = { if (password.isNotEmpty()) onConfirm(password) }
     val passwordFocusRequester = remember { FocusRequester() }
-    LaunchedEffect(Unit) { runCatching { passwordFocusRequester.requestFocus() } }
+    LaunchedEffect(Unit) { val _ = runCatching { passwordFocusRequester.requestFocus() } }
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text("Enter sync password") },

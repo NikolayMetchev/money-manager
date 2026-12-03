@@ -35,7 +35,7 @@ class InMemoryStorageProvider(
         signedIn = false
     }
 
-    override suspend fun list(): List<RemoteFile> = files.map { (id, entry) -> entry.toRemoteFile(id) }
+    override suspend fun list(): List<RemoteFile> = files.map { [id, entry] -> entry.toRemoteFile(id) }
 
     override suspend fun stat(fileId: String): RemoteFile? = files[fileId]?.toRemoteFile(fileId)
 

@@ -6,7 +6,7 @@
     "org.jetbrains.dokka:dokka-base": -300673002,
     "org.jetbrains.dokka:dokka-cli": 1741796779,
     "org.jetbrains.dokka:templating-plugin": 1108343051,
-    "org.jetbrains.kotlin:kotlin-stdlib-common": -1997958569,
+    "org.jetbrains.kotlin:kotlin-stdlib-common": -1289317699,
     "repositories": -1949687017
   },
   "__RESOLVED_ARTIFACTS_HASH": {
@@ -15,19 +15,19 @@
     "com.fasterxml.jackson.core:jackson-databind": 472908527,
     "com.fasterxml.jackson.module:jackson-module-kotlin": -555277698,
     "org.freemarker:freemarker": -235099830,
-    "org.jetbrains.dokka:all-modules-page-plugin": -1826141331,
+    "org.jetbrains.dokka:all-modules-page-plugin": 95474806,
     "org.jetbrains.dokka:analysis-kotlin-symbols": 1083237105,
     "org.jetbrains.dokka:analysis-markdown": -1189503933,
-    "org.jetbrains.dokka:dokka-base": -2083049069,
+    "org.jetbrains.dokka:dokka-base": -1931474207,
     "org.jetbrains.dokka:dokka-cli": 1617458183,
-    "org.jetbrains.dokka:templating-plugin": -293608570,
+    "org.jetbrains.dokka:templating-plugin": 425656973,
     "org.jetbrains.kotlin:kotlin-reflect": 1942089702,
     "org.jetbrains.kotlin:kotlin-stdlib": 226257048,
-    "org.jetbrains.kotlin:kotlin-stdlib-common:pom": 1267496593,
+    "org.jetbrains.kotlin:kotlin-stdlib-common:pom": -321718829,
     "org.jetbrains.kotlin:kotlin-stdlib-jdk7": 1411781411,
     "org.jetbrains.kotlin:kotlin-stdlib-jdk8": -1645692899,
-    "org.jetbrains.kotlinx:kotlinx-coroutines-core-jvm": 10038525,
-    "org.jetbrains.kotlinx:kotlinx-html-jvm": -1280971859,
+    "org.jetbrains.kotlinx:kotlinx-coroutines-core-jvm": 783025795,
+    "org.jetbrains.kotlinx:kotlinx-html-jvm": 1929787059,
     "org.jetbrains:annotations": -1663747638,
     "org.jetbrains:markdown-jvm": -41751880,
     "org.jsoup:jsoup": 1818671647
@@ -113,9 +113,9 @@
     },
     "org.jetbrains.kotlin:kotlin-stdlib-common:pom": {
       "shasums": {
-        "jar": "60202e87f3805501876594c34ada636b7d337a462516edc138428a6ce1296c15"
+        "jar": "5c115eace44cb28b2299a5391c880563ceedf0a24f40a7513083bda00771eba9"
       },
-      "version": "2.4.21"
+      "version": "2.5.0"
     },
     "org.jetbrains.kotlin:kotlin-stdlib-jdk7": {
       "shasums": {

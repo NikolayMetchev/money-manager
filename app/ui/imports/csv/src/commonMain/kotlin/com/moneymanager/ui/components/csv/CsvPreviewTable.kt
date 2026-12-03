@@ -429,19 +429,29 @@ private fun TransferIdCell(
     val isDuplicate = importStatus == ImportStatus.DUPLICATE
     val clickAction =
         when {
-            transferId == null -> null
+            transferId == null -> {
+                null
+            }
 
-            isDuplicate && onDuplicateSourceClick != null -> (
-                {
-                    onDuplicateSourceClick(transferId, isPositiveAmount)
-                }
-            )
+            isDuplicate && onDuplicateSourceClick != null -> {
+                (
+                    {
+                        onDuplicateSourceClick(transferId, isPositiveAmount)
+                    }
+                )
+            }
 
-            isDuplicate -> null
+            isDuplicate -> {
+                null
+            }
 
-            onClick != null -> ({ onClick(transferId, isPositiveAmount) })
+            onClick != null -> {
+                ({ onClick(transferId, isPositiveAmount) })
+            }
 
-            else -> null
+            else -> {
+                null
+            }
         }
 
     Box(

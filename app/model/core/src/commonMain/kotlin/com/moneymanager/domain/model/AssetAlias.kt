@@ -62,7 +62,7 @@ private fun resolveKnownCode(
 /** [assets] by upper-case name, for [resolveAssetCode]; the first asset of a name keeps it. */
 fun codesByName(assets: Iterable<Pair<String, String>>): Map<String, String> {
     val byName = LinkedHashMap<String, String>()
-    for ((code, name) in assets) {
+    for ([code, name] in assets) {
         val key = name.trim().uppercase().replace(WHITESPACE, " ")
         if (key.isNotEmpty() && key !in byName) byName[key] = code.uppercase()
     }

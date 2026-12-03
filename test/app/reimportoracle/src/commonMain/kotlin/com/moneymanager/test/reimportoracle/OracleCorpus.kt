@@ -144,7 +144,7 @@ object OracleCorpus {
                         OracleFile.Qif(
                             "amex.qif",
                             qif(
-                                AMEX_PAYMENTS.mapIndexed { i, (date, _, amount) ->
+                                AMEX_PAYMENTS.mapIndexed { i, [date, _, amount] ->
                                     qifRecord(date, amount, "PAYMENT RECEIVED - THANK YOU", "  Process Date $date", "993618$i")
                                 } + qifRecord("19/03/2020", "-16.10", "SAINSBURY'S", " GOODS Process Date 19/03/2020", "9936189"),
                             ),
@@ -155,7 +155,7 @@ object OracleCorpus {
                         OracleFile.Qif(
                             "santander.qif",
                             qif(
-                                AMEX_PAYMENTS.map { (_, date, amount) ->
+                                AMEX_PAYMENTS.map { [_, date, amount] ->
                                     qifRecord(
                                         date,
                                         "-$amount",
@@ -793,7 +793,7 @@ private fun qif(records: List<String>): String = "!Type:Bank\n" + records.joinTo
 /** One statement of the card: every [AMEX_PAYMENTS] payment and a purchase, its references starting [referencePrefix]. */
 private fun amexStatement(referencePrefix: String): String =
     qif(
-        AMEX_PAYMENTS.mapIndexed { i, (date, _, amount) ->
+        AMEX_PAYMENTS.mapIndexed { i, [date, _, amount] ->
             qifRecord(date, amount, "PAYMENT RECEIVED - THANK YOU", "  Process Date $date", "$referencePrefix$i")
         } + qifRecord("19/03/2020", "-16.10", "SAINSBURY'S", " GOODS Process Date 19/03/2020", "${referencePrefix}9"),
     )
@@ -801,7 +801,7 @@ private fun amexStatement(referencePrefix: String): String =
 /** The bank's direct debits paying each of [AMEX_PAYMENTS]. */
 private fun santanderAmexPayments(): String =
     qif(
-        AMEX_PAYMENTS.map { (_, date, amount) ->
+        AMEX_PAYMENTS.map { [_, date, amount] ->
             qifRecord(date, "-$amount", "DIRECT DEBIT PAYMENT TO AMERICAN EXPRESS REF 3746-935125-04002, MANDATE NO 0013, $amount")
         },
     )
@@ -991,12 +991,12 @@ private fun koinlyRow(
             put("Date (UTC)", date)
             put("Type", type)
             put("Deleted", "false")
-            from?.let { (wallet, amount, currency) ->
+            from?.let { [wallet, amount, currency] ->
                 put("From Wallet (read-only)", wallet)
                 put("From Amount", amount)
                 put("From Currency", currency)
             }
-            to?.let { (wallet, amount, currency) ->
+            to?.let { [wallet, amount, currency] ->
                 put("To Wallet (read-only)", wallet)
                 put("To Amount", amount)
                 put("To Currency", currency)

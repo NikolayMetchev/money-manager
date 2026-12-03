@@ -451,7 +451,7 @@ fun ApiSessionsScreen(
                         onClick = {
                             scope.launch {
                                 val targets =
-                                    reimportableByCredential.mapNotNull { (credential, count) ->
+                                    reimportableByCredential.mapNotNull { [credential, count] ->
                                         apiImportService.resolveStrategy(credential)?.let {
                                             ApiReimportTarget(credential.id, it, count)
                                         }

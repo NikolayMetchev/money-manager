@@ -33,11 +33,11 @@ private fun readProjection(
     database: SQLiteDatabase,
     queries: Map<String, String>,
 ): Pair<String, CsvParseResult>? {
-    sqliteProjectionFunctions.forEach { (name, operation) ->
+    sqliteProjectionFunctions.forEach { [name, operation] ->
         database.setCustomScalarFunction(name) { value -> value?.let(operation) }
     }
     database.rawQuery("SELECT count(*) FROM sqlite_master", null).use { it.moveToFirst() }
-    val (name, sql) =
+    val [name, sql] =
         matchSqliteProjection(queries) { probe ->
             try {
                 database.rawQuery(probe, null).use { it.moveToFirst() }

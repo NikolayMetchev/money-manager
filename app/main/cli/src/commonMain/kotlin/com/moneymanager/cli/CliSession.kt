@@ -74,7 +74,9 @@ internal class CliSession(
                     result
                 } finally {
                     // The command's own failure wins, but still close as the person asks, so local changes stay safe.
-                    if (!succeeded) runCatching { close(session, keepLocalDefault) }
+                    if (!succeeded) {
+                        val _ = runCatching { close(session, keepLocalDefault) }
+                    }
                 }
             } finally {
                 unlocker.cancel()

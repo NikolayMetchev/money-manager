@@ -57,12 +57,12 @@ class TransactionsPresenterTest {
     private val repository =
         mock<TransactionReadRepository> {
             everySuspend { getRunningBalanceByAccountPaginated(any(), any(), any(), any()) } calls
-                { (account: AccountId, size: Int, paging: PagingInfo?) -> older(account, size, paging) }
+                { [account: AccountId, size: Int, paging: PagingInfo?] -> older(account, size, paging) }
             everySuspend { getRunningBalanceByAccountPaginatedBackward(any(), any(), any(), any(), any()) } calls
                 { args -> newer(args.arg(0), args.arg(1), args.arg(2), args.arg<TransactionId>(3).id) }
             everySuspend { getPageContainingTransaction(any(), any(), any(), any()) } calls
-                { (account: AccountId, target: TransferId, size: Int) -> around(account, target, size) }
-            every { getTransactionById(any()) } calls { (id: Long) -> flowOf(transfer(id)) }
+                { [account: AccountId, target: TransferId, size: Int] -> around(account, target, size) }
+            every { getTransactionById(any()) } calls { [id: Long] -> flowOf(transfer(id)) }
             everySuspend { getTransactionsByIds(any()) } returns emptyMap()
         }
 

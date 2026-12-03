@@ -109,7 +109,7 @@ internal fun generateCatalogSite(webpageDir: File) {
     siteDir.mkdirs()
 
     val entries =
-        builtInArtifacts().map { (key, json) ->
+        builtInArtifacts().map { [key, json] ->
             require(key.kind != StrategyKind.GLOBAL_MAPPINGS) {
                 "${key.name}: global account mappings are personal data and don't belong in the catalog"
             }

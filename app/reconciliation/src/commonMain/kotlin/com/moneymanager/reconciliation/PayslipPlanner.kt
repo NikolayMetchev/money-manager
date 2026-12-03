@@ -110,7 +110,7 @@ fun planPayslips(
     val payslipTransferIds = transfers.mapTo(mutableSetOf()) { it.transferId }
     return transfers
         .groupBy { it.employment }
-        .map { (employment, lines) ->
+        .map { [employment, lines] ->
             val payslips = payslipsOf(employment, lines, zone)
             val employers =
                 payslips.mapNotNullTo(mutableSetOf()) { payslip ->
@@ -163,11 +163,11 @@ private fun missingPayslips(
     payslips
         .filter { it.period != null }
         .groupBy { checkNotNull(it.period).kind }
-        .flatMap { (kind, ofKind) ->
+        .flatMap { [kind, ofKind] ->
             // In pay-day order across tax years, so the periods skipped at a tax year's end count too.
             val dated = ofKind.distinctBy { it.period }.sortedWith(compareBy({ it.payDate }, { it.period?.number }))
             val gaps = dated.zipWithNext { a, b -> periodsBetween(a, b) }
-            dated.zipWithNext().flatMapIndexed { index, (previous, next) ->
+            dated.zipWithNext().flatMapIndexed { index, [previous, next] ->
                 val step = cadence(gaps, index)
                 if (step <= 0) return@flatMapIndexed emptyList()
                 generateSequence(step) { it + step }
@@ -301,7 +301,7 @@ private fun payslipsOf(
     lines: List<PayslipTransfer>,
     zone: TimeZone,
 ): List<Payslip> {
-    val (netLines, otherLines) = lines.partition { it.line == PayslipLine.NET }
+    val [netLines, otherLines] = lines.partition { it.line == PayslipLine.NET }
     val groups =
         otherLines
             .groupBy { it.timestamp.toLocalDateTime(zone).date to it.period }
@@ -318,6 +318,6 @@ private fun payslipsOf(
         groups.getOrPut(home ?: (date to net.period)) { mutableListOf() }.add(net)
     }
     return groups
-        .map { (key, dayLines) -> Payslip(employment, key.first, period(key.first, dayLines), dayLines) }
+        .map { [key, dayLines] -> Payslip(employment, key.first, period(key.first, dayLines), dayLines) }
         .sortedWith(compareBy({ it.payDate }, { it.period?.number }))
 }

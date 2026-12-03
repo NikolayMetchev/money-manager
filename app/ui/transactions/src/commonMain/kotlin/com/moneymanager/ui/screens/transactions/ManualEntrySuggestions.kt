@@ -102,7 +102,7 @@ internal suspend fun loadManualEntrySuggestions(
     val shadowIds = shadow.mapTo(mutableSetOf()) { it.accountId }
     val shadowTrades =
         placeholders
-            .flatMapIndexed { index, (trade, _) ->
+            .flatMapIndexed { index, [trade, _] ->
                 step("Looking for the sources' record of exchange ${index + 1} of ${placeholders.size}")
                 tradeRepository.getTradesByAccountsAndDateRange(shadowIds, trade.timestamp - 1.seconds, trade.timestamp + 1.seconds)
             }.distinctBy { it.id }

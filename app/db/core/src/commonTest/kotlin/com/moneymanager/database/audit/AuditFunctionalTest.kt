@@ -329,7 +329,7 @@ class AuditFunctionalTest : DbTest() {
     @Test
     fun `transfer INSERT creates audit record`() =
         runDbTest {
-            val (sourceAccountId, targetAccountId, currency) = setupTransferPrerequisites()
+            val [sourceAccountId, targetAccountId, currency] = setupTransferPrerequisites()
 
             val now = Clock.System.now()
             val description = "Test Transfer"
@@ -358,7 +358,7 @@ class AuditFunctionalTest : DbTest() {
     @Test
     fun `transfer UPDATE creates audit record with OLD values`() =
         runDbTest {
-            val (sourceAccountId, targetAccountId, currency) = setupTransferPrerequisites()
+            val [sourceAccountId, targetAccountId, currency] = setupTransferPrerequisites()
 
             val now = Clock.System.now()
             val originalAmount = Money.fromDisplayValue("100", currency)
@@ -409,7 +409,7 @@ class AuditFunctionalTest : DbTest() {
     @Test
     fun `transfer DELETE creates audit record`() =
         runDbTest {
-            val (sourceAccountId, targetAccountId, currency) = setupTransferPrerequisites()
+            val [sourceAccountId, targetAccountId, currency] = setupTransferPrerequisites()
 
             val now = Clock.System.now()
 
@@ -437,7 +437,7 @@ class AuditFunctionalTest : DbTest() {
     @Test
     fun `transfer UPDATE should increment revisionId in audit record`() =
         runDbTest {
-            val (sourceAccountId, targetAccountId, currency) = setupTransferPrerequisites()
+            val [sourceAccountId, targetAccountId, currency] = setupTransferPrerequisites()
 
             val now = Clock.System.now()
 
@@ -496,7 +496,7 @@ class AuditFunctionalTest : DbTest() {
     @Test
     fun `transfer multiple UPDATEs should increment revisionId each time`() =
         runDbTest {
-            val (sourceAccountId, targetAccountId, currency) = setupTransferPrerequisites()
+            val [sourceAccountId, targetAccountId, currency] = setupTransferPrerequisites()
 
             val now = Clock.System.now()
 

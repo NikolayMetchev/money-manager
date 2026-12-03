@@ -32,13 +32,13 @@ private fun readSnapshot(
                 statement.execute("PRAGMA trusted_schema=OFF")
                 statement.execute("PRAGMA query_only=ON")
             }
-            sqliteProjectionFunctions.forEach { (name, operation) ->
+            sqliteProjectionFunctions.forEach { [name, operation] ->
                 Function.create(connection, name, SqliteScalar(operation), 1, Function.FLAG_DETERMINISTIC)
             }
             // Preparing a subquery admits a row-producing SELECT, including one with a WITH clause.
             // Force the header/schema read even when no strategy has been installed.
             connection.createStatement().use { it.executeQuery("SELECT count(*) FROM sqlite_master").close() }
-            val (name, sql) =
+            val [name, sql] =
                 matchSqliteProjection(queries) { sql ->
                     try {
                         connection.prepareStatement(sql).use { it.executeQuery().close() }

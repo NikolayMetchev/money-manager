@@ -48,7 +48,7 @@ internal fun Resolver.loadMetadata(
     check(variant.files.size == 1) { "$c: its common metadata variant has ${variant.files.size} files, want 1" }
     val f = variant.files[0]
     val file = LibraryFile(f.name, "$dir/${f.url}", f.sha256)
-    val (sourceSets, needs) = visibleSourceSets(p, c, module, file)
+    val [sourceSets, needs] = visibleSourceSets(p, c, module, file)
     return Node(
         files = listOf(file),
         api = dependencies(variant.dependencies.filter { "${it.group}:${it.module}" in needs }),

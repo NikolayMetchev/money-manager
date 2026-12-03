@@ -340,7 +340,7 @@ internal class BridgeRule(
             .flatMap { it.bridges }
             .mapTo(mutableSetOf()) { it.appAccountId }
     private val exchangeAccounts =
-        context.policies.mapValues { (_, policy) ->
+        context.policies.mapValues { [_, policy] ->
             policy.bridges.mapTo(mutableSetOf()) { it.exchangeAccountId }
         }
 
@@ -403,7 +403,7 @@ internal class UnidentifiedTwinRule(
         incoming: MatchObservation,
         existing: MatchObservation,
     ): Long? {
-        val (placeholder, named) = placeholderAndNamed(incoming, existing) ?: return null
+        val [placeholder, named] = placeholderAndNamed(incoming, existing) ?: return null
         if (placeholder.crossSource.passThrough || named.crossSource.passThrough) return null
         val end = placeholderEnd(placeholder) ?: return null
         val p = placeholder.content.values as ObservedValues.Transfer
@@ -492,7 +492,7 @@ internal class OtherSideRule(
         incoming: MatchObservation,
         existing: MatchObservation,
     ): Long? {
-        val (placeholder, named) = placeholderAndNamed(incoming, existing) ?: return null
+        val [placeholder, named] = placeholderAndNamed(incoming, existing) ?: return null
         if (placeholder.crossSource.passThrough || named.crossSource.passThrough) return null
         val end = placeholderEnd(placeholder) ?: return null
         if (named.content.facts.ownEnd != end) return null

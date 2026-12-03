@@ -44,7 +44,7 @@ fun suggestOtherSides(
     mirrors: (wallet: AccountId, real: AccountId) -> Boolean = { _, _ -> true },
 ): Map<TradeId, OtherSideSuggestion> {
     val fits =
-        placeholders.associate { (placeholder, code) ->
+        placeholders.associate { [placeholder, code] ->
             val placeholderIsTo = placeholder.to.asset.code == code
             val known = if (placeholderIsTo) placeholder.from else placeholder.to
             placeholder to
@@ -140,5 +140,5 @@ suspend fun ImportEngine.acceptOtherSideSuggestions(
     } finally {
         if (!matched) withContext(NonCancellable) { undoManualTradeEntries(entries.inserted, suggestions.map { it.placeholder.id }) }
     }
-    links.forEach { (wallet, real) -> setReconciliationLinks(wallet, setOf(real)) }
+    links.forEach { [wallet, real] -> setReconciliationLinks(wallet, setOf(real)) }
 }

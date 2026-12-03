@@ -169,7 +169,7 @@ class QueryCommandsTest {
             val dirs = db.mm("import-dirs").data<List<ImportDirectoryJson>>()
 
             assertEquals(listOf("Drive", "2024", "Statements"), dirs.map { it.name })
-            val (drive, sub, local) = dirs
+            val [drive, sub, local] = dirs
             assertEquals(drive.id, sub.parentId)
             assertEquals(listOf("gdrive", "gdrive", "local"), dirs.map { it.provider })
             assertEquals(listOf(true, true, false), dirs.map { it.onThisDevice })

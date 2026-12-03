@@ -174,7 +174,7 @@ internal fun parseTrade(
     val outcome = rules.evaluate(tm.rules, JsonRecord(obj))
     if (outcome.skipped) return null
     val item = outcome.record
-    val (baseCode, quoteCode) =
+    val [baseCode, quoteCode] =
         if (tm.splitMode == InstrumentSplitMode.EXPLICIT_FIELDS) {
             val base = tm.baseAssetField?.let { item.text(it) }
             val quote = tm.quoteAssetField?.let { item.text(it) }
@@ -467,7 +467,7 @@ internal suspend fun parseSessionResponses(
                 dataEndpoint.endpoint.itemKeyField,
                 dataEndpoint.endpoint.nestedItemsKey,
             ) ?: return@forEachResponse
-        items.forEachIndexed { index, (key, element) ->
+        items.forEachIndexed { index, [key, element] ->
             (element as? JsonObject)?.let {
                 // The real JSON path of this item so the audit view can expand to the exact node —
                 // the object's own key for a keyed-object response (Kraken), else an array index.
@@ -512,7 +512,7 @@ private fun parseBalanceSnapshot(
         ) ?: return
     // Parse all rows before using omission as evidence of zero. A malformed row may be the missing asset.
     val balances =
-        items.mapIndexedNotNull { index, (key, element) ->
+        items.mapIndexedNotNull { index, [key, element] ->
             val item = element as? JsonObject ?: return@mapIndexedNotNull null
             val code = item.resolveJsonPath(mapping.assetField.trim())?.trim()?.takeIf { it.isNotEmpty() } ?: return@mapIndexedNotNull null
             val amounts =

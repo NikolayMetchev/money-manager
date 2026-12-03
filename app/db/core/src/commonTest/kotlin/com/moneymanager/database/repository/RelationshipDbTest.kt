@@ -109,7 +109,7 @@ class RelationshipDbTest : DbTest() {
             val sourceId = createAccount("Checking")
             val targetId = createAccount("Coffee Shop")
 
-            val (originalId, duplicateId) = importReconciledPair(currency, sourceId, targetId)
+            val [originalId, duplicateId] = importReconciledPair(currency, sourceId, targetId)
 
             // The link lives in the relationship table: duplicate (primary) -> original (related), type reconciled.
             val relationships = repositories.relationshipRepository.getByTransaction(duplicateId).first()
@@ -134,7 +134,7 @@ class RelationshipDbTest : DbTest() {
             val sourceId = createAccount("Checking")
             val targetId = createAccount("Coffee Shop")
 
-            val (originalId, duplicateId) = importReconciledPair(currency, sourceId, targetId)
+            val [originalId, duplicateId] = importReconciledPair(currency, sourceId, targetId)
             assertEquals(
                 1,
                 repositories.relationshipRepository
@@ -374,7 +374,7 @@ class RelationshipDbTest : DbTest() {
             val coffeeShopId = createAccount("Coffee Shop")
             val groceriesId = createAccount("Groceries")
 
-            val (originalId, duplicateId) = importReconciledPair(currency, checkingId, coffeeShopId)
+            val [originalId, duplicateId] = importReconciledPair(currency, checkingId, coffeeShopId)
 
             // An ordinary, unrelated transfer that must NOT be flagged reconciled.
             val plain =
@@ -491,7 +491,7 @@ class RelationshipDbTest : DbTest() {
     @Test
     fun importedRelationship_recordsItsOwningTransfersSource() =
         runDbTest {
-            val (originalId, duplicateId) = importReconciledPair(gbp(), createAccount("Checking"), createAccount("Coffee Shop"))
+            val [originalId, duplicateId] = importReconciledPair(gbp(), createAccount("Checking"), createAccount("Coffee Shop"))
 
             val relationship =
                 repositories.relationshipRepository
@@ -505,7 +505,7 @@ class RelationshipDbTest : DbTest() {
     @Test
     fun getByTransactions_returnsEachRelationshipOnceWithAllItsMembers() =
         runDbTest {
-            val (originalId, duplicateId) = importReconciledPair(gbp(), createAccount("Checking"), createAccount("Coffee Shop"))
+            val [originalId, duplicateId] = importReconciledPair(gbp(), createAccount("Checking"), createAccount("Coffee Shop"))
 
             val relationships = repositories.relationshipRepository.getByTransactions(listOf(originalId, duplicateId))
 
@@ -578,7 +578,7 @@ class RelationshipDbTest : DbTest() {
             val payee = createAccount("Marcus")
             val returner = createAccount("Goldman Sachs International Bank")
             // The payment names the payee, but the money comes back from the payee's bank before it ever arrives.
-            val (paymentId, returnId) =
+            val [paymentId, returnId] =
                 repositories.transactionRepository.importTransfers(
                     transfers =
                         listOf(
@@ -635,7 +635,7 @@ class RelationshipDbTest : DbTest() {
             val currency = gbp()
             val card = createAccount("Card")
             val shop = createAccount("Shop")
-            val (chargeId, refundId) =
+            val [chargeId, refundId] =
                 repositories.transactionRepository.importTransfers(
                     transfers =
                         listOf(

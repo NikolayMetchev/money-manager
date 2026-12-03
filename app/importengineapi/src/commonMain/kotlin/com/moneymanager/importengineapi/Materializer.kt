@@ -81,7 +81,7 @@ object Materializer {
         if (overrides.isEmpty) return merged
         var values = merged.values
         if (values is ObservedValues.Transfer) {
-            overrides.fields.forEach { (field, value) -> values = (values as ObservedValues.Transfer).with(field, value) }
+            overrides.fields.forEach { [field, value] -> values = (values as ObservedValues.Transfer).with(field, value) }
         }
         val attributes = merged.attributes.associateByTo(LinkedHashMap()) { it.typeId to it.groupKey }
         overrides.attributes.forEach { override ->
@@ -106,7 +106,7 @@ object Materializer {
     ): List<MaterializationConflict> {
         if (before == null || after == null || overrides.isEmpty) return emptyList()
         val fieldConflicts =
-            overrides.fields.mapNotNull { (field, value) ->
+            overrides.fields.mapNotNull { [field, value] ->
                 val was = before.values.column(field)
                 val now = after.values.column(field)
                 if (was ==
@@ -175,7 +175,7 @@ object Materializer {
         val description = transfers.firstOrNull { it.second.description.isNotBlank() }?.second?.description ?: best.description
         // Ends taken from two observations can name one account (each one's placeholder is the other's real end);
         // a transfer can't, so fall back to the best observation's own pair.
-        val (sourceAccount, targetAccount) =
+        val [sourceAccount, targetAccount] =
             if (source.sourceAccountId != target.targetAccountId) {
                 source.sourceAccountId to target.targetAccountId
             } else {
@@ -201,7 +201,7 @@ object Materializer {
             observation.attributes.sortedWith(ATTRIBUTE_ORDER).forEach { attribute ->
                 // A trade's attributes have no group: one value per type.
                 val slot = attribute.typeId to if (kind == TransactionKind.TRADE) "" else attribute.groupKey
-                bySlot.getOrPut(slot) { attribute.copy(groupKey = slot.second) }
+                if (slot !in bySlot) bySlot[slot] = attribute.copy(groupKey = slot.second)
             }
         }
         return bySlot.values.toSet()

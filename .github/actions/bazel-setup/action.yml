@@ -46,6 +46,13 @@ runs:
           echo "common --build_metadata=REPO_URL=${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}"
         } > user.bazelrc
 
+    # Mappie is read from GitHub Packages (see bazel/ci/github_packages_netrc.sh), which needs a login even when public.
+    - name: Log in to GitHub Packages
+      shell: bash
+      env:
+        GITHUB_PACKAGES_TOKEN: ${{ github.token }}
+      run: echo "NETRC=$(bazel/ci/github_packages_netrc.sh)" >> "$GITHUB_ENV"
+
     # Bazel downloads the Android SDK platform and adb (//bazel/kmp/android) once the license is accepted.
     - name: Accept the Android SDK License
       shell: bash

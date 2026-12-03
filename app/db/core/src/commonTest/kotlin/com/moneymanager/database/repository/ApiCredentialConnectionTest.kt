@@ -36,7 +36,7 @@ class ApiCredentialConnectionTest : DbTest() {
     @Test
     fun `different strategies each get their own connection`() =
         runDbTest {
-            val (first, second) = strategies().take(2)
+            val [first, second] = strategies().take(2)
 
             val ids = repositories.importEngine.ensureApiCredentials(listOf(first.id, second.id), now)
 

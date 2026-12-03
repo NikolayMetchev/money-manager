@@ -133,7 +133,7 @@ internal fun requireDistinctExternalIds(
     accounts: Collection<ApiImportAccount>,
     strategy: ApiImportStrategy,
 ) {
-    val collision = accounts.groupBy { it.externalId }.entries.firstOrNull { (_, group) -> group.map { it.id }.distinct().size > 1 }
+    val collision = accounts.groupBy { it.externalId }.entries.firstOrNull { [_, group] -> group.map { it.id }.distinct().size > 1 }
     if (collision != null) {
         throw ApiSessionImportException(
             "Strategy '${strategy.name}' rewrites accounts ${collision.value.map { it.id }.distinct()} to the same ID " +
@@ -169,7 +169,7 @@ internal fun enrichAccountsWithIdentifiers(
     val endpoint = strategy.config.downloadedAccounts().identifiersEndpoint ?: return accounts
     val identifiersByAccountId =
         responsePairs
-            .mapNotNull { (request, response) ->
+            .mapNotNull { [request, response] ->
                 val accountExternalId =
                     extractPathVariables(endpoint.path, request.encodedPath())?.get("account.id") ?: return@mapNotNull null
                 parseJsonObjectOrNull(response.json)?.let { accountExternalId to it }
@@ -177,7 +177,7 @@ internal fun enrichAccountsWithIdentifiers(
     if (identifiersByAccountId.isEmpty()) return accounts
 
     val mappings = strategy.config.downloadedAccounts().mappings
-    return accounts.mapValues { (id, account) ->
+    return accounts.mapValues { [id, account] ->
         val identifiers = identifiersByAccountId[id] ?: return@mapValues account
         account.copy(
             sortCode = identifiers.stringOrNull(mappings.sortCodeField)?.takeIf { it.isNotBlank() } ?: account.sortCode,

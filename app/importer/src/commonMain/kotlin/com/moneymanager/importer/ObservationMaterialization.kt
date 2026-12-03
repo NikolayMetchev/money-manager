@@ -19,7 +19,7 @@ internal class ObservationMaterialization(
 
         fun resolved(id: TransactionId): TransactionId = ids[id] ?: id
         return plan.report.copy(
-            newTransactionIds = plan.newTransactions.mapValues { (_, id) -> resolved(id) },
+            newTransactionIds = plan.newTransactions.mapValues { [_, id] -> resolved(id) },
             inserted = plan.report.inserted.mapTo(mutableSetOf(), ::resolved),
             deletedAccountIds = collectAccounts(plan.candidateAccountIds),
         )

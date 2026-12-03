@@ -29,12 +29,12 @@ data class DownloadAllResult(
     val folderFailures: List<String>,
     val elapsed: Duration,
 ) {
-    val filesDownloaded: Int get() = results.sumOf { (_, result) -> result.filesDownloaded }
-    val filesFailed: Int get() = results.sumOf { (_, result) -> result.filesFailed }
+    val filesDownloaded: Int get() = results.sumOf { [_, result] -> result.filesDownloaded }
+    val filesFailed: Int get() = results.sumOf { [_, result] -> result.filesFailed }
 
     /** Every problem, prefixed with its directory so the same filename in two folders stays tellable apart. */
     val issues: List<String>
-        get() = folderFailures + results.flatMap { (dir, result) -> result.failures.map { "${dir.name} — $it" } }
+        get() = folderFailures + results.flatMap { [dir, result] -> result.failures.map { "${dir.name} — $it" } }
 
     fun summary(): String {
         val failedSuffix =

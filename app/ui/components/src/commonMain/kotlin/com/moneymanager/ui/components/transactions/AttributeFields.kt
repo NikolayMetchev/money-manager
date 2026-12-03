@@ -67,7 +67,7 @@ fun EditableAttributesSection(
         )
 
         if (!grouping) {
-            editableAttributes.forEach { (id, attribute) ->
+            editableAttributes.forEach { [id, attribute] ->
                 AttributeRow(id, attribute, existingAttributeTypes, isSaving, editableAttributes, onAttributesChange)
             }
             TextButton(onClick = { onAddAttribute("") }, enabled = !isSaving) {
@@ -81,7 +81,7 @@ fun EditableAttributesSection(
         val ungrouped = editableAttributes.filterValues { it.groupKey.isEmpty() }
         val groups = editableAttributes.entries.filter { it.value.groupKey.isNotEmpty() }.groupBy { it.value.groupKey }
 
-        ungrouped.forEach { (id, attribute) ->
+        ungrouped.forEach { [id, attribute] ->
             AttributeRow(
                 id,
                 attribute,
@@ -98,7 +98,7 @@ fun EditableAttributesSection(
                 onClick = {
                     val newKey = Uuid.random().toString()
                     onAttributesChange(
-                        editableAttributes.mapValues { (id, a) -> if (id in selectedIds) a.copy(groupKey = newKey) else a },
+                        editableAttributes.mapValues { [id, a] -> if (id in selectedIds) a.copy(groupKey = newKey) else a },
                     )
                     selectedIds = emptySet()
                 },
@@ -112,7 +112,7 @@ fun EditableAttributesSection(
             }
         }
 
-        groups.forEach { (groupKey, members) ->
+        groups.forEach { [groupKey, members] ->
             AttributeGroupCard(
                 groupKey = groupKey,
                 members = members.map { it.key to it.value },
@@ -214,7 +214,7 @@ private fun AttributeGroupCard(
                     TextButton(
                         onClick = {
                             onAttributesChange(
-                                editableAttributes.mapValues { (_, a) -> if (a.groupKey == groupKey) a.copy(groupKey = "") else a },
+                                editableAttributes.mapValues { [_, a] -> if (a.groupKey == groupKey) a.copy(groupKey = "") else a },
                             )
                         },
                         enabled = !isSaving,
@@ -223,7 +223,7 @@ private fun AttributeGroupCard(
                     }
                 }
             }
-            members.forEach { (id, attribute) ->
+            members.forEach { [id, attribute] ->
                 AttributeRow(id, attribute, existingAttributeTypes, isSaving, editableAttributes, onAttributesChange)
             }
             TextButton(onClick = { onAddAttribute(groupKey) }, enabled = !isSaving) {

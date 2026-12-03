@@ -175,7 +175,7 @@ class BuiltInCsvStrategyInstallTest : DbTest() {
             // Trade-group assembly survives the round trip - without it the export's trade rows would
             // import as suspense transfers instead of trades.
             val rules = strategy.config.rules
-            val (conversion, tradeGroup) = strategy.config.legGroups
+            val [conversion, tradeGroup] = strategy.config.legGroups
             assertIs<LegAssembly.Trade>(tradeGroup.assembly)
             val tradeLegRule = rules.single { rule -> rule.legs().any { it.group == tradeGroup.name } }
             assertEquals("Operation", tradeLegRule.conditions.single().path)

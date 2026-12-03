@@ -455,7 +455,7 @@ internal fun StringMapEditor(
         onChange(rows.filter { it.first.isNotBlank() }.associate { it.first to it.second })
     }
     Text(text = label, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-    rows.forEachIndexed { index, (key, value) ->
+    rows.forEachIndexed { index, [key, value] ->
         Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
             OutlinedTextField(
                 value = key,
@@ -514,7 +514,7 @@ internal fun StringIntMapEditor(
     fun parse(text: String): Int? = text.toIntOrNull()?.takeIf { it >= minValue }
 
     val rows = remember { entries.toList().toMutableStateList() }
-    val valueText = remember { rows.map { (_, value) -> value.toString() }.toMutableStateList() }
+    val valueText = remember { rows.map { [_, value] -> value.toString() }.toMutableStateList() }
 
     fun emit() {
         onChange(
@@ -527,7 +527,7 @@ internal fun StringIntMapEditor(
         )
     }
     Text(text = label, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-    rows.forEachIndexed { index, (key, _) ->
+    rows.forEachIndexed { index, [key, _] ->
         Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
             // A duplicate key silently collapses to one entry (last wins) in emit()'s toMap(); flag it
             // so the user sees which row won't be saved as its own entry.

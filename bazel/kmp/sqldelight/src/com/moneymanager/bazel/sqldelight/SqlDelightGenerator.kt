@@ -83,7 +83,7 @@ private data class DatabaseName(
     companion object {
         /** `com.example.sql:MyDatabase`. */
         fun parse(value: String): DatabaseName {
-            val (pkg, cls) = value.split(':', limit = 2)
+            val [pkg, cls] = value.split(':', limit = 2)
             return DatabaseName(pkg, cls)
         }
     }

@@ -187,7 +187,7 @@ class StarlingCustomRulesE2ETest : DbTest() {
             val strategy = starlingWith(feedRules = listOf(unique))
 
             assertEquals(1 to 0, downloadAndImport(strategy, newSession()))
-            val (imported, errors) = downloadAndImport(strategy, newSession())
+            val [imported, errors] = downloadAndImport(strategy, newSession())
 
             assertEquals(0, errors)
             assertEquals(0, imported, "the second import should find the transfer already there")

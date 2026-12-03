@@ -59,7 +59,7 @@ class GoogleDriveAccountStore(
     }
 
     suspend fun accessToken(clientId: String): StoredAccessToken? {
-        val (path, refreshToken) = currentGrant(clientId) ?: return null
+        val [path, refreshToken] = currentGrant(clientId) ?: return null
         return accessTokensLock.withLock { accessTokens[cacheKey(path, clientId)] }?.takeIf { it.refreshToken == refreshToken }?.token
     }
 
@@ -68,7 +68,7 @@ class GoogleDriveAccountStore(
         token: String,
         expiresAtMillis: Long,
     ) {
-        val (path, refreshToken) = currentGrant(clientId) ?: return
+        val [path, refreshToken] = currentGrant(clientId) ?: return
         val cached = CachedAccessToken(clientId, refreshToken, StoredAccessToken(token, expiresAtMillis))
         accessTokensLock.withLock { accessTokens[cacheKey(path, clientId)] = cached }
     }

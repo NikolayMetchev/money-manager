@@ -165,7 +165,7 @@ class ApiImportServiceTest : DbTest() {
             val monzo = connection("Monzo")
             val vault = unlockedCredentialVault(CredentialBundle(apiCredentials = listOf(monzoSecrets)))
 
-            val (result, tasks) = backgroundScope.runTask { service(vault).downloadAndImportAll(this, listOf(monzo)) }
+            val [result, tasks] = backgroundScope.runTask { service(vault).downloadAndImportAll(this, listOf(monzo)) }
 
             assertEquals(1, result.downloadedCount)
             assertEquals(1, result.importedCount)
@@ -198,7 +198,7 @@ class ApiImportServiceTest : DbTest() {
                     ),
                 )
 
-            val (result, tasks) = backgroundScope.runTask { service(vault).downloadAndImportAll(this, listOf(starling, monzo)) }
+            val [result, tasks] = backgroundScope.runTask { service(vault).downloadAndImportAll(this, listOf(starling, monzo)) }
 
             assertEquals(2, result.credentialCount)
             assertEquals(1, result.downloadedCount, "Starling's server error leaves it undownloaded")
@@ -224,13 +224,13 @@ class ApiImportServiceTest : DbTest() {
             val vault = unlockedCredentialVault(CredentialBundle(apiCredentials = listOf(monzoSecrets)))
             val service = service(vault)
 
-            val (downloaded, _) = backgroundScope.runTask { service.downloadAndImportAll(this, listOf(monzo), importSessions = false) }
+            val [downloaded, _] = backgroundScope.runTask { service.downloadAndImportAll(this, listOf(monzo), importSessions = false) }
 
             assertEquals(1, downloaded.downloadedCount)
             assertEquals(emptyList(), downloaded.sessions, "nothing is queued for import")
             assertEquals(emptySet(), repositories.apiSessionRepository.getImportedSessionRevisions())
 
-            val (imported, _) = backgroundScope.runTask { service.downloadAndImportAll(this, listOf(monzo), refreshViews = false) }
+            val [imported, _] = backgroundScope.runTask { service.downloadAndImportAll(this, listOf(monzo), refreshViews = false) }
 
             assertEquals(2, imported.sessionCount, "the earlier download's session is imported too")
             assertEquals(listOf(ApiSessionImportStatus.IMPORTED, ApiSessionImportStatus.IMPORTED), imported.sessions.map { it.status })
@@ -253,7 +253,7 @@ class ApiImportServiceTest : DbTest() {
             backgroundScope.runTask { service.downloadAndImportAll(this, listOf(monzo), importSessions = false) }
             val session = repositories.apiSessionRepository.getSessionsByDevice(deviceId()).single()
 
-            val (imported, tasks) = backgroundScope.runTask { service.downloadAndImportAll(this, listOf(monzo), downloadSessions = false) }
+            val [imported, tasks] = backgroundScope.runTask { service.downloadAndImportAll(this, listOf(monzo), downloadSessions = false) }
 
             assertEquals(emptyList(), imported.credentials, "nothing is downloaded")
             assertEquals(listOf(session.id), repositories.apiSessionRepository.getSessionsByDevice(deviceId()).map { it.id })
@@ -261,7 +261,7 @@ class ApiImportServiceTest : DbTest() {
             assertEquals("Imported 1 of 1 session(s).", imported.summary())
             assertTrue(tasks.none { it.key == apiDownloadTaskKey(monzo.id) }, "no download task")
 
-            val (again, _) = backgroundScope.runTask { service.downloadAndImportAll(this, listOf(monzo), downloadSessions = false) }
+            val [again, _] = backgroundScope.runTask { service.downloadAndImportAll(this, listOf(monzo), downloadSessions = false) }
 
             assertEquals(emptyList(), again.sessions, "an imported session isn't imported again")
         }
@@ -306,7 +306,7 @@ class ApiImportServiceTest : DbTest() {
             val monzo = connection("Monzo")
             val vault = unlockedCredentialVault(CredentialBundle(apiCredentials = listOf(monzoSecrets)))
 
-            val (result, _) = backgroundScope.runTask { service(vault).downloadAndImportAll(this, listOf(monzo)) }
+            val [result, _] = backgroundScope.runTask { service(vault).downloadAndImportAll(this, listOf(monzo)) }
 
             assertEquals(0, result.importedCount)
             val attention = result.needsAttention.single()
@@ -329,7 +329,7 @@ class ApiImportServiceTest : DbTest() {
                     },
                 )
 
-            val (result, _) = backgroundScope.runTask { service(vault).downloadAndImportAll(this, listOf(monzo), listener = listener) }
+            val [result, _] = backgroundScope.runTask { service(vault).downloadAndImportAll(this, listOf(monzo), listener = listener) }
 
             assertEquals(listOf("cp_alice_001"), asked)
             assertEquals(1, result.importedCount)
@@ -350,7 +350,7 @@ class ApiImportServiceTest : DbTest() {
             val monzo = connection("Monzo")
             val vault = unlockedCredentialVault(CredentialBundle(apiCredentials = listOf(monzoSecrets)))
 
-            val (outcome, _) = backgroundScope.runTask { service(vault).download(this, monzo, forceFull = false) }
+            val [outcome, _] = backgroundScope.runTask { service(vault).download(this, monzo, forceFull = false) }
 
             assertIs<ApiDownloadOutcome.AuthFailed>(outcome)
             assertEquals("Monzo", outcome.strategyName)
@@ -358,7 +358,7 @@ class ApiImportServiceTest : DbTest() {
             assertTrue(outcome.connectInstructions.isNotEmpty())
             assertTrue("https://developers.monzo.com/" in outcome.message)
 
-            val (result, tasks) = backgroundScope.runTask { service(vault).downloadAndImportAll(this, listOf(monzo)) }
+            val [result, tasks] = backgroundScope.runTask { service(vault).downloadAndImportAll(this, listOf(monzo)) }
             assertIs<ApiDownloadOutcome.AuthFailed>(result.credentials.single().download)
             assertEquals(0, result.downloadedCount)
             assertTrue(tasks.single { it.parentId == null }.issues.any { it.startsWith("Monzo: Monzo rejected the saved access token") })
@@ -370,7 +370,7 @@ class ApiImportServiceTest : DbTest() {
             val monzo = connection("Monzo")
             val vault = unlockedCredentialVault()
 
-            val (outcome, _) = backgroundScope.runTask { service(vault).download(this, monzo, forceFull = false) }
+            val [outcome, _] = backgroundScope.runTask { service(vault).download(this, monzo, forceFull = false) }
 
             assertIs<ApiDownloadOutcome.NotDownloaded>(outcome)
             assertTrue("No Monzo credentials" in outcome.message)

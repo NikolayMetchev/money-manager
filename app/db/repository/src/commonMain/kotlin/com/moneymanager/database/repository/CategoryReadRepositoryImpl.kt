@@ -38,7 +38,7 @@ class CategoryReadRepositoryImpl(
                 // be SUMmed in SQL.
                 list
                     .groupBy { it.category_id to it.asset_id }
-                    .map { (_, rows) ->
+                    .map { [_, rows] ->
                         val first = rows.first()
                         val asset =
                             AssetRowMapper.buildAsset(

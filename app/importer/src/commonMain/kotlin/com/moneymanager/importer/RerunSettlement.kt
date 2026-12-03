@@ -97,7 +97,7 @@ internal class RerunSettlement(
             observations
                 .getObservationsOfTransactions(overridden)
                 .groupBy({ it.transactionId }, { it.content })
-                .mapNotNull { (id, contents) ->
+                .mapNotNull { [id, contents] ->
                     Materializer.merge(contents, placeholderTypeId)?.let { id to it }
                 }.toMap()
         // What its import related them to waits with them, for the re-run to say again (#1510).
@@ -131,7 +131,9 @@ internal class RerunSettlement(
         val reconciled =
             observations.getObservationsOfTransactions(partners - vacant).mapTo(mutableSetOf()) { it.transactionId }
         onProgress?.invoke(stepProgress("Rebuilding ${reconciled.size} transactions they were reconciled with", 2, SETTLE_STEPS))
-        if (reconciled.isNotEmpty()) materialize(emptyList(), MaterializationRequest(Source.Reconciler, reconciled))
+        if (reconciled.isNotEmpty()) {
+            val _ = materialize(emptyList(), MaterializationRequest(Source.Reconciler, reconciled))
+        }
         val pending = observations.getReserved()
         onProgress?.invoke(
             stepProgress("Dropping observations no record said again: 0 of ${pending.size} checked", DROP_STEP, SETTLE_STEPS),
@@ -315,7 +317,9 @@ internal class RerunSettlement(
             observationRepository
                 .getObservationsOfTransactions(rebuildCandidates)
                 .mapTo(stillObserved.toMutableSet()) { it.transactionId }
-        if (rebuilt.isNotEmpty()) materialize(emptyList(), MaterializationRequest(Source.Reconciler, rebuilt))
+        if (rebuilt.isNotEmpty()) {
+            val _ = materialize(emptyList(), MaterializationRequest(Source.Reconciler, rebuilt))
+        }
         return reserved
     }
 }

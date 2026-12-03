@@ -28,7 +28,7 @@ fun AuditDiffCard(
 ) {
     val auditDateTime = auditTimestamp.toLocalDateTime(TimeZone.currentSystemDefault())
 
-    val (headerColor, headerText, containerColor) =
+    val [headerColor, headerText, containerColor] =
         when (auditType) {
             AuditType.INSERT -> {
                 Triple(

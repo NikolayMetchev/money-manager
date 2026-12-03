@@ -36,8 +36,8 @@ class ImportRecordWriteRepositoryImpl(
         if (inserts.isEmpty() && hashes.isEmpty()) return
         withContext(coroutineContext) {
             queries.transaction {
-                inserts.forEach { (key, hash) -> database.insertImportRecord(key, hash) }
-                hashes.forEach { (id, hash) -> queries.updateContentHash(hash, id.id) }
+                inserts.forEach { [key, hash] -> database.insertImportRecord(key, hash) }
+                hashes.forEach { [id, hash] -> queries.updateContentHash(hash, id.id) }
             }
         }
     }

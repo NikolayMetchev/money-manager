@@ -44,7 +44,7 @@ fun bankKeysFrom(attributes: List<AttributeSlot>): List<String> =
         .groupBy { it.groupKey }
         .entries
         .sortedBy { it.key }
-        .mapNotNull { (_, group) ->
+        .mapNotNull { [_, group] ->
             val sortCodes = group.filter { it.typeId == ACCOUNT_SORT_CODE_ATTR_TYPE_ID }.map { it.value }
             val accountNumbers = group.filter { it.typeId == ACCOUNT_ACCOUNT_NUMBER_ATTR_TYPE_ID }.map { it.value }
             val sortCode = sortCodes.singleOrNull()?.takeIf { it.isNotBlank() } ?: return@mapNotNull null
@@ -72,6 +72,6 @@ data class AttributeSlot(
 fun bankKeyFromExternalId(externalId: String?): String? {
     if (externalId == null || !externalId.startsWith("bank:")) return null
     val parts = externalId.removePrefix("bank:").split(":").takeIf { it.size == 2 } ?: return null
-    val (sortCode, accountNumber) = parts
+    val [sortCode, accountNumber] = parts
     return if (sortCode.isNotBlank() && accountNumber.isNotBlank()) personalCounterpartyKey(sortCode, accountNumber) else null
 }

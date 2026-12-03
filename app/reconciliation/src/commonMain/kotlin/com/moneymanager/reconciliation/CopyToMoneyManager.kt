@@ -103,7 +103,7 @@ fun planCopy(
     val trades = mutableListOf<CopiedTrade>()
     val transfers = mutableListOf<CopiedTransfer>()
     val used = mutableMapOf<AccountId, AccountId>()
-    for ((_, legs) in movement.groupBy { it.kind to it.transactionId }) {
+    for ([_, legs] in movement.groupBy { it.kind to it.transactionId }) {
         val first = legs.first()
         val own = ends.end(first.accountId) as? CopyEnd.Real ?: return CopyPlan.Blocked(problem(first.accountId))
         when (first.kind) {

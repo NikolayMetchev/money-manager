@@ -64,7 +64,7 @@ class FilePickerResultTest {
     fun `FilePickerResult destructuring works correctly`() {
         val result = FilePickerResult(fileName = "test.csv", content = "data")
 
-        val (fileName, content) = result
+        val [fileName, content] = result
 
         assertEquals("test.csv", fileName)
         assertEquals("data", content)

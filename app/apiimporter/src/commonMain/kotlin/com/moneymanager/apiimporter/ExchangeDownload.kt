@@ -163,7 +163,7 @@ suspend fun downloadApiSessionExchange(
                             params
                         } else {
                             LinkedHashMap(params).apply {
-                                signedParams.forEach { p -> p.value?.let { value -> getOrPut(p.name) { value } } }
+                                signedParams.forEach { p -> p.value?.let { value -> if (p.name !in this) this[p.name] = value } }
                             }
                         }
                     val signed =
@@ -405,7 +405,7 @@ private fun appendUnsignedQueryParams(
     params: Map<String, String>,
 ): String {
     if (params.isEmpty()) return baseUrl
-    val query = params.entries.joinToString("&") { (k, v) -> "$k=${v.encodeURLParameter()}" }
+    val query = params.entries.joinToString("&") { [k, v] -> "$k=${v.encodeURLParameter()}" }
     return "$baseUrl?$query"
 }
 

@@ -29,7 +29,7 @@ internal class HandEdits(
 
     suspend fun record(before: Map<TransferId, MaterializedTransaction>) {
         val overrides = personOverrideRepository
-        for ((id, was) in before) {
+        for ([id, was] in before) {
             val now = observationRepository.getMaterialized(id) ?: continue
             overrides.recordTransferEdit(id, was, now)
         }
@@ -64,7 +64,7 @@ private suspend fun PersonOverrideWriteRepository.recordTransferEdit(
     }
     val was = before.attributes.associate { (it.typeId to it.groupKey) to it.value }
     val now = after.attributes.associate { (it.typeId to it.groupKey) to it.value }
-    for ((key, value) in now) {
+    for ([key, value] in now) {
         if (was[key] != value) setTransferAttributeOverride(transferId, AttributeOverride.Set(key.first, key.second, value))
     }
     for (key in was.keys - now.keys) {

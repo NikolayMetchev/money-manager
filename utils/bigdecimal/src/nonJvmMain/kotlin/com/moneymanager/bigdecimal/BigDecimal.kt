@@ -92,7 +92,7 @@ actual class BigDecimal internal constructor(
         var u = unscaled
         var s = scale
         while (true) {
-            val (quotient, remainder) = u.divrem(IonBigInteger.TEN)
+            val [quotient, remainder] = u.divrem(IonBigInteger.TEN)
             if (!remainder.isZero()) break
             u = quotient
             s--

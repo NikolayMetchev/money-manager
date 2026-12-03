@@ -114,7 +114,7 @@ private fun FinishedTaskLine(
     indent: String,
     width: Int,
 ) {
-    val (symbol, color) = task.status.symbol()
+    val [symbol, color] = task.status.symbol()
     val detail = if (task.status == TaskStatus.CANCELLED) "cancelled" else task.progress.detail
     val elapsed = if (task.status == TaskStatus.SUCCEEDED) " (${formatElapsedTime(task.elapsed())})" else ""
     Row {

@@ -150,7 +150,7 @@ data class CsvStrategyConfig<out M>(
         CsvStrategyConfig(
             identificationColumns = identificationColumns,
             optionalColumns = optionalColumns,
-            fieldMappings = fieldMappings.mapValues { (_, mapping) -> transform(mapping) },
+            fieldMappings = fieldMappings.mapValues { [_, mapping] -> transform(mapping) },
             rules = rules,
             contentMatchRules = contentMatchRules,
             fileNamePattern = fileNamePattern,

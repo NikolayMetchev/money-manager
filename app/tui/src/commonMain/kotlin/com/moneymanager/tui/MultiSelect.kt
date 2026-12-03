@@ -40,7 +40,7 @@ class MultiSelect<T>(
 
     /** The items whose label contains the filter text. */
     val shown: List<Pair<T, String>>
-        get() = items.filter { (_, label) -> label.contains(filter.text, ignoreCase = true) }
+        get() = items.filter { [_, label] -> label.contains(filter.text, ignoreCase = true) }
 
     fun handle(
         event: KeyEvent,
@@ -50,7 +50,7 @@ class MultiSelect<T>(
         val current = cursor.coerceIn(0, last)
         when {
             single && event.key == "Enter" -> {
-                return shown.getOrNull(current)?.let { (value, _) -> PickResult.Apply(setOf(value)) } ?: PickResult.Continue
+                return shown.getOrNull(current)?.let { [value, _] -> PickResult.Apply(setOf(value)) } ?: PickResult.Continue
             }
 
             event.key == "Enter" -> {
@@ -70,7 +70,7 @@ class MultiSelect<T>(
             }
 
             event.key == " " -> {
-                shown.getOrNull(current)?.let { (value, _) -> selected = toggle(value) }
+                shown.getOrNull(current)?.let { [value, _] -> selected = toggle(value) }
             }
 
             event.key == "ArrowUp" -> {
@@ -120,7 +120,7 @@ fun MultiSelectDialog(
             LineField(picker.filter, (inner - "Filter: ".length).coerceAtLeast(1))
         }
         if (shown.isEmpty()) Text(fit("Nothing matches.", inner), textStyle = TextStyle.Dim)
-        shown.drop(first).take(rows).forEachIndexed { offset, (value, label) ->
+        shown.drop(first).take(rows).forEachIndexed { offset, [value, label] ->
             val mark =
                 when {
                     picker.single -> ""

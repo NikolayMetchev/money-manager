@@ -406,7 +406,7 @@ class CurveCsvE2ETest : DbTest() {
         foreign: Pair<String, String>? = null,
         fees: String = "",
     ): List<String> {
-        val (date, time) = dateTime.split(" ")
+        val [date, time] = dateTime.split(" ")
         return listOf(
             "CSV",
             date,
@@ -578,7 +578,7 @@ class CurveCsvE2ETest : DbTest() {
     /** What Card Last-4's Apply does: moves each card to its account, then re-imports the files that reference any of them, once. */
     private suspend fun assignCards(vararg assignments: Pair<String, String>): BulkReimportResult {
         val observed = fundingReferences()
-        val changes = assignments.associate { (value, accountName) -> observed.single { it.value == value } to accountId(accountName) }
+        val changes = assignments.associate { [value, accountName] -> observed.single { it.value == value } to accountId(accountName) }
         val moves = planFundingReferenceMoves(changes, observed, repositories.accountAttributeRepository)
         val reimports = repositories.reimports(maintenance)
         val files =
@@ -823,8 +823,8 @@ class CurveCsvE2ETest : DbTest() {
 
             // A match that moved a record's movement onto its twin left the record's link on the movement it was on
             // before (another refund of that second): the onward leg now hangs off two movements, and shows twice.
-            val (onward, movement) = links.entries.first { (leg, _) -> isRefund(leg, merchant.id) }
-            val otherMovement = links.entries.first { (leg, m) -> leg != onward && m != movement && isRefund(leg, merchant.id) }.value
+            val [onward, movement] = links.entries.first { [leg, _] -> isRefund(leg, merchant.id) }
+            val otherMovement = links.entries.first { [leg, m] -> leg != onward && m != movement && isRefund(leg, merchant.id) }.value
             repositories.relationshipRepository.apply(
                 listOf(
                     RelationshipWrite.Create(

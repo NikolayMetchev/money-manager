@@ -15,7 +15,7 @@ class RepinMoreTest {
     private fun zip(vararg entries: Pair<String, ByteArray>): ByteArray {
         val out = ByteArrayOutputStream()
         ZipOutputStream(out).use { zip ->
-            for ((name, bytes) in entries) {
+            for ([name, bytes] in entries) {
                 zip.putNextEntry(ZipEntry(name))
                 zip.write(bytes)
                 zip.closeEntry()
@@ -35,7 +35,7 @@ class RepinMoreTest {
         val rc = tempFile("build --java_runtime_version=remotejdk_26\n")
         val tools = tempFile("java zulu-1.0\n")
         val asked = mutableListOf<String>()
-        repinJdk(module, rc, tools) { version, (os, _, _) ->
+        repinJdk(module, rc, tools) { version, [os, _, _] ->
             asked += "$version $os"
             "zulu27.31.1-ca-jdk27.0.2-$os.tar.gz" to "d".repeat(64)
         }

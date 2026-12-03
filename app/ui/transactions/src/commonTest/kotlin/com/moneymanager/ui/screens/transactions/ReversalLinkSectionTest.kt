@@ -128,7 +128,7 @@ class ReversalLinkSectionTest {
 
     private fun recordingEngine(batches: MutableList<ImportBatch>): ImportEngine {
         val engine = mock<ImportEngine>(MockMode.autoUnit)
-        everySuspend { engine.import(any()) } calls { (batch: ImportBatch) ->
+        everySuspend { engine.import(any()) } calls { [batch: ImportBatch] ->
             batches += batch
             ImportResult()
         }

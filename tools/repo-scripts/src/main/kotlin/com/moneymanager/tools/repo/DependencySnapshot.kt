@@ -105,7 +105,7 @@ private fun purl(
     coordinate: String,
     version: String,
 ): String {
-    val (group, artifact) = coordinate.split(":")
+    val [group, artifact] = coordinate.split(":")
     return "pkg:maven/$group/$artifact@$version"
 }
 
@@ -219,8 +219,8 @@ private fun mavenKmpResolved(
         val dependencies: MutableSet<String> = sortedSetOf(),
     )
     val resolved = linkedMapOf<String, Pending>()
-    for ((coordinate, platforms) in lock.artifacts) {
-        for ((platform, artifact) in platforms) {
+    for ([coordinate, platforms] in lock.artifacts) {
+        for ([platform, artifact] in platforms) {
             val pending = resolved.getOrPut(purl(coordinate, artifact.version)) { Pending(coordinate) }
             for (name in artifact.deps) {
                 // A dependency's version can differ per platform: take the one this platform resolved.
@@ -230,5 +230,5 @@ private fun mavenKmpResolved(
             }
         }
     }
-    return resolved.toSortedMap().mapValues { (packageUrl, p) -> entry(packageUrl, p.coordinate in direct, scope, p.dependencies) }
+    return resolved.toSortedMap().mapValues { [packageUrl, p] -> entry(packageUrl, p.coordinate in direct, scope, p.dependencies) }
 }

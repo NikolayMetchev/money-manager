@@ -250,11 +250,11 @@ class MatchScopeLoader(
             val policies = families.mapValues { it.value.dedupePolicy }
             val tradePolicies =
                 families
-                    .mapNotNull { (family, f) -> (f.tradePolicy as? TradeDedupePolicy.Fuzzy)?.let { family to it } }
+                    .mapNotNull { [family, f] -> (f.tradePolicy as? TradeDedupePolicy.Fuzzy)?.let { family to it } }
                     .toMap()
             val conversionWindows =
                 families
-                    .flatMap { (family, f) -> f.conversionWindows.map { (rule, window) -> LegGroupRuleRef(family, rule) to window } }
+                    .flatMap { [family, f] -> f.conversionWindows.map { [rule, window] -> LegGroupRuleRef(family, rule) to window } }
                     .toMap()
             return ObservationMatcher(
                 SameFamilyRules.forPolicies(policies) +
@@ -275,13 +275,13 @@ class MatchScopeLoader(
             calendarFor: (List<AccountId>) -> BusinessDayCalendar = { WeekendOnlyCalendar },
         ): ShapeMatcher {
             val windowsByFamily =
-                families.mapValues { (_, family) ->
+                families.mapValues { [_, family] ->
                     val policy = CrossSourcePolicy.of(family.dedupePolicy)
                     listOfNotNull(policy.placeholderWindow, policy.reconcileWindow).distinct()
                 }
             val businessDayFamilies = windowsByFamily.filterValues { windows -> windows.any { it is SettlementWindow.BusinessDays } }.keys
             val elapsedByFamily =
-                windowsByFamily.mapValues { (_, windows) ->
+                windowsByFamily.mapValues { [_, windows] ->
                     windows.filterIsInstance<SettlementWindow.Elapsed>().maxOfOrNull { it.duration } ?: Duration.ZERO
                 }
             val window =

@@ -187,13 +187,13 @@ class CsvImportWriteRepositoryImpl(
                 csvImportWriteQueries.deleteErrorsByImportId(importId)
 
                 csvImportWriteQueries.parkEntitySourceRows(importId)
-                rowIndexRemap.forEach { (oldIndex, newIndex) ->
+                rowIndexRemap.forEach { [oldIndex, newIndex] ->
                     csvImportWriteQueries.moveEntitySourceRow(newIndex = newIndex, importId = importId, oldIndex = oldIndex)
                 }
                 csvImportWriteQueries.clearParkedEntitySourceRows(importId)
 
                 csvImportWriteQueries.parkRecordRows(importId)
-                rowIndexRemap.forEach { (oldIndex, newIndex) ->
+                rowIndexRemap.forEach { [oldIndex, newIndex] ->
                     csvImportWriteQueries.moveRecordRow(newIndex = newIndex, importId = importId, oldIndex = oldIndex)
                 }
                 csvImportWriteQueries.deleteParkedRecordObservations(importId)
@@ -346,7 +346,7 @@ class CsvImportWriteRepositoryImpl(
             if (errors.isEmpty()) return@withContext
             val timestamp = Clock.System.now().toEpochMilliseconds()
             database.transaction {
-                errors.forEach { (rowIndex, errorMessage) ->
+                errors.forEach { [rowIndex, errorMessage] ->
                     csvImportWriteQueries.insertOrReplaceError(
                         csv_import_id = id.id.toString(),
                         row_index = rowIndex,

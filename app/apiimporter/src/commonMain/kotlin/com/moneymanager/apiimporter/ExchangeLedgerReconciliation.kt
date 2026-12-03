@@ -45,7 +45,7 @@ internal fun reconcileTradesAgainstLedger(
         val tradeSecond = trade.timestamp.epochSeconds
         val assets = setOf(trade.baseCode, trade.quoteCode)
         val match =
-            legsByRefid.entries.firstOrNull { (refid, legs) ->
+            legsByRefid.entries.firstOrNull { [refid, legs] ->
                 refid !in consumedRefids &&
                     legs.any { it.timestamp.epochSeconds == tradeSecond } &&
                     legs.map { it.assetCode }.toSet() == assets
@@ -67,7 +67,7 @@ internal fun reconcileTradesAgainstLedger(
 
     val unmatchedGroups = legsByRefid.entries.filterNot { it.key in consumedRefids }
     val singleLegGroups =
-        unmatchedGroups.mapNotNull { (refid, legs) ->
+        unmatchedGroups.mapNotNull { [refid, legs] ->
             legs.singleOrNull()?.takeIf { it.counterAmount != null }?.let {
                 refid to
                     it
@@ -75,7 +75,7 @@ internal fun reconcileTradesAgainstLedger(
         }
     val fundingTransfers = mutableListOf<ParsedExchangeTransfer>()
     val singleLegTrades =
-        singleLegGroups.mapNotNull { (refid, leg) ->
+        singleLegGroups.mapNotNull { [refid, leg] ->
             val counterCode = leg.counterAssetCode ?: return@mapNotNull null
             val counterAmount = leg.counterAmount?.abs() ?: return@mapNotNull null
             if (leg.signedAmount == BigDecimal.ZERO || counterAmount == BigDecimal.ZERO) return@mapNotNull null
@@ -116,7 +116,7 @@ internal fun reconcileTradesAgainstLedger(
 
     val orphanTrades =
         unmatchedGroups
-            .mapNotNull { (refid, legs) ->
+            .mapNotNull { [refid, legs] ->
                 if (legs.size > 2) return@mapNotNull aggregatedLegsTrade(refid, legs)
                 if (legs.size != 2) return@mapNotNull null
                 val outLeg = legs.firstOrNull { it.signedAmount < BigDecimal.ZERO } ?: return@mapNotNull null
@@ -150,10 +150,10 @@ private fun aggregatedLegsTrade(
     val netByAsset =
         legs
             .groupBy { it.assetCode }
-            .mapValues { (_, assetLegs) -> assetLegs.fold(BigDecimal.ZERO) { total, leg -> total + leg.signedAmount } }
+            .mapValues { [_, assetLegs] -> assetLegs.fold(BigDecimal.ZERO) { total, leg -> total + leg.signedAmount } }
     if (netByAsset.size != 2) return null
-    val (outCode, outNet) = netByAsset.entries.firstOrNull { it.value < BigDecimal.ZERO } ?: return null
-    val (inCode, inNet) = netByAsset.entries.firstOrNull { it.value > BigDecimal.ZERO } ?: return null
+    val [outCode, outNet] = netByAsset.entries.firstOrNull { it.value < BigDecimal.ZERO } ?: return null
+    val [inCode, inNet] = netByAsset.entries.firstOrNull { it.value > BigDecimal.ZERO } ?: return null
     val first = legs.minBy { it.timestamp }
     return ParsedTrade(
         id = refid,

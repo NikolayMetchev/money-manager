@@ -241,7 +241,7 @@ internal fun ImportAllResult.toJson(): DirectoriesImportJson =
     DirectoriesImportJson(
         folders =
             download.results
-                .map { (directory, scan) ->
+                .map { [directory, scan] ->
                     FolderDownloadJson(
                         id = directory.id.toString(),
                         name = directory.name,

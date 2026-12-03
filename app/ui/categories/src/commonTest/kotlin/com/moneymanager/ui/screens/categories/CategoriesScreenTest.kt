@@ -42,6 +42,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlin.test.Test
+import kotlin.test.assertTrue
 
 class CategoriesScreenTest {
     // A real engine wrapping the test's category repository: edits route through it (as in production),
@@ -455,8 +456,8 @@ class CategoriesScreenTest {
 
             // Then - should show available categories in the dropdown
             // Use onAllNodesWithText since category names also appear in the tree behind the dialog
-            onAllNodesWithText("Food").fetchSemanticsNodes().isNotEmpty()
-            onAllNodesWithText("Transport").fetchSemanticsNodes().isNotEmpty()
+            assertTrue(onAllNodesWithText("Food").fetchSemanticsNodes().isNotEmpty())
+            assertTrue(onAllNodesWithText("Transport").fetchSemanticsNodes().isNotEmpty())
         }
     }
 
@@ -1051,21 +1052,21 @@ class CategoriesScreenTest {
         return mock(MockMode.autoUnit) {
             every { getAllCategories() } returns flow
             every { getCategoryBalances() } returns flowOf(emptyList())
-            every { getCategoryById(any()) } calls { (id: Long) -> flow.map { cats -> cats.find { it.id == id } } }
+            every { getCategoryById(any()) } calls { [id: Long] -> flow.map { cats -> cats.find { it.id == id } } }
             every { getTopLevelCategories() } returns flow.map { cats -> cats.filter { it.parentId == null } }
             every { getCategoriesByParent(any()) } calls
-                { (parentId: Long) -> flow.map { cats -> cats.filter { it.parentId == parentId } } }
-            everySuspend { createCategory(any(), any()) } calls { (cat: Category, _: Source) ->
+                { [parentId: Long] -> flow.map { cats -> cats.filter { it.parentId == parentId } } }
+            everySuspend { createCategory(any(), any()) } calls { [cat: Category, _: Source] ->
                 beforeCreate()
                 val newId = (flow.value.maxOfOrNull { it.id } ?: 0L) + 1
                 val newCat = cat.copy(id = newId)
                 flow.value += newCat
                 newId
             }
-            everySuspend { updateCategory(any(), any()) } calls { (cat: Category, _: Source) ->
+            everySuspend { updateCategory(any(), any()) } calls { [cat: Category, _: Source] ->
                 flow.value = flow.value.map { if (it.id == cat.id) cat else it }
             }
-            everySuspend { deleteCategory(any()) } calls { (id: Long) ->
+            everySuspend { deleteCategory(any()) } calls { [id: Long] ->
                 flow.value = flow.value.filter { it.id != id }
             }
         }

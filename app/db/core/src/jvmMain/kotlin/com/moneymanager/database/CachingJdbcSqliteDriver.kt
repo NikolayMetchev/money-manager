@@ -109,7 +109,7 @@ class CachingJdbcSqliteDriver(
         parameters: Int,
         binders: (SqlPreparedStatement.() -> Unit)?,
     ): QueryResult<Long> {
-        val (connection, onClose) = connectionAndClose()
+        val [connection, onClose] = connectionAndClose()
         try {
             return QueryResult.Value(
                 withStatement(connection, identifier, sql, binders) { statement ->
@@ -128,7 +128,7 @@ class CachingJdbcSqliteDriver(
         parameters: Int,
         binders: (SqlPreparedStatement.() -> Unit)?,
     ): QueryResult<R> {
-        val (connection, onClose) = connectionAndClose()
+        val [connection, onClose] = connectionAndClose()
         try {
             return withStatement(connection, identifier, sql, binders) { statement ->
                 statement.executeQuery().use { resultSet -> mapper(JdbcCursor(resultSet)) }

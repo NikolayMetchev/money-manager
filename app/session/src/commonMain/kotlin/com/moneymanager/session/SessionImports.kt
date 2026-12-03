@@ -267,8 +267,8 @@ class SessionImports(
                         child(API_DOWNLOAD_IMPORT_ALL_TASK_KEY, "Import APIs", "Connecting…") { importApis(targets, request) }
                     }
                 }
-            val (dirResult, dirError) = dirs.await()
-            val (apiResult, apiError) = api.await()
+            val [dirResult, dirError] = dirs.await()
+            val [apiResult, apiError] = api.await()
             ImportRunOutcome(dirResult, apiResult, listOfNotNull(dirError, apiError))
         }
 

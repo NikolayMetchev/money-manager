@@ -151,7 +151,7 @@ suspend fun bulkApplyCsv(
 
     if (results.isNotEmpty()) {
         val gone = importEngine.import(ImportBatch(syncMatches = true)).matchSync.deleted
-        results.forEach { (index, result) ->
+        results.forEach { [index, result] ->
             val folded = result.foldedInto(gone)
             outcomes[index] = outcomes[index].copy(transfersCreated = folded.successCount, duplicatesSkipped = folded.duplicateCount)
         }

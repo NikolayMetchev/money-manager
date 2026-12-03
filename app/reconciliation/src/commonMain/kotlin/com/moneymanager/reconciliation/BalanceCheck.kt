@@ -79,7 +79,7 @@ fun checkBalances(
     var running = Money.zero(asset)
     var legIndex = 0
     var previous: BalanceCheckpoint? = null
-    for ((timestamp, balances) in byInstant) {
+    for ([timestamp, balances] in byInstant) {
         val windowStart = legIndex
         while (legIndex < counted.size && countsAt(counted[legIndex]) <= timestamp) running += counted[legIndex++].amount
         val keepsDifference = previous?.difference?.let { offset -> balances.lastOrNull { it.amount - running == offset } }

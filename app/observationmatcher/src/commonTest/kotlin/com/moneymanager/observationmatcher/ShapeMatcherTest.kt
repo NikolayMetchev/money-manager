@@ -301,7 +301,7 @@ class ShapeMatcherTest {
         // dup-a and dup-b are equally near: the tie is broken by what they are, never by which file came first.
         assertEquals(
             1,
-            expected.count { (_, sets) ->
+            expected.count { [_, sets] ->
                 sets.first.any {
                     it.startsWith("dup-") && it.endsWith("\u0000main") &&
                         !it.startsWith("dup-card")

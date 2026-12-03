@@ -56,7 +56,7 @@ fun CreateCryptoDialog(
     val codeFocusRequester = remember { FocusRequester() }
     var codeError by remember { mutableStateOf(false) }
 
-    LaunchedEffect(Unit) { runCatching { codeFocusRequester.requestFocus() } }
+    LaunchedEffect(Unit) { val _ = runCatching { codeFocusRequester.requestFocus() } }
 
     val submit: () -> Unit = submit@{
         if (saveState.isSaving) return@submit

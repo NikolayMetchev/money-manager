@@ -189,7 +189,7 @@ private suspend fun prepareFromSource(
         } else {
             null
         }
-    val (parsed, checksum) =
+    val [parsed, checksum] =
         when {
             sqlite != null -> {
                 sqlite.data to sha256Hex(bytes)

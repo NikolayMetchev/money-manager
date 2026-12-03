@@ -66,7 +66,7 @@ class HolidayCalendarReadRepositoryImpl(
         val weekendsByCode = weekendDays.groupBy({ it.calendar_code }, { DayOfWeek(it.iso_day_of_week.toInt()) })
         val daysByCode = days.groupBy { it.calendar_code }
         return rows.map { row ->
-            val (working, holidays) = daysByCode[row.code].orEmpty().partition { it.working == 1L }
+            val [working, holidays] = daysByCode[row.code].orEmpty().partition { it.working == 1L }
             HolidayCalendar(
                 id = row.code,
                 name = row.name,

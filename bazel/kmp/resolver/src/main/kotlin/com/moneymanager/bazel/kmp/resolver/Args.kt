@@ -21,7 +21,7 @@ internal class Args(
             val arg = rest.next()
             require(arg.startsWith("-")) { "unexpected argument $arg" }
             val flag = arg.trimStart('-')
-            val (name, value) =
+            val [name, value] =
                 if ('=' in flag) {
                     flag.substringBefore('=') to flag.substringAfter('=')
                 } else {

@@ -49,10 +49,10 @@ fun repinNode(
     val version = constant(module, "NODE")
     val byName =
         sums(version).lines().filter { it.isNotBlank() }.associate {
-            val (sha, name) = it.trim().split(Regex("\\s+"))
+            val [sha, name] = it.trim().split(Regex("\\s+"))
             name to sha
         }
-    val (updated, count) =
+    val [updated, count] =
         NODE_ENTRY.replaceCounting(module) { m ->
             val archive = "node-v$version${m.groupValues[2]}"
             val sha = byName[archive] ?: fail("$archive isn't in Node $version's SHASUMS256.txt")
@@ -94,7 +94,7 @@ private class AzulPackageDetail(
 
 private val intListOrder =
     Comparator<List<Int>> { a, b ->
-        a.zip(b).map { (x, y) -> x.compareTo(y) }.firstOrNull { it != 0 } ?: a.size.compareTo(b.size)
+        a.zip(b).map { [x, y] -> x.compareTo(y) }.firstOrNull { it != 0 } ?: a.size.compareTo(b.size)
     }
 
 internal fun azulArchive(
@@ -102,7 +102,7 @@ internal fun azulArchive(
     platform: Triple<String, String, String>,
     get: (String) -> ByteArray = ::httpGet,
 ): Pair<String, String> {
-    val (os, arch, type) = platform
+    val [os, arch, type] = platform
     val requested = version.split(".").map(String::toInt)
     val release = requested.take(3)
     val query =
@@ -117,7 +117,7 @@ internal fun azulArchive(
             "release_status" to "ga",
             "availability_types" to "CA",
             "page_size" to "100",
-        ).entries.joinToString("&") { (k, v) -> "$k=${URLEncoder.encode(v, "UTF-8")}" }
+        ).entries.joinToString("&") { [k, v] -> "$k=${URLEncoder.encode(v, "UTF-8")}" }
     val packages =
         apiJson.decodeFromString<List<AzulPackage>>(String(get("$AZUL?$query"))).filter {
             "musl" !in it.name && it.javaVersion.take(3) == release && intListOrder.compare(it.javaVersion, requested) <= 0
@@ -146,10 +146,10 @@ fun repinJdk(
     val version = constant(module, "JDK")
     // Keep exact pins; recheck lagging platforms on every repin so they catch up when Azul publishes their build.
     val current = Regex("-jdk${Regex.escape(version)}-")
-    val (updated, count) =
+    val [updated, count] =
         JDK_ENTRY.replaceCounting(module) { m ->
             val platform = JDK_PLATFORMS[m.groupValues[2]] ?: fail("JDK_ARCHIVES has an unknown platform ${m.groupValues[2]}")
-            var (name, sha) = m.groupValues[3] to m.groupValues[4]
+            var [name, sha] = m.groupValues[3] to m.groupValues[4]
             if (!current.containsMatchIn(name)) {
                 val pinned = archive(version, platform)
                 name = pinned.first
@@ -171,7 +171,7 @@ fun repinJdk(
             ?: fail("no linux_x86_64 Zulu archive in $moduleFile")
     val toolVersions = toolVersionsFile.readText()
     val javaLine = Regex("""^(java[ \t]+)\S+([ \t]*(?:#.*)?)$""", MULTILINE)
-    val (newTools, lines) = javaLine.replaceCounting(toolVersions) { "${it.groupValues[1]}zulu-$zulu${it.groupValues[2]}" }
+    val [newTools, lines] = javaLine.replaceCounting(toolVersions) { "${it.groupValues[1]}zulu-$zulu${it.groupValues[2]}" }
     if (lines != 1) fail("$toolVersionsFile must have exactly one java line, found $lines")
     if (writeIfChanged(toolVersionsFile, toolVersions, newTools)) println(".tool-versions now names Zulu $zulu")
 }
@@ -210,12 +210,12 @@ fun repinBytecode(
     val target = minOf(jdk, kotlinNewest).toString()
 
     var changed = false
-    for ((path, patterns) in BYTECODE_FILES) {
+    for ([path, patterns] in BYTECODE_FILES) {
         val file = File(root, path)
         val text = file.readText()
         var updated = text
         for (pattern in patterns) {
-            val (next, count) = Regex(pattern).replaceCounting(updated) { it.groupValues[1] + target }
+            val [next, count] = Regex(pattern).replaceCounting(updated) { it.groupValues[1] + target }
             if (count == 0) fail("$path has no $pattern")
             updated = next
         }
@@ -270,14 +270,14 @@ fun repinSkiko(
             .toSet()
     if (skiko.size != 1) fail("Compose $compose's ui-graphics names Skiko ${skiko.sorted()}, want one release")
     val version = skiko.single()
-    val (updated, count) =
+    val [updated, count] =
         Regex("""^(SKIKO = ")[^"]+(")""", MULTILINE).replaceCounting(module) {
             it.groupValues[1] + version +
                 it.groupValues[2]
         }
     if (count != 1) fail("no SKIKO constant in $file")
     // The browser runtime's checksum, when the file downloads it (MODULE.bazel's `skiko_wasm_runtime`).
-    val (pinned, _) =
+    val [pinned, _] =
         SKIKO_RUNTIME_CHECKSUM.replaceCounting(updated) { it.groupValues[1] + runtimeChecksum(version).trim() + it.groupValues[2] }
     if (writeIfChanged(file, module, pinned)) println("Set Skiko to $version, Compose $compose's")
 }
@@ -300,7 +300,7 @@ fun repinPdfium(
 ) {
     val module = file.readText()
     val build = constant(module, "PDFIUM")
-    val (updated, count) =
+    val [updated, count] =
         PDFIUM_ENTRY.replaceCounting(module) { m ->
             val url = "https://github.com/bblanchon/pdfium-binaries/releases/download/chromium%2F$build/${m.groupValues[4]}"
             m.groupValues[1] + sha256Hex(download(url)) + m.groupValues[3]
@@ -324,13 +324,13 @@ fun repinAapt2(
     val pins = pinsFile.readText()
     val properties =
         ZipInputStream(ByteArrayInputStream(download("$MAVEN/gradle/$agp/gradle-$agp.jar"))).use { zip ->
-            generateSequence { zip.nextEntry }.first { it.name == "com/android/build/gradle/internal/res/aapt2_version.properties" }
+            val _ = generateSequence { zip.nextEntry }.first { it.name == "com/android/build/gradle/internal/res/aapt2_version.properties" }
             String(zip.readBytes())
         }
     val build = Regex("""^aapt2Version=(\S+)""", MULTILINE).find(properties)?.groupValues?.get(1) ?: fail("no aapt2Version")
     val withBuild = Regex("""^AAPT2_BUILD = "[^"]*"""", MULTILINE).replace(pins) { """AAPT2_BUILD = "$build"""" }
     val version = "$agp-$build"
-    val (updated, count) =
+    val [updated, count] =
         Regex("""( {4}"(linux|osx|windows)": ")[0-9a-f]{64}(",)""").replaceCounting(withBuild) { m ->
             m.groupValues[1] + sha256Hex(download("$MAVEN/aapt2/$version/aapt2-$version-${m.groupValues[2]}.jar")) + m.groupValues[3]
         }

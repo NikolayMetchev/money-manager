@@ -28,7 +28,7 @@ class ReconciliationModelTest {
                 coinbase to "2020-06-01T00:00:00Z",
                 binance to "2021-04-30T23:59:59Z",
                 binance to "2021-05-01T00:00:00Z",
-            ).map { (wallet, at) -> wallet to Instant.parse(at) }
+            ).map { [wallet, at] -> wallet to Instant.parse(at) }
 
         val groups =
             groupByWalletAndMonth(items, { it.first }, { it.second }) { if (it == binance) "Binance" else "Coinbase" }

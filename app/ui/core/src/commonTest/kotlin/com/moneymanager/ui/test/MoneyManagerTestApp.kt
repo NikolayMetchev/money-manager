@@ -125,7 +125,7 @@ internal object MoneyManagerTestApp {
         }
 
         // Show database schema error dialog if there's an error
-        effectiveSchemaError?.let { (location, error) ->
+        effectiveSchemaError?.let { [location, error] ->
             DatabaseSchemaErrorDialog(
                 databaseLocation = location.toString(),
                 error = error,

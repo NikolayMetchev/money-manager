@@ -56,7 +56,7 @@ internal class TransferWriter(
         val effectiveBatchSize = batchSize.coerceAtLeast(1)
         if (toImport.isEmpty()) {
             // No creates, only updates: apply them in their own transaction.
-            val (updates, updateSources) = buildUpdates(toUpdate, engineOwnedTypeId)
+            val [updates, updateSources] = buildUpdates(toUpdate, engineOwnedTypeId)
             transactionRepository.importTransfers(
                 transfers = emptyList(),
                 newAttributes = emptyMap(),
@@ -101,7 +101,7 @@ internal class TransferWriter(
                 }
             }
             // Updates ride with the final create chunk (one transaction in the common single-chunk case).
-            val (updates, updateSources) =
+            val [updates, updateSources] =
                 if (index == chunks.lastIndex) buildUpdates(toUpdate, engineOwnedTypeId) else emptyList<TransferUpdate>() to emptyList()
             val allCreatedIds =
                 transactionRepository.importTransfers(
@@ -141,7 +141,7 @@ internal class TransferWriter(
             ExpansionRow(
                 transfer = classified.transfer,
                 reversals =
-                    classified.reversalLinks.mapValues { (_, link) ->
+                    classified.reversalLinks.mapValues { [_, link] ->
                         val target =
                             when (val reversed = link.target) {
                                 is ReversalTarget.Existing -> {
@@ -183,7 +183,7 @@ internal class TransferWriter(
         val legs = chunk.flatMap { it.legs }
         val tempIds = legs.indices.map { TransferId(-(it + 1).toLong()) }
         // Last wins, as the expander's own row-key lookup does.
-        val tempIdByKey = legs.zip(tempIds).associate { (leg, id) -> leg.key to id }
+        val tempIdByKey = legs.zip(tempIds).associate { [leg, id] -> leg.key to id }
         val newAttributes = mutableMapOf<TransferId, List<NewAttribute>>()
         val newRelationships = mutableMapOf<TransferId, List<NewRelationship>>()
         legs.forEachIndexed { i, leg ->
@@ -250,7 +250,7 @@ internal class TransferWriter(
             }
         }
         derivedLegExclusionUpdates(exclusionChanges, excludedTypeId, updates.mapTo(mutableSetOf()) { it.transfer.id })
-            .forEach { (update, source) ->
+            .forEach { [update, source] ->
                 updates += update
                 orderedUpdateSources += source
             }
@@ -280,14 +280,14 @@ internal class TransferWriter(
                     .getByTransactions(frontier.keys)
                     .filter { it.relationshipType.id.id in derivedTypes }
                     .mapNotNull { it.transferPair }
-                    .filter { (main, leg) -> main in frontier && leg !in mainOf && leg !in exclusionChanges }
-                    .associate { (main, leg) -> leg to frontier.getValue(main) }
+                    .filter { [main, leg] -> main in frontier && leg !in mainOf && leg !in exclusionChanges }
+                    .associate { [main, leg] -> leg to frontier.getValue(main) }
             mainOf += next
             frontier = next
         }
         mainOf.keys.removeAll(alreadyUpdated)
         if (mainOf.isEmpty()) return emptyList()
-        return transactionRepository.getTransactionsByIds(mainOf.keys).mapNotNull { (legId, leg) ->
+        return transactionRepository.getTransactionsByIds(mainOf.keys).mapNotNull { [legId, leg] ->
             val change = exclusionChanges.getValue(mainOf.getValue(legId))
             val stored = leg.attributes.firstOrNull { it.attributeType.id == excludedTypeId }
             when {

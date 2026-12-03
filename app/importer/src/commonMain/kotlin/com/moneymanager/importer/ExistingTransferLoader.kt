@@ -76,7 +76,7 @@ internal class ExistingTransferLoader(
         val otherLines =
             csvImportRepository
                 .getStatementAccounts(identified.keys)
-                .filter { (id, account) ->
+                .filter { [id, account] ->
                     val transfer = identified.getValue(id).transfer
                     account in statementAccounts && StatementLine(account, transfer.timestamp, transfer.amount) !in statementLines
                 }.keys

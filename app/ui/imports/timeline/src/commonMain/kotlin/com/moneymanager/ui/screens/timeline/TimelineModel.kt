@@ -128,7 +128,7 @@ fun buildTimelineMatrix(
     val rows =
         files
             .groupBy { rowLabel(it.range, groupMode, accountNameById) }
-            .map { (label, rowFiles) ->
+            .map { [label, rowFiles] ->
                 val segments = mergeIntervals(rowFiles)
                 TimelineRow(
                     label = label,
@@ -228,7 +228,7 @@ fun mergeIntervals(files: List<TimelineFile>): List<TimelineSegment> {
     val segments = mutableListOf<TimelineSegment>()
     var depth = 0
     var previousDay = 0L
-    for ((day, delta) in deltas.entries.sortedBy { it.key }) {
+    for ([day, delta] in deltas.entries.sortedBy { it.key }) {
         if (depth > 0 && previousDay < day) {
             segments += TimelineSegment(previousDay, day - 1, depth)
         }
@@ -243,7 +243,7 @@ fun mergeIntervals(files: List<TimelineFile>): List<TimelineSegment> {
  * the last segment are not gaps — the source simply doesn't span them.
  */
 fun gapsBetween(segments: List<TimelineSegment>): List<TimelineGap> =
-    segments.zipWithNext().mapNotNull { (previous, next) ->
+    segments.zipWithNext().mapNotNull { [previous, next] ->
         if (previous.endDay + 1 < next.startDay) {
             TimelineGap(startDay = previous.endDay + 1, endDay = next.startDay - 1)
         } else {

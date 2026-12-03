@@ -27,7 +27,7 @@ class DatabaseSizeBreakdownTest : DbTest() {
 
             assertTrue(breakdown.all { it.totalBytes > 0 }, "all rows should report positive size")
             assertTrue(
-                breakdown.zipWithNext().all { (current, next) -> current.totalBytes >= next.totalBytes },
+                breakdown.zipWithNext().all { [current, next] -> current.totalBytes >= next.totalBytes },
                 "rows should be sorted by size descending",
             )
             assertTrue(

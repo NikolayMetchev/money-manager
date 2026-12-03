@@ -113,12 +113,12 @@ class ReimportOracleTest {
                     val before = auditCounts()
                     reimport(listOf(source))
                     val after = auditCounts()
-                    val grown = after.filter { (table, count) -> count != before[table] }
+                    val grown = after.filter { [table, count] -> count != before[table] }
                     if (grown.isEmpty()) {
                         null
                     } else {
                         "re-importing ${source.file.fileName} wrote audit rows: " +
-                            grown.entries.joinToString { (table, count) -> "$table ${before[table]} -> $count" }
+                            grown.entries.joinToString { [table, count] -> "$table ${before[table]} -> $count" }
                     }
                 }
             }
@@ -178,12 +178,12 @@ class ReimportOracleTest {
                     // account audited by the run counts here: one that existed before it, or one it created and kept.
                     val accountsChanged = counts.selectAccountsAuditedAfterExceptTransient(accountAuditBefore).awaitAsList().isNotEmpty()
                     val grown =
-                        auditCounts().filter { (table, count) -> count != before[table] && (table != "account_audit" || accountsChanged) }
+                        auditCounts().filter { [table, count] -> count != before[table] && (table != "account_audit" || accountsChanged) }
                     if (grown.isEmpty()) {
                         null
                     } else {
                         "forcing a re-import of ${source.file.fileName} wrote audit rows: " +
-                            grown.entries.joinToString { (table, count) -> "$table ${before[table]} -> $count" }
+                            grown.entries.joinToString { [table, count] -> "$table ${before[table]} -> $count" }
                     }
                 }
             }
@@ -216,7 +216,7 @@ class ReimportOracleTest {
                 val source = copiedRowSource()
                 val before = auditCounts()
                 reimport(listOf(source))
-                val grown = auditCounts().filter { (table, count) -> count != before[table] }
+                val grown = auditCounts().filter { [table, count] -> count != before[table] }
                 if (grown.isNotEmpty()) return@with "re-importing ${source.file.fileName} unchanged wrote audit rows: ${grown.keys}"
                 difference(expected, db.canonicalSnapshot(), "re-import of ${source.file.fileName}")
                     ?: run {

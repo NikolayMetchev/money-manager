@@ -138,7 +138,7 @@ internal fun buildBankFeedUrl(
         .apply {
             appendQueryParams(feed.queryParams, ctx)
             if (page.window != null) feed.pagination?.let { appendQueryParams(it.extraParams, ctx) }
-            page.params.forEach { (name, value) -> parameters.append(name, value) }
+            page.params.forEach { [name, value] -> parameters.append(name, value) }
         }.buildString()
 
 internal data class ApiDateWindow(

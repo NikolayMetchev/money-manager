@@ -152,7 +152,7 @@ internal fun assembleCsvTradeGroups(
     strategy: CsvImportStrategy,
     rows: List<MappingResult.Success>,
 ): List<AssembledTrade> =
-    strategy.config.legGroups.withIndex().flatMap { (index, rule) ->
+    strategy.config.legGroups.withIndex().flatMap { [index, rule] ->
         val assembly = rule.assembly as? LegAssembly.Trade ?: return@flatMap emptyList()
         groupTradeLegs(rows, index, rule)
             .filter { it.ownRowIndexes.isNotEmpty() }
@@ -258,7 +258,7 @@ fun List<MappingResult.Success>.distinctForeignLegs(
             val transfer = transfer
             listOf(transfer.timestamp, transfer.sourceAccountId, transfer.targetAccountId, transfer.amount, groupLeg?.side)
         } else {
-            attributes.filter { (name, _) -> name in uniqueIdentifierNames }.sortedBy { it.first } + groupLeg?.side
+            attributes.filter { [name, _] -> name in uniqueIdentifierNames }.sortedBy { it.first } + groupLeg?.side
         }
     val seen = own.mapTo(mutableSetOf()) { it.identity() }
     return filter { seen.add(it.identity()) }

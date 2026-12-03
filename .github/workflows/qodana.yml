@@ -19,6 +19,7 @@ concurrency:
 
 permissions:
   contents: read
+  packages: read
 
 jobs:
   # The same filter as build.yml's: a docs-only change skips the scan.
@@ -61,6 +62,7 @@ jobs:
       needs.changes.outputs.code == 'true'
     permissions:
       contents: write
+      packages: read
       pull-requests: write
       checks: write
       security-events: write

@@ -118,19 +118,19 @@ internal class AccountIndex private constructor(
         id: AccountId,
         name: String,
     ) {
-        byName.getOrPut(name) { id }
-        intent.attributes.forEach { attr -> byAttr.getOrPut(attr.typeId to attr.value) { id } }
+        byName.putIfMissing(name, id)
+        intent.attributes.forEach { attr -> byAttr.putIfMissing(attr.typeId to attr.value, id) }
         when (val match = intent.match) {
-            is AccountMatchKey.ByPersonalCounterparty -> byPersonalKey.getOrPut(match.key) { id }
+            is AccountMatchKey.ByPersonalCounterparty -> byPersonalKey.putIfMissing(match.key, id)
             else -> Unit
         }
         // Register every bank identity the new account carries (from its sort/account attribute groups) so
         // a later intent in this batch sharing any of them merges into it instead of creating a duplicate.
-        intentBankKeys(intent).forEach { key -> byPersonalKey.getOrPut(key) { id } }
+        intentBankKeys(intent).forEach { key -> byPersonalKey.putIfMissing(key, id) }
         // Keyed by the REQUESTED name (match's lookup key), not the resolved one: a later same-batch intent asking
         // for the same name (e.g. a second external id for the same merchant) must find this account even when its
         // name was suffixed to dodge a pre-existing account's UNIQUE collision.
-        intent.name?.let { batchCreatedByName.getOrPut(it) { id } }
+        intent.name?.let { batchCreatedByName.putIfMissing(it, id) }
     }
 
     companion object {
@@ -176,7 +176,7 @@ internal class AccountIndex private constructor(
                     // Ordered by (type, account_id), so getOrPut keeps the lowest-id account for a given (type, value).
                     for (attr in all) {
                         if (attr.attributeType.id in relevantTypeIds) {
-                            byAttr.getOrPut(attr.attributeType.id to attr.value) { attr.accountId }
+                            byAttr.putIfMissing(attr.attributeType.id to attr.value, attr.accountId)
                         }
                         if (attr.attributeType.id in IDENTITY_ATTR_TYPE_IDS) {
                             claimed += attr.accountId
@@ -184,10 +184,10 @@ internal class AccountIndex private constructor(
                     }
                 }
                 if (needsPersonalKeys) {
-                    for ((accountId, attrs) in all.groupBy { it.accountId }) {
+                    for ([accountId, attrs] in all.groupBy { it.accountId }) {
                         // Index EVERY identity: an account that owns two bank identities must be reachable by both, or
                         // the second one silently forks a duplicate account on the next import.
-                        existingBankKeys(attrs).forEach { key -> byPersonalKey.getOrPut(key) { accountId } }
+                        existingBankKeys(attrs).forEach { key -> byPersonalKey.putIfMissing(key, accountId) }
                     }
                 }
             }
@@ -214,4 +214,12 @@ internal class AccountIndex private constructor(
                 .orEmpty()
         }
     }
+}
+
+/** Keeps the first value a key gets: `getOrPut` without its result, which the unused return value checker flags. */
+private fun <K, V> MutableMap<K, V>.putIfMissing(
+    key: K,
+    value: V,
+) {
+    if (key !in this) this[key] = value
 }

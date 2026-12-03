@@ -65,7 +65,7 @@ class TuiWidgetsTest {
 
     @Test
     fun theAccountsSelectionFollowsItsAccountWhenTheListChanges() {
-        val (a, b, c) = listOf(AccountId(1), AccountId(2), AccountId(3))
+        val [a, b, c] = listOf(AccountId(1), AccountId(2), AccountId(3))
 
         // An account added above the selection moves it down a row, not onto another account.
         assertEquals(2, followSelection(listOf(c, a, b), selectedId = b, previous = 1))

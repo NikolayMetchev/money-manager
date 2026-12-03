@@ -61,7 +61,7 @@ internal fun ApiStrategyConfig.ruleLists(): List<ApiRuleList> {
         dataEndpoints
             .withIndex()
             .filter { it.value.kind != ApiEndpointKind.BANK_TRANSACTIONS }
-            .mapIndexed { number, (index, endpoint) -> endpoint.ruleList(number + 1, index) }
+            .mapIndexed { number, [index, endpoint] -> endpoint.ruleList(number + 1, index) }
     return listOfNotNull(accountsRules, bankFeedRules) + endpointRules
 }
 

@@ -39,6 +39,15 @@ Kotlin has one version, and four things must agree on it:
 `bazel/renovate/repin.sh` does 4 and re-pins every lockfile. Renovate's `kotlin monorepo` group bumps 1 and 2 in one
 PR, and `renovate-pins.yml` runs the script on it. 3 is by hand.
 
+## Mappie from GitHub Packages
+
+Mappie has no release for Kotlin 2.5.0 yet, so `MAPPIE` names a build of its PR ([Mr-Mappie/mappie#462](https://github.com/Mr-Mappie/mappie/pull/462))
+published to this repository's GitHub Packages (`https://maven.pkg.github.com/NikolayMetchev/money-manager`, group `tech.mappie`
+only, a `maven_kmp` repository in `MODULE.bazel`). GitHub Packages refuses anonymous reads, so Bazel and the resolver both read
+it with a netrc login: `~/.netrc` (or `$NETRC`) with `machine maven.pkg.github.com login <you> password <token with read:packages>`.
+CI writes one from the job's token (`bazel/ci/github_packages_netrc.sh`). Once Mappie releases a Kotlin 2.5 build, point `MAPPIE`
+at it, delete that repository line, the netrc step in `.github/actions/bazel-setup`, the resolver's netrc support (`Fetcher.kt`) and this section.
+
 ## Modules and fragments
 
 - **`kmp_library` / `kmp_test`** (`kmp/defs.bzl`) compile a module the way KGP does: one K2 call per platform over
@@ -205,7 +214,7 @@ Gradle Module Metadata (the `.module` files Maven Central carries) to its per-pl
 The JVM tools the build runs are plain Maven artifacts, so they need no variant resolution: each is a
 rules_jvm_external `maven.install` in `MODULE.bazel` (`@detekt_cli`, `@ktlint_cli`, `@dokka`, `@schemaspy`,
 `@r8`, `@android_tools`, `@android_lint`), its own resolution and hub, with the versions written right there and
-bumped by Renovate. Targets are rules_jvm_external's names (`@ktlint_cli//:com_pinterest_ktlint_ktlint_cli`).
+bumped by Renovate. Targets are rules_jvm_external's names (`@ktlint_cli//:io_github_ktlint_core_ktlint_cli`).
 
 - Each pins into `bazel/maven/<name>_install.json`. After changing an install run `REPIN=1 bazel run @<name>//:pin`
   (or `bazel/renovate/repin.sh`); a lockfile its install no longer matches fails the build.

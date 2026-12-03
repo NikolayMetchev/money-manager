@@ -71,7 +71,7 @@ class ApiRequestSignerJwtTest {
             assertNull(signed.body)
             val authorization = signed.headers.getValue("Authorization")
             assertTrue(authorization.startsWith("Bearer "), authorization)
-            val (header, claims, signature) = authorization.removePrefix("Bearer ").split(".")
+            val [header, claims, signature] = authorization.removePrefix("Bearer ").split(".")
 
             val headerJson = decode(header)
             assertTrue(headerJson.startsWith("""{"alg":"ES256","kid":"$API_KEY","nonce":""""), headerJson)
@@ -89,7 +89,7 @@ class ApiRequestSignerJwtTest {
     @Test
     fun `an ES256 token signed on the JVM verifies here`() =
         runTest {
-            val (header, claims, signature) = JVM_ES256_TOKEN.split(".")
+            val [header, claims, signature] = JVM_ES256_TOKEN.split(".")
             assertTrue(verifiesEs256(header, claims, signature), "the JVM's signature does not verify on this platform")
         }
 
@@ -138,7 +138,7 @@ class ApiRequestSignerJwtTest {
     fun `an Ed25519 secret signs as EdDSA when the algorithm is detected from the key`() =
         runTest {
             val authorization = sign(ED25519_SECRET).headers.getValue("Authorization")
-            val (header, claims, signature) = authorization.removePrefix("Bearer ").split(".")
+            val [header, claims, signature] = authorization.removePrefix("Bearer ").split(".")
 
             assertTrue(decode(header).startsWith("""{"alg":"EdDSA","kid":"$API_KEY","""), decode(header))
             val decoder = checkNotNull(CryptographyProvider.Default.getOrNull(EdDSA)).publicKeyDecoder(EdDSA.Curve.Ed25519)

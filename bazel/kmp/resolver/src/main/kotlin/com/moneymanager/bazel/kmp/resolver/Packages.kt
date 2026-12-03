@@ -37,7 +37,7 @@ internal fun Fetcher.packagesOf(file: LibraryFile): List<String> {
                 klibBytes[pkg] = (klibBytes[pkg] ?: 0) + entry.size
             }
         }
-        for ((pkg, size) in klibBytes) {
+        for ([pkg, size] in klibBytes) {
             if (size < EMPTY_FRAGMENT && set.any { it.startsWith("$pkg.") }) set -= pkg
         }
         set.sorted()

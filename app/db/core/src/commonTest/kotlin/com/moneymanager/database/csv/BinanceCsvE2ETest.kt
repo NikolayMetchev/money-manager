@@ -108,7 +108,7 @@ class BinanceCsvE2ETest : DbTest() {
         repositories.importEngine.import(
             ImportBatch(
                 trades =
-                    sweep.map { (code, from, to) ->
+                    sweep.map { [code, from, to] ->
                         ImportTradeIntent(
                             key = LocalTradeKey("dribblet-$code"),
                             source = Source.Manual,
@@ -416,7 +416,7 @@ class BinanceCsvE2ETest : DbTest() {
                     Triple("PSG", "0.00187671", "0.00063325"),
                     Triple("ASR", "0.00294372", "0.00051960"),
                 )
-            for ((code, from, to) in sweep) {
+            for ([code, from, to] in sweep) {
                 repositories.importEngine.createTrade(
                     timestamp = Instant.parse("2021-01-01T09:43:33Z"),
                     description = "Buy BNB/$code",

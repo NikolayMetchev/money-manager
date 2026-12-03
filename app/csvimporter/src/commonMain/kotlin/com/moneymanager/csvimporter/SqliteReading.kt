@@ -32,7 +32,7 @@ internal suspend fun readSqliteImport(
         }
     val projection = withContext(ioDispatcher) { querySqlite(bytes, queries) }
     if (projection == null) return SqliteProjection(null, CsvParseResult(emptyList(), emptyList()))
-    val (name, result) = projection
+    val [name, result] = projection
     val strategy = matching.single { it.name == name }
     require(strategy.matchesColumns(result.headers.toSet()) && SqliteRowRef.COLUMN in result.headers) {
         "SQLite strategy $name must project its identification columns and ${SqliteRowRef.COLUMN}"
@@ -51,7 +51,7 @@ internal fun matchSqliteProjection(
     canRead: (String) -> Boolean,
 ): Pair<String, String>? {
     val matches =
-        queries.mapNotNull { (name, query) ->
+        queries.mapNotNull { [name, query] ->
             val sql = "SELECT * FROM (\n${query.trim().removeSuffix(";")}\n)"
             if (canRead("$sql LIMIT 0")) name to sql else null
         }
@@ -94,7 +94,7 @@ suspend fun sqliteTablePage(
         ref
             ?.key
             ?.entries
-            ?.joinToString(" AND ", prefix = " WHERE ") { (column, value) ->
+            ?.joinToString(" AND ", prefix = " WHERE ") { [column, value] ->
                 "record.${identifier(column)} = '" + value.replace("'", "''") + "'"
             }.orEmpty()
     return readTable(bytes, "SELECT * FROM main.${identifier(table)} AS record$predicate LIMIT $limit OFFSET $offset")

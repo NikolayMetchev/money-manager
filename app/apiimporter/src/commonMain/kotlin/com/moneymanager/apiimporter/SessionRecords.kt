@@ -27,11 +27,11 @@ suspend fun apiSessionInputsHash(
             appendLine(strategy.id.toString())
             appendLine(CANONICAL_JSON.encodeToString(ApiStrategyConfig.serializer(), strategy.config))
             counterpartyAccountNames.entries
-                .map { (name, account) -> "counterparty=$name|$account" }
+                .map { [name, account] -> "counterparty=$name|$account" }
                 .sorted()
                 .forEach(::appendLine)
             assetAliases.entries
-                .map { (alias, code) -> "alias=$alias|$code" }
+                .map { [alias, code] -> "alias=$alias|$code" }
                 .sorted()
                 .forEach(::appendLine)
             accountMappings

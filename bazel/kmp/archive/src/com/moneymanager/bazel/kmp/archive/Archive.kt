@@ -152,7 +152,7 @@ private fun header(
     directory: Boolean,
 ): ByteArray {
     val header = ByteArray(BLOCK)
-    val (prefix, name) = split(path)
+    val [prefix, name] = split(path)
     put(header, 0, 100, name.toByteArray())
     put(header, 100, 8, octal(mode.toLong(8), 7))
     put(header, 108, 8, octal(0, 7))
@@ -178,7 +178,7 @@ internal fun split(path: String): Pair<String, String> {
         .reversed()
         .filter { path[it] == '/' && it > 0 }
         .map { path.substring(0, it) to path.substring(it + 1) }
-        .firstOrNull { (prefix, name) -> prefix.toByteArray().size <= 155 && name.toByteArray().size <= 100 }
+        .firstOrNull { [prefix, name] -> prefix.toByteArray().size <= 155 && name.toByteArray().size <= 100 }
         ?: throw IllegalArgumentException("$path is too long for a tar")
 }
 

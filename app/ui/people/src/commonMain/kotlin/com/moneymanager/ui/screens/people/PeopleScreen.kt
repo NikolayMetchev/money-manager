@@ -92,7 +92,7 @@ fun PeopleScreen(
     val accountsByPerson =
         remember(accounts, ownerships) {
             val accountsById = accounts.associateBy { it.id }
-            ownerships.groupBy { it.personId }.mapValues { (_, links) ->
+            ownerships.groupBy { it.personId }.mapValues { [_, links] ->
                 links.mapNotNull { accountsById[it.accountId] }.sortedBy { it.name.lowercase() }
             }
         }

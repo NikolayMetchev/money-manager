@@ -104,7 +104,7 @@ object DateFormatDetector {
         return candidates.firstOrNull { pattern ->
             values.all { value ->
                 try {
-                    parse(pattern, value)
+                    val _ = parse(pattern, value)
                     true
                 } catch (_: Exception) {
                     false

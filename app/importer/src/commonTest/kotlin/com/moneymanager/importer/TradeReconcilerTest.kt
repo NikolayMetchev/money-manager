@@ -120,7 +120,7 @@ class TradeReconcilerTest {
         val btcFills = listOf("0.04382", "0.90716", "0.00441", "0.00312", "0.01351", "0.02798")
         val gbpFills =
             listOf("605.57925400", "12536.54297800", "60.96551580", "43.12694880", "186.70374170", "386.67128880")
-        val fills = btcFills.zip(gbpFills).map { (b, g) -> existing("2022-11-14T20:32:54.462Z", b, btc, g, gbp) }
+        val fills = btcFills.zip(gbpFills).map { [b, g] -> existing("2022-11-14T20:32:54.462Z", b, btc, g, gbp) }
 
         assertNull(reconciler(fills).match(incoming("2022-11-14T20:32:54Z", "1.00000000", btc, "13819.5897271", gbp)))
     }

@@ -60,7 +60,7 @@ internal class CliPlatform(
             CliPlatform(
                 services = { browser ->
                     // Crypto names for imports; a failure is logged, not fatal, as in the desktop app.
-                    runCatching { installCryptoCatalog() }
+                    val _ = runCatching { installCryptoCatalog() }
                     val params = cliComponentParams(browser)
                     AppComponent.create(params).let { component ->
                         CliServices(

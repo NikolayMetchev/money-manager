@@ -154,7 +154,7 @@ class CurrenciesScreenTest {
     fun currenciesScreen_search_findsByCodeNameAndAlias() {
         runMoneyManagerComposeUiTest {
             val currencies =
-                listOf("USD" to "US Dollar", "EUR" to "Euro").mapIndexed { index, (code, name) ->
+                listOf("USD" to "US Dollar", "EUR" to "Euro").mapIndexed { index, [code, name] ->
                     Currency(id = CurrencyId(index + 1L), code = code, name = name, scaleFactor = CurrencyScaleFactors.DEFAULT_SCALE_FACTOR)
                 }
 

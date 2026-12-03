@@ -148,10 +148,10 @@ internal class TransferImporter(
         if (createdLegs.isNotEmpty()) onProgress?.invoke(Progress("Recording observations"))
         val approximate =
             toImport.mapNotNullTo(mutableSetOf()) { c -> c.transfer.takeIf { it.approximateUntil != null }?.observationKey() }
-        observer.recordTransfers(createdLegs.map { (leg, id) -> TransferObservation(leg, id, leg.key in approximate) })
+        observer.recordTransfers(createdLegs.map { [leg, id] -> TransferObservation(leg, id, leg.key in approximate) })
         tradeImporter.writeConversionTrades(toImport, observer)
 
-        val createdTransferIds = toImport.zip(createdIds).associate { (c, id) -> requireNotNull(c.transfer.rowKey) to id }
+        val createdTransferIds = toImport.zip(createdIds).associate { [c, id] -> requireNotNull(c.transfer.rowKey) to id }
 
         // Build per-transfer outcomes in input order; IMPORTED rows pull their created id in turn.
         val createdIdByIndex = mutableMapOf<Int, TransferId>()
@@ -171,7 +171,7 @@ internal class TransferImporter(
                 }
             }
         val rowOutcomes =
-            classified.zip(orderedRowOutcomes).associate { (c, outcome) -> requireNotNull(c.transfer.rowKey) to outcome }
+            classified.zip(orderedRowOutcomes).associate { [c, outcome] -> requireNotNull(c.transfer.rowKey) to outcome }
         val observedDuplicates = observeDuplicates(classified, orderedRowOutcomes, existingRelationships, onward, observer, onProgress)
 
         return TransferOutcome(
@@ -203,7 +203,7 @@ internal class TransferImporter(
         onProgress: (suspend (Progress) -> Unit)?,
     ): Set<TransactionId> {
         val duplicates =
-            classified.zip(outcomes).mapNotNull { (c, outcome) ->
+            classified.zip(outcomes).mapNotNull { [c, outcome] ->
                 outcome.transferId
                     ?.takeIf {
                         c.status == ImportStatus.DUPLICATE ||
@@ -215,13 +215,13 @@ internal class TransferImporter(
         val feeLegs =
             existingRelationships
                 .mapNotNull { relationship ->
-                    relationship.transferPair?.let { (primary, related) -> (primary to relationship.relationshipType.id) to related }
+                    relationship.transferPair?.let { [primary, related] -> (primary to relationship.relationshipType.id) to related }
                 }.toMap()
-        val rows = ObservationExpander.expandTransfers(duplicates.map { (c, _) -> ExpansionRow(c.transfer) }, emptyMap())
+        val rows = ObservationExpander.expandTransfers(duplicates.map { [c, _] -> ExpansionRow(c.transfer) }, emptyMap())
         val legs =
             buildList {
-                for ((duplicate, row) in duplicates.zip(rows)) {
-                    val (c, id) = duplicate
+                for ([duplicate, row] in duplicates.zip(rows)) {
+                    val [c, id] = duplicate
                     val approximate = c.transfer.approximateUntil != null
                     add(TransferObservation(row.main, id, approximate))
                     val feeLeg = row.legs.firstOrNull { it.key.slot == ObservationSlot.FEE }
@@ -231,9 +231,9 @@ internal class TransferImporter(
                     row.legs
                         .filter { it.key.slot.startsWith(ObservationSlot.CONDUIT_PREFIX) }
                         .zip(onward[id].orEmpty())
-                        .takeWhile { (leg, booked) ->
+                        .takeWhile { [leg, booked] ->
                             leg.sourceAccountId == booked.sourceAccountId && leg.targetAccountId == booked.targetAccountId
-                        }.forEach { (leg, booked) ->
+                        }.forEach { [leg, booked] ->
                             add(TransferObservation(leg, booked.id, approximate))
                         }
                 }

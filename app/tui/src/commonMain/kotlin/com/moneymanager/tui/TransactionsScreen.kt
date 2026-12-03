@@ -346,7 +346,7 @@ private fun DetailPane(
         Text(fit("Loading…", width), textStyle = TextStyle.Dim)
         return
     }
-    detailLines(detail, names, zone, highlighted).take(rows).forEach { (text, style) -> Text(fit(text, width), textStyle = style) }
+    detailLines(detail, names, zone, highlighted).take(rows).forEach { [text, style] -> Text(fit(text, width), textStyle = style) }
 }
 
 /** The detail as lines, each with its style: headings bold, the highlighted link inverted. */
@@ -359,12 +359,16 @@ internal fun detailLines(
     val row = detail.row
     val lines = mutableListOf<Pair<String, TextStyle>>()
 
-    fun heading(text: String) = lines.add(text to TextStyle.Bold)
+    fun heading(text: String) {
+        lines.add(text to TextStyle.Bold)
+    }
 
     fun line(
         text: String,
         style: TextStyle = TextStyle.Unspecified,
-    ) = lines.add("  $text" to style)
+    ) {
+        lines.add("  $text" to style)
+    }
 
     heading("${row.kind.name.lowercase().replaceFirstChar { it.uppercase() }} ${row.transactionId} · ${row.timestamp.local(zone)}")
     line(row.description)
@@ -489,8 +493,8 @@ private fun observationLines(
     observations: TransactionObservations,
     names: Map<AccountId, String>,
     zone: TimeZone,
-    heading: (String) -> Boolean,
-    line: (String, TextStyle) -> Boolean,
+    heading: (String) -> Unit,
+    line: (String, TextStyle) -> Unit,
 ) {
     heading("Observations")
     if (observations.observations.isEmpty()) line("none", TextStyle.Dim)

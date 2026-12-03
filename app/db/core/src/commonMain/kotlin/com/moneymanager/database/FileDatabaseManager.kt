@@ -94,7 +94,7 @@ abstract class FileDatabaseManager(
             val backup = DbLocation("$file.backup")
             (listOf(backup.file) + backup.sidecars).forEach { SystemFileSystem.delete(it, mustExist = false) }
             SystemFileSystem.atomicMove(file, backup.file)
-            location.sidecars.zip(backup.sidecars).forEach { (sidecar, backupSidecar) ->
+            location.sidecars.zip(backup.sidecars).forEach { [sidecar, backupSidecar] ->
                 if (SystemFileSystem.exists(sidecar)) SystemFileSystem.atomicMove(sidecar, backupSidecar)
             }
             backup

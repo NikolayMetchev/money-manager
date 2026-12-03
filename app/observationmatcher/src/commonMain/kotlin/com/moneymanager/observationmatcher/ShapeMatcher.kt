@@ -173,7 +173,7 @@ class ShapeMatcher(
             val leg = legs[next - 1].transfer()
             val onward = legs.subList(next, legs.size)
             val first = onward.first().transfer()
-            val (conduit, inflow) =
+            val [conduit, inflow] =
                 when {
                     first.touches(leg.targetAccountId) -> leg.targetAccountId to true
                     first.touches(leg.sourceAccountId) -> leg.sourceAccountId to false
@@ -212,18 +212,18 @@ class ShapeMatcher(
         val byConduit =
             chains
                 .withIndex()
-                .groupBy { (_, chain) -> chain.conduit to chain.observation.transfer().assetId }
-                .mapValues { (_, entries) ->
-                    entries.groupBy { it.value.observation.family }.mapValues { (_, family) -> ChainHistory(family) }
+                .groupBy { [_, chain] -> chain.conduit to chain.observation.transfer().assetId }
+                .mapValues { [_, entries] ->
+                    entries.groupBy { it.value.observation.family }.mapValues { [_, family] -> ChainHistory(family) }
                 }
         return placeholders.flatMap { p ->
             val values = p.observation.transfer()
             byConduit[p.conduit to values.assetId]
                 .orEmpty()
-                .flatMap { (family, history) ->
+                .flatMap { [family, history] ->
                     history
                         .candidates(window.candidateBounds(p.observation, family))
-                        .filter { (_, chain) -> apart(p.observation, chain.observation) && window.holds(p.observation, chain.observation) }
+                        .filter { [_, chain] -> apart(p.observation, chain.observation) && window.holds(p.observation, chain.observation) }
                 }.sortedBy { it.index }
                 .map { it.value }
                 .groupBy { it.merchant }
@@ -269,7 +269,7 @@ class ShapeMatcher(
                     .timestamp
             }
         private val longestSpan =
-            chains.maxOf { (_, chain) ->
+            chains.maxOf { [_, chain] ->
                 val start = chain.observation.transfer().timestamp
                 maxOf(start, chain.observation.crossSource.approximateUntil ?: start) - start
             }

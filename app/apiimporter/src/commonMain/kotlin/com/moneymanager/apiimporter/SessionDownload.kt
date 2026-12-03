@@ -163,7 +163,7 @@ suspend fun downloadApiSessionTransactions(
     val now = Clock.System.now()
     var earliestIncrementalStart: Instant? = null
 
-    accountEntries.forEachIndexed { index, (account, ancestorVars) ->
+    accountEntries.forEachIndexed { index, [account, ancestorVars] ->
         val endpointKey = transactionsEndpointKey(strategy, account.id)
         val walk =
             walkPages(
@@ -268,7 +268,7 @@ suspend fun downloadApiSessionAccountIdentifiers(
         }
 
     var fetched = 0
-    for ((account, ancestorVars) in accountEntries) {
+    for ([account, ancestorVars] in accountEntries) {
         val ctx = ImportUrlContext(account = account, ancestorVars = ancestorVars)
         val url = buildEndpointRequestUrl(strategy.config.baseUrl, endpoint, ctx)
         val alreadyStored = existingRequestsByUrl[url]?.let { existingResponsesByRequestId[it.id] } != null

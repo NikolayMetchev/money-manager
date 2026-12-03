@@ -78,7 +78,7 @@ internal class TradeAggregationStage(
                 .groupBy { it.family }
                 .entries
                 .sortedBy { it.key }
-                .firstNotNullOfOrNull { (family, others) -> fillsOf(gross, family, others) }
+                .firstNotNullOfOrNull { [family, others] -> fillsOf(gross, family, others) }
         }
     }
 
@@ -142,8 +142,8 @@ internal class ConversionGroupStage(
                             .orEmpty()
                             .filter { it.target !in taken && it !in matched }
                             .map { it to (it.values.timestamp - debit.timestamp).absoluteValue }
-                            .filter { (_, apart) -> apart <= window }
-                            .minByOrNull { (_, apart) -> apart }
+                            .filter { [_, apart] -> apart <= window }
+                            .minByOrNull { [_, apart] -> apart }
                             ?.first
                     if (trade != null) matched += trade
                     trade != null
@@ -269,7 +269,7 @@ private class StageTrade(
 }
 
 private fun tradeOf(transaction: MatchedTransaction): StageTrade? {
-    val (member, trade) = transaction.members.firstNotNullOfOrNull { member -> member.trade?.let { member to it } } ?: return null
+    val [member, trade] = transaction.members.firstNotNullOfOrNull { member -> member.trade?.let { member to it } } ?: return null
     return StageTrade(transaction, member.family, trade)
 }
 
@@ -303,17 +303,17 @@ private fun legGroupsOf(transactions: List<MatchedTransaction>): List<StageLegGr
     )
     val sides = linkedMapOf<Key, Pair<MutableList<StageLeg>, MutableList<StageLeg>>>()
     for (transaction in transactions) {
-        val (member, leg, transfer) =
+        val [member, leg, transfer] =
             transaction.members.firstNotNullOfOrNull { member ->
                 val leg = member.legGroup ?: return@firstNotNullOfOrNull null
                 member.transfer?.let { Triple(member, leg, it) }
             } ?: continue
-        val (debits, credits) =
+        val [debits, credits] =
             sides.getOrPut(Key(member.family, leg.rule, leg.key, leg.relationshipType)) { mutableListOf<StageLeg>() to mutableListOf() }
         val side = if (leg.side == LegGroupSide.DEBIT) debits else credits
         side += StageLeg(transaction, transfer)
     }
-    return sides.map { (key, legs) -> StageLegGroup(LegGroupRuleRef(key.family, key.rule), key.relationshipType, legs.first, legs.second) }
+    return sides.map { [key, legs] -> StageLegGroup(LegGroupRuleRef(key.family, key.rule), key.relationshipType, legs.first, legs.second) }
 }
 
 /**

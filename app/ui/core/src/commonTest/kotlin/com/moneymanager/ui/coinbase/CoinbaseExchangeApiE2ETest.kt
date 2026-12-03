@@ -200,7 +200,7 @@ class CoinbaseExchangeApiE2ETest : DbTest() {
             repositories.importEngine.import(
                 ImportBatch(
                     accountsToCreate =
-                        listOf(coinbaseKey to "Coinbase", bankKey to "Bank").map { (key, name) ->
+                        listOf(coinbaseKey to "Coinbase", bankKey to "Bank").map { [key, name] ->
                             ImportAccountIntent(
                                 key = key,
                                 match = AccountMatchKey.ByName(name),

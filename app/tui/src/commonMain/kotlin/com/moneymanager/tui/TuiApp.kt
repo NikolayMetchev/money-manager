@@ -201,7 +201,7 @@ private fun TabBar(
     // Cut where the terminal ends rather than wrapping or running off it.
     Row {
         var remaining = width
-        for ((label, style) in labels) {
+        for ([label, style] in labels) {
             if (remaining <= 0) break
             val shown = fit(label, remaining)
             Text(shown, textStyle = style)
@@ -340,7 +340,7 @@ private fun HelpOverlay(
     val rows = (LocalTerminalState.current.size.rows - 3).coerceAtLeast(0)
     Panel(width) {
         val shown = if (lines.size > rows) lines.take((rows - 1).coerceAtLeast(0)) + ("…" to false) else lines
-        for ((line, title) in shown.take(rows)) {
+        for ([line, title] in shown.take(rows)) {
             Text(fit(line, inner), textStyle = if (title) TextStyle.Bold else TextStyle.Unspecified)
         }
         Text(fit("? or Esc to close", inner), textStyle = TextStyle.Dim)

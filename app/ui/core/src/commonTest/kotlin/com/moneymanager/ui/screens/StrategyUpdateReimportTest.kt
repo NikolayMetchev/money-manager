@@ -52,7 +52,7 @@ class StrategyUpdateReimportTest : DbTest() {
             val now = Instant.fromEpochMilliseconds(1_700_000_000_000L)
             val engine = repositories.importEngine
             val services = repositories.toAppServices(engine)
-            val (imported, downloadedOnly) =
+            val [imported, downloadedOnly] =
                 runBlocking {
                     repositories.settingsRepository.setSetupWizardCompleted(true)
                     repositories.settingsRepository.setDefaultCurrencyId(

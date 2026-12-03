@@ -537,7 +537,7 @@ class AccountWriteRepositoryImpl(
 
         database.beginCreationMode()
         try {
-            for ((groupKey, group) in loserAttrs.groupBy { it.group_key }) {
+            for ([groupKey, group] in loserAttrs.groupBy { it.group_key }) {
                 if (groupKey.isEmpty()) {
                     carryUngrouped(group, survivor, survivingAccount, mergeId)
                 } else {
@@ -617,7 +617,7 @@ class AccountWriteRepositoryImpl(
             attrs
                 .filter { it.group_key.isNotEmpty() }
                 .groupBy { it.group_key }
-                .mapValues { (_, rows) -> rows.associate { it.attribute_type_id to it.attribute_value } }
+                .mapValues { [_, rows] -> rows.associate { it.attribute_type_id to it.attribute_value } }
         private val ungroupedTypes = attrs.filter { it.group_key.isEmpty() }.map { it.attribute_type_id }.toSet()
         private val typeValues = attrs.map { it.attribute_type_id to it.attribute_value }.toSet()
 

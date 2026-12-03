@@ -18,7 +18,7 @@ import kotlin.time.Instant
 class PageWalkerTest {
     private val now = Instant.parse("2026-06-01T00:00:00Z")
 
-    private fun item(vararg fields: Pair<String, String>) = JsonObject(fields.associate { (k, v) -> k to JsonPrimitive(v) })
+    private fun item(vararg fields: Pair<String, String>) = JsonObject(fields.associate { [k, v] -> k to JsonPrimitive(v) })
 
     private fun page(vararg items: JsonObject) = PageOutcome.Fetched("{}", items.toList())
 

@@ -29,7 +29,7 @@ internal fun managed(entries: String): String = "<dependencyManagement><dependen
 internal fun zip(entries: Map<String, ByteArray>): ByteArray {
     val out = ByteArrayOutputStream()
     ZipOutputStream(out).use { zip ->
-        for ((name, body) in entries) {
+        for ([name, body] in entries) {
             zip.putNextEntry(ZipEntry(name))
             zip.write(body)
             zip.closeEntry()
@@ -41,4 +41,4 @@ internal fun zip(entries: Map<String, ByteArray>): ByteArray {
 internal fun variant(
     name: String,
     vararg attributes: Pair<String, String>,
-): Variant = Variant(name, attributes.associate { (k, v) -> k to JsonPrimitive(v) })
+): Variant = Variant(name, attributes.associate { [k, v] -> k to JsonPrimitive(v) })

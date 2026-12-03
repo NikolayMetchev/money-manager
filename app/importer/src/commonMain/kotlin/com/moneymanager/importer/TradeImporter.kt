@@ -93,8 +93,8 @@ internal class TradeImporter(
         }
         val tradeResults =
             if (tradesToWrite.isEmpty()) emptyList() else tradeRepository.createTrades(tradesToWrite.map { it.second })
-        for ((toWrite, tradeResult) in tradesToWrite.zip(tradeResults)) {
-            val (intent, written) = toWrite
+        for ([toWrite, tradeResult] in tradesToWrite.zip(tradeResults)) {
+            val [intent, written] = toWrite
             // A re-imported trade loses the attributes its source owns but no longer reports (e.g. the
             // `excluded` of a trade the source has since un-deleted), like a transfer UPDATE; so does one a re-run takes back.
             if (!tradeResult.created || written.reuseId != null) {
@@ -203,7 +203,7 @@ internal class TradeImporter(
             }
         if (trades.isEmpty()) return
         val results = tradeRepository.createTrades(trades)
-        for ((index, result) in results.withIndex()) {
+        for ([index, result] in results.withIndex()) {
             val trade = expanded[index]
             if (result.created) {
                 observer.record(trade.key, trade.provenance, result.id) { trade.observationContent() }

@@ -51,12 +51,12 @@ internal fun CopyAllDialog(
                             "match each to its row. Re-importing $sourceName updates or removes the copies."
                     },
                 )
-                needs.entries.sortedByDescending { it.value }.forEach { (need, rows) ->
+                needs.entries.sortedByDescending { it.value }.forEach { [need, rows] ->
                     CopyAccountChooser(need, chosen[need.shadow], choices, onChosen = { onChoose(need.shadow, it) }, rows = rows)
                 }
                 if (plan.blocked.isNotEmpty()) {
                     Text("${plan.blockedCount} can't be copied:", style = MaterialTheme.typography.titleSmall)
-                    plan.blocked.entries.sortedByDescending { it.value }.forEach { (reason, rows) ->
+                    plan.blocked.entries.sortedByDescending { it.value }.forEach { [reason, rows] ->
                         Text("• $reason ($rows)", style = MaterialTheme.typography.bodySmall)
                     }
                 }

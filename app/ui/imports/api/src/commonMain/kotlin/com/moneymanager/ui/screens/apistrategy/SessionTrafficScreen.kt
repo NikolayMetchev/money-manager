@@ -429,7 +429,7 @@ private fun pairRequestsAndResponses(
             .filter { response -> requests.none { request -> request.id == response.requestId } }
             .map { response -> response.requestId to ApiTrafficPair(request = null, response = response) }
     return (requestPairs + orphanPairs)
-        .sortedByDescending { (_, pair) -> pair.request?.requestedAt ?: pair.response?.respondedAt ?: Instant.DISTANT_PAST }
+        .sortedByDescending { [_, pair] -> pair.request?.requestedAt ?: pair.response?.respondedAt ?: Instant.DISTANT_PAST }
         .toMap()
 }
 

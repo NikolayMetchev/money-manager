@@ -266,7 +266,7 @@ class PayPalImportE2ETest : DbTest() {
             val gbpBalances = repositories.reportedBalanceRepository.getBalances(gbp.id, received.amount.asset)
             assertEquals(4, gbpBalances.size)
             val expected = listOf("48.41", "40.41", "30.41", "30.41")
-            assertTrue(gbpBalances.zip(expected).all { (b, v) -> b.amount.hasDisplayValue(v) }, "$gbpBalances")
+            assertTrue(gbpBalances.zip(expected).all { [b, v] -> b.amount.hasDisplayValue(v) }, "$gbpBalances")
             val usdBalance = repositories.reportedBalanceRepository.getBalances(usd.id, conversionIn.amount.asset).single()
             assertTrue(usdBalance.amount.hasDisplayValue("12.50"), "$usdBalance")
         }

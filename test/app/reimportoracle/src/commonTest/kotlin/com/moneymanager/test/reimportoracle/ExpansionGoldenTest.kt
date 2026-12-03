@@ -24,8 +24,8 @@ class ExpansionGoldenTest {
                             }.trimEnd('\n')
                     (scenario.name to actual).takeIf { actual != FRESH_IMPORT_GOLDENS[scenario.name] }
                 }
-            mismatches.forEach { (name, actual) -> println("=== GOLDEN $name\n$actual\n=== END") }
+            mismatches.forEach { [name, actual] -> println("=== GOLDEN $name\n$actual\n=== END") }
             assertEquals(OracleCorpus.ALL.map { it.name }.toSet(), FRESH_IMPORT_GOLDENS.keys, "a scenario without a golden")
-            mismatches.firstOrNull()?.let { (name, actual) -> assertEquals(FRESH_IMPORT_GOLDENS.getValue(name), actual, name) }
+            mismatches.firstOrNull()?.let { [name, actual] -> assertEquals(FRESH_IMPORT_GOLDENS.getValue(name), actual, name) }
         }
 }

@@ -79,7 +79,7 @@ private fun flattenInto(
 ) {
     when (element) {
         is JsonObject -> {
-            element.forEach { (key, value) -> flattenInto(value, if (prefix.isEmpty()) key else "$prefix.$key", target) }
+            element.forEach { [key, value] -> flattenInto(value, if (prefix.isEmpty()) key else "$prefix.$key", target) }
         }
 
         is JsonArray -> {

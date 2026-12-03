@@ -47,7 +47,7 @@ object ArchiveCodec {
         password: String,
     ): ByteArray {
         require(password.isNotEmpty()) { "Password must not be empty" }
-        val (salt, ciphertext) = splitArchive(packed)
+        val [salt, ciphertext] = splitArchive(packed)
         // Both decrypt and inflate can fail on a wrong password or corrupted/truncated archive; surface
         // either as ArchiveDecryptionException (the contract verify()/hydrate() rely on) while letting
         // coroutine cancellation propagate untouched.

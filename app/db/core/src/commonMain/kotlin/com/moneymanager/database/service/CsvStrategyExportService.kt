@@ -130,7 +130,7 @@ class CsvStrategyExportService(
 
         val unresolvedReferences = mutableListOf<CsvUnresolvedReference>()
 
-        for ((fieldType, mappingExport) in export.config.fieldMappings) {
+        for ([fieldType, mappingExport] in export.config.fieldMappings) {
             collectUnresolvedReferences(mappingExport, fieldType, referenceData, unresolvedReferences)
         }
 
@@ -240,7 +240,7 @@ class CsvStrategyExportService(
         val categoryIntents = mutableMapOf<String, ImportCategoryIntent>()
         val currencyIntents = mutableMapOf<String, ImportCurrencyIntent>()
 
-        for ((ref, resolution) in resolutions) {
+        for ([ref, resolution] in resolutions) {
             if (resolution is CsvResolution.CreateNew) {
                 when (ref.type) {
                     CsvReferenceType.ACCOUNT -> {
@@ -293,7 +293,7 @@ class CsvStrategyExportService(
         val categoriesByName = categories.associateBy { it.name }.toMutableMap()
 
         // Add resolution mappings for MapToExisting
-        for ((ref, resolution) in resolutions) {
+        for ([ref, resolution] in resolutions) {
             when (resolution) {
                 is CsvResolution.MapToExisting -> {
                     when (ref.type) {

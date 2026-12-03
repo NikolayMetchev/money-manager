@@ -73,7 +73,7 @@ private fun CredentialFileDialog(
     var error by remember(mode) { mutableStateOf<String?>(null) }
     var busy by remember { mutableStateOf(false) }
     val focus = remember { FocusRequester() }
-    LaunchedEffect(mode) { runCatching { focus.requestFocus() } }
+    LaunchedEffect(mode) { val _ = runCatching { focus.requestFocus() } }
 
     val openExisting =
         rememberCredentialFileLocationPicker { chosen -> if (chosen != null) mode = PromptMode.Unlock(chosen) }

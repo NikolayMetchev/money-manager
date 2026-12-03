@@ -87,13 +87,13 @@ internal class PersonResolver(
             }
             created++
             keyToId[intent.key] = newId
-            byNameKey.getOrPut(
-                normalizeNameKey(personFullName(firstName, intent.middleName, intent.lastName)),
-            ) { newId }
+            normalizeNameKey(personFullName(firstName, intent.middleName, intent.lastName)).let { nameKey ->
+                if (nameKey !in byNameKey) byNameKey[nameKey] = newId
+            }
             when (match) {
                 is PersonMatchKey.ByExternalId -> {
-                    byAttr.getOrPut(match.typeId to match.value) { newId }
-                    match.nameKeyFallback?.let { byNameKey.getOrPut(it) { newId } }
+                    (match.typeId to match.value).let { slot -> if (slot !in byAttr) byAttr[slot] = newId }
+                    match.nameKeyFallback?.let { if (it !in byNameKey) byNameKey[it] = newId }
                 }
 
                 is PersonMatchKey.ByNameKey -> {}
@@ -114,7 +114,7 @@ internal class PersonResolver(
         // over the whole person table during the "Resolving people" phase.
         for (attr in personAttributeRepository.getAll().first()) {
             if (attr.attributeType.id in relevantTypeIds) {
-                index.getOrPut(attr.attributeType.id to attr.value) { attr.personId }
+                (attr.attributeType.id to attr.value).let { slot -> if (slot !in index) index[slot] = attr.personId }
             }
         }
         return index

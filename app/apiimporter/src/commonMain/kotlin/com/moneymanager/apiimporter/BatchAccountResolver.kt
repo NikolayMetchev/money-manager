@@ -114,7 +114,7 @@ internal class BatchAccountResolver {
         // first sort code alone would leave the second identity unregistered, and pairing across groups
         // would invent a key belonging to no real account.
         bankKeysFrom(merged.map { AttributeSlot(it.typeId.id, it.value, it.groupKey) })
-            .forEach { bankKey -> byPersonalKey.getOrPut(bankKey) { key } }
+            .forEach { bankKey -> if (bankKey !in byPersonalKey) byPersonalKey[bankKey] = key }
     }
 
     /**
@@ -141,7 +141,7 @@ internal class BatchAccountResolver {
             byExternalId[externalId]?.let { key ->
                 if (bankKey != null) {
                     mergeAttributes(key, listOf(externalIdAttr(externalId)) + bankAttrs(sortCode!!, accountNumber!!))
-                    byPersonalKey.getOrPut(bankKey) { key }
+                    if (bankKey !in byPersonalKey) byPersonalKey[bankKey] = key
                 }
                 sourceAccountKeys += key
                 return@withLock key
@@ -176,7 +176,7 @@ internal class BatchAccountResolver {
                     adoptOnBankMatch = true,
                 )
             byExternalId[externalId] = key
-            if (bankKey != null) byPersonalKey.getOrPut(bankKey) { key }
+            if (bankKey != null && bankKey !in byPersonalKey) byPersonalKey[bankKey] = key
             sourceAccountKeys += key
             key
         }
@@ -303,8 +303,8 @@ internal class BatchAccountResolver {
                         source = source,
                     )
                 byBuiltInType[builtInType] = key
-                if (counterpartyId != null) byExternalId.getOrPut(counterpartyId) { key }
-                if (match is AccountMatchKey.ByName) byName.getOrPut(normalizedName) { key }
+                if (counterpartyId != null && counterpartyId !in byExternalId) byExternalId[counterpartyId] = key
+                if (match is AccountMatchKey.ByName && normalizedName !in byName) byName[normalizedName] = key
                 return@withLock key
             }
             if (counterpartyId != null) byExternalId[counterpartyId]?.let { return@withLock it }
@@ -325,7 +325,7 @@ internal class BatchAccountResolver {
             val key = allocateKey()
             val identity =
                 personalIdentity
-                    ?: dedupeKey?.let { bankIdentityFromDedupeKey(it) }?.let { (sortCode, accountNumber) ->
+                    ?: dedupeKey?.let { bankIdentityFromDedupeKey(it) }?.let { [sortCode, accountNumber] ->
                         PersonalCounterpartyIdentity(normalizedName, sortCode, accountNumber)
                     }
             val match =
@@ -363,7 +363,7 @@ internal class BatchAccountResolver {
             if (counterpartyId != null) byExternalId[counterpartyId] = key
             if (dedupeKey != null) byPersonalKey[dedupeKey] = key
             if (nameKey != null) byNameKey[nameKey] = key
-            if (match is AccountMatchKey.ByName) byName.getOrPut(normalizedName) { key }
+            if (match is AccountMatchKey.ByName && normalizedName !in byName) byName[normalizedName] = key
             key
         }
 }

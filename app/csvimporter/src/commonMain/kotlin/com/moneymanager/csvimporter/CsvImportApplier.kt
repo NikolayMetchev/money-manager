@@ -500,7 +500,7 @@ suspend fun runCsvImport(
             val crossFileRules =
                 strategy.config.legGroups
                     .withIndex()
-                    .filter { (_, rule) ->
+                    .filter { [_, rule] ->
                         rule.isCrossFileTrade()
                     }.map { it.index }
                     .toSet()
@@ -543,14 +543,14 @@ suspend fun runCsvImport(
     // value it could have written.
     val ownedAttributes: Map<AttributeTypeId, Set<String>?> =
         ownedAttributeValues
-            .mapNotNull { (name, values) -> attributeTypeIdByName[name]?.let { it to values } }
+            .mapNotNull { [name, values] -> attributeTypeIdByName[name]?.let { it to values } }
             .toMap()
 
     logger.i { "Starting to import $validCount transfers" }
 
     // Convert attributes from (typeName, value) to NewAttribute
     fun attributesFor(attributes: List<Pair<String, String>>): List<NewAttribute> =
-        attributes.mapNotNull { (typeName, value) ->
+        attributes.mapNotNull { [typeName, value] ->
             val typeId = attributeTypeIdByName[typeName]
             if (typeId != null) NewAttribute(typeId, value) else null
         }
@@ -571,7 +571,7 @@ suspend fun runCsvImport(
     val crossFileRuleIndexes =
         strategy.config.legGroups
             .withIndex()
-            .filter { (_, rule) -> rule.isCrossFileTrade() }
+            .filter { [_, rule] -> rule.isCrossFileTrade() }
             .mapTo(mutableSetOf()) { it.index }
     val unpairedLegs =
         finalPrep.validTransfers.filter {
@@ -651,7 +651,7 @@ suspend fun runCsvImport(
             if (row.tradeTo == null && row.rowIndex !in tradeLegRows) return@mapNotNull null
             val fee = row.feeAmount ?: return@mapNotNull null
             val payer = row.feePayerId()
-            val uniqueAttributes = row.attributes.filter { (name, _) -> name in uniqueIdTypeNames }
+            val uniqueAttributes = row.attributes.filter { [name, _] -> name in uniqueIdTypeNames }
             // Excluded with its trade (e.g. a row the source marks deleted).
             val exclusion = attributesFor(row.attributes).filter { it.typeId.id == WellKnownIds.EXCLUDED_ATTR_TYPE_ID }
             ImportTransfer(
@@ -677,7 +677,7 @@ suspend fun runCsvImport(
     val conversionLinkByRow: Map<Long, BatchRelationship> =
         strategy.config.legGroups
             .withIndex()
-            .flatMap { (index, rule) ->
+            .flatMap { [index, rule] ->
                 val legs = finalPrep.validTransfers.filter { it.groupLeg?.ruleIndex == index }
                 when (val assembly = rule.assembly) {
                     is LegAssembly.Trade -> {
@@ -712,8 +712,8 @@ suspend fun runCsvImport(
                         null
                     } else {
                         row.attributes
-                            .filter { (name, _) -> name in uniqueIdTypeNames }
-                            .associate { (name, value) -> name to value }
+                            .filter { [name, _] -> name in uniqueIdTypeNames }
+                            .associate { [name, value] -> name to value }
                     }
                 val fee =
                     row.feeAmount?.let { feeMoney ->
@@ -739,7 +739,7 @@ suspend fun runCsvImport(
                             null
                         } else {
                             val nodes = listOf(firstConduitId) + innerConduitIds.filterNotNull() + merchantId
-                            collapsePassThroughChain(nodes, pt.spendDescriptions)?.let { (keptNodes, keptDescriptions) ->
+                            collapsePassThroughChain(nodes, pt.spendDescriptions)?.let { [keptNodes, keptDescriptions] ->
                                 ImportPassThrough(
                                     conduits = keptNodes.dropLast(1).map { AccountRef.Existing(it) },
                                     merchantTarget = AccountRef.Existing(keptNodes.last()),

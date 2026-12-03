@@ -6,9 +6,9 @@ load("@rules_shell//shell:sh_binary.bzl", "sh_binary")
 # classpath (MODULE.bazel's ktlint_cli and detekt_cli installs).
 java_binary(
     name = "ktlint",
-    main_class = "com.pinterest.ktlint.Main",
+    main_class = "io.github.ktlint.core.Main",
     visibility = ["//visibility:public"],
-    runtime_deps = ["@ktlint_cli//:com_pinterest_ktlint_ktlint_cli"],
+    runtime_deps = ["@ktlint_cli//:io_github_ktlint_core_ktlint_cli"],
 )
 
 java_binary(

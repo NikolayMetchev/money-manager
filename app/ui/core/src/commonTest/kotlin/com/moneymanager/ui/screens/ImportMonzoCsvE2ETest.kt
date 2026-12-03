@@ -542,7 +542,7 @@ class ImportMonzoCsvE2ETest {
     fun importAll_reportsInterruptionAfterSavingFiles() {
         runMoneyManagerComposeUiTest {
             val location = createTestDatabaseLocation().also { testDbLocation = it }
-            val (dc, file) =
+            val [dc, file] =
                 runBlocking {
                     val component = openDatabaseComponent(createTestDatabaseManager().openDatabase(location))
                     component.installBuiltInCsvStrategies()

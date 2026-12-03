@@ -708,7 +708,7 @@ fun AccountTransactionsScreen(
                         val lastVisibleIndex = layoutInfo.visibleItemsInfo.lastOrNull()?.index
                         lastVisibleIndex?.let { it to layoutInfo.totalItemsCount }
                     }.collect { indexAndCount ->
-                        val (lastVisibleIndex, totalItemsCount) = indexAndCount ?: return@collect
+                        val [lastVisibleIndex, totalItemsCount] = indexAndCount ?: return@collect
                         // Load more when within 10 items of the end
                         if (lastVisibleIndex >= totalItemsCount - 10 &&
                             !isLoadingPage &&

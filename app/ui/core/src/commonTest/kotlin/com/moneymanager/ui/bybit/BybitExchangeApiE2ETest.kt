@@ -242,7 +242,7 @@ class BybitExchangeApiE2ETest : DbTest() {
         val all = rows[category?.let { "$path?$it" } ?: path] ?: rows[path] ?: error("unexpected request $path")
         val inWindow =
             all
-                .filter { (ts, _) ->
+                .filter { [ts, _] ->
                     (startTime == null || ts >= startTime.toLong()) && (endTime == null || ts <= endTime.toLong())
                 }.map { it.second }
         // Live Bybit returns Earn yield under "list" too, despite the docs saying "yield".

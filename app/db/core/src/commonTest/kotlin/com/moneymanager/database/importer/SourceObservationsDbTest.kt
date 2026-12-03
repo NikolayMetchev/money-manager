@@ -140,7 +140,7 @@ class SourceObservationsDbTest : DbTest() {
             val gbp = currency("GBP")
             val bank = account("Bank")
             val shop = account("Shop")
-            val (sessionId, requestId) = apiSession()
+            val [sessionId, requestId] = apiSession()
             val id =
                 book(
                     ImportTransfer(
@@ -168,7 +168,7 @@ class SourceObservationsDbTest : DbTest() {
     @Test
     fun `deleting a session drops the item records it holds`() =
         runDbTest {
-            val (sessionId, requestId) = apiSession()
+            val [sessionId, requestId] = apiSession()
             repositories.importRecordRepository.insertRecord(ImportRecordKey.ApiItem(sessionId, requestId, "$.items[0]"), "h")
 
             repositories.importEngine.import(ImportBatch(apiSessionMutations = listOf(ApiSessionMutation.DeleteSession(sessionId))))
@@ -181,7 +181,7 @@ class SourceObservationsDbTest : DbTest() {
             val gbp = currency("GBP")
             val eur = currency("EUR")
             val exchange = account("Exchange")
-            val (sessionId, requestId) = apiSession()
+            val [sessionId, requestId] = apiSession()
             val itemKey = ImportRecordKey.ApiItem(sessionId, requestId, "$.trades[0]")
             val key = LocalTradeKey("t")
             val result =

@@ -76,11 +76,11 @@ data class CredentialBundle(
                 .values
                 .map { candidates -> candidates.maxBy { it.createdAtEpochMillis } }
         val googleCandidates = googleAccounts + other.googleAccounts.filter { googleAccount(it.clientId) == null }
-        val (mergedApi, mergedApiDeletions) =
+        val [mergedApi, mergedApiDeletions] =
             resolveDeletions(apiCandidates, deletedApiCredentials + other.deletedApiCredentials, { it.strategyName }) {
                 it.createdAtEpochMillis
             }
-        val (mergedGoogle, mergedGoogleDeletions) =
+        val [mergedGoogle, mergedGoogleDeletions] =
             resolveDeletions(googleCandidates, deletedGoogleAccounts + other.deletedGoogleAccounts, { it.clientId }) {
                 it.signedInAtEpochMillis
             }
@@ -158,7 +158,7 @@ private fun <T> resolveDeletions(
     val newestDeletion =
         deletions
             .groupBy { it.key }
-            .mapValues { (_, markers) -> markers.maxBy { it.deletedAtEpochMillis } }
+            .mapValues { [_, markers] -> markers.maxBy { it.deletedAtEpochMillis } }
     val kept =
         candidates.filter { candidate ->
             newestDeletion[keyOf(candidate)]?.let { savedAt(candidate) > it.deletedAtEpochMillis }

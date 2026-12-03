@@ -131,7 +131,7 @@ internal class ConfigMutationWriter(
         val stored = records.getCsvImportRecords(mutation.id).associateBy { (it.key as ImportRecordKey.CsvRow).rowIndex }
         val inserts = mutableMapOf<ImportRecordKey, String>()
         val hashes = mutableMapOf<ImportRecordId, String>()
-        for ((rowIndex, hash) in mutation.contentHashes) {
+        for ([rowIndex, hash] in mutation.contentHashes) {
             val record = stored[rowIndex]
             when {
                 record == null -> inserts[ImportRecordKey.CsvRow(mutation.id, rowIndex)] = hash

@@ -128,9 +128,9 @@ internal fun run(
 
     val artifacts = mutableMapOf<String, MutableMap<String, Resolved>>()
     val skipped = mutableMapOf<String, List<String>>()
-    results.forEachIndexed { i, (resolved, skippedHere) ->
+    results.forEachIndexed { i, [resolved, skippedHere] ->
         val platform = platformNames[i]
-        for ((module, res) in resolved) {
+        for ([module, res] in resolved) {
             artifacts.getOrPut(module) { mutableMapOf() }[platform] = res
             names.putIfAbsent(module, NON_IDENT.replace(module, "_"))
         }
@@ -138,10 +138,10 @@ internal fun run(
     }
     val fromToolchain = toolchain.map { it.module }.toSet()
     val packages = mutableMapOf<String, List<String>?>()
-    for ((module, byPlatform) in artifacts) {
+    for ([module, byPlatform] in artifacts) {
         // A metadata jar declares what the module's platform files do, and the stdlib is no import's library.
         val set = sortedSetOf<String>()
-        for ((name, res) in byPlatform) {
+        for ([name, res] in byPlatform) {
             if (PLATFORMS.getValue(name).common || module in fromToolchain) continue
             for (file in res.files) set += fetcher.packagesOf(file)
         }
@@ -169,7 +169,7 @@ internal fun run(
         npmLibraries[alias] = npmKey(pkg.substring(0, at), deps.getValue(pkg.substring(0, at)))
     }
     for (byPlatform in artifacts.values) {
-        for ((name, res) in byPlatform) {
+        for ([name, res] in byPlatform) {
             if (PLATFORMS.getValue(name).web.isEmpty()) continue
             for (file in res.files) {
                 val deps = npm.pinned(fetcher.npmDepsOf(file))
@@ -199,8 +199,8 @@ internal fun run(
             names = names.sorted(),
             packages = packages.sorted(),
             skipped = skipped.sorted(),
-            artifacts = artifacts.mapValues { (_, byPlatform) -> byPlatform.mapValues { (_, res) -> locked(res) }.sorted() }.sorted(),
-            npm = npm.into.mapValues { (_, pkg) -> pkg.copy(deps = pkg.deps.sorted()) }.sorted(),
+            artifacts = artifacts.mapValues { [_, byPlatform] -> byPlatform.mapValues { [_, res] -> locked(res) }.sorted() }.sorted(),
+            npm = npm.into.mapValues { [_, pkg] -> pkg.copy(deps = pkg.deps.sorted()) }.sorted(),
             npmLibraries = npmLibraries.sorted(),
         )
     File(out).writeText(writing.encodeToString(lock) + "\n")
@@ -221,7 +221,7 @@ internal fun locked(res: Resolved): LockedArtifact =
 
 private fun checkNames(names: Map<String, String>) {
     val seen = mutableMapOf<String, String>()
-    for ((module, name) in names) {
+    for ([module, name] in names) {
         seen[name]?.let { throw IllegalStateException("$module and $it would both be named $name") }
         seen[name] = module
     }

@@ -520,7 +520,7 @@ class ImportDirectoryService(
                                 ).also { importEngine.updateImportDirectory(directory.copy(accountId = it), Source.System) }
                     id to accountId
                 }.toMap()
-        return folders.mapNotNull { (file, folder) -> accounts[folder]?.let { file to it } }.toMap()
+        return folders.mapNotNull { [file, folder] -> accounts[folder]?.let { file to it } }.toMap()
     }
 
     private suspend fun unimportedCsvFiles(): List<CsvImport> =

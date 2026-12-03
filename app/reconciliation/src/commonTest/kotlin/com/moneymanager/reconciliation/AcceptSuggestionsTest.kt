@@ -38,7 +38,7 @@ class AcceptSuggestionsTest {
         currency: Currency,
         decimal: String,
     ): Money {
-        val (whole, fraction) = decimal.split('.').let { it[0] to it.getOrElse(1) { "" } }
+        val [whole, fraction] = decimal.split('.').let { it[0] to it.getOrElse(1) { "" } }
         return Money(BigInteger(whole + fraction.padEnd(18, '0')), currency)
     }
 

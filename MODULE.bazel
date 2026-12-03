@@ -34,6 +34,8 @@ single_version_override(
     patches = [
         "//bazel/third_party/rules_kotlin:fragments.patch",
         "//bazel/third_party/rules_kotlin:jvm_target.patch",
+        "//bazel/third_party/rules_kotlin:language_version.patch",
+        "//bazel/third_party/rules_kotlin:kotlin_2_5.patch",
         "//bazel/third_party/rules_kotlin:unix_launcher_classpath.patch",
     ],
 )
@@ -253,7 +255,7 @@ JNA = "5.19.1"  # renovate: net.java.dev.jna:jna
 JSR305 = "3.0.2"  # renovate: com.google.code.findbugs:jsr305
 JUNIT = "4.13.2"  # renovate: junit:junit
 KERMIT = "2.2.0"  # renovate: co.touchlab:kermit
-KOTLIN = "2.4.21"  # renovate: org.jetbrains.kotlin:kotlin-stdlib
+KOTLIN = "2.5.0"  # renovate: org.jetbrains.kotlin:kotlin-stdlib
 KOTLINX_BROWSER = "0.6.1"  # renovate: org.jetbrains.kotlinx:kotlinx-browser
 KOTLINX_COROUTINES = "1.11.0"  # renovate: org.jetbrains.kotlinx:kotlinx-coroutines-android
 KOTLINX_DATETIME = "0.8.0"  # renovate: org.jetbrains.kotlinx:kotlinx-datetime
@@ -261,7 +263,7 @@ KOTLINX_IO = "0.9.3"  # renovate: org.jetbrains.kotlinx:kotlinx-io-core
 KOTLINX_SERIALIZATION = "1.13.0"  # renovate: org.jetbrains.kotlinx:kotlinx-serialization-core
 KTOR = "3.6.2"  # renovate: io.ktor:ktor-client-auth
 LOG4J = "2.26.1"  # renovate: org.apache.logging.log4j:log4j-core
-MAPPIE = "2.4.21-2.4.5"  # renovate: tech.mappie:mappie-api
+MAPPIE = "2.5.0-2.4.5"  # renovate: tech.mappie:mappie-api
 METRO = "1.6.0"  # renovate: dev.zacsweers.metro:compiler
 MOKKERY = "3.6.0"  # renovate: dev.mokkery:mokkery-core
 MOLECULE = "2.2.0"  # renovate: app.cash.molecule:molecule-runtime
@@ -590,6 +592,9 @@ maven_kmp.install(
     ],
     # Google's repository only for these groups, Maven Central for everything.
     repositories = [
+        # Mappie built from its Kotlin 2.5.0 PR (Mr-Mappie/mappie#462), until a release carries it. GitHub Packages answers 401
+        # to an anonymous read, so Bazel and the resolver both read it with a ~/.netrc entry (bazel/README.md, "Mappie").
+        "https://maven.pkg.github.com/NikolayMetchev/money-manager=tech[.]mappie",
         "https://dl.google.com/dl/android/maven2=androidx[.].*,com[.]android[.].*,com[.]google[.].*",
         "https://repo1.maven.org/maven2",
     ],
@@ -612,10 +617,10 @@ maven.install(
         "com.google.errorprone:error_prone_annotations:2.53.0",
         "dev.drewhamilton.poko:poko-annotations-jvm:0.23.2",
         "org.checkerframework:checker-qual:4.5.0",
-        "org.jetbrains.kotlin:kotlin-stdlib-common:2.4.21",
+        "org.jetbrains.kotlin:kotlin-stdlib-common:2.5.0",
         "org.jetbrains.kotlin:kotlin-stdlib-jdk7:2.4.21",
         "org.jetbrains.kotlin:kotlin-stdlib-jdk8:2.5.0",
-        "org.jetbrains.kotlin:kotlin-stdlib:2.4.21",
+        "org.jetbrains.kotlin:kotlin-stdlib:2.5.0",
         "org.jetbrains.kotlinx:kotlinx-serialization-json-jvm:1.13.0",
     ],
     lock_file = "//bazel/maven:detekt_cli_install.json",
@@ -626,15 +631,15 @@ maven.install(
 maven.install(
     name = "ktlint_cli",
     artifacts = [
-        "com.pinterest.ktlint:ktlint-cli:1.8.0",
+        "io.github.ktlint.core:ktlint-cli:2.0.0-ALPHA-5",
         # Transitive versions held at the newest (see version_conflict_policy).
         "ch.qos.logback:logback-classic:1.6.8",
         "ch.qos.logback:logback-core:1.6.8",
         "dev.drewhamilton.poko:poko-annotations-jvm:0.23.2",
-        "org.jetbrains.kotlin:kotlin-stdlib-common:2.4.21",
+        "org.jetbrains.kotlin:kotlin-stdlib-common:2.5.0",
         "org.jetbrains.kotlin:kotlin-stdlib-jdk7:2.4.21",
         "org.jetbrains.kotlin:kotlin-stdlib-jdk8:2.5.0",
-        "org.jetbrains.kotlin:kotlin-stdlib:2.4.21",
+        "org.jetbrains.kotlin:kotlin-stdlib:2.5.0",
         "org.jetbrains:annotations:26.1.0",
         "org.slf4j:slf4j-api:2.0.20",
     ],
@@ -664,7 +669,7 @@ maven.install(
         "org.jetbrains.dokka:dokka-cli:2.3.0",
         "org.jetbrains.dokka:templating-plugin:2.3.0",
         # Transitive versions held at the newest (see version_conflict_policy).
-        "org.jetbrains.kotlin:kotlin-stdlib-common:2.4.21",
+        "org.jetbrains.kotlin:kotlin-stdlib-common:2.5.0",
     ],
     lock_file = "//bazel/maven:dokka_install.json",
     repositories = ["https://repo1.maven.org/maven2"],

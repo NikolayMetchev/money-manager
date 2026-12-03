@@ -277,7 +277,7 @@ suspend fun importApiSessionExchange(
             .flatMap { it.transactionMappings?.rules.orEmpty() + it.tradeMappings?.rules.orEmpty() }
             .ownedAttributeValues()
             .entries
-            .associate { (typeName, values) ->
+            .associate { [typeName, values] ->
                 attributeTypes.getOrPut(typeName) { importEngine.getOrCreateAttributeType(typeName) } to values
             }
 
@@ -370,7 +370,7 @@ suspend fun importApiSessionExchange(
         }
     namedRecords
         .groupBy { requireNotNull(it.counterpartyAccountName) }
-        .forEach { (name, records) ->
+        .forEach { [name, records] ->
             val key = LocalAccountKey("alias-$name")
             accountKeys[name] = key
             counterpartyIntents +=
@@ -416,7 +416,7 @@ suspend fun importApiSessionExchange(
         // Set when the far end is only the generic funding account: the exchange could not say where the
         // money came from or went to.
         var unidentifiedCounterparty: AccountId? = null
-        val (from, to) =
+        val [from, to] =
             if (tx.isFeeOnly) {
                 // A refund (negated ledger fee, e.g. crediting back a failed withdrawal's charge) runs the
                 // opposite way: Fees -> exchange, not exchange -> Fees.

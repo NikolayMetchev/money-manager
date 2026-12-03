@@ -66,7 +66,7 @@ private object FlatCsvStrategyExportSerializer : JsonTransformingSerializer<CsvS
         val flat = element.jsonObject.filterKeys { it != "config" } + config
         return JsonObject(
             flat.entries
-                .sortedBy { (key, _) -> PUBLISHED_KEY_ORDER.indexOf(key).takeIf { it >= 0 } ?: Int.MAX_VALUE }
+                .sortedBy { [key, _] -> PUBLISHED_KEY_ORDER.indexOf(key).takeIf { it >= 0 } ?: Int.MAX_VALUE }
                 .associate { it.key to it.value },
         )
     }

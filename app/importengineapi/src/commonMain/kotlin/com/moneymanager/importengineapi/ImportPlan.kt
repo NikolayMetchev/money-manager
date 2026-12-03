@@ -139,10 +139,10 @@ fun planFrom(
     val gone = before.transactions.filterKeys { it !in after.transactions }.values
     val new = after.transactions.filterKeys { it !in before.transactions }.values
     // A record that makes several transactions (a row and its fee) makes them in the same order every time.
-    val newByRecord = new.groupBy { after.records[it.id]?.record() }.mapValues { (_, it) -> it.sortedBy { t -> t.id.id } }
+    val newByRecord = new.groupBy { after.records[it.id]?.record() }.mapValues { [_, it] -> it.sortedBy { t -> t.id.id } }
     val removed = mutableListOf<PlannedTransaction>()
     val created = new.toMutableSet()
-    for ((record, olds) in gone.groupBy { before.records[it.id]?.record() }) {
+    for ([record, olds] in gone.groupBy { before.records[it.id]?.record() }) {
         val news = record?.let { newByRecord[it] }.orEmpty()
         olds.sortedBy { it.id.id }.forEachIndexed { i, old ->
             val remade = news.getOrNull(i)
@@ -158,7 +158,7 @@ fun planFrom(
         created = created.sortedWith(order),
         updated =
             pairs
-                .map { (old, now) -> PlannedUpdate(old, now) }
+                .map { [old, now] -> PlannedUpdate(old, now) }
                 .filter { it.fields.isNotEmpty() }
                 .sortedWith(compareBy(order) { it.after }),
         removed = removed.sortedWith(order),

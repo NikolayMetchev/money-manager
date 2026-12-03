@@ -51,7 +51,7 @@ internal suspend fun prepareTransactionTransfers(setup: ImportSetup): PreparedTr
     val preparations =
         coroutineScope {
             pageItems
-                .flatMap { (context, transactions) ->
+                .flatMap { [context, transactions] ->
                     transactions.mapIndexed { itemIndex, item ->
                         async {
                             prepareTransactionItem(

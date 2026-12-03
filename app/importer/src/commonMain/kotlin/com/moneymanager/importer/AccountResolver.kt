@@ -53,7 +53,7 @@ internal class AccountResolver(
         val shadowTag =
             batch.shadowSource?.let { NewAttribute(RECONCILIATION_SOURCE_TYPE, it) }
         // A fee account names the account it belongs to, which may be another intent of this batch: resolve it last.
-        val (feeIntents, otherIntents) = batch.accountsToCreate.partition { it.match is AccountMatchKey.FeeAccountOf }
+        val [feeIntents, otherIntents] = batch.accountsToCreate.partition { it.match is AccountMatchKey.FeeAccountOf }
         for (rawIntent in otherIntents) {
             val intent =
                 if (shadowTag == null || rawIntent.attributes.any { it.typeId == shadowTag.typeId }) {
@@ -85,7 +85,7 @@ internal class AccountResolver(
         if (feeIntents.isNotEmpty()) {
             val nameById =
                 index.byName.entries
-                    .associate { (name, id) -> id to name }
+                    .associate { [name, id] -> id to name }
                     .toMutableMap()
             for (rawIntent in feeIntents) {
                 val intent = if (shadowTag == null) rawIntent else rawIntent.copy(attributes = rawIntent.attributes + shadowTag)
@@ -227,7 +227,7 @@ internal class AccountResolver(
                 val groupKey = storedGroupKey(attr)
                 accountAttributeRepository.upsertInCreationMode(id, attr.typeId, attr.value, groupKey)
                 if (session != null) accountAttributeRepository.claimForApiSession(id, attr.typeId, groupKey, session)
-                index.byAttr.getOrPut(attr.typeId to attr.value) { id }
+                (attr.typeId to attr.value).let { slot -> if (slot !in index.byAttr) index.byAttr[slot] = id }
             } else if (session != null && accountAttributeRepository.isClaimed(present.id)) {
                 accountAttributeRepository.claimForApiSession(id, attr.typeId, present.groupKey, session)
             }
@@ -287,7 +287,7 @@ internal class AccountResolver(
                     val reuse =
                         incomingKey?.let {
                             existingGroups.entries
-                                .firstOrNull { (key, rows) ->
+                                .firstOrNull { [key, rows] ->
                                     bankKeysFrom(rows.map { AttributeSlot(it.attributeType.id.id, it.value, key) })
                                         .firstOrNull() == incomingKey
                                 }?.key

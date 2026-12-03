@@ -49,7 +49,7 @@ internal class DesktopStartupProbe(
     }
 
     private fun toJson(): String =
-        reachedAt.entries.joinToString(",", "{", "}\n") { (milestone, millis) ->
+        reachedAt.entries.joinToString(",", "{", "}\n") { [milestone, millis] ->
             "\"${milestone.name.lowercase().replace('_', '-')}\":$millis"
         }
 

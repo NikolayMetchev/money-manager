@@ -10,7 +10,7 @@ class CollapsePassThroughChainTest {
 
     @Test
     fun `a chain with no duplicates is unchanged`() {
-        val (nodes, descriptions) = collapsePassThroughChain(ids(1, 2, 3), listOf("a", "b"))!!
+        val [nodes, descriptions] = collapsePassThroughChain(ids(1, 2, 3), listOf("a", "b"))!!
         assertEquals(ids(1, 2, 3), nodes)
         assertEquals(listOf("a", "b"), descriptions)
     }
@@ -24,7 +24,7 @@ class CollapsePassThroughChainTest {
     @Test
     fun `terminal duplicate drops the merchant leg and its description`() {
         // C1 -> C2 -> merchant(==C2): the C2 -> C2 leg collapses.
-        val (nodes, descriptions) = collapsePassThroughChain(ids(1, 2, 2), listOf("leg1", "leg2"))!!
+        val [nodes, descriptions] = collapsePassThroughChain(ids(1, 2, 2), listOf("leg1", "leg2"))!!
         assertEquals(ids(1, 2), nodes)
         assertEquals(listOf("leg1"), descriptions)
     }
@@ -32,7 +32,7 @@ class CollapsePassThroughChainTest {
     @Test
     fun `a repeated middle conduit collapses that leg only`() {
         // C1 -> C2 -> C2 -> C3(merchant): the middle C2 -> C2 leg collapses.
-        val (nodes, descriptions) = collapsePassThroughChain(ids(1, 2, 2, 3), listOf("a", "b", "c"))!!
+        val [nodes, descriptions] = collapsePassThroughChain(ids(1, 2, 2, 3), listOf("a", "b", "c"))!!
         assertEquals(ids(1, 2, 3), nodes)
         assertEquals(listOf("a", "c"), descriptions)
     }
@@ -46,7 +46,7 @@ class CollapsePassThroughChainTest {
     @Test
     fun `a non-adjacent repeat is a real movement and is kept`() {
         // C1 -> C2 -> C1: money genuinely moves back; not a zero-length hop.
-        val (nodes, descriptions) = collapsePassThroughChain(ids(1, 2, 1), listOf("out", "back"))!!
+        val [nodes, descriptions] = collapsePassThroughChain(ids(1, 2, 1), listOf("out", "back"))!!
         assertEquals(ids(1, 2, 1), nodes)
         assertEquals(listOf("out", "back"), descriptions)
     }

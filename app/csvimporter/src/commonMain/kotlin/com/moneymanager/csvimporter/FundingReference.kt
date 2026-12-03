@@ -91,7 +91,7 @@ suspend fun findFundingReferences(
         val fileColumn = csvImport.columns.firstOrNull { it.originalName == fundingMatch.column }
         fileColumns[csvImport.id] = fileColumn?.originalName
         val values = fundingColumnValues(csvImportRepository, csvImport, strategy, columnIndex, fundingMatch.column)
-        for ((value, cells) in values) {
+        for ([value, cells] in values) {
             val entry = occurrences.getOrPut(Key(fundingMatch.attributeTypeName, value)) { Occurrences() }
             entry.rows++
             entry.strategyNames += strategy.name
@@ -100,7 +100,7 @@ suspend fun findFundingReferences(
             fileColumn?.let { inFile.cells += cells.getOrElse(it.columnIndex) { "" } }
         }
     }
-    return occurrences.map { (key, entry) ->
+    return occurrences.map { [key, entry] ->
         val matcher = attributeAccountMatchers[key.attributeTypeName]
         val owner = matcher?.match(key.value)
         FundingReference(
@@ -109,7 +109,7 @@ suspend fun findFundingReferences(
             rowCount = entry.rows,
             strategyNames = entry.strategyNames.toList(),
             files =
-                entry.files.map { (importId, inFile) ->
+                entry.files.map { [importId, inFile] ->
                     // The file's own cells of those rows, so its table's column filter keeps exactly them.
                     val column = fileColumns[importId]
                     FundingReferenceFile(

@@ -143,7 +143,7 @@ class ImportDeduper(
     private val existingMatchCandidates: Map<Pair<Instant, Money>, List<Pair<TransferId, Transfer>>> =
         existing
             .map { it.transferId to it.transfer }
-            .groupBy { (_, t) -> t.timestamp to t.amount }
+            .groupBy { [_, t] -> t.timestamp to t.amount }
 
     /** Existing legs already excluded from balances: they count nowhere, so no row is their fuzzy duplicate. */
     private val existingExcludedLegs: Set<TransferId> =
@@ -223,7 +223,7 @@ class ImportDeduper(
             transfer.apiId?.let { existingApiId[it] }
                 ?: transfer.uniqueKey?.takeIf { it.isNotEmpty() }?.let { existingUniqueKeyId[it] }
                 ?: apiMatchCandidatesFor(transfer)
-                    .firstOrNull { (id, e) -> apiMatches(transfer, e) && !apiIdConflict(transfer.apiId, existingApiIdByTransferId[id]) }
+                    .firstOrNull { [id, e] -> apiMatches(transfer, e) && !apiIdConflict(transfer.apiId, existingApiIdByTransferId[id]) }
                     ?.first
         if (existingId != null) return Classified(transfer, ImportStatus.DUPLICATE, existingId)
 

@@ -80,7 +80,7 @@ class ObservationWriteRepositoryImpl(
                     }
                 }
                 reclaimed.forEach { queries.unreserve(it.id) }
-                val allocated = ids.entries.associate { (local, stored) -> local.id to stored.id }
+                val allocated = ids.entries.associate { [local, stored] -> local.id to stored.id }
                 for (write in rows) {
                     when (write) {
                         is MaterializedWrite.Insert -> {
@@ -366,7 +366,7 @@ class ObservationWriteRepositoryImpl(
                     database.transferWriteQueries.bumpRevisionOnly(id)
                 }
                 inCreationMode {
-                    removed.forEach { (typeId, groupKey) ->
+                    removed.forEach { [typeId, groupKey] ->
                         database.transferAttributeWriteQueries.deleteBySlot(id, typeId.id, groupKey)
                     }
                     changed.forEach { attribute ->
@@ -402,7 +402,7 @@ class ObservationWriteRepositoryImpl(
                 } else {
                     database.tradeWriteQueries.bumpRevision(id)
                 }
-                removed.forEach { (typeId, _) -> database.tradeWriteQueries.deleteAttribute(id, typeId.id) }
+                removed.forEach { [typeId, _] -> database.tradeWriteQueries.deleteAttribute(id, typeId.id) }
                 changed.forEach { database.tradeWriteQueries.upsertAttribute(id, it.typeId.id, it.value) }
                 val revision = database.tradeSelectQueries.selectRevision(id).awaitAsOne()
                 database.recordSource(deviceId, EntityType.TRADE, id, revision, write.source)

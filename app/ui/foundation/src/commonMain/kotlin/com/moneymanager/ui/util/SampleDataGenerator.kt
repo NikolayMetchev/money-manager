@@ -238,7 +238,7 @@ suspend fun generateSampleData(
     // Step 7: trades and orders. Both reference real account ids, so they can only be built once the
     // accounts of the previous batch exist.
     val exchangeAccountIds = accounts.exchangeKeys.map { result.createdAccountIds.getValue(it) }
-    val (trades, orders) = buildTradesAndOrders(random, size, exchangeAccountIds, currencies, cryptoAssets, sampleSource)
+    val [trades, orders] = buildTradesAndOrders(random, size, exchangeAccountIds, currencies, cryptoAssets, sampleSource)
 
     val tradesProgress = transfersProgress.copy(totalTrades = trades.size, totalOrders = orders.size)
     progressFlow.emit(tradesProgress.copy(currentOperation = "Creating trades and orders..."))
@@ -369,12 +369,12 @@ private suspend fun createCryptoAssets(
     source: Source,
 ): List<CryptoAsset> {
     val intents =
-        CRYPTO_ASSETS.map { (code, name) ->
+        CRYPTO_ASSETS.map { [code, name] ->
             ImportCryptoIntent(key = LocalCryptoKey("crypto-$code"), source = source, code = code, name = name)
         }
     val result = importEngine.import(ImportBatch(cryptoAssets = intents))
     return intents.mapIndexed { index, intent ->
-        val (code, name) = CRYPTO_ASSETS[index]
+        val [code, name] = CRYPTO_ASSETS[index]
         CryptoAsset(id = result.createdCryptoIds.getValue(intent.key), code = code, name = name)
     }
 }
@@ -749,7 +749,7 @@ private fun buildPeopleIntents(source: Source): List<ImportPersonIntent> {
             Triple("Henry", "David", "Ford"),
         )
 
-    return peopleNames.mapIndexed { index, (firstName, middleName, lastName) ->
+    return peopleNames.mapIndexed { index, [firstName, middleName, lastName] ->
         val fullName = listOfNotNull(firstName, middleName, lastName).joinToString(" ")
         ImportPersonIntent(
             key = LocalPersonKey("person-$index"),

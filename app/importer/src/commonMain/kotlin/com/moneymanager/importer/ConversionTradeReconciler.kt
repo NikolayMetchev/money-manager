@@ -106,9 +106,9 @@ class ConversionTradeReconciler(
         incoming: List<ImportTradeIntent>,
     ): Map<LocalTradeKey, TransferId> {
         if (legs.isEmpty() || incoming.isEmpty()) return emptyMap()
-        val legsByKey = legs.groupBy(::keyOf).mapValues { (_, group) -> group.sortedBy { it.timestamp } }
+        val legsByKey = legs.groupBy(::keyOf).mapValues { [_, group] -> group.sortedBy { it.timestamp } }
         val assignments = mutableMapOf<LocalTradeKey, TransferId>()
-        for ((legKey, trades) in incoming.mapNotNull(::tradeOf).groupBy { it.legKey }) {
+        for ([legKey, trades] in incoming.mapNotNull(::tradeOf).groupBy { it.legKey }) {
             val candidates = legsByKey[legKey] ?: continue
             val taken = mutableSetOf<TransferId>()
             for (trade in trades.sortedBy { it.timestamp }) {

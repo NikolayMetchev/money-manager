@@ -35,7 +35,7 @@ suspend fun MoneyManagerDatabaseWrapper.insertRelationship(
             .distinctBy { it.relationship_id to it.transaction_id }
             .groupBy({ it.relationship_id }, { it.transaction_id to it.role })
             .mapValues { it.value.toSet() }
-    val wanted = members.map { (id, role) -> id to role.id }.toSet()
+    val wanted = members.map { [id, role] -> id to role.id }.toSet()
     // A match joins every transaction it touches, so a new one that overlaps stored matches replaces them with
     // the union (and one that adds nothing is a no-op).
     val merged =
@@ -51,7 +51,7 @@ suspend fun MoneyManagerDatabaseWrapper.insertRelationship(
                 relationshipWriteQueries.unreserve(existing.keys.single())
                 return null
             }
-            union.map { (id, role) -> id to RelationshipRole.entries.first { it.id == role } }
+            union.map { [id, role] -> id to RelationshipRole.entries.first { it.id == role } }
         } else {
             // Said again, it stands as it is; a re-run that reserved it takes it back (#1510).
             existing.entries.firstOrNull { it.value == wanted }?.let {
@@ -63,7 +63,7 @@ suspend fun MoneyManagerDatabaseWrapper.insertRelationship(
     if (exclusive) existing.keys.forEach { relationshipWriteQueries.deleteById(it) }
     relationshipWriteQueries.insertRelationship(typeId, Clock.System.now().toEpochMilliseconds(), if (excludesRelated) 1 else 0)
     val relationshipId = relationshipWriteQueries.lastInsertedId().awaitAsOne()
-    merged.forEach { (transactionId, role) -> relationshipWriteQueries.insertMember(relationshipId, transactionId, role.id) }
+    merged.forEach { [transactionId, role] -> relationshipWriteQueries.insertMember(relationshipId, transactionId, role.id) }
     recordSource(deviceId, EntityType.RELATIONSHIP, relationshipId, RELATIONSHIP_REVISION, source)
     return relationshipId
 }

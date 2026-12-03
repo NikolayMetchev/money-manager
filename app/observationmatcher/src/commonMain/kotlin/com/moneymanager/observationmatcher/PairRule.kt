@@ -65,7 +65,7 @@ object SameFamilyRules {
             UniqueKeyRule(policies.familiesWhere { it is DedupePolicy.ApiMultiKey || it is DedupePolicy.UniqueIdentifier }),
             ApiFieldsRule(policies.familiesWhere { it is DedupePolicy.ApiMultiKey }),
             ExactRule(policies.familiesWhere { it is DedupePolicy.FuzzyAllFields }),
-            FuzzyRule(policies.mapNotNull { (family, policy) -> (policy as? DedupePolicy.FuzzyAllFields)?.let { family to it } }.toMap()),
+            FuzzyRule(policies.mapNotNull { [family, policy] -> (policy as? DedupePolicy.FuzzyAllFields)?.let { family to it } }.toMap()),
         )
 
     private fun Map<String, DedupePolicy>.familiesWhere(predicate: (DedupePolicy) -> Boolean): Set<String> = filterValues(predicate).keys

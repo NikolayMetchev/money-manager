@@ -26,7 +26,7 @@ fun assertBulkProgress(
             assertTrue(it.processed in 0..rowsTotal, "rows done ${it.processed} out of 0..$rowsTotal")
         }
     }
-    progress.zipWithNext().forEach { (previous, next) ->
+    progress.zipWithNext().forEach { [previous, next] ->
         val previousPhase = previous.phase?.number ?: 0
         val nextPhase = next.phase?.number ?: 0
         assertTrue(nextPhase >= previousPhase, "phases went backwards: $previousPhase -> $nextPhase")
@@ -43,8 +43,8 @@ fun assertBulkProgress(
         }
     }
     val counters = progress.mapNotNull { FILE_COUNTER.find(it.detail)?.destructured }
-    assertTrue(counters.all { (_, total) -> total.toInt() == filesTotal }, "file counter should count $filesTotal files")
-    assertEquals((1..filesTotal).toSet(), counters.mapTo(mutableSetOf()) { (index, _) -> index.toInt() })
+    assertTrue(counters.all { [_, total] -> total.toInt() == filesTotal }, "file counter should count $filesTotal files")
+    assertEquals((1..filesTotal).toSet(), counters.mapTo(mutableSetOf()) { [index, _] -> index.toInt() })
     assertEquals(1f, progress.last().fraction, "bulk import should end at 100%")
     assertEquals(progress.last().total, progress.last().processed, "bulk import should end with all rows counted")
 }

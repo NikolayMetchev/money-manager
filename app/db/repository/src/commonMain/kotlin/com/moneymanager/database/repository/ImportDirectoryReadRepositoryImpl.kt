@@ -148,7 +148,7 @@ class ImportDirectoryReadRepositoryImpl(
         importId: (R) -> K,
         directoryId: (R) -> String,
     ): Map<K, List<ImportDirectoryId>> =
-        groupBy(importId) { ImportDirectoryId(Uuid.parse(directoryId(it))) }.mapValues { (_, ids) -> ids.distinct() }
+        groupBy(importId) { ImportDirectoryId(Uuid.parse(directoryId(it))) }.mapValues { [_, ids] -> ids.distinct() }
 
     /**
      * A staged import can be reused (by content checksum) across more than one directory, so the same
@@ -159,7 +159,7 @@ class ImportDirectoryReadRepositoryImpl(
      */
     private fun <K, V> List<Pair<K, V>>.toUnambiguousMap(): Map<K, V> =
         groupBy({ it.first }, { it.second })
-            .mapNotNull { (id, values) -> values.toSet().singleOrNull()?.let { id to it } }
+            .mapNotNull { [id, values] -> values.toSet().singleOrNull()?.let { id to it } }
             .toMap()
 
     private fun toDomain(entity: Import_directory): ImportDirectory =

@@ -23,7 +23,7 @@ class LoopbackRedirectReceiverTest {
     @Test
     fun returnsTheUrlDecodedAuthorizationCode() =
         runTest {
-            val (code, pages) = redirect("code=a%2Fb&state=$STATE&scope=x")
+            val [code, pages] = redirect("code=a%2Fb&state=$STATE&scope=x")
             assertEquals("a/b", code)
             assertTrue("Google Drive is connected" in pages.single(), pages.single())
         }
@@ -31,7 +31,7 @@ class LoopbackRedirectReceiverTest {
     @Test
     fun ignoresRequestsWithoutTheExpectedStateAndKeepsListening() =
         runTest {
-            val (code, pages) = redirect("code=forged&state=forged", "favicon.ico", "code=real&state=$STATE")
+            val [code, pages] = redirect("code=forged&state=forged", "favicon.ico", "code=real&state=$STATE")
             assertEquals("real", code)
             assertTrue("Not found" in pages[0], pages[0])
             assertTrue("Not found" in pages[1], pages[1])

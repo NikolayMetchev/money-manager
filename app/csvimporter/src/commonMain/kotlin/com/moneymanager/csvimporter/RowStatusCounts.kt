@@ -30,7 +30,7 @@ internal suspend fun writeRowStatuses(
     val importedStatuses = mutableSetOf<Long>()
     val duplicateStatuses = mutableSetOf<Long>()
     val updatedStatuses = mutableSetOf<Long>()
-    for ((rowKey, outcome) in importResult.rowOutcomes) {
+    for ([rowKey, outcome] in importResult.rowOutcomes) {
         val rowIndex = (rowKey as ImportRowKey.CsvRow).rowIndex
         when (outcome.status) {
             ImportStatus.IMPORTED -> importedStatuses += rowIndex
@@ -57,10 +57,10 @@ internal suspend fun writeRowStatuses(
         importResult.createdTradeIds.keys
             .flatMap { key -> key.rowIndexes().map { key to it } }
             .groupBy(
-                keySelector = { (key, _) ->
+                keySelector = { [key, _] ->
                     if (key in importResult.dedupedTradeKeys) ImportStatus.DUPLICATE else ImportStatus.IMPORTED
                 },
-                valueTransform = { (_, rowIndex) -> rowIndex },
+                valueTransform = { [_, rowIndex] -> rowIndex },
             )
     duplicateStatuses += reconciledConversionRows
 
@@ -75,7 +75,7 @@ internal suspend fun writeRowStatuses(
         statusMutations += CsvImportMutation.ClearErrors(csvImportId, rows.toList())
     }
     settle(ImportStatus.IMPORTED, importedStatuses)
-    tradeRowsByStatus.forEach { (status, rows) -> settle(status, rows) }
+    tradeRowsByStatus.forEach { [status, rows] -> settle(status, rows) }
     settle(ImportStatus.DUPLICATE, duplicateStatuses)
     settle(ImportStatus.UPDATED, updatedStatuses)
     importEngine.applyCsvImportMutations(statusMutations)

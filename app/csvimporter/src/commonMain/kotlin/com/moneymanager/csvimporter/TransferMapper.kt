@@ -239,8 +239,8 @@ class TransferMapper(
             val attributes =
                 outcome.attributes.map { it.typeName to it.value } +
                     listOfNotNull(outcome.excludedValue?.let { EXCLUDED_ATTRIBUTE_TYPE_NAME to it })
-            val (importStatus, existingTransferId) = duplicates.classify(transfer, attributes)
-            val (newAccounts, discoveredMappings) = sides.discover(passThrough, detectedConduit)
+            val [importStatus, existingTransferId] = duplicates.classify(transfer, attributes)
+            val [newAccounts, discoveredMappings] = sides.discover(passThrough, detectedConduit)
 
             MappingResult.Success(
                 rowIndex = row.rowIndex,

@@ -2,13 +2,16 @@ package com.moneymanager.bazel.kmp.resolver
 
 import com.moneymanager.httpclient.platformHttpClient
 import io.ktor.client.HttpClient
+import io.ktor.client.request.basicAuth
 import io.ktor.client.request.get
 import io.ktor.client.request.header
 import io.ktor.client.statement.bodyAsBytes
 import io.ktor.http.HttpHeaders
+import io.ktor.http.Url
 import kotlinx.coroutines.runBlocking
 import org.w3c.dom.Element
 import org.w3c.dom.Node
+import java.io.File
 import java.security.MessageDigest
 import java.util.concurrent.CompletableFuture
 import java.util.concurrent.CompletionException
@@ -39,11 +42,60 @@ internal typealias Transport = (url: String) -> Response
 /** The app's own HTTP client (utils/httpclient): Ktor on OkHttp. It follows redirects, and a 404 is an answer. */
 internal val client: HttpClient by lazy { platformHttpClient() }
 
+/**
+ * The `login`/`password` of a `machine` entry in `$NETRC` (else `~/.netrc`), the file Bazel reads for the same downloads:
+ * GitHub Packages refuses an anonymous read, even of a public package.
+ */
+internal fun netrcLogins(text: String): Map<String, Pair<String, String>> {
+    val logins = mutableMapOf<String, Pair<String, String>>()
+    var machine: String? = null
+    var login: String? = null
+    var password: String? = null
+    val tokens = text.split(Regex("\\s+")).filter { it.isNotEmpty() }
+
+    fun finish() {
+        if (machine != null && login != null && password != null) logins[machine!!] = login!! to password!!
+    }
+    var i = 0
+    while (i < tokens.size) {
+        val value = tokens.getOrNull(i + 1)
+        when (tokens[i]) {
+            "machine" -> {
+                finish()
+                machine = value
+                login = null
+                password = null
+            }
+
+            "login" -> {
+                login = value
+            }
+
+            "password" -> {
+                password = value
+            }
+        }
+        i += 2
+    }
+    finish()
+    return logins
+}
+
+private val netrc: Map<String, Pair<String, String>> by lazy {
+    val file = System.getenv("NETRC")?.let(::File) ?: File(System.getProperty("user.home"), ".netrc")
+    if (file.isFile) netrcLogins(file.readText()) else emptyMap()
+}
+
 // The resolver walks the graph on one thread per platform; each fetch blocks its thread, a few at a time (Fetcher).
 internal val httpTransport: Transport = { url ->
     runBlocking {
         // Maven Central turns a default User-Agent away with 429.
-        val response = client.get(url) { header(HttpHeaders.UserAgent, "money-manager-kmp-resolver/1") }
+        val login = netrc[Url(url).host]
+        val response =
+            client.get(url) {
+                header(HttpHeaders.UserAgent, "money-manager-kmp-resolver/1")
+                if (login != null) basicAuth(login.first, login.second)
+            }
         Response(response.status.value, response.bodyAsBytes())
     }
 }
@@ -64,7 +116,9 @@ internal class Fetcher(
     fun get(url: String): ByteArray {
         val mine = CompletableFuture<ByteArray>()
         val call = calls.putIfAbsent(url, mine)
-        if (call == null) runCatching { download(url) }.fold(mine::complete, mine::completeExceptionally)
+        if (call == null) {
+            val _ = runCatching { download(url) }.fold(mine::complete, mine::completeExceptionally)
+        }
         try {
             return (call ?: mine).join()
         } catch (e: CompletionException) {
@@ -143,7 +197,7 @@ internal class Fetcher(
         e.properties["project.version"] = c.version
         e.properties["project.groupId"] = c.group
         e.properties["pom.version"] = c.version
-        for ((name, value) in pom.properties) e.properties[name] = value
+        for ([name, value] in pom.properties) e.properties[name] = value
         val boms = mutableListOf<Coordinate>()
         val own = mutableSetOf<String>()
         for (d in pom.dependencyManagement) {
@@ -161,7 +215,7 @@ internal class Fetcher(
         // manages the module.
         for (coordinate in boms) {
             val bom = failingAs("$c BOM") { effectivePom(coordinate, path) }
-            for ((k, v) in bom.managed) {
+            for ([k, v] in bom.managed) {
                 if (own.add(k)) e.managed[k] = v
             }
         }

@@ -49,7 +49,7 @@ fun SettlementWindow.contains(
         }
 
         is SettlementWindow.BusinessDays -> {
-            val (earlier, later) = if (a <= b) a to b else b to a
+            val [earlier, later] = if (a <= b) a to b else b to a
             calendar.withinBusinessDays(calendar.dateOf(earlier), calendar.dateOf(later), days)
         }
     }

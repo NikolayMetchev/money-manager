@@ -124,7 +124,7 @@ class MonzoBalanceFixtureE2ETest : DbTest() {
                             .name
                     }
                 assertEquals(expectedByName.keys.sorted(), actualByName.keys.sorted())
-                expectedByName.forEach { (accountName, expected) ->
+                expectedByName.forEach { [accountName, expected] ->
                     assertEquals(
                         expected.balance,
                         actualByName

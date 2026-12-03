@@ -94,7 +94,7 @@ class AmexSantanderQifReconcileE2ETest : DbTest() {
     ): CsvImport =
         stage(
             fileName,
-            payments.mapIndexed { i, (date, _, amount) ->
+            payments.mapIndexed { i, [date, _, amount] ->
                 record(date, amount, "PAYMENT RECEIVED - THANK YOU", memo = "  Process Date $date", checkNumber = "$referencePrefix$i")
             } +
                 record(
@@ -109,7 +109,7 @@ class AmexSantanderQifReconcileE2ETest : DbTest() {
     private suspend fun santanderStatement(): CsvImport =
         stage(
             "santander.qif",
-            payments.map { (_, date, amount) ->
+            payments.map { [_, date, amount] ->
                 record(
                     date,
                     "-$amount",
@@ -161,7 +161,7 @@ class AmexSantanderQifReconcileE2ETest : DbTest() {
                 .getTransactionsByAccount(amexId)
                 .first()
                 .filter { it.targetAccountId == amexId }
-        for ((_, _, amount) in payments) {
+        for ([_, _, amount] in payments) {
             val forPayment = intoCard.filter { it.amount.toDisplayValue().compareTo(BigDecimal(amount)) == 0 }
             // Every statement's record of the payment is kept, as an observation of the transfer it joined.
             val records = forPayment.sumOf { repositories.observationRepository.getObservationsOfTransaction(it.id).size }
@@ -257,7 +257,7 @@ class AmexSantanderQifReconcileE2ETest : DbTest() {
     @Test
     fun reimportingTheFirstCardStatement_reconcilesTheSecondsPlaceholdersAgain() =
         runDbTest {
-            val (card, _) = importBankAndBothCardStatements()
+            val [card, _] = importBankAndBothCardStatements()
             reimport(card)
             assertEachPaymentCountedOnceFromTheBank(cardRecords = 2, step = "After re-importing the first statement: ")
         }
@@ -265,7 +265,7 @@ class AmexSantanderQifReconcileE2ETest : DbTest() {
     @Test
     fun reimportingTheSecondCardStatement_reconcilesItsPlaceholdersAgain() =
         runDbTest {
-            val (_, secondCard) = importBankAndBothCardStatements()
+            val [_, secondCard] = importBankAndBothCardStatements()
             reimport(secondCard)
             assertEachPaymentCountedOnceFromTheBank(cardRecords = 2, step = "After re-importing the second statement: ")
         }
@@ -273,7 +273,7 @@ class AmexSantanderQifReconcileE2ETest : DbTest() {
     @Test
     fun reimportingTheFirstCardStatement_keepsHandEditsOfTheSecondsPlaceholders() =
         runDbTest {
-            val (card, _) = importBankAndBothCardStatements()
+            val [card, _] = importBankAndBothCardStatements()
             // The second statement's placeholder is an observation of the payment's transaction, which the person edits.
             val placeholder = transferObservedOnSecondStatement()
             repositories.importEngine.import(
