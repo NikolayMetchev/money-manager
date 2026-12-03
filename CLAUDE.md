@@ -782,7 +782,10 @@ the presenter directly).
   Compose runtime (`androidx.compose.runtime`); Gazelle adds the Compose compiler plugin from `@Composable`. `app/presenter/core` lifts Mosaic's JetBrains runtime so native binaries carry
   one runtime.
 - Migrated: Accounts. Transactions has its presenter (#944: a window of rows paged both ways around an anchor,
-  capped at `MAX_PAGES`), which the TUI renders; the Compose transactions screen still pages by itself. Imports has
+  capped at `MAX_PAGES`, optionally for one asset or centred on a transfer), which the TUI and the Compose transactions
+  screen both render; the screen keeps its viewport, filters and dialogs, and sends `Reload` after an edit that already
+  refreshed the balances. Opening an account never refreshes the materialized views (a refresh rebuilds every balance in
+  the database): only `Refresh` does, and whatever writes refreshes when it finishes. Imports has
   its presenter (#945: starts `SessionImports` runs on a `TaskManager` passed in rather than `LocalTaskManager`), which
   the TUI renders; the desktop screens still start their own per-folder and per-connection runs. Status has its presenter
   (#946: the database, its cloud copy's `SyncState` and the vault, with upload/check/connect and vault lock/unlock;

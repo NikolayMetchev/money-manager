@@ -7,6 +7,7 @@ import app.cash.turbine.ReceiveTurbine
 import app.cash.turbine.test
 import com.moneymanager.domain.model.AccountId
 import com.moneymanager.domain.model.AccountRow
+import com.moneymanager.domain.model.AssetId
 import com.moneymanager.domain.model.AttributeType
 import com.moneymanager.domain.model.AttributeTypeId
 import com.moneymanager.domain.model.Currency
@@ -54,14 +55,23 @@ class TransactionsPresenterTest {
             savings to (105 downTo 101).map { row(savings, it.toLong()) },
         )
 
+    // The asset every page read asked for, in order.
+    private val assetsSeen = mutableListOf<AssetId?>()
+
     private val repository =
         mock<TransactionReadRepository> {
             everySuspend { getRunningBalanceByAccountPaginated(any(), any(), any(), any()) } calls
-                { [account: AccountId, size: Int, paging: PagingInfo?] -> older(account, size, paging) }
+                { args ->
+                    assetsSeen += args.arg<AssetId?>(3)
+                    older(args.arg(0), args.arg(1), args.arg(2))
+                }
             everySuspend { getRunningBalanceByAccountPaginatedBackward(any(), any(), any(), any(), any()) } calls
                 { args -> newer(args.arg(0), args.arg(1), args.arg(2), args.arg<TransactionId>(3).id) }
             everySuspend { getPageContainingTransaction(any(), any(), any(), any()) } calls
-                { [account: AccountId, target: TransferId, size: Int] -> around(account, target, size) }
+                { args ->
+                    assetsSeen += args.arg<AssetId?>(3)
+                    around(args.arg(0), args.arg(1), args.arg(2))
+                }
             every { getTransactionById(any()) } calls { [id: Long] -> flowOf(transfer(id)) }
             everySuspend { getTransactionsByIds(any()) } returns emptyMap()
         }
@@ -172,6 +182,38 @@ class TransactionsPresenterTest {
                 account.value = savings
                 val model = awaitUntil { it.loaded && it.accountId == savings }
                 assertEquals((105L downTo 101).toList(), model.ids())
+            }
+        }
+
+    @Test
+    fun reloadReadsTheListAgainFromTheNewestRow() =
+        runTest {
+            present().test {
+                awaitUntil { it.loaded }.eventSink(TransactionsEvent.JumpTo(at(15)))
+                val jumped = awaitUntil { it.loaded && it.focusId != null }
+                assertEquals(14L, jumped.ids().first())
+
+                jumped.eventSink(TransactionsEvent.Reload)
+                val model = awaitUntil { it.loaded && it.generation > jumped.generation }
+                assertEquals((60L downTo 56).toList(), model.ids())
+            }
+        }
+
+    @Test
+    fun aTransferCentresTheListAndAnAssetChangeKeepsIt() =
+        runTest {
+            val asset = MutableStateFlow<AssetId?>(null)
+            moleculeFlow(RecompositionMode.Immediate) {
+                presentTransactions(TransactionQuery(repository), details, current, PAGE, asset.collectAsState().value, TransferId(30))
+            }.test {
+                val centred = awaitUntil { it.loaded }
+                assertEquals(TransferId(30), centred.focusId)
+                assertTrue(TransferId(30) in centred.rows.map { it.transactionId })
+
+                asset.value = gbp.id
+                val filtered = awaitUntil { it.loaded && it.generation > centred.generation }
+                assertEquals(TransferId(30), filtered.focusId)
+                assertEquals(listOf<AssetId?>(null, gbp.id), assetsSeen.toList())
             }
         }
 

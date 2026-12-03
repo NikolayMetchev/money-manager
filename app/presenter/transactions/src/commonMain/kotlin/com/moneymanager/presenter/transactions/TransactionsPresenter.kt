@@ -10,6 +10,7 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import com.moneymanager.domain.model.AccountId
 import com.moneymanager.domain.model.AccountRow
+import com.moneymanager.domain.model.AssetId
 import com.moneymanager.domain.model.TransactionId
 import com.moneymanager.domain.model.TransferId
 import com.moneymanager.query.TransactionCursor
@@ -56,8 +57,11 @@ sealed interface TransactionsEvent {
         val id: TransactionId?,
     ) : TransactionsEvent
 
-    /** Read the list again where it stands, e.g. after an import. */
+    /** Rebuild the balances, then read the list again where it stands, e.g. after an import. */
     data object Refresh : TransactionsEvent
+
+    /** Read the list again from its newest row, for a caller that has already refreshed the balances (after an edit). */
+    data object Reload : TransactionsEvent
 }
 
 /**
@@ -70,6 +74,8 @@ data class TransactionsModel(
     val range: TransactionRange,
     /** False until the first page for the current account, range and anchor arrives. */
     val loaded: Boolean,
+    /** Changes with every load of a first page (a new account, range, asset or reload), so a view can act once per load. */
+    val generation: Int,
     val rows: List<AccountRow>,
     val hasOlder: Boolean,
     val hasNewer: Boolean,
@@ -85,7 +91,7 @@ data class TransactionsModel(
 )
 
 /**
- * One account's transactions with running balances, shared by the TUI and (to follow) the desktop/Android
+ * One account's transactions with running balances, shared by the TUI and the desktop/Android
  * transactions screen. [pageSize] is how many rows a page load reads, from the view's viewport; the window keeps up
  * to [MAX_PAGES] pages and drops the far end as it grows. [refreshViews] brings the running-balance materialized
  * view up to date before a load the person asked for ([TransactionsEvent.Refresh]). Opening an account does not: a
@@ -94,22 +100,43 @@ data class TransactionsModel(
 @Composable
 fun presentTransactions(
     query: TransactionQuery,
-    details: TransactionDetailQuery,
+    /** Reads a selected row's detail; a screen with no detail pane passes null and never selects. */
+    details: TransactionDetailQuery?,
     accountId: AccountId?,
     pageSize: Int,
+    /** Only this asset's rows, when given. Changing it reloads, keeping a transfer the list is centred on. */
+    assetId: AssetId? = null,
+    /** Start the list around this transfer instead of at the newest row; a different one centres the list on it. */
+    transferId: TransferId? = null,
     refreshViews: suspend () -> Unit = {},
 ): TransactionsModel {
     val currentPageSize by rememberUpdatedState(pageSize.coerceAtLeast(1))
     val currentRefresh by rememberUpdatedState(refreshViews)
-    var target by remember { mutableStateOf(Target(accountId)) }
+    var target by remember { mutableStateOf(Target(accountId, assetId, anchor = transferId.asAnchor())) }
     var window by remember { mutableStateOf(Window()) }
     var selectedId by remember { mutableStateOf<TransactionId?>(null) }
     var detail by remember { mutableStateOf<TransactionDetail?>(null) }
     val scope = rememberCoroutineScope()
 
-    // The account another screen asked for; a ShowTransfer that already moved there keeps its anchor.
-    LaunchedEffect(accountId) {
-        if (target.accountId != accountId) target = Target(accountId)
+    // What the caller asked for: a new account or transfer starts again; an asset only filters, so it keeps the anchor
+    // (a ShowTransfer that already moved to the account keeps its anchor too).
+    LaunchedEffect(accountId, assetId, transferId) {
+        val current = target
+        val asked = transferId.asAnchor()
+        target =
+            when {
+                current.accountId != accountId || (transferId != null && current.anchor != asked) -> {
+                    Target(accountId, assetId, anchor = asked, generation = current.generation + 1)
+                }
+
+                current.assetId != assetId -> {
+                    current.copy(assetId = assetId, generation = current.generation + 1)
+                }
+
+                else -> {
+                    current
+                }
+            }
     }
 
     LaunchedEffect(target) {
@@ -123,15 +150,23 @@ fun presentTransactions(
                 val page =
                     when (val anchor = loading.anchor) {
                         Anchor.Newest -> {
-                            query.page(account, size, loading.range.from, loading.range.to)
+                            query.page(account, size, loading.range.from, loading.range.to, assetId = loading.assetId)
                         }
 
                         is Anchor.Position -> {
-                            query.page(account, size, loading.range.from, loading.range.to, cursor = anchor.cursor)
+                            query
+                                .page(
+                                    account,
+                                    size,
+                                    loading.range.from,
+                                    loading.range.to,
+                                    cursor = anchor.cursor,
+                                    assetId = loading.assetId,
+                                )
                         }
 
                         is Anchor.Transfer -> {
-                            query.pageContaining(account, anchor.id, size)
+                            query.pageContaining(account, anchor.id, size, loading.assetId)
                         }
                     }
                 val focus =
@@ -158,9 +193,9 @@ fun presentTransactions(
                 reading {
                     val page =
                         if (older) {
-                            query.page(account, size, range.from, range.to, cursor = cursor)
+                            query.page(account, size, range.from, range.to, cursor = cursor, assetId = loadedFor.assetId)
                         } else {
-                            query.pageBefore(account, size, cursor, range.to)
+                            query.pageBefore(account, size, cursor, range.to, loadedFor.assetId)
                         }
                     current.extendedBy(page, older, MAX_PAGES * size)
                 }.getOrElse { current.copy(error = it.describe()) }
@@ -187,10 +222,15 @@ fun presentTransactions(
                         target =
                             Target(
                                 event.accountId,
+                                target.assetId,
                                 TransactionRange(),
                                 Anchor.Transfer(event.transferId),
                                 target.generation + 1,
                             )
+                    }
+
+                    TransactionsEvent.Reload -> {
+                        target = target.next(target.range, Anchor.Newest)
                     }
 
                     TransactionsEvent.LoadOlder -> {
@@ -220,13 +260,14 @@ fun presentTransactions(
 
     val selectedRow = window.page.rows.firstOrNull { it.transactionId == selectedId }
     LaunchedEffect(selectedRow) {
-        detail = reading { selectedRow?.let { details.detail(it) } }.getOrNull()
+        detail = reading { selectedRow?.let { details?.detail(it) } }.getOrNull()
     }
 
     return TransactionsModel(
         accountId = target.accountId,
         range = target.range,
         loaded = window.loaded && window.target === target,
+        generation = target.generation,
         rows = window.page.rows,
         hasOlder = window.page.next != null,
         hasNewer = window.page.previous != null,
@@ -274,6 +315,7 @@ private sealed interface Anchor {
 /** What to load. A new value, even an equal one ([generation]), means "load again". */
 private data class Target(
     val accountId: AccountId?,
+    val assetId: AssetId? = null,
     val range: TransactionRange = TransactionRange(),
     val anchor: Anchor = Anchor.Newest,
     val generation: Int = 0,
@@ -282,8 +324,10 @@ private data class Target(
     fun next(
         range: TransactionRange,
         anchor: Anchor,
-    ) = Target(accountId, range, anchor, generation + 1)
+    ) = Target(accountId, assetId, range, anchor, generation + 1)
 }
+
+private fun TransferId?.asAnchor(): Anchor = if (this == null) Anchor.Newest else Anchor.Transfer(this)
 
 /** The rows loaded for [target], with the cursors at both ends, as one value so they never disagree. */
 private data class Window(
