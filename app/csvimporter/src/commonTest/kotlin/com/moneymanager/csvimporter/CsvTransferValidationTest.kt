@@ -1,7 +1,5 @@
 package com.moneymanager.csvimporter
 
-import com.moneymanager.domain.model.Account
-import com.moneymanager.domain.model.Currency
 import com.moneymanager.domain.model.csv.CsvRow
 import com.moneymanager.domain.model.rules.Condition
 import com.moneymanager.domain.model.rules.ConditionOp

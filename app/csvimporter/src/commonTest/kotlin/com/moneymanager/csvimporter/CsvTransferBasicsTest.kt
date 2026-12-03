@@ -1,7 +1,6 @@
 package com.moneymanager.csvimporter
 
 import com.moneymanager.bigdecimal.BigInteger
-import com.moneymanager.domain.model.Account
 import com.moneymanager.domain.model.csv.CsvRow
 import com.moneymanager.domain.model.csvstrategy.AmountMode
 import com.moneymanager.domain.model.csvstrategy.AmountParsingMapping

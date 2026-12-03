@@ -33,7 +33,6 @@ import com.moneymanager.domain.model.rules.StrategyRule
 import com.moneymanager.domain.model.rules.ValueExpr
 import com.moneymanager.importengineapi.PassThroughDetector
 import com.moneymanager.regex.compileRegex
-import kotlin.test.Test
 import kotlin.time.Clock
 import kotlin.uuid.Uuid
 

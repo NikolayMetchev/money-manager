@@ -1,6 +1,5 @@
 package com.moneymanager.csvimporter
 
-import com.moneymanager.domain.model.Account
 import com.moneymanager.domain.model.CsvImportStrategyId
 import com.moneymanager.domain.model.csv.CsvColumn
 import com.moneymanager.domain.model.csv.CsvColumnId
