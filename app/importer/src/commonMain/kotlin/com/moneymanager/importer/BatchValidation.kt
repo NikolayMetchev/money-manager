@@ -19,6 +19,11 @@ internal fun validate(batch: ImportBatch) {
     require(batch.observationMutations.isEmpty() || batch.materialization != null) {
         "observation mutations need a materialization request"
     }
+    validateTransactionMutations(batch)
+    validateReferenceMutations(batch)
+}
+
+private fun validateTransactionMutations(batch: ImportBatch) {
     batch.transfers.forEach {
         when (it.operation) {
             ImportOperation.CREATE -> {
@@ -53,6 +58,9 @@ internal fun validate(batch: ImportBatch) {
             }
         }
     }
+}
+
+private fun validateReferenceMutations(batch: ImportBatch) {
     batch.accountsToCreate.forEach {
         when (it.operation) {
             ImportOperation.CREATE -> {
