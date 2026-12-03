@@ -11,6 +11,7 @@ import com.moneymanager.domain.model.PersonId
 import com.moneymanager.domain.model.Source
 import com.moneymanager.domain.repository.PersonAccountOwnershipReadRepository
 import com.moneymanager.domain.repository.write.PersonAccountOwnershipWriteRepository
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
@@ -18,6 +19,7 @@ class PersonAccountOwnershipWriteRepositoryImpl(
     private val database: MoneyManagerDatabaseWrapper,
     private val deviceId: DeviceId,
     reader: PersonAccountOwnershipReadRepository,
+    private val dispatcher: CoroutineDispatcher = Dispatchers.Default,
 ) : PersonAccountOwnershipWriteRepository,
     PersonAccountOwnershipReadRepository by reader {
     private val personSelectQueries = database.personSelectQueries
@@ -29,7 +31,7 @@ class PersonAccountOwnershipWriteRepositoryImpl(
         accountId: AccountId,
         source: Source,
     ): Long =
-        withContext(Dispatchers.Default) {
+        withContext(dispatcher) {
             personWriteQueries.transactionWithResult {
                 personWriteQueries.ownershipInsert(
                     person_id = personId.id,
@@ -48,7 +50,7 @@ class PersonAccountOwnershipWriteRepositoryImpl(
         }
 
     override suspend fun deleteOwnership(id: Long): Unit =
-        withContext(Dispatchers.Default) {
+        withContext(dispatcher) {
             personWriteQueries.transaction {
                 // deleteOwnership is only reachable from manual account editing, so removing an owner is
                 // a change to the account: bump its revision so it shows in the account audit trail.
@@ -59,12 +61,12 @@ class PersonAccountOwnershipWriteRepositoryImpl(
         }
 
     override suspend fun deleteOwnershipsByPerson(personId: PersonId): Unit =
-        withContext(Dispatchers.Default) {
+        withContext(dispatcher) {
             personWriteQueries.ownershipDeleteByPerson(personId.id)
         }
 
     override suspend fun deleteOwnershipsByAccount(accountId: AccountId): Unit =
-        withContext(Dispatchers.Default) {
+        withContext(dispatcher) {
             personWriteQueries.ownershipDeleteByAccount(accountId.id)
         }
 }

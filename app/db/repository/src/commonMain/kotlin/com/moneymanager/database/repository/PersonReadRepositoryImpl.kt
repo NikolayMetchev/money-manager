@@ -11,12 +11,14 @@ import com.moneymanager.domain.model.PersonAlias
 import com.moneymanager.domain.model.PersonId
 import com.moneymanager.domain.model.PersonMerge
 import com.moneymanager.domain.repository.PersonReadRepository
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 
 class PersonReadRepositoryImpl(
     database: MoneyManagerDatabase,
+    private val dispatcher: CoroutineDispatcher = Dispatchers.Default,
 ) : PersonReadRepository {
     private val personSelectQueries = database.personSelectQueries
     private val aliasQueries = database.personAliasSelectQueries
@@ -26,41 +28,39 @@ class PersonReadRepositoryImpl(
         personSelectQueries
             .selectAll()
             .asFlow()
-            .mapToList(Dispatchers.Default)
+            .mapToList(dispatcher)
             .map(PersonMapper::mapList)
 
     override fun getPersonById(id: PersonId): Flow<Person?> =
         personSelectQueries
             .selectById(id.id)
             .asFlow()
-            .mapToOneOrNull(Dispatchers.Default)
+            .mapToOneOrNull(dispatcher)
             .map { it?.let(PersonMapper::map) }
 
     override fun getAllAliases(): Flow<List<PersonAlias>> =
         aliasQueries
             .selectAll()
             .asFlow()
-            .mapToList(Dispatchers.Default)
+            .mapToList(dispatcher)
             .map { rows -> rows.map { PersonAlias(it.alias, it.name_key, PersonId(it.person_id)) } }
 
     override fun getAliasesByPerson(id: PersonId): Flow<List<PersonAlias>> =
         aliasQueries
             .selectByPerson(id.id)
             .asFlow()
-            .mapToList(Dispatchers.Default)
+            .mapToList(dispatcher)
             .map { rows -> rows.map { PersonAlias(it.alias, it.name_key, PersonId(it.person_id)) } }
 
-    override fun getReversibleMerges(): Flow<List<PersonMerge>> =
-        mergeQueries.selectReversible(::toMerge).asFlow().mapToList(Dispatchers.Default)
+    override fun getReversibleMerges(): Flow<List<PersonMerge>> = mergeQueries.selectReversible(::toMerge).asFlow().mapToList(dispatcher)
 
     override fun getMergesForSurvivingPerson(id: PersonId): Flow<List<PersonMerge>> =
-        mergeQueries.selectBySurvivingPerson(id.id, ::toMerge).asFlow().mapToList(Dispatchers.Default)
+        mergeQueries.selectBySurvivingPerson(id.id, ::toMerge).asFlow().mapToList(dispatcher)
 
     override fun getMergesForDeletedPerson(id: PersonId): Flow<List<PersonMerge>> =
-        mergeQueries.selectByDeletedPerson(id.id, ::toMerge).asFlow().mapToList(Dispatchers.Default)
+        mergeQueries.selectByDeletedPerson(id.id, ::toMerge).asFlow().mapToList(dispatcher)
 
-    override fun getMerge(id: MergeId): Flow<PersonMerge?> =
-        mergeQueries.selectById(id.id, ::toMerge).asFlow().mapToOneOrNull(Dispatchers.Default)
+    override fun getMerge(id: MergeId): Flow<PersonMerge?> = mergeQueries.selectById(id.id, ::toMerge).asFlow().mapToOneOrNull(dispatcher)
 
     private fun toMerge(
         id: Long,

@@ -8,12 +8,14 @@ import com.moneymanager.database.sql.read.MoneyManagerDatabase
 import com.moneymanager.domain.model.Currency
 import com.moneymanager.domain.model.CurrencyId
 import com.moneymanager.domain.repository.CurrencyReadRepository
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 
 class CurrencyReadRepositoryImpl(
     database: MoneyManagerDatabase,
+    private val dispatcher: CoroutineDispatcher = Dispatchers.Default,
 ) : CurrencyReadRepository {
     private val selectQueries = database.currencySelectQueries
 
@@ -21,27 +23,27 @@ class CurrencyReadRepositoryImpl(
         selectQueries
             .selectAll()
             .asFlow()
-            .mapToList(Dispatchers.Default)
+            .mapToList(dispatcher)
             .map(CurrencyMapper::mapList)
 
     override fun getSystemCreatedCurrencies(): Flow<List<Currency>> =
         selectQueries
             .selectSystemCreated()
             .asFlow()
-            .mapToList(Dispatchers.Default)
+            .mapToList(dispatcher)
             .map(CurrencyMapper::mapList)
 
     override fun getCurrencyById(id: CurrencyId): Flow<Currency?> =
         selectQueries
             .selectById(id.id)
             .asFlow()
-            .mapToOneOrNull(Dispatchers.Default)
+            .mapToOneOrNull(dispatcher)
             .map { it?.let(CurrencyMapper::map) }
 
     override fun getCurrencyByCode(code: String): Flow<Currency?> =
         selectQueries
             .selectByCode(code)
             .asFlow()
-            .mapToOneOrNull(Dispatchers.Default)
+            .mapToOneOrNull(dispatcher)
             .map { it?.let(CurrencyMapper::map) }
 }

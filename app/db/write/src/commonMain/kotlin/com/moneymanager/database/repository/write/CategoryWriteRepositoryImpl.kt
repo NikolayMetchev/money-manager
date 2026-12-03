@@ -9,6 +9,7 @@ import com.moneymanager.domain.model.EntityType
 import com.moneymanager.domain.model.Source
 import com.moneymanager.domain.repository.CategoryReadRepository
 import com.moneymanager.domain.repository.write.CategoryWriteRepository
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
@@ -16,6 +17,7 @@ class CategoryWriteRepositoryImpl(
     private val database: MoneyManagerDatabaseWrapper,
     private val deviceId: DeviceId,
     reader: CategoryReadRepository,
+    private val dispatcher: CoroutineDispatcher = Dispatchers.Default,
 ) : CategoryWriteRepository,
     CategoryReadRepository by reader {
     private val selectQueries = database.categorySelectQueries
@@ -25,7 +27,7 @@ class CategoryWriteRepositoryImpl(
         category: Category,
         source: Source,
     ): Long =
-        withContext(Dispatchers.Default) {
+        withContext(dispatcher) {
             writeQueries.transactionWithResult {
                 writeQueries.insert(
                     name = category.name,
@@ -41,7 +43,7 @@ class CategoryWriteRepositoryImpl(
         category: Category,
         source: Source,
     ): Unit =
-        withContext(Dispatchers.Default) {
+        withContext(dispatcher) {
             writeQueries.transactionWithResult {
                 writeQueries.update(
                     name = category.name,
@@ -54,7 +56,7 @@ class CategoryWriteRepositoryImpl(
         }
 
     override suspend fun deleteCategory(id: Long): Unit =
-        withContext(Dispatchers.Default) {
+        withContext(dispatcher) {
             // Trigger handles updating children's parentId before delete
             writeQueries.delete(id)
         }

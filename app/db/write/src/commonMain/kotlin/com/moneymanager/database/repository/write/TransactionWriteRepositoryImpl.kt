@@ -19,6 +19,7 @@ import com.moneymanager.domain.repository.TransactionReadRepository
 import com.moneymanager.domain.repository.write.TransactionWriteRepository
 import com.moneymanager.domain.repository.write.TransferEdit
 import com.moneymanager.domain.repository.write.TransferUpdate
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
@@ -28,6 +29,7 @@ class TransactionWriteRepositoryImpl(
     private val database: MoneyManagerDatabaseWrapper,
     private val deviceId: DeviceId,
     reader: TransactionReadRepository,
+    private val dispatcher: CoroutineDispatcher = Dispatchers.Default,
 ) : TransactionWriteRepository,
     TransactionReadRepository by reader {
     private val transferSelectQueries = database.transferSelectQueries
@@ -43,7 +45,7 @@ class TransactionWriteRepositoryImpl(
         batchSize: Int,
         onProgress: (suspend (created: Int, total: Int) -> Unit)?,
     ): List<TransferId> =
-        withContext(Dispatchers.Default) {
+        withContext(dispatcher) {
             require(sources.size == transfers.size) { "sources must align 1:1 with transfers" }
             val total = transfers.size
             val createdIds = mutableListOf<TransferId>()
@@ -77,7 +79,7 @@ class TransactionWriteRepositoryImpl(
         }
 
     override suspend fun updateTransfers(edits: List<TransferEdit>): Unit =
-        withContext(Dispatchers.Default) {
+        withContext(dispatcher) {
             transferWriteQueries.transaction { edits.forEach { applyEdit(it) } }
         }
 
@@ -176,7 +178,7 @@ class TransactionWriteRepositoryImpl(
         reusedIds: Map<TransferId, TransferId>,
         joinedIds: Map<TransferId, TransferId>,
     ): List<TransferId> =
-        withContext(Dispatchers.Default) {
+        withContext(dispatcher) {
             require(sources.size == transfers.size) { "sources must align 1:1 with transfers" }
             require(updateSources.size == updates.size) { "updateSources must align 1:1 with updates" }
             transferWriteQueries.transactionWithResult {
@@ -426,7 +428,7 @@ class TransactionWriteRepositoryImpl(
     }
 
     override suspend fun deleteTransactions(ids: Collection<TransferId>): Unit =
-        withContext(Dispatchers.Default) {
+        withContext(dispatcher) {
             if (ids.isEmpty()) return@withContext
             transferWriteQueries.transaction {
                 ids.chunked(MAX_TRANSFER_DELETE_IDS).forEach { chunk ->

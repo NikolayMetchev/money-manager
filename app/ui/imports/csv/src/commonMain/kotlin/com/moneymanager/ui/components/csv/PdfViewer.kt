@@ -48,6 +48,7 @@ import com.moneymanager.pdf.PdfUnsupportedPlatformException
 import com.moneymanager.pdf.createPdfRenderer
 import com.moneymanager.ui.navigation.linuxHorizontalScrollWheel
 import com.moneymanager.ui.util.rgbaImageBitmap
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlin.math.max
@@ -69,12 +70,13 @@ fun PdfViewer(
     bytes: ByteArray,
     modifier: Modifier = Modifier,
     renderer: PdfRenderer = remember { createPdfRenderer() },
+    dispatcher: CoroutineDispatcher = Dispatchers.Default,
 ) {
     var sizes by remember(bytes) { mutableStateOf<List<PdfPageSize>?>(null) }
     var error by remember(bytes) { mutableStateOf<String?>(null) }
-    LaunchedEffect(bytes) {
+    LaunchedEffect(bytes, renderer, dispatcher) {
         try {
-            sizes = withContext(Dispatchers.Default) { renderer.pageSizes(bytes) }
+            sizes = withContext(dispatcher) { renderer.pageSizes(bytes) }
         } catch (e: PdfParseException) {
             error = e.message
         } catch (e: PdfUnsupportedPlatformException) {
@@ -107,7 +109,7 @@ fun PdfViewer(
         when {
             error != null -> Text("Can't show this PDF: $error", color = MaterialTheme.colorScheme.error)
             pages == null -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
-            else -> PdfPages(bytes, pages, zoom, listState, renderer)
+            else -> PdfPages(bytes, pages, zoom, listState, renderer, dispatcher)
         }
     }
 }
@@ -119,6 +121,7 @@ private fun PdfPages(
     zoom: Float,
     listState: LazyListState,
     renderer: PdfRenderer,
+    dispatcher: CoroutineDispatcher,
 ) {
     val horizontalScrollState = rememberScrollState()
     Column(modifier = Modifier.linuxHorizontalScrollWheel(horizontalScrollState)) {
@@ -131,7 +134,7 @@ private fun PdfPages(
                 verticalArrangement = Arrangement.spacedBy(PAGE_GAP),
                 contentPadding = PaddingValues(PAGE_MARGIN),
             ) {
-                itemsIndexed(pages) { index, size -> PdfPageImageView(bytes, index, size, pageWidth, renderer) }
+                itemsIndexed(pages) { index, size -> PdfPageImageView(bytes, index, size, pageWidth, renderer, dispatcher) }
             }
             VerticalScrollbarForLazyList(
                 lazyListState = listState,
@@ -149,6 +152,7 @@ private fun PdfPageImageView(
     size: PdfPageSize,
     width: Dp,
     renderer: PdfRenderer,
+    dispatcher: CoroutineDispatcher,
 ) {
     val height = width * (size.height / size.width)
     val density = LocalDensity.current
@@ -156,11 +160,11 @@ private fun PdfPageImageView(
     // The last drawing stays, stretched, while the page is drawn again at a new zoom.
     var image by remember(bytes, index) { mutableStateOf<ImageBitmap?>(null) }
     var failure by remember(bytes, index) { mutableStateOf<String?>(null) }
-    LaunchedEffect(bytes, index, pixelWidth, pixelHeight) {
+    LaunchedEffect(bytes, index, pixelWidth, pixelHeight, renderer, dispatcher) {
         try {
             // Drawing a page takes a while; off the UI thread.
             image =
-                withContext(Dispatchers.Default) {
+                withContext(dispatcher) {
                     val page = renderer.render(bytes, index, pixelWidth, pixelHeight)
                     rgbaImageBitmap(page.width, page.height, page.rgba)
                 }

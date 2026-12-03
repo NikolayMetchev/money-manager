@@ -14,6 +14,7 @@ import com.moneymanager.domain.model.Trade
 import com.moneymanager.domain.model.TradeAttribute
 import com.moneymanager.domain.model.TradeId
 import com.moneymanager.domain.repository.TradeReadRepository
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
@@ -22,6 +23,7 @@ import kotlin.time.Instant
 
 class TradeReadRepositoryImpl(
     database: MoneyManagerDatabase,
+    private val dispatcher: CoroutineDispatcher = Dispatchers.Default,
 ) : TradeReadRepository {
     private val selectQueries = database.tradeSelectQueries
 
@@ -29,7 +31,7 @@ class TradeReadRepositoryImpl(
         selectQueries
             .selectAttributes(id.id)
             .asFlow()
-            .mapToList(Dispatchers.Default)
+            .mapToList(dispatcher)
             .map { rows ->
                 rows.map {
                     TradeAttribute(
@@ -44,10 +46,10 @@ class TradeReadRepositoryImpl(
         selectQueries
             .selectByIds(listOf(id.id), TradeMapper::mapRaw)
             .asFlow()
-            .mapToOneOrNull(Dispatchers.Default)
+            .mapToOneOrNull(dispatcher)
 
     override suspend fun getTradesByIds(ids: Collection<TradeId>): List<Trade> =
-        withContext(Dispatchers.Default) {
+        withContext(dispatcher) {
             queryInChunks(ids.map { it.id }, MAX_IDS_PER_QUERY) { chunk ->
                 selectQueries.selectByIds(chunk, TradeMapper::mapRaw).awaitAsList()
             }
@@ -57,7 +59,7 @@ class TradeReadRepositoryImpl(
         selectQueries
             .selectByAccount(accountId.id, accountId.id, TradeMapper::mapRaw)
             .asFlow()
-            .mapToList(Dispatchers.Default)
+            .mapToList(dispatcher)
 
     override fun getPendingManualTrades(
         entryAttributeTypeName: String,
@@ -66,21 +68,21 @@ class TradeReadRepositoryImpl(
         selectQueries
             .selectPendingManualTrades(assetCode, entryAttributeTypeName, TradeMapper::mapRaw)
             .asFlow()
-            .mapToList(Dispatchers.Default)
+            .mapToList(dispatcher)
 
     override fun getManualEntryTrades(entryAttributeTypeName: String): Flow<List<Trade>> =
         selectQueries
             .selectManualEntryTrades(entryAttributeTypeName, TradeMapper::mapRaw)
             .asFlow()
-            .mapToList(Dispatchers.Default)
+            .mapToList(dispatcher)
 
     override suspend fun countTradesByAccount(accountId: AccountId): Long =
-        withContext(Dispatchers.Default) {
+        withContext(dispatcher) {
             selectQueries.countByAccount(accountId.id).awaitAsOne()
         }
 
     override suspend fun accountsWithTrades(accountIds: Collection<AccountId>): Set<AccountId> =
-        withContext(Dispatchers.Default) {
+        withContext(dispatcher) {
             queryInChunks(accountIds.map { it.id }, MAX_IDS_PER_TWO_SIDED_QUERY) { chunk ->
                 selectQueries.selectAccountsWithTrades(chunk).awaitAsList()
             }.mapTo(mutableSetOf(), ::AccountId)
@@ -91,7 +93,7 @@ class TradeReadRepositoryImpl(
         minTimestamp: Instant,
         maxTimestamp: Instant,
     ): List<Trade> =
-        withContext(Dispatchers.Default) {
+        withContext(dispatcher) {
             val ids = accountIds.map { it.id }.distinct()
             if (ids.isEmpty()) {
                 emptyList()

@@ -7,12 +7,14 @@ import com.moneymanager.database.sql.read.MoneyManagerDatabase
 import com.moneymanager.domain.model.AttributeType
 import com.moneymanager.domain.model.AttributeTypeId
 import com.moneymanager.domain.repository.AttributeTypeReadRepository
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 
 class AttributeTypeReadRepositoryImpl(
     database: MoneyManagerDatabase,
+    private val dispatcher: CoroutineDispatcher = Dispatchers.Default,
 ) : AttributeTypeReadRepository {
     private val selectQueries = database.attributeTypeSelectQueries
 
@@ -20,7 +22,7 @@ class AttributeTypeReadRepositoryImpl(
         selectQueries
             .selectAll()
             .asFlow()
-            .mapToList(Dispatchers.Default)
+            .mapToList(dispatcher)
             .map { list ->
                 list.map { row ->
                     AttributeType(
@@ -34,7 +36,7 @@ class AttributeTypeReadRepositoryImpl(
         selectQueries
             .selectById(id.id)
             .asFlow()
-            .mapToOneOrNull(Dispatchers.Default)
+            .mapToOneOrNull(dispatcher)
             .map { row ->
                 row?.let {
                     AttributeType(
@@ -48,7 +50,7 @@ class AttributeTypeReadRepositoryImpl(
         selectQueries
             .selectByName(name)
             .asFlow()
-            .mapToOneOrNull(Dispatchers.Default)
+            .mapToOneOrNull(dispatcher)
             .map { row ->
                 row?.let {
                     AttributeType(

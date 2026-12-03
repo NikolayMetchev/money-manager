@@ -12,12 +12,14 @@ import com.moneymanager.domain.model.ExchangeOrder
 import com.moneymanager.domain.model.ExchangeOrderId
 import com.moneymanager.domain.model.Trade
 import com.moneymanager.domain.repository.ExchangeOrderReadRepository
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 
 class ExchangeOrderReadRepositoryImpl(
     database: MoneyManagerDatabase,
+    private val dispatcher: CoroutineDispatcher = Dispatchers.Default,
 ) : ExchangeOrderReadRepository {
     private val selectQueries = database.exchangeOrderSelectQueries
 
@@ -25,30 +27,30 @@ class ExchangeOrderReadRepositoryImpl(
         selectQueries
             .selectById(id.id, ExchangeOrderMapper::mapRaw)
             .asFlow()
-            .mapToOneOrNull(Dispatchers.Default)
+            .mapToOneOrNull(dispatcher)
 
     override fun getOrdersByAccount(accountId: AccountId): Flow<List<ExchangeOrder>> =
         selectQueries
             .selectByAccount(accountId.id, ExchangeOrderMapper::mapRaw)
             .asFlow()
-            .mapToList(Dispatchers.Default)
+            .mapToList(dispatcher)
 
     override fun countOrdersByAccount(accountId: AccountId): Flow<Long> =
         selectQueries
             .countByAccount(accountId.id)
             .asFlow()
-            .mapToOne(Dispatchers.Default)
+            .mapToOne(dispatcher)
 
     override fun getFillTradesForOrder(id: ExchangeOrderId): Flow<List<Trade>> =
         selectQueries
             .selectFillTradesForOrder(id.id, TradeMapper::mapRaw)
             .asFlow()
-            .mapToList(Dispatchers.Default)
+            .mapToList(dispatcher)
 
     override fun getFillCountsByAccount(accountId: AccountId): Flow<Map<ExchangeOrderId, Long>> =
         selectQueries
             .selectFillCountsByAccount(accountId.id)
             .asFlow()
-            .mapToList(Dispatchers.Default)
+            .mapToList(dispatcher)
             .map { rows -> rows.associate { ExchangeOrderId(it.order_id) to it.fill_count } }
 }

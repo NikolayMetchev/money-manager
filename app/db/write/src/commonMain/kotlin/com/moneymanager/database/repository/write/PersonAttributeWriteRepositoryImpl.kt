@@ -6,12 +6,14 @@ import com.moneymanager.domain.model.AttributeTypeId
 import com.moneymanager.domain.model.PersonId
 import com.moneymanager.domain.repository.PersonAttributeReadRepository
 import com.moneymanager.domain.repository.write.PersonAttributeWriteRepository
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
 class PersonAttributeWriteRepositoryImpl(
     private val database: MoneyManagerDatabaseWrapper,
     reader: PersonAttributeReadRepository,
+    private val dispatcher: CoroutineDispatcher = Dispatchers.Default,
 ) : PersonAttributeWriteRepository,
     PersonAttributeReadRepository by reader {
     private val writeQueries = database.personAttributeWriteQueries
@@ -22,7 +24,7 @@ class PersonAttributeWriteRepositoryImpl(
         value: String,
         groupKey: String,
     ): Long =
-        withContext(Dispatchers.Default) {
+        withContext(dispatcher) {
             writeQueries.transactionWithResult {
                 writeQueries.insert(personId.id, attributeTypeId.id, value, groupKey)
                 writeQueries.selectLastInsertedId().awaitAsOne()
@@ -35,7 +37,7 @@ class PersonAttributeWriteRepositoryImpl(
         value: String,
         groupKey: String,
     ): Long =
-        withContext(Dispatchers.Default) {
+        withContext(dispatcher) {
             writeQueries.transactionWithResult {
                 database.beginCreationMode()
                 try {
@@ -51,12 +53,12 @@ class PersonAttributeWriteRepositoryImpl(
         id: Long,
         newValue: String,
     ): Unit =
-        withContext(Dispatchers.Default) {
+        withContext(dispatcher) {
             writeQueries.updateValue(newValue, id)
         }
 
     override suspend fun delete(id: Long): Unit =
-        withContext(Dispatchers.Default) {
+        withContext(dispatcher) {
             writeQueries.deleteById(id)
         }
 }

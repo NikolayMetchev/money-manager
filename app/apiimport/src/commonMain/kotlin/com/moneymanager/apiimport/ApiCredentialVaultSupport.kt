@@ -9,6 +9,7 @@ import com.moneymanager.domain.model.ApiImportStrategyId
 import com.moneymanager.domain.model.apistrategy.ApiImportStrategy
 import com.moneymanager.rest.generateScaKeyPair
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
@@ -33,9 +34,12 @@ fun strategiesMissingConnections(
  * Generates a fresh SCA signing key pair and stores it with [strategyName]'s credentials. Returns null on
  * success, or a message for the signing-key section when the vault stays locked or can't be written.
  */
-suspend fun CredentialVault.storeNewSigningKey(strategyName: String): String? =
+suspend fun CredentialVault.storeNewSigningKey(
+    strategyName: String,
+    dispatcher: CoroutineDispatcher = Dispatchers.Default,
+): String? =
     try {
-        val keyPair = withContext(Dispatchers.Default) { generateScaKeyPair() }
+        val keyPair = withContext(dispatcher) { generateScaKeyPair() }
         update("Save the $strategyName signing key") { bundle ->
             val existing = bundle.apiCredential(strategyName) ?: return@update bundle
             bundle.withApiCredential(existing.copy(privateKeyPem = keyPair.privateKeyPem, publicKeyPem = keyPair.publicKeyPem))

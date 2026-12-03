@@ -6,12 +6,14 @@ import com.moneymanager.domain.model.AttributeTypeId
 import com.moneymanager.domain.model.TransferId
 import com.moneymanager.domain.repository.TransferAttributeReadRepository
 import com.moneymanager.domain.repository.write.TransferAttributeWriteRepository
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
 class TransferAttributeWriteRepositoryImpl(
     database: MoneyManagerDatabaseWrapper,
     reader: TransferAttributeReadRepository,
+    private val dispatcher: CoroutineDispatcher = Dispatchers.Default,
 ) : TransferAttributeWriteRepository,
     TransferAttributeReadRepository by reader {
     private val writeQueries = database.transferAttributeWriteQueries
@@ -22,7 +24,7 @@ class TransferAttributeWriteRepositoryImpl(
         value: String,
         groupKey: String,
     ): Long =
-        withContext(Dispatchers.Default) {
+        withContext(dispatcher) {
             writeQueries.transactionWithResult {
                 writeQueries.insert(
                     transactionId.id,
@@ -39,12 +41,12 @@ class TransferAttributeWriteRepositoryImpl(
         id: Long,
         newValue: String,
     ): Unit =
-        withContext(Dispatchers.Default) {
+        withContext(dispatcher) {
             writeQueries.updateValue(newValue, id)
         }
 
     override suspend fun delete(id: Long): Unit =
-        withContext(Dispatchers.Default) {
+        withContext(dispatcher) {
             writeQueries.deleteById(id)
         }
 }

@@ -11,6 +11,7 @@ import com.moneymanager.domain.model.TransactionId
 import com.moneymanager.domain.repository.RelationshipReadRepository
 import com.moneymanager.domain.repository.write.RelationshipWrite
 import com.moneymanager.domain.repository.write.RelationshipWriteRepository
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
@@ -18,6 +19,7 @@ class RelationshipWriteRepositoryImpl(
     private val database: MoneyManagerDatabaseWrapper,
     private val deviceId: DeviceId,
     reader: RelationshipReadRepository,
+    private val dispatcher: CoroutineDispatcher = Dispatchers.Default,
 ) : RelationshipWriteRepository,
     RelationshipReadRepository by reader {
     private val writeQueries = database.relationshipWriteQueries
@@ -27,7 +29,7 @@ class RelationshipWriteRepositoryImpl(
         members: List<RelationshipMember>,
         source: Source,
     ): RelationshipId? =
-        withContext(Dispatchers.Default) {
+        withContext(dispatcher) {
             writeQueries.transactionWithResult {
                 database
                     .insertRelationship(deviceId, typeId.id, members.map { it.transactionId.id to it.role }, source)
@@ -36,7 +38,7 @@ class RelationshipWriteRepositoryImpl(
         }
 
     override suspend fun apply(writes: List<RelationshipWrite>): Unit =
-        withContext(Dispatchers.Default) {
+        withContext(dispatcher) {
             writeQueries.transaction {
                 val transactionsToPin = mutableSetOf<Long>()
                 writes.forEach { write ->
@@ -65,19 +67,19 @@ class RelationshipWriteRepositoryImpl(
         }
 
     override suspend fun delete(id: RelationshipId): Unit =
-        withContext(Dispatchers.Default) {
+        withContext(dispatcher) {
             writeQueries.deleteById(id.id)
         }
 
     override suspend fun reserveImportMadeOf(transactionIds: Collection<TransactionId>): Unit =
-        withContext(Dispatchers.Default) {
+        withContext(dispatcher) {
             writeQueries.transaction {
                 transactionIds.map { it.id }.chunked(MAX_PIN_TRANSACTION_IDS).forEach { writeQueries.reserveImportMadeOf(it) }
             }
         }
 
     override suspend fun deleteReserved(transactionIds: Collection<TransactionId>): Unit =
-        withContext(Dispatchers.Default) {
+        withContext(dispatcher) {
             writeQueries.transaction {
                 transactionIds.map { it.id }.chunked(MAX_PIN_TRANSACTION_IDS).forEach { writeQueries.deleteReservedOn(it) }
             }

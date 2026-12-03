@@ -11,12 +11,14 @@ import com.moneymanager.domain.model.Category
 import com.moneymanager.domain.model.CategoryBalance
 import com.moneymanager.domain.model.Money
 import com.moneymanager.domain.repository.CategoryReadRepository
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 
 class CategoryReadRepositoryImpl(
     database: MoneyManagerDatabase,
+    private val dispatcher: CoroutineDispatcher = Dispatchers.Default,
 ) : CategoryReadRepository {
     private val selectQueries = database.categorySelectQueries
 
@@ -24,14 +26,14 @@ class CategoryReadRepositoryImpl(
         selectQueries
             .selectAll()
             .asFlow()
-            .mapToList(Dispatchers.Default)
+            .mapToList(dispatcher)
             .map(CategoryMapper::mapList)
 
     override fun getCategoryBalances(): Flow<List<CategoryBalance>> =
         selectQueries
             .selectAllCategoryBalances()
             .asFlow()
-            .mapToList(Dispatchers.Default)
+            .mapToList(dispatcher)
             .map { list ->
                 // category_balance_view is non-aggregating (one row per ancestor category × descendant
                 // account × asset), so sum per (category, asset) here in BigInteger — TEXT amounts can't
@@ -61,20 +63,20 @@ class CategoryReadRepositoryImpl(
         selectQueries
             .selectById(id)
             .asFlow()
-            .mapToOneOrNull(Dispatchers.Default)
+            .mapToOneOrNull(dispatcher)
             .map { it?.let(CategoryMapper::map) }
 
     override fun getTopLevelCategories(): Flow<List<Category>> =
         selectQueries
             .selectTopLevel()
             .asFlow()
-            .mapToList(Dispatchers.Default)
+            .mapToList(dispatcher)
             .map(CategoryMapper::mapList)
 
     override fun getCategoriesByParent(parentId: Long): Flow<List<Category>> =
         selectQueries
             .selectByParent(parentId)
             .asFlow()
-            .mapToList(Dispatchers.Default)
+            .mapToList(dispatcher)
             .map(CategoryMapper::mapList)
 }

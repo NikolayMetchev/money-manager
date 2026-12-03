@@ -13,6 +13,7 @@ import com.moneymanager.domain.model.TradeId
 import com.moneymanager.domain.repository.ExchangeOrderReadRepository
 import com.moneymanager.domain.repository.write.ExchangeOrderWriteRepository
 import com.moneymanager.domain.repository.write.OrderUpsertResult
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlin.time.Instant
@@ -21,6 +22,7 @@ class ExchangeOrderWriteRepositoryImpl(
     private val database: MoneyManagerDatabaseWrapper,
     private val deviceId: DeviceId,
     reader: ExchangeOrderReadRepository,
+    private val dispatcher: CoroutineDispatcher = Dispatchers.Default,
 ) : ExchangeOrderWriteRepository,
     ExchangeOrderReadRepository by reader {
     private val writeQueries = database.exchangeOrderWriteQueries
@@ -41,7 +43,7 @@ class ExchangeOrderWriteRepositoryImpl(
         updatedAt: Instant?,
         source: Source,
     ): OrderUpsertResult =
-        withContext(Dispatchers.Default) {
+        withContext(dispatcher) {
             writeQueries.transactionWithResult {
                 val existing = selectQueries.selectByAccountAndOrderRef(accountId.id, orderRef).awaitAsOneOrNull()
                 when {
@@ -104,7 +106,7 @@ class ExchangeOrderWriteRepositoryImpl(
         orderId: ExchangeOrderId,
         tradeId: TradeId,
     ): Unit =
-        withContext(Dispatchers.Default) {
+        withContext(dispatcher) {
             writeQueries.linkTrade(orderId.id, tradeId.id)
         }
 }

@@ -15,6 +15,7 @@ import com.moneymanager.domain.model.Source
 import com.moneymanager.domain.model.personNameKey
 import com.moneymanager.domain.repository.PersonReadRepository
 import com.moneymanager.domain.repository.write.PersonWriteRepository
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlin.time.Clock
@@ -23,6 +24,7 @@ class PersonWriteRepositoryImpl(
     private val database: MoneyManagerDatabaseWrapper,
     private val deviceId: DeviceId,
     reader: PersonReadRepository,
+    private val dispatcher: CoroutineDispatcher = Dispatchers.Default,
 ) : PersonWriteRepository,
     PersonReadRepository by reader {
     private val personSelectQueries = database.personSelectQueries
@@ -38,7 +40,7 @@ class PersonWriteRepositoryImpl(
         person: Person,
         source: Source,
     ): PersonId =
-        withContext(Dispatchers.Default) {
+        withContext(dispatcher) {
             val id =
                 personWriteQueries.transactionWithResult {
                     personWriteQueries.insert(
@@ -57,7 +59,7 @@ class PersonWriteRepositoryImpl(
         person: Person,
         source: Source,
     ): Unit =
-        withContext(Dispatchers.Default) {
+        withContext(dispatcher) {
             personWriteQueries.transactionWithResult {
                 personWriteQueries.update(
                     first_name = person.firstName,
@@ -78,7 +80,7 @@ class PersonWriteRepositoryImpl(
         newAttributes: List<NewAttribute>,
         source: Source,
     ): Long =
-        withContext(Dispatchers.Default) {
+        withContext(dispatcher) {
             val effectivePersonId = person?.id ?: personId
 
             personWriteQueries.transactionWithResult {
@@ -128,7 +130,7 @@ class PersonWriteRepositoryImpl(
         }
 
     override suspend fun deletePerson(id: PersonId): Unit =
-        withContext(Dispatchers.Default) {
+        withContext(dispatcher) {
             personWriteQueries.delete(id.id)
         }
 
@@ -136,14 +138,14 @@ class PersonWriteRepositoryImpl(
         alias: String,
         person: PersonId,
     ): Unit =
-        withContext(Dispatchers.Default) {
+        withContext(dispatcher) {
             val trimmed = alias.trim()
             require(trimmed.isNotEmpty()) { "An alias cannot be blank" }
             aliasWriteQueries.upsert(personNameKey(trimmed), trimmed, person.id)
         }
 
     override suspend fun removeAlias(alias: String): Unit =
-        withContext(Dispatchers.Default) {
+        withContext(dispatcher) {
             aliasWriteQueries.delete(personNameKey(alias))
         }
 
@@ -151,7 +153,7 @@ class PersonWriteRepositoryImpl(
         deletedPerson: PersonId,
         survivingPerson: PersonId,
     ): MergeId =
-        withContext(Dispatchers.Default) {
+        withContext(dispatcher) {
             require(deletedPerson != survivingPerson) { "Cannot merge a person into itself" }
             database.transactionWithResult {
                 val deleted = personSelectQueries.selectById(deletedPerson.id).awaitAsOne()
@@ -236,7 +238,7 @@ class PersonWriteRepositoryImpl(
         }
 
     override suspend fun unmergePerson(mergeId: MergeId): Unit =
-        withContext(Dispatchers.Default) {
+        withContext(dispatcher) {
             val merge = mergeSelectQueries.selectById(mergeId.id).awaitAsOneOrNull()
             // Unknown or already undone: nothing to restore.
             if (merge == null || merge.reversed != 0L) return@withContext

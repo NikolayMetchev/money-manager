@@ -8,12 +8,14 @@ import com.moneymanager.domain.model.AttributeTypeId
 import com.moneymanager.domain.model.TransferAttribute
 import com.moneymanager.domain.model.TransferId
 import com.moneymanager.domain.repository.TransferAttributeReadRepository
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 
 class TransferAttributeReadRepositoryImpl(
     database: MoneyManagerDatabase,
+    private val dispatcher: CoroutineDispatcher = Dispatchers.Default,
 ) : TransferAttributeReadRepository {
     private val selectQueries = database.transferAttributeSelectQueries
 
@@ -21,7 +23,7 @@ class TransferAttributeReadRepositoryImpl(
         selectQueries
             .selectByTransaction(transactionId.id)
             .asFlow()
-            .mapToList(Dispatchers.Default)
+            .mapToList(dispatcher)
             .map { list ->
                 list.map { row ->
                     TransferAttribute(

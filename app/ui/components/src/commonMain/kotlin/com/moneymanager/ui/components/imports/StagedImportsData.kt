@@ -18,6 +18,7 @@ import com.moneymanager.domain.repository.AccountReadRepository
 import com.moneymanager.domain.repository.CsvImportStrategyReadRepository
 import com.moneymanager.domain.repository.ImportDirectoryReadRepository
 import com.moneymanager.presenter.error.rememberFlowAsStateWithSchemaErrorHandling
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.withContext
@@ -72,6 +73,7 @@ fun <K : Any, F : StagedImport<K>> rememberStagedImportsData(
     accountRepository: AccountReadRepository,
     importDirectoryIds: ImportDirectoryReadRepository.() -> Flow<Map<K, List<ImportDirectoryId>>>,
     sourceAccounts: suspend ImportDirectoryReadRepository.() -> Map<K, AccountId>,
+    dispatcher: CoroutineDispatcher = Dispatchers.Default,
     matchStrategies: suspend (List<F>) -> Map<K, CsvImportStrategy?>,
 ): StagedImportsData<K> {
     val strategies by rememberFlowAsStateWithSchemaErrorHandling(initial = emptyList()) {
@@ -98,10 +100,10 @@ fun <K : Any, F : StagedImport<K>> rememberStagedImportsData(
     val unimported = remember(imports) { imports.filter { !it.ignored && it.lastAppliedAt == null } }
     val matchCache = remember(strategies) { mutableMapOf<F, CsvImportStrategy?>() }
     var matchedStrategies by remember { mutableStateOf<Map<K, CsvImportStrategy?>?>(null) }
-    LaunchedEffect(unimported, strategies) {
+    LaunchedEffect(unimported, strategies, dispatcher) {
         val unmatched = unimported.filter { it !in matchCache }
         if (unmatched.isNotEmpty()) {
-            val matched = withContext(Dispatchers.Default) { matchStrategies(unmatched) }
+            val matched = withContext(dispatcher) { matchStrategies(unmatched) }
             unmatched.forEach { matchCache[it] = matched[it.id] }
         }
         matchedStrategies = unimported.associate { it.id to matchCache[it] }

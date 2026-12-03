@@ -16,6 +16,7 @@ import com.moneymanager.remotestorage.RemoteStorageType
 import com.moneymanager.remotestorage.reconnect
 import com.moneymanager.tasks.Progress
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
@@ -93,6 +94,7 @@ data class StrategySyncSummary(
 class StrategySyncController(
     private val providerFactory: RemoteStorageProviderFactory,
     private val store: StrategyRemoteConnectionStore,
+    private val dispatcher: CoroutineDispatcher = Dispatchers.Default,
 ) {
     private val _state = MutableStateFlow(StrategyLibraryState())
     val state: StateFlow<StrategyLibraryState> = _state.asStateFlow()
@@ -475,7 +477,7 @@ class StrategySyncController(
         val bodies =
             coroutineScope {
                 files
-                    .map { file -> async(Dispatchers.Default) { file.id to provider.download(file.id).decodeToString() } }
+                    .map { file -> async(dispatcher) { file.id to provider.download(file.id).decodeToString() } }
                     .awaitAll()
                     .toMap()
             }

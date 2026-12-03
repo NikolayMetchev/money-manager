@@ -21,6 +21,7 @@ import com.moneymanager.domain.repository.CsvImportReadRepository
 import com.moneymanager.domain.repository.assetAliasMap
 import com.moneymanager.importengineapi.ImportEngine
 import com.moneymanager.importengineapi.createCrypto
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
@@ -103,6 +104,7 @@ internal suspend fun prepareImports(
     csvImportRepository: CsvImportReadRepository,
     importEngine: ImportEngine,
     cryptoRepository: CryptoReadRepository?,
+    dispatcher: CoroutineDispatcher = Dispatchers.Default,
     onPrepared: suspend (index: Int, file: CsvImport) -> Unit = { _, _ -> },
 ): Map<CsvImportId, PreparedAssetScan> {
     val known = cryptoRepository?.let { KnownAssets(currencies, it.getAllCryptoAssets().first(), it.assetAliasMap()) }
@@ -112,7 +114,7 @@ internal suspend fun prepareImports(
         coroutineScope {
             imports
                 .mapIndexed { index, listed ->
-                    async(Dispatchers.Default) {
+                    async(dispatcher) {
                         val staged = stageForStrategy(listed, strategies, csvImportRepository, importEngine, writes)
                         val scan =
                             if (staged == null || known == null) {

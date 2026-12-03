@@ -14,6 +14,7 @@ import com.moneymanager.domain.repository.write.NewTrade
 import com.moneymanager.domain.repository.write.TradeCreateResult
 import com.moneymanager.domain.repository.write.TradeEdit
 import com.moneymanager.domain.repository.write.TradeWriteRepository
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlin.time.Clock
@@ -22,6 +23,7 @@ class TradeWriteRepositoryImpl(
     private val database: MoneyManagerDatabaseWrapper,
     private val deviceId: DeviceId,
     reader: TradeReadRepository,
+    private val dispatcher: CoroutineDispatcher = Dispatchers.Default,
 ) : TradeWriteRepository,
     TradeReadRepository by reader {
     private val writeQueries = database.tradeWriteQueries
@@ -37,7 +39,7 @@ class TradeWriteRepositoryImpl(
             }
         }
         if (trades.isEmpty()) return emptyList()
-        return withContext(Dispatchers.Default) {
+        return withContext(dispatcher) {
             writeQueries.transactionWithResult {
                 trades.map { trade ->
                     createOne(trade).also { result ->
@@ -130,14 +132,14 @@ class TradeWriteRepositoryImpl(
     }
 
     override suspend fun deleteTrades(ids: Collection<TradeId>): Unit =
-        withContext(Dispatchers.Default) {
+        withContext(dispatcher) {
             writeQueries.transaction {
                 ids.forEach { writeQueries.delete(it.id) }
             }
         }
 
     override suspend fun updateTrades(edits: List<TradeEdit>): Unit =
-        withContext(Dispatchers.Default) {
+        withContext(dispatcher) {
             writeQueries.transaction {
                 edits.forEach { edit ->
                     val trade = edit.trade
@@ -168,7 +170,7 @@ class TradeWriteRepositoryImpl(
         value: String?,
         source: Source,
     ): Unit =
-        withContext(Dispatchers.Default) {
+        withContext(dispatcher) {
             writeQueries.transaction {
                 val before = selectQueries.selectAttributeValue(id.id, typeId.id).awaitAsOneOrNull()
                 if (before == value) return@transaction
@@ -202,7 +204,7 @@ class TradeWriteRepositoryImpl(
         id: TradeId,
         typeId: AttributeTypeId,
     ): Unit =
-        withContext(Dispatchers.Default) {
+        withContext(dispatcher) {
             writeQueries.deleteAttribute(id.id, typeId.id)
         }
 }

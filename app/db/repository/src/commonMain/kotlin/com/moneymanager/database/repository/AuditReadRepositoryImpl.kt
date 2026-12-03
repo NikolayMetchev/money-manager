@@ -52,6 +52,7 @@ import com.moneymanager.domain.model.csvstrategy.CsvImportStrategyAuditEntry
 import com.moneymanager.domain.model.reconciliation.ReportedBalanceAuditEntry
 import com.moneymanager.domain.model.reconciliation.ReportedBalanceId
 import com.moneymanager.domain.repository.AuditReadRepository
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlin.time.Instant
@@ -62,12 +63,13 @@ private const val AUDIT_TYPE_DELETE = 3L
 
 class AuditReadRepositoryImpl(
     database: MoneyManagerDatabase,
+    private val dispatcher: CoroutineDispatcher = Dispatchers.Default,
 ) : AuditReadRepository {
     private val auditSelectQueries = database.auditSelectQueries
     private val entitySources = EntitySourceReader(database)
 
     override suspend fun getAuditHistoryForTransfer(transferId: TransferId): List<TransferAuditEntry> =
-        withContext(Dispatchers.Default) {
+        withContext(dispatcher) {
             attachAttributeChanges(
                 transferId,
                 auditHistory(
@@ -80,7 +82,7 @@ class AuditReadRepositoryImpl(
         }
 
     override suspend fun getAuditHistoryForAccount(accountId: AccountId): List<AccountAuditEntry> =
-        withContext(Dispatchers.Default) {
+        withContext(dispatcher) {
             attachAccountAttributeChanges(
                 accountId,
                 auditHistory(
@@ -93,7 +95,7 @@ class AuditReadRepositoryImpl(
         }
 
     override suspend fun getLatestAuditedAccountNames(): Map<Long, String> =
-        withContext(Dispatchers.Default) {
+        withContext(dispatcher) {
             auditSelectQueries
                 .selectLatestAuditedAccountNames()
                 .awaitAsList()
@@ -101,7 +103,7 @@ class AuditReadRepositoryImpl(
         }
 
     override suspend fun getAuditHistoryForPerson(personId: PersonId): List<PersonAuditEntry> =
-        withContext(Dispatchers.Default) {
+        withContext(dispatcher) {
             attachPersonAttributeChanges(
                 personId,
                 auditHistory(
@@ -174,12 +176,12 @@ class AuditReadRepositoryImpl(
         ) { entry, source -> entry.copy(source = source) }
 
     override suspend fun getAttributeAuditByAccount(accountId: AccountId): List<AccountAttributeAuditEntry> =
-        withContext(Dispatchers.Default) {
+        withContext(dispatcher) {
             fetchAccountAttributeAudit(accountId)
         }
 
     override suspend fun getAttributeAuditByPerson(personId: PersonId): List<PersonAttributeAuditEntry> =
-        withContext(Dispatchers.Default) {
+        withContext(dispatcher) {
             fetchPersonAttributeAudit(personId)
         }
 
@@ -202,7 +204,7 @@ class AuditReadRepositoryImpl(
         )
 
     override suspend fun getCsvImportHistory(importId: CsvImportId): List<CsvImportHistoryEvent> =
-        withContext(Dispatchers.Default) {
+        withContext(dispatcher) {
             val events = mutableListOf<CsvImportHistoryEvent>()
             auditSelectQueries.selectCsvImportApplicationHistory(importId.id.toString()).awaitAsList().forEach { row ->
                 when (row.audit_type_id) {
@@ -323,7 +325,7 @@ class AuditReadRepositoryImpl(
         revisionOf: (Entry) -> EntityRevision,
         withSource: (Entry, SourceRecord?) -> Entry,
     ): List<Entry> =
-        withContext(Dispatchers.Default) {
+        withContext(dispatcher) {
             rows().map(mapper).withSources(entityType, revisionOf, withSource)
         }
 
@@ -331,7 +333,7 @@ class AuditReadRepositoryImpl(
     private suspend fun <Row : Any, Entry : Any> auditEntries(
         rows: suspend () -> List<Row>,
         mapper: (Row) -> Entry,
-    ): List<Entry> = withContext(Dispatchers.Default) { rows().map(mapper) }
+    ): List<Entry> = withContext(dispatcher) { rows().map(mapper) }
 
     /**
      * Ownership audit rows are read two ways — for one ownership, and for every ownership of an

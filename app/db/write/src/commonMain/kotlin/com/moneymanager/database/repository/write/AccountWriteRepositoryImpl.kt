@@ -18,6 +18,7 @@ import com.moneymanager.domain.model.WellKnownIds
 import com.moneymanager.domain.repository.AccountReadRepository
 import com.moneymanager.domain.repository.write.AccountWriteRepository
 import com.moneymanager.regex.escapeRegex
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlin.time.Clock
@@ -26,6 +27,7 @@ class AccountWriteRepositoryImpl(
     private val database: MoneyManagerDatabaseWrapper,
     private val deviceId: DeviceId,
     reader: AccountReadRepository,
+    private val dispatcher: CoroutineDispatcher = Dispatchers.Default,
 ) : AccountWriteRepository,
     AccountReadRepository by reader {
     private val selectQueries = database.accountSelectQueries
@@ -45,7 +47,7 @@ class AccountWriteRepositoryImpl(
         account: Account,
         source: Source,
     ): AccountId =
-        withContext(Dispatchers.Default) {
+        withContext(dispatcher) {
             val id =
                 writeQueries.transactionWithResult {
                     writeQueries.insert(
@@ -64,7 +66,7 @@ class AccountWriteRepositoryImpl(
         accounts: List<Account>,
         sourceFor: (Account) -> Source,
     ): List<AccountId> =
-        withContext(Dispatchers.Default) {
+        withContext(dispatcher) {
             writeQueries.transactionWithResult {
                 accounts.map { account ->
                     writeQueries.insert(
@@ -83,7 +85,7 @@ class AccountWriteRepositoryImpl(
         account: Account,
         source: Source,
     ): Long =
-        withContext(Dispatchers.Default) {
+        withContext(dispatcher) {
             writeQueries.transactionWithResult {
                 writeQueries.update(
                     name = account.name,
@@ -104,7 +106,7 @@ class AccountWriteRepositoryImpl(
         newAttributes: List<NewAttribute>,
         source: Source,
     ): Long =
-        withContext(Dispatchers.Default) {
+        withContext(dispatcher) {
             val effectiveAccountId = account?.id ?: accountId
 
             writeQueries.transactionWithResult {
@@ -153,7 +155,7 @@ class AccountWriteRepositoryImpl(
         }
 
     override suspend fun deleteAccounts(ids: Collection<AccountId>): Unit =
-        withContext(Dispatchers.Default) {
+        withContext(dispatcher) {
             if (ids.isEmpty()) return@withContext
             database.transaction { ids.forEach { writeQueries.delete(it.id) } }
         }
@@ -163,7 +165,7 @@ class AccountWriteRepositoryImpl(
         survivingAccount: AccountId,
         mapDeletedName: Boolean,
     ): MergeId =
-        withContext(Dispatchers.Default) {
+        withContext(dispatcher) {
             database.transactionWithResult {
                 val deletedName = selectQueries.selectById(deletedAccount.id).awaitAsOne().name
                 val mergeId = merge(deletedAccount, survivingAccount, parentMergeId = null)
@@ -382,7 +384,7 @@ class AccountWriteRepositoryImpl(
     }
 
     override suspend fun unmergeAccount(mergeId: MergeId): Unit =
-        withContext(Dispatchers.Default) {
+        withContext(dispatcher) {
             database.transaction { unmerge(mergeId) }
         }
 
