@@ -94,8 +94,8 @@
       "log4j-slf4j2-impl": "org.apache.logging.log4j:log4j-slf4j2-impl:2.26.1",
       "mappie-api": "tech.mappie:mappie-api:2.5.0-2.4.5",
       "mappie-compiler-plugin": "tech.mappie:mappie-compiler-plugin:2.5.0-2.4.5",
-      "metro-compiler": "dev.zacsweers.metro:compiler:1.6.0",
-      "metro-runtime": "dev.zacsweers.metro:runtime:1.6.0",
+      "metro-compiler": "dev.zacsweers.metro:compiler:1.6.1",
+      "metro-runtime": "dev.zacsweers.metro:runtime:1.6.1",
       "mokkery-core": "dev.mokkery:mokkery-core:3.6.0",
       "mokkery-plugin": "dev.mokkery:mokkery-plugin:3.6.0",
       "mokkery-runtime": "dev.mokkery:mokkery-runtime:3.6.0",
@@ -2824,7 +2824,6 @@
       "dev.whyoleg.cryptography.serialization.pem"
     ],
     "dev.zacsweers.metro:compiler": [
-      "_COROUTINE",
       "com.github.ajalt.colormath",
       "com.github.ajalt.colormath.internal",
       "com.github.ajalt.colormath.model",
@@ -2839,10 +2838,10 @@
       "dev.zacsweers.metro.compiler.compat.k240_dev_2124",
       "dev.zacsweers.metro.compiler.compat.k2420",
       "dev.zacsweers.metro.compiler.compat.k2420_dev_6138",
-      "dev.zacsweers.metro.compiler.compat.k250_dev_10106",
+      "dev.zacsweers.metro.compiler.compat.k250",
       "dev.zacsweers.metro.compiler.compat.k250_dev_6460",
       "dev.zacsweers.metro.compiler.compat.k250_dev_7307",
-      "dev.zacsweers.metro.compiler.compat.k2520_dev_4223",
+      "dev.zacsweers.metro.compiler.compat.k2520_dev_6103",
       "dev.zacsweers.metro.compiler.diagnostics",
       "dev.zacsweers.metro.compiler.diagnostics.render",
       "dev.zacsweers.metro.compiler.fir",
@@ -2855,7 +2854,6 @@
       "dev.zacsweers.metro.compiler.hilt",
       "dev.zacsweers.metro.compiler.internal",
       "dev.zacsweers.metro.compiler.ir",
-      "dev.zacsweers.metro.compiler.ir.cache",
       "dev.zacsweers.metro.compiler.ir.graph",
       "dev.zacsweers.metro.compiler.ir.graph.expressions",
       "dev.zacsweers.metro.compiler.ir.graph.reporting",
@@ -2894,12 +2892,6 @@
       "dev.zacsweers.metro.compiler.symbols",
       "dev.zacsweers.metro.compiler.tracing",
       "kotlinx.coroutines",
-      "kotlinx.coroutines.channels",
-      "kotlinx.coroutines.internal",
-      "kotlinx.coroutines.intrinsics",
-      "kotlinx.coroutines.scheduling",
-      "kotlinx.coroutines.selects",
-      "kotlinx.coroutines.sync",
       "metro.hints"
     ],
     "dev.zacsweers.metro:runtime": [
@@ -13897,34 +13889,34 @@
     },
     "dev.zacsweers.metro:compiler": {
       "jvm": {
-        "version": "1.6.0",
+        "version": "1.6.1",
         "files": [
           {
-            "name": "compiler-1.6.0.jar",
-            "url": "https://repo1.maven.org/maven2/dev/zacsweers/metro/compiler/1.6.0/compiler-1.6.0.jar",
-            "sha256": "2045042c4f1e7d1c9905bf269832af884d565d8f32468ddd8a9fddf218e54a6d"
+            "name": "compiler-1.6.1.jar",
+            "url": "https://repo1.maven.org/maven2/dev/zacsweers/metro/compiler/1.6.1/compiler-1.6.1.jar",
+            "sha256": "d203f6f6e4a8e9ddb4fbc27572211a598c4005c2a0859c22fc9ae97aee6c8ef7"
           }
         ]
       }
     },
     "dev.zacsweers.metro:runtime": {
       "android": {
-        "version": "1.6.0",
+        "version": "1.6.1",
         "files": [
           {
-            "name": "runtime-jvm-1.6.0.jar",
-            "url": "https://repo1.maven.org/maven2/dev/zacsweers/metro/runtime-jvm/1.6.0/runtime-jvm-1.6.0.jar",
-            "sha256": "61ff284fc4af59025952080b2404187250b09994b9968f81a12070815d8d9fd5"
+            "name": "runtime-jvm-1.6.1.jar",
+            "url": "https://repo1.maven.org/maven2/dev/zacsweers/metro/runtime-jvm/1.6.1/runtime-jvm-1.6.1.jar",
+            "sha256": "4524db419f5233e4bb2bf33fb89ffc2d0c037a3bb41665e6f2821ab369035fbb"
           }
         ]
       },
       "js": {
-        "version": "1.6.0",
+        "version": "1.6.1",
         "files": [
           {
-            "name": "runtime-js-1.6.0.klib",
-            "url": "https://repo1.maven.org/maven2/dev/zacsweers/metro/runtime-js/1.6.0/runtime-js-1.6.0.klib",
-            "sha256": "5511aa64bb8abd662782769505185e825c484992eb44da94cadc86147d12328e"
+            "name": "runtime-js-1.6.1.klib",
+            "url": "https://repo1.maven.org/maven2/dev/zacsweers/metro/runtime-js/1.6.1/runtime-js-1.6.1.klib",
+            "sha256": "f80562994589b2b8080149d1df10e12a77ca6abf37886ec1d4a20d14c1cedc20"
           }
         ],
         "deps": [
@@ -13932,51 +13924,51 @@
         ]
       },
       "jvm": {
-        "version": "1.6.0",
+        "version": "1.6.1",
         "files": [
           {
-            "name": "runtime-jvm-1.6.0.jar",
-            "url": "https://repo1.maven.org/maven2/dev/zacsweers/metro/runtime-jvm/1.6.0/runtime-jvm-1.6.0.jar",
-            "sha256": "61ff284fc4af59025952080b2404187250b09994b9968f81a12070815d8d9fd5"
+            "name": "runtime-jvm-1.6.1.jar",
+            "url": "https://repo1.maven.org/maven2/dev/zacsweers/metro/runtime-jvm/1.6.1/runtime-jvm-1.6.1.jar",
+            "sha256": "4524db419f5233e4bb2bf33fb89ffc2d0c037a3bb41665e6f2821ab369035fbb"
           }
         ]
       },
       "linuxArm64": {
-        "version": "1.6.0",
+        "version": "1.6.1",
         "files": [
           {
-            "name": "runtime-linuxArm64Main-1.6.0.klib",
-            "url": "https://repo1.maven.org/maven2/dev/zacsweers/metro/runtime-linuxarm64/1.6.0/runtime-linuxarm64-1.6.0.klib",
-            "sha256": "7ca4f879f79ba15c0d9403af097ccd519a46f280707910447803e04998285921"
+            "name": "runtime-linuxArm64Main-1.6.1.klib",
+            "url": "https://repo1.maven.org/maven2/dev/zacsweers/metro/runtime-linuxarm64/1.6.1/runtime-linuxarm64-1.6.1.klib",
+            "sha256": "c9e1e095d433d94c7c86d830a1d8055d7de500c0483194d5229c9218163d0d6e"
           }
         ]
       },
       "linuxX64": {
-        "version": "1.6.0",
+        "version": "1.6.1",
         "files": [
           {
-            "name": "runtime-linuxX64Main-1.6.0.klib",
-            "url": "https://repo1.maven.org/maven2/dev/zacsweers/metro/runtime-linuxx64/1.6.0/runtime-linuxx64-1.6.0.klib",
-            "sha256": "a0b6c2dada76598f3d830c1a18f28768456765ee773a09dfa16d0563fbf11a94"
+            "name": "runtime-linuxX64Main-1.6.1.klib",
+            "url": "https://repo1.maven.org/maven2/dev/zacsweers/metro/runtime-linuxx64/1.6.1/runtime-linuxx64-1.6.1.klib",
+            "sha256": "9d7fd927f2dcec09bbb6e3a1c4617671fa30661ad8e94fd376c24ebbb32247c9"
           }
         ]
       },
       "macosArm64": {
-        "version": "1.6.0",
+        "version": "1.6.1",
         "files": [
           {
-            "name": "runtime-macosArm64Main-1.6.0.klib",
-            "url": "https://repo1.maven.org/maven2/dev/zacsweers/metro/runtime-macosarm64/1.6.0/runtime-macosarm64-1.6.0.klib",
-            "sha256": "9df6afff623d0e6236509692a48923ceea16674b6e9f573c0a67ec9fba45653f"
+            "name": "runtime-macosArm64Main-1.6.1.klib",
+            "url": "https://repo1.maven.org/maven2/dev/zacsweers/metro/runtime-macosarm64/1.6.1/runtime-macosarm64-1.6.1.klib",
+            "sha256": "4a350a7fe8417b3791eaa27ca17340bf6ee90445cf244e26d6e367b7f41b5366"
           }
         ]
       },
       "metadata": {
-        "version": "1.6.0",
+        "version": "1.6.1",
         "files": [
           {
-            "name": "runtime-metadata-1.6.0.jar",
-            "url": "https://repo1.maven.org/maven2/dev/zacsweers/metro/runtime/1.6.0/runtime-1.6.0.jar",
+            "name": "runtime-metadata-1.6.1.jar",
+            "url": "https://repo1.maven.org/maven2/dev/zacsweers/metro/runtime/1.6.1/runtime-1.6.1.jar",
             "sha256": "c4573bad83dd57046e557be39059fc4c2567e86da059e9799b7d6cf3afa1d391"
           }
         ],
@@ -13985,11 +13977,11 @@
         ]
       },
       "metadataWeb": {
-        "version": "1.6.0",
+        "version": "1.6.1",
         "files": [
           {
-            "name": "runtime-metadata-1.6.0.jar",
-            "url": "https://repo1.maven.org/maven2/dev/zacsweers/metro/runtime/1.6.0/runtime-1.6.0.jar",
+            "name": "runtime-metadata-1.6.1.jar",
+            "url": "https://repo1.maven.org/maven2/dev/zacsweers/metro/runtime/1.6.1/runtime-1.6.1.jar",
             "sha256": "c4573bad83dd57046e557be39059fc4c2567e86da059e9799b7d6cf3afa1d391"
           }
         ],
@@ -13998,22 +13990,22 @@
         ]
       },
       "mingwX64": {
-        "version": "1.6.0",
+        "version": "1.6.1",
         "files": [
           {
-            "name": "runtime-mingwX64Main-1.6.0.klib",
-            "url": "https://repo1.maven.org/maven2/dev/zacsweers/metro/runtime-mingwx64/1.6.0/runtime-mingwx64-1.6.0.klib",
-            "sha256": "f57ea5e384fc57a8b9b114680f27ca28d552f0c74aa8237da36983f30bc5b84b"
+            "name": "runtime-mingwX64Main-1.6.1.klib",
+            "url": "https://repo1.maven.org/maven2/dev/zacsweers/metro/runtime-mingwx64/1.6.1/runtime-mingwx64-1.6.1.klib",
+            "sha256": "1405123e9c114b207ea1352ffa424c85afe3997405ff53c806594c403d14f0b2"
           }
         ]
       },
       "wasmJs": {
-        "version": "1.6.0",
+        "version": "1.6.1",
         "files": [
           {
-            "name": "runtime-wasm-js-1.6.0.klib",
-            "url": "https://repo1.maven.org/maven2/dev/zacsweers/metro/runtime-wasm-js/1.6.0/runtime-wasm-js-1.6.0.klib",
-            "sha256": "bb7c2d90b831d89884f29fc41f8b9bed51715d7e1a3ed4e94e1648b2f728e2f3"
+            "name": "runtime-wasm-js-1.6.1.klib",
+            "url": "https://repo1.maven.org/maven2/dev/zacsweers/metro/runtime-wasm-js/1.6.1/runtime-wasm-js-1.6.1.klib",
+            "sha256": "2c38a757e3aec321a9e321c491f6a57f99a02ff4b86ffa31c9d9dff45aa39035"
           }
         ]
       }
