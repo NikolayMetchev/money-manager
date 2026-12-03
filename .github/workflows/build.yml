@@ -389,13 +389,12 @@ jobs:
         with:
           title: macOS
 
-      # Codecov's `files` takes paths, not globs, so list the reports.
+      # Codecov's `files` takes paths, not globs, so list the reports. This job ran Bazel itself, so they are in
+      # bazel-testlogs (a symlink), not in the remote runner's testlogs.tar.
       - name: List test reports
         id: test-reports
-        if: ${{ !cancelled() && hashFiles('ci-out/testlogs.tar') != '' }}
-        run: |
-          mkdir -p ci-out/testlogs && tar -xf ci-out/testlogs.tar -C ci-out/testlogs
-          echo "files=$(find ci-out/testlogs -name test.xml | paste -sd, -)" >> "$GITHUB_OUTPUT"
+        if: ${{ !cancelled() }}
+        run: echo "files=$(find -L bazel-testlogs/ -name test.xml | paste -sd, -)" >> "$GITHUB_OUTPUT"
 
       - name: Upload test results to Codecov
         if: ${{ !cancelled() && steps.test-reports.outputs.files != '' }}
@@ -458,13 +457,12 @@ jobs:
         timeout-minutes: 30
         run: bazel run --config=device //tools/android-device-test:with-emulator -- bazel test --config=device //... --test_output=errors
 
-      # Codecov's `files` takes paths, not globs, so list the reports.
+      # Codecov's `files` takes paths, not globs, so list the reports. This job ran Bazel itself, so they are in
+      # bazel-testlogs (a symlink), not in the remote runner's testlogs.tar.
       - name: List test reports
         id: test-reports
-        if: ${{ !cancelled() && hashFiles('ci-out/testlogs.tar') != '' }}
-        run: |
-          mkdir -p ci-out/testlogs && tar -xf ci-out/testlogs.tar -C ci-out/testlogs
-          echo "files=$(find ci-out/testlogs -name test.xml | paste -sd, -)" >> "$GITHUB_OUTPUT"
+        if: ${{ !cancelled() }}
+        run: echo "files=$(find -L bazel-testlogs/ -name test.xml | paste -sd, -)" >> "$GITHUB_OUTPUT"
 
       - name: Upload test results to Codecov
         if: ${{ !cancelled() && steps.test-reports.outputs.files != '' }}
