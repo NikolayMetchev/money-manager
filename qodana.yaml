@@ -171,9 +171,9 @@ exclude:
   # linter fails to resolve this experimental serialization API and calls the import unused.
   - name: KotlinUnusedImport
     paths:
-      # [5] — the LazyListScope.items(List) extension, called by employmentBranch and section on a receiver the linter
+      # [5] — the LazyListScope.items(List) extension, called by employmentBranch on a receiver the linter
       # doesn't resolve (the same as their UnusedReceiverParameter report).
-      - app/ui/imports/payslips/src/commonMain/kotlin/com/moneymanager/ui/screens/payslips/PayslipsScreen.kt
+      - app/ui/imports/payslips/src/commonMain/kotlin/com/moneymanager/ui/screens/payslips/PayslipList.kt
       # [2] — `kotlinx.coroutines.flow.update` and the domain types each import-engine phase takes from another module.
       - app/importer/src/commonMain/kotlin/com/moneymanager/importer/BatchValidation.kt
       - app/importer/src/commonMain/kotlin/com/moneymanager/importer/ConfigMutationWriter.kt
@@ -265,8 +265,8 @@ exclude:
       - app/db/write/src/commonMain/kotlin/com/moneymanager/database/write/CsvImportStrategyInsert.kt
       # [5] — sectionHeading, linkedWallets and legGroups call LazyListScope.item(s).
       - app/ui/imports/reconciliation/src/commonMain/kotlin/com/moneymanager/ui/screens/reconciliation/ReconciliationRows.kt
-      # [5] — employmentBranch and section call LazyListScope.item(s).
-      - app/ui/imports/payslips/src/commonMain/kotlin/com/moneymanager/ui/screens/payslips/PayslipsScreen.kt
+      # [5] — employmentBranch calls LazyListScope.item(s).
+      - app/ui/imports/payslips/src/commonMain/kotlin/com/moneymanager/ui/screens/payslips/PayslipList.kt
       # [2] — ReportedBalanceSeries.key reads accountId and asset; RevolutCsvE2ETest's List<ReportedBalance>.amounts() maps it.
       - app/ui/imports/reconciliation/src/commonMain/kotlin/com/moneymanager/ui/screens/reconciliation/BalanceReconciliationScreen.kt
       - app/db/core/src/commonTest/kotlin/com/moneymanager/database/csv/RevolutCsvE2ETest.kt
