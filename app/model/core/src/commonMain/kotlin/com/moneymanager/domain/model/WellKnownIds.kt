@@ -180,4 +180,28 @@ object WellKnownIds {
 
     /** Attribute type: the tax period a payslip pays, `Week <n>` or `Month <n>`. */
     const val PAYSLIP_PERIOD_ATTR_TYPE_NAME: String = "payslip-period"
+
+    /**
+     * Attribute type that marks a transfer as one figure of a P60; its value names the employment, as
+     * [PAYSLIP_ATTR_TYPE_NAME] does, so a P60 and its payslips share a key. The P60 tab reads it.
+     */
+    const val P60_ATTR_TYPE_NAME: String = "p60"
+
+    /** Attribute type: which figure of its P60 a transfer is, one of [P60Line]'s values. */
+    const val P60_LINE_ATTR_TYPE_NAME: String = "p60-line"
+
+    /** Attribute type: the tax year a P60 certifies, the year its 6 April starts (`2024` for 2024-25). */
+    const val P60_TAX_YEAR_ATTR_TYPE_NAME: String = "p60-tax-year"
+
+    /** Attribute type: the tax code the P60 ends the year on. */
+    const val P60_TAX_CODE_ATTR_TYPE_NAME: String = "p60-tax-code"
+
+    /** Attribute type: the National Insurance table letter. */
+    const val P60_NI_LETTER_ATTR_TYPE_NAME: String = "p60-ni-letter"
+
+    /** Attribute type: earnings at the LEL, up to the PT and up to the UEL, `<lel>/<pt>/<uel>`. */
+    const val P60_NI_BANDS_ATTR_TYPE_NAME: String = "p60-ni-bands"
+
+    /** The exclusion reason of a P60 figure: the payslips already count it. */
+    const val P60_EXCLUSION_REASON: String = "P60 annual total"
 }

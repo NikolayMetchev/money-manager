@@ -5,6 +5,7 @@ import com.moneymanager.domain.model.AccountId
 import com.moneymanager.domain.model.AccountRow
 import com.moneymanager.domain.model.AssetId
 import com.moneymanager.domain.model.Money
+import com.moneymanager.domain.model.P60Transfer
 import com.moneymanager.domain.model.PageWithTargetIndex
 import com.moneymanager.domain.model.PagingInfo
 import com.moneymanager.domain.model.PagingResult
@@ -68,6 +69,9 @@ interface TransactionReadRepository {
 
     /** Every transfer of a payslip (see [PayslipTransfer]), oldest first. */
     fun getPayslipTransfers(): Flow<List<PayslipTransfer>>
+
+    /** Every transfer of a P60 (see [P60Transfer]), oldest first. */
+    fun getP60Transfers(): Flow<List<P60Transfer>>
 
     /**
      * Transfers touching any of [accountIds] (as source or target) whose amount is one of [amounts]

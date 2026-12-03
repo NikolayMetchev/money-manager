@@ -86,6 +86,8 @@ data class EmploymentPayslips(
     val payslips: List<Payslip>,
     val missing: List<MissingPayslip>,
     val unmatchedSalaryPayments: List<Transfer>,
+    /** Every skipped period, including those a bank salary payment is listed for instead of in [missing]. */
+    val gaps: List<MissingPayslip> = missing,
 ) {
     val unmatchedNetPay: List<Payslip> get() = payslips.filter { it.net != null && !it.netMatched }
     val needsAttention: Int get() = missing.size + unmatchedSalaryPayments.size + unmatchedNetPay.size
@@ -124,12 +126,14 @@ fun planPayslips(
                     .filter { it.sourceAccountId in employers && it.id !in payslipTransferIds }
                     .sortedBy { it.timestamp }
             val paidOn = unmatched.map { it.timestamp.toLocalDateTime(zone).date }
+            val gaps = missingPayslips(employment, payslips)
             EmploymentPayslips(
                 employment = employment,
                 payslips = payslips,
+                gaps = gaps,
                 // A skipped period the bank paid is listed once, as its salary payment, which says what was received.
                 missing =
-                    missingPayslips(employment, payslips).filterNot { missing ->
+                    gaps.filterNot { missing ->
                         paidOn.any { (it.toEpochDays() - missing.expectedDate.toEpochDays()).absoluteValue <= PAY_DAY_SLACK_DAYS }
                     },
                 unmatchedSalaryPayments = unmatched,
