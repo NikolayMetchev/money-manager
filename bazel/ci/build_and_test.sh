@@ -1,9 +1,3 @@
-
-  # The runner has no GITHUB_TOKEN, so the job passes one in as a secret env override.
-  if [ -n "${GITHUB_PACKAGES_TOKEN:-}" ]; then
-    NETRC=$(bazel/ci/github_packages_netrc.sh) || exit 1
-    export NETRC
-  fi
 #!/usr/bin/env bash
 # CI's Build and Test (build.yml): every Bazel command the job runs, so they can run on a BuildBuddy remote runner
 # (`bb remote --script`). The runner resumes from a snapshot of the last run, Bazel server and all, so its analysis
@@ -30,6 +24,15 @@ if [ -n "${BUILDBUDDY_CI_RUNNER_ROOT_DIR:-}" ]; then
     { sudo apt-get update -q && sudo apt-get install -yq zstd; } || exit 1
 
   bazel/ci/accept_android_license.sh || exit 1
+
+  # The runner has no GITHUB_TOKEN, so the job passes one in as a secret env override. The snapshot's Bazel server may
+  # predate this environment, so the login also goes where Bazel looks without NETRC.
+  if [ -n "${GITHUB_PACKAGES_TOKEN:-}" ]; then
+    NETRC=$(bazel/ci/github_packages_netrc.sh) || exit 1
+    export NETRC
+    install -m 600 "$NETRC" "$HOME/.netrc" || exit 1
+    echo "GitHub Packages login written for Bazel"
+  fi
 
   if [ -n "${BUILDBUDDY_API_KEY:-}" ]; then
     {
