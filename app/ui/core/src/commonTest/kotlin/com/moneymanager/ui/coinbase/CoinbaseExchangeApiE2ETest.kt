@@ -349,7 +349,7 @@ class CoinbaseExchangeApiE2ETest : DbTest() {
 
     private companion object {
         // A throwaway P-256 key generated with `openssl ecparam -name prime256v1 -genkey -noout`.
-        val PRIVATE_KEY =
+        const val PRIVATE_KEY =
             """
             -----BEGIN EC PRIVATE KEY-----
             MHcCAQEEILwbfi+kL3sQAqaJsLC6NIfvmm3wUIXh0TJDgx38TUVOoAoGCCqGSM49

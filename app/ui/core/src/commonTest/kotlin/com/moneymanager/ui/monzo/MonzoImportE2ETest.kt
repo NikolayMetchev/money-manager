@@ -45,7 +45,7 @@ import kotlin.time.Instant
 private const val ACCOUNT_ID = "acc_00009TEST000000000001"
 private const val ACCOUNT_DESCRIPTION = "user_00009TEST000000user"
 
-private val ACCOUNTS_JSON =
+private const val ACCOUNTS_JSON =
     """
 {
   "accounts": [
@@ -63,7 +63,7 @@ private val ACCOUNTS_JSON =
 
 private const val SHARED_OWNER_SECOND_ACCOUNT_ID = "acc_00009TEST000000000099"
 
-private val ACCOUNTS_WITH_SHARED_OWNER_ID_JSON =
+private const val ACCOUNTS_WITH_SHARED_OWNER_ID_JSON =
     """
 {
   "accounts": [
@@ -94,7 +94,7 @@ private val ACCOUNTS_WITH_SHARED_OWNER_ID_JSON =
     """.trimIndent()
 
 /** One ordinary transaction per shared-owner account, so neither is pruned for lack of activity. */
-private val SHARED_OWNER_FIRST_ACCOUNT_ACTIVITY_JSON =
+private const val SHARED_OWNER_FIRST_ACCOUNT_ACTIVITY_JSON =
     """
 {
   "transactions": [
@@ -112,7 +112,7 @@ private val SHARED_OWNER_FIRST_ACCOUNT_ACTIVITY_JSON =
 }
     """.trimIndent()
 
-private val SHARED_OWNER_SECOND_ACCOUNT_ACTIVITY_JSON =
+private const val SHARED_OWNER_SECOND_ACCOUNT_ACTIVITY_JSON =
     """
 {
   "transactions": [
@@ -138,7 +138,7 @@ private val SHARED_OWNER_SECOND_ACCOUNT_ACTIVITY_JSON =
  *   tx4 – zero-amount card verification   (amount zero)
  *   tx5 – DECLINED outgoing payment       (decline_reason set — must be skipped)
  */
-private val TRANSACTIONS_PAGE_1_JSON =
+private const val TRANSACTIONS_PAGE_1_JSON =
     """
 {
   "transactions": [
@@ -199,7 +199,7 @@ private val TRANSACTIONS_PAGE_1_JSON =
 
 private const val EMPTY_TRANSACTIONS_JSON = """{ "transactions": [] }"""
 
-private val TRANSACTIONS_WITH_COUNTERPARTY_IDS_JSON =
+private const val TRANSACTIONS_WITH_COUNTERPARTY_IDS_JSON =
     """
 {
   "transactions": [
@@ -227,7 +227,7 @@ private val TRANSACTIONS_WITH_COUNTERPARTY_IDS_JSON =
 }
     """.trimIndent()
 
-private val TRANSACTIONS_WITH_BANK_COUNTERPARTY_JSON =
+private const val TRANSACTIONS_WITH_BANK_COUNTERPARTY_JSON =
     """
 {
   "transactions": [
@@ -255,7 +255,7 @@ private val TRANSACTIONS_WITH_BANK_COUNTERPARTY_JSON =
 }
     """.trimIndent()
 
-private val TRANSACTIONS_WITH_PERSONAL_COUNTERPARTY_JSON =
+private const val TRANSACTIONS_WITH_PERSONAL_COUNTERPARTY_JSON =
     """
 {
   "transactions": [
@@ -295,7 +295,7 @@ private val TRANSACTIONS_WITH_PERSONAL_COUNTERPARTY_JSON =
 }
     """.trimIndent()
 
-private val TRANSACTIONS_WITH_MIDDLE_NAME_COUNTERPARTY_JSON =
+private const val TRANSACTIONS_WITH_MIDDLE_NAME_COUNTERPARTY_JSON =
     """
 {
   "transactions": [
@@ -325,7 +325,7 @@ private val TRANSACTIONS_WITH_MIDDLE_NAME_COUNTERPARTY_JSON =
  * middle name. Because the ephemeral ids cannot key the account, all three must collapse onto one
  * counterparty account matched by the normalised name key.
  */
-private val TRANSACTIONS_WITH_EPHEMERAL_COUNTERPARTY_JSON =
+private const val TRANSACTIONS_WITH_EPHEMERAL_COUNTERPARTY_JSON =
     """
 {
   "transactions": [
@@ -368,7 +368,7 @@ private val TRANSACTIONS_WITH_EPHEMERAL_COUNTERPARTY_JSON =
  * Zakharenko") that never appeared in [TRANSACTIONS_WITH_EPHEMERAL_COUNTERPARTY_JSON]. Reconciling
  * onto the existing account therefore proves the match is by the persisted name key, not the exact name.
  */
-private val TRANSACTIONS_WITH_EPHEMERAL_COUNTERPARTY_SECOND_IMPORT_JSON =
+private const val TRANSACTIONS_WITH_EPHEMERAL_COUNTERPARTY_SECOND_IMPORT_JSON =
     """
 {
   "transactions": [
@@ -386,7 +386,7 @@ private val TRANSACTIONS_WITH_EPHEMERAL_COUNTERPARTY_SECOND_IMPORT_JSON =
 }
     """.trimIndent()
 
-private val TRANSACTIONS_WITH_ATM_WITHDRAWALS_JSON =
+private const val TRANSACTIONS_WITH_ATM_WITHDRAWALS_JSON =
     """
 {
   "transactions": [
@@ -418,7 +418,7 @@ private val TRANSACTIONS_WITH_ATM_WITHDRAWALS_JSON =
 }
     """.trimIndent()
 
-private val TRANSACTIONS_WITH_ATM_WITHDRAWALS_FOLLOW_UP_JSON =
+private const val TRANSACTIONS_WITH_ATM_WITHDRAWALS_FOLLOW_UP_JSON =
     """
 {
   "transactions": [
@@ -438,7 +438,7 @@ private val TRANSACTIONS_WITH_ATM_WITHDRAWALS_FOLLOW_UP_JSON =
 }
     """.trimIndent()
 
-private val TRANSACTIONS_WITH_ATM_AND_COUNTERPARTY_IDS_JSON =
+private const val TRANSACTIONS_WITH_ATM_AND_COUNTERPARTY_IDS_JSON =
     """
 {
   "transactions": [
@@ -475,7 +475,7 @@ private val TRANSACTIONS_WITH_ATM_AND_COUNTERPARTY_IDS_JSON =
  * `atm_fees_detailed` key is present on every transaction but set to JSON `null` unless it is an
  * actual ATM withdrawal. The built-in ATM rule must NOT match this, or every payment becomes an ATM.
  */
-private val TRANSACTION_WITH_NULL_ATM_FEES_JSON =
+private const val TRANSACTION_WITH_NULL_ATM_FEES_JSON =
     """
 {
   "transactions": [
@@ -502,7 +502,7 @@ private val TRANSACTION_WITH_NULL_ATM_FEES_JSON =
  * to the consolidated ATM counterparty by the built-in rules; the fee must import as its own movement
  * into the "Monzo Fees" account, linked to the withdrawal via a `fee` relationship.
  */
-private val TRANSACTION_WITH_ATM_FEE_JSON =
+private const val TRANSACTION_WITH_ATM_FEE_JSON =
     """
 {
   "transactions": [
@@ -526,7 +526,7 @@ private val TRANSACTION_WITH_ATM_FEE_JSON =
  * A page that contains only declined transactions — no settled tx at all.
  * Used to verify that an all-declined page does not prematurely stop pagination.
  */
-private val DECLINED_ONLY_PAGE_JSON =
+private const val DECLINED_ONLY_PAGE_JSON =
     """
 {
   "transactions": [
@@ -560,7 +560,7 @@ private val DECLINED_ONLY_PAGE_JSON =
  * A page with one settled transaction that follows the all-declined page.
  * The import must reach and process this page.
  */
-private val SETTLED_AFTER_DECLINED_PAGE_JSON =
+private const val SETTLED_AFTER_DECLINED_PAGE_JSON =
     """
 {
   "transactions": [
@@ -586,7 +586,7 @@ private val SETTLED_AFTER_DECLINED_PAGE_JSON =
  * Used to verify that the API importer uses the local amount/currency when they differ
  * from the account currency, matching the behaviour of the CSV import.
  */
-private val TRANSACTIONS_WITH_LOCAL_CURRENCY_JSON =
+private const val TRANSACTIONS_WITH_LOCAL_CURRENCY_JSON =
     """
 {
   "transactions": [
@@ -630,7 +630,7 @@ private const val PERSONAL_OWN_USER_ID = "user_00009TEST_PERSONALown"
 private const val REWARDS_ACCOUNT_ID = "acc_00009TEST_REWARDS001"
 private const val JOINT_ACCOUNT_ID = "acc_00009TEST_JOINT00001"
 
-private val THREE_ACCOUNTS_JSON =
+private const val THREE_ACCOUNTS_JSON =
     """
 {
   "accounts": [
@@ -676,7 +676,7 @@ private val THREE_ACCOUNTS_JSON =
  * Monzo user id — not `anonuser_`-prefixed), but no `id`. Used to verify the counterparty resolves onto
  * the joint own-account intent rather than minting a new "user:<id>" counterparty account.
  */
-private val SELF_TRANSFER_TO_JOINT_JSON =
+private const val SELF_TRANSFER_TO_JOINT_JSON =
     """
 {
   "transactions": [
@@ -700,7 +700,7 @@ private val SELF_TRANSFER_TO_JOINT_JSON =
     """.trimIndent()
 
 /** A single ordinary transaction on the personal account, unrelated to the joint/rewards accounts. */
-private val PERSONAL_ACCOUNT_ACTIVITY_JSON =
+private const val PERSONAL_ACCOUNT_ACTIVITY_JSON =
     """
 {
   "transactions": [
@@ -719,7 +719,7 @@ private val PERSONAL_ACCOUNT_ACTIVITY_JSON =
     """.trimIndent()
 
 /** A single transaction on the rewards pseudo-account, so it must actually be created (and named). */
-private val REWARDS_ACTIVITY_JSON =
+private const val REWARDS_ACTIVITY_JSON =
     """
 {
   "transactions": [

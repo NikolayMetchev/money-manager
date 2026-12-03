@@ -20,7 +20,7 @@ import kotlin.time.Instant
 
 private const val CURSOR_ACCOUNT_ID = "acc_00009TEST000000000042"
 
-private val CURSOR_ACCOUNTS_JSON =
+private const val CURSOR_ACCOUNTS_JSON =
     """
     {
       "accounts": [

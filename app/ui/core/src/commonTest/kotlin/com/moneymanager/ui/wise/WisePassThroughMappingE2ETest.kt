@@ -45,7 +45,7 @@ private const val BALANCES_JSON =
 ]
 """
 
-private val STATEMENT_JSON =
+private const val STATEMENT_JSON =
     """
 {
   "transactions": [

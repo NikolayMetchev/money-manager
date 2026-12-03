@@ -99,8 +99,8 @@ class StrategyArtifactCodecTest {
 
         assertTrue("currencyField" !in exported)
         assertEquals(
-            StrategyArtifactCodec.canonicalHash(StrategyKind.API, current),
             StrategyArtifactCodec.canonicalHash(StrategyKind.API, legacy),
+            StrategyArtifactCodec.canonicalHash(StrategyKind.API, current),
         )
     }
 

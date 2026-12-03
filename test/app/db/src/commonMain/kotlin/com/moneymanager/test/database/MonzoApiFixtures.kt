@@ -7,13 +7,13 @@ package com.moneymanager.test.database
 object MonzoApiFixtures {
     const val ACCOUNT_ID = "acc_00009TEST000000000001"
 
-    val ACCOUNTS_JSON =
+    const val ACCOUNTS_JSON =
         """
         {"accounts": [{"id": "$ACCOUNT_ID", "closed": false, "created": "2022-01-01T00:00:00.000Z",
           "description": "user_00009TEST000000user", "type": "uk_retail", "currency": "GBP"}]}
         """.trimIndent()
 
-    val TRANSACTIONS_JSON =
+    const val TRANSACTIONS_JSON =
         """
         {"transactions": [
           {"id": "tx_1", "account_id": "$ACCOUNT_ID", "created": "2024-06-03T09:15:00.000Z", "amount": -1250,
@@ -22,7 +22,7 @@ object MonzoApiFixtures {
         """.trimIndent()
 
     /** A transfer to a counterparty Monzo identifies by id, whose account name a person must confirm. */
-    val COUNTERPARTY_TRANSACTIONS_JSON =
+    const val COUNTERPARTY_TRANSACTIONS_JSON =
         """
         {"transactions": [
           {"id": "tx_2", "account_id": "$ACCOUNT_ID", "created": "2024-06-04T09:15:00.000Z", "amount": -2500,

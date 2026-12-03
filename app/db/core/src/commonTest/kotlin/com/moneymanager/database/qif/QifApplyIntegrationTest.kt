@@ -255,7 +255,7 @@ class QifApplyIntegrationTest : DbTest() {
         }
 
     private companion object {
-        val SAMPLE_QIF =
+        const val SAMPLE_QIF =
             """
             !Type:Bank
             D03/15/2022

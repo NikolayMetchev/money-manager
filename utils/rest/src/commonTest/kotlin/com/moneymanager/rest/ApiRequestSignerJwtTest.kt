@@ -175,7 +175,7 @@ class ApiRequestSignerJwtTest {
         val URL_SAFE = Base64.UrlSafe.withPadding(Base64.PaddingOption.ABSENT)
 
         // A throwaway P-256 key generated with `openssl ecparam -name prime256v1 -genkey -noout`.
-        val PRIVATE_KEY =
+        const val PRIVATE_KEY =
             """
             -----BEGIN EC PRIVATE KEY-----
             MHcCAQEEILwbfi+kL3sQAqaJsLC6NIfvmm3wUIXh0TJDgx38TUVOoAoGCCqGSM49
@@ -188,7 +188,7 @@ class ApiRequestSignerJwtTest {
         // A throwaway Ed25519 key (`openssl genpkey -algorithm ed25519`), as base64(seed + public key) -
         // the form Coinbase CDP hands out.
         const val ED25519_SECRET = "uPvpIHImFauItUxvOq+emVi/EwsKdNL8yISl/9c12LJv9/6YFYwYdpoBlPtJeQD/esf3bC4FIcpgZNrObsjcWw=="
-        val ED25519_PUBLIC_KEY =
+        const val ED25519_PUBLIC_KEY =
             """
             -----BEGIN PUBLIC KEY-----
             MCowBQYDK2VwAyEAb/f+mBWMGHaaAZT7SXkA/3rH92wuBSHKYGTazm7I3Fs=
@@ -221,7 +221,7 @@ class ApiRequestSignerJwtTest {
         private const val ED25519_SEED_SIZE = 32
 
         // The same key in PKCS#8 form (`openssl pkcs8 -topk8 -nocrypt`).
-        val PKCS8_KEY =
+        const val PKCS8_KEY =
             """
             -----BEGIN PRIVATE KEY-----
             MIGHAgEAMBMGByqGSM49AgEGCCqGSM49AwEHBG0wawIBAQQgvBt+L6QvexACpomw
@@ -229,7 +229,7 @@ class ApiRequestSignerJwtTest {
             JSS3XHJxwp4XeXbD+oMgPS5d973nMZ7Au4wPVF1M5fNAJVq4HBzzOT/G
             -----END PRIVATE KEY-----
             """.trimIndent()
-        val PUBLIC_KEY =
+        const val PUBLIC_KEY =
             """
             -----BEGIN PUBLIC KEY-----
             MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAE8dbx6ad/1STzz/k4jjguAKzdUM32

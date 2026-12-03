@@ -35,14 +35,14 @@ import kotlin.time.Instant
 private const val PROFILE_ID = "111"
 private const val BALANCE_ID = "222"
 
-private val PROFILES_JSON =
+private const val PROFILES_JSON =
     """
 [
   { "id": $PROFILE_ID, "type": "personal", "details": { "firstName": "Ada", "lastName": "Lovelace" } }
 ]
     """.trimIndent()
 
-private val BALANCES_JSON =
+private const val BALANCES_JSON =
     """
 [
   { "id": $BALANCE_ID, "currency": "GBP", "name": null, "type": "STANDARD" }
@@ -53,7 +53,7 @@ private val BALANCES_JSON =
  *   tx1 – CREDIT (incoming) 500.00 GBP from "Alice Example"
  *   tx2 – DEBIT  (outgoing) 12.34 GBP to merchant "Coffee Shop Ltd" (amount value already signed)
  */
-private val STATEMENT_JSON =
+private const val STATEMENT_JSON =
     """
 {
   "transactions": [
