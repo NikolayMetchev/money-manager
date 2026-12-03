@@ -80,6 +80,10 @@ import com.moneymanager.importengineapi.deleteTransaction
 import com.moneymanager.importengineapi.setBreakdown
 import com.moneymanager.presenter.error.rememberFlowAsStateWithSchemaErrorHandling
 import com.moneymanager.presenter.error.rememberSchemaAwareCoroutineScope
+import com.moneymanager.presenter.transactions.TransactionRange
+import com.moneymanager.presenter.transactions.TransactionsEvent
+import com.moneymanager.presenter.transactions.presentTransactions
+import com.moneymanager.query.TransactionQuery
 import com.moneymanager.ui.components.DateRangeFilterFields
 import com.moneymanager.ui.components.DestructiveConfirmDialog
 import com.moneymanager.ui.components.EditAccountDialog
@@ -197,28 +201,10 @@ fun AccountTransactionsScreen(
     // Coroutine scope for scroll animations and pagination
     val scrollScope = rememberSchemaAwareCoroutineScope()
 
-    // Pagination state
-    var runningBalances by remember { mutableStateOf<List<AccountRow>>(emptyList()) }
-    var currentPagingInfo by remember { mutableStateOf<com.moneymanager.domain.model.PagingInfo?>(null) }
-    var isLoadingPage by remember { mutableStateOf(false) }
-    var hasLoadedFirstPage by remember { mutableStateOf(false) }
-    var firstPageFailed by remember { mutableStateOf(false) }
-    // Backward paging state - tracks if there are more items at the start of the list
-    var hasPreviousPage by remember { mutableStateOf(false) }
-    var isLoadingPreviousPage by remember { mutableStateOf(false) }
-    // Bumped after every completed first-page (re)load. The scroll-to-target effect keys on this
-    // rather than on runningBalances: list contents can be equal across a reload (so an
-    // equals-based key would not re-fire), while pagination prepends/appends must NOT re-fire it.
-    var pageLoadGeneration by remember { mutableStateOf(0) }
-
+    // The page of rows (paging, windowing and the first-page load) is the presenter's; this screen keeps the
+    // viewport and the filters.
+    val query = remember(transactionRepository) { TransactionQuery(transactionRepository) }
     val startupProbe = LocalStartupProbe.current
-    if (startupProbe != null) {
-        LaunchedEffect(hasLoadedFirstPage) {
-            if (hasLoadedFirstPage) startupProbe.reached(StartupMilestone.TRANSACTIONS_READY)
-        }
-    }
-
-    val isTransactionsLoading = !hasLoadedFirstPage
 
     val accountAssets =
         remember(accountBalances, selectedAccountId) {
@@ -260,19 +246,13 @@ fun AccountTransactionsScreen(
     var showExcluded by rememberPersistedState("transactions.showExcluded", Boolean.serializer()) { false }
     var dateRange by rememberPersistedState("transactions.dateRange", TransactionDateRange.serializer()) { TransactionDateRange() }
     var showDates by rememberSaveable { mutableStateOf(false) }
+    // Whether the person has set a range since a jump to a transfer, which shows it in full context until then.
+    var rangeChosen by remember(scrollToTransferId) { mutableStateOf(false) }
 
     // Jumping to a particular transfer shows it in full context, so it drops the date range.
     LaunchedEffect(scrollToTransferId) {
         if (scrollToTransferId != null) dateRange = TransactionDateRange()
     }
-    // The transfer jumped to is shown even when it is excluded and excluded rows are hidden (a payslip's earnings).
-    val displayedRunningBalances =
-        if (showExcluded) {
-            runningBalances
-        } else {
-            runningBalances.filter { !it.isExcluded || it.transactionId == scrollToTransferId }
-        }
-
     BoxWithConstraints(
         modifier =
             Modifier
@@ -287,122 +267,48 @@ fun AccountTransactionsScreen(
                 (visibleItems * 1.5).toInt().coerceAtLeast(20)
             }
 
-        // Load first page when account changes or after edits (via refreshTrigger or externalRefreshTrigger)
-        // If scrollToTransferId is provided, load the page containing that transaction
-        LaunchedEffect(
-            selectedAccountId,
-            selectedAssetId,
-            pageSize,
-            scrollToTransferId,
-            dateRange,
-            refreshTrigger,
-            externalRefreshTrigger,
-        ) {
-            runningBalances = emptyList()
-            currentPagingInfo = null
-            hasLoadedFirstPage = false
-            firstPageFailed = false
-            isLoadingPage = true
-            hasPreviousPage = false
+        val range =
+            remember(dateRange, scrollToTransferId, rangeChosen) {
+                // A jump to a transfer shows it in full context, so a remembered range waits until it is changed.
+                if (scrollToTransferId != null && !rangeChosen) TransactionRange() else dateRange.toRange()
+            }
+        val model =
+            presentTransactions(
+                query = query,
+                details = null,
+                accountId = selectedAccountId,
+                pageSize = pageSize,
+                assetId = selectedAssetId,
+                transferId = scrollToTransferId,
+            )
+        val eventSink = model.eventSink
+        LaunchedEffect(range) {
+            if (range != model.range) eventSink(TransactionsEvent.SetRange(range))
+        }
 
-            try {
-                if (scrollToTransferId != null) {
-                    // Load the page containing the target transaction
-                    val pageResult =
-                        transactionRepository.getPageContainingTransaction(
-                            accountId = selectedAccountId,
-                            transactionId = scrollToTransferId,
-                            pageSize = pageSize,
-                            assetId = selectedAssetId,
-                        )
-                    runningBalances = pageResult.items
-                    currentPagingInfo = pageResult.pagingInfo
-                    // Use the hasPrevious flag from the page result
-                    hasPreviousPage = pageResult.hasPrevious
-                } else {
-                    // Normal first page load - no previous items
-                    val result =
-                        dateRange.clipOlder(
-                            transactionRepository.getRunningBalanceByAccountPaginated(
-                                accountId = selectedAccountId,
-                                pageSize = pageSize,
-                                pagingInfo = dateRange.firstPageCursor(),
-                                assetId = selectedAssetId,
-                            ),
-                        )
-                    runningBalances = result.items
-                    currentPagingInfo = result.pagingInfo
-                    hasPreviousPage = false
-                }
-                hasLoadedFirstPage = true
-            } catch (e: kotlinx.coroutines.CancellationException) {
-                // Cancellation is expected when user navigates away quickly
-                throw e
-            } catch (expected: Exception) {
-                logger.e(expected) { "Failed to load transactions: ${expected.message}" }
-                // The spinner waits on hasLoadedFirstPage, so a failure must end it too.
-                firstPageFailed = true
-                hasLoadedFirstPage = true
-            } finally {
-                isLoadingPage = false
-                pageLoadGeneration++
+        // Edits (this screen's and the parent's) already refreshed the balances; read the list again from the top.
+        var reloadsSeen by remember { mutableStateOf(refreshTrigger + externalRefreshTrigger) }
+        LaunchedEffect(refreshTrigger, externalRefreshTrigger) {
+            val requested = refreshTrigger + externalRefreshTrigger
+            if (requested != reloadsSeen) {
+                reloadsSeen = requested
+                eventSink(TransactionsEvent.Reload)
             }
         }
 
-        // Function to load next page
-        suspend fun loadNextPage() {
-            if (isLoadingPage || currentPagingInfo?.hasMore != true) return
-
-            isLoadingPage = true
-            try {
-                val result =
-                    dateRange.clipOlder(
-                        transactionRepository.getRunningBalanceByAccountPaginated(
-                            accountId = selectedAccountId,
-                            pageSize = pageSize,
-                            pagingInfo = currentPagingInfo,
-                            assetId = selectedAssetId,
-                        ),
-                    )
-                runningBalances = runningBalances + result.items
-                currentPagingInfo = result.pagingInfo
-            } catch (e: kotlinx.coroutines.CancellationException) {
-                // Cancellation is expected when user navigates away or scrolls fast
-                // Rethrow to let coroutine machinery handle it properly
-                throw e
-            } catch (expected: Exception) {
-                logger.e(expected) { "Failed to load more transactions: ${expected.message}" }
-            } finally {
-                isLoadingPage = false
+        val runningBalances = model.rows
+        // The transfer jumped to is shown even when it is excluded and excluded rows are hidden (a payslip's earnings).
+        val displayedRunningBalances =
+            if (showExcluded) {
+                runningBalances
+            } else {
+                runningBalances.filter { !it.isExcluded || it.transactionId == scrollToTransferId }
             }
-        }
-
-        // Function to load previous page (backward pagination)
-        suspend fun loadPreviousPage() {
-            if (isLoadingPreviousPage || !hasPreviousPage || runningBalances.isEmpty()) return
-
-            val firstItem = runningBalances.first()
-            isLoadingPreviousPage = true
-            try {
-                val result =
-                    transactionRepository.getRunningBalanceByAccountPaginatedBackward(
-                        accountId = selectedAccountId,
-                        pageSize = pageSize,
-                        firstTimestamp = firstItem.timestamp,
-                        firstId = firstItem.transactionId,
-                        assetId = selectedAssetId,
-                    )
-                val newer = dateRange.clipNewer(result.items)
-                if (newer.isNotEmpty()) {
-                    runningBalances = newer + runningBalances
-                }
-                hasPreviousPage = dateRange.hasNewer(result.items, newer, result.pagingInfo.hasMore)
-            } catch (e: kotlinx.coroutines.CancellationException) {
-                throw e
-            } catch (expected: Exception) {
-                logger.e(expected) { "Failed to load previous transactions: ${expected.message}" }
-            } finally {
-                isLoadingPreviousPage = false
+        val hasLoadedFirstPage = model.loaded
+        val isLoadingPage = model.extending
+        if (startupProbe != null) {
+            LaunchedEffect(hasLoadedFirstPage) {
+                if (hasLoadedFirstPage) startupProbe.reached(StartupMilestone.TRANSACTIONS_READY)
             }
         }
 
@@ -470,8 +376,14 @@ fun AccountTransactionsScreen(
                     DateRangeFilterFields(
                         from = dateRange.from,
                         to = dateRange.to,
-                        onFromChange = { dateRange = dateRange.copy(from = it) },
-                        onToChange = { dateRange = dateRange.copy(to = it) },
+                        onFromChange = {
+                            rangeChosen = true
+                            dateRange = dateRange.copy(from = it)
+                        },
+                        onToChange = {
+                            rangeChosen = true
+                            dateRange = dateRange.copy(to = it)
+                        },
                         fromLabel = "Transactions from (date)",
                         toLabel = "Transactions to (date)",
                     )
@@ -479,7 +391,7 @@ fun AccountTransactionsScreen(
             }
 
             // Transactions Section (70% of screen) - with independent loading
-            if (isTransactionsLoading) {
+            if (!hasLoadedFirstPage) {
                 // Loading indicator for transactions
                 Box(
                     modifier = Modifier.fillMaxSize(),
@@ -497,7 +409,7 @@ fun AccountTransactionsScreen(
                 ) {
                     Text(
                         text =
-                            if (firstPageFailed) {
+                            if (model.error != null) {
                                 "Couldn't load these transactions."
                             } else if (dateRange.isActive) {
                                 "No transactions in this period."
@@ -623,12 +535,12 @@ fun AccountTransactionsScreen(
                 val listState = rememberLazyListState()
 
                 // Scroll to specific transaction if requested. The scroll must run exactly once per
-                // target: keying on pageLoadGeneration re-fires the effect after each first-page
+                // target: keying on the load generation re-fires the effect after each first-page
                 // (re)load — including the currency-filtered reload the first pass triggers — while
                 // pagination prepends/appends don't re-fire it, so they can't yank the viewport back
                 // to the anchor. The latch stops later reloads (e.g. after edits) from re-centering.
                 var hasScrolledToTarget by remember(scrollToTransferId) { mutableStateOf(false) }
-                LaunchedEffect(scrollToTransferId, pageLoadGeneration) {
+                LaunchedEffect(scrollToTransferId, model.generation, hasLoadedFirstPage) {
                     if (hasScrolledToTarget) return@LaunchedEffect
                     scrollToTransferId?.let { targetTransferId ->
                         // Set highlighted transaction (TransferId implements TransactionId)
@@ -694,13 +606,9 @@ fun AccountTransactionsScreen(
                 val anchorScrollPending = scrollToTransferId != null && !hasScrolledToTarget
 
                 // Trigger pagination when user scrolls near the end.
-                // The loading/hasMore flags must NOT be keys of these effects: loadNextPage /
-                // loadPreviousPage flip them, and a key change restarts the effect — cancelling the
-                // very load it just started (withContext discards the result on cancellation even if
-                // the query finished). Loading a page then only succeeded when the query beat the
-                // next recomposition; once a boundary's query was slower than a frame, every retry
-                // was cancelled and scrolling stopped dead. The flags are snapshot state, so the
-                // collect body always reads their current values without them being keys.
+                // The loading/hasMore flags must NOT be keys of these effects: a page load flips them, and a key
+                // change restarts the effect, which a slow query could then cancel on every retry. The model is
+                // snapshot state, so the collect body reads its current values without them being keys.
                 LaunchedEffect(listState, anchorScrollPending) {
                     if (anchorScrollPending) return@LaunchedEffect
                     snapshotFlow {
@@ -712,9 +620,9 @@ fun AccountTransactionsScreen(
                         // Load more when within 10 items of the end
                         if (lastVisibleIndex >= totalItemsCount - 10 &&
                             !isLoadingPage &&
-                            currentPagingInfo?.hasMore == true
+                            model.hasOlder
                         ) {
-                            loadNextPage()
+                            eventSink(TransactionsEvent.LoadOlder)
                         }
                     }
                 }
@@ -729,10 +637,10 @@ fun AccountTransactionsScreen(
                         // Load previous when within 5 items of the start
                         if (firstVisibleIndex != null &&
                             firstVisibleIndex <= 5 &&
-                            !isLoadingPreviousPage &&
-                            hasPreviousPage
+                            !isLoadingPage &&
+                            model.hasNewer
                         ) {
-                            loadPreviousPage()
+                            eventSink(TransactionsEvent.LoadNewer)
                         }
                     }
                 }
@@ -841,7 +749,7 @@ fun AccountTransactionsScreen(
                         }
 
                         // Loading indicator at bottom
-                        if (isLoadingPage && currentPagingInfo?.hasMore == true) {
+                        if (isLoadingPage && model.hasOlder) {
                             item {
                                 Box(
                                     modifier = Modifier.fillMaxWidth().padding(16.dp),
