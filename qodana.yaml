@@ -445,13 +445,6 @@ exclude:
       # see the comment there); the in-code @Suppress can't carry the IDE's "unused" id because
       # RedundantSuppression then flags the detekt-only ids sharing the annotation.
       - app/db/repository/src/commonMain/kotlin/com/moneymanager/database/repository/CsvImportStrategyReadRepositoryImpl.kt
-      # [2][5] — the IDE build of 2026-12 (QDJVM-263.8789; 263.8362 passed) reports, in a full scan only, parameters as
-      # unused that their own bodies read: Money's constructors and operators, SqliteRowRef's properties (its `init`
-      # checks them), CryptoRegistry's lookups, and exception subclasses passing `message`/`cause` to Exception. Which
-      # ones varies from run to run, so the domain model's commonMain is excluded whole, as for UnusedSymbol below.
-      - app/model/core/src/commonMain
-      - utils/archive/src/commonMain/kotlin/com/moneymanager/archive/ArchiveCodec.kt
-      - utils/browser/src/commonMain/kotlin/com/moneymanager/browser/BrowserLauncher.kt
       - app/db/core/src/androidMain/kotlin/com/moneymanager/database/AndroidDatabaseManager.kt
       - app/db/di/src/androidMain/kotlin/com/moneymanager/database/di/CreateDatabaseManager.android.kt
       - app/db/di/src/commonMain/kotlin/com/moneymanager/database/di/DatabaseComponent.kt
