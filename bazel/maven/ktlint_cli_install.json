@@ -8,7 +8,7 @@
     "org.jetbrains.kotlin:kotlin-stdlib": -85595127,
     "org.jetbrains.kotlin:kotlin-stdlib-common": -1997958569,
     "org.jetbrains.kotlin:kotlin-stdlib-jdk7": -1754760516,
-    "org.jetbrains.kotlin:kotlin-stdlib-jdk8": -800531621,
+    "org.jetbrains.kotlin:kotlin-stdlib-jdk8": -973596359,
     "org.jetbrains:annotations": 743325342,
     "org.slf4j:slf4j-api": -1626237844,
     "repositories": -1949687017
@@ -24,7 +24,7 @@
     "com.github.ajalt.mordant:mordant-jvm-ffm-jvm": 1500885125,
     "com.github.ajalt.mordant:mordant-jvm-graal-ffi-jvm": -1440597236,
     "com.github.ajalt.mordant:mordant-jvm-jna-jvm": 40810066,
-    "com.pinterest.ktlint:ktlint-cli": -274682786,
+    "com.pinterest.ktlint:ktlint-cli": -30013488,
     "com.pinterest.ktlint:ktlint-cli-reporter-baseline": -1367080282,
     "com.pinterest.ktlint:ktlint-cli-reporter-checkstyle": 839929950,
     "com.pinterest.ktlint:ktlint-cli-reporter-core": -1983512778,
@@ -33,14 +33,14 @@
     "com.pinterest.ktlint:ktlint-cli-reporter-json": -904236669,
     "com.pinterest.ktlint:ktlint-cli-reporter-plain": -1241990166,
     "com.pinterest.ktlint:ktlint-cli-reporter-plain-summary": 1726539196,
-    "com.pinterest.ktlint:ktlint-cli-reporter-sarif": 43249487,
+    "com.pinterest.ktlint:ktlint-cli-reporter-sarif": -954687216,
     "com.pinterest.ktlint:ktlint-cli-ruleset-core": -475383357,
     "com.pinterest.ktlint:ktlint-logger": -1417558462,
     "com.pinterest.ktlint:ktlint-rule-engine": 1504224398,
     "com.pinterest.ktlint:ktlint-rule-engine-core": 940997300,
     "com.pinterest.ktlint:ktlint-ruleset-standard": 811118935,
     "dev.drewhamilton.poko:poko-annotations-jvm": -2054665656,
-    "io.github.detekt.sarif4k:sarif4k-jvm": -1288228527,
+    "io.github.detekt.sarif4k:sarif4k-jvm": -1259798885,
     "io.github.oshai:kotlin-logging-jvm": -1411508398,
     "net.java.dev.jna:jna": -1045971559,
     "org.ec4j.core:ec4j-core": -910713303,
@@ -51,10 +51,10 @@
     "org.jetbrains.kotlin:kotlin-stdlib": 1887855511,
     "org.jetbrains.kotlin:kotlin-stdlib-common:pom": 1267496593,
     "org.jetbrains.kotlin:kotlin-stdlib-jdk7": 411623424,
-    "org.jetbrains.kotlin:kotlin-stdlib-jdk8": -1910439006,
+    "org.jetbrains.kotlin:kotlin-stdlib-jdk8": 490914073,
     "org.jetbrains.kotlinx:kotlinx-coroutines-core-jvm": 1142574308,
-    "org.jetbrains.kotlinx:kotlinx-serialization-core-jvm": 1204555642,
-    "org.jetbrains.kotlinx:kotlinx-serialization-json-jvm": 709218292,
+    "org.jetbrains.kotlinx:kotlinx-serialization-core-jvm": 1753693029,
+    "org.jetbrains.kotlinx:kotlinx-serialization-json-jvm": -701606490,
     "org.jetbrains:annotations": -1687668980,
     "org.slf4j:slf4j-api": -736053657
   },
@@ -283,9 +283,9 @@
     },
     "org.jetbrains.kotlin:kotlin-stdlib-jdk8": {
       "shasums": {
-        "jar": "eb83cbc07ee68fcd5f229b2ed1d66c7a0175c56ac1dca1457cce4b1702004259"
+        "jar": "5888f9397d15cae80fb7b94cc7486c434a76b73beae7629b383b1cd0d1f1a30d"
       },
-      "version": "2.4.21"
+      "version": "2.5.0"
     },
     "org.jetbrains.kotlinx:kotlinx-coroutines-core-jvm": {
       "shasums": {

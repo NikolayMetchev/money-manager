@@ -8,24 +8,24 @@
     "org.jetbrains.kotlin:kotlin-stdlib": -85595127,
     "org.jetbrains.kotlin:kotlin-stdlib-common": -1997958569,
     "org.jetbrains.kotlin:kotlin-stdlib-jdk7": -1754760516,
-    "org.jetbrains.kotlin:kotlin-stdlib-jdk8": -800531621,
+    "org.jetbrains.kotlin:kotlin-stdlib-jdk8": -973596359,
     "org.jetbrains.kotlinx:kotlinx-serialization-json-jvm": 729622606,
     "repositories": -1949687017
   },
   "__RESOLVED_ARTIFACTS_HASH": {
     "com.github.ben-manes.caffeine:caffeine": -1225267390,
     "com.google.errorprone:error_prone_annotations": 88463668,
-    "dev.detekt:detekt-api": 180146456,
-    "dev.detekt:detekt-cli": 2107148914,
-    "dev.detekt:detekt-core": -688819507,
+    "dev.detekt:detekt-api": 1635548516,
+    "dev.detekt:detekt-cli": -654290608,
+    "dev.detekt:detekt-core": 1774279989,
     "dev.detekt:detekt-kotlin-analysis-api": 288898631,
     "dev.detekt:detekt-kotlin-analysis-api-standalone": 1792988730,
-    "dev.detekt:detekt-metrics": -29369822,
-    "dev.detekt:detekt-parser": 103573970,
-    "dev.detekt:detekt-psi-utils": -2074480221,
+    "dev.detekt:detekt-metrics": -1052540665,
+    "dev.detekt:detekt-parser": 1558976030,
+    "dev.detekt:detekt-psi-utils": -619078161,
     "dev.detekt:detekt-report-checkstyle": 1224772071,
     "dev.detekt:detekt-report-html": 1215111632,
-    "dev.detekt:detekt-report-markdown": -1996432657,
+    "dev.detekt:detekt-report-markdown": 196231686,
     "dev.detekt:detekt-report-sarif": 1988980874,
     "dev.detekt:detekt-rules": 549539975,
     "dev.detekt:detekt-rules-comments": -912088072,
@@ -37,7 +37,7 @@
     "dev.detekt:detekt-rules-performance": -1394814680,
     "dev.detekt:detekt-rules-potential-bugs": -119149878,
     "dev.detekt:detekt-rules-style": 518954678,
-    "dev.detekt:detekt-tooling": 716927106,
+    "dev.detekt:detekt-tooling": 607827623,
     "dev.detekt:detekt-utils": 1733092599,
     "dev.drewhamilton.poko:poko-annotations-jvm": 550186451,
     "io.github.detekt.sarif4k:sarif4k-jvm": 183721774,
@@ -46,13 +46,13 @@
     "org.jetbrains.intellij.deps.kotlinx:kotlinx-coroutines-core": -1017859488,
     "org.jetbrains.intellij.deps.kotlinx:kotlinx-coroutines-core-jvm": -182032509,
     "org.jetbrains.kotlin:kotlin-build-tools-api": -82423371,
-    "org.jetbrains.kotlin:kotlin-compiler": -332326856,
+    "org.jetbrains.kotlin:kotlin-compiler": 2145118696,
     "org.jetbrains.kotlin:kotlin-reflect": -1796692610,
     "org.jetbrains.kotlin:kotlin-script-runtime": -2086000852,
     "org.jetbrains.kotlin:kotlin-stdlib": 857027773,
     "org.jetbrains.kotlin:kotlin-stdlib-common:pom": 1267496593,
     "org.jetbrains.kotlin:kotlin-stdlib-jdk7": 352649499,
-    "org.jetbrains.kotlin:kotlin-stdlib-jdk8": -1939007263,
+    "org.jetbrains.kotlin:kotlin-stdlib-jdk8": 770855050,
     "org.jetbrains.kotlinx:kotlinx-coroutines-core-jvm": -2111075747,
     "org.jetbrains.kotlinx:kotlinx-html-jvm": 678607198,
     "org.jetbrains.kotlinx:kotlinx-serialization-core": 1978591905,
@@ -298,9 +298,9 @@
     },
     "org.jetbrains.kotlin:kotlin-stdlib-jdk8": {
       "shasums": {
-        "jar": "eb83cbc07ee68fcd5f229b2ed1d66c7a0175c56ac1dca1457cce4b1702004259"
+        "jar": "5888f9397d15cae80fb7b94cc7486c434a76b73beae7629b383b1cd0d1f1a30d"
       },
-      "version": "2.4.21"
+      "version": "2.5.0"
     },
     "org.jetbrains.kotlinx:kotlinx-coroutines-core-jvm": {
       "shasums": {
