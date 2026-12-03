@@ -25,8 +25,9 @@ if [ -n "${BUILDBUDDY_CI_RUNNER_ROOT_DIR:-}" ]; then
 
   bazel/ci/accept_android_license.sh || exit 1
 
-  # The runner has no GITHUB_TOKEN, so the job passes one in as a secret env override. The snapshot's Bazel server may
-  # predate this environment, so the login also goes where Bazel looks without NETRC.
+  # The runner gets BuildBuddy's org secret GITHUB_PACKAGES_TOKEN (a PAT with read:packages) because build.yml passes
+  # include-secrets. The snapshot's Bazel server may predate this environment, so the login also goes where Bazel looks
+  # without NETRC.
   if [ -n "${GITHUB_PACKAGES_TOKEN:-}" ]; then
     NETRC=$(bazel/ci/github_packages_netrc.sh) || exit 1
     export NETRC
