@@ -1,5 +1,17 @@
+@file:OptIn(androidx.compose.ui.test.ExperimentalTestApi::class)
+
 package com.moneymanager.ui.screens
 
+import androidx.compose.foundation.layout.Column
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isDialog
+import androidx.compose.ui.test.isEnabled
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.waitUntilAtLeastOneExists
 import com.moneymanager.csvimporter.BulkReimportResult
 import com.moneymanager.csvimporter.TransferMapper
 import com.moneymanager.csvimporter.runCsvImport
@@ -7,6 +19,8 @@ import com.moneymanager.database.di.DatabaseComponent
 import com.moneymanager.database.di.openDatabaseComponent
 import com.moneymanager.domain.model.Account
 import com.moneymanager.domain.model.AccountId
+import com.moneymanager.domain.model.Category
+import com.moneymanager.domain.model.CsvImportId
 import com.moneymanager.domain.model.CsvImportStrategyId
 import com.moneymanager.domain.model.CurrencyId
 import com.moneymanager.domain.model.DbLocation
@@ -30,10 +44,14 @@ import com.moneymanager.domain.model.rules.AccountNaming
 import com.moneymanager.domain.model.rules.AccountSide
 import com.moneymanager.domain.model.rules.StrategyRule
 import com.moneymanager.domain.model.rules.ValueExpr
+import com.moneymanager.domain.strategy.CsvReferenceType
+import com.moneymanager.domain.strategy.CsvResolution
+import com.moneymanager.domain.strategy.CsvUnresolvedReference
 import com.moneymanager.importengineapi.ImportEngine
 import com.moneymanager.importengineapi.createAccountMapping
 import com.moneymanager.importengineapi.createCsvStrategy
 import com.moneymanager.importengineapi.updateCsvStrategy
+import com.moneymanager.presenter.error.ProvideSchemaAwareScope
 import com.moneymanager.regex.compileRegex
 import com.moneymanager.test.database.createAccount
 import com.moneymanager.test.database.createTestDatabaseLocation
@@ -41,6 +59,9 @@ import com.moneymanager.test.database.createTestDatabaseManager
 import com.moneymanager.test.database.deleteTestDatabase
 import com.moneymanager.test.database.reimportFile
 import com.moneymanager.test.database.reimports
+import com.moneymanager.ui.components.ReferenceResolutionRow
+import com.moneymanager.ui.screens.csv.CsvImportDetailScreen
+import com.moneymanager.ui.test.runMoneyManagerComposeUiTest
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlin.test.AfterTest
@@ -160,6 +181,115 @@ class CsvReimportE2ETest {
     private suspend fun Fixture.reimport(strategy: CsvImportStrategy = this.strategy): BulkReimportResult {
         importEngine.updateCsvStrategy(strategy)
         return dc.reimports().reimportFile(csvImport.id, accountId = sourceAccountId)
+    }
+
+    @Test
+    fun importedFileOffersApplyReimportAndUnimport() {
+        val fixture = runBlocking { setUpImportedCsv() }
+        val dc = fixture.dc
+        val selectedImport = mutableStateOf(CsvImportId(Uuid.random()))
+        runMoneyManagerComposeUiTest {
+            setContent {
+                MaterialTheme {
+                    ProvideSchemaAwareScope {
+                        CsvImportDetailScreen(
+                            importId = selectedImport.value,
+                            csvImportRepository = dc.csvImportRepository,
+                            csvImportStrategyRepository = dc.csvImportStrategyRepository,
+                            accountMappingRepository = dc.accountMappingRepository,
+                            accountRepository = dc.accountRepository,
+                            accountAttributeRepository = dc.accountAttributeRepository,
+                            categoryRepository = dc.categoryRepository,
+                            currencyRepository = dc.currencyRepository,
+                            personRepository = dc.personRepository,
+                            passThroughAccountRepository = dc.passThroughAccountRepository,
+                            cryptoRepository = dc.cryptoRepository,
+                            importDirectoryRepository = dc.importDirectoryRepository,
+                            maintenance = dc.maintenanceService,
+                            transferSourceRepository = dc.transferSourceRepository,
+                            tradeRepository = dc.tradeRepository,
+                            auditRepository = dc.auditRepository,
+                            importEngine = fixture.importEngine,
+                            reimports = dc.reimports(),
+                            onBack = {},
+                            onDeleted = {},
+                        )
+                    }
+                }
+            }
+
+            waitUntilAtLeastOneExists(hasText("Import not found"), timeoutMillis = 15_000)
+            runOnIdle { selectedImport.value = fixture.csvImport.id }
+            waitUntilAtLeastOneExists(hasText("Apply Strategy") and isEnabled(), timeoutMillis = 15_000)
+            onNodeWithText("Apply Strategy").performClick()
+            onNodeWithText("Apply Import Strategy").assertExists()
+            onNodeWithText("Cancel").performClick()
+
+            onNodeWithText("Re-import").performClick()
+            waitUntilAtLeastOneExists(hasText("Re-import reimport_test.csv"), timeoutMillis = 15_000)
+            onNodeWithText("Cancel").performClick()
+
+            onNodeWithText("Unimport").performClick()
+            onNodeWithText("Unimport reimport_test.csv?").assertExists()
+            val confirm = hasText("Unimport") and isEnabled() and hasAnyAncestor(isDialog())
+            waitUntilAtLeastOneExists(confirm, timeoutMillis = 15_000)
+            onNode(confirm).performClick()
+            waitUntilAtLeastOneExists(
+                hasText("Unimported reimport_test.csv: 2 transaction(s) deleted", substring = true),
+                timeoutMillis = 15_000,
+            )
+        }
+    }
+
+    @Test
+    fun resolvedReferencesShowTheExistingNames() {
+        val fixture = runBlocking { setUpImportedCsv() }
+        val dc = fixture.dc
+        val account =
+            runBlocking {
+                dc.accountRepository
+                    .getAllAccounts()
+                    .first()
+                    .first { it.id == fixture.trueAccountId }
+            }
+        val category = Category(id = 42L, name = "Household")
+        val currency =
+            runBlocking {
+                dc.currencyRepository
+                    .getAllCurrencies()
+                    .first()
+                    .first { it.code == "GBP" }
+            }
+        val mappings =
+            listOf(
+                CsvReferenceType.ACCOUNT to CsvResolution.MapToExisting(account.id.id),
+                CsvReferenceType.CATEGORY to CsvResolution.MapToExisting(category.id),
+                CsvReferenceType.CURRENCY to CsvResolution.MapToExistingCurrency(currency.id.id.toString()),
+            )
+        runMoneyManagerComposeUiTest {
+            setContent {
+                MaterialTheme {
+                    Column {
+                        mappings.forEach { (type, resolution) ->
+                            ReferenceResolutionRow(
+                                reference = CsvUnresolvedReference(type, "Imported reference", null),
+                                resolution = resolution,
+                                onResolutionChanged = {},
+                                accounts = listOf(account),
+                                categories = listOf(category),
+                                currencies = listOf(currency),
+                                categoryRepository = dc.categoryRepository,
+                                personRepository = dc.personRepository,
+                                enabled = true,
+                            )
+                        }
+                    }
+                }
+            }
+            onNodeWithText(account.name).assertExists()
+            onNodeWithText(category.name).assertExists()
+            onNodeWithText("${currency.code} - ${currency.name}").assertExists()
+        }
     }
 
     @Test
@@ -301,6 +431,7 @@ class CsvReimportE2ETest {
                 CsvStrategyConfig(
                     rules = listOf(StrategyRule.accounts(AccountSide.TARGET, listOf(AccountNaming(value = ValueExpr(listOf("Payee")))))),
                     identificationColumns = setOf("Date", "Description", "Amount"),
+                    optionalColumns = setOf("Payee", "Local Amount"),
                     fieldMappings =
                         mapOf(
                             TransferField.SOURCE_ACCOUNT to

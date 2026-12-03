@@ -13,7 +13,9 @@ import com.moneymanager.tasks.Progress
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
+import kotlin.time.Duration
 import kotlin.time.Duration.Companion.hours
+import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
 import kotlin.time.Instant
@@ -371,14 +373,21 @@ class LegMatcherTest {
             listOf(
                 leg(binance, null, "-1345.880771", t0, asset = usdt, movement = "trade"),
                 leg(binance, null, "968.4", t0, movement = "trade"),
-                leg(binance, stakingRewards, "-0.4928", t0),
-                leg(binance, stakingRewards, "-0.0111", t0),
-                leg(binance, stakingRewards, "-0.4645", t0),
+                leg(binance, stakingRewards, "-0.4928", t0 + 100.milliseconds),
+                leg(binance, stakingRewards, "-0.0111", t0 + 100.milliseconds),
+                leg(binance, stakingRewards, "-0.4645", t0 + 100.milliseconds),
             )
 
-        val result = reconcile(source, links, real)
+        // The fees share a second, but the offset keeps the earlier split pass from claiming them.
+        val result = reconcile(source, links, real, splitWindow = Duration.ZERO)
 
         assertEquals(3, result.matches.size)
+        assertEquals(
+            3,
+            result.matches
+                .single { it.sourceLeg.movementKey == "fee" }
+                .realLegs.size,
+        )
         assertTrue(result.missingInMm.isEmpty())
         assertTrue(result.missingInSource.isEmpty())
     }
