@@ -612,7 +612,7 @@ maven = use_extension("@rules_jvm_external//:extensions.bzl", "maven")
 maven.install(
     name = "detekt_cli",
     artifacts = [
-        "dev.detekt:detekt-cli:2.0.0-alpha.6",
+        "dev.detekt:detekt-cli:2.0.0-alpha.7",
         # Transitive versions held at the newest (see version_conflict_policy).
         "com.google.errorprone:error_prone_annotations:2.53.0",
         "dev.drewhamilton.poko:poko-annotations-jvm:0.23.2",
