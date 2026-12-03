@@ -10,14 +10,19 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.focusTarget
 import androidx.compose.ui.unit.dp
 import com.moneymanager.ui.util.PasswordField
+import com.moneymanager.ui.util.onEnterKeyDown
 
 /**
  * Shown when closing a cloud-backed database. Lets the user decide, per close:
@@ -44,13 +49,20 @@ fun CloseDatabaseDialog(
 
     val passwordRequired = upload && needsPassword
     val confirmEnabled = !passwordRequired || password.isNotEmpty()
+    val confirm = { if (confirmEnabled) onConfirm(upload, keepLocal, if (passwordRequired) password else null) }
+    val focusRequester = remember { FocusRequester() }
+    // Without focus in the dialog no key event reaches it, so Enter would do nothing until a control was clicked.
+    LaunchedEffect(Unit) { focusRequester.requestFocus() }
 
     MaterialTheme {
         AlertDialog(
             onDismissRequest = onCancel,
             title = { Text("Close database") },
             text = {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Column(
+                    modifier = Modifier.focusRequester(focusRequester).focusTarget().onEnterKeyDown { confirm() },
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
                     CheckboxRow(
                         checked = upload,
                         onCheckedChange = { upload = it },
@@ -68,6 +80,7 @@ fun CloseDatabaseDialog(
                             value = password,
                             onValueChange = { password = it },
                             label = "Password",
+                            onSubmit = { confirm() },
                             modifier = Modifier.fillMaxWidth(),
                         )
                     }
@@ -75,7 +88,7 @@ fun CloseDatabaseDialog(
             },
             confirmButton = {
                 TextButton(
-                    onClick = { onConfirm(upload, keepLocal, if (passwordRequired) password else null) },
+                    onClick = { confirm() },
                     enabled = confirmEnabled,
                 ) { Text("Close") }
             },
