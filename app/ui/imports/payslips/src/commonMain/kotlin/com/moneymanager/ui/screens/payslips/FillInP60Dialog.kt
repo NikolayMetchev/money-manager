@@ -71,10 +71,11 @@ internal fun FillInP60Dialog(
     val year = taxYear.trim().toIntOrNull()?.takeIf { it in FIRST_TAX_YEAR..LAST_TAX_YEAR }
     val bands = listOf(lel, pt, uel).map { it.trim().toLongOrNull()?.takeIf { value -> value >= 0 } }
     val parsed = amounts.mapValues { entry -> p60AmountOf(entry.value.value) }
+    val validTaxAndNiCodes = TAX_CODE.matches(taxCode.trim()) && NI_LETTER.matches(niLetter.trim())
+    val validAmounts = bands.all { it != null } && parsed.values.all { it != null }
+    val validDetails = validTaxAndNiCodes && validAmounts && UkP60Strategies.readableEmployer(draft.employer)
     val p60 =
-        if (year != null && TAX_CODE.matches(taxCode.trim()) && NI_LETTER.matches(niLetter.trim()) && bands.all { it != null } &&
-            parsed.values.all { it != null } && UkP60Strategies.readableEmployer(draft.employer)
-        ) {
+        if (year != null && validDetails) {
             draft.copy(
                 taxYear = year,
                 taxCode = taxCode.trim(),

@@ -8,7 +8,7 @@ const val REMOTE_ARCHIVE_EXTENSION = "mmenc"
 
 /** The local working-copy filename for a remote archive [name]: a sanitized base name with a `.db` extension. */
 internal fun remoteCacheFileName(name: String): String {
-    val sanitized = name.map { if (it.isLetterOrDigit() || it == '.' || it == '_' || it == '-') it else '_' }.joinToString("")
+    val sanitized = name.map { if (it.isLetterOrDigit() || it in "._-") it else '_' }.joinToString("")
     val base = sanitized.substringBeforeLast('.', sanitized).ifBlank { "money_manager" }
     return "$base.db"
 }

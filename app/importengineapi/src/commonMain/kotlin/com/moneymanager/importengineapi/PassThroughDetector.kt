@@ -72,7 +72,8 @@ class PassThroughDetector(
         var hop = detectOne(text)
         // The same-account guard stops a definition re-matching its own remainder (malformed doubled
         // markers), which would otherwise synthesise a conduit→itself spend leg.
-        while (hop != null && hop.merchantText != text && hop.account != hops.lastOrNull()?.account && hops.size < MAX_HOPS) {
+        while (hop != null && hops.size < MAX_HOPS) {
+            if (hop.merchantText == text || hop.account == hops.lastOrNull()?.account) break
             hops += hop
             text = hop.merchantText
             hop = detectOne(text)

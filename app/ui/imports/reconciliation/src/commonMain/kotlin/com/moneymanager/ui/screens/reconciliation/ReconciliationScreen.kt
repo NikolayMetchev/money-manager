@@ -593,7 +593,8 @@ private fun SourceReconciliation(
                         )
                     }
                 }
-                if (walletsInTab.isEmpty() && (accountQuery.isEmpty() || visibleUnlinked.isNotEmpty() || visibleLinked.isNotEmpty())) {
+                val hasVisibleWallets = visibleUnlinked.isNotEmpty() || visibleLinked.isNotEmpty()
+                if (walletsInTab.isEmpty() && (accountQuery.isEmpty() || hasVisibleWallets)) {
                     item {
                         Text("No wallets in this tab", modifier = Modifier.padding(vertical = 12.dp))
                     }

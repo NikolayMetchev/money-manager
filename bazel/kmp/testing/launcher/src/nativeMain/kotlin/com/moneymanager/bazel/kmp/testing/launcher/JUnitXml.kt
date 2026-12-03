@@ -84,7 +84,8 @@ class JUnitXml {
                     '>' -> append("&gt;")
                     '&' -> append("&amp;")
                     '"' -> append("&quot;")
-                    else -> append(if (ch < ' ' && ch != '\n' && ch != '\t' && ch != '\r') ' ' else ch)
+                    '\n', '\t', '\r' -> append(ch)
+                    else -> append(if (ch < ' ') ' ' else ch)
                 }
             }
         }

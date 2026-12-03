@@ -194,11 +194,9 @@ class TransferMapper(
             accounts.requireVisible(effectiveTargetAccountId)
             // Single-account trades and uncreated accounts can legitimately share an ID.
             val tradeLegOfOneAccount = legDetection?.leg?.let { strategy.config.legGroups[it.ruleIndex].isCrossFileTrade() } == true
-            if (tradeTo == null &&
-                !tradeLegOfOneAccount &&
-                effectiveSourceAccountId == effectiveTargetAccountId &&
-                effectiveSourceAccountId != UNRESOLVED_ACCOUNT_ID
-            ) {
+            val sameResolvedAccount =
+                effectiveSourceAccountId == effectiveTargetAccountId && effectiveSourceAccountId != UNRESOLVED_ACCOUNT_ID
+            if (tradeTo == null && !tradeLegOfOneAccount && sameResolvedAccount) {
                 val accountName =
                     existingAccounts.entries.firstOrNull { it.value.id == effectiveSourceAccountId }?.key
                 return MappingResult.Error(

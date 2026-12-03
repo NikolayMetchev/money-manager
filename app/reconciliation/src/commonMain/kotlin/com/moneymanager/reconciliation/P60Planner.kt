@@ -171,7 +171,8 @@ private fun figureChecks(
             if (payslips.isEmpty() || asset == null) null else payslipFigure(figure, payslips, asset)
         // A loan appears only where either side has one; pay, tax and National Insurance are always checked.
         val optional = figure == P60Figure.STUDENT_LOAN || figure == P60Figure.POSTGRADUATE_LOAN
-        if (optional && certified == null && (added == null || added.isZero())) {
+        val noPayslipAmount = added == null || added.isZero()
+        if (optional && certified == null && noPayslipAmount) {
             null
         } else if (certified == null && added == null) {
             null

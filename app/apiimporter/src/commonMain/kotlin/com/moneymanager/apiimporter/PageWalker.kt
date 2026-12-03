@@ -80,8 +80,9 @@ internal suspend fun walkPages(
     val windows: List<ApiDateWindow?> = if (pagination != null && windowing != null) dateWindows(pagination, now, since) else listOf(null)
     // A newest-first walk has no window to start later, so an incremental one instead stops once it pages
     // back past what an earlier download already covered.
+    val canStopEarly = windowing == null && paging.isNewestFirst()
     val cutoff =
-        if (since != null && pagination != null && windowing == null && paging.isNewestFirst()) {
+        if (since != null && pagination != null && canStopEarly) {
             Instant.fromEpochMilliseconds(incrementalStartMillis(since, pagination))
         } else {
             null

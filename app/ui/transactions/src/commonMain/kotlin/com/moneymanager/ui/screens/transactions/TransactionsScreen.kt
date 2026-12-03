@@ -639,11 +639,8 @@ fun AccountTransactionsScreen(
                         firstVisibleItem?.index
                     }.collect { firstVisibleIndex ->
                         // Load previous when within 5 items of the start
-                        if (firstVisibleIndex != null &&
-                            firstVisibleIndex <= 5 &&
-                            !latestModel.extending &&
-                            latestModel.hasNewer
-                        ) {
+                        val nearStart = firstVisibleIndex != null && firstVisibleIndex <= 5
+                        if (nearStart && !latestModel.extending && latestModel.hasNewer) {
                             eventSink(TransactionsEvent.LoadNewer)
                         }
                     }

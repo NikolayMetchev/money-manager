@@ -624,7 +624,7 @@ private fun versionParts(v: String): List<String> {
     val cur = StringBuilder()
     var digit = false
     for (ch in v) {
-        if (ch == '.' || ch == '-' || ch == '_' || ch == '+') {
+        if (ch in ".-_+") {
             if (cur.isNotEmpty()) parts += cur.toString()
             cur.clear()
             continue
