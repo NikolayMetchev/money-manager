@@ -70,7 +70,7 @@ internal fun FillInP60Dialog(
 
     val year = taxYear.trim().toIntOrNull()?.takeIf { it in FIRST_TAX_YEAR..LAST_TAX_YEAR }
     val bands = listOf(lel, pt, uel).map { it.trim().toLongOrNull()?.takeIf { value -> value >= 0 } }
-    val parsed = amounts.mapValues { (_, text) -> p60AmountOf(text.value) }
+    val parsed = amounts.mapValues { entry -> p60AmountOf(entry.value.value) }
     val p60 =
         if (year != null && TAX_CODE.matches(taxCode.trim()) && NI_LETTER.matches(niLetter.trim()) && bands.all { it != null } &&
             parsed.values.all { it != null } && UkP60Strategies.readableEmployer(draft.employer)
@@ -142,20 +142,9 @@ internal fun FillInP60Dialog(
                 }
                 Text("Earnings at the LEL, up to the PT and up to the UEL (whole £)", fontWeight = FontWeight.Bold)
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    listOf(
-                        Triple("LEL", lel, { text: String -> lel = text }),
-                        Triple("PT", pt, { text: String -> pt = text }),
-                        Triple("UEL", uel, { text: String -> uel = text }),
-                    ).forEach { (label, value, set) ->
-                        OutlinedTextField(
-                            value = value,
-                            onValueChange = set,
-                            label = { Text(label) },
-                            isError = value.trim().toLongOrNull()?.let { it >= 0 } != true,
-                            singleLine = true,
-                            modifier = Modifier.weight(1f).testTag("p60-band-$label"),
-                        )
-                    }
+                    BandField("LEL", lel, { lel = it }, Modifier.weight(1f))
+                    BandField("PT", pt, { pt = it }, Modifier.weight(1f))
+                    BandField("UEL", uel, { uel = it }, Modifier.weight(1f))
                 }
                 P60Figure.entries.forEach { figure ->
                     val state = amounts.getValue(figure)
@@ -203,3 +192,20 @@ private fun ManualP60.amountOf(figure: P60Figure) =
         P60Figure.STUDENT_LOAN -> studentLoan
         P60Figure.POSTGRADUATE_LOAN -> postgraduateLoan
     }
+
+@Composable
+private fun BandField(
+    label: String,
+    value: String,
+    onChange: (String) -> Unit,
+    modifier: Modifier,
+) {
+    OutlinedTextField(
+        value = value,
+        onValueChange = onChange,
+        label = { Text(label) },
+        isError = value.trim().toLongOrNull()?.let { it >= 0 } != true,
+        singleLine = true,
+        modifier = modifier.testTag("p60-band-$label"),
+    )
+}

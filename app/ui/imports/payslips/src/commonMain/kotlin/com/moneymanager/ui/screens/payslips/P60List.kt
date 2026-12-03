@@ -33,7 +33,7 @@ import com.moneymanager.reconciliation.TaxYearP60
 import com.moneymanager.ui.util.formatAmount
 
 /** The key a tax year is selected and remembered by. */
-internal val TaxYearP60.key: String get() = "$employment|p60|$taxYear"
+internal val TaxYearP60.selectionKey: String get() = "$employment|p60|$taxYear"
 
 /** How a tax year's P60 stands, as the dot and pill of the payslips say it. */
 internal val TaxYearP60.rowStatus: PayslipStatus
@@ -69,8 +69,11 @@ internal fun LazyListScope.p60Branch(
         P60EmploymentHeader(employment, open) { expanded[employment.employment] = !open }
     }
     if (!open) return
-    val shown = employment.years.sortedByDescending { it.taxYear }.filter { !toCheckOnly || it.needsAttention || it.key == selectedKey }
-    items(shown, key = { it.key }) { year -> P60Row(year, chosen = year.key == selectedKey) { onSelect(year.key) } }
+    val shown =
+        employment.years.sortedByDescending { it.taxYear }.filter { !toCheckOnly || it.needsAttention || it.selectionKey == selectedKey }
+    items(shown, key = { it.selectionKey }) { year ->
+        P60Row(year, chosen = year.selectionKey == selectedKey) { onSelect(year.selectionKey) }
+    }
 }
 
 @Composable

@@ -62,7 +62,6 @@ internal fun P60Detail(
                     "No P60 for this year",
                     "Its payslips are here but no P60 is. Fill one in, started from what they add up to, or import the PDF " +
                         "with the UK P60 strategy.",
-                    PayslipStatus.UNMATCHED,
                 )
             }
 
@@ -70,7 +69,6 @@ internal fun P60Detail(
                 Explanation(
                     "No payslips for this year",
                     "The P60 is imported, but no payslip falls in this tax year, so there is nothing to check it against.",
-                    PayslipStatus.UNMATCHED,
                 )
             }
 
@@ -113,9 +111,8 @@ private fun Header(year: TaxYearP60) {
 private fun Explanation(
     title: String,
     text: String,
-    status: PayslipStatus,
 ) {
-    val tone = toneOf(status)
+    val tone = toneOf(PayslipStatus.UNMATCHED)
     Column(
         modifier = Modifier.fillMaxWidth().background(tone.container, RoundedCornerShape(14.dp)).padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(4.dp),
@@ -135,7 +132,7 @@ private fun FigureCard(check: FigureCheck) {
             check.agrees -> PayslipStatus.SETTLED
             else -> PayslipStatus.PROBLEM
         }
-    val tone = toneOf(status)
+    val tone = toneOf(PayslipStatus.UNMATCHED)
     Column(
         modifier =
             Modifier

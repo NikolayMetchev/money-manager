@@ -136,7 +136,7 @@ object UkP60Strategies {
     fun manualP60Lines(p60: ManualP60): List<String> {
         val gap = "   "
         val short = (p60.taxYear + 1).toString().takeLast(2)
-        val (lel, pt, uel) = p60.niBands
+        val [lel, pt, uel] = p60.niBands
         return listOfNotNull(
             "P60 End of Year Certificate$gap${p60.taxYear}-$short",
             "Tax Year to 5 April ${p60.taxYear + 1}",

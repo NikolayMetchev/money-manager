@@ -82,7 +82,7 @@ class UkP60E2ETest : DbTest() {
     }
 
     @Test
-    fun `a P60 books its figures, excluded from balances, and they read back`() =
+    fun `a P60 books its figures excluded from balances and they read back`() =
         runDbTest {
             importP60("p60")
 

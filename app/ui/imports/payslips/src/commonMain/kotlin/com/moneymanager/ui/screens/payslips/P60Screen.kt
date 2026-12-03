@@ -124,9 +124,9 @@ private fun P60Browser(
     var selectedKey by rememberPersistedState(
         "imports.p60.selected",
         String.serializer(),
-        restore = { saved -> if (years.any { it.key == saved }) saved else newest(years).key },
-    ) { newest(years).key }
-    val selected = years.firstOrNull { it.key == selectedKey } ?: years.first()
+        restore = { saved -> if (years.any { it.selectionKey == saved }) saved else newest(years).selectionKey },
+    ) { newest(years).selectionKey }
+    val selected = years.firstOrNull { it.selectionKey == selectedKey } ?: years.first()
     val expanded = remember { mutableStateMapOf<String, Boolean>() }
     var toCheckOnly by rememberPersistedState("imports.p60.toCheckOnly", Boolean.serializer()) { true }
     val toCheck = loaded.sumOf { it.needsAttention }
@@ -145,13 +145,13 @@ private fun P60Browser(
                 contentPadding = PaddingValues(start = 8.dp, end = 8.dp, bottom = 16.dp),
             ) {
                 if (toCheckOnly && toCheck == 0) item(key = "all-clear") { P60AllClear() }
-                loaded.forEach { employment -> p60Branch(employment, expanded, toCheckOnly, selected.key) { selectedKey = it } }
+                loaded.forEach { employment -> p60Branch(employment, expanded, toCheckOnly, selected.selectionKey) { selectedKey = it } }
             }
         }
     }
     val detail: @Composable (Modifier) -> Unit = { modifier ->
         // Its own scroll per tax year, so opening another starts at its top.
-        key(selected.key) {
+        key(selected.selectionKey) {
             Box(modifier = modifier.verticalScroll(rememberScrollState()), contentAlignment = Alignment.TopCenter) {
                 Box(
                     modifier =
