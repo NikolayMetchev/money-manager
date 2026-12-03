@@ -50,7 +50,8 @@ class RepinMoreTest {
             tempFile(
                 """PDFIUM = "7000"${'\n'}""" +
                     """http_archive(${'\n'}    sha256 = "${"0".repeat(64)}",${'\n'}""" +
-                    """    url = "https://github.com/bblanchon/pdfium-binaries/releases/download/chromium%2F" + PDFIUM + "/pdfium-linux-x64.tgz",${'\n'})${'\n'}""",
+                    """    url = "https://github.com/bblanchon/pdfium-binaries/releases/download/chromium%2F"""" +
+                    """ + PDFIUM + "/pdfium-linux-x64.tgz",${'\n'})${'\n'}""",
             )
         val urls = mutableListOf<String>()
         repinPdfium(module) { url ->

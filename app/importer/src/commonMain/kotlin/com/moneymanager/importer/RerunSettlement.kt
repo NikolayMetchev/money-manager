@@ -50,7 +50,8 @@ internal class RerunSettlement(
     private val materialize: suspend (List<ObservationMutation>, MaterializationRequest) -> MaterializationReport,
 ) {
     /**
-     * What a [CsvImportMutation.Reserve] or an [ApiSessionMutation.Reserve] keeps (#1430, #1429). Of [vacating] (the deletes no other source still observes), each a
+     * What a [CsvImportMutation.Reserve] or an [ApiSessionMutation.Reserve] keeps (#1430, #1429). Of [vacating] (the deletes no
+     * other source still observes), each a
      * reserved observation is on keeps its observations and its row (#1510), vacant until the re-run takes it back. A
      * reserved observation on a transaction that keeps its row (one the file shared with another source) stays reserved on
      * it too, so the record says it again there and a person's edits of it hold (#1432): the settle deletes it if the record

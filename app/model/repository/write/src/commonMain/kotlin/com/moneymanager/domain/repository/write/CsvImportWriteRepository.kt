@@ -119,7 +119,8 @@ interface CsvImportWriteRepository : CsvImportReadRepository {
     )
 
     /**
-     * Gets [id] ready to re-run in place (#1430): every row's status and link are cleared, but its import records stay, their content hashes set to [unhashed] so the file
+     * Gets [id] ready to re-run in place (#1430): every row's status and link are cleared, but its import records stay, their
+     * content hashes set to [unhashed] so the file
      * never looks up to date until the run completes, and so do their observations, reserved for the run to say again.
      */
     suspend fun reserveForRerun(

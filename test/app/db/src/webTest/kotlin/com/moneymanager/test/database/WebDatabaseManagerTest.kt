@@ -21,7 +21,8 @@ import kotlin.test.assertTrue
 
 /**
  * The browser's driver and manager over the worker's own handler (in memory, in this process). The shared DB suite
- * (app/db/core) runs in the browser too; these pin down what only the browser does: values crossing the message boundary, transactions taking turns on the one connection, and files in the
+ * (app/db/core) runs in the browser too; these pin down what only the browser does: values crossing the message boundary,
+ * transactions taking turns on the one connection, and files in the
  * worker's store.
  */
 class WebDatabaseManagerTest {

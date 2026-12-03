@@ -219,7 +219,9 @@ private fun importFixtures(
             insertTable(inputDir, "api_response_transaction.json", ApiResponseTransactionRow.serializer()) { row ->
                 connection
                     .prepareStatement(
-                        "INSERT OR IGNORE INTO api_response_transaction(id, response_id, json_path, state, transaction_id, error_message, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)",
+                        "INSERT OR IGNORE INTO api_response_transaction(id, response_id, json_path, state, transaction_id, " +
+                            "error_message, created_at) " +
+                            "VALUES (?, ?, ?, ?, ?, ?, ?)",
                     ).use { ps ->
                         ps.setLong(1, row.id)
                         ps.setLong(2, row.responseId)

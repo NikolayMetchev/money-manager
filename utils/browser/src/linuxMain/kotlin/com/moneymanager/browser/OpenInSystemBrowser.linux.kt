@@ -25,7 +25,8 @@ import platform.posix.write
 
 /**
  * Opens the URL with `xdg-open` (and, under Hyprland, starts the focus command beside it), without waiting: depending on
- * the desktop, `xdg-open` can run for as long as the browser it launched, and the sign-in must go on to read the loopback callback meanwhile. A double fork hands the
+ * the desktop, `xdg-open` can run for as long as the browser it launched, and the sign-in must go on to read the loopback
+ * callback meanwhile. A double fork hands the
  * opener to init (so it never lingers as a zombie), and a close-on-exec pipe still reports a failed exec:
  * EOF means it started, a byte means it couldn't be run.
  *
