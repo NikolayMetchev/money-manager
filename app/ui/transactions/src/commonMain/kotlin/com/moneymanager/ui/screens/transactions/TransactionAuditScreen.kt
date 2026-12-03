@@ -563,7 +563,7 @@ private fun DeleteDiffContent(
 }
 
 @Composable
-private fun AttributesSection(
+internal fun AttributesSection(
     attributeChanges: List<AttributeChange>,
     valueColor: Color = MaterialTheme.colorScheme.onSurface,
 ) {

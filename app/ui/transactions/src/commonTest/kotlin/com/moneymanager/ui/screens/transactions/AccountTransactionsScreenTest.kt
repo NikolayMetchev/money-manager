@@ -2221,7 +2221,6 @@ class AccountTransactionsScreenTest {
                     }
                 }
                 waitUntilAtLeastOneExists(hasText("#${mergedAccountId.id}", substring = true), timeoutMillis = 15_000)
-                waitUntilAtLeastOneExists(hasText("Created with:"), timeoutMillis = 15_000)
                 waitForIdle()
             }
         } finally {

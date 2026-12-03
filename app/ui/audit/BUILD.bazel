@@ -48,6 +48,7 @@ kmp_test(
         "//bazel/kmp/deps:kotlin_test",
         "//test/app/ui",
         "@maven_kmp//:androidx_compose_ui_test",
+        "@maven_kmp//:androidx_compose_runtime",
     ],
     device_manifest = "src/androidDeviceTest/AndroidManifest.xml",
     device_srcs = glob(["src/commonTest/kotlin/**/*.kt"]),
@@ -63,6 +64,7 @@ kmp_test(
         "//app/model/core",
         "//bazel/kmp/deps:kotlin_test",
         "//test/app/ui",
+        "@maven_kmp//:androidx_compose_runtime",
         "@maven_kmp//:compose_ui_test_desktop",
     ],
 )
