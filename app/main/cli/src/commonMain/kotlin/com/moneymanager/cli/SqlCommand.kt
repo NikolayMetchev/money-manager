@@ -43,8 +43,8 @@ internal class SqlCommand : SuspendingCliktCommand(name = "sql") {
                 runtime.withSession(dropRestoredCopy = true) { session ->
                     session.database.runReadOnlySql(statement, limit.takeIf { it > 0 })
                 }
-            } catch (invalid: InvalidSqlException) {
-                throw UsageError(invalid.message)
+            } catch (expectedInvalid: InvalidSqlException) {
+                throw UsageError(expectedInvalid.message)
             }
         runtime.output.emit(result, SqlResultJson.serializer()) { value ->
             table {

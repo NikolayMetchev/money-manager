@@ -15,8 +15,6 @@ coroutines:
     active: false
 
 exceptions:
-  SwallowedException:
-    active: false
   TooGenericExceptionCaught:
     active: true
     allowedExceptionNameRegex: '_|(expected).*'

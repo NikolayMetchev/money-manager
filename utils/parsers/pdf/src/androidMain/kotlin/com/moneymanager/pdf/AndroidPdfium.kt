@@ -203,7 +203,7 @@ internal class AndroidPdfium private constructor(
                     Native.load("pdfium", Api::class.java)
                 } catch (e: LinkageError) {
                     // No libpdfium.so (or libjnidispatch.so) for this ABI.
-                    throw PdfUnsupportedPlatformException("This device has no pdfium library: ${e.message}")
+                    throw PdfUnsupportedPlatformException("This device has no pdfium library: ${e.message}", e)
                 }
             api.FPDF_InitLibrary()
             return AndroidPdfium(api)

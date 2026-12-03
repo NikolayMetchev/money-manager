@@ -119,7 +119,7 @@ internal fun responseCodeOk(
     val root =
         try {
             Json.parseToJsonElement(json)
-        } catch (e: SerializationException) {
+        } catch (_: SerializationException) {
             return false
         }
     if (errorArrayField != null) {

@@ -22,7 +22,7 @@ internal actual suspend fun inflate(data: ByteArray): ByteArray {
     return try {
         transform(data, compress = false)
     } catch (failure: Throwable) {
-        throw IllegalArgumentException("Compressed payload is truncated or malformed: ${failure.message}")
+        throw IllegalArgumentException("Compressed payload is truncated or malformed: ${failure.message}", failure)
     }
 }
 
