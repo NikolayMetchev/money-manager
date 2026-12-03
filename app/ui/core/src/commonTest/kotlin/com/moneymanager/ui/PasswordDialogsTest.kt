@@ -2,10 +2,12 @@
 
 package com.moneymanager.ui
 
+import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performKeyInput
 import androidx.compose.ui.test.performTextInput
 import com.moneymanager.ui.test.runMoneyManagerComposeUiTest
 import kotlin.test.Test
@@ -31,6 +33,54 @@ class PasswordDialogsTest {
             waitForIdle()
 
             assertEquals(Triple(true, true, "secret"), confirmed)
+        }
+
+    @Test
+    fun closeDialog_confirmsOnEnterWithoutClickingFirst() =
+        runMoneyManagerComposeUiTest {
+            var confirmed: Triple<Boolean, Boolean, String?>? = null
+            setContent {
+                CloseDatabaseDialog(
+                    remoteName = "Drive",
+                    localChanged = true,
+                    needsPassword = false,
+                    onConfirm = { upload, keepLocal, password -> confirmed = Triple(upload, keepLocal, password) },
+                    onCancel = {},
+                )
+            }
+            waitForIdle()
+
+            onNodeWithText("Close database").performKeyInput {
+                keyDown(Key.Enter)
+                keyUp(Key.Enter)
+            }
+            waitForIdle()
+
+            assertEquals(Triple(true, true, null), confirmed)
+        }
+
+    @Test
+    fun closeDialog_ignoresEnterUntilThePasswordIsTyped() =
+        runMoneyManagerComposeUiTest {
+            var confirmed = false
+            setContent {
+                CloseDatabaseDialog(
+                    remoteName = "Drive",
+                    localChanged = true,
+                    needsPassword = true,
+                    onConfirm = { _, _, _ -> confirmed = true },
+                    onCancel = {},
+                )
+            }
+            waitForIdle()
+
+            onNodeWithText("Close database").performKeyInput {
+                keyDown(Key.Enter)
+                keyUp(Key.Enter)
+            }
+            waitForIdle()
+
+            assertEquals(false, confirmed)
         }
 
     @Test
