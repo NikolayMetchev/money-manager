@@ -40,8 +40,8 @@ private class FakeAdb(
 private val java: Path = Path.of(System.getProperty("java.home"), "bin", "java")
 
 private const val PASSING =
-    "INSTRUMENTATION_STATUS: class=a.B\nINSTRUMENTATION_STATUS: test=works\nINSTRUMENTATION_STATUS_CODE: 1\n" +
-        "INSTRUMENTATION_STATUS: class=a.B\nINSTRUMENTATION_STATUS: test=works\nINSTRUMENTATION_STATUS_CODE: 0\n" +
+    """INSTRUMENTATION_STATUS: class=a.B${'\n'}INSTRUMENTATION_STATUS: test=works${'\n'}INSTRUMENTATION_STATUS_CODE: 1${'\n'}""" +
+        """INSTRUMENTATION_STATUS: class=a.B${'\n'}INSTRUMENTATION_STATUS: test=works${'\n'}INSTRUMENTATION_STATUS_CODE: 0${'\n'}""" +
         "INSTRUMENTATION_CODE: -1"
 
 class RunnerTest {
@@ -82,7 +82,11 @@ class RunnerTest {
                 if (it ==
                     listOf("devices")
                 ) {
-                    "List of devices attached\nR58N\tdevice\n"
+                    """
+                        |List of devices attached
+                        |R58N${'\t'}device
+                        |
+                    """.trimMargin()
                 } else if ("instrument" in it) {
                     PASSING
                 } else {
@@ -94,7 +98,17 @@ class RunnerTest {
 
     @Test
     fun `a device that is connected is used, none is not`() {
-        assertTrue(EmulatorLauncher.deviceConnected(FakeAdb { "List of devices attached\nR58N\tdevice\n" }))
+        assertTrue(
+            EmulatorLauncher.deviceConnected(
+                FakeAdb {
+                    """
+            |List of devices attached
+            |R58N${'\t'}device
+            |
+                    """.trimMargin()
+                },
+            ),
+        )
         assertFalse(EmulatorLauncher.deviceConnected(FakeAdb { "List of devices attached\n\n" }))
     }
 
@@ -114,7 +128,17 @@ class RunnerTest {
 
     @Test
     fun `the properties file is read beside itself, and a blocked one says why`() {
-        val properties = Files.writeString(dir.resolve("emulator.properties"), "sdk=sdk\nabi=x86_64\napi=36\nimage=system-images/x\n")
+        val properties =
+            Files.writeString(
+                dir.resolve("emulator.properties"),
+                """
+            |sdk=sdk
+            |abi=x86_64
+            |api=36
+            |image=system-images/x
+            |
+                """.trimMargin(),
+            )
         val config = EmulatorConfig.read(properties)
         assertEquals(dir.toRealPath().resolve("sdk"), config.sdk)
         assertEquals("x86_64", config.abi)
@@ -151,7 +175,16 @@ class RunnerTest {
     }
 
     private fun properties(): Path =
-        Files.writeString(dir.resolve("emulator.properties"), "sdk=sdk\nabi=x86_64\napi=36\nimage=system-images/x\n")
+        Files.writeString(
+            dir.resolve("emulator.properties"),
+            """
+            |sdk=sdk
+            |abi=x86_64
+            |api=36
+            |image=system-images/x
+            |
+            """.trimMargin(),
+        )
 
     private fun sleeper(): Process {
         val source =
@@ -169,7 +202,7 @@ class RunnerTest {
         val adb =
             FakeAdb {
                 when {
-                    it == listOf("devices") -> "List of devices attached\n$serial\tdevice\n"
+                    it == listOf("devices") -> """List of devices attached${'\n'}$serial${'\t'}device${'\n'}"""
                     "sys.boot_completed" in it -> "1\n"
                     "pm" in it -> "package:/system/framework/framework-res.apk\n"
                     else -> ""
@@ -243,7 +276,14 @@ class RunnerTest {
     @Test
     fun `a command with a device already connected boots nothing`() {
         var started = false
-        val adb = FakeAdb { "List of devices attached\nR58N\tdevice\n" }
+        val adb =
+            FakeAdb {
+                """
+            |List of devices attached
+            |R58N${'\t'}device
+            |
+                """.trimMargin()
+            }
 
         val status =
             withEmulator(adb, dir.resolve("p"), listOf("true"), start = { _, _ ->

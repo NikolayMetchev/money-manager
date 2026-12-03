@@ -94,7 +94,7 @@ internal class DateFormats {
         val MONTH_PREFIXES = listOf("jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec")
 
         val TWELVE_HOUR_PATTERN = Regex("h{1,2}(:.*?)\\s*a$")
-        val TWELVE_HOUR_VALUE = Regex("\\b(1[0-2]|0?[1-9])((?::\\d{2}){1,2})\\s*([ap])m$", RegexOption.IGNORE_CASE)
+        val TWELVE_HOUR_VALUE = Regex("""\b(1[0-2]|0?[1-9])((?::\d{2}){1,2})\s*([ap])m$""", RegexOption.IGNORE_CASE)
         const val HOURS_PER_HALF_DAY = 12
 
         /**

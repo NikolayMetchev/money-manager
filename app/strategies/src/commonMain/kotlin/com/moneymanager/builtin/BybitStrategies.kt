@@ -142,7 +142,7 @@ object BybitStrategies {
      * hold the very same rows without it; requiring a numeric Uid keeps them from resolving to these
      * strategies and booking every movement twice, exactly as the Binance strategy does with `User_ID`.
      */
-    private val bybitUidRule = Condition("Uid", ConditionOp.MATCHES, "^\\s*\\d+\\s*$")
+    private val bybitUidRule = Condition("Uid", ConditionOp.MATCHES, """^\s*\d+\s*$""")
 
     /**
      * Bybit's Spot-wallet ledger (`AssetChangeDetails_spot_*`). One row per balance change, typed by

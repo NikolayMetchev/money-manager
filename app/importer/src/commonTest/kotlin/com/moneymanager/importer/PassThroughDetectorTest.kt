@@ -20,7 +20,7 @@ class PassThroughDetectorTest {
                 listOf(
                     PassThroughRule(
                         detectionPattern = "(?i)^(?:Refund: |Refund reversal: |Cancellation: )?CRV\\*",
-                        merchantPattern = "(?i)^(?:Refund: |Refund reversal: |Cancellation: )?CRV\\*\\s*(.+?)(?:\\s{2,}.*)?$",
+                        merchantPattern = """(?i)^(?:Refund: |Refund reversal: |Cancellation: )?CRV\*\s*(.+?)(?:\s{2,}.*)?$""",
                     ),
                 ),
         )
@@ -35,7 +35,7 @@ class PassThroughDetectorTest {
                 listOf(
                     PassThroughRule(
                         detectionPattern = "(?i)^(?:Refund: |Refund reversal: |Cancellation: )?PAYPAL\\s*\\*",
-                        merchantPattern = "(?i)^(?:Refund: |Refund reversal: |Cancellation: )?PAYPAL\\s*\\*\\s*(.+?)(?:\\s{2,}.*)?$",
+                        merchantPattern = """(?i)^(?:Refund: |Refund reversal: |Cancellation: )?PAYPAL\s*\*\s*(.+?)(?:\s{2,}.*)?$""",
                     ),
                 ),
         )

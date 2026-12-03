@@ -43,7 +43,11 @@ class CsvParserTest {
 
     @Test
     fun parse_tabDelimiter_parsesCorrectly() {
-        val csv = "name\tage\tcity\nAlice\t30\tNew York"
+        val csv =
+            """
+            |name${'\t'}age${'\t'}city
+            |Alice${'\t'}30${'\t'}New York
+            """.trimMargin()
 
         val result = parser.parse(csv, CsvParseOptions(delimiter = '\t'))
 
@@ -89,7 +93,11 @@ class CsvParserTest {
 
     @Test
     fun parse_quotedFieldContainingDelimiter_parsesCorrectly() {
-        val csv = "name,description,price\n\"Widget\",\"A small, useful item\",9.99"
+        val csv =
+            """
+            |name,description,price
+            |"Widget","A small, useful item",9.99
+            """.trimMargin()
 
         val result = parser.parse(csv)
 
@@ -100,7 +108,11 @@ class CsvParserTest {
 
     @Test
     fun parse_quotedFieldContainingEscapedQuotes_parsesCorrectly() {
-        val csv = "name,quote\nAlice,\"She said \"\"Hello\"\"\""
+        val csv =
+            """
+            |name,quote
+            |Alice,"She said ""Hello""${'"'}
+            """.trimMargin()
 
         val result = parser.parse(csv)
 
@@ -111,7 +123,12 @@ class CsvParserTest {
 
     @Test
     fun parse_quotedFieldWithNewline_parsesCorrectly() {
-        val csv = "name,address\nAlice,\"123 Main St\nApt 4\""
+        val csv =
+            """
+            |name,address
+            |Alice,"123 Main St
+            |Apt 4"
+            """.trimMargin()
 
         val result = parser.parse(csv)
 
@@ -267,7 +284,11 @@ class CsvParserTest {
 
     @Test
     fun detectDelimiter_tabDelimited_detectsTab() {
-        val csv = "name\tage\tcity\nAlice\t30\tNew York"
+        val csv =
+            """
+            |name${'\t'}age${'\t'}city
+            |Alice${'\t'}30${'\t'}New York
+            """.trimMargin()
 
         val delimiter = parser.detectDelimiter(csv)
 
@@ -292,7 +313,11 @@ class CsvParserTest {
 
     @Test
     fun detectDelimiter_quotedFieldWithComma_detectsCorrectDelimiter() {
-        val csv = "name;description;price\nWidget;\"A small, useful item\";9.99"
+        val csv =
+            """
+            |name;description;price
+            |Widget;"A small, useful item";9.99
+            """.trimMargin()
 
         val delimiter = parser.detectDelimiter(csv)
 
@@ -315,7 +340,11 @@ class CsvParserTest {
 
     @Test
     fun parse_complexCsvWithEscapedQuotes_parsesCorrectly() {
-        val csv = "id,name,description,price\n1,\"Widget\",\"A \"\"useful\"\" item\",9.99"
+        val csv =
+            """
+            |id,name,description,price
+            |1,"Widget","A ""useful"" item",9.99
+            """.trimMargin()
 
         val result = parser.parse(csv)
 
@@ -326,7 +355,12 @@ class CsvParserTest {
 
     @Test
     fun parse_multilineQuotedField_parsesCorrectly() {
-        val csv = "id,name,description\n1,Gadget,\"Multi-line\ndescription here\""
+        val csv =
+            """
+            |id,name,description
+            |1,Gadget,"Multi-line
+            |description here"
+            """.trimMargin()
 
         val result = parser.parse(csv)
 
@@ -360,7 +394,11 @@ class CsvParserTest {
 
     @Test
     fun parse_quotedFieldWithCommaAndQuotes_parsesCorrectly() {
-        val csv = "name,value\nTest,\"Hello, \"\"World\"\"\""
+        val csv =
+            """
+            |name,value
+            |Test,"Hello, ""World""${'"'}
+            """.trimMargin()
 
         val result = parser.parse(csv)
 

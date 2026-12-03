@@ -187,7 +187,18 @@ class ImportDirectoryAccountE2ETest : DbTest() {
         runDbTest {
             val first = directory("First", accountId = null)
             val second = directory("Second", accountId = null)
-            stageInto(first, "first.qif", "!Type:Bank\nD19/11/2023\nT-25.00\nPSome Merchant\n^\n")
+            stageInto(
+                first,
+                "first.qif",
+                """
+                |!Type:Bank
+                |D19/11/2023
+                |T-25.00
+                |PSome Merchant
+                |^
+                |
+                """.trimMargin(),
+            )
             stageInto(second, "second.csv", monzoCsv("tx-second"))
 
             val imports = repositories.csvImportRepository.getAllImports().first()

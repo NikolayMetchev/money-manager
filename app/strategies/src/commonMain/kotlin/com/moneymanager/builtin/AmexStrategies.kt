@@ -46,7 +46,7 @@ object AmexStrategies {
     private const val AMEX_PDF_DATE = "date"
 
     /** The memo every American Express QIF record ends with; group 1 is the date. */
-    private const val AMEX_PROCESS_DATE = "\\bProcess Date (\\d{2}/\\d{2}/\\d{4})\\s*$"
+    private const val AMEX_PROCESS_DATE = """\bProcess Date (\d{2}/\d{2}/\d{4})\s*$"""
 
     /**
      * Built-in QIF strategy for American Express UK card statements. Every Amex record carries a
@@ -95,7 +95,7 @@ object AmexStrategies {
                 attribute(
                     QifColumns.COL_MEMO,
                     "amex-merchant-type",
-                    extraction = Extraction(pattern = "^\\s*(\\S.*?)\\s+Process Date\\b", outputTemplate = "$1"),
+                    extraction = Extraction(pattern = """^\s*(\S.*?)\s+Process Date\b""", outputTemplate = "$1"),
                 ),
                 // Negative = a purchase on the card; positive = a refund, payment or cashback.
                 incomingWhenPositive(QifColumns.COL_AMOUNT),
@@ -144,13 +144,13 @@ object AmexStrategies {
         currencyId: CurrencyId,
     ): CsvImportStrategy {
         val month = "(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*"
-        val money = "[\\d,]+\\.\\d\\d"
+        val money = """[\d,]+\.\d\d"""
         val lineRules =
             listOf(
                 rule(
                     RuleAction.Capture(
                         PdfLineConfig.TEXT,
-                        "xxxx-xxxxxx-\\d+\\s+(?<statementDate>\\d{2}/\\d{2}/\\d{2})\\b",
+                        """xxxx-xxxxxx-\d+\s+(?<statementDate>\d{2}/\d{2}/\d{2})\b""",
                         CaptureTarget.DOCUMENT,
                     ),
                     name = "Statement date",
@@ -171,11 +171,11 @@ object AmexStrategies {
                     name = "Credit",
                 ),
                 rule(
-                    RuleAction.Capture(PdfLineConfig.TEXT, "\\bExchange Rate (?<exchangeRate>\\d*\\.\\d+)", CaptureTarget.ROW),
+                    RuleAction.Capture(PdfLineConfig.TEXT, """\bExchange Rate (?<exchangeRate>\d*\.\d+)""", CaptureTarget.ROW),
                     name = "Exchange rate",
                 ),
                 rule(
-                    RuleAction.Capture(PdfLineConfig.TEXT, "\\bNonsterling Transaction Fee (?<foreignFee>\\d*\\.\\d+)", CaptureTarget.ROW),
+                    RuleAction.Capture(PdfLineConfig.TEXT, """\bNonsterling Transaction Fee (?<foreignFee>\d*\.\d+)""", CaptureTarget.ROW),
                     name = "Foreign fee",
                 ),
                 rule(RuleAction.Capture(PdfLineConfig.TEXT, "^Total\\b", CaptureTarget.NEW_ROW), name = "Section total"),
@@ -236,7 +236,7 @@ object AmexStrategies {
                     identificationColumns = PdfLineConfig.BASE_COLUMNS.toSet(),
                     fieldMappings = fieldMappings,
                     rules = rules,
-                    contentMatchRules = listOf(Condition(PdfLineConfig.TEXT, ConditionOp.MATCHES, "\\bamericanexpress\\.co\\.uk\\b")),
+                    contentMatchRules = listOf(Condition(PdfLineConfig.TEXT, ConditionOp.MATCHES, """\bamericanexpress\.co\.uk\b""")),
                     crossSourceReconcileWindow = SettlementWindow.Elapsed(QIF_STATEMENT_RECONCILE_WINDOW_SECONDS),
                     placeholderReconcileWindow = STATEMENT_PLACEHOLDER_WINDOW,
                     pdfLines = PdfLineConfig(lineRules),

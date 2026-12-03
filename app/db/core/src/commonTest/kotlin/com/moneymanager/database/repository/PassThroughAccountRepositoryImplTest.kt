@@ -14,7 +14,7 @@ import kotlin.test.assertEquals
 class PassThroughAccountRepositoryImplTest : DbTest() {
     private val curveRules =
         listOf(
-            PassThroughRule(detectionPattern = "(?i)^CRV\\*", merchantPattern = "(?i)^CRV\\*\\s*(.+?)(?:\\s{2,}.*)?$"),
+            PassThroughRule(detectionPattern = "(?i)^CRV\\*", merchantPattern = """(?i)^CRV\*\s*(.+?)(?:\s{2,}.*)?$"""),
             PassThroughRule(detectionPattern = "(?i)^CURVE ", merchantPattern = "(?i)^CURVE (.+)$", merchantTemplate = "$0"),
         )
 

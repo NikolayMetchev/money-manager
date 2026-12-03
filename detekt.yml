@@ -55,9 +55,6 @@ style:
     active: false
   ReturnCount:
     active: false
-  # Keep escaped line breaks in ordinary strings where they make messages easier to read.
-  StringShouldBeRawString:
-    active: false
   WildcardImport:
     active: false
 

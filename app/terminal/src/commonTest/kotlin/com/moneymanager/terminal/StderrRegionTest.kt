@@ -22,7 +22,19 @@ class StderrRegionTest {
         region.draw("c")
         region.draw("d\ne\nf")
 
-        assertEquals(listOf("\u001b[?25la\nb\n", "\u001b[2F\u001b[Jc\n", "\u001b[1F\u001b[Jd\ne\nf\n"), written)
+        assertEquals(
+            listOf(
+                "\u001b[?25la\nb\n",
+                "\u001b[2F\u001b[Jc\n",
+                """
+            |${'\u001b'}[1F${'\u001b'}[Jd
+            |e
+            |f
+            |
+                """.trimMargin(),
+            ),
+            written,
+        )
     }
 
     @Test

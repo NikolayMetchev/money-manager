@@ -45,10 +45,10 @@ class AmexQifPassThroughE2ETest : DbTest() {
             repositories.importEngine.stageQifImport(
                 fileName = "amex.qif",
                 content =
-                    "!Type:Bank\n" +
-                        "D14/01/2020\nT-10.00\nPPAYPAL *GIFFGAFF 710795 000000000000\n" +
-                        "M RETAIL GOODS Process Date 15/01/2020\nN99361810\n^\n" +
-                        "D19/01/2020\nT-16.10\nPSAINSBURY'S\nM GOODS Process Date 19/01/2020\nN99361811\n^\n",
+                    """!Type:Bank${'\n'}""" +
+                        """D14/01/2020${'\n'}T-10.00${'\n'}PPAYPAL *GIFFGAFF 710795 000000000000${'\n'}""" +
+                        """M RETAIL GOODS Process Date 15/01/2020${'\n'}N99361810${'\n'}^${'\n'}""" +
+                        """D19/01/2020${'\n'}T-16.10${'\n'}PSAINSBURY'S${'\n'}M GOODS Process Date 19/01/2020${'\n'}N99361811${'\n'}^${'\n'}""",
                 fileChecksum = "amex-checksum",
                 fileLastModified = now,
             )

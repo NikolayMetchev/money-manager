@@ -28,15 +28,21 @@ class JUnitXml {
 
     fun render(): String =
         buildString {
-            append("<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<testsuites>\n")
+            append(
+                """
+                |<?xml version="1.0" encoding="UTF-8"?>
+                |<testsuites>
+                |
+                """.trimMargin(),
+            )
             for ([suite, cases] in suites) {
                 val failures = cases.values.count { it.failed }
                 val skipped = cases.values.count { it.skipped }
                 val millis = cases.values.sumOf { it.millis }
-                append("  <testsuite name=\"${escape(suite)}\" tests=\"${cases.size}\" failures=\"$failures\" ")
-                append("errors=\"0\" skipped=\"$skipped\" time=\"${seconds(millis)}\">\n")
+                append("""  <testsuite name="${escape(suite)}" tests="${cases.size}" failures="$failures" """)
+                append("""errors="0" skipped="$skipped" time="${seconds(millis)}">${'\n'}""")
                 for (case in cases.values) {
-                    append("    <testcase classname=\"${escape(suite)}\" name=\"${escape(case.name)}\" ")
+                    append("""    <testcase classname="${escape(suite)}" name="${escape(case.name)}" """)
                     append("time=\"${seconds(case.millis)}\"")
                     when {
                         case.failed -> {
@@ -48,7 +54,14 @@ class JUnitXml {
                         }
 
                         case.skipped -> {
-                            append(">\n      <skipped/>\n    </testcase>\n")
+                            append(
+                                """
+                                |>
+                                |      <skipped/>
+                                |    </testcase>
+                                |
+                                """.trimMargin(),
+                            )
                         }
 
                         else -> {

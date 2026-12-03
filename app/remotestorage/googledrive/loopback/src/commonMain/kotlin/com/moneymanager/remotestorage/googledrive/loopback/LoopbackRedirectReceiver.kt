@@ -99,10 +99,10 @@ internal class LoopbackRedirectReceiver private constructor(
                     else -> "200 OK" to FAILED_PAGE
                 }
             val page = "<html><body style=\"font-family:sans-serif\"><h2>Money Manager</h2><p>$message</p></body></html>"
-            return "HTTP/1.1 $status\r\n" +
-                "Content-Type: text/html; charset=utf-8\r\n" +
-                "Content-Length: ${page.encodeToByteArray().size}\r\n" +
-                "Connection: close\r\n\r\n" +
+            return """HTTP/1.1 $status${'\r'}${'\n'}""" +
+                """Content-Type: text/html; charset=utf-8${'\r'}${'\n'}""" +
+                """Content-Length: ${page.encodeToByteArray().size}${'\r'}${'\n'}""" +
+                """Connection: close${'\r'}${'\n'}${'\r'}${'\n'}""" +
                 page
         }
 

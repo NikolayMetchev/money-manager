@@ -304,7 +304,7 @@ class QifParserTest {
 
     @Test
     fun parse_crlfLineEndings_areHandled() {
-        val qif = "!Type:Bank\r\nT-9.99\r\nPStore\r\n^\r\n"
+        val qif = """!Type:Bank${'\r'}${'\n'}T-9.99${'\r'}${'\n'}PStore${'\r'}${'\n'}^${'\r'}${'\n'}"""
 
         val record = parser.parse(qif).records.single()
 
@@ -314,7 +314,18 @@ class QifParserTest {
 
     @Test
     fun parse_blankLinesBetweenRecords_areIgnored() {
-        val qif = "!Type:Bank\n\nT-1.00\n\n^\n\nT-2.00\n^\n"
+        val qif =
+            """
+            |!Type:Bank
+            |
+            |T-1.00
+            |
+            |^
+            |
+            |T-2.00
+            |^
+            |
+            """.trimMargin()
 
         val records = parser.parse(qif).records
 
@@ -324,7 +335,14 @@ class QifParserTest {
 
     @Test
     fun parse_rawLinesIncludeTerminator() {
-        val qif = "!Type:Bank\nT-1.00\nPStore\n^\n"
+        val qif =
+            """
+            |!Type:Bank
+            |T-1.00
+            |PStore
+            |^
+            |
+            """.trimMargin()
 
         val record = parser.parse(qif).records.single()
 
@@ -333,7 +351,13 @@ class QifParserTest {
 
     @Test
     fun parse_optionHeaderAndUnterminatedFinalRecord_areHandled() {
-        val qif = "!Option:AutoSwitch\n!Type:Bank\nT-1.00\n"
+        val qif =
+            """
+            |!Option:AutoSwitch
+            |!Type:Bank
+            |T-1.00
+            |
+            """.trimMargin()
 
         val result = parser.parse(qif)
 

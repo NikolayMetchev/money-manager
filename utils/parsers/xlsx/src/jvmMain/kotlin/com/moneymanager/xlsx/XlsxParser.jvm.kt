@@ -14,7 +14,7 @@ import java.time.temporal.ChronoUnit
 import java.util.Locale
 
 private val TIME_OF_DAY = DateTimeFormatter.ofPattern("HH:mm:ss", Locale.ROOT)
-private val QUOTED_FORMAT_TEXT = Regex("\"[^\"]*\"")
+private val QUOTED_FORMAT_TEXT = Regex(""""[^"]*"""")
 
 /** Apache POI-backed [XlsxParser]. Reads `.xlsx` (OOXML) and legacy `.xls` (HSSF) workbooks. */
 private class PoiXlsxParser : XlsxParser {

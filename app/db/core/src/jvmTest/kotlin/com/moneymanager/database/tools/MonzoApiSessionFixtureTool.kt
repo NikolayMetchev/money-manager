@@ -277,7 +277,7 @@ private fun requireArgs(args: Array<String>) {
 
 private fun printUsageAndExit(): Nothing {
     println(
-        "Usage:\n" +
+        """Usage:${'\n'}""" +
             "  export <dbPath> <outputDir>\n" +
             "  import <dbPath> <inputDir>\n" +
             "Default fixture dir: $DEFAULT_FIXTURE_DIR",

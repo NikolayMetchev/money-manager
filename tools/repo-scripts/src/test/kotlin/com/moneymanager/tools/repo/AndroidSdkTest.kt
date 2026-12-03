@@ -94,8 +94,8 @@ class AndroidSdkTest {
         compileSdk: Int = 38,
         platform: String = "38.0_r01",
         tools: String = "38.0.0",
-    ) = "android_sdk.platform(version = \"$platform\")\n\nandroid_sdk.platform_tools(version = \"$tools\")\n\n" +
-        "android_sdk.levels(\n    compile_sdk = $compileSdk,\n    min_sdk = 30,\n    target_sdk = 36,\n)\n"
+    ) = """android_sdk.platform(version = "$platform")${'\n'}${'\n'}android_sdk.platform_tools(version = "$tools")${'\n'}${'\n'}""" +
+        """android_sdk.levels(${'\n'}    compile_sdk = $compileSdk,${'\n'}    min_sdk = 30,${'\n'}    target_sdk = 36,${'\n'})${'\n'}"""
 
     private val module = file("MODULE.bazel", moduleText())
     private val license = file("license.txt", "old terms")
@@ -105,17 +105,17 @@ class AndroidSdkTest {
         linuxTools: String = "old-linux.zip",
     ) = file(
         "pins.bzl",
-        "AAPT2_BUILD = \"1\"\n\nANDROID_PLATFORM = {\n    \"compile_sdk\": 38,\n    \"dir\": \"android-38.0\",\n" +
-            "    \"file\": \"$platformFile\",\n    \"sha256\": \"${"a".repeat(64)}\",\n}\n\nPLATFORM_TOOLS = {\n" +
-            "    \"linux\": [\"$linuxTools\", \"${"b".repeat(64)}\"],\n" +
-            "    \"osx\": [\"old-darwin.zip\", \"${"b".repeat(64)}\"],\n" +
-            "    \"windows\": [\"old-win.zip\", \"${"b".repeat(64)}\"],\n}\n" + emulatorPins(),
+        """AAPT2_BUILD = "1"${'\n'}${'\n'}ANDROID_PLATFORM = {${'\n'}    "compile_sdk": 38,${'\n'}    "dir": "android-38.0",${'\n'}""" +
+            """    "file": "$platformFile",${'\n'}    "sha256": "${"a".repeat(64)}",${'\n'}}${'\n'}${'\n'}PLATFORM_TOOLS = {${'\n'}""" +
+            """    "linux": ["$linuxTools", "${"b".repeat(64)}"],${'\n'}""" +
+            """    "osx": ["old-darwin.zip", "${"b".repeat(64)}"],${'\n'}""" +
+            """    "windows": ["old-win.zip", "${"b".repeat(64)}"],${'\n'}}${'\n'}""" + emulatorPins(),
     )
 
     private fun emulatorPins(linuxEmulator: String = "old.zip") =
-        "\nANDROID_EMULATOR = {\n    \"linux_x64\": [\"$linuxEmulator\", \"${"c".repeat(64)}\"],\n}\n" +
-            "\nANDROID_SYSTEM_IMAGE = {\n    \"api\": \"35\",\n    \"tag\": \"aosp_atd\",\n" +
-            "    \"x86_64\": [\"sys-img/aosp_atd/x86_64-36_r01.zip\", \"${"d".repeat(64)}\"],\n}\n"
+        """${'\n'}ANDROID_EMULATOR = {${'\n'}    "linux_x64": ["$linuxEmulator", "${"c".repeat(64)}"],${'\n'}}${'\n'}""" +
+            """${'\n'}ANDROID_SYSTEM_IMAGE = {${'\n'}    "api": "35",${'\n'}    "tag": "aosp_atd",${'\n'}""" +
+            """    "x86_64": ["sys-img/aosp_atd/x86_64-36_r01.zip", "${"d".repeat(64)}"],${'\n'}}${'\n'}"""
 
     private fun fakeDownload(
         asked: MutableList<String>,
@@ -140,10 +140,17 @@ class AndroidSdkTest {
         repinAndroidSdk(module, pins, license, fakeDownload(asked))
 
         val text = pins.readText()
-        assertTrue(text.contains("\"file\": \"platform-38.0_r01.zip\""))
-        assertTrue(text.contains("\"sha256\": \"${sha256Hex(platformZip)}\""))
-        assertTrue(text.contains("\"osx\": [\"platform-tools_r38.0.0-darwin.zip\", \"${sha256Hex(toolsBytes)}\"]"))
-        assertTrue(text.startsWith("AAPT2_BUILD = \"1\"\n"))
+        assertTrue(text.contains(""""file": "platform-38.0_r01.zip""""))
+        assertTrue(text.contains(""""sha256": "${sha256Hex(platformZip)}""""))
+        assertTrue(text.contains(""""osx": ["platform-tools_r38.0.0-darwin.zip", "${sha256Hex(toolsBytes)}"]"""))
+        assertTrue(
+            text.startsWith(
+                """
+            |AAPT2_BUILD = "1"
+            |
+                """.trimMargin(),
+            ),
+        )
         assertEquals("Terms & Conditions", license.readText())
         assertFalse(asked.any { "r38.0.1" in it || it == "wrong.zip" })
     }
@@ -160,13 +167,13 @@ class AndroidSdkTest {
         val index =
             index().replace(
                 "<remotePackage path=\"platforms;android-38.1\">",
-                "<remotePackage path=\"platforms;android-38.0\"><channelRef ref=\"channel-0\"/><archives>" +
+                """<remotePackage path="platforms;android-38.0"><channelRef ref="channel-0"/><archives>""" +
                     archive("platform-38.0_r02.zip", "0") + "</archives></remotePackage>" +
                     "<remotePackage path=\"platforms;android-38.1\">",
             )
         val pins = pins()
         repinAndroidSdk(module, pins, license, fakeDownload(mutableListOf(), index))
-        assertTrue(pins.readText().contains("\"file\": \"platform-38.0_r01.zip\""))
+        assertTrue(pins.readText().contains(""""file": "platform-38.0_r01.zip""""))
     }
 
     @Test
@@ -174,7 +181,7 @@ class AndroidSdkTest {
         module.writeText(moduleText(platform = "37.0_r02"))
         val pins = pins()
         repinAndroidSdk(module, pins, license, fakeDownload(mutableListOf()))
-        assertTrue(pins.readText().contains("\"file\": \"platform-38.0_r01.zip\""))
+        assertTrue(pins.readText().contains(""""file": "platform-38.0_r01.zip""""))
         assertTrue(module.readText().contains("android_sdk.platform(version = \"38.0_r01\")"))
     }
 
@@ -182,7 +189,7 @@ class AndroidSdkTest {
     fun `the platform's directory comes from its archive`() {
         val pins = pins().also { it.writeText(it.readText().replace("android-38.0", "stale")) }
         repinAndroidSdk(module, pins, license, fakeDownload(mutableListOf()))
-        assertTrue(pins.readText().contains("\"dir\": \"android-38.0\""))
+        assertTrue(pins.readText().contains(""""dir": "android-38.0""""))
     }
 
     @Test
@@ -204,8 +211,8 @@ class AndroidSdkTest {
             ),
             asked,
         )
-        assertTrue(pins.readText().contains("\"sha256\": \"${"a".repeat(64)}\""))
-        assertTrue(pins.readText().contains("\"linux\": [\"platform-tools_r38.0.0-linux.zip\", \"${"b".repeat(64)}\"]"))
+        assertTrue(pins.readText().contains(""""sha256": "${"a".repeat(64)}""""))
+        assertTrue(pins.readText().contains(""""linux": ["platform-tools_r38.0.0-linux.zip", "${"b".repeat(64)}"]"""))
     }
 
     @Test
@@ -225,14 +232,14 @@ class AndroidSdkTest {
 
         val text = pins.readText()
         val emulator = sha256Hex(emulatorBytes)
-        assertTrue(text.contains("\"linux_x64\": [\"emulator-linux_x64-1.zip\", \"$emulator\"]"))
-        assertTrue(text.contains("\"osx_aarch64\": [\"emulator-darwin_aarch64-1.zip\", \"$emulator\"]"))
-        assertTrue(text.contains("\"windows_x64\": [\"emulator-windows_x64-1.zip\", \"$emulator\"]"))
+        assertTrue(text.contains(""""linux_x64": ["emulator-linux_x64-1.zip", "$emulator"]"""))
+        assertTrue(text.contains(""""osx_aarch64": ["emulator-darwin_aarch64-1.zip", "$emulator"]"""))
+        assertTrue(text.contains(""""windows_x64": ["emulator-windows_x64-1.zip", "$emulator"]"""))
         assertFalse(text.contains("emulator-linux_x64-2.zip"))
         val image = sha256Hex(imageBytes)
-        assertTrue(text.contains("\"api\": \"36\""))
-        assertTrue(text.contains("\"arm64-v8a\": [\"sys-img/aosp_atd/arm64-v8a-36_r01.zip\", \"$image\"]"))
-        assertTrue(text.contains("\"x86_64\": [\"sys-img/aosp_atd/x86_64-36_r01.zip\", \"$image\"]"))
+        assertTrue(text.contains(""""api": "36""""))
+        assertTrue(text.contains(""""arm64-v8a": ["sys-img/aosp_atd/arm64-v8a-36_r01.zip", "$image"]"""))
+        assertTrue(text.contains(""""x86_64": ["sys-img/aosp_atd/x86_64-36_r01.zip", "$image"]"""))
         assertFalse(text.contains("r09"))
     }
 

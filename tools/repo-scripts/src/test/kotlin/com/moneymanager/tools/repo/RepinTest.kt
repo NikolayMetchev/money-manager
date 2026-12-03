@@ -39,9 +39,9 @@ class RepinTest {
         val platforms = listOf("linux_aarch64", "linux_x86_64", "macos_aarch64", "macos_x86_64", "windows_x86_64")
         val module =
             tempFile(
-                "JDK = \"27.0.1.1\"\n" +
+                """JDK = "27.0.1.1"${'\n'}""" +
                     platforms.joinToString("\n") { p ->
-                        "    \"$p\": [\"zulu27.30.109-ca-jdk27.0.1.0.3-$p.tar.gz\", \"${"c".repeat(64)}\"],"
+                        """    "$p": ["zulu27.30.109-ca-jdk27.0.1.0.3-$p.tar.gz", "${"c".repeat(64)}"],"""
                     },
             )
         val rc = tempFile("build --java_runtime_version=remotejdk_27\n")
@@ -78,20 +78,34 @@ class RepinTest {
 
     @Test
     fun `skiko follows the one release Compose requires`() {
-        val file = tempFile("COMPOSE_PLUGIN = \"1.12.0\"\nSKIKO = \"0.1.0\"\n")
+        val file =
+            tempFile(
+                """
+            |COMPOSE_PLUGIN = "1.12.0"
+            |SKIKO = "0.1.0"
+            |
+                """.trimMargin(),
+            )
         val gradleModule =
             """{"variants":[{"dependencies":[{"group":"org.jetbrains.skiko","module":"skiko","version":{"requires":"0.9.99"}}]},{}]}"""
         repinSkiko(file) { gradleModule }
-        assertEquals("COMPOSE_PLUGIN = \"1.12.0\"\nSKIKO = \"0.9.99\"\n", file.readText())
+        assertEquals(
+            """
+            |COMPOSE_PLUGIN = "1.12.0"
+            |SKIKO = "0.9.99"
+            |
+            """.trimMargin(),
+            file.readText(),
+        )
     }
 
     @Test
     fun `skiko re-pins the browser runtime's checksum to its release`() {
         val file =
             tempFile(
-                "COMPOSE_PLUGIN = \"1.12.0\"\nSKIKO = \"0.1.0\"\n" +
-                    "http_file(\n    name = \"skiko_wasm_runtime\",\n    downloaded_file_path = \"skiko-runtime.jar\",\n" +
-                    "    sha256 = \"${"0".repeat(64)}\",\n)\n",
+                """COMPOSE_PLUGIN = "1.12.0"${'\n'}SKIKO = "0.1.0"${'\n'}""" +
+                    """http_file(${'\n'}    name = "skiko_wasm_runtime",${'\n'}    downloaded_file_path = "skiko-runtime.jar",${'\n'}""" +
+                    """    sha256 = "${"0".repeat(64)}",${'\n'})${'\n'}""",
             )
         val gradleModule =
             """{"variants":[{"dependencies":[{"group":"org.jetbrains.skiko","module":"skiko","version":{"requires":"0.9.99"}}]},{}]}"""
@@ -105,9 +119,9 @@ class RepinTest {
         val module =
             File.createTempFile("module", ".bazel").also {
                 it.writeText(
-                    "JDK = \"27.0.1\"\n" +
+                    """JDK = "27.0.1"${'\n'}""" +
                         listOf("linux_aarch64", "linux_x86_64", "macos_aarch64", "macos_x86_64", "windows_x86_64")
-                            .joinToString("\n") { p -> "    \"$p\": [\"zulu27.30.109-ca-jdk27.0.1-$p.tar.gz\", \"${"c".repeat(64)}\"]," },
+                            .joinToString("\n") { p -> """    "$p": ["zulu27.30.109-ca-jdk27.0.1-$p.tar.gz", "${"c".repeat(64)}"],""" },
                 )
             }
         val rc = tempFile("build --java_runtime_version=remotejdk_26\n")

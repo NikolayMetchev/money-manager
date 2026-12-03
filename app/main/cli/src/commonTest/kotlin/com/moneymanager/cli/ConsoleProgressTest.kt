@@ -18,7 +18,15 @@ class ConsoleProgressTest {
 
         console.warn("Downloads are slow")
 
-        assertEquals("\u001b[?25lbar\n\u001b[1F\u001b[JDownloads are slow\nbar\n", recorder.stderr())
+        assertEquals(
+            """
+            |${'\u001b'}[?25lbar
+            |${'\u001b'}[1F${'\u001b'}[JDownloads are slow
+            |bar
+            |
+            """.trimMargin(),
+            recorder.stderr(),
+        )
     }
 
     @Test

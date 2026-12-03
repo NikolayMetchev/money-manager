@@ -53,7 +53,7 @@ fun MoveAttributeGroupDialog(
         text = {
             Column(modifier = Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Text(
-                    "The group's attributes leave \"${from.name}\" and join the account you pick. Every file and API session " +
+                    """The group's attributes leave "${from.name}" and join the account you pick. Every file and API session """ +
                         "with transactions on \"${from.name}\" is then re-imported, so rows that name the account by these " +
                         "attributes land on the new one.",
                     style = MaterialTheme.typography.bodyMedium,

@@ -52,8 +52,8 @@ object UkPayslipStrategies {
 
     // An employment: its employer and employee number, so two jobs at one employer keep their own payroll accounts.
     private const val EMPLOYMENT = "employment"
-    private const val MONEY = "-?[\\d,]+\\.\\d\\d"
-    private const val POSITIVE_MONEY = "[\\d,]+\\.\\d\\d"
+    private const val MONEY = """-?[\d,]+\.\d\d"""
+    private const val POSITIVE_MONEY = """[\d,]+\.\d\d"""
 
     // The deductions HMRC collects through the payroll.
     private const val STATUTORY = "Tax\\b|NI\\b|National Insurance|Student Loan|Postgraduate Loan"
@@ -61,7 +61,7 @@ object UkPayslipStrategies {
 
     // A salary sacrifice into a pension (`SS-Royal London Employee`, `Salary Exchange - Royal London`), naming the provider.
     private const val SACRIFICE_LABEL =
-        "^(?:SS-|Salary (?:Exchange|Sacrifice)\\s*-\\s*)(?<provider>.+?)(?:\\s+Employee)?$"
+        """^(?:SS-|Salary (?:Exchange|Sacrifice)\s*-\s*)(?<provider>.+?)(?:\s+Employee)?$"""
 
     // Marks a salary sacrifice row (see [SACRIFICE_LABEL]).
     private const val SACRIFICE = "pensionSacrifice"
@@ -72,7 +72,7 @@ object UkPayslipStrategies {
     // columns, or an earning beside a pension deduction would read as one deduction.
     private const val IN_LABEL = "(?:(?! {2}).)"
     private const val DEDUCTION_LABEL =
-        "(?:$STATUTORY|$IN_LABEL*\\bPension\\b|$IN_LABEL*\\bAVC\\b)"
+        """(?:$STATUTORY|$IN_LABEL*\bPension\b|$IN_LABEL*\bAVC\b)"""
 
     private fun lineKind(kind: PayslipLine) = RuleAction.SetValue(LINE_KIND, RuleValue.constant(kind.value))
 
@@ -86,7 +86,7 @@ object UkPayslipStrategies {
             rule(
                 RuleAction.Capture(
                     PdfLineConfig.TEXT,
-                    "^(?<employeeNumber>\\d+) {2,}.*\\bPay Day {2,}(?<payDate>\\d{2}/\\d{2}/\\d{4})\\b",
+                    """^(?<employeeNumber>\d+) {2,}.*\bPay Day {2,}(?<payDate>\d{2}/\d{2}/\d{4})\b""",
                     CaptureTarget.DOCUMENT,
                 ),
                 name = "Employee number and pay day",
@@ -94,7 +94,7 @@ object UkPayslipStrategies {
             rule(
                 RuleAction.Capture(
                     PdfLineConfig.TEXT,
-                    "^(?<employer>\\S.*?) {2,}Tax (?<periodKind>Week|Month) +(?<periodNumber>\\d+)\\b",
+                    """^(?<employer>\S.*?) {2,}Tax (?<periodKind>Week|Month) +(?<periodNumber>\d+)\b""",
                     CaptureTarget.DOCUMENT,
                 ),
                 name = "Employer and tax period",
@@ -102,7 +102,7 @@ object UkPayslipStrategies {
             rule(
                 RuleAction.Capture(
                     PdfLineConfig.TEXT,
-                    "\\bRate\\b.*\\bAmount\\b.*\\b(?<itemsStarted>Deductions)\\b",
+                    """\bRate\b.*\bAmount\b.*\b(?<itemsStarted>Deductions)\b""",
                     CaptureTarget.DOCUMENT,
                 ),
                 name = "Items start",
@@ -144,7 +144,7 @@ object UkPayslipStrategies {
             rule(
                 RuleAction.Capture(
                     PdfLineConfig.TEXT,
-                    "^(?<item>[A-Za-z].*?) {2,}(?:(?<rate>[\\d,]+\\.\\d{3,4}) {2,})?(?<amount>$MONEY)(?: {2,}.*)?$",
+                    """^(?<item>[A-Za-z].*?) {2,}(?:(?<rate>[\d,]+\.\d{3,4}) {2,})?(?<amount>$MONEY)(?: {2,}.*)?$""",
                     CaptureTarget.NEW_ROW,
                 ),
                 lineKind(PayslipLine.EARNING),
@@ -370,7 +370,7 @@ object UkPayslipStrategies {
                         ),
                     contentMatchRules =
                         listOf(
-                            Condition(PdfLineConfig.TEXT, ConditionOp.MATCHES, "\\bPay Day {2,}\\d{2}/\\d{2}/\\d{4}\\b"),
+                            Condition(PdfLineConfig.TEXT, ConditionOp.MATCHES, """\bPay Day {2,}\d{2}/\d{2}/\d{4}\b"""),
                         ),
                     crossSourceReconcileWindow = SettlementWindow.Elapsed(QIF_STATEMENT_RECONCILE_WINDOW_SECONDS),
                     placeholderReconcileWindow = STATEMENT_PLACEHOLDER_WINDOW,

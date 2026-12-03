@@ -63,7 +63,7 @@ class CryptoComCardXlsxMapperTest {
                 listOf(
                     PassThroughRule(
                         detectionPattern = "(?i)^(?:Refund: )?CRV\\*",
-                        merchantPattern = "(?i)^(?:Refund: )?CRV\\*\\s*(.+?)(?:\\s{2,}.*)?$",
+                        merchantPattern = """(?i)^(?:Refund: )?CRV\*\s*(.+?)(?:\s{2,}.*)?$""",
                     ),
                 ),
         )

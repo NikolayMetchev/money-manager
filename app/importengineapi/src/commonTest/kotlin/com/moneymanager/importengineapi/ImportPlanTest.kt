@@ -114,6 +114,6 @@ class ImportPlanTest {
         val section = ImportPlan(conflicts = listOf(conflict)).sections({ "" }).single()
 
         assertTrue(section.needsAttention)
-        assertEquals(listOf("#7 description: kept \"Rent\"; the import now says \"RENT LTD\" (was \"RENT\")"), section.lines)
+        assertEquals(listOf("""#7 description: kept "Rent"; the import now says "RENT LTD" (was "RENT")"""), section.lines)
     }
 }

@@ -53,9 +53,9 @@ class FilesTest {
                                 .split(" ")[1]
                         val response =
                             if (path == "/start") {
-                                "HTTP/1.1 302 Found\r\nLocation: /final\r\nContent-Length: 0\r\nConnection: close\r\n\r\n"
+                                """HTTP/1.1 302 Found${'\r'}${'\n'}Location: /final${'\r'}${'\n'}Content-Length: 0${'\r'}${'\n'}Connection: close${'\r'}${'\n'}${'\r'}${'\n'}"""
                             } else {
-                                "HTTP/1.1 200 OK\r\nContent-Length: 2\r\nConnection: close\r\n\r\nok"
+                                """HTTP/1.1 200 OK${'\r'}${'\n'}Content-Length: 2${'\r'}${'\n'}Connection: close${'\r'}${'\n'}${'\r'}${'\n'}ok"""
                             }
                         socket.getOutputStream().write(response.toByteArray())
                     }

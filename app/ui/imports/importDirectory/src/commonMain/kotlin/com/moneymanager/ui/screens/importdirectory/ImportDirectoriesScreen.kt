@@ -211,7 +211,7 @@ fun ImportDirectoriesSection(
         }
 
         Text(
-            "\"Download & find subfolders\" on a top-level folder fetches its own files AND discovers importable " +
+            """"Download & find subfolders" on a top-level folder fetches its own files AND discovers importable """ +
                 "subfolders; download those too, then import their files below. Tick \"Exclude\" to skip a folder.",
             style = MaterialTheme.typography.bodyMedium,
         )

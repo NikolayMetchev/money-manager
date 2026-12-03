@@ -26,7 +26,13 @@ class FilePickerAndroidTest {
 
     @Test
     fun readStreamAsString_handlesUtf8Characters() {
-        val content = "name,city\nJosé,São Paulo\n日本語,東京\némoji,🎉"
+        val content =
+            """
+            |name,city
+            |José,São Paulo
+            |日本語,東京
+            |émoji,🎉
+            """.trimMargin()
         val inputStream = ByteArrayInputStream(content.toByteArray(Charsets.UTF_8))
 
         val result = readStreamAsString(inputStream)

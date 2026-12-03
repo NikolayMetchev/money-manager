@@ -88,7 +88,7 @@ class ApiImportServiceTest : DbTest() {
                 }
 
                 "api.monzo.com" in url && monzoRejectsToken -> {
-                    respond("{\"code\":\"unauthorized.bad_access_token\"}", HttpStatusCode.Unauthorized)
+                    respond("""{"code":"unauthorized.bad_access_token"}""", HttpStatusCode.Unauthorized)
                 }
 
                 else -> {

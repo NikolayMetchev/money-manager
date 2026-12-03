@@ -8,14 +8,31 @@ class CryptoDatasetTest {
     @Test
     fun parsesTickerAndNameIgnoringLegacyDecimalsColumn() {
         // Older stored catalogs carried a third DECIMALS column; it is ignored.
-        val map = parseCryptoDataset("BTC\tBitcoin\t8\nSOL\tSolana\t\n\n")
+        val map =
+            parseCryptoDataset(
+                """
+            |BTC${'\t'}Bitcoin${'\t'}8
+            |SOL${'\t'}Solana${'\t'}
+            |
+            |
+                """.trimMargin(),
+            )
         assertEquals("Bitcoin", map["BTC"]?.name)
         assertEquals("Solana", map["SOL"]?.name)
     }
 
     @Test
     fun uppercasesSymbolsAndSkipsBlankOrInvalidRows() {
-        val map = parseCryptoDataset("sol\tSolana\n\t\n\tNoSymbol\nXRP\t\n")
+        val map =
+            parseCryptoDataset(
+                """
+            |sol${'\t'}Solana
+            |${'\t'}
+            |${'\t'}NoSymbol
+            |XRP${'\t'}
+            |
+                """.trimMargin(),
+            )
         assertTrue("SOL" in map)
         // A row with a blank symbol or a blank name is skipped.
         assertEquals(1, map.size)

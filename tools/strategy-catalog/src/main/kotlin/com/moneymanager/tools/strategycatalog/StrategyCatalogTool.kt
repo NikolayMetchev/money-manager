@@ -119,7 +119,7 @@ internal fun generateCatalogSite(webpageDir: File) {
             val fileName = StrategyFileNaming.fileName(key)
             val embeddedName = StrategyArtifactCodec.embeddedName(key.kind, json)
             require(embeddedName == key.name) {
-                "$fileName: embedded name \"$embeddedName\" doesn't match the file name stem \"${key.name}\""
+                """$fileName: embedded name "$embeddedName" doesn't match the file name stem "${key.name}""""
             }
             File(siteDir, fileName).writeText(json)
             CatalogEntry(
