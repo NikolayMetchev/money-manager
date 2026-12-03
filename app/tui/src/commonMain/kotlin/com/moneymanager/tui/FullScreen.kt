@@ -141,7 +141,7 @@ private const val CSI = "\u001b["
 internal class KeyFilterTerminal(
     private val terminal: Terminal,
     scope: CoroutineScope,
-    private val dispatcher: CoroutineDispatcher = Dispatchers.Default,
+    dispatcher: CoroutineDispatcher = Dispatchers.Default,
 ) : Terminal by terminal {
     private val filtered = Channel<Event>(Channel.UNLIMITED)
 
