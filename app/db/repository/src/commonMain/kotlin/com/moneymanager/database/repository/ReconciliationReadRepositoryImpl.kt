@@ -23,6 +23,8 @@ import kotlinx.coroutines.withContext
 import kotlin.coroutines.CoroutineContext
 import kotlin.time.Instant
 
+private const val ACCOUNT_ID_BINDINGS_PER_QUERY = 4
+
 class ReconciliationReadRepositoryImpl(
     database: MoneyManagerDatabase,
     private val csvImportStrategyRepository: CsvImportStrategyReadRepository,
@@ -78,7 +80,7 @@ class ReconciliationReadRepositoryImpl(
         if (accountIds.isEmpty()) return emptyList()
         return withContext(coroutineContext) {
             // Each id is bound four times (one per UNION branch), so chunk to stay under the variable limit.
-            queryInChunks(accountIds.map { it.id }, MAX_IDS_PER_QUERY / 4) { chunk ->
+            queryInChunks(accountIds.map { it.id }, MAX_IDS_PER_QUERY / ACCOUNT_ID_BINDINGS_PER_QUERY) { chunk ->
                 queries.selectLegsForAccounts(chunk).awaitAsList()
             }.sortedWith(compareBy({ it.timestamp }, { it.id }))
                 .map { row ->

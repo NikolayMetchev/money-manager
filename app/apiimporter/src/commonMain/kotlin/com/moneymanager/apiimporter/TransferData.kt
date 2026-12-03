@@ -11,6 +11,8 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlin.math.absoluteValue
 
+private const val EXTERNAL_ID_SUFFIX_LENGTH = 6
+
 internal class CurrencyCache(
     private val currencyRepository: CurrencyReadRepository,
     private val assetAliases: Map<String, String>,
@@ -46,7 +48,7 @@ internal class CurrencyCache(
 internal fun ApiImportAccount.displayName(siblingAccounts: Collection<ApiImportAccount>): String {
     val name = ruleName ?: return description.ifBlank { id }
     val collides = siblingAccounts.any { it.id != id && it.ruleName == name }
-    return if (collides) "$name (${id.takeLast(6)})" else name
+    return if (collides) "$name (${id.takeLast(EXTERNAL_ID_SUFFIX_LENGTH)})" else name
 }
 
 /** The counterparty's account name: the rules' name, else the description, else "Unknown". */

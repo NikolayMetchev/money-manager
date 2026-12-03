@@ -1,5 +1,8 @@
 package com.moneymanager.bazel.kmp.testing.launcher
 
+private const val MILLIS_PER_SECOND = 1000
+private const val MILLIS_DIGITS = 3
+
 /**
  * The JUnit XML report Bazel reads from `$XML_OUTPUT_FILE`: one testsuite per class, in the order the cases were first
  * seen. Writes exactly what the JVM runner's `JUnitXml.java` does, so every platform's tests report the same way: keep
@@ -74,7 +77,8 @@ class JUnitXml {
             append("</testsuites>\n")
         }
 
-    private fun seconds(millis: Long): String = "${millis / 1000}.${(millis % 1000).toString().padStart(3, '0')}"
+    private fun seconds(millis: Long): String =
+        "${millis / MILLIS_PER_SECOND}.${(millis % MILLIS_PER_SECOND).toString().padStart(MILLIS_DIGITS, '0')}"
 
     private fun escape(text: String): String =
         buildString(text.length) {

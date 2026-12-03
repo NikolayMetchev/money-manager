@@ -74,6 +74,8 @@ import kotlin.math.acos
 import kotlin.math.roundToInt
 import kotlin.math.sqrt
 
+private const val TENTHS_PER_PERCENT = 10
+
 private enum class SortDirection { ASC, DESC }
 
 private enum class SizeSortKey { NAME, TYPE, SIZE, PERCENT, PAGES, ROWS, COLUMNS }
@@ -654,5 +656,5 @@ private fun formatPercentage(
 ): String {
     if (totalBytes <= 0L) return "0.0%"
     val tenths = (bytes * 1000) / totalBytes
-    return "${tenths / 10}.${tenths % 10}%"
+    return "${tenths / TENTHS_PER_PERCENT}.${tenths % TENTHS_PER_PERCENT}%"
 }

@@ -36,6 +36,9 @@ import com.moneymanager.domain.model.rules.ValueExpr
 import kotlin.time.Instant
 import kotlin.uuid.Uuid
 
+private const val SETTLEMENT_WINDOW_HOURS = 24
+private const val SECONDS_PER_HOUR = 3600L
+
 internal object CryptoComExchangeApiStrategy {
     private val STRATEGY_ID: Uuid = Uuid.parse("00000000-0000-0000-0000-000000000009")
 
@@ -178,7 +181,7 @@ internal object CryptoComExchangeApiStrategy {
                     internalTransferReconcile =
                         ApiInternalTransferReconcile(
                             bridges = listOf(ApiAccountBridge(otherAccountName = "Crypto.com")),
-                            window = SettlementWindow.Elapsed(24 * 3600),
+                            window = SettlementWindow.Elapsed(SETTLEMENT_WINDOW_HOURS * SECONDS_PER_HOUR),
                             amountTolerancePercent = "2",
                         ),
                     tokenPageUrl = "https://exchange.crypto.com/settings/api-management",

@@ -4,6 +4,9 @@ import com.moneymanager.domain.model.serialization.SortedStringListSerializer
 import kotlinx.serialization.EncodeDefault
 import kotlinx.serialization.Serializable
 
+private const val LOOKBACK_DAYS_PER_YEAR = 365
+private const val LOOKBACK_YEARS = 6
+
 /**
  * How a [ApiDateWindowing] window bound is encoded into its start/end request parameters.
  *
@@ -37,7 +40,7 @@ data class ApiDateWindowing(
     val startParam: String = "intervalStart",
     val endParam: String = "intervalEnd",
     val windowDays: Int? = 469,
-    val lookbackDays: Int = 365 * 6,
+    val lookbackDays: Int = LOOKBACK_DAYS_PER_YEAR * LOOKBACK_YEARS,
     val boundFormat: WindowBoundFormat = WindowBoundFormat.EPOCH_MS,
     @EncodeDefault(EncodeDefault.Mode.NEVER)
     @Serializable(with = SortedStringListSerializer::class)

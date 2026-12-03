@@ -1,5 +1,12 @@
 package com.moneymanager.ofx
 
+private const val HEX_RADIX = 16
+private const val SUPPLEMENTARY_CODE_POINT_START = 0x10000
+private const val HIGH_SURROGATE_BASE = 0xD800
+private const val SURROGATE_PAYLOAD_BITS = 10
+private const val LOW_SURROGATE_BASE = 0xDC00
+private const val SURROGATE_PAYLOAD_MASK = 0x3FF
+
 /**
  * One OFX element: an aggregate holding [children], or a leaf holding a [value]. OFX 1.x (SGML) may leave a leaf's
  * closing tag out, OFX 2.x (XML) never does; both read into the same tree.
@@ -169,13 +176,16 @@ internal object OfxMarkup {
         }
 
     private fun codePoint(reference: String): Int? =
-        if (reference.startsWith("#x")) reference.substring(2).toIntOrNull(16) else reference.substring(1).toIntOrNull()
+        if (reference.startsWith("#x")) reference.substring(2).toIntOrNull(HEX_RADIX) else reference.substring(1).toIntOrNull()
 
     private fun fromCodePoint(codePoint: Int): String =
-        if (codePoint < 0x10000) {
+        if (codePoint < SUPPLEMENTARY_CODE_POINT_START) {
             codePoint.toChar().toString()
         } else {
             val offset = codePoint - 0x10000
-            charArrayOf((0xD800 + (offset shr 10)).toChar(), (0xDC00 + (offset and 0x3FF)).toChar()).concatToString()
+            charArrayOf(
+                (HIGH_SURROGATE_BASE + (offset shr SURROGATE_PAYLOAD_BITS)).toChar(),
+                (LOW_SURROGATE_BASE + (offset and SURROGATE_PAYLOAD_MASK)).toChar(),
+            ).concatToString()
         }
 }

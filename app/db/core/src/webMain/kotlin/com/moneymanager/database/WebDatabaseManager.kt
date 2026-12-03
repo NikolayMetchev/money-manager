@@ -11,6 +11,8 @@ import org.khronos.webgl.toByteArray
 import org.khronos.webgl.toInt8Array
 import kotlin.js.ExperimentalWasmJsInterop
 
+private const val OPEN_SQLITE_STEP = 3
+
 /**
  * The browser's [DatabaseManager]: databases are files in the SQLite worker's store (the origin private file
  * system), named by [DbLocation.path], and every statement goes over [channel].
@@ -31,7 +33,7 @@ class WebDatabaseManager(
         onProgress(Progress.counted("Checking for an existing database...", 1, OPEN_STEPS))
         val isNewDatabase = !databaseExists(location)
 
-        onProgress(Progress.counted("Opening the SQLite database...", 3, OPEN_STEPS))
+        onProgress(Progress.counted("Opening the SQLite database...", OPEN_SQLITE_STEP, OPEN_STEPS))
         request("open", location)
         val driver = WebSqliteDriver(channel, location.path)
         val database = MoneyManagerDatabaseWrapper(driver)

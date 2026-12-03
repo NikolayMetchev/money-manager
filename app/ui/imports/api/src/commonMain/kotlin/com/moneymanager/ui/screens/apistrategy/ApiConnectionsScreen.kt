@@ -52,6 +52,9 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 import kotlin.time.Clock
 
+private const val FULL_MASK_TOKEN_LENGTH = 8
+private const val VISIBLE_TOKEN_EDGE_LENGTH = 4
+
 /**
  * The API connections checklist: one row per installed API strategy, showing whether it is connected.
  *
@@ -511,8 +514,8 @@ private fun deleteFailureMessage(error: Throwable): String =
 
 /** Enough to recognise which token is stored, not enough to be worth a screenshot. */
 private fun maskToken(token: String): String {
-    if (token.length <= 8) return "••••"
-    return "${token.take(4)}…${token.takeLast(4)}"
+    if (token.length <= FULL_MASK_TOKEN_LENGTH) return "••••"
+    return "${token.take(VISIBLE_TOKEN_EDGE_LENGTH)}…${token.takeLast(VISIBLE_TOKEN_EDGE_LENGTH)}"
 }
 
 private fun saveFailureMessage(error: Throwable): String =

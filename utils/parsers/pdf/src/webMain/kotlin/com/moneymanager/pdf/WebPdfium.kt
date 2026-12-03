@@ -10,6 +10,9 @@ import org.khronos.webgl.toByteArray
 import org.khronos.webgl.toInt8Array
 import kotlin.js.ExperimentalWasmJsInterop
 
+private const val BASELINE_OFFSET = 3
+private const val SIZE_OFFSET = 4
+
 @Suppress("ktlint:standard:function-naming")
 actual fun createPdfTextExtractor(): PdfTextExtractor = WebPdfium
 
@@ -82,8 +85,8 @@ private fun glyphs(numbers: JsAny): List<PdfGlyph> =
                 text = text,
                 left = numberAt(numbers, at + 1),
                 right = numberAt(numbers, at + 2),
-                baseline = numberAt(numbers, at + 3),
-                size = numberAt(numbers, at + 4),
+                baseline = numberAt(numbers, at + BASELINE_OFFSET),
+                size = numberAt(numbers, at + SIZE_OFFSET),
             )
         }
     }

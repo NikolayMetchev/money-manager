@@ -3,6 +3,9 @@ package com.moneymanager.tools.androiddevicetest
 import java.nio.file.Path
 import kotlin.system.exitProcess
 
+private const val TEST_PACKAGE_ARG_INDEX = 3
+private const val TEST_RUNNER_ARG_INDEX = 4
+
 /**
  * A self-instrumenting test APK's tests on a device, as `connectedAndroidDeviceTest` runs them: install,
  * `am instrument -w -r` with the APK's runner, uninstall. The raw instrumentation output becomes Bazel's test.xml, one
@@ -20,7 +23,9 @@ fun main(args: Array<String>) {
     val apk = Path.of(args[2]).toAbsolutePath()
     val apps = args.drop(5).associate { it.substringBefore('=') to Path.of(it.substringAfter('=')).toAbsolutePath() }
     val xml = System.getenv("XML_OUTPUT_FILE")?.let { Path.of(it) }
-    exitProcess(if (runOnDevice(adb, emulatorProperties, apk, args[3], args[4], apps, xml)) 0 else 1)
+    exitProcess(
+        if (runOnDevice(adb, emulatorProperties, apk, args[TEST_PACKAGE_ARG_INDEX], args[TEST_RUNNER_ARG_INDEX], apps, xml)) 0 else 1,
+    )
 }
 
 /** Runs the tests on the device that's connected, else on an emulator booted for the run. */

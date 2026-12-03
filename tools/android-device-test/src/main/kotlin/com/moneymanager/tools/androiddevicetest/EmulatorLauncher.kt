@@ -9,6 +9,11 @@ import java.time.Instant
 import java.util.Properties
 import java.util.concurrent.TimeUnit
 
+private const val BOOT_POLL_MILLIS = 1000L
+private const val DEVICE_RETRY_MILLIS = 2000L
+private const val LOG_TAIL_LINES = 40
+private const val SHUTDOWN_TIMEOUT_SECONDS = 30L
+
 private const val AVD_NAME = "money_manager"
 private val BOOT_TIMEOUT = Duration.ofMinutes(6)
 
@@ -177,7 +182,7 @@ internal class EmulatorLauncher private constructor(
             check(
                 Instant.now().isBefore(deadline),
             ) { "The emulator didn't appear in adb in ${BOOT_TIMEOUT.toMinutes()} minutes:\n${tail()}" }
-            Thread.sleep(1000)
+            Thread.sleep(BOOT_POLL_MILLIS)
         }
         val device = adb.withSerial(serial)
         while (device.capture("shell", "getprop", "sys.boot_completed").trim() != "1") {
@@ -185,12 +190,12 @@ internal class EmulatorLauncher private constructor(
             check(
                 Instant.now().isBefore(deadline),
             ) { "The emulator didn't finish booting in ${BOOT_TIMEOUT.toMinutes()} minutes:\n${tail()}" }
-            Thread.sleep(2000)
+            Thread.sleep(DEVICE_RETRY_MILLIS)
         }
         // The package manager answers a little after boot_completed; an install before that fails.
         while (!device.capture("shell", "pm", "path", "android").startsWith("package:")) {
             check(Instant.now().isBefore(deadline)) { "The emulator's package manager didn't start:\n${tail()}" }
-            Thread.sleep(1000)
+            Thread.sleep(BOOT_POLL_MILLIS)
         }
         // Animations make Compose tests flaky, and cost time.
         listOf("window_animation_scale", "transition_animation_scale", "animator_duration_scale").forEach {
@@ -198,16 +203,16 @@ internal class EmulatorLauncher private constructor(
         }
     }
 
-    private fun tail(): String = if (Files.exists(log)) Files.readAllLines(log).takeLast(40).joinToString("\n") else ""
+    private fun tail(): String = if (Files.exists(log)) Files.readAllLines(log).takeLast(LOG_TAIL_LINES).joinToString("\n") else ""
 
     override fun close() {
         try {
             if (process.isAlive) {
                 // The emulator saves nothing (-no-snapshot), so killing it through adb is quick; wait, then insist.
                 val _ = runCatching { adb.withSerial(serial).capture("emu", "kill") }
-                if (!process.waitFor(30, TimeUnit.SECONDS)) {
+                if (!process.waitFor(SHUTDOWN_TIMEOUT_SECONDS, TimeUnit.SECONDS)) {
                     process.destroyForcibly()
-                    process.waitFor(30, TimeUnit.SECONDS)
+                    process.waitFor(SHUTDOWN_TIMEOUT_SECONDS, TimeUnit.SECONDS)
                 }
             }
         } finally {

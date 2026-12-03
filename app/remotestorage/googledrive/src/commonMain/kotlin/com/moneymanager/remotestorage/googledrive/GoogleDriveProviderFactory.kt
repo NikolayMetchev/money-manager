@@ -7,6 +7,8 @@ import io.ktor.client.plugins.auth.providers.BearerTokens
 import io.ktor.client.plugins.auth.providers.bearer
 import kotlin.time.Clock
 
+private const val MILLIS_PER_SECOND = 1000L
+
 /** Builds a [GoogleDriveProvider] over a platform [tokenSource] (Android's native auth path). */
 fun googleDriveProvider(
     tokenSource: GoogleAccessTokenSource,
@@ -40,6 +42,6 @@ fun driveImportFileSource(
 ): DriveImportFileSource = DriveImportFileSource(tokenSource, folderId)
 
 /** Epoch-millis expiry from an OAuth `expires_in` (seconds); shared with sign-in so both agree. */
-fun accessTokenExpiry(expiresInSeconds: Long): Long = nowEpochMillis() + expiresInSeconds * 1000L
+fun accessTokenExpiry(expiresInSeconds: Long): Long = nowEpochMillis() + expiresInSeconds * MILLIS_PER_SECOND
 
 private fun nowEpochMillis(): Long = Clock.System.now().toEpochMilliseconds()

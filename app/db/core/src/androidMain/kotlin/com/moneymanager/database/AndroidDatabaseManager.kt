@@ -15,6 +15,11 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.File
 
+private const val OPEN_STEPS = 6
+private const val SCHEMA_STEP = 3
+private const val DATABASE_SETTINGS_STEP = 4
+private const val REPOSITORY_SETUP_STEP = 5
+
 private val DEFAULT_DB_LOCATION = DbLocation(DEFAULT_DATABASE_NAME)
 
 /**
@@ -35,11 +40,11 @@ class AndroidDatabaseManager(
         onProgress: (Progress) -> Unit,
     ): MoneyManagerDatabaseWrapper =
         withContext(Dispatchers.IO) {
-            onProgress(Progress.counted("Checking for an existing database...", 1, 6))
+            onProgress(Progress.counted("Checking for an existing database...", 1, OPEN_STEPS))
             // Check if this is a new database before opening
             val isNewDatabase = !context.getDatabasePath(location.path).exists()
 
-            onProgress(Progress.counted("Opening the SQLite database...", 2, 6))
+            onProgress(Progress.counted("Opening the SQLite database...", 2, OPEN_STEPS))
             // Use custom callback that handles existing databases gracefully
             val driver =
                 AndroidSqliteDriver(
@@ -81,20 +86,20 @@ class AndroidDatabaseManager(
 
             onProgress(
                 if (isNewDatabase) {
-                    Progress.counted("Creating the database schema...", 3, 6)
+                    Progress.counted("Creating the database schema...", SCHEMA_STEP, OPEN_STEPS)
                 } else {
-                    Progress.counted("Checking the database schema...", 3, 6)
+                    Progress.counted("Checking the database schema...", SCHEMA_STEP, OPEN_STEPS)
                 },
             )
             val database = MoneyManagerDatabaseWrapper(driver)
 
             // Lookups and the system device are seeded inside Schema.create (the :app:db:seed module).
-            onProgress(Progress.counted("Applying database settings...", 4, 6))
+            onProgress(Progress.counted("Applying database settings...", DATABASE_SETTINGS_STEP, OPEN_STEPS))
             if (isNewDatabase) {
                 DatabaseConfig.seedCurrencies(database, currenciesToSeed())
             }
-            onProgress(Progress.counted("Preparing repositories...", 5, 6))
-            onProgress(Progress.counted("Finishing database startup...", 6, 6))
+            onProgress(Progress.counted("Preparing repositories...", REPOSITORY_SETUP_STEP, OPEN_STEPS))
+            onProgress(Progress.counted("Finishing database startup...", OPEN_STEPS, OPEN_STEPS))
             database
         }
 

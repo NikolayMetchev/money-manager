@@ -611,7 +611,9 @@ private val QUALIFIERS =
     )
 
 // An unknown qualifier sorts like a snapshot: below the release.
-private fun qualifierRank(q: String): Int = QUALIFIERS[q.lowercase()] ?: 5
+private const val UNKNOWN_QUALIFIER_RANK = 5
+
+private fun qualifierRank(q: String): Int = QUALIFIERS[q.lowercase()] ?: UNKNOWN_QUALIFIER_RANK
 
 private fun comparePart(
     a: String,

@@ -12,6 +12,10 @@ import java.util.Locale
 import java.util.concurrent.TimeUnit
 import kotlin.math.roundToLong
 
+private const val PROBE_FAILURE_OUTPUT_LIMIT = 4000
+private const val TENTHS_PER_UNIT = 10
+private const val TENTHS_PER_UNIT_DOUBLE = 10.0
+
 /**
  * Startup benchmark for the desktop app, mm-jvm and native mm (#1254).
  *
@@ -153,7 +157,7 @@ private fun timeDesktop(
     val extra = mutableMapOf("MM_STARTUP_PROBE" to probe.path)
     if (account != null) extra["MM_STARTUP_PROBE_ACCOUNT"] = account
     val [elapsed, code, output] = run(listOf(launcher), home, javaFlags, DESKTOP_TIMEOUT_S, extra)
-    check(probe.exists()) { "$launcher exited $code without writing the probe:\n${output.takeLast(4000)}" }
+    check(probe.exists()) { "$launcher exited $code without writing the probe:\n${output.takeLast(PROBE_FAILURE_OUTPUT_LIMIT)}" }
     val metrics = Json.decodeFromString<Map<String, Double>>(probe.readText())
     return metrics + ("wall" to elapsed)
 }
@@ -197,7 +201,7 @@ internal fun median(values: List<Double>): Double {
     return if (sorted.size % 2 == 1) sorted[mid] else (sorted[mid - 1] + sorted[mid]) / 2
 }
 
-internal fun round1(value: Double): Double = (value * 10).roundToLong() / 10.0
+internal fun round1(value: Double): Double = (value * TENTHS_PER_UNIT).roundToLong() / TENTHS_PER_UNIT_DOUBLE
 
 private fun osName(): String {
     val name = System.getProperty("os.name")

@@ -8,6 +8,8 @@ import kotlin.time.Clock
 import kotlin.time.Duration
 import kotlin.time.Instant
 
+private const val TENTHS_PER_UNIT = 10
+
 /**
  * English-only file size, duration and relative-time formatting.
  *
@@ -36,7 +38,7 @@ object HumanReadable {
     fun count(count: Long): String {
         var value = count.toDouble().absoluteValue
         var unit = 0
-        while (unit < COUNT_UNITS.lastIndex && (value * 10).roundToLong() >= THOUSAND * 10) {
+        while (unit < COUNT_UNITS.lastIndex && (value * TENTHS_PER_UNIT).roundToLong() >= THOUSAND * TENTHS_PER_UNIT) {
             value /= THOUSAND
             unit++
         }

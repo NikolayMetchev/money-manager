@@ -26,6 +26,8 @@ import com.moneymanager.tasks.Progress
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 
+private const val REBUILD_TRANSACTIONS_STEP = 4
+
 /**
  * Transfers and trades are deleted this many per database transaction, with a progress update after each:
  * a commit per row waits on the disk every time (synchronous=FULL), which made a re-import's delete phase
@@ -176,7 +178,14 @@ internal class RerunSettlement(
             (reserved.priorMerges.keys - vacant - recopied.ids) +
                 observations.getObservationsOfTransactions(lost).mapTo(mutableSetOf()) { it.transactionId }
         val released = reserved.priorMerges.keys.filterTo(mutableSetOf()) { it in vacant }
-        onProgress?.invoke(stepProgress("Rebuilding ${rebuild.size} transactions with hand edits or lost observations", 4, SETTLE_STEPS))
+        onProgress
+            ?.invoke(
+                stepProgress(
+                    "Rebuilding ${rebuild.size} transactions with hand edits or lost observations",
+                    REBUILD_TRANSACTIONS_STEP,
+                    SETTLE_STEPS,
+                ),
+            )
         if (rebuild.isEmpty()) {
             onProgress?.invoke(stepProgress("Settled", SETTLE_STEPS, SETTLE_STEPS))
             return recopied.report.copy(releasedOverridden = released)

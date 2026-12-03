@@ -5,6 +5,8 @@ import java.math.RoundingMode
 import java.nio.file.Files
 import java.nio.file.Path
 
+private const val SNAPSHOT_DECIMAL_SCALE = 18
+
 // Android exposes unary SQLite functions, and API 30's SQLite does not include the JSON extension.
 internal val sqliteProjectionFunctions: Map<String, (String) -> String> =
     mapOf("decimal_ratio" to ::decimalRatio, "sqlite_json_quote" to { JsonPrimitive(it).toString() })
@@ -12,7 +14,7 @@ internal val sqliteProjectionFunctions: Map<String, (String) -> String> =
 private fun decimalRatio(ratio: String): String {
     val numerator = ratio.substringBefore('/').toBigDecimal()
     val denominator = ratio.substringAfter('/').toBigDecimal()
-    return numerator.divide(denominator, 18, RoundingMode.HALF_EVEN).stripTrailingZeros().toPlainString()
+    return numerator.divide(denominator, SNAPSHOT_DECIMAL_SCALE, RoundingMode.HALF_EVEN).stripTrailingZeros().toPlainString()
 }
 
 internal fun <T> withSqliteSnapshot(

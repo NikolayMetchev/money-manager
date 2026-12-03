@@ -7,6 +7,9 @@ import com.moneymanager.domain.model.TransferId
 import com.moneymanager.domain.model.csv.CsvRow
 import com.moneymanager.domain.model.csv.ImportStatus
 
+private const val FIRST_DATA_COLUMN_INDEX = 4
+private const val ERROR_MESSAGE_COLUMN_INDEX = 3
+
 /**
  * Manages dynamic CSV tables in the database.
  * These tables are created at runtime to store imported CSV data, one per import with as many columns as the
@@ -139,10 +142,10 @@ class CsvTableManager(
                 val importStatusStr = cursor.getString(2)
                 CsvRow(
                     rowIndex = checkNotNull(cursor.getLong(0)),
-                    values = (0 until columnCount).map { i -> cursor.getString(i + 4).orEmpty() },
+                    values = (0 until columnCount).map { i -> cursor.getString(i + FIRST_DATA_COLUMN_INDEX).orEmpty() },
                     transferId = cursor.getLong(1)?.let { TransferId(it) },
                     importStatus = importStatusStr?.let { ImportStatus.valueOf(it) },
-                    errorMessage = cursor.getString(3),
+                    errorMessage = cursor.getString(ERROR_MESSAGE_COLUMN_INDEX),
                 )
             }.awaitAsList()
     }

@@ -17,6 +17,8 @@ import kotlinx.io.files.SystemFileSystem
 import kotlinx.io.files.SystemTemporaryDirectory
 import kotlin.random.Random
 
+private const val OPEN_SQLITE_STEP = 3
+
 /**
  * A [DatabaseManager] for databases that are plain files at a path (desktop JVM and native). Everything but
  * the SQLite driver is shared, so the desktop app and the CLI treat a database file identically.
@@ -53,7 +55,7 @@ abstract class FileDatabaseManager(
             onProgress(Progress.counted("Preparing the database folder...", 2, OPEN_STEPS))
             file.parent?.let { SystemFileSystem.createDirectories(it) }
 
-            onProgress(Progress.counted("Opening the SQLite database...", 3, OPEN_STEPS))
+            onProgress(Progress.counted("Opening the SQLite database...", OPEN_SQLITE_STEP, OPEN_STEPS))
             val driver = openDriver(file)
 
             val database = MoneyManagerDatabaseWrapper(driver)

@@ -8,6 +8,10 @@ import com.moneymanager.remotestorage.sync.RemoteDatabaseController
 import com.moneymanager.remotestorage.sync.SyncResult
 import com.moneymanager.tasks.Progress
 
+private const val CLOSE_PROGRESS_TOTAL = 100
+private const val FINISHING_PROGRESS = 95
+private const val REBUILD_PROGRESS = 90
+
 private val logger = Logger.withTag("CloudClose")
 
 /** The defaults a front end offers when closing a cloud-backed database (the desktop dialog, the CLI prompt). */
@@ -58,7 +62,7 @@ suspend fun RemoteDatabaseController.performClose(
     var remoteCurrent = false
     var syncResult: SyncResult? = null
     if (upload) {
-        onProgress(Progress.counted("Checking for changes…", 0, 100))
+        onProgress(Progress.counted("Checking for changes…", 0, CLOSE_PROGRESS_TOTAL))
         val ready =
             hasActiveSession() ||
                 (password != null && runCatchingCancellable { resume(password) }.getOrDefault(false))
@@ -77,20 +81,20 @@ suspend fun RemoteDatabaseController.performClose(
         // About to drop the only local copy without uploading: confirm the remote archive still exists
         // and is reachable first. A "no local changes" baseline doesn't guarantee the remote wasn't
         // deleted externally since our last sync — without this check we'd close with no recoverable copy.
-        onProgress(Progress.counted("Checking cloud copy…", 0, 100))
+        onProgress(Progress.counted("Checking cloud copy…", 0, CLOSE_PROGRESS_TOTAL))
         remoteCurrent =
             runCatchingCancellable { remoteArchiveSize() != null }
                 .onFailure { logger.e(it) { "Failed to verify remote copy on close; keeping local copy" } }
                 .getOrDefault(false)
     }
-    onProgress(Progress.counted("Finishing…", 95, 100))
+    onProgress(Progress.counted("Finishing…", FINISHING_PROGRESS, CLOSE_PROGRESS_TOTAL))
     // The push truncated the derived views for its snapshot and skipped the rebuild, expecting the local copy to be
     // deleted. A copy that stays (kept on request, or the upload failed) must be reopenable, so rebuild them first:
     // otherwise every account with transactions reads as "only hidden" and lists none.
     val localWillBeDeleted = !keepLocal && remoteCurrent
     val hadSyncSession = syncResult != SyncResult.BLOCKED && syncResult != SyncResult.NO_SESSION
     if (upload && !localWillBeDeleted && hadSyncSession) {
-        onProgress(Progress.counted("Rebuilding views…", 90, 100))
+        onProgress(Progress.counted("Rebuilding views…", REBUILD_PROGRESS, CLOSE_PROGRESS_TOTAL))
         runCatchingCancellable { DatabaseMaintenanceServiceImpl(database).fullRefreshMaterializedViews() }
             .onFailure { logger.e(it) { "Failed to rebuild views on close" } }
     }

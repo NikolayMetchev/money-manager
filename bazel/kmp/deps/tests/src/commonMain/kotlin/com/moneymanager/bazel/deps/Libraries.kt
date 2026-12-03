@@ -15,7 +15,7 @@ suspend fun describeLibraries(): List<String> {
     val buffer = Buffer().apply { writeString("io") }
     return listOf(
         flowOf("coroutines").toList().single(),
-        LocalDate(2026, 10, 17).toString(),
+        LocalDate.parse("2026-10-17").toString(),
         buffer.readString(),
         String.serializer().descriptor.serialName,
         (BigInteger.parseString("12345678901234567890") * BigInteger.TWO).toString(),

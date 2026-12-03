@@ -19,6 +19,8 @@ import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.Semaphore
 import javax.xml.parsers.DocumentBuilderFactory
 
+private const val MAX_INTERPOLATION_PASSES = 10
+
 /**
  * A Maven repository, optionally restricted to the groups it serves (Gradle's `content { includeGroupByRegex }`):
  * Google's for androidx/com.android/com.google, Central for the rest. No groups: every group.
@@ -270,7 +272,7 @@ internal class EffectivePom(
     fun expand(s: String): String {
         var out = s
         var i = 0
-        while (i < 10 && $$"${" in out) {
+        while (i < MAX_INTERPOLATION_PASSES && $$"${" in out) {
             out = PROPERTY.replace(out) { m -> properties[m.groupValues[1]] ?: m.value }
             i++
         }

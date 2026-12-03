@@ -18,6 +18,10 @@ import kotlin.time.Clock
 import kotlin.time.Duration.Companion.seconds
 import kotlin.time.Instant
 
+private const val HTTP_TOO_MANY_REQUESTS = 429
+private const val RATE_LIMIT_RETRY_COUNT = 3
+private const val HTTP_OK = 200
+
 /** Download progress counted in accounts: account [accountIndex] of [accountCount], on [page]. */
 internal fun apiDownloadProgress(
     accountIndex: Int,
@@ -312,13 +316,13 @@ internal suspend fun fetchResponse(
 ): ApiHttpResponse {
     var response = apiClient.get(url = url, bearerToken = token, sca = sca)
     var retries = 0
-    while (response.statusCode == 429 && retries < 3) {
+    while (response.statusCode == HTTP_TOO_MANY_REQUESTS && retries < RATE_LIMIT_RETRY_COUNT) {
         val retryAfter = response.retryAfterSeconds?.takeIf { it in 0L..300L } ?: break
         delay(retryAfter.seconds)
         response = apiClient.get(url = url, bearerToken = token, sca = sca)
         retries += 1
     }
-    if (response.statusCode == 200) return response
+    if (response.statusCode == HTTP_OK) return response
     if (response.statusCode == HTTP_UNAUTHORIZED) throw ApiAuthException("HTTP ${response.statusCode}: ${response.body}")
     throw ApiSessionImportException("HTTP ${response.statusCode}: ${response.body}")
 }

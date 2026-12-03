@@ -12,6 +12,9 @@ import kotlinx.coroutines.withContext
 import java.io.FileNotFoundException
 import java.io.IOException
 
+private const val LAST_MODIFIED_COLUMN_INDEX = 3
+private const val FILE_SIZE_COLUMN_INDEX = 4
+
 /**
  * Lists and reads files from a Storage Access Framework document tree. [folderUri] is either the
  * tree URI returned by OpenDocumentTree (a top-level import directory) or a document-in-tree URI
@@ -98,8 +101,8 @@ class SafFolderImportFileSource(
                             documentId = c.getString(0),
                             displayName = c.getString(1) ?: c.getString(0),
                             isDirectory = c.getString(2) == DocumentsContract.Document.MIME_TYPE_DIR,
-                            lastModifiedEpochMs = c.getLongOrNullAt(3)?.takeIf { it > 0 },
-                            sizeBytes = c.getLongOrNullAt(4)?.takeIf { it >= 0 },
+                            lastModifiedEpochMs = c.getLongOrNullAt(LAST_MODIFIED_COLUMN_INDEX)?.takeIf { it > 0 },
+                            sizeBytes = c.getLongOrNullAt(FILE_SIZE_COLUMN_INDEX)?.takeIf { it >= 0 },
                         ),
                     )
                 }

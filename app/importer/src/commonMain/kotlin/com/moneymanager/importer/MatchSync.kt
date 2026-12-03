@@ -41,6 +41,8 @@ import com.moneymanager.observationmatcher.TransactionTarget
 import com.moneymanager.tasks.Progress
 import kotlinx.coroutines.flow.first
 
+private const val LINK_TRANSACTIONS_STEP = 3
+
 /**
  * Re-matches every stored observation with the observation matcher and moves those it assigns elsewhere (#1428):
  * two records today's dedupe booked as a reconciled pair (one counted, one excluded and linked) become one
@@ -96,7 +98,7 @@ internal class MatchSync(
         val report = materialize(mutations, MaterializationRequest(Source.Reconciler, plan.links.affected))
         val resolved = known + destinations.mapNotNull { [from, to] -> newIdOf(to, report)?.let { from to it } }
         repinCopies(movedCopyPins, result, report)
-        onProgress?.invoke(stepProgress("Pointing the staged rows at their transactions", 3, MATCH_STEPS))
+        onProgress?.invoke(stepProgress("Pointing the staged rows at their transactions", LINK_TRANSACTIONS_STEP, MATCH_STEPS))
         relinkRows(result.changes, resolved)
         syncChainLinks(plan.scope) { observation ->
             when (val target = result.assignments[observation.ref]) {

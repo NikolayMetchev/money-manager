@@ -3,6 +3,10 @@ package com.moneymanager.apiimporter
 import com.moneymanager.domain.model.apistrategy.TimestampFormat
 import kotlin.time.Instant
 
+private const val NANOS_PER_SECOND = 1_000_000_000L
+private const val DAYS_PER_GREGORIAN_ERA = 146_097
+private const val GREGORIAN_TO_UNIX_EPOCH_DAYS = 719_468
+
 /**
  * Parses an API timestamp string per its [TimestampFormat] — ISO-8601 (bank APIs), epoch
  * milliseconds/seconds (most exchanges) including fractional seconds (Kraken), or a [pattern] string
@@ -29,7 +33,7 @@ internal fun parseApiTimestamp(
         TimestampFormat.EPOCH_S_FLOAT -> {
             value.toDoubleOrNull()?.let {
                 val seconds = it.toLong()
-                Instant.fromEpochSeconds(seconds, ((it - seconds) * 1_000_000_000L).toLong())
+                Instant.fromEpochSeconds(seconds, ((it - seconds) * NANOS_PER_SECOND).toLong())
             }
         }
 
@@ -119,5 +123,5 @@ internal fun daysFromCivil(
     val mp = (month + 9) % 12
     val doy = (153 * mp + 2) / 5 + day - 1
     val doe = yoe * 365 + yoe / 4 - yoe / 100 + doy
-    return era * 146_097 + doe - 719_468
+    return era * DAYS_PER_GREGORIAN_ERA + doe - GREGORIAN_TO_UNIX_EPOCH_DAYS
 }
