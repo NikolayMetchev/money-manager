@@ -264,7 +264,7 @@ KOTLINX_SERIALIZATION = "1.13.0"  # renovate: org.jetbrains.kotlinx:kotlinx-seri
 KTOR = "3.6.2"  # renovate: io.ktor:ktor-client-auth
 LOG4J = "2.26.1"  # renovate: org.apache.logging.log4j:log4j-core
 MAPPIE = "2.5.0-2.4.5"  # renovate: tech.mappie:mappie-api
-METRO = "1.6.0"  # renovate: dev.zacsweers.metro:compiler
+METRO = "1.6.1"  # renovate: dev.zacsweers.metro:compiler
 MOKKERY = "3.6.0"  # renovate: dev.mokkery:mokkery-core
 MOLECULE = "2.2.0"  # renovate: app.cash.molecule:molecule-runtime
 MORDANT = "3.1.1"  # renovate: com.github.ajalt.mordant:mordant-core
@@ -618,7 +618,7 @@ maven.install(
         "dev.drewhamilton.poko:poko-annotations-jvm:0.23.2",
         "org.checkerframework:checker-qual:4.5.0",
         "org.jetbrains.kotlin:kotlin-stdlib-common:2.5.0",
-        "org.jetbrains.kotlin:kotlin-stdlib-jdk7:2.4.21",
+        "org.jetbrains.kotlin:kotlin-stdlib-jdk7:2.5.0",
         "org.jetbrains.kotlin:kotlin-stdlib-jdk8:2.5.0",
         "org.jetbrains.kotlin:kotlin-stdlib:2.5.0",
         "org.jetbrains.kotlinx:kotlinx-serialization-json-jvm:1.13.0",
@@ -637,7 +637,7 @@ maven.install(
         "ch.qos.logback:logback-core:1.6.8",
         "dev.drewhamilton.poko:poko-annotations-jvm:0.23.2",
         "org.jetbrains.kotlin:kotlin-stdlib-common:2.5.0",
-        "org.jetbrains.kotlin:kotlin-stdlib-jdk7:2.4.21",
+        "org.jetbrains.kotlin:kotlin-stdlib-jdk7:2.5.0",
         "org.jetbrains.kotlin:kotlin-stdlib-jdk8:2.5.0",
         "org.jetbrains.kotlin:kotlin-stdlib:2.5.0",
         "org.jetbrains:annotations:26.1.0",

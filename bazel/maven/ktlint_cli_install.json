@@ -7,7 +7,7 @@
     "io.github.ktlint.core:ktlint-cli": 1073203615,
     "org.jetbrains.kotlin:kotlin-stdlib": 1681865419,
     "org.jetbrains.kotlin:kotlin-stdlib-common": -1289317699,
-    "org.jetbrains.kotlin:kotlin-stdlib-jdk7": -1754760516,
+    "org.jetbrains.kotlin:kotlin-stdlib-jdk7": -727283272,
     "org.jetbrains.kotlin:kotlin-stdlib-jdk8": -973596359,
     "org.jetbrains:annotations": 743325342,
     "org.slf4j:slf4j-api": -1626237844,
@@ -73,8 +73,8 @@
     "org.jetbrains.kotlin:kotlin-reflect": 2011156977,
     "org.jetbrains.kotlin:kotlin-stdlib": 1265773598,
     "org.jetbrains.kotlin:kotlin-stdlib-common:pom": -321718829,
-    "org.jetbrains.kotlin:kotlin-stdlib-jdk7": -2003417890,
-    "org.jetbrains.kotlin:kotlin-stdlib-jdk8": -1071990617,
+    "org.jetbrains.kotlin:kotlin-stdlib-jdk7": 845460334,
+    "org.jetbrains.kotlin:kotlin-stdlib-jdk8": 707417123,
     "org.jetbrains.kotlinx:kotlinx-collections-immutable-jvm": -1507190448,
     "org.jetbrains.kotlinx:kotlinx-io-bytestring-jvm": -1598834677,
     "org.jetbrains.kotlinx:kotlinx-io-core-jvm": 13709003,
@@ -445,9 +445,9 @@
     },
     "org.jetbrains.kotlin:kotlin-stdlib-jdk7": {
       "shasums": {
-        "jar": "6fce867d4c24c92a8b64c966317d3ac1d4b787a00e1aa6d2b76b1cedd3a0c082"
+        "jar": "4095127543765c779f2b73cfc1db3c03c3aa82c6dd300f4b49b5079edd6a6c69"
       },
-      "version": "2.4.21"
+      "version": "2.5.0"
     },
     "org.jetbrains.kotlin:kotlin-stdlib-jdk8": {
       "shasums": {
