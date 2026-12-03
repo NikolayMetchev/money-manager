@@ -109,7 +109,7 @@ fun presentTransactions(
 
     // The account another screen asked for; a ShowTransfer that already moved there keeps its anchor.
     LaunchedEffect(accountId) {
-        if (target.accountId != accountId) target = Target(accountId, refresh = false)
+        if (target.accountId != accountId) target = Target(accountId)
     }
 
     LaunchedEffect(target) {
@@ -190,7 +190,6 @@ fun presentTransactions(
                                 TransactionRange(),
                                 Anchor.Transfer(event.transferId),
                                 target.generation + 1,
-                                refresh = false,
                             )
                     }
 
@@ -283,7 +282,7 @@ private data class Target(
     fun next(
         range: TransactionRange,
         anchor: Anchor,
-    ) = Target(accountId, range, anchor, generation + 1, refresh = false)
+    ) = Target(accountId, range, anchor, generation + 1)
 }
 
 /** The rows loaded for [target], with the cursors at both ends, as one value so they never disagree. */
