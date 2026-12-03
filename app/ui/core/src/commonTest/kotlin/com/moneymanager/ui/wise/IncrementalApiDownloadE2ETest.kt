@@ -31,7 +31,7 @@ private const val INCREMENTAL_PROFILES_JSON =
 private const val INCREMENTAL_BALANCES_JSON =
     """[ { "id": $BALANCE_ID, "currency": "GBP", "name": null, "type": "STANDARD" } ]"""
 
-private val INCREMENTAL_STATEMENT_JSON =
+private const val INCREMENTAL_STATEMENT_JSON =
     """
     {
       "transactions": [

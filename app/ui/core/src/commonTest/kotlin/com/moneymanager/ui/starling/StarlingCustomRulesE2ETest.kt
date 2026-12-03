@@ -28,14 +28,14 @@ import kotlin.time.Instant
 private const val ACCOUNT_UID = "11111111-1111-1111-1111-111111111111"
 private const val CATEGORY_UID = "22222222-2222-2222-2222-222222222222"
 
-private val ACCOUNTS_JSON =
+private const val ACCOUNTS_JSON =
     """
 {"accounts":[{"accountUid":"$ACCOUNT_UID","accountType":"PRIMARY","defaultCategory":"$CATEGORY_UID",
 "currency":"GBP","createdAt":"2021-01-01T00:00:00.000Z","name":"Personal",
 "owners":[{"user_id":"u1","name":"Ada Lovelace"}]}]}
     """.trimIndent()
 
-private val FEED_JSON =
+private const val FEED_JSON =
     """
 {"feedItems":[
 {"feedItemUid":"f1","categoryUid":"$CATEGORY_UID","amount":{"currency":"GBP","minorUnits":1250},"direction":"OUT",

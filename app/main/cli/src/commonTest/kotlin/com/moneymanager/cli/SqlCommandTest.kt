@@ -179,7 +179,7 @@ class SqlCommandTest {
         }
 }
 
-private val SQL_GOLDEN =
+private const val SQL_GOLDEN =
     """
     {
         "schemaVersion": 1,

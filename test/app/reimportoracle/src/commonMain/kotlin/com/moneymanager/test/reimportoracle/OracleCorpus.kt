@@ -1121,19 +1121,19 @@ private val MONZO_ACCOUNTS =
         """.trimIndent()
 
 // Monzo's amounts are in pence; its ids are the export's Transaction IDs.
-private val MONZO_TX_1 =
+private const val MONZO_TX_1 =
     """
     {"id": "tx_api_1", "account_id": "$MONZO_ACCOUNT_ID", "created": "2023-11-20T08:01:00.000Z", "amount": -1240,
      "currency": "GBP", "description": "TESCO STORES", "merchant": {"name": "Tesco"}, "counterparty": {}}
     """.trimIndent()
 
-private val MONZO_TX_2 =
+private const val MONZO_TX_2 =
     """
     {"id": "tx_api_2", "account_id": "$MONZO_ACCOUNT_ID", "created": "2023-11-21T18:30:00.000Z", "amount": -90000,
      "currency": "GBP", "description": "RENT", "merchant": null, "counterparty": {"name": "Landlord"}}
     """.trimIndent()
 
-private val MONZO_TX_3 =
+private const val MONZO_TX_3 =
     """
     {"id": "tx_api_3", "account_id": "$MONZO_ACCOUNT_ID", "created": "2023-11-22T12:00:00.000Z", "amount": -350,
      "currency": "GBP", "description": "PRET A MANGER", "merchant": {"name": "Pret A Manger"}, "counterparty": {}}

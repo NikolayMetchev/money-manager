@@ -4,7 +4,7 @@ package com.moneymanager.cli
 // A change to one is a change to the documented JSON contract (docs/cli-json.md): bump the schema version if it
 // renames or removes a field.
 
-internal val ACCOUNTS_GOLDEN =
+internal const val ACCOUNTS_GOLDEN =
     """
     {
         "schemaVersion": 1,
@@ -117,7 +117,7 @@ internal val ACCOUNTS_GOLDEN =
     }
     """.trimIndent()
 
-internal val PEOPLE_GOLDEN =
+internal const val PEOPLE_GOLDEN =
     """
     {
         "schemaVersion": 1,
@@ -154,7 +154,7 @@ internal val PEOPLE_GOLDEN =
     }
     """.trimIndent()
 
-internal val TRANSACTIONS_GOLDEN =
+internal const val TRANSACTIONS_GOLDEN =
     """
     {
         "schemaVersion": 1,
@@ -234,7 +234,7 @@ internal val TRANSACTIONS_GOLDEN =
     """.trimIndent()
 
 // `mm import dirs` over ImportCommandsTest's fixture, ids masked as <uuid>.
-internal val IMPORT_DIRS_GOLDEN =
+internal const val IMPORT_DIRS_GOLDEN =
     """
     {
         "schemaVersion": 1,

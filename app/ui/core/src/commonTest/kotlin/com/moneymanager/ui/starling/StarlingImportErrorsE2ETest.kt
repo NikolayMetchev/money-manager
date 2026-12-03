@@ -21,7 +21,7 @@ import kotlin.time.Instant
 private const val ACCOUNT_UID = "11111111-1111-1111-1111-111111111111"
 private const val CATEGORY_UID = "22222222-2222-2222-2222-222222222222"
 
-private val ACCOUNTS_JSON =
+private const val ACCOUNTS_JSON =
     """
 {"accounts":[{"accountUid":"$ACCOUNT_UID","accountType":"PRIMARY","defaultCategory":"$CATEGORY_UID",
 "currency":"GBP","createdAt":"2021-01-01T00:00:00.000Z","name":"Personal"}]}
@@ -31,7 +31,7 @@ private const val IDENTIFIERS_JSON =
     """{"accountIdentifier":"55556666","bankIdentifier":"099999","iban":"GB00SRLG09999955556666","bic":"SRLGGB2L"}"""
 
 /** One good item and one whose currency the database has never heard of. */
-private val FEED_WITH_UNKNOWN_CURRENCY_JSON =
+private const val FEED_WITH_UNKNOWN_CURRENCY_JSON =
     """
 {"feedItems":[
 {"feedItemUid":"f1","categoryUid":"$CATEGORY_UID","amount":{"currency":"GBP","minorUnits":1250},"direction":"OUT",

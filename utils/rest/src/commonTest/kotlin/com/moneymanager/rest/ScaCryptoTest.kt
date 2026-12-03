@@ -48,7 +48,7 @@ class ScaCryptoTest {
 
 private const val GOLDEN_TOKEN = "one-time-token-1234"
 
-private val GOLDEN_PRIVATE_KEY =
+private const val GOLDEN_PRIVATE_KEY =
     """
     -----BEGIN PRIVATE KEY-----
     MIIEvQIBADANBgkqhkiG9w0BAQEFAASCBKcwggSjAgEAAoIBAQCukyxWCE93lTFj

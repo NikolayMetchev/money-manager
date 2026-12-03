@@ -42,7 +42,7 @@ import kotlin.time.Instant
 private const val AUDIT_E2E_ACCOUNT_ID = "acc_00009TEST000000000001"
 private const val AUDIT_E2E_ACCOUNT_DESCRIPTION = "user_00009TEST000000user"
 
-private val AUDIT_E2E_ACCOUNTS_JSON =
+private const val AUDIT_E2E_ACCOUNTS_JSON =
     """
 {
   "accounts": [
@@ -58,7 +58,7 @@ private val AUDIT_E2E_ACCOUNTS_JSON =
 }
     """.trimIndent()
 
-private val AUDIT_E2E_TRANSACTIONS_JSON =
+private const val AUDIT_E2E_TRANSACTIONS_JSON =
     """
 {
   "transactions": [

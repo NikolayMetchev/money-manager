@@ -44,7 +44,7 @@ private const val ACCOUNT_UID = "11111111-1111-1111-1111-111111111111"
 private const val CATEGORY_UID = "22222222-2222-2222-2222-222222222222"
 private const val NEXT_CURSOR = "33333333-3333-3333-3333-333333333333"
 
-private val ACCOUNTS_JSON =
+private const val ACCOUNTS_JSON =
     """
 {
   "accounts": [
@@ -61,7 +61,7 @@ private val ACCOUNTS_JSON =
     """.trimIndent()
 
 /** The own account's bank details, as returned by Starling's per-account identifiers endpoint. */
-private val IDENTIFIERS_JSON =
+private const val IDENTIFIERS_JSON =
     """
 {
   "accountIdentifier": "55556666",
@@ -76,7 +76,7 @@ private val IDENTIFIERS_JSON =
  * which side is the user's account; amounts are integer minor units. The MERCHANT counterparty is not
  * a person; the SENDER one is, so it should gain a linked person/owner.
  */
-private val FEED_JSON =
+private const val FEED_JSON =
     """
 {
   "feedItems": [
@@ -113,7 +113,7 @@ private val FEED_JSON =
  * counterPartyUid and counterPartyName) but the SAME bank account (sub-entity sort code + account
  * number). They must collapse into a single counterparty account, since the uid is per-payment.
  */
-private val FEED_SAME_BANK_JSON =
+private const val FEED_SAME_BANK_JSON =
     """
 {
   "feedItems": [
@@ -151,7 +151,7 @@ private val FEED_SAME_BANK_JSON =
  * Two settled items plus one DECLINED item. Declined feed items never moved money, so they are
  * imported (for the record) but excluded from balances — mirroring Monzo's `decline_reason` handling.
  */
-private val FEED_WITH_DECLINED_JSON =
+private const val FEED_WITH_DECLINED_JSON =
     """
 {
   "feedItems": [
@@ -190,7 +190,7 @@ private val FEED_WITH_DECLINED_JSON =
     """.trimIndent()
 
 /** A single incoming item from a SENDER counterparty whose name matches the account holder (Ada Lovelace). */
-private val FEED_HOLDER_COUNTERPARTY_JSON =
+private const val FEED_HOLDER_COUNTERPARTY_JSON =
     """
 {
   "feedItems": [
@@ -209,7 +209,7 @@ private val FEED_HOLDER_COUNTERPARTY_JSON =
 }
     """.trimIndent()
 
-private val ACCOUNT_HOLDER_JSON =
+private const val ACCOUNT_HOLDER_JSON =
     """
 {
   "title": "Ms",
