@@ -23,7 +23,7 @@ class LocalStorageVaultStorage : VaultStorage {
             // One setItem replaces the item whole, so a failure leaves the previous vault.
             localStorage.setItem(key(path), Base64.encode(bytes))
         } catch (failure: Throwable) {
-            throw IOException("Could not write the vault at $path: ${failure.message}")
+            throw IOException("Could not write the vault at $path: ${failure.message}", failure)
         }
     }
 

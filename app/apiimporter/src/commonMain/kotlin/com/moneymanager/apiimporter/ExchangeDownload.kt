@@ -432,7 +432,7 @@ internal fun stringFieldFromJson(
 ): String? =
     try {
         (Json.parseToJsonElement(json).resolveJsonPathElement(field) as? JsonPrimitive)?.contentOrNull
-    } catch (e: SerializationException) {
+    } catch (_: SerializationException) {
         null
     }
 
@@ -443,6 +443,6 @@ internal fun totalCountFromJson(
 ): Int? =
     try {
         (Json.parseToJsonElement(json).resolveJsonPathElement(field) as? JsonPrimitive)?.content?.toIntOrNull()
-    } catch (e: SerializationException) {
+    } catch (_: SerializationException) {
         null
     }

@@ -2,6 +2,7 @@
 
 package com.moneymanager.ui.audit
 
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import com.moneymanager.domain.model.CsvImportId
@@ -31,6 +32,30 @@ class SourceInfoSectionTest {
         fileName = fileName,
         createdAt = Instant.fromEpochMilliseconds(0),
     )
+
+    @Test
+    fun sourceAndFieldUpdateIndependently() {
+        runMoneyManagerComposeUiTest {
+            val description = mutableStateOf("Imported transfer")
+            val source = mutableStateOf<SourceRecord?>(null)
+            setContent {
+                FieldValueRow("Description", description.value)
+                SourceInfoSection(source = source.value)
+            }
+
+            onNodeWithText("Description:").assertExists()
+            onNodeWithText("Imported transfer").assertExists()
+            onNodeWithText("Source data missing").assertExists()
+
+            runOnIdle { source.value = record(Source.Reconciliation()) }
+            onNodeWithText("Reconciliation").assertExists()
+            onNodeWithText("Imported transfer").assertExists()
+
+            runOnIdle { description.value = "Updated transfer" }
+            onNodeWithText("Updated transfer").assertExists()
+            onNodeWithText("Reconciliation").assertExists()
+        }
+    }
 
     @Test
     fun aCopyLinksToTheSourceFileRowItCopies() {

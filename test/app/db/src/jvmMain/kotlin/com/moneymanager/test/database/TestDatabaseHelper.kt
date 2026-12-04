@@ -15,7 +15,7 @@ actual fun deleteTestDatabase(location: DbLocation) {
         val file = Paths.get(location.path)
         Files.deleteIfExists(file)
         Files.deleteIfExists(file.parent)
-    } catch (e: Exception) {
+    } catch (_: Exception) {
         // Ignore cleanup errors
     }
 }

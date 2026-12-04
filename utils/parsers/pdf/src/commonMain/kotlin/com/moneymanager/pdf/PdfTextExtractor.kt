@@ -44,7 +44,8 @@ class PdfParseException(
  */
 class PdfUnsupportedPlatformException(
     message: String,
-) : UnsupportedOperationException(message)
+    cause: Throwable? = null,
+) : UnsupportedOperationException(message, cause)
 
 /** This platform's [PdfTextExtractor]. */
 @Suppress("ktlint:standard:function-naming")

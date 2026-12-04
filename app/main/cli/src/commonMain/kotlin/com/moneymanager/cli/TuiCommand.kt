@@ -42,7 +42,7 @@ internal class TuiCommand : SuspendingCliktCommand(name = "tui") {
             }) {
                 runtime.runTui(controller, services.credentialVault)
             }
-        } catch (notATerminal: NotATerminalException) {
+        } catch (_: NotATerminalException) {
             throw UsageError("mm tui needs a terminal: run it without redirecting stdin or stdout")
         }
     }

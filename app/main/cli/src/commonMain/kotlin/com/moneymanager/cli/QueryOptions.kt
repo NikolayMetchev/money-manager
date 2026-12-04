@@ -47,8 +47,8 @@ internal fun ParameterHolder.includeShadowOption() =
 private fun nameMatch(value: String): NameMatch =
     try {
         NameMatch.Pattern(value)
-    } catch (invalid: IllegalArgumentException) {
-        throw UsageError("'$value' isn't a valid regular expression: ${invalid.message}")
+    } catch (expectedInvalid: IllegalArgumentException) {
+        throw UsageError("'$value' isn't a valid regular expression: ${expectedInvalid.message}")
     }
 
 /** A `--from`/`--to` value (see [parseDateBound]); anything else is a usage error. */
@@ -59,8 +59,8 @@ internal fun parseDateOption(
 ): Instant =
     try {
         parseDateBound(value, zone, through)
-    } catch (invalid: IllegalArgumentException) {
-        throw UsageError(invalid.message.orEmpty())
+    } catch (expectedInvalid: IllegalArgumentException) {
+        throw UsageError(expectedInvalid.message)
     }
 
 /** Every account with owners, balances and the shadow flag, read the way the Accounts screen reads them. */
@@ -82,6 +82,6 @@ internal suspend fun AppServices.refreshBalances() {
 internal inline fun <T> resolvingNames(block: () -> T): T =
     try {
         block()
-    } catch (unresolved: UnresolvedReferenceException) {
-        throw UsageError(unresolved.message.orEmpty())
+    } catch (expectedUnresolved: UnresolvedReferenceException) {
+        throw UsageError(expectedUnresolved.message)
     }

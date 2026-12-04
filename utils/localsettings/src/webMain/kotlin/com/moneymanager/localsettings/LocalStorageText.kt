@@ -21,7 +21,7 @@ class LocalStorageText(
             localStorage.setItem(key, text)
         } catch (failure: Throwable) {
             // Over the origin's quota, or storage turned off.
-            throw IOException("Could not write localStorage item $key: ${failure.message}")
+            throw IOException("Could not write localStorage item $key: ${failure.message}", failure)
         }
     }
 

@@ -229,7 +229,7 @@ internal class Resolver(
         val module =
             try {
                 fetch.gradleModule(dir, c)
-            } catch (e: NotFoundException) {
+            } catch (_: NotFoundException) {
                 if (p.isKlib || p.common) noVariant("$c (it has no Gradle Module Metadata)")
                 return loadPom(p, c, dir)
             }
@@ -313,7 +313,7 @@ internal class Resolver(
         val constraints =
             try {
                 fetch.gradleModule(dir, c).variants.flatMap { constraints(it.dependencyConstraints) }
-            } catch (e: NotFoundException) {
+            } catch (_: NotFoundException) {
                 // A POM BOM (kotlinx-serialization-bom) constrains what its dependencyManagement lists.
                 fetch.effectivePom(c).managed.mapNotNull { [module, version] ->
                     val ga = module.split(':', limit = 2)
