@@ -48,7 +48,11 @@ style:
     ignoreAnnotated:
       - 'Composable'
   MagicNumber:
-    active: false
+    active: true
+    ignoreEnums: true
+    ignoreRanges: true
+    ignoreAnnotated: [Composable]
+    excludes: ["**/src/*Test/**", "**/src/test/**"]
   MaxLineLength:
     active: true
     maxLineLength: 160

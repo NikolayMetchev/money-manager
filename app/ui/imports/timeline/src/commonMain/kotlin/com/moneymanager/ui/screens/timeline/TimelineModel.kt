@@ -12,6 +12,8 @@ import kotlinx.datetime.toLocalDateTime
 import kotlinx.serialization.Serializable
 import kotlin.time.Instant
 
+private const val MONTHS_PER_YEAR = 12
+
 /** Which dimension timeline rows are grouped by. */
 @Serializable
 enum class TimelineGroupMode {
@@ -291,7 +293,7 @@ fun axisTicks(
             var month = start.month.number
             while (true) {
                 month += 1
-                if (month > 12) {
+                if (month > MONTHS_PER_YEAR) {
                     month = 1
                     year += 1
                 }

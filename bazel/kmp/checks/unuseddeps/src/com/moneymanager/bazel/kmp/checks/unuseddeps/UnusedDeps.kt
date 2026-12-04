@@ -7,6 +7,9 @@ package com.moneymanager.bazel.kmp.checks.unuseddeps
 import java.io.File
 import kotlin.system.exitProcess
 
+private const val VARINT_PAYLOAD_MASK = 0x7f
+private const val VARINT_CONTINUATION_BIT = 0x80
+
 // The jdeps Kind values a compile reads: EXPLICIT, IMPLICIT and INCOMPLETE (only UNUSED, 2, isn't).
 internal const val KIND_UNUSED = 2L
 
@@ -76,8 +79,8 @@ private fun fields(
         for (shift in 0 until 70 step 7) {
             require(at < bytes.size) { "jdeps: bad varint" }
             val b = bytes[at++].toInt()
-            n = n or ((b and 0x7f).toLong() shl shift)
-            if (b and 0x80 == 0) return n
+            n = n or ((b and VARINT_PAYLOAD_MASK).toLong() shl shift)
+            if (b and VARINT_CONTINUATION_BIT == 0) return n
         }
         throw IllegalArgumentException("jdeps: bad varint")
     }

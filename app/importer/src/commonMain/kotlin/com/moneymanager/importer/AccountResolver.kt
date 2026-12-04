@@ -17,6 +17,8 @@ import com.moneymanager.importengineapi.bankKeysFrom
 import kotlinx.coroutines.flow.first
 import kotlin.uuid.Uuid
 
+private const val EXTERNAL_ID_SUFFIX_LENGTH = 6
+
 /**
  * Resolves a batch's account intents to account ids: matches existing accounts by name, bank identity
  * or personal key (adopting a bank identity's account where the intent asks for it), and creates the rest.
@@ -192,7 +194,7 @@ internal class AccountResolver(
                 ?.substringAfter('|')
                 ?.takeLast(4)
         if (accountNumberDiscriminator != null) return accountNumberDiscriminator
-        return (intent.match as? AccountMatchKey.ByExternalId)?.value?.takeLast(6)
+        return (intent.match as? AccountMatchKey.ByExternalId)?.value?.takeLast(EXTERNAL_ID_SUFFIX_LENGTH)
     }
 
     /**

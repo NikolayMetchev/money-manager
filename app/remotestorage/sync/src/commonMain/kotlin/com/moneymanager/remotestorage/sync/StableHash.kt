@@ -1,5 +1,7 @@
 package com.moneymanager.remotestorage.sync
 
+private const val UNSIGNED_BYTE_MASK = 0xffL
+
 private const val FNV_OFFSET_BASIS: Long = -3750763034362895579L
 private const val FNV_PRIME: Long = 1099511628211L
 private const val HEX_RADIX: Int = 16
@@ -8,7 +10,7 @@ private const val HEX_RADIX: Int = 16
 internal fun stableHash(bytes: ByteArray): String {
     var hash = FNV_OFFSET_BASIS
     for (byte in bytes) {
-        hash = hash xor (byte.toLong() and 0xff)
+        hash = hash xor (byte.toLong() and UNSIGNED_BYTE_MASK)
         hash *= FNV_PRIME
     }
     return hash.toULong().toString(HEX_RADIX)

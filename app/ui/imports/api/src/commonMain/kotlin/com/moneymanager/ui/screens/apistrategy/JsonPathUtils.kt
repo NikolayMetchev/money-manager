@@ -7,6 +7,8 @@ import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 
+private const val MAX_PREVIEW_LENGTH = 60
+
 fun extractJsonPaths(jsonText: String): List<JsonPathEntry> =
     try {
         val results = mutableListOf<JsonPathEntry>()
@@ -50,7 +52,7 @@ private fun walkElement(
 
         is JsonPrimitive -> {
             if (path.isNotEmpty()) {
-                results.add(JsonPathEntry(path, element.content.take(60)))
+                results.add(JsonPathEntry(path, element.content.take(MAX_PREVIEW_LENGTH)))
             }
         }
     }

@@ -12,6 +12,16 @@ import java.util.zip.ZipFile
 import java.util.zip.ZipInputStream
 import javax.xml.parsers.DocumentBuilderFactory
 
+private const val NODE_ENTRY_SUFFIX_GROUP = 4
+private const val JDK_ARCHIVE_GROUP = 3
+private const val JDK_CHECKSUM_GROUP = 4
+private const val JDK_ENTRY_SUFFIX_GROUP = 5
+private const val PDFIUM_ENTRY_SUFFIX_GROUP = 3
+private const val AAPT2_ENTRY_SUFFIX_GROUP = 3
+private const val AAPT2_HOST_COUNT = 3
+private const val PLATFORM_TAG_SUFFIX_GROUP = 3
+private const val TOOLS_ENTRY_CHECKSUM_GROUP = 3
+
 private const val REPIN_USAGE = "usage: repin node|jdk|bytecode|skiko|pdfium|aapt2|android-sdk <args>"
 
 /** Re-pins what a version bump in MODULE.bazel leaves stale; `bazel/renovate/repin.sh` runs each subcommand. */
@@ -56,7 +66,7 @@ fun repinNode(
         NODE_ENTRY.replaceCounting(module) { m ->
             val archive = "node-v$version${m.groupValues[2]}"
             val sha = byName[archive] ?: fail("$archive isn't in Node $version's SHASUMS256.txt")
-            m.groupValues[1] + sha + m.groupValues[4]
+            m.groupValues[1] + sha + m.groupValues[NODE_ENTRY_SUFFIX_GROUP]
         }
     if (count == 0) fail("no Node.js archives found in $file")
     if (writeIfChanged(file, module, updated)) println("Re-pinned $count Node.js $version archives")
@@ -149,13 +159,13 @@ fun repinJdk(
     val [updated, count] =
         JDK_ENTRY.replaceCounting(module) { m ->
             val platform = JDK_PLATFORMS[m.groupValues[2]] ?: fail("JDK_ARCHIVES has an unknown platform ${m.groupValues[2]}")
-            var [name, sha] = m.groupValues[3] to m.groupValues[4]
+            var [name, sha] = m.groupValues[JDK_ARCHIVE_GROUP] to m.groupValues[JDK_CHECKSUM_GROUP]
             if (!current.containsMatchIn(name)) {
                 val pinned = archive(version, platform)
                 name = pinned.first
                 sha = pinned.second
             }
-            """${m.groupValues[1]}"$name", "$sha"${m.groupValues[5]}"""
+            """${m.groupValues[1]}"$name", "$sha"${m.groupValues[JDK_ENTRY_SUFFIX_GROUP]}"""
         }
     if (count != JDK_PLATFORMS.size) fail("found $count JDK_ARCHIVES entries in $moduleFile, expected ${JDK_PLATFORMS.size}")
     if (writeIfChanged(moduleFile, module, updated)) println("Re-pinned the Zulu $version archives")
@@ -303,7 +313,7 @@ fun repinPdfium(
     val [updated, count] =
         PDFIUM_ENTRY.replaceCounting(module) { m ->
             val url = "https://github.com/bblanchon/pdfium-binaries/releases/download/chromium%2F$build/${m.groupValues[4]}"
-            m.groupValues[1] + sha256Hex(download(url)) + m.groupValues[3]
+            m.groupValues[1] + sha256Hex(download(url)) + m.groupValues[PDFIUM_ENTRY_SUFFIX_GROUP]
         }
     if (count == 0) fail("no pdfium archives found in $file")
     if (writeIfChanged(file, module, updated)) println("Re-pinned $count pdfium $build archives")
@@ -332,9 +342,10 @@ fun repinAapt2(
     val version = "$agp-$build"
     val [updated, count] =
         Regex("""( {4}"(linux|osx|windows)": ")[0-9a-f]{64}(",)""").replaceCounting(withBuild) { m ->
-            m.groupValues[1] + sha256Hex(download("$MAVEN/aapt2/$version/aapt2-$version-${m.groupValues[2]}.jar")) + m.groupValues[3]
+            m.groupValues[1] + sha256Hex(download("$MAVEN/aapt2/$version/aapt2-$version-${m.groupValues[2]}.jar")) +
+                m.groupValues[AAPT2_ENTRY_SUFFIX_GROUP]
         }
-    if (count != 3) fail("expected 3 aapt2 checksums in $pinsFile, found $count")
+    if (count != AAPT2_HOST_COUNT) fail("expected $AAPT2_HOST_COUNT aapt2 checksums in $pinsFile, found $count")
     if (writeIfChanged(pinsFile, pins, updated)) println("Re-pinned aapt2 $version")
 }
 
@@ -454,7 +465,11 @@ fun repinAndroidSdk(
     repinEmulator(index, targetSdk, pinsFile, licenseFile, download, fetch)
 
     val release = platform.file.removePrefix("platform-").removeSuffix(".zip")
-    writeIfChanged(moduleFile, module, PLATFORM_TAG.replace(module) { "${it.groupValues[1]}$release${it.groupValues[3]}" })
+    writeIfChanged(
+        moduleFile,
+        module,
+        PLATFORM_TAG.replace(module) { "${it.groupValues[1]}$release${it.groupValues[PLATFORM_TAG_SUFFIX_GROUP]}" },
+    )
 
     val license =
         index
@@ -512,7 +527,7 @@ private fun pinnedEntries(
 ): Map<String, Pair<String, String>> =
     TOOLS_ENTRY
         .findAll(block.find(pins)?.groupValues?.get(1) ?: fail("no $name in pins.bzl"))
-        .associate { it.groupValues[1] to (it.groupValues[2] to it.groupValues[3]) }
+        .associate { it.groupValues[1] to (it.groupValues[2] to it.groupValues[TOOLS_ENTRY_CHECKSUM_GROUP]) }
 
 /** One `"key": ["file", "sha256"]` line per archive, in key order; an archive already pinned isn't downloaded again. */
 private fun archiveEntries(

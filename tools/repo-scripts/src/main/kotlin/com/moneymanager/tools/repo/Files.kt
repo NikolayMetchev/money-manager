@@ -8,6 +8,8 @@ import java.net.http.HttpResponse
 import java.security.MessageDigest
 import java.time.Duration
 
+private const val HTTP_OK = 200
+
 /** `bazel run` starts in the runfiles, so a relative path is the caller's: Bazel names that directory for us. */
 fun workspaceFile(path: String): File {
     val file = File(path)
@@ -25,7 +27,7 @@ fun httpGet(url: String): ByteArray {
     val client = HttpClient.newBuilder().followRedirects(HttpClient.Redirect.NORMAL).build()
     val request = HttpRequest.newBuilder(URI.create(url)).timeout(Duration.ofSeconds(120)).build()
     val response = client.send(request, HttpResponse.BodyHandlers.ofByteArray())
-    check(response.statusCode() == 200) { "GET $url answered ${response.statusCode()}" }
+    check(response.statusCode() == HTTP_OK) { "GET $url answered ${response.statusCode()}" }
     return response.body()
 }
 

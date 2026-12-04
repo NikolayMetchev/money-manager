@@ -19,6 +19,9 @@ import com.moneymanager.query.toJson
 import kotlinx.datetime.TimeZone
 import kotlinx.serialization.builtins.ListSerializer
 
+private const val AMOUNT_COLUMN_INDEX = 3
+private const val BALANCE_COLUMN_INDEX = 4
+
 /** `mm transactions`: one account's transactions with running balances, newest first, a page at a time. */
 internal class TransactionsCommand(
     private val zone: () -> TimeZone = TimeZone::currentSystemDefault,
@@ -52,8 +55,8 @@ internal class TransactionsCommand(
             }
         runtime.output.emit(rows, ListSerializer(TransactionJson.serializer()), next) { transactions ->
             table {
-                column(3) { align = TextAlign.RIGHT }
-                column(4) { align = TextAlign.RIGHT }
+                column(AMOUNT_COLUMN_INDEX) { align = TextAlign.RIGHT }
+                column(BALANCE_COLUMN_INDEX) { align = TextAlign.RIGHT }
                 header { row("Date", "Description", "Counterparty", "Amount", "Balance") }
                 body {
                     transactions.forEach {

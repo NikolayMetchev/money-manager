@@ -8,6 +8,9 @@ package com.moneymanager.bazel.kmp.constants
 import java.io.File
 import kotlin.system.exitProcess
 
+private const val HEX_RADIX = 16
+private const val UNICODE_ESCAPE_WIDTH = 4
+
 // Must match google_oauth.bzl's obfuscation.
 internal const val XOR_BASE = 0x3B
 
@@ -155,7 +158,7 @@ internal fun kotlinStringLiteral(value: String): String =
                 c == '\n' -> append("\\n")
                 c == '\t' -> append("\\t")
                 c == '\r' -> append("\\r")
-                c.code !in 0x20..0x7E -> append("\\u").append(c.code.toString(16).padStart(4, '0'))
+                c.code !in 0x20..0x7E -> append("\\u").append(c.code.toString(HEX_RADIX).padStart(UNICODE_ESCAPE_WIDTH, '0'))
                 else -> append(c)
             }
         }

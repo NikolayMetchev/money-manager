@@ -1,5 +1,9 @@
 package com.moneymanager.bazel.kmp.testing.launcher
 
+private const val UNICODE_ESCAPE_LAST_OFFSET = 5
+private const val UNICODE_ESCAPE_END_OFFSET = 6
+private const val HEX_RADIX = 16
+
 /** One TeamCity service message: `##teamcity[type key='value' …]`. */
 class ServiceMessage(
     val type: String,
@@ -65,17 +69,17 @@ private fun unescape(value: String): String {
             }
 
             'l' -> {
-                sb.append(' ')
+                sb.append('\u2028')
             }
 
             'p' -> {
-                sb.append(' ')
+                sb.append('\u2029')
             }
 
             '0' -> {
-                if (i + 5 < value.length && value[i + 1] == 'x') {
-                    sb.append(value.substring(i + 2, i + 6).toInt(16).toChar())
-                    i += 5
+                if (i + UNICODE_ESCAPE_LAST_OFFSET < value.length && value[i + 1] == 'x') {
+                    sb.append(value.substring(i + 2, i + UNICODE_ESCAPE_END_OFFSET).toInt(HEX_RADIX).toChar())
+                    i += UNICODE_ESCAPE_LAST_OFFSET
                 } else {
                     sb.append(next)
                 }

@@ -48,6 +48,42 @@ class RunnerTest {
     private val dir = Files.createTempDirectory("device-test")
 
     @Test
+    fun `the CLI diagnoses missing arguments before starting adb`() {
+        val invalidWithDefaultAdb =
+            assertFailsWith<IllegalArgumentException> {
+                main(args = emptyArray(), exit = { error("must not exit while diagnosing bad arguments") })
+            }
+        val invalidWithDefaultExit =
+            assertFailsWith<IllegalArgumentException> {
+                main(args = emptyArray(), adbForPath = { error("must not start adb with bad arguments") })
+            }
+        assertTrue("instrumentation runner" in invalidWithDefaultAdb.message.orEmpty())
+        assertEquals(invalidWithDefaultAdb.message, invalidWithDefaultExit.message)
+    }
+
+    @Test
+    fun `the CLI uses the supplied package and instrument runner`() {
+        val adb =
+            FakeAdb {
+                when {
+                    it == listOf("devices") -> """List of devices attached${'\n'}R58N${'\t'}device${'\n'}"""
+                    "instrument" in it -> PASSING
+                    else -> ""
+                }
+            }
+        val exitCodes = mutableListOf<Int>()
+
+        main(
+            args = arrayOf("adb", "emulator.properties", "test.apk", "p.test", "r.Runner"),
+            adbForPath = { adb },
+            exit = { exitCodes += it },
+        )
+
+        assertEquals(listOf(0), exitCodes)
+        assertTrue(listOf("shell", "am", "instrument", "-w", "-r", "p.test/r.Runner") in adb.asked)
+    }
+
+    @Test
     fun `tests install the apps then the APK, run, and uninstall them all`() {
         val adb = FakeAdb { if ("instrument" in it) PASSING else "" }
         val xml = dir.resolve("test.xml")
@@ -199,13 +235,33 @@ class RunnerTest {
     fun `an emulator that boots is waited for, set up, and stopped with its directory`() {
         var serial = ""
         var process: Process? = null
+        var deviceProbes = 0
+        var bootProbes = 0
+        var packageProbes = 0
         val adb =
             FakeAdb {
                 when {
-                    it == listOf("devices") -> """List of devices attached${'\n'}$serial${'\t'}device${'\n'}"""
-                    "sys.boot_completed" in it -> "1\n"
-                    "pm" in it -> "package:/system/framework/framework-res.apk\n"
-                    else -> ""
+                    it == listOf("devices") -> {
+                        if (deviceProbes++ ==
+                            0
+                        ) {
+                            ""
+                        } else {
+                            """List of devices attached${'\n'}$serial${'\t'}device${'\n'}"""
+                        }
+                    }
+
+                    "sys.boot_completed" in it -> {
+                        if (bootProbes++ == 0) "0\n" else "1\n"
+                    }
+
+                    "pm" in it -> {
+                        if (packageProbes++ == 0) "" else "package:/system/framework/framework-res.apk\n"
+                    }
+
+                    else -> {
+                        ""
+                    }
                 }
             }
         val launcher =
@@ -220,6 +276,9 @@ class RunnerTest {
                 requireAcceleration = { _, _ -> },
             )
         assertEquals(serial, launcher.serial)
+        assertEquals(2, deviceProbes)
+        assertEquals(2, bootProbes)
+        assertEquals(2, packageProbes)
         assertTrue(adb.asked.any { it.takeLast(3) == listOf("window_animation_scale", "0") || "window_animation_scale" in it })
         assertTrue(process!!.isAlive)
 

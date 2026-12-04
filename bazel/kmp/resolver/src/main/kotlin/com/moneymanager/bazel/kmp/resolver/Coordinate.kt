@@ -1,5 +1,7 @@
 package com.moneymanager.bazel.kmp.resolver
 
+private const val MAVEN_COORDINATE_PARTS = 3
+
 /** group:artifact:version. */
 internal data class Coordinate(
     val group: String,
@@ -14,7 +16,7 @@ internal data class Coordinate(
         /** group:artifact:version, each part non-empty. */
         fun parse(s: String): Coordinate {
             val parts = s.split(':')
-            require(parts.size == 3 && parts.none { it.isEmpty() }) { "want group:artifact:version, got \"$s\"" }
+            require(parts.size == MAVEN_COORDINATE_PARTS && parts.none { it.isEmpty() }) { "want group:artifact:version, got \"$s\"" }
             return Coordinate(parts[0], parts[1], parts[2])
         }
     }

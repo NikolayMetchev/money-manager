@@ -4,6 +4,8 @@ import com.moneymanager.domain.strategy.StrategyFileNaming
 import com.moneymanager.domain.strategy.StrategyKey
 import com.moneymanager.domain.strategy.StrategyKind
 
+private const val UNSIGNED_BYTE_MASK = 0xffL
+
 /**
  * Kind-dispatching helpers over the per-kind export codecs, shared by the strategy library (sync,
  * catalog install) and the catalog site generator so both sides compute identical hashes.
@@ -99,7 +101,7 @@ object StrategyArtifactCodec {
     private fun contentHash(text: String): String {
         var hash = FNV_OFFSET_BASIS
         for (byte in text.encodeToByteArray()) {
-            hash = hash xor (byte.toLong() and 0xff)
+            hash = hash xor (byte.toLong() and UNSIGNED_BYTE_MASK)
             hash *= FNV_PRIME
         }
         return hash.toULong().toString(HEX_RADIX)

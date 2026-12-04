@@ -403,8 +403,9 @@ class ImportQifE2ETest {
             waitUntilAtLeastOneExists(hasText("Unimported ", substring = true), timeoutMillis = 20000)
             waitUntilExactlyOneExists(hasText("Imported (1)"), timeoutMillis = 15000)
 
-            // The rest, through the bulk dialog.
-            onNodeWithText("Unimport all (1)").performClick()
+            // The list can update while the first dialog still intercepts clicks.
+            waitUntilDoesNotExist(isDialog(), timeoutMillis = 15_000)
+            onNode(hasText("Unimport all (1)") and isEnabled()).performClick()
             waitUntilExactlyOneExists(hasText("Unimport 1 file(s)?"), timeoutMillis = 15000)
             waitUntilAtLeastOneExists(dialogButton("Unimport all"), timeoutMillis = 15000)
             onAllNodes(dialogButton("Unimport all")).onFirst().performClick()

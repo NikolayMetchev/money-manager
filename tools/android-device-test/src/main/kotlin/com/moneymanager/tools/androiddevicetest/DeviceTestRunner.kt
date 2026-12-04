@@ -3,6 +3,9 @@ package com.moneymanager.tools.androiddevicetest
 import java.nio.file.Path
 import kotlin.system.exitProcess
 
+private const val TEST_PACKAGE_ARG_INDEX = 3
+private const val TEST_RUNNER_ARG_INDEX = 4
+
 /**
  * A self-instrumenting test APK's tests on a device, as `connectedAndroidDeviceTest` runs them: install,
  * `am instrument -w -r` with the APK's runner, uninstall. The raw instrumentation output becomes Bazel's test.xml, one
@@ -14,13 +17,21 @@ import kotlin.system.exitProcess
  * Arguments: `<adb> <emulator.properties> <apk> <package> <runner> [<app package>=<app apk> …]`: the apps are installed
  * first and uninstalled after (the app a `com.android.test` module drives).
  */
-fun main(args: Array<String>) {
-    val adb = ProcessAdb(Path.of(args[0]).toAbsolutePath())
+@JvmOverloads
+internal fun main(
+    args: Array<String>,
+    adbForPath: (Path) -> Adb = { ProcessAdb(it) },
+    exit: (Int) -> Unit = ::exitProcess,
+) {
+    require(args.size > TEST_RUNNER_ARG_INDEX) { "Expected adb, emulator properties, APK, package, and instrumentation runner" }
+    val adb = adbForPath(Path.of(args[0]).toAbsolutePath())
     val emulatorProperties = Path.of(args[1]).toAbsolutePath()
     val apk = Path.of(args[2]).toAbsolutePath()
     val apps = args.drop(5).associate { it.substringBefore('=') to Path.of(it.substringAfter('=')).toAbsolutePath() }
     val xml = System.getenv("XML_OUTPUT_FILE")?.let { Path.of(it) }
-    exitProcess(if (runOnDevice(adb, emulatorProperties, apk, args[3], args[4], apps, xml)) 0 else 1)
+    exit(
+        if (runOnDevice(adb, emulatorProperties, apk, args[TEST_PACKAGE_ARG_INDEX], args[TEST_RUNNER_ARG_INDEX], apps, xml)) 0 else 1,
+    )
 }
 
 /** Runs the tests on the device that's connected, else on an emulator booted for the run. */

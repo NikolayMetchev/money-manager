@@ -4,6 +4,9 @@ import java.nio.file.Files
 import java.nio.file.Path
 import java.util.Locale
 
+private const val MILLIS_PER_SECOND = 1000.0
+private const val XML_FIRST_PRINTABLE_CODE_POINT = 0x20
+
 /** One test's status blocks: its start (code 1) and its end (0 passed, -3 ignored, -4 assumption, else failed). */
 internal data class TestResult(
     val className: String,
@@ -103,7 +106,7 @@ internal fun junitXml(
             append(
                 """    <testcase classname="${escape(
                     r.className,
-                )}" name="${escape(r.name)}" time="${"%.3f".format(Locale.ROOT, r.millis / 1000.0)}"""",
+                )}" name="${escape(r.name)}" time="${"%.3f".format(Locale.ROOT, r.millis / MILLIS_PER_SECOND)}"""",
             )
             when {
                 r.failed -> {
@@ -154,7 +157,7 @@ private fun escape(text: String): String =
                 c == '<' -> append("&lt;")
                 c == '>' -> append("&gt;")
                 c == '"' -> append("&quot;")
-                c.code >= 0x20 || c == '\n' || c == '\t' || c == '\r' -> append(c)
+                c.code >= XML_FIRST_PRINTABLE_CODE_POINT || c == '\n' || c == '\t' || c == '\r' -> append(c)
             }
         }
     }

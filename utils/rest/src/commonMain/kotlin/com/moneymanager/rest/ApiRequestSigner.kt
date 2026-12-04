@@ -27,6 +27,14 @@ import dev.whyoleg.cryptography.algorithms.SHA512
 import dev.whyoleg.cryptography.random.CryptographyRandom
 import kotlin.io.encoding.Base64
 
+private const val MILLIS_PER_SECOND = 1_000
+private const val HEX_RADIX = 16
+private const val UNICODE_ESCAPE_WIDTH = 4
+private const val MICROS_PER_MILLI = 1_000
+private const val NANOS_PER_MILLI = 1_000_000
+private const val BITS_PER_HEX_DIGIT = 4
+private const val HEX_DIGIT_MASK = 0x0F
+
 /**
  * A fully assembled, signed HTTP request ready to send: the final [url] (with any query params),
  * [headers] to set, and an optional request [body] with its [contentType].
@@ -72,7 +80,7 @@ class ApiRequestSigner(
         nonce: Long,
         requestId: Long,
         httpMethod: String = "GET",
-        nowEpochSeconds: Long = nonce / 1_000,
+        nowEpochSeconds: Long = nonce / MILLIS_PER_SECOND,
     ): SignedRequest {
         config.jwt?.let { jwt ->
             return signWithJwt(jwt, endpointUrl, path, params, apiKey, apiSecret, httpMethod, nowEpochSeconds)
@@ -326,18 +334,36 @@ class ApiRequestSigner(
         val sb = StringBuilder("\"")
         for (c in s) {
             when (c) {
-                '"' -> sb.append("\\\"")
+                '"' -> {
+                    sb.append("\\\"")
+                }
 
-                '\\' -> sb.append("\\\\")
+                '\\' -> {
+                    sb.append("\\\\")
+                }
 
-                '\n' -> sb.append("\\n")
+                '\n' -> {
+                    sb.append("\\n")
+                }
 
-                '\r' -> sb.append("\\r")
+                '\r' -> {
+                    sb.append("\\r")
+                }
 
-                '\t' -> sb.append("\\t")
+                '\t' -> {
+                    sb.append("\\t")
+                }
 
                 // Per RFC 8259 §7, every other control character (U+0000–U+001F, incl. \b and \f) is escaped as \uXXXX.
-                else -> if (c < ' ') sb.append("\\u").append(c.code.toString(16).padStart(4, '0')) else sb.append(c)
+                else -> {
+                    if (c <
+                        ' '
+                    ) {
+                        sb.append("\\u").append(c.code.toString(HEX_RADIX).padStart(UNICODE_ESCAPE_WIDTH, '0'))
+                    } else {
+                        sb.append(c)
+                    }
+                }
             }
         }
         return sb.append("\"").toString()
@@ -352,8 +378,8 @@ class ApiRequestSigner(
     ): String =
         when (format) {
             NonceFormat.EPOCH_MS -> nonce.toString()
-            NonceFormat.EPOCH_US -> (nonce * 1_000).toString()
-            NonceFormat.EPOCH_NS -> (nonce * 1_000_000).toString()
+            NonceFormat.EPOCH_US -> (nonce * MICROS_PER_MILLI).toString()
+            NonceFormat.EPOCH_NS -> (nonce * NANOS_PER_MILLI).toString()
             NonceFormat.INCREMENTING -> nonce.toString()
         }
 
@@ -548,7 +574,7 @@ private fun ByteArray.toHex(): String {
     val sb = StringBuilder(size * 2)
     for (b in this) {
         val v = b.toInt() and 0xFF
-        sb.append(hex[v ushr 4]).append(hex[v and 0x0F])
+        sb.append(hex[v ushr BITS_PER_HEX_DIGIT]).append(hex[v and HEX_DIGIT_MASK])
     }
     return sb.toString()
 }
@@ -569,7 +595,7 @@ private fun percentEncode(value: String): String {
         } else {
             sb.append('%')
             val hex = "0123456789ABCDEF"
-            sb.append(hex[c ushr 4]).append(hex[c and 0x0F])
+            sb.append(hex[c ushr BITS_PER_HEX_DIGIT]).append(hex[c and HEX_DIGIT_MASK])
         }
     }
     return sb.toString()

@@ -11,6 +11,15 @@ import com.moneymanager.remotestorage.RemoteFile
 import com.moneymanager.remotestorage.RemoteStorageProvider
 import com.moneymanager.tasks.Progress
 
+private const val DOWNLOAD_START = 0.1f
+private const val DECRYPT_START = 0.45f
+private const val WRITE_DATABASE_START = 0.7f
+private const val DOWNLOAD_REFRESH_START = 0.85f
+private const val UPLOAD_PREPARATION_START = 0.1f
+private const val COMPACTION_START = 0.35f
+private const val ENCRYPT_START = 0.6f
+private const val UPLOAD_REFRESH_START = 0.5f
+
 /**
  * Ties together the database layer ([DatabaseManager] + materialized-view maintenance), the
  * shrink/encrypt pipeline ([ArchiveCodec]) and a [RemoteStorageProvider] to back the active database
@@ -123,18 +132,18 @@ class RemoteDatabaseSyncService(
         password: String,
         onProgress: (Progress) -> Unit = {},
     ): HydrateResult {
-        onProgress(Progress("Downloading from cloud…", 0.1f))
+        onProgress(Progress("Downloading from cloud…", DOWNLOAD_START))
         // Capture the head revision we are about to fetch so the caller can baseline against it.
         val revisionId = provider.stat(binding.remoteFileId)?.revisionId
         val archive = provider.download(binding.remoteFileId)
-        onProgress(Progress("Decrypting and decompressing…", 0.45f))
+        onProgress(Progress("Decrypting and decompressing…", DECRYPT_START))
         val databaseBytes = ArchiveCodec.unpack(archive, password)
-        onProgress(Progress("Writing database…", 0.7f))
+        onProgress(Progress("Writing database…", WRITE_DATABASE_START))
         val location = DbLocation(binding.localCachePath)
         databaseManager.restore(location, databaseBytes)
         // The uploaded snapshot has its materialized views truncated; rebuild them so the working
         // copy is consistent before the app opens it.
-        onProgress(Progress("Rebuilding views…", 0.85f))
+        onProgress(Progress("Rebuilding views…", DOWNLOAD_REFRESH_START))
         val opened = databaseManager.openDatabase(location)
         try {
             DatabaseMaintenanceServiceImpl(opened).fullRefreshMaterializedViews()
@@ -158,19 +167,19 @@ class RemoteDatabaseSyncService(
         val maintenance = DatabaseMaintenanceServiceImpl(database)
         var truncated = false
         try {
-            onProgress(Progress("Preparing database…", 0.1f))
+            onProgress(Progress("Preparing database…", UPLOAD_PREPARATION_START))
             maintenance.truncateMaterializedViews()
             truncated = true
-            onProgress(Progress("Compacting database…", 0.35f))
+            onProgress(Progress("Compacting database…", COMPACTION_START))
             val snapshot = databaseManager.snapshot(database)
-            onProgress(Progress("Encrypting…", 0.6f))
+            onProgress(Progress("Encrypting…", ENCRYPT_START))
             return ArchiveCodec.pack(snapshot, password)
         } finally {
             // The live DB's views were truncated for the snapshot; always rebuild them so a failed
             // snapshot/encrypt doesn't leave the running app with empty balances. Skipped only when the
             // caller is about to discard the live DB (rebuildAfter = false, e.g. push-on-close).
             if (rebuildAfter && truncated) {
-                onProgress(Progress("Rebuilding views…", 0.5f))
+                onProgress(Progress("Rebuilding views…", UPLOAD_REFRESH_START))
                 maintenance.fullRefreshMaterializedViews()
             }
         }

@@ -48,6 +48,14 @@ import kotlin.time.Duration.Companion.days
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Instant
 
+private const val MAX_ACCOUNT_AGE_DAYS = 3650
+private const val ATTRIBUTE_COUNT_UPPER_BOUND = 4
+private const val MAX_TRANSACTION_FEE = 5L
+private const val PRICE_WHOLE_PART_UPPER_BOUND = 60_000
+private const val PRICE_CENTS_LOWER_BOUND = 10
+private const val PRICE_CENTS_UPPER_BOUND = 99
+private const val NAMES_PER_NUMBER = 10
+
 // Transfers are written one chunk per database transaction so the engine reports fine-grained progress
 // instead of freezing on one giant transaction for the hundreds of thousands of rows this generates.
 private const val SAMPLE_IMPORT_BATCH_SIZE = 5000
@@ -137,8 +145,8 @@ suspend fun generateSampleData(
     maintenance: Maintenance,
     progressFlow: MutableStateFlow<GenerationProgress>,
     size: SampleDataSize = SampleDataSize.LARGE,
+    random: Random = Random.Default,
 ) {
-    val random = Random.Default
     val sampleSource = Source.SampleGenerator
 
     progressFlow.emit(GenerationProgress(size = size, currentOperation = "Fetching currencies..."))
@@ -418,7 +426,7 @@ private class AccountPlan(
                 // The generator always creates fresh accounts; it never reuses existing ones.
                 match = AccountMatchKey.AlwaysCreate,
                 name = namesByKey.getValue(key),
-                openingDate = now.minus(random.nextInt(1, 3650).days),
+                openingDate = now.minus(random.nextInt(1, MAX_ACCOUNT_AGE_DAYS).days),
                 source = source,
                 categoryId = categoryIds.random(random),
             )
@@ -459,7 +467,7 @@ private class TransferBuilder(
 
     private fun randomAttributes(): List<NewAttribute> =
         if (random.nextBoolean()) {
-            attributeTypeIds.shuffled(random).take(random.nextInt(1, 4)).map { typeId ->
+            attributeTypeIds.shuffled(random).take(random.nextInt(1, ATTRIBUTE_COUNT_UPPER_BOUND)).map { typeId ->
                 NewAttribute(typeId, generateAttributeValue(random))
             }
         } else {
@@ -495,7 +503,7 @@ private class TransferBuilder(
                                 ImportFee(
                                     source = AccountRef.Local(keys[accountIndex]),
                                     target = AccountRef.Local(accounts.feeKey),
-                                    amount = randomMoney(random, currency, 1, 5),
+                                    amount = randomMoney(random, currency, 1, MAX_TRANSACTION_FEE),
                                     description = "Transaction fee",
                                     relationshipTypeId = RelationshipTypeId(WellKnownIds.FEE_RELATIONSHIP_TYPE_ID),
                                     rowKey = rowKey,
@@ -720,7 +728,8 @@ private fun buildTradesAndOrders(
     return trades to orders
 }
 
-private fun randomPrice(random: Random): String = "${random.nextInt(1, 60_000)}.${random.nextInt(10, 99)}"
+private fun randomPrice(random: Random): String =
+    "${random.nextInt(1, PRICE_WHOLE_PART_UPPER_BOUND)}.${random.nextInt(PRICE_CENTS_LOWER_BOUND, PRICE_CENTS_UPPER_BOUND)}"
 
 private val ATTRIBUTE_TYPE_NAMES =
     listOf(
@@ -837,7 +846,7 @@ private fun generateAccountNames(count: Int): List<String> {
             }
         } else {
             // Second half: add numbers to ensure uniqueness
-            names.add("$prefix $suffix ${(names.size / 10) + 1}")
+            names.add("$prefix $suffix ${(names.size / NAMES_PER_NUMBER) + 1}")
         }
         index++
     }
