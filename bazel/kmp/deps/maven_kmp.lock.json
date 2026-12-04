@@ -96,9 +96,9 @@
       "mappie-compiler-plugin": "tech.mappie:mappie-compiler-plugin:2.5.0-2.4.5",
       "metro-compiler": "dev.zacsweers.metro:compiler:1.6.1",
       "metro-runtime": "dev.zacsweers.metro:runtime:1.6.1",
-      "mokkery-core": "dev.mokkery:mokkery-core:3.6.0",
-      "mokkery-plugin": "dev.mokkery:mokkery-plugin:3.6.0",
-      "mokkery-runtime": "dev.mokkery:mokkery-runtime:3.6.0",
+      "mokkery-core": "dev.mokkery:mokkery-core:3.7.0",
+      "mokkery-plugin": "dev.mokkery:mokkery-plugin:3.7.0",
+      "mokkery-runtime": "dev.mokkery:mokkery-runtime:3.7.0",
       "molecule-runtime": "app.cash.molecule:molecule-runtime:2.3.0",
       "mordant-core": "com.github.ajalt.mordant:mordant-core:3.1.1",
       "mosaic-runtime": "com.jakewharton.mosaic:mosaic-runtime:0.18.0",
@@ -2709,7 +2709,6 @@
       "dev.mokkery.plugin.fir.gen",
       "dev.mokkery.plugin.ir",
       "dev.mokkery.plugin.ir.annotations",
-      "dev.mokkery.plugin.ir.compat",
       "dev.mokkery.plugin.ir.transformer",
       "dev.mokkery.plugin.ir.transformer.core",
       "dev.mokkery.plugin.ir.transformer.factory",
@@ -2718,6 +2717,9 @@
       "dev.mokkery.plugin.ir.transformer.module",
       "dev.mokkery.plugin.ir.transformer.scope",
       "dev.mokkery.plugin.ir.transformer.templating",
+      "dev.mokkery.plugin.ir.transformer.templating.matcher",
+      "dev.mokkery.plugin.ir.transformer.templating.phases",
+      "dev.mokkery.plugin.ir.transformer.templating.signature",
       "dev.mokkery.verify"
     ],
     "dev.mokkery:mokkery-runtime": [
@@ -12266,72 +12268,72 @@
     },
     "dev.mokkery:mokkery-core": {
       "android": {
-        "version": "3.6.0",
+        "version": "3.7.0",
         "files": [
           {
-            "name": "mokkery-core-jvm-3.6.0.jar",
-            "url": "https://repo1.maven.org/maven2/dev/mokkery/mokkery-core-jvm/3.6.0/mokkery-core-jvm-3.6.0.jar",
-            "sha256": "10e385c1467b8dcc795d024812c02c82c8d4da1d447114ee1cb592246316985e"
+            "name": "mokkery-core-jvm-3.7.0.jar",
+            "url": "https://repo1.maven.org/maven2/dev/mokkery/mokkery-core-jvm/3.7.0/mokkery-core-jvm-3.7.0.jar",
+            "sha256": "10c9a9ceb0946f3b546828f59f9ede23144842f84abbe5fa4267e97e98f3cf9c"
           }
         ]
       },
       "js": {
-        "version": "3.6.0",
+        "version": "3.7.0",
         "files": [
           {
-            "name": "mokkery-core-js-3.6.0.klib",
-            "url": "https://repo1.maven.org/maven2/dev/mokkery/mokkery-core-js/3.6.0/mokkery-core-js-3.6.0.klib",
-            "sha256": "d557eaf0a16b1378fce4136f9f03bfbad64ed0bbe3245c19108e7bba87e3ce8f"
+            "name": "mokkery-core-js-3.7.0.klib",
+            "url": "https://repo1.maven.org/maven2/dev/mokkery/mokkery-core-js/3.7.0/mokkery-core-js-3.7.0.klib",
+            "sha256": "befcd02558f0c687afaac63347eca2b10ce3bc4c1934a4e908fc74c5846faa4e"
           }
         ]
       },
       "jvm": {
-        "version": "3.6.0",
+        "version": "3.7.0",
         "files": [
           {
-            "name": "mokkery-core-jvm-3.6.0.jar",
-            "url": "https://repo1.maven.org/maven2/dev/mokkery/mokkery-core-jvm/3.6.0/mokkery-core-jvm-3.6.0.jar",
-            "sha256": "10e385c1467b8dcc795d024812c02c82c8d4da1d447114ee1cb592246316985e"
+            "name": "mokkery-core-jvm-3.7.0.jar",
+            "url": "https://repo1.maven.org/maven2/dev/mokkery/mokkery-core-jvm/3.7.0/mokkery-core-jvm-3.7.0.jar",
+            "sha256": "10c9a9ceb0946f3b546828f59f9ede23144842f84abbe5fa4267e97e98f3cf9c"
           }
         ]
       },
       "linuxArm64": {
-        "version": "3.6.0",
+        "version": "3.7.0",
         "files": [
           {
-            "name": "mokkery-core-linuxArm64Main-3.6.0.klib",
-            "url": "https://repo1.maven.org/maven2/dev/mokkery/mokkery-core-linuxarm64/3.6.0/mokkery-core-linuxarm64-3.6.0.klib",
-            "sha256": "1e46796147165b6893b5cf7d6872eee341fe2fc321c1b0b67e123fa8f1701b3b"
+            "name": "mokkery-core-linuxArm64Main-3.7.0.klib",
+            "url": "https://repo1.maven.org/maven2/dev/mokkery/mokkery-core-linuxarm64/3.7.0/mokkery-core-linuxarm64-3.7.0.klib",
+            "sha256": "9184029783a8662d7bee5d0eb0e920152cd8eee800b6a691e5f28ca65684a815"
           }
         ]
       },
       "linuxX64": {
-        "version": "3.6.0",
+        "version": "3.7.0",
         "files": [
           {
-            "name": "mokkery-core-linuxX64Main-3.6.0.klib",
-            "url": "https://repo1.maven.org/maven2/dev/mokkery/mokkery-core-linuxx64/3.6.0/mokkery-core-linuxx64-3.6.0.klib",
-            "sha256": "e66b6daf392f7855b78bd3805e4a5043f4975b5349d2005a45b85b0752cb2edd"
+            "name": "mokkery-core-linuxX64Main-3.7.0.klib",
+            "url": "https://repo1.maven.org/maven2/dev/mokkery/mokkery-core-linuxx64/3.7.0/mokkery-core-linuxx64-3.7.0.klib",
+            "sha256": "358ed2fe83d8901ab694b35f4dd029047ef8d941a645fde967d18745797dbcbb"
           }
         ]
       },
       "macosArm64": {
-        "version": "3.6.0",
+        "version": "3.7.0",
         "files": [
           {
-            "name": "mokkery-core-macosArm64Main-3.6.0.klib",
-            "url": "https://repo1.maven.org/maven2/dev/mokkery/mokkery-core-macosarm64/3.6.0/mokkery-core-macosarm64-3.6.0.klib",
-            "sha256": "44ebd28053fc88aead6d699c5bb976a13e78c1128078797808dbb683d0afc0aa"
+            "name": "mokkery-core-macosArm64Main-3.7.0.klib",
+            "url": "https://repo1.maven.org/maven2/dev/mokkery/mokkery-core-macosarm64/3.7.0/mokkery-core-macosarm64-3.7.0.klib",
+            "sha256": "3e8b295ef26131a3e26d51a43e0ef7febc4b72c43569bf198d45c4fe9d67557e"
           }
         ]
       },
       "metadata": {
-        "version": "3.6.0",
+        "version": "3.7.0",
         "files": [
           {
-            "name": "mokkery-core-metadata-3.6.0.jar",
-            "url": "https://repo1.maven.org/maven2/dev/mokkery/mokkery-core/3.6.0/mokkery-core-3.6.0.jar",
-            "sha256": "c3da91093736c3c9b6ad67993ab941b249826203ed4a290f964b3350bc78afd5"
+            "name": "mokkery-core-metadata-3.7.0.jar",
+            "url": "https://repo1.maven.org/maven2/dev/mokkery/mokkery-core/3.7.0/mokkery-core-3.7.0.jar",
+            "sha256": "28fe98d400229134e1fbd76e61f59e8c86703fcf2d66f4a99d990214a6d8fdcd"
           }
         ],
         "source_sets": [
@@ -12339,12 +12341,12 @@
         ]
       },
       "metadataWeb": {
-        "version": "3.6.0",
+        "version": "3.7.0",
         "files": [
           {
-            "name": "mokkery-core-metadata-3.6.0.jar",
-            "url": "https://repo1.maven.org/maven2/dev/mokkery/mokkery-core/3.6.0/mokkery-core-3.6.0.jar",
-            "sha256": "c3da91093736c3c9b6ad67993ab941b249826203ed4a290f964b3350bc78afd5"
+            "name": "mokkery-core-metadata-3.7.0.jar",
+            "url": "https://repo1.maven.org/maven2/dev/mokkery/mokkery-core/3.7.0/mokkery-core-3.7.0.jar",
+            "sha256": "28fe98d400229134e1fbd76e61f59e8c86703fcf2d66f4a99d990214a6d8fdcd"
           }
         ],
         "source_sets": [
@@ -12352,46 +12354,46 @@
         ]
       },
       "mingwX64": {
-        "version": "3.6.0",
+        "version": "3.7.0",
         "files": [
           {
-            "name": "mokkery-core-mingwX64Main-3.6.0.klib",
-            "url": "https://repo1.maven.org/maven2/dev/mokkery/mokkery-core-mingwx64/3.6.0/mokkery-core-mingwx64-3.6.0.klib",
-            "sha256": "08445e335ecff53c68d22524b3de1d3b49da0ed81aaa433210ea5f135d74132b"
+            "name": "mokkery-core-mingwX64Main-3.7.0.klib",
+            "url": "https://repo1.maven.org/maven2/dev/mokkery/mokkery-core-mingwx64/3.7.0/mokkery-core-mingwx64-3.7.0.klib",
+            "sha256": "9b9dfd5a5bccb818fa8189b9dac429824845d1a9e967e743d659cd0465e03af2"
           }
         ]
       },
       "wasmJs": {
-        "version": "3.6.0",
+        "version": "3.7.0",
         "files": [
           {
-            "name": "mokkery-core-wasm-js-3.6.0.klib",
-            "url": "https://repo1.maven.org/maven2/dev/mokkery/mokkery-core-wasm-js/3.6.0/mokkery-core-wasm-js-3.6.0.klib",
-            "sha256": "75f1ada1b63e5d67b1d72f8367c8d52feecf665a8418943a678be33a84899a6a"
+            "name": "mokkery-core-wasm-js-3.7.0.klib",
+            "url": "https://repo1.maven.org/maven2/dev/mokkery/mokkery-core-wasm-js/3.7.0/mokkery-core-wasm-js-3.7.0.klib",
+            "sha256": "0c8adedd709f5fe07d1b031490a225def4e85371274a7a1f6ca0a3363ddc2cc1"
           }
         ]
       }
     },
     "dev.mokkery:mokkery-plugin": {
       "jvm": {
-        "version": "3.6.0",
+        "version": "3.7.0",
         "files": [
           {
-            "name": "mokkery-plugin-3.6.0.jar",
-            "url": "https://repo1.maven.org/maven2/dev/mokkery/mokkery-plugin/3.6.0/mokkery-plugin-3.6.0.jar",
-            "sha256": "152d32ee2387a6a404b512bed117a29f0bba67c4cb52293468b2555d6ddcc905"
+            "name": "mokkery-plugin-3.7.0.jar",
+            "url": "https://repo1.maven.org/maven2/dev/mokkery/mokkery-plugin/3.7.0/mokkery-plugin-3.7.0.jar",
+            "sha256": "914bd337eac589f338f09584b1912d2fb9d6dd0c075f4d8e2f06951a1bcc0c3a"
           }
         ]
       }
     },
     "dev.mokkery:mokkery-runtime": {
       "android": {
-        "version": "3.6.0",
+        "version": "3.7.0",
         "files": [
           {
-            "name": "mokkery-runtime-jvm-3.6.0.jar",
-            "url": "https://repo1.maven.org/maven2/dev/mokkery/mokkery-runtime-jvm/3.6.0/mokkery-runtime-jvm-3.6.0.jar",
-            "sha256": "07b3514f47869295d854da3a373f5226c139b56380ba6c9a23ad3dacc263585b"
+            "name": "mokkery-runtime-jvm-3.7.0.jar",
+            "url": "https://repo1.maven.org/maven2/dev/mokkery/mokkery-runtime-jvm/3.7.0/mokkery-runtime-jvm-3.7.0.jar",
+            "sha256": "14c5121062d9317a565a363d63ac90de37b19df5cfc0f082e27c84dc56d06beb"
           }
         ],
         "deps": [
@@ -12402,12 +12404,12 @@
         ]
       },
       "js": {
-        "version": "3.6.0",
+        "version": "3.7.0",
         "files": [
           {
-            "name": "mokkery-runtime-js-3.6.0.klib",
-            "url": "https://repo1.maven.org/maven2/dev/mokkery/mokkery-runtime-js/3.6.0/mokkery-runtime-js-3.6.0.klib",
-            "sha256": "e74f98837b5add067e19593ef740617b184fc386e880a7ceededadd9c474d3b5"
+            "name": "mokkery-runtime-js-3.7.0.klib",
+            "url": "https://repo1.maven.org/maven2/dev/mokkery/mokkery-runtime-js/3.7.0/mokkery-runtime-js-3.7.0.klib",
+            "sha256": "1703562251efd3defd1229320ad0fbb1c7c0974ea1001e7b7e3d6654f36eb8b3"
           }
         ],
         "deps": [
@@ -12420,12 +12422,12 @@
         ]
       },
       "jvm": {
-        "version": "3.6.0",
+        "version": "3.7.0",
         "files": [
           {
-            "name": "mokkery-runtime-jvm-3.6.0.jar",
-            "url": "https://repo1.maven.org/maven2/dev/mokkery/mokkery-runtime-jvm/3.6.0/mokkery-runtime-jvm-3.6.0.jar",
-            "sha256": "07b3514f47869295d854da3a373f5226c139b56380ba6c9a23ad3dacc263585b"
+            "name": "mokkery-runtime-jvm-3.7.0.jar",
+            "url": "https://repo1.maven.org/maven2/dev/mokkery/mokkery-runtime-jvm/3.7.0/mokkery-runtime-jvm-3.7.0.jar",
+            "sha256": "14c5121062d9317a565a363d63ac90de37b19df5cfc0f082e27c84dc56d06beb"
           }
         ],
         "deps": [
@@ -12436,12 +12438,12 @@
         ]
       },
       "linuxArm64": {
-        "version": "3.6.0",
+        "version": "3.7.0",
         "files": [
           {
-            "name": "mokkery-runtime-linuxArm64Main-3.6.0.klib",
-            "url": "https://repo1.maven.org/maven2/dev/mokkery/mokkery-runtime-linuxarm64/3.6.0/mokkery-runtime-linuxarm64-3.6.0.klib",
-            "sha256": "16242023e1cdd6eabb7c7ba96858d0b1e4545f0ac207c12079006877490d2125"
+            "name": "mokkery-runtime-linuxArm64Main-3.7.0.klib",
+            "url": "https://repo1.maven.org/maven2/dev/mokkery/mokkery-runtime-linuxarm64/3.7.0/mokkery-runtime-linuxarm64-3.7.0.klib",
+            "sha256": "2c5780eb3a9d643e389443a14f7a08e90fe0fc225f7872a70c3b07e21822c4fa"
           }
         ],
         "deps": [
@@ -12451,12 +12453,12 @@
         ]
       },
       "linuxX64": {
-        "version": "3.6.0",
+        "version": "3.7.0",
         "files": [
           {
-            "name": "mokkery-runtime-linuxX64Main-3.6.0.klib",
-            "url": "https://repo1.maven.org/maven2/dev/mokkery/mokkery-runtime-linuxx64/3.6.0/mokkery-runtime-linuxx64-3.6.0.klib",
-            "sha256": "79ca4c18e3101187eff6c6d69d0ace3717b8a8b581e5f06dcae5c35e932df2b2"
+            "name": "mokkery-runtime-linuxX64Main-3.7.0.klib",
+            "url": "https://repo1.maven.org/maven2/dev/mokkery/mokkery-runtime-linuxx64/3.7.0/mokkery-runtime-linuxx64-3.7.0.klib",
+            "sha256": "86b892f090eb26f94ac269ea918ff50b7335f880db331dcd35afc93594ac4e98"
           }
         ],
         "deps": [
@@ -12466,12 +12468,12 @@
         ]
       },
       "macosArm64": {
-        "version": "3.6.0",
+        "version": "3.7.0",
         "files": [
           {
-            "name": "mokkery-runtime-macosArm64Main-3.6.0.klib",
-            "url": "https://repo1.maven.org/maven2/dev/mokkery/mokkery-runtime-macosarm64/3.6.0/mokkery-runtime-macosarm64-3.6.0.klib",
-            "sha256": "add9d46fae1b6f2b601043f88419a708115c0fc3bd3e207670c222609891689f"
+            "name": "mokkery-runtime-macosArm64Main-3.7.0.klib",
+            "url": "https://repo1.maven.org/maven2/dev/mokkery/mokkery-runtime-macosarm64/3.7.0/mokkery-runtime-macosarm64-3.7.0.klib",
+            "sha256": "f4f4efa07cd1ebea872cd37b93b524d573c49229250f4a8cef49c3dc02cf00d6"
           }
         ],
         "deps": [
@@ -12481,12 +12483,12 @@
         ]
       },
       "metadata": {
-        "version": "3.6.0",
+        "version": "3.7.0",
         "files": [
           {
-            "name": "mokkery-runtime-metadata-3.6.0.jar",
-            "url": "https://repo1.maven.org/maven2/dev/mokkery/mokkery-runtime/3.6.0/mokkery-runtime-3.6.0.jar",
-            "sha256": "2aa33bef164e7506bdb439323bf953ee11e98dd8483f09421ceb4cda5efc4acc"
+            "name": "mokkery-runtime-metadata-3.7.0.jar",
+            "url": "https://repo1.maven.org/maven2/dev/mokkery/mokkery-runtime/3.7.0/mokkery-runtime-3.7.0.jar",
+            "sha256": "66c53d61ca970b9210fee655d702ce5a335d3ba4d16930f33248bd4ac716459c"
           }
         ],
         "deps": [
@@ -12498,12 +12500,12 @@
         ]
       },
       "metadataWeb": {
-        "version": "3.6.0",
+        "version": "3.7.0",
         "files": [
           {
-            "name": "mokkery-runtime-metadata-3.6.0.jar",
-            "url": "https://repo1.maven.org/maven2/dev/mokkery/mokkery-runtime/3.6.0/mokkery-runtime-3.6.0.jar",
-            "sha256": "2aa33bef164e7506bdb439323bf953ee11e98dd8483f09421ceb4cda5efc4acc"
+            "name": "mokkery-runtime-metadata-3.7.0.jar",
+            "url": "https://repo1.maven.org/maven2/dev/mokkery/mokkery-runtime/3.7.0/mokkery-runtime-3.7.0.jar",
+            "sha256": "66c53d61ca970b9210fee655d702ce5a335d3ba4d16930f33248bd4ac716459c"
           }
         ],
         "deps": [
@@ -12515,12 +12517,12 @@
         ]
       },
       "mingwX64": {
-        "version": "3.6.0",
+        "version": "3.7.0",
         "files": [
           {
-            "name": "mokkery-runtime-mingwX64Main-3.6.0.klib",
-            "url": "https://repo1.maven.org/maven2/dev/mokkery/mokkery-runtime-mingwx64/3.6.0/mokkery-runtime-mingwx64-3.6.0.klib",
-            "sha256": "4baa4386a2e3cd113fff4bd3d9317a3ebe0848cf5d81a34d85132ef3846ad6b1"
+            "name": "mokkery-runtime-mingwX64Main-3.7.0.klib",
+            "url": "https://repo1.maven.org/maven2/dev/mokkery/mokkery-runtime-mingwx64/3.7.0/mokkery-runtime-mingwx64-3.7.0.klib",
+            "sha256": "716dd2ef6367a87e45c4b2bee562adc75436a369bdec4c1ca1c53eb2c2728f65"
           }
         ],
         "deps": [
@@ -12530,12 +12532,12 @@
         ]
       },
       "wasmJs": {
-        "version": "3.6.0",
+        "version": "3.7.0",
         "files": [
           {
-            "name": "mokkery-runtime-wasm-js-3.6.0.klib",
-            "url": "https://repo1.maven.org/maven2/dev/mokkery/mokkery-runtime-wasm-js/3.6.0/mokkery-runtime-wasm-js-3.6.0.klib",
-            "sha256": "45bc2929d113d33aa6b9db9a7499e2fb0b5264a47ff28720af84debb395c3358"
+            "name": "mokkery-runtime-wasm-js-3.7.0.klib",
+            "url": "https://repo1.maven.org/maven2/dev/mokkery/mokkery-runtime-wasm-js/3.7.0/mokkery-runtime-wasm-js-3.7.0.klib",
+            "sha256": "7e8862ef360a686cff42c31473e22c0f2e7b8a80ad49a8185fe29ddf80a91c2b"
           }
         ],
         "deps": [
@@ -20797,11 +20799,11 @@
     },
     "org.jetbrains.kotlin:kotlinx-atomicfu-runtime": {
       "js": {
-        "version": "2.4.21",
+        "version": "2.5.0",
         "files": [
           {
-            "name": "kotlinx-atomicfu-runtime-2.4.21.klib",
-            "url": "https://repo1.maven.org/maven2/org/jetbrains/kotlin/kotlinx-atomicfu-runtime/2.4.21/kotlinx-atomicfu-runtime-2.4.21.klib",
+            "name": "kotlinx-atomicfu-runtime-2.5.0.klib",
+            "url": "https://repo1.maven.org/maven2/org/jetbrains/kotlin/kotlinx-atomicfu-runtime/2.5.0/kotlinx-atomicfu-runtime-2.5.0.klib",
             "sha256": "c6deada2fac53b8ea6523dbda77597b128006674616f140f04df23264c6d1aa3"
           }
         ]
