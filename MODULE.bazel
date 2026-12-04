@@ -141,10 +141,20 @@ http_archive = use_repo_rule("@bazel_tools//tools/build_defs/repo:http.bzl", "ht
 http_file = use_repo_rule("@bazel_tools//tools/build_defs/repo:http.bzl", "http_file")
 
 # Bytedeco ships the Tesseract and Leptonica C libraries for our desktop and Android ABIs.
-TESSERACT = "5.5.3"
-LEPTONICA = "1.87.0"
-TESSERACT_PRESET = "1.5.14"
+TESSERACT = "5.5.3-1.5.14"  # renovate: org.bytedeco:tesseract
+# Derived by repin ocr from the Tesseract preset POM so both libraries use the same build.
+LEPTONICA = "1.87.0-1.5.14"
 TESSDATA = "4.1.0"
+
+OCR_TESSERACT_CHECKSUMS = {
+    "android-arm64": "dac5a8a2a815ea65bd47143a24764818b23e7309210523731e7ff87266a2256f",
+    "android-x86_64": "4c077cc266478f6f6f2b11a8a033249bd974d56f48ba41c47ab31d48fed86e65",
+    "linux-arm64": "7fb3acb7bd14ec3355c62a1e4129fea8b5ea6b017002d2ebf74217eef8af502f",
+    "linux-x86_64": "52556d2d5e4d92b257c5eaf902902204031b80688797b206b28ff588a7ae0871",
+    "macosx-arm64": "723b642a11943c4fc3035527dcdf48b553ee6cb65f3e1038bb72d171e45f8aa3",
+    "macosx-x86_64": "840d11c7c783f9cbf9425bff0905c816639712277c1ca5b02dff332af1e80351",
+    "windows-x86_64": "0c13938ab3df224cb3dc14ab9259f1e3213892c015221460908b5880d9345da2",
+}
 
 [
     http_archive(
@@ -153,19 +163,21 @@ TESSDATA = "4.1.0"
         sha256 = checksum,
         type = "zip",
         url = "https://repo.maven.apache.org/maven2/org/bytedeco/tesseract/" +
-              TESSERACT + "-" + TESSERACT_PRESET + "/tesseract-" +
-              TESSERACT + "-" + TESSERACT_PRESET + "-" + platform + ".jar",
+              TESSERACT + "/tesseract-" +
+              TESSERACT + "-" + platform + ".jar",
     )
-    for platform, checksum in [
-        ("android-arm64", "dac5a8a2a815ea65bd47143a24764818b23e7309210523731e7ff87266a2256f"),
-        ("android-x86_64", "4c077cc266478f6f6f2b11a8a033249bd974d56f48ba41c47ab31d48fed86e65"),
-        ("linux-arm64", "7fb3acb7bd14ec3355c62a1e4129fea8b5ea6b017002d2ebf74217eef8af502f"),
-        ("linux-x86_64", "52556d2d5e4d92b257c5eaf902902204031b80688797b206b28ff588a7ae0871"),
-        ("macosx-arm64", "723b642a11943c4fc3035527dcdf48b553ee6cb65f3e1038bb72d171e45f8aa3"),
-        ("macosx-x86_64", "840d11c7c783f9cbf9425bff0905c816639712277c1ca5b02dff332af1e80351"),
-        ("windows-x86_64", "0c13938ab3df224cb3dc14ab9259f1e3213892c015221460908b5880d9345da2"),
-    ]
+    for platform, checksum in OCR_TESSERACT_CHECKSUMS.items()
 ]
+
+OCR_LEPTONICA_CHECKSUMS = {
+    "android-arm64": "c3daf12b7bd75371f69473cc9bdba2fd2649ea7d91c706079f9a206268d0231f",
+    "android-x86_64": "e0e26667388e2fe01ead4b1637b5cd5b49d03d731828ffaf373929ef43fc031a",
+    "linux-arm64": "c39d53a254e06c7de7193bb3f6d1046238ff8b623ecbcf8a42daf81fbaf227c2",
+    "linux-x86_64": "5169bd7521e599369b1b031fb1d330b21238bbf808fb0d3192654b92ac887783",
+    "macosx-arm64": "e7e566f6f0844be448a5866d30b831d203261f0b85e940fb2dfad77a01c7428e",
+    "macosx-x86_64": "bf21389831024bbe0c56ae91e0048e16deeba3f9b84154fe167fb07235e97780",
+    "windows-x86_64": "88920d8c23dba68d04be1b0d0c7c0c092bbb2d4fa9527db0df3eb3e3251100ef",
+}
 
 [
     http_archive(
@@ -174,18 +186,10 @@ TESSDATA = "4.1.0"
         sha256 = checksum,
         type = "zip",
         url = "https://repo.maven.apache.org/maven2/org/bytedeco/leptonica/" +
-              LEPTONICA + "-" + TESSERACT_PRESET + "/leptonica-" +
-              LEPTONICA + "-" + TESSERACT_PRESET + "-" + platform + ".jar",
+              LEPTONICA + "/leptonica-" +
+              LEPTONICA + "-" + platform + ".jar",
     )
-    for platform, checksum in [
-        ("android-arm64", "c3daf12b7bd75371f69473cc9bdba2fd2649ea7d91c706079f9a206268d0231f"),
-        ("android-x86_64", "e0e26667388e2fe01ead4b1637b5cd5b49d03d731828ffaf373929ef43fc031a"),
-        ("linux-arm64", "c39d53a254e06c7de7193bb3f6d1046238ff8b623ecbcf8a42daf81fbaf227c2"),
-        ("linux-x86_64", "5169bd7521e599369b1b031fb1d330b21238bbf808fb0d3192654b92ac887783"),
-        ("macosx-arm64", "e7e566f6f0844be448a5866d30b831d203261f0b85e940fb2dfad77a01c7428e"),
-        ("macosx-x86_64", "bf21389831024bbe0c56ae91e0048e16deeba3f9b84154fe167fb07235e97780"),
-        ("windows-x86_64", "88920d8c23dba68d04be1b0d0c7c0c092bbb2d4fa9527db0df3eb3e3251100ef"),
-    ]
+    for platform, checksum in OCR_LEPTONICA_CHECKSUMS.items()
 ]
 
 http_file(
@@ -197,13 +201,13 @@ http_file(
 http_file(
     name = "ocr_tesseract_license",
     sha256 = "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30",
-    url = "https://raw.githubusercontent.com/tesseract-ocr/tesseract/" + TESSERACT + "/LICENSE",
+    url = "https://raw.githubusercontent.com/tesseract-ocr/tesseract/" + TESSERACT.split("-")[0] + "/LICENSE",
 )
 
 http_file(
     name = "ocr_leptonica_license",
     sha256 = "87829abb5bbb00b55a107365da89e9a33f86c4250169e5a1e5588505be7d5806",
-    url = "https://raw.githubusercontent.com/DanBloomberg/leptonica/" + LEPTONICA + "/leptonica-license.txt",
+    url = "https://raw.githubusercontent.com/DanBloomberg/leptonica/" + LEPTONICA.split("-")[0] + "/leptonica-license.txt",
 )
 
 http_archive(
