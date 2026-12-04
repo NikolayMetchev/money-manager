@@ -39,7 +39,7 @@ fun myTest() = runComposeUiTest {
 ## Test Structure
 
 - **ErrorScreenTest**: Tests for error display components (6 tests)
-- **AccountsScreenTest**: Tests for account management UI (11 tests)
+- **AccountManagementScreenTest** and **AccountFilterScreenTest**: Tests for account management UI
   - Account list display (empty/populated states)
   - Create account dialog
   - Delete account confirmation
