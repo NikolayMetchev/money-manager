@@ -270,7 +270,7 @@ class CsvReimportE2ETest {
             setContent {
                 MaterialTheme {
                     Column {
-                        mappings.forEach { (type, resolution) ->
+                        mappings.forEach { [type, resolution] ->
                             ReferenceResolutionRow(
                                 reference = CsvUnresolvedReference(type, "Imported reference", null),
                                 resolution = resolution,
