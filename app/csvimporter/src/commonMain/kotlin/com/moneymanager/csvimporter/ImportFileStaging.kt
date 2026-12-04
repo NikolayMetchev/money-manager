@@ -3,6 +3,7 @@ package com.moneymanager.csvimporter
 import com.moneymanager.domain.model.CsvImportId
 import com.moneymanager.domain.model.ImportFileKind
 import com.moneymanager.domain.model.csv.SqliteImportFile
+import com.moneymanager.domain.model.csvstrategy.CsvImportStrategy
 import com.moneymanager.domain.repository.CsvImportReadRepository
 import com.moneymanager.importengineapi.ImportEngine
 import com.moneymanager.importengineapi.createCsvImport
@@ -33,6 +34,7 @@ suspend fun ImportEngine.stageImportFile(
     checksum: String,
     lastModified: Instant,
     csvImportRepository: CsvImportReadRepository,
+    strategies: List<CsvImportStrategy> = emptyList(),
 ): CsvImportId =
     csvImportRepository.findImportsByChecksum(checksum).firstOrNull()?.id
         ?: when (kind) {
@@ -61,7 +63,7 @@ suspend fun ImportEngine.stageImportFile(
             }
 
             ImportFileKind.PDF -> {
-                stagePdfImport(fileName, bytes, checksum, lastModified)
+                stagePdfImport(fileName, bytes, checksum, lastModified, strategies)
             }
         }
 

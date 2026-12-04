@@ -1,0 +1,11 @@
+package = com.moneymanager.ocr.tesseract
+linkerOpts.linux = -ldl
+---
+#include <stddef.h>
+
+int mm_ocr_file_count(void);
+const char *mm_ocr_file_name(int index);
+const unsigned char *mm_ocr_file(int index, size_t *size);
+const char *mm_ocr_load(const char *path);
+typedef void (*mm_ocr_word)(void *, const char *, int, int, int, int);
+int mm_ocr_recognize(const unsigned char *image, int width, int height, int layout, mm_ocr_word word, void *context);

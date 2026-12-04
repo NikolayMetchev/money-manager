@@ -194,6 +194,7 @@ kmp_static_library(
     srcs = ["src/nativeInterop/c/pdfium_loader.c"],
     hdrs = [
         ":pdfium_embed",
+        "@pdfium_linux_x64//:include/fpdf_edit.h",
         "@pdfium_linux_x64//:include/fpdf_text.h",
         "@pdfium_linux_x64//:include/fpdfview.h",
     ],
@@ -245,6 +246,7 @@ kmp_library(
     ],
     deps = [
         "//utils/files",
+        "//utils/parsers/ocr",
         "@maven_kmp//:kermit",
         "@maven_kmp//:kotlinx_coroutines_core",
         "@maven_kmp//:kotlinx_io_core",
@@ -260,6 +262,7 @@ kmp_test(
         "//test/utils/parsers/pdf",
         "@maven_kmp//:androidx_test_runner",
         "@maven_kmp//:kotlinx_coroutines_test",
+        "//utils/parsers/ocr",
     ],
     device_srcs = glob(["src/commonTest/kotlin/**/*.kt"]),
     jvm_srcs = glob(["src/jvmTest/kotlin/**/*.kt"]),
@@ -277,6 +280,7 @@ kmp_test(
     deps = [
         "//bazel/kmp/deps:kotlin_test",
         "//test/utils/parsers/pdf",
+        "//utils/parsers/ocr",
         "@maven_kmp//:kotlinx_coroutines_test",
     ],
 )

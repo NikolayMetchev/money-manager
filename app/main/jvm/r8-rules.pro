@@ -21,6 +21,7 @@
 # native-image backend references classes that only exist inside a native image.
 -keep class com.github.ajalt.mordant.terminal.terminalinterface.** { *; }
 -keep class com.sun.jna.** { *; }
+-keep interface com.moneymanager.ocr.Tesseract$Api { *; }
 -dontwarn org.graalvm.**
 -dontwarn com.oracle.svm.**
 -dontwarn com.github.ajalt.mordant.terminal.terminalinterface.nativeimage.**

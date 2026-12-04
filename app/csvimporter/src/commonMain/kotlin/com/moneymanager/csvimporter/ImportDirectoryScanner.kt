@@ -3,6 +3,7 @@ package com.moneymanager.csvimporter
 import co.touchlab.kermit.Logger
 import com.moneymanager.coroutines.ioDispatcher
 import com.moneymanager.domain.model.CsvImportId
+import com.moneymanager.domain.model.csvstrategy.CsvImportStrategy
 import com.moneymanager.domain.model.importFileKind
 import com.moneymanager.domain.model.importdirectory.ImportDirectory
 import com.moneymanager.domain.model.importdirectory.ImportDirectoryFile
@@ -56,11 +57,12 @@ suspend fun scanImportDirectory(
     csvImportRepository: CsvImportReadRepository,
     importEngine: ImportEngine,
     dbLock: Mutex = Mutex(),
+    strategies: List<CsvImportStrategy> = emptyList(),
     onProgress: (done: Int, total: Int) -> Unit = { _, _ -> },
 ): ScanResult {
     val entries = fileSource.list()
     val context =
-        ScanContext(directory, fileSource, importDirectoryRepository, csvImportRepository, importEngine, dbLock)
+        ScanContext(directory, fileSource, importDirectoryRepository, csvImportRepository, importEngine, dbLock, strategies)
     val progressLock = Mutex()
     var done = 0
     onProgress(0, entries.size)
@@ -106,6 +108,7 @@ private class ScanContext(
     val csvImportRepository: CsvImportReadRepository,
     val importEngine: ImportEngine,
     val dbLock: Mutex,
+    val strategies: List<CsvImportStrategy>,
 )
 
 @Suppress("LongMethod", "ReturnCount")
@@ -150,7 +153,7 @@ private suspend fun ScanContext.scanFile(entry: ImportFileEntry): FileOutcome {
             }
 
             val csvImportId =
-                importEngine.stageImportFile(kind, entry.name, rawBytes, checksum, lastModified, csvImportRepository)
+                importEngine.stageImportFile(kind, entry.name, rawBytes, checksum, lastModified, csvImportRepository, strategies)
 
             importEngine.recordDirectoryFileImported(
                 directoryId = directory.id,

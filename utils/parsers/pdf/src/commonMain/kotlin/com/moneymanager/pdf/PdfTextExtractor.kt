@@ -1,8 +1,9 @@
 package com.moneymanager.pdf
 
 /**
- * One character a PDF page draws, where it draws it: [left]/[right] in points from the page's left edge, [baseline]
- * in points from its bottom (PDF's y axis points up), [size] the font size.
+ * One PDF character or OCR word. [left] and [right] are in points from the page's left edge, [baseline] is in
+ * points from the bottom, and [size] is the font size or the OCR word height. OCR estimates the baseline from
+ * the word box. [characterCount] is used to estimate spacing.
  */
 data class PdfGlyph(
     val text: String,
@@ -10,37 +11,40 @@ data class PdfGlyph(
     val right: Double,
     val baseline: Double,
     val size: Double,
+    val characterCount: Int = 1,
 )
 
 /** A page's glyphs, in no particular order; [number] is 1-based. */
 data class PdfPage(
     val number: Int,
     val glyphs: List<PdfGlyph>,
+    val hasVisibleText: Boolean = glyphs.isNotEmpty(),
 )
 
 /**
  * Reads the characters a PDF draws, with their positions. A PDF stores no reading order (its text operators can
  * draw a page in any order), so lines are rebuilt from the positions by [PdfLineBuilder]. Implemented with pdfium on
  * every platform (in the browser its WebAssembly build, which loads asynchronously, hence `suspend`).
+ * Where local OCR is available, pages with no visible embedded text are recognized as images.
  */
 interface PdfTextExtractor {
     /**
      * Every page's glyphs.
      *
-     * @throws PdfParseException if [bytes] isn't a PDF pdfium can open (corrupt, or password protected).
-     * @throws PdfUnsupportedPlatformException if this build has no pdfium for the OS, CPU or ABI it runs on.
+     * @throws PdfParseException if [bytes] isn't a readable PDF or OCR fails to read a scanned page.
+     * @throws PdfUnsupportedPlatformException if this build cannot load PDFium.
      */
     suspend fun extract(bytes: ByteArray): List<PdfPage>
 }
 
-/** [bytes][PdfTextExtractor.extract] couldn't be read as a PDF. */
+/** A PDF or one of its scanned pages couldn't be read. */
 class PdfParseException(
     message: String,
-) : IllegalArgumentException(message)
+    cause: Throwable? = null,
+) : IllegalArgumentException(message, cause)
 
 /**
- * pdfium can't load here: this build carries none for the OS, CPU or ABI it runs on. Each PDF fails on its own, so
- * one never aborts a whole import.
+ * PDFium is unavailable on this platform. Each PDF fails on its own during a folder import.
  */
 class PdfUnsupportedPlatformException(
     message: String,
@@ -52,7 +56,10 @@ class PdfUnsupportedPlatformException(
 expect fun createPdfTextExtractor(): PdfTextExtractor
 
 /** The PDF's text as lines (see [PdfLineBuilder]). */
-suspend fun PdfTextExtractor.extractLines(bytes: ByteArray): List<PdfLine> = PdfLineBuilder.build(extract(bytes))
+suspend fun PdfTextExtractor.extractLines(
+    bytes: ByteArray,
+    matches: ((List<PdfLine>) -> Boolean)? = null,
+): List<PdfLine> = PdfLineBuilder.build(if (this is ScanTextExtractor) extract(bytes, matches) else extract(bytes))
 
 /** Why pdfium couldn't open a document, from `FPDF_GetLastError`'s code (fpdfview.h's `FPDF_ERR_*`). */
 internal fun pdfiumOpenError(code: Long): PdfParseException {

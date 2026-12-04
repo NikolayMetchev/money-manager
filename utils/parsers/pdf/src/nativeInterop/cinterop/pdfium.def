@@ -21,6 +21,7 @@ void* mm_pdfium_load_text_page(void* page);
 void mm_pdfium_close_text_page(void* text_page);
 int mm_pdfium_char_count(void* text_page);
 unsigned int mm_pdfium_unicode(void* text_page, int index);
+int mm_pdfium_is_visible_text(void* text_page, int index);
 int mm_pdfium_is_generated(void* text_page, int index);
 double mm_pdfium_font_size(void* text_page, int index);
 int mm_pdfium_position(void* text_page, int index, double* position);

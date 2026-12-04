@@ -97,6 +97,12 @@ mm tui                                               # full-screen terminal UI: 
 The full guide is on the [command-line page](https://nikolaymetchev.github.io/money-manager/cli.html), and the
 JSON contract that scripts can rely on is in [`docs/cli-json.md`](docs/cli-json.md).
 
+## Scanned PDF imports
+
+The desktop app, Android app, and both `mm` and `mm-jvm` recognize pages without visible embedded text locally
+with bundled Tesseract OCR and English language data. Import a scanned PDF as usual. The import’s Text tab shows
+the extracted lines so you can check names and amounts against the original scan.
+
 ## Technology Stack
 
 * **Language**: Kotlin (Multiplatform) · **Build**: [Bazel](https://bazel.build) · **JVM toolchain**: 25

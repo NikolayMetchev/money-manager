@@ -26,6 +26,7 @@ import com.moneymanager.csvimporter.importFileChecksum
 import com.moneymanager.csvimporter.stageImportFile
 import com.moneymanager.domain.Maintenance
 import com.moneymanager.domain.model.CsvImportId
+import com.moneymanager.domain.model.ImportFileKind
 import com.moneymanager.domain.model.csv.CsvImport
 import com.moneymanager.domain.model.importFileKind
 import com.moneymanager.domain.model.importdirectory.ImportDirectory
@@ -69,6 +70,7 @@ import com.moneymanager.ui.components.imports.stagedImportPath
 import com.moneymanager.ui.components.imports.stagedImportStrategyOptions
 import com.moneymanager.ui.foundation.rememberPersistedState
 import com.moneymanager.ui.tasks.LocalTaskManager
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlin.time.Clock
@@ -152,6 +154,8 @@ fun ImportFilesScreen(
                                 checksum,
                                 result.lastModified ?: Clock.System.now(),
                                 csvImportRepository,
+                                strategies =
+                                    if (kind == ImportFileKind.PDF) csvImportStrategyRepository.getAllStrategies().first() else emptyList(),
                             )
                             true
                         }

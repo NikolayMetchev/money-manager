@@ -48,6 +48,13 @@ internal class AndroidPdfium private constructor(
             index: Int,
         ): Int
 
+        fun FPDFText_GetTextObject(
+            textPage: Pointer,
+            index: Int,
+        ): Pointer?
+
+        fun FPDFTextObj_GetTextRenderMode(textObject: Pointer): Int
+
         fun FPDFText_IsGenerated(
             textPage: Pointer,
             index: Int,
@@ -145,6 +152,14 @@ internal class AndroidPdfium private constructor(
     override fun closeTextPage(textPage: Pointer) = api.FPDFText_ClosePage(textPage)
 
     override fun charCount(textPage: Pointer) = api.FPDFText_CountChars(textPage)
+
+    override fun isVisibleText(
+        textPage: Pointer,
+        index: Int,
+    ): Boolean {
+        val text = api.FPDFText_GetTextObject(textPage, index) ?: return true
+        return api.FPDFTextObj_GetTextRenderMode(text) != INVISIBLE_TEXT_RENDER_MODE
+    }
 
     override fun isGenerated(
         textPage: Pointer,
