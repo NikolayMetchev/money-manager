@@ -53,14 +53,39 @@ const unsigned char *mm_ocr_file(int index, size_t *size) {
 #define DECLARE(result, name, args) static result (*name) args;
 TESS_FUNCTIONS(DECLARE)
 
-// Every dependency is unpacked beside the engine. Its relative loader path keeps resolution local.
+#if defined(_WIN32)
+static HMODULE load_dll(const char *path, const char **error) {
+    wchar_t wide[32768];
+    static char message[64];
+    if (!MultiByteToWideChar(CP_UTF8, MB_ERR_INVALID_CHARS, path, -1, wide, sizeof(wide) / sizeof(wide[0]))) {
+        *error = "Invalid OCR library path";
+        return NULL;
+    }
+    HMODULE library = LoadLibraryW(wide);
+    if (!library) {
+        wsprintfA(message, "LoadLibrary failed (error %lu)", GetLastError());
+        *error = message;
+    }
+    return library;
+}
+#endif
+
+const char *mm_ocr_preload(const char *path) {
+#if defined(_WIN32)
+    const char *error = NULL;
+    load_dll(path, &error);
+    return error;
+#else
+    return NULL;
+#endif
+}
+
+// Windows resolves the preloaded MinGW DLLs by name. Other platforms use the engine's relative loader paths.
 const char *mm_ocr_load(const char *path) {
 #if defined(_WIN32)
-    wchar_t wide[32768];
-    if (!MultiByteToWideChar(CP_UTF8, MB_ERR_INVALID_CHARS, path, -1, wide, sizeof(wide) / sizeof(wide[0])))
-        return "Invalid OCR library path";
-    HMODULE library = LoadLibraryExW(wide, NULL, LOAD_LIBRARY_SEARCH_DLL_LOAD_DIR | LOAD_LIBRARY_SEARCH_DEFAULT_DIRS);
-    if (!library) return "Could not load the bundled Tesseract DLL";
+    const char *error = NULL;
+    HMODULE library = load_dll(path, &error);
+    if (!library) return error;
 #define LOOKUP(name) GetProcAddress(library, #name)
 #else
     void *library = dlopen(path, RTLD_NOW | RTLD_LOCAL);

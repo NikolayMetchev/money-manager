@@ -6,6 +6,7 @@ import com.moneymanager.ocr.tesseract.mm_ocr_file
 import com.moneymanager.ocr.tesseract.mm_ocr_file_count
 import com.moneymanager.ocr.tesseract.mm_ocr_file_name
 import com.moneymanager.ocr.tesseract.mm_ocr_load
+import com.moneymanager.ocr.tesseract.mm_ocr_preload
 import com.moneymanager.ocr.tesseract.mm_ocr_recognize
 import kotlinx.cinterop.ByteVar
 import kotlinx.cinterop.COpaquePointer
@@ -28,25 +29,27 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
 private object NativeOcr : Ocr {
-    private val loadEngine =
-        lazy {
-            memScoped {
-                val size = alloc<ULongVar>()
-                val entries =
-                    (0 until mm_ocr_file_count() - 1).map { index ->
-                        val name = checkNotNull(mm_ocr_file_name(index)).toKString()
-                        val data = checkNotNull(mm_ocr_file(index, size.ptr))
-                        name to data.readBytes(size.value.toInt())
-                    }
-                val paths = unpackLibraries(entries)
-                mm_ocr_load(paths.first())?.toKString()?.let { throw OcrException("Could not load bundled OCR: $it") }
-                Unit
+    private val engineLoaded: Unit by lazy {
+        memScoped {
+            val size = alloc<ULongVar>()
+            val entries =
+                (0 until mm_ocr_file_count() - 1).map { index ->
+                    val name = checkNotNull(mm_ocr_file_name(index)).toKString()
+                    val data = checkNotNull(mm_ocr_file(index, size.ptr))
+                    name to data.readBytes(size.value.toInt())
+                }
+            val paths = unpackLibraries(entries)
+            paths.drop(1).asReversed().filter { it.endsWith(".dll") }.forEach { path ->
+                mm_ocr_preload(path)?.toKString()?.let { throw OcrException("Could not load bundled OCR dependency $path: $it") }
             }
+            mm_ocr_load(paths.first())?.toKString()?.let { throw OcrException("Could not load bundled OCR: $it") }
+            Unit
         }
+    }
 
     override suspend fun recognize(image: OcrImage): List<OcrWord> =
         withContext(Dispatchers.Default) {
-            loadEngine.value
+            engineLoaded
             val words = mutableListOf<OcrWord>()
             val context = StableRef.create(words)
             try {

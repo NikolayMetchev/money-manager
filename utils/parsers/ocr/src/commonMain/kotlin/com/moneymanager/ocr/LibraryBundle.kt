@@ -10,7 +10,7 @@ import kotlinx.io.files.SystemTemporaryDirectory
 import kotlin.random.Random
 
 internal fun unpackLibraries(entries: List<Pair<String, ByteArray>>): List<String> {
-    val version = entries.map { (name, bytes) -> name.hashCode() xor bytes.contentHashCode() }.hashCode().toUInt()
+    val version = entries.map { it.first.hashCode() xor it.second.contentHashCode() }.hashCode().toUInt()
     val directory = Path(appDataDirectory(), "native", "ocr-$version")
     return try {
         unpack(directory, entries)
@@ -30,7 +30,9 @@ private fun unpack(
     directory: Path,
     entries: List<Pair<String, ByteArray>>,
 ): List<String> =
-    entries.map { (name, bytes) ->
+    entries.map { entry ->
+        val name = entry.first
+        val bytes = entry.second
         val file = Path(directory, name)
         if (SystemFileSystem.metadataOrNull(file)?.size != bytes.size.toLong()) writeAtomically(file, bytes)
         absolutePath(file).toString()
