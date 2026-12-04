@@ -13,13 +13,15 @@ actual class Currency actual constructor(
 ) {
     private val javaCurrency: JavaCurrency = JavaCurrency.getInstance(code)
     private val formatter: NumberFormat =
-        NumberFormat.getCurrencyInstance().apply {
+        NumberFormat.getCurrencyInstance(Locale.getDefault(Locale.Category.FORMAT)).apply {
             currency = javaCurrency
         }
 
+    // Detekt cannot resolve the NumberFormat call when it analyzes the expect and actual together.
+    @Suppress("ImplicitDefaultLocale")
     actual fun format(amount: Number): String = formatter.format(amount)
 
-    actual fun format(amount: BigDecimal): String = formatter.format(java.math.BigDecimal(amount.toString()))
+    actual fun format(amount: BigDecimal): String = format(java.math.BigDecimal(amount.toString()))
 
     actual companion object {
         actual fun getDefaultCurrencyCode(): String? =

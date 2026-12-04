@@ -28,8 +28,6 @@ naming:
       - 'Test'
 
 potential-bugs:
-  ImplicitDefaultLocale:
-    active: false
   UnsafeCallOnNullableType:
     active: false
 
