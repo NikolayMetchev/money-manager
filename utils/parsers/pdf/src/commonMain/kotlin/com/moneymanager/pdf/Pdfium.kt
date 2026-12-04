@@ -43,6 +43,11 @@ internal abstract class Pdfium<H : Any> {
         index: Int,
     ): Boolean
 
+    protected abstract fun isVisibleText(
+        textPage: H,
+        index: Int,
+    ): Boolean
+
     protected abstract fun unicode(
         textPage: H,
         index: Int,
@@ -78,7 +83,7 @@ internal abstract class Pdfium<H : Any> {
 
     fun extract(bytes: ByteArray): List<PdfPage> =
         withDocument(bytes) { document ->
-            (0 until pageCount(document)).map { index -> withPage(document, index) { PdfPage(index + 1, glyphs(it)) } }
+            (0 until pageCount(document)).map { index -> withPage(document, index) { readPage(it, index + 1) } }
         }
 
     fun pageSizes(bytes: ByteArray): List<PdfPageSize> =
@@ -114,10 +119,20 @@ internal abstract class Pdfium<H : Any> {
         }
     }
 
-    private fun glyphs(page: H): List<PdfGlyph> {
-        val textPage = loadTextPage(page) ?: return emptyList()
+    private fun readPage(
+        page: H,
+        number: Int,
+    ): PdfPage {
+        val textPage = loadTextPage(page) ?: return PdfPage(number, emptyList())
         try {
-            return (0 until charCount(textPage)).mapNotNull { glyph(textPage, it) }
+            var visible = false
+            val glyphs =
+                (0 until charCount(textPage)).mapNotNull { index ->
+                    glyph(textPage, index)?.also {
+                        if (!visible) visible = isVisibleText(textPage, index)
+                    }
+                }
+            return PdfPage(number, glyphs, visible)
         } finally {
             closeTextPage(textPage)
         }
@@ -159,6 +174,8 @@ internal class PdfiumSession(
         height: Int,
     ): PdfPageImage = use { it.render(bytes, pageIndex, width, height) }
 }
+
+internal const val INVISIBLE_TEXT_RENDER_MODE = 3
 
 private const val MAX_CODE_POINT = 0x10FFFF
 private const val SUPPLEMENTARY_START = 0x10000

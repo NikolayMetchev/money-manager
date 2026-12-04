@@ -1,0 +1,249 @@
+# gazelle:kmp_generate true
+# gazelle:kmp_targets android linuxArm64 linuxX64 macosArm64 mingwX64 web
+# gazelle:kmp_keep_dep :ocr_resources jvmMain
+# gazelle:kmp_keep_dep :ocr_mobile androidMain
+# gazelle:kmp_cinterops :ocr_interop
+
+load("@rules_java//java:java_import.bzl", "java_import")
+load("@rules_kotlin//kotlin:jvm.bzl", "kt_jvm_import")
+load("//bazel/kmp:defs.bzl", "kmp_cinterop", "kmp_library", "kmp_static_library")
+load("//bazel/kmp:optional.bzl", "ANDROID_ONLY", "NATIVE_ONLY")
+load("//bazel/kmp:resources.bzl", "file_resource_jar")
+load("//bazel/kmp/android:aar.bzl", "aar_import")
+
+# Engine first. The JVM preloads dependencies in reverse order for Windows.
+LINUX_LIBRARIES = [
+    ("tesseract", "libtesseract.so.5.5"),
+    ("leptonica", "libleptonica.so.6"),
+]
+
+MAC_LIBRARIES = [
+    ("tesseract", "libtesseract.5.5.dylib"),
+    ("leptonica", "libleptonica.6.dylib"),
+]
+
+WINDOWS_LIBRARIES = [
+    ("tesseract", "libtesseract55.dll"),
+    ("leptonica", "libleptonica-6.dll"),
+    ("leptonica", "libstdc++-6.dll"),
+    ("leptonica", "libgcc_s_seh-1.dll"),
+    ("leptonica", "libwinpthread-1.dll"),
+]
+
+# Bazel os/cpu, Bytedeco classifier, native target (if supported), and preprocessor predicate.
+DESKTOP = [
+    ("linux", "x86_64", "linux-x86_64", "linuxX64", "defined(__linux__) && defined(__x86_64__)", LINUX_LIBRARIES),
+    ("linux", "aarch64", "linux-arm64", "linuxArm64", "defined(__linux__) && defined(__aarch64__)", LINUX_LIBRARIES),
+    ("macos", "aarch64", "macosx-arm64", "macosArm64", "defined(__APPLE__) && defined(__aarch64__)", MAC_LIBRARIES),
+    ("macos", "x86_64", "macosx-x86_64", None, "", MAC_LIBRARIES),
+    ("windows", "x86_64", "windows-x86_64", "mingwX64", "defined(_WIN32)", WINDOWS_LIBRARIES),
+]
+
+DESKTOP_FILE = "@%s_%s//:org/bytedeco/%s/%s/%s"
+
+MODEL = "@ocr_english//file"
+
+NOTICES = {
+    "@ocr_tesseract_license//file": "TESSERACT-LICENSE.txt",
+    "@ocr_leptonica_license//file": "LEPTONICA-LICENSE.txt",
+}
+
+[
+    config_setting(
+        name = platform,
+        constraint_values = [
+            "@platforms//os:" + os,
+            "@platforms//cpu:" + cpu,
+        ],
+    )
+    for os, cpu, platform, _, _, _ in DESKTOP
+]
+
+[
+    genrule(
+        name = "manifest_" + platform,
+        outs = [platform + "/libraries.txt"],
+        cmd = "printf '%s\\n' " + " ".join([file for _, file in libraries]) + " > $@",
+    )
+    for _, _, platform, _, _, libraries in DESKTOP
+]
+
+COMMON_RESOURCES = {MODEL: "ocr/eng.traineddata"} | {
+    label: "ocr/" + name
+    for label, name in NOTICES.items()
+}
+
+file_resource_jar(
+    name = "ocr_resources_jar",
+    entries = select({
+        ":" + platform: {
+            DESKTOP_FILE % (
+                project,
+                platform.replace("-", "_"),
+                project,
+                platform,
+                file,
+            ): "ocr/" + file
+            for project, file in libraries
+        } | {":manifest_" + platform: "ocr/libraries.txt"} | COMMON_RESOURCES
+        for _, _, platform, _, _, libraries in DESKTOP
+    } | {"//conditions:default": COMMON_RESOURCES}),
+)
+
+java_import(
+    name = "ocr_resources_jvm",
+    jars = [":ocr_resources_jar"],
+)
+
+ANDROID = [
+    ("arm64-v8a", "android_arm64"),
+    ("x86_64", "android_x86_64"),
+]
+
+[
+    genrule(
+        name = project + "_" + platform,
+        srcs = ["@%s_%s//:lib/%s/lib%s.so" % (project, platform, abi, project)],
+        outs = ["ocr_android/jni/%s/lib%s.so" % (abi, project)],
+        cmd = "cp $< $@",
+        target_compatible_with = ANDROID_ONLY,
+    )
+    for abi, platform in ANDROID
+    for project in [
+        "tesseract",
+        "leptonica",
+    ]
+]
+
+file_resource_jar(
+    name = "ocr_mobile_jar",
+    entries = {MODEL: "ocr/eng.traineddata"} | {
+        label: "ocr/" + name
+        for label, name in NOTICES.items()
+    },
+    target_compatible_with = ANDROID_ONLY,
+)
+
+genrule(
+    name = "ocr_mobile_manifest",
+    outs = ["ocr_android/AndroidManifest.xml"],
+    cmd = "echo '<manifest xmlns:android=\"http://schemas.android.com/apk/res/android\" package=\"com.moneymanager.ocr.runtime\" />' > $@",
+    target_compatible_with = ANDROID_ONLY,
+)
+
+genrule(
+    name = "ocr_mobile_keep",
+    outs = ["ocr_android/keep_rules.txt"],
+    cmd = "echo '-keep interface com.moneymanager.ocr.Tesseract$$Api { *; }' > $@",
+    target_compatible_with = ANDROID_ONLY,
+)
+
+aar_import(
+    name = "ocr_mobile",
+    jar = ":ocr_mobile_jar",
+    jni = [project + "_" + platform for _, platform in ANDROID for project in [
+        "tesseract",
+        "leptonica",
+    ]],
+    keep_rules = [":ocr_mobile_keep"],
+    manifest = ":ocr_mobile_manifest",
+    target_compatible_with = ANDROID_ONLY,
+)
+
+kt_jvm_import(
+    name = "ocr_mobile_android",
+    jars = [":ocr_mobile"],
+    target_compatible_with = ANDROID_ONLY,
+)
+
+NATIVE = [
+    (
+        target,
+        condition,
+        [(
+            DESKTOP_FILE % (
+                project,
+                platform.replace("-", "_"),
+                project,
+                platform,
+                file,
+            ),
+            file,
+        ) for project, file in libraries] +
+        [(label, name) for label, name in NOTICES.items()] + [
+            (MODEL, "eng.traineddata"),
+        ],
+    )
+    for _, _, platform, target, condition, libraries in DESKTOP
+    if target
+]
+
+EMBEDS = depset([label for _, _, inputs in NATIVE for label, _ in inputs]).to_list()
+
+genrule(
+    name = "ocr_embed",
+    srcs = EMBEDS,
+    outs = ["ocr_embed/ocr_embed.h"],
+    cmd = "(" + " && ".join([
+        "echo '#if " + condition + "' && echo '#define OCR_FILES(X) " + " ".join([
+            'X(ocr_file_%d, "%s", "$(execpath %s)")' % (index, name, label)
+            for index, (label, name) in enumerate(inputs)
+        ]) + "' && echo '#endif'"
+        for _, condition, inputs in NATIVE
+    ]) + ") > $@",
+    target_compatible_with = NATIVE_ONLY,
+)
+
+kmp_static_library(
+    name = "ocr_loader",
+    srcs = ["src/nativeInterop/c/loader.c"],
+    hdrs = [":ocr_embed"],
+    embeds = EMBEDS,
+    library_name = "ocr_loader",
+    native_targets = [target for target, _, _ in NATIVE],
+)
+
+kmp_cinterop(
+    name = "ocr_interop",
+    def_file = "src/nativeInterop/cinterop/ocr.def",
+    native_targets = [target for target, _, _ in NATIVE],
+    static_libraries = [":ocr_loader"],
+)
+
+kmp_library(
+    name = "ocr",
+    android = True,
+    android_deps = [":ocr_mobile"],
+    android_srcs = glob(["src/androidMain/kotlin/**/*.kt"]),
+    cinterops = [":ocr_interop"],
+    common_srcs = glob(["src/commonMain/kotlin/**/*.kt"]),
+    jvm_android_deps = [
+        "@maven_kmp//:jna",
+        "@maven_kmp//:kotlinx_coroutines_core",
+    ],
+    jvm_android_srcs = glob(["src/jvmAndroidMain/kotlin/**/*.kt"]),
+    jvm_deps = [":ocr_resources"],
+    jvm_srcs = glob(["src/jvmMain/kotlin/**/*.kt"]),
+    keep_deps = [
+        ":ocr_mobile",
+        ":ocr_resources",
+    ],
+    native_deps = ["@maven_kmp//:kotlinx_coroutines_core"],
+    native_srcs = glob(["src/nativeMain/kotlin/**/*.kt"]),
+    native_targets = [
+        "linuxArm64",
+        "linuxX64",
+        "macosArm64",
+        "mingwX64",
+    ],
+    visibility = ["//visibility:public"],
+    web_srcs = glob(["src/webMain/kotlin/**/*.kt"]),
+    web_targets = [
+        "wasmJs",
+        "js",
+    ],
+    deps = [
+        "//utils/files",
+        "@maven_kmp//:kotlinx_io_core",
+    ],
+)

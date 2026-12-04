@@ -173,7 +173,7 @@ private suspend fun prepareFromSource(
     source: ImportFileSource,
     entries: List<ImportFileEntry>,
     csvImportRepository: CsvImportReadRepository,
-    sqliteStrategies: suspend () -> List<CsvImportStrategy>,
+    strategies: suspend () -> List<CsvImportStrategy>,
 ): CsvRedownload {
     val importId = staged.id
     val entry =
@@ -182,10 +182,15 @@ private suspend fun prepareFromSource(
 
     val blob = csvImportRepository.getXlsxBlob(importId)
     val stagedPdf = csvImportRepository.getPdfSource(importId)
-    val pdf = stagedPdf?.let { readPdf(bytes) }
+    val pdfChecksum = stagedPdf?.let { sha256Hex(bytes) }
+    val keepPdfStaging =
+        stagedPdf?.stagedRulesHash != null &&
+            pdfChecksum == staged.fileChecksum &&
+            (staged.ignored || staged.lastAppliedAt != null)
+    val pdf = if (keepPdfStaging) stagedPdf else stagedPdf?.let { readPdf(bytes, staged.originalFileName, strategies()) }
     val sqlite =
         if (importFileKind(staged.originalFileName) == ImportFileKind.SQLITE) {
-            readSqliteImport(staged.originalFileName, bytes, sqliteStrategies())
+            readSqliteImport(staged.originalFileName, bytes, strategies())
         } else {
             null
         }
@@ -200,7 +205,7 @@ private suspend fun prepareFromSource(
             }
 
             pdf != null -> {
-                PdfRowAssembler.rawLines(pdf.lines).let { CsvParseResult(it.headers, it.rows) } to sha256Hex(bytes)
+                PdfRowAssembler.rawLines(pdf.lines).let { CsvParseResult(it.headers, it.rows) } to checkNotNull(pdfChecksum)
             }
 
             else -> {
@@ -222,7 +227,7 @@ private suspend fun prepareFromSource(
             // Rows a strategy assembled have no counterpart among the new copy's raw lines, so imported ones block.
             val imported = oldRows.filter { it.carriedStatus() != null }
             when {
-                checksum == staged.fileChecksum -> CsvRedownloadPlan.Unchanged
+                checksum == staged.fileChecksum && pdf?.lines == stagedPdf.lines -> CsvRedownloadPlan.Unchanged
                 imported.isNotEmpty() -> CsvRedownloadPlan.Blocked(imported)
                 else -> planCsvRedownload(staged, emptyList(), parsed.headers, parsed.rows, checksum)
             }
@@ -281,7 +286,7 @@ suspend fun redownloadImportDirectory(
     csvImportRepository: CsvImportReadRepository,
     importEngine: ImportEngine,
     unimport: (suspend (CsvImportId) -> Unit)? = null,
-    sqliteStrategies: suspend () -> List<CsvImportStrategy> = { emptyList() },
+    strategies: suspend () -> List<CsvImportStrategy> = { emptyList() },
     onProgress: (done: Int, total: Int) -> Unit = { _, _ -> },
 ): DirectoryRedownloadResult {
     val tracked = importDirectoryRepository.getTrackedFiles(directory.id).first().filter { it.csvImportId != null }
@@ -290,7 +295,7 @@ suspend fun redownloadImportDirectory(
     val entries = fileSource.list()
     var result = DirectoryRedownloadResult()
     tracked.forEachIndexed { index, file ->
-        result += redownloadOne(file, fileSource, entries, csvImportRepository, sqliteStrategies, importEngine, unimport)
+        result += redownloadOne(file, fileSource, entries, csvImportRepository, strategies, importEngine, unimport)
         onProgress(index + 1, tracked.size)
     }
     return result
@@ -302,14 +307,14 @@ private suspend fun redownloadOne(
     fileSource: ImportFileSource,
     entries: List<ImportFileEntry>,
     csvImportRepository: CsvImportReadRepository,
-    sqliteStrategies: suspend () -> List<CsvImportStrategy>,
+    strategies: suspend () -> List<CsvImportStrategy>,
     importEngine: ImportEngine,
     unimport: (suspend (CsvImportId) -> Unit)?,
 ): DirectoryRedownloadResult {
     val name = file.fileName
     return try {
         val staged = csvImportRepository.getImport(checkNotNull(file.csvImportId)).first() ?: return DirectoryRedownloadResult()
-        val redownload = prepareFromSource(staged, file, fileSource, entries, csvImportRepository, sqliteStrategies)
+        val redownload = prepareFromSource(staged, file, fileSource, entries, csvImportRepository, strategies)
         when (val plan = redownload.plan) {
             CsvRedownloadPlan.Unchanged -> {
                 DirectoryRedownloadResult(unchanged = listOf(name))
@@ -334,7 +339,7 @@ private suspend fun redownloadOne(
                         fileSource,
                         entries,
                         csvImportRepository,
-                        sqliteStrategies,
+                        strategies,
                     )
                 executeCsvRedownload(fresh, importEngine)
                 DirectoryRedownloadResult(unimported = listOf(name))

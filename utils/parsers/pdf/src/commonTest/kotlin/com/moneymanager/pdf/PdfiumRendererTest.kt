@@ -1,5 +1,7 @@
 package com.moneymanager.pdf
 
+import com.moneymanager.ocr.OcrImage
+import com.moneymanager.ocr.createOcr
 import com.moneymanager.pdf.testing.STATEMENT_EXCERPT_PDF
 import kotlinx.coroutines.test.runTest
 import kotlin.math.roundToInt
@@ -32,6 +34,18 @@ class PdfiumRendererTest {
             assertEquals(listOf(-1, -1, -1, -1), image.rgba.take(4).map { it.toInt() }, "the corner is white")
             assertTrue((3 until image.rgba.size step 4).all { image.rgba[it] == (-1).toByte() }, "every pixel is opaque")
             assertTrue(image.rgba.any { it != (-1).toByte() }, "the text is drawn")
+        }
+
+    @Test
+    fun `bundled OCR reads words and positions from rendered pixels`() =
+        runTest {
+            val ocr = createOcr() ?: return@runTest
+            val image = renderer.render(STATEMENT_EXCERPT_PDF, 0, 1224, 1584)
+            val words = ocr.recognize(OcrImage(image.rgba, image.width, image.height))
+            val label = words.first { it.text == "PAYMENT" }
+            val amount = words.first { it.text == "2,609.36" }
+            assertTrue(amount.left > label.right)
+            assertTrue(label.top < amount.bottom && amount.top < label.bottom)
         }
 
     @Test

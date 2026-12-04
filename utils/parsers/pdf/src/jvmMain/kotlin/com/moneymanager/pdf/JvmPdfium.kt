@@ -37,6 +37,8 @@ internal class JvmPdfium(
     private val closeTextPage = function("FPDFText_ClosePage", FunctionDescriptor.ofVoid(pointer))
     private val countChars = function("FPDFText_CountChars", FunctionDescriptor.of(int, pointer))
     private val getUnicode = function("FPDFText_GetUnicode", FunctionDescriptor.of(int, pointer, int))
+    private val textObject = function("FPDFText_GetTextObject", FunctionDescriptor.of(pointer, pointer, int))
+    private val textRenderMode = function("FPDFTextObj_GetTextRenderMode", FunctionDescriptor.of(int, pointer))
     private val isGenerated = function("FPDFText_IsGenerated", FunctionDescriptor.of(int, pointer, int))
     private val getFontSize = function("FPDFText_GetFontSize", FunctionDescriptor.of(ValueLayout.JAVA_DOUBLE, pointer, int))
 
@@ -106,6 +108,14 @@ internal class JvmPdfium(
     }
 
     override fun charCount(textPage: MemorySegment) = countChars.invokeWithArguments(textPage) as Int
+
+    override fun isVisibleText(
+        textPage: MemorySegment,
+        index: Int,
+    ): Boolean {
+        val objectHandle = textObject.invokeWithArguments(textPage, index) as MemorySegment
+        return objectHandle == MemorySegment.NULL || textRenderMode.invokeWithArguments(objectHandle) != INVISIBLE_TEXT_RENDER_MODE
+    }
 
     override fun isGenerated(
         textPage: MemorySegment,

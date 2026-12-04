@@ -1,0 +1,82 @@
+package com.moneymanager.pdf
+
+import com.moneymanager.ocr.Ocr
+import com.moneymanager.ocr.OcrException
+import com.moneymanager.ocr.OcrImage
+import com.moneymanager.ocr.OcrLayout
+import com.moneymanager.ocr.createOcr
+import kotlin.math.roundToInt
+
+internal class ScanTextExtractor(
+    private val textExtractor: PdfTextExtractor,
+    private val renderer: PdfRenderer,
+    private val ocr: Ocr? = createOcr(),
+) : PdfTextExtractor {
+    override suspend fun extract(bytes: ByteArray): List<PdfPage> = extract(bytes, null)
+
+    suspend fun extract(
+        bytes: ByteArray,
+        matches: ((List<PdfLine>) -> Boolean)?,
+    ): List<PdfPage> {
+        val pages = textExtractor.extract(bytes)
+        if (ocr == null || pages.all { it.hasVisibleText }) return pages
+
+        val sizes = renderer.pageSizes(bytes)
+
+        suspend fun recognizePages(layout: OcrLayout): List<PdfPage> =
+            pages.map { page ->
+                if (!page.hasVisibleText) recognize(bytes, page, sizes[page.number - 1], ocr, layout) else page
+            }
+
+        val first = recognizePages(OcrLayout.SPARSE)
+        if (matches == null || matches(PdfLineBuilder.build(first))) return first
+
+        val retry =
+            try {
+                recognizePages(OcrLayout.SINGLE_BLOCK)
+            } catch (_: PdfParseException) {
+                return first
+            }
+        return if (matches(PdfLineBuilder.build(retry))) retry else first
+    }
+
+    private suspend fun recognize(
+        bytes: ByteArray,
+        page: PdfPage,
+        size: PdfPageSize,
+        ocr: Ocr,
+        layout: OcrLayout,
+    ): PdfPage {
+        val scale = minOf(OCR_DPI / POINTS_PER_INCH, MAX_OCR_SIDE / maxOf(size.width, size.height).toDouble())
+        val width = (size.width * scale).roundToInt().coerceAtLeast(1)
+        val height = (size.height * scale).roundToInt().coerceAtLeast(1)
+        val image = renderer.render(bytes, page.number - 1, width, height)
+        val words =
+            try {
+                ocr.recognize(OcrImage(image.rgba, width, height, layout))
+            } catch (e: OcrException) {
+                throw PdfParseException("OCR failed on page ${page.number}: ${e.message}", e)
+            }
+        if (words.isEmpty()) return page
+        val xScale = size.width.toDouble() / width
+        val yScale = size.height.toDouble() / height
+        return page.copy(
+            glyphs =
+                words.map { word ->
+                    PdfGlyph(
+                        text = word.text,
+                        left = word.left * xScale,
+                        right = word.right * xScale,
+                        // The centers align across columns even when the words have different descenders.
+                        baseline = size.height - (word.top + word.bottom) * yScale / 2,
+                        size = (word.bottom - word.top) * yScale,
+                        characterCount = word.text.length,
+                    )
+                },
+        )
+    }
+}
+
+private const val OCR_DPI = 300.0
+private const val POINTS_PER_INCH = 72.0
+private const val MAX_OCR_SIDE = 4096

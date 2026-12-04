@@ -136,6 +136,8 @@ exclude:
   # breaks the build. EAP false positive.
   - name: UnnecessaryOptInAnnotation
     paths:
+      # Native interop requires this in Bazel, while Qodana analyses the JVM model.
+      - utils/parsers/ocr/src/nativeMain/kotlin/com/moneymanager/ocr/Ocr.native.kt
       # [5] — native code is analysed against the JVM (each module's `:<name>_ide_native`), where kotlinx.cinterop,
       # platform.* and the native-only libraries don't resolve, so their ExperimentalForeignApi opt-ins look unneeded.
       - app/apiimport/src/nativeMain/kotlin/com/moneymanager/apiimport/LocaleEnvironment.kt
@@ -171,6 +173,8 @@ exclude:
   # linter fails to resolve this experimental serialization API and calls the import unused.
   - name: KotlinUnusedImport
     paths:
+      # Native interop requires this in Bazel, while Qodana analyses the JVM model.
+      - utils/parsers/ocr/src/nativeMain/kotlin/com/moneymanager/ocr/Ocr.native.kt
       # [5] — the LazyListScope.items(List) extension, called by employmentBranch on a receiver the linter
       # doesn't resolve (the same as their UnusedReceiverParameter report).
       - app/ui/imports/payslips/src/commonMain/kotlin/com/moneymanager/ui/screens/payslips/PayslipList.kt
@@ -510,6 +514,10 @@ exclude:
       - app/ui/foundation/src/commonMain/kotlin/com/moneymanager/ui/navigation/Screen.kt
   - name: UnusedSymbol
     paths:
+      # The OCR platform implementations pass OcrLayout.tesseractMode to Tesseract.
+      - utils/parsers/ocr/src/commonMain/kotlin/com/moneymanager/ocr/Ocr.kt
+      # The JVM and Android PDFium backends compare against the shared invisible-text render mode.
+      - utils/parsers/pdf/src/commonMain/kotlin/com/moneymanager/pdf/Pdfium.kt
       # The lockfile's @Serializable classes (Lock, Inputs, LockedArtifact): their properties are only read by the
       # serializer the kotlinx-serialization plugin generates, which the linter doesn't see. LockTest writes them all.
       - bazel/kmp/resolver/src/main/kotlin/com/moneymanager/bazel/kmp/resolver/Model.kt

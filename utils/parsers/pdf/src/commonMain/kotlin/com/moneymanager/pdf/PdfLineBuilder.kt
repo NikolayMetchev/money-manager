@@ -68,7 +68,7 @@ object PdfLineBuilder {
 
     /** The page's typical character width: the median glyph width, or half the median font size if none has one. */
     private fun characterWidth(glyphs: List<PdfGlyph>): Double {
-        val widths = glyphs.map { it.right - it.left }.filter { it > 0 }.sorted()
+        val widths = glyphs.map { (it.right - it.left) / it.characterCount }.filter { it > 0 }.sorted()
         if (widths.isNotEmpty()) return widths[widths.size / 2]
         val sizes = glyphs.map { it.size }.filter { it > 0 }.sorted()
         return if (sizes.isNotEmpty()) sizes[sizes.size / 2] / 2 else 1.0

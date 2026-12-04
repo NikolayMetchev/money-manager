@@ -54,6 +54,8 @@ object UkPayslipStrategies {
     private const val EMPLOYMENT = "employment"
     private const val MONEY = """-?[\d,]+\.\d\d"""
     private const val POSITIVE_MONEY = """[\d,]+\.\d\d"""
+    private const val PAY_DAY = """\bPay +Day +"""
+    private const val PAY_DATE = """\d{2}/\d{2}/\d{4}"""
 
     // The deductions HMRC collects through the payroll.
     private const val STATUTORY = "Tax\\b|NI\\b|National Insurance|Student Loan|Postgraduate Loan"
@@ -86,15 +88,31 @@ object UkPayslipStrategies {
             rule(
                 RuleAction.Capture(
                     PdfLineConfig.TEXT,
-                    """^(?<employeeNumber>\d+) {2,}.*\bPay Day {2,}(?<payDate>\d{2}/\d{2}/\d{4})\b""",
+                    """$PAY_DAY(?<payDate>$PAY_DATE)\b""",
                     CaptureTarget.DOCUMENT,
                 ),
-                name = "Employee number and pay day",
+                name = "Pay day",
             ),
             rule(
                 RuleAction.Capture(
                     PdfLineConfig.TEXT,
-                    """^(?<employer>\S.*?) {2,}Tax (?<periodKind>Week|Month) +(?<periodNumber>\d+)\b""",
+                    """^(?<employeeNumber>\d+) {2,}.*$PAY_DAY$PAY_DATE\b""",
+                    CaptureTarget.DOCUMENT,
+                ),
+                name = "Employee number",
+            ),
+            rule(
+                RuleAction.Capture(
+                    PdfLineConfig.TEXT,
+                    """^(?<employeeNumber>\d+) {2,}(?:Mr|Mrs|Ms|Miss|Dr)\. +\S""",
+                    CaptureTarget.DOCUMENT,
+                ),
+                name = "Employee number beside the employee name",
+            ),
+            rule(
+                RuleAction.Capture(
+                    PdfLineConfig.TEXT,
+                    """^(?<employer>\S.*?) {2,}Tax +(?<periodKind>Week|Month) +(?<periodNumber>\d+)\b""",
                     CaptureTarget.DOCUMENT,
                 ),
                 name = "Employer and tax period",
@@ -287,6 +305,7 @@ object UkPayslipStrategies {
                 TransferField.TIMEZONE to HardCodedTimezoneMapping(fieldType = TransferField.TIMEZONE, timezoneId = "Europe/London"),
             )
         val earningSide = isKind(PayslipLine.GROSS, PayslipLine.EARNING)
+        val completeEmployment = listOf(Condition("employer", ConditionOp.NOT_BLANK), Condition("employeeNumber", ConditionOp.NOT_BLANK))
         val rules =
             listOf(
                 rule(RuleAction.Skip, conditions = listOf(Condition(LINE_KIND, ConditionOp.BLANK))),
@@ -331,9 +350,9 @@ object UkPayslipStrategies {
                 accounts(
                     AccountSide.SOURCE,
                     naming(ITEM, pattern = SACRIFICE_LABEL, name = $$"${provider} Pension"),
-                    conditions = listOf(Condition(SACRIFICE, ConditionOp.NOT_BLANK)),
+                    conditions = completeEmployment + Condition(SACRIFICE, ConditionOp.NOT_BLANK),
                 ),
-                accounts(AccountSide.SOURCE, naming(EMPLOYMENT, name = "Payroll: {value}")),
+                accounts(AccountSide.SOURCE, naming(EMPLOYMENT, pattern = """^\S.* #\d+$""", name = "Payroll: {value}")),
                 accounts(AccountSide.TARGET, naming("employer"), conditions = listOf(earningSide)),
                 accounts(
                     AccountSide.TARGET,
@@ -370,7 +389,7 @@ object UkPayslipStrategies {
                         ),
                     contentMatchRules =
                         listOf(
-                            Condition(PdfLineConfig.TEXT, ConditionOp.MATCHES, """\bPay Day {2,}\d{2}/\d{2}/\d{4}\b"""),
+                            Condition(PdfLineConfig.TEXT, ConditionOp.MATCHES, """$PAY_DAY$PAY_DATE\b"""),
                         ),
                     crossSourceReconcileWindow = SettlementWindow.Elapsed(QIF_STATEMENT_RECONCILE_WINDOW_SECONDS),
                     placeholderReconcileWindow = STATEMENT_PLACEHOLDER_WINDOW,

@@ -304,7 +304,7 @@ class ImportDirectoryService(
                                     importDirectoryRepository = importDirectoryRepository,
                                     csvImportRepository = csvImportRepository,
                                     importEngine = importEngine,
-                                    sqliteStrategies = { csvImportStrategyRepository.getAllStrategies().first() },
+                                    strategies = { csvImportStrategyRepository.getAllStrategies().first() },
                                     unimport = unimport,
                                     onProgress = { done, total -> report(Progress.counted("$done / $total files", done, total)) },
                                 )
@@ -550,6 +550,7 @@ class ImportDirectoryService(
             csvImportRepository = csvImportRepository,
             importEngine = importEngine,
             dbLock = writeLock,
+            strategies = csvImportStrategyRepository.getAllStrategies().first(),
             onProgress = { done, total -> task.report(Progress.counted("$done / $total files", done, total)) },
         )
 

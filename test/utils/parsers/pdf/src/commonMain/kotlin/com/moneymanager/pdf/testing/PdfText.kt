@@ -8,8 +8,12 @@ class PdfText(
 )
 
 /** A one-page PDF drawing [texts] in 12pt Helvetica, its cross-reference offsets computed as it's written. */
-fun minimalPdf(vararg texts: PdfText): ByteArray {
-    val content = texts.joinToString("\n") { "BT /F1 12 Tf ${it.x} ${it.y} Td (${it.text}) Tj ET" }
+fun minimalPdf(
+    vararg texts: PdfText,
+    invisible: Boolean = false,
+): ByteArray {
+    val renderMode = if (invisible) "3 Tr " else ""
+    val content = texts.joinToString("\n") { "BT /F1 12 Tf $renderMode${it.x} ${it.y} Td (${it.text}) Tj ET" }
     val objects =
         listOf(
             "<< /Type /Catalog /Pages 2 0 R >>",

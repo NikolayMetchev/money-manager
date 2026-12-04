@@ -9,6 +9,7 @@ import com.moneymanager.pdf.pdfium.mm_pdfium_close_text_page
 import com.moneymanager.pdf.pdfium.mm_pdfium_file_name
 import com.moneymanager.pdf.pdfium.mm_pdfium_font_size
 import com.moneymanager.pdf.pdfium.mm_pdfium_is_generated
+import com.moneymanager.pdf.pdfium.mm_pdfium_is_visible_text
 import com.moneymanager.pdf.pdfium.mm_pdfium_last_error
 import com.moneymanager.pdf.pdfium.mm_pdfium_library
 import com.moneymanager.pdf.pdfium.mm_pdfium_licenses
@@ -99,6 +100,11 @@ internal object NativePdfium : Pdfium<COpaquePointer>() {
     override fun closeTextPage(textPage: COpaquePointer) = mm_pdfium_close_text_page(textPage)
 
     override fun charCount(textPage: COpaquePointer) = mm_pdfium_char_count(textPage)
+
+    override fun isVisibleText(
+        textPage: COpaquePointer,
+        index: Int,
+    ) = mm_pdfium_is_visible_text(textPage, index) != 0
 
     override fun isGenerated(
         textPage: COpaquePointer,

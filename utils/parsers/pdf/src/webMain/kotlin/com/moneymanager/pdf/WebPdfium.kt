@@ -14,7 +14,7 @@ private const val BASELINE_OFFSET = 3
 private const val SIZE_OFFSET = 4
 
 @Suppress("ktlint:standard:function-naming")
-actual fun createPdfTextExtractor(): PdfTextExtractor = WebPdfium
+actual fun createPdfTextExtractor(): PdfTextExtractor = ScanTextExtractor(WebPdfium, WebPdfium)
 
 @Suppress("ktlint:standard:function-naming")
 actual fun createPdfRenderer(): PdfRenderer = WebPdfium

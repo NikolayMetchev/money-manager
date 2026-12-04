@@ -12,6 +12,7 @@ import androidx.compose.ui.test.isEnabled
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.waitUntilAtLeastOneExists
+import androidx.compose.ui.test.waitUntilDoesNotExist
 import com.moneymanager.csvimporter.BulkReimportResult
 import com.moneymanager.csvimporter.TransferMapper
 import com.moneymanager.csvimporter.runCsvImport
@@ -226,11 +227,15 @@ class CsvReimportE2ETest {
             onNodeWithText("Cancel").performClick()
 
             onNodeWithText("Re-import").performClick()
-            waitUntilAtLeastOneExists(hasText("Re-import reimport_test.csv"), timeoutMillis = 15_000)
+            val reimportTitle = hasText("Re-import reimport_test.csv")
+            waitUntilAtLeastOneExists(reimportTitle, timeoutMillis = 15_000)
             onNodeWithText("Cancel").performClick()
+            waitUntilDoesNotExist(reimportTitle, timeoutMillis = 15_000)
 
-            onNodeWithText("Unimport").performClick()
-            onNodeWithText("Unimport reimport_test.csv?").assertExists()
+            val unimport = hasText("Unimport") and isEnabled()
+            waitUntilAtLeastOneExists(unimport, timeoutMillis = 15_000)
+            onNode(unimport).performClick()
+            waitUntilAtLeastOneExists(hasText("Unimport reimport_test.csv?"), timeoutMillis = 15_000)
             val confirm = hasText("Unimport") and isEnabled() and hasAnyAncestor(isDialog())
             waitUntilAtLeastOneExists(confirm, timeoutMillis = 15_000)
             onNode(confirm).performClick()

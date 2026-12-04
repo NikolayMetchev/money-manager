@@ -40,7 +40,7 @@ class UkPayslipMapperTest {
 
     private fun lines(vararg texts: String) = texts.mapIndexed { index, text -> PdfTextLine(1, index + 1, text) }
 
-    private fun map(vararg texts: String): List<MappingResult.Success> {
+    private fun mapRows(vararg texts: String): List<MappingResult> {
         val staged = PdfRowAssembler(checkNotNull(strategy.config.pdfLines)).assemble(lines(*texts))
         val columns = staged.headers.mapIndexed { index, name -> CsvColumn(CsvColumnId(Uuid.random()), index, name) }
         val mapper =
@@ -54,8 +54,10 @@ class UkPayslipMapperTest {
         return staged.rows
             .mapIndexed { index, values -> mapper.mapRow(CsvRow(index + 1L, values)) }
             .filterNot { it is MappingResult.Skipped }
-            .map { assertIs<MappingResult.Success>(it, "mapping failed: $it") }
     }
+
+    private fun map(vararg texts: String): List<MappingResult.Success> =
+        mapRows(*texts).map { assertIs<MappingResult.Success>(it, "mapping failed: $it") }
 
     private fun MappingResult.Success.attribute(name: String) = attributes.toMap()[name]
 
@@ -94,6 +96,32 @@ class UkPayslipMapperTest {
             "Annual Salary               52,000.00",
             "Amount Paid          740.00",
         )
+
+    @Test
+    fun `a pay date on a separate line is captured without inventing an employee number`() {
+        val input = weekly2024.map { line -> if ("Pay Day" in line) "Pay Day 05/04/2024" else line }
+        val staged = PdfRowAssembler(checkNotNull(strategy.config.pdfLines)).assemble(lines(*input.toTypedArray()))
+        val payDate = staged.headers.indexOf("payDate")
+        val employeeNumber = staged.headers.indexOf("employeeNumber")
+        assertEquals(setOf("05/04/2024"), staged.rows.map { it[payDate] }.toSet())
+        assertEquals(setOf(""), staged.rows.map { it[employeeNumber] }.toSet())
+        mapRows(*input.toTypedArray()).forEach { assertIs<MappingResult.Error>(it) }
+    }
+
+    @Test
+    fun `employee number and date can be read from adjacent header lines`() {
+        val input =
+            weekly2024.flatMap { line ->
+                if ("Pay Day" in line) listOf("4711   Mr. A", "Pay Day 05/04/2024") else listOf(line)
+            }
+        assertEquals(map(*weekly2024).map { it.line() }, map(*input.toTypedArray()).map { it.line() })
+    }
+
+    @Test
+    fun `a narrow gap after the pay day label preserves the payslip mapping`() {
+        val narrowGap = weekly2024.map { it.replace(Regex("Pay Day +"), "Pay Day ") }
+        assertEquals(map(*weekly2024).map { it.line() }, map(*narrowGap.toTypedArray()).map { it.line() })
+    }
 
     @Test
     fun `a payslip books gross pay in deductions and net pay out of the payroll account`() {

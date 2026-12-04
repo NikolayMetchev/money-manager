@@ -38,6 +38,9 @@ internal class RowAccounts(
                 sourceMapping ?: error("No source account selected. Please choose a source account before importing."),
                 source,
             )
+        require(initialOwn != UNRESOLVED_ACCOUNT_ID || sourceMapping !is AccountFromRulesMapping || source.accountName.isNotBlank()) {
+            "Failed to resolve source account"
+        }
         val initialOther = if (wholeFee) OWN_FEE_ACCOUNT_ID else accounts.parseAccount(targetMapping, target)
         group = detectGroupLeg(config, accounts, rules, outcome, values)
         val intermediate = group?.throughAccountName

@@ -5,6 +5,7 @@ import com.moneymanager.domain.model.csv.CsvColumn
 import com.moneymanager.domain.model.csv.CsvColumnId
 import com.moneymanager.domain.model.csv.CsvImport
 import com.moneymanager.domain.model.csv.CsvRow
+import com.moneymanager.domain.model.csv.PdfTextLine
 import com.moneymanager.domain.model.csvstrategy.CsvImportStrategy
 import com.moneymanager.domain.model.csvstrategy.CsvStrategyConfig
 import com.moneymanager.domain.model.importFileKind
@@ -152,16 +153,21 @@ suspend fun List<CsvImportStrategy>.selectForImport(
         return readSqliteImport(csvImport.originalFileName, file.bytes, this, headersOnly = true).strategy
     }
     val pdfLines = csvImportRepository.getPdfLines(csvImport.id)
-    if (pdfLines != null) {
-        val staged = PdfRowAssembler.rawLines(pdfLines)
-        val columns = staged.headers.mapIndexed { index, name -> CsvColumn(CsvColumnId(Uuid.random()), index, name) }
-        val rows = staged.rows.mapIndexed { index, values -> CsvRow(index + 1L, values) }
-        return selectForCsv(csvImport.originalFileName, columns, rows, wholeDocument = true)
-    }
+    if (pdfLines != null) return selectForPdf(csvImport.originalFileName, pdfLines)
     if (importFileKind(csvImport.originalFileName)?.isDocument == true) {
         val rows = csvImportRepository.getImportRows(csvImport.id, limit = maxOf(csvImport.rowCount, 1), offset = 0)
         return selectForCsv(csvImport.originalFileName, csvImport.columns, rows, wholeDocument = true)
     }
     val sampleRows = csvImportRepository.getImportRows(csvImport.id, limit = STRATEGY_CONTENT_SAMPLE_SIZE, offset = 0)
     return selectForCsv(csvImport.originalFileName, csvImport.columns, sampleRows)
+}
+
+internal fun List<CsvImportStrategy>.selectForPdf(
+    fileName: String,
+    lines: List<PdfTextLine>,
+): CsvImportStrategy? {
+    val staged = PdfRowAssembler.rawLines(lines)
+    val columns = staged.headers.mapIndexed { index, name -> CsvColumn(CsvColumnId(Uuid.random()), index, name) }
+    val rows = staged.rows.mapIndexed { index, values -> CsvRow(index + 1L, values) }
+    return selectForCsv(fileName, columns, rows, wholeDocument = true)
 }

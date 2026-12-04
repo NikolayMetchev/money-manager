@@ -236,6 +236,7 @@ kmp_modules(
         "//app/ui/audit:test_module",
         "//app/ui/imports/payslips:payslips_module",
         "//app/ui/imports/payslips:test_module",
+        "//utils/parsers/ocr:ocr_module",
     ],
     visibility = ["//visibility:public"],
 )
