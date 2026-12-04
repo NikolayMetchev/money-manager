@@ -6,7 +6,13 @@ complexity:
   LongParameterList:
     active: false
   TooManyFunctions:
-    active: false
+    active: true
+    allowedFunctionsPerFile: 24
+    allowedFunctionsPerClass: 24
+    allowedFunctionsPerInterface: 24
+    allowedFunctionsPerObject: 24
+    allowedFunctionsPerEnum: 24
+    ignorePrivate: true
 
 coroutines:
   InjectDispatcher:
