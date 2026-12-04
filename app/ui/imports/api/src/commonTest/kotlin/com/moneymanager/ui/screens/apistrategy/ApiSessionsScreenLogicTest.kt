@@ -17,6 +17,14 @@ import kotlin.time.Instant
 
 class ApiSessionsScreenLogicTest {
     @Test
+    fun jsonStringPreviewsAreLimitedWithoutLosingTheirPath() {
+        val text = "1234567890".repeat(8)
+        val entries = extractJsonPaths("""{"account":{"label":"$text"}}""")
+
+        assertEquals(JsonPathEntry("account.label", text.take(60)), entries.single())
+    }
+
+    @Test
     fun startsWithJsonPath_matchesExactAndNestedPaths() {
         assertTrue("$.transactions[0].counterparty".startsWithJsonPath("$.transactions[0]"))
         assertTrue("$.transactions[0]".startsWithJsonPath("$.transactions[0]"))

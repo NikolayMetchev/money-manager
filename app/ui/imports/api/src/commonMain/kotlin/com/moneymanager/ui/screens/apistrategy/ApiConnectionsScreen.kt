@@ -513,7 +513,7 @@ private fun deleteFailureMessage(error: Throwable): String =
     }
 
 /** Enough to recognise which token is stored, not enough to be worth a screenshot. */
-private fun maskToken(token: String): String {
+internal fun maskToken(token: String): String {
     if (token.length <= FULL_MASK_TOKEN_LENGTH) return "••••"
     return "${token.take(VISIBLE_TOKEN_EDGE_LENGTH)}…${token.takeLast(VISIBLE_TOKEN_EDGE_LENGTH)}"
 }

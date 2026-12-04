@@ -13,6 +13,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertTrue
+import kotlin.time.Clock
 
 class GoogleOAuthTokenTest {
     private val credentials = GoogleDriveCredentials("client-id", "client-secret")
@@ -31,6 +32,14 @@ class GoogleOAuthTokenTest {
 
     private fun sentForm() =
         (requests.single().body as OutgoingContent.ByteArrayContent).bytes().decodeToString().parseUrlEncodedParameters()
+
+    @Test
+    fun tokenExpiryAddsTheLifetimeInMilliseconds() {
+        val before = Clock.System.now().toEpochMilliseconds()
+        val expiry = accessTokenExpiry(17)
+        val after = Clock.System.now().toEpochMilliseconds()
+        assertTrue(expiry in (before + 17_000)..(after + 17_000))
+    }
 
     @Test
     fun exchangeCodeSendsTheAuthorizationCodeGrant() =

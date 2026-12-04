@@ -53,6 +53,12 @@ class ApiConnectionsScreenLogicTest {
     private val all = listOf(monzo, starling, wise)
 
     @Test
+    fun masksShortTokensCompletelyAndKeepsOnlyTheEdgesOfLongOnes() {
+        assertEquals("••••", maskToken("12345678"))
+        assertEquals("abcd…wxyz", maskToken("abcd123wxyz"))
+    }
+
+    @Test
     fun picksTheNextStrategyAfterTheOneJustConnected() {
         assertEquals(
             starling,

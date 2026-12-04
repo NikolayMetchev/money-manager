@@ -130,7 +130,7 @@ class OfxParserTest {
                 "<STMTTRN><TRNTYPE>DEBIT</TRNTYPE><DTPOSTED>20240402000000.000[-7:MST]</DTPOSTED>" +
                 "<DTUSER>20240401000000.000[-7:MST]</DTUSER><TRNAMT>-25.50</TRNAMT>" +
                 "<FITID>AT240930001000010012345</FITID><REFNUM>320240930001</REFNUM>" +
-                "<NAME>CORNER SHOP</NAME></STMTTRN></BANKTRANLIST></CCSTMTRS></CCSTMTTRNRS></CREDITCARDMSGSRSV1></OFX>"
+                "<NAME>CORNER &#83;HOP &#x1F6D2;</NAME></STMTTRN></BANKTRANLIST></CCSTMTRS></CCSTMTTRNRS></CREDITCARDMSGSRSV1></OFX>"
 
         val document = parser.parse(ofx)
 
@@ -143,7 +143,7 @@ class OfxParserTest {
         assertEquals("20240402000000.000[-7:MST]", transaction.datePosted)
         assertEquals("20240401000000.000[-7:MST]", transaction.dateUser)
         assertEquals("320240930001", transaction.refNum)
-        assertEquals("CORNER SHOP", transaction.name)
+        assertEquals("CORNER SHOP 🛒", transaction.name)
     }
 
     @Test

@@ -145,8 +145,8 @@ suspend fun generateSampleData(
     maintenance: Maintenance,
     progressFlow: MutableStateFlow<GenerationProgress>,
     size: SampleDataSize = SampleDataSize.LARGE,
+    random: Random = Random.Default,
 ) {
-    val random = Random.Default
     val sampleSource = Source.SampleGenerator
 
     progressFlow.emit(GenerationProgress(size = size, currentOperation = "Fetching currencies..."))

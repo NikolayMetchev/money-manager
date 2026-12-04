@@ -29,6 +29,43 @@ import kotlin.test.assertTrue
  */
 class ApiRequestSignerTest {
     @Test
+    fun jsonEnvelopeEscapesControlCharactersAndFormatsSubmillisecondNonces() =
+        runTest {
+            val epochMillis = 1234L
+            val expectedNonces = mapOf(NonceFormat.EPOCH_US to "1234000", NonceFormat.EPOCH_NS to "1234000000")
+            for ([format, expected] in expectedNonces) {
+                val signer =
+                    ApiRequestSigner(
+                        ApiRequestSigningConfig(
+                            algorithm = SigningAlgorithm.HMAC_SHA256,
+                            secretEncoding = SecretEncoding.UTF8,
+                            signatureEncoding = SignatureEncoding.HEX,
+                            message = listOf(SigPart.Nonce),
+                            apiKey = FieldPlacement(SigFieldLocation.BODY_FIELD, "api_key"),
+                            nonce = NonceSpec(format, FieldPlacement(SigFieldLocation.BODY_FIELD, "nonce")),
+                            signature = FieldPlacement(SigFieldLocation.BODY_FIELD, "sig"),
+                            bodyFormat = BodyFormat.JSON_ENVELOPE,
+                            paramsEnvelopeKey = "params",
+                        ),
+                    )
+                val signed =
+                    signer.sign(
+                        endpointUrl = "https://example.test",
+                        path = "/",
+                        methodName = "POST",
+                        params = mapOf("memo" to """Quote: "; slash: \; controls: ${'\n'}${'\r'}${'\t'}${'\u001b'}"""),
+                        apiKey = "key",
+                        apiSecret = "secret",
+                        nonce = epochMillis,
+                        requestId = 1L,
+                    )
+                val body = checkNotNull(signed.body)
+                assertTrue(body.contains(""""nonce":"$expected""""), body)
+                assertTrue(body.contains(""""memo":"Quote: \"; slash: \\; controls: \n\r\t\u001b""""), body)
+            }
+        }
+
+    @Test
     fun `binance query-string HMAC-SHA256 hex vector`() =
         runTest {
             val config =

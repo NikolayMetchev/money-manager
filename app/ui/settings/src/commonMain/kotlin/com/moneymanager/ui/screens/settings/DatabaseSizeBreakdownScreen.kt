@@ -650,7 +650,7 @@ private fun SizeColorCell(color: Color) {
     }
 }
 
-private fun formatPercentage(
+internal fun formatPercentage(
     bytes: Long,
     totalBytes: Long,
 ): String {
