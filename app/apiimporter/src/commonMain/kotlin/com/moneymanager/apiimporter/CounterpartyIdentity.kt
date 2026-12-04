@@ -19,39 +19,27 @@ internal fun JsonObject.resolveCounterpartyIdentity(
     // providers like Starling, where a single real account can otherwise be split across several
     // counterparty ids. When configured, it wins over the explicit id; the id (and then the name)
     // remain the fallback for counterparties without bank details.
-    if (peopleMappings.preferBankIdentity) {
-        bankIdentity(peopleMappings)?.let { return it }
-    }
-
+    val preferredBank = if (peopleMappings.preferBankIdentity) bankIdentity(peopleMappings) else null
+    if (preferredBank != null) return preferredBank
     if (counterpartyIdField == null) return null
 
-    resolveJsonPath(counterpartyIdField)?.takeIf { it.isNotBlank() }?.let { return it }
+    val counterparty = resolveJsonObjectPath(peopleMappings.counterpartyObjectField)
+    // The counterparty's account id can be present when the transaction's explicit id is absent.
+    // Prefer it to the user id, which can identify our own account on a self-transfer.
+    return resolveJsonPath(counterpartyIdField)?.takeIf { it.isNotBlank() }
+        ?: counterparty?.stringOrNull(peopleMappings.counterpartyAccountIdField)?.takeIf { it.isNotBlank() }
+        ?: bankIdentity(peopleMappings)
+        ?: counterparty?.fallbackIdentity(peopleMappings, ignoreUserId)
+}
 
-    // counterpartyIdField (e.g. Monzo's "counterparty.id") is often absent while the counterparty's own
-    // account id is always present — check it before falling through to the user-id fallback below,
-    // which is not stable across a self-transfer (Monzo reports the account holder's own user id there).
-    resolveJsonObjectPath(peopleMappings.counterpartyObjectField)
-        ?.stringOrNull(peopleMappings.counterpartyAccountIdField)
-        ?.takeIf { it.isNotBlank() }
-        ?.let { return it }
-
-    bankIdentity(peopleMappings)?.let { return it }
-
-    val counterparty = resolveJsonObjectPath(peopleMappings.counterpartyObjectField) ?: return null
-    val serviceUserNumber = counterparty.stringOrNull(peopleMappings.counterpartyServiceUserNumberField)?.takeIf { it.isNotBlank() }
-    if (serviceUserNumber != null) {
-        return "service_user:$serviceUserNumber"
-    }
-
-    val userId = counterparty.stringOrNull(peopleMappings.counterpartyUserIdField)?.takeIf { it.isNotBlank() }
-    // An ephemeral user id (e.g. Monzo's per-transaction "anonuser_…") is not a stable identity, so it
-    // must not key the counterparty account — leaving it to be matched by name keeps the same real
-    // person from fragmenting into one account per transaction.
-    if (userId != null && !ignoreUserId) {
-        return "user:$userId"
-    }
-
-    return null
+private fun JsonObject.fallbackIdentity(
+    mappings: ApiPeopleMappings,
+    ignoreUserId: Boolean,
+): String? {
+    val serviceUserNumber = stringOrNull(mappings.counterpartyServiceUserNumberField)?.takeIf { it.isNotBlank() }
+    if (serviceUserNumber != null) return "service_user:$serviceUserNumber"
+    // Ephemeral provider user ids vary per transaction, so leave those accounts to name matching.
+    return if (ignoreUserId) null else stringOrNull(mappings.counterpartyUserIdField)?.takeIf { it.isNotBlank() }?.let { "user:$it" }
 }
 
 /**

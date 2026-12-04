@@ -174,21 +174,9 @@ internal fun parseTrade(
     val outcome = rules.evaluate(tm.rules, JsonRecord(obj))
     if (outcome.skipped) return null
     val item = outcome.record
-    val [baseCode, quoteCode] =
-        if (tm.splitMode == InstrumentSplitMode.EXPLICIT_FIELDS) {
-            val base = tm.baseAssetField?.let { item.text(it) }
-            val quote = tm.quoteAssetField?.let { item.text(it) }
-            if (base != null && quote != null) base to quote else return null
-        } else {
-            val instrument = tm.instrumentField?.let { item.text(it) } ?: return null
-            splitInstrument(instrument, tm) ?: return null
-        }
+    val [baseCode, quoteCode] = tradeAssets(item, tm) ?: return null
     val isBuy = outcome.tradeBuy ?: return null
-    val baseQty = item.text(tm.baseQuantityField)?.let { runCatching { BigDecimal(it) }.getOrNull() } ?: return null
-    val quoteAmount =
-        tm.quoteQuantityField?.let { item.text(it)?.let { v -> runCatching { BigDecimal(v) }.getOrNull() } }
-            ?: tm.priceField?.let { item.text(it)?.let { p -> runCatching { baseQty * BigDecimal(p) }.getOrNull() } }
-            ?: return null
+    val [baseQty, quoteAmount] = tradeAmounts(item, tm) ?: return null
     val timestamp =
         itemTimestamp(item.text(tm.timestampField), tm.timestampFormat, tm.timestampPattern, windowStart) ?: return null
     val id = outcome.externalId ?: item.text(tm.idField) ?: return null
@@ -215,6 +203,30 @@ internal fun parseTrade(
         excludedValue = outcome.excludedValue,
         ruleAttributes = outcome.attributes,
     )
+}
+
+private fun tradeAssets(
+    item: Record,
+    mappings: ApiTradeMappings,
+): Pair<String, String>? {
+    if (mappings.splitMode == InstrumentSplitMode.EXPLICIT_FIELDS) {
+        val base = mappings.baseAssetField?.let { item.text(it) } ?: return null
+        val quote = mappings.quoteAssetField?.let { item.text(it) } ?: return null
+        return base to quote
+    }
+    return mappings.instrumentField?.let { item.text(it) }?.let { splitInstrument(it, mappings) }
+}
+
+private fun tradeAmounts(
+    item: Record,
+    mappings: ApiTradeMappings,
+): Pair<BigDecimal, BigDecimal>? {
+    val base = item.text(mappings.baseQuantityField)?.let { runCatching { BigDecimal(it) }.getOrNull() } ?: return null
+    val quote =
+        mappings.quoteQuantityField?.let { item.text(it)?.let { v -> runCatching { BigDecimal(v) }.getOrNull() } }
+            ?: mappings.priceField?.let { item.text(it)?.let { p -> runCatching { base * BigDecimal(p) }.getOrNull() } }
+            ?: return null
+    return base to quote
 }
 
 internal fun splitInstrument(
