@@ -197,16 +197,8 @@ fun reconcile(
 
     fun realGroup(id: AccountId) = checkNotNull(groupOfReal(id)) { "Real account is outside the reconciliation group: $id" }
 
-    val inScopeSource =
-        sourceLegs.filter { leg ->
-            val group = groupOfSource(leg.accountId)
-            group != null && !leg.isExcluded && groupOfSource(leg.counterpartyAccountId) != group
-        }
-    val linkedReal =
-        realLegs.filter { leg ->
-            val group = groupOfReal(leg.accountId)
-            group != null && !leg.isExcluded && groupOfReal(leg.counterpartyAccountId) != group
-        }
+    val inScopeSource = sourceLegs.filter { it.isLinkedExternal(::groupOfSource) }
+    val linkedReal = realLegs.filter { it.isLinkedExternal(::groupOfReal) }
     // Stored matches may pair legs any distance apart, so their real legs are in scope wherever they fall.
     val storedRealIds =
         linkedReal
@@ -313,26 +305,17 @@ fun reconcile(
 
     nextStep()
 
-    // Pass 4: one source leg whose real side is several transactions a moment apart (an order's fills, a batch of
-    // dust conversions): leftover real legs, however many, of its group, asset, direction and kind within
-    // [splitWindow] that sum to it exactly. Only this direction: several source legs summing to one real leg is
-    // what pass 3 allows within a movement, and unrelated source legs must never be summed (see the tests).
-    val splitRealByKey =
-        inScopeReal
-            .filter { it !in consumed }
-            .groupBy { SplitKey(realGroup(it.accountId), it.amount.asset.id, it.amount.amount.sign(), it.kind) }
-    val splitSources = inScopeSource.filter { it !in matchedSource && it.amount.amount.sign() != 0 }
-    splitSources.forEachIndexed { index, leg ->
-        if (index % PROGRESS_EVERY == 0) report(index.toFloat() / splitSources.size)
-        val pool =
-            splitRealByKey[SplitKey(sourceGroup(leg.accountId), leg.amount.asset.id, leg.amount.amount.sign(), leg.kind)]
-                ?.filter { (it.timestamp - leg.timestamp).absoluteValue <= splitWindow && it !in consumed }
-                ?: return@forEachIndexed
-        val parts = pool.takeIf { it.size >= 2 }?.let { findSplit(it, leg.amount.amount) } ?: return@forEachIndexed
-        consumed += parts
-        matchedSource += leg
-        matches += LegMatch(listOf(leg), parts)
-    }
+    matchSplitLegs(
+        inScopeSource,
+        inScopeReal,
+        ::sourceGroup,
+        ::realGroup,
+        consumed,
+        matchedSource,
+        matches,
+        splitWindow,
+        ::report,
+    )
     nextStep()
 
     matchFeesInTradeSeconds(inScopeSource, inScopeReal, ::sourceGroup, ::realGroup, consumed, matchedSource, matches)
@@ -369,6 +352,44 @@ fun reconcile(
         unclaimedReal = linkedReal.filter { it !in consumed }.map { UnmatchedRealLeg(it, realGroup(it.accountId)) },
         groupOfWallet = groupOfWallet,
     )
+}
+
+private fun ReconciliationLeg.isLinkedExternal(groupForAccount: (AccountId?) -> AccountId?): Boolean {
+    val group = groupForAccount(accountId)
+    return group != null && !isExcluded && groupForAccount(counterpartyAccountId) != group
+}
+
+private fun matchSplitLegs(
+    inScopeSource: List<ReconciliationLeg>,
+    inScopeReal: List<ReconciliationLeg>,
+    sourceGroup: (AccountId) -> AccountId,
+    realGroup: (AccountId) -> AccountId,
+    consumed: MutableSet<ReconciliationLeg>,
+    matchedSource: MutableSet<ReconciliationLeg>,
+    matches: MutableList<LegMatch>,
+    splitWindow: Duration,
+    onProgress: (Float) -> Unit = {},
+) {
+    // Pass 4: one source leg whose real side is several transactions a moment apart (an order's fills, a batch of
+    // dust conversions): leftover real legs, however many, of its group, asset, direction and kind within
+    // [splitWindow] that sum to it exactly. Only this direction: several source legs summing to one real leg is
+    // what pass 3 allows within a movement, and unrelated source legs must never be summed (see the tests).
+    val splitRealByKey =
+        inScopeReal
+            .filter { it !in consumed }
+            .groupBy { SplitKey(realGroup(it.accountId), it.amount.asset.id, it.amount.amount.sign(), it.kind) }
+    val splitSources = inScopeSource.filter { it !in matchedSource && it.amount.amount.sign() != 0 }
+    splitSources.forEachIndexed { index, leg ->
+        if (index % PROGRESS_EVERY == 0) onProgress(index.toFloat() / splitSources.size)
+        val pool =
+            splitRealByKey[SplitKey(sourceGroup(leg.accountId), leg.amount.asset.id, leg.amount.amount.sign(), leg.kind)]
+                ?.filter { (it.timestamp - leg.timestamp).absoluteValue <= splitWindow && it !in consumed }
+                ?: return@forEachIndexed
+        val parts = pool.takeIf { it.size >= 2 }?.let { findSplit(it, leg.amount.amount) } ?: return@forEachIndexed
+        consumed += parts
+        matchedSource += leg
+        matches += LegMatch(listOf(leg), parts)
+    }
 }
 
 private fun matchFeesInTradeSeconds(

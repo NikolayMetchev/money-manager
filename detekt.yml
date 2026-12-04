@@ -1,6 +1,10 @@
 complexity:
   CyclomaticComplexMethod:
-    active: false
+    active: true
+    allowedComplexity: 28
+    ignoreAnnotated: [Composable]
+    ignoreNestingFunctions: true
+    ignoreSimpleWhenEntries: true
   LongMethod:
     active: true
     allowedLines: 200

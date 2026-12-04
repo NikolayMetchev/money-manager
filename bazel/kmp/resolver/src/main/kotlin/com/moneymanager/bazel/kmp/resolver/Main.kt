@@ -137,17 +137,7 @@ internal fun run(
         if (skippedHere.isNotEmpty()) skipped[platform] = skippedHere.sorted()
     }
     val fromToolchain = toolchain.map { it.module }.toSet()
-    val packages = mutableMapOf<String, List<String>?>()
-    for ([module, byPlatform] in artifacts) {
-        // A metadata jar declares what the module's platform files do, and the stdlib is no import's library.
-        val set = sortedSetOf<String>()
-        for ([name, res] in byPlatform) {
-            if (PLATFORMS.getValue(name).common || module in fromToolchain) continue
-            for (file in res.files) set += fetcher.packagesOf(file)
-        }
-        // Go wrote a module with no packages as null.
-        packages[module] = set.toList().ifEmpty { null }
-    }
+    val packages = collectPackages(artifacts, fromToolchain, fetcher)
 
     val npm = NpmResolver(fetcher, registry)
     for (spec in args.all("npm-force")) {
@@ -205,6 +195,25 @@ internal fun run(
         )
     File(out).writeText(writing.encodeToString(lock) + "\n")
     println("Resolved ${roots.size} libraries (${artifacts.size} modules) for ${platformNames.joinToString(", ")} into $out")
+}
+
+private fun collectPackages(
+    artifacts: Map<String, Map<String, Resolved>>,
+    fromToolchain: Set<String>,
+    fetcher: Fetcher,
+): Map<String, List<String>?> {
+    val packages = mutableMapOf<String, List<String>?>()
+    for ([module, byPlatform] in artifacts) {
+        // A metadata jar declares what the module's platform files do, and the stdlib is no import's library.
+        val set = sortedSetOf<String>()
+        for ([name, res] in byPlatform) {
+            if (PLATFORMS.getValue(name).common || module in fromToolchain) continue
+            for (file in res.files) set += fetcher.packagesOf(file)
+        }
+        // Go wrote a module with no packages as null.
+        packages[module] = set.toList().ifEmpty { null }
+    }
+    return packages
 }
 
 internal fun locked(res: Resolved): LockedArtifact =

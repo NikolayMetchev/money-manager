@@ -242,131 +242,9 @@ internal class ConfigMutationWriter(
 
         val csvImportIds = applyCsvImportMutations(batch.csvImportMutations)
 
-        val importDirectoryIds = mutableMapOf<String, ImportDirectoryId>()
-        for (m in batch.importDirectoryMutations) {
-            when (m) {
-                is ImportDirectoryMutation.Create -> {
-                    importDirectoryIds.putUnique(
-                        m.key,
-                        importDirectoryRepository.createDirectory(m.directory, m.source),
-                        "ImportDirectory",
-                    )
-                }
+        val importDirectoryIds = applyDirectoryMutations(batch.importDirectoryMutations)
 
-                is ImportDirectoryMutation.Update -> {
-                    importDirectoryRepository.updateDirectory(m.directory, m.source)
-                }
-
-                is ImportDirectoryMutation.Delete -> {
-                    importDirectoryRepository.deleteDirectory(m.id)
-                }
-
-                is ImportDirectoryMutation.RecordFileImported -> {
-                    importDirectoryRepository.recordFileImported(
-                        m.directoryId,
-                        m.fileRef,
-                        m.fileName,
-                        m.lastModified,
-                        m.checksum,
-                        m.remoteContentHash,
-                        m.csvImportId,
-                        m.importedAt,
-                    )
-                }
-
-                is ImportDirectoryMutation.ForgetFile -> {
-                    importDirectoryRepository.forgetFile(m.directoryId, m.fileRef)
-                }
-            }
-        }
-
-        val apiCredentialIds = mutableMapOf<String, ApiCredentialId>()
-        val apiSessionIds = mutableMapOf<String, ApiSessionId>()
-        val apiRequestIds = mutableMapOf<String, ApiRequestId>()
-        val apiResponseIds = mutableMapOf<String, ApiResponseId>()
-        for (m in batch.apiSessionMutations) {
-            when (m) {
-                is ApiSessionMutation.EnsureCredential -> {
-                    apiCredentialIds.putUnique(
-                        m.key,
-                        apiSessionRepository.ensureCredential(m.strategyId, m.createdAt),
-                        "ApiCredential",
-                    )
-                }
-
-                is ApiSessionMutation.UpdateCredentialStrategy -> {
-                    apiSessionRepository.updateCredentialStrategy(
-                        m.credentialId,
-                        m.strategyId,
-                    )
-                }
-
-                is ApiSessionMutation.CreateSession -> {
-                    apiSessionIds.putUnique(
-                        m.key,
-                        apiSessionRepository.createSession(m.deviceId, m.createdAt, expiresAt = null, m.credentialId),
-                        "ApiSession",
-                    )
-                }
-
-                is ApiSessionMutation.InsertRequest -> {
-                    apiRequestIds.putUnique(
-                        m.key,
-                        apiSessionRepository.insertRequest(m.sessionId, m.method, m.url, m.headers),
-                        "ApiRequest",
-                    )
-                }
-
-                is ApiSessionMutation.RecordDownloadCoverage -> {
-                    apiSessionRepository.recordDownloadCoverage(m.sessionId, m.endpointKey, m.coversUntil)
-                }
-
-                is ApiSessionMutation.InsertResponse -> {
-                    apiResponseIds.putUnique(
-                        m.key,
-                        apiSessionRepository.insertResponse(m.requestId, m.sessionId, m.json),
-                        "ApiResponse",
-                    )
-                }
-
-                is ApiSessionMutation.DeleteSession -> {
-                    accountAttributeRepository.releaseApiSession(m.id)
-                    deleteSessionRecords(m.id)
-                    apiSessionRepository.deleteSession(m.id)
-                }
-
-                is ApiSessionMutation.InsertResponseTransactions -> {
-                    apiSessionRepository.insertResponseTransactions(m.transactions)
-                }
-
-                is ApiSessionMutation.DeleteResponseTransactionsBySession -> {
-                    apiSessionRepository.deleteResponseTransactionsBySession(m.sessionId)
-                }
-
-                is ApiSessionMutation.ReleaseAdoptedAttributes -> {
-                    accountAttributeRepository.releaseApiSession(m.sessionId)
-                }
-
-                is ApiSessionMutation.RecordItems -> {
-                    recordItems(m)
-                }
-
-                is ApiSessionMutation.Reserve -> {
-                    observationRepository.reserveApiSession(m.sessionId)
-                }
-
-                is ApiSessionMutation.ResetToUnimported -> {
-                    accountAttributeRepository.releaseApiSession(m.sessionId)
-                    deleteSessionRecords(m.sessionId)
-                    apiSessionRepository.deleteResponseTransactionsBySession(m.sessionId)
-                    apiSessionRepository.deleteSessionImports(m.sessionId)
-                }
-
-                is ApiSessionMutation.MarkSessionImported -> {
-                    apiSessionRepository.markSessionImported(m.id, m.revisionId, m.importedAt, m.importDurationMillis)
-                }
-            }
-        }
+        val apiIds = applyApiSessionMutations(batch.apiSessionMutations)
 
         batch.settings?.let { applySettings(it) }
 
@@ -376,10 +254,10 @@ internal class ConfigMutationWriter(
             accountMappingIds = accountMappingIds,
             csvImportIds = csvImportIds,
             importDirectoryIds = importDirectoryIds,
-            apiCredentialIds = apiCredentialIds,
-            apiSessionIds = apiSessionIds,
-            apiRequestIds = apiRequestIds,
-            apiResponseIds = apiResponseIds,
+            apiCredentialIds = apiIds.apiCredentialIds,
+            apiSessionIds = apiIds.apiSessionIds,
+            apiRequestIds = apiIds.apiRequestIds,
+            apiResponseIds = apiIds.apiResponseIds,
         )
     }
 
@@ -483,6 +361,145 @@ internal class ConfigMutationWriter(
             }
         }
         return csvImportIds
+    }
+
+    private suspend fun applyDirectoryMutations(mutations: List<ImportDirectoryMutation>): Map<String, ImportDirectoryId> {
+        val importDirectoryIds = mutableMapOf<String, ImportDirectoryId>()
+        for (m in mutations) {
+            when (m) {
+                is ImportDirectoryMutation.Create -> {
+                    importDirectoryIds.putUnique(
+                        m.key,
+                        importDirectoryRepository.createDirectory(m.directory, m.source),
+                        "ImportDirectory",
+                    )
+                }
+
+                is ImportDirectoryMutation.Update -> {
+                    importDirectoryRepository.updateDirectory(m.directory, m.source)
+                }
+
+                is ImportDirectoryMutation.Delete -> {
+                    importDirectoryRepository.deleteDirectory(m.id)
+                }
+
+                is ImportDirectoryMutation.RecordFileImported -> {
+                    importDirectoryRepository.recordFileImported(
+                        m.directoryId,
+                        m.fileRef,
+                        m.fileName,
+                        m.lastModified,
+                        m.checksum,
+                        m.remoteContentHash,
+                        m.csvImportId,
+                        m.importedAt,
+                    )
+                }
+
+                is ImportDirectoryMutation.ForgetFile -> {
+                    importDirectoryRepository.forgetFile(m.directoryId, m.fileRef)
+                }
+            }
+        }
+        return importDirectoryIds
+    }
+
+    private data class ApiMutationIds(
+        val apiCredentialIds: Map<String, ApiCredentialId>,
+        val apiSessionIds: Map<String, ApiSessionId>,
+        val apiRequestIds: Map<String, ApiRequestId>,
+        val apiResponseIds: Map<String, ApiResponseId>,
+    )
+
+    private suspend fun applyApiSessionMutations(mutations: List<ApiSessionMutation>): ApiMutationIds {
+        val apiCredentialIds = mutableMapOf<String, ApiCredentialId>()
+        val apiSessionIds = mutableMapOf<String, ApiSessionId>()
+        val apiRequestIds = mutableMapOf<String, ApiRequestId>()
+        val apiResponseIds = mutableMapOf<String, ApiResponseId>()
+        for (m in mutations) {
+            when (m) {
+                is ApiSessionMutation.EnsureCredential -> {
+                    apiCredentialIds.putUnique(
+                        m.key,
+                        apiSessionRepository.ensureCredential(m.strategyId, m.createdAt),
+                        "ApiCredential",
+                    )
+                }
+
+                is ApiSessionMutation.UpdateCredentialStrategy -> {
+                    apiSessionRepository.updateCredentialStrategy(
+                        m.credentialId,
+                        m.strategyId,
+                    )
+                }
+
+                is ApiSessionMutation.CreateSession -> {
+                    apiSessionIds.putUnique(
+                        m.key,
+                        apiSessionRepository.createSession(m.deviceId, m.createdAt, expiresAt = null, m.credentialId),
+                        "ApiSession",
+                    )
+                }
+
+                is ApiSessionMutation.InsertRequest -> {
+                    apiRequestIds.putUnique(
+                        m.key,
+                        apiSessionRepository.insertRequest(m.sessionId, m.method, m.url, m.headers),
+                        "ApiRequest",
+                    )
+                }
+
+                is ApiSessionMutation.RecordDownloadCoverage -> {
+                    apiSessionRepository.recordDownloadCoverage(m.sessionId, m.endpointKey, m.coversUntil)
+                }
+
+                is ApiSessionMutation.InsertResponse -> {
+                    apiResponseIds.putUnique(
+                        m.key,
+                        apiSessionRepository.insertResponse(m.requestId, m.sessionId, m.json),
+                        "ApiResponse",
+                    )
+                }
+
+                is ApiSessionMutation.DeleteSession -> {
+                    accountAttributeRepository.releaseApiSession(m.id)
+                    deleteSessionRecords(m.id)
+                    apiSessionRepository.deleteSession(m.id)
+                }
+
+                is ApiSessionMutation.InsertResponseTransactions -> {
+                    apiSessionRepository.insertResponseTransactions(m.transactions)
+                }
+
+                is ApiSessionMutation.DeleteResponseTransactionsBySession -> {
+                    apiSessionRepository.deleteResponseTransactionsBySession(m.sessionId)
+                }
+
+                is ApiSessionMutation.ReleaseAdoptedAttributes -> {
+                    accountAttributeRepository.releaseApiSession(m.sessionId)
+                }
+
+                is ApiSessionMutation.RecordItems -> {
+                    recordItems(m)
+                }
+
+                is ApiSessionMutation.Reserve -> {
+                    observationRepository.reserveApiSession(m.sessionId)
+                }
+
+                is ApiSessionMutation.ResetToUnimported -> {
+                    accountAttributeRepository.releaseApiSession(m.sessionId)
+                    deleteSessionRecords(m.sessionId)
+                    apiSessionRepository.deleteResponseTransactionsBySession(m.sessionId)
+                    apiSessionRepository.deleteSessionImports(m.sessionId)
+                }
+
+                is ApiSessionMutation.MarkSessionImported -> {
+                    apiSessionRepository.markSessionImported(m.id, m.revisionId, m.importedAt, m.importDurationMillis)
+                }
+            }
+        }
+        return ApiMutationIds(apiCredentialIds, apiSessionIds, apiRequestIds, apiResponseIds)
     }
 
     /** Deletes [sessionId]'s import records, which restrict the session's deletion, and their observations first. */
