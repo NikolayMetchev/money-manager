@@ -335,6 +335,51 @@ fun reconcile(
     }
     nextStep()
 
+    matchFeesInTradeSeconds(inScopeSource, inScopeReal, ::sourceGroup, ::realGroup, consumed, matchedSource, matches)
+    nextStep()
+    matchShortenedLegs(inScopeSource, inScopeReal, ::sourceGroup, ::realGroup, consumed, matchedSource, matches, fuzzyWindow)
+
+    step = STEPS.size
+    report()
+
+    val ignored =
+        sourceLegs
+            .filter { leg ->
+                val group = groupOfSource(leg.accountId)
+                group != null && leg.isIgnored && groupOfSource(leg.counterpartyAccountId) != group
+            }.map { UnmatchedSourceLeg(it, it.accountId, assetUnknownToMm = false) }
+
+    return ReconciliationResult(
+        sourceRange = sourceRange,
+        matches = matches.sortedBy { it.sourceLeg.timestamp },
+        missingInMm =
+            inScopeSource.filter { it !in matchedSource }.map { leg ->
+                val group = sourceGroup(leg.accountId)
+                UnmatchedSourceLeg(
+                    leg = leg,
+                    walletAccountId = leg.accountId,
+                    assetUnknownToMm = leg.amount.asset.id !in realAssetsByGroup[group].orEmpty(),
+                )
+            },
+        missingInSource =
+            inScopeReal
+                .filter { it !in consumed && sourceRange != null && it.timestamp in sourceRange }
+                .map { UnmatchedRealLeg(it, realGroup(it.accountId)) },
+        ignored = ignored,
+        unclaimedReal = linkedReal.filter { it !in consumed }.map { UnmatchedRealLeg(it, realGroup(it.accountId)) },
+        groupOfWallet = groupOfWallet,
+    )
+}
+
+private fun matchFeesInTradeSeconds(
+    inScopeSource: List<ReconciliationLeg>,
+    inScopeReal: List<ReconciliationLeg>,
+    sourceGroup: (AccountId) -> AccountId,
+    realGroup: (AccountId) -> AccountId,
+    consumed: MutableSet<ReconciliationLeg>,
+    matchedSource: MutableSet<ReconciliationLeg>,
+    matches: MutableList<LegMatch>,
+) {
     // Pass 5: the fees of a trade both sides already matched, summed per side (group, asset, second). A
     // source can book one fee for an order whose every fill the exchange charged separately (Koinly's
     // single trade fee against Bybit's per-fill tradingFee rows): separate transactions, so pass 3 never
@@ -369,8 +414,18 @@ fun reconcile(
         matchedSource += bundle.legs
         matches += LegMatch(bundle.legs, real.legs)
     }
+}
 
-    nextStep()
+private fun matchShortenedLegs(
+    inScopeSource: List<ReconciliationLeg>,
+    inScopeReal: List<ReconciliationLeg>,
+    sourceGroup: (AccountId) -> AccountId,
+    realGroup: (AccountId) -> AccountId,
+    consumed: MutableSet<ReconciliationLeg>,
+    matchedSource: MutableSet<ReconciliationLeg>,
+    matches: MutableList<LegMatch>,
+    fuzzyWindow: Duration,
+) {
     // Pass 6: what no exact pass could pair, compared at the decimals both sides keep of that asset, nearest first.
     // Koinly and Accointing stop short of the 18 places a real leg can hold, so they never equal it exactly.
     val sourceDecimals = decimalsKept(inScopeSource) { sourceGroup(it.accountId) }
@@ -406,37 +461,6 @@ fun reconcile(
                 matches += LegMatch(leg, real)
             }
         }
-
-    step = STEPS.size
-    report()
-
-    val ignored =
-        sourceLegs
-            .filter { leg ->
-                val group = groupOfSource(leg.accountId)
-                group != null && leg.isIgnored && groupOfSource(leg.counterpartyAccountId) != group
-            }.map { UnmatchedSourceLeg(it, it.accountId, assetUnknownToMm = false) }
-
-    return ReconciliationResult(
-        sourceRange = sourceRange,
-        matches = matches.sortedBy { it.sourceLeg.timestamp },
-        missingInMm =
-            inScopeSource.filter { it !in matchedSource }.map { leg ->
-                val group = sourceGroup(leg.accountId)
-                UnmatchedSourceLeg(
-                    leg = leg,
-                    walletAccountId = leg.accountId,
-                    assetUnknownToMm = leg.amount.asset.id !in realAssetsByGroup[group].orEmpty(),
-                )
-            },
-        missingInSource =
-            inScopeReal
-                .filter { it !in consumed && sourceRange != null && it.timestamp in sourceRange }
-                .map { UnmatchedRealLeg(it, realGroup(it.accountId)) },
-        ignored = ignored,
-        unclaimedReal = linkedReal.filter { it !in consumed }.map { UnmatchedRealLeg(it, realGroup(it.accountId)) },
-        groupOfWallet = groupOfWallet,
-    )
 }
 
 /** The legs of one side of one movement (see [ReconciliationLeg.movementKey]) in one group and asset. */

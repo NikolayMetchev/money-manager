@@ -39,6 +39,7 @@ import com.moneymanager.importengineapi.HolidayCalendarMutation
 import com.moneymanager.importengineapi.ImportBatch
 import com.moneymanager.importengineapi.ImportDirectoryMutation
 import com.moneymanager.importengineapi.ImportResult
+import com.moneymanager.importengineapi.ImportSettings
 import com.moneymanager.importengineapi.PassThroughMutation
 import com.moneymanager.importengineapi.ReconciliationLinkMutation
 import com.moneymanager.importengineapi.TradeAttributeMutation
@@ -239,98 +240,7 @@ internal class ConfigMutationWriter(
             }
         }
 
-        val csvImportIds = mutableMapOf<String, CsvImportId>()
-        for (m in batch.csvImportMutations) {
-            when (m) {
-                is CsvImportMutation.Create -> {
-                    csvImportIds.putUnique(
-                        m.key,
-                        csvImportRepository.createImport(
-                            m.fileName,
-                            m.headers,
-                            m.rows,
-                            m.fileChecksum,
-                            m.fileLastModified,
-                            m.xlsxBytes,
-                            m.xlsxWorksheetName,
-                            m.pdf,
-                            m.sqlite,
-                        ),
-                        "CsvImport",
-                    )
-                }
-
-                is CsvImportMutation.Restage -> {
-                    csvImportRepository.restageImport(m.id, m.headers, m.rows, m.worksheetName, m.pdfRulesHash, m.sqliteQuery)
-                }
-
-                is CsvImportMutation.Repopulate -> {
-                    csvImportRepository.repopulateImport(
-                        m.id,
-                        m.headers,
-                        m.rows,
-                        m.fileChecksum,
-                        m.fileLastModified,
-                        m.carriedRows,
-                        m.rowIndexRemap,
-                        m.xlsxBytes,
-                        m.pdf,
-                        m.sqlite,
-                    )
-                }
-
-                is CsvImportMutation.Delete -> {
-                    csvImportRepository.deleteImport(m.id)
-                }
-
-                is CsvImportMutation.SetIgnored -> {
-                    csvImportRepository.setImportIgnored(m.id, m.ignored)
-                }
-
-                is CsvImportMutation.Rename -> {
-                    csvImportRepository.setOriginalFileName(m.id, m.fileName)
-                }
-
-                is CsvImportMutation.ResetToUnimported -> {
-                    csvImportRepository.resetToUnimported(m.id)
-                }
-
-                is CsvImportMutation.UpdateRowStatuses -> {
-                    csvImportRepository.updateRowStatusesBatch(m.id, m.status, m.rowIndexes)
-                }
-
-                is CsvImportMutation.Reserve -> {
-                    csvImportRepository.reserveForRerun(m.id, RECORD_UNHASHED)
-                }
-
-                is CsvImportMutation.SaveErrors -> {
-                    csvImportRepository.saveErrors(m.id, m.errors)
-                }
-
-                is CsvImportMutation.ClearError -> {
-                    csvImportRepository.clearError(m.id, m.rowIndex)
-                }
-
-                is CsvImportMutation.ClearErrors -> {
-                    csvImportRepository.clearErrors(m.id, m.rowIndexes)
-                }
-
-                is CsvImportMutation.RecordApplication -> {
-                    csvImportRepository.recordImportApplication(
-                        m.id,
-                        m.strategyId,
-                        m.strategyName,
-                        m.appliedAt,
-                        m.accountId,
-                        m.currencyId,
-                    )
-                }
-
-                is CsvImportMutation.RecordRows -> {
-                    recordRows(importRecordRepository, m)
-                }
-            }
-        }
+        val csvImportIds = applyCsvImportMutations(batch.csvImportMutations)
 
         val importDirectoryIds = mutableMapOf<String, ImportDirectoryId>()
         for (m in batch.importDirectoryMutations) {
@@ -458,11 +368,7 @@ internal class ConfigMutationWriter(
             }
         }
 
-        batch.settings?.let { s ->
-            s.defaultCurrencyId?.let { settingsRepository.setDefaultCurrencyId(it) }
-            s.defaultLocation?.let { settingsRepository.setDefaultLocation(it.code) }
-            s.setupWizardCompleted?.let { settingsRepository.setSetupWizardCompleted(it) }
-        }
+        batch.settings?.let { applySettings(it) }
 
         return ConfigOutcome(
             csvStrategyIds = csvStrategyIds,
@@ -475,6 +381,108 @@ internal class ConfigMutationWriter(
             apiRequestIds = apiRequestIds,
             apiResponseIds = apiResponseIds,
         )
+    }
+
+    private suspend fun applySettings(settings: ImportSettings) {
+        settings.defaultCurrencyId?.let { settingsRepository.setDefaultCurrencyId(it) }
+        settings.defaultLocation?.let { settingsRepository.setDefaultLocation(it.code) }
+        settings.setupWizardCompleted?.let { settingsRepository.setSetupWizardCompleted(it) }
+    }
+
+    private suspend fun applyCsvImportMutations(mutations: List<CsvImportMutation>): Map<String, CsvImportId> {
+        val csvImportIds = mutableMapOf<String, CsvImportId>()
+        for (m in mutations) {
+            when (m) {
+                is CsvImportMutation.Create -> {
+                    csvImportIds.putUnique(
+                        m.key,
+                        csvImportRepository.createImport(
+                            m.fileName,
+                            m.headers,
+                            m.rows,
+                            m.fileChecksum,
+                            m.fileLastModified,
+                            m.xlsxBytes,
+                            m.xlsxWorksheetName,
+                            m.pdf,
+                            m.sqlite,
+                        ),
+                        "CsvImport",
+                    )
+                }
+
+                is CsvImportMutation.Restage -> {
+                    csvImportRepository.restageImport(m.id, m.headers, m.rows, m.worksheetName, m.pdfRulesHash, m.sqliteQuery)
+                }
+
+                is CsvImportMutation.Repopulate -> {
+                    csvImportRepository.repopulateImport(
+                        m.id,
+                        m.headers,
+                        m.rows,
+                        m.fileChecksum,
+                        m.fileLastModified,
+                        m.carriedRows,
+                        m.rowIndexRemap,
+                        m.xlsxBytes,
+                        m.pdf,
+                        m.sqlite,
+                    )
+                }
+
+                is CsvImportMutation.Delete -> {
+                    csvImportRepository.deleteImport(m.id)
+                }
+
+                is CsvImportMutation.SetIgnored -> {
+                    csvImportRepository.setImportIgnored(m.id, m.ignored)
+                }
+
+                is CsvImportMutation.Rename -> {
+                    csvImportRepository.setOriginalFileName(m.id, m.fileName)
+                }
+
+                is CsvImportMutation.ResetToUnimported -> {
+                    csvImportRepository.resetToUnimported(m.id)
+                }
+
+                is CsvImportMutation.UpdateRowStatuses -> {
+                    csvImportRepository.updateRowStatusesBatch(m.id, m.status, m.rowIndexes)
+                }
+
+                is CsvImportMutation.Reserve -> {
+                    csvImportRepository.reserveForRerun(m.id, RECORD_UNHASHED)
+                }
+
+                is CsvImportMutation.SaveErrors -> {
+                    csvImportRepository.saveErrors(m.id, m.errors)
+                }
+
+                is CsvImportMutation.ClearError -> {
+                    csvImportRepository.clearError(m.id, m.rowIndex)
+                }
+
+                is CsvImportMutation.ClearErrors -> {
+                    csvImportRepository.clearErrors(m.id, m.rowIndexes)
+                }
+
+                is CsvImportMutation.RecordApplication -> {
+                    csvImportRepository.recordImportApplication(
+                        m.id,
+                        m.strategyId,
+                        m.strategyName,
+                        m.appliedAt,
+                        m.accountId,
+                        m.currencyId,
+                    )
+                }
+
+                is CsvImportMutation.RecordRows -> {
+                    recordRows(importRecordRepository, m)
+                }
+            }
+        }
+        return csvImportIds
     }
 
     /** Deletes [sessionId]'s import records, which restrict the session's deletion, and their observations first. */
