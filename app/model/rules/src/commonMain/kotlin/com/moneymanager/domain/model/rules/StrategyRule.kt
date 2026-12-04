@@ -266,7 +266,8 @@ sealed interface RuleAction {
      * [WellKnownIds.MANUAL_ENTRY_ATTR_TYPE_NAME] attribute = [name], and the entry the person types becomes a transfer
      * described [description] and linked to the record by a [relationshipType] relationship (the record is the
      * primary). A "fee" entry runs from the record's source to that account's fee account (the one
-     * fees charged to it go to, found by its `fee-account-for` tag); any other runs between the record's accounts reversed. [excludedFromBalances] says the record's own amount already contains the
+     * fees charged to it go to, found by its `fee-account-for` tag); any other runs between the record's accounts reversed.
+     * [excludedFromBalances] says the record's own amount already contains the
      * entry (a withdrawal whose fee is included), so the entry must not be counted a second time.
      */
     @Serializable

@@ -57,7 +57,8 @@ class FetcherTest {
                     "lib",
                     "1",
                     "<parent><groupId>g</groupId><artifactId>parent</artifactId><version>1</version></parent>" +
-                        $$"<dependencies><dependency><groupId>g</groupId><artifactId>dep</artifactId><version>${dep.version}</version></dependency></dependencies>",
+                        "<dependencies><dependency><groupId>g</groupId><artifactId>dep</artifactId>" +
+                        $$"<version>${dep.version}</version></dependency></dependencies>",
                 ),
             )
 

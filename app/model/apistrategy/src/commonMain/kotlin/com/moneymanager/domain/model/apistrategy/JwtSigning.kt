@@ -20,7 +20,8 @@ enum class JwtAlgorithm {
 
 /**
  * One header or claim of a signed JWT. [template] may reference `{alg}` (the JWS name of the algorithm
- * the token is signed with), `{apiKey}`, `{nonceHex}` (a fresh random hex string), `{now}`/`{exp}` (epoch seconds, now and now + [JwtSigningConfig.ttlSeconds]),
+ * the token is signed with), `{apiKey}`, `{nonceHex}` (a fresh random hex string), `{now}`/`{exp}` (epoch seconds, now and now
+ * + [JwtSigningConfig.ttlSeconds]),
  * `{method}` (the HTTP verb), `{host}` and `{path}` (the request URI path, without the query string).
  * When [numeric] is true the rendered value is emitted as a JSON number rather than a string.
  */

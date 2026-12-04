@@ -159,7 +159,8 @@ class ResolveTest {
             "bom",
             "1",
             """{"name": "apiElements", "attributes": {"org.gradle.category": "platform"},
-            "dependencyConstraints": [{"group": "g", "module": "dep", "version": {"requires": "2"}}, {"group": "g", "module": "unused", "version": {"requires": "9"}}]}""",
+            "dependencyConstraints": [{"group": "g", "module": "dep", "version": {"requires": "2"}},
+                {"group": "g", "module": "unused", "version": {"requires": "9"}}]}""",
         )
         for (v in listOf("1", "2")) library("dep", v, jvm("", ""))
         for (v in listOf("1", "3")) library("other", v, jvm("", ""))

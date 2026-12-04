@@ -32,7 +32,8 @@ import kotlin.time.Clock
 import kotlin.time.Duration
 
 /**
- * Unimporting a CSV file withdraws its records: it deletes what nothing else still observes, resets it, moves it to the Ignored tab and leaves an "unimported" entry in its
+ * Unimporting a CSV file withdraws its records: it deletes what nothing else still observes, resets it, moves it to the Ignored
+ * tab and leaves an "unimported" entry in its
  * application audit trail.
  */
 class CsvUnimportE2ETest : DbTest() {

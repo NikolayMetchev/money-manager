@@ -29,7 +29,8 @@ import kotlin.time.Duration
 
 /**
  * End-to-end guard for QIF re-import. Stages QIF files as CSV imports, drives a real import through [bulkApplyCsv],
- * then re-imports via [Reimports.reimportAll][com.moneymanager.csvimporter.Reimports.reimportAll] and asserts (a) a re-import with no config change is a no-op (no double-import), and
+ * then re-imports via [Reimports.reimportAll][com.moneymanager.csvimporter.Reimports.reimportAll] and asserts (a) a re-import
+ * with no config change is a no-op (no double-import), and
  * (b) a global account mapping added AFTER the import is applied retroactively — the import-created
  * duplicate account is merged into the mapped target and deleted.
  */
