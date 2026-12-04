@@ -48,13 +48,13 @@ class OcrRepinTest {
             """.trimIndent(),
         )
         val pom =
-            """
+            $$"""
             <project>
               <dependencies>
                 <dependency>
                   <groupId>org.bytedeco</groupId>
                   <artifactId>leptonica</artifactId>
-                  <version>1.88.0-${'$'}{project.parent.version}</version>
+                  <version>1.88.0-${project.parent.version}</version>
                 </dependency>
               </dependencies>
             </project>
@@ -83,7 +83,7 @@ class OcrRepinTest {
             val buildText = build.readText()
             assertEquals(downloads.keys, requested.toSet())
             assertTrue("""LEPTONICA = "1.88.0-1.5.15"""" in text)
-            for ((url, bytes) in downloads) {
+            for ([url, bytes] in downloads) {
                 if (!url.endsWith(".pom")) assertTrue(sha256Hex(bytes) in text, url)
             }
             assertTrue("libtesseract56.dll" in buildText)

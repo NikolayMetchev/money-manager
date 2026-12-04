@@ -10,7 +10,7 @@ private const val BYTEDECO_MAVEN = "https://repo.maven.apache.org/maven2/org/byt
 private const val TESSERACT = "tesseract"
 private const val LEPTONICA = "leptonica"
 private val presetVersion = Regex("""\d+\.\d+\.\d+-\d+\.\d+\.\d+""")
-private val pin = Regex("""(?m)^    "([a-z0-9_-]+)": "[0-9a-f]{64}",$""")
+private val pin = Regex("""(?m)^ {4}"([a-z0-9_-]+)": "[0-9a-f]{64}",$""")
 
 /** Follows the native library pair published by Bytedeco, then re-pins the shipped archives and data. */
 fun repinOcr(
@@ -25,7 +25,7 @@ fun repinOcr(
     val leptonica = leptonicaVersion(tesseract, download("${artifactStem(TESSERACT, tesseract)}.pom"))
     val runtimeNames = mutableMapOf<Pair<String, String>, String>()
     var updatedModule = module.replace(Regex("""(?m)^LEPTONICA = "[^"]+"$"""), """LEPTONICA = "$leptonica"""")
-    for ((library, version) in listOf(TESSERACT to tesseract, LEPTONICA to leptonica)) {
+    for ([library, version] in listOf(TESSERACT to tesseract, LEPTONICA to leptonica)) {
         updatedModule = repinArchives(updatedModule, library, version, runtimeNames, download)
     }
     val tessdata = constant(updatedModule, "TESSDATA")
@@ -37,8 +37,8 @@ fun repinOcr(
             "ocr_leptonica_license" to
                 "https://raw.githubusercontent.com/DanBloomberg/leptonica/${leptonica.substringBefore('-')}/leptonica-license.txt",
         )
-    for ((name, url) in downloads) {
-        val entry = Regex("""(name = "$name",\n    sha256 = ")[0-9a-f]{64}(")""")
+    for ([name, url] in downloads) {
+        val entry = Regex("""(name = "$name",\n {4}sha256 = ")[0-9a-f]{64}(")""")
         check(entry.findAll(updatedModule).count() == 1) { "Expected one checksum for $name" }
         val checksum = sha256Hex(download(url))
         updatedModule = entry.replace(updatedModule) { match -> match.groupValues[1] + checksum + match.groupValues[2] }
@@ -71,7 +71,7 @@ private fun leptonicaVersion(
         }
     val version =
         checkNotNull(leptonica.childText("version"))
-            .replace("\${project.parent.version}", tesseract.substringAfter('-'))
+            .replace($$"${project.parent.version}", tesseract.substringAfter('-'))
     check(presetVersion.matches(version)) { "Unrecognized Leptonica version in the Tesseract POM: $version" }
     return version
 }
@@ -91,7 +91,7 @@ private fun repinArchives(
     val archives = Regex("""(OCR_${library.uppercase()}_CHECKSUMS = \{\n)([^}]+)(})""")
     check(archives.findAll(module).count() == 1) { "Expected one checksum table for $library" }
     return archives.replace(module) { table ->
-        val (prefix, contents, suffix) = table.destructured
+        val [prefix, contents, suffix] = table.destructured
         check(pin.findAll(contents).count() == contents.lineSequence().count { it.isNotBlank() }) {
             "Unrecognized pin in the $library checksum table"
         }
@@ -144,14 +144,14 @@ private fun updateLibraryNames(
     build: String,
     runtimeNames: Map<Pair<String, String>, String>,
 ): String =
-    runtimeNames.entries.fold(build) { text, (key, filename) ->
-        val (family, library) = key
+    runtimeNames.entries.fold(build) { text, [key, filename] ->
+        val [family, library] = key
         val group = if (family == "macosx") "MAC" else family.uppercase()
         val table = Regex("""(${group}_LIBRARIES = \[\n)([^]]+)(])""")
         val entry = Regex("""\("$library", "${runtimeLibraryPattern(library, family).pattern}"\)""")
         check(table.findAll(text).count() == 1) { "Expected one $group OCR library table" }
         table.replace(text) { match ->
-            val (prefix, contents, suffix) = match.destructured
+            val [prefix, contents, suffix] = match.destructured
             check(entry.findAll(contents).count() == 1) { "Expected one $library entry in the $group OCR library table" }
             prefix + entry.replace(contents) { """("$library", "$filename")""" } + suffix
         }
