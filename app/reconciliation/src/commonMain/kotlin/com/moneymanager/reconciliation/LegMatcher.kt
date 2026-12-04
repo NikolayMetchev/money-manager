@@ -193,6 +193,10 @@ fun reconcile(
 
     fun groupOfReal(accountId: AccountId?): AccountId? = accountId?.let(groupOfRealAccount::get)
 
+    fun sourceGroup(id: AccountId) = checkNotNull(groupOfSource(id)) { "Source account is outside the reconciliation group: $id" }
+
+    fun realGroup(id: AccountId) = checkNotNull(groupOfReal(id)) { "Real account is outside the reconciliation group: $id" }
+
     val inScopeSource =
         sourceLegs.filter { leg ->
             val group = groupOfSource(leg.accountId)
@@ -225,17 +229,17 @@ fun reconcile(
             .mapValues { it.value.toSet() }
 
     val realByKey: Map<MatchKey, MutableList<ReconciliationLeg>> =
-        inScopeReal.groupByTo(mutableMapOf()) { MatchKey(groupOfReal(it.accountId)!!, it.amount.asset.id, it.amount.amount) }
+        inScopeReal.groupByTo(mutableMapOf()) { MatchKey(realGroup(it.accountId), it.amount.asset.id, it.amount.amount) }
     val consumed = HashSet<ReconciliationLeg>()
     val matchedSource = HashSet<ReconciliationLeg>()
     val matches = mutableListOf<LegMatch>()
 
-    fun keyOf(leg: ReconciliationLeg) = MatchKey(groupOfSource(leg.accountId)!!, leg.amount.asset.id, leg.amount.amount)
+    fun keyOf(leg: ReconciliationLeg) = MatchKey(sourceGroup(leg.accountId), leg.amount.asset.id, leg.amount.amount)
 
     // Pass 0: a person's stored matches, per (group, match). A transaction between two linked wallets can be in a
     // match on each, so a leg joins only its own group's.
-    val storedSource = inScopeSource.flatMap { leg -> leg.matchIds.map { (groupOfSource(leg.accountId)!! to it) to leg } }
-    val storedReal = inScopeReal.flatMap { leg -> leg.matchIds.map { (groupOfReal(leg.accountId)!! to it) to leg } }
+    val storedSource = inScopeSource.flatMap { leg -> leg.matchIds.map { (sourceGroup(leg.accountId) to it) to leg } }
+    val storedReal = inScopeReal.flatMap { leg -> leg.matchIds.map { (realGroup(leg.accountId) to it) to leg } }
     val storedRealByKey = storedReal.groupBy({ it.first }, { it.second })
     storedSource
         .groupBy({ it.first }, { it.second })
@@ -287,8 +291,8 @@ fun reconcile(
 
     nextStep()
     // Pass 3: the leftovers of one movement, summed per side (group, asset, movement), nearest first.
-    val sourceBundles = bundles(inScopeSource.filter { it !in matchedSource }) { groupOfSource(it.accountId)!! }
-    val realBundles = bundles(inScopeReal.filter { it !in consumed }) { groupOfReal(it.accountId)!! }
+    val sourceBundles = bundles(inScopeSource.filter { it !in matchedSource }) { sourceGroup(it.accountId) }
+    val realBundles = bundles(inScopeReal.filter { it !in consumed }) { realGroup(it.accountId) }
     val realBundlesByTotal = realBundles.groupBy { it.totalKey }
     val usedRealBundles = HashSet<LegBundle>()
     sourceBundles
@@ -316,12 +320,12 @@ fun reconcile(
     val splitRealByKey =
         inScopeReal
             .filter { it !in consumed }
-            .groupBy { SplitKey(groupOfReal(it.accountId)!!, it.amount.asset.id, it.amount.amount.sign(), it.kind) }
+            .groupBy { SplitKey(realGroup(it.accountId), it.amount.asset.id, it.amount.amount.sign(), it.kind) }
     val splitSources = inScopeSource.filter { it !in matchedSource && it.amount.amount.sign() != 0 }
     splitSources.forEachIndexed { index, leg ->
         if (index % PROGRESS_EVERY == 0) report(index.toFloat() / splitSources.size)
         val pool =
-            splitRealByKey[SplitKey(groupOfSource(leg.accountId)!!, leg.amount.asset.id, leg.amount.amount.sign(), leg.kind)]
+            splitRealByKey[SplitKey(sourceGroup(leg.accountId), leg.amount.asset.id, leg.amount.amount.sign(), leg.kind)]
                 ?.filter { (it.timestamp - leg.timestamp).absoluteValue <= splitWindow && it !in consumed }
                 ?: return@forEachIndexed
         val parts = pool.takeIf { it.size >= 2 }?.let { findSplit(it, leg.amount.amount) } ?: return@forEachIndexed
@@ -340,7 +344,7 @@ fun reconcile(
         matches
             .flatMap { it.sourceLegs }
             .filter { it.kind == LegTransactionKind.TRADE }
-            .mapTo(mutableSetOf()) { groupOfSource(it.accountId)!! to it.timestamp.epochSeconds }
+            .mapTo(mutableSetOf()) { sourceGroup(it.accountId) to it.timestamp.epochSeconds }
 
     fun inMatchedTradeSecond(
         leg: ReconciliationLeg,
@@ -349,12 +353,12 @@ fun reconcile(
 
     val sourceBySecond =
         secondBundles(
-            inScopeSource.filter { it !in matchedSource && inMatchedTradeSecond(it, groupOfSource(it.accountId)!!) },
-        ) { groupOfSource(it.accountId)!! }
+            inScopeSource.filter { it !in matchedSource && inMatchedTradeSecond(it, sourceGroup(it.accountId)) },
+        ) { sourceGroup(it.accountId) }
     val realBySecond =
         secondBundles(
-            inScopeReal.filter { it !in consumed && inMatchedTradeSecond(it, groupOfReal(it.accountId)!!) },
-        ) { groupOfReal(it.accountId)!! }
+            inScopeReal.filter { it !in consumed && inMatchedTradeSecond(it, realGroup(it.accountId)) },
+        ) { realGroup(it.accountId) }
             .associateBy { it.totalKey to it.timestamp.epochSeconds }
     for (bundle in sourceBySecond) {
         val real =
@@ -369,8 +373,8 @@ fun reconcile(
     nextStep()
     // Pass 6: what no exact pass could pair, compared at the decimals both sides keep of that asset, nearest first.
     // Koinly and Accointing stop short of the 18 places a real leg can hold, so they never equal it exactly.
-    val sourceDecimals = decimalsKept(inScopeSource) { groupOfSource(it.accountId)!! }
-    val realDecimals = decimalsKept(inScopeReal) { groupOfReal(it.accountId)!! }
+    val sourceDecimals = decimalsKept(inScopeSource) { sourceGroup(it.accountId) }
+    val realDecimals = decimalsKept(inScopeReal) { realGroup(it.accountId) }
 
     fun shortenedKeys(
         group: AccountId,
@@ -385,12 +389,12 @@ fun reconcile(
     val realByShortened =
         inScopeReal
             .filter { it !in consumed }
-            .flatMap { leg -> shortenedKeys(groupOfReal(leg.accountId)!!, leg.amount).map { it to leg } }
+            .flatMap { leg -> shortenedKeys(realGroup(leg.accountId), leg.amount).map { it to leg } }
             .groupBy({ it.first }, { it.second })
     inScopeSource
         .filter { it !in matchedSource }
         .flatMap { leg ->
-            shortenedKeys(groupOfSource(leg.accountId)!!, leg.amount)
+            shortenedKeys(sourceGroup(leg.accountId), leg.amount)
                 .flatMap { realByShortened[it].orEmpty() }
                 .filter { (it.timestamp - leg.timestamp).absoluteValue <= fuzzyWindow }
                 .map { Triple(leg, it, (it.timestamp - leg.timestamp).absoluteValue) }
@@ -418,7 +422,7 @@ fun reconcile(
         matches = matches.sortedBy { it.sourceLeg.timestamp },
         missingInMm =
             inScopeSource.filter { it !in matchedSource }.map { leg ->
-                val group = groupOfSource(leg.accountId)!!
+                val group = sourceGroup(leg.accountId)
                 UnmatchedSourceLeg(
                     leg = leg,
                     walletAccountId = leg.accountId,
@@ -427,10 +431,10 @@ fun reconcile(
             },
         missingInSource =
             inScopeReal
-                .filter { it !in consumed && it.timestamp in sourceRange!! }
-                .map { UnmatchedRealLeg(it, groupOfReal(it.accountId)!!) },
+                .filter { it !in consumed && sourceRange != null && it.timestamp in sourceRange }
+                .map { UnmatchedRealLeg(it, realGroup(it.accountId)) },
         ignored = ignored,
-        unclaimedReal = linkedReal.filter { it !in consumed }.map { UnmatchedRealLeg(it, groupOfReal(it.accountId)!!) },
+        unclaimedReal = linkedReal.filter { it !in consumed }.map { UnmatchedRealLeg(it, realGroup(it.accountId)) },
         groupOfWallet = groupOfWallet,
     )
 }

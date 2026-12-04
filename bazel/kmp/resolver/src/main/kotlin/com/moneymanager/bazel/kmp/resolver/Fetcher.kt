@@ -54,7 +54,10 @@ internal fun netrcLogins(text: String): Map<String, Pair<String, String>> {
     val tokens = text.split(Regex("\\s+")).filter { it.isNotEmpty() }
 
     fun finish() {
-        if (machine != null && login != null && password != null) logins[machine!!] = login!! to password!!
+        val host = machine ?: return
+        val username = login ?: return
+        val secret = password ?: return
+        logins[host] = username to secret
     }
     var i = 0
     while (i < tokens.size) {

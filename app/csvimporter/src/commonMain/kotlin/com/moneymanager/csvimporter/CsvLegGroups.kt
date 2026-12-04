@@ -118,7 +118,7 @@ fun chainGroupLegs(
 ): List<List<MappingResult.Success>> =
     rows
         .filter { it.groupLeg?.ruleIndex == ruleIndex }
-        .groupBy { it.groupLeg!!.key }
+        .groupBy { checkNotNull(it.groupLeg).key }
         .values
         .flatMap { legsOfKey ->
             val legs = legsOfKey.sortedWith(compareBy({ it.transfer.timestamp }, { it.rowIndex }))

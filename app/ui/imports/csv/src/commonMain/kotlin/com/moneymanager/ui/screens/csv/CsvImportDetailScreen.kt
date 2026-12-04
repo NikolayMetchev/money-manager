@@ -534,7 +534,7 @@ fun CsvImportDetailScreen(
 
     if (showUnimportDialog && import != null) {
         UnimportDialog(
-            csvImport = import!!,
+            csvImport = checkNotNull(import),
             csvImportRepository = csvImportRepository,
             accountRepository = accountRepository,
             tradeRepository = tradeRepository,
@@ -543,7 +543,7 @@ fun CsvImportDetailScreen(
             onDismiss = { showUnimportDialog = false },
             onComplete = { result ->
                 showUnimportDialog = false
-                importSuccessMessage = result.summary(import!!.originalFileName)
+                importSuccessMessage = result.summary(checkNotNull(import).originalFileName)
                 importFailedRows = emptyList()
                 failedRowIndexes = emptySet()
                 rowsRefreshTrigger++
@@ -554,7 +554,7 @@ fun CsvImportDetailScreen(
     // Apply Strategy dialog
     if (showApplyStrategyDialog && import != null) {
         ApplyStrategyDialog(
-            csvImport = import!!,
+            csvImport = checkNotNull(import),
             rows = rows,
             csvImportRepository = csvImportRepository,
             tradeRepository = tradeRepository,
@@ -587,7 +587,7 @@ fun CsvImportDetailScreen(
     // changes apply retroactively.
     if (showReimportDialog && import != null) {
         ReimportDialog(
-            files = listOf(import!!),
+            files = listOf(checkNotNull(import)),
             reimports = reimports,
             repositories =
                 ReimportRepositories(

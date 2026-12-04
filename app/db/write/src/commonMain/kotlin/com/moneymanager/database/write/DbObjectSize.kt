@@ -68,7 +68,7 @@ suspend fun MoneyManagerDatabaseWrapper.getDbSizeBreakdown(): List<DbObjectSize>
 /** Returns the object type (table/index/trigger/view) keyed by name, from `sqlite_master`. */
 private suspend fun RawSql.sqliteMasterTypes(): Map<String, String> =
     query("SELECT name, type FROM sqlite_master WHERE name IS NOT NULL AND type IS NOT NULL") { cursor ->
-        cursor.getString(0)!! to cursor.getString(1)!!
+        checkNotNull(cursor.getString(0)) to checkNotNull(cursor.getString(1))
     }.awaitAsList().toMap()
 
 /** Returns column counts keyed by table name (tables only, from `sqlite_master`). */
@@ -81,12 +81,12 @@ private suspend fun RawSql.tableColumnCounts(): Map<String, Long> =
         WHERE m.type = 'table'
         GROUP BY m.name
         """.trimIndent(),
-    ) { cursor -> cursor.getString(0)!! to cursor.getLong(1)!! }.awaitAsList().toMap()
+    ) { cursor -> checkNotNull(cursor.getString(0)) to checkNotNull(cursor.getLong(1)) }.awaitAsList().toMap()
 
 /** Returns `COUNT(*)` for a table, or null if it can't be queried. */
 private suspend fun RawSql.tableRowCount(tableName: String): Long? =
     runCatchingCancellable {
         // tableName comes from sqlite_master (trusted schema); still quote-escape defensively.
         val quoted = "\"" + tableName.replace("\"", "\"\"") + "\""
-        query("SELECT COUNT(*) FROM $quoted") { it.getLong(0)!! }.awaitAsOneOrNull()
+        query("SELECT COUNT(*) FROM $quoted") { checkNotNull(it.getLong(0)) }.awaitAsOneOrNull()
     }.getOrNull()

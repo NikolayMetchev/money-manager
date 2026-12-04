@@ -123,7 +123,7 @@ private suspend fun walkUnit(
     while (true) {
         val params = linkedMapOf<String, String>()
         if (window != null && pagination?.window != null) {
-            val windowing = pagination.window!!
+            val windowing = checkNotNull(pagination.window)
             params[windowing.startParam] = formatWindowBound(window.start, windowing.boundFormat)
             params[windowing.endParam] = formatWindowBound(window.end, windowing.boundFormat)
         }
@@ -173,7 +173,7 @@ private suspend fun walkUnit(
                 }
 
                 is ApiPaging.Offset -> {
-                    val pageSize = pagination!!.limitValue
+                    val pageSize = checkNotNull(pagination).limitValue
                     itemsSeen += items.size
                     offset += if (paging.pageNumbers) 1 else pageSize
                     val total = paging.totalCountField?.let { field -> totalCountFromJson(page.body, field) }

@@ -95,7 +95,7 @@ fun FirstRunDatabaseSetupScreen(
                 // A new remote database starts as a freshly seeded local working copy that we then upload.
                 val session = sessions.open(cache) { progress = it }
                 database = session.database
-                remoteController!!.createRemote(type.id, config, name, cache, session.database, password, overwriteFileId) {
+                checkNotNull(remoteController).createRemote(type.id, config, name, cache, session.database, password, overwriteFileId) {
                     progress = it
                 }
                 // createRemote persisted the binding, armed the session and captured the sync baseline,
@@ -130,7 +130,7 @@ fun FirstRunDatabaseSetupScreen(
             try {
                 progress = Progress.counted("Opening from cloud...", 0, 1)
                 val location =
-                    remoteController!!.openRemote(type.id, config, file, remoteCacheLocation(file.name), password) {
+                    checkNotNull(remoteController).openRemote(type.id, config, file, remoteCacheLocation(file.name), password) {
                         progress = it
                     }
                 onRemoteOpened(location)
@@ -227,8 +227,8 @@ fun FirstRunDatabaseSetupScreen(
         GoogleDriveSetupDialog(
             mode = GoogleDriveSetupMode.CREATE,
             defaultName = defaultArchiveName,
-            onSignIn = { config -> remoteController!!.signInTo(type.id, config) },
-            onList = { config -> remoteController!!.list(type.id, config) },
+            onSignIn = { config -> checkNotNull(remoteController).signInTo(type.id, config) },
+            onList = { config -> checkNotNull(remoteController).list(type.id, config) },
             onCreate = { config, name, password, overwriteFileId ->
                 startCreateRemote(type, config, name, password, overwriteFileId)
             },

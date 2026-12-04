@@ -1,5 +1,7 @@
 package com.moneymanager.ui.screens
 
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.hasText
@@ -8,6 +10,8 @@ import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.waitUntilAtLeastOneExists
 import app.cash.sqldelight.async.coroutines.awaitAsOne
 import com.moneymanager.credentialvault.testing.InMemoryLocalSettings
@@ -16,10 +20,14 @@ import com.moneymanager.database.di.openDatabaseComponent
 import com.moneymanager.database.write.MoneyManagerDatabaseWrapper
 import com.moneymanager.domain.model.AppVersion
 import com.moneymanager.domain.model.DbLocation
+import com.moneymanager.domain.model.defaultRemoteArchiveName
+import com.moneymanager.domain.model.remoteCacheLocation
+import com.moneymanager.presenter.error.ProvideSchemaAwareScope
 import com.moneymanager.remotestorage.sync.RemoteDatabaseController
 import com.moneymanager.remotestorage.sync.RemoteDatabaseSyncService
 import com.moneymanager.remotestorage.testing.InMemoryStorageProvider
 import com.moneymanager.remotestorage.testing.SingleProviderFactory
+import com.moneymanager.session.DatabaseSession
 import com.moneymanager.session.DatabaseSessions
 import com.moneymanager.test.database.createTestDatabaseLocation
 import com.moneymanager.test.database.createTestDatabaseManager
@@ -33,6 +41,7 @@ import kotlinx.coroutines.runBlocking
 import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.uuid.Uuid
 
 /**
  * Downloading a cloud-backed database writes over the working copy that is open, so the app has to close it first
@@ -46,6 +55,63 @@ class CloudDownloadE2ETest {
     @AfterTest
     fun cleanup() {
         testDbLocation?.let(::deleteTestDatabase)
+    }
+
+    @Test
+    fun firstRunCanCreateThenOpenAnExistingCloudArchive() {
+        val manager = createTestDatabaseManager()
+        val settings = InMemoryLocalSettings()
+        val provider = InMemoryStorageProvider()
+        val controller = RemoteDatabaseController(RemoteDatabaseSyncService(manager, settings), SingleProviderFactory(provider))
+        val vault = runBlocking { unlockedCredentialVault() }
+        val sessions = DatabaseSessions(manager, settings, vault, controller)
+        val name = defaultRemoteArchiveName("setup-${Uuid.random()}.db")
+        val reopening = mutableStateOf(false)
+        var created: DatabaseSession? = null
+        var opened: DbLocation? = null
+        testDbLocation = remoteCacheLocation(name)
+        try {
+            runMoneyManagerComposeUiTest {
+                setContent {
+                    ProvideSchemaAwareScope {
+                        key(reopening.value) {
+                            FirstRunDatabaseSetupScreen(
+                                databaseManager = manager,
+                                remoteController = controller,
+                                sessions = sessions,
+                                onLocalReady = {},
+                                onRemoteOpened = { opened = it },
+                                onRemoteCreated = { created = it },
+                                onErrorLog = { message, cause -> throw IllegalStateException(message, cause) },
+                            )
+                        }
+                    }
+                }
+
+                fun connect() {
+                    onNodeWithText("In-Memory database").performClick()
+                    onNodeWithText("Sign in with Google").performClick()
+                    waitUntilAtLeastOneExists(hasText("Archive name"), timeoutMillis = 15_000)
+                    onNodeWithText("Archive name").performTextReplacement(name)
+                    onNodeWithText("Password").performTextInput("test-password")
+                }
+
+                connect()
+                onNodeWithText("Confirm password").performTextInput("test-password")
+                onNodeWithText("Upload").performClick()
+                waitUntil(timeoutMillis = 30_000) { created != null }
+                runBlocking { checkNotNull(created).database.close() }
+                created = null
+                assertEquals(name, runBlocking { provider.list().single().name })
+                runOnIdle { reopening.value = true }
+                connect()
+                onNodeWithText("Open").performClick()
+                waitUntil(timeoutMillis = 30_000) { opened != null }
+                assertEquals(testDbLocation, opened)
+            }
+        } finally {
+            runBlocking { created?.database?.close() }
+        }
     }
 
     @Test

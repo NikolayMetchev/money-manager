@@ -49,7 +49,10 @@ suspend fun loadApiConnectionsSnapshot(
     val strategyById = allStrategies.associateBy { it.id }
     return ApiConnectionsSnapshot(
         credentials = credentials,
-        sessionsByCredential = sessions.filter { it.credentialId != null }.groupBy { it.credentialId!! },
+        sessionsByCredential =
+            sessions
+                .mapNotNull { session -> session.credentialId?.let { it to session } }
+                .groupBy({ it.first }, { it.second }),
         importedSessionRevisions = apiSessionRepository.getImportedSessionRevisions(),
         strategies = allStrategies.sortedBy { it.name.lowercase() },
         infoByCredential =

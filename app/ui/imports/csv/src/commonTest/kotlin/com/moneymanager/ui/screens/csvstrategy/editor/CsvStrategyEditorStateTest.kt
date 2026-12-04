@@ -14,6 +14,7 @@ import com.moneymanager.domain.model.csvstrategy.HardCodedAccountMapping
 import com.moneymanager.domain.model.csvstrategy.HardCodedTimezoneMapping
 import com.moneymanager.domain.model.csvstrategy.LegAssembly
 import com.moneymanager.domain.model.csvstrategy.LegGroupRule
+import com.moneymanager.domain.model.csvstrategy.TimezoneLookupMapping
 import com.moneymanager.domain.model.csvstrategy.TransferField
 import com.moneymanager.domain.model.rules.AccountNaming
 import com.moneymanager.domain.model.rules.AccountSide
@@ -33,6 +34,28 @@ import kotlin.uuid.Uuid
  */
 class CsvStrategyEditorStateTest {
     private val payeeRule = StrategyRule.accounts(AccountSide.TARGET, listOf(AccountNaming(value = ValueExpr(listOf("Payee")))))
+
+    @Test
+    fun `saving preserves the selected timezone column`() {
+        val state =
+            CsvStrategyEditorState(strategy = null, availableColumnNames = setOf("Date", "Description", "Amount", "Currency", "Zone"))
+        state.dateColumnName = "Date"
+        state.name = "Timezone lookup"
+        state.amountColumnName = "Amount"
+        state.identificationColumns = setOf("Date", "Zone")
+        state.descriptionColumnName = "Description"
+        state.currencyMode = CurrencyMode.FROM_COLUMN
+        state.currencyColumnName = "Currency"
+        state.timezoneMode = TimezoneMode.FROM_COLUMN
+        state.timezoneColumnName = "Zone"
+        val now = Instant.fromEpochMilliseconds(0)
+        val strategy = buildStrategyFromEditorState(state, CsvImportStrategyId(Uuid.random()), now, now)
+
+        assertEquals(
+            TimezoneLookupMapping(TransferField.TIMEZONE, "Zone", emptyMap()),
+            strategy.config.fieldMappings[TransferField.TIMEZONE],
+        )
+    }
 
     @Test
     fun `state holder seeds itself from a strategy and drops missing columns`() {

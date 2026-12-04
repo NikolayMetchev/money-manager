@@ -208,7 +208,7 @@ fun TransactionEditDialog(
                     currencyId != transaction.amount.asset.id ||
                     parsedAmount != transaction.amount.toDisplayValue() ||
                     description != transaction.description ||
-                    selectedDate != transactionDateTime!!.date ||
+                    selectedDate != checkNotNull(transactionDateTime).date ||
                     selectedHour != transactionDateTime.hour ||
                     selectedMinute != transactionDateTime.minute ||
                     hasAttributeChanges() ||
@@ -303,9 +303,9 @@ fun TransactionEditDialog(
                                         id = transaction.id,
                                         timestamp = timestamp,
                                         description = description.trim(),
-                                        sourceAccountId = sourceAccountId!!,
-                                        targetAccountId = targetAccountId!!,
-                                        amount = Money.fromDisplayValue(parsedAmount!!, currency),
+                                        sourceAccountId = checkNotNull(sourceAccountId),
+                                        targetAccountId = checkNotNull(targetAccountId),
+                                        amount = Money.fromDisplayValue(checkNotNull(parsedAmount), currency),
                                     )
                                 } else {
                                     null
@@ -347,7 +347,7 @@ fun TransactionEditDialog(
                                     newAttributes.add(NewAttribute(AttributeTypeId(-1), excludeReason))
                                 }
 
-                                isExcluded && excludeReason != originalExcludedAttr!!.value -> {
+                                isExcluded && excludeReason != checkNotNull(originalExcludedAttr).value -> {
                                     updatedAttributes[originalExcludedAttr.id] =
                                         NewAttribute(AttributeTypeId(-1), excludeReason)
                                 }
@@ -404,11 +404,11 @@ fun TransactionEditDialog(
                                         listOf(
                                             ImportTransfer(
                                                 source = Source.Manual,
-                                                fromAccount = AccountRef.Existing(sourceAccountId!!),
-                                                toAccount = AccountRef.Existing(targetAccountId!!),
+                                                fromAccount = AccountRef.Existing(checkNotNull(sourceAccountId)),
+                                                toAccount = AccountRef.Existing(checkNotNull(targetAccountId)),
                                                 timestamp = timestamp,
                                                 description = description.trim(),
-                                                amount = Money.fromDisplayValue(parsedAmount!!, currency),
+                                                amount = Money.fromDisplayValue(checkNotNull(parsedAmount), currency),
                                                 attributes = attributesToSave,
                                             ),
                                         ),

@@ -99,7 +99,9 @@ class ApiRequestSigner(
         config.method?.let { place(it, methodName, headers, queryParams, bodyFields) }
         place(apiKeyPlacement, apiKey, headers, queryParams, bodyFields)
         place(nonceSpec.placement, nonceValue, headers, queryParams, bodyFields)
-        requestIdValue?.let { place(config.requestId!!.placement, it, headers, queryParams, bodyFields) }
+        config.requestId?.let { requestId ->
+            requestIdValue?.let { place(requestId.placement, it, headers, queryParams, bodyFields) }
+        }
 
         // 3. Form-body params follow the placed fields. JSON-envelope params are nested at render time.
         if (config.bodyFormat == BodyFormat.FORM_URLENCODED) {
