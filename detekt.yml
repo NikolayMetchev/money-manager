@@ -4,7 +4,11 @@ complexity:
   LongMethod:
     active: false
   LongParameterList:
-    active: false
+    active: true
+    allowedFunctionParameters: 8
+    allowedConstructorParameters: 10
+    ignoreDefaultParameters: true
+    ignoreAnnotated: [Composable, Test, Provides, Inject]
   TooManyFunctions:
     active: true
     allowedFunctionsPerFile: 24
