@@ -9,6 +9,7 @@ import com.moneymanager.domain.model.TransferId
 import com.moneymanager.domain.repository.TransferSourceReadRepository
 import com.moneymanager.domain.repository.write.DeviceWriteRepository
 import com.moneymanager.domain.repository.write.TransferSourceWriteRepository
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
@@ -21,6 +22,7 @@ class TransferSourceWriteRepositoryImpl(
     private val database: MoneyManagerDatabaseWrapper,
     private val deviceRepository: DeviceWriteRepository,
     reader: TransferSourceReadRepository,
+    private val dispatcher: CoroutineDispatcher = Dispatchers.Default,
 ) : TransferSourceWriteRepository,
     TransferSourceReadRepository by reader {
     override suspend fun recordManualSource(
@@ -28,7 +30,7 @@ class TransferSourceWriteRepositoryImpl(
         revisionId: Long,
         deviceInfo: DeviceInfo,
     ): Unit =
-        withContext(Dispatchers.Default) {
+        withContext(dispatcher) {
             val deviceId = deviceRepository.getOrCreateDevice(deviceInfo)
 
             database.recordSource(

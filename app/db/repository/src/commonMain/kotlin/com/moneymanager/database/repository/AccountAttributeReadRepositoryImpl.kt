@@ -8,12 +8,14 @@ import com.moneymanager.domain.model.AccountId
 import com.moneymanager.domain.model.AttributeType
 import com.moneymanager.domain.model.AttributeTypeId
 import com.moneymanager.domain.repository.AccountAttributeReadRepository
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 
 class AccountAttributeReadRepositoryImpl(
     database: MoneyManagerDatabase,
+    private val dispatcher: CoroutineDispatcher = Dispatchers.Default,
 ) : AccountAttributeReadRepository {
     private val selectQueries = database.accountAttributeSelectQueries
 
@@ -21,7 +23,7 @@ class AccountAttributeReadRepositoryImpl(
         selectQueries
             .selectByAccount(accountId.id)
             .asFlow()
-            .mapToList(Dispatchers.Default)
+            .mapToList(dispatcher)
             .map { list ->
                 list.map { row ->
                     AccountAttribute(
@@ -42,7 +44,7 @@ class AccountAttributeReadRepositoryImpl(
         selectQueries
             .selectByType(typeId.id)
             .asFlow()
-            .mapToList(Dispatchers.Default)
+            .mapToList(dispatcher)
             .map { list ->
                 list.map { row ->
                     AccountAttribute(
@@ -63,7 +65,7 @@ class AccountAttributeReadRepositoryImpl(
         selectQueries
             .selectAll()
             .asFlow()
-            .mapToList(Dispatchers.Default)
+            .mapToList(dispatcher)
             .map { list ->
                 list.map { row ->
                     AccountAttribute(

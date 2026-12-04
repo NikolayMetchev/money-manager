@@ -78,6 +78,7 @@ import com.moneymanager.ui.foundation.ReconciliationFocusState
 import com.moneymanager.ui.foundation.rememberPersistedState
 import com.moneymanager.ui.tasks.LocalTaskManager
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
@@ -120,6 +121,7 @@ fun ReconciliationScreen(
     pickerState: MatchPickerState = remember { MatchPickerState() },
     cache: ReconciliationCache = remember { ReconciliationCache() },
     focus: ReconciliationFocusState = remember { ReconciliationFocusState() },
+    dispatcher: CoroutineDispatcher = Dispatchers.Default,
 ) {
     val sources by rememberFlowAsStateWithSchemaErrorHandling(initial = null) { reconciliationRepository.getSources() }
     val loadedSources = sources
@@ -168,6 +170,7 @@ fun ReconciliationScreen(
             pickerState = pickerState,
             cache = cache,
             focus = focus,
+            dispatcher = dispatcher,
         )
     }
 }
@@ -186,6 +189,7 @@ private fun SourceReconciliation(
     pickerState: MatchPickerState,
     cache: ReconciliationCache,
     focus: ReconciliationFocusState,
+    dispatcher: CoroutineDispatcher,
 ) {
     val importEngine = LocalImportEngine.current
     val writeVersion by importEngine.writeVersion.collectAsState()
@@ -239,7 +243,7 @@ private fun SourceReconciliation(
     var resultFor by remember { mutableStateOf<Pair<Set<AccountId>, List<ReconciliationLink>>?>(null) }
     var progress by remember { mutableStateOf<Progress?>(null) }
     val comparisonInputsLoaded = loadedShadows != null && loadedLinks != null
-    LaunchedEffect(source, shadowIds, links, refreshKey, writeVersion, writing, linkableIds, comparisonInputsLoaded) {
+    LaunchedEffect(source, shadowIds, links, refreshKey, writeVersion, writing, linkableIds, comparisonInputsLoaded, dispatcher) {
         // Each chunk bumps writeVersion. Reload once the bulk task has finished.
         if (writing || !comparisonInputsLoaded) return@LaunchedEffect
         cache.get(source.name, shadowIds, links, writeVersion)?.let {
@@ -253,7 +257,7 @@ private fun SourceReconciliation(
         progress = Progress("Loading Money Manager transactions")
         val realLegs = reconciliationRepository.getLegs(links.map { it.realAccountId }.toSet())
         val computed =
-            withContext(Dispatchers.Default) {
+            withContext(dispatcher) {
                 val unlinkedIds = linkableIds - links.map { it.shadowAccountId }.toSet()
                 reconcile(sourceLegs, links, realLegs, onProgress = {
                     ensureActive()
@@ -277,11 +281,11 @@ private fun SourceReconciliation(
     var pendingAutomatic by remember(cache, linkInputs, walletRefreshKey) {
         mutableStateOf<Map<AccountId, AccountId>?>(null)
     }
-    LaunchedEffect(cache, linkInputs, walletRefreshKey) {
+    LaunchedEffect(cache, linkInputs, walletRefreshKey, dispatcher) {
         val inputs = linkInputs ?: return@LaunchedEffect
         if (walletPlans != null) return@LaunchedEffect
         val [automatic, prepared] =
-            withContext(Dispatchers.Default) {
+            withContext(dispatcher) {
                 val automatic = planAutoLinks(source, shadowAccounts, links, real)
                 val unlinked = unlinkedWallets(source, shadowAccounts, links, real)
                 val creation = planAccountCreation(source, unlinked.filterNot { it.wallet.autoLinkDeclined }.map { it.wallet }, accounts)
@@ -341,10 +345,10 @@ private fun SourceReconciliation(
             accountNames + shadowAccounts.associate { it.accountId to source.walletName(it) }
         }
     var groups by remember(result, hideUnknownAssets, walletNames) { mutableStateOf<ReconciliationGroups?>(null) }
-    LaunchedEffect(result, hideUnknownAssets, walletNames) {
+    LaunchedEffect(result, hideUnknownAssets, walletNames, dispatcher) {
         val comparison = result ?: return@LaunchedEffect
         groups =
-            withContext(Dispatchers.Default) {
+            withContext(dispatcher) {
                 ReconciliationGroups(comparison, hideUnknownAssets) { walletNames[it].orEmpty() }
             }
     }

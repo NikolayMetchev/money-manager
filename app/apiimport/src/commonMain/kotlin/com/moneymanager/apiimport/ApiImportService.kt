@@ -51,6 +51,7 @@ import com.moneymanager.tasks.TaskScope
 import io.ktor.client.engine.HttpClientEngine
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
@@ -208,6 +209,7 @@ class ApiImportService(
     private val countryCode: () -> String? = ::currentCountryCode,
     private val writeLock: Mutex = Mutex(),
     val transactionRepository: TransactionReadRepository? = null,
+    private val dispatcher: CoroutineDispatcher = Dispatchers.Default,
 ) {
     /**
      * The strategy [credential] downloads with. Null for an orphaned credential (its strategy was deleted,
@@ -490,7 +492,7 @@ class ApiImportService(
         val needsAttention = mutableListOf<ApiSessionNeedsAttention>()
         // One thread for the coordination only: the downloads and imports run as child tasks, and this keeps
         // the task registrations and counters here from racing each other.
-        withContext(Dispatchers.Default.limitedParallelism(1)) {
+        withContext(dispatcher.limitedParallelism(1)) {
             launch {
                 targets
                     .map { credential ->
@@ -585,7 +587,7 @@ class ApiImportService(
     ): ApiSessionImport {
         val counterparties =
             try {
-                withContext(Dispatchers.Default) { counterpartiesToConfirm(session.id, strategy) }
+                withContext(dispatcher) { counterpartiesToConfirm(session.id, strategy) }
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (expected: Exception) {

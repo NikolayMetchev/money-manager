@@ -12,6 +12,7 @@ import com.moneymanager.domain.model.EntityType
 import com.moneymanager.domain.model.Source
 import com.moneymanager.domain.repository.CurrencyReadRepository
 import com.moneymanager.domain.repository.write.CurrencyWriteRepository
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
@@ -19,6 +20,7 @@ class CurrencyWriteRepositoryImpl(
     private val database: MoneyManagerDatabaseWrapper,
     private val deviceId: DeviceId,
     reader: CurrencyReadRepository,
+    private val dispatcher: CoroutineDispatcher = Dispatchers.Default,
 ) : CurrencyWriteRepository,
     CurrencyReadRepository by reader {
     private val selectQueries = database.currencySelectQueries
@@ -31,7 +33,7 @@ class CurrencyWriteRepositoryImpl(
         fractionDigits: Int?,
         source: Source,
     ): CurrencyId =
-        withContext(Dispatchers.Default) {
+        withContext(dispatcher) {
             writeQueries.transactionWithResult {
                 val existing = selectQueries.selectByCode(code).awaitAsOneOrNull()
                 existing?.let { CurrencyId(it.id) }
@@ -52,7 +54,7 @@ class CurrencyWriteRepositoryImpl(
         currency: Currency,
         source: Source,
     ): Unit =
-        withContext(Dispatchers.Default) {
+        withContext(dispatcher) {
             writeQueries.transactionWithResult {
                 writeQueries.update(
                     code = currency.code,
@@ -67,7 +69,7 @@ class CurrencyWriteRepositoryImpl(
         }
 
     override suspend fun deleteCurrency(id: CurrencyId): Unit =
-        withContext(Dispatchers.Default) {
+        withContext(dispatcher) {
             writeQueries.delete(id.id)
         }
 }

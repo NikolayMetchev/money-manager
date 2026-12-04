@@ -9,12 +9,14 @@ import com.moneymanager.domain.model.AccountId
 import com.moneymanager.domain.model.PersonAccountOwnership
 import com.moneymanager.domain.model.PersonId
 import com.moneymanager.domain.repository.PersonAccountOwnershipReadRepository
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 
 class PersonAccountOwnershipReadRepositoryImpl(
     database: MoneyManagerDatabase,
+    private val dispatcher: CoroutineDispatcher = Dispatchers.Default,
 ) : PersonAccountOwnershipReadRepository {
     private val personSelectQueries = database.personSelectQueries
 
@@ -22,27 +24,27 @@ class PersonAccountOwnershipReadRepositoryImpl(
         personSelectQueries
             .ownershipSelectByPerson(personId.id)
             .asFlow()
-            .mapToList(Dispatchers.Default)
+            .mapToList(dispatcher)
             .map(PersonAccountOwnershipMapper::mapList)
 
     override fun getOwnershipsByAccount(accountId: AccountId): Flow<List<PersonAccountOwnership>> =
         personSelectQueries
             .ownershipSelectByAccount(accountId.id)
             .asFlow()
-            .mapToList(Dispatchers.Default)
+            .mapToList(dispatcher)
             .map(PersonAccountOwnershipMapper::mapList)
 
     override fun getAllOwnerships(): Flow<List<PersonAccountOwnership>> =
         personSelectQueries
             .ownershipSelectAll()
             .asFlow()
-            .mapToList(Dispatchers.Default)
+            .mapToList(dispatcher)
             .map(PersonAccountOwnershipMapper::mapList)
 
     override fun getOwnershipById(id: Long): Flow<PersonAccountOwnership?> =
         personSelectQueries
             .ownershipSelectById(id)
             .asFlow()
-            .mapToOneOrNull(Dispatchers.Default)
+            .mapToOneOrNull(dispatcher)
             .map { it?.let(PersonAccountOwnershipMapper::map) }
 }

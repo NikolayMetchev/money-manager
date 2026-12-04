@@ -15,6 +15,7 @@ import com.moneymanager.domain.model.TradeId
 import com.moneymanager.domain.model.TransactionId
 import com.moneymanager.domain.model.TransferId
 import com.moneymanager.domain.repository.RelationshipReadRepository
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
@@ -22,6 +23,7 @@ import kotlinx.coroutines.withContext
 
 class RelationshipReadRepositoryImpl(
     database: MoneyManagerDatabase,
+    private val dispatcher: CoroutineDispatcher = Dispatchers.Default,
 ) : RelationshipReadRepository {
     private val selectQueries = database.relationshipSelectQueries
 
@@ -30,11 +32,11 @@ class RelationshipReadRepositoryImpl(
             .selectByTransaction(transactionId.id) { id, typeId, typeName, memberId, role, excludesRelated, kind ->
                 MemberRow(id, typeId, typeName, memberId, role, excludesRelated != 0L, kind)
             }.asFlow()
-            .mapToList(Dispatchers.Default)
+            .mapToList(dispatcher)
             .map(::toRelationships)
 
     override suspend fun getByTransactions(transactionIds: Collection<TransactionId>): List<Relationship> =
-        withContext(Dispatchers.Default) {
+        withContext(dispatcher) {
             val rows =
                 queryInChunks(transactionIds.map { it.id }.distinct(), MAX_IDS_PER_QUERY) { chunk ->
                     selectQueries
@@ -50,7 +52,7 @@ class RelationshipReadRepositoryImpl(
         transactionIds: Collection<TransactionId>,
         sourceType: SourceType,
     ): List<Relationship> =
-        withContext(Dispatchers.Default) {
+        withContext(dispatcher) {
             val rows =
                 queryInChunks(transactionIds.map { it.id }.distinct(), MAX_IDS_PER_QUERY) { chunk ->
                     selectQueries

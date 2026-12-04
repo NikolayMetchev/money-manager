@@ -7,12 +7,14 @@ import com.moneymanager.database.sql.read.MoneyManagerDatabase
 import com.moneymanager.domain.model.RelationshipType
 import com.moneymanager.domain.model.RelationshipTypeId
 import com.moneymanager.domain.repository.RelationshipTypeReadRepository
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 
 class RelationshipTypeReadRepositoryImpl(
     database: MoneyManagerDatabase,
+    private val dispatcher: CoroutineDispatcher = Dispatchers.Default,
 ) : RelationshipTypeReadRepository {
     private val selectQueries = database.relationshipTypeSelectQueries
 
@@ -20,7 +22,7 @@ class RelationshipTypeReadRepositoryImpl(
         selectQueries
             .selectAll()
             .asFlow()
-            .mapToList(Dispatchers.Default)
+            .mapToList(dispatcher)
             .map { list ->
                 list.map { row ->
                     RelationshipType(
@@ -34,7 +36,7 @@ class RelationshipTypeReadRepositoryImpl(
         selectQueries
             .selectById(id.id)
             .asFlow()
-            .mapToOneOrNull(Dispatchers.Default)
+            .mapToOneOrNull(dispatcher)
             .map { row ->
                 row?.let {
                     RelationshipType(
@@ -48,7 +50,7 @@ class RelationshipTypeReadRepositoryImpl(
         selectQueries
             .selectByName(name)
             .asFlow()
-            .mapToOneOrNull(Dispatchers.Default)
+            .mapToOneOrNull(dispatcher)
             .map { row ->
                 row?.let {
                     RelationshipType(

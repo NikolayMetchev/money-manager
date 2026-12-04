@@ -10,6 +10,7 @@ import com.moneymanager.domain.model.SourceRecord
 import com.moneymanager.domain.model.TradeId
 import com.moneymanager.domain.model.TransferId
 import com.moneymanager.domain.repository.TransferSourceReadRepository
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
@@ -20,12 +21,13 @@ import kotlinx.coroutines.withContext
  */
 class TransferSourceReadRepositoryImpl(
     database: MoneyManagerDatabase,
+    private val dispatcher: CoroutineDispatcher = Dispatchers.Default,
 ) : TransferSourceReadRepository {
     private val sources = EntitySourceReader(database)
     private val queries = database.entitySourceSelectQueries
 
     override suspend fun getSourcesForTransaction(transactionId: TransferId): List<SourceRecord> =
-        withContext(Dispatchers.Default) {
+        withContext(dispatcher) {
             sources.sourcesFor(EntityType.TRANSFER, transactionId.id)
         }
 
@@ -33,14 +35,14 @@ class TransferSourceReadRepositoryImpl(
         transactionId: TransferId,
         revisionId: Long,
     ): SourceRecord? =
-        withContext(Dispatchers.Default) {
+        withContext(dispatcher) {
             sources
                 .sourcesFor(EntityType.TRANSFER, transactionId.id)
                 .firstOrNull { it.revisionId == revisionId }
         }
 
     override suspend fun getTransfersCreatedBy(importSource: Source): Map<TransferId, Source> =
-        withContext(Dispatchers.Default) {
+        withContext(dispatcher) {
             when (importSource) {
                 is Source.File -> {
                     queries
@@ -66,7 +68,7 @@ class TransferSourceReadRepositoryImpl(
         }
 
     override suspend fun getTradesCreatedBy(importSource: Source): Map<TradeId, Source> =
-        withContext(Dispatchers.Default) {
+        withContext(dispatcher) {
             val records =
                 when (importSource) {
                     is Source.File -> {

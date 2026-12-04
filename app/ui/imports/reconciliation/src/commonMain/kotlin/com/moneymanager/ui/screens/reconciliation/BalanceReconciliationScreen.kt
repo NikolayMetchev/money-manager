@@ -46,6 +46,7 @@ import com.moneymanager.reconciliation.checkBalances
 import com.moneymanager.ui.foundation.LocalImportEngine
 import com.moneymanager.ui.foundation.rememberPersistedState
 import com.moneymanager.ui.util.formatAmount
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -96,6 +97,7 @@ fun BalanceReconciliationScreen(
     onOpenLeg: (ReconciliationLeg) -> Unit,
     onOpenSource: (Source) -> Unit,
     cache: BalanceCheckCache = remember { BalanceCheckCache() },
+    dispatcher: CoroutineDispatcher = Dispatchers.Default,
 ) {
     val series by rememberFlowAsStateWithSchemaErrorHandling(initial = null) { reportedBalanceRepository.getSeries() }
     val loaded = series ?: return
@@ -118,14 +120,14 @@ fun BalanceReconciliationScreen(
     val writeVersion by importEngine.writeVersion.collectAsState()
     // Every series is checked, not just the selected one: whether a series is reconciled decides where it is listed.
     val checks = remember { mutableStateMapOf<String, BalanceCheckResult>() }
-    LaunchedEffect(loaded, writeVersion) {
+    LaunchedEffect(loaded, writeVersion, dispatcher) {
         for (entry in loaded) {
             val check =
                 cache.get(entry.key, writeVersion) ?: run {
                     val reported = reportedBalanceRepository.getBalances(entry.accountId, entry.asset)
                     val legs = reconciliationRepository.getLegs(setOf(entry.accountId))
                     val balanceTimes = reportedBalanceRepository.getTransactionBalanceTimes(entry.accountId, entry.asset)
-                    withContext(Dispatchers.Default) { checkBalances(entry.asset, reported, legs, balanceTimes) }
+                    withContext(dispatcher) { checkBalances(entry.asset, reported, legs, balanceTimes) }
                         .also { cache.put(entry.key, writeVersion, it) }
                 }
             checks[entry.key] = check

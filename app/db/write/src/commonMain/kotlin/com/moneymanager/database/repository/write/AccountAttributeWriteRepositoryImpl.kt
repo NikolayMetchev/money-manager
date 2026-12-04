@@ -9,12 +9,14 @@ import com.moneymanager.domain.model.AttributeTypeId
 import com.moneymanager.domain.repository.AccountAttributeReadRepository
 import com.moneymanager.domain.repository.write.AccountAttributeCreateInput
 import com.moneymanager.domain.repository.write.AccountAttributeWriteRepository
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
 class AccountAttributeWriteRepositoryImpl(
     private val database: MoneyManagerDatabaseWrapper,
     reader: AccountAttributeReadRepository,
+    private val dispatcher: CoroutineDispatcher = Dispatchers.Default,
 ) : AccountAttributeWriteRepository,
     AccountAttributeReadRepository by reader {
     private val writeQueries = database.accountAttributeWriteQueries
@@ -26,7 +28,7 @@ class AccountAttributeWriteRepositoryImpl(
         value: String,
         groupKey: String,
     ): Long =
-        withContext(Dispatchers.Default) {
+        withContext(dispatcher) {
             writeQueries.transactionWithResult {
                 writeQueries.insert(
                     accountId.id,
@@ -44,7 +46,7 @@ class AccountAttributeWriteRepositoryImpl(
         value: String,
         groupKey: String,
     ): Long =
-        withContext(Dispatchers.Default) {
+        withContext(dispatcher) {
             writeQueries.transactionWithResult {
                 database.beginCreationMode()
                 try {
@@ -67,7 +69,7 @@ class AccountAttributeWriteRepositoryImpl(
         value: String,
         groupKey: String,
     ): Unit =
-        withContext(Dispatchers.Default) {
+        withContext(dispatcher) {
             writeQueries.transaction {
                 database.beginCreationMode()
                 try {
@@ -84,7 +86,7 @@ class AccountAttributeWriteRepositoryImpl(
         }
 
     override suspend fun insertInCreationModeBatch(attributes: List<AccountAttributeCreateInput>): Unit =
-        withContext(Dispatchers.Default) {
+        withContext(dispatcher) {
             if (attributes.isEmpty()) return@withContext
             writeQueries.transaction {
                 database.beginCreationMode()
@@ -107,12 +109,12 @@ class AccountAttributeWriteRepositoryImpl(
         id: Long,
         newValue: String,
     ): Unit =
-        withContext(Dispatchers.Default) {
+        withContext(dispatcher) {
             writeQueries.updateValue(newValue, id)
         }
 
     override suspend fun delete(id: Long): Unit =
-        withContext(Dispatchers.Default) {
+        withContext(dispatcher) {
             writeQueries.deleteById(id)
         }
 

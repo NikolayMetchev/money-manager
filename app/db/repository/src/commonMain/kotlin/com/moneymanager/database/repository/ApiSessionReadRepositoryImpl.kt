@@ -28,6 +28,7 @@ import com.moneymanager.domain.model.TransactionKind
 import com.moneymanager.domain.model.TransferId
 import com.moneymanager.domain.repository.ApiSessionImportRevision
 import com.moneymanager.domain.repository.ApiSessionReadRepository
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
@@ -37,13 +38,14 @@ import kotlin.uuid.Uuid
 
 class ApiSessionReadRepositoryImpl(
     database: MoneyManagerDatabase,
+    private val dispatcher: CoroutineDispatcher = Dispatchers.Default,
 ) : ApiSessionReadRepository {
     private val selectQueries = database.apiSessionSelectQueries
     private val entitySourceSelectQueries = database.entitySourceSelectQueries
     private val observationSelectQueries = database.observationSelectQueries
 
     override suspend fun getAllCredentials(): List<ApiCredential> =
-        withContext(Dispatchers.Default) {
+        withContext(dispatcher) {
             selectQueries.selectAllCredentials().awaitAsList().map { it.toApiCredential() }
         }
 
@@ -51,31 +53,31 @@ class ApiSessionReadRepositoryImpl(
         selectQueries
             .selectAllCredentials()
             .asFlow()
-            .mapToList(Dispatchers.Default)
+            .mapToList(dispatcher)
             .map { rows -> rows.map { it.toApiCredential() } }
 
     override suspend fun getSessionsByCredential(credentialId: ApiCredentialId): List<ApiSession> =
-        withContext(Dispatchers.Default) {
+        withContext(dispatcher) {
             selectQueries.selectByCredentialId(credentialId.id).awaitAsList().map { it.toApiSession() }
         }
 
     override suspend fun getSessionById(id: ApiSessionId): ApiSession? =
-        withContext(Dispatchers.Default) {
+        withContext(dispatcher) {
             selectQueries.selectById(id.id).awaitAsOneOrNull()?.toApiSession()
         }
 
     override suspend fun getSessionsByDevice(deviceId: DeviceId): List<ApiSession> =
-        withContext(Dispatchers.Default) {
+        withContext(dispatcher) {
             selectQueries.selectByDeviceId(deviceId.id).awaitAsList().map { it.toApiSession() }
         }
 
     override suspend fun getSessions(now: Instant): List<ApiSession> =
-        withContext(Dispatchers.Default) {
+        withContext(dispatcher) {
             selectQueries.selectSessions(now.toEpochMilliseconds()).awaitAsList().map { it.toApiSession() }
         }
 
     override suspend fun getRequestsBySession(sessionId: ApiSessionId): List<ApiRequest> =
-        withContext(Dispatchers.Default) {
+        withContext(dispatcher) {
             val requests = selectQueries.selectRequestsBySession(sessionId.id).awaitAsList()
             val requestIds = requests.map { it.id }
             val headersByRequestId =
@@ -97,7 +99,7 @@ class ApiSessionReadRepositoryImpl(
         credentialId: ApiCredentialId,
         excludingSessionId: ApiSessionId,
     ): Map<String, Instant> =
-        withContext(Dispatchers.Default) {
+        withContext(dispatcher) {
             selectQueries
                 .selectDownloadWatermarksByCredential(credentialId.id, excludingSessionId.id)
                 .awaitAsList()
@@ -105,7 +107,7 @@ class ApiSessionReadRepositoryImpl(
         }
 
     override suspend fun getDownloadCoverageBySession(sessionId: ApiSessionId): Map<String, Instant> =
-        withContext(Dispatchers.Default) {
+        withContext(dispatcher) {
             selectQueries
                 .selectDownloadCoverageBySession(sessionId.id)
                 .awaitAsList()
@@ -113,12 +115,12 @@ class ApiSessionReadRepositoryImpl(
         }
 
     override suspend fun getResponsesBySession(sessionId: ApiSessionId): List<ApiResponse> =
-        withContext(Dispatchers.Default) {
+        withContext(dispatcher) {
             selectQueries.selectResponsesBySession(sessionId.id).awaitAsList().map { it.toApiResponse() }
         }
 
     override suspend fun getResponseTransactions(responseId: ApiResponseId): List<ApiResponseTransaction> =
-        withContext(Dispatchers.Default) {
+        withContext(dispatcher) {
             selectQueries.selectResponseTransactionsByResponseId(responseId.id).awaitAsList().map { row ->
                 ApiResponseTransaction(
                     id = ApiResponseTransactionId(row.id),
@@ -131,7 +133,7 @@ class ApiSessionReadRepositoryImpl(
         }
 
     override suspend fun getResponseTransactionsBySession(sessionId: ApiSessionId): List<ApiResponseTransaction> =
-        withContext(Dispatchers.Default) {
+        withContext(dispatcher) {
             selectQueries.selectResponseTransactionsBySession(sessionId.id).awaitAsList().map { row ->
                 ApiResponseTransaction(
                     id = ApiResponseTransactionId(row.id),
@@ -144,7 +146,7 @@ class ApiSessionReadRepositoryImpl(
         }
 
     override suspend fun getImportedSessionRevisions(): Set<ApiSessionImportRevision> =
-        withContext(Dispatchers.Default) {
+        withContext(dispatcher) {
             selectQueries
                 .selectImportedSessionRevisions()
                 .awaitAsList()
@@ -153,7 +155,7 @@ class ApiSessionReadRepositoryImpl(
         }
 
     override suspend fun getAccountIdsCreatedBySession(sessionId: ApiSessionId): Set<AccountId> =
-        withContext(Dispatchers.Default) {
+        withContext(dispatcher) {
             entitySourceSelectQueries
                 .selectAccountIdsCreatedByApiSession(sessionId.id)
                 .awaitAsList()
@@ -162,7 +164,7 @@ class ApiSessionReadRepositoryImpl(
         }
 
     override suspend fun getTransferIdsCreatedBySession(sessionId: ApiSessionId): Set<TransferId> =
-        withContext(Dispatchers.Default) {
+        withContext(dispatcher) {
             entitySourceSelectQueries
                 .selectTransferIdsCreatedByApiSession(sessionId.id)
                 .awaitAsList()
@@ -171,7 +173,7 @@ class ApiSessionReadRepositoryImpl(
         }
 
     override suspend fun getTradeIdsCreatedBySession(sessionId: ApiSessionId): Set<TradeId> =
-        withContext(Dispatchers.Default) {
+        withContext(dispatcher) {
             entitySourceSelectQueries
                 .selectTradeIdsCreatedByApiSession(sessionId.id)
                 .awaitAsList()
@@ -226,7 +228,7 @@ class ApiSessionReadRepositoryImpl(
         )
 
     override suspend fun getTransactionsObservedBySession(sessionId: ApiSessionId): Set<TransactionId> =
-        withContext(Dispatchers.Default) {
+        withContext(dispatcher) {
             observationSelectQueries
                 .selectTransactionsObservedByApiSession(sessionId.id)
                 .awaitAsList()
@@ -244,7 +246,7 @@ class ApiSessionReadRepositoryImpl(
     ): Set<TransactionId> {
         if (transactionIds.isEmpty()) return emptySet()
         val observed =
-            withContext(Dispatchers.Default) {
+            withContext(dispatcher) {
                 transactionIds.map { it.id }.distinct().chunked(OBSERVED_CHUNK).flatMapTo(mutableSetOf()) { chunk ->
                     observationSelectQueries
                         .selectTransactionsObservedOutsideSources(chunk, emptyList(), sessionIds.map { it.id })

@@ -33,6 +33,7 @@ import com.moneymanager.domain.model.TransferAttribute
 import com.moneymanager.domain.model.TransferId
 import com.moneymanager.domain.model.WellKnownIds
 import com.moneymanager.domain.repository.TransactionReadRepository
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
@@ -41,6 +42,7 @@ import kotlin.time.Instant
 
 class TransactionReadRepositoryImpl(
     database: MoneyManagerDatabase,
+    private val dispatcher: CoroutineDispatcher = Dispatchers.Default,
 ) : TransactionReadRepository {
     private val transferSelectQueries = database.transferSelectQueries
     private val transferAttributeSelectQueries = database.transferAttributeSelectQueries
@@ -80,11 +82,11 @@ class TransactionReadRepositoryImpl(
         transferSelectQueries
             .selectById(id, TransferMapper::mapRaw)
             .asFlow()
-            .mapToOneOrNull(Dispatchers.Default)
+            .mapToOneOrNull(dispatcher)
             .map { loadAttributesForTransfer(it) }
 
     override suspend fun getTransactionsByIds(ids: Collection<TransferId>): Map<TransferId, Transfer> =
-        withContext(Dispatchers.Default) {
+        withContext(dispatcher) {
             queryInChunks(ids.map { it.id }, MAX_IDS_PER_QUERY) { chunk ->
                 loadAttributesForTransfers(transferSelectQueries.selectByIds(chunk, TransferMapper::mapRaw).awaitAsList())
             }.associateBy { it.id }
@@ -94,7 +96,7 @@ class TransactionReadRepositoryImpl(
         transferSelectQueries
             .selectByAccount(accountId.id, accountId.id, TransferMapper::mapRaw)
             .asFlow()
-            .mapToList(Dispatchers.Default)
+            .mapToList(dispatcher)
             .map { loadAttributesForTransfers(it) }
 
     override fun getTransactionsByDateRange(
@@ -107,7 +109,7 @@ class TransactionReadRepositoryImpl(
                 endDate.toEpochMilliseconds(),
                 TransferMapper::mapRaw,
             ).asFlow()
-            .mapToList(Dispatchers.Default)
+            .mapToList(dispatcher)
             .map { loadAttributesForTransfers(it) }
 
     override fun getTransactionsByAccountAndDateRange(
@@ -123,14 +125,14 @@ class TransactionReadRepositoryImpl(
                 endDate.toEpochMilliseconds(),
                 TransferMapper::mapRaw,
             ).asFlow()
-            .mapToList(Dispatchers.Default)
+            .mapToList(dispatcher)
             .map { loadAttributesForTransfers(it) }
 
     override suspend fun getTransactionsByAccountsWithAttributeType(
         accountIds: Collection<AccountId>,
         attributeTypeName: String,
     ): List<Transfer> =
-        withContext(Dispatchers.Default) {
+        withContext(dispatcher) {
             if (accountIds.isEmpty()) return@withContext emptyList()
             loadAttributesForTransfers(
                 transferSelectQueries
@@ -143,7 +145,7 @@ class TransactionReadRepositoryImpl(
         accountIds: Collection<AccountId>,
         values: Collection<String>,
     ): List<Transfer> =
-        withContext(Dispatchers.Default) {
+        withContext(dispatcher) {
             val ids = accountIds.map { it.id }.distinct()
             if (ids.isEmpty() || values.isEmpty()) return@withContext emptyList()
             // The account ids are bound twice per query; the values fill the rest of the variable limit.
@@ -161,7 +163,7 @@ class TransactionReadRepositoryImpl(
         maxTimestamp: Instant,
         reversalTypeId: RelationshipTypeId,
     ): List<Transfer> =
-        withContext(Dispatchers.Default) {
+        withContext(dispatcher) {
             if (accountIds.isEmpty() || amounts.isEmpty()) return@withContext emptyList()
             transferSelectQueries
                 .selectUnreversedTransfersTouchingAccounts(
@@ -184,7 +186,7 @@ class TransactionReadRepositoryImpl(
                 relationshipTypeName,
                 PendingManualEntryMapper::mapRaw,
             ).asFlow()
-            .mapToList(Dispatchers.Default)
+            .mapToList(dispatcher)
 
     override fun getPayslipTransfers(): Flow<List<PayslipTransfer>> =
         transferSelectQueries
@@ -194,7 +196,7 @@ class TransactionReadRepositoryImpl(
                 WellKnownIds.PAYSLIP_ATTR_TYPE_NAME,
                 PayslipTransferMapper::mapRaw,
             ).asFlow()
-            .mapToList(Dispatchers.Default)
+            .mapToList(dispatcher)
 
     override fun getP60Transfers(): Flow<List<P60Transfer>> =
         transferSelectQueries
@@ -207,20 +209,20 @@ class TransactionReadRepositoryImpl(
                 WellKnownIds.P60_ATTR_TYPE_NAME,
                 P60TransferMapper::mapRaw,
             ).asFlow()
-            .mapToList(Dispatchers.Default)
+            .mapToList(dispatcher)
 
     override fun getAccountBalances(): Flow<List<AccountBalance>> =
         transferSelectQueries
             .selectAllBalances()
             .asFlow()
-            .mapToList(Dispatchers.Default)
+            .mapToList(dispatcher)
             .map(AccountBalanceMapper::mapList)
 
     override fun getAccountIdsWithTransactions(): Flow<Set<AccountId>> =
         transferSelectQueries
             .selectAccountIdsWithTransactions()
             .asFlow()
-            .mapToList(Dispatchers.Default)
+            .mapToList(dispatcher)
             .map { ids -> ids.mapTo(mutableSetOf(), ::AccountId) }
 
     override suspend fun getRunningBalanceByAccountPaginated(
@@ -229,7 +231,7 @@ class TransactionReadRepositoryImpl(
         pagingInfo: PagingInfo?,
         assetId: AssetId?,
     ): PagingResult<AccountRow> =
-        withContext(Dispatchers.Default) {
+        withContext(dispatcher) {
             val items =
                 transferSelectQueries
                     .selectRunningBalanceByAccountPaginated(
@@ -273,7 +275,7 @@ class TransactionReadRepositoryImpl(
         firstId: TransactionId,
         assetId: AssetId?,
     ): PagingResult<AccountRow> =
-        withContext(Dispatchers.Default) {
+        withContext(dispatcher) {
             val items =
                 transferSelectQueries
                     .selectRunningBalanceByAccountPaginatedBackward(
@@ -318,7 +320,7 @@ class TransactionReadRepositoryImpl(
         pageSize: Int,
         assetId: AssetId?,
     ): PageWithTargetIndex<AccountRow> =
-        withContext(Dispatchers.Default) {
+        withContext(dispatcher) {
             val timestamp =
                 transferSelectQueries
                     .selectTransactionTimestamp(transactionId.id)

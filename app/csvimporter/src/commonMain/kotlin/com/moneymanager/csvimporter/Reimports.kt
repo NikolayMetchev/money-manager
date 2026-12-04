@@ -30,6 +30,7 @@ import com.moneymanager.importengineapi.executeRerun
 import com.moneymanager.importengineapi.inPhase
 import com.moneymanager.tasks.PhasedProgress
 import com.moneymanager.tasks.Progress
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
@@ -103,6 +104,7 @@ class Reimports(
     /** The import records a file's last import left, so a run can skip picked files nothing changed for; null always runs them. */
     private val importRecords: ImportRecordReadRepository? = null,
     private val writeLock: Mutex = Mutex(),
+    private val dispatcher: CoroutineDispatcher = Dispatchers.Default,
 ) {
     /** Runs [block] holding the session's write lock, for the re-imports that run outside this class (API sessions). */
     suspend fun <T> exclusively(block: suspend () -> T): T = writeLock.withLock { block() }
@@ -127,7 +129,7 @@ class Reimports(
         val ids = files.map { it.id }
         val count = ids.size
         val fileReads =
-            withContext(Dispatchers.Default) {
+            withContext(dispatcher) {
                 ids
                     .map { id ->
                         async {
@@ -293,6 +295,7 @@ class Reimports(
                                 reads.csvImportRepository,
                                 importEngine,
                                 cryptoRepository,
+                                dispatcher = dispatcher,
                             ) { index, _ ->
                                 onPrepared(index)
                             }

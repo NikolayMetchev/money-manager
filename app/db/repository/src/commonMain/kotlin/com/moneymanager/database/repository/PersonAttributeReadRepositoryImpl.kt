@@ -8,12 +8,14 @@ import com.moneymanager.domain.model.AttributeTypeId
 import com.moneymanager.domain.model.PersonAttribute
 import com.moneymanager.domain.model.PersonId
 import com.moneymanager.domain.repository.PersonAttributeReadRepository
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 
 class PersonAttributeReadRepositoryImpl(
     database: MoneyManagerDatabase,
+    private val dispatcher: CoroutineDispatcher = Dispatchers.Default,
 ) : PersonAttributeReadRepository {
     private val selectQueries = database.personAttributeSelectQueries
 
@@ -21,7 +23,7 @@ class PersonAttributeReadRepositoryImpl(
         selectQueries
             .selectByPerson(personId.id)
             .asFlow()
-            .mapToList(Dispatchers.Default)
+            .mapToList(dispatcher)
             .map { list ->
                 list.map { row ->
                     PersonAttribute(
@@ -42,7 +44,7 @@ class PersonAttributeReadRepositoryImpl(
         selectQueries
             .selectAll()
             .asFlow()
-            .mapToList(Dispatchers.Default)
+            .mapToList(dispatcher)
             .map { list ->
                 list.map { row ->
                     PersonAttribute(

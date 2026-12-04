@@ -9,6 +9,7 @@ import com.jakewharton.mosaic.terminal.KeyboardEvent
 import com.jakewharton.mosaic.terminal.Terminal
 import com.jakewharton.mosaic.tty.Tty
 import com.jakewharton.mosaic.tty.terminal.asTerminalIn
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.channels.Channel
@@ -140,6 +141,7 @@ private const val CSI = "\u001b["
 internal class KeyFilterTerminal(
     private val terminal: Terminal,
     scope: CoroutineScope,
+    dispatcher: CoroutineDispatcher = Dispatchers.Default,
 ) : Terminal by terminal {
     private val filtered = Channel<Event>(Channel.UNLIMITED)
 
@@ -147,7 +149,7 @@ internal class KeyFilterTerminal(
 
     // The TTY terminal never closes its event channel, so this must be cancelled, or it outlives the TUI.
     private val forwarding =
-        scope.launch(Dispatchers.Default) {
+        scope.launch(dispatcher) {
             try {
                 for (event in terminal.events) {
                     if (event !is KeyboardEvent || isNamedKey(event.codepoint)) filtered.send(event)

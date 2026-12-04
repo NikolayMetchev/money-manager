@@ -65,6 +65,7 @@ import com.moneymanager.ui.util.formatGroupedNumber
 import ir.ehsannarmani.compose_charts.PieChart
 import ir.ehsannarmani.compose_charts.models.LabelHelperProperties
 import ir.ehsannarmani.compose_charts.models.Pie
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -117,6 +118,7 @@ private data class PieSlice(
 @Composable
 fun DatabaseSizeBreakdownScreen(
     database: MoneyManagerDatabaseWrapper,
+    dispatcher: CoroutineDispatcher = Dispatchers.Default,
     onBack: () -> Unit,
 ) {
     val scope = rememberSchemaAwareCoroutineScope()
@@ -129,7 +131,7 @@ fun DatabaseSizeBreakdownScreen(
         errorMessage = null
         breakdown =
             runCatchingCancellable {
-                withContext(Dispatchers.Default) {
+                withContext(dispatcher) {
                     database.getDbSizeBreakdown()
                 }
             }.onFailure { expected ->
@@ -138,7 +140,7 @@ fun DatabaseSizeBreakdownScreen(
         isLoading = false
     }
 
-    LaunchedEffect(database) { load() }
+    LaunchedEffect(database, dispatcher) { load() }
 
     val totalBytes = remember(breakdown) { breakdown.sumOf { it.totalBytes } }
 

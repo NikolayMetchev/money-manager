@@ -7,6 +7,7 @@ import com.moneymanager.remotestorage.RemoteStorageProvider
 import com.moneymanager.remotestorage.RemoteStorageProviderFactory
 import com.moneymanager.remotestorage.reconnect
 import com.moneymanager.tasks.Progress
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -40,6 +41,7 @@ enum class SyncResult {
 class RemoteDatabaseController(
     private val syncService: RemoteDatabaseSyncService,
     val providerFactory: RemoteStorageProviderFactory,
+    private val dispatcher: CoroutineDispatcher = Dispatchers.Default,
 ) {
     private data class Session(
         val provider: RemoteStorageProvider,
@@ -103,8 +105,7 @@ class RemoteDatabaseController(
         return currentToken(database) != baseline
     }
 
-    private suspend fun currentToken(database: MoneyManagerDatabaseWrapper): Long =
-        withContext(Dispatchers.Default) { database.dataChangeToken() }
+    private suspend fun currentToken(database: MoneyManagerDatabaseWrapper): Long = withContext(dispatcher) { database.dataChangeToken() }
 
     /** Republishes [syncState] from the two change flags (status is NO_SESSION when no session is armed). */
     private fun publish(

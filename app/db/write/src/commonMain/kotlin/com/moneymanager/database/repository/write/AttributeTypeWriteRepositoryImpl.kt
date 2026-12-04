@@ -6,19 +6,21 @@ import com.moneymanager.database.write.MoneyManagerDatabaseWrapper
 import com.moneymanager.domain.model.AttributeTypeId
 import com.moneymanager.domain.repository.AttributeTypeReadRepository
 import com.moneymanager.domain.repository.write.AttributeTypeWriteRepository
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
 class AttributeTypeWriteRepositoryImpl(
     database: MoneyManagerDatabaseWrapper,
     reader: AttributeTypeReadRepository,
+    private val dispatcher: CoroutineDispatcher = Dispatchers.Default,
 ) : AttributeTypeWriteRepository,
     AttributeTypeReadRepository by reader {
     private val selectQueries = database.attributeTypeSelectQueries
     private val writeQueries = database.attributeTypeWriteQueries
 
     override suspend fun getOrCreate(name: String): AttributeTypeId =
-        withContext(Dispatchers.Default) {
+        withContext(dispatcher) {
             writeQueries.transactionWithResult {
                 // Try to find existing
                 val existing = selectQueries.selectByName(name).awaitAsOneOrNull()

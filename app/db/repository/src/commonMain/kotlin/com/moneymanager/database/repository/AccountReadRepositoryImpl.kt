@@ -17,6 +17,7 @@ import com.moneymanager.domain.model.MergeMovedTransfer
 import com.moneymanager.domain.model.Transfer
 import com.moneymanager.domain.model.TransferId
 import com.moneymanager.domain.repository.AccountReadRepository
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
@@ -24,6 +25,7 @@ import kotlinx.coroutines.withContext
 
 class AccountReadRepositoryImpl(
     database: MoneyManagerDatabase,
+    private val dispatcher: CoroutineDispatcher = Dispatchers.Default,
 ) : AccountReadRepository {
     private val selectQueries = database.accountSelectQueries
     private val transferSelectQueries = database.transferSelectQueries
@@ -34,18 +36,18 @@ class AccountReadRepositoryImpl(
         selectQueries
             .selectAll()
             .asFlow()
-            .mapToList(Dispatchers.Default)
+            .mapToList(dispatcher)
             .map(AccountMapper::mapList)
 
     override fun getAccountById(id: AccountId): Flow<Account?> =
         selectQueries
             .selectById(id.id)
             .asFlow()
-            .mapToOneOrNull(Dispatchers.Default)
+            .mapToOneOrNull(dispatcher)
             .map { it?.let(AccountMapper::map) }
 
     override suspend fun getPreviousAccountNames(): Map<String, AccountId> =
-        withContext(Dispatchers.Default) {
+        withContext(dispatcher) {
             selectQueries
                 .selectPreviousAccountNames { name, accountId -> name.lowercase() to AccountId(accountId) }
                 .awaitAsList()
@@ -53,7 +55,7 @@ class AccountReadRepositoryImpl(
         }
 
     override suspend fun getAccountOwnerNames(): Map<AccountId, List<String>> =
-        withContext(Dispatchers.Default) {
+        withContext(dispatcher) {
             selectQueries
                 .selectAccountOwnerNames { accountId, first, middle, last ->
                     AccountId(accountId) to listOfNotNull(first, middle, last).joinToString(" ")
@@ -66,7 +68,7 @@ class AccountReadRepositoryImpl(
         attributeTypeId: Long,
         value: String?,
     ): Set<AccountId> =
-        withContext(Dispatchers.Default) {
+        withContext(dispatcher) {
             attributeSelectQueries
                 .selectAccountIdsByTypeAndValue(attributeTypeId, value)
                 .awaitAsList()
@@ -74,12 +76,12 @@ class AccountReadRepositoryImpl(
         }
 
     override suspend fun countTransfersByAccount(accountId: AccountId): Long =
-        withContext(Dispatchers.Default) {
+        withContext(dispatcher) {
             transferSelectQueries.countTransfersByAccount(accountId.id).awaitAsOne()
         }
 
     override suspend fun accountsWithTransfers(accountIds: Collection<AccountId>): Set<AccountId> =
-        withContext(Dispatchers.Default) {
+        withContext(dispatcher) {
             queryInChunks(accountIds.map { it.id }, MAX_IDS_PER_TWO_SIDED_QUERY) { chunk ->
                 transferSelectQueries.selectAccountsWithTransfers(chunk).awaitAsList()
             }.mapTo(mutableSetOf(), ::AccountId)
@@ -89,7 +91,7 @@ class AccountReadRepositoryImpl(
         accountA: AccountId,
         accountB: AccountId,
     ): List<Transfer> =
-        withContext(Dispatchers.Default) {
+        withContext(dispatcher) {
             transferSelectQueries
                 .selectTransfersBetweenAccounts(
                     accountA = accountA.id,
@@ -109,7 +111,7 @@ class AccountReadRepositoryImpl(
                     transferCount = transferCount,
                 )
             }.asFlow()
-            .mapToList(Dispatchers.Default)
+            .mapToList(dispatcher)
 
     override fun getMergesForSurvivingAccount(accountId: AccountId): Flow<List<AccountMerge>> =
         mergeSelectQueries
@@ -130,10 +132,10 @@ class AccountReadRepositoryImpl(
                     reversed = reversed != 0L,
                 )
             }.asFlow()
-            .mapToList(Dispatchers.Default)
+            .mapToList(dispatcher)
 
     override suspend fun getMergesForDeletedAccount(accountId: AccountId): List<AccountMergeContext> =
-        withContext(Dispatchers.Default) {
+        withContext(dispatcher) {
             mergeSelectQueries
                 .selectByDeletedAccount(accountId.id) { revisionId, survivingAccountId, reversed, survivingAccountName ->
                     AccountMergeContext(
@@ -146,7 +148,7 @@ class AccountReadRepositoryImpl(
         }
 
     override suspend fun getMergeMovedTransfers(mergeId: MergeId): List<MergeMovedTransfer> =
-        withContext(Dispatchers.Default) {
+        withContext(dispatcher) {
             mergeSelectQueries
                 .selectTransfersForMerge(mergeId.id) { transferId, _, movedTarget ->
                     MergeMovedTransfer(

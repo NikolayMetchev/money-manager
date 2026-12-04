@@ -27,7 +27,8 @@ complexity:
 
 coroutines:
   InjectDispatcher:
-    active: false
+    active: true
+    excludes: ["**/src/*Test/**", "**/src/test/**"]
 
 exceptions:
   TooGenericExceptionCaught:

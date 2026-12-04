@@ -14,6 +14,7 @@ import com.moneymanager.domain.model.DeviceId
 import com.moneymanager.domain.model.JsonPath
 import com.moneymanager.domain.repository.ApiSessionReadRepository
 import com.moneymanager.domain.repository.write.ApiSessionWriteRepository
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlin.time.Instant
@@ -21,6 +22,7 @@ import kotlin.time.Instant
 class ApiSessionWriteRepositoryImpl(
     database: MoneyManagerDatabaseWrapper,
     reader: ApiSessionReadRepository,
+    private val dispatcher: CoroutineDispatcher = Dispatchers.Default,
 ) : ApiSessionWriteRepository,
     ApiSessionReadRepository by reader {
     private val writeQueries = database.apiSessionWriteQueries
@@ -30,7 +32,7 @@ class ApiSessionWriteRepositoryImpl(
         strategyId: ApiImportStrategyId,
         createdAt: Instant,
     ): ApiCredentialId =
-        withContext(Dispatchers.Default) {
+        withContext(dispatcher) {
             val id =
                 writeQueries.transactionWithResult {
                     val strategy = strategyId.id.toString()
@@ -44,7 +46,7 @@ class ApiSessionWriteRepositoryImpl(
         credentialId: ApiCredentialId,
         strategyId: ApiImportStrategyId?,
     ): Unit =
-        withContext(Dispatchers.Default) {
+        withContext(dispatcher) {
             val affected =
                 writeQueries
                     .updateCredentialStrategy(
@@ -60,7 +62,7 @@ class ApiSessionWriteRepositoryImpl(
         expiresAt: Instant?,
         credentialId: ApiCredentialId?,
     ): ApiSessionId =
-        withContext(Dispatchers.Default) {
+        withContext(dispatcher) {
             val id =
                 writeQueries.transactionWithResult {
                     writeQueries.insert(
@@ -80,7 +82,7 @@ class ApiSessionWriteRepositoryImpl(
         url: String,
         headers: Map<String, String>,
     ): ApiRequestId =
-        withContext(Dispatchers.Default) {
+        withContext(dispatcher) {
             val id =
                 writeQueries.transactionWithResult {
                     writeQueries.insertRequest(
@@ -108,7 +110,7 @@ class ApiSessionWriteRepositoryImpl(
         endpointKey: String,
         coversUntil: Instant,
     ) {
-        withContext(Dispatchers.Default) {
+        withContext(dispatcher) {
             writeQueries.insertDownloadCoverage(
                 session_id = sessionId.id,
                 endpoint_key = endpointKey,
@@ -122,7 +124,7 @@ class ApiSessionWriteRepositoryImpl(
         sessionId: ApiSessionId,
         json: String,
     ): ApiResponseId =
-        withContext(Dispatchers.Default) {
+        withContext(dispatcher) {
             val id =
                 writeQueries.transactionWithResult {
                     writeQueries.insertResponse(
@@ -136,7 +138,7 @@ class ApiSessionWriteRepositoryImpl(
         }
 
     override suspend fun deleteSession(id: ApiSessionId): Unit =
-        withContext(Dispatchers.Default) {
+        withContext(dispatcher) {
             writeQueries.delete(id.id)
         }
 
@@ -146,7 +148,7 @@ class ApiSessionWriteRepositoryImpl(
         state: ApiResponseTransactionState,
         errorMessage: String?,
     ): ApiResponseTransactionId =
-        withContext(Dispatchers.Default) {
+        withContext(dispatcher) {
             val id =
                 writeQueries.transactionWithResult {
                     writeQueries.insertResponseTransaction(
@@ -161,7 +163,7 @@ class ApiSessionWriteRepositoryImpl(
         }
 
     override suspend fun insertResponseTransactions(transactions: List<ApiResponseTransactionInsert>): Unit =
-        withContext(Dispatchers.Default) {
+        withContext(dispatcher) {
             if (transactions.isEmpty()) return@withContext
 
             writeQueries.transaction {
@@ -177,7 +179,7 @@ class ApiSessionWriteRepositoryImpl(
         }
 
     override suspend fun deleteResponseTransactionsBySession(sessionId: ApiSessionId): Unit =
-        withContext(Dispatchers.Default) {
+        withContext(dispatcher) {
             writeQueries.deleteResponseTransactionsBySession(sessionId.id)
         }
 
@@ -187,7 +189,7 @@ class ApiSessionWriteRepositoryImpl(
         importedAt: Instant,
         importDurationMillis: Long?,
     ): Long =
-        withContext(Dispatchers.Default) {
+        withContext(dispatcher) {
             writeQueries
                 .markSessionImported(
                     session_id = id.id,
@@ -198,7 +200,7 @@ class ApiSessionWriteRepositoryImpl(
         }
 
     override suspend fun deleteSessionImports(id: ApiSessionId): Unit =
-        withContext(Dispatchers.Default) {
+        withContext(dispatcher) {
             writeQueries.deleteSessionImports(id.id)
         }
 }

@@ -3,6 +3,7 @@ package com.moneymanager.database
 import app.cash.sqldelight.async.coroutines.awaitAsList
 import com.moneymanager.bigdecimal.BigInteger
 import com.moneymanager.database.write.MoneyManagerDatabaseWrapper
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlin.time.Duration
@@ -19,27 +20,28 @@ import kotlin.time.measureTime
  */
 class DatabaseMaintenanceServiceImpl(
     database: MoneyManagerDatabaseWrapper,
+    private val dispatcher: CoroutineDispatcher = Dispatchers.Default,
 ) : DatabaseMaintenanceService {
     private val maintenanceWriteQueries = database.maintenanceWriteQueries
     private val transferWriteQueries = database.transferWriteQueries
     private val balanceLegsQueries = database.balanceLegsSelectQueries
 
     override suspend fun reindex(): Duration =
-        withContext(Dispatchers.Default) {
+        withContext(dispatcher) {
             measureTime {
                 maintenanceWriteQueries.reindex()
             }
         }
 
     override suspend fun vacuum(): Duration =
-        withContext(Dispatchers.Default) {
+        withContext(dispatcher) {
             measureTime {
                 maintenanceWriteQueries.vacuum()
             }
         }
 
     override suspend fun analyze(): Duration =
-        withContext(Dispatchers.Default) {
+        withContext(dispatcher) {
             measureTime {
                 maintenanceWriteQueries.analyze()
             }
@@ -49,12 +51,12 @@ class DatabaseMaintenanceServiceImpl(
     // but both refresh entry points currently do a full Kotlin recompute for correctness/simplicity;
     // scoping the recompute to only the dirty (account, asset) pairs is a future optimization.
     override suspend fun refreshMaterializedViews(): Duration =
-        withContext(Dispatchers.Default) {
+        withContext(dispatcher) {
             measureTime { recompute() }
         }
 
     override suspend fun truncateMaterializedViews(): Duration =
-        withContext(Dispatchers.Default) {
+        withContext(dispatcher) {
             measureTime {
                 transferWriteQueries.transaction {
                     transferWriteQueries.deleteAllAccountBalances()
@@ -66,7 +68,7 @@ class DatabaseMaintenanceServiceImpl(
         }
 
     override suspend fun fullRefreshMaterializedViews(): Duration =
-        withContext(Dispatchers.Default) {
+        withContext(dispatcher) {
             measureTime {
                 recompute()
                 createDerivedIndexes()
