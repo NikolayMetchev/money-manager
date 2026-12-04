@@ -92,8 +92,8 @@
       "ktor-utils": "io.ktor:ktor-utils:3.6.2",
       "log4j-core": "org.apache.logging.log4j:log4j-core:2.26.1",
       "log4j-slf4j2-impl": "org.apache.logging.log4j:log4j-slf4j2-impl:2.26.1",
-      "mappie-api": "tech.mappie:mappie-api:2.5.0-2.4.5",
-      "mappie-compiler-plugin": "tech.mappie:mappie-compiler-plugin:2.5.0-2.4.5",
+      "mappie-api": "tech.mappie:mappie-api:2.5.0-2.5.0",
+      "mappie-compiler-plugin": "tech.mappie:mappie-compiler-plugin:2.5.0-2.5.0",
       "metro-compiler": "dev.zacsweers.metro:compiler:1.6.1",
       "metro-runtime": "dev.zacsweers.metro:runtime:1.6.1",
       "mokkery-core": "dev.mokkery:mokkery-core:3.7.0",
@@ -22345,22 +22345,22 @@
     },
     "tech.mappie:mappie-api": {
       "android": {
-        "version": "2.5.0-2.4.5",
+        "version": "2.5.0-2.5.0",
         "files": [
           {
-            "name": "mappie-api-jvm-2.5.0-2.4.5.jar",
-            "url": "https://maven.pkg.github.com/NikolayMetchev/money-manager/tech/mappie/mappie-api-jvm/2.5.0-2.4.5/mappie-api-jvm-2.5.0-2.4.5.jar",
+            "name": "mappie-api-jvm-2.5.0-2.5.0.jar",
+            "url": "https://repo1.maven.org/maven2/tech/mappie/mappie-api-jvm/2.5.0-2.5.0/mappie-api-jvm-2.5.0-2.5.0.jar",
             "sha256": "ca24dd586133297ffdf84539ae29251e88b20b2c0b5efd0ddb9b321d8b067a2c"
           }
         ]
       },
       "js": {
-        "version": "2.5.0-2.4.5",
+        "version": "2.5.0-2.5.0",
         "files": [
           {
-            "name": "mappie-api-js-2.5.0-2.4.5.klib",
-            "url": "https://maven.pkg.github.com/NikolayMetchev/money-manager/tech/mappie/mappie-api-js/2.5.0-2.4.5/mappie-api-js-2.5.0-2.4.5.klib",
-            "sha256": "d7e78d7cfe7472b2467d742bc425a23b36b03f27a09d0ffd97f0090834147728"
+            "name": "mappie-api-js-2.5.0-2.5.0.klib",
+            "url": "https://repo1.maven.org/maven2/tech/mappie/mappie-api-js/2.5.0-2.5.0/mappie-api-js-2.5.0-2.5.0.klib",
+            "sha256": "abcf176be0e094cfd55dc2628adfed5dee1f5fa0ae348cd41841c519fc9bbf49"
           }
         ],
         "deps": [
@@ -22368,51 +22368,51 @@
         ]
       },
       "jvm": {
-        "version": "2.5.0-2.4.5",
+        "version": "2.5.0-2.5.0",
         "files": [
           {
-            "name": "mappie-api-jvm-2.5.0-2.4.5.jar",
-            "url": "https://maven.pkg.github.com/NikolayMetchev/money-manager/tech/mappie/mappie-api-jvm/2.5.0-2.4.5/mappie-api-jvm-2.5.0-2.4.5.jar",
+            "name": "mappie-api-jvm-2.5.0-2.5.0.jar",
+            "url": "https://repo1.maven.org/maven2/tech/mappie/mappie-api-jvm/2.5.0-2.5.0/mappie-api-jvm-2.5.0-2.5.0.jar",
             "sha256": "ca24dd586133297ffdf84539ae29251e88b20b2c0b5efd0ddb9b321d8b067a2c"
           }
         ]
       },
       "linuxArm64": {
-        "version": "2.5.0-2.4.5",
+        "version": "2.5.0-2.5.0",
         "files": [
           {
-            "name": "mappie-api-linuxArm64Main-2.5.0-2.4.5.klib",
-            "url": "https://maven.pkg.github.com/NikolayMetchev/money-manager/tech/mappie/mappie-api-linuxarm64/2.5.0-2.4.5/mappie-api-linuxarm64-2.5.0-2.4.5.klib",
-            "sha256": "619d569877f5525e02a9755ae30713dda0fbf8e19f356ba93dcca9f50051d9d5"
+            "name": "mappie-api-linuxArm64Main-2.5.0-2.5.0.klib",
+            "url": "https://repo1.maven.org/maven2/tech/mappie/mappie-api-linuxarm64/2.5.0-2.5.0/mappie-api-linuxarm64-2.5.0-2.5.0.klib",
+            "sha256": "0ce9670dd5f07f92b1c4f6846ee9d342e90f4c538736444aae9a691daf81e9cc"
           }
         ]
       },
       "linuxX64": {
-        "version": "2.5.0-2.4.5",
+        "version": "2.5.0-2.5.0",
         "files": [
           {
-            "name": "mappie-api-linuxX64Main-2.5.0-2.4.5.klib",
-            "url": "https://maven.pkg.github.com/NikolayMetchev/money-manager/tech/mappie/mappie-api-linuxx64/2.5.0-2.4.5/mappie-api-linuxx64-2.5.0-2.4.5.klib",
-            "sha256": "5455fd3a8683c96b94fe03db3117bd3e6512838cfbcdff5fc9e7b1624346e866"
+            "name": "mappie-api-linuxX64Main-2.5.0-2.5.0.klib",
+            "url": "https://repo1.maven.org/maven2/tech/mappie/mappie-api-linuxx64/2.5.0-2.5.0/mappie-api-linuxx64-2.5.0-2.5.0.klib",
+            "sha256": "b413413df7885a0c44c16d05ca5ee66ebae61880ea5633b55d0858908856bb20"
           }
         ]
       },
       "macosArm64": {
-        "version": "2.5.0-2.4.5",
+        "version": "2.5.0-2.5.0",
         "files": [
           {
-            "name": "mappie-api-macosArm64Main-2.5.0-2.4.5.klib",
-            "url": "https://maven.pkg.github.com/NikolayMetchev/money-manager/tech/mappie/mappie-api-macosarm64/2.5.0-2.4.5/mappie-api-macosarm64-2.5.0-2.4.5.klib",
-            "sha256": "2df7d07866f0b64540a87e55d4eb7db844a2574a6050ac4747e85dae5705e8d4"
+            "name": "mappie-api-macosArm64Main-2.5.0-2.5.0.klib",
+            "url": "https://repo1.maven.org/maven2/tech/mappie/mappie-api-macosarm64/2.5.0-2.5.0/mappie-api-macosarm64-2.5.0-2.5.0.klib",
+            "sha256": "bcb81976dd8a6465aef65343e5aa32a09dabf8876b833562a12b97a89bc9b6b5"
           }
         ]
       },
       "metadata": {
-        "version": "2.5.0-2.4.5",
+        "version": "2.5.0-2.5.0",
         "files": [
           {
-            "name": "mappie-api-metadata-2.5.0-2.4.5.jar",
-            "url": "https://maven.pkg.github.com/NikolayMetchev/money-manager/tech/mappie/mappie-api/2.5.0-2.4.5/mappie-api-2.5.0-2.4.5.jar",
+            "name": "mappie-api-metadata-2.5.0-2.5.0.jar",
+            "url": "https://repo1.maven.org/maven2/tech/mappie/mappie-api/2.5.0-2.5.0/mappie-api-2.5.0-2.5.0.jar",
             "sha256": "829f8837c71f327c3b815ddaea5056e5e4b87c7492d172630da79bfe7bf46240"
           }
         ],
@@ -22421,11 +22421,11 @@
         ]
       },
       "metadataWeb": {
-        "version": "2.5.0-2.4.5",
+        "version": "2.5.0-2.5.0",
         "files": [
           {
-            "name": "mappie-api-metadata-2.5.0-2.4.5.jar",
-            "url": "https://maven.pkg.github.com/NikolayMetchev/money-manager/tech/mappie/mappie-api/2.5.0-2.4.5/mappie-api-2.5.0-2.4.5.jar",
+            "name": "mappie-api-metadata-2.5.0-2.5.0.jar",
+            "url": "https://repo1.maven.org/maven2/tech/mappie/mappie-api/2.5.0-2.5.0/mappie-api-2.5.0-2.5.0.jar",
             "sha256": "829f8837c71f327c3b815ddaea5056e5e4b87c7492d172630da79bfe7bf46240"
           }
         ],
@@ -22434,34 +22434,34 @@
         ]
       },
       "mingwX64": {
-        "version": "2.5.0-2.4.5",
+        "version": "2.5.0-2.5.0",
         "files": [
           {
-            "name": "mappie-api-mingwX64Main-2.5.0-2.4.5.klib",
-            "url": "https://maven.pkg.github.com/NikolayMetchev/money-manager/tech/mappie/mappie-api-mingwx64/2.5.0-2.4.5/mappie-api-mingwx64-2.5.0-2.4.5.klib",
-            "sha256": "4ef21a701918f1f9bd8f8683ac81ef315949771f06ae371fc44bbb0ff6199cad"
+            "name": "mappie-api-mingwX64Main-2.5.0-2.5.0.klib",
+            "url": "https://repo1.maven.org/maven2/tech/mappie/mappie-api-mingwx64/2.5.0-2.5.0/mappie-api-mingwx64-2.5.0-2.5.0.klib",
+            "sha256": "e55364ff2b286666c4c0dc67ad2bf98cac2f2b55d93247c79e1150c0669ea618"
           }
         ]
       },
       "wasmJs": {
-        "version": "2.5.0-2.4.5",
+        "version": "2.5.0-2.5.0",
         "files": [
           {
-            "name": "mappie-api-wasm-js-2.5.0-2.4.5.klib",
-            "url": "https://maven.pkg.github.com/NikolayMetchev/money-manager/tech/mappie/mappie-api-wasm-js/2.5.0-2.4.5/mappie-api-wasm-js-2.5.0-2.4.5.klib",
-            "sha256": "4a9f6b5b57ae7308cdfdbb29f039bd8eeab0107a1784710d38191bb7e99ca3a2"
+            "name": "mappie-api-wasm-js-2.5.0-2.5.0.klib",
+            "url": "https://repo1.maven.org/maven2/tech/mappie/mappie-api-wasm-js/2.5.0-2.5.0/mappie-api-wasm-js-2.5.0-2.5.0.klib",
+            "sha256": "08bf5fdb08b70a2fd1fd8e8f7723ba8c72961953fa4a581f919dd5812385ca54"
           }
         ]
       }
     },
     "tech.mappie:mappie-compiler-plugin": {
       "jvm": {
-        "version": "2.5.0-2.4.5",
+        "version": "2.5.0-2.5.0",
         "files": [
           {
-            "name": "mappie-compiler-plugin-2.5.0-2.4.5.jar",
-            "url": "https://maven.pkg.github.com/NikolayMetchev/money-manager/tech/mappie/mappie-compiler-plugin/2.5.0-2.4.5/mappie-compiler-plugin-2.5.0-2.4.5.jar",
-            "sha256": "7d2d4a9cdba6865610dacd63ed0e738facf811807e11970819e3fa9fe56dc589"
+            "name": "mappie-compiler-plugin-2.5.0-2.5.0.jar",
+            "url": "https://repo1.maven.org/maven2/tech/mappie/mappie-compiler-plugin/2.5.0-2.5.0/mappie-compiler-plugin-2.5.0-2.5.0.jar",
+            "sha256": "7aa34a615aea46d3a136499b0676f05153b5c2513f434d8f62dca74eed553ed0"
           }
         ]
       }
