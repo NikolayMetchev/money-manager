@@ -10,19 +10,23 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.waitUntilExactlyOneExists
 import com.moneymanager.tasks.TaskManager
+import com.moneymanager.tasks.formatElapsedTime
 import com.moneymanager.ui.test.runMoneyManagerComposeUiTest
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.cancel
 import kotlin.test.Test
+import kotlin.time.Duration.Companion.seconds
+import kotlin.time.TestTimeSource
 
 class TaskPanelTest {
     @Test
     fun taskPanel_showsElapsedTimeOnlyForRunningTasks() {
         runMoneyManagerComposeUiTest {
             val scope = CoroutineScope(Dispatchers.Default)
-            val manager = TaskManager(scope)
+            val timeSource = TestTimeSource()
+            val manager = TaskManager(scope, timeSource = timeSource)
             val release = CompletableDeferred<Unit>()
             manager.start("download", "Download Transactions", "Starting") { "Done" }
             waitUntil { !manager.isRunning("download") }
@@ -33,6 +37,11 @@ class TaskPanelTest {
             waitUntilExactlyOneExists(hasText("Elapsed", substring = true))
             onAllNodesWithText("Elapsed", substring = true).assertCountEquals(1)
             onNodeWithText("Took", substring = true).assertIsDisplayed()
+
+            val elapsed = 3.seconds
+            runOnIdle { timeSource += elapsed }
+            mainClock.advanceTimeBy(1_000)
+            waitUntilExactlyOneExists(hasText("Elapsed ${formatElapsedTime(elapsed)}"))
             release.complete(Unit)
             scope.cancel()
         }

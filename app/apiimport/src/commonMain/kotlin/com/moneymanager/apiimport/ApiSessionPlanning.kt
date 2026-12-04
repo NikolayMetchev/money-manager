@@ -30,7 +30,7 @@ fun regionBlockReason(
             .orEmpty()
     if (countries.isEmpty() || (country != null && country in countries)) return null
     return "Transaction download isn't available for your region" +
-        (country?.let { " ($it)" } ?: "") +
+        country?.let { " ($it)" }.orEmpty() +
         ". ${strategy?.name ?: "This provider"} only supports statements for: " +
         countries.sorted().joinToString(", ") + "."
 }
