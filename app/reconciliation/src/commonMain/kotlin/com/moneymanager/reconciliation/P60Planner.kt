@@ -6,6 +6,7 @@ import com.moneymanager.domain.model.Money
 import com.moneymanager.domain.model.P60Line
 import com.moneymanager.domain.model.P60Transfer
 import com.moneymanager.domain.model.PayslipLine
+import kotlin.math.abs
 
 /** One figure a P60 certifies and the payslips of its tax year add up to. */
 enum class P60Figure(
@@ -107,6 +108,31 @@ data class EmploymentP60s(
     val years: List<TaxYearP60>,
 ) {
     val needsAttention: Int get() = years.count { it.needsAttention }
+
+    /**
+     * The P60 to start from for [taxYear]: that year's own P60 or, with none, what its payslips add up to, with the tax
+     * code, National Insurance letter and bands a draft can't know taken from the nearest other year's P60 (the one
+     * before, on a tie). Null when the employment has no such year and no P60 to learn from.
+     */
+    fun draftFor(taxYear: Int): P60Draft? {
+        val year = years.firstOrNull { it.taxYear == taxYear }
+        val neighbour =
+            years
+                .filter { it.taxYear != taxYear && it.p60.isNotEmpty() }
+                .minWithOrNull(compareBy({ abs(it.taxYear - taxYear) }, { it.taxYear }))
+        val base = year?.suggested() ?: neighbour?.let { P60Draft(employment, taxYear, emptyMap(), "", "", "") } ?: return null
+        val own = year?.takeIf { it.p60.isNotEmpty() }
+        return base.copy(
+            taxCode =
+                own
+                    ?.taxCode
+                    .orEmpty()
+                    .ifBlank { base.taxCode }
+                    .ifBlank { neighbour?.taxCode.orEmpty() },
+            niLetter = own?.niLetter.orEmpty().ifBlank { neighbour?.niLetter.orEmpty() },
+            niBands = own?.niBands.orEmpty().ifBlank { neighbour?.niBands.orEmpty() },
+        )
+    }
 }
 
 /**

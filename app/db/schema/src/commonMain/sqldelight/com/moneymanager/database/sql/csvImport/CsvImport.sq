@@ -91,6 +91,14 @@ CREATE TABLE pdf_import_line (
     FOREIGN KEY (csv_import_id) REFERENCES csv_import_metadata(id) ON DELETE CASCADE
 );
 
+-- A PDF whose lines a person typed in place of the ones read from the file (a payslip or P60 the parser got wrong, or one
+-- typed with no file at all). A row exists exactly when the lines were typed by hand.
+CREATE TABLE pdf_import_typed (
+    csv_import_id TEXT PRIMARY KEY NOT NULL,
+    typed_at INTEGER NOT NULL,
+    FOREIGN KEY (csv_import_id) REFERENCES csv_import_metadata(id) ON DELETE CASCADE
+);
+
 CREATE TABLE import_sqlite_file (
     csv_import_id TEXT PRIMARY KEY NOT NULL REFERENCES csv_import_metadata(id) ON DELETE CASCADE,
     file_bytes BLOB NOT NULL

@@ -1,4 +1,4 @@
-package com.moneymanager.ui.components.csv
+package com.moneymanager.ui.components.pdf
 
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background

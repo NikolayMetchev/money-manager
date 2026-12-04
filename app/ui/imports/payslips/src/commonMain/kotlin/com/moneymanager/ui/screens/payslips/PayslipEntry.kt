@@ -47,4 +47,4 @@ internal fun EmploymentPayslips.entries(): List<PayslipEntry> =
 private fun EmploymentPayslips.salaryPaymentEntry(transfer: Transfer) =
     PayslipEntry.SalaryPayment(employment, transfer, fillInOn(transfer.timestamp.toLocalDateTime(PAY_DAY_ZONE).date))
 
-private val PAY_DAY_ZONE = TimeZone.of("Europe/London")
+internal val PAY_DAY_ZONE = TimeZone.of("Europe/London")

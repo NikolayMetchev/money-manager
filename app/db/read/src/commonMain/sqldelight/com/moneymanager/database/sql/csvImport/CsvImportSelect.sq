@@ -170,6 +170,9 @@ SELECT COUNT(*) FROM pdf_import_blob WHERE csv_import_id = ?;
 selectPdfLines:
 SELECT page, line, text FROM pdf_import_line WHERE csv_import_id = ? ORDER BY page, line;
 
+selectIsPdfTyped:
+SELECT COUNT(*) FROM pdf_import_typed WHERE csv_import_id = ?;
+
 selectSqliteFile:
 SELECT import_sqlite_file.file_bytes, import_sqlite_projection.staged_query
 FROM import_sqlite_file

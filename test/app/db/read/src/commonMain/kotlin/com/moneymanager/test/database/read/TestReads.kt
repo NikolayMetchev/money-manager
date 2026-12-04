@@ -63,6 +63,7 @@ private val EXCLUDED_FROM_AUDIT =
         "import_sqlite_projection",
         "pdf_import_blob",
         "pdf_import_line",
+        "pdf_import_typed",
         "xlsx_import_strategy",
         "transaction_id",
         "source_type",

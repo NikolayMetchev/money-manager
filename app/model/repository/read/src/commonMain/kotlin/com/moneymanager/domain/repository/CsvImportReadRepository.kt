@@ -99,6 +99,9 @@ interface CsvImportReadRepository {
      */
     suspend fun getPdfLines(id: CsvImportId): List<PdfTextLine>?
 
+    /** Whether a person typed the lines of this PDF-backed import in place of the ones read from its file. */
+    suspend fun isPdfTypedByHand(id: CsvImportId): Boolean
+
     /** The original file of a PDF-backed import, or null for any other (empty for a payslip typed in by hand). */
     suspend fun getPdfFile(id: CsvImportId): ByteArray?
 

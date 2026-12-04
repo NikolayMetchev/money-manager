@@ -27,6 +27,7 @@ import com.moneymanager.domain.model.CsvImportId
 import com.moneymanager.domain.model.DeviceId
 import com.moneymanager.domain.model.Source
 import com.moneymanager.domain.model.TransferId
+import com.moneymanager.domain.model.csv.CsvImport
 import com.moneymanager.domain.model.importdirectory.ImportDirectory
 import com.moneymanager.domain.model.reconciliation.ReconciliationFocus
 import com.moneymanager.domain.model.reconciliation.ReconciliationLeg
@@ -72,6 +73,9 @@ import com.moneymanager.ui.screens.payslips.P60Editor
 import com.moneymanager.ui.screens.payslips.P60Screen
 import com.moneymanager.ui.screens.payslips.PayslipEditor
 import com.moneymanager.ui.screens.payslips.PayslipsScreen
+import com.moneymanager.ui.screens.payslips.PdfEditTarget
+import com.moneymanager.ui.screens.payslips.PdfManualEntry
+import com.moneymanager.ui.screens.payslips.TypedImportEditException
 import com.moneymanager.ui.screens.payslips.stageManualP60
 import com.moneymanager.ui.screens.payslips.stageManualPayslip
 import com.moneymanager.ui.screens.reconciliation.BalanceCheckCache
@@ -374,6 +378,48 @@ fun ImportsScreen(
                         }
                         onTransactionsImported()
                     },
+                    pdfOf = { original ->
+                        withContext(ioDispatcher) {
+                            val editor =
+                                PayslipEditor(
+                                    transferSourceRepository,
+                                    csvImportRepository,
+                                    accountRepository,
+                                    tradeRepository,
+                                    maintenance,
+                                    importEngine,
+                                )
+                            pdfTargetOf(csvImportRepository) { editor.fileOf(original) }?.let {
+                                PdfEditTarget(it, editor.ownTransfers(original))
+                            }
+                        }
+                    },
+                    manualEntry = { target, initial, onDismiss ->
+                        PdfManualEntry(
+                            importId = target.importId,
+                            csvImportRepository = csvImportRepository,
+                            transactionRepository = transactionRepository,
+                            initial = initial,
+                            onDismiss = onDismiss,
+                            onSaved = {
+                                onTransactionsImported()
+                                onDismiss()
+                            },
+                            record = { texts ->
+                                recordPdfManualEntry(
+                                    target.importId,
+                                    texts,
+                                    target.own,
+                                    csvImportRepository,
+                                    accountRepository,
+                                    tradeRepository,
+                                    maintenance,
+                                    importEngine,
+                                    importDirectoryService,
+                                )
+                            },
+                        )
+                    },
                 )
             }
 
@@ -414,6 +460,48 @@ fun ImportsScreen(
                             }
                         }
                         onTransactionsImported()
+                    },
+                    pdfOf = { original ->
+                        withContext(ioDispatcher) {
+                            val editor =
+                                P60Editor(
+                                    transferSourceRepository,
+                                    csvImportRepository,
+                                    accountRepository,
+                                    tradeRepository,
+                                    maintenance,
+                                    importEngine,
+                                )
+                            pdfTargetOf(csvImportRepository) { editor.fileOf(original) }?.let {
+                                PdfEditTarget(it, editor.ownTransfers(original))
+                            }
+                        }
+                    },
+                    manualEntry = { target, initial, onDismiss ->
+                        PdfManualEntry(
+                            importId = target.importId,
+                            csvImportRepository = csvImportRepository,
+                            transactionRepository = transactionRepository,
+                            initial = initial,
+                            onDismiss = onDismiss,
+                            onSaved = {
+                                onTransactionsImported()
+                                onDismiss()
+                            },
+                            record = { texts ->
+                                recordPdfManualEntry(
+                                    target.importId,
+                                    texts,
+                                    target.own,
+                                    csvImportRepository,
+                                    accountRepository,
+                                    tradeRepository,
+                                    maintenance,
+                                    importEngine,
+                                    importDirectoryService,
+                                )
+                            },
+                        )
                     },
                 )
             }
@@ -563,3 +651,20 @@ private val ImportTab.label: String
             ImportTab.PAYSLIPS -> "Payslips"
             ImportTab.P60 -> "P60"
         }
+
+/**
+ * The id of the file [fileOf] finds, if it is a real PDF (one with bytes: a payslip typed in by hand has none). A
+ * document whose file can't be found or is refused is edited the old way, which says why.
+ */
+private suspend fun pdfTargetOf(
+    csvImportRepository: CsvImportReadRepository,
+    fileOf: suspend () -> CsvImport,
+): CsvImportId? {
+    val file =
+        try {
+            fileOf()
+        } catch (expected: TypedImportEditException) {
+            return null
+        }
+    return file.id.takeIf { csvImportRepository.getPdfFile(it)?.isNotEmpty() == true }
+}

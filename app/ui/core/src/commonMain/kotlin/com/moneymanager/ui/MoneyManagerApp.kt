@@ -835,6 +835,7 @@ fun MoneyManagerApp(
                                             navigationHistory = navigationHistory,
                                             onCsvSourceClick = onCsvSourceClick,
                                             onTransferClick = ::navigateToTransferAccount,
+                                            onTransactionsImported = { transactionRefreshTrigger++ },
                                             resetViewedIds = resetViewedIds,
                                         )
                                         auditHistoryEntries(

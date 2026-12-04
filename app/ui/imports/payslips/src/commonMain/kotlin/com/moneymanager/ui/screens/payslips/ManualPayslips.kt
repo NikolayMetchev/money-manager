@@ -9,6 +9,7 @@ import com.moneymanager.domain.model.AccountId
 import com.moneymanager.domain.model.CsvImportId
 import com.moneymanager.domain.model.PayslipLine
 import com.moneymanager.domain.model.PayslipTransfer
+import com.moneymanager.domain.model.TransferId
 import com.moneymanager.domain.model.csv.CsvImport
 import com.moneymanager.domain.repository.AccountReadRepository
 import com.moneymanager.domain.repository.CsvImportReadRepository
@@ -90,6 +91,13 @@ class PayslipEditor(
 ) {
     private val editor =
         TypedImportEditor(transferSourceRepository, csvImportRepository, accountRepository, tradeRepository, maintenance, importEngine)
+
+    /** The file [original] was imported from. */
+    suspend fun fileOf(original: Payslip): CsvImport =
+        editor.fileOf("payslip", original.lines.firstOrNull { it.line == PayslipLine.GROSS }?.transferId)
+
+    /** The transfers [original] booked: all the file may hold for it to be edited in place. */
+    fun ownTransfers(original: Payslip): Set<TransferId> = original.lines.mapTo(mutableSetOf()) { it.transferId }
 
     /**
      * Replaces [original] with [edited]: unimports the file [original] came from, then [importTyped] books [edited] as

@@ -45,7 +45,7 @@ internal suspend fun stageTypedPdf(
         // Unique, as no file stands behind it: a document typed twice the same, or an edit undone, is still saved.
         fileChecksum = TYPED_CHECKSUM_PREFIX + Uuid.random(),
         fileLastModified = Clock.System.now(),
-        pdf = PdfImportSource(ByteArray(0), lines),
+        pdf = PdfImportSource(ByteArray(0), lines, typedByHand = true),
     )
 }
 
@@ -65,6 +65,22 @@ internal class TypedImportEditor(
     private val maintenance: Maintenance,
     private val importEngine: ImportEngine,
 ) {
+    /** The file the transfer [anchor] of a [what] was imported from. */
+    suspend fun fileOf(
+        what: String,
+        anchor: TransferId?,
+    ): CsvImport {
+        val importId =
+            transferSourceRepository
+                .getSourcesForTransaction(anchor ?: refuse("This $what has no line to find its file by"))
+                .sortedBy { it.revisionId }
+                .map { it.source }
+                .filterIsInstance<Source.File>()
+                .firstOrNull()
+                ?.importId ?: refuse("This $what wasn't imported from a file")
+        return csvImportRepository.getImport(importId).first() ?: refuse("This $what's file is gone")
+    }
+
     /**
      * Unimports the file the transfer [anchor] came from and then [importTyped] books the edit. [own] is every transfer
      * of the [what] being replaced: the file is refused when it holds more. If the edit isn't imported, the file is
@@ -77,15 +93,8 @@ internal class TypedImportEditor(
         importTyped: suspend () -> Unit,
         reimport: suspend (CsvImport) -> Unit,
     ) {
-        val importId =
-            transferSourceRepository
-                .getSourcesForTransaction(anchor ?: refuse("This $what has no line to find its file by"))
-                .sortedBy { it.revisionId }
-                .map { it.source }
-                .filterIsInstance<Source.File>()
-                .firstOrNull()
-                ?.importId ?: refuse("This $what wasn't imported from a file")
-        val file = csvImportRepository.getImport(importId).first() ?: refuse("This $what's file is gone")
+        val file = fileOf(what, anchor)
+        val importId = file.id
         val plan = planCsvUnimport(importId, csvImportRepository)
         if (!own.containsAll(plan.transferIds)) {
             refuse("${file.originalFileName} holds more than this $what, so it can't be edited here")

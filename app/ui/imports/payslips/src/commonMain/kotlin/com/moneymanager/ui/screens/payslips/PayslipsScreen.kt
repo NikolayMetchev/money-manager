@@ -27,6 +27,7 @@ import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -49,6 +50,7 @@ import com.moneymanager.ui.foundation.rememberPersistedState
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.launch
 import kotlinx.serialization.builtins.serializer
 
 /**
@@ -66,16 +68,32 @@ fun PayslipsScreen(
     onOpenSource: (TransferId) -> Unit,
     onFillIn: suspend (ManualPayslip) -> Unit,
     onEdit: suspend (Payslip, ManualPayslip) -> Unit = { _, _ -> },
+    pdfOf: suspend (Payslip) -> PdfEditTarget? = { null },
+    manualEntry: @Composable (PdfEditTarget, ManualEntryInitial, () -> Unit) -> Unit = { _, _, _ -> },
 ) {
     val plan by rememberFlowAsStateWithSchemaErrorHandling(initial = null) { payslipPlan(transactionRepository) }
     // Kept above the list, which empties while the only payslip is replaced, so the form and its save stay put.
     var filling by remember { mutableStateOf<Filling?>(null) }
+    var pdfEdit by remember { mutableStateOf<Pair<PdfEditTarget, ManualPayslip>?>(null) }
+    val scope = rememberCoroutineScope()
     val loaded = plan
     if (loaded != null && loaded.isEmpty()) {
         NoPayslips()
     } else if (loaded != null) {
-        PayslipBrowser(loaded, onOpenTransfer, onOpenSource) { filling = it }
+        PayslipBrowser(loaded, onOpenTransfer, onOpenSource) { chosen ->
+            val replacing = chosen.replacing
+            if (replacing == null) {
+                filling = chosen
+            } else {
+                // An imported payslip read from a real PDF is edited beside that PDF, in place.
+                scope.launch {
+                    val target = pdfOf(replacing)
+                    if (target == null) filling = chosen else pdfEdit = target to chosen.draft
+                }
+            }
+        }
     }
+    pdfEdit?.let { [target, draft] -> manualEntry(target, ManualEntryInitial(payslip = draft)) { pdfEdit = null } }
     filling?.let { current ->
         FillInPayslipDialog(
             draft = current.draft,
@@ -227,7 +245,9 @@ private fun Detail(
     when (selected) {
         is PayslipEntry.Imported -> {
             PayslipDetail(selected.payslip, width, onOpenTransfer, onOpenSource) {
-                draftOf(selected.payslip)?.let { onFill(Filling(it, replacing = selected.payslip)) }
+                draftOf(selected.payslip)?.let {
+                    onFill(Filling(it, paid = selected.payslip.mismatchedPayment?.amount, replacing = selected.payslip))
+                }
             }
         }
 

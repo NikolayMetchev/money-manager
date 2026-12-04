@@ -88,6 +88,12 @@ VALUES (?, ?, ?, ?);
 deletePdfLines:
 DELETE FROM pdf_import_line WHERE csv_import_id = ?;
 
+insertOrReplacePdfTyped:
+INSERT OR REPLACE INTO pdf_import_typed (csv_import_id, typed_at) VALUES (?, ?);
+
+deletePdfTyped:
+DELETE FROM pdf_import_typed WHERE csv_import_id = ?;
+
 -- Import records move with their rows like the provenance above (#1419): park, move, then drop the records whose row
 -- the new file no longer has. Their observations go first (observation_record restricts deleting a record that still
 -- owns some): the source no longer says them, and the file's next sync re-materializes what they were on.
