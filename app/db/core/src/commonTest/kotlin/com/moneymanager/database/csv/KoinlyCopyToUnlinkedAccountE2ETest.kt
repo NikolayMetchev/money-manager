@@ -226,7 +226,7 @@ class KoinlyCopyToUnlinkedAccountE2ETest : DbTest() {
         val id =
             repositories.importEngine.stageQifImport(
                 fileName = "santander.qif",
-                content = "!Type:Bank\nD23/08/2021\nT100.00\nP$RECEIPT_PAYEE\n^\n",
+                content = """!Type:Bank${'\n'}D23/08/2021${'\n'}T100.00${'\n'}P$RECEIPT_PAYEE${'\n'}^${'\n'}""",
                 fileChecksum = "checksum-santander-qif",
                 fileLastModified = now,
             )

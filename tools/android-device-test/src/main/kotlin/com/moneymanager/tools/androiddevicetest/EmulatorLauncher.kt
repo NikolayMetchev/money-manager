@@ -98,7 +98,7 @@ internal fun writeAvd(
     Files.writeString(avd.resolve("config.ini"), avdConfig(config.abi, config.image))
     Files.writeString(
         avdHome.resolve("$AVD_NAME.ini"),
-        "avd.ini.encoding=UTF-8\npath=${avd.toString().replace('\\', '/')}\ntarget=android-${config.api}\n",
+        """avd.ini.encoding=UTF-8${'\n'}path=${avd.toString().replace('\\', '/')}${'\n'}target=android-${config.api}${'\n'}""",
     )
     return avdHome
 }

@@ -318,7 +318,7 @@ object BinanceStrategies {
                     rules = rules,
                     // Binance names its exports with bare UUIDs, so there is no filename signal to use - and a
                     // filename match would win outright over content scoring and let a legacy file through.
-                    contentMatchRules = listOf(Condition("User_ID", ConditionOp.MATCHES, "^\\s*\\d+\\s*$")),
+                    contentMatchRules = listOf(Condition("User_ID", ConditionOp.MATCHES, """^\s*\d+\s*$""")),
                     crossSourceReconcileWindow = SettlementWindow.Elapsed(BINANCE_RECONCILE_WINDOW_SECONDS),
                     // The export has no unique id and repeats identical rows day after day (a flat daily Simple Earn
                     // interest), so the default 3-day fuzzy match swallowed a later day as a duplicate of an earlier one.

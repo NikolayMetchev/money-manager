@@ -63,7 +63,8 @@ private class BankFolders : ImportFileSourceFactory {
                     .filter { it.substringBeforeLast('/') == directory.folderRef }
                     .map { ImportSubfolder(ref = it, name = it.substringAfterLast('/')) }
 
-            override suspend fun download(fileRef: String): ByteArray = "Date,Amount\n2024-01-01,1.00\n$fileRef\n".encodeToByteArray()
+            override suspend fun download(fileRef: String): ByteArray =
+                """Date,Amount${'\n'}2024-01-01,1.00${'\n'}$fileRef${'\n'}""".encodeToByteArray()
         }
 }
 

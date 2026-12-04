@@ -213,7 +213,7 @@ private fun PassThroughAccountEditorDialog(
     var name by remember { mutableStateOf(initial?.name ?: "") }
     var conduit by remember { mutableStateOf(initial?.conduitAccountName ?: "") }
     var detection by remember { mutableStateOf(firstRule?.detectionPattern ?: "(?i)^CRV\\*") }
-    var merchant by remember { mutableStateOf(firstRule?.merchantPattern ?: "(?i)^CRV\\*\\s*(.+?)(?:\\s{2,}.*)?$") }
+    var merchant by remember { mutableStateOf(firstRule?.merchantPattern ?: """(?i)^CRV\*\s*(.+?)(?:\s{2,}.*)?$""") }
     var template by remember { mutableStateOf(firstRule?.merchantTemplate ?: "$1") }
 
     // Validate the patterns here so an invalid regex is caught at save time rather than surfacing much

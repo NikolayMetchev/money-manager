@@ -29,8 +29,8 @@ class RepinMoreTest {
         val platforms = listOf("linux_aarch64", "linux_x86_64", "macos_aarch64", "macos_x86_64", "windows_x86_64")
         val module =
             tempFile(
-                "JDK = \"27.0.2\"\n" +
-                    platforms.joinToString("\n") { p -> "    \"$p\": [\"zulu27.30.109-ca-jdk27.0.1-$p.tar.gz\", \"${"c".repeat(64)}\"]," },
+                """JDK = "27.0.2"${'\n'}""" +
+                    platforms.joinToString("\n") { p -> """    "$p": ["zulu27.30.109-ca-jdk27.0.1-$p.tar.gz", "${"c".repeat(64)}"],""" },
             )
         val rc = tempFile("build --java_runtime_version=remotejdk_26\n")
         val tools = tempFile("java zulu-1.0\n")
@@ -40,7 +40,7 @@ class RepinMoreTest {
             "zulu27.31.1-ca-jdk27.0.2-$os.tar.gz" to "d".repeat(64)
         }
         assertEquals(5, asked.size)
-        assertTrue(module.readText().contains("zulu27.31.1-ca-jdk27.0.2-linux.tar.gz\", \"${"d".repeat(64)}\""))
+        assertTrue(module.readText().contains("""zulu27.31.1-ca-jdk27.0.2-linux.tar.gz", "${"d".repeat(64)}""""))
         assertEquals("java zulu-27.31.1\n", tools.readText())
     }
 
@@ -48,9 +48,9 @@ class RepinMoreTest {
     fun `pdfium archives get the checksum of what is downloaded`() {
         val module =
             tempFile(
-                "PDFIUM = \"7000\"\n" +
-                    "http_archive(\n    sha256 = \"${"0".repeat(64)}\",\n" +
-                    "    url = \"https://github.com/bblanchon/pdfium-binaries/releases/download/chromium%2F\" + PDFIUM + \"/pdfium-linux-x64.tgz\",\n)\n",
+                """PDFIUM = "7000"${'\n'}""" +
+                    """http_archive(${'\n'}    sha256 = "${"0".repeat(64)}",${'\n'}""" +
+                    """    url = "https://github.com/bblanchon/pdfium-binaries/releases/download/chromium%2F" + PDFIUM + "/pdfium-linux-x64.tgz",${'\n'})${'\n'}""",
             )
         val urls = mutableListOf<String>()
         repinPdfium(module) { url ->
@@ -63,11 +63,17 @@ class RepinMoreTest {
 
     @Test
     fun `aapt2 is pinned to the build AGP names with each host jar's checksum`() {
-        val module = tempFile("android_sdk.agp(version = \"9.1.0\")\n")
+        val module =
+            tempFile(
+                """
+            |android_sdk.agp(version = "9.1.0")
+            |
+                """.trimMargin(),
+            )
         val pins =
             tempFile(
-                "AAPT2_BUILD = \"old\"\nSHA = {\n" +
-                    listOf("linux", "osx", "windows").joinToString("\n") { "    \"$it\": \"${"0".repeat(64)}\"," } + "\n}\n",
+                """AAPT2_BUILD = "old"${'\n'}SHA = {${'\n'}""" +
+                    listOf("linux", "osx", "windows").joinToString("\n") { """    "$it": "${"0".repeat(64)}",""" } + "\n}\n",
             )
         val plugin = zip("com/android/build/gradle/internal/res/aapt2_version.properties" to "aapt2Version=123-456\n".toByteArray())
         val urls = mutableListOf<String>()
@@ -89,10 +95,30 @@ class RepinMoreTest {
             path: String,
             text: String,
         ) = File(root, path).also { it.parentFile.mkdirs() }.writeText(text)
-        write("MODULE.bazel", "JDK = \"27.0.1\"\nKOTLIN = \"2.4.21\"\n")
+        write(
+            "MODULE.bazel",
+            """
+            |JDK = "27.0.1"
+            |KOTLIN = "2.4.21"
+            |
+            """.trimMargin(),
+        )
         write(".bazelrc", "build --java_language_version=21\n")
-        write("bazel/kmp/BUILD.bazel", "jvm_target = \"21\"\n")
-        write("bazel/kmp/java/BUILD.bazel", "source_version = \"21\"\ntarget_version = \"21\"\n")
+        write(
+            "bazel/kmp/BUILD.bazel",
+            """
+            |jvm_target = "21"
+            |
+            """.trimMargin(),
+        )
+        write(
+            "bazel/kmp/java/BUILD.bazel",
+            """
+            |source_version = "21"
+            |target_version = "21"
+            |
+            """.trimMargin(),
+        )
         val kotlinc = Files.createTempDirectory("kotlinc").toFile()
         File(kotlinc, "build.txt").writeText("2.4.21\n")
         File(kotlinc, "lib").mkdirs()
@@ -101,7 +127,20 @@ class RepinMoreTest {
         )
         repinBytecode(kotlinc, root)
         assertEquals("build --java_language_version=26\n", File(root, ".bazelrc").readText())
-        assertEquals("jvm_target = \"26\"\n", File(root, "bazel/kmp/BUILD.bazel").readText())
-        assertEquals("source_version = \"26\"\ntarget_version = \"26\"\n", File(root, "bazel/kmp/java/BUILD.bazel").readText())
+        assertEquals(
+            """
+            |jvm_target = "26"
+            |
+            """.trimMargin(),
+            File(root, "bazel/kmp/BUILD.bazel").readText(),
+        )
+        assertEquals(
+            """
+            |source_version = "26"
+            |target_version = "26"
+            |
+            """.trimMargin(),
+            File(root, "bazel/kmp/java/BUILD.bazel").readText(),
+        )
     }
 }

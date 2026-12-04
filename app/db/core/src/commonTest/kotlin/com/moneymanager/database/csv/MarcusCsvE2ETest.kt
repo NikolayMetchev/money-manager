@@ -250,7 +250,7 @@ class MarcusCsvE2ETest : DbTest() {
         val id =
             repositories.importEngine.stageQifImport(
                 fileName = "santander.qif",
-                content = "!Type:Bank\nD06/05/2020\nT20.00\nPFASTER PAYMENTS RECEIPT  FROM $payer, 20.00\n^\n",
+                content = """!Type:Bank${'\n'}D06/05/2020${'\n'}T20.00${'\n'}PFASTER PAYMENTS RECEIPT  FROM $payer, 20.00${'\n'}^${'\n'}""",
                 fileChecksum = "santander-$payer",
                 fileLastModified = now,
             )

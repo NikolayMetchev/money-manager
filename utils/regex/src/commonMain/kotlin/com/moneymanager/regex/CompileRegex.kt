@@ -14,4 +14,4 @@ fun compileRegex(
  * so a pattern built from it and saved reads the same wherever it was made (Kotlin/JS's [Regex.escape] would
  * backslash-escape instead).
  */
-fun escapeRegex(literal: String): String = "\\Q" + literal.replace("\\E", "\\E\\\\E\\Q") + "\\E"
+fun escapeRegex(literal: String): String = "\\Q" + literal.replace("\\E", """\E\\E\Q""") + "\\E"

@@ -112,12 +112,12 @@ class ApiRequestSignerTest {
             assertEquals("application/json", signed.contentType)
             val body = signed.body ?: error("expected a JSON body")
             assertTrue(
-                body.contains("\"sig\":\"319e600c3e701862bbb8671c3102f4f42ef466b6ccd335faa44091fd6069d005\""),
+                body.contains(""""sig":"319e600c3e701862bbb8671c3102f4f42ef466b6ccd335faa44091fd6069d005""""),
                 "unexpected body: $body",
             )
             // The envelope carries method, id, api_key, nonce and the nested params object.
-            assertTrue(body.contains("\"method\":\"private/get-trades\""), body)
-            assertTrue(body.contains("\"params\":{\"instrument_name\":\"BTC_USD\"}"), body)
+            assertTrue(body.contains(""""method":"private/get-trades""""), body)
+            assertTrue(body.contains(""""params":{"instrument_name":"BTC_USD"}"""), body)
         }
 
     @Test

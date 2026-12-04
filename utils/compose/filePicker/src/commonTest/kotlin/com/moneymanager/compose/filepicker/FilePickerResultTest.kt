@@ -54,7 +54,12 @@ class FilePickerResultTest {
 
     @Test
     fun `FilePickerResult handles special characters in content`() {
-        val content = "name,value\n\"quoted, with comma\",123\nspecial: éàü,456"
+        val content =
+            """
+            |name,value
+            |"quoted, with comma",123
+            |special: éàü,456
+            """.trimMargin()
         val result = FilePickerResult(fileName = "special.csv", content = content)
 
         assertEquals(content, result.content)

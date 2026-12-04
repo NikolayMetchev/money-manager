@@ -199,7 +199,7 @@ fun fit(
     }
 }
 
-private val LINE_BREAKS = Regex("[\\r\\n\\t]+")
+private val LINE_BREAKS = Regex("""[\r\n\t]+""")
 
 private const val FILLED = "█"
 private const val EMPTY = "░"

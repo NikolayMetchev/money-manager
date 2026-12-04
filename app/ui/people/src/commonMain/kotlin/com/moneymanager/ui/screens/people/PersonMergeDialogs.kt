@@ -61,7 +61,7 @@ fun MergePersonDialog(
         body = { isBusy ->
             Text(
                 text =
-                    "\"${person.fullName}\" will be deleted. Their accounts move to the person you choose, who also " +
+                    """"${person.fullName}" will be deleted. Their accounts move to the person you choose, who also """ +
                         "gains \"${person.fullName}\" as an alias, so future imports find them. You can undo this later.",
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,

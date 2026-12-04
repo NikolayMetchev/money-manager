@@ -28,7 +28,7 @@ class SqliteReadingTest {
                         bytes,
                         "SELECT decimal_ratio(units || '/1000000000000000000'), sqlite_json_quote(id) FROM entries",
                     )
-                assertEquals(listOf(listOf("1.000000000000000001", "\"wallet\\\"id\"")), projected.rows)
+                assertEquals(listOf(listOf("1.000000000000000001", """"wallet\"id"""")), projected.rows)
             } finally {
                 file.delete()
             }

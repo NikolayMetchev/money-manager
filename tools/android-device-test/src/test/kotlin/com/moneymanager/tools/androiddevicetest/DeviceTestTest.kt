@@ -9,7 +9,15 @@ import kotlin.test.assertTrue
 class DeviceTestTest {
     @Test
     fun `only online devices count`() {
-        val output = "List of devices attached\nemulator-5554\tdevice\nR58N\toffline\nXYZ\tunauthorized\n\n"
+        val output =
+            """
+            |List of devices attached
+            |emulator-5554${'\t'}device
+            |R58N${'\t'}offline
+            |XYZ${'\t'}unauthorized
+            |
+            |
+            """.trimMargin()
         assertEquals(listOf("emulator-5554"), onlineDevices(output))
         assertEquals(emptyList(), onlineDevices("List of devices attached\n\n"))
     }
@@ -70,7 +78,7 @@ class DeviceTestTest {
     fun `the report escapes what XML can't hold`() {
         val run = parseInstrumentation(passing)
         val xml = junitXml("pkg", run)
-        assertTrue("<testsuite name=\"pkg\" tests=\"2\" failures=\"1\"" in xml)
+        assertTrue("""<testsuite name="pkg" tests="2" failures="1"""" in xml)
         assertTrue("<failure message=\"java.lang.AssertionError: no\">" in xml)
         assertTrue("&amp;" in junitXml("p&q", run))
     }

@@ -161,7 +161,7 @@ class QifApplyIntegrationTest : DbTest() {
         date: String,
         amount: String,
         payee: String,
-    ) = "!Type:Bank\nD$date\nT$amount\nP$payee\n^\n"
+    ) = """!Type:Bank${'\n'}D$date${'\n'}T$amount${'\n'}P$payee${'\n'}^${'\n'}"""
 
     /** Runs an import of [records] against [existing] transfers and returns the resulting statuses. */
     private fun statuses(

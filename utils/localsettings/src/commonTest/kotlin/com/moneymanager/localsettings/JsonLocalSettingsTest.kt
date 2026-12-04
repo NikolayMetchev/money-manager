@@ -53,7 +53,11 @@ class JsonLocalSettingsTest {
 
     @Test
     fun controlCharactersRoundTrip() {
-        val value = "token\u0001with\u0000controls\n\"quoted\""
+        val value =
+            """
+            |token${'\u0001'}with${'\u0000'}controls
+            |"quoted"
+            """.trimMargin()
         JsonLocalSettings(store).putString("secretish", value)
 
         assertEquals(value, JsonLocalSettings(store).getString("secretish"))

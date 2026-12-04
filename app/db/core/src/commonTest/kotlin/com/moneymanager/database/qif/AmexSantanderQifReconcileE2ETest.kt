@@ -82,7 +82,7 @@ class AmexSantanderQifReconcileE2ETest : DbTest() {
         memo: String? = null,
         checkNumber: String? = null,
     ) = buildString {
-        append("D$date\nT$amount\nP$payee\n")
+        append("""D$date${'\n'}T$amount${'\n'}P$payee${'\n'}""")
         memo?.let { append("M$it\n") }
         checkNumber?.let { append("N$it\n") }
         append("^\n")

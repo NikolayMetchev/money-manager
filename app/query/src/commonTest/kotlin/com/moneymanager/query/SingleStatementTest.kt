@@ -14,7 +14,11 @@ class SingleStatementTest {
 
     @Test
     fun semicolonsInsideQuotesAndCommentsAreText() {
-        val sql = "SELECT 'a;b', \"c;d\", `e;f`, [g;h] -- i;j\n/* k;l */ FROM t"
+        val sql =
+            """
+            |SELECT 'a;b', "c;d", `e;f`, [g;h] -- i;j
+            |/* k;l */ FROM t
+            """.trimMargin()
         assertEquals(sql, singleStatement(sql))
         assertEquals("SELECT 'it''s; fine'", singleStatement("SELECT 'it''s; fine';"))
     }

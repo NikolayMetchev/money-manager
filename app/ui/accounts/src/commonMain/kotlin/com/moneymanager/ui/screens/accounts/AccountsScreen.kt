@@ -707,7 +707,7 @@ fun UnmergeAccountDialog(
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(
                     text =
-                        "This will recreate \"${merge.deletedAccountName}\" and move its " +
+                        """This will recreate "${merge.deletedAccountName}" and move its """ +
                             "${merge.transferCount} transaction(s) back out of \"$survivingAccountName\".",
                     style = MaterialTheme.typography.bodyMedium,
                 )

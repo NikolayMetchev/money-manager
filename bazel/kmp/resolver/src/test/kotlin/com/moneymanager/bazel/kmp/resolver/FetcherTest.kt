@@ -132,7 +132,7 @@ class FetcherTest {
 
     @Test
     fun repositoriesServeOnlyTheirGroups() {
-        val repos = repositories(listOf("https://google=androidx\\..*,com\\.google\\..*", "https://central"))
+        val repos = repositories(listOf("""https://google=androidx\..*,com\.google\..*""", "https://central"))
 
         assertEquals(listOf(true, false), listOf("androidx.core", "org.jetbrains").map { repos[0].serves(it) })
         assertEquals(true, repos[1].serves("org.jetbrains"))

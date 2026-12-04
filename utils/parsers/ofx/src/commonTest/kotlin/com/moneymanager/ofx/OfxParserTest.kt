@@ -87,8 +87,8 @@ class OfxParserTest {
     fun parse_xmlHeaderWithCrlf_readsTransactions() {
         val ofx =
             listOf(
-                "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"no\"?>",
-                "<?OFX OFXHEADER=\"200\" VERSION=\"202\" SECURITY=\"NONE\" OLDFILEUID=\"NONE\" NEWFILEUID=\"NONE\"?>",
+                """<?xml version="1.0" encoding="UTF-8" standalone="no"?>""",
+                """<?OFX OFXHEADER="200" VERSION="202" SECURITY="NONE" OLDFILEUID="NONE" NEWFILEUID="NONE"?>""",
                 "<OFX>",
                 "  <CREDITCARDMSGSRSV1><CCSTMTTRNRS><CCSTMTRS>",
                 "    <CURDEF>GBP</CURDEF>",
@@ -123,7 +123,7 @@ class OfxParserTest {
     @Test
     fun parse_singleLineXmlWithInstitution_readsInstitutionAndFields() {
         val ofx =
-            "<?xml version=\"1.0\" encoding=\"UTF-8\"?><?OFX OFXHEADER=\"200\" VERSION=\"211\"?>" +
+            """<?xml version="1.0" encoding="UTF-8"?><?OFX OFXHEADER="200" VERSION="211"?>""" +
                 "<OFX><SIGNONMSGSRSV1><SONRS><FI><ORG>AMEX</ORG><FID>3101</FID></FI></SONRS></SIGNONMSGSRSV1>" +
                 "<CREDITCARDMSGSRSV1><CCSTMTTRNRS><CCSTMTRS><CURDEF>USD</CURDEF>" +
                 "<CCACCTFROM><ACCTID>XXXX-12345</ACCTID></CCACCTFROM><BANKTRANLIST>" +

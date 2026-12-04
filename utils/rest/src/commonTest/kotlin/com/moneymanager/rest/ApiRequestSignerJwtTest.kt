@@ -130,7 +130,7 @@ class ApiRequestSignerJwtTest {
             val sec1Body = PRIVATE_KEY.lines().filterNot { it.startsWith("-----") || it.isBlank() }.joinToString("")
             val pkcs8Body = PKCS8_KEY.lines().filterNot { it.startsWith("-----") || it.isBlank() }.joinToString("")
 
-            listOf(sec1Body, pkcs8Body, PKCS8_KEY, "{\"name\":\"$API_KEY\",\"privateKey\":\"${PRIVATE_KEY.trim().replace("\n", "\\n")}\"}")
+            listOf(sec1Body, pkcs8Body, PKCS8_KEY, """{"name":"$API_KEY","privateKey":"${PRIVATE_KEY.trim().replace("\n", "\\n")}"}""")
                 .forEach { secret -> assertTrue(sign(secret).headers.getValue("Authorization").startsWith("Bearer "), secret.take(12)) }
         }
 

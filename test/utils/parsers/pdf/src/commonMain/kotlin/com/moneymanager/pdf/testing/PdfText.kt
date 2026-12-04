@@ -17,17 +17,17 @@ fun minimalPdf(vararg texts: PdfText): ByteArray {
             "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 4 0 R >> >> " +
                 "/Contents 5 0 R >>",
             "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>",
-            "<< /Length ${content.length} >>\nstream\n$content\nendstream",
+            """<< /Length ${content.length} >>${'\n'}stream${'\n'}$content${'\n'}endstream""",
         )
     val pdf = StringBuilder("%PDF-1.4\n")
     val offsets =
         objects.mapIndexed { i, body ->
-            pdf.length.also { pdf.append("${i + 1} 0 obj\n$body\nendobj\n") }
+            pdf.length.also { pdf.append("""${i + 1} 0 obj${'\n'}$body${'\n'}endobj${'\n'}""") }
         }
     val xref = pdf.length
-    pdf.append("xref\n0 ${objects.size + 1}\n0000000000 65535 f \n")
+    pdf.append("""xref${'\n'}0 ${objects.size + 1}${'\n'}0000000000 65535 f ${'\n'}""")
     offsets.forEach { pdf.append("${it.toString().padStart(XREF_OFFSET_DIGITS, '0')} 00000 n \n") }
-    pdf.append("trailer\n<< /Size ${objects.size + 1} /Root 1 0 R >>\nstartxref\n$xref\n%%EOF\n")
+    pdf.append("""trailer${'\n'}<< /Size ${objects.size + 1} /Root 1 0 R >>${'\n'}startxref${'\n'}$xref${'\n'}%%EOF${'\n'}""")
     return pdf.toString().encodeToByteArray()
 }
 

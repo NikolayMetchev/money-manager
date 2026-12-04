@@ -87,32 +87,45 @@ internal fun junitXml(
     run: InstrumentationRun,
 ): String =
     buildString {
-        append("<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<testsuites>\n")
         append(
-            "  <testsuite name=\"${escape(pkg)}\" tests=\"${run.results.size}\" failures=\"${run.results.count { it.failed }}\" " +
-                "skipped=\"${run.results.count { it.skipped }}\" errors=\"${if (run.failure == null) 0 else 1}\">\n",
+            """
+            |<?xml version="1.0" encoding="UTF-8"?>
+            |<testsuites>
+            |
+            """.trimMargin(),
+        )
+        append(
+            """  <testsuite name="${escape(pkg)}" tests="${run.results.size}" failures="${run.results.count { it.failed }}" """ +
+                """skipped="${run.results.count { it.skipped }}" errors="${if (run.failure == null) 0 else 1}">${'\n'}""",
         )
         for (r in run.results) {
             append(
-                "    <testcase classname=\"${escape(
+                """    <testcase classname="${escape(
                     r.className,
-                )}\" name=\"${escape(r.name)}\" time=\"${"%.3f".format(r.millis / 1000.0)}\"",
+                )}" name="${escape(r.name)}" time="${"%.3f".format(r.millis / 1000.0)}"""",
             )
             when {
                 r.failed -> {
                     append(
-                        ">\n      <failure message=\"${escape(
+                        """>${'\n'}      <failure message="${escape(
                             r.stack
                                 .orEmpty()
                                 .lineSequence()
                                 .first(),
-                        )}\">" +
+                        )}">""" +
                             "${escape(r.stack.orEmpty())}</failure>\n    </testcase>\n",
                     )
                 }
 
                 r.skipped -> {
-                    append(">\n      <skipped/>\n    </testcase>\n")
+                    append(
+                        """
+                        |>
+                        |      <skipped/>
+                        |    </testcase>
+                        |
+                        """.trimMargin(),
+                    )
                 }
 
                 else -> {
@@ -120,7 +133,7 @@ internal fun junitXml(
                 }
             }
         }
-        run.failure?.let { append("    <error message=\"${escape(it)}\"/>\n") }
+        run.failure?.let { append("""    <error message="${escape(it)}"/>${'\n'}""") }
         append("  </testsuite>\n</testsuites>\n")
     }
 

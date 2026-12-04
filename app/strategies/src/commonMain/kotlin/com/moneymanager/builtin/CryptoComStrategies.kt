@@ -51,7 +51,7 @@ object CryptoComStrategies {
      * merchant name), a bare `(.+?)` backtracks to a single leading space instead of skipping to "GBR",
      * producing a blank/whitespace-only description.
      */
-    private const val CARD_ACCEPTOR_NAME_TRIM_PATTERN = "^\\s*(\\S.*?)(?:\\s{2,}.*)?$"
+    private const val CARD_ACCEPTOR_NAME_TRIM_PATTERN = """^\s*(\S.*?)(?:\s{2,}.*)?$"""
 
     /**
      * The Crypto.com Exchange account (also created by the Exchange API strategy). Routing the App's

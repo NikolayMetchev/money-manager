@@ -12,7 +12,21 @@ class QifStagingTest {
 
     @Test
     fun aTransactionIsOneRowOverTheQifColumns() {
-        val parsed = parseQifAsCsv("!Type:Bank\nD01/01/2022\nT-10.00\nPTesco\nMWeekly shop\nLFood\nN42\nCX\n^\n")
+        val parsed =
+            parseQifAsCsv(
+                """
+            |!Type:Bank
+            |D01/01/2022
+            |T-10.00
+            |PTesco
+            |MWeekly shop
+            |LFood
+            |N42
+            |CX
+            |^
+            |
+                """.trimMargin(),
+            )
 
         assertEquals(QifColumns.headers, parsed.headers)
         assertEquals(listOf(listOf("01/01/2022", "-10.00", "Tesco", "Weekly shop", "Food", "", "42", "X", "")), parsed.rows)
@@ -22,7 +36,20 @@ class QifStagingTest {
     fun aSplitTransactionIsOneRowPerSplit() {
         val parsed =
             parseQifAsCsv(
-                "!Type:Bank\nD01/01/2022\nT-90.00\nPShop\nMWhole\nSGroceries\nEFood\n$-60.00\nS[Cash]\n$-30.00\n^\n",
+                """
+                    |!Type:Bank
+                    |D01/01/2022
+                    |T-90.00
+                    |PShop
+                    |MWhole
+                    |SGroceries
+                    |EFood
+                    |$-60.00
+                    |S[Cash]
+                    |$-30.00
+                    |^
+                    |
+                """.trimMargin(),
             )
 
         assertEquals(listOf("-60.00", "-30.00"), parsed.rows.map { it[amount] })
@@ -35,7 +62,22 @@ class QifStagingTest {
     @Test
     fun recordsThatAreNotTransactionsAreLeftOut() {
         val parsed =
-            parseQifAsCsv("!Type:Bank\nD01/01/2022\nT-1.00\nPA\n^\n!Type:Invst\nD02/01/2022\nNBuy\nYACME\nT100.00\n^\n")
+            parseQifAsCsv(
+                """
+                |!Type:Bank
+                |D01/01/2022
+                |T-1.00
+                |PA
+                |^
+                |!Type:Invst
+                |D02/01/2022
+                |NBuy
+                |YACME
+                |T100.00
+                |^
+                |
+                """.trimMargin(),
+            )
 
         assertEquals(listOf("-1.00"), parsed.rows.map { it[amount] })
     }

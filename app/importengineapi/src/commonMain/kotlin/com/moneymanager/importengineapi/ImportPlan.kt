@@ -201,7 +201,7 @@ fun ImportPlan.sections(
     fun PlannedField.change(update: PlannedUpdate): String =
         when (this) {
             PlannedField.TIME -> "time ${update.before.timestamp} → ${update.after.timestamp}"
-            PlannedField.DESCRIPTION -> "description \"${update.before.description}\" → \"${update.after.description}\""
+            PlannedField.DESCRIPTION -> """description "${update.before.description}" → "${update.after.description}""""
             PlannedField.ACCOUNTS, PlannedField.AMOUNT -> "$label ${update.before.legs()} → ${update.after.legs()}"
         }
 
@@ -218,8 +218,8 @@ fun ImportPlan.sections(
                     "attribute ${s.typeId.id}${if (s.groupKey.isEmpty()) "" else " (${s.groupKey})"}"
                 }
             }
-        return "#$transactionId $subject: kept \"${overrideValue ?: "removed"}\"; the import now says " +
-            "\"${importAfter ?: "nothing"}\" (was \"${importBefore ?: "nothing"}\")"
+        return """#$transactionId $subject: kept "${overrideValue ?: "removed"}"; the import now says """ +
+            """"${importAfter ?: "nothing"}" (was "${importBefore ?: "nothing"}")"""
     }
 
     return listOf(

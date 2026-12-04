@@ -287,7 +287,7 @@ private fun AppStartupContent(
             if (!SchemaErrorDetector.isSchemaError(state.error)) {
                 MinimalErrorScreen(
                     message =
-                        "Failed to open database:\n${state.location}\n\n" +
+                        """Failed to open database:${'\n'}${state.location}${'\n'}${'\n'}""" +
                             (state.error.message ?: state.error::class.simpleName.orEmpty()),
                     stackTrace = state.error.stackTraceToString(),
                 )
@@ -302,7 +302,7 @@ private fun AppStartupContent(
                 TextButton(onClick = { switchError = null }) { Text("OK") }
             },
             title = { Text("Couldn't open database") },
-            text = { Text("Failed to open:\n$location\n\n${error.message ?: error::class.simpleName}") },
+            text = { Text("""Failed to open:${'\n'}$location${'\n'}${'\n'}${error.message ?: error::class.simpleName}""") },
         )
     }
 

@@ -78,7 +78,7 @@ class SantanderQifE2ETest : DbTest() {
         date: String,
         amount: String,
         payee: String,
-    ) = "D$date\nT$amount\nP$payee\n^\n"
+    ) = """D$date${'\n'}T$amount${'\n'}P$payee${'\n'}^${'\n'}"""
 
     private suspend fun apply(qifImport: CsvImport) {
         // Strategies are no longer seeded; the pipeline auto-detects among the installed ones.

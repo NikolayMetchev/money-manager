@@ -48,7 +48,7 @@ object SantanderQifStrategies {
         // Tuned against a full Santander statement history (~7k records, ~99.9% parsed). The middle
         // rules use ".*?\bTO/\bFROM" to skip "VIA FASTER PAYMENT" / "REF.<x>" preludes that vary per row.
         // A pended payment to someone is theirs; any other PENDED narrative is an account fee.
-        val pendedPayment = "PENDED\\b.*?\\bTO\\s+(.+?)(?:\\s+REFERENCE\\b|,)"
+        val pendedPayment = """PENDED\b.*?\bTO\s+(.+?)(?:\s+REFERENCE\b|,)"""
         val counterparties =
             arrayOf(
                 // Cashback summary lines ("1 Direct Debit Payment for Water at 1,00% Cashback, 0.36").
@@ -70,47 +70,47 @@ object SantanderQifStrategies {
                 ),
                 naming(
                     QifColumns.COL_PAYEE,
-                    pattern = "^DIRECT DEBIT PAYMENT TO\\s+(.+?)(?:\\s+REF\\b|\\s+MANDATE\\b|,)",
+                    pattern = """^DIRECT DEBIT PAYMENT TO\s+(.+?)(?:\s+REF\b|\s+MANDATE\b|,)""",
                     name = "$1",
                     fallbackName = "Santander Direct Debit",
                 ),
                 naming(
                     QifColumns.COL_PAYEE,
-                    pattern = "^CARD PAYMENT TO\\s+(.+?)(?:,|\\s+ON\\b)",
+                    pattern = """^CARD PAYMENT TO\s+(.+?)(?:,|\s+ON\b)""",
                     name = "$1",
                     fallbackName = "Santander Card Payment",
                 ),
                 naming(
                     QifColumns.COL_PAYEE,
-                    pattern = "^FASTER PAYMENTS RECEIPT\\b.*?\\bFROM\\s+([^,]+?)\\s*,",
+                    pattern = """^FASTER PAYMENTS RECEIPT\b.*?\bFROM\s+([^,]+?)\s*,""",
                     name = "$1",
                     fallbackName = "Santander Faster Payment",
                     person = true,
                 ),
                 naming(
                     QifColumns.COL_PAYEE,
-                    pattern = "^PAYM\\b.*?\\bFROM\\s+([^,]+?)\\s*(?:,|\\s+REFERENCE\\b)",
+                    pattern = """^PAYM\b.*?\bFROM\s+([^,]+?)\s*(?:,|\s+REFERENCE\b)""",
                     name = "$1",
                     fallbackName = "Santander Paym",
                     person = true,
                 ),
                 naming(
                     QifColumns.COL_PAYEE,
-                    pattern = "^PAYM\\b.*?\\bTO\\s+(.+?)(?:\\s+REFERENCE\\b|,)",
+                    pattern = """^PAYM\b.*?\bTO\s+(.+?)(?:\s+REFERENCE\b|,)""",
                     name = "$1",
                     fallbackName = "Santander Paym",
                     person = true,
                 ),
                 naming(
                     QifColumns.COL_PAYEE,
-                    pattern = "^BILL PAYMENT\\b.*?\\bTO\\s+(.+?)(?:\\s+REFERENCE\\b|\\s+MANDATE\\b|,)",
+                    pattern = """^BILL PAYMENT\b.*?\bTO\s+(.+?)(?:\s+REFERENCE\b|\s+MANDATE\b|,)""",
                     name = "$1",
                     fallbackName = "Santander Bill Payment",
                     person = true,
                 ),
                 naming(
                     QifColumns.COL_PAYEE,
-                    pattern = "^BILL PAYMENT\\b.*?\\bFROM\\s+([^,]+?)\\s*(?:,|\\s+REFERENCE\\b)",
+                    pattern = """^BILL PAYMENT\b.*?\bFROM\s+([^,]+?)\s*(?:,|\s+REFERENCE\b)""",
                     name = "$1",
                     fallbackName = "Santander Bill Payment",
                     person = true,
@@ -124,28 +124,28 @@ object SantanderQifStrategies {
                 ),
                 naming(
                     QifColumns.COL_PAYEE,
-                    pattern = "^STANDING ORDER\\b.*?\\bTO\\s+(.+?)(?:\\s+REFERENCE\\b|\\s+MANDATE\\b|,)",
+                    pattern = """^STANDING ORDER\b.*?\bTO\s+(.+?)(?:\s+REFERENCE\b|\s+MANDATE\b|,)""",
                     name = "$1",
                     fallbackName = "Santander Standing Order",
                     person = true,
                 ),
                 naming(
                     QifColumns.COL_PAYEE,
-                    pattern = "^Third party payment\\b.*?\\bto\\s+(.+?)(?:\\s+Reference\\b|,)",
+                    pattern = """^Third party payment\b.*?\bto\s+(.+?)(?:\s+Reference\b|,)""",
                     name = "$1",
                     fallbackName = "Santander Third Party Payment",
                     person = true,
                 ),
                 naming(
                     QifColumns.COL_PAYEE,
-                    pattern = "^TRANSFER\\b.*?\\bTO\\s+(.+?)(?:\\s+REFERENCE\\b|,)",
+                    pattern = """^TRANSFER\b.*?\bTO\s+(.+?)(?:\s+REFERENCE\b|,)""",
                     name = "$1",
                     fallbackName = "Santander Transfer",
                     person = true,
                 ),
                 naming(
                     QifColumns.COL_PAYEE,
-                    pattern = "^TRANSFER\\b.*?\\bFROM\\s+([^,.]+?)\\s*(?:,|\\.|\\s+REFERENCE\\b)",
+                    pattern = """^TRANSFER\b.*?\bFROM\s+([^,.]+?)\s*(?:,|\.|\s+REFERENCE\b)""",
                     name = "$1",
                     fallbackName = "Santander Transfer",
                     person = true,
@@ -157,13 +157,13 @@ object SantanderQifStrategies {
                 // Bank giro credit refs are often "<digits><NAME>"; strip leading digits to consolidate.
                 naming(
                     QifColumns.COL_PAYEE,
-                    pattern = "^BANK GIRO CREDIT REF\\s+\\d*([^,]+?)\\s*,",
+                    pattern = """^BANK GIRO CREDIT REF\s+\d*([^,]+?)\s*,""",
                     name = "$1",
                     fallbackName = "Santander Bank Giro Credit",
                 ),
                 naming(
                     QifColumns.COL_PAYEE,
-                    pattern = "^CREDIT FROM\\s+(.+?)(?:\\s+ON\\b|,)",
+                    pattern = """^CREDIT FROM\s+(.+?)(?:\s+ON\b|,)""",
                     name = "$1",
                     fallbackName = "Santander Credit",
                 ),
@@ -185,7 +185,7 @@ object SantanderQifStrategies {
                         value =
                             ValueExpr(
                                 listOf(QifColumns.COL_PAYEE, QifColumns.COL_MEMO),
-                                extraction = Extraction(pattern = "^(.*?),\\s*[\\d][\\d.,]*\\s*(?:GBP)?\\s*$", outputTemplate = "$1"),
+                                extraction = Extraction(pattern = """^(.*?),\s*[\d][\d.,]*\s*(?:GBP)?\s*$""", outputTemplate = "$1"),
                             ),
                     ),
                 TransferField.AMOUNT to
@@ -238,7 +238,7 @@ object SantanderQifStrategies {
                         "santander-reference",
                         extraction =
                             Extraction(
-                                pattern = "(?:REFERENCE|REF)\\b\\.?\\s*(.+?)\\s*(?:,|\\s+MANDATE\\b)",
+                                pattern = """(?:REFERENCE|REF)\b\.?\s*(.+?)\s*(?:,|\s+MANDATE\b)""",
                                 outputTemplate = "$1",
                             ),
                     ),
@@ -250,7 +250,7 @@ object SantanderQifStrategies {
                     attribute(
                         QifColumns.COL_PAYEE,
                         "santander-posted-date",
-                        extraction = Extraction(pattern = "\\bON\\s+(\\d{2}-\\d{2}-\\d{4})", outputTemplate = "$1"),
+                        extraction = Extraction(pattern = """\bON\s+(\d{2}-\d{2}-\d{4})""", outputTemplate = "$1"),
                     ),
                     incomingWhenPositive(QifColumns.COL_AMOUNT),
                     // The account-fee narratives are the account's own fees, booked to its fee account.

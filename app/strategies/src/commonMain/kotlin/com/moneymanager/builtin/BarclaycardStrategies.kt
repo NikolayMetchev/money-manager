@@ -49,7 +49,7 @@ object BarclaycardStrategies {
      * A foreign spend's memo: the card, then the amount and currency it was made in, the currency as words and followed
      * by the country (`1234/8.64 US DOLLAR UNITED STATES`).
      */
-    private const val BARCLAYCARD_FOREIGN_MEMO = "^\\d+/([\\d.,]+) (\\S.*)$"
+    private const val BARCLAYCARD_FOREIGN_MEMO = """^\d+/([\d.,]+) (\S.*)$"""
 
     /** The sterling fee a foreign spend's memo ends with (`Transaction Fee £0.62`), included in the row's amount. */
     private const val BARCLAYCARD_TRANSACTION_FEE = "Transaction Fee £([\\d.,]+)"
@@ -153,7 +153,7 @@ object BarclaycardStrategies {
         val subcategory = "Subcategory"
         val memo = "Memo"
         // A tab or padding separates the merchant label from an additional description.
-        val merchant = ValueExpr.of(memo, extraction = Extraction("^\\s*(\\S.*?)(?:\\t| {2,}|$)", "$1"))
+        val merchant = ValueExpr.of(memo, extraction = Extraction("""^\s*(\S.*?)(?:\t| {2,}|$)""", "$1"))
         return CsvImportStrategy(
             id = CsvImportStrategyId(barclaycardCsvStrategyId),
             name = "Barclaycard CSV",

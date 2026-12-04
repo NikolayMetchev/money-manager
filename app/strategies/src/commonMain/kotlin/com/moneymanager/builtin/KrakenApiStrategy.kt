@@ -274,8 +274,8 @@ internal object KrakenApiStrategy {
                     connectInstructions =
                         listOf(
                             "Open the Kraken API management page in your browser and sign in.",
-                            "Create a new API key with the \"Query Funds\", \"Query Ledger Entries\", " +
-                                "\"Query Open/Closed Orders & Trades\" and \"Export Data\" permissions (read-only " +
+                            """Create a new API key with the "Query Funds", "Query Ledger Entries", """ +
+                                """"Query Open/Closed Orders & Trades" and "Export Data" permissions (read-only """ +
                                 "access is sufficient; do not grant withdrawal or trading permissions).",
                             "Copy the API key and paste it below as the API key.",
                             "Copy the Private Key and paste it below as the API secret.",

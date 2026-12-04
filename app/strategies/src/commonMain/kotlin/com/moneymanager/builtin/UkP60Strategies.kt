@@ -44,7 +44,7 @@ object UkP60Strategies {
 
     private const val EMPLOYMENT = "employment"
     private const val STAMP = "p60Date"
-    private const val MONEY = "-?[\\d,]+\\.\\d\\d"
+    private const val MONEY = """-?[\d,]+\.\d\d"""
 
     private fun lineKind(kind: P60Line) = RuleAction.SetValue(LINE_KIND, RuleValue.constant(kind.value))
 
@@ -71,11 +71,11 @@ object UkP60Strategies {
     // The employee number is the part of the works/payroll number before the slash (`1258/A0K1`), which is what a
     // payslip prints, so a P60 and its payslips name one employment. A filled-in P60 labels it instead.
     private const val EMPLOYEE_NUMBER =
-        "^(?:[A-Z]{2}(?: ?\\d\\d){3} ?[A-Z] {2,}|Employee Works/Payroll Number {2,})(?<employeeNumber>\\d+)(?:/\\S+)?$"
+        """^(?:[A-Z]{2}(?: ?\d\d){3} ?[A-Z] {2,}|Employee Works/Payroll Number {2,})(?<employeeNumber>\d+)(?:/\S+)?$"""
 
     private val lineRules: List<StrategyRule> =
         listOf(
-            document("^P60 End of Year Certificate +(?<taxYear>\\d{4})-\\d\\d\\b", "Tax year"),
+            document("""^P60 End of Year Certificate +(?<taxYear>\d{4})-\d\d\b""", "Tax year"),
             document("^Tax Year to \\d+ April (?<endYear>\\d{4})$", "Tax year end"),
             // The line after the "Pay As You Earn" heading is the employer's name. This rule comes first, as a line's rules
             // see what the ones before them captured: the heading's own line must not read as the name.
@@ -88,13 +88,13 @@ object UkP60Strategies {
             document(EMPLOYEE_NUMBER, "Employee number"),
             document("^Final Tax Code {2,}(?<taxCode>\\S+(?: \\S+)*)$", "Tax code"),
             document(
-                "^(?<niLetter>[A-Z]) {2,}(?<niLel>\\d+) {2,}(?<niPt>\\d+) {2,}(?<niUel>\\d+) {2,}$MONEY\\b",
+                """^(?<niLetter>[A-Z]) {2,}(?<niLel>\d+) {2,}(?<niPt>\d+) {2,}(?<niUel>\d+) {2,}$MONEY\b""",
                 "National Insurance bands",
             ),
             row("^Total for year +(?<amount>$MONEY) +$MONEY\\b", P60Line.PAY, "Pay", "Pay"),
             row("^Total for year +$MONEY +(?<amount>$MONEY)\\b", P60Line.TAX, "Income tax", "Tax"),
             row(
-                "^(?<niRow>[A-Z]) {2,}\\d+ {2,}\\d+ {2,}\\d+ {2,}(?<amount>$MONEY)\\b",
+                """^(?<niRow>[A-Z]) {2,}\d+ {2,}\d+ {2,}\d+ {2,}(?<amount>$MONEY)\b""",
                 P60Line.NATIONAL_INSURANCE,
                 "National Insurance",
                 "National Insurance",

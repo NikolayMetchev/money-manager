@@ -60,7 +60,7 @@ class RuleEvaluatorTest {
     fun `a value expression takes the first non-blank path and keeps it when the extraction misses`() {
         val lookup = mapOf("A" to " ", "B" to "Paid 12.00 GBP", "C" to "x")::get
         assertEquals("Paid 12.00 GBP", rules.resolve(ValueExpr.of("A", "B", "C"), lookup))
-        assertEquals("12.00", rules.resolve(ValueExpr.of("B", extraction = Extraction("(\\d+\\.\\d+)", "$1")), lookup))
+        assertEquals("12.00", rules.resolve(ValueExpr.of("B", extraction = Extraction("""(\d+\.\d+)""", "$1")), lookup))
         assertEquals("x", rules.resolve(ValueExpr.of("C", extraction = Extraction("(\\d+)", "$1")), lookup))
         assertEquals("", rules.resolve(ValueExpr.of("A", extraction = Extraction(".*", "never")), lookup))
         assertNull(rules.extract("abc", Extraction("\\d")))

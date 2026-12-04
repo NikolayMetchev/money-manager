@@ -52,7 +52,7 @@ class CompileRegexTest {
             assertTrue(regex.matches(literal), literal)
         }
         assertEquals("\\QCoffee Shop\\E", escapeRegex("Coffee Shop"))
-        assertEquals("\\Qx\\E\\\\E\\Qy\\E", escapeRegex("x\\Ey"))
+        assertEquals("""\Qx\E\\E\Qy\E""", escapeRegex("x\\Ey"))
         assertFalse(compileRegex(escapeRegex("a.b")).matches("axb"))
     }
 

@@ -438,12 +438,12 @@ fun repinAndroidSdk(
             val archive = tools[host] ?: error("platform-tools has no archive for $host")
             val sha256 =
                 pinnedTools[host]?.takeIf { it.first == archive.file }?.second ?: sha256Hex(fetch(archive))
-            "    \"$host\": [\"${archive.file}\", \"$sha256\"],\n"
+            """    "$host": ["${archive.file}", "$sha256"],${'\n'}"""
         }
 
     val platformEntries =
-        "    \"compile_sdk\": $level,\n" +
-            listOf("dir", "file", "sha256").joinToString("") { "    \"$it\": \"${platformFields[it]}\",\n" }
+        """    "compile_sdk": $level,${'\n'}""" +
+            listOf("dir", "file", "sha256").joinToString("") { """    "$it": "${platformFields[it]}",${'\n'}""" }
     val updated =
         TOOLS_PIN.replace(PLATFORM_PIN.replace(pins) { "ANDROID_PLATFORM = {\n$platformEntries}" }) {
             "PLATFORM_TOOLS = {\n$toolsEntries}"
@@ -523,7 +523,7 @@ private fun archiveEntries(
     archives.keys.sorted().joinToString("") { key ->
         val archive = archives.getValue(key)
         val sha256 = pinned[key]?.takeIf { it.first == archive.file }?.second ?: sha256Hex(fetch(archive))
-        "    \"$key\": [\"${archive.file}\", \"$sha256\"],\n"
+        """    "$key": ["${archive.file}", "$sha256"],${'\n'}"""
     }
 
 /**
@@ -572,7 +572,7 @@ private fun repinEmulator(
                     "}"
             },
         ) {
-            "ANDROID_SYSTEM_IMAGE = {\n    \"api\": \"$level\",\n    \"tag\": \"$SYSTEM_IMAGE_TAG\",\n" +
+            """ANDROID_SYSTEM_IMAGE = {${'\n'}    "api": "$level",${'\n'}    "tag": "$SYSTEM_IMAGE_TAG",${'\n'}""" +
                 archiveEntries(imageArchives, pinnedEntries(pins, SYSTEM_IMAGE_PIN, "ANDROID_SYSTEM_IMAGE"), fetch) + "}"
         }
     if (writeIfChanged(pinsFile, pins, updated)) println("Re-pinned the Android emulator and its $SYSTEM_IMAGE_TAG images")
