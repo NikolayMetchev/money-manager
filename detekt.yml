@@ -24,8 +24,6 @@ exceptions:
     allowedExceptionNameRegex: '_|(expected).*'
 
 naming:
-  ConstructorParameterNaming:
-    active: false
   FunctionNaming:
     ignoreAnnotated:
       - 'Composable'
