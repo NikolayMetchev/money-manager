@@ -248,13 +248,9 @@ fun SettingsScreen(
         }
 
         // Strategy Library Section — independent of the database's own cloud binding.
-        if (strategySyncController != null &&
-            strategyLibrary != null &&
-            appVersion != null &&
-            accountRepository != null &&
-            categoryRepository != null &&
-            personRepository != null
-        ) {
+        val canSyncStrategies = strategySyncController != null && strategyLibrary != null && appVersion != null
+        val hasStrategyRepositories = accountRepository != null && categoryRepository != null && personRepository != null
+        if (canSyncStrategies && hasStrategyRepositories) {
             StrategyCloudCard(
                 onStrategiesUpdated = onStrategiesUpdated,
                 controller = strategySyncController,

@@ -86,7 +86,8 @@ internal fun ApiTransactionPageItem.personalCounterpartyOwner(peopleMappings: Ap
     val userId = counterparty.stringOrNull(peopleMappings.counterpartyUserIdField)?.takeIf { it.isNotBlank() }.orEmpty()
     val sortCode = counterparty.stringOrNull(peopleMappings.counterpartySortCodeField)?.takeIf { it.isNotBlank() }
     val accountNumber = counterparty.stringOrNull(peopleMappings.counterpartyAccountNumberField)?.takeIf { it.isNotBlank() }
-    if (name == null && sortCode == null && accountNumber == null && userId.isBlank()) return null
+    val hasBankDetails = sortCode != null || accountNumber != null
+    if (name == null && !hasBankDetails && userId.isBlank()) return null
     return ApiImportAccountOwner(
         userId = userId,
         preferredName = name,

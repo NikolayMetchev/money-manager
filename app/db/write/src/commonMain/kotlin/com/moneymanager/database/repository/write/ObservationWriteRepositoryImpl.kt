@@ -59,7 +59,8 @@ class ObservationWriteRepositoryImpl(
         rows: List<MaterializedWrite>,
         reclaimed: Collection<ObservationId>,
     ): Map<TransactionId, TransactionId> {
-        if (newTransactions.isEmpty() && observations.isEmpty() && rows.isEmpty() && reclaimed.isEmpty()) return emptyMap()
+        val hasObservationChanges = observations.isNotEmpty() || reclaimed.isNotEmpty()
+        if (newTransactions.isEmpty() && rows.isEmpty() && !hasObservationChanges) return emptyMap()
         return withContext(coroutineContext) {
             queries.transactionWithResult {
                 val ids = newTransactions.associateWith { allocate(it.kind()) }

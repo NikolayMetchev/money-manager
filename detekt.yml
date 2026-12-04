@@ -1,6 +1,4 @@
 complexity:
-  ComplexCondition:
-    active: false
   CyclomaticComplexMethod:
     active: false
   LargeClass:

@@ -88,7 +88,8 @@ suspend fun RemoteDatabaseController.performClose(
     // deleted. A copy that stays (kept on request, or the upload failed) must be reopenable, so rebuild them first:
     // otherwise every account with transactions reads as "only hidden" and lists none.
     val localWillBeDeleted = !keepLocal && remoteCurrent
-    if (upload && !localWillBeDeleted && syncResult != SyncResult.BLOCKED && syncResult != SyncResult.NO_SESSION) {
+    val hadSyncSession = syncResult != SyncResult.BLOCKED && syncResult != SyncResult.NO_SESSION
+    if (upload && !localWillBeDeleted && hadSyncSession) {
         onProgress(Progress.counted("Rebuilding views…", 90, 100))
         runCatchingCancellable { DatabaseMaintenanceServiceImpl(database).fullRefreshMaterializedViews() }
             .onFailure { logger.e(it) { "Failed to rebuild views on close" } }

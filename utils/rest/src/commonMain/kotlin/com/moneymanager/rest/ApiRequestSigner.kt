@@ -561,7 +561,8 @@ private fun percentEncode(value: String): String {
     for (byte in value.encodeToByteArray()) {
         val c = byte.toInt() and 0xFF
         val ch = c.toChar()
-        if (ch in 'A'..'Z' || ch in 'a'..'z' || ch in '0'..'9' || ch == '-' || ch == '.' || ch == '_' || ch == '~') {
+        val asciiLetter = ch in 'A'..'Z' || ch in 'a'..'z'
+        if (asciiLetter || ch in '0'..'9' || ch in "-._~") {
             sb.append(ch)
         } else {
             sb.append('%')

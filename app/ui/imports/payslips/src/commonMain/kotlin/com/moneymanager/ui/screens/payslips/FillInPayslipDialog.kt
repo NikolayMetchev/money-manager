@@ -84,10 +84,9 @@ internal fun FillInPayslipDialog(
     val period = periodNumber.trim().toIntOrNull()?.takeIf { it > 0 }
     val parsedEarnings = earnings.map { it.parsed() }
     val parsedDeductions = deductions.map { it.parsed() }
+    val validEntries = earnings.isNotEmpty() && parsedEarnings.all { it != null } && parsedDeductions.all { it != null }
     val payslip =
-        if (date != null && period != null && parsedEarnings.all { it != null } && parsedDeductions.all { it != null } &&
-            earnings.isNotEmpty()
-        ) {
+        if (date != null && period != null && validEntries) {
             draft.copy(
                 payDate = date,
                 periodNumber = period,

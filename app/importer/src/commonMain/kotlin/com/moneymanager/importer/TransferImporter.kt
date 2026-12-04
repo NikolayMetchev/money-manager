@@ -260,17 +260,16 @@ internal class TransferImporter(
     }
 
     /** Builds the [Transfer] for an UPDATE intent, or null for an attribute-only update. */
-    private fun ImportTransfer.toUpdatedTransfer(): Transfer? =
-        if (fromAccount == null && toAccount == null && amount == null && timestamp == null) {
-            null
-        } else {
-            Transfer(
-                id = requireNotNull(existingId),
-                timestamp = requireNotNull(timestamp),
-                description = description,
-                sourceAccountId = requireId(fromAccount),
-                targetAccountId = requireId(toAccount),
-                amount = requireNotNull(amount),
-            )
-        }
+    private fun ImportTransfer.toUpdatedTransfer(): Transfer? {
+        val hasAccountChange = fromAccount != null || toAccount != null
+        if (!hasAccountChange && amount == null && timestamp == null) return null
+        return Transfer(
+            id = requireNotNull(existingId),
+            timestamp = requireNotNull(timestamp),
+            description = description,
+            sourceAccountId = requireId(fromAccount),
+            targetAccountId = requireId(toAccount),
+            amount = requireNotNull(amount),
+        )
+    }
 }

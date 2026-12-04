@@ -532,7 +532,8 @@ private fun parseBalanceSnapshot(
                 isSnapshot = true,
             )
         }
-    if (mapping.omittedAssetsAreZero && endpoint.pagination == null && endpoint.nestedItemsKey == null && balances.size == items.size) {
+    val singlePage = endpoint.pagination == null && endpoint.nestedItemsKey == null
+    if (mapping.omittedAssetsAreZero && singlePage && balances.size == items.size) {
         parsed.completeBalanceSnapshots += CompleteBalanceSnapshot(response.requestId, response.respondedAt, balances)
     }
     parsed.balances += balances
