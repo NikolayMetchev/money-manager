@@ -3,6 +3,7 @@ package com.moneymanager.ui.screens.csv
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -233,7 +234,7 @@ fun CsvImportDetailScreen(
             TextButton(onClick = onBack) {
                 Text("< Back")
             }
-            Row {
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 TextButton(
                     onClick = { onCreateStrategy(importId) },
                     enabled = !isDeleting && import != null,
@@ -243,7 +244,6 @@ fun CsvImportDetailScreen(
                         color = MaterialTheme.colorScheme.secondary,
                     )
                 }
-                Spacer(modifier = Modifier.width(8.dp))
                 TextButton(
                     onClick = { showApplyStrategyDialog = true },
                     enabled = !isDeleting && canApplyStrategy,
@@ -258,7 +258,6 @@ fun CsvImportDetailScreen(
                             },
                     )
                 }
-                Spacer(modifier = Modifier.width(8.dp))
                 TextButton(
                     onClick = { showReimportDialog = true },
                     enabled = !isDeleting && import?.lastAppliedStrategyId != null && rows.isNotEmpty(),
@@ -273,7 +272,6 @@ fun CsvImportDetailScreen(
                             },
                     )
                 }
-                Spacer(modifier = Modifier.width(8.dp))
                 TextButton(
                     onClick = { showUnimportDialog = true },
                     enabled = !isDeleting && import?.lastAppliedAt != null,
@@ -288,7 +286,6 @@ fun CsvImportDetailScreen(
                             },
                     )
                 }
-                Spacer(modifier = Modifier.width(8.dp))
                 TextButton(
                     onClick = { showDeleteDialog = true },
                     enabled = !isDeleting,

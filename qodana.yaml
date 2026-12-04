@@ -514,6 +514,8 @@ exclude:
       - app/ui/foundation/src/commonMain/kotlin/com/moneymanager/ui/navigation/Screen.kt
   - name: UnusedSymbol
     paths:
+      # The OCR platform implementations pass OcrLayout.tesseractMode to Tesseract.
+      - utils/parsers/ocr/src/commonMain/kotlin/com/moneymanager/ocr/Ocr.kt
       # The JVM and Android PDFium backends compare against the shared invisible-text render mode.
       - utils/parsers/pdf/src/commonMain/kotlin/com/moneymanager/pdf/Pdfium.kt
       # The lockfile's @Serializable classes (Lock, Inputs, LockedArtifact): their properties are only read by the
