@@ -99,7 +99,7 @@
       "mokkery-core": "dev.mokkery:mokkery-core:3.6.0",
       "mokkery-plugin": "dev.mokkery:mokkery-plugin:3.6.0",
       "mokkery-runtime": "dev.mokkery:mokkery-runtime:3.6.0",
-      "molecule-runtime": "app.cash.molecule:molecule-runtime:2.2.0",
+      "molecule-runtime": "app.cash.molecule:molecule-runtime:2.3.0",
       "mordant-core": "com.github.ajalt.mordant:mordant-core:3.1.1",
       "mosaic-runtime": "com.jakewharton.mosaic:mosaic-runtime:0.18.0",
       "mosaic-terminal": "com.jakewharton.mosaic:mosaic-terminal:0.18.0",
@@ -8356,12 +8356,12 @@
     },
     "app.cash.molecule:molecule-runtime": {
       "android": {
-        "version": "2.2.0",
+        "version": "2.3.0",
         "files": [
           {
             "name": "molecule-runtime-release.aar",
-            "url": "https://repo1.maven.org/maven2/app/cash/molecule/molecule-runtime-android/2.2.0/molecule-runtime-android-2.2.0.aar",
-            "sha256": "4feb9da44b60aecc2f1ec78204d43dbf0554a2c850b0ffad51a43d90171b77ac"
+            "url": "https://repo1.maven.org/maven2/app/cash/molecule/molecule-runtime-android/2.3.0/molecule-runtime-android-2.3.0.aar",
+            "sha256": "c088ec2a7466507a4c75633363c722fe553ec60ee41fa6e063ac7580a591ce17"
           }
         ],
         "deps": [
@@ -8373,12 +8373,12 @@
         ]
       },
       "js": {
-        "version": "2.2.0",
+        "version": "2.3.0",
         "files": [
           {
-            "name": "molecule-runtime-js-2.2.0.klib",
-            "url": "https://repo1.maven.org/maven2/app/cash/molecule/molecule-runtime-js/2.2.0/molecule-runtime-js-2.2.0.klib",
-            "sha256": "b2aa075a20c3d9140729e86bb8baa6927bdf89b816eab631101f4c9d034c79ae"
+            "name": "molecule-runtime-js-2.3.0.klib",
+            "url": "https://repo1.maven.org/maven2/app/cash/molecule/molecule-runtime-js/2.3.0/molecule-runtime-js-2.3.0.klib",
+            "sha256": "a43f1a837da937731f72c91ae12c5b10ed39a17de4b36c9fb940faf93195f920"
           }
         ],
         "deps": [
@@ -8388,12 +8388,12 @@
         ]
       },
       "jvm": {
-        "version": "2.2.0",
+        "version": "2.3.0",
         "files": [
           {
-            "name": "molecule-runtime-jvm-2.2.0.jar",
-            "url": "https://repo1.maven.org/maven2/app/cash/molecule/molecule-runtime-jvm/2.2.0/molecule-runtime-jvm-2.2.0.jar",
-            "sha256": "1776dd8003c5592ec216936628f6e47e70c4620133ab7bd7eaf6f1beb398b2a7"
+            "name": "molecule-runtime-jvm-2.3.0.jar",
+            "url": "https://repo1.maven.org/maven2/app/cash/molecule/molecule-runtime-jvm/2.3.0/molecule-runtime-jvm-2.3.0.jar",
+            "sha256": "1b0c0bb17b4ffe5b6a09d20ec8311372568087b2755d3bfe5cb84c3a8953d9d1"
           }
         ],
         "deps": [
@@ -8402,12 +8402,12 @@
         ]
       },
       "linuxArm64": {
-        "version": "2.2.0",
+        "version": "2.3.0",
         "files": [
           {
-            "name": "molecule-runtime-linuxArm64Main-2.2.0.klib",
-            "url": "https://repo1.maven.org/maven2/app/cash/molecule/molecule-runtime-linuxarm64/2.2.0/molecule-runtime-linuxarm64-2.2.0.klib",
-            "sha256": "499ef8624c06ed68177263b3cecd478c1e6dab6006f85cd862b0e42f683fa241"
+            "name": "molecule-runtime-linuxArm64Main-2.3.0.klib",
+            "url": "https://repo1.maven.org/maven2/app/cash/molecule/molecule-runtime-linuxarm64/2.3.0/molecule-runtime-linuxarm64-2.3.0.klib",
+            "sha256": "d8d660dbfcfc3ba21dbb25fea7a264d72c4a4969a16499cbfe924a364ee786f2"
           }
         ],
         "deps": [
@@ -8416,12 +8416,12 @@
         ]
       },
       "linuxX64": {
-        "version": "2.2.0",
+        "version": "2.3.0",
         "files": [
           {
-            "name": "molecule-runtime-linuxX64Main-2.2.0.klib",
-            "url": "https://repo1.maven.org/maven2/app/cash/molecule/molecule-runtime-linuxx64/2.2.0/molecule-runtime-linuxx64-2.2.0.klib",
-            "sha256": "0f768047518241a772877fde2e4f3fe82dbd7aac57665ff01ced4082a875cafd"
+            "name": "molecule-runtime-linuxX64Main-2.3.0.klib",
+            "url": "https://repo1.maven.org/maven2/app/cash/molecule/molecule-runtime-linuxx64/2.3.0/molecule-runtime-linuxx64-2.3.0.klib",
+            "sha256": "d294d39ee2805cc56fe7d5d05296923692257e16635e1695463a393417ccda51"
           }
         ],
         "deps": [
@@ -8430,12 +8430,12 @@
         ]
       },
       "macosArm64": {
-        "version": "2.2.0",
+        "version": "2.3.0",
         "files": [
           {
-            "name": "molecule-runtime-macosArm64Main-2.2.0.klib",
-            "url": "https://repo1.maven.org/maven2/app/cash/molecule/molecule-runtime-macosarm64/2.2.0/molecule-runtime-macosarm64-2.2.0.klib",
-            "sha256": "8b8132d496ddb18aaaa17324df7ecffd28bce9b5d3291a0759bdbba136960bfc"
+            "name": "molecule-runtime-macosArm64Main-2.3.0.klib",
+            "url": "https://repo1.maven.org/maven2/app/cash/molecule/molecule-runtime-macosarm64/2.3.0/molecule-runtime-macosarm64-2.3.0.klib",
+            "sha256": "a8ba72c1106d984a0709bd8e2e1c9e16c91547b029b2aac50f85f09a081c0ba7"
           }
         ],
         "deps": [
@@ -8444,12 +8444,12 @@
         ]
       },
       "metadata": {
-        "version": "2.2.0",
+        "version": "2.3.0",
         "files": [
           {
-            "name": "molecule-runtime-metadata-2.2.0.jar",
-            "url": "https://repo1.maven.org/maven2/app/cash/molecule/molecule-runtime/2.2.0/molecule-runtime-2.2.0.jar",
-            "sha256": "9396a8e2dbd882d934897b71615a16f549b5b05d685a9f74dc55aef6bc406a1e"
+            "name": "molecule-runtime-metadata-2.3.0.jar",
+            "url": "https://repo1.maven.org/maven2/app/cash/molecule/molecule-runtime/2.3.0/molecule-runtime-2.3.0.jar",
+            "sha256": "8e319598efdb5b33f9204d7c392269aad993db018f73b65ee13b9d134c316f28"
           }
         ],
         "deps": [
@@ -8461,12 +8461,12 @@
         ]
       },
       "metadataWeb": {
-        "version": "2.2.0",
+        "version": "2.3.0",
         "files": [
           {
-            "name": "molecule-runtime-metadata-2.2.0.jar",
-            "url": "https://repo1.maven.org/maven2/app/cash/molecule/molecule-runtime/2.2.0/molecule-runtime-2.2.0.jar",
-            "sha256": "9396a8e2dbd882d934897b71615a16f549b5b05d685a9f74dc55aef6bc406a1e"
+            "name": "molecule-runtime-metadata-2.3.0.jar",
+            "url": "https://repo1.maven.org/maven2/app/cash/molecule/molecule-runtime/2.3.0/molecule-runtime-2.3.0.jar",
+            "sha256": "8e319598efdb5b33f9204d7c392269aad993db018f73b65ee13b9d134c316f28"
           }
         ],
         "deps": [
@@ -8478,12 +8478,12 @@
         ]
       },
       "mingwX64": {
-        "version": "2.2.0",
+        "version": "2.3.0",
         "files": [
           {
-            "name": "molecule-runtime-mingwX64Main-2.2.0.klib",
-            "url": "https://repo1.maven.org/maven2/app/cash/molecule/molecule-runtime-mingwx64/2.2.0/molecule-runtime-mingwx64-2.2.0.klib",
-            "sha256": "b529c6df404661aa25767384c329e898f10f083e47a187ca594d5c059bb71843"
+            "name": "molecule-runtime-mingwX64Main-2.3.0.klib",
+            "url": "https://repo1.maven.org/maven2/app/cash/molecule/molecule-runtime-mingwx64/2.3.0/molecule-runtime-mingwx64-2.3.0.klib",
+            "sha256": "3badfa963cbc0e1eb178aa232236be20670993ecae4f411545184ec8c79c4f64"
           }
         ],
         "deps": [
@@ -8492,12 +8492,12 @@
         ]
       },
       "wasmJs": {
-        "version": "2.2.0",
+        "version": "2.3.0",
         "files": [
           {
-            "name": "molecule-runtime-wasm-js-2.2.0.klib",
-            "url": "https://repo1.maven.org/maven2/app/cash/molecule/molecule-runtime-wasm-js/2.2.0/molecule-runtime-wasm-js-2.2.0.klib",
-            "sha256": "d2da67227bc9a66b2865de998dfaafe73406c9174c741b5bd10c39b8c880e484"
+            "name": "molecule-runtime-wasm-js-2.3.0.klib",
+            "url": "https://repo1.maven.org/maven2/app/cash/molecule/molecule-runtime-wasm-js/2.3.0/molecule-runtime-wasm-js-2.3.0.klib",
+            "sha256": "28f5a9692125ad93937a00817efb09ac873306b3fbee7feb83042844f8d7f7f9"
           }
         ],
         "deps": [
