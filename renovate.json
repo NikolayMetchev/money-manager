@@ -47,6 +47,19 @@
       "matchManagers": ["custom.regex"],
       "matchDatasources": ["maven"],
       "registryUrls": ["https://repo1.maven.org/maven2", "https://dl.google.com/dl/android/maven2"]
+    },
+    {
+      "description": "Track the fully published Tesseract preset. The repin workflow derives its matching Leptonica artifact from the Tesseract POM.",
+      "matchPackageNames": ["org.bytedeco:tesseract"],
+      "matchDatasources": ["maven"],
+      "registryUrls": ["https://repo.maven.apache.org/maven2"],
+      "allowedVersions": "/^\\d+\\.\\d+\\.\\d+-\\d+\\.\\d+\\.\\d+$/",
+      "ignoreUnstable": false
+    },
+    {
+      "description": "Verify the bundled OCR artifacts on the native runners, Android device tests and desktop installers",
+      "matchPackageNames": ["org.bytedeco:tesseract", "tesseract-ocr/tessdata"],
+      "addLabels": ["native", "android", "installer"]
     }
   ],
   "customDatasources": {
@@ -157,6 +170,15 @@
       "managerFilePatterns": ["/^qodana\\.yaml$/"],
       "matchStrings": ["image: (?<depName>jetbrains/qodana-[a-z-]+):(?<currentValue>\\S+)"],
       "datasourceTemplate": "docker"
+    },
+    {
+      "customType": "regex",
+      "description": "English Tesseract OCR training data from the tessdata releases. repin.sh updates the traineddata checksum.",
+      "managerFilePatterns": ["/^MODULE\\.bazel$/"],
+      "matchStrings": ["\\nTESSDATA = \"(?<currentValue>[^\"]+)\"\\n"],
+      "depNameTemplate": "tesseract-ocr/tessdata",
+      "datasourceTemplate": "github-releases",
+      "versioningTemplate": "semver"
     }
   ]
 }

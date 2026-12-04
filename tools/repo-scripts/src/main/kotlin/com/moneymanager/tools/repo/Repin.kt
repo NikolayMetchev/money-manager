@@ -22,7 +22,7 @@ private const val AAPT2_HOST_COUNT = 3
 private const val PLATFORM_TAG_SUFFIX_GROUP = 3
 private const val TOOLS_ENTRY_CHECKSUM_GROUP = 3
 
-private const val REPIN_USAGE = "usage: repin node|jdk|bytecode|skiko|pdfium|aapt2|android-sdk <args>"
+private const val REPIN_USAGE = "usage: repin node|jdk|bytecode|skiko|pdfium|ocr|aapt2|android-sdk <args>"
 
 /** Re-pins what a version bump in MODULE.bazel leaves stale; `bazel/renovate/repin.sh` runs each subcommand. */
 fun repin(args: List<String>) {
@@ -33,13 +33,14 @@ fun repin(args: List<String>) {
         "bytecode" -> repinBytecode(File(rest[0]), workspaceFile("."))
         "skiko" -> repinSkiko(workspaceFile(rest[0]))
         "pdfium" -> repinPdfium(workspaceFile(rest[0]))
+        "ocr" -> repinOcr(workspaceFile(rest[0]), workspaceFile(rest[1]))
         "aapt2" -> repinAapt2(workspaceFile(rest[0]), workspaceFile(rest[1]))
         "android-sdk" -> repinAndroidSdk(workspaceFile(rest[0]), workspaceFile(rest[1]), workspaceFile(rest[2]))
         else -> fail(REPIN_USAGE)
     }
 }
 
-private fun constant(
+internal fun constant(
     text: String,
     name: String,
 ): String =
