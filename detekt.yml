@@ -28,8 +28,6 @@ naming:
     ignoreAnnotated:
       - 'Composable'
       - 'Test'
-  FunctionParameterNaming:
-    active: false
   VariableNaming:
     active: false
 
