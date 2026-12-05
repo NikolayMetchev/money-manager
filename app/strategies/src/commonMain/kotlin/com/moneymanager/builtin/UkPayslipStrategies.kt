@@ -269,10 +269,12 @@ object UkPayslipStrategies {
      */
     fun readableLabel(label: String): Boolean = label.firstOrNull()?.isLetter() == true && "  " !in label
 
-    /** Whether the line rules read [label] back as an employer contribution (`ER-Royal London Employer`, `Employers NEST Pension`). */
+    /** Whether the line rules read [label] back as an employer contribution (`ER-Royal London Employer`, `Employers NEST Pension`, `NI (Category A)`). */
     fun readableEmployerContribution(label: String): Boolean = readableLabel(label) && EMPLOYER_CONTRIBUTION_LABEL.matches(label)
 
-    private val EMPLOYER_CONTRIBUTION_LABEL = Regex("^$EMPLOYER_LABEL$")
+    // The employer's National Insurance is also read under its printed name, `NI (Category A)`.
+    private val EMPLOYER_CONTRIBUTION_LABEL =
+        Regex("^(?:$EMPLOYER_LABEL|(?:NI|National Insurance)\\b$IN_LABEL*?)$")
 
     /**
      * The text lines of [payslip] laid out as this strategy's line rules read a payslip, so it is staged and imported like

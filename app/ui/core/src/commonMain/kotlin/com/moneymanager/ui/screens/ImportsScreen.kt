@@ -73,8 +73,9 @@ import com.moneymanager.ui.screens.payslips.P60Editor
 import com.moneymanager.ui.screens.payslips.P60Screen
 import com.moneymanager.ui.screens.payslips.PayslipEditor
 import com.moneymanager.ui.screens.payslips.PayslipsScreen
-import com.moneymanager.ui.screens.payslips.PdfEditTarget
 import com.moneymanager.ui.screens.payslips.TypedImportEditException
+import com.moneymanager.ui.screens.payslips.findPdfEditTarget
+import com.moneymanager.ui.screens.payslips.isDescribedBy
 import com.moneymanager.ui.screens.payslips.stageManualP60
 import com.moneymanager.ui.screens.payslips.stageManualPayslip
 import com.moneymanager.ui.screens.reconciliation.BalanceCheckCache
@@ -388,15 +389,19 @@ fun ImportsScreen(
                                     maintenance,
                                     importEngine,
                                 )
-                            pdfTargetOf(csvImportRepository) { editor.fileOf(original) }?.let {
-                                PdfEditTarget(it, editor.ownTransfers(original))
-                            }
+                            findPdfEditTarget(
+                                csvImportRepository,
+                                editor.ownTransfers(original),
+                                ownFile = { editor.fileOf(original) },
+                                describes = original::isDescribedBy,
+                            )
                         }
                     },
                     manualEntry = { target, initial, onDismiss ->
                         PdfManualEntryHost(
                             importId = target.importId,
                             own = target.own,
+                            supersedes = target.supersedes,
                             initial = initial,
                             onDismiss = onDismiss,
                             onSaved = {
@@ -464,15 +469,19 @@ fun ImportsScreen(
                                     maintenance,
                                     importEngine,
                                 )
-                            pdfTargetOf(csvImportRepository) { editor.fileOf(original) }?.let {
-                                PdfEditTarget(it, editor.ownTransfers(original))
-                            }
+                            findPdfEditTarget(
+                                csvImportRepository,
+                                editor.ownTransfers(original),
+                                ownFile = { editor.fileOf(original) },
+                                describes = original::isDescribedBy,
+                            )
                         }
                     },
                     manualEntry = { target, initial, onDismiss ->
                         PdfManualEntryHost(
                             importId = target.importId,
                             own = target.own,
+                            supersedes = target.supersedes,
                             initial = initial,
                             onDismiss = onDismiss,
                             onSaved = {
@@ -636,20 +645,3 @@ private val ImportTab.label: String
             ImportTab.PAYSLIPS -> "Payslips"
             ImportTab.P60 -> "P60"
         }
-
-/**
- * The id of the file [fileOf] finds, if it is a real PDF (one with bytes: a payslip typed in by hand has none). A
- * document whose file can't be found or is refused is edited the old way, which says why.
- */
-private suspend fun pdfTargetOf(
-    csvImportRepository: CsvImportReadRepository,
-    fileOf: suspend () -> CsvImport,
-): CsvImportId? {
-    val file =
-        try {
-            fileOf()
-        } catch (expected: TypedImportEditException) {
-            return null
-        }
-    return file.id.takeIf { csvImportRepository.getPdfFile(it)?.isNotEmpty() == true }
-}

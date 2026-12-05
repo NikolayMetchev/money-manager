@@ -23,6 +23,8 @@ import com.moneymanager.domain.model.PayslipLine
 import com.moneymanager.domain.model.csv.CsvImport
 import com.moneymanager.domain.model.csv.PdfImportSource
 import com.moneymanager.domain.model.csv.PdfTextLine
+import com.moneymanager.importengineapi.CsvImportMutation
+import com.moneymanager.importengineapi.ImportBatch
 import com.moneymanager.importengineapi.createPdfImport
 import com.moneymanager.presenter.error.ProvideSchemaAwareScope
 import com.moneymanager.session.importDirectoryService
@@ -140,6 +142,47 @@ class PdfManualEntryRecorderTest {
                     .first()
                     .size,
             )
+        }
+
+    @Test
+    fun `a typed copy is replaced by the entry recorded against the PDF it came from`() =
+        runBlocking {
+            val component = open(installStrategies = true)
+            val pdf = component.stageGarbled()
+            component.importEngine.import(
+                ImportBatch(csvImportMutations = listOf(CsvImportMutation.SetIgnored(pdf, ignored = true))),
+            )
+            val typedLines =
+                UkPayslipStrategies.manualPayslipLines(payslip("1000.00")).mapIndexed { index, text -> PdfTextLine(1, index + 1, text) }
+            val staged = PdfRowAssembler.rawLines(typedLines)
+            val copy =
+                component.importEngine.createPdfImport(
+                    fileName = "scan (edited).pdf",
+                    headers = staged.headers,
+                    rows = staged.rows,
+                    fileChecksum = "filled-in:1",
+                    fileLastModified = Instant.parse("2024-07-02T09:00:00Z"),
+                    pdf = PdfImportSource(ByteArray(0), typedLines, typedByHand = true),
+                )
+            assertTrue(component.apply(assertNotNull(component.csvImportRepository.getImport(copy).first())))
+
+            component.recorder().record(pdf, UkPayslipStrategies.manualPayslipLines(payslip("2000.00")), supersedes = copy) {
+                component.apply(it)
+            }
+
+            val gross =
+                component.transactionRepository
+                    .getPayslipTransfers()
+                    .first()
+                    .single { it.line == PayslipLine.GROSS }
+            assertEquals(0, gross.amount.toDisplayValue().compareTo(BigDecimal("2000")))
+            assertNotNull(
+                component.csvImportRepository
+                    .getImport(pdf)
+                    .first()
+                    ?.lastAppliedAt,
+            )
+            assertTrue(assertNotNull(component.csvImportRepository.getImport(copy).first()).ignored)
         }
 
     @Test

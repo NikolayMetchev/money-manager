@@ -49,7 +49,7 @@ data class Payslip(
     val period: PayPeriod?,
     val lines: List<PayslipTransfer>,
     /**
-     * The bank's record of this day's salary when it disagrees with [net]: the employer paid that, within a few days of
+     * The bank's record of this day's salary when it disagrees with [net] (or when the payslip has none): the employer paid that, within a few days of
      * the pay day, and no payslip's net pay matches it. Null when the net pay is matched or no payment is near.
      */
     val mismatchedPayment: Transfer? = null,
@@ -154,7 +154,7 @@ fun planPayslips(
         }.sortedBy { it.employment }
 }
 
-// Each payslip whose net pay no bank record matched is paired with a salary payment within a few days: the bank paid
+// Each payslip whose net pay no bank record matched (or with no net pay line) is paired with a salary payment within a few days: the bank paid
 // something else, so the pair is one entry with a mismatch, not two. The closest pairs are made first, so a payment goes
 // to the payslip of its own day and every payment and payslip is in at most one pair.
 private fun pairMismatches(
@@ -163,7 +163,7 @@ private fun pairMismatches(
     zone: TimeZone,
 ): List<Payslip> {
     val candidates =
-        payslips.filter { it.net != null && !it.netMatched }.flatMap { payslip ->
+        payslips.filter { it.net == null || !it.netMatched }.flatMap { payslip ->
             payments.mapNotNull { payment ->
                 val days =
                     (

@@ -94,8 +94,11 @@ class PayslipEditor(
         TypedImportEditor(transferSourceRepository, csvImportRepository, accountRepository, tradeRepository, maintenance, importEngine)
 
     /** The file [original] was imported from. */
-    suspend fun fileOf(original: Payslip): CsvImport =
-        editor.fileOf("payslip", original.lines.firstOrNull { it.line == PayslipLine.GROSS }?.transferId)
+    suspend fun fileOf(original: Payslip): CsvImport = editor.fileOf("payslip", anchorOf(original))
+
+    // The gross line when there is one; a badly scanned payslip may have none, and any line names its file.
+    private fun anchorOf(original: Payslip): TransferId? =
+        (original.lines.firstOrNull { it.line == PayslipLine.GROSS } ?: original.lines.firstOrNull())?.transferId
 
     /** The transfers [original] booked: all the file may hold for it to be edited in place. */
     fun ownTransfers(original: Payslip): Set<TransferId> = original.lines.mapTo(mutableSetOf()) { it.transferId }
@@ -113,10 +116,9 @@ class PayslipEditor(
         importTyped: suspend (ManualPayslip, Boolean) -> Unit,
         reimport: suspend (CsvImport) -> Unit,
     ) {
-        val gross = original.lines.firstOrNull { it.line == PayslipLine.GROSS }
         editor.replace(
             what = "payslip",
-            anchor = gross?.transferId,
+            anchor = anchorOf(original),
             own = original.lines.mapTo(mutableSetOf()) { it.transferId },
             importTyped = { importTyped(edited, true) },
             reimport = reimport,

@@ -303,6 +303,17 @@ class PayslipPlannerTest {
     }
 
     @Test
+    fun `a payslip with no net pay line takes the payment of its day`() {
+        val transfers = payslip(LocalDate(2026, 4, 9), "Month 1", netObservations = 1).filter { it.line != PayslipLine.NET }
+        val paid = payment(LocalDate(2026, 4, 9))
+
+        val plan = planPayslips(transfers, salaryPayments = listOf(paid), zone = zone).single()
+
+        assertEquals(paid, plan.payslips.single().mismatchedPayment)
+        assertEquals(emptyList(), plan.unmatchedSalaryPayments)
+    }
+
+    @Test
     fun `each payment mismatches at most one payslip and the nearest day wins`() {
         val transfers =
             payslip(LocalDate(2026, 4, 9), "Month 1", netObservations = 1) +
