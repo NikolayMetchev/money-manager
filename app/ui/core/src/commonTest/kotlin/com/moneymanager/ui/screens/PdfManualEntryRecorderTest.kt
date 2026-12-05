@@ -235,15 +235,48 @@ class PdfManualEntryRecorderTest {
     fun `a payslip is described by a PDF named for its pay day and employment`() =
         runBlocking {
             val component = open(installStrategies = false)
-            val named = component.csvImportRepository.getImport(component.stageGarbled("2024-06-28.pdf")).first()
+            val named = checkNotNull(component.csvImportRepository.getImport(component.stageGarbled("2024-06-28.pdf")).first())
             val payslip = Payslip("ACME WIDGETS LIMITED #4711", LocalDate(2024, 6, 28), null, emptyList())
             val p60 = TaxYearP60("ACME WIDGETS LIMITED #4711", 2023, emptyList(), emptyList(), emptyList(), emptyList())
             val lines = listOf(PdfTextLine(1, 1, "P60 End of Year Certificate 2023-24"), PdfTextLine(1, 2, "ACME WIDGETS LIMITED #4711"))
 
-            assertTrue(payslip.isDescribedBy(checkNotNull(named), emptyList()))
-            assertFalse(payslip.copy(payDate = LocalDate(2024, 6, 29)).isDescribedBy(checkNotNull(named), emptyList()))
-            assertTrue(p60.isDescribedBy(checkNotNull(named), lines))
-            assertFalse(p60.copy(taxYear = 2022).isDescribedBy(checkNotNull(named), lines))
+            assertTrue(payslip.isDescribedBy(named, emptyList()))
+            assertFalse(payslip.copy(payDate = LocalDate(2024, 6, 29)).isDescribedBy(named, emptyList()))
+            assertTrue(p60.isDescribedBy(named, lines))
+            assertFalse(p60.copy(taxYear = 2022).isDescribedBy(named, lines))
+        }
+
+    @Test
+    fun `an entry in place of a copy that holds more than the document is refused`() =
+        runBlocking {
+            val component = open(installStrategies = true)
+            val pdf = component.stageGarbled()
+            val copy = component.stageTypedCopy()
+            assertTrue(component.apply(component.fileOf(copy)()))
+
+            assertFailsWith<TypedImportEditException> {
+                component.recorder().record(pdf, listOf("x"), own = emptySet(), supersedes = copy) { true }
+            }
+            assertFailsWith<TypedImportEditException> {
+                component.recorder().record(pdf, listOf("x"), supersedes = CsvImportId(Uuid.random())) { true }
+            }
+
+            assertFalse(assertNotNull(component.csvImportRepository.getImport(copy).first()).ignored)
+        }
+
+    @Test
+    fun `a failed entry keeps an ignored copy ignored`() =
+        runBlocking {
+            val component = open(installStrategies = true)
+            val pdf = component.stageGarbled()
+            val copy = component.stageTypedCopy()
+            component.importEngine.import(ImportBatch(csvImportMutations = listOf(CsvImportMutation.SetIgnored(copy, ignored = true))))
+
+            assertFailsWith<TypedImportEditException> {
+                component.recorder().record(pdf, listOf("x"), supersedes = copy) { false }
+            }
+
+            assertTrue(assertNotNull(component.csvImportRepository.getImport(copy).first()).ignored)
         }
 
     @Test
