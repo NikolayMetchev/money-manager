@@ -662,9 +662,6 @@ maven_kmp.install(
     ],
     # Google's repository only for these groups, Maven Central for everything.
     repositories = [
-        # Mappie built from its Kotlin 2.5.0 PR (Mr-Mappie/mappie#462), until a release carries it. GitHub Packages answers 401
-        # to an anonymous read, so Bazel and the resolver both read it with a ~/.netrc entry (bazel/README.md, "Mappie").
-        "https://maven.pkg.github.com/NikolayMetchev/money-manager=tech[.]mappie",
         "https://dl.google.com/dl/android/maven2=androidx[.].*,com[.]android[.].*,com[.]google[.].*",
         "https://repo1.maven.org/maven2",
     ],
