@@ -585,7 +585,7 @@ class UkPayslipMapperTest {
                 "Total Deductions         0.00",
                 "Net Pay                8333.33",
             )
-        val (reversal, payment) = rows.filter { it.transfer.description == "AXA Medical Benefit" }
+        val [reversal, payment] = rows.filter { it.transfer.description == "AXA Medical Benefit" }
         assertEquals(gbp("269.71"), reversal.transfer.amount)
         assertEquals(payment.transfer.sourceAccountId, reversal.transfer.targetAccountId)
         assertEquals(payment.transfer.targetAccountId, reversal.transfer.sourceAccountId)
