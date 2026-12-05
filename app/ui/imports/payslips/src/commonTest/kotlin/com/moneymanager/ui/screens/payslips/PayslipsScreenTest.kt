@@ -68,6 +68,7 @@ class PayslipsScreenTest {
                 PayslipLine.GROSS, PayslipLine.EARNING, PayslipLine.GROSS_TAXABLE -> payroll
                 PayslipLine.DEDUCTION, PayslipLine.EMPLOYER_CONTRIBUTION -> hmrc
                 PayslipLine.NET -> bank
+                else -> payroll
             },
         targetAccountName = "",
         amount = Money.fromDisplayValue(BigDecimal(amount), gbp),
