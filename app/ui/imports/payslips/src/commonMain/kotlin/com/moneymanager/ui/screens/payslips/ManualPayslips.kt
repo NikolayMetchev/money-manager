@@ -96,9 +96,11 @@ class PayslipEditor(
     /** The file [original] was imported from. */
     suspend fun fileOf(original: Payslip): CsvImport = editor.fileOf("payslip", anchorOf(original))
 
-    // The gross line when there is one; a badly scanned payslip may have none, and any line names its file.
+    // The gross line when there is one; a badly scanned payslip may have none, and any line but the net pay names its file
+    // (the net pay is also the bank record, which a bank import names).
     private fun anchorOf(original: Payslip): TransferId? =
-        (original.lines.firstOrNull { it.line == PayslipLine.GROSS } ?: original.lines.firstOrNull())?.transferId
+        (original.lines.firstOrNull { it.line == PayslipLine.GROSS } ?: original.lines.firstOrNull { it.line != PayslipLine.NET })
+            ?.transferId
 
     /** The transfers [original] booked: all the file may hold for it to be edited in place. */
     fun ownTransfers(original: Payslip): Set<TransferId> = original.lines.mapTo(mutableSetOf()) { it.transferId }

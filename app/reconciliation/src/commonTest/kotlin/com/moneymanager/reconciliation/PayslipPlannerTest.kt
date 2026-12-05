@@ -311,6 +311,7 @@ class PayslipPlannerTest {
 
         assertEquals(paid, plan.payslips.single().mismatchedPayment)
         assertEquals(emptyList(), plan.unmatchedSalaryPayments)
+        assertEquals(1, plan.needsAttention)
     }
 
     @Test

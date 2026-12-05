@@ -227,8 +227,7 @@ class PdfManualEntryRecorderTest {
             assertEquals(pdf, replaced?.importId)
             assertEquals(copy, replaced?.supersedes)
             assertNull(unknown)
-            assertEquals(pdf, noFile?.importId)
-            assertNull(noFile?.supersedes)
+            assertNull(noFile)
         }
 
     @Test
@@ -242,6 +241,9 @@ class PdfManualEntryRecorderTest {
 
             assertTrue(payslip.isDescribedBy(named, emptyList()))
             assertFalse(payslip.copy(payDate = LocalDate(2024, 6, 29)).isDescribedBy(named, emptyList()))
+            val dated = listOf(PdfTextLine(1, 1, "Pay Day 29/06/2024"), PdfTextLine(1, 2, "ACME WIDGETS LIMITED #4711"))
+            assertFalse(payslip.isDescribedBy(named, lines))
+            assertFalse(payslip.isDescribedBy(named, dated))
             assertTrue(p60.isDescribedBy(named, lines))
             assertFalse(p60.copy(taxYear = 2022).isDescribedBy(named, lines))
         }

@@ -97,7 +97,8 @@ data class EmploymentPayslips(
     /** Every skipped period, including those a bank salary payment is listed for instead of in [missing]. */
     val gaps: List<MissingPayslip> = missing,
 ) {
-    val unmatchedNetPay: List<Payslip> get() = payslips.filter { it.net != null && !it.netMatched }
+    // A payslip with no net pay line is counted once the bank paid something on its day (the pair is one entry to check).
+    val unmatchedNetPay: List<Payslip> get() = payslips.filter { if (it.net == null) it.mismatchedPayment != null else !it.netMatched }
     val needsAttention: Int get() = missing.size + unmatchedSalaryPayments.size + unmatchedNetPay.size
 }
 

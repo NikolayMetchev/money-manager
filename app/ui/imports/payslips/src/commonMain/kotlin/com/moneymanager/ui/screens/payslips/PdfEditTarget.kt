@@ -39,10 +39,12 @@ suspend fun findPdfEditTarget(
         } catch (expected: TypedImportEditException) {
             null
         }
-    if (imported != null && hasPdf(csvImportRepository, imported.id)) return PdfEditTarget(imported.id, own)
+    // A document with no file behind it (typed in the transaction dialog) has nothing to replace a PDF with.
+    if (imported == null) return null
+    if (hasPdf(csvImportRepository, imported.id)) return PdfEditTarget(imported.id, own)
     for (id in csvImportRepository.getPdfImportIds()) {
-        if (id != imported?.id && isUnbookedPdfThat(csvImportRepository, id, describes)) {
-            return PdfEditTarget(id, own, supersedes = imported?.id)
+        if (id != imported.id && isUnbookedPdfThat(csvImportRepository, id, describes)) {
+            return PdfEditTarget(id, own, supersedes = imported.id)
         }
     }
     return null
@@ -72,8 +74,10 @@ fun Payslip.isDescribedBy(
 ): Boolean {
     val hints = documentHints(lines, listOf(employment))
     val employed = hints.employment == null || hints.employment == employment
-    val dated = hints.kind == DocumentKind.PAYSLIP && hints.payDate == payDate
-    return employed && (dated || payDate.toString() in file.originalFileName)
+    // What the text says decides; the file name only stands in where the text names no kind or no pay day.
+    val kindFits = hints.kind != DocumentKind.P60
+    val dated = if (hints.payDate != null) hints.payDate == payDate else payDate.toString() in file.originalFileName
+    return employed && kindFits && dated
 }
 
 /** Whether a stored PDF [file], read as [lines], is this tax year's P60. */
