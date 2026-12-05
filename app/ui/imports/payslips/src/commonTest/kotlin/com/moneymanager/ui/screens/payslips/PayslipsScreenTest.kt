@@ -65,7 +65,7 @@ class PayslipsScreenTest {
         sourceAccountName = "",
         targetAccountId =
             when (line) {
-                PayslipLine.GROSS, PayslipLine.EARNING -> payroll
+                PayslipLine.GROSS, PayslipLine.EARNING, PayslipLine.GROSS_TAXABLE -> payroll
                 PayslipLine.DEDUCTION, PayslipLine.EMPLOYER_CONTRIBUTION -> hmrc
                 PayslipLine.NET -> bank
             },

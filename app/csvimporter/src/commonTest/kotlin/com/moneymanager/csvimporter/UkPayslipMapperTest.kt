@@ -484,6 +484,7 @@ class UkPayslipMapperTest {
         assertEquals(
             listOf(
                 "Salary",
+                "Gross taxable",
                 "Salary Sacrifice",
                 "PAYE Tax",
                 "Mobile Phone Gross U",
@@ -552,10 +553,15 @@ class UkPayslipMapperTest {
                 "Net Pay                5530.44",
             )
         assertEquals(
-            listOf("Salary", "Mobile Phone Gross U", "PAYE Tax", "AXA Medical Benefit", "NIC", "Gross pay", "Net pay"),
+            listOf("Salary", "Gross taxable", "Mobile Phone Gross U", "PAYE Tax", "AXA Medical Benefit", "NIC", "Gross pay", "Net pay"),
             rows.map { it.transfer.description },
         )
         assertEquals(gbp("2322.60"), rows.single { it.transfer.description == "PAYE Tax" }.transfer.amount)
+        // The taxable pay is shown on the payslip, but never counted: it restates the pay and its benefits.
+        val taxable = rows.single { it.transfer.description == "Gross taxable" }
+        assertEquals(PayslipLine.GROSS_TAXABLE, taxable.line())
+        assertEquals(gbp("8412.65"), taxable.transfer.amount)
+        assertEquals("gross taxable pay", taxable.attribute(EXCLUDED_ATTRIBUTE_TYPE_NAME))
         // The benefit is no part of the gross pay: the employer pays it to the provider, never through the payroll.
         val benefit = rows.single { it.transfer.description == "AXA Medical Benefit" }
         assertEquals(PayslipLine.EMPLOYER_CONTRIBUTION, benefit.line())

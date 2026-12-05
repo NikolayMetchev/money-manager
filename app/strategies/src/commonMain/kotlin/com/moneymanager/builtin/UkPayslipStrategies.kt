@@ -71,8 +71,8 @@ object UkPayslipStrategies {
     private const val SACRIFICE_PLAIN_LABEL = """^Salary (?:Exchange|Sacrifice)$"""
     private const val PLAIN_PENSION = "Pension"
 
-    // A summary figure BlueCove prints among its items (`Gross Taxable`), which is no item of the pay.
-    private const val NOT_PAY_LABEL = """^Gross Taxable$"""
+    // Why the taxable pay is excluded: it only restates the pay and its benefits, which are booked on their own lines.
+    private const val GROSS_TAXABLE_EXCLUSION_REASON = "gross taxable pay"
 
     // Marks a salary sacrifice row (see [SACRIFICE_LABEL]).
     private const val SACRIFICE = "pensionSacrifice"
@@ -195,6 +195,15 @@ object UkPayslipStrategies {
                 RuleAction.SetValue("lineTaken", RuleValue.constant("yes")),
                 conditions = listOf(Condition("totalsSeen", ConditionOp.MISSING)),
                 name = "Gross pay",
+            ),
+            // BlueCove prints the pay HMRC taxes among its items. It is no item of the pay, so it is a line of its own.
+            rule(
+                RuleAction.Capture(PdfLineConfig.TEXT, "^Gross Taxable {2,}(?<amount>$MONEY)$", CaptureTarget.NEW_ROW),
+                RuleAction.SetValue(ITEM, RuleValue.constant("Gross taxable")),
+                lineKind(PayslipLine.GROSS_TAXABLE),
+                RuleAction.SetValue("lineTaken", RuleValue.constant("yes")),
+                conditions = inItems,
+                name = "Gross taxable",
             ),
             // A deduction alone on its line (its earnings column is empty). It marks the line, so the earnings rule
             // below leaves it alone. A negative amount is a salary sacrifice, which payslips print as an earning.
@@ -451,14 +460,11 @@ object UkPayslipStrategies {
                 TransferField.TIMEZONE to HardCodedTimezoneMapping(fieldType = TransferField.TIMEZONE, timezoneId = "Europe/London"),
             )
         val earningSide = isKind(PayslipLine.GROSS, PayslipLine.EARNING)
+        val employerPays = isKind(PayslipLine.GROSS, PayslipLine.EARNING, PayslipLine.GROSS_TAXABLE)
         val completeEmployment = listOf(Condition("employer", ConditionOp.NOT_BLANK), Condition("employeeNumber", ConditionOp.NOT_BLANK))
         val rules =
             listOf(
                 rule(RuleAction.Skip, conditions = listOf(Condition(LINE_KIND, ConditionOp.BLANK))),
-                rule(
-                    RuleAction.Skip,
-                    conditions = listOf(isKind(PayslipLine.EARNING), Condition(ITEM, ConditionOp.MATCHES, NOT_PAY_LABEL)),
-                ),
                 rule(
                     lineKind(PayslipLine.EMPLOYER_CONTRIBUTION),
                     conditions = listOf(isKind(PayslipLine.EARNING), Condition(ITEM, ConditionOp.MATCHES, BENEFIT_LABEL)),
@@ -492,7 +498,11 @@ object UkPayslipStrategies {
                 ),
                 // Money comes into the payroll when it is earned, and goes back when an earning or a deduction is negative.
                 incomingWhen(Condition(SACRIFICE, ConditionOp.NOT_BLANK)),
-                incomingWhen(earningSide, Condition(AMOUNT, ConditionOp.POSITIVE)),
+                incomingWhen(employerPays, Condition(AMOUNT, ConditionOp.POSITIVE)),
+                rule(
+                    RuleAction.Exclude(RuleValue.constant(GROSS_TAXABLE_EXCLUSION_REASON)),
+                    conditions = listOf(isKind(PayslipLine.GROSS_TAXABLE)),
+                ),
                 incomingWhen(isKind(PayslipLine.DEDUCTION), Condition(AMOUNT, ConditionOp.NEGATIVE)),
                 rule(
                     RuleAction.Exclude(RuleValue.constant(WellKnownIds.BREAKDOWN_EXCLUSION_REASON)),
@@ -533,7 +543,7 @@ object UkPayslipStrategies {
                     conditions = completeEmployment + Condition(SACRIFICE, ConditionOp.NOT_BLANK),
                 ),
                 accounts(AccountSide.SOURCE, naming(EMPLOYMENT, pattern = """^\S.* #\d+$""", name = "Payroll: {value}")),
-                accounts(AccountSide.TARGET, naming("employer"), conditions = listOf(earningSide)),
+                accounts(AccountSide.TARGET, naming("employer"), conditions = listOf(employerPays)),
                 accounts(
                     AccountSide.TARGET,
                     naming(ITEM, pattern = STATUTORY_LABEL, name = "HMRC"),

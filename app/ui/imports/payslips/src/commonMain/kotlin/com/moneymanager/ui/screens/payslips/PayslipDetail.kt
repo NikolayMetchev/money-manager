@@ -184,8 +184,11 @@ private fun Totals(
     val net = payslip.net?.amount
     val deducted = deductionsTotal(payslip.deductions, grossLine?.targetAccountId)
     val tiles: List<@Composable (Modifier) -> Unit> =
-        listOf(
+        listOfNotNull(
             { Tile("Gross pay", grossLine?.amount, "${payslip.earnings.size} earning" + plural(payslip.earnings.size), false, it) },
+            payslip.grossTaxable?.let { taxable ->
+                @Composable { modifier: Modifier -> Tile("Gross taxable", taxable.amount, "what HMRC taxes", false, modifier) }
+            },
             { Tile("Deductions", deducted, "${payslip.deductions.size} item" + plural(payslip.deductions.size), false, it) },
             {
                 Tile(
