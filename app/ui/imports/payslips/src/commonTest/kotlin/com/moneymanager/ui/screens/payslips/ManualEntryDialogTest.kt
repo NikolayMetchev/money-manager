@@ -187,10 +187,8 @@ class ManualEntryDialogTest {
 
     private fun neighbour(
         date: LocalDate,
-        period: String,
         line: PayslipLine,
         description: String,
-        amount: String,
         id: Long,
     ) = PayslipTransfer(
         transferId = TransferId(id),
@@ -200,10 +198,10 @@ class ManualEntryDialogTest {
         sourceAccountName = "",
         targetAccountId = AccountId(2),
         targetAccountName = "",
-        amount = Money.fromDisplayValue(BigDecimal(amount), gbp),
+        amount = Money.fromDisplayValue(BigDecimal("3000.00"), gbp),
         employment = "OTHER LIMITED #99",
         line = line,
-        period = period,
+        period = "Month 2",
         excluded = line == PayslipLine.EARNING,
         observationCount = 2,
     )
@@ -214,9 +212,9 @@ class ManualEntryDialogTest {
             val known =
                 planPayslips(
                     listOf(
-                        neighbour(LocalDate(2024, 5, 31), "Month 2", PayslipLine.EARNING, "Salary", "3000.00", 1),
-                        neighbour(LocalDate(2024, 5, 31), "Month 2", PayslipLine.GROSS, "Gross pay", "3000.00", 2),
-                        neighbour(LocalDate(2024, 5, 31), "Month 2", PayslipLine.NET, "Net pay", "3000.00", 3),
+                        neighbour(LocalDate(2024, 5, 31), PayslipLine.EARNING, "Salary", 1),
+                        neighbour(LocalDate(2024, 5, 31), PayslipLine.GROSS, "Gross pay", 2),
+                        neighbour(LocalDate(2024, 5, 31), PayslipLine.NET, "Net pay", 3),
                     ),
                 )
             setContent {
