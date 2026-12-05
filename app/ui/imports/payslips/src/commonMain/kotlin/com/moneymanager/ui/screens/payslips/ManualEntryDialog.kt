@@ -177,7 +177,7 @@ internal fun ManualEntryDialog(
                             notice?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
                             when (kind) {
                                 DocumentKind.PAYSLIP -> {
-                                    PayslipForm(payslipForm, editableEmployment = true)
+                                    PayslipForm(payslipForm, editableEmployment = true, enabled = !saving)
                                 }
 
                                 DocumentKind.P60 -> {

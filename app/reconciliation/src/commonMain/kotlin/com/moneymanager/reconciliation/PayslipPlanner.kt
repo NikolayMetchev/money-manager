@@ -132,9 +132,11 @@ fun planPayslips(
                 salaryPayments
                     .filter { it.sourceAccountId in employers && it.id !in payslipTransferIds }
                     .sortedBy { it.timestamp }
-            val paidOn = unmatched.map { it.timestamp.toLocalDateTime(zone).date }
             val withMismatches = pairMismatches(payslips, unmatched, zone)
             val paired = withMismatches.mapNotNullTo(mutableSetOf()) { it.mismatchedPayment?.id }
+            val standalone = unmatched.filter { it.id !in paired }
+            // A payment that is a payslip's mismatch says nothing about another period falling on its day.
+            val paidOn = standalone.map { it.timestamp.toLocalDateTime(zone).date }
             val gaps = missingPayslips(employment, payslips)
             EmploymentPayslips(
                 employment = employment,
@@ -146,7 +148,7 @@ fun planPayslips(
                         paidOn.any { (it.toEpochDays() - missing.expectedDate.toEpochDays()).absoluteValue <= PAY_DAY_SLACK_DAYS }
                     },
                 // A payment its payslip's net pay disagrees with is that payslip's mismatch, not a payment with no payslip.
-                unmatchedSalaryPayments = unmatched.filter { it.id !in paired },
+                unmatchedSalaryPayments = standalone,
             )
         }.sortedBy { it.employment }
 }

@@ -229,4 +229,11 @@ class P60PlannerTest {
     fun `with no P60 to learn from and no year there is no draft`() {
         assertNull(employment(emptyList(), year2024).draftFor(2030))
     }
+
+    @Test
+    fun `the years own P60 figures win over what its payslips add up to`() {
+        val draft = employment(listOf(p60(P60Line.PAY, "70000.00")), year2024).draftFor(2024)!!
+
+        assertEquals(gbp("70000.00"), draft.figures.getValue(P60Figure.PAY))
+    }
 }

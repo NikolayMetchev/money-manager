@@ -123,6 +123,7 @@ data class EmploymentP60s(
         val base = year?.suggested() ?: neighbour?.let { P60Draft(employment, taxYear, emptyMap(), "", "", "") } ?: return null
         val own = year?.takeIf { it.p60.isNotEmpty() }
         return base.copy(
+            figures = own?.figures?.mapNotNull { check -> check.p60?.let { check.figure to it } }?.toMap() ?: base.figures,
             taxCode =
                 own
                     ?.taxCode

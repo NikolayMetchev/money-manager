@@ -168,6 +168,22 @@ class PdfManualEntryRecorderTest {
         }
 
     @Test
+    fun `a restore that does not import again says the booking was lost`() =
+        runBlocking {
+            val component = open(installStrategies = true)
+            val id = component.stageGarbled()
+            val recorder = component.recorder()
+            recorder.record(id, UkPayslipStrategies.manualPayslipLines(payslip("1000.00"))) { component.apply(it) }
+
+            val failure =
+                assertFailsWith<TypedImportEditException> {
+                    recorder.record(id, UkPayslipStrategies.manualPayslipLines(payslip("2000.00"))) { false }
+                }
+
+            assertTrue(failure.message.orEmpty().contains("couldn't be restored"), failure.message)
+        }
+
+    @Test
     fun `a document no strategy imports leaves the file as it was`() =
         runBlocking {
             val component = open(installStrategies = false)

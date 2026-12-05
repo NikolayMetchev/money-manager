@@ -1,5 +1,6 @@
 package com.moneymanager.ui.screens.payslips
 
+import com.moneymanager.csvimporter.CsvUnimportPlan
 import com.moneymanager.csvimporter.PdfRowAssembler
 import com.moneymanager.csvimporter.executeCsvUnimport
 import com.moneymanager.csvimporter.planCsvUnimport
@@ -47,40 +48,65 @@ class PdfManualEntryRecorder(
     ) {
         val file = csvImportRepository.getImport(importId).first() ?: refuse("This file is gone")
         val original = csvImportRepository.getPdfSource(importId) ?: refuse("This isn't a PDF import")
-        val wasApplied = file.lastAppliedAt != null
-        if (wasApplied) {
-            val plan = planCsvUnimport(importId, csvImportRepository)
-            if (own != null && !own.containsAll(plan.transferIds)) {
-                refuse("${file.originalFileName} holds more than this document, so it can't be edited here")
-            }
-            executeCsvUnimport(plan, accountRepository, tradeRepository, maintenance, importEngine)
+        val plan = file.lastAppliedAt?.let { planCsvUnimport(importId, csvImportRepository) }
+        if (plan != null && own != null && !own.containsAll(plan.transferIds)) {
+            refuse("${file.originalFileName} holds more than this document, so it can't be edited here")
         }
-        var recorded = false
-        try {
-            restage(file, original.fileBytes, texts.mapIndexed { index, text -> PdfTextLine(1, index + 1, text) }, typedByHand = true)
-            importEngine.import(ImportBatch(csvImportMutations = listOf(CsvImportMutation.SetIgnored(importId, ignored = false))))
-            val staged = checkNotNull(csvImportRepository.getImport(importId).first())
-            recorded = applyFile(staged)
-            if (!recorded) {
-                refuse("The document wasn't imported: install the UK Payslips or UK P60 strategy from the catalog and save it again.")
-            }
-        } finally {
-            if (!recorded) {
-                withContext(NonCancellable) {
-                    restage(file, original.fileBytes, original.lines, typedByHand = original.typedByHand)
-                    if (wasApplied) {
-                        importEngine.import(
-                            ImportBatch(csvImportMutations = listOf(CsvImportMutation.SetIgnored(importId, ignored = false))),
-                        )
-                        applyFile(checkNotNull(csvImportRepository.getImport(importId).first()))
-                    } else {
-                        importEngine.import(
-                            ImportBatch(csvImportMutations = listOf(CsvImportMutation.SetIgnored(importId, ignored = file.ignored))),
-                        )
-                    }
-                }
-            }
+        // Everything from the unimport on can fail part way, and every way it can leaves the file put back as it was.
+        val attempt = runCatching { replace(file, original, texts, plan, applyFile) }
+        if (attempt.isSuccess) return
+        val restored = withContext(NonCancellable) { restore(file, original, wasApplied = plan != null, applyFile) }
+        if (!restored) {
+            val cause = attempt.exceptionOrNull()?.message ?: "Cancelled"
+            refuse("$cause. The original booking couldn't be restored: re-import ${file.originalFileName}.")
         }
+        attempt.getOrThrow()
+    }
+
+    private suspend fun replace(
+        file: CsvImport,
+        original: PdfImportSource,
+        texts: List<String>,
+        plan: CsvUnimportPlan?,
+        applyFile: suspend (CsvImport) -> Boolean,
+    ) {
+        if (plan != null) executeCsvUnimport(plan, accountRepository, tradeRepository, maintenance, importEngine)
+        restage(file, original.fileBytes, texts.mapIndexed { index, text -> PdfTextLine(1, index + 1, text) }, typedByHand = true)
+        unignore(file.id)
+        val imported = applyFile(checkNotNull(csvImportRepository.getImport(file.id).first()))
+        if (!imported) {
+            refuse("The document wasn't imported: install the UK Payslips or UK P60 strategy from the catalog and save it again.")
+        }
+        val failedRows = csvImportRepository.getImport(file.id).first()?.errorCount ?: 0
+        if (failedRows > 0) refuse("$failedRows lines of the document couldn't be imported: check its amounts and save it again.")
+    }
+
+    // The file as it was: what the failed attempt booked is unimported, its read lines are staged again, and it is imported
+    // again if it had been imported, ignored again if it had been ignored. Whether the original booking is back.
+    private suspend fun restore(
+        file: CsvImport,
+        original: PdfImportSource,
+        wasApplied: Boolean,
+        applyFile: suspend (CsvImport) -> Boolean,
+    ): Boolean {
+        val attempted = csvImportRepository.getImport(file.id).first()
+        if (attempted?.lastAppliedAt != null) {
+            executeCsvUnimport(planCsvUnimport(file.id, csvImportRepository), accountRepository, tradeRepository, maintenance, importEngine)
+        }
+        restage(file, original.fileBytes, original.lines, typedByHand = original.typedByHand)
+        return if (wasApplied) {
+            unignore(file.id)
+            applyFile(checkNotNull(csvImportRepository.getImport(file.id).first()))
+        } else {
+            importEngine.import(
+                ImportBatch(csvImportMutations = listOf(CsvImportMutation.SetIgnored(file.id, ignored = file.ignored))),
+            )
+            true
+        }
+    }
+
+    private suspend fun unignore(id: CsvImportId) {
+        importEngine.import(ImportBatch(csvImportMutations = listOf(CsvImportMutation.SetIgnored(id, ignored = false))))
     }
 
     // The file's lines as raw rows again, so the strategy assembles them afresh; its checksum and times stay, which is

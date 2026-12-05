@@ -83,10 +83,8 @@ internal class PayslipFormState(
 
     val date: LocalDate? get() = runCatching { LocalDate.parse(payDate.trim()) }.getOrNull()
     val period: Int? get() = periodNumber.trim().toIntOrNull()?.takeIf { it > 0 }
-    val employmentValid: Boolean
-        get() =
-            UkPayslipStrategies.readableLabel(employer.trim()) &&
-                employeeNumber.trim().let { it.isNotEmpty() && it.all(Char::isLetterOrDigit) }
+    val employeeNumberValid: Boolean get() = employeeNumber.trim().let { it.isNotEmpty() && it.all(Char::isLetterOrDigit) }
+    val employmentValid: Boolean get() = UkPayslipStrategies.readableLabel(employer.trim()) && employeeNumberValid
 
     /** The payslip as typed, or null while anything in it is missing or unreadable. */
     fun toPayslip(): ManualPayslip? {
@@ -120,6 +118,7 @@ internal class PayslipFormState(
 internal fun PayslipForm(
     state: PayslipFormState,
     editableEmployment: Boolean,
+    enabled: Boolean = true,
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         if (editableEmployment) {
@@ -130,14 +129,17 @@ internal fun PayslipForm(
                     label = { Text("Employer") },
                     isError = !UkPayslipStrategies.readableLabel(state.employer.trim()),
                     singleLine = true,
+                    enabled = enabled,
                     modifier = Modifier.weight(2f).testTag("payslip-employer"),
                 )
                 OutlinedTextField(
                     value = state.employeeNumber,
                     onValueChange = { state.employeeNumber = it },
                     label = { Text("Employee number") },
-                    isError = state.employeeNumber.isBlank(),
+                    isError = !state.employeeNumberValid,
+                    supportingText = if (state.employeeNumberValid) null else ({ Text("Letters and digits only") }),
                     singleLine = true,
+                    enabled = enabled,
                     modifier = Modifier.weight(1f).testTag("payslip-employee-number"),
                 )
             }
@@ -147,6 +149,7 @@ internal fun PayslipForm(
                     FilterChip(
                         selected = state.periodKind == kind,
                         onClick = { state.periodKind = kind },
+                        enabled = enabled,
                         label = { Text(kind.lowercase()) },
                         modifier = Modifier.testTag("payslip-kind-${kind.lowercase()}"),
                     )
@@ -160,6 +163,7 @@ internal fun PayslipForm(
                 label = { Text("Pay day (YYYY-MM-DD)") },
                 isError = state.date == null,
                 singleLine = true,
+                enabled = enabled,
                 modifier = Modifier.weight(2f).testTag("payslip-pay-day"),
             )
             OutlinedTextField(
@@ -168,11 +172,12 @@ internal fun PayslipForm(
                 label = { Text("Tax ${state.periodKind.lowercase()}") },
                 isError = state.period == null,
                 singleLine = true,
+                enabled = enabled,
                 modifier = Modifier.weight(1f).testTag("payslip-period"),
             )
         }
-        ItemList("Earnings", state.earnings, "payslip-earning")
-        ItemList("Deductions", state.deductions, "payslip-deduction")
+        ItemList("Earnings", state.earnings, "payslip-earning", enabled)
+        ItemList("Deductions", state.deductions, "payslip-deduction", enabled)
         state.toPayslip()?.let {
             Text(
                 "Gross ${UkPayslipStrategies.money(it.gross)} · Net ${UkPayslipStrategies.money(it.net)}",
@@ -188,6 +193,7 @@ private fun ItemList(
     title: String,
     items: SnapshotStateList<ItemDraft>,
     tag: String,
+    enabled: Boolean,
 ) {
     Text(title, fontWeight = FontWeight.Bold)
     items.forEachIndexed { index, item ->
@@ -200,6 +206,7 @@ private fun ItemList(
                 value = item.label,
                 onValueChange = { item.label = it },
                 singleLine = true,
+                enabled = enabled,
                 isError = !UkPayslipStrategies.readableLabel(item.label.trim()),
                 supportingText =
                     if (UkPayslipStrategies.readableLabel(item.label.trim())) null else ({ Text("Start with a letter; no double spaces") }),
@@ -209,13 +216,18 @@ private fun ItemList(
                 value = item.amount,
                 onValueChange = { item.amount = it },
                 singleLine = true,
+                enabled = enabled,
                 isError = amountOf(item.amount) == null,
                 modifier = Modifier.weight(1f).testTag("$tag-amount"),
             )
-            TextButton(onClick = { items.removeAt(index) }) { Text("Remove") }
+            TextButton(onClick = { items.removeAt(index) }, enabled = enabled) { Text("Remove") }
         }
     }
-    TextButton(onClick = { items.add(ItemDraft("", "0.00")) }, modifier = Modifier.padding(start = 0.dp).testTag("$tag-add")) {
+    TextButton(
+        onClick = { items.add(ItemDraft("", "0.00")) },
+        enabled = enabled,
+        modifier = Modifier.padding(start = 0.dp).testTag("$tag-add"),
+    ) {
         Text("Add ${title.lowercase().removeSuffix("s")}")
     }
 }

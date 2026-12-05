@@ -69,8 +69,8 @@ internal class P60FormState(
     }
 
     val year: Int? get() = taxYear.trim().toIntOrNull()?.takeIf { it in FIRST_TAX_YEAR..LAST_TAX_YEAR }
-    val employmentValid: Boolean
-        get() = UkP60Strategies.readableEmployer(employer) && employeeNumber.trim().let { it.isNotEmpty() && it.all(Char::isLetterOrDigit) }
+    val employeeNumberValid: Boolean get() = employeeNumber.trim().let { it.isNotEmpty() && it.all(Char::isLetterOrDigit) }
+    val employmentValid: Boolean get() = UkP60Strategies.readableEmployer(employer) && employeeNumberValid
 
     /** The P60 as typed, or null while anything in it is missing or unreadable. */
     fun toP60(): ManualP60? {
@@ -131,7 +131,8 @@ internal fun P60Form(
                     value = state.employeeNumber,
                     onValueChange = { state.employeeNumber = it },
                     label = { Text("Employee number") },
-                    isError = state.employeeNumber.isBlank(),
+                    isError = !state.employeeNumberValid,
+                    supportingText = if (state.employeeNumberValid) null else ({ Text("Letters and digits only") }),
                     singleLine = true,
                     enabled = enabled,
                     modifier = Modifier.weight(1f).testTag("p60-employee-number"),

@@ -317,4 +317,18 @@ class PayslipPlannerTest {
         assertEquals(null, plan.payslips.single().mismatchedPayment)
         assertEquals(listOf(far), plan.unmatchedSalaryPayments)
     }
+
+    @Test
+    fun `a payment paired with a payslip does not hide a skipped period near it`() {
+        val transfers =
+            payslip(LocalDate(2024, 6, 14), "Week 10") +
+                payslip(LocalDate(2024, 6, 26), "Week 12", netObservations = 1) +
+                payslip(LocalDate(2024, 7, 5), "Week 13")
+        val paid = payment(LocalDate(2024, 6, 24))
+
+        val plan = planPayslips(transfers, salaryPayments = listOf(paid), zone = zone).single()
+
+        assertEquals(paid, plan.payslips.single { it.period?.number == 12 }.mismatchedPayment)
+        assertEquals(listOf(11), plan.missing.map { it.period.number })
+    }
 }
