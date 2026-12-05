@@ -19,6 +19,9 @@ enum class PayslipLine(
 
     /** The amount paid into the bank. */
     NET("net"),
+
+    /** What the employer pays into a pension on top of the pay: it goes from the employer, never through the payroll. */
+    EMPLOYER_CONTRIBUTION("employer-contribution"),
     ;
 
     companion object {

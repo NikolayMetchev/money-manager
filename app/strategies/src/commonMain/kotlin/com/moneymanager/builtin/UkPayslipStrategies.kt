@@ -76,6 +76,21 @@ object UkPayslipStrategies {
     private const val DEDUCTION_LABEL =
         """(?:$STATUTORY|$IN_LABEL*\bPension\b|$IN_LABEL*\bAVC\b)"""
 
+    // What the employer pays in on top of the pay (an employer pension contribution), printed alone on its line below
+    // the totals: the year to date shares its line with other columns, so only a line that starts with the label is the
+    // period's own. Employer's NI is printed as a year to date only, so it has no line.
+    private const val EMPLOYER_LABEL =
+        """(?:ER-$IN_LABEL+?|Employers?\b(?!')$IN_LABEL*?\bPension\b$IN_LABEL*?|Employer NI\b$IN_LABEL*?)"""
+
+    // The employer's contribution to NEST goes where the employee's own does (its deduction is named for the payslip's label).
+    // The employer's National Insurance, printed beside the employer's contributions as the plain `NI (Category A)`; it is
+    // booked as `Employer NI (Category A)`, so it isn't taken for the employee's own deduction of that name.
+    private const val EMPLOYER_NI_LABEL = """^Employer NI\b"""
+
+    private const val EMPLOYER_NEST_LABEL = """^(?:ER-)?Employers? NEST Pension$"""
+    private const val EMPLOYER_PROVIDER_LABEL = """^ER-(?<provider>.+?)\s+Employer$"""
+    private const val EMPLOYER_PENSION_LABEL = """^Employer Pension\s*-\s*(?<provider>.+)$"""
+
     private fun lineKind(kind: PayslipLine) = RuleAction.SetValue(LINE_KIND, RuleValue.constant(kind.value))
 
     private val inItems =
@@ -191,6 +206,27 @@ object UkPayslipStrategies {
                 conditions = listOf(Condition("totalsSeen", ConditionOp.EXISTS), Condition("netSeen", ConditionOp.MISSING)),
                 name = "Net pay",
             ),
+            rule(
+                RuleAction.Capture(
+                    PdfLineConfig.TEXT,
+                    "^(?<item>$EMPLOYER_LABEL) {2,}(?<amount>$POSITIVE_MONEY)$",
+                    CaptureTarget.NEW_ROW,
+                ),
+                lineKind(PayslipLine.EMPLOYER_CONTRIBUTION),
+                conditions = listOf(Condition("totalsSeen", ConditionOp.EXISTS)),
+                name = "Employer contribution",
+            ),
+            rule(
+                RuleAction.Capture(
+                    PdfLineConfig.TEXT,
+                    "^(?<employerNi>(?:NI|National Insurance)\\b$IN_LABEL*?) {2,}(?<amount>$POSITIVE_MONEY)$",
+                    CaptureTarget.NEW_ROW,
+                ),
+                RuleAction.SetValue(ITEM, RuleValue.Template("Employer {employerNi}")),
+                lineKind(PayslipLine.EMPLOYER_CONTRIBUTION),
+                conditions = listOf(Condition("totalsSeen", ConditionOp.EXISTS)),
+                name = "Employer National Insurance",
+            ),
             // The amount paid is printed twice.
             rule(
                 RuleAction.Capture(PdfLineConfig.TEXT, "^Amount Paid {2,}(?<netSeen>$MONEY)$", CaptureTarget.DOCUMENT),
@@ -216,6 +252,8 @@ object UkPayslipStrategies {
         val periodNumber: Int,
         val earnings: List<ManualItem>,
         val deductions: List<ManualItem>,
+        /** What the employer pays into a pension on top, kept as printed so an edit never drops it. */
+        val employerContributions: List<ManualItem> = emptyList(),
     ) {
         val gross: BigDecimal get() = earnings.fold(BigDecimal.ZERO) { total, item -> total + item.amount }
         val net: BigDecimal get() = deductions.fold(gross) { total, item -> total - item.amount }
@@ -226,6 +264,11 @@ object UkPayslipStrategies {
      * part a payslip's columns.
      */
     fun readableLabel(label: String): Boolean = label.firstOrNull()?.isLetter() == true && "  " !in label
+
+    /** Whether the line rules read [label] back as an employer contribution (`ER-Royal London Employer`, `Employers NEST Pension`). */
+    fun readableEmployerContribution(label: String): Boolean = readableLabel(label) && EMPLOYER_CONTRIBUTION_LABEL.matches(label)
+
+    private val EMPLOYER_CONTRIBUTION_LABEL = Regex("^$EMPLOYER_LABEL$")
 
     /**
      * The text lines of [payslip] laid out as this strategy's line rules read a payslip, so it is staged and imported like
@@ -254,7 +297,7 @@ object UkPayslipStrategies {
             listOf(
                 "Total${gap}Earnings$gap${money(payslip.gross)}${gap}Total${gap}Deductions$gap${money(deductions)}",
                 "Amount Paid$gap${money(payslip.net)}",
-            )
+            ) + payslip.employerContributions.map { "${it.label}$gap${money(it.amount)}" }
     }
 
     private fun payDate(date: LocalDate): String =
@@ -345,6 +388,25 @@ object UkPayslipStrategies {
                     conditions = listOf(isKind(PayslipLine.EARNING), Condition(SACRIFICE, ConditionOp.BLANK)),
                 ),
                 rule(RuleAction.Leg(GROUP, LegRole.Member), conditions = listOf(earningSide)),
+                // The employer pays its own contribution straight into the pension: it never passes through the payroll, and
+                // adds to the pay rather than coming out of it, so the payslip still adds up without it.
+                // The pension is the row's own account, as with a salary sacrifice: money comes into it from the employer. The
+                // employer is then not an account the payslip books as its own, which the bank's record of the salary needs.
+                incomingWhen(isKind(PayslipLine.EMPLOYER_CONTRIBUTION)),
+                accounts(
+                    AccountSide.TARGET,
+                    naming("employer"),
+                    conditions = completeEmployment + isKind(PayslipLine.EMPLOYER_CONTRIBUTION),
+                ),
+                accounts(
+                    AccountSide.SOURCE,
+                    naming(ITEM, pattern = EMPLOYER_NI_LABEL, name = "HMRC"),
+                    naming(ITEM, pattern = EMPLOYER_NEST_LABEL, name = "Employees Nest Pension"),
+                    naming(ITEM, pattern = EMPLOYER_PROVIDER_LABEL, name = $$"${provider} Pension"),
+                    naming(ITEM, pattern = EMPLOYER_PENSION_LABEL, name = $$"${provider} Pension"),
+                    naming(ITEM),
+                    conditions = listOf(isKind(PayslipLine.EMPLOYER_CONTRIBUTION)),
+                ),
                 // The pension is the sacrifice's own account, not the employer: the employer is the other side of the bank's
                 // record of the net pay, which the payslip's own accounts never touch.
                 accounts(

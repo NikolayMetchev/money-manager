@@ -112,6 +112,19 @@ internal fun PayslipDetail(
             earnings(Modifier.fillMaxWidth())
             deductions(Modifier.fillMaxWidth())
         }
+        // Paid by the employer on top of the gross pay, so it is not part of any total above.
+        LineCard(
+            title = "Employer contributions",
+            subtitle = "Paid in by the employer on top of the pay",
+            lines = payslip.employerContributions,
+            total = null,
+            totalLabel = "Total employer contributions",
+            totalAmount = payslip.employerContributions.map { it.amount }.reduceOrNull { total, amount -> total + amount },
+            colorOf = emptyMap(),
+            onOpen = open,
+            noteOf = { line -> line.targetAccountName.takeIf { it.isNotBlank() }?.let { "To $it" } },
+            modifier = Modifier.fillMaxWidth(),
+        )
         NetPay(payslip, open) { payment -> onOpenTransfer(payment.targetAccountId, payment.id) }
     }
 }

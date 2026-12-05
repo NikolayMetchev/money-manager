@@ -105,6 +105,7 @@ internal suspend fun prepareImports(
     importEngine: ImportEngine,
     cryptoRepository: CryptoReadRepository?,
     dispatcher: CoroutineDispatcher = Dispatchers.Default,
+    reimporting: Boolean = false,
     onPrepared: suspend (index: Int, file: CsvImport) -> Unit = { _, _ -> },
 ): Map<CsvImportId, PreparedAssetScan> {
     val known = cryptoRepository?.let { KnownAssets(currencies, it.getAllCryptoAssets().first(), it.assetAliasMap()) }
@@ -115,7 +116,7 @@ internal suspend fun prepareImports(
             imports
                 .mapIndexed { index, listed ->
                     async(dispatcher) {
-                        val staged = stageForStrategy(listed, strategies, csvImportRepository, importEngine, writes)
+                        val staged = stageForStrategy(listed, strategies, csvImportRepository, importEngine, writes, reimporting)
                         val scan =
                             if (staged == null || known == null) {
                                 null
@@ -144,6 +145,7 @@ private suspend fun stageForStrategy(
     csvImportRepository: CsvImportReadRepository,
     importEngine: ImportEngine,
     writes: Mutex,
+    reimporting: Boolean,
 ): Pair<CsvImport, CsvImportStrategy>? {
     val full = csvImportRepository.getImport(listed.id).first() ?: return null
     val strategy =
@@ -153,8 +155,10 @@ private suspend fun stageForStrategy(
     // Assembling a PDF's rows is the slow part, so only its write waits for the others.
     val sheetStaged = writes.withLock { restageXlsxForStrategy(full, strategy, csvImportRepository, importEngine) }
     val staged =
-        (planSqliteRestage(sheetStaged, strategy, csvImportRepository) ?: planPdfRestage(sheetStaged, strategy, csvImportRepository))
-            ?.let { restage -> writes.withLock { restage.apply(importEngine, csvImportRepository) } }
+        (
+            planSqliteRestage(sheetStaged, strategy, csvImportRepository)
+                ?: planPdfRestage(sheetStaged, strategy, csvImportRepository, reimporting)
+        )?.let { restage -> writes.withLock { restage.apply(importEngine, csvImportRepository) } }
             ?: sheetStaged
     return staged to strategy
 }

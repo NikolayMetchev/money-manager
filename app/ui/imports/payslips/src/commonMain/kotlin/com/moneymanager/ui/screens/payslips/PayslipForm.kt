@@ -34,8 +34,8 @@ internal class ItemDraft(
     var label by mutableStateOf(label)
     var amount by mutableStateOf(amount)
 
-    fun parsed(): ManualItem? =
-        amountOf(amount)?.let { ManualItem(label.trim(), it) }?.takeIf { UkPayslipStrategies.readableLabel(it.label) }
+    fun parsed(readable: (String) -> Boolean = UkPayslipStrategies::readableLabel): ManualItem? =
+        amountOf(amount)?.let { ManualItem(label.trim(), it) }?.takeIf { readable(it.label) }
 }
 
 // Up to two decimal places, as a payslip prints them; a minus for a line going the other way.
@@ -65,6 +65,8 @@ internal class PayslipFormState(
     val earnings: SnapshotStateList<ItemDraft> = mutableStateListOf()
     val deductions: SnapshotStateList<ItemDraft> = mutableStateListOf()
 
+    val employerContributions: SnapshotStateList<ItemDraft> = mutableStateListOf()
+
     init {
         apply(draft)
     }
@@ -79,6 +81,8 @@ internal class PayslipFormState(
         earnings.addAll(draft.earnings.map { ItemDraft(it.label, UkPayslipStrategies.money(it.amount)) })
         deductions.clear()
         deductions.addAll(draft.deductions.map { ItemDraft(it.label, UkPayslipStrategies.money(it.amount)) })
+        employerContributions.clear()
+        employerContributions.addAll(draft.employerContributions.map { ItemDraft(it.label, UkPayslipStrategies.money(it.amount)) })
     }
 
     val date: LocalDate? get() = runCatching { LocalDate.parse(payDate.trim()) }.getOrNull()
@@ -90,9 +94,13 @@ internal class PayslipFormState(
     fun toPayslip(): ManualPayslip? {
         val parsedEarnings = earnings.map { it.parsed() }
         val parsedDeductions = deductions.map { it.parsed() }
+        val parsedContributions = employerContributions.map { it.parsed(UkPayslipStrategies::readableEmployerContribution) }
         val date = date
         val period = period
-        val valid = earnings.isNotEmpty() && parsedEarnings.all { it != null } && parsedDeductions.all { it != null } && employmentValid
+        val valid =
+            earnings.isNotEmpty() && parsedEarnings.all { it != null } && parsedDeductions.all { it != null } &&
+                parsedContributions.all { it != null } &&
+                employmentValid
         return if (date != null && period != null && valid) {
             ManualPayslip(
                 employer = employer.trim(),
@@ -102,6 +110,7 @@ internal class PayslipFormState(
                 periodNumber = period,
                 earnings = parsedEarnings.filterNotNull(),
                 deductions = parsedDeductions.filterNotNull(),
+                employerContributions = parsedContributions.filterNotNull(),
             )
         } else {
             null
@@ -178,6 +187,14 @@ internal fun PayslipForm(
         }
         ItemList("Earnings", state.earnings, "payslip-earning", enabled)
         ItemList("Deductions", state.deductions, "payslip-deduction", enabled)
+        ItemList(
+            "Employer contributions",
+            state.employerContributions,
+            "payslip-employer-contribution",
+            enabled,
+            readable = UkPayslipStrategies::readableEmployerContribution,
+            hint = "Start with ER- or Employer, e.g. ER-Royal London Employer",
+        )
         state.toPayslip()?.let {
             Text(
                 "Gross ${UkPayslipStrategies.money(it.gross)} · Net ${UkPayslipStrategies.money(it.net)}",
@@ -194,6 +211,8 @@ private fun ItemList(
     items: SnapshotStateList<ItemDraft>,
     tag: String,
     enabled: Boolean,
+    readable: (String) -> Boolean = UkPayslipStrategies::readableLabel,
+    hint: String = "Start with a letter; no double spaces",
 ) {
     Text(title, fontWeight = FontWeight.Bold)
     items.forEachIndexed { index, item ->
@@ -207,9 +226,8 @@ private fun ItemList(
                 onValueChange = { item.label = it },
                 singleLine = true,
                 enabled = enabled,
-                isError = !UkPayslipStrategies.readableLabel(item.label.trim()),
-                supportingText =
-                    if (UkPayslipStrategies.readableLabel(item.label.trim())) null else ({ Text("Start with a letter; no double spaces") }),
+                isError = !readable(item.label.trim()),
+                supportingText = if (readable(item.label.trim())) null else ({ Text(hint) }),
                 modifier = Modifier.weight(2f).testTag("$tag-label"),
             )
             OutlinedTextField(

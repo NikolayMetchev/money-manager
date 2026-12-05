@@ -296,6 +296,7 @@ class Reimports(
                                 importEngine,
                                 cryptoRepository,
                                 dispatcher = dispatcher,
+                                reimporting = true,
                             ) { index, _ ->
                                 onPrepared(index)
                             }
@@ -386,7 +387,8 @@ class Reimports(
         onProgress: (suspend (Progress) -> Unit)?,
     ): CsvImportResult? =
         applyStagedCsv(
-            csvImport = file,
+            // Reloaded: preparing the run may have restaged the file, which changes its row count.
+            csvImport = reads.csvImportRepository.getImport(file.id).first() ?: file,
             strategy = strategy.withCurrency(settings.currencyId.takeIf { strategy.needsCurrencyOverride() }),
             sourceAccountOverride = settings.accountId,
             currencies = currencies,

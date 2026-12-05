@@ -82,7 +82,6 @@ class UkPayslipMapperTest {
             "Net Pay                     740.00",
             "Tax                          1,800.00",
             "Student Loan                                                                            Payment Method                Bacs",
-            "NI (Category A)                   720.00",
         )
 
     private val weekly2024 =
@@ -353,5 +352,79 @@ class UkPayslipMapperTest {
             assertEquals("ACME WIDGETS LIMITED #4711", it.attribute(WellKnownIds.PAYSLIP_ATTR_TYPE_NAME))
             assertEquals("Week 13", it.attribute(WellKnownIds.PAYSLIP_PERIOD_ATTR_TYPE_NAME))
         }
+    }
+
+    @Test
+    fun `employer contributions go from the employer into the pension and stay out of the payslip's own sums`() {
+        val rows =
+            map(
+                *header2024,
+                "Salary                                       52,000.0000         1,000.00   Tax (Code 1257L W1)                       150.00",
+                "Total                                  Earnings          1,000.00     Total      Deductions         150.00",
+                *yearToDate,
+                "Amount Paid                 850.00",
+                "ER-Royal London Employer          50.00",
+                "Employers NEST Pension            40.00",
+                "Employer Pension - Fidelity       30.00",
+                "Employer's NI                   3,003.10",
+            )
+        val contributions = rows.filter { it.line() == PayslipLine.EMPLOYER_CONTRIBUTION }
+        assertEquals(
+            listOf("Royal London Pension", "Employees Nest Pension", "Fidelity Pension"),
+            contributions.map { it.newAccounts.single().name },
+        )
+        assertEquals(listOf("50.00", "40.00", "30.00").map(::gbp), contributions.map { it.transfer.amount })
+        contributions.forEach {
+            assertEquals(employer.id, it.transfer.sourceAccountId)
+            assertNull(it.attribute(EXCLUDED_ATTRIBUTE_TYPE_NAME))
+            assertNull(it.groupLeg)
+        }
+    }
+
+    @Test
+    fun `a real payslip's employer contribution is read from beside the year to date`() {
+        val rows =
+            map(
+                "1258                                        Mr Nikolay METCHEV                       Pay Day   30/05/2025",
+                "PAXOS TECHNOLOGY LIMITED             Tax Month 2                 Paxos Technology Ltd GB01",
+                "Earnings                    Units          Rate      Amount      Deductions                   Amount",
+                "Salary                                       151,020.0000        12,585.00   NI (Category A)                             406.61",
+                "SS-Royal London Employee                                        -629.25",
+                "Total                                  Earnings        11,955.75     Total      Deductions         5,002.91",
+                "Running Totals                                               Amount Paid",
+                "Gross Pay                    24,158.50       ER-Royal London Employer            1,271.50   Deductions                  5,002.91",
+                "Net Pay                     6,952.84",
+                "Employee's NI                    818.16                                                    Employer's Contributions",
+                "Employer's NI                   3,498.67",
+                "SS-Royal London Employee          629.25",
+                "ER-Royal London Employer          629.25",
+                "Amount Paid          6,952.84",
+            )
+        val contribution = rows.single { it.line() == PayslipLine.EMPLOYER_CONTRIBUTION }
+        assertEquals(gbp("629.25"), contribution.transfer.amount)
+        assertEquals("Royal London Pension", contribution.newAccounts.single { it.name.endsWith("Pension") }.name)
+    }
+
+    @Test
+    fun `the employer's National Insurance is paid to HMRC and is not the employee's deduction`() {
+        val rows =
+            map(
+                *header2024,
+                "Salary                                       52,000.0000         1,000.00   NI (Category A)                           60.00",
+                "Total                                  Earnings          1,000.00     Total      Deductions         60.00",
+                *yearToDate,
+                "Amount Paid                 940.00",
+                "Employee's NI                    818.16                                                    Employer's Contributions",
+                "Employer's NI                   3,498.67",
+                "NI (Category A)                  1,730.81",
+                "Amount Paid          940.00",
+            )
+        val employerNi = rows.single { it.line() == PayslipLine.EMPLOYER_CONTRIBUTION }
+        assertEquals("Employer NI (Category A)", employerNi.transfer.description)
+        assertEquals(gbp("1730.81"), employerNi.transfer.amount)
+        // HMRC is the row's own account and the money comes in from the employer, as with a salary sacrifice.
+        assertEquals(employer.id, employerNi.transfer.sourceAccountId)
+        assertEquals(hmrc.id, employerNi.transfer.targetAccountId)
+        assertEquals(gbp("60.00"), rows.single { it.line() == PayslipLine.DEDUCTION }.transfer.amount)
     }
 }
