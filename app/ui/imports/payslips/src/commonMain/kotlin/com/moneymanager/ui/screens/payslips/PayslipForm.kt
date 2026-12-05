@@ -94,7 +94,11 @@ internal class PayslipFormState(
     fun toPayslip(): ManualPayslip? {
         val parsedEarnings = earnings.map { it.parsed() }
         val parsedDeductions = deductions.map { it.parsed() }
-        val parsedContributions = employerContributions.map { it.parsed(UkPayslipStrategies::readableEmployerContribution) }
+        // The line rules read an amount below the totals as positive money, so a negative one would silently not import.
+        val parsedContributions =
+            employerContributions.map { draft ->
+                draft.parsed(UkPayslipStrategies::readableEmployerContribution)?.takeIf { it.amount >= BigDecimal.ZERO }
+            }
         val date = date
         val period = period
         val valid =
@@ -194,6 +198,7 @@ internal fun PayslipForm(
             enabled,
             readable = UkPayslipStrategies::readableEmployerContribution,
             hint = "Start with ER- or Employer, e.g. ER-Royal London Employer",
+            amountValid = { it >= BigDecimal.ZERO },
         )
         state.toPayslip()?.let {
             Text(
@@ -213,6 +218,7 @@ private fun ItemList(
     enabled: Boolean,
     readable: (String) -> Boolean = UkPayslipStrategies::readableLabel,
     hint: String = "Start with a letter; no double spaces",
+    amountValid: (BigDecimal) -> Boolean = { true },
 ) {
     Text(title, fontWeight = FontWeight.Bold)
     items.forEachIndexed { index, item ->
@@ -235,7 +241,7 @@ private fun ItemList(
                 onValueChange = { item.amount = it },
                 singleLine = true,
                 enabled = enabled,
-                isError = amountOf(item.amount) == null,
+                isError = amountOf(item.amount)?.let(amountValid) != true,
                 modifier = Modifier.weight(1f).testTag("$tag-amount"),
             )
             TextButton(onClick = { items.removeAt(index) }, enabled = enabled) { Text("Remove") }

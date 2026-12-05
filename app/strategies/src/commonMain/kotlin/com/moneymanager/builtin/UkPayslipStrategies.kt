@@ -78,15 +78,15 @@ object UkPayslipStrategies {
 
     // What the employer pays in on top of the pay (an employer pension contribution), printed alone on its line below
     // the totals: the year to date shares its line with other columns, so only a line that starts with the label is the
-    // period's own. Employer's NI is printed as a year to date only, so it has no line.
+    // period's own. The employer's National Insurance is printed the same way, under the plain name `NI (Category A)`.
     private const val EMPLOYER_LABEL =
-        """(?:ER-$IN_LABEL+?|Employers?\b(?!')$IN_LABEL*?\bPension\b$IN_LABEL*?|Employer NI\b$IN_LABEL*?)"""
+        """(?:ER-$IN_LABEL+?|Employers?\b(?!')$IN_LABEL*?\bPension\b$IN_LABEL*?|Employer (?:NI|National Insurance)\b$IN_LABEL*?)"""
 
-    // The employer's contribution to NEST goes where the employee's own does (its deduction is named for the payslip's label).
     // The employer's National Insurance, printed beside the employer's contributions as the plain `NI (Category A)`; it is
     // booked as `Employer NI (Category A)`, so it isn't taken for the employee's own deduction of that name.
-    private const val EMPLOYER_NI_LABEL = """^Employer NI\b"""
+    private const val EMPLOYER_NI_LABEL = """^Employer (?:NI|National Insurance)\b"""
 
+    // The employer's contribution to NEST goes where the employee's own does (its deduction is named for the payslip's label).
     private const val EMPLOYER_NEST_LABEL = """^(?:ER-)?Employers? NEST Pension$"""
     private const val EMPLOYER_PROVIDER_LABEL = """^ER-(?<provider>.+?)\s+Employer$"""
     private const val EMPLOYER_PENSION_LABEL = """^Employer Pension\s*-\s*(?<provider>.+)$"""

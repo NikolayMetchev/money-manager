@@ -393,13 +393,18 @@ class UkPayslipMapperTest {
                 "Total                                  Earnings        11,955.75     Total      Deductions         5,002.91",
                 "Running Totals                                               Amount Paid",
                 "Gross Pay                    24,158.50       ER-Royal London Employer            1,271.50   Deductions                  5,002.91",
+                "Amount Paid                 6,952.84",
                 "Net Pay                     6,952.84",
                 "Employee's NI                    818.16                                                    Employer's Contributions",
                 "Employer's NI                   3,498.67",
                 "SS-Royal London Employee          629.25",
                 "ER-Royal London Employer          629.25",
-                "Amount Paid          6,952.84",
             )
+        // The contribution rows follow the net pay, so restaging an imported payslip never moves the net pay row, and the
+        // bank record observed on it stays with it.
+        assertTrue(
+            rows.indexOfFirst { it.line() == PayslipLine.NET } < rows.indexOfFirst { it.line() == PayslipLine.EMPLOYER_CONTRIBUTION },
+        )
         val contribution = rows.single { it.line() == PayslipLine.EMPLOYER_CONTRIBUTION }
         assertEquals(gbp("629.25"), contribution.transfer.amount)
         assertEquals("Royal London Pension", contribution.newAccounts.single { it.name.endsWith("Pension") }.name)
@@ -426,5 +431,23 @@ class UkPayslipMapperTest {
         assertEquals(employer.id, employerNi.transfer.sourceAccountId)
         assertEquals(hmrc.id, employerNi.transfer.targetAccountId)
         assertEquals(gbp("60.00"), rows.single { it.line() == PayslipLine.DEDUCTION }.transfer.amount)
+    }
+
+    @Test
+    fun `the full National Insurance spelling is the employer's too`() {
+        val rows =
+            map(
+                *header2024,
+                "Salary                                       52,000.0000         1,000.00   Tax (Code 1257L W1)                       150.00",
+                "Total                                  Earnings          1,000.00     Total      Deductions         150.00",
+                *yearToDate,
+                "Amount Paid                 850.00",
+                "National Insurance (Category A)  100.00",
+                "Amount Paid          850.00",
+            )
+        val employerNi = rows.single { it.line() == PayslipLine.EMPLOYER_CONTRIBUTION }
+        assertEquals("Employer National Insurance (Category A)", employerNi.transfer.description)
+        assertEquals(hmrc.id, employerNi.transfer.targetAccountId)
+        assertTrue(UkPayslipStrategies.readableEmployerContribution(employerNi.transfer.description))
     }
 }
