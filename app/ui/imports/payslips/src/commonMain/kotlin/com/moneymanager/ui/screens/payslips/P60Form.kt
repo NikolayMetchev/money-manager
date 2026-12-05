@@ -65,7 +65,7 @@ internal class P60FormState(
         lel = draft.niBands.first.toString()
         pt = draft.niBands.second.toString()
         uel = draft.niBands.third.toString()
-        amounts.forEach { (figure, state) -> state.value = UkPayslipStrategies.money(draft.amountOf(figure)) }
+        amounts.forEach { [figure, state] -> state.value = UkPayslipStrategies.money(draft.amountOf(figure)) }
     }
 
     val year: Int? get() = taxYear.trim().toIntOrNull()?.takeIf { it in FIRST_TAX_YEAR..LAST_TAX_YEAR }

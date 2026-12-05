@@ -200,7 +200,7 @@ class P60PlannerTest {
     @Test
     fun `a year with payslips only starts from them and borrows the nearest P60 codes`() {
         val draft =
-            employment(listOf(p60(P60Line.PAY, "60000.00", year = 2024)), month(LocalDate(2025, 4, 28), 1)).draftFor(2025)!!
+            employment(listOf(p60(P60Line.PAY, "60000.00")), month(LocalDate(2025, 4, 28), 1)).draftFor(2025)!!
 
         assertEquals(gbp("5000.00"), draft.figures.getValue(P60Figure.PAY))
         assertEquals("1257L", draft.taxCode)
@@ -210,7 +210,7 @@ class P60PlannerTest {
 
     @Test
     fun `a year nothing is known about starts blank but with the nearest P60 codes`() {
-        val draft = employment(listOf(p60(P60Line.PAY, "60000.00", year = 2024)), emptyList()).draftFor(2026)!!
+        val draft = employment(listOf(p60(P60Line.PAY, "60000.00")), emptyList()).draftFor(2026)!!
 
         assertTrue(draft.figures.isEmpty())
         assertEquals("1257L", draft.taxCode)
@@ -220,7 +220,7 @@ class P60PlannerTest {
     @Test
     fun `the nearer P60 wins and the earlier one breaks a tie`() {
         val older = p60(P60Line.PAY, "1.00", year = 2022).copy(taxCode = "OLD")
-        val newer = p60(P60Line.PAY, "1.00", year = 2024).copy(taxCode = "NEW")
+        val newer = p60(P60Line.PAY, "1.00").copy(taxCode = "NEW")
         assertEquals("NEW", employment(listOf(older, newer), emptyList()).draftFor(2025)!!.taxCode)
         assertEquals("OLD", employment(listOf(older, newer), emptyList()).draftFor(2023)!!.taxCode)
     }

@@ -5,9 +5,11 @@ package com.moneymanager.ui.screens.payslips
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.onAllNodesWithTag
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.waitUntilAtLeastOneExists
 import androidx.compose.ui.test.waitUntilDoesNotExist
@@ -249,6 +251,48 @@ class PayslipsScreenTest {
 
             assertEquals(LocalDate(2024, 7, 12), saved.single().payDate)
             assertEquals(14, saved.single().periodNumber)
+        }
+    }
+
+    @Test
+    fun `a bank payment that disagrees with the net pay is one payslip with a mismatch`() {
+        runMoneyManagerComposeUiTest {
+            val transfers =
+                payslip(LocalDate(2024, 6, 28), "Week 12").map { if (it.line == PayslipLine.NET) it.copy(observationCount = 1) else it }
+            val payment =
+                Transfer(
+                    id = TransferId(999),
+                    timestamp = LocalDate(2024, 6, 28).atStartOfDayIn(TimeZone.of("Europe/London")),
+                    description = "ACME WIDGETS",
+                    sourceAccountId = employer,
+                    targetAccountId = bank,
+                    amount = Money.fromDisplayValue(BigDecimal("790.00"), gbp),
+                )
+            val repository =
+                mock<TransactionReadRepository> {
+                    every { getPayslipTransfers() } returns flowOf(transfers)
+                    every { getTransactionsByAccount(any()) } returns flowOf(listOf(payment))
+                }
+            val opened = mutableListOf<Pair<AccountId, TransferId>>()
+            setContent {
+                ProvideSchemaAwareScope {
+                    PayslipsScreen(
+                        transactionRepository = repository,
+                        onOpenTransfer = { account, transfer -> opened += account to transfer },
+                        onOpenSource = {},
+                        onFillIn = {},
+                    )
+                }
+            }
+
+            waitUntilAtLeastOneExists(hasText("Net pay mismatch", substring = true))
+            assertEquals(0, onAllNodesWithText("with no payslip", substring = true).fetchSemanticsNodes().size)
+            onNodeWithText("Net pay mismatch", substring = true).performClick()
+            waitUntilAtLeastOneExists(hasTestTag("payslip-open-payment"))
+            onNodeWithTag("payslip-open-payment").performScrollTo().performClick()
+            waitForIdle()
+
+            assertEquals(listOf(bank to TransferId(999)), opened)
         }
     }
 

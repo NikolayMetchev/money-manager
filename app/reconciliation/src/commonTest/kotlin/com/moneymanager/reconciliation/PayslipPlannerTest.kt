@@ -272,23 +272,20 @@ class PayslipPlannerTest {
         assertEquals(1, plan.needsAttention)
     }
 
-    private fun payment(
-        id: Long,
-        date: LocalDate,
-        amount: String,
-    ) = Transfer(
-        id = TransferId(id),
-        timestamp = date.atStartOfDayIn(zone),
-        description = "ACME",
-        sourceAccountId = employer,
-        targetAccountId = bank,
-        amount = gbp(amount),
-    )
+    private fun payment(date: LocalDate) =
+        Transfer(
+            id = TransferId(999),
+            timestamp = date.atStartOfDayIn(zone),
+            description = "ACME",
+            sourceAccountId = employer,
+            targetAccountId = bank,
+            amount = gbp("810.00"),
+        )
 
     @Test
     fun `a payment that disagrees with the unmatched net pay is one entry with a mismatch`() {
         val transfers = payslip(LocalDate(2026, 4, 9), "Month 1", netObservations = 1)
-        val paid = payment(999, LocalDate(2026, 4, 9), "810.00")
+        val paid = payment(LocalDate(2026, 4, 9))
 
         val plan = planPayslips(transfers, salaryPayments = listOf(paid), zone = zone).single()
 
@@ -302,7 +299,7 @@ class PayslipPlannerTest {
         val transfers =
             payslip(LocalDate(2026, 4, 9), "Month 1", netObservations = 1) +
                 payslip(LocalDate(2026, 4, 10), "Month 2", netObservations = 1)
-        val paid = payment(999, LocalDate(2026, 4, 10), "810.00")
+        val paid = payment(LocalDate(2026, 4, 10))
 
         val plan = planPayslips(transfers, salaryPayments = listOf(paid), zone = zone).single()
 
@@ -313,7 +310,7 @@ class PayslipPlannerTest {
     @Test
     fun `a matched payslip has no mismatch and a far payment stays apart`() {
         val matched = payslip(LocalDate(2026, 4, 9), "Month 1")
-        val far = payment(999, LocalDate(2026, 4, 20), "810.00")
+        val far = payment(LocalDate(2026, 4, 20))
 
         val plan = planPayslips(matched, salaryPayments = listOf(far), zone = zone).single()
 

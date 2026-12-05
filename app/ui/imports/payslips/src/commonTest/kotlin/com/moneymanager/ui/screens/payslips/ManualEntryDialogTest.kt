@@ -3,6 +3,7 @@
 package com.moneymanager.ui.screens.payslips
 
 import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextReplacement
@@ -26,7 +27,7 @@ class ManualEntryDialogTest {
         )
 
     @Test
-    fun `the form starts from the draft and saving hands back the typed lines`() =
+    fun `the form starts from the draft and saving hands back the typed lines`() {
         runMoneyManagerComposeUiTest {
             var saved: List<String>? = null
             setContent {
@@ -53,9 +54,10 @@ class ManualEntryDialogTest {
             assertTrue(lines.any { it.contains("Filled in by hand") && it.contains("28/06/2024") }, "lines $lines")
             assertTrue(lines.any { it.contains("1000.00") }, "lines $lines")
         }
+    }
 
     @Test
-    fun `an invalid form cannot be saved`() =
+    fun `an invalid form cannot be saved`() {
         runMoneyManagerComposeUiTest {
             var saved = false
             setContent {
@@ -75,9 +77,10 @@ class ManualEntryDialogTest {
             waitForIdle()
             assertEquals(false, saved)
         }
+    }
 
     @Test
-    fun `switching to P60 shows the P60 form`() =
+    fun `switching to P60 shows the P60 form`() {
         runMoneyManagerComposeUiTest {
             setContent {
                 ManualEntryDialog(
@@ -95,4 +98,51 @@ class ManualEntryDialogTest {
             waitUntilAtLeastOneExists(hasTestTag("p60-tax-year"))
             onNodeWithTag("p60-employer").assertExists()
         }
+    }
+
+    @Test
+    fun `a P60 is saved as its typed lines`() {
+        runMoneyManagerComposeUiTest {
+            var saved: List<String>? = null
+            setContent {
+                ManualEntryDialog(
+                    fileName = "scan.pdf",
+                    pdfBytes = notAPdf,
+                    start = start(),
+                    payslips = emptyList(),
+                    p60s = emptyList(),
+                    onDismiss = {},
+                    save = { saved = it },
+                )
+            }
+            waitUntilAtLeastOneExists(hasTestTag("manual-entry-kind-p60"))
+            onNodeWithTag("manual-entry-kind-p60").performClick()
+            waitUntilAtLeastOneExists(hasTestTag("p60-tax-year"))
+            onNodeWithTag("p60-tax-code").performTextReplacement("1257L")
+            onNodeWithTag("manual-entry-save").performClick()
+            waitForIdle()
+
+            assertTrue(checkNotNull(saved).isNotEmpty())
+        }
+    }
+
+    @Test
+    fun `prefill with nothing known says so`() {
+        runMoneyManagerComposeUiTest {
+            setContent {
+                ManualEntryDialog(
+                    fileName = "scan.pdf",
+                    pdfBytes = notAPdf,
+                    start = start(),
+                    payslips = emptyList(),
+                    p60s = emptyList(),
+                    onDismiss = {},
+                    save = {},
+                )
+            }
+            waitUntilAtLeastOneExists(hasTestTag("manual-entry-prefill"))
+            onNodeWithTag("manual-entry-prefill").performClick()
+            waitUntilAtLeastOneExists(hasText("No payslips of", substring = true))
+        }
+    }
 }

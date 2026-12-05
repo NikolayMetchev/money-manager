@@ -15,6 +15,7 @@ import com.moneymanager.domain.repository.CsvImportReadRepository
 import com.moneymanager.domain.repository.TransactionReadRepository
 import com.moneymanager.reconciliation.EmploymentP60s
 import com.moneymanager.reconciliation.EmploymentPayslips
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.first
 
 private class Loaded(
@@ -54,6 +55,7 @@ fun PdfManualEntry(
                     p60Plan(transactionRepository).first(),
                 )
         } catch (expected: IllegalStateException) {
+            if (expected is CancellationException) throw expected
             failure = expected.message
         }
     }
