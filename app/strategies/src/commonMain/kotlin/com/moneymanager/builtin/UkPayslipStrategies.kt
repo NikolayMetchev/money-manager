@@ -54,16 +54,26 @@ object UkPayslipStrategies {
     private const val EMPLOYMENT = "employment"
     private const val MONEY = """-?[\d,]+\.\d\d"""
     private const val POSITIVE_MONEY = """[\d,]+\.\d\d"""
-    private const val PAY_DAY = """\bPay +Day +"""
+
+    // ADP prints `Pay Day 28/06/2024`; BlueCove's payroll prints `Payroll Date:  25/03/2019`.
+    private const val PAY_DAY = """\b(?:Pay +Day|Payroll +Date *:?) +"""
     private const val PAY_DATE = """\d{2}/\d{2}/\d{4}"""
 
     // The deductions HMRC collects through the payroll.
-    private const val STATUTORY = "Tax\\b|NI\\b|National Insurance|Student Loan|Postgraduate Loan"
+    private const val STATUTORY = """Tax\b|PAYE\b|NI\b|NIC\b|National Insurance|Student Loan|Postgraduate Loan"""
     private const val STATUTORY_LABEL = "^(?:$STATUTORY)"
 
     // A salary sacrifice into a pension (`SS-Royal London Employee`, `Salary Exchange - Royal London`), naming the provider.
     private const val SACRIFICE_LABEL =
         """^(?:SS-|Salary (?:Exchange|Sacrifice)\s*-\s*)(?<provider>.+?)(?:\s+Employee)?$"""
+
+    // A salary sacrifice that names no provider (BlueCove's `Salary Sacrifice`), paid into the one pension its payslip has.
+    private const val SACRIFICE_PLAIN_LABEL = """^Salary (?:Exchange|Sacrifice)$"""
+    private const val PLAIN_PENSION = "Pension"
+
+    // What a payslip prints among its items that its pay leaves out: a summary figure (`Gross Taxable`) or a notional
+    // benefit (`AXA Medical Benefit`), which the total payments never count.
+    private const val NOT_PAY_LABEL = """^Gross Taxable$|\bBenefit\b"""
 
     // Marks a salary sacrifice row (see [SACRIFICE_LABEL]).
     private const val SACRIFICE = "pensionSacrifice"
@@ -90,10 +100,18 @@ object UkPayslipStrategies {
     private const val EMPLOYER_NEST_LABEL = """^(?:ER-)?Employers? NEST Pension$"""
     private const val EMPLOYER_PROVIDER_LABEL = """^ER-(?<provider>.+?)\s+Employer$"""
     private const val EMPLOYER_PENSION_LABEL = """^Employer Pension\s*-\s*(?<provider>.+)$"""
+    private const val EMPLOYER_PLAIN_PENSION_LABEL = """^Employer Pension\s*-?$"""
 
     // The net pay row comes first (its bank-observed transaction is kept by row position when a payslip is restaged), so
     // an employer contribution is only read once the net pay line has been seen.
     private val afterNetPay = listOf(Condition("totalsSeen", ConditionOp.EXISTS), Condition("netSeen", ConditionOp.EXISTS))
+
+    private val netPayUnderDeductions =
+        listOf(
+            Condition("totalsSeen", ConditionOp.EXISTS),
+            Condition("deductionsSeen", ConditionOp.EXISTS),
+            Condition("netSeen", ConditionOp.MISSING),
+        )
 
     private fun lineKind(kind: PayslipLine) = RuleAction.SetValue(LINE_KIND, RuleValue.constant(kind.value))
 
@@ -129,12 +147,33 @@ object UkPayslipStrategies {
                 name = "Employee number beside the employee name",
             ),
             rule(
+                RuleAction.Capture(PdfLineConfig.TEXT, """\bEmp(?:loyee)? No\.? *: *(?<employeeNumber>\d+)\b""", CaptureTarget.DOCUMENT),
+                name = "Employee number labelled Emp No",
+            ),
+            rule(
                 RuleAction.Capture(
                     PdfLineConfig.TEXT,
                     """^(?<employer>\S.*?) {2,}Tax +(?<periodKind>Week|Month) +(?<periodNumber>\d+)\b""",
                     CaptureTarget.DOCUMENT,
                 ),
                 name = "Employer and tax period",
+            ),
+            // BlueCove prints its name alone on a line and the period on the line below the employee, as `Month No : 5`.
+            rule(
+                RuleAction.Capture(
+                    PdfLineConfig.TEXT,
+                    """^(?<employer>[A-Z]\S*(?: \S+)*? (?:Limited|Ltd\.?|LLP|PLC))$""",
+                    CaptureTarget.DOCUMENT,
+                ),
+                name = "Employer alone on its line",
+            ),
+            rule(
+                RuleAction.Capture(
+                    PdfLineConfig.TEXT,
+                    """^(?<periodKind>Month|Week) No *: *(?<periodNumber>\d+)\b""",
+                    CaptureTarget.DOCUMENT,
+                ),
+                name = "Tax period",
             ),
             rule(
                 RuleAction.Capture(
@@ -145,7 +184,7 @@ object UkPayslipStrategies {
                 name = "Items start",
             ),
             rule(
-                RuleAction.Capture(PdfLineConfig.TEXT, "^Total +Earnings +(?<amount>$MONEY)\\b", CaptureTarget.NEW_ROW),
+                RuleAction.Capture(PdfLineConfig.TEXT, "^Total +(?:Earnings|Payments) +(?<amount>$MONEY)\\b", CaptureTarget.NEW_ROW),
                 RuleAction.SetValue(ITEM, RuleValue.constant("Gross pay")),
                 lineKind(PayslipLine.GROSS),
                 RuleAction.SetValue("lineTaken", RuleValue.constant("yes")),
@@ -157,7 +196,7 @@ object UkPayslipStrategies {
             rule(
                 RuleAction.Capture(
                     PdfLineConfig.TEXT,
-                    "^(?<item>$DEDUCTION_LABEL$IN_LABEL*?) {2,}(?<amount>$POSITIVE_MONEY)$",
+                    "^(?:$IN_LABEL+ {2,})?(?<item>$DEDUCTION_LABEL$IN_LABEL*?) {2,}(?<amount>$POSITIVE_MONEY)$",
                     CaptureTarget.NEW_ROW,
                 ),
                 lineKind(PayslipLine.DEDUCTION),
@@ -170,7 +209,7 @@ object UkPayslipStrategies {
             rule(
                 RuleAction.Capture(
                     PdfLineConfig.TEXT,
-                    "^(?<item>(?:$STATUTORY)$IN_LABEL*?) {2,}(?<amount>-$POSITIVE_MONEY)$",
+                    "^(?:$IN_LABEL+ {2,})?(?<item>(?:$STATUTORY)$IN_LABEL*?) {2,}(?<amount>-$POSITIVE_MONEY)$",
                     CaptureTarget.NEW_ROW,
                 ),
                 lineKind(PayslipLine.DEDUCTION),
@@ -188,10 +227,36 @@ object UkPayslipStrategies {
                 conditions = inItems + Condition("lineTaken", ConditionOp.MISSING),
                 name = "Earning",
             ),
+            // BlueCove prints an earning's label beside a deduction and its amount on the line below.
             rule(
                 RuleAction.Capture(
                     PdfLineConfig.TEXT,
-                    "^.*?$MONEY {2,}(?<item>[A-Za-z].*?) {2,}(?<amount>$MONEY)$",
+                    "^(?<item>[A-Za-z]$IN_LABEL*) {2,}(?:$DEDUCTION_LABEL$IN_LABEL*?) {2,}$MONEY$",
+                    CaptureTarget.NEW_ROW,
+                ),
+                lineKind(PayslipLine.EARNING),
+                conditions = inItems,
+                name = "Earning whose amount is on the next line",
+            ),
+            rule(
+                RuleAction.Capture(PdfLineConfig.TEXT, "^(?<amount>$MONEY)$", CaptureTarget.ROW),
+                conditions = inItems,
+                name = "Amount on a line of its own",
+            ),
+            // An employer contribution printed beside an earning is booked after the net pay, like one printed below it.
+            rule(
+                RuleAction.Capture(
+                    PdfLineConfig.TEXT,
+                    "^.*?$MONEY {2,}(?<employerItem>$EMPLOYER_LABEL) {2,}(?<employerAmount>$POSITIVE_MONEY)$",
+                    CaptureTarget.DOCUMENT,
+                ),
+                conditions = inItems,
+                name = "Employer contribution beside an earning",
+            ),
+            rule(
+                RuleAction.Capture(
+                    PdfLineConfig.TEXT,
+                    "^.*?$MONEY {2,}(?<item>(?!Employers?\\b|ER-)[A-Za-z].*?) {2,}(?<amount>$MONEY)$",
                     CaptureTarget.NEW_ROW,
                 ),
                 lineKind(PayslipLine.DEDUCTION),
@@ -200,8 +265,12 @@ object UkPayslipStrategies {
             ),
             // Everything below the totals is the year to date.
             rule(
-                RuleAction.Capture(PdfLineConfig.TEXT, "^Total +Earnings +(?<totalsSeen>$MONEY)\\b", CaptureTarget.DOCUMENT),
+                RuleAction.Capture(PdfLineConfig.TEXT, "^Total +(?:Earnings|Payments) +(?<totalsSeen>$MONEY)\\b", CaptureTarget.DOCUMENT),
                 name = "Totals",
+            ),
+            rule(
+                RuleAction.Capture(PdfLineConfig.TEXT, "^Total +Deductions +(?<deductionsSeen>$MONEY)$", CaptureTarget.DOCUMENT),
+                name = "Total deductions",
             ),
             rule(
                 RuleAction.Capture(PdfLineConfig.TEXT, "^Amount Paid {2,}(?<amount>$MONEY)$", CaptureTarget.NEW_ROW),
@@ -209,6 +278,24 @@ object UkPayslipStrategies {
                 lineKind(PayslipLine.NET),
                 conditions = listOf(Condition("totalsSeen", ConditionOp.EXISTS), Condition("netSeen", ConditionOp.MISSING)),
                 name = "Net pay",
+            ),
+            // BlueCove prints the net pay under its total deductions, and has no `Amount Paid`. ADP's year to date also has
+            // a `Net Pay` line, which is not this payslip's, so only a payslip with such a total deductions line reads it.
+            rule(
+                RuleAction.Capture(PdfLineConfig.TEXT, "^Net Pay {2,}(?<amount>$MONEY)$", CaptureTarget.NEW_ROW),
+                RuleAction.SetValue(ITEM, RuleValue.constant("Net pay")),
+                lineKind(PayslipLine.NET),
+                conditions = netPayUnderDeductions,
+                name = "Net pay under the total deductions",
+            ),
+            rule(
+                RuleAction.Capture(PdfLineConfig.TEXT, "^Net Pay {2,}$MONEY$", CaptureTarget.NEW_ROW),
+                RuleAction.SetValue(ITEM, RuleValue.Read(ValueExpr.of("employerItem"))),
+                RuleAction.SetValue(AMOUNT, RuleValue.Read(ValueExpr.of("employerAmount"))),
+                lineKind(PayslipLine.EMPLOYER_CONTRIBUTION),
+                conditions =
+                    netPayUnderDeductions + Condition("employerAmount", ConditionOp.EXISTS),
+                name = "Employer contribution printed among the items",
             ),
             rule(
                 RuleAction.Capture(
@@ -235,6 +322,11 @@ object UkPayslipStrategies {
             rule(
                 RuleAction.Capture(PdfLineConfig.TEXT, "^Amount Paid {2,}(?<netSeen>$MONEY)$", CaptureTarget.DOCUMENT),
                 name = "Net pay seen",
+            ),
+            rule(
+                RuleAction.Capture(PdfLineConfig.TEXT, "^Net Pay {2,}(?<netSeen>$MONEY)$", CaptureTarget.DOCUMENT),
+                conditions = listOf(Condition("deductionsSeen", ConditionOp.EXISTS)),
+                name = "Net pay under the total deductions seen",
             ),
         )
 
@@ -320,7 +412,7 @@ object UkPayslipStrategies {
     private const val CENTS_PER_UNIT = 100L
 
     /**
-     * Built-in PDF strategy for UK payslips (the layout ADP's iHCM prints, weekly, fortnightly or monthly). Each payslip is
+     * Built-in PDF strategy for UK payslips (the layouts ADP's iHCM and BlueCove's payroll print, weekly, fortnightly or monthly). Each payslip is
      * booked through its employment's payroll account, `Payroll: <employer> #<employee number>`, which every payslip
      * leaves at zero: the gross pay arrives from the employer, every deduction leaves for whoever it's paid to (tax,
      * National Insurance and loan repayments to HMRC, a pension contribution to an account named after it), and the net
@@ -358,6 +450,10 @@ object UkPayslipStrategies {
         val rules =
             listOf(
                 rule(RuleAction.Skip, conditions = listOf(Condition(LINE_KIND, ConditionOp.BLANK))),
+                rule(
+                    RuleAction.Skip,
+                    conditions = listOf(isKind(PayslipLine.EARNING), Condition(ITEM, ConditionOp.MATCHES, NOT_PAY_LABEL)),
+                ),
                 rule(RuleAction.SetValue(EMPLOYMENT, RuleValue.Template("{employer} #{employeeNumber}"))),
                 rule(
                     RuleAction.Attribute(
@@ -382,7 +478,7 @@ object UkPayslipStrategies {
                         listOf(
                             isKind(PayslipLine.EARNING),
                             Condition(AMOUNT, ConditionOp.NEGATIVE),
-                            Condition(ITEM, ConditionOp.MATCHES, SACRIFICE_LABEL),
+                            Condition(ITEM, ConditionOp.MATCHES, "$SACRIFICE_LABEL|$SACRIFICE_PLAIN_LABEL"),
                         ),
                 ),
                 // Money comes into the payroll when it is earned, and goes back when an earning or a deduction is negative.
@@ -410,6 +506,7 @@ object UkPayslipStrategies {
                     naming(ITEM, pattern = EMPLOYER_NEST_LABEL, name = "Employees Nest Pension"),
                     naming(ITEM, pattern = EMPLOYER_PROVIDER_LABEL, name = $$"${provider} Pension"),
                     naming(ITEM, pattern = EMPLOYER_PENSION_LABEL, name = $$"${provider} Pension"),
+                    naming(ITEM, pattern = EMPLOYER_PLAIN_PENSION_LABEL, name = PLAIN_PENSION),
                     naming(ITEM),
                     conditions = listOf(isKind(PayslipLine.EMPLOYER_CONTRIBUTION)),
                 ),
@@ -418,6 +515,7 @@ object UkPayslipStrategies {
                 accounts(
                     AccountSide.SOURCE,
                     naming(ITEM, pattern = SACRIFICE_LABEL, name = $$"${provider} Pension"),
+                    naming(ITEM, pattern = SACRIFICE_PLAIN_LABEL, name = PLAIN_PENSION),
                     conditions = completeEmployment + Condition(SACRIFICE, ConditionOp.NOT_BLANK),
                 ),
                 accounts(AccountSide.SOURCE, naming(EMPLOYMENT, pattern = """^\S.* #\d+$""", name = "Payroll: {value}")),
