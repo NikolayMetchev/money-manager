@@ -364,9 +364,7 @@ class UkPayslipE2ETest : DbTest() {
                     .first()
                     .single { it.name == "UK Payslips" }
             val oldRules =
-                checkNotNull(strategy.config.pdfLines).let {
-                    PdfLineConfig(it.rules.filterNot { rule -> rule.name == "Employer contribution" })
-                }
+                PdfLineConfig(checkNotNull(strategy.config.pdfLines).rules.filterNot { rule -> rule.name == "Employer contribution" })
             val lines = withContribution.mapIndexed { index, text -> PdfTextLine(1, index + 1, text) }
             val old = PdfRowAssembler(oldRules).assemble(lines)
             repositories.importEngine.applyCsvImportMutations(
