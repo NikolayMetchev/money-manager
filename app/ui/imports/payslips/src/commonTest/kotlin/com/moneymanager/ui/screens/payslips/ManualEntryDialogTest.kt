@@ -2,15 +2,29 @@
 
 package com.moneymanager.ui.screens.payslips
 
+import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.waitUntilAtLeastOneExists
+import com.moneymanager.bigdecimal.BigDecimal
+import com.moneymanager.domain.model.AccountId
+import com.moneymanager.domain.model.Currency
+import com.moneymanager.domain.model.CurrencyId
+import com.moneymanager.domain.model.CurrencyScaleFactors
+import com.moneymanager.domain.model.Money
+import com.moneymanager.domain.model.PayslipLine
+import com.moneymanager.domain.model.PayslipTransfer
+import com.moneymanager.domain.model.TransferId
+import com.moneymanager.reconciliation.planPayslips
 import com.moneymanager.ui.test.runMoneyManagerComposeUiTest
 import kotlinx.datetime.LocalDate
+import kotlinx.datetime.TimeZone
+import kotlinx.datetime.atStartOfDayIn
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
@@ -166,5 +180,93 @@ class ManualEntryDialogTest {
             waitUntilAtLeastOneExists(hasText("the strategy did not import it"))
             onNodeWithTag("manual-entry-save").assertIsEnabled()
         }
+    }
+
+    private val gbp =
+        Currency(id = CurrencyId(1), code = "GBP", name = "British Pound", scaleFactor = CurrencyScaleFactors.DEFAULT_SCALE_FACTOR)
+
+    private fun neighbour(
+        date: LocalDate,
+        period: String,
+        line: PayslipLine,
+        description: String,
+        amount: String,
+        id: Long,
+    ) = PayslipTransfer(
+        transferId = TransferId(id),
+        timestamp = date.atStartOfDayIn(TimeZone.of("Europe/London")),
+        description = description,
+        sourceAccountId = AccountId(1),
+        sourceAccountName = "",
+        targetAccountId = AccountId(2),
+        targetAccountName = "",
+        amount = Money.fromDisplayValue(BigDecimal(amount), gbp),
+        employment = "OTHER LIMITED #99",
+        line = line,
+        period = period,
+        excluded = line == PayslipLine.EARNING,
+        observationCount = 2,
+    )
+
+    @Test
+    fun `picking a known employment prefills the form from its payslips`() {
+        runMoneyManagerComposeUiTest {
+            val known =
+                planPayslips(
+                    listOf(
+                        neighbour(LocalDate(2024, 5, 31), "Month 2", PayslipLine.EARNING, "Salary", "3000.00", 1),
+                        neighbour(LocalDate(2024, 5, 31), "Month 2", PayslipLine.GROSS, "Gross pay", "3000.00", 2),
+                        neighbour(LocalDate(2024, 5, 31), "Month 2", PayslipLine.NET, "Net pay", "3000.00", 3),
+                    ),
+                )
+            setContent {
+                ManualEntryDialog(
+                    fileName = "scan.pdf",
+                    pdfBytes = notAPdf,
+                    start = start(),
+                    payslips = known,
+                    p60s = emptyList(),
+                    onDismiss = {},
+                    save = {},
+                )
+            }
+            waitUntilAtLeastOneExists(hasTestTag("manual-entry-employment"))
+            onNodeWithTag("manual-entry-employment").performClick()
+            onNodeWithText("OTHER LIMITED #99").performClick()
+            waitUntilAtLeastOneExists(hasText("OTHER LIMITED"))
+            onNodeWithTag("payslip-employer").assert(hasText("OTHER LIMITED"))
+        }
+    }
+
+    @Test
+    fun `prefilling a P60 with nothing known says so`() {
+        runMoneyManagerComposeUiTest {
+            setContent {
+                ManualEntryDialog(
+                    fileName = "scan.pdf",
+                    pdfBytes = notAPdf,
+                    start = start(),
+                    payslips = emptyList(),
+                    p60s = emptyList(),
+                    onDismiss = {},
+                    save = {},
+                )
+            }
+            waitUntilAtLeastOneExists(hasTestTag("manual-entry-kind-p60"))
+            onNodeWithTag("manual-entry-kind-p60").performClick()
+            onNodeWithTag("manual-entry-prefill").performClick()
+            waitUntilAtLeastOneExists(hasText("No payslips or P60s of", substring = true))
+        }
+    }
+
+    @Test
+    fun `an edit starts the form from the document it edits`() {
+        val initial = ManualEntryInitial(p60 = blankP60("ACME WIDGETS LIMITED #4711", 2023))
+
+        val edited = start().withInitial(initial)
+
+        assertEquals(DocumentKind.P60, edited.kind)
+        assertEquals(2023, edited.p60.taxYear)
+        assertEquals(start().kind, start().withInitial(null).kind)
     }
 }
