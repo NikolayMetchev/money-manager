@@ -436,7 +436,16 @@ private fun NetPay(
                 Pill(
                     when {
                         net == null -> {
-                            "This payslip has no net pay line."
+                            if (payment == null) {
+                                "This payslip has no net pay line."
+                            } else {
+                                val day =
+                                    payment.timestamp
+                                        .toLocalDateTime(PAY_DAY_ZONE)
+                                        .date
+                                        .display()
+                                "No net pay line; the bank received ${formatAmount(payment.amount)} on $day."
+                            }
                         }
 
                         payment != null -> {

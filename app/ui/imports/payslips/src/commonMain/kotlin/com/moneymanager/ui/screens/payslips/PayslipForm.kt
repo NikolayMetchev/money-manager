@@ -197,7 +197,7 @@ internal fun PayslipForm(
             "payslip-employer-contribution",
             enabled,
             readable = UkPayslipStrategies::readableEmployerContribution,
-            hint = "Start with ER- or Employer, e.g. ER-Royal London Employer",
+            hint = "Start with ER-, Employer or NI, e.g. ER-Royal London Employer or NI (Category A)",
             amountValid = { it >= BigDecimal.ZERO },
         )
         state.toPayslip()?.let {

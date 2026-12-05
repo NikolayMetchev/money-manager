@@ -20,11 +20,16 @@ import com.moneymanager.database.di.toAppServices
 import com.moneymanager.domain.model.CsvImportId
 import com.moneymanager.domain.model.DbLocation
 import com.moneymanager.domain.model.PayslipLine
+import com.moneymanager.domain.model.TransferId
 import com.moneymanager.domain.model.csv.CsvImport
 import com.moneymanager.domain.model.csv.PdfImportSource
 import com.moneymanager.domain.model.csv.PdfTextLine
+import com.moneymanager.importengineapi.CsvImportMutation
+import com.moneymanager.importengineapi.ImportBatch
 import com.moneymanager.importengineapi.createPdfImport
 import com.moneymanager.presenter.error.ProvideSchemaAwareScope
+import com.moneymanager.reconciliation.Payslip
+import com.moneymanager.reconciliation.TaxYearP60
 import com.moneymanager.session.importDirectoryService
 import com.moneymanager.test.database.createTestDatabaseLocation
 import com.moneymanager.test.database.createTestDatabaseManager
@@ -32,9 +37,12 @@ import com.moneymanager.test.database.deleteTestDatabase
 import com.moneymanager.test.database.installBuiltInCsvStrategies
 import com.moneymanager.test.database.reimports
 import com.moneymanager.ui.screens.csv.CsvImportDetailScreen
+import com.moneymanager.ui.screens.payslips.PdfEditTarget
 import com.moneymanager.ui.screens.payslips.PdfManualEntry
 import com.moneymanager.ui.screens.payslips.PdfManualEntryRecorder
 import com.moneymanager.ui.screens.payslips.TypedImportEditException
+import com.moneymanager.ui.screens.payslips.findPdfEditTarget
+import com.moneymanager.ui.screens.payslips.isDescribedBy
 import com.moneymanager.ui.test.runMoneyManagerComposeUiTest
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
@@ -74,11 +82,11 @@ class PdfManualEntryRecorderTest {
             deductions = listOf(UkPayslipStrategies.ManualItem("Tax (Code 1257L M1)", BigDecimal("150.00"))),
         )
 
-    private suspend fun DatabaseComponent.stageGarbled(): CsvImportId {
+    private suspend fun DatabaseComponent.stageGarbled(fileName: String = "scan.pdf"): CsvImportId {
         val lines = garbled.mapIndexed { index, text -> PdfTextLine(1, index + 1, text) }
         val staged = PdfRowAssembler.rawLines(lines)
         return importEngine.createPdfImport(
-            fileName = "scan.pdf",
+            fileName = fileName,
             headers = staged.headers,
             rows = staged.rows,
             fileChecksum = "sha-of-the-scan",
@@ -139,6 +147,166 @@ class PdfManualEntryRecorderTest {
                     .getAllImports()
                     .first()
                     .size,
+            )
+        }
+
+    @Test
+    fun `a typed copy is replaced by the entry recorded against the PDF it came from`() =
+        runBlocking {
+            val component = open(installStrategies = true)
+            val pdf = component.stageGarbled()
+            component.importEngine.import(
+                ImportBatch(csvImportMutations = listOf(CsvImportMutation.SetIgnored(pdf, ignored = true))),
+            )
+            val typedLines =
+                UkPayslipStrategies.manualPayslipLines(payslip("1000.00")).mapIndexed { index, text -> PdfTextLine(1, index + 1, text) }
+            val staged = PdfRowAssembler.rawLines(typedLines)
+            val copy =
+                component.importEngine.createPdfImport(
+                    fileName = "scan (edited).pdf",
+                    headers = staged.headers,
+                    rows = staged.rows,
+                    fileChecksum = "filled-in:1",
+                    fileLastModified = Instant.parse("2024-07-02T09:00:00Z"),
+                    pdf = PdfImportSource(ByteArray(0), typedLines, typedByHand = true),
+                )
+            assertTrue(component.apply(assertNotNull(component.csvImportRepository.getImport(copy).first())))
+
+            component.recorder().record(pdf, UkPayslipStrategies.manualPayslipLines(payslip("2000.00")), supersedes = copy) {
+                component.apply(it)
+            }
+
+            val gross =
+                component.transactionRepository
+                    .getPayslipTransfers()
+                    .first()
+                    .single { it.line == PayslipLine.GROSS }
+            assertEquals(0, gross.amount.toDisplayValue().compareTo(BigDecimal("2000")))
+            assertNotNull(
+                component.csvImportRepository
+                    .getImport(pdf)
+                    .first()
+                    ?.lastAppliedAt,
+            )
+            assertTrue(assertNotNull(component.csvImportRepository.getImport(copy).first()).ignored)
+        }
+
+    private suspend fun DatabaseComponent.stageTypedCopy(): CsvImportId {
+        val typedLines =
+            UkPayslipStrategies.manualPayslipLines(payslip("1000.00")).mapIndexed { index, text -> PdfTextLine(1, index + 1, text) }
+        val staged = PdfRowAssembler.rawLines(typedLines)
+        return importEngine.createPdfImport(
+            fileName = "scan (edited).pdf",
+            headers = staged.headers,
+            rows = staged.rows,
+            fileChecksum = "filled-in:copy",
+            fileLastModified = Instant.parse("2024-07-02T09:00:00Z"),
+            pdf = PdfImportSource(ByteArray(0), typedLines, typedByHand = true),
+        )
+    }
+
+    private fun DatabaseComponent.fileOf(id: CsvImportId): suspend () -> CsvImport =
+        { checkNotNull(csvImportRepository.getImport(id).first()) }
+
+    @Test
+    fun `the PDF of a typed copy is found and a PDF its own file holds is used as it is`() =
+        runBlocking {
+            val component = open(installStrategies = false)
+            val pdf = component.stageGarbled()
+            val copy = component.stageTypedCopy()
+            val own = setOf<TransferId>()
+
+            val own1 = findPdfEditTarget(component.csvImportRepository, own, component.fileOf(pdf)) { _, _ -> false }
+            val replaced = findPdfEditTarget(component.csvImportRepository, own, component.fileOf(copy)) { _, _ -> true }
+            val unknown = findPdfEditTarget(component.csvImportRepository, own, component.fileOf(copy)) { _, _ -> false }
+            val noFile =
+                findPdfEditTarget(component.csvImportRepository, own, { throw TypedImportEditException("no file") }) { _, _ -> true }
+
+            assertEquals(PdfEditTarget(pdf, own).importId, own1?.importId)
+            assertNull(own1?.supersedes)
+            assertEquals(pdf, replaced?.importId)
+            assertEquals(copy, replaced?.supersedes)
+            assertNull(unknown)
+            assertNull(noFile)
+        }
+
+    @Test
+    fun `a payslip is described by a PDF named for its pay day and employment`() =
+        runBlocking {
+            val component = open(installStrategies = false)
+            val named = checkNotNull(component.csvImportRepository.getImport(component.stageGarbled("2024-06-28.pdf")).first())
+            val payslip = Payslip("ACME WIDGETS LIMITED #4711", LocalDate(2024, 6, 28), null, emptyList())
+            val p60 = TaxYearP60("ACME WIDGETS LIMITED #4711", 2023, emptyList(), emptyList(), emptyList(), emptyList())
+            val lines = listOf(PdfTextLine(1, 1, "P60 End of Year Certificate 2023-24"), PdfTextLine(1, 2, "ACME WIDGETS LIMITED #4711"))
+
+            assertTrue(payslip.isDescribedBy(named, emptyList()))
+            assertFalse(payslip.copy(payDate = LocalDate(2024, 6, 29)).isDescribedBy(named, emptyList()))
+            val dated = listOf(PdfTextLine(1, 1, "Pay Day 29/06/2024"), PdfTextLine(1, 2, "ACME WIDGETS LIMITED #4711"))
+            assertFalse(payslip.isDescribedBy(named, lines))
+            assertFalse(payslip.isDescribedBy(named, dated))
+            assertTrue(p60.isDescribedBy(named, lines))
+            assertFalse(p60.copy(taxYear = 2022).isDescribedBy(named, lines))
+        }
+
+    @Test
+    fun `an entry in place of a copy that holds more than the document is refused`() =
+        runBlocking {
+            val component = open(installStrategies = true)
+            val pdf = component.stageGarbled()
+            val copy = component.stageTypedCopy()
+            assertTrue(component.apply(component.fileOf(copy)()))
+
+            assertFailsWith<TypedImportEditException> {
+                component.recorder().record(pdf, listOf("x"), own = emptySet(), supersedes = copy) { true }
+            }
+            assertFailsWith<TypedImportEditException> {
+                component.recorder().record(pdf, listOf("x"), supersedes = CsvImportId(Uuid.random())) { true }
+            }
+
+            assertFalse(assertNotNull(component.csvImportRepository.getImport(copy).first()).ignored)
+        }
+
+    @Test
+    fun `a failed entry keeps an ignored copy ignored`() =
+        runBlocking {
+            val component = open(installStrategies = true)
+            val pdf = component.stageGarbled()
+            val copy = component.stageTypedCopy()
+            component.importEngine.import(ImportBatch(csvImportMutations = listOf(CsvImportMutation.SetIgnored(copy, ignored = true))))
+
+            assertFailsWith<TypedImportEditException> {
+                component.recorder().record(pdf, listOf("x"), supersedes = copy) { false }
+            }
+
+            assertTrue(assertNotNull(component.csvImportRepository.getImport(copy).first()).ignored)
+        }
+
+    @Test
+    fun `a failed entry in place of a typed copy books the copy again`() =
+        runBlocking {
+            val component = open(installStrategies = true)
+            val pdf = component.stageGarbled()
+            val copy = component.stageTypedCopy()
+            assertTrue(component.apply(component.fileOf(copy)()))
+
+            assertFailsWith<TypedImportEditException> {
+                component.recorder().record(pdf, UkPayslipStrategies.manualPayslipLines(payslip("2000.00")), supersedes = copy) { file ->
+                    file.id == copy && component.apply(file)
+                }
+            }
+
+            assertNotNull(
+                component.csvImportRepository
+                    .getImport(copy)
+                    .first()
+                    ?.lastAppliedAt,
+            )
+            assertFalse(assertNotNull(component.csvImportRepository.getImport(copy).first()).ignored)
+            assertNull(
+                component.csvImportRepository
+                    .getImport(pdf)
+                    .first()
+                    ?.lastAppliedAt,
             )
         }
 

@@ -26,6 +26,7 @@ internal suspend fun recordPdfManualEntry(
     importId: CsvImportId,
     texts: List<String>,
     own: Set<TransferId>?,
+    supersedes: CsvImportId?,
     csvImportRepository: CsvImportReadRepository,
     accountRepository: AccountReadRepository,
     tradeRepository: TradeReadRepository,
@@ -34,7 +35,7 @@ internal suspend fun recordPdfManualEntry(
     importDirectoryService: ImportDirectoryService,
 ) = withContext(ioDispatcher) {
     PdfManualEntryRecorder(csvImportRepository, accountRepository, tradeRepository, maintenance, importEngine)
-        .record(importId, texts, own) { file ->
+        .record(importId, texts, own, supersedes) { file ->
             importDirectoryService
                 .applyCsvImportAll(importDirectoryService.planCsvImportAll(listOf(file)), sourceAccountOverride = null, onProgress = {})
                 .filesImported == 1
@@ -50,6 +51,7 @@ internal suspend fun recordPdfManualEntry(
 internal fun PdfManualEntryHost(
     importId: CsvImportId,
     own: Set<TransferId>?,
+    supersedes: CsvImportId? = null,
     initial: ManualEntryInitial?,
     onDismiss: () -> Unit,
     onSaved: () -> Unit,
@@ -73,6 +75,7 @@ internal fun PdfManualEntryHost(
                 importId,
                 texts,
                 own,
+                supersedes,
                 csvImportRepository,
                 accountRepository,
                 tradeRepository,

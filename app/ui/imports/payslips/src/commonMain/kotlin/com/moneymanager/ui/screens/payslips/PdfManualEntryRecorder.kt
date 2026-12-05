@@ -36,7 +36,8 @@ class PdfManualEntryRecorder(
 ) {
     /**
      * Replaces the lines of the PDF [importId] with [texts] and has [applyFile] import it, returning whether it did.
-     * [own], when given, is every transfer the file is expected to hold (an edit of one imported payslip): a file that
+     * [supersedes] is a typed copy of the document (a file without the PDF) that is unimported and ignored first, and booked again if
+     * the entry fails. [own], when given, is every transfer the file is expected to hold (an edit of one imported payslip): a file that
      * booked more is refused rather than losing the rest. If the file isn't imported, it is put back as it was: its
      * read lines, imported again if it had been imported, ignored again if it had been ignored.
      */
@@ -44,9 +45,14 @@ class PdfManualEntryRecorder(
         importId: CsvImportId,
         texts: List<String>,
         own: Set<TransferId>? = null,
+        supersedes: CsvImportId? = null,
         applyFile: suspend (CsvImport) -> Boolean,
     ) {
         val file = csvImportRepository.getImport(importId).first() ?: refuse("This file is gone")
+        if (supersedes != null) {
+            recordInPlaceOf(supersedes, importId, texts, own, applyFile)
+            return
+        }
         val original = csvImportRepository.getPdfSource(importId) ?: refuse("This isn't a PDF import")
         val plan = file.lastAppliedAt?.let { planCsvUnimport(importId, csvImportRepository) }
         if (plan != null && own != null && !own.containsAll(plan.transferIds)) {
@@ -61,6 +67,58 @@ class PdfManualEntryRecorder(
             refuse("$cause. The original booking couldn't be restored: re-import ${file.originalFileName}.")
         }
         attempt.getOrThrow()
+    }
+
+    // The typed copy [old] of a document is unimported and ignored, then the PDF [importId] records the entry in its place. If that
+    // fails the copy is booked again.
+    private suspend fun recordInPlaceOf(
+        old: CsvImportId,
+        importId: CsvImportId,
+        texts: List<String>,
+        own: Set<TransferId>?,
+        applyFile: suspend (CsvImport) -> Boolean,
+    ) {
+        val copy = csvImportRepository.getImport(old).first() ?: refuse("The typed copy of this document is gone")
+        val plan = copy.lastAppliedAt?.let { planCsvUnimport(old, csvImportRepository) }
+        if (plan != null && own != null && !own.containsAll(plan.transferIds)) {
+            refuse("${copy.originalFileName} holds more than this document, so it can't be edited here")
+        }
+        var unimported = false
+        val attempt =
+            runCatching {
+                if (plan != null) executeCsvUnimport(plan, accountRepository, tradeRepository, maintenance, importEngine)
+                unimported = plan != null
+                importEngine.import(ImportBatch(csvImportMutations = listOf(CsvImportMutation.SetIgnored(old, ignored = true))))
+                record(importId, texts, own, applyFile = applyFile)
+            }
+        if (attempt.isSuccess) return
+        val restored = withContext(NonCancellable) { runCatching { restoreCopy(copy, unimported, applyFile) } }
+        // The entry's own failure is what the person needs to read, unless the copy couldn't be put back.
+        restored.exceptionOrNull()?.let { throw it }
+        attempt.getOrThrow()
+    }
+
+    // The typed copy as it was: booked again if the attempt unimported it, and ignored again if it had been ignored, even
+    // when booking it again fails.
+    private suspend fun restoreCopy(
+        copy: CsvImport,
+        unimported: Boolean,
+        applyFile: suspend (CsvImport) -> Boolean,
+    ) {
+        try {
+            unignore(copy.id)
+            if (unimported) {
+                val booked = applyFile(checkNotNull(csvImportRepository.getImport(copy.id).first()))
+                val failedRows = csvImportRepository.getImport(copy.id).first()?.errorCount ?: 0
+                if (!booked || failedRows > 0) {
+                    refuse("The original document couldn't be restored: re-import ${copy.originalFileName}.")
+                }
+            }
+        } finally {
+            if (copy.ignored) {
+                importEngine.import(ImportBatch(csvImportMutations = listOf(CsvImportMutation.SetIgnored(copy.id, ignored = true))))
+            }
+        }
     }
 
     private suspend fun replace(
