@@ -487,6 +487,7 @@ class UkPayslipMapperTest {
                 "Salary Sacrifice",
                 "PAYE Tax",
                 "Mobile Phone Gross U",
+                "AXA Medical Benefit",
                 "NIC",
                 "Gross pay",
                 "Net pay",
@@ -517,7 +518,7 @@ class UkPayslipMapperTest {
             }
         assertEquals(BigDecimal("7933.81"), paid)
         val lines = rows.map { it.line() }
-        assertTrue(lines.indexOf(PayslipLine.NET) < lines.indexOf(PayslipLine.EMPLOYER_CONTRIBUTION))
+        assertTrue(lines.indexOf(PayslipLine.NET) < rows.indexOfFirst { it.transfer.description == "Employer Pension -" })
         rows.forEach {
             assertEquals("Widget Works Limited #37", it.attribute(WellKnownIds.PAYSLIP_ATTR_TYPE_NAME))
             assertEquals("Month 5", it.attribute(WellKnownIds.PAYSLIP_PERIOD_ATTR_TYPE_NAME))
@@ -551,9 +552,36 @@ class UkPayslipMapperTest {
                 "Net Pay                5530.44",
             )
         assertEquals(
-            listOf("Salary", "Mobile Phone Gross U", "PAYE Tax", "NIC", "Gross pay", "Net pay"),
+            listOf("Salary", "Mobile Phone Gross U", "PAYE Tax", "AXA Medical Benefit", "NIC", "Gross pay", "Net pay"),
             rows.map { it.transfer.description },
         )
         assertEquals(gbp("2322.60"), rows.single { it.transfer.description == "PAYE Tax" }.transfer.amount)
+        // The benefit is no part of the gross pay: the employer pays it to the provider, never through the payroll.
+        val benefit = rows.single { it.transfer.description == "AXA Medical Benefit" }
+        assertEquals(PayslipLine.EMPLOYER_CONTRIBUTION, benefit.line())
+        assertEquals(gbp("62.18"), benefit.transfer.amount)
+        assertTrue(benefit.newAccounts.any { it.name == "AXA Medical Benefit" })
+        assertNull(benefit.attribute(EXCLUDED_ATTRIBUTE_TYPE_NAME))
+    }
+
+    @Test
+    fun `a benefit the payslip reverses goes back from its account to the employer`() {
+        val rows =
+            map(
+                "Widget Works Limited",
+                "Doe Jane                Emp No: 37        NI No :XX000000X     NI Rate: A  Tax Code:1251T",
+                "Month No : 12                   Department:         Engineering           Payroll Date:  25/03/2020",
+                "Payments           Qty   Rate  Amount            Deductions                  Summary this Month",
+                "Salary                          8333.33",
+                "AXA Medical Benefit                 -269.71                                 NIC                    0.00",
+                "AXA Medical Benefit                 269.71",
+                "Total Payments          8333.33",
+                "Total Deductions         0.00",
+                "Net Pay                8333.33",
+            )
+        val (reversal, payment) = rows.filter { it.transfer.description == "AXA Medical Benefit" }
+        assertEquals(gbp("269.71"), reversal.transfer.amount)
+        assertEquals(payment.transfer.sourceAccountId, reversal.transfer.targetAccountId)
+        assertEquals(payment.transfer.targetAccountId, reversal.transfer.sourceAccountId)
     }
 }

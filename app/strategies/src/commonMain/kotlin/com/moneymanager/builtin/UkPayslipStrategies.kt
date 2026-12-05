@@ -71,9 +71,8 @@ object UkPayslipStrategies {
     private const val SACRIFICE_PLAIN_LABEL = """^Salary (?:Exchange|Sacrifice)$"""
     private const val PLAIN_PENSION = "Pension"
 
-    // What a payslip prints among its items that its pay leaves out: a summary figure (`Gross Taxable`) or a notional
-    // benefit (`AXA Medical Benefit`), which the total payments never count.
-    private const val NOT_PAY_LABEL = """^Gross Taxable$|\bBenefit\b"""
+    // A summary figure BlueCove prints among its items (`Gross Taxable`), which is no item of the pay.
+    private const val NOT_PAY_LABEL = """^Gross Taxable$"""
 
     // Marks a salary sacrifice row (see [SACRIFICE_LABEL]).
     private const val SACRIFICE = "pensionSacrifice"
@@ -85,6 +84,12 @@ object UkPayslipStrategies {
     private const val IN_LABEL = "(?:(?! {2}).)"
     private const val DEDUCTION_LABEL =
         """(?:$STATUTORY|$IN_LABEL*\bPension\b|$IN_LABEL*\bAVC\b)"""
+
+    // A benefit the employer pays for (`AXA Medical Benefit`) is printed among the earnings, but the total payments never
+    // count it: it is no part of the gross pay. The employer pays it to the provider, so it is booked like an employer's
+    // pension contribution, from the employer to an account named for it, and never through the payroll.
+    private const val BENEFIT_NAME = """$IN_LABEL*\bBenefit"""
+    private const val BENEFIT_LABEL = "^$BENEFIT_NAME$"
 
     // What the employer pays in on top of the pay (an employer pension contribution), printed alone on its line below
     // the totals: the year to date shares its line with other columns, so only a line that starts with the label is the
@@ -300,7 +305,7 @@ object UkPayslipStrategies {
             rule(
                 RuleAction.Capture(
                     PdfLineConfig.TEXT,
-                    "^(?<item>$EMPLOYER_LABEL) {2,}(?<amount>$POSITIVE_MONEY)$",
+                    "^(?<item>$EMPLOYER_LABEL|$BENEFIT_NAME) {2,}(?<amount>$POSITIVE_MONEY)$",
                     CaptureTarget.NEW_ROW,
                 ),
                 lineKind(PayslipLine.EMPLOYER_CONTRIBUTION),
@@ -366,7 +371,7 @@ object UkPayslipStrategies {
 
     // The employer's National Insurance is also read under its printed name, `NI (Category A)`.
     private val EMPLOYER_CONTRIBUTION_LABEL =
-        Regex("^(?:$EMPLOYER_LABEL|(?:NI|National Insurance)\\b$IN_LABEL*?)$")
+        Regex("^(?:$EMPLOYER_LABEL|$BENEFIT_NAME|(?:NI|National Insurance)\\b$IN_LABEL*?)$")
 
     /**
      * The text lines of [payslip] laid out as this strategy's line rules read a payslip, so it is staged and imported like
@@ -454,6 +459,10 @@ object UkPayslipStrategies {
                     RuleAction.Skip,
                     conditions = listOf(isKind(PayslipLine.EARNING), Condition(ITEM, ConditionOp.MATCHES, NOT_PAY_LABEL)),
                 ),
+                rule(
+                    lineKind(PayslipLine.EMPLOYER_CONTRIBUTION),
+                    conditions = listOf(isKind(PayslipLine.EARNING), Condition(ITEM, ConditionOp.MATCHES, BENEFIT_LABEL)),
+                ),
                 rule(RuleAction.SetValue(EMPLOYMENT, RuleValue.Template("{employer} #{employeeNumber}"))),
                 rule(
                     RuleAction.Attribute(
@@ -494,7 +503,12 @@ object UkPayslipStrategies {
                 // adds to the pay rather than coming out of it, so the payslip still adds up without it.
                 // The pension is the row's own account, as with a salary sacrifice: money comes into it from the employer. The
                 // employer is then not an account the payslip books as its own, which the bank's record of the salary needs.
-                incomingWhen(isKind(PayslipLine.EMPLOYER_CONTRIBUTION)),
+                // A negative one (a benefit reversed) goes the other way.
+                incomingWhen(isKind(PayslipLine.EMPLOYER_CONTRIBUTION), Condition(AMOUNT, ConditionOp.POSITIVE)),
+                rule(
+                    RuleAction.SetDirection(incoming = false),
+                    conditions = listOf(isKind(PayslipLine.EMPLOYER_CONTRIBUTION), Condition(AMOUNT, ConditionOp.NEGATIVE)),
+                ),
                 accounts(
                     AccountSide.TARGET,
                     naming("employer"),

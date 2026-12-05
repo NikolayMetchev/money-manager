@@ -69,6 +69,7 @@ class BreakdownTest {
 
     private val salary = item(11L, "Salary", 90_000)
     private val bonus = item(12L, "Bonus", 10_000)
+    private val sacrifice = item(13L, "Salary Sacrifice", 5_000).copy(targetAccountId = AccountId(3L))
 
     private fun link(
         id: Long,
@@ -157,7 +158,7 @@ class BreakdownTest {
                         accounts = listOf(employer, payroll),
                         screenSizeClass = ScreenSizeClass.Expanded,
                         onFeeLinkClick = { jumpedTo += it },
-                        loadBreakdown = { listOf(salary, bonus) },
+                        loadBreakdown = { listOf(salary, bonus, sacrifice) },
                     )
                 }
             }
@@ -165,6 +166,9 @@ class BreakdownTest {
             onNodeWithText("Breakdown (2) ▾").performClick()
             waitUntilAtLeastOneExists(hasText("Salary"))
             onNodeWithText("Bonus").assertExists()
+            // A sacrifice is paid into the pension, not the payroll, so it takes from the gross pay.
+            onNodeWithText("Salary Sacrifice").assertExists()
+            onNodeWithText("-£50.00", substring = true).assertExists()
             onNodeWithText("Salary").performClick()
             assertEquals(listOf(salary.id), jumpedTo)
 
