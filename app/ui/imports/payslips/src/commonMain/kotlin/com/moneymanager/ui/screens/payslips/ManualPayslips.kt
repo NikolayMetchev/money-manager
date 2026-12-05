@@ -32,16 +32,19 @@ internal fun splitEmployment(employment: String): Pair<String, String> {
  * pay day. Each line keeps its label and its amount, signed as the payslip printed it (an earning or a deduction going
  * back the other way is negative).
  */
-internal fun draftFrom(missing: MissingPayslip): ManualPayslip = draftFrom(missing.basis, missing.expectedDate, missing.period)
+internal fun draftFrom(missing: MissingPayslip): ManualPayslip =
+    draftFrom(missing.basis, missing.expectedDate, missing.period, keepTotals = false)
 
 /** [payslip] itself, as the form edits it. Null when it says no tax period. */
-internal fun draftOf(payslip: Payslip): ManualPayslip? = payslip.period?.let { draftFrom(payslip, payslip.payDate, it) }
+internal fun draftOf(payslip: Payslip): ManualPayslip? = payslip.period?.let { draftFrom(payslip, payslip.payDate, it, keepTotals = true) }
 
 // [basis]'s lines, on [payDate] in [period].
 private fun draftFrom(
     basis: Payslip,
     payDate: LocalDate,
     period: PayPeriod,
+    // The taxable pay and its running total belong to the payslip itself, so a fill-in starts without them.
+    keepTotals: Boolean,
 ): ManualPayslip {
     val [employer, employeeNumber] = splitEmployment(basis.employment)
     val payroll = basis.lines.firstOrNull { it.line == PayslipLine.GROSS }?.targetAccountId
@@ -54,8 +57,20 @@ private fun draftFrom(
         earnings = basis.earnings.map { ManualItem(it.description, it.signed(payroll, intoPayroll = true)) },
         deductions = basis.deductions.map { ManualItem(it.description, it.signed(payroll, intoPayroll = false)) },
         employerContributions = basis.employerContributions.map { ManualItem(it.description, it.amount.toDisplayValue()) },
+        grossTaxable =
+            basis.grossTaxable
+                ?.takeIf { keepTotals }
+                ?.amount
+                ?.toDisplayValue(),
+        accumulations =
+            basis.accumulations
+                .filter { keepTotals }
+                .map { ManualItem(it.description.removePrefix(YEAR_TO_DATE_PREFIX), it.amount.toDisplayValue()) },
     )
 }
+
+// What the strategy puts before a running total's label.
+private const val YEAR_TO_DATE_PREFIX = "Year to date "
 
 // An earning is positive when it goes into the payroll, a deduction when it leaves it.
 private fun PayslipTransfer.signed(

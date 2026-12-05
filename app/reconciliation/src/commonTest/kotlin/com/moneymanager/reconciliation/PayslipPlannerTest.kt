@@ -56,6 +56,7 @@ class PayslipPlannerTest {
                 PayslipLine.DEDUCTION -> hmrc
                 PayslipLine.NET -> bank
                 PayslipLine.EMPLOYER_CONTRIBUTION -> hmrc
+                else -> payroll
             },
         targetAccountName = "",
         amount = gbp(amount),
@@ -350,5 +351,73 @@ class PayslipPlannerTest {
 
         assertEquals(paid, plan.payslips.single { it.period?.number == 12 }.mismatchedPayment)
         assertEquals(listOf(11), plan.missing.map { it.period.number })
+    }
+
+    private fun withAccumulation(
+        date: LocalDate,
+        period: String,
+        accumulated: String,
+        printed: String? = null,
+    ) = payslip(date, period) +
+        line("ACME #1", date, period, PayslipLine.ACCUMULATED_GROSS_TAXABLE, accumulated) +
+        listOfNotNull(printed?.let { line("ACME #1", date, period, PayslipLine.GROSS_TAXABLE, it) })
+
+    private fun plan(vararg lines: List<PayslipTransfer>) = planPayslips(lines.toList().flatten(), zone = zone).single().payslips
+
+    @Test
+    fun `a payslip with no printed taxable pay has it calculated from the running totals`() {
+        val payslips =
+            plan(
+                withAccumulation(LocalDate(2025, 4, 30), "Month 1", "1100.00"),
+                withAccumulation(LocalDate(2025, 5, 30), "Month 2", "2300.00"),
+            )
+        assertEquals(listOf(gbp("1100.00"), gbp("1200.00")), payslips.map { it.taxable })
+        assertTrue(payslips.all { it.taxableDiscrepancy == null })
+    }
+
+    @Test
+    fun `a printed taxable pay takes precedence over the calculated one`() {
+        val payslips =
+            plan(
+                withAccumulation(LocalDate(2025, 4, 30), "Month 1", "1100.00", printed = "1100.00"),
+                withAccumulation(LocalDate(2025, 5, 30), "Month 2", "2300.00", printed = "1200.00"),
+            )
+        assertEquals(gbp("1200.00"), payslips.last().taxable)
+        assertEquals(null, payslips.last().calculatedGrossTaxable)
+        assertEquals(0, planPayslips(listOf(payslips).flatMap { it.flatMap { p -> p.lines } }, zone = zone).single().needsAttention)
+    }
+
+    @Test
+    fun `a printed taxable pay that disagrees with the running totals is flagged`() {
+        val plan =
+            planPayslips(
+                withAccumulation(LocalDate(2025, 4, 30), "Month 1", "1100.00", printed = "1100.00") +
+                    withAccumulation(LocalDate(2025, 5, 30), "Month 2", "2300.00", printed = "1150.00"),
+                zone = zone,
+            ).single()
+        assertEquals(TaxableDiscrepancy(gbp("1150.00"), gbp("1200.00")), plan.payslips.last().taxableDiscrepancy)
+        assertEquals(1, plan.needsAttention)
+    }
+
+    @Test
+    fun `no taxable pay is calculated across a skipped period`() {
+        val payslips =
+            plan(
+                withAccumulation(LocalDate(2025, 4, 30), "Month 1", "1100.00"),
+                withAccumulation(LocalDate(2025, 6, 30), "Month 3", "3500.00"),
+                withAccumulation(LocalDate(2025, 7, 30), "Month 4", "4600.00"),
+                withAccumulation(LocalDate(2025, 8, 30), "Month 5", "5700.00"),
+            )
+        assertEquals(listOf(gbp("1100.00"), null, gbp("1100.00"), gbp("1100.00")), payslips.map { it.taxable })
+    }
+
+    @Test
+    fun `running totals that fall are flagged`() {
+        val payslips =
+            plan(
+                withAccumulation(LocalDate(2025, 4, 30), "Month 1", "1100.00"),
+                withAccumulation(LocalDate(2025, 5, 30), "Month 2", "1000.00"),
+            )
+        assertEquals(TaxableDiscrepancy(null, gbp("-100.00")), payslips.last().taxableDiscrepancy)
     }
 }

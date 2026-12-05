@@ -67,6 +67,10 @@ internal class PayslipFormState(
 
     val employerContributions: SnapshotStateList<ItemDraft> = mutableStateListOf()
 
+    // Blank when the payslip prints none.
+    var grossTaxable by mutableStateOf("")
+    val accumulations: SnapshotStateList<ItemDraft> = mutableStateListOf()
+
     init {
         apply(draft)
     }
@@ -83,12 +87,16 @@ internal class PayslipFormState(
         deductions.addAll(draft.deductions.map { ItemDraft(it.label, UkPayslipStrategies.money(it.amount)) })
         employerContributions.clear()
         employerContributions.addAll(draft.employerContributions.map { ItemDraft(it.label, UkPayslipStrategies.money(it.amount)) })
+        grossTaxable = draft.grossTaxable?.let(UkPayslipStrategies::money).orEmpty()
+        accumulations.clear()
+        accumulations.addAll(draft.accumulations.map { ItemDraft(it.label, UkPayslipStrategies.money(it.amount)) })
     }
 
     val date: LocalDate? get() = runCatching { LocalDate.parse(payDate.trim()) }.getOrNull()
     val period: Int? get() = periodNumber.trim().toIntOrNull()?.takeIf { it > 0 }
     val employeeNumberValid: Boolean get() = employeeNumber.trim().let { it.isNotEmpty() && it.all(Char::isLetterOrDigit) }
     val employmentValid: Boolean get() = UkPayslipStrategies.readableLabel(employer.trim()) && employeeNumberValid
+    val grossTaxableValid: Boolean get() = grossTaxable.isBlank() || amountOf(grossTaxable) != null
 
     /** The payslip as typed, or null while anything in it is missing or unreadable. */
     fun toPayslip(): ManualPayslip? {
@@ -99,11 +107,14 @@ internal class PayslipFormState(
             employerContributions.map { draft ->
                 draft.parsed(UkPayslipStrategies::readableEmployerContribution)?.takeIf { it.amount >= BigDecimal.ZERO }
             }
+        val parsedAccumulations = accumulations.map { it.parsed(UkPayslipStrategies::accumulationLabelReadable) }
         val date = date
         val period = period
         val valid =
             earnings.isNotEmpty() && parsedEarnings.all { it != null } && parsedDeductions.all { it != null } &&
                 parsedContributions.all { it != null } &&
+                parsedAccumulations.all { it != null } &&
+                grossTaxableValid &&
                 employmentValid
         return if (date != null && period != null && valid) {
             ManualPayslip(
@@ -115,6 +126,8 @@ internal class PayslipFormState(
                 earnings = parsedEarnings.filterNotNull(),
                 deductions = parsedDeductions.filterNotNull(),
                 employerContributions = parsedContributions.filterNotNull(),
+                grossTaxable = amountOf(grossTaxable),
+                accumulations = parsedAccumulations.filterNotNull(),
             )
         } else {
             null
@@ -199,6 +212,26 @@ internal fun PayslipForm(
             readable = UkPayslipStrategies::readableEmployerContribution,
             hint = "Start with ER-, Employer or NI, e.g. ER-Royal London Employer or NI (Category A)",
             amountValid = { it >= BigDecimal.ZERO },
+        )
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            OutlinedTextField(
+                value = state.grossTaxable,
+                onValueChange = { state.grossTaxable = it },
+                label = { Text("Taxable pay (if printed)") },
+                supportingText = { Text("Worked out from the running totals when it isn't printed") },
+                isError = !state.grossTaxableValid,
+                singleLine = true,
+                enabled = enabled,
+                modifier = Modifier.weight(1f).testTag("payslip-gross-taxable"),
+            )
+        }
+        ItemList(
+            "Running totals",
+            state.accumulations,
+            "payslip-accumulation",
+            enabled,
+            readable = UkPayslipStrategies::accumulationLabelReadable,
+            hint = "The tax year to date: Gross Pay, Taxable Pay, Tax, NIC, Employee's NI, Employer's NI or ER-…",
         )
         state.toPayslip()?.let {
             Text(

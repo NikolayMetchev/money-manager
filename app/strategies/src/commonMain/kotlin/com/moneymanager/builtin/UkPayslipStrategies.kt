@@ -74,6 +74,13 @@ object UkPayslipStrategies {
     // Why the taxable pay is excluded: it only restates the pay and its benefits, which are booked on their own lines.
     private const val GROSS_TAXABLE_EXCLUSION_REASON = "gross taxable pay"
 
+    // Why the accumulated taxable pay is excluded: it is a running total of pay booked on earlier payslips.
+    private const val ACCUMULATED_EXCLUSION_REASON = "year to date"
+    private const val YEAR_TO_DATE = "Year to date"
+
+    // BlueCove calls the pay HMRC taxes `Gross Taxable`, ADP `Taxable Pay`: one thing.
+    private const val TAXABLE_LABEL = """(?:Gross Taxable|Taxable Pay)"""
+
     // Marks a salary sacrifice row (see [SACRIFICE_LABEL]).
     private const val SACRIFICE = "pensionSacrifice"
 
@@ -123,7 +130,97 @@ object UkPayslipStrategies {
     private val inItems =
         listOf(Condition("itemsStarted", ConditionOp.EXISTS), Condition("totalsSeen", ConditionOp.MISSING))
 
+    private val ACCUMULATED_LINES = PayslipLine.entries.filter { it.accumulation }.toTypedArray()
+
     private fun isKind(vararg kinds: PayslipLine) = Condition(LINE_KIND, ConditionOp.IN, kinds.joinToString(",") { it.value })
+
+    // The running totals: the year to date a payslip prints below its totals (ADP's `Running Totals`, BlueCove's `Summary
+    // To-date`). Every figure is a row of its own, excluded, so nothing is counted twice. ADP prints the year to date twice
+    // (its own, then `This Employment`), so only what comes before the second copy counts, but for what is printed once
+    // after it (the National Insurance paid).
+    private const val ACCUMULATED_ITEM = "accumulatedItem"
+    private const val GROSS_PAY_LABEL = "Gross Pay"
+    private const val TAX_LABEL = """(?:Tax|PAYE Tax|NIC|Student Loan|Postgraduate Loan)"""
+    private const val EMPLOYEE_NI_LABEL = "Employee's NI"
+    private const val EMPLOYER_NI_TO_DATE_LABEL = "Employer's NI"
+
+    // A salary sacrifice's year to date is printed among the employer's contributions, beside another figure.
+    private const val SACRIFICE_TO_DATE_LABEL = """(?:SS-|Salary (?:Exchange|Sacrifice)\s*-\s*)$IN_LABEL+?"""
+    private val accumulationsStarted = Condition("accumulationsStarted", ConditionOp.EXISTS)
+    private val inAccumulations =
+        listOf(Condition("totalsSeen", ConditionOp.EXISTS), accumulationsStarted, Condition("accumulationsEnded", ConditionOp.MISSING))
+
+    private fun accumulation(
+        name: String,
+        pattern: String,
+        kind: PayslipLine,
+        conditions: List<Condition> = inAccumulations,
+    ) = rule(
+        RuleAction.Capture(PdfLineConfig.TEXT, pattern, CaptureTarget.NEW_ROW),
+        RuleAction.SetValue(ITEM, RuleValue.Template("$YEAR_TO_DATE {$ACCUMULATED_ITEM}")),
+        lineKind(kind),
+        conditions = conditions,
+        name = name,
+    )
+
+    // A figure that starts its line, whatever else is printed beside it.
+    private fun accumulationAtLineStart(
+        label: String,
+        kind: PayslipLine,
+        conditions: List<Condition> = inAccumulations,
+    ) = accumulation(
+        "Year to date $label",
+        "^(?<$ACCUMULATED_ITEM>$label\\b$IN_LABEL*?) {2,}(?<amount>$MONEY)(?: {2,}.*)?$",
+        kind,
+        conditions,
+    )
+
+    // A figure printed beside another (the employer's pension contribution beside the gross pay).
+    private fun accumulationBesideAnother(
+        label: String,
+        kind: PayslipLine,
+    ) = accumulation(
+        "Year to date $label beside another figure",
+        "^.*? {2,}(?<$ACCUMULATED_ITEM>$label) {2,}(?<amount>$POSITIVE_MONEY)(?: {2,}.*)?$",
+        kind,
+    )
+
+    private val accumulationRules: Array<StrategyRule> =
+        listOf(
+            rule(
+                RuleAction.Capture(
+                    PdfLineConfig.TEXT,
+                    "^(?<accumulationsStarted>Running Totals|Tax Year to Date|Summary To-date)\\b",
+                    CaptureTarget.DOCUMENT,
+                ),
+                name = "Running totals start",
+            ),
+            rule(
+                RuleAction.Capture(
+                    PdfLineConfig.TEXT,
+                    "^(?<accumulationsEnded>B/forward|This Employment|Previous Employment)\\b",
+                    CaptureTarget.DOCUMENT,
+                ),
+                conditions = listOf(accumulationsStarted),
+                name = "Running totals end",
+            ),
+            accumulationAtLineStart(GROSS_PAY_LABEL, PayslipLine.ACCUMULATED_GROSS),
+            accumulationAtLineStart(TAXABLE_LABEL, PayslipLine.ACCUMULATED_GROSS_TAXABLE),
+            accumulationAtLineStart(TAX_LABEL, PayslipLine.ACCUMULATED_DEDUCTION),
+            accumulationBesideAnother(EMPLOYER_LABEL, PayslipLine.ACCUMULATED_EMPLOYER_CONTRIBUTION),
+            accumulationBesideAnother(SACRIFICE_TO_DATE_LABEL, PayslipLine.ACCUMULATED_DEDUCTION),
+            // The National Insurance paid is printed once, below the second copy of the year to date.
+            accumulationAtLineStart(
+                EMPLOYEE_NI_LABEL,
+                PayslipLine.ACCUMULATED_DEDUCTION,
+                listOf(Condition("totalsSeen", ConditionOp.EXISTS), accumulationsStarted),
+            ),
+            accumulationAtLineStart(
+                EMPLOYER_NI_TO_DATE_LABEL,
+                PayslipLine.ACCUMULATED_EMPLOYER_CONTRIBUTION,
+                listOf(Condition("totalsSeen", ConditionOp.EXISTS), accumulationsStarted),
+            ),
+        ).toTypedArray()
 
     private val lineRules: List<StrategyRule> =
         listOf(
@@ -198,7 +295,7 @@ object UkPayslipStrategies {
             ),
             // BlueCove prints the pay HMRC taxes among its items. It is no item of the pay, so it is a line of its own.
             rule(
-                RuleAction.Capture(PdfLineConfig.TEXT, "^Gross Taxable {2,}(?<amount>$MONEY)$", CaptureTarget.NEW_ROW),
+                RuleAction.Capture(PdfLineConfig.TEXT, "^$TAXABLE_LABEL {2,}(?<amount>$MONEY)$", CaptureTarget.NEW_ROW),
                 RuleAction.SetValue(ITEM, RuleValue.constant("Gross taxable")),
                 lineKind(PayslipLine.GROSS_TAXABLE),
                 RuleAction.SetValue("lineTaken", RuleValue.constant("yes")),
@@ -277,6 +374,7 @@ object UkPayslipStrategies {
                 conditions = inItems + Condition("lineTaken", ConditionOp.MISSING),
                 name = "Deduction beside an earning",
             ),
+            *accumulationRules,
             // Everything below the totals is the year to date.
             rule(
                 RuleAction.Capture(PdfLineConfig.TEXT, "^Total +(?:Earnings|Payments) +(?<totalsSeen>$MONEY)\\b", CaptureTarget.DOCUMENT),
@@ -364,6 +462,10 @@ object UkPayslipStrategies {
         val deductions: List<ManualItem>,
         /** What the employer pays into a pension on top, kept as printed so an edit never drops it. */
         val employerContributions: List<ManualItem> = emptyList(),
+        /** The taxable pay this payslip prints itself (BlueCove's `Gross Taxable`), if it does. */
+        val grossTaxable: BigDecimal? = null,
+        /** The running totals (the tax year to date) it prints, each as its label and amount; see [accumulationLabelReadable]. */
+        val accumulations: List<ManualItem> = emptyList(),
     ) {
         val gross: BigDecimal get() = earnings.fold(BigDecimal.ZERO) { total, item -> total + item.amount }
         val net: BigDecimal get() = deductions.fold(gross) { total, item -> total - item.amount }
@@ -406,11 +508,41 @@ object UkPayslipStrategies {
             "${payslip.employer}${gap}Tax ${payslip.periodKind} ${payslip.periodNumber}",
             "Earnings${gap}Rate${gap}Amount${gap}Deductions${gap}Amount",
         ) + items +
+            listOfNotNull(payslip.grossTaxable?.let { "Gross Taxable$gap${money(it)}" }) +
             listOf(
                 "Total${gap}Earnings$gap${money(payslip.gross)}${gap}Total${gap}Deductions$gap${money(deductions)}",
                 "Amount Paid$gap${money(payslip.net)}",
-            ) + payslip.employerContributions.map { "${it.label}$gap${money(it.amount)}" }
+            ) +
+            // Below the net pay, where the running totals are read from.
+            accumulationLines(payslip.accumulations, gap) +
+            payslip.employerContributions.map { "${it.label}$gap${money(it.amount)}" }
     }
+
+    // What the accumulation rules read back, labelled as the payslip labels it. The figures printed beside another one (the
+    // employer's contributions, a sacrifice) are read from the middle of a line, so they follow a heading.
+    private val BESIDE_ANOTHER_LABEL = Regex("^(?:$EMPLOYER_LABEL|$SACRIFICE_TO_DATE_LABEL)$")
+    private val ACCUMULATION_LABEL =
+        Regex(
+            "^(?:$GROSS_PAY_LABEL|$TAXABLE_LABEL|$TAX_LABEL|$EMPLOYEE_NI_LABEL|$EMPLOYER_NI_TO_DATE_LABEL)$IN_LABEL*?$",
+        )
+
+    /** Whether the line rules read [label] back as a running total (`Gross Pay`, `Taxable Pay`, `Tax`, `ER-Royal London Employer`). */
+    fun accumulationLabelReadable(label: String): Boolean =
+        readableLabel(label) && (ACCUMULATION_LABEL.matches(label) || BESIDE_ANOTHER_LABEL.matches(label))
+
+    private fun accumulationLines(
+        accumulations: List<ManualItem>,
+        gap: String,
+    ): List<String> =
+        if (accumulations.isEmpty()) {
+            emptyList()
+        } else {
+            listOf("Running Totals$gap Amount Paid") +
+                accumulations.map {
+                    val prefix = if (BESIDE_ANOTHER_LABEL.matches(it.label)) "Year to date$gap" else ""
+                    "$prefix${it.label}$gap${money(it.amount)}"
+                }
+        }
 
     private fun payDate(date: LocalDate): String =
         "${date.day.toString().padStart(2, '0')}/${date.month.number.toString().padStart(2, '0')}/${date.year}"
@@ -460,7 +592,8 @@ object UkPayslipStrategies {
                 TransferField.TIMEZONE to HardCodedTimezoneMapping(fieldType = TransferField.TIMEZONE, timezoneId = "Europe/London"),
             )
         val earningSide = isKind(PayslipLine.GROSS, PayslipLine.EARNING)
-        val employerPays = isKind(PayslipLine.GROSS, PayslipLine.EARNING, PayslipLine.GROSS_TAXABLE)
+        val employerPays =
+            isKind(PayslipLine.GROSS, PayslipLine.EARNING, PayslipLine.GROSS_TAXABLE, *ACCUMULATED_LINES)
         val completeEmployment = listOf(Condition("employer", ConditionOp.NOT_BLANK), Condition("employeeNumber", ConditionOp.NOT_BLANK))
         val rules =
             listOf(
@@ -502,6 +635,10 @@ object UkPayslipStrategies {
                 rule(
                     RuleAction.Exclude(RuleValue.constant(GROSS_TAXABLE_EXCLUSION_REASON)),
                     conditions = listOf(isKind(PayslipLine.GROSS_TAXABLE)),
+                ),
+                rule(
+                    RuleAction.Exclude(RuleValue.constant(ACCUMULATED_EXCLUSION_REASON)),
+                    conditions = listOf(isKind(*ACCUMULATED_LINES)),
                 ),
                 incomingWhen(isKind(PayslipLine.DEDUCTION), Condition(AMOUNT, ConditionOp.NEGATIVE)),
                 rule(

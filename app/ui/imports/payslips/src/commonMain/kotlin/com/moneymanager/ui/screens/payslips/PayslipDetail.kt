@@ -37,6 +37,7 @@ import com.moneymanager.domain.model.PayslipTransfer
 import com.moneymanager.domain.model.Transfer
 import com.moneymanager.domain.model.TransferId
 import com.moneymanager.reconciliation.Payslip
+import com.moneymanager.reconciliation.TaxableDiscrepancy
 import com.moneymanager.ui.util.formatAmount
 import kotlinx.datetime.toLocalDateTime
 import kotlin.math.round
@@ -69,6 +70,7 @@ internal fun PayslipDetail(
             WhereItWent(grossLine.amount, refunds, payslip.net, outgoing, colorOf)
         }
         payslip.imbalance?.takeUnless { it.isZero() }?.let { Imbalance(it) }
+        payslip.taxableDiscrepancy?.let { TaxableDiscrepancyNotice(it, payslip.accumulatedGrossTaxable?.amount) }
         val earnings: @Composable (Modifier) -> Unit = { modifier ->
             LineCard(
                 title = "Earnings",
@@ -125,6 +127,19 @@ internal fun PayslipDetail(
             colorOf = emptyMap(),
             onOpen = open,
             noteOf = { line -> line.targetAccountName.takeIf { it.isNotBlank() }?.let { "To $it" } },
+            modifier = Modifier.fillMaxWidth(),
+        )
+        // The tax year to date as the payslip prints it: shown, never counted.
+        LineCard(
+            title = "Running totals",
+            subtitle = "Accumulated over the tax year up to this payslip",
+            lines = payslip.accumulations,
+            total = null,
+            totalLabel = "",
+            totalAmount = null,
+            colorOf = emptyMap(),
+            onOpen = open,
+            noteOf = { null },
             modifier = Modifier.fillMaxWidth(),
         )
         NetPay(payslip, open) { payment -> onOpenTransfer(payment.targetAccountId, payment.id) }
@@ -186,8 +201,9 @@ private fun Totals(
     val tiles: List<@Composable (Modifier) -> Unit> =
         listOfNotNull(
             { Tile("Gross pay", grossLine?.amount, "${payslip.earnings.size} earning" + plural(payslip.earnings.size), false, it) },
-            payslip.grossTaxable?.let { taxable ->
-                @Composable { modifier: Modifier -> Tile("Gross taxable", taxable.amount, "what HMRC taxes", false, modifier) }
+            payslip.taxable?.let { taxable ->
+                val caption = if (payslip.grossTaxable != null) "what HMRC taxes" else "from the running totals"
+                @Composable { modifier: Modifier -> Tile("Gross taxable", taxable, caption, false, modifier) }
             },
             { Tile("Deductions", deducted, "${payslip.deductions.size} item" + plural(payslip.deductions.size), false, it) },
             {
@@ -505,6 +521,38 @@ private fun Imbalance(imbalance: Money) {
                 "Gross pay less deductions is ${formatAmount(imbalance)} more than the net pay.",
                 style = MaterialTheme.typography.bodyMedium,
             )
+        }
+    }
+}
+
+/** The taxable pay a payslip prints (or lacks) and what its running totals say it should be. */
+@Composable
+private fun TaxableDiscrepancyNotice(
+    discrepancy: TaxableDiscrepancy,
+    accumulated: Money?,
+) {
+    val total = accumulated?.let { formatAmount(it) } ?: "—"
+    val printed = discrepancy.printed
+    val message =
+        if (printed != null) {
+            "This payslip says ${formatAmount(printed)}, but its running total ($total) is " +
+                "${formatAmount(discrepancy.fromAccumulations)} more than the previous payslip's."
+        } else {
+            "The running total ($total) is ${formatAmount(-discrepancy.fromAccumulations)} less than the previous payslip's."
+        }
+    Surface(
+        shape = RoundedCornerShape(16.dp),
+        color = MaterialTheme.colorScheme.errorContainer,
+        contentColor = MaterialTheme.colorScheme.onErrorContainer,
+        modifier = Modifier.fillMaxWidth().testTag("payslip-taxable-discrepancy"),
+    ) {
+        Column(modifier = Modifier.padding(horizontal = 18.dp, vertical = 14.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Text(
+                "The taxable pay doesn't match the running totals",
+                style = MaterialTheme.typography.titleSmall,
+                fontWeight = FontWeight.SemiBold,
+            )
+            Text(message, style = MaterialTheme.typography.bodyMedium)
         }
     }
 }
