@@ -231,6 +231,7 @@ class CsvReimportE2ETest {
             waitUntilAtLeastOneExists(reimportTitle, timeoutMillis = 15_000)
             onNodeWithText("Cancel").performClick()
             waitUntilDoesNotExist(reimportTitle, timeoutMillis = 15_000)
+            waitForIdle()
 
             val unimport = hasText("Unimport") and isEnabled()
             waitUntilAtLeastOneExists(unimport, timeoutMillis = 15_000)
