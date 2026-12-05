@@ -6,6 +6,7 @@ import com.moneymanager.builtin.UkP60Strategies.ManualP60
 import com.moneymanager.domain.Maintenance
 import com.moneymanager.domain.model.CsvImportId
 import com.moneymanager.domain.model.Money
+import com.moneymanager.domain.model.TransferId
 import com.moneymanager.domain.model.csv.CsvImport
 import com.moneymanager.domain.repository.AccountReadRepository
 import com.moneymanager.domain.repository.CsvImportReadRepository
@@ -85,6 +86,12 @@ class P60Editor(
 ) {
     private val editor =
         TypedImportEditor(transferSourceRepository, csvImportRepository, accountRepository, tradeRepository, maintenance, importEngine)
+
+    /** The file [original] was imported from. */
+    suspend fun fileOf(original: TaxYearP60): CsvImport = editor.fileOf("P60", original.p60.firstOrNull()?.transferId)
+
+    /** The transfers [original] booked: all the file may hold for it to be edited in place. */
+    fun ownTransfers(original: TaxYearP60): Set<TransferId> = original.p60.mapTo(mutableSetOf()) { it.transferId }
 
     /**
      * Replaces [original] with [edited]: unimports the file [original] came from, then [importTyped] books [edited] as

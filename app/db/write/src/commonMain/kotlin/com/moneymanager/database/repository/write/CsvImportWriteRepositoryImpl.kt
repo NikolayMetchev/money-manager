@@ -244,6 +244,11 @@ class CsvImportWriteRepositoryImpl(
         csvImportWriteQueries.insertOrReplacePdfBlob(importId, pdf.fileBytes)
         csvImportWriteQueries.updatePdfStagedRulesHash(pdf.stagedRulesHash, importId)
         csvImportWriteQueries.deletePdfLines(importId)
+        if (pdf.typedByHand) {
+            csvImportWriteQueries.insertOrReplacePdfTyped(importId, Clock.System.now().toEpochMilliseconds())
+        } else {
+            csvImportWriteQueries.deletePdfTyped(importId)
+        }
         pdf.lines.forEach { line ->
             csvImportWriteQueries.insertPdfLine(importId, line.page.toLong(), line.line.toLong(), line.text)
         }

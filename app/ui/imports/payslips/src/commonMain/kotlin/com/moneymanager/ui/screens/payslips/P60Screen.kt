@@ -27,6 +27,7 @@ import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -47,6 +48,7 @@ import com.moneymanager.reconciliation.planP60s
 import com.moneymanager.ui.foundation.rememberPersistedState
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.launch
 import kotlinx.serialization.builtins.serializer
 
 /**
@@ -63,16 +65,32 @@ fun P60Screen(
     onOpenSource: (TransferId) -> Unit,
     onFillIn: suspend (ManualP60) -> Unit,
     onEdit: suspend (TaxYearP60, ManualP60) -> Unit = { _, _ -> },
+    pdfOf: suspend (TaxYearP60) -> PdfEditTarget? = { null },
+    manualEntry: @Composable (PdfEditTarget, ManualEntryInitial, () -> Unit) -> Unit = { _, _, _ -> },
 ) {
     val plan by rememberFlowAsStateWithSchemaErrorHandling(initial = null) { p60Plan(transactionRepository) }
     // Kept above the list, which empties while the only P60 is replaced, so the form and its save stay put.
     var filling by remember { mutableStateOf<P60Filling?>(null) }
+    var pdfEdit by remember { mutableStateOf<Pair<PdfEditTarget, ManualP60>?>(null) }
+    val scope = rememberCoroutineScope()
     val loaded = plan
     if (loaded != null && loaded.isEmpty()) {
         NoP60s()
     } else if (loaded != null) {
-        P60Browser(loaded, onOpenTransfer, onOpenSource) { filling = it }
+        P60Browser(loaded, onOpenTransfer, onOpenSource) { chosen ->
+            val replacing = chosen.replacing
+            if (replacing == null) {
+                filling = chosen
+            } else {
+                // An imported P60 read from a real PDF is edited beside that PDF, in place.
+                scope.launch {
+                    val target = pdfOf(replacing)
+                    if (target == null) filling = chosen else pdfEdit = target to chosen.draft
+                }
+            }
+        }
     }
+    pdfEdit?.let { [target, draft] -> manualEntry(target, ManualEntryInitial(p60 = draft)) { pdfEdit = null } }
     filling?.let { current ->
         FillInP60Dialog(
             draft = current.draft,
@@ -215,7 +233,7 @@ private val DETAIL_PADDING = 28.dp
 private const val NARROW_LIST_WEIGHT = 0.4f
 
 /** The P60s' plan: the P60 transfers checked against the payslip plan, which refreshes with either. */
-private fun p60Plan(transactionRepository: TransactionReadRepository): Flow<List<EmploymentP60s>> =
+internal fun p60Plan(transactionRepository: TransactionReadRepository): Flow<List<EmploymentP60s>> =
     combine(transactionRepository.getP60Transfers(), payslipPlan(transactionRepository)) { p60, payslips -> planP60s(p60, payslips) }
 
 /** The latest tax year with a P60, which is what a person usually comes to see; else the latest listed. */

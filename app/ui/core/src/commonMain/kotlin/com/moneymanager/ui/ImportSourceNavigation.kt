@@ -11,6 +11,7 @@ import com.moneymanager.importdirectory.ImportDirectoryService
 import com.moneymanager.ui.navigation.ImportTab
 import com.moneymanager.ui.navigation.NavigationHistory
 import com.moneymanager.ui.navigation.Screen
+import com.moneymanager.ui.screens.PdfManualEntryHost
 import com.moneymanager.ui.screens.apistrategy.ApiConnectionsScreen
 import com.moneymanager.ui.screens.apistrategy.ApiSessionTrafficScreen
 import com.moneymanager.ui.screens.csv.CsvImportDetailScreen
@@ -24,6 +25,7 @@ internal fun importSourceEntries(
     navigationHistory: NavigationHistory,
     onCsvSourceClick: (CsvImportId, Long) -> Unit,
     onTransferClick: (TransferId, Boolean) -> Unit,
+    onTransactionsImported: () -> Unit,
     resetViewedIds: @Composable () -> Unit,
 ) {
     entries.entry<Screen.CsvImportDetail>(
@@ -57,6 +59,25 @@ internal fun importSourceEntries(
             },
             onCsvSourceClick = onCsvSourceClick,
             onTransferClick = onTransferClick,
+            manualEntry = { onDismiss, onSaved ->
+                PdfManualEntryHost(
+                    importId = screen.importId,
+                    own = null,
+                    initial = null,
+                    onDismiss = onDismiss,
+                    onSaved = {
+                        onTransactionsImported()
+                        onSaved()
+                    },
+                    csvImportRepository = services.imports.csvImportRepository,
+                    transactionRepository = services.transactions.transactionRepository,
+                    accountRepository = services.accounts.accountRepository,
+                    tradeRepository = services.transactions.tradeRepository,
+                    maintenance = services.imports.maintenance,
+                    importEngine = services.transactions.importEngine,
+                    importDirectoryService = importDirectoryService,
+                )
+            },
         )
     }
     entries.entry<Screen.ConnectApi> {

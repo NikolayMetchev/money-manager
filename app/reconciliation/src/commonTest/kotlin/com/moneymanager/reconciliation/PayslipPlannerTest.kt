@@ -238,7 +238,7 @@ class PayslipPlannerTest {
         val bonus =
             Transfer(
                 id = TransferId(999),
-                timestamp = LocalDate(2024, 7, 1).atStartOfDayIn(zone),
+                timestamp = LocalDate(2024, 7, 12).atStartOfDayIn(zone),
                 description = "ACME",
                 sourceAccountId = employer,
                 targetAccountId = bank,
@@ -270,5 +270,65 @@ class PayslipPlannerTest {
         assertEquals(listOf(paid), plan.unmatchedSalaryPayments)
         assertEquals(emptyList(), plan.missing)
         assertEquals(1, plan.needsAttention)
+    }
+
+    private fun payment(date: LocalDate) =
+        Transfer(
+            id = TransferId(999),
+            timestamp = date.atStartOfDayIn(zone),
+            description = "ACME",
+            sourceAccountId = employer,
+            targetAccountId = bank,
+            amount = gbp("810.00"),
+        )
+
+    @Test
+    fun `a payment that disagrees with the unmatched net pay is one entry with a mismatch`() {
+        val transfers = payslip(LocalDate(2026, 4, 9), "Month 1", netObservations = 1)
+        val paid = payment(LocalDate(2026, 4, 9))
+
+        val plan = planPayslips(transfers, salaryPayments = listOf(paid), zone = zone).single()
+
+        assertEquals(paid, plan.payslips.single().mismatchedPayment)
+        assertEquals(emptyList(), plan.unmatchedSalaryPayments)
+        assertEquals(1, plan.needsAttention)
+    }
+
+    @Test
+    fun `each payment mismatches at most one payslip and the nearest day wins`() {
+        val transfers =
+            payslip(LocalDate(2026, 4, 9), "Month 1", netObservations = 1) +
+                payslip(LocalDate(2026, 4, 10), "Month 2", netObservations = 1)
+        val paid = payment(LocalDate(2026, 4, 10))
+
+        val plan = planPayslips(transfers, salaryPayments = listOf(paid), zone = zone).single()
+
+        assertEquals(null, plan.payslips.first { it.payDate == LocalDate(2026, 4, 9) }.mismatchedPayment)
+        assertEquals(paid, plan.payslips.first { it.payDate == LocalDate(2026, 4, 10) }.mismatchedPayment)
+    }
+
+    @Test
+    fun `a matched payslip has no mismatch and a far payment stays apart`() {
+        val matched = payslip(LocalDate(2026, 4, 9), "Month 1")
+        val far = payment(LocalDate(2026, 4, 20))
+
+        val plan = planPayslips(matched, salaryPayments = listOf(far), zone = zone).single()
+
+        assertEquals(null, plan.payslips.single().mismatchedPayment)
+        assertEquals(listOf(far), plan.unmatchedSalaryPayments)
+    }
+
+    @Test
+    fun `a payment paired with a payslip does not hide a skipped period near it`() {
+        val transfers =
+            payslip(LocalDate(2024, 6, 14), "Week 10") +
+                payslip(LocalDate(2024, 6, 26), "Week 12", netObservations = 1) +
+                payslip(LocalDate(2024, 7, 5), "Week 13")
+        val paid = payment(LocalDate(2024, 6, 24))
+
+        val plan = planPayslips(transfers, salaryPayments = listOf(paid), zone = zone).single()
+
+        assertEquals(paid, plan.payslips.single { it.period?.number == 12 }.mismatchedPayment)
+        assertEquals(listOf(11), plan.missing.map { it.period.number })
     }
 }

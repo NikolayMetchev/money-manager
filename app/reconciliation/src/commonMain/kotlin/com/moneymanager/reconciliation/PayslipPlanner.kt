@@ -4,6 +4,7 @@ import com.moneymanager.domain.model.Money
 import com.moneymanager.domain.model.PayslipLine
 import com.moneymanager.domain.model.PayslipTransfer
 import com.moneymanager.domain.model.Transfer
+import com.moneymanager.domain.model.TransferId
 import kotlinx.datetime.DatePeriod
 import kotlinx.datetime.DateTimeUnit
 import kotlinx.datetime.LocalDate
@@ -39,13 +40,19 @@ data class PayPeriod(
  * One payslip: every transfer one employment's payslip of one pay day booked.
  *
  * [gross] is the gross pay (null when no line says it), [net] the amount paid and [deductions] what went elsewhere.
- * [netMatched] says another record, the bank's, observes the net pay too.
+ * [netMatched] says another record, the bank's, observes the net pay too, and [mismatchedPayment] is the bank's payment
+ * when it doesn't agree with it.
  */
 data class Payslip(
     val employment: String,
     val payDate: LocalDate,
     val period: PayPeriod?,
     val lines: List<PayslipTransfer>,
+    /**
+     * The bank's record of this day's salary when it disagrees with [net]: the employer paid that, within a few days of
+     * the pay day, and no payslip's net pay matches it. Null when the net pay is matched or no payment is near.
+     */
+    val mismatchedPayment: Transfer? = null,
 ) {
     val gross: Money? get() = lines.firstOrNull { it.line == PayslipLine.GROSS }?.amount
     val earnings: List<PayslipTransfer> get() = lines.filter { it.line == PayslipLine.EARNING }
@@ -125,20 +132,57 @@ fun planPayslips(
                 salaryPayments
                     .filter { it.sourceAccountId in employers && it.id !in payslipTransferIds }
                     .sortedBy { it.timestamp }
-            val paidOn = unmatched.map { it.timestamp.toLocalDateTime(zone).date }
+            val withMismatches = pairMismatches(payslips, unmatched, zone)
+            val paired = withMismatches.mapNotNullTo(mutableSetOf()) { it.mismatchedPayment?.id }
+            val standalone = unmatched.filter { it.id !in paired }
+            // A payment that is a payslip's mismatch says nothing about another period falling on its day.
+            val paidOn = standalone.map { it.timestamp.toLocalDateTime(zone).date }
             val gaps = missingPayslips(employment, payslips)
             EmploymentPayslips(
                 employment = employment,
-                payslips = payslips,
+                payslips = withMismatches,
                 gaps = gaps,
                 // A skipped period the bank paid is listed once, as its salary payment, which says what was received.
                 missing =
                     gaps.filterNot { missing ->
                         paidOn.any { (it.toEpochDays() - missing.expectedDate.toEpochDays()).absoluteValue <= PAY_DAY_SLACK_DAYS }
                     },
-                unmatchedSalaryPayments = unmatched,
+                // A payment its payslip's net pay disagrees with is that payslip's mismatch, not a payment with no payslip.
+                unmatchedSalaryPayments = standalone,
             )
         }.sortedBy { it.employment }
+}
+
+// Each payslip whose net pay no bank record matched is paired with a salary payment within a few days: the bank paid
+// something else, so the pair is one entry with a mismatch, not two. The closest pairs are made first, so a payment goes
+// to the payslip of its own day and every payment and payslip is in at most one pair.
+private fun pairMismatches(
+    payslips: List<Payslip>,
+    payments: List<Transfer>,
+    zone: TimeZone,
+): List<Payslip> {
+    val candidates =
+        payslips.filter { it.net != null && !it.netMatched }.flatMap { payslip ->
+            payments.mapNotNull { payment ->
+                val days =
+                    (
+                        payment.timestamp
+                            .toLocalDateTime(zone)
+                            .date
+                            .toEpochDays() - payslip.payDate.toEpochDays()
+                    ).absoluteValue
+                if (days <= PAY_DAY_SLACK_DAYS) Triple(days, payslip, payment) else null
+            }
+        }
+    val pairs = mutableMapOf<Payslip, Transfer>()
+    val taken = mutableSetOf<TransferId>()
+    candidates.sortedWith(compareBy({ it.first }, { it.second.payDate }, { it.third.timestamp })).forEach { [_, payslip, payment] ->
+        if (payslip !in pairs && payment.id !in taken) {
+            pairs[payslip] = payment
+            taken += payment.id
+        }
+    }
+    return payslips.map { payslip -> pairs[payslip]?.let { payslip.copy(mismatchedPayment = it) } ?: payslip }
 }
 
 /** The tax year a pay day falls in: the year whose 6 April starts it. */

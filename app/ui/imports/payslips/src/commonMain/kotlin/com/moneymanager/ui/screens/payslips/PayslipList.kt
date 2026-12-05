@@ -238,6 +238,7 @@ private val PayslipEntry.statusLabel: String
             is PayslipEntry.Imported -> {
                 when {
                     payslip.imbalance?.isZero() == false -> "Doesn't add up"
+                    payslip.mismatchedPayment != null -> "Net pay mismatch"
                     payslip.net == null -> "No net pay"
                     payslip.netMatched -> "Matched"
                     else -> "Not matched"

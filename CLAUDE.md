@@ -496,7 +496,7 @@ GnuCash and Money Manager define their schema-specific queries in the built-in s
 **PDF statements** are CSV strategies with `CsvStrategyConfig.pdfLines` (`PdfLineConfig`): one more rule list, run over
 the statement's text lines (`text`, `page`, `line`) by the same `RuleEngine`, whose `Capture` rules `PdfRowAssembler`
 (`app/csvimporter`) turns into the rows everything else reads. A PDF import is a CSV import whose original bytes and
-extracted lines are kept (`pdf_import_blob`, `pdf_import_line`) (the import detail screen shows them as its PDF and Text tabs), restaged whenever the line rules change. The strategy
+extracted lines are kept (`pdf_import_blob`, `pdf_import_line`; `pdf_import_typed` marks lines typed by hand) (the import detail screen shows them as its PDF and Text tabs), restaged whenever the line rules change. The strategy
 editor, opened on a PDF import, runs the line rules over its stored lines as they're edited (`PdfLinesPreviewer`),
 and the rows they assemble are the columns and sample rows its other tabs read. Statements
 without a year on each row use `DateTimeParsingMapping.yearFrom` (`ReferenceDate`): the latest date on or before a
@@ -622,6 +622,8 @@ is edited in the same form, from its own lines (`PayslipEditor`): its file is un
 restored; its records' history still names it, so it can't be deleted) and the edit imported in its place, or the file
 imported again if the edit fails. A file holding more than that payslip is refused.
 
+**Manual entry** is for a PDF the parser (OCR especially) got wrong: the import detail screen's "Manual entry…" button (any PDF import with bytes) opens `PdfManualEntry`, the rendered PDF (`PdfViewer`, `app/ui/components`) beside the payslip or P60 form (`ManualEntryDialog`: `PayslipForm`/`P60Form`, whose employer and employee number are editable there). `documentHints` reads a kind, pay day or tax year and employment from the file's lines, as loosely as OCR needs, and the form starts from the neighbours around that date: the payslip already imported for the day, else `fillInOn` (`payslipPrefill`); a P60 year's own P60, else its payslips' sums with the tax code and NI letter and bands of the nearest year's P60 (`EmploymentP60s.draftFor`, `p60Prefill`). A person can change the employment or date and prefill again. Saving records the typed lines **against that same file** (`PdfManualEntryRecorder`): what the file booked is unimported, then `Repopulate` swaps in the typed lines keeping its id, checksum, times and bytes (so a folder never stages it twice), flags it in `pdf_import_typed` (`PdfImportSource.typedByHand`: a row exists exactly when the lines were typed; the detail screen says "Entered by hand"), and it is imported by whichever strategy matches. If nothing imports it, the file is put back as it was. "Edit payslip…" and "Edit P60" on a payslip or P60 whose file has bytes (`PdfEditTarget`) open the same entry and edit that file in place; typed-only ones keep the old form.
+
 **P60s** (the Imports → P60 tab, in `app/ui/imports/payslips`, which holds both) are PDF strategies too: the built-in UK P60
 (`UkP60Strategies`, all configuration, read from an eP60's pdfium lines) books each figure of the year (pay, income tax, employee
 National Insurance, and a loan when typed) through the same `Payroll: <employer> #<employee number>` account its payslips use,
@@ -631,7 +633,7 @@ P60's loan boxes put label and amount on different lines, so loans are read from
 checks each employment's tax year: the P60's pay, tax, NI and loans against the sums of that year's payslips (pay is the gross
 pay; a deduction is classified by its label; within a pound agrees), and lists a P60 with no payslips, payslips with no P60 and the
 payslips' missing periods. A year with no P60 is filled in from its payslips (`TaxYearP60.suggested`) and an imported P60 edited in
-the same form (`P60Editor`), sharing `TypedImportEditor` and `stageTypedPdf` with the payslips.
+the same form (`P60Editor`), sharing `TypedImportEditor` and `stageTypedPdf` with the payslips. A P60 read from a PDF is entered by hand the same way (see Manual entry above).
 
 **The Reconciliation tab** (Imports → Reconciliation) holds everything an import leaves for a person to
 resolve, as sub-tabs: External Account Reconciliation (the sources above), Manual Entries (the

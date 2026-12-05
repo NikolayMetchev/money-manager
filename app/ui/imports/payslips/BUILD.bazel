@@ -36,6 +36,7 @@ kmp_library(
         "//app/model/csv",
         "//app/model/repository/read",
         "//app/presenter/core",
+        "//app/ui/components",
         "//app/ui/foundation",
         "//utils/bigdecimal",
         "@maven_kmp//:androidx_compose_runtime",
@@ -67,6 +68,7 @@ kmp_test(
     ],
     deps = [
         "//app/model/core",
+        "//app/model/csv",
         "//app/model/repository/read",
         "//app/presenter/core",
         "//app/reconciliation",

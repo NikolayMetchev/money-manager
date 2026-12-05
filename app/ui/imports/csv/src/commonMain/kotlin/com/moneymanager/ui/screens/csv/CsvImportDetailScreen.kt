@@ -29,6 +29,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import com.moneymanager.csvimporter.Reimports
 import com.moneymanager.csvimporter.restageForStrategy
@@ -66,9 +67,9 @@ import com.moneymanager.presenter.error.rememberFlowAsStateWithSchemaErrorHandli
 import com.moneymanager.presenter.error.rememberSchemaAwareCoroutineScope
 import com.moneymanager.ui.components.csv.CsvPreviewTable
 import com.moneymanager.ui.components.csv.PdfLinesTable
-import com.moneymanager.ui.components.csv.PdfViewer
 import com.moneymanager.ui.components.imports.ReimportDialog
 import com.moneymanager.ui.components.imports.ReimportRepositories
+import com.moneymanager.ui.components.pdf.PdfViewer
 import com.moneymanager.ui.util.displayDateTime
 import kotlinx.coroutines.launch
 
@@ -99,6 +100,8 @@ fun CsvImportDetailScreen(
     onCreateStrategy: (CsvImportId) -> Unit = {},
     onCsvSourceClick: (CsvImportId, Long) -> Unit = { _, _ -> },
     onTransferClick: ((TransferId, Boolean) -> Unit)? = null,
+    /** The manual entry of a PDF payslip or P60, shown over this screen; null where it isn't offered. */
+    manualEntry: (@Composable (onDismiss: () -> Unit, onSaved: () -> Unit) -> Unit)? = null,
 ) {
     val scope = rememberSchemaAwareCoroutineScope()
     val import by rememberFlowAsStateWithSchemaErrorHandling(importId, initial = null) {
@@ -131,6 +134,8 @@ fun CsvImportDetailScreen(
     var pdfView by remember { mutableStateOf(PdfView.ROWS) }
     // Empty for a payslip typed in by hand, which has no file to show.
     var pdfFile by remember(importId) { mutableStateOf<ByteArray?>(null) }
+    var pdfTypedByHand by remember(importId) { mutableStateOf(false) }
+    var showManualEntry by remember(importId) { mutableStateOf(false) }
 
     // Observe strategies to re-check when new ones are added
     val strategies by rememberFlowAsStateWithSchemaErrorHandling(initial = emptyList()) {
@@ -180,6 +185,7 @@ fun CsvImportDetailScreen(
     LaunchedEffect(import) {
         pdfLines = if (import == null) null else csvImportRepository.getPdfLines(importId)
         pdfFile = if (import == null) null else csvImportRepository.getPdfFile(importId)?.takeIf { it.isNotEmpty() }
+        pdfTypedByHand = import != null && csvImportRepository.isPdfTypedByHand(importId)
     }
 
     // Determine amount column index by looking for common amount column names
@@ -235,6 +241,15 @@ fun CsvImportDetailScreen(
                 Text("< Back")
             }
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                if (manualEntry != null && pdfFile != null) {
+                    TextButton(
+                        onClick = { showManualEntry = true },
+                        enabled = !isDeleting,
+                        modifier = Modifier.testTag("manual-entry-button"),
+                    ) {
+                        Text(text = "Manual entry…", color = MaterialTheme.colorScheme.primary)
+                    }
+                }
                 TextButton(
                     onClick = { onCreateStrategy(importId) },
                     enabled = !isDeleting && import != null,
@@ -422,6 +437,13 @@ fun CsvImportDetailScreen(
                 val lines = pdfLines
                 val file = pdfFile
                 if (lines != null) {
+                    if (pdfTypedByHand) {
+                        Text(
+                            "Entered by hand: the lines below were typed, not read from the file.",
+                            style = MaterialTheme.typography.bodySmall,
+                            modifier = Modifier.testTag("pdf-typed-by-hand"),
+                        )
+                    }
                     val views = PdfView.entries.filter { it != PdfView.FILE || file != null }
                     SecondaryTabRow(selectedTabIndex = views.indexOf(pdfView).coerceAtLeast(0)) {
                         views.forEach { view ->
@@ -493,6 +515,10 @@ fun CsvImportDetailScreen(
                 }
             }
         }
+    }
+
+    if (showManualEntry && manualEntry != null) {
+        manualEntry({ showManualEntry = false }, { showManualEntry = false })
     }
 
     // Delete confirmation dialog

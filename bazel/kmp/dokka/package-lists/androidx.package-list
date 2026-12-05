@@ -259,7 +259,6 @@ androidx.compose.ui.spatial
 androidx.compose.ui.state
 androidx.compose.ui.test
 androidx.compose.ui.test.accessibility
-androidx.compose.ui.test.internal
 androidx.compose.ui.test.junit4
 androidx.compose.ui.test.junit4.accessibility
 androidx.compose.ui.test.junit4.android

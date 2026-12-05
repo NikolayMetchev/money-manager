@@ -214,6 +214,7 @@ class CsvImportReadRepositoryImpl(
                             .selectPdfLines(importId) { page, line, text -> PdfTextLine(page.toInt(), line.toInt(), text) }
                             .awaitAsList(),
                     stagedRulesHash = blob.staged_rules_hash,
+                    typedByHand = csvImportSelectQueries.selectIsPdfTyped(importId).awaitAsOne() > 0,
                 )
             }
         }
@@ -229,6 +230,9 @@ class CsvImportReadRepositoryImpl(
                 null
             }
         }
+
+    override suspend fun isPdfTypedByHand(id: CsvImportId): Boolean =
+        withContext(coroutineContext) { csvImportSelectQueries.selectIsPdfTyped(id.id.toString()).awaitAsOne() > 0 }
 
     override suspend fun getPdfFile(id: CsvImportId): ByteArray? =
         withContext(coroutineContext) { csvImportSelectQueries.selectPdfFile(id.id.toString()).awaitAsOneOrNull() }

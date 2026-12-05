@@ -19,6 +19,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -33,9 +34,11 @@ import com.moneymanager.domain.model.AccountId
 import com.moneymanager.domain.model.Money
 import com.moneymanager.domain.model.PayslipLine
 import com.moneymanager.domain.model.PayslipTransfer
+import com.moneymanager.domain.model.Transfer
 import com.moneymanager.domain.model.TransferId
 import com.moneymanager.reconciliation.Payslip
 import com.moneymanager.ui.util.formatAmount
+import kotlinx.datetime.toLocalDateTime
 import kotlin.math.round
 
 /**
@@ -109,7 +112,7 @@ internal fun PayslipDetail(
             earnings(Modifier.fillMaxWidth())
             deductions(Modifier.fillMaxWidth())
         }
-        NetPay(payslip, open)
+        NetPay(payslip, open) { payment -> onOpenTransfer(payment.targetAccountId, payment.id) }
     }
 }
 
@@ -388,9 +391,18 @@ private fun LineRow(
 private fun NetPay(
     payslip: Payslip,
     onOpen: (PayslipTransfer) -> Unit,
+    onOpenPayment: (Transfer) -> Unit,
 ) {
     val net = payslip.net
-    val tone = toneOf(if (net != null && payslip.netMatched) PayslipStatus.SETTLED else PayslipStatus.UNMATCHED)
+    val payment = payslip.mismatchedPayment
+    val tone =
+        toneOf(
+            when {
+                payment != null -> PayslipStatus.PROBLEM
+                net != null && payslip.netMatched -> PayslipStatus.SETTLED
+                else -> PayslipStatus.UNMATCHED
+            },
+        )
     Surface(
         shape = RoundedCornerShape(16.dp),
         color = MaterialTheme.colorScheme.surfaceContainerLow,
@@ -410,14 +422,33 @@ private fun NetPay(
                 }
                 Pill(
                     when {
-                        net == null -> "This payslip has no net pay line."
-                        payslip.netMatched -> "Matches the bank's record of the salary."
-                        else -> "No bank record matched its net pay yet."
+                        net == null -> {
+                            "This payslip has no net pay line."
+                        }
+
+                        payment != null -> {
+                            "Mismatch: the bank received ${formatAmount(payment.amount)} on ${payment.timestamp.toLocalDateTime(
+                                PAY_DAY_ZONE,
+                            ).date.display()}, not this net pay."
+                        }
+
+                        payslip.netMatched -> {
+                            "Matches the bank's record of the salary."
+                        }
+
+                        else -> {
+                            "No bank record matched its net pay yet."
+                        }
                     },
                     tone,
                     dot = true,
                     modifier = Modifier.padding(top = 6.dp).testTag("payslip-match"),
                 )
+                payment?.let {
+                    TextButton(onClick = { onOpenPayment(it) }, modifier = Modifier.testTag("payslip-open-payment")) {
+                        Text("Open the bank's transaction")
+                    }
+                }
             }
             Spacer(Modifier.width(16.dp))
             Text(
