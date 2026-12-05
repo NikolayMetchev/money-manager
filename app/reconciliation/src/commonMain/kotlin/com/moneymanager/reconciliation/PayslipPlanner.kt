@@ -57,6 +57,7 @@ data class Payslip(
     val gross: Money? get() = lines.firstOrNull { it.line == PayslipLine.GROSS }?.amount
     val earnings: List<PayslipTransfer> get() = lines.filter { it.line == PayslipLine.EARNING }
     val deductions: List<PayslipTransfer> get() = lines.filter { it.line == PayslipLine.DEDUCTION }
+    val grossTaxable: PayslipTransfer? get() = lines.firstOrNull { it.line == PayslipLine.GROSS_TAXABLE }
     val net: PayslipTransfer? get() = lines.firstOrNull { it.line == PayslipLine.NET }
     val employerContributions: List<PayslipTransfer> get() = lines.filter { it.line == PayslipLine.EMPLOYER_CONTRIBUTION }
     val netMatched: Boolean get() = (net?.observationCount ?: 0) > 1

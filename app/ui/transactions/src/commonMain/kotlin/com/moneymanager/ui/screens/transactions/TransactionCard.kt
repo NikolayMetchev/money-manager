@@ -446,6 +446,7 @@ fun AccountTransactionCard(
         if (breakdownOpen && loadBreakdown != null) {
             BreakdownItemList(
                 whole = runningBalance.transactionId as TransferId,
+                wholeTarget = runningBalance.targetAccountId,
                 firstItem = runningBalance.breakdownFirstItemId,
                 loadBreakdown = loadBreakdown,
                 onItemClick = onFeeLinkClick,
@@ -480,6 +481,8 @@ private fun FeeBadge(
 @Composable
 private fun BreakdownItemList(
     whole: TransferId,
+    // Where the whole's money lands: an item that lands elsewhere (a salary sacrifice, paid to the pension) takes from the whole.
+    wholeTarget: AccountId,
     // An edit books new items, so a new first item reloads the list.
     firstItem: TransferId?,
     loadBreakdown: suspend (TransferId) -> List<Transfer>,
@@ -500,7 +503,8 @@ private fun BreakdownItemList(
                     horizontalArrangement = Arrangement.SpaceBetween,
                 ) {
                     Text(item.description, style = MaterialTheme.typography.bodySmall, modifier = Modifier.weight(1f))
-                    Text(formatAmount(item.amount), style = MaterialTheme.typography.bodySmall)
+                    val signed = if (item.targetAccountId == wholeTarget) item.amount else -item.amount
+                    Text(formatAmount(signed), style = MaterialTheme.typography.bodySmall)
                 }
             }
         }

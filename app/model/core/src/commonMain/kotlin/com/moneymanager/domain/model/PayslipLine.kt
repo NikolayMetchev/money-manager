@@ -20,6 +20,9 @@ enum class PayslipLine(
     /** The amount paid into the bank. */
     NET("net"),
 
+    /** The pay HMRC taxes (BlueCove's `Gross Taxable`): the gross pay plus its notional benefits. Shown, never counted. */
+    GROSS_TAXABLE("gross-taxable"),
+
     /** What the employer pays into a pension on top of the pay: it goes from the employer, never through the payroll. */
     EMPLOYER_CONTRIBUTION("employer-contribution"),
     ;

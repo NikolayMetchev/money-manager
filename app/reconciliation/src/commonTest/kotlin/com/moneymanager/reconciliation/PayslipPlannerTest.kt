@@ -52,7 +52,7 @@ class PayslipPlannerTest {
         sourceAccountName = "",
         targetAccountId =
             when (line) {
-                PayslipLine.GROSS, PayslipLine.EARNING -> payroll
+                PayslipLine.GROSS, PayslipLine.EARNING, PayslipLine.GROSS_TAXABLE -> payroll
                 PayslipLine.DEDUCTION -> hmrc
                 PayslipLine.NET -> bank
                 PayslipLine.EMPLOYER_CONTRIBUTION -> hmrc

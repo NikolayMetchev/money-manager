@@ -80,6 +80,8 @@ internal fun PayslipDetail(
                 colorOf = emptyMap(),
                 onOpen = open,
                 modifier = modifier,
+                // An earning paid elsewhere than the payroll (a salary sacrifice, into the pension) takes from the gross pay.
+                negativeOf = { it.targetAccountId != payroll },
             )
         }
         val deductions: @Composable (Modifier) -> Unit = { modifier ->
@@ -182,8 +184,11 @@ private fun Totals(
     val net = payslip.net?.amount
     val deducted = deductionsTotal(payslip.deductions, grossLine?.targetAccountId)
     val tiles: List<@Composable (Modifier) -> Unit> =
-        listOf(
+        listOfNotNull(
             { Tile("Gross pay", grossLine?.amount, "${payslip.earnings.size} earning" + plural(payslip.earnings.size), false, it) },
+            payslip.grossTaxable?.let { taxable ->
+                @Composable { modifier: Modifier -> Tile("Gross taxable", taxable.amount, "what HMRC taxes", false, modifier) }
+            },
             { Tile("Deductions", deducted, "${payslip.deductions.size} item" + plural(payslip.deductions.size), false, it) },
             {
                 Tile(
@@ -298,6 +303,7 @@ private fun LineCard(
     onOpen: (PayslipTransfer) -> Unit,
     modifier: Modifier = Modifier,
     refundOf: (PayslipTransfer) -> Boolean = { false },
+    negativeOf: (PayslipTransfer) -> Boolean = { false },
     noteOf: (PayslipTransfer) -> String? = { null },
 ) {
     if (lines.isEmpty() && totalAmount == null) return
@@ -321,6 +327,7 @@ private fun LineCard(
                     dot = colorOf[line.transferId],
                     note = noteOf(line),
                     refund = refundOf(line),
+                    negative = negativeOf(line),
                     onClick = { onOpen(line) },
                 )
             }
@@ -363,6 +370,7 @@ private fun LineRow(
     dot: Color?,
     note: String?,
     refund: Boolean,
+    negative: Boolean,
     onClick: () -> Unit,
 ) {
     Row(
@@ -391,7 +399,7 @@ private fun LineRow(
         }
         Spacer(Modifier.width(16.dp))
         Text(
-            (if (refund) "+" else "") + formatAmount(line.amount),
+            (if (refund) "+" else "") + formatAmount(if (negative) -line.amount else line.amount),
             style = MaterialTheme.typography.bodyMedium.tabular(),
             fontWeight = FontWeight.Medium,
             softWrap = false,

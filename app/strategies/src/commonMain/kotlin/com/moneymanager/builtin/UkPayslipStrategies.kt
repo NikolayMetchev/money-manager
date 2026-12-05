@@ -71,9 +71,8 @@ object UkPayslipStrategies {
     private const val SACRIFICE_PLAIN_LABEL = """^Salary (?:Exchange|Sacrifice)$"""
     private const val PLAIN_PENSION = "Pension"
 
-    // What a payslip prints among its items that its pay leaves out: a summary figure (`Gross Taxable`) or a notional
-    // benefit (`AXA Medical Benefit`), which the total payments never count.
-    private const val NOT_PAY_LABEL = """^Gross Taxable$|\bBenefit\b"""
+    // Why the taxable pay is excluded: it only restates the pay and its benefits, which are booked on their own lines.
+    private const val GROSS_TAXABLE_EXCLUSION_REASON = "gross taxable pay"
 
     // Marks a salary sacrifice row (see [SACRIFICE_LABEL]).
     private const val SACRIFICE = "pensionSacrifice"
@@ -85,6 +84,12 @@ object UkPayslipStrategies {
     private const val IN_LABEL = "(?:(?! {2}).)"
     private const val DEDUCTION_LABEL =
         """(?:$STATUTORY|$IN_LABEL*\bPension\b|$IN_LABEL*\bAVC\b)"""
+
+    // A benefit the employer pays for (`AXA Medical Benefit`) is printed among the earnings, but the total payments never
+    // count it: it is no part of the gross pay. The employer pays it to the provider, so it is booked like an employer's
+    // pension contribution, from the employer to an account named for it, and never through the payroll.
+    private const val BENEFIT_NAME = """$IN_LABEL*\bBenefit"""
+    private const val BENEFIT_LABEL = "^$BENEFIT_NAME$"
 
     // What the employer pays in on top of the pay (an employer pension contribution), printed alone on its line below
     // the totals: the year to date shares its line with other columns, so only a line that starts with the label is the
@@ -190,6 +195,15 @@ object UkPayslipStrategies {
                 RuleAction.SetValue("lineTaken", RuleValue.constant("yes")),
                 conditions = listOf(Condition("totalsSeen", ConditionOp.MISSING)),
                 name = "Gross pay",
+            ),
+            // BlueCove prints the pay HMRC taxes among its items. It is no item of the pay, so it is a line of its own.
+            rule(
+                RuleAction.Capture(PdfLineConfig.TEXT, "^Gross Taxable {2,}(?<amount>$MONEY)$", CaptureTarget.NEW_ROW),
+                RuleAction.SetValue(ITEM, RuleValue.constant("Gross taxable")),
+                lineKind(PayslipLine.GROSS_TAXABLE),
+                RuleAction.SetValue("lineTaken", RuleValue.constant("yes")),
+                conditions = inItems,
+                name = "Gross taxable",
             ),
             // A deduction alone on its line (its earnings column is empty). It marks the line, so the earnings rule
             // below leaves it alone. A negative amount is a salary sacrifice, which payslips print as an earning.
@@ -300,7 +314,7 @@ object UkPayslipStrategies {
             rule(
                 RuleAction.Capture(
                     PdfLineConfig.TEXT,
-                    "^(?<item>$EMPLOYER_LABEL) {2,}(?<amount>$POSITIVE_MONEY)$",
+                    "^(?<item>$EMPLOYER_LABEL|$BENEFIT_NAME) {2,}(?<amount>$POSITIVE_MONEY)$",
                     CaptureTarget.NEW_ROW,
                 ),
                 lineKind(PayslipLine.EMPLOYER_CONTRIBUTION),
@@ -366,7 +380,7 @@ object UkPayslipStrategies {
 
     // The employer's National Insurance is also read under its printed name, `NI (Category A)`.
     private val EMPLOYER_CONTRIBUTION_LABEL =
-        Regex("^(?:$EMPLOYER_LABEL|(?:NI|National Insurance)\\b$IN_LABEL*?)$")
+        Regex("^(?:$EMPLOYER_LABEL|$BENEFIT_NAME|(?:NI|National Insurance)\\b$IN_LABEL*?)$")
 
     /**
      * The text lines of [payslip] laid out as this strategy's line rules read a payslip, so it is staged and imported like
@@ -446,13 +460,14 @@ object UkPayslipStrategies {
                 TransferField.TIMEZONE to HardCodedTimezoneMapping(fieldType = TransferField.TIMEZONE, timezoneId = "Europe/London"),
             )
         val earningSide = isKind(PayslipLine.GROSS, PayslipLine.EARNING)
+        val employerPays = isKind(PayslipLine.GROSS, PayslipLine.EARNING, PayslipLine.GROSS_TAXABLE)
         val completeEmployment = listOf(Condition("employer", ConditionOp.NOT_BLANK), Condition("employeeNumber", ConditionOp.NOT_BLANK))
         val rules =
             listOf(
                 rule(RuleAction.Skip, conditions = listOf(Condition(LINE_KIND, ConditionOp.BLANK))),
                 rule(
-                    RuleAction.Skip,
-                    conditions = listOf(isKind(PayslipLine.EARNING), Condition(ITEM, ConditionOp.MATCHES, NOT_PAY_LABEL)),
+                    lineKind(PayslipLine.EMPLOYER_CONTRIBUTION),
+                    conditions = listOf(isKind(PayslipLine.EARNING), Condition(ITEM, ConditionOp.MATCHES, BENEFIT_LABEL)),
                 ),
                 rule(RuleAction.SetValue(EMPLOYMENT, RuleValue.Template("{employer} #{employeeNumber}"))),
                 rule(
@@ -483,7 +498,11 @@ object UkPayslipStrategies {
                 ),
                 // Money comes into the payroll when it is earned, and goes back when an earning or a deduction is negative.
                 incomingWhen(Condition(SACRIFICE, ConditionOp.NOT_BLANK)),
-                incomingWhen(earningSide, Condition(AMOUNT, ConditionOp.POSITIVE)),
+                incomingWhen(employerPays, Condition(AMOUNT, ConditionOp.POSITIVE)),
+                rule(
+                    RuleAction.Exclude(RuleValue.constant(GROSS_TAXABLE_EXCLUSION_REASON)),
+                    conditions = listOf(isKind(PayslipLine.GROSS_TAXABLE)),
+                ),
                 incomingWhen(isKind(PayslipLine.DEDUCTION), Condition(AMOUNT, ConditionOp.NEGATIVE)),
                 rule(
                     RuleAction.Exclude(RuleValue.constant(WellKnownIds.BREAKDOWN_EXCLUSION_REASON)),
@@ -494,7 +513,12 @@ object UkPayslipStrategies {
                 // adds to the pay rather than coming out of it, so the payslip still adds up without it.
                 // The pension is the row's own account, as with a salary sacrifice: money comes into it from the employer. The
                 // employer is then not an account the payslip books as its own, which the bank's record of the salary needs.
-                incomingWhen(isKind(PayslipLine.EMPLOYER_CONTRIBUTION)),
+                // A negative one (a benefit reversed) goes the other way.
+                incomingWhen(isKind(PayslipLine.EMPLOYER_CONTRIBUTION), Condition(AMOUNT, ConditionOp.POSITIVE)),
+                rule(
+                    RuleAction.SetDirection(incoming = false),
+                    conditions = listOf(isKind(PayslipLine.EMPLOYER_CONTRIBUTION), Condition(AMOUNT, ConditionOp.NEGATIVE)),
+                ),
                 accounts(
                     AccountSide.TARGET,
                     naming("employer"),
@@ -519,7 +543,7 @@ object UkPayslipStrategies {
                     conditions = completeEmployment + Condition(SACRIFICE, ConditionOp.NOT_BLANK),
                 ),
                 accounts(AccountSide.SOURCE, naming(EMPLOYMENT, pattern = """^\S.* #\d+$""", name = "Payroll: {value}")),
-                accounts(AccountSide.TARGET, naming("employer"), conditions = listOf(earningSide)),
+                accounts(AccountSide.TARGET, naming("employer"), conditions = listOf(employerPays)),
                 accounts(
                     AccountSide.TARGET,
                     naming(ITEM, pattern = STATUTORY_LABEL, name = "HMRC"),
