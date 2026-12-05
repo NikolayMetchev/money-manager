@@ -450,4 +450,110 @@ class UkPayslipMapperTest {
         assertEquals(hmrc.id, employerNi.transfer.targetAccountId)
         assertTrue(UkPayslipStrategies.readableEmployerContribution(employerNi.transfer.description))
     }
+
+    // A payroll that prints its columns unaligned: a label whose amount sits on the next line, a deduction beside it, a
+    // summary figure among the items and an employer's pension contribution beside the salary.
+    private val monthly2019 =
+        arrayOf(
+            "Widget Works Limited",
+            "Doe Jane                Emp No: 37        NI No :XX000000X     NI Rate: A  Tax Code:1250L",
+            "Month No : 5                    Department:         Engineering           Payroll Date:  23/08/2019",
+            "Payments           Qty   Rate  Amount            Deductions                  Summary this Month",
+            "Salary                          8333.33  Employer Pension -       833.34",
+            "Gross Taxable           7995.99",
+            "Salary Sacrifice                     -416.67",
+            "Mobile Phone Gross U                                                       PAYE Tax              2157.80",
+            "17.15",
+            "AXA Medical Benefit                  62.18                                 NIC                    489.10",
+            "Total Payments          7933.81",
+            "Total Deductions         2646.90",
+            "Net Pay                5286.91",
+            "Summary To-date",
+            "Gross Taxable          40390.66",
+            "Other Payments                    -62.18",
+            "PAYE Tax             10946.20",
+            "NIC                   2453.83",
+            "Mr J Doe",
+            "5-6 Alt Grove                                                     Net Pay               52993.87",
+        )
+
+    @Test
+    fun `a payroll with unaligned columns books its pay, tax, National Insurance and employer pension`() {
+        val rows = map(*monthly2019)
+        val byDescription = rows.associateBy { it.transfer.description }
+        assertEquals(
+            listOf(
+                "Salary",
+                "Salary Sacrifice",
+                "PAYE Tax",
+                "Mobile Phone Gross U",
+                "NIC",
+                "Gross pay",
+                "Net pay",
+                "Employer Pension -",
+            ),
+            rows.map { it.transfer.description },
+        )
+        assertEquals(gbp("17.15"), byDescription.getValue("Mobile Phone Gross U").transfer.amount)
+        assertEquals(gbp("2157.80"), byDescription.getValue("PAYE Tax").transfer.amount)
+        assertEquals(gbp("489.10"), byDescription.getValue("NIC").transfer.amount)
+        assertEquals(gbp("7933.81"), byDescription.getValue("Gross pay").transfer.amount)
+        assertEquals(gbp("5286.91"), byDescription.getValue("Net pay").transfer.amount)
+        assertEquals(gbp("833.34"), byDescription.getValue("Employer Pension -").transfer.amount)
+        // The tax and National Insurance go to HMRC, and the pension has no provider to name it for.
+        assertEquals(hmrc.id, byDescription.getValue("PAYE Tax").transfer.targetAccountId)
+        assertEquals(hmrc.id, byDescription.getValue("NIC").transfer.targetAccountId)
+        listOf("Salary Sacrifice", "Employer Pension -").forEach { description ->
+            val created = byDescription.getValue(description).newAccounts.map { it.name }
+            assertEquals("Pension", created.single { it.endsWith("Pension") })
+        }
+        // The earnings (a sacrifice is booked as its absolute amount, the other way) add up to the total payments, and the
+        // contribution follows the net pay.
+        val earnings = rows.filter { it.line() == PayslipLine.EARNING }
+        val paid =
+            earnings.fold(BigDecimal.ZERO) { total, row ->
+                val amount = row.transfer.amount.toDisplayValue()
+                if (row.transfer.description == "Salary Sacrifice") total - amount else total + amount
+            }
+        assertEquals(BigDecimal("7933.81"), paid)
+        val lines = rows.map { it.line() }
+        assertTrue(lines.indexOf(PayslipLine.NET) < lines.indexOf(PayslipLine.EMPLOYER_CONTRIBUTION))
+        rows.forEach {
+            assertEquals("Widget Works Limited #37", it.attribute(WellKnownIds.PAYSLIP_ATTR_TYPE_NAME))
+            assertEquals("Month 5", it.attribute(WellKnownIds.PAYSLIP_PERIOD_ATTR_TYPE_NAME))
+        }
+        assertEquals(
+            LocalDate(2019, 8, 23),
+            rows
+                .first()
+                .transfer.timestamp
+                .toLocalDateTime(TimeZone.of("Europe/London"))
+                .date,
+        )
+    }
+
+    @Test
+    fun `a notional benefit whose amount is on the next line never takes a deduction's amount`() {
+        val rows =
+            map(
+                "Widget Works Limited",
+                "Doe Jane                Emp No: 37        NI No :XX000000X     NI Rate: A  Tax Code:1251T",
+                "Month No : 1                    Department:         Engineering           Payroll Date:  25/04/2019",
+                "Payments           Qty   Rate  Amount            Deductions                  Summary this Month",
+                "Salary                          8333.33",
+                "Gross Taxable           8412.65",
+                "Mobile Phone Gross U                 17.14",
+                "AXA Medical Benefit                                                        PAYE Tax              2322.60",
+                "62.18",
+                "NIC                    497.43",
+                "Total Payments          8350.47",
+                "Total Deductions         2820.03",
+                "Net Pay                5530.44",
+            )
+        assertEquals(
+            listOf("Salary", "Mobile Phone Gross U", "PAYE Tax", "NIC", "Gross pay", "Net pay"),
+            rows.map { it.transfer.description },
+        )
+        assertEquals(gbp("2322.60"), rows.single { it.transfer.description == "PAYE Tax" }.transfer.amount)
+    }
 }
