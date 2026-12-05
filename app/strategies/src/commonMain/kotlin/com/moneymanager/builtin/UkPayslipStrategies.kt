@@ -91,6 +91,10 @@ object UkPayslipStrategies {
     private const val EMPLOYER_PROVIDER_LABEL = """^ER-(?<provider>.+?)\s+Employer$"""
     private const val EMPLOYER_PENSION_LABEL = """^Employer Pension\s*-\s*(?<provider>.+)$"""
 
+    // The net pay row comes first (its bank-observed transaction is kept by row position when a payslip is restaged), so
+    // an employer contribution is only read once the net pay line has been seen.
+    private val afterNetPay = listOf(Condition("totalsSeen", ConditionOp.EXISTS), Condition("netSeen", ConditionOp.EXISTS))
+
     private fun lineKind(kind: PayslipLine) = RuleAction.SetValue(LINE_KIND, RuleValue.constant(kind.value))
 
     private val inItems =
@@ -213,7 +217,7 @@ object UkPayslipStrategies {
                     CaptureTarget.NEW_ROW,
                 ),
                 lineKind(PayslipLine.EMPLOYER_CONTRIBUTION),
-                conditions = listOf(Condition("totalsSeen", ConditionOp.EXISTS)),
+                conditions = afterNetPay,
                 name = "Employer contribution",
             ),
             rule(
@@ -224,7 +228,7 @@ object UkPayslipStrategies {
                 ),
                 RuleAction.SetValue(ITEM, RuleValue.Template("Employer {employerNi}")),
                 lineKind(PayslipLine.EMPLOYER_CONTRIBUTION),
-                conditions = listOf(Condition("totalsSeen", ConditionOp.EXISTS)),
+                conditions = afterNetPay,
                 name = "Employer National Insurance",
             ),
             // The amount paid is printed twice.
