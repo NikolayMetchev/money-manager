@@ -2,6 +2,7 @@
 
 package com.moneymanager.ui.screens.payslips
 
+import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.onNodeWithTag
@@ -143,6 +144,27 @@ class ManualEntryDialogTest {
             waitUntilAtLeastOneExists(hasTestTag("manual-entry-prefill"))
             onNodeWithTag("manual-entry-prefill").performClick()
             waitUntilAtLeastOneExists(hasText("No payslips of", substring = true))
+        }
+    }
+
+    @Test
+    fun `a save that fails shows why and can be tried again`() {
+        runMoneyManagerComposeUiTest {
+            setContent {
+                ManualEntryDialog(
+                    fileName = "scan.pdf",
+                    pdfBytes = notAPdf,
+                    start = start(),
+                    payslips = emptyList(),
+                    p60s = emptyList(),
+                    onDismiss = {},
+                    save = { error("the strategy did not import it") },
+                )
+            }
+            waitUntilAtLeastOneExists(hasTestTag("manual-entry-save"))
+            onNodeWithTag("manual-entry-save").performClick()
+            waitUntilAtLeastOneExists(hasText("the strategy did not import it"))
+            onNodeWithTag("manual-entry-save").assertIsEnabled()
         }
     }
 }
