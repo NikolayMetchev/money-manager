@@ -288,6 +288,36 @@ class PayslipsScreenTest {
     }
 
     @Test
+    fun `a payslip with no net pay line shares its row with the bank payment of its day`() {
+        runMoneyManagerComposeUiTest {
+            val transfers = payslip(LocalDate(2024, 6, 28), "Week 12").filter { it.line != PayslipLine.NET }
+            val payment =
+                Transfer(
+                    id = TransferId(999),
+                    timestamp = LocalDate(2024, 6, 28).atStartOfDayIn(TimeZone.of("Europe/London")),
+                    description = "ACME WIDGETS",
+                    sourceAccountId = employer,
+                    targetAccountId = bank,
+                    amount = Money.fromDisplayValue(BigDecimal("790.00"), gbp),
+                )
+            val repository =
+                mock<TransactionReadRepository> {
+                    every { getPayslipTransfers() } returns flowOf(transfers)
+                    every { getTransactionsByAccount(any()) } returns flowOf(listOf(payment))
+                }
+            setContent {
+                ProvideSchemaAwareScope {
+                    PayslipsScreen(transactionRepository = repository, onOpenTransfer = { _, _ -> }, onOpenSource = {}, onFillIn = {})
+                }
+            }
+
+            waitUntilAtLeastOneExists(hasText("the bank received", substring = true))
+            assertEquals(0, onAllNodesWithText("with no payslip", substring = true).fetchSemanticsNodes().size)
+            waitUntilAtLeastOneExists(hasText("the bank received", substring = true))
+        }
+    }
+
+    @Test
     fun `a bank payment that disagrees with the net pay is one payslip with a mismatch`() {
         runMoneyManagerComposeUiTest {
             val transfers =

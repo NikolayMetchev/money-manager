@@ -85,7 +85,7 @@ class PdfManualEntryRecorder(
         }
         if (plan != null) executeCsvUnimport(plan, accountRepository, tradeRepository, maintenance, importEngine)
         importEngine.import(ImportBatch(csvImportMutations = listOf(CsvImportMutation.SetIgnored(old, ignored = true))))
-        val attempt = runCatching { record(importId, texts, own, supersedes = null, applyFile) }
+        val attempt = runCatching { record(importId, texts, own, applyFile = applyFile) }
         if (attempt.isSuccess) return
         withContext(NonCancellable) {
             unignore(old)
