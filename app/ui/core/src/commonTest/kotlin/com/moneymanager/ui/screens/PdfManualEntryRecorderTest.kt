@@ -16,6 +16,7 @@ import com.moneymanager.csvimporter.PdfRowAssembler
 import com.moneymanager.csvimporter.bulkApplyCsv
 import com.moneymanager.database.di.DatabaseComponent
 import com.moneymanager.database.di.openDatabaseComponent
+import com.moneymanager.database.di.toAppServices
 import com.moneymanager.domain.model.CsvImportId
 import com.moneymanager.domain.model.DbLocation
 import com.moneymanager.domain.model.PayslipLine
@@ -24,6 +25,7 @@ import com.moneymanager.domain.model.csv.PdfImportSource
 import com.moneymanager.domain.model.csv.PdfTextLine
 import com.moneymanager.importengineapi.createPdfImport
 import com.moneymanager.presenter.error.ProvideSchemaAwareScope
+import com.moneymanager.session.importDirectoryService
 import com.moneymanager.test.database.createTestDatabaseLocation
 import com.moneymanager.test.database.createTestDatabaseManager
 import com.moneymanager.test.database.deleteTestDatabase
@@ -36,6 +38,7 @@ import com.moneymanager.ui.screens.payslips.TypedImportEditException
 import com.moneymanager.ui.test.runMoneyManagerComposeUiTest
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.sync.Mutex
 import kotlinx.datetime.LocalDate
 import kotlin.test.AfterTest
 import kotlin.test.Test
@@ -269,6 +272,42 @@ class PdfManualEntryRecorderTest {
             waitUntilAtLeastOneExists(hasTestTag("manual-entry-button"))
             onNodeWithTag("manual-entry-button").performClick()
             waitUntilAtLeastOneExists(hasText("manual entry is open"))
+        }
+    }
+
+    @Test
+    fun `the shared host records what is typed and imports the file`() {
+        runMoneyManagerComposeUiTest {
+            val dc = runBlocking { open(installStrategies = true) }
+            val id = runBlocking { dc.stageGarbled() }
+            val services = dc.toAppServices(dc.importEngine)
+            var saved = false
+            setContent {
+                PdfManualEntryHost(
+                    importId = id,
+                    own = null,
+                    initial = null,
+                    onDismiss = {},
+                    onSaved = { saved = true },
+                    csvImportRepository = dc.csvImportRepository,
+                    transactionRepository = dc.transactionRepository,
+                    accountRepository = dc.accountRepository,
+                    tradeRepository = dc.tradeRepository,
+                    maintenance = dc.maintenanceService,
+                    importEngine = dc.importEngine,
+                    importDirectoryService = services.importDirectoryService(null, Mutex()),
+                )
+            }
+
+            waitUntilAtLeastOneExists(hasTestTag("manual-entry-save"))
+            onNodeWithTag("payslip-employer").performTextReplacement("ACME WIDGETS LIMITED")
+            onNodeWithTag("payslip-employee-number").performTextReplacement("4711")
+            onNodeWithTag("payslip-pay-day").performTextReplacement("2024-06-28")
+            onNodeWithTag("payslip-earning-amount").performTextReplacement("1000.00")
+            onNodeWithTag("manual-entry-save").performClick()
+            waitUntil(timeoutMillis = 30_000) { saved }
+
+            assertEquals(1, runBlocking { dc.transactionRepository.getPayslipTransfers().first() }.count { it.line == PayslipLine.GROSS })
         }
     }
 }

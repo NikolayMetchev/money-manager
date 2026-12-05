@@ -74,7 +74,6 @@ import com.moneymanager.ui.screens.payslips.P60Screen
 import com.moneymanager.ui.screens.payslips.PayslipEditor
 import com.moneymanager.ui.screens.payslips.PayslipsScreen
 import com.moneymanager.ui.screens.payslips.PdfEditTarget
-import com.moneymanager.ui.screens.payslips.PdfManualEntry
 import com.moneymanager.ui.screens.payslips.TypedImportEditException
 import com.moneymanager.ui.screens.payslips.stageManualP60
 import com.moneymanager.ui.screens.payslips.stageManualPayslip
@@ -395,29 +394,22 @@ fun ImportsScreen(
                         }
                     },
                     manualEntry = { target, initial, onDismiss ->
-                        PdfManualEntry(
+                        PdfManualEntryHost(
                             importId = target.importId,
-                            csvImportRepository = csvImportRepository,
-                            transactionRepository = transactionRepository,
+                            own = target.own,
                             initial = initial,
                             onDismiss = onDismiss,
                             onSaved = {
                                 onTransactionsImported()
                                 onDismiss()
                             },
-                            record = { texts ->
-                                recordPdfManualEntry(
-                                    target.importId,
-                                    texts,
-                                    target.own,
-                                    csvImportRepository,
-                                    accountRepository,
-                                    tradeRepository,
-                                    maintenance,
-                                    importEngine,
-                                    importDirectoryService,
-                                )
-                            },
+                            csvImportRepository = csvImportRepository,
+                            transactionRepository = transactionRepository,
+                            accountRepository = accountRepository,
+                            tradeRepository = tradeRepository,
+                            maintenance = maintenance,
+                            importEngine = importEngine,
+                            importDirectoryService = importDirectoryService,
                         )
                     },
                 )
@@ -478,29 +470,22 @@ fun ImportsScreen(
                         }
                     },
                     manualEntry = { target, initial, onDismiss ->
-                        PdfManualEntry(
+                        PdfManualEntryHost(
                             importId = target.importId,
-                            csvImportRepository = csvImportRepository,
-                            transactionRepository = transactionRepository,
+                            own = target.own,
                             initial = initial,
                             onDismiss = onDismiss,
                             onSaved = {
                                 onTransactionsImported()
                                 onDismiss()
                             },
-                            record = { texts ->
-                                recordPdfManualEntry(
-                                    target.importId,
-                                    texts,
-                                    target.own,
-                                    csvImportRepository,
-                                    accountRepository,
-                                    tradeRepository,
-                                    maintenance,
-                                    importEngine,
-                                    importDirectoryService,
-                                )
-                            },
+                            csvImportRepository = csvImportRepository,
+                            transactionRepository = transactionRepository,
+                            accountRepository = accountRepository,
+                            tradeRepository = tradeRepository,
+                            maintenance = maintenance,
+                            importEngine = importEngine,
+                            importDirectoryService = importDirectoryService,
                         )
                     },
                 )

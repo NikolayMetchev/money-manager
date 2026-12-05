@@ -11,11 +11,10 @@ import com.moneymanager.importdirectory.ImportDirectoryService
 import com.moneymanager.ui.navigation.ImportTab
 import com.moneymanager.ui.navigation.NavigationHistory
 import com.moneymanager.ui.navigation.Screen
+import com.moneymanager.ui.screens.PdfManualEntryHost
 import com.moneymanager.ui.screens.apistrategy.ApiConnectionsScreen
 import com.moneymanager.ui.screens.apistrategy.ApiSessionTrafficScreen
 import com.moneymanager.ui.screens.csv.CsvImportDetailScreen
-import com.moneymanager.ui.screens.payslips.PdfManualEntry
-import com.moneymanager.ui.screens.recordPdfManualEntry
 
 /** Where imported records come from: a staged file's rows, the API connections and one API session's traffic. */
 internal fun importSourceEntries(
@@ -61,28 +60,22 @@ internal fun importSourceEntries(
             onCsvSourceClick = onCsvSourceClick,
             onTransferClick = onTransferClick,
             manualEntry = { onDismiss, onSaved ->
-                PdfManualEntry(
+                PdfManualEntryHost(
                     importId = screen.importId,
-                    csvImportRepository = services.imports.csvImportRepository,
-                    transactionRepository = services.transactions.transactionRepository,
+                    own = null,
+                    initial = null,
                     onDismiss = onDismiss,
                     onSaved = {
                         onTransactionsImported()
                         onSaved()
                     },
-                    record = { texts ->
-                        recordPdfManualEntry(
-                            importId = screen.importId,
-                            texts = texts,
-                            own = null,
-                            csvImportRepository = services.imports.csvImportRepository,
-                            accountRepository = services.accounts.accountRepository,
-                            tradeRepository = services.transactions.tradeRepository,
-                            maintenance = services.imports.maintenance,
-                            importEngine = services.transactions.importEngine,
-                            importDirectoryService = importDirectoryService,
-                        )
-                    },
+                    csvImportRepository = services.imports.csvImportRepository,
+                    transactionRepository = services.transactions.transactionRepository,
+                    accountRepository = services.accounts.accountRepository,
+                    tradeRepository = services.transactions.tradeRepository,
+                    maintenance = services.imports.maintenance,
+                    importEngine = services.transactions.importEngine,
+                    importDirectoryService = importDirectoryService,
                 )
             },
         )
