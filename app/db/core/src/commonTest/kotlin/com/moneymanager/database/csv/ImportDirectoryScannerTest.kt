@@ -88,7 +88,7 @@ class ImportDirectoryScannerTest : DbTest() {
                     id = ImportDirectoryId(Uuid.random()),
                     name = name,
                     provider = ImportDirectoryProvider.LOCAL,
-                    folderRef = "/fake",
+                    folderRef = "/fake/$name",
                     deviceId = repositories.deviceId,
                     createdAt = Clock.System.now(),
                     updatedAt = Clock.System.now(),
