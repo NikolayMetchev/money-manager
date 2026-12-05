@@ -53,6 +53,7 @@ private fun draftFrom(
         periodNumber = period.number,
         earnings = basis.earnings.map { ManualItem(it.description, it.signed(payroll, intoPayroll = true)) },
         deductions = basis.deductions.map { ManualItem(it.description, it.signed(payroll, intoPayroll = false)) },
+        employerContributions = basis.employerContributions.map { ManualItem(it.description, it.amount.toDisplayValue()) },
     )
 }
 

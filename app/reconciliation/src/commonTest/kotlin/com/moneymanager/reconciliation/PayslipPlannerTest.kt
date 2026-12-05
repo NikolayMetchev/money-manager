@@ -41,13 +41,21 @@ class PayslipPlannerTest {
         transferId = TransferId(nextId++),
         timestamp = date.atStartOfDayIn(zone),
         description = line.value,
-        sourceAccountId = if (line == PayslipLine.GROSS || line == PayslipLine.EARNING) employer else payroll,
+        sourceAccountId =
+            if (line == PayslipLine.GROSS || line == PayslipLine.EARNING ||
+                line == PayslipLine.EMPLOYER_CONTRIBUTION
+            ) {
+                employer
+            } else {
+                payroll
+            },
         sourceAccountName = "",
         targetAccountId =
             when (line) {
                 PayslipLine.GROSS, PayslipLine.EARNING -> payroll
                 PayslipLine.DEDUCTION -> hmrc
                 PayslipLine.NET -> bank
+                PayslipLine.EMPLOYER_CONTRIBUTION -> hmrc
             },
         targetAccountName = "",
         amount = gbp(amount),

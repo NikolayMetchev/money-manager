@@ -66,7 +66,7 @@ class PayslipsScreenTest {
         targetAccountId =
             when (line) {
                 PayslipLine.GROSS, PayslipLine.EARNING -> payroll
-                PayslipLine.DEDUCTION -> hmrc
+                PayslipLine.DEDUCTION, PayslipLine.EMPLOYER_CONTRIBUTION -> hmrc
                 PayslipLine.NET -> bank
             },
         targetAccountName = "",
@@ -170,6 +170,39 @@ class PayslipsScreenTest {
             waitUntilAtLeastOneExists(hasText("WHERE THE GROSS PAY AND REFUNDS WENT"))
             onNodeWithText("75%").assertExists()
             onNodeWithText("25%").assertExists()
+        }
+    }
+
+    @Test
+    fun `employer contributions are listed apart from the pay`() {
+        runMoneyManagerComposeUiTest {
+            val date = LocalDate(2024, 6, 14)
+            val transfers =
+                listOf(
+                    line(date, "Week 10", PayslipLine.EARNING, "Salary", "1000.00"),
+                    line(date, "Week 10", PayslipLine.GROSS, "Gross pay", "1000.00"),
+                    line(date, "Week 10", PayslipLine.DEDUCTION, "Tax", "300.00"),
+                    line(date, "Week 10", PayslipLine.EMPLOYER_CONTRIBUTION, "ER-Royal London Employer", "50.00"),
+                    line(date, "Week 10", PayslipLine.NET, "Net pay", "700.00"),
+                )
+            val repository =
+                mock<TransactionReadRepository> {
+                    every { getPayslipTransfers() } returns flowOf(transfers)
+                    every { getTransactionsByAccount(any()) } returns flowOf(emptyList())
+                }
+            setContent {
+                ProvideSchemaAwareScope {
+                    PayslipsScreen(
+                        transactionRepository = repository,
+                        onOpenTransfer = { _, _ -> },
+                        onOpenSource = {},
+                        onFillIn = {},
+                    )
+                }
+            }
+
+            waitUntilAtLeastOneExists(hasText("ER-Royal London Employer"))
+            onNodeWithText("Employer contributions").assertExists()
         }
     }
 

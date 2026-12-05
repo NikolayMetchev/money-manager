@@ -29,6 +29,7 @@ import com.moneymanager.domain.model.csvstrategy.DateTimeParsingMapping
 import com.moneymanager.domain.model.csvstrategy.DirectColumnMapping
 import com.moneymanager.domain.model.csvstrategy.HardCodedAccountMapping
 import com.moneymanager.domain.model.csvstrategy.HardCodedTimezoneMapping
+import com.moneymanager.domain.model.csvstrategy.PdfLineConfig
 import com.moneymanager.domain.model.csvstrategy.TransferField
 import com.moneymanager.domain.model.rules.AccountNaming
 import com.moneymanager.domain.model.rules.AccountSide
@@ -38,9 +39,13 @@ import com.moneymanager.domain.model.rules.RuleAction
 import com.moneymanager.domain.model.rules.SettlementWindow
 import com.moneymanager.domain.model.rules.StrategyRule
 import com.moneymanager.domain.model.rules.ValueExpr
+import com.moneymanager.importengineapi.CsvImportMutation
+import com.moneymanager.importengineapi.applyCsvImportMutations
 import com.moneymanager.importengineapi.createPdfImport
 import com.moneymanager.test.database.DbTest
 import com.moneymanager.test.database.createAccount
+import com.moneymanager.test.database.reimportFile
+import com.moneymanager.test.database.reimports
 import kotlinx.coroutines.flow.first
 import kotlinx.datetime.LocalDate
 import kotlin.test.Test
@@ -337,6 +342,91 @@ class UkPayslipE2ETest : DbTest() {
             val net = lines.single { it.line == PayslipLine.NET }
             assertEquals(transfers().single { it.targetAccountId == bank }.id, net.transferId)
             assertEquals(2, net.observationCount, "the edit and the bank both observe the net pay")
+        }
+
+    @Test
+    fun `re-importing a payslip staged before the employer rule reads its employer contribution`() =
+        runDbTest {
+            val withContribution = payslip + "ER-Royal London Employer          50.00"
+            val id = importPayslip(withContribution)
+            assertEquals(
+                1,
+                repositories.transactionRepository
+                    .getPayslipTransfers()
+                    .first()
+                    .count { it.line == PayslipLine.EMPLOYER_CONTRIBUTION },
+                "first import",
+            )
+            // What a payslip imported before the line rule existed holds: rows assembled without it, under another hash.
+            val strategy =
+                repositories.csvImportStrategyRepository
+                    .getAllStrategies()
+                    .first()
+                    .single { it.name == "UK Payslips" }
+            val oldRules =
+                PdfLineConfig(checkNotNull(strategy.config.pdfLines).rules.filterNot { rule -> rule.name == "Employer contribution" })
+            val lines = withContribution.mapIndexed { index, text -> PdfTextLine(1, index + 1, text) }
+            val old = PdfRowAssembler(oldRules).assemble(lines)
+            repositories.importEngine.applyCsvImportMutations(
+                listOf(CsvImportMutation.Restage(id, old.headers, old.rows, pdfRulesHash = "stale")),
+            )
+
+            repositories.reimports(maintenance).reimportFile(id)
+
+            val contribution =
+                repositories.transactionRepository
+                    .getPayslipTransfers()
+                    .first()
+                    .single { it.line == PayslipLine.EMPLOYER_CONTRIBUTION }
+            assertEquals("Royal London Pension", contribution.targetAccountName)
+            assertEquals("ACME WIDGETS LIMITED", contribution.sourceAccountName)
+        }
+
+    @Test
+    fun `re-importing a payslip keeps the bank record merged into its net pay`() =
+        runDbTest {
+            importBankStatement(bank())
+            val id = importPayslip(payslip + "ER-Royal London Employer          50.00")
+            assertEquals(
+                2,
+                repositories.transactionRepository
+                    .getPayslipTransfers()
+                    .first()
+                    .single { it.line == PayslipLine.NET }
+                    .observationCount,
+                "before",
+            )
+
+            repositories.reimports(maintenance).reimportFile(id, force = true)
+
+            assertEquals(
+                2,
+                repositories.transactionRepository
+                    .getPayslipTransfers()
+                    .first()
+                    .single { it.line == PayslipLine.NET }
+                    .observationCount,
+                "after",
+            )
+        }
+
+    @Test
+    fun `re-importing a payslip without an employer contribution keeps the bank record merged`() =
+        runDbTest {
+            importBankStatement(bank())
+            val id = importPayslip()
+
+            repositories.reimports(maintenance).reimportFile(id, force = true)
+
+            assertEquals(
+                2,
+                repositories.transactionRepository
+                    .getPayslipTransfers()
+                    .first()
+                    .single { it.line == PayslipLine.NET }
+                    .observationCount,
+                "after",
+            )
         }
 
     private companion object {

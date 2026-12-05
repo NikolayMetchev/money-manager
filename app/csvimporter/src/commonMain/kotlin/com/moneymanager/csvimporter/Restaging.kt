@@ -53,17 +53,21 @@ private suspend fun restagePdfForStrategy(
     importEngine: ImportEngine,
 ): CsvImport = planPdfRestage(csvImport, strategy, csvImportRepository)?.apply(importEngine, csvImportRepository) ?: csvImport
 
-/** The rows the strategy assembles from a PDF's staged text, or null when the staging can be used as it is. */
+/**
+ * The rows the strategy assembles from a PDF's staged text, or null when the staging can be used as it is. A re-import
+ * ([reimporting]) restages an imported file too: its records are set aside before it reads its rows.
+ */
 suspend fun planPdfRestage(
     csvImport: CsvImport,
     strategy: CsvImportStrategy,
     csvImportRepository: CsvImportReadRepository,
+    reimporting: Boolean = false,
 ): CsvImportMutation.Restage? {
     val pdf = csvImportRepository.getPdfSource(csvImport.id) ?: return null
     val lineConfig = strategy.config.pdfLines
     val rulesHash = lineConfig?.let { PdfRowAssembler.rulesHash(it) }
     if (pdf.stagedRulesHash == rulesHash) return null
-    if (csvImport.lastAppliedAt != null) {
+    if (csvImport.lastAppliedAt != null && !reimporting) {
         // Its transactions point at the staged rows by index; a re-import reserves them before replacing the rows.
         logger.w { "PDF import ${csvImport.id.id} was imported with other line rules; keeping its rows until it's re-imported" }
         return null
