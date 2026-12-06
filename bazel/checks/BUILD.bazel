@@ -18,3 +18,20 @@ sh_test(
     # would be a Linux test this machine can't run. It's skipped there, and CI's Linux job runs it.
     target_compatible_with = HOST_CONSTRAINTS,
 )
+
+# A backticked test name compiles on the JVM with characters Kotlin/Native (`,`, `(`, `)`) and Android dexing (`'`)
+# reject, so only the native and instrumented CI jobs would fail, turning main red.
+sh_test(
+    name = "test_names_test",
+    size = "small",
+    srcs = ["test_names_test.sh"],
+    args = ["$(rootpath //:VERSION)"],
+    data = ["//:VERSION"],
+    # It reads the working tree (git grep), which a sandbox or a remote executor doesn't have.
+    tags = [
+        "external",
+        "local",
+        "no-sandbox",
+    ],
+    target_compatible_with = HOST_CONSTRAINTS,
+)
