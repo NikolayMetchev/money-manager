@@ -14,6 +14,7 @@ import com.moneymanager.domain.repository.RelationshipReadRepository
 import com.moneymanager.importengineapi.MatchFamily
 import com.moneymanager.observationmatcher.MatchObservation
 import com.moneymanager.observationmatcher.ObservationStore
+import kotlin.time.Duration
 import kotlin.time.Instant
 
 /** What a [com.moneymanager.observationmatcher.ScopeClosure] reads (#1712), from the database's indexes. */
@@ -63,6 +64,9 @@ internal class MatchClosureStore(
 
     override suspend fun tradesLike(trade: ObservedValues.Trade): Set<ObservationId> =
         matchScope.getTradeIdsByPair(trade.fromAccountId, trade.toAccountId, trade.fromAssetId, trade.toAssetId)
+
+    override suspend fun longestApproximateSpan(): Duration =
+        loader.approximateType()?.let { matchScope.getLongestApproximateSpan(it) } ?: Duration.ZERO
 
     override suspend fun sameIdentity(observation: MatchObservation): Set<ObservationId> {
         val family = families[observation.family] ?: return emptySet()

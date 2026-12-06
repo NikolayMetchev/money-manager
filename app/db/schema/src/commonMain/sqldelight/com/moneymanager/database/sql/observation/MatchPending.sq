@@ -261,7 +261,8 @@ CREATE TABLE match_container_account (
 );
 
 -- A record leaving a file or session can take the last observation of one of its own accounts with it: mark one that stays,
--- so the next sync compares the container's own accounts with what it last matched.
+-- so the next sync compares the container's own accounts with what it last matched. A reserved observation takes no part in
+-- matching, so the one marked is unreserved.
 CREATE TRIGGER match_pending_record_owner_delete
 AFTER DELETE ON observation_record
 BEGIN
@@ -270,11 +271,36 @@ BEGIN
     JOIN csv_import_record sibling ON sibling.csv_import_id = gone.csv_import_id
     JOIN observation_record other ON other.record_id = sibling.record_id
     WHERE gone.record_id = old.record_id
+    AND other.observation_id NOT IN (SELECT observation_id FROM observation_reserved)
     LIMIT 1;
     INSERT OR IGNORE INTO match_pending_observation
     SELECT other.observation_id FROM api_import_record gone
     JOIN api_import_record sibling ON sibling.api_session_id = gone.api_session_id
     JOIN observation_record other ON other.record_id = sibling.record_id
     WHERE gone.record_id = old.record_id
+    AND other.observation_id NOT IN (SELECT observation_id FROM observation_reserved)
     LIMIT 1;
+END;
+
+-- An API session's records take their family (and the identity attributes it reads) from its credential's strategy: a
+-- credential given another strategy, or a session moved to another credential, changes how they match.
+CREATE TRIGGER match_pending_credential_strategy
+AFTER UPDATE OF strategy_id ON api_credential
+WHEN old.strategy_id IS NOT new.strategy_id
+BEGIN
+    INSERT OR IGNORE INTO match_pending_observation
+    SELECT observation_record.observation_id FROM api_session
+    JOIN api_import_record ON api_import_record.api_session_id = api_session.id
+    JOIN observation_record USING (record_id)
+    WHERE api_session.credential_id = new.id;
+END;
+
+CREATE TRIGGER match_pending_session_credential
+AFTER UPDATE OF credential_id ON api_session
+WHEN old.credential_id IS NOT new.credential_id
+BEGIN
+    INSERT OR IGNORE INTO match_pending_observation
+    SELECT observation_record.observation_id FROM api_import_record
+    JOIN observation_record USING (record_id)
+    WHERE api_import_record.api_session_id = new.id;
 END;

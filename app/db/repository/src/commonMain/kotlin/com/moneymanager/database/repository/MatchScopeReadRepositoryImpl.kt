@@ -13,6 +13,8 @@ import com.moneymanager.domain.model.TransactionId
 import com.moneymanager.domain.model.observation.ObservationId
 import com.moneymanager.domain.model.observation.ObservedAssetId
 import com.moneymanager.domain.repository.MatchScopeReadRepository
+import kotlin.time.Duration
+import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Instant
 import kotlin.uuid.Uuid
 
@@ -90,6 +92,9 @@ class MatchScopeReadRepositoryImpl(
         typeId: AttributeTypeId,
         value: String,
     ): Set<ObservationId> = queries.selectIdsByAttribute(typeId.id, value).awaitAsList().mapTo(mutableSetOf(), ::ObservationId)
+
+    override suspend fun getLongestApproximateSpan(typeId: AttributeTypeId): Duration =
+        (queries.selectLongestApproximateSpan(typeId.id).awaitAsOneOrNull()?.span ?: 0L).coerceAtLeast(0L).milliseconds
 
     override suspend fun getObservationIdsOfSources(
         csvImports: Collection<CsvImportId>,

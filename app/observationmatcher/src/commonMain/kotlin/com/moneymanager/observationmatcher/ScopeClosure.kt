@@ -7,6 +7,7 @@ import com.moneymanager.domain.model.observation.ObservationId
 import com.moneymanager.domain.model.observation.ObservationPin
 import com.moneymanager.domain.model.observation.ObservedAssetId
 import com.moneymanager.domain.model.observation.ObservedValues
+import kotlin.time.Duration
 import kotlin.time.Instant
 
 /**
@@ -52,6 +53,12 @@ interface ObservationStore {
 
     /** Trades between the same accounts and assets as [trade], whatever their amounts and times. */
     suspend fun tradesLike(trade: ObservedValues.Trade): Set<ObservationId>
+
+    /**
+     * The longest an approximately-dated transfer's span runs past its own time (zero with none): a record whose time
+     * falls before a range can still reach into it, and the reads by time start that much earlier.
+     */
+    suspend fun longestApproximateSpan(): Duration
 
     /** Observations that report the id [observation]'s source identifies it by (its API id or unique key), in its family. */
     suspend fun sameIdentity(observation: MatchObservation): Set<ObservationId>
@@ -109,6 +116,7 @@ class ScopeClosure(
         fun admit(observations: Collection<MatchObservation>): List<MatchObservation> =
             observations.filter { o -> (o.ref !in inScope).also { if (it) inScope[o.ref] = o } }
 
+        val span = store.longestApproximateSpan()
         var frontier = admit(loaded(seeds))
         while (frontier.isNotEmpty()) {
             if (inScope.size > limit) return null
@@ -119,7 +127,7 @@ class ScopeClosure(
                 store.onTransactions(linked) + linked.flatMap { pinnedTo[it].orEmpty() }
 
             val byOwner = inScope.values.groupBy { it.ref.owner }
-            val candidatesOf = frontier.associateWith { neighbourIds(it, byOwner.getValue(it.ref.owner)) }
+            val candidatesOf = frontier.associateWith { neighbourIds(it, byOwner.getValue(it.ref.owner), span) }
             val pool = loaded(unconditional + candidatesOf.values.flatten())
             val byId = pool.mapNotNull { o -> o.storedId?.let { it to o } }.toMap()
 
@@ -149,6 +157,7 @@ class ScopeClosure(
     private suspend fun neighbourIds(
         observation: MatchObservation,
         owner: List<MatchObservation>,
+        span: Duration,
     ): Set<ObservationId> =
         buildSet {
             addAll(store.sameIdentity(observation))
@@ -158,10 +167,11 @@ class ScopeClosure(
                 }
 
                 is ObservedValues.Transfer -> {
-                    val range = reach(observation)
+                    val range = reach(observation, span)
                     addAll(store.sameAssetAmount(values.assetId, values.amount, range))
                     shapeMatcher.grossAmountOf(observation, owner)?.let { addAll(store.sameAssetAmount(values.assetId, it, range)) }
                     shapeMatcher.conduitsOf(observation, owner).forEach { addAll(store.touching(it, values.assetId, range)) }
+                    matcher.partnerAccounts(observation).forEach { addAll(store.touching(it, values.assetId, range)) }
                     if (shapeMatcher.couldBeGross(observation, owner)) {
                         // A gross leg against another record's net leg and fee: amounts differ by the fee, so read the account.
                         addAll(store.feeChargersTouching(values.sourceAccountId, values.assetId, range))
@@ -172,11 +182,17 @@ class ScopeClosure(
         }
 
     /** Every instant a record any rule or shape match pairs [observation] with could carry. */
-    private fun reach(observation: MatchObservation): ClosedRange<Instant> {
+    private fun reach(
+        observation: MatchObservation,
+        span: Duration,
+    ): ClosedRange<Instant> {
         val start = observation.content.values.timestamp()
         val end = maxOf(start, observation.crossSource.approximateUntil ?: start)
         val ranges = matcher.partnerReach(observation) + families.map { shapeMatcher.candidateBounds(observation, it) ?: UNBOUNDED }
-        return minOf(start, ranges.minOfOrNull { it.start } ?: start)..maxOf(end, ranges.maxOfOrNull { it.endInclusive } ?: end)
+        val from = minOf(start, ranges.minOfOrNull { it.start } ?: start)
+        // A partner dated before the range can still reach into it with its own approximate span.
+        val earliest = if (from == Instant.DISTANT_PAST) from else from - span
+        return earliest..maxOf(end, ranges.maxOfOrNull { it.endInclusive } ?: end)
     }
 }
 

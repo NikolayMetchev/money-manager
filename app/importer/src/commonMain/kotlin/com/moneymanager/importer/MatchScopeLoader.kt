@@ -159,7 +159,7 @@ class MatchScopeLoader(
     /** The shadow accounts of every reconciliation source (#1475), read once per loader. */
     suspend fun shadowAccounts(): Set<AccountId> = shadow ?: accountAttributes.shadowSources().keys.also { shadow = it }
 
-    private suspend fun approximateType(): AttributeTypeId? {
+    suspend fun approximateType(): AttributeTypeId? {
         if (!approximateRead) {
             approximate = attributeTypes.getByName(WellKnownIds.TIMESTAMP_APPROXIMATE_ATTR_TYPE_NAME).first()?.id
             approximateRead = true
@@ -179,8 +179,11 @@ class MatchScopeLoader(
         val containers = scope.mapTo(mutableSetOf()) { it.container }
         val csv = containers.mapNotNull(::csvImportOf)
         val api = containers.mapNotNull(::apiSessionOf)
+        // A file or session that lost its last own account has none now: that is a change from what it was matched with.
+        val none = csv.map(::csvContainer).associateWith { emptySet<AccountId>() } + api.map(::apiContainer).associateWith { emptySet() }
         val stored =
-            matchScope.getOwnAccountsOfCsvImports(csv).mapKeys { csvContainer(it.key) } +
+            none +
+                matchScope.getOwnAccountsOfCsvImports(csv).mapKeys { csvContainer(it.key) } +
                 matchScope.getOwnAccountsOfApiSessions(api).mapKeys { apiContainer(it.key) }
         val own = containerAccounts(scope.filter { !isSourceContainer(it.container) })
         return own + stored

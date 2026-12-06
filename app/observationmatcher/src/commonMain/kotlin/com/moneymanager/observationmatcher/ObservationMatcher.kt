@@ -1,5 +1,6 @@
 package com.moneymanager.observationmatcher
 
+import com.moneymanager.domain.model.AccountId
 import com.moneymanager.domain.model.TradeId
 import com.moneymanager.domain.model.TransactionId
 import com.moneymanager.domain.model.observation.ObservationOwner
@@ -438,6 +439,10 @@ class ObservationMatcher(
                 else -> rule.bounds(observation) ?: UNBOUNDED
             }
         }
+
+    /** Accounts some rule may pair [observation] through at another amount ([PairRule.partnerAccounts]). */
+    internal fun partnerAccounts(observation: MatchObservation): Set<AccountId> =
+        rules.filter { it.bucket(observation) != null }.flatMapTo(mutableSetOf()) { it.partnerAccounts(observation) }
 
     /** Whether some rule pairs [a] and [b]. */
     private fun paired(

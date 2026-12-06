@@ -3,7 +3,9 @@ package com.moneymanager.test.reimportoracle
 import com.moneymanager.csvimporter.AttributeAccountMatcher
 import com.moneymanager.csvimporter.bulkApplyCsv
 import com.moneymanager.csvimporter.executeCsvUnimport
+import com.moneymanager.csvimporter.needsCurrencyOverride
 import com.moneymanager.csvimporter.planCsvUnimport
+import com.moneymanager.csvimporter.withCurrency
 import com.moneymanager.database.di.DatabaseComponent
 import com.moneymanager.database.di.openDatabaseComponent
 import com.moneymanager.domain.model.DbLocation
@@ -47,6 +49,8 @@ class RealDatabaseSyncTest {
                 val timed = openDatabaseComponent(database)
                 val checked = openDatabaseComponent(database, matchSyncCheck = MatchSyncCheck.COMPARE_WITH_WHOLE)
 
+                // A fingerprint no configuration has, so the first sync matches the whole database whatever the copy last ran.
+                timed.matchScopeRepository.finishMatchSync(fingerprint = "", containerAccounts = emptyMap(), whole = true)
                 report("first sync (whole database)", measureTime { sync(timed) })
                 report("steady state, scoped", measureTime { sync(timed) })
                 report("steady state, checked", measureTime { sync(checked) })
@@ -102,7 +106,7 @@ class RealDatabaseSyncTest {
         )
     }
 
-    /** Imports [file] again after its unimport, with the account it was last applied with. */
+    /** Imports [file] again after its unimport, with the account and currency it was last applied with. */
     private suspend fun import(
         db: DatabaseComponent,
         file: CsvImport,
@@ -113,7 +117,10 @@ class RealDatabaseSyncTest {
             bulkApplyCsv(
                 imports = listOf(staged),
                 sourceAccountOverride = file.lastAppliedAccountId,
-                strategies = db.csvImportStrategyRepository.getAllStrategies().first(),
+                strategies =
+                    db.csvImportStrategyRepository.getAllStrategies().first().map { strategy ->
+                        if (strategy.needsCurrencyOverride()) strategy.withCurrency(file.lastAppliedCurrencyId) else strategy
+                    },
                 currencies = db.currencyRepository.getAllCurrencies().first(),
                 accountMappingRepository = db.accountMappingRepository,
                 accountRepository = db.accountRepository,

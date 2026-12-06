@@ -8,6 +8,7 @@ import com.moneymanager.domain.model.CsvImportId
 import com.moneymanager.domain.model.TransactionId
 import com.moneymanager.domain.model.observation.ObservationId
 import com.moneymanager.domain.model.observation.ObservedAssetId
+import kotlin.time.Duration
 import kotlin.time.Instant
 
 /**
@@ -58,6 +59,9 @@ interface MatchScopeReadRepository {
         fromAssetId: ObservedAssetId,
         toAssetId: ObservedAssetId,
     ): Set<ObservationId>
+
+    /** How far the longest span of a transfer dated approximately by the attribute type [typeId] runs past its own time. */
+    suspend fun getLongestApproximateSpan(typeId: AttributeTypeId): Duration
 
     /** Observations reporting [value] for the attribute type [typeId]. */
     suspend fun getIdsByAttribute(

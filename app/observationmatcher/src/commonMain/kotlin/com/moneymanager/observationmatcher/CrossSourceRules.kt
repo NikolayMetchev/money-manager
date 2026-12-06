@@ -368,6 +368,10 @@ internal class BridgeRule(
         context.policies.values
             .flatMap { it.bridges }
             .mapTo(mutableSetOf()) { it.appAccountId }
+    private val bridges = context.policies.values.flatMap { it.bridges }
+
+    // Only a tolerance lets a bridge pair two amounts; without one the exact-amount read finds every partner.
+    private val tolerant = context.policies.values.any { it.bridgeTolerancePercent > BigDecimal.ZERO }
     private val exchangeAccounts =
         context.policies.mapValues { [_, policy] ->
             policy.bridges.mapTo(mutableSetOf()) { it.exchangeAccountId }
@@ -380,6 +384,18 @@ internal class BridgeRule(
             values.sourceAccountId in exchanges || values.targetAccountId in exchanges ||
                 values.sourceAccountId in appAccounts || values.targetAccountId in appAccounts
         return values.assetId.takeIf { canBridge }
+    }
+
+    override fun partnerAccounts(observation: MatchObservation): Set<AccountId> {
+        if (!tolerant || bucket(observation) == null) return emptySet()
+        val values = observation.content.values as ObservedValues.Transfer
+        val ends = setOf(values.sourceAccountId, values.targetAccountId)
+        return bridges.flatMapTo(mutableSetOf()) { bridge ->
+            listOfNotNull(
+                bridge.appAccountId.takeIf { bridge.exchangeAccountId in ends },
+                bridge.exchangeAccountId.takeIf { bridge.appAccountId in ends },
+            )
+        }
     }
 
     override fun oneWay(

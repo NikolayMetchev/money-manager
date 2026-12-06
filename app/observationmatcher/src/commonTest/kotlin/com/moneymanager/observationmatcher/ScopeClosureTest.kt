@@ -1,15 +1,23 @@
 package com.moneymanager.observationmatcher
 
+import com.moneymanager.bigdecimal.BigDecimal
 import com.moneymanager.bigdecimal.BigInteger
 import com.moneymanager.domain.model.AccountId
+import com.moneymanager.domain.model.AttributeTypeId
+import com.moneymanager.domain.model.RelationshipTypeId
 import com.moneymanager.domain.model.TransactionId
 import com.moneymanager.domain.model.TransferId
+import com.moneymanager.domain.model.calendar.AccountCalendars
 import com.moneymanager.domain.model.observation.ImportRecordId
 import com.moneymanager.domain.model.observation.ObservationContent
+import com.moneymanager.domain.model.observation.ObservationEnd
+import com.moneymanager.domain.model.observation.ObservationFacts
 import com.moneymanager.domain.model.observation.ObservationId
 import com.moneymanager.domain.model.observation.ObservationOwner
 import com.moneymanager.domain.model.observation.ObservedAssetId
 import com.moneymanager.domain.model.observation.ObservedValues
+import com.moneymanager.domain.model.rules.SettlementWindow
+import com.moneymanager.importengineapi.AccountBridge
 import com.moneymanager.importengineapi.DedupePolicy
 import kotlinx.coroutines.test.runTest
 import kotlin.random.Random
@@ -18,6 +26,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
+import kotlin.time.Duration
 import kotlin.time.Duration.Companion.days
 import kotlin.time.Duration.Companion.hours
 import kotlin.time.Instant
@@ -98,6 +107,30 @@ class ScopeClosureTest {
         }
 
     @Test
+    fun `a bridge reaches the other end of an internal transfer at another amount`() =
+        runTest {
+            // The exchange books 1000 in, the app 1005 out: no amount, account or key is shared, only the bridge.
+            val exchange = bridged(1, EXCHANGE, from = OUTSIDE, to = EXCHANGE_ACCOUNT, amount = 1000, own = ObservationEnd.TARGET)
+            val app = bridged(2, APP, from = APP_ACCOUNT, to = ADDRESS, amount = 1005, hour = 1, own = ObservationEnd.SOURCE)
+
+            val closure = assertNotNull(crossSourceClosure(listOf(exchange, app)).of(setOf(exchange.storedId!!)))
+
+            assertEquals(setOf(exchange.ref, app.ref), closure.map { it.ref }.toSet())
+        }
+
+    @Test
+    fun `an approximately dated record is reached from a precise one inside its span`() =
+        runTest {
+            // The statement dates its row at the start of a day the record may fall anywhere in, 15 hours before the precise one.
+            val precise = bridged(1, EXCHANGE, from = WALLET, to = SHOP, hour = 15)
+            val approximate = bridged(2, STATEMENT, from = WALLET, to = SHOP, approximateUntil = START + 24.hours)
+
+            val closure = assertNotNull(crossSourceClosure(listOf(precise, approximate)).of(setOf(precise.storedId!!)))
+
+            assertEquals(setOf(precise.ref, approximate.ref), closure.map { it.ref }.toSet())
+        }
+
+    @Test
     fun `a closure larger than its limit gives up`() =
         runTest {
             val chain = (1L..20L).map { transfer(it, container = if (it % 2 == 0L) "a" else "b", hour = (it * 24).toInt()) }
@@ -175,6 +208,9 @@ class ScopeClosureTest {
 
         override suspend fun tradesLike(trade: ObservedValues.Trade): Set<ObservationId> = emptySet()
 
+        override suspend fun longestApproximateSpan(): Duration =
+            transfers().maxOfOrNull { [o, t] -> (o.crossSource.approximateUntil ?: t.timestamp) - t.timestamp } ?: Duration.ZERO
+
         override suspend fun sameIdentity(observation: MatchObservation): Set<ObservationId> {
             val identity = observation.identity
             if (identity.apiId == null && identity.uniqueKey.isEmpty()) return emptySet()
@@ -187,6 +223,30 @@ class ScopeClosureTest {
         private fun transfers() = all.mapNotNull { o -> (o.content.values as? ObservedValues.Transfer)?.let { o to it } }
 
         private fun List<MatchObservation>.ids() = mapTo(mutableSetOf()) { it.storedId!! }
+    }
+
+    private fun crossSourceClosure(all: List<MatchObservation>) =
+        ScopeClosure(CROSS_SOURCE, ShapeMatcher(ShapeWindow.elapsed(3.days)), MemoryStore(all), CROSS_SOURCE_POLICIES.keys, Int.MAX_VALUE)
+
+    @Suppress("LongParameterList")
+    private fun bridged(
+        id: Long,
+        family: String,
+        from: AccountId,
+        to: AccountId,
+        amount: Long = 500,
+        hour: Int = 0,
+        own: ObservationEnd? = null,
+        approximateUntil: Instant? = null,
+    ) = transfer(id, container = family, amount = amount, hour = hour, family = family).let { base ->
+        base.copy(
+            content =
+                ObservationContent(
+                    values = (base.content.values as ObservedValues.Transfer).copy(sourceAccountId = from, targetAccountId = to),
+                    facts = ObservationFacts(approximateTime = approximateUntil != null, ownEnd = own),
+                ),
+            crossSource = CrossSourceFacts(approximateUntil = approximateUntil),
+        )
     }
 
     @Suppress("LongParameterList")
@@ -227,5 +287,46 @@ class ScopeClosureTest {
         val START = Instant.parse("2026-03-02T09:00:00Z")
         val POLICIES = mapOf(FAMILY to DedupePolicy.FuzzyAllFields(dateTolerance = 3.days), KEYED to DedupePolicy.UniqueIdentifier())
         val MATCHER = ObservationMatcher(SameFamilyRules.forPolicies(POLICIES))
+
+        const val EXCHANGE = "Exchange"
+        const val APP = "App"
+        const val STATEMENT = "Statement"
+        val WALLET = AccountId(11)
+        val SHOP = AccountId(12)
+        val OUTSIDE = AccountId(13)
+        val EXCHANGE_ACCOUNT = AccountId(14)
+        val APP_ACCOUNT = AccountId(15)
+        val ADDRESS = AccountId(16)
+        private val EXCLUSION = AttributeTypeId(-20)
+        private val RELATIONSHIP = RelationshipTypeId(1)
+        val CROSS_SOURCE_POLICIES =
+            mapOf(
+                EXCHANGE to
+                    DedupePolicy.ApiMultiKey(
+                        reconcileWindow = SettlementWindow.Elapsed(2 * 3600),
+                        reconciledExclusionAttributeTypeId = EXCLUSION,
+                        reconciledRelationshipTypeId = RELATIONSHIP,
+                        internalTransferBridges = listOf(AccountBridge(exchangeAccountId = EXCHANGE_ACCOUNT, appAccountId = APP_ACCOUNT)),
+                        internalTransferWindow = SettlementWindow.Elapsed(6 * 3600),
+                        internalTransferAmountTolerance = BigDecimal("1"),
+                    ),
+                APP to
+                    DedupePolicy.UniqueIdentifier(
+                        reconcileWindow = SettlementWindow.Elapsed(2 * 3600),
+                        reconciledExclusionAttributeTypeId = EXCLUSION,
+                        reconciledRelationshipTypeId = RELATIONSHIP,
+                    ),
+                STATEMENT to
+                    DedupePolicy.FuzzyAllFields(
+                        reconcileWindow = SettlementWindow.Elapsed(2 * 3600),
+                        reconciledExclusionAttributeTypeId = EXCLUSION,
+                        reconciledRelationshipTypeId = RELATIONSHIP,
+                    ),
+            )
+        val CROSS_SOURCE =
+            ObservationMatcher(
+                SameFamilyRules.forPolicies(CROSS_SOURCE_POLICIES) +
+                    CrossSourceRules.forPolicies(CROSS_SOURCE_POLICIES, emptyMap(), AccountCalendars.WEEKENDS_ONLY),
+            )
     }
 }

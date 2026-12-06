@@ -1,5 +1,6 @@
 package com.moneymanager.observationmatcher
 
+import com.moneymanager.domain.model.AccountId
 import com.moneymanager.domain.model.observation.ObservedValues
 import com.moneymanager.importengineapi.DedupePolicy
 import com.moneymanager.importengineapi.StringSimilarity
@@ -56,6 +57,12 @@ interface PairRule {
      * keys its pairs so nor gives bounds makes the closure read its bucket across all time.
      */
     val readsByKey: Boolean get() = false
+
+    /**
+     * Accounts whose transfers of [observation]'s asset the rule may pair it with at another amount (an internal-transfer
+     * bridge's tolerance): a [ScopeClosure] reads them all, as it otherwise reads partners by their exact amount.
+     */
+    fun partnerAccounts(observation: MatchObservation): Set<AccountId> = emptySet()
 
     /**
      * Whether the rule may join the groups [x] and [y], once every pair across them pairs: a rule that pairs single

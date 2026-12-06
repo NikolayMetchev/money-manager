@@ -140,6 +140,9 @@ DELETE FROM match_pending_observation;
 clearPendingTransactions:
 DELETE FROM match_pending_transaction;
 
+markPendingObservation:
+INSERT OR IGNORE INTO match_pending_observation VALUES (?);
+
 setMatchFingerprint:
 INSERT OR REPLACE INTO match_sync_state (id, fingerprint) VALUES (1, ?);
 

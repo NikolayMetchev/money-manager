@@ -12,6 +12,7 @@ import com.moneymanager.domain.model.TransferId
 import com.moneymanager.domain.model.WellKnownIds
 import com.moneymanager.domain.model.csv.ImportStatus
 import com.moneymanager.domain.model.observation.ImportRecordKey
+import com.moneymanager.domain.model.observation.ObservationId
 import com.moneymanager.domain.model.observation.ObservationOwner
 import com.moneymanager.domain.model.observation.ObservationPin
 import com.moneymanager.domain.repository.AccountReadRepository
@@ -275,6 +276,7 @@ internal class MatchSync(
                 difference("released", scoped.result.released, whole.result.released),
                 difference("link writes", scoped.links.writes.toSet(), whole.links.writes.toSet()),
                 difference("rebuilt", scoped.links.affected, whole.links.affected),
+                difference("left pending", scoped.heldMembers, whole.heldMembers),
                 difference(
                     "moved copies",
                     scoped.copyPins.keys
@@ -309,6 +311,7 @@ internal class MatchSync(
             config.fingerprint,
             plan.containerAccounts.filterKeys { MatchScopeLoader.isSourceContainer(it) },
             plan.whole,
+            plan.heldMembers,
         )
     }
 
@@ -362,7 +365,10 @@ internal class MatchSync(
         val moved = result.changes.mapTo(mutableSetOf()) { it.ref }
         val wanted = links + result.exclusions.filterNot { it.holdsApart(apart) }
         val [writable, held] = wanted.partition { link -> (link.matched + link.excluded).none { it in moved } }
-        return MatchPlan(result, scope, planLinks(writable, held, scope), copyPins, containerAccounts, whole)
+        // A link over records this sync moves is written once they are in place: its records stay pending until a sync does.
+        val storedIdOf = scope.associate { it.ref to it.storedId }
+        val heldMembers = held.flatMapTo(mutableSetOf()) { link -> (link.matched + link.excluded).mapNotNull { storedIdOf[it] } }
+        return MatchPlan(result, scope, planLinks(writable, held, scope), copyPins, containerAccounts, whole, heldMembers)
     }
 
     private data class MatchPlan(
@@ -372,6 +378,7 @@ internal class MatchSync(
         val copyPins: Map<ObservationRef, ObservationPin> = emptyMap(),
         val containerAccounts: Map<String, Set<AccountId>> = emptyMap(),
         val whole: Boolean = false,
+        val heldMembers: Set<ObservationId> = emptySet(),
     ) {
         val hasChanges: Boolean get() = result.changes.isNotEmpty() || links.writes.isNotEmpty()
     }

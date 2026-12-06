@@ -2,6 +2,7 @@ package com.moneymanager.database.repository.write
 
 import com.moneymanager.database.write.MoneyManagerDatabaseWrapper
 import com.moneymanager.domain.model.AccountId
+import com.moneymanager.domain.model.observation.ObservationId
 import com.moneymanager.domain.repository.MatchScopeReadRepository
 import com.moneymanager.domain.repository.write.MatchScopeWriteRepository
 import kotlinx.coroutines.Dispatchers
@@ -20,11 +21,13 @@ class MatchScopeWriteRepositoryImpl(
         fingerprint: String,
         containerAccounts: Map<String, Set<AccountId>>,
         whole: Boolean,
+        stillPending: Collection<ObservationId>,
     ) {
         withContext(coroutineContext) {
             queries.transaction {
                 queries.clearPendingObservations()
                 queries.clearPendingTransactions()
+                stillPending.forEach { queries.markPendingObservation(it.id) }
                 queries.setMatchFingerprint(fingerprint)
                 if (whole) {
                     queries.deleteAllMatchedContainerAccounts()
