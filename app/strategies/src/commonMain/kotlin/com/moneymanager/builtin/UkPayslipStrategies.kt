@@ -52,12 +52,12 @@ object UkPayslipStrategies {
 
     // An employment: its employer and employee number, so two jobs at one employer keep their own payroll accounts.
     private const val EMPLOYMENT = "employment"
-    private const val MONEY = """-?[\d,]+\.\d\d"""
-    private const val POSITIVE_MONEY = """[\d,]+\.\d\d"""
+    internal const val MONEY = """-?[\d,]+\.\d\d"""
+    internal const val POSITIVE_MONEY = """[\d,]+\.\d\d"""
 
     // ADP prints `Pay Day 28/06/2024`; BlueCove's payroll prints `Payroll Date:  25/03/2019`.
     private const val PAY_DAY = """\b(?:Pay +Day|Payroll +Date *:?) +"""
-    private const val PAY_DATE = """\d{2}/\d{2}/\d{4}"""
+    internal const val PAY_DATE = """\d{2}/\d{2}/\d{4}"""
 
     // The deductions HMRC collects through the payroll.
     private const val STATUTORY = """Tax\b|PAYE\b|NI\b|NIC\b|National Insurance|Student Loan|Postgraduate Loan"""
@@ -76,7 +76,7 @@ object UkPayslipStrategies {
 
     // Why the accumulated taxable pay is excluded: it is a running total of pay booked on earlier payslips.
     private const val ACCUMULATED_EXCLUSION_REASON = "year to date"
-    private const val YEAR_TO_DATE = "Year to date"
+    internal const val YEAR_TO_DATE = "Year to date"
 
     // BlueCove calls the pay HMRC taxes `Gross Taxable`, ADP `Taxable Pay`: one thing.
     private const val TAXABLE_LABEL = """(?:Gross Taxable|Taxable Pay)"""
@@ -125,7 +125,7 @@ object UkPayslipStrategies {
             Condition("netSeen", ConditionOp.MISSING),
         )
 
-    private fun lineKind(kind: PayslipLine) = RuleAction.SetValue(LINE_KIND, RuleValue.constant(kind.value))
+    internal fun lineKind(kind: PayslipLine) = RuleAction.SetValue(LINE_KIND, RuleValue.constant(kind.value))
 
     private val inItems =
         listOf(Condition("itemsStarted", ConditionOp.EXISTS), Condition("totalsSeen", ConditionOp.MISSING))
@@ -139,10 +139,10 @@ object UkPayslipStrategies {
     // (its own, then `This Employment`), so only what comes before the second copy counts, but for what is printed once
     // after it (the National Insurance paid).
     private const val ACCUMULATED_ITEM = "accumulatedItem"
-    private const val GROSS_PAY_LABEL = "Gross Pay"
+    internal const val GROSS_PAY_LABEL = "Gross Pay"
     private const val TAX_LABEL = """(?:Tax|PAYE Tax|NIC|Student Loan|Postgraduate Loan)"""
-    private const val EMPLOYEE_NI_LABEL = "Employee's NI"
-    private const val EMPLOYER_NI_TO_DATE_LABEL = "Employer's NI"
+    internal const val EMPLOYEE_NI_LABEL = "Employee's NI"
+    internal const val EMPLOYER_NI_TO_DATE_LABEL = "Employer's NI"
 
     // A salary sacrifice's year to date is printed among the employer's contributions, beside another figure.
     private const val SACRIFICE_TO_DATE_LABEL = """(?:SS-|Salary (?:Exchange|Sacrifice)\s*-\s*)$IN_LABEL+?"""
@@ -331,7 +331,11 @@ object UkPayslipStrategies {
             rule(
                 RuleAction.Capture(
                     PdfLineConfig.TEXT,
-                    """^(?<item>[A-Za-z].*?) {2,}(?:(?<rate>[\d,]+\.\d{3,4}) {2,})?(?<amount>$MONEY)(?: {2,}.*)?$""",
+                    "^(?<item>[A-Za-z].*?) {2,}" +
+                        // Percentile prints a units column before the rate (`1.00  3000.0000  3000.00`): units only count as
+                        // such when a rate follows, or the amount alone would be read as units.
+                        """(?:(?<units>[\d,]+\.\d\d) {2,}(?=[\d,]+\.\d{3,4} {2,}))?""" +
+                        """(?:(?<rate>[\d,]+\.\d{3,4}) {2,})?(?<amount>$MONEY)(?: {2,}.*)?$""",
                     CaptureTarget.NEW_ROW,
                 ),
                 lineKind(PayslipLine.EARNING),
@@ -374,6 +378,7 @@ object UkPayslipStrategies {
                 conditions = inItems + Condition("lineTaken", ConditionOp.MISSING),
                 name = "Deduction beside an earning",
             ),
+            *ProcessDateLayoutRules.rules.toTypedArray(),
             *accumulationRules,
             // Everything below the totals is the year to date.
             rule(
@@ -557,7 +562,8 @@ object UkPayslipStrategies {
     private const val CENTS_PER_UNIT = 100L
 
     /**
-     * Built-in PDF strategy for UK payslips (the layouts ADP's iHCM and BlueCove's payroll print, weekly, fortnightly or monthly). Each payslip is
+     * Built-in PDF strategy for UK payslips (the layouts ADP's iHCM, BlueCove's and Percentile's payroll print, weekly,
+     * fortnightly or monthly; Percentile's rules are in [ProcessDateLayoutRules]). Each payslip is
      * booked through its employment's payroll account, `Payroll: <employer> #<employee number>`, which every payslip
      * leaves at zero: the gross pay arrives from the employer, every deduction leaves for whoever it's paid to (tax,
      * National Insurance and loan repayments to HMRC, a pension contribution to an account named after it), and the net
@@ -716,6 +722,7 @@ object UkPayslipStrategies {
                     contentMatchRules =
                         listOf(
                             Condition(PdfLineConfig.TEXT, ConditionOp.MATCHES, """$PAY_DAY$PAY_DATE\b"""),
+                            Condition(PdfLineConfig.TEXT, ConditionOp.MATCHES, ProcessDateLayoutRules.HEADER),
                         ),
                     crossSourceReconcileWindow = SettlementWindow.Elapsed(QIF_STATEMENT_RECONCILE_WINDOW_SECONDS),
                     placeholderReconcileWindow = STATEMENT_PLACEHOLDER_WINDOW,
