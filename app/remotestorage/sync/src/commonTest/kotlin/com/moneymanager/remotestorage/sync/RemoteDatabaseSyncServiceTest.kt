@@ -1,6 +1,8 @@
 package com.moneymanager.remotestorage.sync
 
+import com.moneymanager.archive.ArchiveCodec
 import com.moneymanager.archive.ArchiveDecryptionException
+import com.moneymanager.localsettings.KEY_ARCHIVE_COMPRESSION_LEVEL
 import com.moneymanager.remotestorage.testing.InMemoryStorageProvider
 import com.moneymanager.test.database.createTestDatabaseLocation
 import com.moneymanager.test.database.createTestDatabaseManager
@@ -78,6 +80,63 @@ class RemoteDatabaseSyncServiceTest {
                 deleteTestDatabase(sourceLocation)
                 deleteTestDatabase(cacheLocation)
                 deleteTestDatabase(targetLocation)
+            }
+        }
+
+    @Test
+    fun compressionLevelDefaultsToTheFastestAndPersistsInTheSettings() =
+        runTest {
+            val settings = InMemoryLocalSettings()
+            val sync = RemoteDatabaseSyncService(createTestDatabaseManager(), settings)
+            assertEquals(ArchiveCodec.DEFAULT_COMPRESSION_LEVEL, sync.compressionLevel)
+
+            sync.compressionLevel = 6
+
+            assertEquals(6, sync.compressionLevel)
+            // A second service over the same settings (the next run) sees the choice.
+            assertEquals(6, RemoteDatabaseSyncService(createTestDatabaseManager(), settings).compressionLevel)
+        }
+
+    @Test
+    fun compressionLevelIsClampedAndAGarbledSettingFallsBackToTheDefault() =
+        runTest {
+            val settings = InMemoryLocalSettings()
+            val sync = RemoteDatabaseSyncService(createTestDatabaseManager(), settings)
+
+            sync.compressionLevel = 99
+            assertEquals(ArchiveCodec.MAX_COMPRESSION_LEVEL, sync.compressionLevel)
+            sync.compressionLevel = -3
+            assertEquals(ArchiveCodec.MIN_COMPRESSION_LEVEL, sync.compressionLevel)
+
+            settings.putString(KEY_ARCHIVE_COMPRESSION_LEVEL, "fast")
+            assertEquals(ArchiveCodec.DEFAULT_COMPRESSION_LEVEL, sync.compressionLevel)
+            settings.putString(KEY_ARCHIVE_COMPRESSION_LEVEL, "42")
+            assertEquals(ArchiveCodec.MAX_COMPRESSION_LEVEL, sync.compressionLevel)
+        }
+
+    @Test
+    fun uploadsAreCompressedAtTheChosenLevelAndStillHydrate() =
+        runTest {
+            val manager = createTestDatabaseManager()
+            val sourceLocation = createTestDatabaseLocation()
+            val cacheLocation = createTestDatabaseLocation()
+            try {
+                val database = manager.openDatabase(sourceLocation)
+                val currencies = database.countCurrencies()
+                val provider = InMemoryStorageProvider()
+                val sync = RemoteDatabaseSyncService(manager, InMemoryLocalSettings())
+                sync.compressionLevel = ArchiveCodec.MAX_COMPRESSION_LEVEL
+
+                val binding = sync.createRemote(provider, "level9.mmdb", cacheLocation, database, "pw")
+                database.close()
+
+                val hydrated = sync.hydrate(provider, binding, "pw")
+                val reopened = manager.openDatabase(hydrated.location)
+                assertEquals(currencies, reopened.countCurrencies())
+                reopened.close()
+            } finally {
+                deleteTestDatabase(sourceLocation)
+                deleteTestDatabase(cacheLocation)
             }
         }
 }
