@@ -13,7 +13,10 @@ import kotlin.js.Promise
 // "deflate" is the zlib-wrapped (RFC 1950) format, as java.util.zip and the platform zlib write.
 private const val ZLIB = "deflate"
 
-internal actual suspend fun deflate(data: ByteArray): ByteArray = transform(data, compress = true)
+internal actual suspend fun deflate(
+    data: ByteArray,
+    level: Int,
+): ByteArray = transform(data, compress = true)
 
 @Suppress("TooGenericExceptionCaught") // The stream rejects a bad payload with a JavaScript TypeError, no Exception.
 internal actual suspend fun inflate(data: ByteArray): ByteArray {

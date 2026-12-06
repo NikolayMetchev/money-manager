@@ -34,6 +34,24 @@ class ArchiveCodecTest {
         }
 
     @Test
+    fun everyCompressionLevelRoundTrips() =
+        runTest {
+            val original = "The quick brown fox jumps over the lazy dog".repeat(500).encodeToByteArray()
+            for (level in ArchiveCodec.MIN_COMPRESSION_LEVEL..ArchiveCodec.MAX_COMPRESSION_LEVEL) {
+                val packed = ArchiveCodec.pack(original, password, level)
+                assertContentEquals(original, ArchiveCodec.unpack(packed, password), "level $level")
+            }
+        }
+
+    @Test
+    fun outOfRangeCompressionLevelIsRejected() =
+        runTest {
+            for (level in listOf(ArchiveCodec.MIN_COMPRESSION_LEVEL - 1, ArchiveCodec.MAX_COMPRESSION_LEVEL + 1)) {
+                assertFailsWith<IllegalArgumentException> { ArchiveCodec.pack(ByteArray(1), password, level) }
+            }
+        }
+
+    @Test
     fun wrongPasswordFails() =
         runTest {
             val packed = ArchiveCodec.pack("secret data".encodeToByteArray(), password)

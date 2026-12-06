@@ -31,7 +31,7 @@ class ArchiveGoldenTest {
     fun `compression writes a zlib stream that round-trips across several buffers`() =
         runTest {
             val payload = payload()
-            val compressed = deflate(payload)
+            val compressed = deflate(payload, ArchiveCodec.DEFAULT_COMPRESSION_LEVEL)
 
             // CMF 0x78 (deflate, 32 KiB window) and a header checksum: the RFC 1950 wrapper java.util.zip writes.
             assertEquals(0x78, compressed[0].toInt() and 0xFF)
@@ -42,7 +42,7 @@ class ArchiveGoldenTest {
     @Test
     fun `a truncated zlib stream is rejected and an empty one inflates to nothing`() =
         runTest {
-            val compressed = deflate(payload())
+            val compressed = deflate(payload(), ArchiveCodec.DEFAULT_COMPRESSION_LEVEL)
 
             assertFailsWith<IllegalArgumentException> { inflate(compressed.copyOf(compressed.size / 2)) }
             assertContentEquals(ByteArray(0), inflate(ByteArray(0)))

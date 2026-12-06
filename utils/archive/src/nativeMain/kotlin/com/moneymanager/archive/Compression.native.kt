@@ -10,7 +10,6 @@ import kotlinx.cinterop.ptr
 import kotlinx.cinterop.reinterpret
 import kotlinx.cinterop.sizeOf
 import kotlinx.cinterop.usePinned
-import platform.zlib.Z_BEST_COMPRESSION
 import platform.zlib.Z_BUF_ERROR
 import platform.zlib.Z_FINISH
 import platform.zlib.Z_NEED_DICT
@@ -31,10 +30,13 @@ private const val BUFFER_SIZE = 8 * 1024
 // The default windowBits (zlib's deflateInit/inflateInit macros, which cinterop doesn't expose) gives the
 // same zlib wrapper as java.util.zip's Deflater/Inflater.
 @OptIn(ExperimentalForeignApi::class)
-internal actual suspend fun deflate(data: ByteArray): ByteArray =
+internal actual suspend fun deflate(
+    data: ByteArray,
+    level: Int,
+): ByteArray =
     memScoped {
         val stream = zStream()
-        check(deflateInit_(stream.ptr, Z_BEST_COMPRESSION, zlibVersion(), sizeOf<z_stream>().convert()) == Z_OK) {
+        check(deflateInit_(stream.ptr, level, zlibVersion(), sizeOf<z_stream>().convert()) == Z_OK) {
             "deflateInit failed"
         }
         try {

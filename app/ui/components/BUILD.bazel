@@ -57,6 +57,7 @@ kmp_library(
         "//app/presenter/core",
         "//app/tasks",
         "//app/ui/foundation",
+        "//utils/archive",
         "//utils/compose/scrollbar",
         "//utils/currency",
         "//utils/humanreadable",

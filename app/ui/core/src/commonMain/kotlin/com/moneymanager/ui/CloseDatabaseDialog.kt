@@ -21,6 +21,7 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.focusTarget
 import androidx.compose.ui.unit.dp
+import com.moneymanager.ui.components.CompressionLevelSlider
 import com.moneymanager.ui.util.PasswordField
 import com.moneymanager.ui.util.onEnterKeyDown
 
@@ -33,19 +34,23 @@ import com.moneymanager.ui.util.onEnterKeyDown
  *
  * When an upload is requested but no sync session is armed (the database was opened straight from a
  * kept local copy, so no password was entered this run), a password field appears — the password is
- * only needed to encrypt the upload, so it is collected here, on demand.
+ * only needed to encrypt the upload, so it is collected here, on demand. The compression level of the upload is picked here too, as
+ * compressing a large database is most of the wait on close.
  */
 @Composable
 fun CloseDatabaseDialog(
     remoteName: String,
     localChanged: Boolean,
     needsPassword: Boolean,
+    compressionLevel: Int,
+    onCompressionLevelChange: (Int) -> Unit,
     onConfirm: (upload: Boolean, keepLocal: Boolean, password: String?) -> Unit,
     onCancel: () -> Unit,
 ) {
     var upload by remember { mutableStateOf(localChanged) }
     var keepLocal by remember { mutableStateOf(true) }
     var password by remember { mutableStateOf("") }
+    var level by remember { mutableStateOf(compressionLevel) }
 
     val passwordRequired = upload && needsPassword
     val confirmEnabled = !passwordRequired || password.isNotEmpty()
@@ -75,6 +80,15 @@ fun CloseDatabaseDialog(
                         onCheckedChange = { keepLocal = it },
                         label = "Keep local copy on this device",
                     )
+                    if (upload) {
+                        CompressionLevelSlider(
+                            level = level,
+                            onLevelChange = {
+                                level = it
+                                onCompressionLevelChange(it)
+                            },
+                        )
+                    }
                     if (passwordRequired) {
                         PasswordField(
                             value = password,
