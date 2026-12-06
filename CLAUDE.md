@@ -865,6 +865,11 @@ set of writes.
   `bazel test --config=device //...`; a naked `bazel test //...` leaves them out, and so does naming one without the config; each target cold-boots its own emulator, so for many wrap them: `bazel run --config=device //tools/android-device-test:with-emulator -- bazel test --config=device //...`) on a connected device, or with none on the API 36 emulator `tools/android-device-test` boots from `@android_emulator`.
   **Android emulator API level**: it is `MODULE.bazel`'s `android_sdk.levels` `target_sdk`; the system image follows it, so after
   changing it run `bazel/renovate/repin.sh` (CI no longer names a level).
+- **No `,`, `(`, `)` or `'` in a backticked test name** (a `commonTest`/`jvmAndroidTest` one especially). A comma or parenthesis
+  compiles on the JVM, so local `bazel test //...` passes, but fails Kotlin/Native's test compile ("name contains illegal
+  characters") and an apostrophe fails Android's D8. Only the native and instrumented CI jobs see it, and it turns main's
+  Build and Test red, so no coverage is uploaded and every PR gets Codecov's "missing base report". Write "and" or reword.
+  Before pushing: `git diff origin/main -U0 | grep -E '^\+\s*fun `[^`]*[,()'"'"'][^`]*`'` must print nothing.
 - **Test Stability**: Always call `waitForIdle()` after `waitUntilDoesNotExist()` to ensure recompositions complete before test ends
 
 ### Platform Support
