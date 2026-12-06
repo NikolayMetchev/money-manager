@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -95,28 +96,47 @@ internal class PayslipFormState(
     val date: LocalDate? get() = runCatching { LocalDate.parse(payDate.trim()) }.getOrNull()
     val period: Int? get() = periodNumber.trim().toIntOrNull()?.takeIf { it > 0 }
     val employeeNumberValid: Boolean get() = employeeNumber.trim().let { it.isNotEmpty() && it.all(Char::isLetterOrDigit) }
-    val employmentValid: Boolean get() = UkPayslipStrategies.readableLabel(employer.trim()) && employeeNumberValid
     val grossTaxableValid: Boolean get() = grossTaxable.isBlank() || amountOf(grossTaxable) != null
 
-    /** The payslip as typed, or null while anything in it is missing or unreadable. */
-    fun toPayslip(): ManualPayslip? {
-        val parsedEarnings = earnings.map { it.parsed() }
-        val parsedDeductions = deductions.map { it.parsed() }
-        // The line rules read an amount below the totals as positive money, so a negative one would silently not import.
-        val parsedContributions =
+    private val parsedEarnings get() = earnings.map { it.parsed() }
+    private val parsedDeductions get() = deductions.map { it.parsed() }
+
+    // The line rules read an amount below the totals as positive money, so a negative one would silently not import.
+    private val parsedContributions
+        get() =
             employerContributions.map { draft ->
                 draft.parsed(UkPayslipStrategies::readableEmployerContribution)?.takeIf { it.amount >= BigDecimal.ZERO }
             }
-        val parsedAccumulations = accumulations.map { it.parsed(UkPayslipStrategies::accumulationLabelReadable) }
+    private val parsedAccumulations get() = accumulations.map { it.parsed(UkPayslipStrategies::accumulationLabelReadable) }
+
+    /**
+     * What stops the payslip saving, one sentence each, so a form whose fault isn't on screen (no earnings at all, a
+     * field scrolled out of view) says why instead of leaving Save greyed out.
+     */
+    val problems: List<String>
+        get() =
+            buildList {
+                if (!UkPayslipStrategies.readableLabel(employer.trim())) {
+                    add(
+                        "The employer must start with a letter and have no double spaces.",
+                    )
+                }
+                if (!employeeNumberValid) add("The employee number must be letters and digits only.")
+                if (date == null) add("The pay day must be a date, YYYY-MM-DD.")
+                if (period == null) add("The tax ${periodKind.lowercase()} must be a number above 0.")
+                if (earnings.isEmpty()) add("Add at least one earning.")
+                if (parsedEarnings.any { it == null }) add("An earning has an unreadable name or amount.")
+                if (parsedDeductions.any { it == null }) add("A deduction has an unreadable name or amount.")
+                if (parsedContributions.any { it == null }) add("An employer contribution has an unreadable name or amount.")
+                if (!grossTaxableValid) add("The taxable pay must be an amount, or blank.")
+                if (parsedAccumulations.any { it == null }) add("A running total has an unreadable name or amount.")
+            }
+
+    /** The payslip as typed, or null while anything in it is missing or unreadable ([problems] says what). */
+    fun toPayslip(): ManualPayslip? {
         val date = date
         val period = period
-        val valid =
-            earnings.isNotEmpty() && parsedEarnings.all { it != null } && parsedDeductions.all { it != null } &&
-                parsedContributions.all { it != null } &&
-                parsedAccumulations.all { it != null } &&
-                grossTaxableValid &&
-                employmentValid
-        return if (date != null && period != null && valid) {
+        return if (date != null && period != null && problems.isEmpty()) {
             ManualPayslip(
                 employer = employer.trim(),
                 employeeNumber = employeeNumber.trim(),
@@ -233,11 +253,19 @@ internal fun PayslipForm(
             readable = UkPayslipStrategies::accumulationLabelReadable,
             hint = "The tax year to date: Gross Pay, Taxable Pay, Tax, NIC, Employee's NI, Employer's NI or ER-…",
         )
-        state.toPayslip()?.let {
+        val payslip = state.toPayslip()
+        if (payslip != null) {
             Text(
-                "Gross ${UkPayslipStrategies.money(it.gross)} · Net ${UkPayslipStrategies.money(it.net)}",
+                "Gross ${UkPayslipStrategies.money(payslip.gross)} · Net ${UkPayslipStrategies.money(payslip.net)}",
                 fontWeight = FontWeight.Bold,
                 modifier = Modifier.testTag("payslip-totals"),
+            )
+        } else {
+            Text(
+                state.problems.joinToString("\n"),
+                color = MaterialTheme.colorScheme.error,
+                style = MaterialTheme.typography.bodySmall,
+                modifier = Modifier.testTag("payslip-problems"),
             )
         }
     }

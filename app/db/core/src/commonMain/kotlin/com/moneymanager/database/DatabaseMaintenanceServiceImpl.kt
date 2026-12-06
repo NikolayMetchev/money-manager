@@ -47,9 +47,8 @@ class DatabaseMaintenanceServiceImpl(
             }
         }
 
-    // NOTE: the `pending_materialized_view_changes` dirty-tracking is retained (triggers still fill it)
-    // but both refresh entry points currently do a full Kotlin recompute for correctness/simplicity;
-    // scoping the recompute to only the dirty (account, asset) pairs is a future optimization.
+    // NOTE: the `pending_materialized_view_changes` dirty-tracking is retained (triggers still fill it), but a refresh
+    // doesn't trust it: the triggers don't see trades, so both entry points compute every balance and write what changed.
     override suspend fun refreshMaterializedViews(): Duration =
         withContext(dispatcher) {
             measureTime { recompute() }
@@ -91,42 +90,88 @@ class DatabaseMaintenanceServiceImpl(
     }
 
     /**
-     * Rebuilds both materialized views from scratch by enumerating every transaction leg
-     * (transfer + trade) and aggregating in Kotlin BigInteger.
+     * Brings both materialized views up to date with every transaction leg (transfer + trade), aggregated in Kotlin
+     * BigInteger. The views are computed whole, as from scratch, and compared with what they hold: only the rows that
+     * differ are written. A write touches a few accounts' rows, and rewriting the other few hundred thousand (each
+     * through three indexes) was most of a refresh's time.
      */
     private suspend fun recompute() {
-        val legs = balanceLegsQueries.selectAllTransactionLegs().awaitAsList()
         transferWriteQueries.transaction {
+            val legs = balanceLegsQueries.selectAllTransactionLegs().awaitAsList()
+
             // Account balances: sum signed amounts of non-excluded legs, per (account, asset).
-            transferWriteQueries.deleteAllAccountBalances()
-            val balances = LinkedHashMap<Pair<Long, Long>, BigInteger>()
+            val sums = LinkedHashMap<Pair<Long, Long>, BigInteger>()
             for (leg in legs) {
                 if (leg.is_excluded != 0L) continue
                 val key = leg.account_id to leg.asset_id
-                balances[key] = (balances[key] ?: BigInteger.ZERO) + signedAmount(leg.amount, leg.sign)
+                sums[key] = (sums[key] ?: BigInteger.ZERO) + signedAmount(leg.amount, leg.sign)
+            }
+            val balances = sums.mapValues { it.value.toString() }
+            val storedBalances =
+                balanceLegsQueries.selectMaterializedAccountBalances().awaitAsList().associate {
+                    (it.account_id to it.asset_id) to it.balance
+                }
+            for (key in storedBalances.keys - balances.keys) {
+                transferWriteQueries.deleteAccountBalance(key.first, key.second)
             }
             for ([key, balance] in balances) {
-                transferWriteQueries.insertAccountBalance(key.first, key.second, balance.toString())
+                val stored = storedBalances[key]
+                if (stored == null) {
+                    transferWriteQueries.insertAccountBalance(key.first, key.second, balance)
+                } else if (stored != balance) {
+                    transferWriteQueries.updateAccountBalance(balance, key.first, key.second)
+                }
             }
 
             // Running balances: per (account, asset), ordered by (timestamp, id), cumulative sum of
             // non-excluded amounts. Excluded rows are listed but do not move the running balance.
-            transferWriteQueries.deleteAllRunningBalances()
-            val byAccountAsset = legs.groupBy { it.account_id to it.asset_id }
-            for ([key, rows] in byAccountAsset) {
-                var running = BigInteger.ZERO
+            val running = LinkedHashMap<RunningKey, RunningRow>()
+            for ([key, rows] in legs.groupBy { it.account_id to it.asset_id }) {
+                var total = BigInteger.ZERO
                 rows.sortedWith(compareBy({ it.timestamp }, { it.id })).forEach { row ->
                     val signed = signedAmount(row.amount, row.sign)
-                    if (row.is_excluded == 0L) running += signed
+                    if (row.is_excluded == 0L) total += signed
+                    val runningKey = RunningKey(row.id, key.first, key.second)
+                    val previous =
+                        running.put(
+                            runningKey,
+                            RunningRow(row.timestamp, row.description, signed.toString(), total.toString(), row.is_excluded),
+                        )
+                    // The view's primary key: a second leg of one transaction on one account and asset can't be stored.
+                    check(previous == null) { "Transaction ${row.id} has two legs on account ${key.first}, asset ${key.second}" }
+                }
+            }
+            val storedRunning =
+                balanceLegsQueries.selectMaterializedRunningBalances().awaitAsList().associate {
+                    RunningKey(it.id, it.account_id, it.asset_id) to
+                        RunningRow(it.timestamp, it.description, it.transaction_amount, it.running_balance, it.is_excluded)
+                }
+            for (key in storedRunning.keys - running.keys) {
+                transferWriteQueries.deleteRunningBalance(key.id, key.accountId, key.assetId)
+            }
+            for ([key, row] in running) {
+                val stored = storedRunning[key]
+                if (stored == null) {
                     transferWriteQueries.insertRunningBalance(
-                        id = row.id,
+                        id = key.id,
                         timestamp = row.timestamp,
                         description = row.description,
-                        account_id = key.first,
-                        asset_id = key.second,
-                        transaction_amount = signed.toString(),
-                        running_balance = running.toString(),
-                        is_excluded = row.is_excluded,
+                        account_id = key.accountId,
+                        asset_id = key.assetId,
+                        transaction_amount = row.amount,
+                        running_balance = row.balance,
+                        is_excluded = row.excluded,
+                    )
+                } else if (stored != row) {
+                    transferWriteQueries.updateRunningBalance(
+                        timestamp = row.timestamp,
+                        description = row.description,
+                        transaction_amount = row.amount,
+                        running_balance = row.balance,
+                        is_excluded = row.excluded,
+                        id = key.id,
+                        account_id = key.accountId,
+                        asset_id = key.assetId,
                     )
                 }
             }
@@ -134,6 +179,20 @@ class DatabaseMaintenanceServiceImpl(
             transferWriteQueries.clearPendingChanges()
         }
     }
+
+    private data class RunningKey(
+        val id: Long,
+        val accountId: Long,
+        val assetId: Long,
+    )
+
+    private data class RunningRow(
+        val timestamp: Long,
+        val description: String,
+        val amount: String,
+        val balance: String,
+        val excluded: Long,
+    )
 
     private fun signedAmount(
         amount: String,

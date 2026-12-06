@@ -84,6 +84,11 @@ private suspend fun planWithdrawal(
  *
  * Account merges are not reversed: nothing ties a merge to a file, and one the user performed must not
  * be silently undone.
+ *
+ * [syncMatches] = false leaves re-matching the stored observations, and so deleting the accounts the file created that are
+ * left empty (which needs the match first), to the caller: one that imports again straight away (a PDF whose lines a person typed
+ * replacing a file's lines) matches once, after that import, rather than once each side of it, as every match reads the
+ * whole database.
  */
 @Suppress("LongParameterList")
 suspend fun executeCsvUnimport(
@@ -94,6 +99,7 @@ suspend fun executeCsvUnimport(
     importEngine: ImportEngine,
     onProgress: (suspend (Progress) -> Unit)? = null,
     refreshViews: Boolean = true,
+    syncMatches: Boolean = true,
 ): CsvUnimportResult {
     val source = Source.Csv(plan.importId)
 
@@ -128,7 +134,7 @@ suspend fun executeCsvUnimport(
                 ),
             // What the file's rows were matched or linked with is matched again without them, as a fresh import of the
             // others would.
-            syncMatches = true,
+            syncMatches = syncMatches,
         ),
     )
 
@@ -136,13 +142,7 @@ suspend fun executeCsvUnimport(
     // may then leave an account the file created (its own end, standing in for the other record's placeholder) empty.
     onProgress?.invoke(Progress("Cleaning up empty accounts"))
     val deletedEmptyAccounts =
-        importEngine.deleteEmptyImportCreatedAccounts(
-            createdAccountIds = plan.createdAccountIds,
-            source = source,
-            accountRepository = accountRepository,
-            tradeRepository = tradeRepository,
-            keyPrefix = "unimport-delete",
-        )
+        if (syncMatches) deleteEmptyAccountsOf(plan, accountRepository, tradeRepository, importEngine) else emptyList()
 
     if (refreshViews) {
         onProgress?.invoke(Progress("Refreshing views"))
@@ -221,3 +221,21 @@ suspend fun executeCsvBulkUnimport(
         deletedEmptyAccounts = results.flatMap { it.deletedEmptyAccounts },
     )
 }
+
+/**
+ * Deletes the accounts [plan]'s file created that nothing uses any more: the last step of [executeCsvUnimport], for a caller
+ * that unimported with `syncMatches = false` and has matched since.
+ */
+suspend fun deleteEmptyAccountsOf(
+    plan: CsvUnimportPlan,
+    accountRepository: AccountReadRepository,
+    tradeRepository: TradeReadRepository,
+    importEngine: ImportEngine,
+): List<String> =
+    importEngine.deleteEmptyImportCreatedAccounts(
+        createdAccountIds = plan.createdAccountIds,
+        source = Source.Csv(plan.importId),
+        accountRepository = accountRepository,
+        tradeRepository = tradeRepository,
+        keyPrefix = "unimport-delete",
+    )

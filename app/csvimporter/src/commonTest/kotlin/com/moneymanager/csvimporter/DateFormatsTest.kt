@@ -69,6 +69,20 @@ class DateFormatsTest {
     }
 
     @Test
+    fun `a month name between digits reads`() {
+        assertEquals(LocalDate(2012, 12, 21), formats.date("21DEC12", "ddMMMyy"))
+    }
+
+    @Test
+    fun `the first alternative that reads the value wins`() {
+        val pattern = "dd/MM/yy|dd/MM/yyyy|ddMMMyy"
+        assertEquals(LocalDate(2014, 10, 24), formats.date("24/10/14", pattern))
+        assertEquals(LocalDate(2024, 6, 28), formats.date("28/06/2024", pattern))
+        assertEquals(LocalDate(2013, 6, 25), formats.date("25JUN13", pattern))
+        assertFailsWith<IllegalArgumentException> { formats.date("June 2013", pattern) }
+    }
+
+    @Test
     fun `numeric patterns are unchanged`() {
         assertEquals(LocalDate(2013, 1, 19), formats.date("19/01/13", "dd/MM/yy"))
     }

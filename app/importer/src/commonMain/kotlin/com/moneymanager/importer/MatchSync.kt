@@ -1,6 +1,5 @@
 package com.moneymanager.importer
 
-import com.moneymanager.domain.model.AccountId
 import com.moneymanager.domain.model.CsvImportId
 import com.moneymanager.domain.model.RelationshipMember
 import com.moneymanager.domain.model.RelationshipRole
@@ -10,7 +9,7 @@ import com.moneymanager.domain.model.SourceType
 import com.moneymanager.domain.model.TransactionId
 import com.moneymanager.domain.model.TransferId
 import com.moneymanager.domain.model.WellKnownIds
-import com.moneymanager.domain.model.calendar.BusinessDayCalendar
+import com.moneymanager.domain.model.calendar.AccountCalendars
 import com.moneymanager.domain.model.csv.ImportStatus
 import com.moneymanager.domain.model.observation.ImportRecordKey
 import com.moneymanager.domain.model.observation.ObservationOwner
@@ -62,7 +61,7 @@ internal class MatchSync(
     private val csvImports: CsvImportWriteRepository,
     private val relationships: RelationshipWriteRepository?,
     private val overrides: PersonOverrideWriteRepository?,
-    private val calendarFor: (List<AccountId>) -> BusinessDayCalendar,
+    private val calendars: AccountCalendars,
     private val materialize: suspend (List<ObservationMutation>, MaterializationRequest) -> MaterializationReport,
 ) {
     suspend fun run(onProgress: (suspend (Progress) -> Unit)? = null): MaterializationReport {
@@ -217,7 +216,7 @@ internal class MatchSync(
         val apart = splits.mapNotNull { s -> refOf[s.first]?.let { a -> refOf[s.second]?.let { b -> a to b } } }
         val links =
             MatchScopeLoader
-                .shapeMatcherFor(families, calendarFor)
+                .shapeMatcherFor(families, calendars)
                 .match(scope.filter { it.storedId !in pinned })
                 .links
                 .filterNot { it.holdsApart(apart) }
@@ -228,7 +227,7 @@ internal class MatchSync(
                 .matcherFor(
                     families,
                     MatchScopeLoader.containerAccounts(scope),
-                    calendarFor,
+                    calendars,
                     stageReasons = WRITTEN_STAGE_REASONS,
                 ).match(twins, pins, splits)
         val moved = result.changes.mapTo(mutableSetOf()) { it.ref }

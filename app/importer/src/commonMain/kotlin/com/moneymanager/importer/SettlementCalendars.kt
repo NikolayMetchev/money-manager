@@ -1,6 +1,7 @@
 package com.moneymanager.importer
 
 import com.moneymanager.domain.model.AccountId
+import com.moneymanager.domain.model.calendar.AccountCalendars
 import com.moneymanager.domain.model.calendar.BusinessDayCalendar
 import com.moneymanager.domain.model.calendar.CombinedCalendar
 import com.moneymanager.domain.model.calendar.HolidayCalendar
@@ -17,11 +18,11 @@ class SettlementCalendars(
     private val locations: Map<AccountId, String>,
     private val defaultLocation: String?,
     calendars: List<HolidayCalendar>,
-) {
+) : AccountCalendars {
     private val byCode = calendars.associateBy { it.id }
     private val combined = mutableMapOf<List<String>, BusinessDayCalendar>()
 
-    fun forAccounts(accounts: Iterable<AccountId>): BusinessDayCalendar {
+    override fun forAccounts(accounts: Iterable<AccountId>): BusinessDayCalendar {
         val codes =
             accounts
                 .mapNotNull { locations[it] }
@@ -33,9 +34,20 @@ class SettlementCalendars(
 
     /**
      * Every location in use at once: no pair's calendar has fewer business days, so walking a window on this one
-     * reaches at least as far as any pair's would. What candidate loading widens by.
+     * reaches at least as far as any pair's would. What candidate loading widens by, and what bounds the records the
+     * matcher compares. Without a default location a pair of accounts without one is on Saturday-and-Sunday weekends,
+     * which a location may not close on (a Friday-and-Saturday weekend), so those are closed here too.
      */
-    val strictest: BusinessDayCalendar by lazy { calendarOf((locations.values + listOfNotNull(defaultLocation)).distinct().sorted()) }
+    override val strictest: BusinessDayCalendar by lazy {
+        val codes = (locations.values + listOfNotNull(defaultLocation)).distinct().sorted()
+        if (defaultLocation == null &&
+            codes.isNotEmpty()
+        ) {
+            CombinedCalendar(codes.map(::calendar) + WeekendOnlyCalendar)
+        } else {
+            calendarOf(codes)
+        }
+    }
 
     private fun calendarOf(codes: List<String>): BusinessDayCalendar =
         when (codes.size) {

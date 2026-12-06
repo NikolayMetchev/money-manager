@@ -66,10 +66,6 @@ internal object ProcessDateLayoutRules {
                 name = "Employee number and process date",
             ),
             rule(
-                RuleAction.Capture(PdfLineConfig.TEXT, """^Tax Period *:? *(?<periodNumber>\d+)\b""", CaptureTarget.DOCUMENT),
-                name = "Tax period number",
-            ),
-            rule(
                 RuleAction.Capture(
                     PdfLineConfig.TEXT,
                     """^Payment Period *:? *(?<periodKind>Month|Week)(?:ly)?\b""",

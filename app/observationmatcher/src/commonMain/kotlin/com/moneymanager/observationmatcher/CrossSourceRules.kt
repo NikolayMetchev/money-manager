@@ -2,12 +2,13 @@ package com.moneymanager.observationmatcher
 
 import com.moneymanager.bigdecimal.BigDecimal
 import com.moneymanager.domain.model.AccountId
-import com.moneymanager.domain.model.calendar.BusinessDayCalendar
+import com.moneymanager.domain.model.calendar.AccountCalendars
 import com.moneymanager.domain.model.calendar.WeekendOnlyCalendar
 import com.moneymanager.domain.model.observation.ObservationEnd
 import com.moneymanager.domain.model.observation.ObservedValues
 import com.moneymanager.domain.model.rules.SettlementWindow
 import com.moneymanager.domain.model.rules.meets
+import com.moneymanager.domain.model.rules.widen
 import com.moneymanager.importengineapi.AccountBridge
 import com.moneymanager.importengineapi.DedupePolicy
 import com.moneymanager.importengineapi.ObservationSlot
@@ -104,14 +105,14 @@ object CrossSourceRules {
      *
      * @param containerAccounts the accounts each container's own records book (a statement's own account): a record
      *   whose counterparty is one of them is a transfer between two of that source's accounts, never a twin of its record.
-     * @param calendarFor the business days of the accounts a pair touches, for business-day windows.
+     * @param calendars the business days of the accounts a pair touches, for business-day windows.
      */
     fun forPolicies(
         policies: Map<String, DedupePolicy>,
         containerAccounts: Map<String, Set<AccountId>> = emptyMap(),
-        calendarFor: (List<AccountId>) -> BusinessDayCalendar = { WeekendOnlyCalendar },
+        calendars: AccountCalendars = AccountCalendars.WEEKENDS_ONLY,
     ): List<PairRule> {
-        val context = Context(policies.mapValues { CrossSourcePolicy.of(it.value) }, containerAccounts, calendarFor)
+        val context = Context(policies.mapValues { CrossSourcePolicy.of(it.value) }, containerAccounts, calendars)
         return listOf(
             ApproximateTwinRule(context),
             SameAccountsRule(context),
@@ -126,7 +127,7 @@ object CrossSourceRules {
 internal class Context(
     val policies: Map<String, CrossSourcePolicy>,
     private val containerAccounts: Map<String, Set<AccountId>>,
-    private val calendarFor: (List<AccountId>) -> BusinessDayCalendar,
+    private val calendars: AccountCalendars,
 ) {
     fun policy(observation: MatchObservation): CrossSourcePolicy = policies[observation.family] ?: NONE
 
@@ -163,11 +164,24 @@ internal class Context(
                 }
 
                 is SettlementWindow.BusinessDays -> {
-                    calendarFor(listOf(x.sourceAccountId, x.targetAccountId, y.sourceAccountId, y.targetAccountId).distinct())
+                    calendars.forAccounts(listOf(x.sourceAccountId, x.targetAccountId, y.sourceAccountId, y.targetAccountId).distinct())
                 }
             }
         if (!window.meets(x.timestamp, untilA, y.timestamp, untilB, calendar)) return null
         return spanGap(x.timestamp, untilA, y.timestamp, untilB)
+    }
+
+    /**
+     * Every instant a record [window] has meet [observation] could carry: its span widened by the window, business days
+     * walked on the strictest calendar, so no pair's own calendar reaches further. Its own span alone without a window.
+     */
+    fun bounds(
+        window: SettlementWindow?,
+        observation: MatchObservation,
+    ): ClosedRange<Instant> {
+        val start = (observation.content.values as ObservedValues.Transfer).timestamp
+        val end = maxOf(start, observation.crossSource.approximateUntil ?: start)
+        return window?.widen(start, end, calendars.strictest) ?: start..end
     }
 
     companion object {
@@ -242,6 +256,13 @@ internal abstract class CrossSourceRule(
         return nearest(oneWay(a, b), oneWay(b, a))
     }
 
+    // A record pairs only within its own family's [window], whichever way round it is asked.
+    final override fun bounds(observation: MatchObservation): ClosedRange<Instant> =
+        context.bounds(window(context.policy(observation)), observation)
+
+    /** The window [oneWay] gives a record of [policy]'s family, or null when that family has none for this rule. */
+    protected abstract fun window(policy: CrossSourcePolicy): SettlementWindow?
+
     /** Whether this rule pairs two records of one family, because each is the statement of its own account. */
     protected open fun joinsOwnStatements(
         a: MatchObservation,
@@ -266,6 +287,8 @@ internal class ApproximateTwinRule(
 ) : CrossSourceRule(context) {
     override val name = "approximate twin"
 
+    override fun window(policy: CrossSourcePolicy) = policy.reconcileWindow
+
     override fun oneWay(
         incoming: MatchObservation,
         existing: MatchObservation,
@@ -286,7 +309,7 @@ internal class ApproximateTwinRule(
                             (placeholder != null && x.at(placeholder.other()) == y.at(placeholder.other()))
                     )
             }
-        return if (accountsMeet) context.within(policy.reconcileWindow, incoming, existing) else null
+        return if (accountsMeet) context.within(window(policy), incoming, existing) else null
     }
 
     private fun MatchObservation.isApproximate(): Boolean = content.facts.approximateTime || crossSource.approximateUntil != null
@@ -301,6 +324,8 @@ internal class SameAccountsRule(
     context: Context,
 ) : CrossSourceRule(context) {
     override val name = "same accounts"
+
+    override fun window(policy: CrossSourcePolicy) = policy.reconcileWindow
 
     override fun joinsOwnStatements(
         a: MatchObservation,
@@ -322,7 +347,7 @@ internal class SameAccountsRule(
     override fun oneWay(
         incoming: MatchObservation,
         existing: MatchObservation,
-    ): Long? = context.within(context.policy(incoming).reconcileWindow, incoming, existing)
+    ): Long? = context.within(window(context.policy(incoming)), incoming, existing)
 }
 
 /**
@@ -335,6 +360,9 @@ internal class BridgeRule(
     context: Context,
 ) : CrossSourceRule(context) {
     override val name = "internal-transfer bridge"
+
+    override fun window(policy: CrossSourcePolicy) = policy.bridgeWindow
+
     private val appAccounts =
         context.policies.values
             .flatMap { it.bridges }
@@ -366,7 +394,7 @@ internal class BridgeRule(
                     (x.sourceAccountId == bridge.exchangeAccountId && y.targetAccountId == bridge.appAccountId)
             }
         if (!bridged || !withinTolerance(x, y, policy.bridgeTolerancePercent)) return null
-        return context.within(policy.bridgeWindow, incoming, existing)
+        return context.within(window(policy), incoming, existing)
     }
 
     private fun withinTolerance(
@@ -399,6 +427,8 @@ internal class UnidentifiedTwinRule(
 ) : CrossSourceRule(context) {
     override val name = "unidentified counterparty"
 
+    override fun window(policy: CrossSourcePolicy) = policy.placeholderWindow
+
     override fun oneWay(
         incoming: MatchObservation,
         existing: MatchObservation,
@@ -411,7 +441,7 @@ internal class UnidentifiedTwinRule(
         val sharesOwnAccount = p.at(end.other()) == n.at(end.other())
         val farEnd = n.at(end)
         if (!sharesOwnAccount || farEnd == p.at(end) || context.booksAccount(placeholder, farEnd)) return null
-        return context.within(context.policy(incoming).placeholderWindow, incoming, existing)
+        return context.within(window(context.policy(incoming)), incoming, existing)
     }
 }
 
@@ -435,6 +465,10 @@ internal class PlaceholderTwinRule(
         val end = placeholderEnd(observation) ?: return null
         return listOf(observation.family, values.assetId, values.amount.toString(), end, values.at(end.other()))
     }
+
+    // Both records are of one family (the bucket names it), so one window.
+    override fun bounds(observation: MatchObservation): ClosedRange<Instant> =
+        context.bounds(context.policy(observation).placeholderWindow, observation)
 
     override fun distance(
         a: MatchObservation,
@@ -470,6 +504,8 @@ internal class OtherSideRule(
 ) : CrossSourceRule(context) {
     override val name = "other side"
 
+    override fun window(policy: CrossSourcePolicy) = policy.placeholderWindow
+
     /**
      * A movement two sources already record end to end (a bank line and the savings account's own line) has both its
      * ends: it is nobody's other side (`ImportDeduper` never offered a record another row had reconciled against).
@@ -502,7 +538,7 @@ internal class OtherSideRule(
             listOf(n.sourceAccountId, n.targetAccountId).any { context.booksAccount(placeholder, it) } ||
                 listOf(p.sourceAccountId, p.targetAccountId).any { context.booksAccount(named, it) }
         if (crosses) return null
-        return context.within(context.policy(incoming).placeholderWindow, incoming, existing)
+        return context.within(window(context.policy(incoming)), incoming, existing)
     }
 }
 

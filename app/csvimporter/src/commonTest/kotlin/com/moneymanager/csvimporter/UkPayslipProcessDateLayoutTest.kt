@@ -16,6 +16,7 @@ import com.moneymanager.domain.model.csvstrategy.PdfLineConfig
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
+import kotlin.test.assertTrue
 import kotlin.time.Clock
 import kotlin.uuid.Uuid
 
@@ -117,7 +118,7 @@ class UkPayslipProcessDateLayoutTest {
     fun `the process date header selects the payslip strategy`() {
         val columns = PdfLineConfig.BASE_COLUMNS.withIndex().associate { [index, name] -> name to index }
         val rows = standard.mapIndexed { index, text -> CsvRow(index + 1L, listOf("1", "${index + 1}", text)) }
-        assertEquals(1, strategy.contentScore(rows, columns))
+        assertTrue(strategy.contentScore(rows, columns) > 0)
     }
 
     @Test

@@ -379,7 +379,7 @@ class ImportEngineImpl(
             csvImports = csvImportRepository,
             relationships = relationshipRepository,
             overrides = personOverrideRepository,
-            calendarFor = calendars::forAccounts,
+            calendars = calendars,
             materialize = ::materialize,
         )
     }

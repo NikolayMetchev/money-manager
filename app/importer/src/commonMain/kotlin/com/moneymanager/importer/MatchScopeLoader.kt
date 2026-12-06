@@ -6,6 +6,7 @@ import com.moneymanager.domain.model.ApiSessionId
 import com.moneymanager.domain.model.CsvImportId
 import com.moneymanager.domain.model.Source
 import com.moneymanager.domain.model.WellKnownIds
+import com.moneymanager.domain.model.calendar.AccountCalendars
 import com.moneymanager.domain.model.calendar.BusinessDayCalendar
 import com.moneymanager.domain.model.calendar.WeekendOnlyCalendar
 import com.moneymanager.domain.model.observation.ImportGroup
@@ -19,6 +20,7 @@ import com.moneymanager.domain.model.observation.ObservationOwner
 import com.moneymanager.domain.model.observation.ObservedValues
 import com.moneymanager.domain.model.rules.SettlementWindow
 import com.moneymanager.domain.model.rules.meets
+import com.moneymanager.domain.model.rules.widen
 import com.moneymanager.domain.repository.AccountAttributeReadRepository
 import com.moneymanager.domain.repository.ApiSessionReadRepository
 import com.moneymanager.domain.repository.AttributeTypeReadRepository
@@ -44,7 +46,6 @@ import com.moneymanager.observationmatcher.ShapeWindow
 import com.moneymanager.observationmatcher.TradeRules
 import com.moneymanager.observationmatcher.TradeStages
 import kotlinx.coroutines.flow.first
-import kotlin.time.Duration
 import kotlin.time.Instant
 
 /**
@@ -244,7 +245,7 @@ class MatchScopeLoader(
         fun matcherFor(
             families: Map<String, MatchFamily>,
             containerAccounts: Map<String, Set<AccountId>> = emptyMap(),
-            calendarFor: (List<AccountId>) -> BusinessDayCalendar = { WeekendOnlyCalendar },
+            calendars: AccountCalendars = AccountCalendars.WEEKENDS_ONLY,
             stageReasons: Set<ShapeReason>? = null,
         ): ObservationMatcher {
             val policies = families.mapValues { it.value.dedupePolicy }
@@ -260,7 +261,7 @@ class MatchScopeLoader(
                 SameFamilyRules.forPolicies(policies) +
                     // A hand-made transfer is no source of its own: it is never the incoming record, but another source's record of the
                     // same movement finds it, as the deduper found every transfer on its accounts.
-                    CrossSourceRules.forPolicies(mapOf(MANUAL_FAMILY to DedupePolicy.None) + policies, containerAccounts, calendarFor) +
+                    CrossSourceRules.forPolicies(mapOf(MANUAL_FAMILY to DedupePolicy.None) + policies, containerAccounts, calendars) +
                     TradeRules.forPolicies(tradePolicies),
                 TradeStages.forPolicies(tradePolicies, conversionWindows).filter { stageReasons == null || it.reason in stageReasons },
             )
@@ -272,34 +273,26 @@ class MatchScopeLoader(
          */
         fun shapeMatcherFor(
             families: Map<String, MatchFamily>,
-            calendarFor: (List<AccountId>) -> BusinessDayCalendar = { WeekendOnlyCalendar },
+            calendars: AccountCalendars = AccountCalendars.WEEKENDS_ONLY,
         ): ShapeMatcher {
             val windowsByFamily =
                 families.mapValues { [_, family] ->
                     val policy = CrossSourcePolicy.of(family.dedupePolicy)
                     listOfNotNull(policy.placeholderWindow, policy.reconcileWindow).distinct()
                 }
-            val businessDayFamilies = windowsByFamily.filterValues { windows -> windows.any { it is SettlementWindow.BusinessDays } }.keys
-            val elapsedByFamily =
-                windowsByFamily.mapValues { [_, windows] ->
-                    windows.filterIsInstance<SettlementWindow.Elapsed>().maxOfOrNull { it.duration } ?: Duration.ZERO
-                }
             val window =
                 object : ShapeWindow {
                     override fun candidateBounds(
                         observation: MatchObservation,
                         otherFamily: String,
-                    ): ClosedRange<Instant>? {
-                        if (observation.family in businessDayFamilies || otherFamily in businessDayFamilies) return null
-                        val reach =
-                            maxOf(
-                                Duration.ZERO,
-                                elapsedByFamily[observation.family] ?: Duration.ZERO,
-                                elapsedByFamily[otherFamily] ?: Duration.ZERO,
-                            )
+                    ): ClosedRange<Instant> {
                         val start = (observation.content.values as ObservedValues.Transfer).timestamp
                         val end = maxOf(start, observation.crossSource.approximateUntil ?: start)
-                        return (start - reach)..(end + reach)
+                        // Either family's windows, business days walked on the strictest calendar: no pair's own reaches further.
+                        val widened =
+                            (windowsByFamily[observation.family].orEmpty() + windowsByFamily[otherFamily].orEmpty())
+                                .map { it.widen(start, end, calendars.strictest) }
+                        return (widened.minOfOrNull { it.start } ?: start)..(widened.maxOfOrNull { it.endInclusive } ?: end)
                     }
 
                     override fun holds(
@@ -321,14 +314,15 @@ class MatchScopeLoader(
                                     }
 
                                     is SettlementWindow.BusinessDays -> {
-                                        businessCalendar ?: calendarFor(
-                                            listOf(
-                                                x.sourceAccountId,
-                                                x.targetAccountId,
-                                                y.sourceAccountId,
-                                                y.targetAccountId,
-                                            ).distinct(),
-                                        ).also { businessCalendar = it }
+                                        businessCalendar ?: calendars
+                                            .forAccounts(
+                                                listOf(
+                                                    x.sourceAccountId,
+                                                    x.targetAccountId,
+                                                    y.sourceAccountId,
+                                                    y.targetAccountId,
+                                                ).distinct(),
+                                            ).also { businessCalendar = it }
                                     }
                                 }
                             return window.meets(

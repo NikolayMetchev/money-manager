@@ -16,6 +16,21 @@ insertRunningBalance:
 INSERT INTO running_balance_materialized_view (id, timestamp, description, account_id, asset_id, transaction_amount, running_balance, is_excluded)
 VALUES (?, ?, ?, ?, ?, ?, ?, ?);
 
+updateAccountBalance:
+UPDATE account_balance_materialized_view SET balance = ?
+WHERE account_id = ? AND asset_id = ?;
+
+deleteAccountBalance:
+DELETE FROM account_balance_materialized_view WHERE account_id = ? AND asset_id = ?;
+
+updateRunningBalance:
+UPDATE running_balance_materialized_view
+SET timestamp = ?, description = ?, transaction_amount = ?, running_balance = ?, is_excluded = ?
+WHERE id = ? AND account_id = ? AND asset_id = ?;
+
+deleteRunningBalance:
+DELETE FROM running_balance_materialized_view WHERE id = ? AND account_id = ? AND asset_id = ?;
+
 clearPendingChanges:
 DELETE FROM pending_materialized_view_changes;
 
