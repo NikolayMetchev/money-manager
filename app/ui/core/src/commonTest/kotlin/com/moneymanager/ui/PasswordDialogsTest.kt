@@ -4,6 +4,7 @@ package com.moneymanager.ui
 
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -36,6 +37,25 @@ class PasswordDialogsTest {
             waitForIdle()
 
             assertEquals(Triple(true, true, "secret"), confirmed)
+        }
+
+    @Test
+    fun closeDialog_focusesThePasswordField() =
+        runMoneyManagerComposeUiTest {
+            setContent {
+                CloseDatabaseDialog(
+                    remoteName = "Drive",
+                    localChanged = true,
+                    needsPassword = true,
+                    compressionLevel = 1,
+                    onCompressionLevelChange = {},
+                    onConfirm = { _, _, _ -> },
+                    onCancel = {},
+                )
+            }
+            waitForIdle()
+
+            onNode(hasSetTextAction()).assertIsFocused()
         }
 
     @Test
