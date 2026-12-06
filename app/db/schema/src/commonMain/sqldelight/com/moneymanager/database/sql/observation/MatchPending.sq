@@ -1,0 +1,280 @@
+-- What a match sync (#1712) has yet to look at: every observation whose values, attributes, facts, transaction, owner's
+-- provenance or reservation changed since the last sync, and every transaction that lost an observation or had a
+-- relationship written or deleted. A sync matches only what these could affect (the closure of their neighbours) and
+-- then empties both tables. Neither has a foreign key: what changed may be gone by the time the sync reads it, and a
+-- gone id simply finds nothing.
+CREATE TABLE match_pending_observation (
+    observation_id INTEGER PRIMARY KEY NOT NULL
+);
+
+CREATE TABLE match_pending_transaction (
+    transaction_id INTEGER PRIMARY KEY NOT NULL
+);
+
+-- The matching configuration (strategies' match families, settlement calendars, shadow accounts) the last sync ran
+-- with, as a fingerprint. A sync whose configuration differs matches the whole database: a changed rule can pair
+-- records no write touched. At most one row.
+CREATE TABLE match_sync_state (
+    id INTEGER PRIMARY KEY NOT NULL CHECK (id = 1),
+    fingerprint TEXT NOT NULL
+);
+
+-- The neighbour reads a sync's closure makes: by asset and amount, by account and asset, and a trade by its pair.
+CREATE INDEX idx_transfer_observation_asset_amount ON transfer_observation(asset_id, amount, timestamp);
+CREATE INDEX idx_transfer_observation_source_asset ON transfer_observation(source_account_id, asset_id, timestamp);
+CREATE INDEX idx_transfer_observation_target_asset ON transfer_observation(target_account_id, asset_id, timestamp);
+CREATE INDEX idx_trade_observation_pair ON trade_observation(from_account_id, to_account_id, from_asset_id, to_asset_id);
+CREATE INDEX idx_observation_attribute_value ON observation_attribute(attribute_type_id, attribute_value);
+
+CREATE TRIGGER match_pending_observation_insert
+AFTER INSERT ON observation
+BEGIN
+    INSERT OR IGNORE INTO match_pending_observation VALUES (new.id);
+END;
+
+CREATE TRIGGER match_pending_observation_assign
+AFTER UPDATE OF transaction_id ON observation
+WHEN old.transaction_id != new.transaction_id
+BEGIN
+    INSERT OR IGNORE INTO match_pending_observation VALUES (new.id);
+    INSERT OR IGNORE INTO match_pending_transaction VALUES (old.transaction_id);
+END;
+
+CREATE TRIGGER match_pending_observation_delete
+AFTER DELETE ON observation
+BEGIN
+    INSERT OR IGNORE INTO match_pending_transaction VALUES (old.transaction_id);
+END;
+
+CREATE TRIGGER match_pending_record_owner
+AFTER INSERT ON observation_record
+BEGIN
+    INSERT OR IGNORE INTO match_pending_observation VALUES (new.observation_id);
+END;
+
+CREATE TRIGGER match_pending_group_owner
+AFTER INSERT ON observation_group
+BEGIN
+    INSERT OR IGNORE INTO match_pending_observation VALUES (new.observation_id);
+END;
+
+CREATE TRIGGER match_pending_manual_owner
+AFTER INSERT ON observation_manual
+BEGIN
+    INSERT OR IGNORE INTO match_pending_observation VALUES (new.observation_id);
+END;
+
+CREATE TRIGGER match_pending_transfer_values_insert
+AFTER INSERT ON transfer_observation
+BEGIN
+    INSERT OR IGNORE INTO match_pending_observation VALUES (new.observation_id);
+END;
+
+CREATE TRIGGER match_pending_transfer_values_update
+AFTER UPDATE ON transfer_observation
+BEGIN
+    INSERT OR IGNORE INTO match_pending_observation VALUES (new.observation_id);
+END;
+
+CREATE TRIGGER match_pending_trade_values_insert
+AFTER INSERT ON trade_observation
+BEGIN
+    INSERT OR IGNORE INTO match_pending_observation VALUES (new.observation_id);
+END;
+
+CREATE TRIGGER match_pending_trade_values_update
+AFTER UPDATE ON trade_observation
+BEGIN
+    INSERT OR IGNORE INTO match_pending_observation VALUES (new.observation_id);
+END;
+
+CREATE TRIGGER match_pending_attribute_insert
+AFTER INSERT ON observation_attribute
+BEGIN
+    INSERT OR IGNORE INTO match_pending_observation VALUES (new.observation_id);
+END;
+
+CREATE TRIGGER match_pending_attribute_update
+AFTER UPDATE ON observation_attribute
+BEGIN
+    INSERT OR IGNORE INTO match_pending_observation VALUES (new.observation_id);
+END;
+
+CREATE TRIGGER match_pending_attribute_delete
+AFTER DELETE ON observation_attribute
+BEGIN
+    INSERT OR IGNORE INTO match_pending_observation VALUES (old.observation_id);
+END;
+
+CREATE TRIGGER match_pending_approximate_insert
+AFTER INSERT ON observation_approximate_time
+BEGIN
+    INSERT OR IGNORE INTO match_pending_observation VALUES (new.observation_id);
+END;
+
+CREATE TRIGGER match_pending_approximate_delete
+AFTER DELETE ON observation_approximate_time
+BEGIN
+    INSERT OR IGNORE INTO match_pending_observation VALUES (old.observation_id);
+END;
+
+CREATE TRIGGER match_pending_placeholder_insert
+AFTER INSERT ON observation_placeholder_end
+BEGIN
+    INSERT OR IGNORE INTO match_pending_observation VALUES (new.observation_id);
+END;
+
+CREATE TRIGGER match_pending_placeholder_delete
+AFTER DELETE ON observation_placeholder_end
+BEGIN
+    INSERT OR IGNORE INTO match_pending_observation VALUES (old.observation_id);
+END;
+
+CREATE TRIGGER match_pending_gross_insert
+AFTER INSERT ON observation_gross_amount
+BEGIN
+    INSERT OR IGNORE INTO match_pending_observation VALUES (new.observation_id);
+END;
+
+CREATE TRIGGER match_pending_gross_delete
+AFTER DELETE ON observation_gross_amount
+BEGIN
+    INSERT OR IGNORE INTO match_pending_observation VALUES (old.observation_id);
+END;
+
+CREATE TRIGGER match_pending_own_end_insert
+AFTER INSERT ON observation_own_end
+BEGIN
+    INSERT OR IGNORE INTO match_pending_observation VALUES (new.observation_id);
+END;
+
+CREATE TRIGGER match_pending_own_end_update
+AFTER UPDATE ON observation_own_end
+BEGIN
+    INSERT OR IGNORE INTO match_pending_observation VALUES (new.observation_id);
+END;
+
+CREATE TRIGGER match_pending_own_end_delete
+AFTER DELETE ON observation_own_end
+BEGIN
+    INSERT OR IGNORE INTO match_pending_observation VALUES (old.observation_id);
+END;
+
+-- A reserved observation drops out of matching until its re-run says it again (#1430): what it was on is re-matched without it.
+CREATE TRIGGER match_pending_reserve
+AFTER INSERT ON observation_reserved
+BEGIN
+    INSERT OR IGNORE INTO match_pending_transaction SELECT transaction_id FROM observation WHERE id = new.observation_id;
+END;
+
+CREATE TRIGGER match_pending_unreserve
+AFTER DELETE ON observation_reserved
+BEGIN
+    INSERT OR IGNORE INTO match_pending_observation VALUES (old.observation_id);
+END;
+
+-- A person's pins and splits (#1430).
+CREATE TRIGGER match_pending_pin_insert
+AFTER INSERT ON observation_pin
+BEGIN
+    INSERT OR IGNORE INTO match_pending_observation VALUES (new.observation_id);
+    INSERT OR IGNORE INTO match_pending_transaction VALUES (new.transaction_id);
+END;
+
+CREATE TRIGGER match_pending_pin_update
+AFTER UPDATE ON observation_pin
+BEGIN
+    INSERT OR IGNORE INTO match_pending_observation VALUES (new.observation_id);
+    INSERT OR IGNORE INTO match_pending_transaction VALUES (old.transaction_id);
+    INSERT OR IGNORE INTO match_pending_transaction VALUES (new.transaction_id);
+END;
+
+CREATE TRIGGER match_pending_pin_delete
+AFTER DELETE ON observation_pin
+BEGIN
+    INSERT OR IGNORE INTO match_pending_observation VALUES (old.observation_id);
+    INSERT OR IGNORE INTO match_pending_transaction VALUES (old.transaction_id);
+END;
+
+CREATE TRIGGER match_pending_split_insert
+AFTER INSERT ON observation_split
+BEGIN
+    INSERT OR IGNORE INTO match_pending_observation VALUES (new.observation_a_id);
+    INSERT OR IGNORE INTO match_pending_observation VALUES (new.observation_b_id);
+END;
+
+CREATE TRIGGER match_pending_split_delete
+AFTER DELETE ON observation_split
+BEGIN
+    INSERT OR IGNORE INTO match_pending_observation VALUES (old.observation_a_id);
+    INSERT OR IGNORE INTO match_pending_observation VALUES (old.observation_b_id);
+END;
+
+-- A link written or deleted outside a sync (an unimport deleting a transaction, a person's relationship) changes what the
+-- sync's stored links are compared with. A member deleted marks the members left too: a link that
+-- outlives a deleted transaction (a conduit statement's legs once the statement is unimported) is theirs to drop.
+CREATE TRIGGER match_pending_relationship_member_insert
+AFTER INSERT ON relationship_member
+BEGIN
+    INSERT OR IGNORE INTO match_pending_transaction VALUES (new.transaction_id);
+END;
+
+CREATE TRIGGER match_pending_relationship_member_delete
+AFTER DELETE ON relationship_member
+BEGIN
+    INSERT OR IGNORE INTO match_pending_transaction VALUES (old.transaction_id);
+    INSERT OR IGNORE INTO match_pending_transaction
+    SELECT transaction_id FROM relationship_member WHERE relationship_id = old.relationship_id;
+END;
+
+-- A record's family and record key follow from its staged file's strategy and its content hash: a re-applied strategy or
+-- a changed hash changes how its observations match.
+CREATE TRIGGER match_pending_csv_import_strategy
+AFTER INSERT ON csv_import_application
+WHEN new.strategy_id IS NOT (
+    SELECT strategy_id FROM csv_import_application earlier
+    WHERE earlier.csv_import_id = new.csv_import_id AND earlier.id != new.id
+    ORDER BY earlier.applied_at DESC, earlier.id DESC LIMIT 1
+)
+BEGIN
+    INSERT OR IGNORE INTO match_pending_observation
+    SELECT observation_record.observation_id FROM csv_import_record
+    JOIN observation_record USING (record_id)
+    WHERE csv_import_record.csv_import_id = new.csv_import_id;
+END;
+
+CREATE TRIGGER match_pending_record_hash
+AFTER UPDATE OF content_hash ON import_record
+WHEN old.content_hash != new.content_hash
+BEGIN
+    INSERT OR IGNORE INTO match_pending_observation
+    SELECT observation_id FROM observation_record WHERE record_id = new.id;
+END;
+
+-- The accounts each staged file's or API session's records booked as their own when a sync last matched it (container is
+-- the matcher's name for it: csv:<import id> or api:<session id>). The cross-source rules read a container's own accounts
+-- for every record of it, so a scoped sync that finds them changed matches the whole container.
+CREATE TABLE match_container_account (
+    container TEXT NOT NULL,
+    account_id INTEGER NOT NULL,
+    PRIMARY KEY (container, account_id)
+);
+
+-- A record leaving a file or session can take the last observation of one of its own accounts with it: mark one that stays,
+-- so the next sync compares the container's own accounts with what it last matched.
+CREATE TRIGGER match_pending_record_owner_delete
+AFTER DELETE ON observation_record
+BEGIN
+    INSERT OR IGNORE INTO match_pending_observation
+    SELECT other.observation_id FROM csv_import_record gone
+    JOIN csv_import_record sibling ON sibling.csv_import_id = gone.csv_import_id
+    JOIN observation_record other ON other.record_id = sibling.record_id
+    WHERE gone.record_id = old.record_id
+    LIMIT 1;
+    INSERT OR IGNORE INTO match_pending_observation
+    SELECT other.observation_id FROM api_import_record gone
+    JOIN api_import_record sibling ON sibling.api_session_id = gone.api_session_id
+    JOIN observation_record other ON other.record_id = sibling.record_id
+    WHERE gone.record_id = old.record_id
+    LIMIT 1;
+END;

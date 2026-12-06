@@ -350,7 +350,11 @@ class ObservationMatcher(
                 mate[c.b] = c.a
             }
         }
-        var budget = MATCHING_WORK_LIMIT
+        // Each connected run of candidates gets its own budget, so how one is arranged never depends on another: a match
+        // over part of the database (#1712) arranges a run exactly as one over all of it.
+        val component = components(neighbours)
+        val budgets = mutableMapOf<Int, Int>()
+        var budget = 0
 
         fun augment(
             from: Int,
@@ -370,10 +374,33 @@ class ObservationMatcher(
             return false
         }
         for (start in neighbours.keys.sorted()) {
-            if (start !in mate) augment(start, mutableSetOf(start), 0)
+            if (start in mate) continue
+            val run = component.getValue(start)
+            budget = budgets[run] ?: MATCHING_WORK_LIMIT
+            augment(start, mutableSetOf(start), 0)
+            budgets[run] = budget
         }
         val [matched, rest] = candidates.partition { mate[it.a] == it.b }
         return matched + rest
+    }
+
+    /** Each node of [neighbours]' graph, by the smallest node of its connected component. */
+    private fun components(neighbours: Map<Int, List<Int>>): Map<Int, Int> {
+        val component = mutableMapOf<Int, Int>()
+        for (start in neighbours.keys.sorted()) {
+            if (start in component) continue
+            val queue = ArrayDeque(listOf(start))
+            component[start] = start
+            while (queue.isNotEmpty()) {
+                for (next in neighbours.getValue(queue.removeFirst())) {
+                    if (next !in component) {
+                        component[next] = start
+                        queue += next
+                    }
+                }
+            }
+        }
+        return component
     }
 
     private fun admits(
@@ -381,6 +408,36 @@ class ObservationMatcher(
         a: MatchObservation,
         b: MatchObservation,
     ): Boolean = rule.joinsSameContainer || a.container != b.container
+
+    /** The kinds of match [stages] find. */
+    val stageReasons: Set<ShapeReason> get() = stages.mapTo(mutableSetOf()) { it.reason }
+
+    /**
+     * Whether [a] and [b] may affect each other's assignment: some rule pairs them, or a stage could compare them. A
+     * [ScopeClosure] follows this.
+     */
+    fun related(
+        a: MatchObservation,
+        b: MatchObservation,
+    ): Boolean =
+        paired(a, b) ||
+            stages.any { stage ->
+                val keys = stage.scopeKeys(a)
+                keys.isNotEmpty() && stage.scopeKeys(b).any { it in keys }
+            }
+
+    /**
+     * The times a partner of [observation] under each rule could carry, for every rule that applies to it and doesn't
+     * find its partners by key ([PairRule.readsByKey]); all time for one that gives no bounds.
+     */
+    internal fun partnerReach(observation: MatchObservation): List<ClosedRange<Instant>> =
+        rules.mapNotNull { rule ->
+            when {
+                rule.bucket(observation) == null -> null
+                rule.readsByKey -> null
+                else -> rule.bounds(observation) ?: UNBOUNDED
+            }
+        }
 
     /** Whether some rule pairs [a] and [b]. */
     private fun paired(

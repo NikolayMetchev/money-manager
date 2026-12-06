@@ -45,6 +45,7 @@ import com.moneymanager.domain.repository.write.ExchangeOrderWriteRepository
 import com.moneymanager.domain.repository.write.HolidayCalendarWriteRepository
 import com.moneymanager.domain.repository.write.ImportDirectoryWriteRepository
 import com.moneymanager.domain.repository.write.ImportRecordWriteRepository
+import com.moneymanager.domain.repository.write.MatchScopeWriteRepository
 import com.moneymanager.domain.repository.write.ObservationWriteRepository
 import com.moneymanager.domain.repository.write.PassThroughAccountWriteRepository
 import com.moneymanager.domain.repository.write.PersonAccountOwnershipWriteRepository
@@ -62,6 +63,7 @@ import com.moneymanager.domain.strategy.StrategyLibrary
 import com.moneymanager.importengineapi.EditGate
 import com.moneymanager.importengineapi.ImportEngine
 import com.moneymanager.importer.ImportEngineImpl
+import com.moneymanager.importer.MatchSyncCheck
 import dev.zacsweers.metro.BindingContainer
 import dev.zacsweers.metro.ContributesTo
 import dev.zacsweers.metro.Provides
@@ -219,10 +221,12 @@ object DatabaseServices {
         relationshipRepository: RelationshipWriteRepository,
         reconciliationLinkRepository: ReconciliationLinkWriteRepository,
         observationRepository: ObservationWriteRepository,
+        matchScopeRepository: MatchScopeWriteRepository,
         personOverrideRepository: PersonOverrideWriteRepository,
         importRecordRepository: ImportRecordWriteRepository,
         reportedBalanceRepository: ReportedBalanceWriteRepository,
         editGate: EditGate,
+        matchSyncCheck: MatchSyncCheck,
     ): ImportEngine =
         ImportEngineImpl(
             transactionRepository = transactionRepository,
@@ -250,9 +254,11 @@ object DatabaseServices {
             relationshipRepository = relationshipRepository,
             reconciliationLinkRepository = reconciliationLinkRepository,
             observationRepository = observationRepository,
+            matchScopeRepository = matchScopeRepository,
             personOverrideRepository = personOverrideRepository,
             importRecordRepository = importRecordRepository,
             reportedBalanceRepository = reportedBalanceRepository,
             editGate = editGate,
+            matchSyncCheck = matchSyncCheck,
         )
 }

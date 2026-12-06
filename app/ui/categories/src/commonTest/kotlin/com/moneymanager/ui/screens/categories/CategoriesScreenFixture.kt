@@ -61,6 +61,7 @@ internal abstract class CategoriesScreenFixture {
                     everySuspend { getObservationsOfRecords(any()) } returns emptyList()
                     everySuspend { getReservedIds(any()) } returns emptySet()
                 },
+            matchScopeRepository = mock(MockMode.autoUnit),
             personOverrideRepository = mock(MockMode.autoUnit),
             importRecordRepository = mock(MockMode.autoUnit),
             reportedBalanceRepository = mock(MockMode.autoUnit),

@@ -90,8 +90,7 @@ CREATE TABLE transfer_observation (
     FOREIGN KEY (asset_id) REFERENCES asset(id) ON DELETE RESTRICT
 );
 
-CREATE INDEX idx_transfer_observation_source ON transfer_observation(source_account_id);
-CREATE INDEX idx_transfer_observation_target ON transfer_observation(target_account_id);
+-- The account indexes (by account, asset and time) are in MatchPending.sq, with the other neighbour reads.
 
 -- A trade observation's values, shaped like the trade row.
 CREATE TABLE trade_observation (

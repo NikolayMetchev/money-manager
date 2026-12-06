@@ -67,6 +67,7 @@ import com.moneymanager.importengineapi.setTradeExcluded
 import com.moneymanager.importengineapi.setTransferExcluded
 import com.moneymanager.importengineapi.updateApiStrategy
 import com.moneymanager.importengineapi.updateCsvStrategy
+import com.moneymanager.importer.MatchSyncCheck
 import com.moneymanager.reconciliation.CopyPlan
 import com.moneymanager.reconciliation.copyToMoneyManager
 import com.moneymanager.reconciliation.planCopy
@@ -586,7 +587,8 @@ class OracleDatabase private constructor(
         ): T {
             val wrapper = createTestDatabaseManager().openDatabase(location)
             try {
-                val db = openDatabaseComponent(wrapper)
+                // Every scenario's syncs are checked against matching the whole database (#1712).
+                val db = openDatabaseComponent(wrapper, matchSyncCheck = MatchSyncCheck.COMPARE_WITH_WHOLE)
                 // Built-ins read the catalog's aliases (Kraken's XXBT, Koinly's KNCL), as they do in the app.
                 CryptoRegistry.install(BundledCryptoCatalog)
                 db.installBuiltInCsvStrategies()

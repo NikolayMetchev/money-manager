@@ -1,5 +1,6 @@
 package com.moneymanager.importer
 
+import com.moneymanager.domain.model.AccountId
 import com.moneymanager.domain.model.CsvImportId
 import com.moneymanager.domain.model.RelationshipMember
 import com.moneymanager.domain.model.RelationshipRole
@@ -9,7 +10,6 @@ import com.moneymanager.domain.model.SourceType
 import com.moneymanager.domain.model.TransactionId
 import com.moneymanager.domain.model.TransferId
 import com.moneymanager.domain.model.WellKnownIds
-import com.moneymanager.domain.model.calendar.AccountCalendars
 import com.moneymanager.domain.model.csv.ImportStatus
 import com.moneymanager.domain.model.observation.ImportRecordKey
 import com.moneymanager.domain.model.observation.ObservationOwner
@@ -20,10 +20,13 @@ import com.moneymanager.domain.repository.AttributeTypeReadRepository
 import com.moneymanager.domain.repository.CsvImportStrategyReadRepository
 import com.moneymanager.domain.repository.ImportRecordReadRepository
 import com.moneymanager.domain.repository.write.CsvImportWriteRepository
+import com.moneymanager.domain.repository.write.MatchScopeWriteRepository
+import com.moneymanager.domain.repository.write.ObservationWriteRepository
 import com.moneymanager.domain.repository.write.PersonOverrideWriteRepository
 import com.moneymanager.domain.repository.write.RelationshipWrite
 import com.moneymanager.domain.repository.write.RelationshipWriteRepository
 import com.moneymanager.importengineapi.LocalTransactionKey
+import com.moneymanager.importengineapi.MatchFamily
 import com.moneymanager.importengineapi.MaterializationReport
 import com.moneymanager.importengineapi.MaterializationRequest
 import com.moneymanager.importengineapi.ObservationMutation
@@ -35,6 +38,7 @@ import com.moneymanager.observationmatcher.ExclusionLink
 import com.moneymanager.observationmatcher.MatchObservation
 import com.moneymanager.observationmatcher.MatchResult
 import com.moneymanager.observationmatcher.ObservationRef
+import com.moneymanager.observationmatcher.ScopeClosure
 import com.moneymanager.observationmatcher.ShapeReason
 import com.moneymanager.observationmatcher.TransactionTarget
 import com.moneymanager.tasks.Progress
@@ -43,16 +47,24 @@ import kotlinx.coroutines.flow.first
 private const val LINK_TRANSACTIONS_STEP = 3
 
 /**
- * Re-matches every stored observation with the observation matcher and moves those it assigns elsewhere (#1428):
+ * Re-matches stored observations with the observation matcher and moves those it assigns elsewhere (#1428):
  * two records today's dedupe booked as a reconciled pair (one counted, one excluded and linked) become one
  * transaction carrying both observations, rank-merged by the materializer.
  *
  * The transaction that loses its last observation goes. Its other relationships move to the one that stays, and the
  * staged rows that observed it are linked to that one as duplicates, so a re-import of either file still finds the
  * other through provenance.
+ *
+ * A sync matches only what changed since the last one could affect (#1712): the [ScopeClosure] of the observations the
+ * database marks pending (MatchPending.sq), which gets the whole-database match's answer for each of them. It matches
+ * the whole database instead when the matching configuration changed (a strategy, a location, a shadow account: a rule
+ * can then pair records no write touched), on its first run, and when the closure grows past half the database.
  */
+@Suppress("LongParameterList") // The fingerprint, the closure and the whole-database fallback are one decision, kept together.
 internal class MatchSync(
     private val loader: MatchScopeLoader,
+    private val observations: ObservationWriteRepository,
+    private val matchScope: MatchScopeWriteRepository,
     private val strategies: CsvImportStrategyReadRepository,
     private val apiStrategies: ApiImportStrategyReadRepository,
     private val attributeTypes: AttributeTypeReadRepository,
@@ -61,14 +73,19 @@ internal class MatchSync(
     private val csvImports: CsvImportWriteRepository,
     private val relationships: RelationshipWriteRepository?,
     private val overrides: PersonOverrideWriteRepository?,
-    private val calendars: AccountCalendars,
+    private val calendars: SettlementCalendars,
     private val materialize: suspend (List<ObservationMutation>, MaterializationRequest) -> MaterializationReport,
+    private val check: MatchSyncCheck = MatchSyncCheck.OFF,
 ) {
     suspend fun run(onProgress: (suspend (Progress) -> Unit)? = null): MaterializationReport {
-        onProgress?.invoke(stepProgress("Matching every source's records", 0, MATCH_STEPS))
-        val plan = plan()
+        onProgress?.invoke(stepProgress("Matching the records that changed", 0, MATCH_STEPS))
+        val config = config()
+        val scoped = scopedPlan(config)
+        val plan = scoped ?: wholePlan(config)
+        if (check == MatchSyncCheck.COMPARE_WITH_WHOLE && scoped != null) compare(scoped, wholePlan(config))
         if (!plan.hasChanges) {
             syncChainLinks(plan.scope) { it.current }
+            finish(config, plan)
             onProgress?.invoke(stepProgress("No matches changed", MATCH_STEPS, MATCH_STEPS))
             return MaterializationReport()
         }
@@ -106,6 +123,7 @@ internal class MatchSync(
                 null -> observation.current
             }
         }
+        finish(config, plan)
         onProgress?.invoke(stepProgress("Matched", MATCH_STEPS, MATCH_STEPS))
         return report
     }
@@ -177,7 +195,13 @@ internal class MatchSync(
         )
     }
 
-    private suspend fun plan(): MatchPlan {
+    /** What one sync matches with: every strategy's match family, and a fingerprint of everything matching reads besides observations. */
+    private class MatchConfig(
+        val families: Map<String, MatchFamily>,
+        val fingerprint: String,
+    )
+
+    private suspend fun config(): MatchConfig {
         val typeIds = attributeTypes.getAll().first().associate { it.name to it.id }
         val allAccounts = accounts.getAllAccounts().first()
         // An account name can repeat; a bridge names the first account of that name, as the importer picks it.
@@ -188,7 +212,112 @@ internal class MatchSync(
                     MatchScopeLoader.apiFamily(it.id.toString()) to
                         it.matchFamily(typeIds, accountIdByName)
                 }
-        val loaded = loader.load(allAccounts.map { it.id }, families)
+        val fingerprint =
+            buildString {
+                families.entries.sortedBy { it.key }.forEach { [family, match] -> append(family).append('=').append(match).append('\n') }
+                append(calendars.fingerprint).append('\n')
+                append(loader.shadowAccounts().map { it.id }.sorted())
+            }
+        return MatchConfig(families, fingerprintOf(fingerprint))
+    }
+
+    /** Every stored observation, matched at once. */
+    private suspend fun wholePlan(config: MatchConfig): MatchPlan {
+        val loaded = loader.load(accounts.getAllAccounts().first().map { it.id }, config.families)
+        return plan(loaded, MatchScopeLoader.containerAccounts(loaded), config.families, whole = true)
+    }
+
+    /**
+     * Only what the pending changes could affect (#1712), or null when the whole database must be matched instead: the
+     * configuration changed since the last sync (or there was none), or the closure grew past [SCOPE_SHARE] of it.
+     */
+    private suspend fun scopedPlan(config: MatchConfig): MatchPlan? {
+        if (matchScope.getMatchFingerprint() != config.fingerprint) return null
+        val seeds = matchScope.getPendingMatchIds()
+        if (seeds.isEmpty()) return plan(emptyList(), emptyMap(), config.families, whole = false)
+        val families = config.families
+        val store = MatchClosureStore(observations, matchScope, relationships, loader, families)
+        // A staged file's or API session's own accounts are read for every record of it: when a change moved them, the whole
+        // container is matched again.
+        val seeded = store.load(seeds)
+        val current = loader.containerAccountsOf(seeded, matchScope).filterKeys { MatchScopeLoader.isSourceContainer(it) }
+        val matched = matchScope.getMatchedContainerAccounts(current.keys)
+        val changed = current.filter { [container, accounts] -> matched[container].orEmpty() != accounts }.keys
+        val whole =
+            matchScope.getObservationIdsOfSources(
+                changed.mapNotNull(MatchScopeLoader::csvImportOf),
+                changed.mapNotNull(MatchScopeLoader::apiSessionOf),
+            )
+        val limit = (matchScope.countUnreserved() * SCOPE_SHARE).toInt()
+        val closure =
+            ScopeClosure(
+                // Without the containers' own accounts a cross-source rule refuses no pair it would otherwise make: a superset.
+                MatchScopeLoader.matcherFor(families, emptyMap(), calendars, stageReasons = WRITTEN_STAGE_REASONS),
+                MatchScopeLoader.shapeMatcherFor(families, calendars),
+                store,
+                families.keys + MatchScopeLoader.MANUAL_FAMILY,
+                limit,
+            ).of(seeds + whole, overrides?.getAllPins().orEmpty()) ?: return null
+        return plan(closure, loader.containerAccountsOf(closure, matchScope), families, whole = false)
+    }
+
+    /**
+     * Fails unless [scoped] decides exactly what [whole] does: the check a [MatchSyncCheck.COMPARE_WITH_WHOLE] engine makes
+     * on every sync, so a test or a copy of a real database proves a scoped sync is the whole-database one.
+     */
+    private fun compare(
+        scoped: MatchPlan,
+        whole: MatchPlan,
+    ) {
+        val differences =
+            listOfNotNull(
+                difference("changes", scoped.result.changes.toSet(), whole.result.changes.toSet()),
+                difference("released", scoped.result.released, whole.result.released),
+                difference("link writes", scoped.links.writes.toSet(), whole.links.writes.toSet()),
+                difference("rebuilt", scoped.links.affected, whole.links.affected),
+                difference(
+                    "moved copies",
+                    scoped.copyPins.keys
+                        .filter { ref -> scoped.result.changes.any { it.ref == ref } }
+                        .toSet(),
+                    whole.copyPins.keys
+                        .filter { ref -> whole.result.changes.any { it.ref == ref } }
+                        .toSet(),
+                ),
+            )
+        check(differences.isEmpty()) {
+            "A scoped match sync (${scoped.scope.size} observations) disagrees with the whole database's (${whole.scope.size}):\n" +
+                differences.joinToString("\n")
+        }
+    }
+
+    private fun <T> difference(
+        what: String,
+        scoped: Set<T>,
+        whole: Set<T>,
+    ): String? {
+        if (scoped == whole) return null
+        return "$what only scoped: ${(scoped - whole).take(DIFFERENCES_SHOWN)}; only whole: ${(whole - scoped).take(DIFFERENCES_SHOWN)}"
+    }
+
+    /** Nothing is pending any more; the sync's configuration and the own accounts it matched each container with are kept. */
+    private suspend fun finish(
+        config: MatchConfig,
+        plan: MatchPlan,
+    ) {
+        matchScope.finishMatchSync(
+            config.fingerprint,
+            plan.containerAccounts.filterKeys { MatchScopeLoader.isSourceContainer(it) },
+            plan.whole,
+        )
+    }
+
+    private suspend fun plan(
+        loaded: List<MatchObservation>,
+        containerAccounts: Map<String, Set<AccountId>>,
+        families: Map<String, MatchFamily>,
+        whole: Boolean,
+    ): MatchPlan {
         // A record no strategy here describes (a file or session whose strategy is gone) has no rules to match it
         // by, so the matcher would split whatever its import joined it with: its transaction stays as the import left it.
         val frozen =
@@ -226,14 +355,14 @@ internal class MatchSync(
             MatchScopeLoader
                 .matcherFor(
                     families,
-                    MatchScopeLoader.containerAccounts(scope),
+                    containerAccounts,
                     calendars,
                     stageReasons = WRITTEN_STAGE_REASONS,
                 ).match(twins, pins, splits)
         val moved = result.changes.mapTo(mutableSetOf()) { it.ref }
         val wanted = links + result.exclusions.filterNot { it.holdsApart(apart) }
         val [writable, held] = wanted.partition { link -> (link.matched + link.excluded).none { it in moved } }
-        return MatchPlan(result, scope, planLinks(writable, held, scope), copyPins)
+        return MatchPlan(result, scope, planLinks(writable, held, scope), copyPins, containerAccounts, whole)
     }
 
     private data class MatchPlan(
@@ -241,6 +370,8 @@ internal class MatchSync(
         val scope: List<MatchObservation>,
         val links: LinkChanges,
         val copyPins: Map<ObservationRef, ObservationPin> = emptyMap(),
+        val containerAccounts: Map<String, Set<AccountId>> = emptyMap(),
+        val whole: Boolean = false,
     ) {
         val hasChanges: Boolean get() = result.changes.isNotEmpty() || links.writes.isNotEmpty()
     }
@@ -439,4 +570,33 @@ private const val MATCH_STEPS = 4
 private fun ExclusionLink.holdsApart(apart: List<Pair<ObservationRef, ObservationRef>>): Boolean {
     val members = matched + excluded
     return apart.any { [a, b] -> a in members && b in members }
+}
+
+/** The share of the database past which a scoped sync's closure gives up and the whole database is matched. */
+private const val SCOPE_SHARE = 0.5
+
+private const val DIFFERENCES_SHOWN = 5
+
+private const val FNV_OFFSET_BASIS = -0x340d631b7bdddcdbL
+
+private const val FNV_PRIME = 0x100000001b3L
+
+private const val HEX = 16
+
+/** A 64-bit FNV-1a hash of [text], in hex: what [MatchSync] keeps of the configuration it matched with. */
+private fun fingerprintOf(text: String): String {
+    var hash = FNV_OFFSET_BASIS
+    for (char in text) {
+        hash = hash xor char.code.toLong()
+        hash *= FNV_PRIME
+    }
+    return hash.toULong().toString(HEX)
+}
+
+/** Whether every [MatchSync] also matches the whole database and fails when the two disagree (#1712). */
+enum class MatchSyncCheck {
+    OFF,
+
+    /** For tests and diagnostics on a copy of a real database: costs a whole-database match per sync. */
+    COMPARE_WITH_WHOLE,
 }

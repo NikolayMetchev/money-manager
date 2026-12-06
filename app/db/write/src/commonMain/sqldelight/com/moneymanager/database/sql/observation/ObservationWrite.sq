@@ -132,3 +132,22 @@ WHERE api_import_record.api_session_id = :apiSessionId;
 
 unreserve:
 DELETE FROM observation_reserved WHERE observation_id = ?;
+
+-- A match sync has looked at everything pending (#1712).
+clearPendingObservations:
+DELETE FROM match_pending_observation;
+
+clearPendingTransactions:
+DELETE FROM match_pending_transaction;
+
+setMatchFingerprint:
+INSERT OR REPLACE INTO match_sync_state (id, fingerprint) VALUES (1, ?);
+
+deleteMatchedContainerAccounts:
+DELETE FROM match_container_account WHERE container IN ?;
+
+deleteAllMatchedContainerAccounts:
+DELETE FROM match_container_account;
+
+insertMatchedContainerAccount:
+INSERT OR IGNORE INTO match_container_account (container, account_id) VALUES (?, ?);

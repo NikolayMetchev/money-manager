@@ -2,6 +2,7 @@ package com.moneymanager.database.di
 
 import com.moneymanager.database.repository.AuditReadRepositoryImpl
 import com.moneymanager.database.repository.ExchangeOrderReadRepositoryImpl
+import com.moneymanager.database.repository.MatchScopeReadRepositoryImpl
 import com.moneymanager.database.repository.ObservationReadRepositoryImpl
 import com.moneymanager.database.repository.ReconciliationReadRepositoryImpl
 import com.moneymanager.database.repository.RelationshipReadRepositoryImpl
@@ -12,6 +13,7 @@ import com.moneymanager.database.repository.TransactionReadRepositoryImpl
 import com.moneymanager.database.repository.TransferAttributeReadRepositoryImpl
 import com.moneymanager.database.repository.TransferSourceReadRepositoryImpl
 import com.moneymanager.database.repository.write.ExchangeOrderWriteRepositoryImpl
+import com.moneymanager.database.repository.write.MatchScopeWriteRepositoryImpl
 import com.moneymanager.database.repository.write.ObservationWriteRepositoryImpl
 import com.moneymanager.database.repository.write.ReconciliationLinkWriteRepositoryImpl
 import com.moneymanager.database.repository.write.RelationshipTypeWriteRepositoryImpl
@@ -27,6 +29,7 @@ import com.moneymanager.domain.model.DeviceId
 import com.moneymanager.domain.repository.AuditReadRepository
 import com.moneymanager.domain.repository.CsvImportStrategyReadRepository
 import com.moneymanager.domain.repository.ExchangeOrderReadRepository
+import com.moneymanager.domain.repository.MatchScopeReadRepository
 import com.moneymanager.domain.repository.ObservationReadRepository
 import com.moneymanager.domain.repository.ReconciliationReadRepository
 import com.moneymanager.domain.repository.RelationshipReadRepository
@@ -38,6 +41,7 @@ import com.moneymanager.domain.repository.TransferAttributeReadRepository
 import com.moneymanager.domain.repository.TransferSourceReadRepository
 import com.moneymanager.domain.repository.write.DeviceWriteRepository
 import com.moneymanager.domain.repository.write.ExchangeOrderWriteRepository
+import com.moneymanager.domain.repository.write.MatchScopeWriteRepository
 import com.moneymanager.domain.repository.write.ObservationWriteRepository
 import com.moneymanager.domain.repository.write.ReconciliationLinkWriteRepository
 import com.moneymanager.domain.repository.write.RelationshipTypeWriteRepository
@@ -85,6 +89,18 @@ object TransactionRepositories {
         deviceId: DeviceId,
         reader: ObservationReadRepository,
     ): ObservationWriteRepository = ObservationWriteRepositoryImpl(database, deviceId, reader)
+
+    @Provides
+    @SingleIn(DatabaseScope::class)
+    fun provideMatchScopeReadRepository(database: MoneyManagerDatabaseWrapper): MatchScopeReadRepository =
+        MatchScopeReadRepositoryImpl(database)
+
+    @Provides
+    @SingleIn(DatabaseScope::class)
+    fun provideMatchScopeWriteRepository(
+        database: MoneyManagerDatabaseWrapper,
+        reader: MatchScopeReadRepository,
+    ): MatchScopeWriteRepository = MatchScopeWriteRepositoryImpl(database, reader)
 
     @Provides
     @SingleIn(DatabaseScope::class)

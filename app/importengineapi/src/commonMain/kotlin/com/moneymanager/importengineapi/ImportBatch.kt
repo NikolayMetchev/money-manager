@@ -683,9 +683,11 @@ data class ImportBatch(
     /** Rematerializes what [observationMutations] touched; required whenever there are any. */
     val materialization: MaterializationRequest? = null,
     /**
-     * Re-matches every stored observation after the rest of the batch (#1428): records of one movement that today's
+     * Re-matches the stored observations after the rest of the batch (#1428): records of one movement that today's
      * dedupe booked as a reconciled pair become one transaction with both observations, and the rows that observed the
      * transaction that goes are linked to the one that stays. Run once after a staged file's import (or a bulk run's).
+     * It matches only what every write since the last sync could affect (#1712), or the whole database when the
+     * matching configuration changed.
      */
     val syncMatches: Boolean = false,
     /**
