@@ -39,9 +39,9 @@ class RealDatabaseSyncTest {
     @Test
     fun realDatabase() {
         val path = System.getenv("REAL_DB") ?: return
+        val copy = Files.createTempDirectory("real-db").resolve("real.db")
+        Files.copy(File(path).toPath(), copy, StandardCopyOption.REPLACE_EXISTING)
         runTest(timeout = 2.hours) {
-            val copy = Files.createTempDirectory("real-db").resolve("real.db")
-            Files.copy(File(path).toPath(), copy, StandardCopyOption.REPLACE_EXISTING)
             val database = createTestDatabaseManager().openDatabase(DbLocation(copy.toString()))
             try {
                 val timed = openDatabaseComponent(database)
@@ -71,9 +71,9 @@ class RealDatabaseSyncTest {
                 report("steady state after the writes, checked", measureTime { sync(checked) })
             } finally {
                 database.close()
-                copy.toFile().parentFile.deleteRecursively()
             }
         }
+        copy.toFile().parentFile.deleteRecursively()
     }
 
     private suspend fun sync(db: DatabaseComponent) {

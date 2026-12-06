@@ -17,7 +17,6 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
-import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Instant
 
 // Test names in this package are dexed for the Android device test run: no commas or apostrophes.
@@ -29,7 +28,7 @@ class MatchPendingDbTest : DbTest() {
     @Test
     fun `a write leaves its observations pending until a sync looks at them`() =
         runDbTest {
-            val id = book(0)
+            val id = book()
             val observation = observationOf(id)
 
             assertTrue(observation in pending())
@@ -51,7 +50,7 @@ class MatchPendingDbTest : DbTest() {
             .single()
             .id
 
-    private suspend fun book(index: Int): TransferId {
+    private suspend fun book(): TransferId {
         val gbp =
             repositories.currencyRepository.getCurrencyById(repositories.currencyRepository.upsertCurrencyByCode("GBP", "GBP")).first()!!
         return repositories.importEngine
@@ -61,12 +60,12 @@ class MatchPendingDbTest : DbTest() {
                         listOf(
                             ImportTransfer(
                                 source = Source.Manual,
-                                rowKey = ImportRowKey.Manual(index.toLong()),
-                                fromAccount = AccountRef.Existing(account("Bank $index")),
-                                toAccount = AccountRef.Existing(account("Shop $index")),
-                                timestamp = now + index.minutes,
-                                description = "Coffee $index",
-                                amount = Money(350L + index, gbp),
+                                rowKey = ImportRowKey.Manual(0),
+                                fromAccount = AccountRef.Existing(account("Bank")),
+                                toAccount = AccountRef.Existing(account("Shop")),
+                                timestamp = now,
+                                description = "Coffee",
+                                amount = Money(350L, gbp),
                             ),
                         ),
                 ),

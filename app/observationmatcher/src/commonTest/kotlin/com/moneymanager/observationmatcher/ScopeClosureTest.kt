@@ -56,7 +56,7 @@ class ScopeClosureTest {
                 (0L until 40L).map { day ->
                     transfer(day + 1, container = if (day % 2 == 0L) "a" else "b", hour = (day * 2 * 24).toInt())
                 }
-            val unrelated = transfer(100, container = "a", amount = 99, hour = 0)
+            val unrelated = transfer(100, container = "a", amount = 99)
 
             val closure = assertNotNull(closure(chain + unrelated).of(setOf(chain.last().storedId!!)))
 
@@ -67,7 +67,7 @@ class ScopeClosureTest {
     fun `a record with nothing like it is its own closure`() =
         runTest {
             val lonely = transfer(1, container = "a", amount = 7)
-            val others = (2L..10L).map { transfer(it, container = "b", amount = 10, hour = it.toInt()) }
+            val others = (2L..10L).map { transfer(it, container = "b", hour = it.toInt()) }
 
             val closure = assertNotNull(closure(others + lonely).of(setOf(lonely.storedId!!)))
 
@@ -89,7 +89,7 @@ class ScopeClosureTest {
     fun `the transaction a record is on comes with it`() =
         runTest {
             // Nothing pairs these two any more (their amounts differ), but they share a transaction the sync must rebuild.
-            val a = transfer(1, container = "a", amount = 10, current = 5)
+            val a = transfer(1, container = "a", current = 5)
             val b = transfer(2, container = "b", amount = 12, current = 5)
 
             val closure = assertNotNull(closure(listOf(a, b)).of(setOf(a.storedId!!)))
