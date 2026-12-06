@@ -42,6 +42,9 @@ naming:
       - 'Test'
 
 style:
+  # Off by default, and ktlint lets an unused import through here; only Qodana caught them, after CI had started.
+  UnusedImport:
+    active: true
   # A screen's save, delete and load handlers each rethrow a cancellation before reporting their own failure.
   ThrowsCount:
     active: true
