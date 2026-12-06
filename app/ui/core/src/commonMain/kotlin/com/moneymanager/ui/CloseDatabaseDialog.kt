@@ -56,8 +56,13 @@ fun CloseDatabaseDialog(
     val confirmEnabled = !passwordRequired || password.isNotEmpty()
     val confirm = { if (confirmEnabled) onConfirm(upload, keepLocal, if (passwordRequired) password else null) }
     val focusRequester = remember { FocusRequester() }
+    val passwordFocusRequester = remember { FocusRequester() }
     // Without focus in the dialog no key event reaches it, so Enter would do nothing until a control was clicked.
-    LaunchedEffect(Unit) { focusRequester.requestFocus() }
+    // When the password is asked for, it is what the person types next, so it takes the focus (also when ticking
+    // "Upload" brings the field in).
+    LaunchedEffect(passwordRequired) {
+        if (passwordRequired) passwordFocusRequester.requestFocus() else focusRequester.requestFocus()
+    }
 
     MaterialTheme {
         AlertDialog(
@@ -95,7 +100,7 @@ fun CloseDatabaseDialog(
                             onValueChange = { password = it },
                             label = "Password",
                             onSubmit = { confirm() },
-                            modifier = Modifier.fillMaxWidth(),
+                            modifier = Modifier.fillMaxWidth().focusRequester(passwordFocusRequester),
                         )
                     }
                 }
