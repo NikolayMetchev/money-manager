@@ -50,7 +50,8 @@ data class AccountFromRulesMapping(
  *
  * Formats are Unicode patterns; `MMM`/`MMMM` read English month names ("Jan", "January") and a time ending
  * `h:mm a` a 12-hour clock ("5:09 PM"). A date format without a year (`d MMM`, as statements print their rows)
- * takes its year from [yearFrom].
+ * takes its year from [yearFrom]. A format may list alternatives separated by `|` (`dd/MM/yy|ddMMMyy`), for a source
+ * that prints its dates more than one way: the first that reads the value wins.
  */
 @Serializable
 data class DateTimeParsingMapping(

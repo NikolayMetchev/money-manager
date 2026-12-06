@@ -3,6 +3,7 @@ package com.moneymanager.builtin
 import com.moneymanager.bigdecimal.BigDecimal
 import com.moneymanager.builtin.StatementDefaults.QIF_STATEMENT_RECONCILE_WINDOW_SECONDS
 import com.moneymanager.builtin.StatementDefaults.STATEMENT_PLACEHOLDER_WINDOW
+import com.moneymanager.builtin.UkPayslipStrategies.EMPLOYEE_NUMBER
 import com.moneymanager.domain.model.CsvImportStrategyId
 import com.moneymanager.domain.model.CurrencyId
 import com.moneymanager.domain.model.P60Line
@@ -70,8 +71,8 @@ object UkP60Strategies {
 
     // The employee number is the part of the works/payroll number before the slash (`1258/A0K1`), which is what a
     // payslip prints, so a P60 and its payslips name one employment. A filled-in P60 labels it instead.
-    private const val EMPLOYEE_NUMBER =
-        """^(?:[A-Z]{2}(?: ?\d\d){3} ?[A-Z] {2,}|Employee Works/Payroll Number {2,})(?<employeeNumber>\d+)(?:/\S+)?$"""
+    private const val EMPLOYEE_NUMBER_LINE =
+        """^(?:[A-Z]{2}(?: ?\d\d){3} ?[A-Z] {2,}|Employee Works/Payroll Number {2,})$EMPLOYEE_NUMBER(?:/\S+)?$"""
 
     private val lineRules: List<StrategyRule> =
         listOf(
@@ -85,7 +86,7 @@ object UkP60Strategies {
                 conditions = listOf(Condition("payeSeen", ConditionOp.EXISTS), Condition("employer", ConditionOp.MISSING)),
             ),
             document("^(?<payeSeen>Pay ?As ?You ?Earn)$", "Employer follows"),
-            document(EMPLOYEE_NUMBER, "Employee number"),
+            document(EMPLOYEE_NUMBER_LINE, "Employee number"),
             document("^Final Tax Code {2,}(?<taxCode>\\S+(?: \\S+)*)$", "Tax code"),
             document(
                 """^(?<niLetter>[A-Z]) {2,}(?<niLel>\d+) {2,}(?<niPt>\d+) {2,}(?<niUel>\d+) {2,}$MONEY\b""",

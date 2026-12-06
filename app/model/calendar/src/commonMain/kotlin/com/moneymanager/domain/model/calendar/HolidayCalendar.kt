@@ -112,7 +112,13 @@ fun BusinessDayCalendar.businessDaysBetween(
 fun BusinessDayCalendar.reach(
     date: LocalDate,
     days: Int,
-): LocalDate {
+): LocalDate = reachOrNull(date, days) ?: error("No business day within $MAX_STEPS days of $date")
+
+/** [reach], or null when the calendar has no business day for ten years either way (every day closed). */
+fun BusinessDayCalendar.reachOrNull(
+    date: LocalDate,
+    days: Int,
+): LocalDate? {
     var remaining = if (days < 0) -days else days
     var day = date
     var steps = 0
@@ -125,7 +131,7 @@ fun BusinessDayCalendar.reach(
                 remaining--
             }
             day = next
-            check(++steps <= MAX_STEPS) { "No business day within $MAX_STEPS days of $date" }
+            if (++steps > MAX_STEPS) return null
         }
     }
     // Each step adds `day` to (day - 1, date].
@@ -135,7 +141,7 @@ fun BusinessDayCalendar.reach(
             remaining--
         }
         day = day.minus(ONE_DAY)
-        check(++steps <= MAX_STEPS) { "No business day within $MAX_STEPS days of $date" }
+        if (++steps > MAX_STEPS) return null
     }
 }
 

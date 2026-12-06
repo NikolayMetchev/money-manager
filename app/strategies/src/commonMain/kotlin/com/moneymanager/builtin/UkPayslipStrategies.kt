@@ -53,6 +53,10 @@ object UkPayslipStrategies {
     // An employment: its employer and employee number, so two jobs at one employer keep their own payroll accounts.
     private const val EMPLOYMENT = "employment"
     internal const val MONEY = """-?[\d,]+\.\d\d"""
+
+    // An employee number, without the zeros a payroll pads it with on one document and not another (`0001390`, `1390`): every
+    // payslip and P60 capture of it reads it so, or one employment would become two.
+    internal const val EMPLOYEE_NUMBER = """0*(?<employeeNumber>\d+)"""
     internal const val POSITIVE_MONEY = """[\d,]+\.\d\d"""
 
     // ADP prints `Pay Day 28/06/2024`; BlueCove's payroll prints `Payroll Date:  25/03/2019`.
@@ -61,7 +65,9 @@ object UkPayslipStrategies {
 
     // The deductions HMRC collects through the payroll.
     private const val STATUTORY = """Tax\b|PAYE\b|NI\b|NIC\b|National Insurance|Student Loan|Postgraduate Loan"""
-    private const val STATUTORY_LABEL = "^(?:$STATUTORY)"
+
+    // What is paid to HMRC, however a payroll spells it (`TAX`, `N.I.`, `NIAEE`: National Insurance, category A, employee).
+    private const val HMRC_LABEL = """(?i)^(?:$STATUTORY|Income Tax\b|N\.?I\.?C?(?!\w)|NI[A-Z]?EE\b)"""
 
     // A salary sacrifice into a pension (`SS-Royal London Employee`, `Salary Exchange - Royal London`), naming the provider.
     private const val SACRIFICE_LABEL =
@@ -86,11 +92,11 @@ object UkPayslipStrategies {
 
     // What a deduction standing alone on its line is called. Such a line has lost the spaces that placed it in the
     // deductions column, so only its label says it isn't an earning: tax, National Insurance and loan repayments,
-    // which the employer pays to HMRC, and pension contributions. A label never spans the two or more spaces between
+    // which the employer pays to HMRC, and pension or retirement plan contributions. A label never spans the two or more spaces between
     // columns, or an earning beside a pension deduction would read as one deduction.
     private const val IN_LABEL = "(?:(?! {2}).)"
     private const val DEDUCTION_LABEL =
-        """(?:$STATUTORY|$IN_LABEL*\bPension\b|$IN_LABEL*\bAVC\b)"""
+        """(?:$STATUTORY|$IN_LABEL*\bPension\b|$IN_LABEL*\bAVC\b|$IN_LABEL*\b(?i:Ret(?:irement)? Plan)\b)"""
 
     // A benefit the employer pays for (`AXA Medical Benefit`) is printed among the earnings, but the total payments never
     // count it: it is no part of the gross pay. The employer pays it to the provider, so it is booked like an employer's
@@ -127,8 +133,30 @@ object UkPayslipStrategies {
 
     internal fun lineKind(kind: PayslipLine) = RuleAction.SetValue(LINE_KIND, RuleValue.constant(kind.value))
 
+    // The label of the total a payslip prints for its gross pay.
+    private const val GROSS_TOTAL = "^(?i:Total +(?:Earnings|Payments)|Payments? +Total)"
+
+    // Marks a payslip that prints its gross pay as a total of its own. Such a total funds the payroll and its earnings
+    // are only a breakdown of it; a payslip without one funds the payroll with its earnings themselves.
+    internal const val GROSS_TOTAL_SEEN = "grossTotalSeen"
+
+    /** Records, for every row of the document, that a line starting with [label] prints the gross pay's total. */
+    internal fun grossTotalSeen(
+        label: String,
+        conditions: List<Condition>,
+    ) = rule(
+        RuleAction.Capture(PdfLineConfig.TEXT, "(?<$GROSS_TOTAL_SEEN>$label) +$MONEY\\b", CaptureTarget.DOCUMENT),
+        conditions = conditions,
+        name = "Prints a gross total",
+    )
+
+    // A table with a year to date column is read by [CommonPayslipRules].
     private val inItems =
-        listOf(Condition("itemsStarted", ConditionOp.EXISTS), Condition("totalsSeen", ConditionOp.MISSING))
+        listOf(
+            Condition("itemsStarted", ConditionOp.EXISTS),
+            Condition("totalsSeen", ConditionOp.MISSING),
+            Condition("toDateColumns", ConditionOp.MISSING),
+        )
 
     private val ACCUMULATED_LINES = PayslipLine.entries.filter { it.accumulation }.toTypedArray()
 
@@ -224,18 +252,11 @@ object UkPayslipStrategies {
 
     private val lineRules: List<StrategyRule> =
         listOf(
+            *CommonPayslipRules.rules.toTypedArray(),
             rule(
                 RuleAction.Capture(
                     PdfLineConfig.TEXT,
-                    """$PAY_DAY(?<payDate>$PAY_DATE)\b""",
-                    CaptureTarget.DOCUMENT,
-                ),
-                name = "Pay day",
-            ),
-            rule(
-                RuleAction.Capture(
-                    PdfLineConfig.TEXT,
-                    """^(?<employeeNumber>\d+) {2,}.*$PAY_DAY$PAY_DATE\b""",
+                    """^$EMPLOYEE_NUMBER {2,}.*$PAY_DAY$PAY_DATE\b""",
                     CaptureTarget.DOCUMENT,
                 ),
                 name = "Employee number",
@@ -243,14 +264,10 @@ object UkPayslipStrategies {
             rule(
                 RuleAction.Capture(
                     PdfLineConfig.TEXT,
-                    """^(?<employeeNumber>\d+) {2,}(?:Mr|Mrs|Ms|Miss|Dr)\. +\S""",
+                    """^$EMPLOYEE_NUMBER {2,}(?:Mr|Mrs|Ms|Miss|Dr)\. +\S""",
                     CaptureTarget.DOCUMENT,
                 ),
                 name = "Employee number beside the employee name",
-            ),
-            rule(
-                RuleAction.Capture(PdfLineConfig.TEXT, """\bEmp(?:loyee)? No\.? *: *(?<employeeNumber>\d+)\b""", CaptureTarget.DOCUMENT),
-                name = "Employee number labelled Emp No",
             ),
             rule(
                 RuleAction.Capture(
@@ -260,15 +277,7 @@ object UkPayslipStrategies {
                 ),
                 name = "Employer and tax period",
             ),
-            // BlueCove prints its name alone on a line and the period on the line below the employee, as `Month No : 5`.
-            rule(
-                RuleAction.Capture(
-                    PdfLineConfig.TEXT,
-                    """^(?<employer>[A-Z]\S*(?: \S+)*? (?:Limited|Ltd\.?|LLP|PLC))$""",
-                    CaptureTarget.DOCUMENT,
-                ),
-                name = "Employer alone on its line",
-            ),
+            // BlueCove prints the period on the line below the employee, as `Month No : 5`.
             rule(
                 RuleAction.Capture(
                     PdfLineConfig.TEXT,
@@ -285,8 +294,14 @@ object UkPayslipStrategies {
                 ),
                 name = "Items start",
             ),
+            grossTotalSeen(GROSS_TOTAL, conditions = listOf(Condition("totalsSeen", ConditionOp.MISSING))),
             rule(
-                RuleAction.Capture(PdfLineConfig.TEXT, "^Total +(?:Earnings|Payments) +(?<amount>$MONEY)\\b", CaptureTarget.NEW_ROW),
+                RuleAction
+                    .Capture(
+                        PdfLineConfig.TEXT,
+                        "$GROSS_TOTAL +(?<amount>$MONEY)\\b",
+                        CaptureTarget.NEW_ROW,
+                    ),
                 RuleAction.SetValue(ITEM, RuleValue.constant("Gross pay")),
                 lineKind(PayslipLine.GROSS),
                 RuleAction.SetValue("lineTaken", RuleValue.constant("yes")),
@@ -355,7 +370,7 @@ object UkPayslipStrategies {
             ),
             rule(
                 RuleAction.Capture(PdfLineConfig.TEXT, "^(?<amount>$MONEY)$", CaptureTarget.ROW),
-                conditions = inItems,
+                conditions = inItems + Condition("lineTaken", ConditionOp.MISSING),
                 name = "Amount on a line of its own",
             ),
             // An employer contribution printed beside an earning is booked after the net pay, like one printed below it.
@@ -382,7 +397,12 @@ object UkPayslipStrategies {
             *accumulationRules,
             // Everything below the totals is the year to date.
             rule(
-                RuleAction.Capture(PdfLineConfig.TEXT, "^Total +(?:Earnings|Payments) +(?<totalsSeen>$MONEY)\\b", CaptureTarget.DOCUMENT),
+                RuleAction
+                    .Capture(
+                        PdfLineConfig.TEXT,
+                        "^(?i:Total +(?:Earnings|Payments)|Payments? +Total) +(?<totalsSeen>$MONEY)\\b",
+                        CaptureTarget.DOCUMENT,
+                    ),
                 name = "Totals",
             ),
             rule(
@@ -563,7 +583,10 @@ object UkPayslipStrategies {
 
     /**
      * Built-in PDF strategy for UK payslips (the layouts ADP's iHCM, BlueCove's and Percentile's payroll print, weekly,
-     * fortnightly or monthly; Percentile's rules are in [ProcessDateLayoutRules]). Each payslip is
+     * fortnightly or monthly; Percentile's rules are in [ProcessDateLayoutRules]), and what most other payslips print
+     * ([CommonPayslipRules]: a pay date in the usual formats, a labelled employee number, a `This Period` / `To Date`
+     * item table, the net pay under its heading). A payslip that names its tax period but not its unit is monthly. Each
+     * payslip is
      * booked through its employment's payroll account, `Payroll: <employer> #<employee number>`, which every payslip
      * leaves at zero: the gross pay arrives from the employer, every deduction leaves for whoever it's paid to (tax,
      * National Insurance and loan repayments to HMRC, a pension contribution to an account named after it), and the net
@@ -589,7 +612,11 @@ object UkPayslipStrategies {
                 accountFromRules(TransferField.SOURCE_ACCOUNT),
                 accountFromRules(TransferField.TARGET_ACCOUNT),
                 TransferField.TIMESTAMP to
-                    DateTimeParsingMapping(fieldType = TransferField.TIMESTAMP, dateColumnName = "payDate", dateFormat = "dd/MM/yyyy"),
+                    DateTimeParsingMapping(
+                        fieldType = TransferField.TIMESTAMP,
+                        dateColumnName = "payDate",
+                        dateFormat = CommonPayslipRules.PAY_DATE_FORMATS,
+                    ),
                 TransferField.DESCRIPTION to DirectColumnMapping(fieldType = TransferField.DESCRIPTION, value = ValueExpr.of(ITEM)),
                 TransferField.AMOUNT to
                     AmountParsingMapping(fieldType = TransferField.AMOUNT, mode = AmountMode.SINGLE_COLUMN, amountColumnName = AMOUNT),
@@ -617,6 +644,11 @@ object UkPayslipStrategies {
                 ),
                 rule(RuleAction.Attribute(WellKnownIds.PAYSLIP_ATTR_TYPE_NAME, RuleValue.Template("{$EMPLOYMENT}"))),
                 rule(RuleAction.Attribute(WellKnownIds.PAYSLIP_LINE_ATTR_TYPE_NAME, RuleValue.Template("{$LINE_KIND}"))),
+                // A payslip that numbers its tax period without naming its unit is paid monthly, as most are.
+                rule(
+                    RuleAction.SetValue("periodKind", RuleValue.constant("Month")),
+                    conditions = listOf(Condition("periodKind", ConditionOp.BLANK), Condition("periodNumber", ConditionOp.NOT_BLANK)),
+                ),
                 rule(
                     RuleAction.Attribute(
                         WellKnownIds.PAYSLIP_PERIOD_ATTR_TYPE_NAME,
@@ -648,7 +680,12 @@ object UkPayslipStrategies {
                 incomingWhen(isKind(PayslipLine.DEDUCTION), Condition(AMOUNT, ConditionOp.NEGATIVE)),
                 rule(
                     RuleAction.Exclude(RuleValue.constant(WellKnownIds.BREAKDOWN_EXCLUSION_REASON)),
-                    conditions = listOf(isKind(PayslipLine.EARNING), Condition(SACRIFICE, ConditionOp.BLANK)),
+                    conditions =
+                        listOf(
+                            isKind(PayslipLine.EARNING),
+                            Condition(SACRIFICE, ConditionOp.BLANK),
+                            Condition(GROSS_TOTAL_SEEN, ConditionOp.NOT_BLANK),
+                        ),
                 ),
                 rule(RuleAction.Leg(GROUP, LegRole.Member), conditions = listOf(earningSide)),
                 // The employer pays its own contribution straight into the pension: it never passes through the payroll, and
@@ -688,7 +725,7 @@ object UkPayslipStrategies {
                 accounts(AccountSide.TARGET, naming("employer"), conditions = listOf(employerPays)),
                 accounts(
                     AccountSide.TARGET,
-                    naming(ITEM, pattern = STATUTORY_LABEL, name = "HMRC"),
+                    naming(ITEM, pattern = HMRC_LABEL, name = "HMRC"),
                     naming(ITEM),
                     conditions = listOf(isKind(PayslipLine.DEDUCTION)),
                 ),
@@ -721,7 +758,7 @@ object UkPayslipStrategies {
                         ),
                     contentMatchRules =
                         listOf(
-                            Condition(PdfLineConfig.TEXT, ConditionOp.MATCHES, """$PAY_DAY$PAY_DATE\b"""),
+                            Condition(PdfLineConfig.TEXT, ConditionOp.MATCHES, CommonPayslipRules.RECOGNISED),
                             Condition(PdfLineConfig.TEXT, ConditionOp.MATCHES, ProcessDateLayoutRules.HEADER),
                         ),
                     crossSourceReconcileWindow = SettlementWindow.Elapsed(QIF_STATEMENT_RECONCILE_WINDOW_SECONDS),

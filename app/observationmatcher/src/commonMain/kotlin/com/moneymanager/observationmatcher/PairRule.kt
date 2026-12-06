@@ -43,6 +43,14 @@ interface PairRule {
     ): Long?
 
     /**
+     * Every instant a record the rule pairs [observation] with could carry, or null when the rule can't say. The bounds
+     * hold [observation]'s own span (its instant, or `[timestamp, approximateUntil]`), and the matcher compares only
+     * records whose bounds overlap, so a bucket of years of records costs what the records close in time cost: [distance]
+     * must be null for two records whose bounds don't.
+     */
+    fun bounds(observation: MatchObservation): ClosedRange<Instant>? = null
+
+    /**
      * Whether the rule may join the groups [x] and [y], once every pair across them pairs: a rule that pairs single
      * records can refuse a group that already says more than either record does.
      */
@@ -188,6 +196,13 @@ internal class FuzzyRule(
         return listOf(observation.family, observation.ref.slot, values.assetId, values.amount.toString(), observation.excluded)
     }
 
+    override fun bounds(observation: MatchObservation): ClosedRange<Instant>? {
+        // Only records of one bucket, so of one family, are compared.
+        val tolerance = policies[observation.family]?.dateTolerance ?: return null
+        val start = observation.content.values.timestamp()
+        return (start - tolerance)..(maxOf(start, observation.crossSource.approximateUntil ?: start) + tolerance)
+    }
+
     override fun distance(
         a: MatchObservation,
         b: MatchObservation,
@@ -206,7 +221,7 @@ internal class FuzzyRule(
     }
 }
 
-private fun ObservedValues.timestamp(): Instant =
+internal fun ObservedValues.timestamp(): Instant =
     when (this) {
         is ObservedValues.Transfer -> timestamp
         is ObservedValues.Trade -> timestamp

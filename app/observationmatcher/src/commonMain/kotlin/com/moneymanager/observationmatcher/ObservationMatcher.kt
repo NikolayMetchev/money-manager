@@ -7,6 +7,7 @@ import com.moneymanager.domain.model.observation.ObservationPin
 import com.moneymanager.domain.model.observation.ObservationSplit
 import com.moneymanager.domain.model.observation.ObservedValues
 import com.moneymanager.importengineapi.ObservationSlot
+import kotlin.time.Instant
 
 /**
  * Assigns observations to transactions: which records are the same movement, decided over a whole scope at once.
@@ -283,34 +284,42 @@ class ObservationMatcher(
                     buckets.getOrPut(key) { mutableListOf() }.add(index)
                 }
 
-                fun addPair(
-                    first: Int,
-                    second: Int,
-                ) {
-                    val a = minOf(first, second)
-                    val b = maxOf(first, second)
-                    rule.distance(observations[a], observations[b])?.let { add(Candidate(rank, it, a, b)) }
-                }
                 for (bucket in buckets.values) {
                     if (bucket.size < 2) continue
-                    if (rule.joinsSameContainer) {
-                        for (i in bucket.indices) {
-                            for (j in i + 1 until bucket.size) addPair(bucket[i], bucket[j])
-                        }
-                    } else {
-                        // A large bucket can consist entirely of rows of one statement, especially for bridge rules.
-                        val containers = bucket.groupBy { observations[it].container }.values.toList()
-                        for (i in containers.indices) {
-                            for (j in i + 1 until containers.size) {
-                                for (a in containers[i]) {
-                                    for (b in containers[j]) addPair(a, b)
-                                }
+                    // Sorted by the earliest time a partner could carry, each record is compared with those after it whose bounds start
+                    // before its own end: every pair whose bounds overlap, and so every pair the rule could pair.
+                    val reaches = bucket.map { reachOf(rule, it, observations[it]) }.sortedWith(compareBy(Reach::from, Reach::index))
+                    for (i in reaches.indices) {
+                        val first = reaches[i]
+                        for (j in i + 1 until reaches.size) {
+                            val second = reaches[j]
+                            if (second.from > first.until) break
+                            if (rule.joinsSameContainer || observations[first.index].container != observations[second.index].container) {
+                                val a = minOf(first.index, second.index)
+                                val b = maxOf(first.index, second.index)
+                                rule.distance(observations[a], observations[b])?.let { add(Candidate(rank, it, a, b)) }
                             }
                         }
                     }
                 }
             }
         }.sortedWith(compareBy(Candidate::rank, Candidate::distance, Candidate::a, Candidate::b))
+
+    /** The times record [index]'s partners could carry: its [PairRule.bounds], or all time. */
+    private class Reach(
+        val index: Int,
+        val from: Instant,
+        val until: Instant,
+    )
+
+    private fun reachOf(
+        rule: PairRule,
+        index: Int,
+        observation: MatchObservation,
+    ): Reach {
+        val bounds = rule.bounds(observation) ?: return Reach(index, Instant.DISTANT_PAST, Instant.DISTANT_FUTURE)
+        return Reach(index, bounds.start, bounds.endInclusive)
+    }
 
     /**
      * One rank's [candidates] (nearest first) reordered so the pairs of a largest one-to-one set of them come first.

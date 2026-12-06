@@ -60,10 +60,12 @@ kmp_test(
     ],
     deps = [
         "//app/importengineapi",
+        "//app/model/calendar",
         "//app/model/core",
         "//app/model/observation",
         "//app/model/rules",
         "//bazel/kmp/deps:kotlin_test",
         "//utils/bigdecimal",
+        "@maven_kmp//:kotlinx_datetime",
     ],
 )

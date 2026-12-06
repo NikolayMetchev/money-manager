@@ -26,11 +26,14 @@ import com.moneymanager.domain.model.csv.PdfImportSource
 import com.moneymanager.domain.model.csv.PdfTextLine
 import com.moneymanager.importengineapi.CsvImportMutation
 import com.moneymanager.importengineapi.ImportBatch
+import com.moneymanager.importengineapi.ImportEngine
+import com.moneymanager.importengineapi.ImportResult
 import com.moneymanager.importengineapi.createPdfImport
 import com.moneymanager.presenter.error.ProvideSchemaAwareScope
 import com.moneymanager.reconciliation.Payslip
 import com.moneymanager.reconciliation.TaxYearP60
 import com.moneymanager.session.importDirectoryService
+import com.moneymanager.tasks.Progress
 import com.moneymanager.test.database.createTestDatabaseLocation
 import com.moneymanager.test.database.createTestDatabaseManager
 import com.moneymanager.test.database.deleteTestDatabase
@@ -98,7 +101,10 @@ class PdfManualEntryRecorderTest {
     private fun DatabaseComponent.recorder() =
         PdfManualEntryRecorder(csvImportRepository, accountRepository, tradeRepository, maintenanceService, importEngine)
 
-    private suspend fun DatabaseComponent.apply(file: CsvImport): Boolean =
+    private suspend fun DatabaseComponent.apply(
+        file: CsvImport,
+        engine: ImportEngine = importEngine,
+    ): Boolean =
         bulkApplyCsv(
             imports = listOf(file),
             sourceAccountOverride = null,
@@ -108,7 +114,7 @@ class PdfManualEntryRecorderTest {
             accountRepository = accountRepository,
             csvImportRepository = csvImportRepository,
             maintenance = maintenanceService,
-            importEngine = importEngine,
+            importEngine = engine,
             onProgress = { },
             cryptoRepository = cryptoRepository,
             tradeRepository = tradeRepository,
@@ -333,6 +339,45 @@ class PdfManualEntryRecorderTest {
                     .first()
                     .size,
             )
+        }
+
+    @Test
+    fun `typing it again matches the database once rather than on each side of the import`() =
+        runBlocking {
+            val component = open(installStrategies = true)
+            val id = component.stageGarbled()
+            component.recorder().record(id, UkPayslipStrategies.manualPayslipLines(payslip("1000.00"))) { component.apply(it) }
+            var matches = 0
+            // Every match reads every stored record, so it is the cost of a save.
+            val counting =
+                object : ImportEngine by component.importEngine {
+                    override suspend fun import(
+                        batch: ImportBatch,
+                        onProgress: (suspend (Progress) -> Unit)?,
+                        batchSize: Int,
+                    ): ImportResult {
+                        if (batch.syncMatches) matches++
+                        return component.importEngine.import(batch, onProgress, batchSize)
+                    }
+                }
+            val recorder =
+                PdfManualEntryRecorder(
+                    component.csvImportRepository,
+                    component.accountRepository,
+                    component.tradeRepository,
+                    component.maintenanceService,
+                    counting,
+                )
+
+            recorder.record(id, UkPayslipStrategies.manualPayslipLines(payslip("2000.00"))) { component.apply(it, counting) }
+
+            assertEquals(1, matches)
+            val gross =
+                component.transactionRepository
+                    .getPayslipTransfers()
+                    .first()
+                    .single { it.line == PayslipLine.GROSS }
+            assertEquals(0, gross.amount.toDisplayValue().compareTo(BigDecimal("2000")))
         }
 
     @Test

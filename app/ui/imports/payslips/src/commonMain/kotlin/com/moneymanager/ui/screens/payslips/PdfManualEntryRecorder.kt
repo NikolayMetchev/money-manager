@@ -2,6 +2,7 @@ package com.moneymanager.ui.screens.payslips
 
 import com.moneymanager.csvimporter.CsvUnimportPlan
 import com.moneymanager.csvimporter.PdfRowAssembler
+import com.moneymanager.csvimporter.deleteEmptyAccountsOf
 import com.moneymanager.csvimporter.executeCsvUnimport
 import com.moneymanager.csvimporter.planCsvUnimport
 import com.moneymanager.domain.Maintenance
@@ -128,7 +129,20 @@ class PdfManualEntryRecorder(
         plan: CsvUnimportPlan?,
         applyFile: suspend (CsvImport) -> Boolean,
     ) {
-        if (plan != null) executeCsvUnimport(plan, accountRepository, tradeRepository, maintenance, importEngine)
+        // The import below matches every stored record, so the unimport leaves its own match (and the empty accounts, which
+        // wait for one) to it: each match reads the whole database. A failure from here on is put right by [restore], which
+        // matches as it unimports or imports again.
+        if (plan != null) {
+            executeCsvUnimport(
+                plan,
+                accountRepository,
+                tradeRepository,
+                maintenance,
+                importEngine,
+                refreshViews = false,
+                syncMatches = false,
+            )
+        }
         restage(file, original.fileBytes, texts.mapIndexed { index, text -> PdfTextLine(1, index + 1, text) }, typedByHand = true)
         unignore(file.id)
         val imported = applyFile(checkNotNull(csvImportRepository.getImport(file.id).first()))
@@ -137,6 +151,7 @@ class PdfManualEntryRecorder(
         }
         val failedRows = csvImportRepository.getImport(file.id).first()?.errorCount ?: 0
         if (failedRows > 0) refuse("$failedRows lines of the document couldn't be imported: check its amounts and save it again.")
+        if (plan != null) deleteEmptyAccountsOf(plan, accountRepository, tradeRepository, importEngine)
     }
 
     // The file as it was: what the failed attempt booked is unimported, its read lines are staged again, and it is imported

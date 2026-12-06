@@ -26,6 +26,41 @@ import kotlin.time.Instant
 
 class ObservationMatcherTest {
     @Test
+    fun `only records whose bounds overlap are compared and every pair among them is found`() {
+        val compared = mutableListOf<Pair<String, String>>()
+        // Every record of one bucket, an hour either side of its own time: only neighbours a day apart or less can pair.
+        val rule =
+            object : PairRule {
+                override val name = "near"
+                override val joinsSameContainer = false
+
+                override fun bucket(observation: MatchObservation): Any = "all"
+
+                override fun bounds(observation: MatchObservation): ClosedRange<Instant> {
+                    val at = (observation.content.values as ObservedValues.Transfer).timestamp
+                    return (at - 1.hours)..(at + 1.hours)
+                }
+
+                override fun distance(
+                    a: MatchObservation,
+                    b: MatchObservation,
+                ): Long {
+                    compared += a.recordKey to b.recordKey
+                    return 0
+                }
+            }
+        // A record a day for 50 days, and a second source's record of day 20 an hour and a half later.
+        val daily = (0L until 50L).map { transfer(it, "a", "day-${it.toString().padStart(2, '0')}", hour = (it * 24).toInt()) }
+        val twin = transfer(100, "b", "twin", hour = 20 * 24 + 1)
+
+        val result = ObservationMatcher(listOf(rule)).match(daily + twin)
+
+        // Joining the two checks the pair again, so the pairs compared are what counts.
+        assertEquals(setOf("day-20" to "twin"), compared.toSet())
+        assertSameTransaction(result, daily[20], twin)
+    }
+
+    @Test
     fun `a repeated unique key is one transaction whatever else changed`() {
         val a = transfer(1, "csv-a", "k-a", description = "Coffee", key = "T1")
         val b = transfer(2, "csv-b", "k-b", description = "Coffee shop", amount = 4, key = "T1")

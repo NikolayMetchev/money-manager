@@ -4,6 +4,7 @@ package com.moneymanager.ui.screens.payslips
 
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.onNodeWithTag
@@ -91,6 +92,40 @@ class ManualEntryDialogTest {
             onNodeWithTag("manual-entry-save").performClick()
             waitForIdle()
             assertEquals(false, saved)
+        }
+    }
+
+    @Test
+    fun `a payslip read without earnings says why it cannot be saved until one is added`() {
+        runMoneyManagerComposeUiTest {
+            var saved: List<String>? = null
+            val start = start()
+            setContent {
+                ManualEntryDialog(
+                    fileName = "scan.pdf",
+                    pdfBytes = notAPdf,
+                    // What a payslip whose items the reading missed starts from: its gross pay and nothing under it.
+                    start = ManualEntryStart(start.kind, start.payslip.copy(earnings = emptyList()), start.p60, start.employment),
+                    payslips = emptyList(),
+                    p60s = emptyList(),
+                    onDismiss = {},
+                    save = { saved = it },
+                )
+            }
+            waitUntilAtLeastOneExists(hasTestTag("manual-entry-save"))
+            onNodeWithTag("payslip-employer").performTextReplacement("KBC INVESTMENTS LTD")
+            onNodeWithTag("manual-entry-save").assertIsNotEnabled()
+            onNodeWithTag("payslip-problems").assert(hasText("Add at least one earning.", substring = true))
+
+            onNodeWithTag("payslip-earning-add").performClick()
+            onNodeWithTag("payslip-earning-label").performTextReplacement("SALARY")
+            onNodeWithTag("payslip-earning-amount").performTextReplacement("1000.00")
+            onNodeWithTag("payslip-problems").assertDoesNotExist()
+            onNodeWithTag("manual-entry-save").performClick()
+            waitForIdle()
+
+            val lines = checkNotNull(saved)
+            assertTrue(lines.any { it.contains("KBC INVESTMENTS LTD") }, "lines $lines")
         }
     }
 

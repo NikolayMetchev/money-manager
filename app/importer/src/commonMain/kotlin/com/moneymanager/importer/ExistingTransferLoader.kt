@@ -187,10 +187,14 @@ internal class ExistingTransferLoader(
                             calendars.strictest,
                             times = 1,
                         )
-                    accountIds
-                        .flatMap {
-                            transactionRepository.getTransactionsByAccountAndDateRange(it, range.start, range.endInclusive).first()
-                        }.distinctBy { it.id }
+                    if (range == null) {
+                        loadFullHistory(accountIds.toList())
+                    } else {
+                        accountIds
+                            .flatMap {
+                                transactionRepository.getTransactionsByAccountAndDateRange(it, range.start, range.endInclusive).first()
+                            }.distinctBy { it.id }
+                    }
                 }
 
                 is DedupePolicy.UniqueIdentifier -> {
@@ -361,7 +365,7 @@ internal class ExistingTransferLoader(
         val timestamps = transfers.map { it.timestamp ?: return loadFullHistory(accountIds) }
         // An approximately-dated row may have happened as late as its approximateUntil.
         val latest = transfers.maxOf { maxOf(requireNotNull(it.timestamp), it.approximateUntil ?: Instant.DISTANT_PAST) }
-        val range = windows.reach(timestamps.min()..latest, calendars.strictest, times = 2)
+        val range = windows.reach(timestamps.min()..latest, calendars.strictest, times = 2) ?: return loadFullHistory(accountIds)
         val from = range.start
         val until = range.endInclusive
         val ids = transfers.flatMap { it.uniqueKey?.values.orEmpty() + listOfNotNull(it.apiId) }
@@ -385,14 +389,15 @@ internal class ExistingTransferLoader(
     private suspend fun loadFullHistory(accountIds: List<AccountId>): List<Transfer> =
         accountIds.flatMap { transactionRepository.getTransactionsByAccount(it).first() }.distinctBy { it.id }
 
-    /** [range] widened [times] over by each of these windows: every instant a match could carry. */
+    /** [range] widened [times] over by each of these windows: every instant a match could carry, or null for no bound. */
     private fun List<SettlementWindow>.reach(
         range: ClosedRange<Instant>,
-        calendar: BusinessDayCalendar,
+        calendar: BusinessDayCalendar?,
         times: Int,
-    ): ClosedRange<Instant> =
+    ): ClosedRange<Instant>? =
         fold(range) { reached, window ->
-            val widened = (1..times).fold(range) { r, _ -> window.widen(r.start, r.endInclusive, calendar) }
+            val widened =
+                (1..times).fold(range) { r, _ -> window.widen(r.start, r.endInclusive, calendar) ?: return null }
             minOf(reached.start, widened.start)..maxOf(reached.endInclusive, widened.endInclusive)
         }
 }

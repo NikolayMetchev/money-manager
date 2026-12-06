@@ -128,6 +128,24 @@ class PayslipPlannerTest {
     }
 
     @Test
+    fun `a period two gaps count on to is missing once`() {
+        // The February payslip says Month 1 where it is Month 11, so both the gap before June and the one after February
+        // count on to the 2013 tax year's Month 2.
+        val transfers =
+            payslip(LocalDate(2012, 8, 24), "Month 5") +
+                payslip(LocalDate(2012, 12, 21), "Month 9") +
+                payslip(LocalDate(2013, 6, 25), "Month 3") +
+                payslip(LocalDate(2013, 11, 25), "Month 8") +
+                payslip(LocalDate(2013, 12, 20), "Month 9") +
+                payslip(LocalDate(2014, 2, 25), "Month 1") +
+                payslip(LocalDate(2014, 5, 23), "Month 2") +
+                payslip(LocalDate(2014, 6, 25), "Month 3")
+        val periods = planPayslips(transfers, zone = zone).single().gaps.map { it.period }
+        assertEquals(periods.distinct(), periods)
+        assertTrue(PayPeriod(2013, PayPeriodKind.MONTH, 2) in periods, "periods $periods")
+    }
+
+    @Test
     fun `fortnightly pay is not a gap across a tax year's end`() {
         // Numbered by the fortnight's last week, so the year's last pay day is Week 54 and the next year's first Week 2.
         val transfers =

@@ -243,6 +243,9 @@ private fun missingPayslips(
                     }.toList()
             }
         }
+        // A misread period number (a February payslip read as Month 1) can make two gaps count on to the same period; it is
+        // still one payslip missing, listed from the first gap that finds it.
+        .distinctBy { it.period }
 
 /**
  * The payslip to fill in for pay on [date] (a salary payment no payslip explains): started from the nearest payslip,

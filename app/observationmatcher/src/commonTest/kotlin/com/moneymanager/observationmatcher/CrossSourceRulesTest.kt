@@ -7,6 +7,9 @@ import com.moneymanager.domain.model.AttributeTypeId
 import com.moneymanager.domain.model.RelationshipTypeId
 import com.moneymanager.domain.model.TransferId
 import com.moneymanager.domain.model.WellKnownIds
+import com.moneymanager.domain.model.calendar.AccountCalendars
+import com.moneymanager.domain.model.calendar.BusinessDayCalendar
+import com.moneymanager.domain.model.calendar.HolidayCalendar
 import com.moneymanager.domain.model.observation.ImportRecordId
 import com.moneymanager.domain.model.observation.ObservationAttribute
 import com.moneymanager.domain.model.observation.ObservationContent
@@ -22,6 +25,7 @@ import com.moneymanager.importengineapi.AccountBridge
 import com.moneymanager.importengineapi.DedupePolicy
 import com.moneymanager.importengineapi.Materializer
 import com.moneymanager.importengineapi.ObservationSlot
+import kotlinx.datetime.LocalDate
 import kotlin.random.Random
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -30,6 +34,31 @@ import kotlin.time.Duration.Companion.hours
 import kotlin.time.Instant
 
 class CrossSourceRulesTest {
+    @Test
+    fun `a business-day window reaches across a week of holidays`() {
+        // Paid in on the Monday, the week after closed: three business days on is the Thursday after next.
+        val santander =
+            transfer(1, SANTANDER, from = HOLDER, to = SANTANDER_ACCOUNT, placeholder = ObservationEnd.SOURCE, own = ObservationEnd.TARGET)
+        val marcus = transfer(2, MARCUS, from = MARCUS_ACCOUNT, to = SANTANDER_NUMBER, hour = 10 * 24, own = ObservationEnd.SOURCE)
+        val closed =
+            HolidayCalendar(
+                id = "XXCL",
+                name = "Closed a week",
+                timeZone = "UTC",
+                holidays = (3..9).map { LocalDate(2026, 3, it) },
+            )
+        val calendars =
+            object : AccountCalendars {
+                override fun forAccounts(accounts: Iterable<AccountId>): BusinessDayCalendar = closed
+
+                override val strictest: BusinessDayCalendar = closed
+            }
+
+        assertSameTransaction(matcher(calendars = calendars).match(listOf(santander, marcus)), santander, marcus)
+        // On weekends alone, the Thursday after next is eight business days on.
+        assertSeparate(matcher().match(listOf(santander, marcus)), santander, marcus)
+    }
+
     @Test
     fun `a bank and a broker that share no account are one transfer real end to real end`() {
         val monzo = transfer(1, MONZO, from = MONZO_ACCOUNT, to = FREETRADE_LIMITED, own = ObservationEnd.SOURCE)
@@ -362,8 +391,11 @@ class CrossSourceRulesTest {
         b: MatchObservation,
     ) = assertTrue(result.assignments[a.ref] != result.assignments[b.ref], "${a.recordKey} and ${b.recordKey} should be apart")
 
-    private fun matcher(containerAccounts: Map<String, Set<AccountId>> = emptyMap()): ObservationMatcher =
-        ObservationMatcher(SameFamilyRules.forPolicies(POLICIES) + CrossSourceRules.forPolicies(POLICIES, containerAccounts))
+    private fun matcher(
+        containerAccounts: Map<String, Set<AccountId>> = emptyMap(),
+        calendars: AccountCalendars = AccountCalendars.WEEKENDS_ONLY,
+    ): ObservationMatcher =
+        ObservationMatcher(SameFamilyRules.forPolicies(POLICIES) + CrossSourceRules.forPolicies(POLICIES, containerAccounts, calendars))
 
     @Suppress("LongParameterList")
     private fun values(

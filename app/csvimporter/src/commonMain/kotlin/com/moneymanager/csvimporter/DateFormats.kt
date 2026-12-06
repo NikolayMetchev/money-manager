@@ -13,7 +13,9 @@ import kotlinx.datetime.format.byUnicodePattern
  * Parses the dates a strategy's Unicode patterns describe, with the formats compiled once (building a
  * kotlinx-datetime format compiles a parser, which costs far more than the parse). On top of kotlinx-datetime's
  * patterns: `MMM`/`MMMM` read English month names, a time ending `h:mm a` reads a 12-hour clock, and a date
- * pattern without a year reads the date in the year that puts it on or before a reference date.
+ * pattern without a year reads the date in the year that puts it on or before a reference date. A date or date-time
+ * pattern may list alternatives separated by `|` (`dd/MM/yy|d MMM yyyy`), for a source that prints its dates more
+ * than one way: the first that reads the value wins.
  */
 internal class DateFormats {
     private val dateTimeFormats = HashMap<String, DateTimeFormat<LocalDateTime>>()
@@ -21,6 +23,11 @@ internal class DateFormats {
     private val timeFormats = HashMap<String, DateTimeFormat<LocalTime>>()
 
     fun dateTime(
+        value: String,
+        pattern: String,
+    ): LocalDateTime = firstReading(pattern) { dateTimeWith(value, it) }
+
+    private fun dateTimeWith(
         value: String,
         pattern: String,
     ): LocalDateTime {
@@ -45,6 +52,22 @@ internal class DateFormats {
         value: String,
         pattern: String,
         reference: (() -> LocalDate)? = null,
+    ): LocalDate = firstReading(pattern) { dateWith(value, it, reference) }
+
+    // The value read with the first of [pattern]'s alternatives that reads it; the last one's failure when none does.
+    private fun <T> firstReading(
+        pattern: String,
+        read: (String) -> T,
+    ): T {
+        val alternatives = pattern.split(ALTERNATIVE)
+        alternatives.dropLast(1).forEach { alternative -> runCatching { read(alternative) }.onSuccess { return it } }
+        return read(alternatives.last())
+    }
+
+    private fun dateWith(
+        value: String,
+        pattern: String,
+        reference: (() -> LocalDate)?,
     ): LocalDate {
         val [text, numeric] = withMonthNumbers(value, pattern)
         if (YEAR_FIELD.containsMatchIn(numeric)) return format(numeric).parse(text)
@@ -62,14 +85,16 @@ internal class DateFormats {
         }
 
     private companion object {
+        const val ALTERNATIVE = '|'
+
         // y (year of era) and u (year) are the year fields; quoted literals aside, no other letter stands for one.
         val YEAR_FIELD = Regex("[yu]")
         val MONTH_NAME_FIELD = Regex("M{3,4}")
         val WHITESPACE = Regex("\\s+")
         val MONTH_NAMES =
             Regex(
-                "\\b(jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|june?|july?|aug(?:ust)?|" +
-                    "sep(?:t(?:ember)?)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)\\b",
+                "(?<![a-z])(jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|june?|july?|aug(?:ust)?|" +
+                    "sep(?:t(?:ember)?)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)(?![a-z])",
                 RegexOption.IGNORE_CASE,
             )
 

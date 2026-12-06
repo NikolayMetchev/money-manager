@@ -67,3 +67,11 @@ SELECT
         WHERE ta.trade_id = td.id AND ta.attribute_type_id = -1
     ) THEN 1 ELSE 0 END AS is_excluded
 FROM trade td;
+
+-- What the materialized views hold now, so a refresh writes only the rows that changed.
+selectMaterializedAccountBalances:
+SELECT account_id, asset_id, balance FROM account_balance_materialized_view;
+
+selectMaterializedRunningBalances:
+SELECT id, account_id, asset_id, timestamp, description, transaction_amount, running_balance, is_excluded
+FROM running_balance_materialized_view;
