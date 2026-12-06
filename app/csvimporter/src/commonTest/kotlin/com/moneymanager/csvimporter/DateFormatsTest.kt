@@ -83,6 +83,14 @@ class DateFormatsTest {
     }
 
     @Test
+    fun `a day and month printed without padding read`() {
+        val pattern = "dd/MM/yy|dd/MM/yyyy|d/M/yy|d/M/yyyy"
+        assertEquals(LocalDate(2024, 1, 5), formats.date("5/1/24", pattern))
+        assertEquals(LocalDate(2024, 1, 5), formats.date("5/1/2024", pattern))
+        assertEquals(LocalDate(2014, 10, 24), formats.date("24/10/14", pattern))
+    }
+
+    @Test
     fun `numeric patterns are unchanged`() {
         assertEquals(LocalDate(2013, 1, 19), formats.date("19/01/13", "dd/MM/yy"))
     }

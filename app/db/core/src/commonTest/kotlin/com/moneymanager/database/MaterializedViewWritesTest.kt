@@ -50,13 +50,17 @@ class MaterializedViewWritesTest : DbTest() {
         }
 
     private suspend fun writesDuring(block: suspend () -> Unit): Long {
-        val before =
+        val before = totalChanges()
+        block()
+        return totalChanges() - before
+    }
+
+    // The count is per connection, and a native driver reads outside a transaction on a reader connection: read it in one,
+    // on the writer connection the refresh writes on.
+    private suspend fun totalChanges(): Long =
+        database.testReads.transactionWithResult {
             database.testReads.lookupSelectQueries
                 .selectTotalChanges()
                 .awaitAsOne()
-        block()
-        return database.testReads.lookupSelectQueries
-            .selectTotalChanges()
-            .awaitAsOne() - before
-    }
+        }
 }

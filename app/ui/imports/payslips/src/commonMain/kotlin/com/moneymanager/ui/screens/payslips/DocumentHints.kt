@@ -25,7 +25,10 @@ private val P60_TITLE = Regex("""P60\s+End\s+of\s+Year""", RegexOption.IGNORE_CA
 // Words only a payslip prints, and the labels its pay date is printed beside.
 private val PAYSLIP_WORDS =
     Regex("""Pay\s*Day|Payment\s+Advice|Pay\s*slip|Tax\s+Period|\bNet\s+Pay\b""", RegexOption.IGNORE_CASE)
-private val PAY_DAY_LABEL = Regex("""Pay\s*Day|Payment\s+Advice|Pay(?:ment)?\s+Date|\bDate\b""", RegexOption.IGNORE_CASE)
+private val PAY_DAY_LABEL = Regex("""Pay\s*Day|Payment\s+Advice|Pay(?:ment)?\s+Date""", RegexOption.IGNORE_CASE)
+
+// A bare `Date`, which some payslips print their pay date beside, but others a period's start or end.
+private val DATE_LABEL = Regex("""\bDate\b""", RegexOption.IGNORE_CASE)
 
 // A date as a payslip prints it (dd/MM/yyyy), or as an OCR may leave it: other separators, stray spaces inside.
 private val DATE =
@@ -71,11 +74,12 @@ fun documentHints(
     )
 }
 
-// The date on a pay date's line first (the payslip's own, not the period's start or an address's), then any date at all.
-private fun payDateIn(texts: List<String>): LocalDate? {
-    val labelled = texts.filter { PAY_DAY_LABEL.containsMatchIn(it) }.firstNotNullOfOrNull { datesIn(it).firstOrNull() }
-    return labelled ?: texts.firstNotNullOfOrNull { datesIn(it).firstOrNull() }
-}
+// The date on a pay date's line first (the payslip's own, not the period's start or an address's), then on a line labelled just
+// `Date`, then any date at all.
+private fun payDateIn(texts: List<String>): LocalDate? =
+    listOf(PAY_DAY_LABEL, DATE_LABEL).firstNotNullOfOrNull { label ->
+        texts.filter { label.containsMatchIn(it) }.firstNotNullOfOrNull { datesIn(it).firstOrNull() }
+    } ?: texts.firstNotNullOfOrNull { datesIn(it).firstOrNull() }
 
 // Every date in [text], in the order it prints them.
 internal fun datesIn(text: String): List<LocalDate> {

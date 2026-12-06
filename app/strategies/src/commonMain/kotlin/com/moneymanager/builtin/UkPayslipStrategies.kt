@@ -53,6 +53,10 @@ object UkPayslipStrategies {
     // An employment: its employer and employee number, so two jobs at one employer keep their own payroll accounts.
     private const val EMPLOYMENT = "employment"
     internal const val MONEY = """-?[\d,]+\.\d\d"""
+
+    // An employee number, without the zeros a payroll pads it with on one document and not another (`0001390`, `1390`): every
+    // payslip and P60 capture of it reads it so, or one employment would become two.
+    internal const val EMPLOYEE_NUMBER = """0*(?<employeeNumber>\d+)"""
     internal const val POSITIVE_MONEY = """[\d,]+\.\d\d"""
 
     // ADP prints `Pay Day 28/06/2024`; BlueCove's payroll prints `Payroll Date:  25/03/2019`.
@@ -128,6 +132,23 @@ object UkPayslipStrategies {
         )
 
     internal fun lineKind(kind: PayslipLine) = RuleAction.SetValue(LINE_KIND, RuleValue.constant(kind.value))
+
+    // The label of the total a payslip prints for its gross pay.
+    private const val GROSS_TOTAL = "^(?i:Total +(?:Earnings|Payments)|Payments? +Total)"
+
+    // Marks a payslip that prints its gross pay as a total of its own. Such a total funds the payroll and its earnings
+    // are only a breakdown of it; a payslip without one funds the payroll with its earnings themselves.
+    internal const val GROSS_TOTAL_SEEN = "grossTotalSeen"
+
+    /** Records, for every row of the document, that a line starting with [label] prints the gross pay's total. */
+    internal fun grossTotalSeen(
+        label: String,
+        conditions: List<Condition>,
+    ) = rule(
+        RuleAction.Capture(PdfLineConfig.TEXT, "(?<$GROSS_TOTAL_SEEN>$label) +$MONEY\\b", CaptureTarget.DOCUMENT),
+        conditions = conditions,
+        name = "Prints a gross total",
+    )
 
     // A table with a year to date column is read by [CommonPayslipRules].
     private val inItems =
@@ -235,7 +256,7 @@ object UkPayslipStrategies {
             rule(
                 RuleAction.Capture(
                     PdfLineConfig.TEXT,
-                    """^(?<employeeNumber>\d+) {2,}.*$PAY_DAY$PAY_DATE\b""",
+                    """^$EMPLOYEE_NUMBER {2,}.*$PAY_DAY$PAY_DATE\b""",
                     CaptureTarget.DOCUMENT,
                 ),
                 name = "Employee number",
@@ -243,7 +264,7 @@ object UkPayslipStrategies {
             rule(
                 RuleAction.Capture(
                     PdfLineConfig.TEXT,
-                    """^(?<employeeNumber>\d+) {2,}(?:Mr|Mrs|Ms|Miss|Dr)\. +\S""",
+                    """^$EMPLOYEE_NUMBER {2,}(?:Mr|Mrs|Ms|Miss|Dr)\. +\S""",
                     CaptureTarget.DOCUMENT,
                 ),
                 name = "Employee number beside the employee name",
@@ -273,11 +294,12 @@ object UkPayslipStrategies {
                 ),
                 name = "Items start",
             ),
+            grossTotalSeen(GROSS_TOTAL, conditions = listOf(Condition("totalsSeen", ConditionOp.MISSING))),
             rule(
                 RuleAction
                     .Capture(
                         PdfLineConfig.TEXT,
-                        "^(?i:Total +(?:Earnings|Payments)|Payments? +Total) +(?<amount>$MONEY)\\b",
+                        "$GROSS_TOTAL +(?<amount>$MONEY)\\b",
                         CaptureTarget.NEW_ROW,
                     ),
                 RuleAction.SetValue(ITEM, RuleValue.constant("Gross pay")),
@@ -658,7 +680,12 @@ object UkPayslipStrategies {
                 incomingWhen(isKind(PayslipLine.DEDUCTION), Condition(AMOUNT, ConditionOp.NEGATIVE)),
                 rule(
                     RuleAction.Exclude(RuleValue.constant(WellKnownIds.BREAKDOWN_EXCLUSION_REASON)),
-                    conditions = listOf(isKind(PayslipLine.EARNING), Condition(SACRIFICE, ConditionOp.BLANK)),
+                    conditions =
+                        listOf(
+                            isKind(PayslipLine.EARNING),
+                            Condition(SACRIFICE, ConditionOp.BLANK),
+                            Condition(GROSS_TOTAL_SEEN, ConditionOp.NOT_BLANK),
+                        ),
                 ),
                 rule(RuleAction.Leg(GROUP, LegRole.Member), conditions = listOf(earningSide)),
                 // The employer pays its own contribution straight into the pension: it never passes through the payroll, and

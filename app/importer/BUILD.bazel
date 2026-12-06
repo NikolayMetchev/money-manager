@@ -113,6 +113,7 @@ kmp_test(
     ],
     deps = [
         "//app/importengineapi",
+        "//app/model/calendar",
         "//app/model/core",
         "//app/model/csv",
         "//app/model/observation",
@@ -120,6 +121,7 @@ kmp_test(
         "//app/model/repository/read",
         "//app/model/rules",
         "//bazel/kmp/deps:kotlin_test",
+        "//test/app/model/calendar",
         "//utils/bigdecimal",
         "@maven_kmp//:kotlinx_coroutines_test",
     ],

@@ -36,10 +36,13 @@ class SettlementCalendars(
      * Every location in use at once: no pair's calendar has fewer business days, so walking a window on this one
      * reaches at least as far as any pair's would. What candidate loading widens by, and what bounds the records the
      * matcher compares. Without a default location a pair of accounts without one is on Saturday-and-Sunday weekends,
-     * which a location may not close on (a Friday-and-Saturday weekend), so those are closed here too.
+     * which a location may not close on (a Friday-and-Saturday weekend), so those are closed here too. Null when a location
+     * in use has no installed calendar: nothing bounds a pair then, and only a pair naming that location fails, on its own
+     * calendar.
      */
-    override val strictest: BusinessDayCalendar by lazy {
+    override val strictest: BusinessDayCalendar? by lazy {
         val codes = (locations.values + listOfNotNull(defaultLocation)).distinct().sorted()
+        if (codes.any { it !in byCode }) return@lazy null
         if (defaultLocation == null &&
             codes.isNotEmpty()
         ) {

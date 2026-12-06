@@ -285,13 +285,14 @@ class MatchScopeLoader(
                     override fun candidateBounds(
                         observation: MatchObservation,
                         otherFamily: String,
-                    ): ClosedRange<Instant> {
+                    ): ClosedRange<Instant>? {
                         val start = (observation.content.values as ObservedValues.Transfer).timestamp
                         val end = maxOf(start, observation.crossSource.approximateUntil ?: start)
                         // Either family's windows, business days walked on the strictest calendar: no pair's own reaches further.
                         val widened =
                             (windowsByFamily[observation.family].orEmpty() + windowsByFamily[otherFamily].orEmpty())
                                 .map { it.widen(start, end, calendars.strictest) }
+                                .map { it ?: return null }
                         return (widened.minOfOrNull { it.start } ?: start)..(widened.maxOfOrNull { it.endInclusive } ?: end)
                     }
 

@@ -1,6 +1,7 @@
 package com.moneymanager.builtin
 
 import com.moneymanager.builtin.UkPayslipStrategies.AMOUNT
+import com.moneymanager.builtin.UkPayslipStrategies.EMPLOYEE_NUMBER
 import com.moneymanager.builtin.UkPayslipStrategies.EMPLOYER_NI_TO_DATE_LABEL
 import com.moneymanager.builtin.UkPayslipStrategies.GROSS_PAY_LABEL
 import com.moneymanager.builtin.UkPayslipStrategies.ITEM
@@ -26,8 +27,8 @@ internal object CommonPayslipRules {
     /** A line only a payslip prints: what selects the strategy for a payslip whatever its layout. */
     const val RECOGNISED = """(?i)\b(?:Pay ?slip|Payment Advice|Net Pay|Tax Period|Pay(?:ment)? Date|Payroll Date|Pay Day)\b"""
 
-    /** The pay dates the date mapping reads, in the formats payslips print them (`24/10/14`, `28/06/2024`, `21DEC12`). */
-    const val PAY_DATE_FORMATS = "dd/MM/yy|dd/MM/yyyy|ddMMMyy|ddMMMyyyy|d MMM yy|d MMM yyyy"
+    /** The pay dates the date mapping reads, in the formats payslips print them (`24/10/14`, `5/1/24`, `28/06/2024`, `21DEC12`). */
+    const val PAY_DATE_FORMATS = "dd/MM/yy|dd/MM/yyyy|d/M/yy|d/M/yyyy|ddMMMyy|ddMMMyyyy|d MMM yy|d MMM yyyy"
 
     // A date as payslips print it: numbers parted by slashes, or a day, an English month and a year.
     private const val ANY_PAY_DATE = """\d{1,2}/\d{1,2}/\d\d(?:\d\d)?|\d{1,2} ?[A-Za-z]{3,9} ?\d\d(?:\d\d)?"""
@@ -64,8 +65,10 @@ internal object CommonPayslipRules {
 
     private val negative = RuleAction.SetValue(AMOUNT, RuleValue.Template("-{$AMOUNT}"))
 
-    // One item of a This Period / To Date table: the period's figure and the year to date, either signed by a trailing
-    // minus. An item with a single figure has nothing this period, as its year to date can't be less.
+    // One item of a This Period / To Date table: the period's figure and the year to date, each signed by a leading or a
+    // trailing minus, after any units and rate columns. An earning's line goes on with the label of the deduction beside
+    // it, never another figure, so the last two figures before that are the period's and the year's. An item with a single
+    // figure has nothing this period, as its year to date can't be less.
     private fun toDateItem(
         name: String,
         prefix: String,
@@ -75,8 +78,9 @@ internal object CommonPayslipRules {
     ) = rule(
         RuleAction.Capture(
             PdfLineConfig.TEXT,
-            "$prefix(?!$TOTAL)(?<item>$label) {2,}(?:[\\d.,]+ {2,}){0,2}?(?<$AMOUNT>$FIGURE)${if (minus) "-" else ""} {2,}$SIGNED_FIGURE" +
-                if (kind == PayslipLine.EARNING) "(?: {2,}.*)?$" else "$",
+            "$prefix(?!$TOTAL)(?<item>$label) {2,}(?:[\\d.,]+ {2,}){0,2}?" +
+                "(?<$AMOUNT>${if (minus) "" else "-?"}$FIGURE)${if (minus) "-" else ""} {2,}-?$SIGNED_FIGURE" +
+                if (kind == PayslipLine.EARNING) "(?: {2,}[A-Za-z].*)?$" else "$",
             CaptureTarget.NEW_ROW,
         ),
         *listOfNotNull(if (minus) negative else null, lineKind(kind)).toTypedArray(),
@@ -125,7 +129,7 @@ internal object CommonPayslipRules {
             rule(
                 RuleAction.Capture(
                     PdfLineConfig.TEXT,
-                    """(?:\b(?i:Emp(?:loyee)?\.? *(?:No|Number|Ref)|Payroll +(?:No|Number))\.?|(?:^| {2})Number *:) *:? +0*(?<employeeNumber>\d+)\b""",
+                    """(?:\b(?i:Emp(?:loyee)?\.? *(?:No|Number|Ref)|Payroll +(?:No|Number))\.?|(?:^| {2})Number *:) *:? *$EMPLOYEE_NUMBER\b""",
                     CaptureTarget.DOCUMENT,
                 ),
                 name = "Labelled employee number",

@@ -15,12 +15,14 @@ import com.moneymanager.domain.model.csv.CsvColumnId
 import com.moneymanager.domain.model.csv.CsvRow
 import com.moneymanager.domain.model.csv.PdfTextLine
 import com.moneymanager.domain.model.csvstrategy.PdfLineConfig
+import com.moneymanager.domain.model.rules.EXCLUDED_ATTRIBUTE_TYPE_NAME
 import kotlinx.datetime.LocalDateTime
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.toInstant
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
+import kotlin.test.assertNull
 import kotlin.time.Clock
 import kotlin.uuid.Uuid
 
@@ -36,6 +38,7 @@ class UkPayslipCommonLayoutTest {
     private val payroll = Account(id = AccountId(1), name = "Payroll: ACME #4711", openingDate = now)
     private val employer = Account(id = AccountId(2), name = "ACME", openingDate = now)
     private val hmrc = Account(id = AccountId(3), name = "HMRC", openingDate = now)
+    private val investmentsPayroll = Account(id = AccountId(4), name = "Payroll: ACME INVESTMENTS LTD #4711", openingDate = now)
 
     private fun lines(texts: List<String>) = texts.mapIndexed { index, text -> PdfTextLine(1, index + 1, text) }
 
@@ -46,7 +49,7 @@ class UkPayslipCommonLayoutTest {
             TransferMapper(
                 strategy = strategy,
                 columns = columns,
-                existingAccounts = listOf(payroll, employer, hmrc).associateBy { it.name },
+                existingAccounts = listOf(payroll, employer, hmrc, investmentsPayroll).associateBy { it.name },
                 existingCurrencies = mapOf(gbp.id to gbp),
                 existingCurrenciesByCode = mapOf(gbp.code to gbp),
             )
@@ -154,6 +157,33 @@ class UkPayslipCommonLayoutTest {
         )
     }
 
+    @Test
+    fun `an item with units and a rate books its period figure and a leading minus goes back to the employer`() {
+        val advice =
+            paymentAdvice.map {
+                when {
+                    it.startsWith("BONUS") -> {
+                        "BONUS                    2.00          150.00    300.00      300.00"
+                    }
+
+                    it.startsWith("SALARY ADJUST") -> {
+                        "SALARY ADJUST                                  -500.00     -500.00  N.I.                     400.00         2800.00"
+                    }
+
+                    else -> {
+                        it
+                    }
+                }
+            }
+        val rows = map(advice).associateBy { it.transfer.description }
+        assertEquals(gbp("300.00"), rows.getValue("BONUS").transfer.amount)
+        assertEquals(gbp("400.00"), rows.getValue("N.I.").transfer.amount)
+        // Like a trailing minus, a leading one goes back to the employer.
+        val adjust = rows.getValue("SALARY ADJUST").transfer
+        assertEquals(gbp("500.00"), adjust.amount)
+        assertEquals(payroll.id to employer.id, adjust.sourceAccountId to adjust.targetAccountId)
+    }
+
     private val noTotals =
         listOf(
             "{ACME INVESTMENTS LTD                        Tax Period:    09               Name:   MR J SMITH",
@@ -188,6 +218,10 @@ class UkPayslipCommonLayoutTest {
             rows.map { it.line() },
         )
         assertEquals(listOf(hmrc.id, hmrc.id), rows.drop(1).take(2).map { it.transfer.targetAccountId })
+        // No gross total funds the payroll, so the earnings do: they are counted, paid in by the employer.
+        val salary = rows.first()
+        assertNull(salary.attributes.toMap()[EXCLUDED_ATTRIBUTE_TYPE_NAME])
+        assertEquals(investmentsPayroll.id, salary.transfer.targetAccountId)
         rows.forEach {
             assertEquals("ACME INVESTMENTS LTD #4711", it.attributes.toMap()[WellKnownIds.PAYSLIP_ATTR_TYPE_NAME])
             assertEquals("Month 9", it.attributes.toMap()[WellKnownIds.PAYSLIP_PERIOD_ATTR_TYPE_NAME])

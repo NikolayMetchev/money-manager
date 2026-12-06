@@ -2,10 +2,11 @@ package com.moneymanager.domain.model.rules
 
 import com.moneymanager.domain.model.calendar.BusinessDayCalendar
 import com.moneymanager.domain.model.calendar.dateOf
-import com.moneymanager.domain.model.calendar.reach
+import com.moneymanager.domain.model.calendar.reachOrNull
 import com.moneymanager.domain.model.calendar.withinBusinessDays
 import kotlinx.datetime.DatePeriod
 import kotlinx.datetime.atStartOfDayIn
+import kotlinx.datetime.minus
 import kotlinx.datetime.plus
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
@@ -76,24 +77,33 @@ fun SettlementWindow.meets(
 }
 
 /**
- * Every instant a record within this window of `[from, until]` could carry, for loading candidates. Business days are
- * walked on [calendar] (the strictest calendar a match could use, so its reach is the furthest) and padded by a day
- * either side, since a pair's own calendar may read dates in another zone.
+ * Every instant a record within this window of `[from, until]` could carry, for loading candidates, or null when there
+ * is no bound (business days with no [calendar], or one that never opens). Business days are walked on [calendar], the
+ * strictest calendar a match could use, so its reach is the furthest. A pair's own calendar may read either record's
+ * date a day apart in another zone, so the walk goes one business day further each way and two calendar days past
+ * that; the extra business day also walks a zero-day window back from a weekend to the Friday before it.
  */
 fun SettlementWindow.widen(
     from: Instant,
     until: Instant,
-    calendar: BusinessDayCalendar,
-): ClosedRange<Instant> =
+    calendar: BusinessDayCalendar?,
+): ClosedRange<Instant>? =
     when (this) {
         is SettlementWindow.Elapsed -> {
             (from - duration)..(until + duration)
         }
 
         is SettlementWindow.BusinessDays -> {
-            val zone = calendar.zone
-            val first = calendar.reach(calendar.dateOf(from), -days).plus(DatePeriod(days = -1))
-            val last = calendar.reach(calendar.dateOf(until), days).plus(DatePeriod(days = 2))
-            first.atStartOfDayIn(zone)..last.atStartOfDayIn(zone)
+            calendar?.let { cal ->
+                val first = cal.reachOrNull(cal.dateOf(from), -(days + 1))
+                val last = cal.reachOrNull(cal.dateOf(until), days + 1)
+                if (first == null || last == null) {
+                    null
+                } else {
+                    first.minus(ZONE_SLACK).atStartOfDayIn(cal.zone)..last.plus(ZONE_SLACK).atStartOfDayIn(cal.zone)
+                }
+            }
         }
     }
+
+private val ZONE_SLACK = DatePeriod(days = 2)

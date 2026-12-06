@@ -54,6 +54,7 @@ kmp_test(
         "//app/model/calendar",
         "//bazel/kmp/deps:kotlin_test",
         "//test/app/model/calendar",
+        "@maven_kmp//:kotlinx_datetime",
         "@maven_kmp//:kotlinx_serialization_json",
     ],
 )

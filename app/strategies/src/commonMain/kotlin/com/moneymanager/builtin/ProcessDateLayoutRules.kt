@@ -1,6 +1,7 @@
 package com.moneymanager.builtin
 
 import com.moneymanager.builtin.UkPayslipStrategies.EMPLOYEE_NI_LABEL
+import com.moneymanager.builtin.UkPayslipStrategies.EMPLOYEE_NUMBER
 import com.moneymanager.builtin.UkPayslipStrategies.EMPLOYER_NI_TO_DATE_LABEL
 import com.moneymanager.builtin.UkPayslipStrategies.GROSS_PAY_LABEL
 import com.moneymanager.builtin.UkPayslipStrategies.ITEM
@@ -8,6 +9,7 @@ import com.moneymanager.builtin.UkPayslipStrategies.MONEY
 import com.moneymanager.builtin.UkPayslipStrategies.PAY_DATE
 import com.moneymanager.builtin.UkPayslipStrategies.POSITIVE_MONEY
 import com.moneymanager.builtin.UkPayslipStrategies.YEAR_TO_DATE
+import com.moneymanager.builtin.UkPayslipStrategies.grossTotalSeen
 import com.moneymanager.builtin.UkPayslipStrategies.lineKind
 import com.moneymanager.domain.model.PayslipLine
 import com.moneymanager.domain.model.csvstrategy.PdfLineConfig
@@ -59,7 +61,7 @@ internal object ProcessDateLayoutRules {
             rule(
                 RuleAction.Capture(
                     PdfLineConfig.TEXT,
-                    """^(?<employeeNumber>\d+) {2,}\S.*? {2,}(?<payDate>$PAY_DATE)\b""",
+                    """^$EMPLOYEE_NUMBER {2,}\S.*? {2,}(?<payDate>$PAY_DATE)\b""",
                     CaptureTarget.DOCUMENT,
                 ),
                 conditions = listOf(processHeaderSeen),
@@ -82,6 +84,7 @@ internal object ProcessDateLayoutRules {
                 conditions = listOf(Condition("itemsStarted", ConditionOp.EXISTS), processHeaderSeen),
                 name = "Period totals start",
             ),
+            grossTotalSeen("^Total Gross Pay", conditions = afterThisPeriod),
             rule(
                 RuleAction.Capture(
                     PdfLineConfig.TEXT,

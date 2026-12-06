@@ -127,7 +127,9 @@ internal class PayslipFormState(
                 if (earnings.isEmpty()) add("Add at least one earning.")
                 if (parsedEarnings.any { it == null }) add("An earning has an unreadable name or amount.")
                 if (parsedDeductions.any { it == null }) add("A deduction has an unreadable name or amount.")
-                if (parsedContributions.any { it == null }) add("An employer contribution has an unreadable name or amount.")
+                val readContributions = employerContributions.map { it.parsed(UkPayslipStrategies::readableEmployerContribution) }
+                if (readContributions.any { it == null }) add("An employer contribution has an unreadable name or amount.")
+                if (readContributions.any { it != null && it.amount < BigDecimal.ZERO }) add("An employer contribution can't be negative.")
                 if (!grossTaxableValid) add("The taxable pay must be an amount, or blank.")
                 if (parsedAccumulations.any { it == null }) add("A running total has an unreadable name or amount.")
             }

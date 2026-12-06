@@ -39,6 +39,13 @@ class DocumentHintsTest {
     }
 
     @Test
+    fun `a pay day label wins over an earlier bare date label`() {
+        val hints = documentHints(lines("Period Start Date 01/02/2024", "Pay Day 28/02/2024"), employments)
+        assertEquals(LocalDate(2024, 2, 28), hints.payDate)
+        assertEquals(LocalDate(2012, 12, 21), documentHints(lines("ACME LTD   Date:   21DEC12"), employments).payDate)
+    }
+
+    @Test
     fun `a payment advice with a two-digit year and leading zeros on its number is read`() {
         val hints =
             documentHints(lines("Pay Group ACME   Payment Advice 24/10/14", "Employee No.   004711", "Sort Code: 09-06-40"), employments)

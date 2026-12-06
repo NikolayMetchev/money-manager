@@ -173,15 +173,16 @@ internal class Context(
 
     /**
      * Every instant a record [window] has meet [observation] could carry: its span widened by the window, business days
-     * walked on the strictest calendar, so no pair's own calendar reaches further. Its own span alone without a window.
+     * walked on the strictest calendar, so no pair's own calendar reaches further. Its own span alone without a window, and
+     * null (no bound) when business days have no strictest calendar to walk.
      */
     fun bounds(
         window: SettlementWindow?,
         observation: MatchObservation,
-    ): ClosedRange<Instant> {
+    ): ClosedRange<Instant>? {
         val start = (observation.content.values as ObservedValues.Transfer).timestamp
         val end = maxOf(start, observation.crossSource.approximateUntil ?: start)
-        return window?.widen(start, end, calendars.strictest) ?: start..end
+        return if (window == null) start..end else window.widen(start, end, calendars.strictest)
     }
 
     companion object {
@@ -257,7 +258,7 @@ internal abstract class CrossSourceRule(
     }
 
     // A record pairs only within its own family's [window], whichever way round it is asked.
-    final override fun bounds(observation: MatchObservation): ClosedRange<Instant> =
+    final override fun bounds(observation: MatchObservation): ClosedRange<Instant>? =
         context.bounds(window(context.policy(observation)), observation)
 
     /** The window [oneWay] gives a record of [policy]'s family, or null when that family has none for this rule. */
@@ -467,7 +468,7 @@ internal class PlaceholderTwinRule(
     }
 
     // Both records are of one family (the bucket names it), so one window.
-    override fun bounds(observation: MatchObservation): ClosedRange<Instant> =
+    override fun bounds(observation: MatchObservation): ClosedRange<Instant>? =
         context.bounds(context.policy(observation).placeholderWindow, observation)
 
     override fun distance(

@@ -1,11 +1,16 @@
 package com.moneymanager.domain.model.rules
 
+import com.moneymanager.domain.model.calendar.CombinedCalendar
+import com.moneymanager.domain.model.calendar.HolidayCalendar
 import com.moneymanager.domain.model.calendar.WeekendOnlyCalendar
 import com.moneymanager.domain.model.calendar.testing.TestHolidayCalendars
+import kotlinx.datetime.DayOfWeek
 import kotlinx.serialization.json.Json
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertNotNull
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlin.time.Duration.Companion.hours
 import kotlin.time.Instant
@@ -56,7 +61,7 @@ class SettlementWindowTest {
     @Test
     fun `widening covers every instant the window could match`() {
         val from = at("2021-04-01T09:00:00Z")
-        val range = threeDays.widen(from, from, london)
+        val range = assertNotNull(threeDays.widen(from, from, london))
         assertTrue(at("2021-03-29T00:00:00Z") in range)
         assertTrue(at("2021-04-08T22:59:59Z") in range)
         for (hours in -400..400) {
@@ -64,6 +69,44 @@ class SettlementWindowTest {
             if (threeDays.contains(from, other, london)) assertTrue(other in range, "$other")
         }
         assertEquals(at("2021-04-01T08:00:00Z")..at("2021-04-01T10:00:00Z"), SettlementWindow.Elapsed(3600).widen(from, from, london))
+    }
+
+    @Test
+    fun `widening on a calendar in another zone still covers every instant the pair calendar matches`() {
+        val newYork = HolidayCalendar("USNY", "New York", "America/New_York")
+        val sydney = HolidayCalendar("AUSY", "Sydney", "Australia/Sydney")
+        // The strictest calendar reads dates in Sydney; a pair of New York accounts reads them in New York.
+        val strictest = CombinedCalendar(listOf(sydney, newYork))
+        val start = at("2025-02-03T00:00:00Z")
+        for (days in 0..3) {
+            val window = SettlementWindow.BusinessDays(days)
+            for (step in 0..<(14 * 24 / 5)) {
+                val record = start + (step * 5).hours
+                val range = assertNotNull(window.widen(record, record, strictest))
+                for (hours in -300..300) {
+                    val other = record + hours.hours
+                    if (window.contains(record, other, newYork)) assertTrue(other in range, "$days days: $record and $other")
+                }
+            }
+        }
+    }
+
+    @Test
+    fun `a zero-day window reaches back from a weekend to the Friday before it`() {
+        val friday = at("2025-02-07T17:00:00Z")
+        val sunday = at("2025-02-09T12:00:00Z")
+        val window = SettlementWindow.BusinessDays(0)
+        assertTrue(window.contains(friday, sunday, london))
+        assertTrue(friday in assertNotNull(window.widen(sunday, sunday, london)))
+    }
+
+    @Test
+    fun `business days have no bound without a calendar or on one that never opens`() {
+        val from = at("2021-04-01T09:00:00Z")
+        val neverOpen = HolidayCalendar("XXNO", "Never open", "UTC", weekend = DayOfWeek.entries.toList())
+        assertNull(threeDays.widen(from, from, null))
+        assertNull(threeDays.widen(from, from, neverOpen))
+        assertNotNull(SettlementWindow.Elapsed(3600).widen(from, from, null))
     }
 
     @Test
