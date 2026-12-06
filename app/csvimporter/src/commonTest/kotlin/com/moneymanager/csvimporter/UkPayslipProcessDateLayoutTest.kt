@@ -188,6 +188,8 @@ class UkPayslipProcessDateLayoutTest {
             listOf("3000.00", "0.00", "279.36", "3000.00", "3000.00", "320.71", "2720.64").map(::gbp),
             rows.map { it.transfer.amount },
         )
+        val totals = map(sideBySide).filter { it.line()?.accumulation == true }
+        assertEquals(gbp("838.08"), totals.single { it.transfer.description == "Year to date Employee's NI" }.transfer.amount)
         rows.forEach { assertEquals("Month 12", it.attributes.toMap()[WellKnownIds.PAYSLIP_PERIOD_ATTR_TYPE_NAME]) }
     }
 }

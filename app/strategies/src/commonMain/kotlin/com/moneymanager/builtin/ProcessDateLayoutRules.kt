@@ -133,6 +133,8 @@ internal object ProcessDateLayoutRules {
             toDate("Gross for Tax TD", "Taxable Pay", PayslipLine.ACCUMULATED_GROSS_TAXABLE),
             toDate("(?i:Tax paid) TD", "Tax", PayslipLine.ACCUMULATED_DEDUCTION),
             toDate("National Insurance TD", EMPLOYEE_NI_LABEL, PayslipLine.ACCUMULATED_DEDUCTION),
+            // An older print splits the label, so the year to date figure comes first and its `TD` on the line below.
+            toDate("National Insurance", EMPLOYEE_NI_LABEL, PayslipLine.ACCUMULATED_DEDUCTION),
             toDate("Employer NI TD", EMPLOYER_NI_TO_DATE_LABEL, PayslipLine.ACCUMULATED_EMPLOYER_CONTRIBUTION),
             toDate("Er Pension TD", "Employer Pension", PayslipLine.ACCUMULATED_EMPLOYER_CONTRIBUTION),
             // Every amount alone on a line is a row of its own, so the `Net Pay` label printed under one can name it.
