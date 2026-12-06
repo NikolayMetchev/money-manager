@@ -121,8 +121,9 @@ class ScopeClosureTest {
     @Test
     fun `an approximately dated record is reached from a precise one inside its span`() =
         runTest {
-            // The statement dates its row at the start of a day the record may fall anywhere in, 15 hours before the precise one.
-            val precise = bridged(1, EXCHANGE, from = WALLET, to = SHOP, hour = 15)
+            // The statement dates its row at the start of a day the record may fall anywhere in, 20 hours before the precise one:
+            // further than any window reaches, so only the stored span brings it in.
+            val precise = bridged(1, EXCHANGE, from = WALLET, to = SHOP, hour = 20)
             val approximate = bridged(2, STATEMENT, from = WALLET, to = SHOP, approximateUntil = START + 24.hours)
 
             val closure = assertNotNull(crossSourceClosure(listOf(precise, approximate)).of(setOf(precise.storedId!!)))
@@ -226,7 +227,7 @@ class ScopeClosureTest {
     }
 
     private fun crossSourceClosure(all: List<MatchObservation>) =
-        ScopeClosure(CROSS_SOURCE, ShapeMatcher(ShapeWindow.elapsed(3.days)), MemoryStore(all), CROSS_SOURCE_POLICIES.keys, Int.MAX_VALUE)
+        ScopeClosure(CROSS_SOURCE, ShapeMatcher(ShapeWindow.elapsed(1.hours)), MemoryStore(all), CROSS_SOURCE_POLICIES.keys, Int.MAX_VALUE)
 
     @Suppress("LongParameterList")
     private fun bridged(
