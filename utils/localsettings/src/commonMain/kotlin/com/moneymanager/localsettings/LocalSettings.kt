@@ -30,3 +30,6 @@ const val KEY_LAST_DIRECTORY: String = "lastDirectory"
  * strategies can be tested without publishing first. Absent/blank means use the published site.
  */
 const val KEY_STRATEGY_CATALOG_LOCAL_DIRECTORY: String = "strategyCatalogLocalDirectory"
+
+/** zlib level (1 fastest … 9 smallest) a database upload is compressed at; absent means the archive default. */
+const val KEY_ARCHIVE_COMPRESSION_LEVEL: String = "archiveCompressionLevel"

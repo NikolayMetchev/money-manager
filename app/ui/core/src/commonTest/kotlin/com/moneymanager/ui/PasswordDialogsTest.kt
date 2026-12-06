@@ -23,11 +23,14 @@ class PasswordDialogsTest {
                     remoteName = "Drive",
                     localChanged = true,
                     needsPassword = true,
+                    compressionLevel = 1,
+                    onCompressionLevelChange = {},
                     onConfirm = { upload, keepLocal, password -> confirmed = Triple(upload, keepLocal, password) },
                     onCancel = {},
                 )
             }
 
+            onNodeWithText("Upload compression").assertExists()
             onNode(hasSetTextAction()).performTextInput("secret")
             onNodeWithText("Close").performClick()
             waitForIdle()
@@ -44,6 +47,8 @@ class PasswordDialogsTest {
                     remoteName = "Drive",
                     localChanged = true,
                     needsPassword = false,
+                    compressionLevel = 1,
+                    onCompressionLevelChange = {},
                     onConfirm = { upload, keepLocal, password -> confirmed = Triple(upload, keepLocal, password) },
                     onCancel = {},
                 )
@@ -68,6 +73,8 @@ class PasswordDialogsTest {
                     remoteName = "Drive",
                     localChanged = true,
                     needsPassword = true,
+                    compressionLevel = 1,
+                    onCompressionLevelChange = {},
                     onConfirm = { _, _, _ -> confirmed = true },
                     onCancel = {},
                 )

@@ -6,8 +6,11 @@ import java.util.zip.Inflater
 
 private const val BUFFER_SIZE = 8 * 1024
 
-internal actual suspend fun deflate(data: ByteArray): ByteArray {
-    val deflater = Deflater(Deflater.BEST_COMPRESSION)
+internal actual suspend fun deflate(
+    data: ByteArray,
+    level: Int,
+): ByteArray {
+    val deflater = Deflater(level)
     deflater.setInput(data)
     deflater.finish()
     val output = ByteArrayOutputStream(maxOf(BUFFER_SIZE, data.size / 2))

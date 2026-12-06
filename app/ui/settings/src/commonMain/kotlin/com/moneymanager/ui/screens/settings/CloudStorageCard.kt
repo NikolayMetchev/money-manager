@@ -38,6 +38,7 @@ import com.moneymanager.remotestorage.sync.SyncResult
 import com.moneymanager.remotestorage.sync.SyncState
 import com.moneymanager.remotestorage.sync.SyncStatus
 import com.moneymanager.tasks.Progress
+import com.moneymanager.ui.components.CompressionLevelSlider
 import com.moneymanager.ui.components.SettingsSectionCard
 import com.moneymanager.ui.util.PasswordField
 import kotlinx.coroutines.delay
@@ -76,6 +77,7 @@ fun CloudStorageCard(
     var syncProgress by remember { mutableStateOf<Progress?>(null) }
 
     var refreshTick by remember { mutableStateOf(0) }
+    var compressionLevel by remember { mutableStateOf(controller.compressionLevel) }
     var localSize by remember { mutableStateOf<Long?>(null) }
     var remoteSize by remember { mutableStateOf<Long?>(null) }
     LaunchedEffect(binding, sessionActive, refreshTick, currentDatabaseLocation) {
@@ -228,6 +230,15 @@ fun CloudStorageCard(
         }
 
         StorageSizes(localSize = localSize, remoteSize = remoteSize)
+
+        CompressionLevelSlider(
+            level = compressionLevel,
+            enabled = !busy,
+            onLevelChange = {
+                compressionLevel = it
+                controller.compressionLevel = it
+            },
+        )
 
         tokenStatus?.let { Text(text = it, style = MaterialTheme.typography.bodySmall) }
 

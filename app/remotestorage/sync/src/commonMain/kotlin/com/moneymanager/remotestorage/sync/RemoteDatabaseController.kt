@@ -58,6 +58,13 @@ class RemoteDatabaseController(
     /** Reactive view of how the local copy stands relative to the remote (drives the sync UI + lock). */
     val syncState: StateFlow<SyncState> = _syncState.asStateFlow()
 
+    /** zlib level (1 fastest … 9 smallest) uploads are compressed at; a higher one takes much longer for a slightly smaller archive. */
+    var compressionLevel: Int
+        get() = syncService.compressionLevel
+        set(value) {
+            syncService.compressionLevel = value
+        }
+
     /** The persisted binding for the active database, if it is remote-backed. */
     fun activeBinding(): RemoteDatabaseBinding? = syncService.activeBinding()
 

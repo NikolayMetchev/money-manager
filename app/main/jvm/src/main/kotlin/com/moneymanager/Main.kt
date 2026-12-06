@@ -188,6 +188,8 @@ private fun MainWindow(onExit: () -> Unit) {
                     remoteName = decision.remoteName,
                     localChanged = decision.localChanged,
                     needsPassword = decision.needsPassword,
+                    compressionLevel = remoteController.compressionLevel,
+                    onCompressionLevelChange = { remoteController.compressionLevel = it },
                     onCancel = { closeDecision = null },
                     onConfirm = { upload, keepLocal, password ->
                         closeDecision = null

@@ -6,6 +6,7 @@ import com.moneymanager.database.DatabaseMaintenanceServiceImpl
 import com.moneymanager.database.DatabaseManager
 import com.moneymanager.database.write.MoneyManagerDatabaseWrapper
 import com.moneymanager.domain.model.DbLocation
+import com.moneymanager.localsettings.KEY_ARCHIVE_COMPRESSION_LEVEL
 import com.moneymanager.localsettings.LocalSettings
 import com.moneymanager.remotestorage.RemoteFile
 import com.moneymanager.remotestorage.RemoteStorageProvider
@@ -34,9 +35,23 @@ private const val UPLOAD_REFRESH_START = 0.5f
  */
 class RemoteDatabaseSyncService(
     private val databaseManager: DatabaseManager,
-    localSettings: LocalSettings,
+    private val localSettings: LocalSettings,
 ) {
     private val bindingStore = RemoteDatabaseBindingStore(localSettings)
+
+    /** The zlib level uploads are compressed at: kept in the local settings, clamped to what the codec accepts. */
+    var compressionLevel: Int
+        get() =
+            localSettings
+                .getString(KEY_ARCHIVE_COMPRESSION_LEVEL)
+                ?.toIntOrNull()
+                ?.coerceIn(ArchiveCodec.MIN_COMPRESSION_LEVEL, ArchiveCodec.MAX_COMPRESSION_LEVEL)
+                ?: ArchiveCodec.DEFAULT_COMPRESSION_LEVEL
+        set(value) =
+            localSettings.putString(
+                KEY_ARCHIVE_COMPRESSION_LEVEL,
+                value.coerceIn(ArchiveCodec.MIN_COMPRESSION_LEVEL, ArchiveCodec.MAX_COMPRESSION_LEVEL).toString(),
+            )
 
     fun activeBinding(): RemoteDatabaseBinding? = bindingStore.load()
 
@@ -173,7 +188,7 @@ class RemoteDatabaseSyncService(
             onProgress(Progress("Compacting database…", COMPACTION_START))
             val snapshot = databaseManager.snapshot(database)
             onProgress(Progress("Encrypting…", ENCRYPT_START))
-            return ArchiveCodec.pack(snapshot, password)
+            return ArchiveCodec.pack(snapshot, password, compressionLevel)
         } finally {
             // The live DB's views were truncated for the snapshot; always rebuild them so a failed
             // snapshot/encrypt doesn't leave the running app with empty balances. Skipped only when the
