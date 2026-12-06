@@ -60,7 +60,7 @@ class AttributeAccountMatcher private constructor(
         fun of(values: List<Pair<AccountId, String>>): AttributeAccountMatcher {
             val tokens = values.map { [accountId, value] -> accountId to attributeTokens(value) }
             return AttributeAccountMatcher(
-                tokens.flatMap { [accountId, values] -> values.map { compileToken(it) to accountId } },
+                tokens.flatMap { [accountId, accountTokens] -> accountTokens.map { compileToken(it) to accountId } },
                 tokens.groupBy({ it.first }, { it.second }).mapValues { [_, lists] -> lists.flatten().toSet() },
             )
         }

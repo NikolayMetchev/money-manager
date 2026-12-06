@@ -24,7 +24,6 @@ import com.moneymanager.importengineapi.ObservationKey
 import com.moneymanager.importengineapi.ObservationOwnerKey
 import com.moneymanager.importengineapi.ObservationSlot
 import com.moneymanager.importengineapi.observationContent
-import kotlinx.coroutines.flow.first
 
 /** Observations are written this many per database transaction. */
 internal const val OBSERVATION_CHUNK_ROWS = 500
@@ -51,7 +50,8 @@ internal class SourceObservations(
 
     // Each file or session reads only its own record slots. Groups may span files and have their own pool.
     private val vacantRecords = mutableMapOf<Any, MutableMap<Pair<ObservationOwner, String>, VacantObservation>>()
-    private var vacantGroups: MutableMap<Pair<ObservationOwner, String>, VacantObservation>? = null
+    private val vacantGroups = mutableMapOf<Pair<ObservationOwner, String>, VacantObservation>()
+    private var vacantGroupsLoaded = false
     private val claimedIds = mutableSetOf<TransactionId>()
 
     // The kept transactions this run took back, which the materializer brings to everything their observations say.
@@ -81,10 +81,11 @@ internal class SourceObservations(
                 }
 
                 is ObservationOwnerKey.Group -> {
-                    pool = vacantGroups ?: observations
-                        .getVacantReservedGroups()
-                        .associateByTo(mutableMapOf()) { it.owner to it.slot }
-                        .also { vacantGroups = it }
+                    if (!vacantGroupsLoaded) {
+                        observations.getVacantReservedGroups().associateByTo(vacantGroups) { it.owner to it.slot }
+                        vacantGroupsLoaded = true
+                    }
+                    pool = vacantGroups
                     if (pool.isEmpty()) return null
                     ObservationOwner.Group(groups.getOrPut(ownerKey.key) { records.getOrCreateGroup(ownerKey.key) })
                 }

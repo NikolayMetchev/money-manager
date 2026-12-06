@@ -8,7 +8,6 @@ import com.moneymanager.domain.model.TransferId
 import com.moneymanager.domain.model.WellKnownIds
 import com.moneymanager.domain.repository.write.RelationshipTypeWriteRepository
 import com.moneymanager.domain.repository.write.TransactionWriteRepository
-import kotlinx.coroutines.flow.first
 import kotlin.time.Instant
 
 /** Links a batch's pass-through spend legs to the earlier movements they reverse (a refund to its charge). */

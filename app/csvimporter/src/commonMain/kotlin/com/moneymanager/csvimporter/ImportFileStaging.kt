@@ -79,7 +79,7 @@ private suspend fun ImportEngine.stageXlsx(
     lastModified: Instant,
 ): CsvImportId {
     val parser = createXlsxParser()
-    val sheetName = parser.sheetNames(bytes).firstOrNull() ?: ""
+    val sheetName = parser.sheetNames(bytes).firstOrNull().orEmpty()
     val parsed = parser.parse(bytes, sheetName)
     return createXlsxImport(
         fileName = fileName,

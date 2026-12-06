@@ -605,7 +605,7 @@ fun DeleteAccountDialog(
                         OutlinedTextField(
                             // Editable while expanded so the user can type to filter; shows the
                             // selected account name when collapsed.
-                            value = if (dropdownExpanded) targetSearchQuery else (selectedTargetAccount?.name ?: ""),
+                            value = if (dropdownExpanded) targetSearchQuery else (selectedTargetAccount?.name.orEmpty()),
                             onValueChange = {
                                 targetSearchQuery = it
                                 dropdownExpanded = true
@@ -827,7 +827,9 @@ fun DeleteEmptyAccountsDialog(
                 )
             } else {
                 Text(
-                    text = "Accounts without any transactions: ${toDelete.joinToString { it.name }}. This action cannot be undone.",
+                    text = "Accounts without any transactions: ${toDelete.joinToString { account ->
+                        account.name
+                    }}. This action cannot be undone.",
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )

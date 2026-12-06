@@ -206,7 +206,7 @@ class StrategySelectorTest {
 
     @Test
     fun `a Curve export selects the Curve CSV strategy`() {
-        val builtIns = BuiltInCsvStrategies.builtInCsvStrategies(Clock.System.now(), CurrencyId(1))
+        val builtIns = BuiltInCsvStrategies.all(Clock.System.now(), CurrencyId(1))
         val curveColumns =
             listOf(
                 CsvColumn(CsvColumnId(Uuid.random()), 0, ""),
@@ -228,7 +228,7 @@ class StrategySelectorTest {
 
     @Test
     fun `the newer Curve export selects the same Curve CSV strategy`() {
-        val builtIns = BuiltInCsvStrategies.builtInCsvStrategies(Clock.System.now(), CurrencyId(1))
+        val builtIns = BuiltInCsvStrategies.all(Clock.System.now(), CurrencyId(1))
         val headings = listOf("Export Format", "Date (YYYY-MM-DD as UTC)", "Time (HH:MM:SS as UTC)", "Merchant", "Card Last 4 Digits")
         val columns = headings.mapIndexed { index, name -> CsvColumn(CsvColumnId(Uuid.random()), index, name) }
         val rows = listOf(CsvRow(rowIndex = 1L, values = listOf("v2", "2026-06-16", "10:00:00", "TFL", "7721")))
@@ -240,7 +240,7 @@ class StrategySelectorTest {
     fun `a Wise export still selects the Wise CSV strategy alongside Curve`() {
         // Both Curve and Wise name their export "transaction-history"-ish, so this guards against the
         // Curve fileNamePattern hijacking a Wise file — the disjoint column sets must keep them apart.
-        val builtIns = BuiltInCsvStrategies.builtInCsvStrategies(Clock.System.now(), CurrencyId(1))
+        val builtIns = BuiltInCsvStrategies.all(Clock.System.now(), CurrencyId(1))
         val wiseHeaders =
             listOf(
                 "ID",
@@ -309,7 +309,7 @@ class StrategySelectorTest {
 
     @Test
     fun `a modern Binance export selects the Binance CSV strategy`() {
-        val builtIns = BuiltInCsvStrategies.builtInCsvStrategies(Clock.System.now(), CurrencyId(1))
+        val builtIns = BuiltInCsvStrategies.all(Clock.System.now(), CurrencyId(1))
         val rows =
             List(4) { i ->
                 binanceRow(
@@ -324,7 +324,7 @@ class StrategySelectorTest {
 
     @Test
     fun `a legacy Binance export without User_ID selects no strategy`() {
-        val builtIns = BuiltInCsvStrategies.builtInCsvStrategies(Clock.System.now(), CurrencyId(1))
+        val builtIns = BuiltInCsvStrategies.all(Clock.System.now(), CurrencyId(1))
         val legacyHeaders = binanceHeaders.drop(1)
         val rows =
             List(4) { i ->
@@ -340,7 +340,7 @@ class StrategySelectorTest {
 
     @Test
     fun `each Bybit wallet ledger selects its own strategy`() {
-        val builtIns = BuiltInCsvStrategies.builtInCsvStrategies(Clock.System.now(), CurrencyId(1))
+        val builtIns = BuiltInCsvStrategies.all(Clock.System.now(), CurrencyId(1))
         val spot = listOf(binanceRow(0, listOf("12345678", "trade", "USDT", "-15.42", "685.10", "2022-01-05 13:18:18")))
         assertEquals(
             "Bybit Spot CSV",
@@ -356,7 +356,7 @@ class StrategySelectorTest {
 
     @Test
     fun `an older Bybit export without Uid selects no strategy`() {
-        val builtIns = BuiltInCsvStrategies.builtInCsvStrategies(Clock.System.now(), CurrencyId(1))
+        val builtIns = BuiltInCsvStrategies.all(Clock.System.now(), CurrencyId(1))
         // The 2023-era spot_part export holds the same rows as the newer one, minus the Uid column.
         val rows = listOf(binanceRow(0, listOf("trade", "USDT", "-15.42", "685.10", "2022-01-05 13:18:18")))
         assertNull(
@@ -366,7 +366,7 @@ class StrategySelectorTest {
 
     @Test
     fun `one Koinly strategy selects both export formats`() {
-        val builtIns = BuiltInCsvStrategies.builtInCsvStrategies(Clock.System.now(), CurrencyId(1))
+        val builtIns = BuiltInCsvStrategies.all(Clock.System.now(), CurrencyId(1))
         val koinly = builtIns.single { it.name == "Koinly" }
         assertEquals(setOf("Parent ID (read-only)", "Method Name (read-only)"), koinly.config.optionalColumns)
 
@@ -387,7 +387,7 @@ class StrategySelectorTest {
 
     @Test
     fun `one Accointing strategy selects both export formats`() {
-        val builtIns = BuiltInCsvStrategies.builtInCsvStrategies(Clock.System.now(), CurrencyId(1))
+        val builtIns = BuiltInCsvStrategies.all(Clock.System.now(), CurrencyId(1))
         val accointing = builtIns.single { it.name == "Accointing" }
 
         fun select(headings: Set<String>): String? {
@@ -405,7 +405,7 @@ class StrategySelectorTest {
 
     @Test
     fun `a Freetrade export selects the Freetrade strategy when its file name says the account type`() {
-        val builtIns = BuiltInCsvStrategies.builtInCsvStrategies(Clock.System.now(), CurrencyId(1))
+        val builtIns = BuiltInCsvStrategies.all(Clock.System.now(), CurrencyId(1))
         val names =
             FreetradeStrategies
                 .buildFreetradeCsvStrategy(Clock.System.now())
@@ -426,7 +426,7 @@ class StrategySelectorTest {
 
     @Test
     fun `a Marcus export selects the Marcus strategy by its columns`() {
-        val builtIns = BuiltInCsvStrategies.builtInCsvStrategies(Clock.System.now(), CurrencyId(1))
+        val builtIns = BuiltInCsvStrategies.all(Clock.System.now(), CurrencyId(1))
         val names = listOf("TransactionDate", "Description", "Value", "AccountBalance", "AccountName", "AccountNumber")
         val csvColumns = names.mapIndexed { i, name -> CsvColumn(CsvColumnId(Uuid.random()), i, name) }
         val row = CsvRow(rowIndex = 1L, values = listOf("20200505", "Transfer from 40005678", "22.50", "122.50", "Main", "40001234"))
@@ -436,7 +436,7 @@ class StrategySelectorTest {
 
     @Test
     fun `a Revolut statement selects the Revolut strategy by its columns`() {
-        val builtIns = BuiltInCsvStrategies.builtInCsvStrategies(Clock.System.now(), CurrencyId(1))
+        val builtIns = BuiltInCsvStrategies.all(Clock.System.now(), CurrencyId(1))
         val names =
             listOf("Type", "Product", "Started Date", "Completed Date", "Description", "Amount", "Fee", "Currency", "State", "Balance")
         val csvColumns = names.mapIndexed { i, name -> CsvColumn(CsvColumnId(Uuid.random()), i, name) }
@@ -466,7 +466,7 @@ class StrategySelectorTest {
 
     @Test
     fun `a Celsius export selects the Celsius strategy by its spaced headers`() {
-        val builtIns = BuiltInCsvStrategies.builtInCsvStrategies(Clock.System.now(), CurrencyId(1))
+        val builtIns = BuiltInCsvStrategies.all(Clock.System.now(), CurrencyId(1))
         val names =
             listOf(
                 "Internal id",
@@ -487,7 +487,7 @@ class StrategySelectorTest {
 
     @Test
     fun `a Monzo export still selects the Monzo CSV strategy alongside Binance`() {
-        val builtIns = BuiltInCsvStrategies.builtInCsvStrategies(Clock.System.now(), CurrencyId(1))
+        val builtIns = BuiltInCsvStrategies.all(Clock.System.now(), CurrencyId(1))
         val monzo = builtIns.single { it.name == "Monzo CSV" }
         val monzoColumns =
             monzo.config.identificationColumns

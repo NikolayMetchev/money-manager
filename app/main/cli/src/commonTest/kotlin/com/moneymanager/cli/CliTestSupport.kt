@@ -39,8 +39,8 @@ internal class TestCli(
     val databaseManager: DatabaseManager = createTestDatabaseManager(),
     val localSettings: LocalSettings = InMemoryLocalSettings(),
     val vault: CredentialVault = inMemoryCredentialVault(),
-    private val httpEngine: HttpClientEngine? = null,
-    private val remoteController: RemoteDatabaseController? = null,
+    httpEngine: HttpClientEngine? = null,
+    remoteController: RemoteDatabaseController? = null,
 ) {
     private val platform =
         CliPlatform(

@@ -102,8 +102,7 @@ internal fun parseTransactionsWithPath(
                 }
                 null
             }
-        }
-            ?: emptyList()
+        }.orEmpty()
     } catch (e: SerializationException) {
         logger.e(e) { "Failed to parse transactions response for strategy '${strategy.name}'" }
         emptyList()

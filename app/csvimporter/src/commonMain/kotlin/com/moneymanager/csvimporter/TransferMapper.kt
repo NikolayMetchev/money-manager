@@ -202,7 +202,7 @@ class TransferMapper(
                 return MappingResult.Error(
                     row.rowIndex,
                     "Source and target resolved to the same account" +
-                        (accountName?.let { " (\"$it\")" } ?: "") +
+                        (accountName?.let { " (\"$it\")" }.orEmpty()) +
                         "; a transfer must move between two different accounts. Check your account mappings.",
                 )
             }

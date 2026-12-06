@@ -2,7 +2,6 @@ package com.moneymanager.importer
 
 import com.moneymanager.domain.model.AttributeTypeId
 import com.moneymanager.domain.model.Source
-import com.moneymanager.domain.model.Transfer
 import com.moneymanager.domain.model.WellKnownIds
 import com.moneymanager.domain.repository.write.AccountAttributeWriteRepository
 import com.moneymanager.domain.repository.write.AccountMappingWriteRepository

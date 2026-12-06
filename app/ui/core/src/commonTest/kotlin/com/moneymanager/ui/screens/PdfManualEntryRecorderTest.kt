@@ -214,7 +214,7 @@ class PdfManualEntryRecorderTest {
             val component = open(installStrategies = false)
             val pdf = component.stageGarbled()
             val copy = component.stageTypedCopy()
-            val own = setOf<TransferId>()
+            val own = emptySet<TransferId>()
 
             val own1 = findPdfEditTarget(component.csvImportRepository, own, component.fileOf(pdf)) { _, _ -> false }
             val replaced = findPdfEditTarget(component.csvImportRepository, own, component.fileOf(copy)) { _, _ -> true }
@@ -244,8 +244,8 @@ class PdfManualEntryRecorderTest {
             val dated = listOf(PdfTextLine(1, 1, "Pay Day 29/06/2024"), PdfTextLine(1, 2, "ACME WIDGETS LIMITED #4711"))
             assertFalse(payslip.isDescribedBy(named, lines))
             assertFalse(payslip.isDescribedBy(named, dated))
-            assertTrue(p60.isDescribedBy(named, lines))
-            assertFalse(p60.copy(taxYear = 2022).isDescribedBy(named, lines))
+            assertTrue(p60.isDescribedBy(lines))
+            assertFalse(p60.copy(taxYear = 2022).isDescribedBy(lines))
         }
 
     @Test

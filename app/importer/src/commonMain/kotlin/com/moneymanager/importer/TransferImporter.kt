@@ -22,8 +22,6 @@ import com.moneymanager.importengineapi.ObservationSlot
 import com.moneymanager.importengineapi.RowOutcome
 import com.moneymanager.importengineapi.observationKey
 import com.moneymanager.tasks.Progress
-import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.flow.update
 
 /**
  * The transfers a batch books: its CREATE transfers deduplicated against what is booked and written with their legs, the

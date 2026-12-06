@@ -119,8 +119,7 @@ internal fun parseAccounts(
         )?.mapIndexedNotNull { index, element ->
             val account = element as? JsonObject ?: return@mapIndexedNotNull null
             parseAccount(account, strategy, accountsItemJsonPath(strategy, index))
-        }
-            ?: emptyList()
+        }.orEmpty()
     } catch (e: SerializationException) {
         logger.e(e) { "Failed to parse accounts response for strategy '${strategy.name}'" }
         emptyList()
@@ -247,8 +246,7 @@ internal fun parseAccountOwners(
                 accountNumber = accountNumber,
                 jsonPath = JsonPath("${accountJsonPath.value}.$ownersField"),
             )
-        }
-        ?: emptyList()
+        }.orEmpty()
 }
 
 internal fun parseAccountsWithPaths(
@@ -264,5 +262,4 @@ internal fun parseAccountsWithPaths(
         val account = element as? JsonObject ?: return@mapIndexedNotNull null
         val jsonPath = accountsItemJsonPath(strategy, index)
         parseAccount(account, strategy, jsonPath)?.let { it to jsonPath }
-    }
-        ?: emptyList()
+    }.orEmpty()

@@ -10,7 +10,7 @@ object BuiltInCsvStrategies {
      * All built-in CSV import strategies. [qifCurrencyId] is the database's GBP for fixed-currency UK statements.
      * The catalog publishes it as "GBP", which an install resolves in its database.
      */
-    fun builtInCsvStrategies(
+    fun all(
         now: Instant,
         qifCurrencyId: CurrencyId,
     ): List<CsvImportStrategy> =

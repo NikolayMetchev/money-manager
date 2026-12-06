@@ -375,7 +375,7 @@ fun TransactionEditDialog(
                                                 fromAccount = updatedTransfer?.let { AccountRef.Existing(it.sourceAccountId) },
                                                 toAccount = updatedTransfer?.let { AccountRef.Existing(it.targetAccountId) },
                                                 timestamp = updatedTransfer?.timestamp,
-                                                description = updatedTransfer?.description ?: "",
+                                                description = updatedTransfer?.description.orEmpty(),
                                                 amount = updatedTransfer?.amount,
                                                 deletedAttributeIds = deletedAttributeIds,
                                                 updatedAttributes = updatedAttributes,

@@ -223,7 +223,7 @@ class StrategyCatalogControllerTest {
             library.installed[monzoKey] = "previous-json"
             controller.refresh(library, version)
 
-            repeat(2) {
+            repeat(2) { _ ->
                 library.reportInstalledUpdates(version, keys, { updates += it }) {
                     controller.install(library, version, keys)
                 }

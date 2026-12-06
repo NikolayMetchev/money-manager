@@ -124,7 +124,7 @@ private fun OrderCard(
                 modifier = Modifier.weight(0.15f),
             )
             Text(
-                text = order.avgPrice ?: order.limitPrice ?: "",
+                text = order.avgPrice ?: order.limitPrice.orEmpty(),
                 style = MaterialTheme.typography.bodyMedium,
                 textAlign = TextAlign.End,
                 maxLines = 1,

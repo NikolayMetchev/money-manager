@@ -44,7 +44,7 @@ internal class FakeHost(
     override suspend fun close(session: DatabaseSession) {
         session.database.close()
         closed += session.location
-        if (session.location == refuseClosing) throw IllegalStateException("Didn't upload")
+        check(session.location != refuseClosing) { "Didn't upload" }
     }
 
     override suspend fun reload(session: DatabaseSession): DatabaseSession = error("No cloud copy in these tests")

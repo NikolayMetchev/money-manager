@@ -393,14 +393,14 @@ private fun SourceReconciliation(
     // The list is rebuilt for the new tab and tree a frame or two later, so wait until the row has an index.
     LaunchedEffect(scrollToLeaf, groups) {
         val transactionId = scrollToLeaf ?: return@LaunchedEffect
-        repeat(SCROLL_ATTEMPTS) {
-            val index = indexByKey.entries.firstOrNull { leafHolds(it.key, transactionId) }?.value
+        repeat(SCROLL_ATTEMPTS) { _ ->
+            val index = indexByKey.entries.firstOrNull { entry -> leafHolds(entry.key, transactionId) }?.value
             if (index != null) {
                 listState.scrollToItem(index)
                 // Put it in the middle: it sits at the top now, so move the list back by half of what is left of the screen.
                 withFrameNanos { }
                 val layout = listState.layoutInfo
-                layout.visibleItemsInfo.firstOrNull { it.index == index }?.let { row ->
+                layout.visibleItemsInfo.firstOrNull { item -> item.index == index }?.let { row ->
                     val viewport = layout.viewportEndOffset - layout.viewportStartOffset
                     listState.scrollBy(-(viewport - row.size).coerceAtLeast(0) / 2f)
                 }

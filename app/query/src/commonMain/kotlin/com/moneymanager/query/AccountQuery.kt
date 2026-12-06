@@ -109,7 +109,7 @@ data class AccountSnapshot(
             entry.copy(balances = balances).takeIf {
                 (criteria.includeShadow || !entry.isShadow) &&
                     (criteria.name == null || criteria.name.matches(entry.account.name)) &&
-                    (ownerIds.isEmpty() || entry.owners.any { it.id in ownerIds }) &&
+                    (ownerIds.isEmpty() || entry.owners.any { owner -> owner.id in ownerIds }) &&
                     ((criteria.assets.isEmpty() && !criteria.nonZeroOnly) || balances.isNotEmpty())
             }
         }

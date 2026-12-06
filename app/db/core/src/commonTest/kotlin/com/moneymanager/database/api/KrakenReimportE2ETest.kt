@@ -393,15 +393,15 @@ class KrakenReimportE2ETest : DbTest() {
 
             assertEquals(1, result.sessionsReimported, "the connection's one imported session should be re-imported")
             assertEquals(emptyList(), result.failures)
-            val intoMonzo =
+            val movement =
                 repositories.transactionRepository
                     .getTransactionsByDateRange(
                         startDate = Instant.fromEpochMilliseconds(1_700_000_003_000L),
                         endDate = Instant.fromEpochMilliseconds(1_700_000_004_000L),
                     ).first()
-                    .filter { it.amount.asset.code == "GBP" && it.targetAccountId == monzoId }
+                    .single { it.amount.asset.code == "GBP" && it.targetAccountId == monzoId }
             // The re-imported withdrawal lands on the bridged account, as the bank's credit: one movement, holding both records.
-            val movement = intoMonzo.single()
+
             assertTrue(movement.attributes.none { attr -> attr.attributeType.id.id == -1L }, "it counts")
             assertEquals(2, repositories.observationRepository.getObservationsOfTransaction(movement.id).size, "both records")
         }

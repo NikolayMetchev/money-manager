@@ -326,24 +326,23 @@ suspend fun importApiSessionExchange(
             val feeMoney = feeAsset?.let { moneyExact(feeAmount, it, "Trade ${t.id} fee") }
             if (feeAsset != null && feeMoney != null && !feeMoney.isZero()) {
                 transferIntents +=
-                    exchangeTransfer(
-                        id = "${t.id}-fee",
-                        timestamp = t.timestamp,
-                        description = "$description fee",
-                        fromAccount = AccountRef.Existing(syntheticId),
-                        toAccount = AccountRef.Existing(feeAccountId),
-                        money = feeMoney,
-                        source = source,
-                        requestId = t.requestId,
-                        jsonPath = t.jsonPath,
-                        txnIdAttr = txnIdAttr,
-                    ).let {
-                        it.copy(
-                            attributes = it.attributes + ruleAttributes(t.excludedValue, emptyList()),
-                            ownedAttributes = ownedAttributes,
-                            observationSlot = ObservationSlot.FEE,
-                        )
-                    }
+                    ExchangeTransfers(source, txnIdAttr)
+                        .transfer(
+                            id = "${t.id}-fee",
+                            timestamp = t.timestamp,
+                            description = "$description fee",
+                            fromAccount = AccountRef.Existing(syntheticId),
+                            toAccount = AccountRef.Existing(feeAccountId),
+                            money = feeMoney,
+                            requestId = t.requestId,
+                            jsonPath = t.jsonPath,
+                        ).let {
+                            it.copy(
+                                attributes = it.attributes + ruleAttributes(t.excludedValue, emptyList()),
+                                ownedAttributes = ownedAttributes,
+                                observationSlot = ObservationSlot.FEE,
+                            )
+                        }
             }
         }
     }
@@ -454,41 +453,40 @@ suspend fun importApiSessionExchange(
                     ?.let { Money.fromDisplayValue(it, txAsset) }
             }
         transferIntents +=
-            exchangeTransfer(
-                id = tx.id,
-                timestamp = tx.timestamp,
-                description = tx.description,
-                fromAccount = from,
-                toAccount = to,
-                money = money,
-                grossMoney = grossMoney,
-                source = source,
-                requestId = tx.requestId,
-                jsonPath = tx.jsonPath,
-                txnIdAttr = txnIdAttr,
-                txid = tx.txid,
-                txidAttr = txidAttr,
-            ).let { transfer ->
-                transfer.copy(
-                    // The exchange account is every movement's own end: the feed is its statement.
-                    statementAccount = exchangeRef,
-                    observationSlot = tx.observationSlot,
-                    // A bank export naming this exchange records the same deposit/withdrawal with its real far
-                    // end (the user's own bank account); this lets it reconcile against that record instead of
-                    // both debiting (or crediting) the exchange.
-                    unidentifiedCounterpartyAccountId = unidentifiedCounterparty,
-                    approximateUntil = tx.approximateUntil,
-                    attributes =
-                        transfer.attributes +
-                            listOfNotNull(
-                                tx.approximateUntil?.let {
-                                    NewAttribute(approximateTimestampAttr, it.toEpochMilliseconds().toString())
-                                },
-                            ) +
-                            ruleAttributes(tx.excludedValue, tx.ruleAttributes),
-                    ownedAttributes = ownedAttributes,
-                )
-            }
+            ExchangeTransfers(source, txnIdAttr)
+                .transfer(
+                    id = tx.id,
+                    timestamp = tx.timestamp,
+                    description = tx.description,
+                    fromAccount = from,
+                    toAccount = to,
+                    money = money,
+                    grossMoney = grossMoney,
+                    requestId = tx.requestId,
+                    jsonPath = tx.jsonPath,
+                    txid = tx.txid,
+                    txidAttr = txidAttr,
+                ).let { transfer ->
+                    transfer.copy(
+                        // The exchange account is every movement's own end: the feed is its statement.
+                        statementAccount = exchangeRef,
+                        observationSlot = tx.observationSlot,
+                        // A bank export naming this exchange records the same deposit/withdrawal with its real far
+                        // end (the user's own bank account); this lets it reconcile against that record instead of
+                        // both debiting (or crediting) the exchange.
+                        unidentifiedCounterpartyAccountId = unidentifiedCounterparty,
+                        approximateUntil = tx.approximateUntil,
+                        attributes =
+                            transfer.attributes +
+                                listOfNotNull(
+                                    tx.approximateUntil?.let {
+                                        NewAttribute(approximateTimestampAttr, it.toEpochMilliseconds().toString())
+                                    },
+                                ) +
+                                ruleAttributes(tx.excludedValue, tx.ruleAttributes),
+                        ownedAttributes = ownedAttributes,
+                    )
+                }
     }
 
     // Internal-transfer reconciliation: bridge the exchange account to any configured app account
@@ -578,37 +576,41 @@ suspend fun importApiSessionExchange(
     )
 }
 
-private fun exchangeTransfer(
-    id: String,
-    timestamp: Instant,
-    description: String,
-    fromAccount: AccountRef,
-    toAccount: AccountRef,
-    money: Money,
-    source: Source,
-    requestId: ApiRequestId,
-    jsonPath: String,
-    txnIdAttr: AttributeTypeId,
-    txid: String? = null,
-    txidAttr: AttributeTypeId? = null,
-    grossMoney: Money? = null,
-): ImportTransfer {
-    val txidAttribute = if (txid != null && txidAttr != null) NewAttribute(txidAttr, txid) else null
-    return ImportTransfer(
-        source = source,
-        rowKey = ImportRowKey.ApiJsonPath(requestId, jsonPath),
-        fromAccount = fromAccount,
-        toAccount = toAccount,
-        timestamp = timestamp,
-        description = description,
-        amount = money,
-        // The exchange's own id keys re-imports (skip). The on-chain txid is stored as an attribute for
-        // cross-source reconciliation — NOT as a dedupe uniqueKey, which would skip (rather than link) an
-        // opposite leg that shares the same txid.
-        apiId = id,
-        attributes = listOfNotNull(NewAttribute(txnIdAttr, id), txidAttribute),
-        reconcileGrossAmount = grossMoney,
-    )
+/** Builds the transfers one exchange import writes: every one is from [source] and carries the exchange's own id as [txnIdAttr]. */
+private class ExchangeTransfers(
+    private val source: Source,
+    private val txnIdAttr: AttributeTypeId,
+) {
+    fun transfer(
+        id: String,
+        timestamp: Instant,
+        description: String,
+        fromAccount: AccountRef,
+        toAccount: AccountRef,
+        money: Money,
+        requestId: ApiRequestId,
+        jsonPath: String,
+        txid: String? = null,
+        txidAttr: AttributeTypeId? = null,
+        grossMoney: Money? = null,
+    ): ImportTransfer {
+        val txidAttribute = if (txid != null && txidAttr != null) NewAttribute(txidAttr, txid) else null
+        return ImportTransfer(
+            source = source,
+            rowKey = ImportRowKey.ApiJsonPath(requestId, jsonPath),
+            fromAccount = fromAccount,
+            toAccount = toAccount,
+            timestamp = timestamp,
+            description = description,
+            amount = money,
+            // The exchange's own id keys re-imports (skip). The on-chain txid is stored as an attribute for
+            // cross-source reconciliation — NOT as a dedupe uniqueKey, which would skip (rather than link) an
+            // opposite leg that shares the same txid.
+            apiId = id,
+            attributes = listOfNotNull(NewAttribute(txnIdAttr, id), txidAttribute),
+            reconcileGrossAmount = grossMoney,
+        )
+    }
 }
 
 // No order-derived suffix: existing databases were imported with plain "<verb> BASE/QUOTE"

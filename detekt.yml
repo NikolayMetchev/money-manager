@@ -13,9 +13,14 @@ complexity:
   LongParameterList:
     active: true
     allowedFunctionParameters: 8
-    allowedConstructorParameters: 10
+    # A class that wires collaborators (the import engine and its phases, the services) takes each as a constructor
+    # parameter; the smell this rule looks for is a function that is passed loose data.
+    allowedConstructorParameters: 30
     ignoreDefaultParameters: true
     ignoreAnnotated: [Composable, Test, Provides, Inject]
+    # SQLDelight hands a row mapper every column of its row as a parameter, and a screen's wiring takes the repositories
+    # and callbacks its composables need.
+    excludes: ["**/app/db/write/**", "**/app/ui/**"]
   TooManyFunctions:
     active: true
     allowedFunctionsPerFile: 24
@@ -26,6 +31,11 @@ complexity:
     ignorePrivate: true
 
 coroutines:
+  # Reports `readSqliteImport` and `readTable` as having no suspension point, but each calls `withContext` (the compiler
+  # rejects them without `suspend`), and the same for `TestCli.run`, which calls the suspending `execute`.
+  RedundantSuspendModifier:
+    active: true
+    excludes: ["**/csvimporter/**/SqliteReading.kt", "**/cli/**/CliTestSupport.kt"]
   InjectDispatcher:
     active: true
     excludes: ["**/src/*Test/**", "**/src/test/**"]
@@ -41,7 +51,17 @@ naming:
       - 'Composable'
       - 'Test'
 
+performance:
+  # Kotlin passes an array to a vararg only by spreading it. The strategy builders and rule lists do that once, at
+  # startup, so the copy costs nothing worth avoiding.
+  SpreadOperator:
+    active: false
+
 style:
+  # A test fixture is abstract so that no runner instantiates it: it only holds helpers for the tests that extend it.
+  AbstractClassCanBeConcreteClass:
+    active: true
+    excludes: ["**/src/*Test/**", "**/src/test/**"]
   # Off by default, and ktlint lets an unused import through here; only Qodana caught them, after CI had started.
   UnusedImport:
     active: true

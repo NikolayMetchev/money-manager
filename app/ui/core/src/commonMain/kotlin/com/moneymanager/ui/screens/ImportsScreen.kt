@@ -471,7 +471,7 @@ fun ImportsScreen(
                                 csvImportRepository,
                                 editor.ownTransfers(original),
                                 ownFile = { editor.fileOf(original) },
-                                describes = original::isDescribedBy,
+                                describes = { _, lines -> original.isDescribedBy(lines) },
                             )
                         }
                     },

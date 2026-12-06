@@ -145,6 +145,6 @@ fun Condition.isComplete(): Boolean =
 fun Condition.withOp(newOp: ConditionOp): Condition =
     when (newOp.operand) {
         ConditionOperand.NONE -> copy(op = newOp, value = null, otherPath = null)
-        ConditionOperand.VALUE -> copy(op = newOp, value = value ?: "", otherPath = null)
+        ConditionOperand.VALUE -> copy(op = newOp, value = value.orEmpty(), otherPath = null)
         ConditionOperand.OTHER_PATH -> copy(op = newOp, value = null)
     }

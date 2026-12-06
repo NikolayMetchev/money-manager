@@ -53,7 +53,7 @@ internal fun CopyAccountChooser(
     var creating by remember { mutableStateOf(false) }
     Column(modifier = Modifier.testTag(COPY_ACCOUNT_CHOOSER_TAG)) {
         Text(
-            "${need.name} stands for no Money Manager account" + (rows?.let { " ($it ${if (it == 1) "row" else "rows"})" } ?: "") +
+            "${need.name} stands for no Money Manager account" + (rows?.let { " ($it ${if (it == 1) "row" else "rows"})" }.orEmpty()) +
                 ". Choose the account its side of the copy goes to:",
             style = MaterialTheme.typography.bodySmall,
         )

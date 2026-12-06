@@ -80,11 +80,8 @@ fun Payslip.isDescribedBy(
     return employed && kindFits && dated
 }
 
-/** Whether a stored PDF [file], read as [lines], is this tax year's P60. */
-fun TaxYearP60.isDescribedBy(
-    file: CsvImport,
-    lines: List<PdfTextLine>,
-): Boolean {
+/** Whether a stored PDF read as [lines] is this tax year's P60. */
+fun TaxYearP60.isDescribedBy(lines: List<PdfTextLine>): Boolean {
     val hints = documentHints(lines, listOf(employment))
     return hints.kind == DocumentKind.P60 && hints.taxYear == taxYear && (hints.employment == null || hints.employment == employment)
 }

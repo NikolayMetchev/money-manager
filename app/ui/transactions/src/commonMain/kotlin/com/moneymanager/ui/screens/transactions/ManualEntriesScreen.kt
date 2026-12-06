@@ -58,15 +58,12 @@ import com.moneymanager.importengineapi.createManualEntries
 import com.moneymanager.importengineapi.createManualTradeEntries
 import com.moneymanager.presenter.error.collectAsStateWithSchemaErrorHandling
 import com.moneymanager.presenter.error.rememberSchemaAwareCoroutineScope
-import com.moneymanager.reconciliation.FEE_SUGGESTION_WINDOW
 import com.moneymanager.reconciliation.FeeSuggestion
 import com.moneymanager.reconciliation.OtherSideSuggestion
 import com.moneymanager.reconciliation.acceptFeeSuggestions
 import com.moneymanager.reconciliation.acceptOtherSideSuggestions
 import com.moneymanager.reconciliation.planAutoLinks
 import com.moneymanager.reconciliation.realAccounts
-import com.moneymanager.reconciliation.suggestFees
-import com.moneymanager.reconciliation.suggestOtherSides
 import com.moneymanager.tasks.Progress
 import com.moneymanager.ui.components.CurrencyPicker
 import com.moneymanager.ui.foundation.LocalImportEngine
@@ -81,7 +78,6 @@ import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
-import kotlin.time.Duration.Companion.seconds
 
 /**
  * Transfers one strategy's manual-entry rule asked about, still waiting for the amount.

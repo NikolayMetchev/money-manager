@@ -17,7 +17,7 @@ import kotlinx.datetime.format.byUnicodePattern
  */
 internal class DateFormats {
     private val dateTimeFormats = HashMap<String, DateTimeFormat<LocalDateTime>>()
-    private val dateFormats = HashMap<String, DateTimeFormat<LocalDate>>()
+    private val dateOnlyFormats = HashMap<String, DateTimeFormat<LocalDate>>()
     private val timeFormats = HashMap<String, DateTimeFormat<LocalTime>>()
 
     fun dateTime(
@@ -57,7 +57,7 @@ internal class DateFormats {
     }
 
     private fun format(pattern: String): DateTimeFormat<LocalDate> =
-        dateFormats.getOrPut(pattern) {
+        dateOnlyFormats.getOrPut(pattern) {
             LocalDate.Format { byUnicodePattern(pattern) }
         }
 

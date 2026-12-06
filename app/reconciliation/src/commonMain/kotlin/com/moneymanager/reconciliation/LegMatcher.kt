@@ -238,12 +238,12 @@ fun reconcile(
         .toList()
         .sortedBy { it.first.second }
         .forEach { [key, sourceSide] ->
-            val sourceLegs = sourceSide.filter { it !in matchedSource }
-            val realLegs = storedRealByKey[key].orEmpty().filter { it !in consumed }
-            if (sourceLegs.isEmpty() || realLegs.isEmpty()) return@forEach
-            matchedSource += sourceLegs
-            consumed += realLegs
-            matches += LegMatch(sourceLegs, realLegs, matchId = key.second)
+            val unmatchedSource = sourceSide.filter { it !in matchedSource }
+            val unconsumedReal = storedRealByKey[key].orEmpty().filter { it !in consumed }
+            if (unmatchedSource.isEmpty() || unconsumedReal.isEmpty()) return@forEach
+            matchedSource += unmatchedSource
+            consumed += unconsumedReal
+            matches += LegMatch(unmatchedSource, unconsumedReal, matchId = key.second)
         }
 
     nextStep()

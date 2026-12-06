@@ -243,7 +243,7 @@ class PersonWriteRepositoryImpl(
             // Unknown or already undone: nothing to restore.
             if (merge == null || merge.reversed != 0L) return@withContext
             // The survivor was itself merged away since: that later merge has to be undone first.
-            check(personSelectQueries.selectById(merge.surviving_person_id).awaitAsOneOrNull() != null) {
+            checkNotNull(personSelectQueries.selectById(merge.surviving_person_id).awaitAsOneOrNull()) {
                 "The person this merge went into has since been merged away: undo that merge first"
             }
             database.transaction {

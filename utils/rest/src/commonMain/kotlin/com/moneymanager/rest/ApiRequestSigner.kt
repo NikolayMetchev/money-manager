@@ -107,8 +107,8 @@ class ApiRequestSigner(
         config.method?.let { place(it, methodName, headers, queryParams, bodyFields) }
         place(apiKeyPlacement, apiKey, headers, queryParams, bodyFields)
         place(nonceSpec.placement, nonceValue, headers, queryParams, bodyFields)
-        config.requestId?.let { requestId ->
-            requestIdValue?.let { place(requestId.placement, it, headers, queryParams, bodyFields) }
+        config.requestId?.let { requestSpec ->
+            requestIdValue?.let { place(requestSpec.placement, it, headers, queryParams, bodyFields) }
         }
 
         // 3. Form-body params follow the placed fields. JSON-envelope params are nested at render time.
@@ -122,14 +122,17 @@ class ApiRequestSigner(
         val messageBytes =
             buildMessageBytes(
                 parts = config.message,
-                methodName = methodName,
-                requestId = requestIdValue.orEmpty(),
-                apiKey = apiKey,
-                nonce = nonceValue,
-                path = path,
-                queryString = queryString,
-                body = bodyString,
-                params = params,
+                fields =
+                    MessageFields(
+                        methodName = methodName,
+                        requestId = requestIdValue.orEmpty(),
+                        apiKey = apiKey,
+                        nonce = nonceValue,
+                        path = path,
+                        queryString = queryString,
+                        body = bodyString,
+                        params = params,
+                    ),
             )
         val signature = encodeSignature(signMessage(apiSecret, messageBytes))
 
@@ -212,16 +215,21 @@ class ApiRequestSigner(
         }
     }
 
+    /** What the parts of a signed message read: the request being signed. */
+    private class MessageFields(
+        val methodName: String,
+        val requestId: String,
+        val apiKey: String,
+        val nonce: String,
+        val path: String,
+        val queryString: String,
+        val body: String,
+        val params: Map<String, String>,
+    )
+
     private suspend fun buildMessageBytes(
         parts: List<SigPart>,
-        methodName: String,
-        requestId: String,
-        apiKey: String,
-        nonce: String,
-        path: String,
-        queryString: String,
-        body: String,
-        params: Map<String, String>,
+        fields: MessageFields,
     ): ByteArray {
         var acc = ByteArray(0)
         for (part in parts) {
@@ -232,50 +240,40 @@ class ApiRequestSigner(
                     }
 
                     SigPart.Method -> {
-                        methodName.encodeToByteArray()
+                        fields.methodName.encodeToByteArray()
                     }
 
                     SigPart.RequestId -> {
-                        requestId.encodeToByteArray()
+                        fields.requestId.encodeToByteArray()
                     }
 
                     SigPart.ApiKey -> {
-                        apiKey.encodeToByteArray()
+                        fields.apiKey.encodeToByteArray()
                     }
 
                     SigPart.Nonce -> {
-                        nonce.encodeToByteArray()
+                        fields.nonce.encodeToByteArray()
                     }
 
                     SigPart.Path -> {
-                        path.encodeToByteArray()
+                        fields.path.encodeToByteArray()
                     }
 
                     SigPart.QueryString -> {
-                        queryString.encodeToByteArray()
+                        fields.queryString.encodeToByteArray()
                     }
 
                     SigPart.Body -> {
-                        body.encodeToByteArray()
+                        fields.body.encodeToByteArray()
                     }
 
                     is SigPart.ParamString -> {
-                        paramString(params, part.format).encodeToByteArray()
+                        paramString(fields.params, part.format).encodeToByteArray()
                     }
 
                     is SigPart.Sha256 -> {
                         sha256(
-                            buildMessageBytes(
-                                part.parts,
-                                methodName,
-                                requestId,
-                                apiKey,
-                                nonce,
-                                path,
-                                queryString,
-                                body,
-                                params,
-                            ),
+                            buildMessageBytes(part.parts, fields),
                         )
                     }
                 }

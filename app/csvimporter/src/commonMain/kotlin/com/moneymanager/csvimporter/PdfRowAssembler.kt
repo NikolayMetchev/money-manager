@@ -29,8 +29,7 @@ class PdfRowAssembler(
     fun assemble(lines: List<PdfTextLine>): PdfStagedRows {
         val columns = config.columns()
         val document = LinkedHashMap<String, String>()
-        val rows = mutableListOf<Map<String, String>>()
-        var current: MutableMap<String, String>? = null
+        val rows = mutableListOf<MutableMap<String, String>>()
         for (line in lines) {
             val base =
                 mapOf(
@@ -43,8 +42,8 @@ class PdfRowAssembler(
             for (capture in outcome.captures) {
                 val captured = capture.values.filterKeys { it !in PdfLineConfig.BASE_COLUMNS }
                 when (capture.target) {
-                    CaptureTarget.NEW_ROW -> current = LinkedHashMap(base + captured).also(rows::add)
-                    CaptureTarget.ROW -> current?.putAll(captured)
+                    CaptureTarget.NEW_ROW -> rows += LinkedHashMap(base + captured)
+                    CaptureTarget.ROW -> rows.lastOrNull()?.putAll(captured)
                     CaptureTarget.DOCUMENT -> captured.forEach { [path, value] -> document.putIfMissing(path, value) }
                 }
             }

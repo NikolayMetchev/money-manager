@@ -16,7 +16,7 @@ import kotlin.time.Clock
  * Verifies that exporting a strategy to JSON and importing it back is lossless.
  *
  * Parameterised over every built-in CSV strategy, so any strategy added to
- * [com.moneymanager.builtin.BuiltInCsvStrategies.builtInCsvStrategies]
+ * [com.moneymanager.builtin.BuiltInCsvStrategies.all]
  * is covered automatically. Equality is checked on the export representation,
  * which is id-free, so freshly generated mapping/strategy ids don't interfere.
  */
@@ -39,7 +39,7 @@ class CsvStrategyExportRoundTripTest : DbTest() {
             assertTrue(strategies.isNotEmpty(), "Expected built-in CSV strategies to be installed")
             // Compare against the authoritative built-in list so new strategies are picked up automatically
             assertEquals(
-                BuiltInCsvStrategies.builtInCsvStrategies(Clock.System.now(), CurrencyId(1)).map { it.name }.toSet(),
+                BuiltInCsvStrategies.all(Clock.System.now(), CurrencyId(1)).map { it.name }.toSet(),
                 strategies.map { it.name }.toSet(),
             )
 

@@ -104,7 +104,7 @@ fun ImportTimelineScreen(
     val loadedPeople by rememberFlowAsStateWithSchemaErrorHandling(initial = null) {
         personRepository.getAllPeople()
     }
-    val people = loadedPeople ?: emptyList()
+    val people = loadedPeople.orEmpty()
     // A saved owner may have been deleted since, which would leave no account matching and no way to clear it.
     LaunchedEffect(loadedPeople) {
         val loaded = loadedPeople ?: return@LaunchedEffect

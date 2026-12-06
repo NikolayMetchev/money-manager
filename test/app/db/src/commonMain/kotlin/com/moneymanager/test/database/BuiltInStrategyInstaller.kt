@@ -18,19 +18,19 @@ import kotlin.time.Clock
  */
 suspend fun DatabaseComponent.installBuiltInCsvStrategies() {
     val gbp = checkNotNull(currencyRepository.getCurrencyByCode("GBP").first()) { "GBP isn't installed" }
-    for (strategy in BuiltInCsvStrategies.builtInCsvStrategies(Clock.System.now(), gbp.id)) {
+    for (strategy in BuiltInCsvStrategies.all(Clock.System.now(), gbp.id)) {
         importEngine.createCsvStrategy(strategy)
     }
 }
 
 suspend fun DatabaseComponent.installBuiltInApiStrategies() {
-    for (strategy in BuiltInApiStrategies.builtInApiStrategies(Clock.System.now())) {
+    for (strategy in BuiltInApiStrategies.all(Clock.System.now())) {
         importEngine.createApiStrategy(strategy)
     }
 }
 
 suspend fun DatabaseComponent.installBuiltInPassThroughs() {
-    for (definition in BuiltInPassThroughs.builtInPassThroughs()) {
+    for (definition in BuiltInPassThroughs.all()) {
         importEngine.createPassThroughAccount(definition)
     }
 }

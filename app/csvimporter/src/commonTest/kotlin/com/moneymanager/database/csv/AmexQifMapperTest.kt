@@ -96,7 +96,7 @@ class AmexQifMapperTest {
 
     @Test
     fun `content auto-detect picks American Express for amex rows and nothing for another bank`() {
-        val strategies = BuiltInCsvStrategies.builtInCsvStrategies(now, CurrencyId(1))
+        val strategies = BuiltInCsvStrategies.all(now, CurrencyId(1))
         val amexRows = listOf(row("ZIPCAR WIMBLEDON", "-45.00", "  Process Date 21/03/2020"))
         val genericRows = listOf(CsvRow(rowIndex = 1, values = listOf("19/03/2020", "-5.00", "Tesco", "", "", "", "", "", "")))
 

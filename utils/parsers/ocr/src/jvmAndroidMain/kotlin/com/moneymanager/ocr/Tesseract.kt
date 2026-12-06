@@ -5,10 +5,12 @@ import com.sun.jna.Memory
 import com.sun.jna.Native
 import com.sun.jna.Pointer
 import com.sun.jna.ptr.IntByReference
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
 internal class Tesseract(
+    private val dispatcher: CoroutineDispatcher = Dispatchers.Default,
     private val library: () -> String,
 ) : Ocr {
     private val api by lazy {
@@ -25,7 +27,7 @@ internal class Tesseract(
     }
 
     override suspend fun recognize(image: OcrImage): List<OcrWord> =
-        withContext(Dispatchers.Default) {
+        withContext(dispatcher) {
             val grayscale = image.grayscale()
             Memory(grayscale.size.toLong()).use { pixels ->
                 val handle = api.TessBaseAPICreate() ?: throw OcrException("Could not create an OCR session.")

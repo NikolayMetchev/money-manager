@@ -100,12 +100,10 @@ private fun employmentIn(
             number.length >= MIN_EMPLOYEE_NUMBER_LENGTH && Regex("""(?<!\d)${Regex.escape(number)}(?!\d)""").containsMatchIn(text)
         }
     if (byNumber.size == 1) return byNumber.single()
-    val byEmployer =
-        (byNumber.ifEmpty { employments }).filter { employment ->
-            val employer = normalised(splitEmployment(employment).first)
-            employer.length >= MIN_EMPLOYER_LENGTH && employer in flat
-        }
-    return byEmployer.singleOrNull()
+    return (byNumber.ifEmpty { employments }).singleOrNull { employment ->
+        val employer = normalised(splitEmployment(employment).first)
+        employer.length >= MIN_EMPLOYER_LENGTH && employer in flat
+    }
 }
 
 private const val MIN_EMPLOYEE_NUMBER_LENGTH = 3

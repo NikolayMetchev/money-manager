@@ -230,12 +230,11 @@ class CryptoComCsvE2ETest : DbTest() {
             // The shared top-up: the fiat export names both ends (Cash -> Card), the card export only
             // that £400 arrived (placeholder -> Card). Both are records of one movement: one transfer, off the
             // real wallet, observed by each file's row, so it counts once.
-            val topUps =
+            val topUp =
                 repositories.transactionRepository
                     .getTransactionsByAccount(cardId)
                     .first()
-                    .filter { it.targetAccountId == cardId && it.amount.toDisplayValue().compareTo(BigDecimal("400.00")) == 0 }
-            val topUp = topUps.single()
+                    .single { it.targetAccountId == cardId && it.amount.toDisplayValue().compareTo(BigDecimal("400.00")) == 0 }
             assertEquals(cashId, topUp.sourceAccountId, "the record naming both ends says where the money came from")
             assertTrue(topUp.attributes.none { it.attributeType.name == "excluded" }, "the top-up is counted")
             assertEquals(
@@ -317,13 +316,13 @@ class CryptoComCsvE2ETest : DbTest() {
             assertEquals(1 to 0, result.filesImported to result.filesFailed, "the file is re-run")
             repositories.maintenanceService.refreshMaterializedViews()
 
-            val deposits =
+            val deposit =
                 repositories.transactionRepository
                     .getTransactionsByAccount(cashId)
                     .first()
-                    .filter { it.targetAccountId == cashId && it.amount.toDisplayValue().compareTo(BigDecimal("2000.00")) == 0 }
+                    .single { it.targetAccountId == cashId && it.amount.toDisplayValue().compareTo(BigDecimal("2000.00")) == 0 }
             // The wallet's placeholder record and the bank's are one deposit, from the bank's real end.
-            val deposit = deposits.single()
+
             assertEquals(bankId, deposit.sourceAccountId, "the deposit comes from the bank")
             assertEquals(2, repositories.observationRepository.getObservationsOfTransaction(deposit.id).size, "both records are kept")
             val cashBalance =
