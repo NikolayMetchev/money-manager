@@ -514,7 +514,7 @@ object UkPayslipStrategies {
                 "Amount Paid$gap${money(payslip.net)}",
             ) +
             // Below the net pay, where the running totals are read from.
-            accumulationLines(payslip.accumulations, gap) +
+            accumulationLines(payslip.accumulations) +
             payslip.employerContributions.map { "${it.label}$gap${money(it.amount)}" }
     }
 
@@ -530,11 +530,9 @@ object UkPayslipStrategies {
     fun accumulationLabelReadable(label: String): Boolean =
         readableLabel(label) && (ACCUMULATION_LABEL.matches(label) || BESIDE_ANOTHER_LABEL.matches(label))
 
-    private fun accumulationLines(
-        accumulations: List<ManualItem>,
-        gap: String,
-    ): List<String> =
-        if (accumulations.isEmpty()) {
+    private fun accumulationLines(accumulations: List<ManualItem>): List<String> {
+        val gap = "   "
+        return if (accumulations.isEmpty()) {
             emptyList()
         } else {
             listOf("Running Totals$gap Amount Paid") +
@@ -543,6 +541,7 @@ object UkPayslipStrategies {
                     "$prefix${it.label}$gap${money(it.amount)}"
                 }
         }
+    }
 
     private fun payDate(date: LocalDate): String =
         "${date.day.toString().padStart(2, '0')}/${date.month.number.toString().padStart(2, '0')}/${date.year}"
