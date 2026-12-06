@@ -865,6 +865,7 @@ set of writes.
   `bazel test --config=device //...`; a naked `bazel test //...` leaves them out, and so does naming one without the config; each target cold-boots its own emulator, so for many wrap them: `bazel run --config=device //tools/android-device-test:with-emulator -- bazel test --config=device //...`) on a connected device, or with none on the API 36 emulator `tools/android-device-test` boots from `@android_emulator`.
   **Android emulator API level**: it is `MODULE.bazel`'s `android_sdk.levels` `target_sdk`; the system image follows it, so after
   changing it run `bazel/renovate/repin.sh` (CI no longer names a level).
+- **No `,`, `(`, `)` or `'` in a backticked test name.** A comma or parenthesis in a `commonTest` name compiles on the JVM, so local runs pass, but fails Kotlin/Native's test compile ("name contains illegal characters"); an apostrophe in a directory shared with a device test (`kmp_device_test_srcs`) fails Android's D8. Only those CI jobs see it, and it turns main's Build and Test red, so no coverage is uploaded and every PR gets Codecov's "missing base report". Write "and" or reword. `bazel test //bazel/checks:test_names_test` fails on it (like `no_python_test`, it reads the working tree and runs only when the build targets this machine).
 - **Test Stability**: Always call `waitForIdle()` after `waitUntilDoesNotExist()` to ensure recompositions complete before test ends
 
 ### Platform Support
