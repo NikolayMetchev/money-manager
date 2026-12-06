@@ -1,6 +1,5 @@
 package com.moneymanager.importer
 
-import com.moneymanager.domain.model.Account
 import com.moneymanager.domain.model.ApiCredentialId
 import com.moneymanager.domain.model.ApiImportStrategyId
 import com.moneymanager.domain.model.ApiRequestId
@@ -38,13 +37,11 @@ import com.moneymanager.importengineapi.CsvStrategyMutation
 import com.moneymanager.importengineapi.HolidayCalendarMutation
 import com.moneymanager.importengineapi.ImportBatch
 import com.moneymanager.importengineapi.ImportDirectoryMutation
-import com.moneymanager.importengineapi.ImportResult
 import com.moneymanager.importengineapi.ImportSettings
 import com.moneymanager.importengineapi.PassThroughMutation
 import com.moneymanager.importengineapi.ReconciliationLinkMutation
 import com.moneymanager.importengineapi.TradeAttributeMutation
 import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.flow.update
 
 /**
  * Applies a batch's configuration, staging, session and settings mutations (strategies, mappings, CSV

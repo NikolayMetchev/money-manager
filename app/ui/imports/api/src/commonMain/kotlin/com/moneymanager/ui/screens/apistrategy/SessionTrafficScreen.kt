@@ -208,8 +208,7 @@ fun ApiSessionTrafficScreen(
                         }
                         items(pairsList) { pair ->
                             val responseTransactions =
-                                pair.response?.let { responseTransactionsByResponseId[it.id] }
-                                    ?: emptyList()
+                                pair.response?.let { responseTransactionsByResponseId[it.id] }.orEmpty()
                             val isHighlighted =
                                 shouldHighlightPair(
                                     pair = pair,

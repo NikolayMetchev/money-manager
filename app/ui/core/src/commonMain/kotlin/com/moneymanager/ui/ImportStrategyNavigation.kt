@@ -50,7 +50,7 @@ internal fun importStrategyEntries(
     entries.entry<Screen.ApiStrategies> {
         resetViewedIds()
         ApiStrategiesScreen(
-            onStrategyUpdated = { offerStrategyReimport(setOf(StrategyKey(StrategyKind.API, it))) },
+            onStrategyUpdated = { name -> offerStrategyReimport(setOf(StrategyKey(StrategyKind.API, name))) },
             apiImportStrategyRepository = services.imports.apiImportStrategyRepository,
             onBrowseCatalog = {
                 navigationHistory.navigateTo(Screen.StrategyCatalog(StrategyKind.API))
@@ -72,7 +72,7 @@ internal fun importStrategyEntries(
     entries.entry<Screen.ApiStrategyEditor> { screen ->
         resetViewedIds()
         ApiStrategyEditorScreen(
-            onStrategyUpdated = { offerStrategyReimport(setOf(StrategyKey(StrategyKind.API, it))) },
+            onStrategyUpdated = { name -> offerStrategyReimport(setOf(StrategyKey(StrategyKind.API, name))) },
             strategyId = screen.strategyId,
             apiImportStrategyRepository = services.imports.apiImportStrategyRepository,
             apiSessionRepository = services.imports.apiSessionRepository,
@@ -85,7 +85,7 @@ internal fun importStrategyEntries(
     entries.entry<Screen.CsvStrategies> {
         resetViewedIds()
         CsvStrategiesScreen(
-            onStrategyUpdated = { offerStrategyReimport(setOf(StrategyKey(StrategyKind.CSV, it))) },
+            onStrategyUpdated = { name -> offerStrategyReimport(setOf(StrategyKey(StrategyKind.CSV, name))) },
             onBrowseCatalog = {
                 navigationHistory.navigateTo(Screen.StrategyCatalog(StrategyKind.CSV))
             },
@@ -112,7 +112,7 @@ internal fun importStrategyEntries(
     entries.entry<Screen.CsvStrategyEditor> { screen ->
         CsvStrategyEditorScreen(
             onAccountMappingSaved = onAccountMappingSaved,
-            onStrategyUpdated = { offerStrategyReimport(setOf(StrategyKey(StrategyKind.CSV, it))) },
+            onStrategyUpdated = { name -> offerStrategyReimport(setOf(StrategyKey(StrategyKind.CSV, name))) },
             csvImportId = screen.csvImportId,
             strategyId = screen.strategyId,
             csvImportRepository = services.imports.csvImportRepository,

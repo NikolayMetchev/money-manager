@@ -44,6 +44,7 @@ suspend fun importApiSessionTransactions(
             importEngine = importEngine,
             assetAliases = assetAliases,
             onProgress = onProgress,
+        ).copy(
             passThroughDetector = passThroughAccounts.takeIf { it.isNotEmpty() }?.let { PassThroughDetector(it) },
             merchantMappings = merchantMappings,
         )
@@ -156,8 +157,6 @@ internal suspend fun setupImportSession(
     importEngine: ImportEngine,
     assetAliases: Map<String, String>,
     onProgress: suspend (Progress) -> Unit,
-    passThroughDetector: PassThroughDetector?,
-    merchantMappings: MerchantMappings,
 ): ImportSetup {
     val requestsById = apiSessionRepository.getRequestsBySession(sessionId).associateBy { it.id }
     val responses = apiSessionRepository.getResponsesBySession(sessionId)
@@ -241,8 +240,6 @@ internal suspend fun setupImportSession(
         onProgress = onProgress,
         apiSessionRepository = apiSessionRepository,
         importEngine = importEngine,
-        passThroughDetector = passThroughDetector,
-        merchantMappings = merchantMappings,
     )
 }
 

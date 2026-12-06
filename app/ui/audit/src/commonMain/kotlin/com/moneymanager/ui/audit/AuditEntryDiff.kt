@@ -39,31 +39,31 @@ data class AuditEntryDiff(
 /**
  * Represents a change to a single attribute.
  */
-sealed class AttributeChange {
-    abstract val attributeTypeName: String
+sealed interface AttributeChange {
+    val attributeTypeName: String
 
     /** Attribute was added with this value. */
     data class Added(
         override val attributeTypeName: String,
         val value: String,
-    ) : AttributeChange()
+    ) : AttributeChange
 
     /** Attribute was removed with this value. */
     data class Removed(
         override val attributeTypeName: String,
         val value: String,
-    ) : AttributeChange()
+    ) : AttributeChange
 
     /** Attribute value changed (both old and new values known). */
     data class Changed(
         override val attributeTypeName: String,
         val oldValue: String,
         val newValue: String,
-    ) : AttributeChange()
+    ) : AttributeChange
 
     /** Attribute value was modified (only old value known from audit). */
     data class ModifiedFrom(
         override val attributeTypeName: String,
         val oldValue: String,
-    ) : AttributeChange()
+    ) : AttributeChange
 }

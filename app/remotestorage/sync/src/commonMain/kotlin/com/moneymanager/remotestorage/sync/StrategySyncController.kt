@@ -239,7 +239,7 @@ class StrategySyncController(
                     // One bad file mustn't stop the rest: record it against its row and carry on.
                     val applied =
                         reading(key, remoteFile) {
-                            library.applyIncoming(key, json, resolutions[key] ?: emptyMap())
+                            library.applyIncoming(key, json, resolutions[key].orEmpty())
                             library.canonicalHash(key, json)
                         }
                     if (applied == null) {

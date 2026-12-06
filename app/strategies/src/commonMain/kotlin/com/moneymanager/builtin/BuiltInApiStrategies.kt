@@ -9,7 +9,7 @@ object BuiltInApiStrategies {
     val monzoStrategyId: Uuid = Uuid.parse("00000000-0000-0000-0000-000000000001")
 
     /** All built-in API import strategies. */
-    fun builtInApiStrategies(now: Instant): List<ApiImportStrategy> =
+    fun all(now: Instant): List<ApiImportStrategy> =
         listOf(
             monzo(now),
             wise(now),

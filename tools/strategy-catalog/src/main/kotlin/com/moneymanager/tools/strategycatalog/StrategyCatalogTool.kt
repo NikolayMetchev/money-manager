@@ -55,7 +55,7 @@ private fun workspaceFile(path: String): File =
 internal fun builtInArtifacts(): Map<StrategyKey, String> {
     val artifacts = linkedMapOf<StrategyKey, String>()
 
-    for (strategy in BuiltInCsvStrategies.builtInCsvStrategies(Instant.fromEpochMilliseconds(0), GBP_CURRENCY_ID)) {
+    for (strategy in BuiltInCsvStrategies.all(Instant.fromEpochMilliseconds(0), GBP_CURRENCY_ID)) {
         val export =
             CsvStrategyExportMapper.toExport(
                 strategy = strategy,
@@ -67,12 +67,12 @@ internal fun builtInArtifacts(): Map<StrategyKey, String> {
         artifacts[StrategyKey(strategy.libraryKind(), strategy.name)] = CsvStrategyExportCodec.encode(export)
     }
 
-    for (strategy in BuiltInApiStrategies.builtInApiStrategies(Instant.fromEpochMilliseconds(0))) {
+    for (strategy in BuiltInApiStrategies.all(Instant.fromEpochMilliseconds(0))) {
         val export = ApiStrategyExportMapper.toExport(strategy, LIBRARY_VERSION)
         artifacts[StrategyKey(StrategyKind.API, strategy.name)] = ApiStrategyExportCodec.encode(export)
     }
 
-    for (definition in BuiltInPassThroughs.builtInPassThroughs()) {
+    for (definition in BuiltInPassThroughs.all()) {
         artifacts[StrategyKey(StrategyKind.PASS_THROUGH, definition.name)] = PassThroughExportCodec.encode(definition.toExport())
     }
 

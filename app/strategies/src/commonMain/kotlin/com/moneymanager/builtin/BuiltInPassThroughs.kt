@@ -51,5 +51,5 @@ object BuiltInPassThroughs {
         )
 
     /** All built-in pass-through definitions. */
-    fun builtInPassThroughs(): List<PassThroughAccount> = listOf(curve(), payPal())
+    fun all(): List<PassThroughAccount> = listOf(curve(), payPal())
 }

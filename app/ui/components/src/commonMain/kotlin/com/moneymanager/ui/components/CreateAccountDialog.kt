@@ -53,7 +53,7 @@ fun CreateAccountDialog(
     existingNames: Set<String> = emptySet(),
 ) {
     val accountState = rememberAccountDialogState(initialName = initialName, initialCategoryId = -1L)
-    var selectedOwnerIds by remember { mutableStateOf(setOf<Long>()) }
+    var selectedOwnerIds by remember { mutableStateOf(emptySet<Long>()) }
 
     val categories by rememberFlowAsStateWithSchemaErrorHandling(initial = emptyList()) {
         categoryRepository.getAllCategories()

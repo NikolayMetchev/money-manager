@@ -6,7 +6,6 @@ import com.moneymanager.importengineapi.AccountRef
 import com.moneymanager.importengineapi.ImportBatch
 import com.moneymanager.importengineapi.ImportOperation
 import com.moneymanager.importengineapi.WriteIntent
-import kotlinx.coroutines.flow.update
 
 internal fun <T : WriteIntent> List<T>.creates() = filter { it.operation == ImportOperation.CREATE }
 
@@ -33,7 +32,7 @@ private fun validateTransactionMutations(batch: ImportBatch) {
             }
 
             ImportOperation.UPDATE, ImportOperation.DELETE -> {
-                require(it.existingId != null) { "${it.operation} transfer requires existingId" }
+                requireNotNull(it.existingId) { "${it.operation} transfer requires existingId" }
             }
         }
     }
@@ -49,12 +48,12 @@ private fun validateTransactionMutations(batch: ImportBatch) {
                         "fromAmount/toAccountId/toAmount"
                 }
                 if (it.operation == ImportOperation.UPDATE) {
-                    require(it.existingId != null) { "UPDATE trade requires existingId" }
+                    requireNotNull(it.existingId) { "UPDATE trade requires existingId" }
                 }
             }
 
             ImportOperation.DELETE -> {
-                require(it.existingId != null) { "DELETE trade requires existingId" }
+                requireNotNull(it.existingId) { "DELETE trade requires existingId" }
             }
         }
     }
@@ -70,14 +69,14 @@ private fun validateReferenceMutations(batch: ImportBatch) {
             }
 
             ImportOperation.UPDATE, ImportOperation.DELETE -> {
-                require(it.existingId != null) { "${it.operation} account requires existingId" }
+                requireNotNull(it.existingId) { "${it.operation} account requires existingId" }
             }
         }
     }
     batch.categories.forEach {
         when (it.operation) {
             ImportOperation.CREATE -> {
-                require(it.name != null) { "CREATE category requires name" }
+                requireNotNull(it.name) { "CREATE category requires name" }
             }
 
             ImportOperation.UPDATE -> {
@@ -85,7 +84,7 @@ private fun validateReferenceMutations(batch: ImportBatch) {
             }
 
             ImportOperation.DELETE -> {
-                require(it.existingId != null) { "DELETE category requires existingId" }
+                requireNotNull(it.existingId) { "DELETE category requires existingId" }
             }
         }
     }
@@ -96,22 +95,22 @@ private fun validateReferenceMutations(batch: ImportBatch) {
             }
 
             ImportOperation.UPDATE -> {
-                require(it.currency != null) { "UPDATE currency requires currency" }
+                requireNotNull(it.currency) { "UPDATE currency requires currency" }
             }
 
             ImportOperation.DELETE -> {
-                require(it.existingId != null) { "DELETE currency requires existingId" }
+                requireNotNull(it.existingId) { "DELETE currency requires existingId" }
             }
         }
     }
     batch.peopleToCreate.forEach {
         when (it.operation) {
             ImportOperation.CREATE -> {
-                require(it.firstName != null) { "CREATE person requires firstName" }
+                requireNotNull(it.firstName) { "CREATE person requires firstName" }
             }
 
             ImportOperation.UPDATE, ImportOperation.DELETE -> {
-                require(it.existingId != null) { "${it.operation} person requires existingId" }
+                requireNotNull(it.existingId) { "${it.operation} person requires existingId" }
             }
         }
     }
@@ -124,7 +123,7 @@ private fun validateReferenceMutations(batch: ImportBatch) {
             }
 
             ImportOperation.DELETE -> {
-                require(it.existingId != null) { "DELETE ownership requires existingId" }
+                requireNotNull(it.existingId) { "DELETE ownership requires existingId" }
             }
 
             ImportOperation.UPDATE -> {

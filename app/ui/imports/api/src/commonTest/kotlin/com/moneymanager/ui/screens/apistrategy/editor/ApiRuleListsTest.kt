@@ -15,7 +15,7 @@ import kotlin.test.assertTrue
 import kotlin.time.Clock
 
 class ApiRuleListsTest {
-    private val builtIns = BuiltInApiStrategies.builtInApiStrategies(Clock.System.now())
+    private val builtIns = BuiltInApiStrategies.all(Clock.System.now())
 
     private fun builtIn(name: String) = builtIns.single { it.name == name }
 

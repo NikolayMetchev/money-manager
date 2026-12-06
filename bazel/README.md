@@ -145,7 +145,7 @@ PR, and `renovate-pins.yml` runs the script on it. 3 is by hand.
 - **Lint** (`kmp/lint`): every `kmp_library`/`kmp_test` gets `:<name>_ktlint` and `:<name>_detekt`, tests that run
   the tool's own `main` over the hand-written sources (generated ones are left out). ktlint is `@ktlint_cli`'s engine with `ktlint_official` and the tree's `.editorconfig` files: the sandbox isn't under the repo, so
   each test carries its package's own and `//:editorconfigs` (those no module owns, such as `app/presenter`'s) at
-  their real paths. detekt reads `detekt.yml` over its defaults, without type resolution. `bazel run //:format` is
+  their real paths. detekt reads `detekt.yml` over its defaults. A module with JVM sources has its JVM source sets analysed with type resolution (`:<name>_detekt_full`, over the module's compile classpath), which is what finds an unused import or a `require(x != null)`; its other source sets (and a module the JVM doesn't build) go through the plain `:<name>_detekt`. `--//bazel/kmp/lint:full_analysis=false` turns type resolution off (it is also off when the JVM is off). `bazel run //:format` is
   Gazelle, then ktlint -F over the same sources. The tools resolve on their own classpaths
   (see **Maven tools**).
 

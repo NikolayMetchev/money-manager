@@ -147,7 +147,7 @@ class StrategyCatalogController(
         try {
             for (entry in entriesFor(keys)) {
                 val json = source.fetchArtifact(entry.fileName)
-                library.applyIncoming(entry.key, json, resolutions[entry.key] ?: emptyMap())
+                library.applyIncoming(entry.key, json, resolutions[entry.key].orEmpty())
                 installed++
             }
         } catch (expected: Throwable) {

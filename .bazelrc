@@ -37,9 +37,6 @@ build:all-platforms --config=native
 build:all-platforms --config=web
 build:no-jvm --//bazel/kmp/platforms:jvm=false
 
-# Use Detekt type resolution on JVM source sets.
-build:detekt-full --//bazel/kmp/lint:full_analysis=true
-
 # Coverage: the JVM and Android host tests run under the IntelliJ coverage engine (Kover's agent), each writing a
 # binary report with its results. bazel/kmp/testing/coverage.sh then merges them into one LCOV report.
 common:coverage --define=coverage=intellij

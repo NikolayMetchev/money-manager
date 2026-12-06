@@ -97,7 +97,7 @@ class UkPayslipE2ETest : DbTest() {
         text: List<String> = payslip,
         checksum: String = "payslip",
     ): CsvImportId {
-        val lines = text.mapIndexed { index, text -> PdfTextLine(1, index + 1, text) }
+        val lines = text.mapIndexed { index, line -> PdfTextLine(1, index + 1, line) }
         val staged = PdfRowAssembler.rawLines(lines)
         val id =
             repositories.importEngine.createPdfImport(

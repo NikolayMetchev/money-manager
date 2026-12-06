@@ -2,9 +2,7 @@ package com.moneymanager.importer
 
 import com.moneymanager.domain.model.AccountId
 import com.moneymanager.domain.model.Source
-import com.moneymanager.domain.model.Trade
 import com.moneymanager.domain.model.TransactionId
-import com.moneymanager.domain.model.Transfer
 import com.moneymanager.domain.model.WellKnownIds
 import com.moneymanager.domain.model.observation.Observation
 import com.moneymanager.domain.model.observation.ObservationContent

@@ -16,7 +16,6 @@ import com.moneymanager.domain.repository.write.TransferUpdate
 import com.moneymanager.importengineapi.ExpandedRow
 import com.moneymanager.importengineapi.ExpandedTransfer
 import com.moneymanager.importengineapi.ExpansionRow
-import com.moneymanager.importengineapi.ImportTransfer
 import com.moneymanager.importengineapi.LegLink
 import com.moneymanager.importengineapi.LegLinkTarget
 import com.moneymanager.importengineapi.ObservationExpander

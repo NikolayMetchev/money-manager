@@ -266,7 +266,7 @@ class CoinbaseExchangeApiE2ETest : DbTest() {
                         val path = request.url.encodedPath
                         if (request.headers[HttpHeaders.Authorization]?.startsWith("Bearer ey") != true) unauthenticated += path
                         val params = request.url.parameters
-                        requested += "$path?${params["starting_after"] ?: params["cursor"] ?: ""}"
+                        requested += "$path?${params["starting_after"] ?: params["cursor"].orEmpty()}"
                         val body =
                             when (path) {
                                 "/v2/accounts" -> accountsPage(params["starting_after"])

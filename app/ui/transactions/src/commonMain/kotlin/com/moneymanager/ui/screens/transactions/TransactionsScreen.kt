@@ -657,7 +657,7 @@ fun AccountTransactionsScreen(
                     ) {
                         TextButton(
                             onClick = {
-                                val name = allAccounts.firstOrNull { it.id == selectedAccountId }?.name ?: ""
+                                val name = allAccounts.firstOrNull { it.id == selectedAccountId }?.name.orEmpty()
                                 onOrdersClick(selectedAccountId, name)
                             },
                             modifier = Modifier.testTag("ordersButton"),

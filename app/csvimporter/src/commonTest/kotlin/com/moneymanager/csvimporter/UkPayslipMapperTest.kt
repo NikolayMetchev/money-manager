@@ -124,7 +124,7 @@ class UkPayslipMapperTest {
 
     @Test
     fun `a payslip books gross pay in deductions and net pay out of the payroll account`() {
-        val rows = map(*weekly2024)
+        val rows = map(*weekly2024).filterNot { it.line()?.accumulation == true }
         assertEquals(
             listOf(
                 PayslipLine.EARNING,
@@ -253,7 +253,7 @@ class UkPayslipMapperTest {
                 "*Notional pay items have been shown but not paid*",
                 *yearToDate,
                 "Amount Paid                 3,550.00",
-            )
+            ).filterNot { it.line()?.accumulation == true }
         assertEquals(
             listOf("Tax (Code K100 M1)", "Salary", "NI (Category A)", "SS-Royal London Employee", "Gross pay", "Net pay")
                 .sorted(),
@@ -493,6 +493,9 @@ class UkPayslipMapperTest {
                 "Gross pay",
                 "Net pay",
                 "Employer Pension -",
+                "Year to date Gross Taxable",
+                "Year to date PAYE Tax",
+                "Year to date NIC",
             ),
             rows.map { it.transfer.description },
         )

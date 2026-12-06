@@ -131,9 +131,10 @@ private fun CredentialBackupSection(
                 action()
             } catch (cancelled: CancellationException) {
                 throw cancelled
-            } catch (expected: Exception) {
+            } catch (_: CredentialVaultLockedException) {
                 // Declining the unlock prompt is a choice, not an error.
-                if (expected !is CredentialVaultLockedException) error = expected.message ?: "Something went wrong"
+            } catch (expected: Exception) {
+                error = expected.message ?: "Something went wrong"
             }
         }
     }

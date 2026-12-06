@@ -50,14 +50,14 @@ import com.moneymanager.ui.util.PasswordField
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 
-private sealed class AppDatabaseState {
+private sealed interface AppDatabaseState {
     data class Loading(
         val progress: Progress = initialDatabaseProgress(),
-    ) : AppDatabaseState()
+    ) : AppDatabaseState
 
     data class Loaded(
         val session: DatabaseSession,
-    ) : AppDatabaseState() {
+    ) : AppDatabaseState {
         val location: DbLocation get() = session.location
         val database: MoneyManagerDatabaseWrapper get() = session.database
     }
@@ -65,10 +65,10 @@ private sealed class AppDatabaseState {
     data class Error(
         val location: DbLocation,
         val error: Throwable,
-    ) : AppDatabaseState()
+    ) : AppDatabaseState
 
     /** Fresh run: no remembered database and no remote binding, so the user must choose one. */
-    data object ChoosingDatabase : AppDatabaseState()
+    data object ChoosingDatabase : AppDatabaseState
 }
 
 internal data class RemoteUnlockState(

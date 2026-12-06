@@ -142,11 +142,11 @@ class CsvImportErrorHandlingTest {
     fun `row filtering should only include ERROR or unprocessed rows`() {
         val rows =
             listOf(
-                CsvRow(rowIndex = 0, values = listOf(), importStatus = ImportStatus.IMPORTED),
-                CsvRow(rowIndex = 1, values = listOf(), importStatus = ImportStatus.ERROR),
-                CsvRow(rowIndex = 2, values = listOf(), importStatus = ImportStatus.DUPLICATE),
-                CsvRow(rowIndex = 3, values = listOf()),
-                CsvRow(rowIndex = 4, values = listOf(), importStatus = ImportStatus.UPDATED),
+                CsvRow(rowIndex = 0, values = emptyList(), importStatus = ImportStatus.IMPORTED),
+                CsvRow(rowIndex = 1, values = emptyList(), importStatus = ImportStatus.ERROR),
+                CsvRow(rowIndex = 2, values = emptyList(), importStatus = ImportStatus.DUPLICATE),
+                CsvRow(rowIndex = 3, values = emptyList()),
+                CsvRow(rowIndex = 4, values = emptyList(), importStatus = ImportStatus.UPDATED),
             )
 
         // Filter like the ApplyStrategyDialog does

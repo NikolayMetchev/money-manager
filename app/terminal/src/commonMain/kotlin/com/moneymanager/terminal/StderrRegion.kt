@@ -60,7 +60,7 @@ class StderrRegion(
             if (frame == null) {
                 last?.let { write(drawn(it)) }
             } else {
-                write(erase() + (last?.let(::drawn) ?: "") + SHOW_CURSOR)
+                write(erase() + (last?.let(::drawn).orEmpty()) + SHOW_CURSOR)
             }
             frame = null
             drawnHeight = 0

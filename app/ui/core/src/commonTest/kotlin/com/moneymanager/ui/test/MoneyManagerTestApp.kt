@@ -24,18 +24,18 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 
-private sealed class TestDatabaseState {
-    data object Loading : TestDatabaseState()
+private sealed interface TestDatabaseState {
+    data object Loading : TestDatabaseState
 
     data class Loaded(
         val location: DbLocation,
         val databaseComponent: DatabaseComponent,
-    ) : TestDatabaseState()
+    ) : TestDatabaseState
 
     data class Error(
         val location: DbLocation,
         val error: Throwable,
-    ) : TestDatabaseState()
+    ) : TestDatabaseState
 }
 
 /** Like the desktop app, the tests offer import folders (and so the Files tab's directories panel), but never open one. */

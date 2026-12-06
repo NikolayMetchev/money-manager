@@ -249,7 +249,7 @@ internal fun computeAccountAuditDiffs(
             auditTimestamp = first.auditTimestamp,
             auditType = AuditType.UPDATE,
             revisionId = first.revisionId,
-            name = FieldChange.Unchanged(currentAccount?.name ?: fallback?.name ?: ""),
+            name = FieldChange.Unchanged(currentAccount?.name ?: fallback?.name.orEmpty()),
             openingDate = FieldChange.Unchanged(currentAccount?.openingDate ?: fallback?.openingDate ?: first.auditTimestamp),
             categoryName = FieldChange.Unchanged(currentCategoryName),
             ownersAdded = group.filter { it.auditType == AuditType.INSERT },

@@ -19,7 +19,7 @@ import kotlin.test.assertEquals
 import kotlin.time.Clock
 
 class RulesTabTest {
-    private fun builtIn(name: String) = BuiltInApiStrategies.builtInApiStrategies(Clock.System.now()).single { it.name == name }
+    private fun builtIn(name: String) = BuiltInApiStrategies.all(Clock.System.now()).single { it.name == name }
 
     private fun rendersEveryRule(name: String) =
         runMoneyManagerComposeUiTest {

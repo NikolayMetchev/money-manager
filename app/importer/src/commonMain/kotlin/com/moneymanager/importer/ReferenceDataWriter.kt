@@ -17,7 +17,6 @@ import com.moneymanager.importengineapi.LocalCategoryKey
 import com.moneymanager.importengineapi.LocalCryptoKey
 import com.moneymanager.importengineapi.LocalCurrencyKey
 import com.moneymanager.importengineapi.PersonAliasMutation
-import kotlinx.coroutines.flow.first
 
 /**
  * What a batch writes beside its transactions: currencies, crypto assets and their aliases, categories, and the account,

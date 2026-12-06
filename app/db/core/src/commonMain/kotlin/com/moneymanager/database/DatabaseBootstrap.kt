@@ -1,6 +1,5 @@
 package com.moneymanager.database
 
-import app.cash.sqldelight.async.coroutines.await
 import com.moneymanager.database.sql.seed.MoneyManagerDatabase
 import com.moneymanager.database.write.MoneyManagerDatabaseWrapper
 import com.moneymanager.domain.model.CurrencyExportEntry

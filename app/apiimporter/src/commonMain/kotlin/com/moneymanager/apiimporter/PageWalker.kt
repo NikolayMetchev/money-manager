@@ -90,7 +90,7 @@ internal suspend fun walkPages(
     val incrementalStart = if (since == null) null else windows.firstOrNull()?.start ?: cutoff
 
     windows.forEachIndexed { windowIndex, window ->
-        when (val unit = walkUnit(pagination, paging, window, windowIndex, cutoff, fetch)) {
+        when (walkUnit(pagination, paging, window, windowIndex, cutoff, fetch)) {
             UnitOutcome.Failed -> return WalkResult(complete = false, incrementalStart = incrementalStart)
             UnitOutcome.OutOfRange -> Unit
             UnitOutcome.Complete -> onUnitComplete(window?.end ?: now)

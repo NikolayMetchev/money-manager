@@ -191,7 +191,7 @@ class BuiltInApiStrategyInstallTest : DbTest() {
     fun `strategies that leave the new signing and paging fields at their defaults do not encode them`() =
         runDbTest {
             val now = Instant.fromEpochMilliseconds(1_700_000_000_000L)
-            for (strategy in BuiltInApiStrategies.builtInApiStrategies(now).filter { it.name != "Bybit" }) {
+            for (strategy in BuiltInApiStrategies.all(now).filter { it.name != "Bybit" }) {
                 val json = ApiStrategyExportCodec.encode(ApiStrategyExportMapper.toExport(strategy, "test"))
                 assertTrue("staticHeaders" !in json, "${strategy.name} must keep its hash")
             }

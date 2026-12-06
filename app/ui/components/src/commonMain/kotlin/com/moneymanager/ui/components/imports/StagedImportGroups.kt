@@ -108,7 +108,7 @@ fun <K : Any, F : StagedImport<K>> buildUnimportedDirectoryTree(
     matches: Map<K, CsvImportStrategy?>?,
 ): List<StagedImportDirectoryNode<F>> {
     val byId = directories.associateBy { it.id }
-    val [placed, manual] = unimported.partition { importDirectories[it.id]?.firstOrNull() != null }
+    val [placed, manual] = unimported.partition { importDirectories[it.id]?.any() == true }
     val roots =
         placed
             .groupBy { import ->

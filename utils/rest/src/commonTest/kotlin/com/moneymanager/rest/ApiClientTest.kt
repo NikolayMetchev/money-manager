@@ -199,7 +199,7 @@ class ApiClientTest {
 
             client.get(testUrl, testToken)
 
-            val recordedHeaders = recorder.lastRecordedRequest?.headers ?: emptyMap()
+            val recordedHeaders = recorder.lastRecordedRequest?.headers.orEmpty()
             assertEquals(false, recordedHeaders.containsKey(HttpHeaders.Authorization))
         }
 }

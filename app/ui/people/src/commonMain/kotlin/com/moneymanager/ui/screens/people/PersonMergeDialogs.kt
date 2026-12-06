@@ -78,7 +78,7 @@ fun MergePersonDialog(
                     onExpandedChange = { if (!isBusy) expanded = !expanded },
                 ) {
                     OutlinedTextField(
-                        value = if (expanded) query else (selected?.fullName ?: ""),
+                        value = if (expanded) query else (selected?.fullName.orEmpty()),
                         onValueChange = {
                             query = it
                             expanded = true

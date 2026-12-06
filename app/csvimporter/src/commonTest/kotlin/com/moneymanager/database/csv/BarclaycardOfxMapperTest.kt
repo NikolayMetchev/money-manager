@@ -161,7 +161,7 @@ class BarclaycardOfxMapperTest {
 
     @Test
     fun contentAutoDetectPicksBarclaycardForItsFitidsOnly() {
-        val strategies = BuiltInCsvStrategies.builtInCsvStrategies(now, CurrencyId(1))
+        val strategies = BuiltInCsvStrategies.all(now, CurrencyId(1))
         val fitid = OfxColumns.headers.indexOf(OfxColumns.COL_FITID)
         val otherBank = rows.map { row -> CsvRow(row.rowIndex, row.values.mapIndexed { i, v -> if (i == fitid) "AT$v" else v }) }
 

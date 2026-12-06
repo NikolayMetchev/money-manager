@@ -179,7 +179,7 @@ fun ImportDirectoriesSection(
         running.lastOrNull { it.key == folderDownloadTaskKey(directory.id) }?.let { folder ->
             return (folder.progress.processed ?: 0) to (folder.progress.total ?: 0)
         }
-        return (0 to 0).takeIf { running.any { it.key == subfolderSearchTaskKey(directory.id) } }
+        return (0 to 0).takeIf { running.any { task -> task.key == subfolderSearchTaskKey(directory.id) } }
     }
 
     fun startRun(

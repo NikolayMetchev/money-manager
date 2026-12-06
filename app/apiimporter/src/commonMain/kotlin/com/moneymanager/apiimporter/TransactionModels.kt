@@ -139,12 +139,12 @@ internal data class ResponseTransactionImportRecord(
         )
 }
 
-internal sealed class ApiTransactionPreparation {
+internal sealed interface ApiTransactionPreparation {
     data class Prepared(
         val transaction: PreparedApiTransaction,
-    ) : ApiTransactionPreparation()
+    ) : ApiTransactionPreparation
 
     data class Failed(
         val record: ResponseTransactionImportRecord,
-    ) : ApiTransactionPreparation()
+    ) : ApiTransactionPreparation
 }

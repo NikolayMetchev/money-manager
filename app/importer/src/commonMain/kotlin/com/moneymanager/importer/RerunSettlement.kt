@@ -23,8 +23,6 @@ import com.moneymanager.importengineapi.Materializer
 import com.moneymanager.importengineapi.ObservationMutation
 import com.moneymanager.importengineapi.ReservedTransactions
 import com.moneymanager.tasks.Progress
-import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.flow.update
 
 private const val REBUILD_TRANSACTIONS_STEP = 4
 

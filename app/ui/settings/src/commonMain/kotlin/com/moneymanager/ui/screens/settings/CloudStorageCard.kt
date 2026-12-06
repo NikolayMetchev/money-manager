@@ -372,7 +372,7 @@ private fun StorageSizes(
     if (localSize == null && remoteSize == null) return
     localSize?.let { Text("Local database: ${HumanReadable.fileSize(it)}", style = MaterialTheme.typography.bodySmall) }
     remoteSize?.let { remote ->
-        val ratio = localSize?.takeIf { it > 0 }?.let { " (${remote * 100 / it}% of local)" } ?: ""
+        val ratio = localSize?.takeIf { it > 0 }?.let { " (${remote * 100 / it}% of local)" }.orEmpty()
         Text("Remote, compressed: ${HumanReadable.fileSize(remote)}$ratio", style = MaterialTheme.typography.bodySmall)
     }
 }

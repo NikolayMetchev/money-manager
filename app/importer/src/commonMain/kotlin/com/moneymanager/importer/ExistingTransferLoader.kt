@@ -29,7 +29,6 @@ import com.moneymanager.importengineapi.ImportBatch
 import com.moneymanager.importengineapi.ImportTransfer
 import com.moneymanager.importengineapi.ObservationSlot
 import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.flow.update
 import kotlin.time.Instant
 
 /** Upper bound on the legs walked along one pass-through chain; real chains are a few hops (card → Curve → PayPal → merchant). */

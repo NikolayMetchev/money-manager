@@ -225,7 +225,7 @@ class SantanderQifMapperTest {
 
     @Test
     fun `content auto-detect picks Santander for santander rows and nothing for another bank`() {
-        val strategies = BuiltInCsvStrategies.builtInCsvStrategies(now, CurrencyId(1))
+        val strategies = BuiltInCsvStrategies.all(now, CurrencyId(1))
         val santanderRows =
             listOf(row("DIRECT DEBIT PAYMENT TO AMERICAN EXPRESS REF X, MANDATE NO 1, 5.00", "-5.00"))
         val genericRows = listOf(row("Tesco", "-5.00"))

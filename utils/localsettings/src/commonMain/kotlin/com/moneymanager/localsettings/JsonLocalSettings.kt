@@ -98,7 +98,7 @@ class JsonLocalSettings(
     private fun current(): Map<String, String> {
         val read = readOrNull()
         if (read != cachedText) {
-            cached = read?.let(::parse) ?: emptyMap()
+            cached = read?.let(::parse).orEmpty()
             cachedText = read
         }
         return cached

@@ -210,8 +210,8 @@ private fun PassThroughAccountEditorDialog(
     onSave: (PassThroughAccount) -> Unit,
 ) {
     val firstRule = initial?.rules?.firstOrNull()
-    var name by remember { mutableStateOf(initial?.name ?: "") }
-    var conduit by remember { mutableStateOf(initial?.conduitAccountName ?: "") }
+    var name by remember { mutableStateOf(initial?.name.orEmpty()) }
+    var conduit by remember { mutableStateOf(initial?.conduitAccountName.orEmpty()) }
     var detection by remember { mutableStateOf(firstRule?.detectionPattern ?: "(?i)^CRV\\*") }
     var merchant by remember { mutableStateOf(firstRule?.merchantPattern ?: """(?i)^CRV\*\s*(.+?)(?:\s{2,}.*)?$""") }
     var template by remember { mutableStateOf(firstRule?.merchantTemplate ?: "$1") }

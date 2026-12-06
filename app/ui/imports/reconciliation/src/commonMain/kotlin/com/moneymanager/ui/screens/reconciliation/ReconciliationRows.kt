@@ -87,7 +87,12 @@ internal fun SummaryHeader(
         }
         Text(
             "Strategies: ${source.strategyNames.joinToString()}" +
-                (result?.sourceRange?.let { " · data from ${it.start.displayDateTime()} to ${it.endInclusive.displayDateTime()}" } ?: ""),
+                (
+                    result
+                        ?.sourceRange
+                        ?.let { " · data from ${it.start.displayDateTime()} to ${it.endInclusive.displayDateTime()}" }
+                        .orEmpty()
+                ),
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
@@ -201,9 +206,10 @@ internal fun LazyListScope.linkedWallets(
             Text(
                 source.walletName(wallet) +
                     (
-                        count?.let {
-                            " — ${it.missingInMm} to import into Money Manager, ${it.missingInSource} into ${source.name}"
-                        } ?: ""
+                        count
+                            ?.let {
+                                " — ${it.missingInMm} to import into Money Manager, ${it.missingInSource} into ${source.name}"
+                            }.orEmpty()
                     ),
                 fontWeight = FontWeight.Medium,
             )

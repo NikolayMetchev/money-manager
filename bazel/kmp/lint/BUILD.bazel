@@ -43,7 +43,7 @@ bzl_library(
 
 bool_flag(
     name = "full_analysis",
-    build_setting_default = False,
+    build_setting_default = True,
 )
 
 config_setting(

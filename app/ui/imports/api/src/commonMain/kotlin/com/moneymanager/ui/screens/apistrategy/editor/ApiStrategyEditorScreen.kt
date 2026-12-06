@@ -105,8 +105,8 @@ fun ApiStrategyEditorScreen(
     // Sample JSON items loaded from past sessions — null = not searched yet, "" = searched, none found.
     var accountSampleItem by remember { mutableStateOf<String?>(null) }
     var txSampleItem by remember { mutableStateOf<String?>(null) }
-    val accountJsonPaths = remember(accountSampleItem) { accountSampleItem?.let { extractJsonPaths(it) } ?: emptyList() }
-    val txJsonPaths = remember(txSampleItem) { txSampleItem?.let { extractJsonPaths(it) } ?: emptyList() }
+    val accountJsonPaths = remember(accountSampleItem) { accountSampleItem?.let { extractJsonPaths(it) }.orEmpty() }
+    val txJsonPaths = remember(txSampleItem) { txSampleItem?.let { extractJsonPaths(it) }.orEmpty() }
 
     val accountsArrayKey = (state.config.accounts as? ApiAccountsSource.Downloaded)?.endpoint?.responseArrayKey.orEmpty()
     val transactionsArrayKey =
@@ -146,8 +146,8 @@ fun ApiStrategyEditorScreen(
             }
             if (foundAccountSample != null && foundTxSample != null) break
         }
-        accountSampleItem = foundAccountSample ?: ""
-        txSampleItem = foundTxSample ?: ""
+        accountSampleItem = foundAccountSample.orEmpty()
+        txSampleItem = foundTxSample.orEmpty()
     }
 
     // The field setter currently awaiting a path pick, plus the paths offered to it.

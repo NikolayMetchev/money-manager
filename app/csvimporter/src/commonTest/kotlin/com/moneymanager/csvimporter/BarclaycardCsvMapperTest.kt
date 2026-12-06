@@ -36,7 +36,7 @@ class BarclaycardCsvMapperTest {
         val row = CsvRow(1L, listOf("24/02/2026", maskedCardNumber, amount, type, memo))
         val strategy =
             BuiltInCsvStrategies
-                .builtInCsvStrategies(now, gbp.id)
+                .all(now, gbp.id)
                 .selectForCsv("Transactions - 2026-02-25T12_00_00.000Z.csv", columns, listOf(row))
         assertEquals("Barclaycard CSV", strategy?.name)
         val mapper =

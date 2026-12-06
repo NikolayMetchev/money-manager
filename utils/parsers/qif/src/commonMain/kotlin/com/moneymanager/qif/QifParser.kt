@@ -42,7 +42,7 @@ class QifParser {
         private var sectionType: QifSectionType? = null
         private var sectionAccountName: String? = null
         private var pendingAccountName: String? = null
-        private var sectionRecords = mutableListOf<QifRecord>()
+        private val sectionRecords = mutableListOf<QifRecord>()
         private var recordIndex = 0
 
         private var builder = RecordBuilder()
@@ -53,7 +53,7 @@ class QifParser {
             val type = QifSectionType.fromHeader(headerLine)
             sectionType = type
             sectionAccountName = if (type == QifSectionType.ACCOUNT_LIST) null else pendingAccountName
-            sectionRecords = mutableListOf()
+            sectionRecords.clear()
         }
 
         fun field(line: String) {

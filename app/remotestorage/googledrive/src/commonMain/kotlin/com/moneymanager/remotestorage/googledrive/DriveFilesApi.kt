@@ -55,7 +55,7 @@ internal suspend fun <T> fetchAllDrivePages(
                         parameters.append("pageSize", PAGE_SIZE)
                         parameters.append("includeItemsFromAllDrives", "true")
                         parameters.append("supportsAllDrives", "true")
-                        pageToken?.let { parameters.append("pageToken", it) }
+                        pageToken?.let { token -> parameters.append("pageToken", token) }
                     }
                 }.requireDriveBody(action)
         val [items, next] = decodePage(body)

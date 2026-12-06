@@ -114,7 +114,7 @@ class TransactionsPresenterTest {
         runTest {
             present().test {
                 var model = awaitUntil { it.loaded }
-                repeat(MAX_PAGES) {
+                repeat(MAX_PAGES) { _ ->
                     val before = model.rows.last()
                     model.eventSink(TransactionsEvent.LoadOlder)
                     model = awaitUntil { !it.extending && it.rows.last() != before }
