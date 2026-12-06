@@ -478,7 +478,7 @@ class UkPayslipMapperTest {
         )
 
     @Test
-    fun `a payroll with unaligned columns books its pay, tax, National Insurance and employer pension`() {
+    fun `a payroll with unaligned columns books its pay and tax and National Insurance and employer pension`() {
         val rows = map(*monthly2019)
         val byDescription = rows.associateBy { it.transfer.description }
         assertEquals(
