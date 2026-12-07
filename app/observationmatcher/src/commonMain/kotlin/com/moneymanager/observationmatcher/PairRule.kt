@@ -1,5 +1,6 @@
 package com.moneymanager.observationmatcher
 
+import com.moneymanager.domain.model.AccountId
 import com.moneymanager.domain.model.observation.ObservedValues
 import com.moneymanager.importengineapi.DedupePolicy
 import com.moneymanager.importengineapi.StringSimilarity
@@ -51,6 +52,19 @@ interface PairRule {
     fun bounds(observation: MatchObservation): ClosedRange<Instant>? = null
 
     /**
+     * Whether every pair the rule makes shares a key a [ScopeClosure] reads directly (the same provider id or unique key,
+     * the same instant, the same trade pair), so it needs no [bounds] to find a record's partners. A rule that neither
+     * keys its pairs so nor gives bounds makes the closure read its bucket across all time.
+     */
+    val readsByKey: Boolean get() = false
+
+    /**
+     * Accounts whose transfers of [observation]'s asset the rule may pair it with at another amount (an internal-transfer
+     * bridge's tolerance): a [ScopeClosure] reads them all, as it otherwise reads partners by their exact amount.
+     */
+    fun partnerAccounts(observation: MatchObservation): Set<AccountId> = emptySet()
+
+    /**
      * Whether the rule may join the groups [x] and [y], once every pair across them pairs: a rule that pairs single
      * records can refuse a group that already says more than either record does.
      */
@@ -85,6 +99,7 @@ internal class ApiIdRule(
 ) : PairRule {
     override val name = "api id"
     override val joinsSameContainer = true
+    override val readsByKey = true
 
     override fun bucket(observation: MatchObservation): Any? {
         if (observation.family !in families) return null
@@ -107,6 +122,7 @@ internal class UniqueKeyRule(
 ) : PairRule {
     override val name = "unique key"
     override val joinsSameContainer = true
+    override val readsByKey = true
 
     override fun bucket(observation: MatchObservation): Any? {
         if (observation.family !in families) return null
@@ -130,6 +146,7 @@ internal class ApiFieldsRule(
 ) : PairRule {
     override val name = "api fields"
     override val joinsSameContainer = true
+    override val readsByKey = true
 
     override fun bucket(observation: MatchObservation): Any? {
         if (observation.family !in families) return null
@@ -157,6 +174,7 @@ internal class ExactRule(
 ) : PairRule {
     override val name = "exact"
     override val joinsSameContainer = false
+    override val readsByKey = true
 
     override fun bucket(observation: MatchObservation): Any? {
         if (observation.family !in families) return null

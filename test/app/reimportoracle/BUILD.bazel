@@ -16,6 +16,7 @@ kmp_library(
         "//app/db/di",  # keep
         "//app/db/write",
         "//app/importengineapi",
+        "//app/importer",
         "//app/model/apistrategy",
         "//app/model/core",
         "//app/model/csv",
@@ -35,6 +36,12 @@ kmp_test(
     associate = ":reimportoracle",
     common_srcs = glob(["src/commonTest/kotlin/**/*.kt"]),
     data = ["//tools/bench-db:bench_db"],
+    jvm_deps = [
+        "//app/csvimporter",
+        "//app/db/di",
+        "//app/model/csv",
+        "//test/app/db",
+    ],
     jvm_srcs = glob(["src/jvmTest/kotlin/**/*.kt"]),
     deps = [
         "//app/db/di",  # keep

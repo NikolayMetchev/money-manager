@@ -88,6 +88,12 @@ interface ObservationReadRepository {
 
     /** Whether a re-run reserved observation [id] (#1430) and its record hasn't said it again yet. */
     suspend fun isReserved(id: ObservationId): Boolean
+
+    /** The observations among [ids] that aren't reserved: what a match sync loads (#1712). */
+    suspend fun getUnreservedObservations(ids: Collection<ObservationId>): List<Observation>
+
+    /** Every observation id, reserved or not, of each of [owners]. */
+    suspend fun getObservationIdsOfOwners(owners: Collection<ObservationOwner>): Set<ObservationId>
 }
 
 /** The files and API sessions that say something about an account. */

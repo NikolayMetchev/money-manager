@@ -337,3 +337,125 @@ WHERE observation_record.observation_id IN (
   UNION
   SELECT observation_id FROM trade_observation WHERE from_account_id = :accountId OR to_account_id = :accountId
 );
+
+-- What a match sync has yet to look at (#1712): see MatchPending.sq.
+selectPendingMatchIds:
+SELECT observation_id FROM match_pending_observation
+UNION
+SELECT id FROM observation WHERE transaction_id IN (SELECT transaction_id FROM match_pending_transaction);
+
+selectMatchFingerprint:
+SELECT fingerprint FROM match_sync_state WHERE id = 1;
+
+-- How many observations a whole-database match loads: a scoped sync gives up and matches everything past a share of it.
+countUnreserved:
+SELECT COUNT(*) FROM observation WHERE NOT EXISTS (SELECT 1 FROM observation_reserved WHERE observation_id = observation.id);
+
+-- The observations :ids that aren't reserved, as selectHeadersOnAccounts selects them.
+selectUnreservedHeadersByIds:
+SELECT observation.id, observation.transaction_id, observation.kind, observation_owner.owner_kind, observation_owner.owner_id, observation_owner.slot
+FROM observation
+JOIN observation_owner ON observation_owner.observation_id = observation.id
+WHERE observation.id IN ?
+AND NOT EXISTS (SELECT 1 FROM observation_reserved WHERE observation_reserved.observation_id = observation.id);
+
+-- Every observation, reserved or not, of each owner among :recordIds, :groupIds and :manualIds: a sync's closure always
+-- holds an owner whole.
+selectObservationIdsOfOwners:
+SELECT observation_id FROM observation_record WHERE record_id IN :recordIds
+UNION
+SELECT observation_id FROM observation_group WHERE group_id IN :groupIds
+UNION
+SELECT observation_id FROM observation_manual WHERE entity_source_id IN :manualIds;
+
+-- A sync's neighbour reads (#1712): transfers of one asset and amount within a time range, transfers touching an
+-- account in one asset within a time range, trades between two accounts and assets, and observations with an attribute value.
+selectTransferIdsByAssetAmount:
+SELECT observation_id FROM transfer_observation
+WHERE asset_id = :assetId AND amount = :amount AND timestamp BETWEEN :fromMillis AND :untilMillis;
+
+selectTransferIdsByAccountAsset:
+SELECT observation_id FROM transfer_observation
+WHERE source_account_id = :accountId AND asset_id = :assetId AND timestamp BETWEEN :fromMillis AND :untilMillis
+UNION
+SELECT observation_id FROM transfer_observation
+WHERE target_account_id = :accountId AND asset_id = :assetId AND timestamp BETWEEN :fromMillis AND :untilMillis;
+
+selectTradeIdsByPair:
+SELECT observation_id FROM trade_observation
+WHERE from_account_id = :fromAccountId AND to_account_id = :toAccountId AND from_asset_id = :fromAssetId AND to_asset_id = :toAssetId;
+
+selectIdsByAttribute:
+SELECT observation_id FROM observation_attribute WHERE attribute_type_id = :typeId AND attribute_value = :attributeValue;
+
+-- The accounts each staged file's (or API session's) records book as their own, from every unreserved observation that
+-- says which end is its own: the cross-source rules' containerAccounts.
+selectOwnAccountsOfCsvImports:
+SELECT DISTINCT csv_import_record.csv_import_id,
+  CASE observation_own_end.end_name WHEN 'source' THEN transfer_observation.source_account_id ELSE transfer_observation.target_account_id END AS account_id
+FROM csv_import_record
+JOIN observation_record USING (record_id)
+JOIN observation_own_end ON observation_own_end.observation_id = observation_record.observation_id
+JOIN transfer_observation ON transfer_observation.observation_id = observation_record.observation_id
+WHERE csv_import_record.csv_import_id IN ?
+-- A reconciliation copy (copy/<slot>) is its own container: a person's booking, not the file's.
+AND observation_record.slot NOT LIKE 'copy/%'
+AND NOT EXISTS (SELECT 1 FROM observation_reserved WHERE observation_reserved.observation_id = observation_record.observation_id);
+
+selectOwnAccountsOfApiSessions:
+SELECT DISTINCT api_import_record.api_session_id,
+  CASE observation_own_end.end_name WHEN 'source' THEN transfer_observation.source_account_id ELSE transfer_observation.target_account_id END AS account_id
+FROM api_import_record
+JOIN observation_record USING (record_id)
+JOIN observation_own_end ON observation_own_end.observation_id = observation_record.observation_id
+JOIN transfer_observation ON transfer_observation.observation_id = observation_record.observation_id
+WHERE api_import_record.api_session_id IN ?
+-- A reconciliation copy (copy/<slot>) is its own container: a person's booking, not the file's.
+AND observation_record.slot NOT LIKE 'copy/%'
+AND NOT EXISTS (SELECT 1 FROM observation_reserved WHERE observation_reserved.observation_id = observation_record.observation_id);
+
+-- The own movements (main legs) of records or groups that charge a fee, of :assetId into or out of :accountId within a time
+-- range: the net legs a gross/itemised match compares a single leg with.
+selectFeeChargerIdsTouching:
+SELECT transfer_observation.observation_id FROM transfer_observation
+WHERE (transfer_observation.source_account_id = :accountId OR transfer_observation.target_account_id = :accountId)
+  AND transfer_observation.asset_id = :assetId
+  AND transfer_observation.timestamp BETWEEN :fromMillis AND :untilMillis
+  AND (
+    EXISTS (
+      SELECT 1 FROM observation_record main
+      JOIN observation_record fee ON fee.record_id = main.record_id AND fee.slot = 'fee'
+      WHERE main.observation_id = transfer_observation.observation_id AND main.slot = 'main'
+    )
+    OR EXISTS (
+      SELECT 1 FROM observation_group main
+      JOIN observation_group fee ON fee.group_id = main.group_id AND fee.slot = 'fee'
+      WHERE main.observation_id = transfer_observation.observation_id AND main.slot = 'main'
+    )
+  );
+
+selectObservationIdsOfTransactions:
+SELECT id FROM observation WHERE transaction_id IN ?;
+
+-- Every observation of the staged files :csvImportIds' records, or the API sessions :apiSessionIds'.
+selectObservationIdsOfCsvImports:
+SELECT observation_record.observation_id FROM csv_import_record
+JOIN observation_record USING (record_id)
+WHERE csv_import_record.csv_import_id IN ?;
+
+selectObservationIdsOfApiSessions:
+SELECT observation_record.observation_id FROM api_import_record
+JOIN observation_record USING (record_id)
+WHERE api_import_record.api_session_id IN ?;
+
+-- The own accounts a sync last matched :containers with (MatchPending.sq).
+selectMatchedContainerAccounts:
+SELECT container, account_id FROM match_container_account WHERE container IN ?;
+
+-- How far the longest approximately-dated transfer's span (the instant in its approximate-time attribute, :typeId) runs
+-- past its own time, in milliseconds.
+selectLongestApproximateSpan:
+SELECT MAX(CAST(observation_attribute.attribute_value AS INTEGER) - transfer_observation.timestamp) AS span
+FROM observation_attribute
+JOIN transfer_observation ON transfer_observation.observation_id = observation_attribute.observation_id
+WHERE observation_attribute.attribute_type_id = :typeId;

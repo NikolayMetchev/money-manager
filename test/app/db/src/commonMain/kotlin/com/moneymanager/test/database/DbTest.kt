@@ -14,6 +14,7 @@ import com.moneymanager.domain.model.TransferId
 import com.moneymanager.importengineapi.AccountRef
 import com.moneymanager.importengineapi.ImportBatch
 import com.moneymanager.importengineapi.ImportTransfer
+import com.moneymanager.importer.MatchSyncCheck
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.TestResult
 import kotlinx.coroutines.test.TestScope
@@ -48,7 +49,8 @@ open class DbTest {
     protected suspend fun openTestDatabase() {
         testDbLocation = createTestDatabaseLocation()
         database = createTestDatabaseManager().openDatabase(testDbLocation)
-        repositories = openDatabaseComponent(database)
+        // Every sync a test runs also matches the whole database and fails if the two disagree (#1712).
+        repositories = openDatabaseComponent(database, matchSyncCheck = MatchSyncCheck.COMPARE_WITH_WHOLE)
         entitySourceQueries = database.entitySourceWriteQueries
         if (installBuiltInStrategies) {
             // Built-ins read the catalog's aliases (Kraken's XXBT, Koinly's KNCL), as they do in the app.

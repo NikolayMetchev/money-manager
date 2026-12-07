@@ -4,7 +4,11 @@ import com.moneymanager.apiimporter.importApiSessionExchange
 import com.moneymanager.csvimporter.bulkApplyCsv
 import com.moneymanager.domain.Maintenance
 import com.moneymanager.domain.model.DeviceInfo
+import com.moneymanager.domain.model.TradeId
 import com.moneymanager.domain.model.WellKnownIds
+import com.moneymanager.domain.model.observation.ObservationSplit
+import com.moneymanager.importengineapi.ImportBatch
+import com.moneymanager.importengineapi.ObservationDecision
 import com.moneymanager.importengineapi.ensureApiCredential
 import com.moneymanager.test.database.DbTest
 import kotlinx.coroutines.flow.first
@@ -165,7 +169,7 @@ class BinanceCsvThenApiE2ETest : DbTest() {
     }
 
     /** Stages and imports the API half: the same three movements as the exchange reports them. */
-    private suspend fun importApi() {
+    private suspend fun importApi(trades: String = myTradesJson) {
         val strategy = assertNotNull(repositories.apiImportStrategyRepository.getStrategyByName("Binance").first())
         val deviceId = repositories.deviceRepository.getOrCreateDevice(DeviceInfo.Jvm("test-os", "test-machine"))
         // A download always runs under the strategy's credential, which is how its records are known to be Binance's.
@@ -186,7 +190,7 @@ class BinanceCsvThenApiE2ETest : DbTest() {
             repositories.apiSessionRepository.insertResponse(requestId, sessionId, json)
         }
         stage("sapi/v1/capital/deposit/hisrec?ep=sapi/v1/capital/deposit/hisrec", depositsJson)
-        stage("api/v3/myTrades?ep=api/v3/myTrades&fv=BTCUSDT", myTradesJson)
+        stage("api/v3/myTrades?ep=api/v3/myTrades&fv=BTCUSDT", trades)
         stage("sapi/v1/fiat/orders?ep=sapi/v1/fiat/orders?transactionType=1", fiatWithdrawalsJson)
         stage("sapi/v1/capital/withdraw/history?ep=sapi/v1/capital/withdraw/history", withdrawalsJson)
         stage(
@@ -265,6 +269,50 @@ class BinanceCsvThenApiE2ETest : DbTest() {
             "LINK" to "-82.358",
             "GBP" to "-1134.83",
         )
+
+    @Test
+    fun anAggregationOverAFillTheSyncRejoinsIsWrittenByTheNextSync() =
+        runDbTest {
+            importCsv()
+            importApi()
+            // A later session reports the first fill again, a millisecond off: the sync joins it to the fill already booked.
+            importApi(trades = myTradesJson.replaceFirst("\"time\":$tradeMillis", "\"time\":${tradeMillis + 1}"))
+            assertEquals(reconciledTrades, trades(), "the fill reported twice is still one trade")
+            val [first, again] =
+                repositories.observationRepository
+                    .getObservationsOfTransaction(firstFill())
+                    .map { it.id }
+                    .sortedBy { it.id }
+            val split = ObservationSplit(first, again)
+
+            decide(ObservationDecision.Split(split))
+            assertEquals(
+                listOf("0.1" to true, "0.1" to true, "0.2" to true, "0.3" to true),
+                trades(),
+                "split apart, the fills sum to more than the export's trade, so it counts again",
+            )
+
+            // Rejoining the fill moves it, so the aggregation link over it waits for the next sync.
+            decide(ObservationDecision.Unsplit(split))
+            repositories.importEngine.import(ImportBatch(syncMatches = true))
+
+            assertEquals(reconciledTrades, trades(), "the next sync excludes the export's trade by the fills again")
+            assertEquals(emptySet(), repositories.matchScopeRepository.getPendingMatchIds(), "and leaves nothing pending")
+        }
+
+    private suspend fun decide(decision: ObservationDecision) {
+        repositories.importEngine.import(ImportBatch(observationDecisions = listOf(decision), syncMatches = true))
+    }
+
+    /** The trade of the order's first fill, 0.1 BTC. */
+    private suspend fun firstFill(): TradeId {
+        val binance = assertNotNull(accountByName("Binance"))
+        return repositories.tradeRepository
+            .getTradesByAccount(binance.id)
+            .first()
+            .single { trade -> (if (trade.to.asset.code == "BTC") trade.to else trade.from).toDisplayValue().toString() == "0.1" }
+            .id
+    }
 
     @Test
     fun theApiImportDoesNotRebookWhatTheStatementExportAlreadyRecorded() =

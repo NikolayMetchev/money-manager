@@ -20,6 +20,15 @@ class SettlementCalendars(
     calendars: List<HolidayCalendar>,
 ) : AccountCalendars {
     private val byCode = calendars.associateBy { it.id }
+
+    /** Everything these calendars decide by, as text: a match sync whose fingerprint differs matches the whole database (#1712). */
+    val fingerprint: String by lazy {
+        buildString {
+            locations.entries.sortedBy { it.key.id }.forEach { [account, code] -> append(account.id).append('=').append(code).append(';') }
+            append('|').append(defaultLocation).append('|')
+            calendars.sortedBy { it.id }.forEach { append(it).append(';') }
+        }
+    }
     private val combined = mutableMapOf<List<String>, BusinessDayCalendar>()
 
     override fun forAccounts(accounts: Iterable<AccountId>): BusinessDayCalendar {

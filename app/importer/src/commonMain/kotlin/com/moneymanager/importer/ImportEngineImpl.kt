@@ -18,6 +18,7 @@ import com.moneymanager.domain.repository.write.ExchangeOrderWriteRepository
 import com.moneymanager.domain.repository.write.HolidayCalendarWriteRepository
 import com.moneymanager.domain.repository.write.ImportDirectoryWriteRepository
 import com.moneymanager.domain.repository.write.ImportRecordWriteRepository
+import com.moneymanager.domain.repository.write.MatchScopeWriteRepository
 import com.moneymanager.domain.repository.write.ObservationWriteRepository
 import com.moneymanager.domain.repository.write.PassThroughAccountWriteRepository
 import com.moneymanager.domain.repository.write.PersonAccountOwnershipWriteRepository
@@ -88,12 +89,15 @@ class ImportEngineImpl(
     reconciliationLinkRepository: ReconciliationLinkWriteRepository,
     /** Observations and the materialized rows built from them, with [personOverrideRepository] the overrides on top. */
     private val observationRepository: ObservationWriteRepository,
+    private val matchScopeRepository: MatchScopeWriteRepository,
     private val personOverrideRepository: PersonOverrideWriteRepository,
     /** Staged files' import records. */
     private val importRecordRepository: ImportRecordWriteRepository,
     /** The running balances statements report beside their records. */
     reportedBalanceRepository: ReportedBalanceWriteRepository,
     private val editGate: EditGate,
+    /** Whether each match sync also matches the whole database and fails when they disagree (#1712): tests and diagnostics only. */
+    private val matchSyncCheck: MatchSyncCheck = MatchSyncCheck.OFF,
 ) : ImportEngine {
     private val commitLock = Mutex()
     private val writes = MutableStateFlow(0L)
@@ -362,6 +366,8 @@ class ImportEngineImpl(
         val importRecords = importRecordRepository
         val calendars = existingTransfers.loadSettlementCalendars()
         return MatchSync(
+            observations = observations,
+            matchScope = matchScopeRepository,
             loader =
                 MatchScopeLoader(
                     observations,
@@ -381,6 +387,7 @@ class ImportEngineImpl(
             overrides = personOverrideRepository,
             calendars = calendars,
             materialize = ::materialize,
+            check = matchSyncCheck,
         )
     }
 

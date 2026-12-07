@@ -187,6 +187,10 @@ class ObservationMaterializationPlannerTest {
         override suspend fun getReserved(): Nothing = error("Unexpected reservation lookup")
 
         override suspend fun isReserved(id: ObservationId): Nothing = error("Unexpected lookup: $id")
+
+        override suspend fun getUnreservedObservations(ids: Collection<ObservationId>): Nothing = error("Unexpected lookup: $ids")
+
+        override suspend fun getObservationIdsOfOwners(owners: Collection<ObservationOwner>): Nothing = error("Unexpected lookup: $owners")
     }
 
     private inner class Overrides : PersonOverrideReadRepository {

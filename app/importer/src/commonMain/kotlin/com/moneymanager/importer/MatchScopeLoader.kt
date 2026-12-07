@@ -3,6 +3,7 @@ package com.moneymanager.importer
 import com.moneymanager.domain.model.AccountId
 import com.moneymanager.domain.model.ApiCredentialId
 import com.moneymanager.domain.model.ApiSessionId
+import com.moneymanager.domain.model.AttributeTypeId
 import com.moneymanager.domain.model.CsvImportId
 import com.moneymanager.domain.model.Source
 import com.moneymanager.domain.model.WellKnownIds
@@ -26,6 +27,7 @@ import com.moneymanager.domain.repository.ApiSessionReadRepository
 import com.moneymanager.domain.repository.AttributeTypeReadRepository
 import com.moneymanager.domain.repository.CsvImportReadRepository
 import com.moneymanager.domain.repository.ImportRecordReadRepository
+import com.moneymanager.domain.repository.MatchScopeReadRepository
 import com.moneymanager.domain.repository.ObservationReadRepository
 import com.moneymanager.importengineapi.DedupePolicy
 import com.moneymanager.importengineapi.MatchFamily
@@ -47,6 +49,7 @@ import com.moneymanager.observationmatcher.TradeRules
 import com.moneymanager.observationmatcher.TradeStages
 import kotlinx.coroutines.flow.first
 import kotlin.time.Instant
+import kotlin.uuid.Uuid
 
 /**
  * Loads stored observations as the [MatchObservation]s the matcher reads: each with its family (the strategy whose
@@ -83,8 +86,8 @@ class MatchScopeLoader(
         stored: List<Observation>,
         families: Map<String, MatchFamily>,
     ): List<MatchObservation> {
-        val shadow = accountAttributes.shadowSources().keys
-        val approximateType = attributeTypes.getByName(WellKnownIds.TIMESTAMP_APPROXIMATE_ATTR_TYPE_NAME).first()?.id
+        val shadow = shadowAccounts()
+        val approximateType = approximateType()
         val chainOwners = stored.filter { it.slot.startsWith(CONDUIT_SLOT_PREFIX) }.mapTo(mutableSetOf()) { it.owner }
         val owners = stored.map { it.owner }
         val recordsById =
@@ -147,6 +150,43 @@ class MatchScopeLoader(
                     ),
             )
         }
+    }
+
+    private var shadow: Set<AccountId>? = null
+    private var approximateRead = false
+    private var approximate: AttributeTypeId? = null
+
+    /** The shadow accounts of every reconciliation source (#1475), read once per loader. */
+    suspend fun shadowAccounts(): Set<AccountId> = shadow ?: accountAttributes.shadowSources().keys.also { shadow = it }
+
+    suspend fun approximateType(): AttributeTypeId? {
+        if (!approximateRead) {
+            approximate = attributeTypes.getByName(WellKnownIds.TIMESTAMP_APPROXIMATE_ATTR_TYPE_NAME).first()?.id
+            approximateRead = true
+        }
+        return approximate
+    }
+
+    /**
+     * The accounts each container of [scope] books as its own (the cross-source rules' `containerAccounts`), from every
+     * observation of the container whether in [scope] or not: a staged file's or an API session's from the database, and
+     * a group's, a hand entry's or a copy's from [scope], which holds their owners whole.
+     */
+    suspend fun containerAccountsOf(
+        scope: Collection<MatchObservation>,
+        matchScope: MatchScopeReadRepository,
+    ): Map<String, Set<AccountId>> {
+        val containers = scope.mapTo(mutableSetOf()) { it.container }
+        val csv = containers.mapNotNull(::csvImportOf)
+        val api = containers.mapNotNull(::apiSessionOf)
+        // A file or session that lost its last own account has none now: that is a change from what it was matched with.
+        val none = csv.map(::csvContainer).associateWith { emptySet<AccountId>() } + api.map(::apiContainer).associateWith { emptySet() }
+        val stored =
+            none +
+                matchScope.getOwnAccountsOfCsvImports(csv).mapKeys { csvContainer(it.key) } +
+                matchScope.getOwnAccountsOfApiSessions(api).mapKeys { apiContainer(it.key) }
+        val own = containerAccounts(scope.filter { !isSourceContainer(it.container) })
+        return own + stored
     }
 
     private class Origin(
@@ -232,11 +272,23 @@ class MatchScopeLoader(
         /** An API strategy's family, by its id (see [csvFamily]). */
         fun apiFamily(strategyId: String): String = "api-strategy:$strategyId"
 
-        fun csvContainer(id: CsvImportId): String = "csv:$id"
+        private const val CSV_CONTAINER_PREFIX = "csv:"
+        private const val API_CONTAINER_PREFIX = "api:"
 
-        fun apiContainer(id: ApiSessionId): String = "api:$id"
+        fun csvContainer(id: CsvImportId): String = "$CSV_CONTAINER_PREFIX$id"
+
+        fun apiContainer(id: ApiSessionId): String = "$API_CONTAINER_PREFIX$id"
 
         fun groupContainer(id: ImportGroupId): String = "group:$id"
+
+        /** Whether [container] is a staged file's or an API session's: one whose own accounts are read from the database. */
+        fun isSourceContainer(container: String): Boolean = csvImportOf(container) != null || apiSessionOf(container) != null
+
+        fun csvImportOf(container: String): CsvImportId? =
+            container.removePrefixOrNull(CSV_CONTAINER_PREFIX)?.let { CsvImportId(Uuid.parse(it)) }
+
+        fun apiSessionOf(container: String): ApiSessionId? =
+            container.removePrefixOrNull(API_CONTAINER_PREFIX)?.toLongOrNull()?.let(::ApiSessionId)
 
         /**
          * The matcher every family's records are matched with: same-family dedupe, then the cross-source rules, then the
@@ -364,3 +416,5 @@ private fun ObservedValues.accounts(): List<AccountId> =
         is ObservedValues.Transfer -> listOf(sourceAccountId, targetAccountId)
         is ObservedValues.Trade -> listOf(fromAccountId, toAccountId)
     }
+
+private fun String.removePrefixOrNull(prefix: String): String? = if (startsWith(prefix)) removePrefix(prefix) else null

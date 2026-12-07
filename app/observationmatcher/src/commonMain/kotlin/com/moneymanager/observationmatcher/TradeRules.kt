@@ -29,6 +29,7 @@ object TradeRules {
 internal object TradeTupleRule : PairRule {
     override val name = "trade tuple"
     override val joinsSameContainer = false
+    override val readsByKey = true
 
     override fun bucket(observation: MatchObservation): Any? {
         val trade = observation.trade ?: return null
@@ -63,6 +64,7 @@ internal class FuzzyTradeRule(
 ) : PairRule {
     override val name = "fuzzy trade"
     override val joinsSameContainer = false
+    override val readsByKey = true
 
     override fun bucket(observation: MatchObservation): Any? {
         if (policies.isEmpty()) return null

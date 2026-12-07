@@ -28,6 +28,7 @@ import com.moneymanager.domain.repository.write.ExchangeOrderWriteRepository
 import com.moneymanager.domain.repository.write.HolidayCalendarWriteRepository
 import com.moneymanager.domain.repository.write.ImportDirectoryWriteRepository
 import com.moneymanager.domain.repository.write.ImportRecordWriteRepository
+import com.moneymanager.domain.repository.write.MatchScopeWriteRepository
 import com.moneymanager.domain.repository.write.ObservationWriteRepository
 import com.moneymanager.domain.repository.write.PassThroughAccountWriteRepository
 import com.moneymanager.domain.repository.write.PersonAccountOwnershipWriteRepository
@@ -46,6 +47,7 @@ import com.moneymanager.domain.repository.write.TransferSourceWriteRepository
 import com.moneymanager.domain.strategy.StrategyLibrary
 import com.moneymanager.importengineapi.EditGate
 import com.moneymanager.importengineapi.ImportEngine
+import com.moneymanager.importer.MatchSyncCheck
 import dev.zacsweers.metro.DependencyGraph
 import dev.zacsweers.metro.Provides
 
@@ -88,6 +90,7 @@ interface DatabaseComponent {
     val reportedBalanceRepository: ReportedBalanceWriteRepository
     val importRecordRepository: ImportRecordWriteRepository
     val observationRepository: ObservationWriteRepository
+    val matchScopeRepository: MatchScopeWriteRepository
     val personOverrideRepository: PersonOverrideWriteRepository
     val maintenanceService: DatabaseMaintenanceService
     val personAccountOwnershipRepository: PersonAccountOwnershipWriteRepository
@@ -110,6 +113,7 @@ interface DatabaseComponent {
             @Provides database: MoneyManagerDatabaseWrapper,
             @Provides deviceId: DeviceId,
             @Provides editGate: EditGate,
+            @Provides matchSyncCheck: MatchSyncCheck,
         ): DatabaseComponent
     }
 }
@@ -118,12 +122,13 @@ interface DatabaseComponent {
  * Builds the [DatabaseComponent] for an open [database], recording this device first: every write records
  * which device made it, so the graph takes the [DeviceId] as an input rather than querying for it while it
  * is built. Its one [ImportEngine] consults [editGate] before every write (a cloud-backed session locks it while
- * the cloud copy is ahead).
+ * the cloud copy is ahead). [matchSyncCheck] makes every match sync prove itself against a whole-database one (tests only).
  */
 suspend fun openDatabaseComponent(
     database: MoneyManagerDatabaseWrapper,
     editGate: EditGate = EditGate.AlwaysWritable,
+    matchSyncCheck: MatchSyncCheck = MatchSyncCheck.OFF,
 ): DatabaseComponent {
     val deviceId = DeviceWriteRepositoryImpl(database, DeviceReadRepositoryImpl(database)).getOrCreateDevice(getDeviceInfo())
-    return DatabaseComponent.create(database, deviceId, editGate)
+    return DatabaseComponent.create(database, deviceId, editGate, matchSyncCheck)
 }

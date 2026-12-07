@@ -249,6 +249,23 @@ class ObservationReadRepositoryImpl(
 
     override suspend fun isReserved(id: ObservationId): Boolean = queries.isReserved(id.id).awaitAsOne() > 0
 
+    override suspend fun getUnreservedObservations(ids: Collection<ObservationId>): List<Observation> =
+        queryInChunks(ids.map { it.id }, MAX_IDS_PER_QUERY) { chunk ->
+            load(queries.selectUnreservedHeadersByIds(chunk, ::Header).awaitAsList())
+        }
+
+    override suspend fun getObservationIdsOfOwners(owners: Collection<ObservationOwner>): Set<ObservationId> {
+        val records = owners.filterIsInstance<ObservationOwner.Record>().map { it.recordId.id }
+        val groups = owners.filterIsInstance<ObservationOwner.Group>().map { it.groupId.id }
+        val manual = owners.filterIsInstance<ObservationOwner.Manual>().map { it.entitySourceId }
+        val none = emptyList<Long>()
+        val ids =
+            records.chunked(MAX_IDS_PER_QUERY).flatMap { queries.selectObservationIdsOfOwners(it, none, none).awaitAsList() } +
+                groups.chunked(MAX_IDS_PER_QUERY).flatMap { queries.selectObservationIdsOfOwners(none, it, none).awaitAsList() } +
+                manual.chunked(MAX_IDS_PER_QUERY).flatMap { queries.selectObservationIdsOfOwners(none, none, it).awaitAsList() }
+        return ids.mapTo(mutableSetOf(), ::ObservationId)
+    }
+
     private fun vacantObservation(
         id: Long,
         transactionId: Long,

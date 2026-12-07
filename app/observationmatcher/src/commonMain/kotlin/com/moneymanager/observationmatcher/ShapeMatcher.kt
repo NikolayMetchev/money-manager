@@ -111,6 +111,85 @@ class ShapeMatcher(
         return ShapeMatchResult(links)
     }
 
+    /**
+     * Every set of observations of [scope] one shape match could hold, before any is chosen: what a [ScopeClosure] follows.
+     * A split conduit's placeholder is related to every chain movement in its window, not only the nearest few its
+     * candidates are built from, nor only those that sum to it.
+     */
+    fun potentialLinks(scope: Collection<MatchObservation>): List<Set<ObservationRef>> {
+        val transfers = scope.filter { it.content.values is ObservedValues.Transfer && !it.excluded }.sortedWith(ORDER)
+        val byOwner = transfers.groupBy { it.ref.owner }
+        val chains = byOwner.values.flatMap(::chainMovements)
+        val placeholders = transfers.mapNotNull(::placeholderMovement)
+        val exact =
+            (conduitStatements(placeholders, chains, byOwner) + grossItemised(transfers, byOwner) + feeRows(transfers, byOwner))
+                .map { it.link.matched + it.link.excluded }
+        val byConduit = chains.groupBy { it.conduit to it.observation.transfer().assetId }
+        val splits =
+            placeholders.flatMap { p ->
+                byConduit[p.conduit to p.observation.transfer().assetId]
+                    .orEmpty()
+                    .filter { chain ->
+                        apart(p.observation, chain.observation) &&
+                            window.holds(p.observation, chain.observation)
+                    }.map { chain -> withFee(p.observation, byOwner) + chain.observation.ref + chain.onward.map { it.ref } }
+            }
+        return exact + splits
+    }
+
+    /** The times [observation]'s partners of [otherFamily] could carry in a shape match, or null when unbounded. */
+    fun candidateBounds(
+        observation: MatchObservation,
+        otherFamily: String,
+    ): ClosedRange<Instant>? = window.candidateBounds(observation, otherFamily)
+
+    /**
+     * The amount a single leg of another source records for [observation] when it is the net leg of a record charging a
+     * fee ([owner] being its record's observations), as the gross/itemised match compares them; else null.
+     */
+    fun grossAmountOf(
+        observation: MatchObservation,
+        owner: List<MatchObservation>,
+    ): BigInteger? {
+        if (observation.ref.slot != MAIN || observation.excluded) return null
+        val fee = owner.firstOrNull { it.ref.slot == FEE && !it.excluded } ?: return null
+        val n = observation.content.values as? ObservedValues.Transfer ?: return null
+        val f = fee.content.values as? ObservedValues.Transfer ?: return null
+        if (n.assetId != f.assetId) return null
+        val inflow =
+            when (f.sourceAccountId) {
+                n.targetAccountId -> true
+                n.sourceAccountId -> false
+                else -> return null
+            }
+        val effect = (if (inflow) n.amount else -n.amount) - f.amount
+        return if (inflow) effect else -effect
+    }
+
+    /** Whether [observation] could be the single leg of a gross/itemised match: its record's own movement, with no fee. */
+    fun couldBeGross(
+        observation: MatchObservation,
+        owner: List<MatchObservation>,
+    ): Boolean =
+        observation.ref.slot == MAIN && !observation.excluded && observation.content.values is ObservedValues.Transfer &&
+            owner.none { it.ref.slot == FEE && !it.excluded && it.content.values is ObservedValues.Transfer }
+
+    /**
+     * The conduits a split conduit match could relate [observation] through: the conduit end of a placeholder leg, or
+     * the conduit a pass-through chain's leg reaches ([owner] being its record's observations).
+     */
+    fun conduitsOf(
+        observation: MatchObservation,
+        owner: List<MatchObservation>,
+    ): Set<AccountId> {
+        if (observation.excluded || observation.content.values !is ObservedValues.Transfer) return emptySet()
+        val transfers = owner.filter { it.content.values is ObservedValues.Transfer && !it.excluded }
+        return buildSet {
+            placeholderMovement(observation)?.let { add(it.conduit) }
+            chainMovements(transfers).filter { it.observation.ref == observation.ref }.forEach { add(it.conduit) }
+        }
+    }
+
     /** A placeholder leg: its [conduit] is the end that isn't the placeholder, and money flows into it when [inflow]. */
     private class PlaceholderMovement(
         val observation: MatchObservation,

@@ -66,6 +66,7 @@ kmp_test(
         "//app/model/rules",
         "//bazel/kmp/deps:kotlin_test",
         "//utils/bigdecimal",
+        "@maven_kmp//:kotlinx_coroutines_test",
         "@maven_kmp//:kotlinx_datetime",
     ],
 )

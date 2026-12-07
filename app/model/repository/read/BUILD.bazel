@@ -44,4 +44,5 @@ kmp_library(
         "//app/model/timeline",
         "@maven_kmp//:kotlinx_coroutines_core",
     ],
+    deps = ["//utils/bigdecimal"],
 )
