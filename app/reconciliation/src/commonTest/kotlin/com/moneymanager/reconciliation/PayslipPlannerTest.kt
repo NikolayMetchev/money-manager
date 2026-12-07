@@ -260,6 +260,15 @@ class PayslipPlannerTest {
     }
 
     @Test
+    fun `employments are listed latest paid first`() {
+        val transfers =
+            payslip(LocalDate(2022, 3, 31), "Month 12") +
+                payslip(LocalDate(2025, 6, 30), "Month 3", employment = "GLOBEX #2") +
+                payslip(LocalDate(2023, 6, 30), "Month 3", employment = "INITECH #3")
+        assertEquals(listOf("GLOBEX #2", "INITECH #3", "ACME #1"), planPayslips(transfers, zone = zone).map { it.employment })
+    }
+
+    @Test
     fun `net pay nobody else records and salary no payslip explains need attention`() {
         val transfers = payslip(LocalDate(2024, 6, 28), "Week 12", netObservations = 1)
         val bonus =
