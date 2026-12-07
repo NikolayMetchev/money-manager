@@ -128,6 +128,20 @@ class PayslipPlannerTest {
     }
 
     @Test
+    fun `a payslip whose period was lost fills its pay day and is not missing too`() {
+        // Fortnightly pay, and the 21 May scan lost its period: only 7 May is missing.
+        val transfers =
+            payslip(LocalDate(2021, 4, 23), "Week 4") +
+                payslip(LocalDate(2021, 5, 21), "") +
+                payslip(LocalDate(2021, 6, 4), "Week 10") +
+                payslip(LocalDate(2021, 6, 18), "Week 12")
+        val plan = planPayslips(transfers, zone = zone).single()
+        assertEquals(listOf(LocalDate(2021, 5, 7)), plan.missing.map { it.expectedDate })
+        val scanned = plan.payslips.single { it.period == null }
+        assertEquals(PayPeriod(2021, PayPeriodKind.WEEK, 8), plan.periodOf(scanned))
+    }
+
+    @Test
     fun `a period two gaps count on to is missing once`() {
         // The February payslip says Month 1 where it is Month 11, so both the gap before June and the one after February
         // count on to the 2013 tax year's Month 2.
@@ -446,5 +460,63 @@ class PayslipPlannerTest {
                 withAccumulation(LocalDate(2025, 5, 30), "Month 2", "1000.00"),
             )
         assertEquals(TaxableDiscrepancy(null, gbp("-100.00")), payslips.last().taxableDiscrepancy)
+    }
+
+    @Test
+    fun `a payslip with no gross or net pay line finds its payroll from the way its earnings go`() {
+        val date = LocalDate(2021, 5, 21)
+        val payslip = Payslip("ACME #1", date, null, listOf(line("ACME #1", date, "", PayslipLine.EARNING, "1000.00")))
+        assertEquals(payroll, payslip.payroll)
+    }
+
+    @Test
+    fun `a tax and its refund take the payroll from the employment's other payslips`() {
+        val date = LocalDate(2021, 5, 21)
+        val tax = line("ACME #1", date, "", PayslipLine.DEDUCTION, "200.00")
+        val refund =
+            line("ACME #1", date, "", PayslipLine.DEDUCTION, "300.00").copy(sourceAccountId = hmrc, targetAccountId = payroll)
+        val plan = planPayslips(payslip(LocalDate(2021, 4, 23), "Week 4") + listOf(refund, tax), zone = zone).single()
+        assertEquals(payroll, plan.payslips.single { it.payDate == date }.payroll)
+    }
+
+    @Test
+    fun `a tax and its refund alone name no payroll in either order`() {
+        // Nothing tells which way is usual, so the lines are shown as printed rather than signed from a guess.
+        val date = LocalDate(2021, 5, 21)
+        val tax = line("ACME #1", date, "", PayslipLine.DEDUCTION, "200.00")
+        val refund =
+            line("ACME #1", date, "", PayslipLine.DEDUCTION, "200.00").copy(sourceAccountId = hmrc, targetAccountId = payroll)
+        assertEquals(null, Payslip("ACME #1", date, null, listOf(refund, tax)).payroll)
+        assertEquals(null, Payslip("ACME #1", date, null, listOf(tax, refund)).payroll)
+    }
+
+    @Test
+    fun `a payment in another currency shows no difference from the net pay`() {
+        val date = LocalDate(2024, 6, 28)
+        val eur =
+            Currency(id = CurrencyId(2), code = "EUR", name = "Euro", scaleFactor = CurrencyScaleFactors.DEFAULT_SCALE_FACTOR)
+        val payment =
+            Transfer(
+                id = TransferId(999),
+                timestamp = date.atStartOfDayIn(zone),
+                description = "ACME",
+                sourceAccountId = employer,
+                targetAccountId = bank,
+                amount = Money.fromDisplayValue(BigDecimal("900.00"), eur),
+            )
+        val payslip = planPayslips(payslip(date, "Week 12", netObservations = 1), zone = zone).single().payslips.single()
+        assertEquals(null, payslip.copy(mismatchedPayment = payment).netDifference)
+        assertEquals(gbp("-10.00"), payslip.copy(mismatchedPayment = payment.copy(amount = gbp("790.00"))).netDifference)
+    }
+
+    @Test
+    fun `a period counted on past the tax year is left for a person to say`() {
+        // Month 12 paid early on 31 March, then a payslip that lost its period on 5 April, still the same tax year: Month 13
+        // names no period, and the month its pay day falls in is the March payslip's.
+        val transfers = payslip(LocalDate(2024, 3, 31), "Month 12") + payslip(LocalDate(2024, 4, 5), "")
+        val plan = planPayslips(transfers, zone = zone).single()
+        val period = plan.periodOf(plan.payslips.single { it.period == null })
+        assertEquals(PayPeriod(2023, PayPeriodKind.MONTH, PayPeriod.UNKNOWN), period)
+        assertEquals("Month ?", period.toString())
     }
 }

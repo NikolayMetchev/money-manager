@@ -1,6 +1,7 @@
 package com.moneymanager.reconciliation
 
 import com.moneymanager.bigdecimal.BigDecimal
+import com.moneymanager.domain.model.AccountId
 import com.moneymanager.domain.model.Money
 import com.moneymanager.domain.model.PayslipLine
 import com.moneymanager.domain.model.PayslipTransfer
@@ -34,7 +35,12 @@ data class PayPeriod(
     val kind: PayPeriodKind,
     val number: Int,
 ) {
-    override fun toString(): String = "${kind.label} $number"
+    override fun toString(): String = "${kind.label} ${if (number == UNKNOWN) "?" else number}"
+
+    companion object {
+        /** The number of a period nothing could tell: a person has to say it (the payslip form refuses it). */
+        const val UNKNOWN = 0
+    }
 }
 
 /**
@@ -58,6 +64,8 @@ data class Payslip(
     val calculatedGrossTaxable: Money? = null,
     /** Where the printed taxable pay and the accumulations disagree, or null when they agree or can't be compared. */
     val taxableDiscrepancy: TaxableDiscrepancy? = null,
+    /** The payroll account the employment's payslips with a gross or net pay line name (see [payroll]). */
+    val employmentPayroll: AccountId? = null,
 ) {
     val gross: Money? get() = lines.firstOrNull { it.line == PayslipLine.GROSS }?.amount
     val earnings: List<PayslipTransfer> get() = lines.filter { it.line == PayslipLine.EARNING }
@@ -73,6 +81,44 @@ data class Payslip(
     val net: PayslipTransfer? get() = lines.firstOrNull { it.line == PayslipLine.NET }
     val employerContributions: List<PayslipTransfer> get() = lines.filter { it.line == PayslipLine.EMPLOYER_CONTRIBUTION }
     val netMatched: Boolean get() = (net?.observationCount ?: 0) > 1
+
+    /**
+     * What the bank received less the net pay, when the bank's record of the salary disagrees with it. Null when the bank
+     * received another currency: the two can't be subtracted, and the mismatch alone is shown.
+     */
+    val netDifference: Money?
+        get() {
+            val paid = mismatchedPayment?.amount ?: return null
+            val net = net?.amount?.takeIf { it.asset == paid.asset } ?: return null
+            return paid - net
+        }
+
+    /**
+     * The employment's payroll account: where the gross pay goes, and where the net pay leaves from. A badly scanned
+     * payslip may have neither line, and then it is the one the employment's other payslips name, when its lines touch
+     * it, else the one account all its earnings and deductions touch that most of them flow through the usual way (an
+     * earning into it, a deduction out of it). Null when nothing tells the payroll apart (a tax and a refund of it, and
+     * no other payslip): its lines are then shown as printed rather than signed from a guess.
+     */
+    val payroll: AccountId?
+        get() =
+            lines.firstOrNull { it.line == PayslipLine.GROSS }?.targetAccountId
+                ?: net?.sourceAccountId
+                ?: employmentPayroll?.takeIf { account -> lines.any { account == it.sourceAccountId || account == it.targetAccountId } }
+                ?: inferredPayroll()
+
+    private fun inferredPayroll(): AccountId? {
+        val shared =
+            (deductions + earnings)
+                .map { setOf(it.sourceAccountId, it.targetAccountId) }
+                .reduceOrNull { all, accounts -> all intersect accounts }
+                .orEmpty()
+        // An earning paid into an account, or a deduction paid out of it, is the usual way through the payroll.
+        val usual = earnings.map { it.targetAccountId } + deductions.map { it.sourceAccountId }
+        val counts = shared.associateWith { account -> usual.count { it == account } }
+        val most = counts.values.maxOrNull() ?: return null
+        return counts.filterValues { it == most }.keys.singleOrNull()
+    }
 
     /**
      * Gross pay less deductions less net pay: zero when the payslip adds up. A deduction coming back into the payroll
@@ -137,7 +183,7 @@ fun planPayslips(
     return transfers
         .groupBy { it.employment }
         .map { [employment, lines] ->
-            val payslips = payslipsOf(employment, lines, zone)
+            val payslips = withEmploymentPayroll(payslipsOf(employment, lines, zone))
             val employers =
                 payslips.mapNotNullTo(mutableSetOf()) { payslip ->
                     payslip.lines
@@ -155,6 +201,8 @@ fun planPayslips(
             val standalone = unmatched.filter { it.id !in paired }
             // A payment that is a payslip's mismatch says nothing about another period falling on its day.
             val paidOn = standalone.map { it.timestamp.toLocalDateTime(zone).date }
+            // A payslip whose period was lost (a bad scan) fills the slot of its pay day: it is not missing too.
+            val unnumbered = payslips.filter { it.period == null }.map { it.payDate }
             EmploymentPayslips(
                 employment = employment,
                 payslips = withMismatches,
@@ -162,7 +210,9 @@ fun planPayslips(
                 // A skipped period the bank paid is listed once, as its salary payment, which says what was received.
                 missing =
                     gaps.filterNot { missing ->
-                        paidOn.any { (it.toEpochDays() - missing.expectedDate.toEpochDays()).absoluteValue <= PAY_DAY_SLACK_DAYS }
+                        (paidOn + unnumbered).any {
+                            (it.toEpochDays() - missing.expectedDate.toEpochDays()).absoluteValue <= PAY_DAY_SLACK_DAYS
+                        }
                     },
                 // A payment its payslip's net pay disagrees with is that payslip's mismatch, not a payment with no payslip.
                 unmatchedSalaryPayments = standalone,
@@ -267,7 +317,51 @@ fun EmploymentPayslips.fillInOn(date: LocalDate): MissingPayslip? {
         } else {
             periodOn(date, kind, offsetOf(counted))
         }
-    return MissingPayslip(employment, period, date, basis)
+    return MissingPayslip(employment, checked(period, date), date, basis)
+}
+
+// The most periods of [kind] a tax year numbers: 12 months, and up to week 54 for a fortnightly or four-weekly payroll.
+private fun maxPeriods(kind: PayPeriodKind): Int =
+    when (kind) {
+        PayPeriodKind.WEEK -> MAX_TAX_WEEKS
+        PayPeriodKind.MONTH -> MONTHS_PER_TAX_YEAR
+    }
+
+private const val MAX_TAX_WEEKS = 54
+private const val MONTHS_PER_TAX_YEAR = 12
+
+/**
+ * The tax period [payslip] is edited under: the one it says, else (a scan that lost it) counted from its neighbours as
+ * [fillInOn] does, else the tax month its pay day falls in.
+ */
+fun EmploymentPayslips.periodOf(payslip: Payslip): PayPeriod =
+    payslip.period
+        ?: fillInOn(payslip.payDate)?.period
+        ?: checked(periodOn(payslip.payDate, PayPeriodKind.MONTH, offset = 0), payslip.payDate)
+
+// [period] for a payslip on [date] when it can be its period, else that period with its number unknown, for a person to
+// say: counted on past the tax year's end (a Month 12 paid early, then another payslip before 6 April) it names no
+// period, and one another payslip of the employment already has would make two of it.
+private fun EmploymentPayslips.checked(
+    period: PayPeriod,
+    date: LocalDate,
+): PayPeriod {
+    val taken = payslips.any { it.period == period && it.payDate != date }
+    return if (period.number in 1..maxPeriods(period.kind) && !taken) period else period.copy(number = PayPeriod.UNKNOWN)
+}
+
+// Each payslip told the payroll account its employment's payslips name: the account most of their gross pay goes to
+// (or, without a gross line, their net pay leaves from), for a payslip whose own lines don't say.
+private fun withEmploymentPayroll(payslips: List<Payslip>): List<Payslip> {
+    val named =
+        payslips
+            .mapNotNull { payslip ->
+                payslip.lines.firstOrNull { it.line == PayslipLine.GROSS }?.targetAccountId ?: payslip.net?.sourceAccountId
+            }.groupingBy { it }
+            .eachCount()
+    val most = named.values.maxOrNull() ?: return payslips
+    val payroll = named.filterValues { it == most }.keys.singleOrNull() ?: return payslips
+    return payslips.map { it.copy(employmentPayroll = payroll) }
 }
 
 // The period a skipped pay day [date], [count] periods after [previous] and [gap] before [next], falls in: counted from

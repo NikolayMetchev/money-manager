@@ -45,6 +45,7 @@ import com.moneymanager.domain.repository.TransactionReadRepository
 import com.moneymanager.presenter.error.rememberFlowAsStateWithSchemaErrorHandling
 import com.moneymanager.reconciliation.EmploymentPayslips
 import com.moneymanager.reconciliation.Payslip
+import com.moneymanager.reconciliation.periodOf
 import com.moneymanager.reconciliation.planPayslips
 import com.moneymanager.ui.foundation.rememberPersistedState
 import kotlinx.coroutines.flow.Flow
@@ -74,7 +75,7 @@ fun PayslipsScreen(
     val plan by rememberFlowAsStateWithSchemaErrorHandling(initial = null) { payslipPlan(transactionRepository) }
     // Kept above the list, which empties while the only payslip is replaced, so the form and its save stay put.
     var filling by remember { mutableStateOf<Filling?>(null) }
-    var pdfEdit by remember { mutableStateOf<Pair<PdfEditTarget, ManualPayslip>?>(null) }
+    var pdfEdit by remember { mutableStateOf<Pair<PdfEditTarget, Filling>?>(null) }
     val scope = rememberCoroutineScope()
     val loaded = plan
     if (loaded != null && loaded.isEmpty()) {
@@ -88,12 +89,14 @@ fun PayslipsScreen(
                 // An imported payslip read from a real PDF is edited beside that PDF, in place.
                 scope.launch {
                     val target = pdfOf(replacing)
-                    if (target == null) filling = chosen else pdfEdit = target to chosen.draft
+                    if (target == null) filling = chosen else pdfEdit = target to chosen
                 }
             }
         }
     }
-    pdfEdit?.let { [target, draft] -> manualEntry(target, ManualEntryInitial(payslip = draft)) { pdfEdit = null } }
+    pdfEdit?.let { [target, chosen] ->
+        manualEntry(target, ManualEntryInitial(payslip = chosen.draft, paid = chosen.paid)) { pdfEdit = null }
+    }
     filling?.let { current ->
         FillInPayslipDialog(
             draft = current.draft,
@@ -183,7 +186,7 @@ private fun PayslipBrowser(
                                 ).fillMaxWidth()
                                 .padding(horizontal = DETAIL_PADDING, vertical = 24.dp),
                     ) {
-                        Detail(selected, width, onOpenTransfer, onOpenSource, onFill)
+                        Detail(selected, loaded, width, onOpenTransfer, onOpenSource, onFill)
                     }
                 }
             }
@@ -237,6 +240,7 @@ private fun AllClear() {
 @Composable
 private fun Detail(
     selected: PayslipEntry,
+    loaded: List<EmploymentPayslips>,
     width: Dp,
     onOpenTransfer: (AccountId, TransferId) -> Unit,
     onOpenSource: (TransferId) -> Unit,
@@ -245,9 +249,14 @@ private fun Detail(
     when (selected) {
         is PayslipEntry.Imported -> {
             PayslipDetail(selected.payslip, width, onOpenTransfer, onOpenSource) {
-                draftOf(selected.payslip)?.let {
-                    onFill(Filling(it, paid = selected.payslip.mismatchedPayment?.amount, replacing = selected.payslip))
-                }
+                val period = loaded.first { it.employment == selected.payslip.employment }.periodOf(selected.payslip)
+                onFill(
+                    Filling(
+                        draftOf(selected.payslip, period),
+                        paid = selected.payslip.mismatchedPayment?.amount,
+                        replacing = selected.payslip,
+                    ),
+                )
             }
         }
 
