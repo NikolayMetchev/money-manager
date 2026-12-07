@@ -3,8 +3,10 @@ package com.moneymanager.ui.screens.payslips
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
@@ -20,6 +22,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.moneymanager.bigdecimal.BigDecimal
 import com.moneymanager.builtin.UkPayslipStrategies
@@ -160,13 +163,15 @@ internal class PayslipFormState(
 /**
  * The payslip's fields: pay day, tax period and every earning and deduction, with the gross and net totals under them.
  * With [editableEmployment] (a payslip read from a PDF, whose employer the reading may have got wrong) the employer,
- * employee number and week or month can be changed too.
+ * employee number and week or month can be changed too. [paid] is what the bank received for it, when it
+ * disagrees with the payslip: the difference from the net pay is shown as the form changes.
  */
 @Composable
 internal fun PayslipForm(
     state: PayslipFormState,
     editableEmployment: Boolean,
     enabled: Boolean = true,
+    paid: BigDecimal? = null,
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         if (editableEmployment) {
@@ -224,8 +229,8 @@ internal fun PayslipForm(
                 modifier = Modifier.weight(1f).testTag("payslip-period"),
             )
         }
-        ItemList("Earnings", state.earnings, "payslip-earning", enabled)
-        ItemList("Deductions", state.deductions, "payslip-deduction", enabled)
+        ItemList("Earnings", state.earnings, "payslip-earning", enabled, total = "Total earnings")
+        ItemList("Deductions", state.deductions, "payslip-deduction", enabled, total = "Total deductions")
         ItemList(
             "Employer contributions",
             state.employerContributions,
@@ -236,13 +241,12 @@ internal fun PayslipForm(
             amountValid = { it >= BigDecimal.ZERO },
         )
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            OutlinedTextField(
+            AmountField(
                 value = state.grossTaxable,
                 onValueChange = { state.grossTaxable = it },
                 label = { Text("Taxable pay (if printed)") },
                 supportingText = { Text("Worked out from the running totals when it isn't printed") },
                 isError = !state.grossTaxableValid,
-                singleLine = true,
                 enabled = enabled,
                 modifier = Modifier.weight(1f).testTag("payslip-gross-taxable"),
             )
@@ -262,6 +266,7 @@ internal fun PayslipForm(
                 fontWeight = FontWeight.Bold,
                 modifier = Modifier.testTag("payslip-totals"),
             )
+            paid?.let { PaidDifference(it, payslip.net) }
         } else {
             Text(
                 state.problems.joinToString("\n"),
@@ -282,6 +287,8 @@ private fun ItemList(
     readable: (String) -> Boolean = UkPayslipStrategies::readableLabel,
     hint: String = "Start with a letter; no double spaces",
     amountValid: (BigDecimal) -> Boolean = { true },
+    // Shown read-only under the lines, to check against the total the payslip prints.
+    total: String? = null,
 ) {
     Text(title, fontWeight = FontWeight.Bold)
     items.forEachIndexed { index, item ->
@@ -299,10 +306,9 @@ private fun ItemList(
                 supportingText = if (readable(item.label.trim())) null else ({ Text(hint) }),
                 modifier = Modifier.weight(2f).testTag("$tag-label"),
             )
-            OutlinedTextField(
+            AmountField(
                 value = item.amount,
                 onValueChange = { item.amount = it },
-                singleLine = true,
                 enabled = enabled,
                 isError = amountOf(item.amount)?.let(amountValid) != true,
                 modifier = Modifier.weight(1f).testTag("$tag-amount"),
@@ -310,6 +316,7 @@ private fun ItemList(
             TextButton(onClick = { items.removeAt(index) }, enabled = enabled) { Text("Remove") }
         }
     }
+    total?.let { ItemsTotal(it, items, "$tag-total") }
     TextButton(
         onClick = { items.add(ItemDraft("", "0.00")) },
         enabled = enabled,
@@ -318,3 +325,55 @@ private fun ItemList(
         Text("Add ${title.lowercase().removeSuffix("s")}")
     }
 }
+
+/**
+ * [label] and the sum of [items]' amounts, read-only, under their amounts. A line whose amount can't be read yet adds
+ * nothing (its field is already marked), so the total follows the lines as they're typed.
+ */
+@Composable
+private fun ItemsTotal(
+    label: String,
+    items: List<ItemDraft>,
+    tag: String,
+) {
+    val sum = items.mapNotNull { amountOf(it.amount) }.fold(BigDecimal.ZERO, BigDecimal::plus)
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Text(label, fontWeight = FontWeight.Bold, textAlign = TextAlign.End, modifier = Modifier.weight(2f))
+        Text(
+            UkPayslipStrategies.money(sum),
+            fontWeight = FontWeight.Bold,
+            modifier = Modifier.weight(1f).padding(horizontal = 16.dp).testTag(tag),
+        )
+        // Where the lines' Remove buttons are, so the total sits under their amounts.
+        Spacer(Modifier.width(REMOVE_BUTTON_WIDTH))
+    }
+}
+
+private val REMOVE_BUTTON_WIDTH = 88.dp
+
+/** What the bank received for the payslip and how far that is from its [net] pay. */
+@Composable
+private fun PaidDifference(
+    paid: BigDecimal,
+    net: BigDecimal,
+) {
+    val difference = paid - net
+    val agrees = difference.compareTo(BigDecimal.ZERO) == 0
+    Text(
+        "The bank received ${UkPayslipStrategies.money(paid)}: " +
+            if (agrees) "the same as the net pay." else "${differenceFromNetPay(difference, UkPayslipStrategies.money(difference.abs()))}.",
+        color = if (agrees) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.error,
+        fontWeight = FontWeight.Bold,
+        modifier = Modifier.testTag("payslip-paid"),
+    )
+}
+
+/** [difference] (the bank's payment less the net pay), [shown] as its size, in words. */
+internal fun differenceFromNetPay(
+    difference: BigDecimal,
+    shown: String,
+): String = "$shown ${if (difference < BigDecimal.ZERO) "less" else "more"} than the net pay"

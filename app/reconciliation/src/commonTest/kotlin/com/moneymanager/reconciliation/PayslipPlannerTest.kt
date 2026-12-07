@@ -128,6 +128,20 @@ class PayslipPlannerTest {
     }
 
     @Test
+    fun `a payslip whose period was lost fills its pay day and is not missing too`() {
+        // Fortnightly pay, and the 21 May scan lost its period: only 7 May is missing.
+        val transfers =
+            payslip(LocalDate(2021, 4, 23), "Week 4") +
+                payslip(LocalDate(2021, 5, 21), "") +
+                payslip(LocalDate(2021, 6, 4), "Week 10") +
+                payslip(LocalDate(2021, 6, 18), "Week 12")
+        val plan = planPayslips(transfers, zone = zone).single()
+        assertEquals(listOf(LocalDate(2021, 5, 7)), plan.missing.map { it.expectedDate })
+        val scanned = plan.payslips.single { it.period == null }
+        assertEquals(PayPeriod(2021, PayPeriodKind.WEEK, 8), plan.periodOf(scanned))
+    }
+
+    @Test
     fun `a period two gaps count on to is missing once`() {
         // The February payslip says Month 1 where it is Month 11, so both the gap before June and the one after February
         // count on to the 2013 tax year's Month 2.

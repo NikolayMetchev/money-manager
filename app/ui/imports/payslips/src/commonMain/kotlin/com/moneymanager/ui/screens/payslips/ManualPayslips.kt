@@ -35,8 +35,11 @@ internal fun splitEmployment(employment: String): Pair<String, String> {
 internal fun draftFrom(missing: MissingPayslip): ManualPayslip =
     draftFrom(missing.basis, missing.expectedDate, missing.period, keepTotals = false)
 
-/** [payslip] itself, as the form edits it. Null when it says no tax period. */
-internal fun draftOf(payslip: Payslip): ManualPayslip? = payslip.period?.let { draftFrom(payslip, payslip.payDate, it, keepTotals = true) }
+/** [payslip] itself, as the form edits it, under [period]. */
+internal fun draftOf(
+    payslip: Payslip,
+    period: PayPeriod,
+): ManualPayslip = draftFrom(payslip, payslip.payDate, period, keepTotals = true)
 
 // [basis]'s lines, on [payDate] in [period].
 private fun draftFrom(
@@ -47,7 +50,7 @@ private fun draftFrom(
     keepTotals: Boolean,
 ): ManualPayslip {
     val [employer, employeeNumber] = splitEmployment(basis.employment)
-    val payroll = basis.lines.firstOrNull { it.line == PayslipLine.GROSS }?.targetAccountId
+    val payroll = basis.payroll
     return ManualPayslip(
         employer = employer,
         employeeNumber = employeeNumber,

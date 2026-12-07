@@ -59,7 +59,7 @@ internal fun PayslipDetail(
     val grossLine = payslip.lines.firstOrNull { it.line == PayslipLine.GROSS }
     val deductionColors = deductionPalette()
     // A deduction paid back into the payroll account (a tax refund) adds to the pay rather than taking from it.
-    val payroll = grossLine?.targetAccountId
+    val payroll = payslip.payroll
     val [refunds, outgoing] = payslip.deductions.partition { it.targetAccountId == payroll }
     val colorOf = outgoing.withIndex().associate { [index, line] -> line.transferId to deductionColors[index % deductionColors.size] }
 
@@ -182,9 +182,7 @@ private fun Header(
                     Text("Open payslip")
                 }
             }
-            if (payslip.period != null) {
-                OutlinedButton(onClick = onEdit, modifier = Modifier.testTag("payslip-edit")) { Text("Edit payslip…") }
-            }
+            OutlinedButton(onClick = onEdit, modifier = Modifier.testTag("payslip-edit")) { Text("Edit payslip…") }
         }
     }
 }
@@ -197,7 +195,7 @@ private fun Totals(
     wide: Boolean,
 ) {
     val net = payslip.net?.amount
-    val deducted = deductionsTotal(payslip.deductions, grossLine?.targetAccountId)
+    val deducted = deductionsTotal(payslip.deductions, payslip.payroll)
     val tiles: List<@Composable (Modifier) -> Unit> =
         listOfNotNull(
             { Tile("Gross pay", grossLine?.amount, "${payslip.earnings.size} earning" + plural(payslip.earnings.size), false, it) },
@@ -473,9 +471,12 @@ private fun NetPay(
                         }
 
                         payment != null -> {
-                            "Mismatch: the bank received ${formatAmount(payment.amount)} on ${payment.timestamp.toLocalDateTime(
-                                PAY_DAY_ZONE,
-                            ).date.display()}, not this net pay."
+                            val day =
+                                payment.timestamp
+                                    .toLocalDateTime(PAY_DAY_ZONE)
+                                    .date
+                                    .display()
+                            "Mismatch: the bank received ${formatAmount(payment.amount)} on $day, not this net pay."
                         }
 
                         payslip.netMatched -> {
@@ -490,6 +491,17 @@ private fun NetPay(
                     dot = true,
                     modifier = Modifier.padding(top = 6.dp).testTag("payslip-match"),
                 )
+                payslip.netDifference?.let { difference ->
+                    Text(
+                        differenceFromNetPay(difference.toDisplayValue(), formatAmount(difference.abs())).replaceFirstChar {
+                            it.uppercase()
+                        },
+                        style = MaterialTheme.typography.bodyMedium,
+                        fontWeight = FontWeight.SemiBold,
+                        color = MaterialTheme.colorScheme.error,
+                        modifier = Modifier.testTag("payslip-net-difference"),
+                    )
+                }
                 payment?.let {
                     TextButton(onClick = { onOpenPayment(it) }, modifier = Modifier.testTag("payslip-open-payment")) {
                         Text("Open the bank's transaction")

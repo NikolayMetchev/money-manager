@@ -176,7 +176,7 @@ internal fun P60Form(
         }
         P60Figure.entries.forEach { figure ->
             val amount = state.amounts.getValue(figure)
-            OutlinedTextField(
+            AmountField(
                 value = amount.value,
                 onValueChange = { amount.value = it },
                 label = { Text(figure.label) },
@@ -185,7 +185,6 @@ internal fun P60Form(
                     payslips[figure]?.let {
                         ({ Text("${taxYearLabel(payslipsYear)} payslips add up to ${formatAmount(it)}") })
                     },
-                singleLine = true,
                 enabled = enabled,
                 modifier = Modifier.fillMaxWidth().testTag("p60-amount-${figure.line.value}"),
             )
@@ -201,12 +200,11 @@ private fun BandField(
     enabled: Boolean,
     modifier: Modifier,
 ) {
-    OutlinedTextField(
+    AmountField(
         value = value,
         onValueChange = onChange,
         label = { Text(label) },
         isError = value.trim().toLongOrNull()?.let { it >= 0 } != true,
-        singleLine = true,
         enabled = enabled,
         modifier = modifier.testTag("p60-band-$label"),
     )

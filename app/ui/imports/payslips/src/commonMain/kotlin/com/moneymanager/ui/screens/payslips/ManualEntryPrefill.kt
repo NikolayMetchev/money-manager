@@ -7,6 +7,7 @@ import com.moneymanager.builtin.UkPayslipStrategies.ManualPayslip
 import com.moneymanager.reconciliation.EmploymentP60s
 import com.moneymanager.reconciliation.EmploymentPayslips
 import com.moneymanager.reconciliation.fillInOn
+import com.moneymanager.reconciliation.periodOf
 import kotlinx.datetime.LocalDate
 
 /**
@@ -20,13 +21,11 @@ internal fun payslipPrefill(
     date: LocalDate?,
 ): ManualPayslip? {
     val plan = plans.firstOrNull { it.employment == employment } ?: return null
-    if (date == null) {
-        return plan.payslips
-            .filter { it.period != null }
-            .maxByOrNull { it.payDate }
-            ?.let(::draftOf)
-    }
-    return plan.payslips.firstOrNull { it.payDate == date }?.let(::draftOf) ?: plan.fillInOn(date)?.let(::draftFrom)
+    // A payslip with no period was read too badly to start from: its neighbours say more.
+    val numbered = plan.payslips.filter { it.period != null }
+    val imported =
+        if (date == null) numbered.maxByOrNull { it.payDate } else numbered.firstOrNull { it.payDate == date }
+    return imported?.let { draftOf(it, plan.periodOf(it)) } ?: date?.let { plan.fillInOn(it) }?.let(::draftFrom)
 }
 
 /**

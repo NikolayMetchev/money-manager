@@ -19,11 +19,9 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.moneymanager.builtin.UkPayslipStrategies.ManualPayslip
 import com.moneymanager.domain.model.Money
-import com.moneymanager.ui.util.formatAmount
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 
@@ -81,14 +79,7 @@ internal fun FillInPayslipDialog(
                         "to the bank's record of the salary.",
                     style = MaterialTheme.typography.bodySmall,
                 )
-                paid?.let {
-                    Text(
-                        "The bank received ${formatAmount(it)}.",
-                        fontWeight = FontWeight.Bold,
-                        modifier = Modifier.testTag("payslip-paid"),
-                    )
-                }
-                PayslipForm(form, editableEmployment = false)
+                PayslipForm(form, editableEmployment = false, paid = paid?.toDisplayValue())
                 error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
             }
         },

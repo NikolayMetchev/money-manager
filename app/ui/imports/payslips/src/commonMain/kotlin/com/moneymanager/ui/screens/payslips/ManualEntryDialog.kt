@@ -37,6 +37,7 @@ import com.moneymanager.builtin.UkP60Strategies
 import com.moneymanager.builtin.UkP60Strategies.ManualP60
 import com.moneymanager.builtin.UkPayslipStrategies
 import com.moneymanager.builtin.UkPayslipStrategies.ManualPayslip
+import com.moneymanager.domain.model.Money
 import com.moneymanager.reconciliation.EmploymentP60s
 import com.moneymanager.reconciliation.EmploymentPayslips
 import com.moneymanager.reconciliation.taxYearOf
@@ -50,6 +51,7 @@ internal class ManualEntryStart(
     val payslip: ManualPayslip,
     val p60: ManualP60,
     val employment: String?,
+    val paid: Money? = null,
 )
 
 private val SIDE_BY_SIDE_MIN_WIDTH = 900.dp
@@ -177,7 +179,13 @@ internal fun ManualEntryDialog(
                             notice?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
                             when (kind) {
                                 DocumentKind.PAYSLIP -> {
-                                    PayslipForm(payslipForm, editableEmployment = true, enabled = !saving)
+                                    PayslipForm(
+                                        payslipForm,
+                                        editableEmployment = true,
+                                        enabled = !saving,
+                                        // Only while it is still that payslip's day: a prefill for another day is another payslip.
+                                        paid = start.paid?.takeIf { payslipForm.date == start.payslip.payDate }?.toDisplayValue(),
+                                    )
                                 }
 
                                 DocumentKind.P60 -> {
@@ -280,6 +288,8 @@ private fun EmploymentPrefill(
 class ManualEntryInitial(
     val payslip: ManualPayslip? = null,
     val p60: ManualP60? = null,
+    /** What the bank received for [payslip], when it disagrees with its net pay. */
+    val paid: Money? = null,
 )
 
 internal fun ManualEntryStart.withInitial(initial: ManualEntryInitial?): ManualEntryStart =
@@ -291,5 +301,6 @@ internal fun ManualEntryStart.withInitial(initial: ManualEntryInitial?): ManualE
             payslip = initial.payslip ?: payslip,
             p60 = initial.p60 ?: p60,
             employment = employment,
+            paid = initial.paid,
         )
     }

@@ -2,6 +2,8 @@
 
 package com.moneymanager.ui.screens.payslips
 
+import androidx.compose.ui.test.assertTextContains
+import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.onAllNodesWithTag
@@ -10,7 +12,9 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextReplacement
+import androidx.compose.ui.test.requestFocus
 import androidx.compose.ui.test.waitUntilAtLeastOneExists
 import androidx.compose.ui.test.waitUntilDoesNotExist
 import com.moneymanager.bigdecimal.BigDecimal
@@ -361,6 +365,87 @@ class PayslipsScreenTest {
     }
 
     @Test
+    fun `a mismatch says by how much and the edit form follows it as the payslip changes`() {
+        runMoneyManagerComposeUiTest {
+            val transfers =
+                payslip(LocalDate(2024, 6, 28), "Week 12").map { if (it.line == PayslipLine.NET) it.copy(observationCount = 1) else it }
+            val payment =
+                Transfer(
+                    id = TransferId(999),
+                    timestamp = LocalDate(2024, 6, 28).atStartOfDayIn(TimeZone.of("Europe/London")),
+                    description = "ACME WIDGETS",
+                    sourceAccountId = employer,
+                    targetAccountId = bank,
+                    amount = Money.fromDisplayValue(BigDecimal("790.00"), gbp),
+                )
+            val repository =
+                mock<TransactionReadRepository> {
+                    every { getPayslipTransfers() } returns flowOf(transfers)
+                    every { getTransactionsByAccount(any()) } returns flowOf(listOf(payment))
+                }
+            setContent {
+                ProvideSchemaAwareScope {
+                    PayslipsScreen(
+                        transactionRepository = repository,
+                        onOpenTransfer = { _, _ -> },
+                        onOpenSource = {},
+                        onFillIn = {},
+                    )
+                }
+            }
+
+            waitUntilAtLeastOneExists(hasText("Net pay mismatch", substring = true))
+            onNodeWithText("Net pay mismatch", substring = true).assertTextContains("-", substring = true)
+            onNodeWithText("Net pay mismatch", substring = true).performClick()
+            // Inside the clickable net pay row, which merges its children.
+            waitUntil { onAllNodesWithTag("payslip-net-difference", useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty() }
+            onNodeWithTag("payslip-net-difference", useUnmergedTree = true)
+                .assertTextContains("10.00 less than the net pay", substring = true)
+
+            onNodeWithTag("payslip-edit").performClick()
+            waitUntilAtLeastOneExists(hasTestTag("payslip-paid"))
+            onNodeWithTag("payslip-paid").assertTextContains("10.00 less than the net pay", substring = true)
+            onNodeWithTag("payslip-deduction-amount").performTextReplacement("205.00")
+            onNodeWithTag("payslip-paid").assertTextContains("5.00 less than the net pay", substring = true)
+            onNodeWithTag("payslip-deduction-amount").performTextReplacement("210.00")
+            onNodeWithTag("payslip-paid").assertTextContains("the same as the net pay", substring = true)
+        }
+    }
+
+    @Test
+    fun `the edit form totals the earnings and deductions as they are typed`() {
+        runMoneyManagerComposeUiTest {
+            val repository =
+                mock<TransactionReadRepository> {
+                    every { getPayslipTransfers() } returns flowOf(payslip(LocalDate(2024, 6, 14), "Week 10"))
+                    every { getTransactionsByAccount(any()) } returns flowOf(emptyList())
+                }
+            setContent {
+                ProvideSchemaAwareScope {
+                    PayslipsScreen(
+                        transactionRepository = repository,
+                        onOpenTransfer = { _, _ -> },
+                        onOpenSource = {},
+                        onFillIn = {},
+                    )
+                }
+            }
+
+            waitUntilAtLeastOneExists(hasTestTag("payslip-edit"))
+            onNodeWithTag("payslip-edit").performClick()
+            waitUntilAtLeastOneExists(hasTestTag("payslip-earning-total"))
+            onNodeWithTag("payslip-earning-total").assertTextEquals("1000.00")
+            onNodeWithTag("payslip-deduction-total").assertTextEquals("200.00")
+
+            onNodeWithTag("payslip-deduction-add").performClick()
+            onAllNodesWithTag("payslip-deduction-amount")[1].performTextReplacement("50.50")
+            onNodeWithTag("payslip-deduction-total").assertTextEquals("250.50")
+            onNodeWithTag("payslip-earning-amount").performTextReplacement("1100.00")
+            onNodeWithTag("payslip-earning-total").assertTextEquals("1100.00")
+        }
+    }
+
+    @Test
     fun `an imported payslip is edited from its own lines`() {
         runMoneyManagerComposeUiTest {
             val repository =
@@ -402,6 +487,75 @@ class PayslipsScreenTest {
                 ),
                 edited,
             )
+        }
+    }
+
+    @Test
+    fun `a payslip read with no period or gross pay can still be edited`() {
+        runMoneyManagerComposeUiTest {
+            val scanned = payslip(LocalDate(2021, 5, 21), "").filter { it.line == PayslipLine.EARNING || it.line == PayslipLine.DEDUCTION }
+            val repository =
+                mock<TransactionReadRepository> {
+                    every { getPayslipTransfers() } returns flowOf(scanned)
+                    every { getTransactionsByAccount(any()) } returns flowOf(emptyList())
+                }
+            val edits = mutableListOf<ManualPayslip>()
+            setContent {
+                ProvideSchemaAwareScope {
+                    PayslipsScreen(
+                        transactionRepository = repository,
+                        onOpenTransfer = { _, _ -> },
+                        onOpenSource = {},
+                        onFillIn = {},
+                        onEdit = { _, edited -> edits += edited },
+                    )
+                }
+            }
+
+            waitUntilAtLeastOneExists(hasTestTag("payslip-edit"))
+            onNodeWithTag("payslip-edit").performClick()
+            waitUntilAtLeastOneExists(hasTestTag("payslip-save"))
+            onNodeWithTag("payslip-save").performClick()
+            waitUntil { edits.isNotEmpty() }
+
+            val edited = edits.single()
+            assertEquals("Month", edited.periodKind)
+            assertEquals(2, edited.periodNumber)
+            assertEquals(listOf(ManualItem("Salary", BigDecimal("1000.00"))), edited.earnings)
+            assertEquals(listOf(ManualItem("Tax", BigDecimal("200.00"))), edited.deductions)
+        }
+    }
+
+    @Test
+    fun `focusing an amount selects it so typing replaces it`() {
+        runMoneyManagerComposeUiTest {
+            val repository =
+                mock<TransactionReadRepository> {
+                    every { getPayslipTransfers() } returns flowOf(payslip(LocalDate(2024, 6, 14), "Week 10"))
+                    every { getTransactionsByAccount(any()) } returns flowOf(emptyList())
+                }
+            val edits = mutableListOf<ManualPayslip>()
+            setContent {
+                ProvideSchemaAwareScope {
+                    PayslipsScreen(
+                        transactionRepository = repository,
+                        onOpenTransfer = { _, _ -> },
+                        onOpenSource = {},
+                        onFillIn = {},
+                        onEdit = { _, edited -> edits += edited },
+                    )
+                }
+            }
+
+            waitUntilAtLeastOneExists(hasTestTag("payslip-edit"))
+            onNodeWithTag("payslip-edit").performClick()
+            waitUntilAtLeastOneExists(hasTestTag("payslip-save"))
+            onNodeWithTag("payslip-earning-amount").requestFocus()
+            onNodeWithTag("payslip-earning-amount").performTextInput("1234.56")
+            onNodeWithTag("payslip-save").performClick()
+            waitUntil { edits.isNotEmpty() }
+
+            assertEquals(listOf(ManualItem("Salary", BigDecimal("1234.56"))), edits.single().earnings)
         }
     }
 

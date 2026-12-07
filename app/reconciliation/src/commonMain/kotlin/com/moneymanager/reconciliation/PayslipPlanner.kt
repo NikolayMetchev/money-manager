@@ -1,6 +1,7 @@
 package com.moneymanager.reconciliation
 
 import com.moneymanager.bigdecimal.BigDecimal
+import com.moneymanager.domain.model.AccountId
 import com.moneymanager.domain.model.Money
 import com.moneymanager.domain.model.PayslipLine
 import com.moneymanager.domain.model.PayslipTransfer
@@ -73,6 +74,23 @@ data class Payslip(
     val net: PayslipTransfer? get() = lines.firstOrNull { it.line == PayslipLine.NET }
     val employerContributions: List<PayslipTransfer> get() = lines.filter { it.line == PayslipLine.EMPLOYER_CONTRIBUTION }
     val netMatched: Boolean get() = (net?.observationCount ?: 0) > 1
+
+    /** What the bank received less the net pay, when the bank's record of the salary disagrees with it. */
+    val netDifference: Money? get() = mismatchedPayment?.let { payment -> net?.let { payment.amount - it.amount } }
+
+    /**
+     * The employment's payroll account: where the gross pay goes. A badly scanned payslip has no gross line, and then it
+     * is the account most of its earnings and deductions touch.
+     */
+    val payroll: AccountId?
+        get() =
+            lines.firstOrNull { it.line == PayslipLine.GROSS }?.targetAccountId
+                ?: (deductions + earnings)
+                    .flatMap { listOf(it.sourceAccountId, it.targetAccountId) }
+                    .groupingBy { it }
+                    .eachCount()
+                    .maxByOrNull { it.value }
+                    ?.key
 
     /**
      * Gross pay less deductions less net pay: zero when the payslip adds up. A deduction coming back into the payroll
@@ -155,6 +173,8 @@ fun planPayslips(
             val standalone = unmatched.filter { it.id !in paired }
             // A payment that is a payslip's mismatch says nothing about another period falling on its day.
             val paidOn = standalone.map { it.timestamp.toLocalDateTime(zone).date }
+            // A payslip whose period was lost (a bad scan) fills the slot of its pay day: it is not missing too.
+            val unnumbered = payslips.filter { it.period == null }.map { it.payDate }
             EmploymentPayslips(
                 employment = employment,
                 payslips = withMismatches,
@@ -162,7 +182,9 @@ fun planPayslips(
                 // A skipped period the bank paid is listed once, as its salary payment, which says what was received.
                 missing =
                     gaps.filterNot { missing ->
-                        paidOn.any { (it.toEpochDays() - missing.expectedDate.toEpochDays()).absoluteValue <= PAY_DAY_SLACK_DAYS }
+                        (paidOn + unnumbered).any {
+                            (it.toEpochDays() - missing.expectedDate.toEpochDays()).absoluteValue <= PAY_DAY_SLACK_DAYS
+                        }
                     },
                 // A payment its payslip's net pay disagrees with is that payslip's mismatch, not a payment with no payslip.
                 unmatchedSalaryPayments = standalone,
@@ -269,6 +291,13 @@ fun EmploymentPayslips.fillInOn(date: LocalDate): MissingPayslip? {
         }
     return MissingPayslip(employment, period, date, basis)
 }
+
+/**
+ * The tax period [payslip] is edited under: the one it says, else (a scan that lost it) counted from its neighbours as
+ * [fillInOn] does, else the tax month its pay day falls in.
+ */
+fun EmploymentPayslips.periodOf(payslip: Payslip): PayPeriod =
+    payslip.period ?: fillInOn(payslip.payDate)?.period ?: periodOn(payslip.payDate, PayPeriodKind.MONTH, offset = 0)
 
 // The period a skipped pay day [date], [count] periods after [previous] and [gap] before [next], falls in: counted from
 // whichever of the two shares its tax year, else from the start of its own.

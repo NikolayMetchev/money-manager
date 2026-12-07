@@ -30,6 +30,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.moneymanager.domain.model.Money
 import com.moneymanager.reconciliation.EmploymentPayslips
 import com.moneymanager.ui.util.formatAmount
 
@@ -240,7 +241,7 @@ private val PayslipEntry.statusLabel: String
                     payslip.imbalance?.isZero() == false -> "Doesn't add up"
                     payslip.taxableDiscrepancy != null -> "Taxable pay differs"
                     payslip.net == null -> "No net pay"
-                    payslip.mismatchedPayment != null -> "Net pay mismatch"
+                    payslip.mismatchedPayment != null -> "Net pay mismatch" + (payslip.netDifference?.let { " · ${signed(it)}" }.orEmpty())
                     payslip.netMatched -> "Matched"
                     else -> "Not matched"
                 }
@@ -346,3 +347,6 @@ private fun Segment(
         trailing()
     }
 }
+
+// The bank's payment less the net pay, with its sign.
+private fun signed(difference: Money): String = (if (difference.isNegative()) "-" else "+") + formatAmount(difference.abs())
