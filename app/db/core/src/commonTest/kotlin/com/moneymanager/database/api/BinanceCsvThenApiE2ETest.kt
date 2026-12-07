@@ -280,7 +280,7 @@ class BinanceCsvThenApiE2ETest : DbTest() {
             assertEquals(reconciledTrades, trades(), "the fill reported twice is still one trade")
             val [first, again] =
                 repositories.observationRepository
-                    .getObservationsOfTransaction(tradeOf("0.1"))
+                    .getObservationsOfTransaction(firstFill())
                     .map { it.id }
                     .sortedBy { it.id }
             val split = ObservationSplit(first, again)
@@ -304,12 +304,13 @@ class BinanceCsvThenApiE2ETest : DbTest() {
         repositories.importEngine.import(ImportBatch(observationDecisions = listOf(decision), syncMatches = true))
     }
 
-    private suspend fun tradeOf(btc: String): TradeId {
+    /** The trade of the order's first fill, 0.1 BTC. */
+    private suspend fun firstFill(): TradeId {
         val binance = assertNotNull(accountByName("Binance"))
         return repositories.tradeRepository
             .getTradesByAccount(binance.id)
             .first()
-            .single { trade -> (if (trade.to.asset.code == "BTC") trade.to else trade.from).toDisplayValue().toString() == btc }
+            .single { trade -> (if (trade.to.asset.code == "BTC") trade.to else trade.from).toDisplayValue().toString() == "0.1" }
             .id
     }
 
