@@ -126,7 +126,7 @@ data class EmploymentPayslips(
  *   only as that payment;
  * - **net pay no other record observes**, read from [Payslip.netMatched].
  *
- * Pay days are read in [zone].
+ * Employments are listed latest paid first, as each one's payslips are in the list. Pay days are read in [zone].
  */
 fun planPayslips(
     transfers: List<PayslipTransfer>,
@@ -167,7 +167,7 @@ fun planPayslips(
                 // A payment its payslip's net pay disagrees with is that payslip's mismatch, not a payment with no payslip.
                 unmatchedSalaryPayments = standalone,
             )
-        }.sortedBy { it.employment }
+        }.sortedWith(compareByDescending<EmploymentPayslips> { plan -> plan.payslips.maxOfOrNull { it.payDate } }.thenBy { it.employment })
 }
 
 // Each payslip whose net pay no bank record matched (or with no net pay line) is paired with a salary payment within a few days: the bank paid
