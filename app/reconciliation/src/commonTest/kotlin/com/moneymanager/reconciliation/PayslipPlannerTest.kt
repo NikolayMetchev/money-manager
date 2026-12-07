@@ -262,7 +262,7 @@ class PayslipPlannerTest {
     @Test
     fun `employments are listed latest paid first`() {
         val transfers =
-            payslip(LocalDate(2022, 3, 31), "Month 12", employment = "ACME #1") +
+            payslip(LocalDate(2022, 3, 31), "Month 12") +
                 payslip(LocalDate(2025, 6, 30), "Month 3", employment = "GLOBEX #2") +
                 payslip(LocalDate(2023, 6, 30), "Month 3", employment = "INITECH #3")
         assertEquals(listOf("GLOBEX #2", "INITECH #3", "ACME #1"), planPayslips(transfers, zone = zone).map { it.employment })
