@@ -65,7 +65,7 @@ internal class PayslipFormState(
     var employeeNumber by mutableStateOf(draft.employeeNumber)
     var periodKind by mutableStateOf(draft.periodKind)
     var payDate by mutableStateOf(draft.payDate.toString())
-    var periodNumber by mutableStateOf(draft.periodNumber.toString())
+    var periodNumber by mutableStateOf("")
     val earnings: SnapshotStateList<ItemDraft> = mutableStateListOf()
     val deductions: SnapshotStateList<ItemDraft> = mutableStateListOf()
 
@@ -84,7 +84,12 @@ internal class PayslipFormState(
         employeeNumber = draft.employeeNumber
         periodKind = draft.periodKind
         payDate = draft.payDate.toString()
-        periodNumber = draft.periodNumber.toString()
+        // Blank when nothing could tell the period, so the form asks for it.
+        periodNumber =
+            draft.periodNumber
+                .takeIf { it > 0 }
+                ?.toString()
+                .orEmpty()
         earnings.clear()
         earnings.addAll(draft.earnings.map { ItemDraft(it.label, UkPayslipStrategies.money(it.amount)) })
         deductions.clear()

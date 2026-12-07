@@ -470,12 +470,24 @@ class PayslipPlannerTest {
     }
 
     @Test
-    fun `a tax refund listed before the tax does not make HMRC the payroll`() {
+    fun `a tax and its refund take the payroll from the employment's other payslips`() {
         val date = LocalDate(2021, 5, 21)
         val tax = line("ACME #1", date, "", PayslipLine.DEDUCTION, "200.00")
         val refund =
-            line("ACME #1", date, "", PayslipLine.DEDUCTION, "50.00").copy(sourceAccountId = hmrc, targetAccountId = payroll)
-        assertEquals(payroll, Payslip("ACME #1", date, null, listOf(refund, tax)).payroll)
+            line("ACME #1", date, "", PayslipLine.DEDUCTION, "300.00").copy(sourceAccountId = hmrc, targetAccountId = payroll)
+        val plan = planPayslips(payslip(LocalDate(2021, 4, 23), "Week 4") + listOf(refund, tax), zone = zone).single()
+        assertEquals(payroll, plan.payslips.single { it.payDate == date }.payroll)
+    }
+
+    @Test
+    fun `a tax and its refund alone name no payroll in either order`() {
+        // Nothing tells which way is usual, so the lines are shown as printed rather than signed from a guess.
+        val date = LocalDate(2021, 5, 21)
+        val tax = line("ACME #1", date, "", PayslipLine.DEDUCTION, "200.00")
+        val refund =
+            line("ACME #1", date, "", PayslipLine.DEDUCTION, "200.00").copy(sourceAccountId = hmrc, targetAccountId = payroll)
+        assertEquals(null, Payslip("ACME #1", date, null, listOf(refund, tax)).payroll)
+        assertEquals(null, Payslip("ACME #1", date, null, listOf(tax, refund)).payroll)
     }
 
     @Test
@@ -498,12 +510,13 @@ class PayslipPlannerTest {
     }
 
     @Test
-    fun `a period counted on past the tax year is not used`() {
-        // Month 12 paid early on 31 March, then a payslip that lost its period on 5 April, still the same tax year.
+    fun `a period counted on past the tax year is left for a person to say`() {
+        // Month 12 paid early on 31 March, then a payslip that lost its period on 5 April, still the same tax year: Month 13
+        // names no period, and the month its pay day falls in is the March payslip's.
         val transfers = payslip(LocalDate(2024, 3, 31), "Month 12") + payslip(LocalDate(2024, 4, 5), "")
         val plan = planPayslips(transfers, zone = zone).single()
         val period = plan.periodOf(plan.payslips.single { it.period == null })
-        assertEquals(PayPeriodKind.MONTH, period.kind)
-        assertTrue(period.number in 1..12, "period $period")
+        assertEquals(PayPeriod(2023, PayPeriodKind.MONTH, PayPeriod.UNKNOWN), period)
+        assertEquals("Month ?", period.toString())
     }
 }

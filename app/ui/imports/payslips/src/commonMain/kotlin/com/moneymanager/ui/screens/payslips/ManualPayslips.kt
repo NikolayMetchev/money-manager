@@ -75,13 +75,13 @@ private fun draftFrom(
 // What the strategy puts before a running total's label.
 private const val YEAR_TO_DATE_PREFIX = "Year to date "
 
-// An earning is positive when it goes into the payroll, a deduction when it leaves it.
+// An earning is positive when it goes into the payroll, a deduction when it leaves it. With no payroll known, as printed.
 private fun PayslipTransfer.signed(
     payroll: AccountId?,
     intoPayroll: Boolean,
 ): BigDecimal {
     val amount = amount.toDisplayValue()
-    return if (intoPayroll == (targetAccountId == payroll)) amount else -amount
+    return if (payroll == null || intoPayroll == (targetAccountId == payroll)) amount else -amount
 }
 
 /**
