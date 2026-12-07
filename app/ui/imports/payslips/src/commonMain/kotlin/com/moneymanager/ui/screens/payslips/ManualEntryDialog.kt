@@ -183,8 +183,15 @@ internal fun ManualEntryDialog(
                                         payslipForm,
                                         editableEmployment = true,
                                         enabled = !saving,
-                                        // Only while it is still that payslip's day: a prefill for another day is another payslip.
-                                        paid = start.paid?.takeIf { payslipForm.date == start.payslip.payDate }?.toDisplayValue(),
+                                        // Only while it is still that payslip's employment and day: a prefill for another is
+                                        // another payslip, which that payment never paid.
+                                        paid =
+                                            start.paid
+                                                ?.takeIf {
+                                                    payslipForm.date == start.payslip.payDate &&
+                                                        payslipForm.employer.trim() == start.payslip.employer &&
+                                                        payslipForm.employeeNumber.trim() == start.payslip.employeeNumber
+                                                }?.toDisplayValue(),
                                     )
                                 }
 

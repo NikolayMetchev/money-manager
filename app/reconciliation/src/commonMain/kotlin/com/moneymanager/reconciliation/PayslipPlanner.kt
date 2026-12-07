@@ -75,22 +75,45 @@ data class Payslip(
     val employerContributions: List<PayslipTransfer> get() = lines.filter { it.line == PayslipLine.EMPLOYER_CONTRIBUTION }
     val netMatched: Boolean get() = (net?.observationCount ?: 0) > 1
 
-    /** What the bank received less the net pay, when the bank's record of the salary disagrees with it. */
-    val netDifference: Money? get() = mismatchedPayment?.let { payment -> net?.let { payment.amount - it.amount } }
+    /**
+     * What the bank received less the net pay, when the bank's record of the salary disagrees with it. Null when the bank
+     * received another currency: the two can't be subtracted, and the mismatch alone is shown.
+     */
+    val netDifference: Money?
+        get() {
+            val paid = mismatchedPayment?.amount ?: return null
+            val net = net?.amount?.takeIf { it.asset == paid.asset } ?: return null
+            return paid - net
+        }
 
     /**
-     * The employment's payroll account: where the gross pay goes. A badly scanned payslip has no gross line, and then it
-     * is the account most of its earnings and deductions touch.
+     * The employment's payroll account: where the gross pay goes, and where the net pay leaves from. A badly scanned
+     * payslip may have neither line, and then it is the account its earnings and deductions all touch, the one most of
+     * them flow through the usual way (an earning into it, a deduction out of it), else the one the most money does.
      */
     val payroll: AccountId?
         get() =
             lines.firstOrNull { it.line == PayslipLine.GROSS }?.targetAccountId
-                ?: (deductions + earnings)
-                    .flatMap { listOf(it.sourceAccountId, it.targetAccountId) }
-                    .groupingBy { it }
-                    .eachCount()
-                    .maxByOrNull { it.value }
-                    ?.key
+                ?: net?.sourceAccountId
+                ?: inferredPayroll()
+
+    private fun inferredPayroll(): AccountId? {
+        val items = deductions + earnings
+        val shared =
+            items
+                .map { setOf(it.sourceAccountId, it.targetAccountId) }
+                .reduceOrNull { all, accounts -> all intersect accounts }
+                ?.takeIf { it.isNotEmpty() }
+                ?: items.flatMap { listOf(it.sourceAccountId, it.targetAccountId) }.toSet()
+        // An earning paid into an account, or a deduction paid out of it, is the usual way through the payroll.
+        val usual = earnings.map { it.targetAccountId to it.amount } + deductions.map { it.sourceAccountId to it.amount }
+        return shared.maxWithOrNull(
+            compareBy<AccountId> { account -> usual.count { it.first == account } }
+                .thenBy { account ->
+                    usual.filter { it.first == account }.map { it.second.toDisplayValue() }.fold(BigDecimal.ZERO, BigDecimal::plus)
+                },
+        )
+    }
 
     /**
      * Gross pay less deductions less net pay: zero when the payslip adds up. A deduction coming back into the payroll
@@ -289,8 +312,21 @@ fun EmploymentPayslips.fillInOn(date: LocalDate): MissingPayslip? {
         } else {
             periodOn(date, kind, offsetOf(counted))
         }
-    return MissingPayslip(employment, period, date, basis)
+    // Counted on past the tax year's end (a Month 12 paid early, then another payslip before 6 April), the number names
+    // no period: take the one the pay day falls in instead, for a person to correct.
+    val valid = period.takeIf { it.number in 1..maxPeriods(kind) } ?: periodOn(date, kind, offset = 0)
+    return MissingPayslip(employment, valid, date, basis)
 }
+
+// The most periods of [kind] a tax year numbers: 12 months, and up to week 54 for a fortnightly or four-weekly payroll.
+private fun maxPeriods(kind: PayPeriodKind): Int =
+    when (kind) {
+        PayPeriodKind.WEEK -> MAX_TAX_WEEKS
+        PayPeriodKind.MONTH -> MONTHS_PER_TAX_YEAR
+    }
+
+private const val MAX_TAX_WEEKS = 54
+private const val MONTHS_PER_TAX_YEAR = 12
 
 /**
  * The tax period [payslip] is edited under: the one it says, else (a scan that lost it) counted from its neighbours as

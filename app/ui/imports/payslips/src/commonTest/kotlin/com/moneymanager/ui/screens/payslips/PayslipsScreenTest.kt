@@ -552,10 +552,14 @@ class PayslipsScreenTest {
             waitUntilAtLeastOneExists(hasTestTag("payslip-save"))
             onNodeWithTag("payslip-earning-amount").requestFocus()
             onNodeWithTag("payslip-earning-amount").performTextInput("1234.56")
+            // A click places the cursor after the focus selected the amount, and it is still all selected.
+            onNodeWithTag("payslip-deduction-amount").performClick()
+            onNodeWithTag("payslip-deduction-amount").performTextInput("250.00")
             onNodeWithTag("payslip-save").performClick()
             waitUntil { edits.isNotEmpty() }
 
             assertEquals(listOf(ManualItem("Salary", BigDecimal("1234.56"))), edits.single().earnings)
+            assertEquals(listOf(ManualItem("Tax", BigDecimal("250.00"))), edits.single().deductions)
         }
     }
 
