@@ -13,6 +13,7 @@ import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.TextFieldValue
 import kotlinx.coroutines.delay
+import kotlin.time.Duration.Companion.milliseconds
 
 /**
  * A single-line field for an amount that selects all of it when focused, so tabbing into one and typing replaces the
@@ -34,7 +35,7 @@ internal fun AmountField(
     var focusedAt by remember { mutableIntStateOf(0) }
     var selectAllPending by remember { mutableStateOf(false) }
     LaunchedEffect(focusedAt) {
-        delay(SELECT_ALL_WINDOW_MILLIS)
+        delay(SELECT_ALL_WINDOW)
         selectAllPending = false
     }
     // The value can change from outside (a prefill), and then the cursor goes to its end.
@@ -67,4 +68,4 @@ internal fun AmountField(
     )
 }
 
-private const val SELECT_ALL_WINDOW_MILLIS = 300L
+private val SELECT_ALL_WINDOW = 300.milliseconds
