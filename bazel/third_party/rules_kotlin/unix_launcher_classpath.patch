@@ -1,16 +1,16 @@
-diff --git a/kotlin/internal/jvm/impl.bzl b/kotlin/internal/jvm/impl.bzl
---- a/kotlin/internal/jvm/impl.bzl
-+++ b/kotlin/internal/jvm/impl.bzl
-@@ -209,7 +209,7 @@
+diff --git a/kotlin/internal/jvm/common.bzl b/kotlin/internal/jvm/common.bzl
+--- a/kotlin/internal/jvm/common.bzl
++++ b/kotlin/internal/jvm/common.bzl
+@@ -294,7 +294,7 @@
  
-     if ctx.configuration.coverage_enabled:
+     if ctx.configuration.coverage_enabled and not _is_kover_enabled(ctx):
          jacocorunner = ctx.toolchains[_TOOLCHAIN_TYPE].jacocorunner
 -        classpath = ctx.configuration.host_path_separator.join(
 +        classpath = ":".join(
              ["${RUNPATH}%s" % (j.short_path) for j in rjars.to_list() + jacocorunner.files.to_list()],
          )
          jacoco_metadata_file = ctx.actions.declare_file(
-@@ -241,7 +241,7 @@
+@@ -326,7 +326,7 @@
          )
          return struct(coverage_metadata = [jacoco_metadata_file], executable = None)
  

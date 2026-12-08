@@ -21,7 +21,7 @@ read what the upstream plugin passes, then pass the same.
 | `kmp/r8/`, `kmp/jpackage/` | The shrunk desktop jars and the desktop installers |
 | `kmp/dokka/`, `pages/` | KDoc and the GitHub Pages site |
 | `gazelle/kmp/` | The Gazelle extension (Go) that writes every module's `BUILD.bazel` |
-| `third_party/rules_kotlin/` | The patch that gives rules_kotlin KMP fragments |
+| `third_party/rules_kotlin/` | The rules_kotlin patches: KMP fragments, and the Unix launcher's classpath separator |
 | `platforms/`, `stamp/`, `renovate/` | Target platforms, `--stamp`'s git commit, the re-pin script |
 
 ## Bumping Kotlin
@@ -57,7 +57,7 @@ PR, and `renovate-pins.yml` runs the script on it. 3 is by hand.
   at run time `# gazelle:kmp_test_data` (paths relative to the workspace root, the runfiles' working directory).
   Test JVMs use `/tmp`. Every module's JVM runtime carries `kotlinx-coroutines-swing`.
 - **The compile is rules_kotlin's `kt_jvm_library`, patched**: rules_kotlin has no fragment flags, so
-  `third_party/rules_kotlin/fragments.patch` (via `single_version_override`) adds `fragment_srcs` / `fragment_refines`
+  `third_party/rules_kotlin/fragments.patch` (via `archive_override`) adds `fragment_srcs` / `fragment_refines`
   and an `x_expect_actual_classes` option. It is Starlark only. The toolchain is `//bazel/kmp:kotlin_toolchain`
   (`-Werror`, JVM 25, indy lambdas). ABI jars stay off: Metro and Compose metadata must reach downstream compiles.
   `.bazelrc` sets rules_kotlin's strict associates: a test's friend is only its module's jar (otherwise K2
