@@ -449,7 +449,7 @@ internal fun InternalTransferReconcileEditor(
                                             },
                                     ),
                                 )
-                                // Update synchronously from the already-collected snapshot whenever possible, like
+                            // Update synchronously from the already-collected snapshot whenever possible, like
                             // every other field on this tab, so the Save button reacts immediately. Only fall
                             // back to a DB lookup for a just-created account this snapshot hasn't re-emitted yet.
                             val cachedName = accounts.firstOrNull { it.id == accountId }?.name
