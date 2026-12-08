@@ -698,7 +698,7 @@ maven.install(
 maven.install(
     name = "ktlint_cli",
     artifacts = [
-        "io.github.ktlint.core:ktlint-cli:2.0.0-ALPHA-5",
+        "io.github.ktlint.core:ktlint-cli:2.0.0",
         # Transitive versions held at the newest (see version_conflict_policy).
         "ch.qos.logback:logback-classic:1.6.8",
         "ch.qos.logback:logback-core:1.6.8",
