@@ -10,9 +10,9 @@ target=//app/main/android:debug
 
 adb_target=@android_platform_tools//:adb
 
-bazel build "$target" "$adb_target"
-adb=$(bazel info execution_root)/$(bazel cquery --output=files "$adb_target" 2>/dev/null)
-apk=$(bazel cquery --output=files "$target" 2>/dev/null | grep '\.apk$' | head -1)
+bazel build --config=android "$target" "$adb_target"
+adb=$(bazel info execution_root)/$(bazel cquery --config=android --output=files "$adb_target" 2>/dev/null)
+apk=$(bazel cquery --config=android --output=files "$target" 2>/dev/null | grep '\.apk$' | head -1)
 echo "Installing $apk"
 "$adb" install -r "$apk"
 "$adb" shell am start -n com.moneymanager/com.moneymanager.android.MainActivity

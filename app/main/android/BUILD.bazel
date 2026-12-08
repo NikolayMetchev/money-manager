@@ -3,6 +3,7 @@ load("//bazel/kmp:defs.bzl", "kmp_library")
 load("//bazel/kmp:optional.bzl", "ANDROID_ONLY")
 load("//bazel/kmp/android:apk.bzl", "android_apk")
 load("//bazel/kmp/android:lint.bzl", "android_lint")
+load("//bazel/kmp/android:studio.bzl", "android_binary")
 
 # gazelle:kmp_generate true
 # gazelle:kmp_targets android
@@ -77,4 +78,12 @@ android_lint(
     ],
     java_source_level = "25",
     target_compatible_with = ANDROID_ONLY,
+)
+
+# The debug APK as Android Studio runs and debugs it (bazel/kmp/android/studio.bzl): pick it in a "Bazel Command"
+# run configuration. `manual`, as it turns Android on, which a plain `bazel build //...` leaves off.
+android_binary(
+    name = "studio",
+    apk = ":debug",
+    tags = ["manual"],
 )
