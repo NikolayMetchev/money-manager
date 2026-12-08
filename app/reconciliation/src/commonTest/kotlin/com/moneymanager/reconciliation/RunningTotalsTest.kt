@@ -138,6 +138,40 @@ class RunningTotalsTest {
     }
 
     @Test
+    fun `a gap before the first total printed still explains the difference`() {
+        val plan = plan(month(1), month(2), month(4, "4000.00", "800.00"))
+        val april = plan.payslips[2]
+        assertTrue(april.runningTotals.all { it.afterGap?.period?.number == 3 })
+        assertTrue(april.runningTotalBreaks.isEmpty())
+    }
+
+    @Test
+    fun `the totals expected of a later missing payslip include the periods before it`() {
+        val plan =
+            plan(
+                month(1, "1000.00", "200.00"),
+                month(2, "2000.00", "400.00"),
+                month(5, "5000.00", "1000.00"),
+                month(6, "6000.00", "1200.00"),
+            )
+        assertEquals(
+            listOf(listOf(gbp("3000.00"), gbp("600.00")), listOf(gbp("4000.00"), gbp("800.00"))),
+            plan.missing.sortedBy { it.expectedDate }.map { missing -> plan.expectedRunningTotals(missing).map { it.second } },
+        )
+    }
+
+    @Test
+    fun `a new tax year starts its totals again`() {
+        val march =
+            month(8, "50000.00", "9000.00").map {
+                it.copy(period = "Month 12", timestamp = LocalDate(2026, 3, 28).atStartOfDayIn(zone))
+            }
+        val april = month(1, "1000.00", "200.00").map { it.copy(timestamp = LocalDate(2026, 4, 28).atStartOfDayIn(zone)) }
+        val newYear = plan(march, april).payslips.single { it.payDate == LocalDate(2026, 4, 28) }
+        assertTrue(newYear.runningTotals.all { it.carried == gbp("0.00") && !it.isBreak })
+    }
+
+    @Test
     fun `a payslip with no running totals is flagged and the next still checks`() {
         val plan = plan(month(1, "1000.00", "200.00"), month(2), month(3, "3000.00", "600.00"))
         val second = plan.payslips[1]

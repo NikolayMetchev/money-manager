@@ -5,6 +5,7 @@ import com.moneymanager.reconciliation.EmploymentPayslips
 import com.moneymanager.reconciliation.MissingPayslip
 import com.moneymanager.reconciliation.Payslip
 import com.moneymanager.reconciliation.fillInOn
+import com.moneymanager.reconciliation.isPaidOn
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.toLocalDateTime
@@ -42,6 +43,17 @@ internal fun EmploymentPayslips.entries(): List<PayslipEntry> =
     payslips.map { PayslipEntry.Imported(it) } +
         missing.map { PayslipEntry.Missing(it) } +
         unmatchedSalaryPayments.map { salaryPaymentEntry(it) }
+
+// A skipped period the bank paid, or that a payslip with no period stands for, is listed as that and not as missing.
+internal fun EmploymentPayslips.entryFor(gap: MissingPayslip): PayslipEntry {
+    val entries = entries()
+    return entries.firstOrNull { it is PayslipEntry.Missing && it.missing == gap }
+        ?: entries.firstOrNull {
+            val standsFor = it is PayslipEntry.SalaryPayment || (it is PayslipEntry.Imported && it.payslip.period == null)
+            standsFor && gap.isPaidOn(it.date)
+        }
+        ?: PayslipEntry.Missing(gap)
+}
 
 // A salary payment is filled in as the payslip of its own pay day.
 private fun EmploymentPayslips.salaryPaymentEntry(transfer: Transfer) =

@@ -226,11 +226,7 @@ fun planPayslips(
                 gaps = gaps,
                 // A skipped period the bank paid is listed once, as its salary payment, which says what was received.
                 missing =
-                    gaps.filterNot { missing ->
-                        (paidOn + unnumbered).any {
-                            (it.toEpochDays() - missing.expectedDate.toEpochDays()).absoluteValue <= PAY_DAY_SLACK_DAYS
-                        }
-                    },
+                    gaps.filterNot { missing -> (paidOn + unnumbered).any { missing.isPaidOn(it) } },
                 // A payment its payslip's net pay disagrees with is that payslip's mismatch, not a payment with no payslip.
                 unmatchedSalaryPayments = standalone,
             )
@@ -276,6 +272,10 @@ private const val TAX_YEAR_START_DAY = 6
 
 // How far a pay day moves from its usual weekday (a bank holiday, a weekend).
 private const val PAY_DAY_SLACK_DAYS = 3
+
+/** Whether something dated [date] (a salary payment, a payslip with no period) stands for this skipped period. */
+fun MissingPayslip.isPaidOn(date: LocalDate): Boolean =
+    (date.toEpochDays() - expectedDate.toEpochDays()).absoluteValue <= PAY_DAY_SLACK_DAYS
 
 private val PERIOD = Regex("""^(\w+)\s+(\d+)$""")
 

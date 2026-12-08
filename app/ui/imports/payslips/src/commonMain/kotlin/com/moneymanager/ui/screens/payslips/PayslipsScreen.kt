@@ -262,7 +262,9 @@ private fun Detail(
 ) {
     when (selected) {
         is PayslipEntry.Imported -> {
-            val showMissing: (MissingPayslip) -> Unit = { onSelect(PayslipEntry.Missing(it).key) }
+            val showMissing: (MissingPayslip) -> Unit = { gap ->
+                onSelect(loaded.first { it.employment == gap.employment }.entryFor(gap).key)
+            }
             PayslipDetail(selected.payslip, width, onOpenTransfer, onOpenSource, showMissing) {
                 val period = loaded.first { it.employment == selected.payslip.employment }.periodOf(selected.payslip)
                 onFill(

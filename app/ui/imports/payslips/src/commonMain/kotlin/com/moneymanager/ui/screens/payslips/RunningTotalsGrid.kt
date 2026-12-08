@@ -46,13 +46,14 @@ internal fun RunningTotalsGrid(
             .entries
             .sortedBy { it.key.figure?.ordinal ?: Int.MAX_VALUE }
             .map { it.key to it.value }
+            // A year that prints none at all still says so against each payslip.
+            .ifEmpty { listOf(RunningTotalKey(null) to "Running totals") }
     // How far each figure was out before the year's first payslip: pay from payslips that were never imported.
     val opening: Map<RunningTotalKey, Money> =
         columns
             .mapNotNull { [key, _] ->
-                val first = year.payslips.firstNotNullOfOrNull { payslip -> payslip.runningTotals.firstOrNull { it.key == key } }
-                val amount = first?.carried ?: first?.let { it.printed?.minus(it.period ?: return@let null) }
-                amount?.let { key to it }
+                val checks = year.payslips.mapNotNull { payslip -> payslip.runningTotals.firstOrNull { it.key == key } }
+                openingOf(checks)?.let { key to it }
             }.toMap()
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Column {
@@ -95,6 +96,17 @@ internal fun RunningTotalsGrid(
             }
         }
     }
+}
+
+// What the totals were out by before any payslip here: carried from the first total printed, or, where only one ever
+// prints, that total less what the payslips up to it add. A figure some payslip doesn't give its own amount of (taxable
+// pay that isn't printed) is taken on trust there, so it has nothing to be out by.
+private fun openingOf(checks: List<RunningTotalCheck>): Money? {
+    if (checks.any { it.period == null }) return null
+    checks.firstNotNullOfOrNull { it.carried }?.let { return it }
+    val at = checks.indexOfFirst { it.printed != null }
+    val first = checks.getOrNull(at) ?: return null
+    return first.printed?.let { printed -> checks.take(at + 1).mapNotNull { it.period }.fold(printed, Money::minus) }
 }
 
 @Composable

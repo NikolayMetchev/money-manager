@@ -60,7 +60,7 @@ internal fun RunningTotalsNotice(
             }
             afterGap.firstNotNullOfOrNull { it.afterGap }?.let { gap ->
                 Text(
-                    "${afterGap.joinToString { it.label }} moved by more than this payslip says, " +
+                    "${afterGap.joinToString { it.label }} changed by a different amount than this payslip says, " +
                         "and the payslip for ${gap.period} before it is missing. Filling it in should explain this.",
                     style = MaterialTheme.typography.bodyMedium,
                 )

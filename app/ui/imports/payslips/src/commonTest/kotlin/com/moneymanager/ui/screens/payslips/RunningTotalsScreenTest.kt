@@ -4,10 +4,12 @@ package com.moneymanager.ui.screens.payslips
 
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.onAllNodesWithTag
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -24,6 +26,7 @@ import com.moneymanager.domain.model.CurrencyScaleFactors
 import com.moneymanager.domain.model.Money
 import com.moneymanager.domain.model.PayslipLine
 import com.moneymanager.domain.model.PayslipTransfer
+import com.moneymanager.domain.model.Transfer
 import com.moneymanager.domain.model.TransferId
 import com.moneymanager.domain.repository.TransactionReadRepository
 import com.moneymanager.localsettings.MemoryLocalSettings
@@ -108,6 +111,94 @@ class RunningTotalsScreenTest {
             month(LocalDate(2024, 9, 27), 6, "6000.00", "1100.00", "300.00") +
             month(LocalDate(2024, 10, 25), 7) +
             month(LocalDate(2024, 11, 29), 8, gross = "8000.00")
+
+    private fun ComposeUiTest.showScreen(
+        transfers: List<PayslipTransfer>,
+        salaryPayments: List<Transfer> = emptyList(),
+    ) {
+        val repository =
+            mock<TransactionReadRepository> {
+                every { getPayslipTransfers() } returns flowOf(transfers)
+                every { getTransactionsByAccount(any()) } returns flowOf(salaryPayments)
+            }
+        setContent {
+            ProvideSchemaAwareScope {
+                PayslipsScreen(transactionRepository = repository, onOpenTransfer = { _, _ -> }, onOpenSource = {}, onFillIn = {})
+            }
+        }
+    }
+
+    @Test
+    fun `a gap the bank paid is shown as its salary payment`() {
+        runMoneyManagerComposeUiTest {
+            val payment =
+                Transfer(
+                    id = TransferId(999),
+                    timestamp = LocalDate(2024, 7, 28).atStartOfDayIn(TimeZone.of("Europe/London")),
+                    description = "ACME WIDGETS",
+                    sourceAccountId = employer,
+                    targetAccountId = bank,
+                    amount = Money.fromDisplayValue(BigDecimal("800.00"), gbp),
+                )
+            val transfers =
+                month(LocalDate(2024, 5, 31), 2, tax = "400.00") +
+                    month(LocalDate(2024, 6, 28), 3, tax = "600.00") +
+                    month(LocalDate(2024, 8, 30), 5, tax = "1000.00")
+            showScreen(transfers, listOf(payment))
+
+            waitUntilAtLeastOneExists(hasTestTag("payslips-filter-all"))
+            onNodeWithTag("payslips-filter-all").performClick()
+            onNode(hasText("Month 5", substring = true) and hasTestTag("payslip-row")).performClick()
+            onNodeWithText("Show the missing payslip").performScrollTo().performClick()
+            // The payment's own entry, which offers to fill the payslip in.
+            waitUntilAtLeastOneExists(hasText("The employer paid this", substring = true))
+        }
+    }
+
+    @Test
+    fun `a year that prints no totals at all says so in its grid`() {
+        runMoneyManagerComposeUiTest {
+            showScreen(month(LocalDate(2024, 3, 28), 12, tax = "2400.00") + month(LocalDate(2024, 4, 26), 1))
+
+            waitUntilAtLeastOneExists(hasTestTag("payslip-running-totals-year"))
+            // The newest tax year is listed first.
+            onAllNodesWithTag("payslip-running-totals-year")[0].performClick()
+            waitUntilAtLeastOneExists(hasTestTag("payslip-running-totals-grid"))
+            assertEquals(1, onAllNodesWithTag("payslip-grid-missing", useUnmergedTree = true).fetchSemanticsNodes().size)
+        }
+    }
+
+    @Test
+    fun `a total missing from the first payslip still leaves later ones their carried difference`() {
+        runMoneyManagerComposeUiTest {
+            // Taxable pay to date with no taxable pay of its own on any payslip: nothing there to carry.
+            val taxable =
+                listOf(LocalDate(2024, 8, 30), LocalDate(2024, 9, 27), LocalDate(2024, 10, 25), LocalDate(2024, 11, 29)).mapIndexed {
+                    index,
+                    date,
+                    ->
+                    line(
+                        date,
+                        "Month ${index + 5}",
+                        PayslipLine.ACCUMULATED_GROSS_TAXABLE,
+                        "Year to date Taxable Pay",
+                        "${index + 5}000.00",
+                    )
+                }
+            showScreen(
+                taxable +
+                    month(LocalDate(2024, 8, 30), 5, gross = "5000.00") +
+                    month(LocalDate(2024, 9, 27), 6, gross = "6000.00", tax = "1200.00") +
+                    month(LocalDate(2024, 10, 25), 7, gross = "7000.00", tax = "1500.00") +
+                    month(LocalDate(2024, 11, 29), 8, gross = "8000.00", tax = "1700.00"),
+            )
+
+            waitUntilAtLeastOneExists(hasTestTag("payslip-running-totals-year"))
+            onNodeWithTag("payslip-running-totals-year").performClick()
+            waitUntilAtLeastOneExists(hasTestTag("payslip-running-totals-grid"))
+            assertEquals(1, onAllNodesWithText("carried", substring = true, useUnmergedTree = true).fetchSemanticsNodes().size)
+        }
+    }
 
     @Test
     fun `a year of running totals shows its gaps breaks and missing totals`() {
