@@ -2,9 +2,10 @@
 
 package com.moneymanager.ui.screens.payslips
 
+import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.remember
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
@@ -112,19 +113,20 @@ class RunningTotalsScreenTest {
             month(LocalDate(2024, 10, 25), 7) +
             month(LocalDate(2024, 11, 29), 8, gross = "8000.00")
 
-    private fun ComposeUiTest.showScreen(
+    @Composable
+    private fun Screen(
         transfers: List<PayslipTransfer>,
         salaryPayments: List<Transfer> = emptyList(),
     ) {
         val repository =
-            mock<TransactionReadRepository> {
-                every { getPayslipTransfers() } returns flowOf(transfers)
-                every { getTransactionsByAccount(any()) } returns flowOf(salaryPayments)
+            remember {
+                mock<TransactionReadRepository> {
+                    every { getPayslipTransfers() } returns flowOf(transfers)
+                    every { getTransactionsByAccount(any()) } returns flowOf(salaryPayments)
+                }
             }
-        setContent {
-            ProvideSchemaAwareScope {
-                PayslipsScreen(transactionRepository = repository, onOpenTransfer = { _, _ -> }, onOpenSource = {}, onFillIn = {})
-            }
+        ProvideSchemaAwareScope {
+            PayslipsScreen(transactionRepository = repository, onOpenTransfer = { _, _ -> }, onOpenSource = {}, onFillIn = {})
         }
     }
 
@@ -144,7 +146,7 @@ class RunningTotalsScreenTest {
                 month(LocalDate(2024, 5, 31), 2, tax = "400.00") +
                     month(LocalDate(2024, 6, 28), 3, tax = "600.00") +
                     month(LocalDate(2024, 8, 30), 5, tax = "1000.00")
-            showScreen(transfers, listOf(payment))
+            setContent { Screen(transfers, listOf(payment)) }
 
             waitUntilAtLeastOneExists(hasTestTag("payslips-filter-all"))
             onNodeWithTag("payslips-filter-all").performClick()
@@ -158,7 +160,7 @@ class RunningTotalsScreenTest {
     @Test
     fun `a year that prints no totals at all says so in its grid`() {
         runMoneyManagerComposeUiTest {
-            showScreen(month(LocalDate(2024, 3, 28), 12, tax = "2400.00") + month(LocalDate(2024, 4, 26), 1))
+            setContent { Screen(month(LocalDate(2024, 3, 28), 12, tax = "2400.00") + month(LocalDate(2024, 4, 26), 1)) }
 
             waitUntilAtLeastOneExists(hasTestTag("payslip-running-totals-year"))
             // The newest tax year is listed first.
@@ -185,13 +187,13 @@ class RunningTotalsScreenTest {
                         "${index + 5}000.00",
                     )
                 }
-            showScreen(
+            val shown =
                 taxable +
                     month(LocalDate(2024, 8, 30), 5, gross = "5000.00") +
                     month(LocalDate(2024, 9, 27), 6, gross = "6000.00", tax = "1200.00") +
                     month(LocalDate(2024, 10, 25), 7, gross = "7000.00", tax = "1500.00") +
-                    month(LocalDate(2024, 11, 29), 8, gross = "8000.00", tax = "1700.00"),
-            )
+                    month(LocalDate(2024, 11, 29), 8, gross = "8000.00", tax = "1700.00")
+            setContent { Screen(shown) }
 
             waitUntilAtLeastOneExists(hasTestTag("payslip-running-totals-year"))
             onNodeWithTag("payslip-running-totals-year").performClick()
