@@ -1,0 +1,180 @@
+@file:OptIn(androidx.compose.ui.test.ExperimentalTestApi::class)
+
+package com.moneymanager.ui.screens.payslips
+
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.onAllNodesWithTag
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.waitUntilAtLeastOneExists
+import androidx.compose.ui.unit.Density
+import com.moneymanager.bigdecimal.BigDecimal
+import com.moneymanager.builtin.UkPayslipStrategies.ManualItem
+import com.moneymanager.builtin.UkPayslipStrategies.ManualPayslip
+import com.moneymanager.domain.model.AccountId
+import com.moneymanager.domain.model.Currency
+import com.moneymanager.domain.model.CurrencyId
+import com.moneymanager.domain.model.CurrencyScaleFactors
+import com.moneymanager.domain.model.Money
+import com.moneymanager.domain.model.PayslipLine
+import com.moneymanager.domain.model.PayslipTransfer
+import com.moneymanager.domain.model.TransferId
+import com.moneymanager.domain.repository.TransactionReadRepository
+import com.moneymanager.localsettings.MemoryLocalSettings
+import com.moneymanager.localsettings.UiStateStore
+import com.moneymanager.presenter.error.ProvideSchemaAwareScope
+import com.moneymanager.ui.foundation.LocalUiStateStore
+import com.moneymanager.ui.test.runMoneyManagerComposeUiTest
+import dev.mokkery.answering.returns
+import dev.mokkery.every
+import dev.mokkery.matcher.any
+import dev.mokkery.mock
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.datetime.LocalDate
+import kotlinx.datetime.TimeZone
+import kotlinx.datetime.atStartOfDayIn
+import kotlinx.serialization.builtins.serializer
+import kotlin.test.Test
+import kotlin.test.assertEquals
+
+class RunningTotalsScreenTest {
+    private val gbp =
+        Currency(id = CurrencyId(1), code = "GBP", name = "British Pound", scaleFactor = CurrencyScaleFactors.DEFAULT_SCALE_FACTOR)
+    private val employer = AccountId(1)
+    private val payroll = AccountId(2)
+    private val hmrc = AccountId(3)
+    private val bank = AccountId(4)
+    private var nextId = 1L
+
+    private fun line(
+        date: LocalDate,
+        period: String,
+        line: PayslipLine,
+        description: String,
+        amount: String,
+    ) = PayslipTransfer(
+        transferId = TransferId(nextId++),
+        timestamp = date.atStartOfDayIn(TimeZone.of("Europe/London")),
+        description = description,
+        sourceAccountId = if (line == PayslipLine.DEDUCTION || line == PayslipLine.NET) payroll else employer,
+        sourceAccountName = "",
+        targetAccountId =
+            when (line) {
+                PayslipLine.DEDUCTION, PayslipLine.EMPLOYER_CONTRIBUTION -> hmrc
+                PayslipLine.NET -> bank
+                else -> payroll
+            },
+        targetAccountName = "",
+        amount = Money.fromDisplayValue(BigDecimal(amount), gbp),
+        employment = "ACME WIDGETS LIMITED #4711",
+        line = line,
+        period = period,
+        excluded = line == PayslipLine.EARNING,
+        observationCount = if (line == PayslipLine.NET) 2 else 1,
+    )
+
+    private fun month(
+        date: LocalDate,
+        number: Int,
+        gross: String? = null,
+        tax: String? = null,
+        pension: String? = null,
+    ): List<PayslipTransfer> {
+        val period = "Month $number"
+        return listOfNotNull(
+            line(date, period, PayslipLine.EARNING, "Salary", "1000.00"),
+            line(date, period, PayslipLine.GROSS, "Gross pay", "1000.00"),
+            line(date, period, PayslipLine.DEDUCTION, "Tax", "200.00"),
+            line(date, period, PayslipLine.EMPLOYER_CONTRIBUTION, "ER-Royal London Employer", "50.00"),
+            line(date, period, PayslipLine.NET, "Net pay", "800.00"),
+            gross?.let { line(date, period, PayslipLine.ACCUMULATED_GROSS, "Year to date Gross Pay", it) },
+            tax?.let { line(date, period, PayslipLine.ACCUMULATED_DEDUCTION, "Year to date Tax", it) },
+            pension?.let { line(date, period, PayslipLine.ACCUMULATED_EMPLOYER_CONTRIBUTION, "Year to date ER-Royal London Employer", it) },
+        )
+    }
+
+    // Month 2 is the first imported, Month 4 is missing, Month 6 prints too little tax, Month 7 prints no running
+    // totals and Month 8 prints only one of them.
+    private val year =
+        month(LocalDate(2024, 5, 31), 2, "2000.00", "400.00", "100.00") +
+            month(LocalDate(2024, 6, 28), 3, "3000.00", "600.00", "150.00") +
+            month(LocalDate(2024, 8, 30), 5, "5000.00", "1000.00", "250.00") +
+            month(LocalDate(2024, 9, 27), 6, "6000.00", "1100.00", "300.00") +
+            month(LocalDate(2024, 10, 25), 7) +
+            month(LocalDate(2024, 11, 29), 8, gross = "8000.00")
+
+    @Test
+    fun `a year of running totals shows its gaps breaks and missing totals`() {
+        runMoneyManagerComposeUiTest {
+            val repository =
+                mock<TransactionReadRepository> {
+                    every { getPayslipTransfers() } returns flowOf(year)
+                    every { getTransactionsByAccount(any()) } returns flowOf(emptyList())
+                }
+            // The grid was open when the screen was left.
+            val uiState =
+                UiStateStore(MemoryLocalSettings()).apply {
+                    put("imports.payslips.selected", String.serializer(), "ACME WIDGETS LIMITED #4711|totals|2024/25")
+                }
+            val saved = mutableListOf<ManualPayslip>()
+            setContent {
+                // Half density, so the payslip is wide enough for its running totals to be columns.
+                CompositionLocalProvider(LocalUiStateStore provides uiState, LocalDensity provides Density(0.5f)) {
+                    ProvideSchemaAwareScope {
+                        PayslipsScreen(
+                            transactionRepository = repository,
+                            onOpenTransfer = { _, _ -> },
+                            onOpenSource = {},
+                            onFillIn = { saved += it },
+                        )
+                    }
+                }
+            }
+
+            fun gridRow(period: String) = onNode(hasText(period) and hasAnyAncestor(hasTestTag("payslip-running-totals-grid")))
+
+            waitUntilAtLeastOneExists(hasTestTag("payslip-running-totals-grid"))
+            onNode(hasText("Before the first payslip")).assertExists()
+            assertEquals(5, onAllNodesWithTag("payslip-grid-missing", useUnmergedTree = true).fetchSemanticsNodes().size)
+
+            gridRow("Month 6").performClick()
+            waitUntilAtLeastOneExists(hasText("The running totals stop adding up here"))
+            onNodeWithText("less than the payslips add up to", substring = true).assertExists()
+            onNodeWithText("Should be").assertExists()
+
+            onNodeWithTag("payslip-running-totals-year").performClick()
+            gridRow("Month 7").performClick()
+            waitUntilAtLeastOneExists(hasText("This payslip has no running totals"))
+
+            onNodeWithTag("payslip-running-totals-year").performClick()
+            gridRow("Month 8").performClick()
+            waitUntilAtLeastOneExists(hasText("Some running totals are not on this payslip"))
+            onNodeWithText("Not printed: ", substring = true).assertExists()
+
+            onNodeWithTag("payslip-running-totals-year").performClick()
+            gridRow("Month 5").performClick()
+            waitUntilAtLeastOneExists(hasText("The running totals include a missing payslip"))
+            onNodeWithText("Show the missing payslip").performClick()
+            onNodeWithTag("payslip-fill-in").performScrollTo().performClick()
+            waitUntilAtLeastOneExists(hasTestTag("payslip-save"))
+            onNodeWithTag("payslip-save").performClick()
+            waitUntil { saved.isNotEmpty() }
+
+            // The filled-in payslip starts with the totals that add up: Month 3's and one month more.
+            assertEquals(
+                listOf(
+                    ManualItem("Gross Pay", BigDecimal("4000.00")),
+                    ManualItem("Tax", BigDecimal("800.00")),
+                    ManualItem("ER-Royal London Employer", BigDecimal("200.00")),
+                ),
+                saved.single().accumulations,
+            )
+        }
+    }
+}
