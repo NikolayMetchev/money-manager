@@ -12,7 +12,7 @@ bazel_dep(name = "bazel_skylib", version = "1.9.2")
 bazel_dep(name = "platforms", version = "1.1.0")
 bazel_dep(name = "rules_java", version = "9.9.0")
 bazel_dep(name = "rules_jvm_external", version = "7.2")
-bazel_dep(name = "rules_kotlin", version = "2.4.21")
+bazel_dep(name = "rules_kotlin", version = "2.5.0")
 bazel_dep(name = "rules_nodejs", version = "6.7.7")
 bazel_dep(name = "rules_shell", version = "0.10.0")
 
@@ -27,17 +27,17 @@ bazel_dep(name = "gazelle", version = "0.54.0")
 go_sdk = use_extension("@rules_go//go:extensions.bzl", "go_sdk")
 go_sdk.download(version = "1.27.5")
 
-# Kotlin Multiplatform fragment support and newer jvm_targets (see bazel/third_party/rules_kotlin/BUILD.bazel).
-single_version_override(
+# Kotlin Multiplatform fragment support (see bazel/third_party/rules_kotlin/BUILD.bazel). The release archive, as
+# 2.5.0 is not in the Bazel Central Registry yet: once it is, this becomes a single_version_override of the patches.
+archive_override(
     module_name = "rules_kotlin",
+    integrity = "sha256-3XslgbA7biFS+y76g1ASCiwMUsP2sN7fzw4wdFJk3VI=",
     patch_strip = 1,
     patches = [
         "//bazel/third_party/rules_kotlin:fragments.patch",
-        "//bazel/third_party/rules_kotlin:jvm_target.patch",
-        "//bazel/third_party/rules_kotlin:language_version.patch",
-        "//bazel/third_party/rules_kotlin:kotlin_2_5.patch",
         "//bazel/third_party/rules_kotlin:unix_launcher_classpath.patch",
     ],
+    urls = ["https://github.com/bazel-contrib/rules_kotlin/releases/download/v2.5.0/rules_kotlin-v2.5.0.tar.gz"],
 )
 
 register_toolchains("//bazel/kmp:kotlin_toolchain")

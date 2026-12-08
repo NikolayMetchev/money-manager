@@ -929,8 +929,8 @@ set of writes.
    platforms are checked again on every repin. Javac runs on it through `//bazel/kmp/java:java_toolchain`. Code compiles for that JDK, or for the newest
    Java the Kotlin compiler targets if that is older. `repo-scripts repin bytecode` sets it after every JDK
    or Kotlin bump in `.bazelrc`'s `java_language_version`s, the Java toolchain's `source_version`/`target_version` and
-   the Kotlin toolchain's `jvm_target` (`bazel/kmp/BUILD.bazel`); `jvm_target.patch` drops rules_kotlin's value lists,
-   which stop at 25. A plugin that can't handle the new bytecode (or Kotlin) fails that Renovate PR's build
+   the Kotlin toolchain's `jvm_target` (`bazel/kmp/BUILD.bazel`).
+   A plugin that can't handle the new bytecode (or Kotlin) fails that Renovate PR's build
 2. **Metro**: Keep the Kotlin version compatible with Metro (`KOTLIN` and `METRO` in `MODULE.bazel`; Renovate bumps
    them together). Graphs must be `interface`; binding containers `object`
 3. **SQLDelight**: write queries are `suspend` and return `Long`, not `Unit`; read with `awaitAs*`, never `executeAs*`
