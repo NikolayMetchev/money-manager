@@ -244,14 +244,12 @@ fun EmploymentPayslips.expectedRunningTotals(missing: MissingPayslip): List<Pair
         val key = keyOfTotal(line)
         val period = missing.basis.periodAmount(key, line.amount.asset, booked) ?: return@mapNotNull null
         val previous =
-            if (before == null) {
-                Money.zero(line.amount.asset)
-            } else {
-                before.accumulations
-                    .filter { keyOfTotal(it) == key }
-                    .map { it.amount }
-                    .reduce(Money::plus)
-            }
+            before
+                ?.accumulations
+                ?.filter { keyOfTotal(it) == key }
+                ?.map { it.amount }
+                ?.reduce(Money::plus)
+                ?: Money.zero(line.amount.asset)
         line.runningTotalLabel to previous + period
     }
 }

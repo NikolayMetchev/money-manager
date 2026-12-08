@@ -39,10 +39,10 @@ private val FIGURE_LABELS =
         PayslipFigure.EMPLOYER_NI to """Employer'?s?'? +(?:NIC?\b|National Insurance)""",
         PayslipFigure.EMPLOYER_PENSION to """ER-|ER +Pension\b|Employer'?s?'? .*Pension\b""",
         PayslipFigure.PENSION_SACRIFICE to SACRIFICE_PREFIX,
-    ).map { [figure, pattern] -> figure to Regex("^(?:$pattern)", RegexOption.IGNORE_CASE) }
+    ).map { [figure, pattern] -> figure to Regex(pattern, RegexOption.IGNORE_CASE) }
 
 /** The figure [label] names, or null for one with no name of its own (a benefit, an AVC). */
-fun figureOf(label: String): PayslipFigure? = FIGURE_LABELS.firstOrNull { [_, pattern] -> pattern.containsMatchIn(label) }?.first
+fun figureOf(label: String): PayslipFigure? = FIGURE_LABELS.firstOrNull { [_, pattern] -> pattern.matchesAt(label, 0) }?.first
 
 /** What a deduction takes from the pay: negative when it is paid back into the [Payslip.payroll] account (a refund). */
 internal fun Payslip.deducted(line: PayslipTransfer): Money = if (line.targetAccountId == payroll) -line.amount else line.amount

@@ -514,6 +514,8 @@ exclude:
       - app/ui/foundation/src/commonMain/kotlin/com/moneymanager/ui/navigation/Screen.kt
   - name: UnusedSymbol
     paths:
+      # [5] — the RowScope helpers RunningTotalsCard calls inside Row blocks, whose receiver the linter doesn't resolve.
+      - app/ui/imports/payslips/src/commonMain/kotlin/com/moneymanager/ui/screens/payslips/RunningTotalsCard.kt
       # The OCR platform implementations pass OcrLayout.tesseractMode to Tesseract.
       - utils/parsers/ocr/src/commonMain/kotlin/com/moneymanager/ocr/Ocr.kt
       # The JVM and Android PDFium backends compare against the shared invisible-text render mode.
