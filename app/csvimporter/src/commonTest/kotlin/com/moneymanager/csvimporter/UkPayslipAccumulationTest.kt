@@ -70,6 +70,22 @@ class UkPayslipAccumulationTest {
         )
 
     @Test
+    fun `expenses paid with the salary are a reimbursement and not an earning`() {
+        val rows =
+            map(
+                *header2024,
+                "Salary                                       145,000.0000         5,576.92   Tax (Code K1365 W1)       2,089.69",
+                "General Expenses                                                  237.21   NI (Category A)             212.28",
+                "Total                                  Earnings          5,535.28     Total      Deductions          2,301.97",
+                "Amount Paid                 3,233.31",
+            )
+        val expenses = rows.single { it.transfer.description == "General Expenses" }
+        assertEquals(PayslipLine.REIMBURSEMENT, expenses.line())
+        assertEquals("breakdown", expenses.attribute(EXCLUDED_ATTRIBUTE_TYPE_NAME))
+        assertEquals(PayslipLine.EARNING, rows.single { it.transfer.description == "Salary" }.line())
+    }
+
+    @Test
     fun `Paxos taxable pay in the running totals is the accumulated gross taxable`() {
         val rows =
             map(

@@ -45,7 +45,7 @@ internal val Payslip.status: PayslipStatus
     get() =
         when {
             imbalance?.isZero() == false -> PayslipStatus.PROBLEM
-            taxableDiscrepancy != null -> PayslipStatus.PROBLEM
+            runningTotalsNeedAttention -> PayslipStatus.PROBLEM
             mismatchedPayment != null -> PayslipStatus.PROBLEM
             net != null && !netMatched -> PayslipStatus.UNMATCHED
             else -> PayslipStatus.SETTLED

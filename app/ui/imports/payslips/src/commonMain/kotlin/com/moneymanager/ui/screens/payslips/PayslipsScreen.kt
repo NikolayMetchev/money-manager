@@ -44,6 +44,7 @@ import com.moneymanager.domain.model.TransferId
 import com.moneymanager.domain.repository.TransactionReadRepository
 import com.moneymanager.presenter.error.rememberFlowAsStateWithSchemaErrorHandling
 import com.moneymanager.reconciliation.EmploymentPayslips
+import com.moneymanager.reconciliation.MissingPayslip
 import com.moneymanager.reconciliation.Payslip
 import com.moneymanager.reconciliation.periodOf
 import com.moneymanager.reconciliation.planPayslips
@@ -141,9 +142,17 @@ private fun PayslipBrowser(
     var selectedKey by rememberPersistedState(
         "imports.payslips.selected",
         String.serializer(),
-        restore = { key -> if (entries.any { it.key == key }) key else newest(entries).key },
+        restore = { key ->
+            if (entries.any { it.key == key } || loaded.any { plan -> plan.yearTotals().any { it.key == key } }) {
+                key
+            } else {
+                newest(entries).key
+            }
+        },
     ) { newest(entries).key }
     val selected = entries.firstOrNull { it.key == selectedKey } ?: entries.first()
+    val totals = loaded.flatMap { it.yearTotals() }.firstOrNull { it.key == selectedKey }
+    val shownKey = totals?.key ?: selected.key
     val expanded = remember { mutableStateMapOf<String, Boolean>() }
 
     // What needs checking is what a person comes here for, so matched payslips start folded away.
@@ -164,7 +173,7 @@ private fun PayslipBrowser(
             ) {
                 if (toCheckOnly && toCheck == 0) item(key = "all-clear") { AllClear() }
                 loaded.forEach { employment ->
-                    employmentBranch(employment, expanded, toCheckOnly, selected.key) { selectedKey = it }
+                    employmentBranch(employment, expanded, toCheckOnly, shownKey) { selectedKey = it }
                 }
             }
         }
@@ -173,7 +182,7 @@ private fun PayslipBrowser(
         BoxWithConstraints(modifier = modifier) {
             val width = minOf(maxWidth, DETAIL_MAX_WIDTH) - DETAIL_PADDING * 2
             // Its own scroll per entry, so opening another payslip starts at its top.
-            key(selected.key) {
+            key(shownKey) {
                 Box(
                     modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()),
                     contentAlignment = Alignment.TopCenter,
@@ -186,7 +195,11 @@ private fun PayslipBrowser(
                                 ).fillMaxWidth()
                                 .padding(horizontal = DETAIL_PADDING, vertical = 24.dp),
                     ) {
-                        Detail(selected, loaded, width, onOpenTransfer, onOpenSource, onFill)
+                        if (totals != null) {
+                            RunningTotalsGrid(totals) { selectedKey = it }
+                        } else {
+                            Detail(selected, loaded, width, onOpenTransfer, onOpenSource, onFill) { selectedKey = it }
+                        }
                     }
                 }
             }
@@ -245,10 +258,14 @@ private fun Detail(
     onOpenTransfer: (AccountId, TransferId) -> Unit,
     onOpenSource: (TransferId) -> Unit,
     onFill: (Filling) -> Unit,
+    onSelect: (String) -> Unit,
 ) {
     when (selected) {
         is PayslipEntry.Imported -> {
-            PayslipDetail(selected.payslip, width, onOpenTransfer, onOpenSource) {
+            val showMissing: (MissingPayslip) -> Unit = { gap ->
+                onSelect(loaded.first { it.employment == gap.employment }.entryFor(gap).key)
+            }
+            PayslipDetail(selected.payslip, width, onOpenTransfer, onOpenSource, showMissing) {
                 val period = loaded.first { it.employment == selected.payslip.employment }.periodOf(selected.payslip)
                 onFill(
                     Filling(
@@ -261,7 +278,8 @@ private fun Detail(
         }
 
         is PayslipEntry.Missing -> {
-            MissingDetail(selected.missing) { onFill(Filling(draftFrom(selected.missing))) }
+            val plan = loaded.first { it.employment == selected.missing.employment }
+            MissingDetail(selected.missing) { onFill(Filling(draftFrom(selected.missing, plan))) }
         }
 
         is PayslipEntry.SalaryPayment -> {
@@ -270,7 +288,13 @@ private fun Detail(
                 paidOn = selected.date.display(),
                 fillIn = selected.fillIn,
                 onOpenTransfer = onOpenTransfer,
-                onFillIn = selected.fillIn?.let { fillIn -> { onFill(Filling(draftFrom(fillIn), paid = selected.transfer.amount)) } },
+                onFillIn =
+                    selected.fillIn?.let { fillIn ->
+                        {
+                            val plan = loaded.first { it.employment == selected.employment }
+                            onFill(Filling(draftFrom(fillIn, plan), paid = selected.transfer.amount))
+                        }
+                    },
             )
         }
     }

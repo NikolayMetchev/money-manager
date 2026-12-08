@@ -17,6 +17,12 @@ enum class PayslipLine(
     /** One earnings line (salary, bonus, a salary sacrifice's negative line): an excluded breakdown item of [GROSS]. */
     EARNING("earning"),
 
+    /**
+     * Expenses paid back with the salary: part of the total earnings printed, so a breakdown item of [GROSS] like an
+     * [EARNING], but no pay. The running totals and the P60 leave it out.
+     */
+    REIMBURSEMENT("reimbursement"),
+
     /** Tax, National Insurance, a loan repayment or a pension contribution, leaving the payroll account. */
     DEDUCTION("deduction"),
 

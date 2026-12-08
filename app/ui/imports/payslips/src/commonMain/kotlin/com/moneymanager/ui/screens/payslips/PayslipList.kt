@@ -55,8 +55,9 @@ internal fun LazyListScope.employmentBranch(
     val byTaxYear = employment.entries().sortedByDescending { it.date }.groupBy { it.taxYear }
     byTaxYear.forEach { [taxYear, rows] ->
         val yearKey = "employment|${employment.employment}|$taxYear"
+        val totals = employment.yearTotals().firstOrNull { it.taxYear == taxYear }
         item(key = yearKey) {
-            Overline("Tax year $taxYear", modifier = Modifier.padding(start = 28.dp, top = 14.dp, bottom = 4.dp))
+            TaxYearHeader(taxYear, totals, chosen = totals?.key == selectedKey, onSelect = onSelect)
         }
         val settled = if (toCheckOnly) rows.filter { it.status == PayslipStatus.SETTLED && it.key != selectedKey } else emptyList()
         val foldKey = "$yearKey|settled"
@@ -68,6 +69,38 @@ internal fun LazyListScope.employmentBranch(
         items(shown, key = { it.key }) { entry ->
             PayslipRow(entry, chosen = entry.key == selectedKey) { onSelect(entry.key) }
         }
+    }
+}
+
+/** "Tax year 2024/25", with a way to its running totals when its payslips have any to check. */
+@Composable
+private fun TaxYearHeader(
+    taxYear: String,
+    totals: YearTotals?,
+    chosen: Boolean,
+    onSelect: (String) -> Unit,
+) {
+    Row(
+        modifier = Modifier.fillMaxWidth().padding(start = 28.dp, end = 4.dp, top = 14.dp, bottom = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Overline("Tax year $taxYear", modifier = Modifier.weight(1f))
+        if (totals == null) return@Row
+        val problems = totals.payslips.count { it.runningTotalsNeedAttention }
+        val colors = MaterialTheme.colorScheme
+        Text(
+            if (problems > 0) "Running totals · $problems ›" else "Running totals ›",
+            modifier =
+                Modifier
+                    .clip(RoundedCornerShape(50))
+                    .background(if (chosen) colors.secondaryContainer else Color.Transparent)
+                    .clickable { onSelect(totals.key) }
+                    .padding(horizontal = 10.dp, vertical = 3.dp)
+                    .testTag("payslip-running-totals-year"),
+            style = MaterialTheme.typography.labelSmall,
+            color = if (problems > 0) toneOf(PayslipStatus.PROBLEM).content else colors.primary,
+            maxLines = 1,
+        )
     }
 }
 
@@ -239,7 +272,9 @@ private val PayslipEntry.statusLabel: String
             is PayslipEntry.Imported -> {
                 when {
                     payslip.imbalance?.isZero() == false -> "Doesn't add up"
-                    payslip.taxableDiscrepancy != null -> "Taxable pay differs"
+                    payslip.runningTotalBreaks.isNotEmpty() -> "Running totals differ"
+                    payslip.lacksRunningTotals -> "No running totals"
+                    payslip.missingRunningTotals.isNotEmpty() -> "Running totals incomplete"
                     payslip.net == null -> "No net pay"
                     payslip.mismatchedPayment != null -> "Net pay mismatch" + (payslip.netDifference?.let { " · ${signed(it)}" }.orEmpty())
                     payslip.netMatched -> "Matched"
@@ -348,5 +383,5 @@ private fun Segment(
     }
 }
 
-// The bank's payment less the net pay, with its sign.
-private fun signed(difference: Money): String = (if (difference.isNegative()) "-" else "+") + formatAmount(difference.abs())
+// [difference] with its sign.
+internal fun signed(difference: Money): String = (if (difference.isNegative()) "-" else "+") + formatAmount(difference.abs())
