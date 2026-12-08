@@ -16,9 +16,12 @@ import com.moneymanager.domain.repository.CsvImportReadRepository
 import com.moneymanager.domain.repository.TradeReadRepository
 import com.moneymanager.domain.repository.TransferSourceReadRepository
 import com.moneymanager.importengineapi.ImportEngine
+import com.moneymanager.reconciliation.EmploymentPayslips
 import com.moneymanager.reconciliation.MissingPayslip
 import com.moneymanager.reconciliation.PayPeriod
 import com.moneymanager.reconciliation.Payslip
+import com.moneymanager.reconciliation.expectedRunningTotals
+import com.moneymanager.reconciliation.runningTotalLabel
 import kotlinx.datetime.LocalDate
 
 /** An employment's employer and employee number, from the `payslip` attribute's `<employer> #<number>`. */
@@ -32,10 +35,22 @@ internal fun splitEmployment(employment: String): Pair<String, String> {
  * pay day. Each line keeps its label and its amount, signed as the payslip printed it (an earning or a deduction going
  * back the other way is negative).
  */
-internal fun draftFrom(missing: MissingPayslip): ManualPayslip =
-    draftFrom(missing.basis, missing.expectedDate, missing.period, keepTotals = false)
+internal fun draftFrom(
+    missing: MissingPayslip,
+    plan: EmploymentPayslips? = null,
+): ManualPayslip =
+    draftFrom(missing.basis, missing.expectedDate, missing.period, keepTotals = false).copy(
+        // What it should print to date, for a person to confirm against the paper.
+        accumulations =
+            plan?.expectedRunningTotals(missing).orEmpty().map { [label, amount] ->
+                ManualItem(label, amount.toDisplayValue())
+            },
+    )
 
-/** [payslip] itself, as the form edits it, under [period]. */
+/**
+ * [payslip] itself, as the form edits it, under [period]: only what was read from it, so a running total the form lacks
+ * is one the payslip lacks.
+ */
 internal fun draftOf(
     payslip: Payslip,
     period: PayPeriod,
@@ -57,7 +72,10 @@ private fun draftFrom(
         payDate = payDate,
         periodKind = period.kind.label,
         periodNumber = period.number,
-        earnings = basis.earnings.map { ManualItem(it.description, it.signed(payroll, intoPayroll = true)) },
+        // Expenses are one payslip's own, so a fill-in starts without them. Their label marks them again on import.
+        earnings =
+            (basis.earnings + basis.reimbursements.filter { keepTotals })
+                .map { ManualItem(it.description, it.signed(payroll, intoPayroll = true)) },
         deductions = basis.deductions.map { ManualItem(it.description, it.signed(payroll, intoPayroll = false)) },
         employerContributions = basis.employerContributions.map { ManualItem(it.description, it.amount.toDisplayValue()) },
         grossTaxable =
@@ -68,12 +86,9 @@ private fun draftFrom(
         accumulations =
             basis.accumulations
                 .filter { keepTotals }
-                .map { ManualItem(it.description.removePrefix(YEAR_TO_DATE_PREFIX), it.amount.toDisplayValue()) },
+                .map { ManualItem(it.runningTotalLabel, it.amount.toDisplayValue()) },
     )
 }
-
-// What the strategy puts before a running total's label.
-private const val YEAR_TO_DATE_PREFIX = "Year to date "
 
 // An earning is positive when it goes into the payroll, a deduction when it leaves it. With no payroll known, as printed.
 private fun PayslipTransfer.signed(

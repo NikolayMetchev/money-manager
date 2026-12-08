@@ -2,6 +2,7 @@
 
 package com.moneymanager.ui.screens.payslips
 
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.hasTestTag
@@ -11,6 +12,7 @@ import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performMouseInput
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextReplacement
@@ -45,6 +47,7 @@ import kotlinx.datetime.TimeZone
 import kotlinx.datetime.atStartOfDayIn
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertTrue
 
 class PayslipsScreenTest {
     private val gbp =
@@ -92,6 +95,74 @@ class PayslipsScreenTest {
         line(date, period, PayslipLine.DEDUCTION, "Tax", "200.00"),
         line(date, period, PayslipLine.NET, "Net pay", "800.00"),
     )
+
+    @Test
+    fun `a running total that stops adding up is shown on its payslip and in the tax year grid`() {
+        runMoneyManagerComposeUiTest {
+            fun month(
+                date: LocalDate,
+                period: String,
+                taxToDate: String,
+            ) = payslip(date, period) + line(date, period, PayslipLine.ACCUMULATED_DEDUCTION, "Year to date Tax", taxToDate)
+            val transfers =
+                month(LocalDate(2024, 4, 26), "Month 1", "200.00") + month(LocalDate(2024, 5, 31), "Month 2", "500.00")
+            val repository =
+                mock<TransactionReadRepository> {
+                    every { getPayslipTransfers() } returns flowOf(transfers)
+                    every { getTransactionsByAccount(any()) } returns flowOf(emptyList())
+                }
+            setContent {
+                ProvideSchemaAwareScope {
+                    PayslipsScreen(transactionRepository = repository, onOpenTransfer = { _, _ -> }, onOpenSource = {}, onFillIn = {})
+                }
+            }
+
+            waitUntilAtLeastOneExists(hasText("Running totals differ"))
+            onNodeWithText("Running totals differ").performClick()
+            onNodeWithTag("payslip-running-total-break").assertExists()
+            onNodeWithTag("payslip-running-total-problem").assertExists()
+            onNodeWithTag("payslip-running-totals-year").performClick()
+            onNodeWithTag("payslip-running-totals-grid").assertExists()
+            assertEquals(1, onAllNodesWithTag("payslip-grid-break", useUnmergedTree = true).fetchSemanticsNodes().size)
+        }
+    }
+
+    @Test
+    fun `the mouse wheel scrolls a long year of running totals`() {
+        runMoneyManagerComposeUiTest {
+            val transfers =
+                (1..12).flatMap { month ->
+                    val date =
+                        LocalDate(2024, if (month <= 9) month + 3 else month - 9, 25).let {
+                            if (month > 9) LocalDate(2025, it.month, 25) else it
+                        }
+                    payslip(date, "Month $month") +
+                        line(date, "Month $month", PayslipLine.ACCUMULATED_DEDUCTION, "Year to date Tax", "${month * 200}.00")
+                }
+            val repository =
+                mock<TransactionReadRepository> {
+                    every { getPayslipTransfers() } returns flowOf(transfers)
+                    every { getTransactionsByAccount(any()) } returns flowOf(emptyList())
+                }
+            setContent {
+                ProvideSchemaAwareScope {
+                    PayslipsScreen(transactionRepository = repository, onOpenTransfer = { _, _ -> }, onOpenSource = {}, onFillIn = {})
+                }
+            }
+
+            waitUntilAtLeastOneExists(hasTestTag("payslip-running-totals-year"))
+            onNodeWithTag("payslip-running-totals-year").performClick()
+            val grid = onNodeWithTag("payslip-running-totals-grid")
+            val before = grid.fetchSemanticsNode().positionInRoot.y
+            grid.performMouseInput {
+                moveTo(Offset(200f, 100f))
+                scroll(10f)
+            }
+            waitForIdle()
+            val after = grid.fetchSemanticsNode().positionInRoot.y
+            assertTrue(after < before, "did not scroll: $before then $after")
+        }
+    }
 
     @Test
     fun `a missing week is flagged and filled in from the payslip before it`() {

@@ -1,6 +1,5 @@
 package com.moneymanager.reconciliation
 
-import com.moneymanager.bigdecimal.BigDecimal
 import com.moneymanager.domain.model.AccountId
 import com.moneymanager.domain.model.Money
 import com.moneymanager.domain.model.PayslipLine
@@ -62,13 +61,21 @@ data class Payslip(
     val mismatchedPayment: Transfer? = null,
     /** The taxable pay worked out from the accumulations when the payslip prints none (see [taxable]). */
     val calculatedGrossTaxable: Money? = null,
-    /** Where the printed taxable pay and the accumulations disagree, or null when they agree or can't be compared. */
-    val taxableDiscrepancy: TaxableDiscrepancy? = null,
+    /** Each running total it prints, or should, against what the tax year's payslips add up to (see [withRunningTotals]). */
+    val runningTotals: List<RunningTotalCheck> = emptyList(),
+    /** It prints no running totals, though the employment's payslips do. */
+    val lacksRunningTotals: Boolean = false,
     /** The payroll account the employment's payslips with a gross or net pay line name (see [payroll]). */
     val employmentPayroll: AccountId? = null,
 ) {
     val gross: Money? get() = lines.firstOrNull { it.line == PayslipLine.GROSS }?.amount
     val earnings: List<PayslipTransfer> get() = lines.filter { it.line == PayslipLine.EARNING }
+
+    /** Expenses paid back with the salary: within [gross], but no pay. */
+    val reimbursements: List<PayslipTransfer> get() = lines.filter { it.line == PayslipLine.REIMBURSEMENT }
+
+    /** The gross pay without the [reimbursements]: what the running totals and the P60 count. */
+    val pay: Money? get() = gross?.let { total -> reimbursements.fold(total) { sum, line -> sum - earned(line) } }
     val deductions: List<PayslipTransfer> get() = lines.filter { it.line == PayslipLine.DEDUCTION }
     val grossTaxable: PayslipTransfer? get() = lines.firstOrNull { it.line == PayslipLine.GROSS_TAXABLE }
 
@@ -81,6 +88,15 @@ data class Payslip(
     val net: PayslipTransfer? get() = lines.firstOrNull { it.line == PayslipLine.NET }
     val employerContributions: List<PayslipTransfer> get() = lines.filter { it.line == PayslipLine.EMPLOYER_CONTRIBUTION }
     val netMatched: Boolean get() = (net?.observationCount ?: 0) > 1
+
+    /** The running totals that stop adding up here with no missing payslip to explain it. */
+    val runningTotalBreaks: List<RunningTotalCheck> get() = runningTotals.filter { it.isBreak && it.afterGap == null }
+
+    val missingRunningTotals: List<RunningTotalCheck> get() = runningTotals.filter { it.missing }
+
+    /** Whether a person should check its running totals. */
+    val runningTotalsNeedAttention: Boolean
+        get() = lacksRunningTotals || runningTotalBreaks.isNotEmpty() || missingRunningTotals.isNotEmpty()
 
     /**
      * What the bank received less the net pay, when the bank's record of the salary disagrees with it. Null when the bank
@@ -109,12 +125,12 @@ data class Payslip(
 
     private fun inferredPayroll(): AccountId? {
         val shared =
-            (deductions + earnings)
+            (deductions + earnings + reimbursements)
                 .map { setOf(it.sourceAccountId, it.targetAccountId) }
                 .reduceOrNull { all, accounts -> all intersect accounts }
                 .orEmpty()
         // An earning paid into an account, or a deduction paid out of it, is the usual way through the payroll.
-        val usual = earnings.map { it.targetAccountId } + deductions.map { it.sourceAccountId }
+        val usual = (earnings + reimbursements).map { it.targetAccountId } + deductions.map { it.sourceAccountId }
         val counts = shared.associateWith { account -> usual.count { it == account } }
         val most = counts.values.maxOrNull() ?: return null
         return counts.filterValues { it == most }.keys.singleOrNull()
@@ -160,7 +176,7 @@ data class EmploymentPayslips(
     val unmatchedNetPay: List<Payslip> get() = payslips.filter { if (it.net == null) it.mismatchedPayment != null else !it.netMatched }
     val needsAttention: Int get() =
         missing.size + unmatchedSalaryPayments.size + unmatchedNetPay.size +
-            payslips.count { it.taxableDiscrepancy != null }
+            payslips.count { it.runningTotalsNeedAttention }
 }
 
 /**
@@ -170,7 +186,8 @@ data class EmploymentPayslips(
  * - **unmatched salary payments**: [salaryPayments] (transfers out of an employer's account, the account its gross pay
  *   comes from) that no payslip's net pay became. A missing payslip one of them pays (within a few days) is listed
  *   only as that payment;
- * - **net pay no other record observes**, read from [Payslip.netMatched].
+ * - **net pay no other record observes**, read from [Payslip.netMatched];
+ * - **running totals** that don't add up or aren't there (see [withRunningTotals]).
  *
  * Employments are listed latest paid first, as each one's payslips are in the list. Pay days are read in [zone].
  */
@@ -196,7 +213,7 @@ fun planPayslips(
                     .filter { it.sourceAccountId in employers && it.id !in payslipTransferIds }
                     .sortedBy { it.timestamp }
             val gaps = missingPayslips(employment, payslips)
-            val withMismatches = withAccumulations(pairMismatches(payslips, unmatched, zone), gaps)
+            val withMismatches = withRunningTotals(withCalculatedTaxable(pairMismatches(payslips, unmatched, zone), gaps), gaps)
             val paired = withMismatches.mapNotNullTo(mutableSetOf()) { it.mismatchedPayment?.id }
             val standalone = unmatched.filter { it.id !in paired }
             // A payment that is a payslip's mismatch says nothing about another period falling on its day.
@@ -485,25 +502,11 @@ private fun payslipsOf(
 }
 
 /**
- * Where a payslip's taxable pay and its running totals disagree: [fromAccumulations] is the accumulation less the previous
- * payslip's. [printed] is what the payslip prints, null when it prints none and the accumulations went down.
+ * Works out the taxable pay of each payslip that prints none from the running totals: its accumulated taxable pay less
+ * the previous payslip's of the same tax year (nothing before the year's first period). That is only known when the
+ * previous payslip is there, with its own accumulation, and no period was skipped between them.
  */
-data class TaxableDiscrepancy(
-    val printed: Money?,
-    val fromAccumulations: Money,
-)
-
-// A payslip's rounding can differ from the accumulations' by a penny.
-private const val TAXABLE_TOLERANCE = "0.01"
-
-/**
- * Works out each payslip's taxable pay from the running totals and flags where they disagree with what it prints.
- *
- * A payslip's taxable pay is its accumulated taxable pay less the previous payslip's of the same tax year (nothing
- * before the year's first period). That is only known when the previous payslip is there, with its own accumulation, and
- * no period was skipped between them. A printed value always takes precedence; the calculated one fills in where none is.
- */
-private fun withAccumulations(
+private fun withCalculatedTaxable(
     payslips: List<Payslip>,
     gaps: List<MissingPayslip>,
 ): List<Payslip> {
@@ -512,7 +515,7 @@ private fun withAccumulations(
     return payslips.map { payslip ->
         val period = payslip.period
         val accumulated = payslip.accumulatedGrossTaxable?.amount
-        if (period == null || accumulated == null) return@map payslip
+        if (period == null || accumulated == null || payslip.grossTaxable != null) return@map payslip
         val sameYear = byYearAndKind.getValue(period.taxYear to period.kind)
         val previous =
             sameYear
@@ -524,27 +527,9 @@ private fun withAccumulations(
                 gaps.any { skipped -> skipped.skipsBetween(checkNotNull(previous.period), period) } -> null
                 else -> previous.accumulatedGrossTaxable?.amount
             }
-        if (before == null) return@map payslip
-        val derived = accumulated - before
-        val printed = payslip.grossTaxable?.amount
-        val tolerance = Money.fromDisplayValue(BigDecimal(TAXABLE_TOLERANCE), accumulated.asset)
-        when {
-            printed != null -> {
-                if ((printed - derived).abs() > tolerance) {
-                    payslip.copy(taxableDiscrepancy = TaxableDiscrepancy(printed, derived))
-                } else {
-                    payslip
-                }
-            }
-
-            derived.isNegative() -> {
-                payslip.copy(taxableDiscrepancy = TaxableDiscrepancy(null, derived))
-            }
-
-            else -> {
-                payslip.copy(calculatedGrossTaxable = derived)
-            }
-        }
+        val derived = before?.let { accumulated - it }
+        // A total that fell is a break of the running totals, not a taxable pay.
+        if (derived == null || derived.isNegative()) payslip else payslip.copy(calculatedGrossTaxable = derived)
     }
 }
 

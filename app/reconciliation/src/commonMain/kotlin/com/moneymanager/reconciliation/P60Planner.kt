@@ -5,19 +5,20 @@ import com.moneymanager.domain.model.Asset
 import com.moneymanager.domain.model.Money
 import com.moneymanager.domain.model.P60Line
 import com.moneymanager.domain.model.P60Transfer
-import com.moneymanager.domain.model.PayslipLine
 import kotlin.math.abs
 
 /** One figure a P60 certifies and the payslips of its tax year add up to. */
 enum class P60Figure(
     val label: String,
     val line: P60Line,
+    /** The deduction its payslip figure adds up, null for the pay. */
+    val deduction: PayslipFigure?,
 ) {
-    PAY("Pay", P60Line.PAY),
-    TAX("Income tax", P60Line.TAX),
-    NATIONAL_INSURANCE("National Insurance", P60Line.NATIONAL_INSURANCE),
-    STUDENT_LOAN("Student loan", P60Line.STUDENT_LOAN),
-    POSTGRADUATE_LOAN("Postgraduate loan", P60Line.POSTGRADUATE_LOAN),
+    PAY("Pay", P60Line.PAY, null),
+    TAX("Income tax", P60Line.TAX, PayslipFigure.TAX),
+    NATIONAL_INSURANCE("National Insurance", P60Line.NATIONAL_INSURANCE, PayslipFigure.EMPLOYEE_NI),
+    STUDENT_LOAN("Student loan", P60Line.STUDENT_LOAN, PayslipFigure.STUDENT_LOAN),
+    POSTGRADUATE_LOAN("Postgraduate loan", P60Line.POSTGRADUATE_LOAN, PayslipFigure.POSTGRADUATE_LOAN),
 }
 
 /**
@@ -137,7 +138,7 @@ data class EmploymentP60s(
 }
 
 /**
- * Checks every P60 against the payslips of its tax year, per employment: pay (the gross pay), tax, employee National
+ * Checks every P60 against the payslips of its tax year, per employment: pay (the gross pay less any reimbursed expenses), tax, employee National
  * Insurance and student and postgraduate loans, each the sum of the year's payslips against the P60's own figure.
  * A year with payslips and no P60, and a P60 with no payslips, are listed too. [payslips] is [planPayslips]'s plan.
  *
@@ -217,32 +218,18 @@ private fun payslipFigure(
     payslips.fold(Money.zero(asset)) { total, payslip ->
         when (figure) {
             P60Figure.PAY -> {
-                payslip.gross?.let { total + it } ?: total
+                payslip.pay?.let { total + it } ?: total
             }
 
             else -> {
-                val payroll = payslip.lines.firstOrNull { it.line == PayslipLine.GROSS }?.targetAccountId
                 payslip.deductions
-                    .filter { deductionFigure(it.description) == figure }
-                    .fold(total) { sum, line -> if (line.targetAccountId == payroll) sum - line.amount else sum + line.amount }
+                    .filter { figureOf(it.description) == figure.deduction }
+                    .fold(total) { sum, line -> sum + payslip.deducted(line) }
             }
         }
     }
 
-private val TAX_LABEL = Regex("""^Tax\b""", RegexOption.IGNORE_CASE)
-private val NI_LABEL = Regex("""^(?:NI\b|National Insurance)""", RegexOption.IGNORE_CASE)
-private val STUDENT_LOAN_LABEL = Regex("""^Student Loan""", RegexOption.IGNORE_CASE)
-private val POSTGRADUATE_LOAN_LABEL = Regex("""^Postgraduate Loan""", RegexOption.IGNORE_CASE)
 private val TAX_CODE = Regex("""\bCode ([0-9A-Z]+)""")
-
-private fun deductionFigure(label: String): P60Figure? =
-    when {
-        TAX_LABEL.containsMatchIn(label) -> P60Figure.TAX
-        NI_LABEL.containsMatchIn(label) -> P60Figure.NATIONAL_INSURANCE
-        STUDENT_LOAN_LABEL.containsMatchIn(label) -> P60Figure.STUDENT_LOAN
-        POSTGRADUATE_LOAN_LABEL.containsMatchIn(label) -> P60Figure.POSTGRADUATE_LOAN
-        else -> null
-    }
 
 private fun taxCodeOf(payslips: List<Payslip>): String =
     payslips

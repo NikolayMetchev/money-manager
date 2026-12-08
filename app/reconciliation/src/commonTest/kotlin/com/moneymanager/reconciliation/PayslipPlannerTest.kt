@@ -413,7 +413,7 @@ class PayslipPlannerTest {
                 withAccumulation(LocalDate(2025, 5, 30), "Month 2", "2300.00"),
             )
         assertEquals(listOf(gbp("1100.00"), gbp("1200.00")), payslips.map { it.taxable })
-        assertTrue(payslips.all { it.taxableDiscrepancy == null })
+        assertTrue(payslips.all { it.runningTotalBreaks.isEmpty() })
     }
 
     @Test
@@ -436,7 +436,13 @@ class PayslipPlannerTest {
                     withAccumulation(LocalDate(2025, 5, 30), "Month 2", "2300.00", printed = "1150.00"),
                 zone = zone,
             ).single()
-        assertEquals(TaxableDiscrepancy(gbp("1150.00"), gbp("1200.00")), plan.payslips.last().taxableDiscrepancy)
+        val broken =
+            plan.payslips
+                .last()
+                .runningTotalBreaks
+                .single()
+        assertEquals(PayslipFigure.TAXABLE_PAY, broken.key.figure)
+        assertEquals(gbp("2250.00") to gbp("2300.00"), broken.expected to broken.printed)
         assertEquals(1, plan.needsAttention)
     }
 
@@ -459,7 +465,14 @@ class PayslipPlannerTest {
                 withAccumulation(LocalDate(2025, 4, 30), "Month 1", "1100.00"),
                 withAccumulation(LocalDate(2025, 5, 30), "Month 2", "1000.00"),
             )
-        assertEquals(TaxableDiscrepancy(null, gbp("-100.00")), payslips.last().taxableDiscrepancy)
+        assertEquals(
+            gbp("-100.00"),
+            payslips
+                .last()
+                .runningTotalBreaks
+                .single()
+                .difference,
+        )
     }
 
     @Test

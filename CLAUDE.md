@@ -510,7 +510,8 @@ employer pays the gross into it, and it pays each deduction out (HMRC, a pension
 which reconciles with the bank's record of the salary (`OtherSideRule`), in either order, so that record becomes
 `Payroll -> bank`. Every payslip row carries the `payslip` (the employment), `payslip-line` (`PayslipLine`: gross,
 earning, deduction, net) and `payslip-period` (`Week 12`, `Month 8`) attributes, so the Payslips tab reads any payslip
-strategy. Earnings are a **breakdown** of the gross pay: relationship type 7 (`BREAKDOWN_RELATIONSHIP_TYPE_ID`), each
+strategy. Expenses paid back with the salary (`General Expenses`) are `reimbursement` lines: in the breakdown like earnings, but left out
+of the gross pay to date and the P60's pay (`Payslip.pay`). Earnings are a **breakdown** of the gross pay: relationship type 7 (`BREAKDOWN_RELATIONSHIP_TYPE_ID`), each
 item the PRIMARY of a link to its whole (a `Linked` `LegGroupRule`), and every item `Exclude`d, so it is shown but
 never counted. A salary sacrifice into a pension (`SS-<provider>`, `Salary Exchange - <provider>`) stays an item but is counted:
 it is booked from the employer into `<provider> Pension`, its own account, so the bank's record of the net pay still pairs. The transactions list badges a whole "Breakdown (N)", which opens its items under its row (`breakdownItems`), and each item "Part of" (`account_row_source`). The
@@ -623,6 +624,16 @@ restored; its records' history still names it, so it can't be deleted) and the e
 imported again if the edit fails. A file holding more than that payslip is refused.
 
 **Manual entry** is for a PDF the parser (OCR especially) got wrong: the import detail screen's "Manual entry…" button (any PDF import with bytes) opens `PdfManualEntry`, the rendered PDF (`PdfViewer`, `app/ui/components`) beside the payslip or P60 form (`ManualEntryDialog`: `PayslipForm`/`P60Form`, whose employer and employee number are editable there). `documentHints` reads a kind, pay day or tax year and employment from the file's lines, as loosely as OCR needs, and the form starts from the neighbours around that date: the payslip already imported for the day, else `fillInOn` (`payslipPrefill`); a P60 year's own P60, else its payslips' sums with the tax code and NI letter and bands of the nearest year's P60 (`EmploymentP60s.draftFor`, `p60Prefill`). A person can change the employment or date and prefill again. Saving records the typed lines **against that same file** (`PdfManualEntryRecorder`): what the file booked is unimported, then `Repopulate` swaps in the typed lines keeping its id, checksum, times and bytes (so a folder never stages it twice), flags it in `pdf_import_typed` (`PdfImportSource.typedByHand`: a row exists exactly when the lines were typed; the detail screen says "Entered by hand"), and it is imported by whichever strategy matches. If nothing imports it, the file is put back as it was. "Edit payslip…" and "Edit P60" on a payslip or P60 whose file has bytes (`PdfEditTarget`) open the same entry and edit that file in place; typed-only ones keep the old form.
+
+**Running totals** (`withRunningTotals`, `app/reconciliation`) are checked the way Statement Balances checks balances: each
+`accumulated-*` figure a payslip prints against the sum of the payslips' own lines through the tax year, matched by figure
+(`figureOf`, which the P60 check uses too; a salary sacrifice by its provider, so a renamed one stays one total) else by the
+line's own label. A year starts from nothing
+at its first period, else from the first total printed. A **break** is where the difference changes, so one wrong payslip
+is one break; a break just after a missing payslip is shown and not counted (the gap is). A payslip lacking a running
+total the employment prints is flagged. Filling in a missing payslip starts its totals as what adds up; editing an
+imported one shows only what was read from it. The payslip shows each sum (`RunningTotalsCard`)
+and each tax year a grid (`RunningTotalsGrid`).
 
 **P60s** (the Imports → P60 tab, in `app/ui/imports/payslips`, which holds both) are PDF strategies too: the built-in UK P60
 (`UkP60Strategies`, all configuration, read from an eP60's pdfium lines) books each figure of the year (pay, income tax, employee

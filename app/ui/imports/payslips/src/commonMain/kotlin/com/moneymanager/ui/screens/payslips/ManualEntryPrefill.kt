@@ -25,7 +25,7 @@ internal fun payslipPrefill(
     val numbered = plan.payslips.filter { it.period != null }
     val imported =
         if (date == null) numbered.maxByOrNull { it.payDate } else numbered.firstOrNull { it.payDate == date }
-    return imported?.let { draftOf(it, plan.periodOf(it)) } ?: date?.let { plan.fillInOn(it) }?.let(::draftFrom)
+    return imported?.let { draftOf(it, plan.periodOf(it)) } ?: date?.let { plan.fillInOn(it) }?.let { draftFrom(it, plan) }
 }
 
 /**

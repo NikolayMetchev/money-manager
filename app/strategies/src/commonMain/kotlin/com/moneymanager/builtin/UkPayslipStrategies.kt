@@ -104,6 +104,9 @@ object UkPayslipStrategies {
     private const val BENEFIT_NAME = """$IN_LABEL*\bBenefit"""
     private const val BENEFIT_LABEL = "^$BENEFIT_NAME$"
 
+    // Expenses paid back with the salary (`General Expenses`, `Staff Entertaining`): among the earnings, but no pay.
+    private const val REIMBURSEMENT_LABEL = """(?i)\b(?:Expenses?|Entertaining|Reimbursements?)\b"""
+
     // What the employer pays in on top of the pay (an employer pension contribution), printed alone on its line below
     // the totals: the year to date shares its line with other columns, so only a line that starts with the label is the
     // period's own. The employer's National Insurance is printed the same way, under the plain name `NI (Category A)`.
@@ -623,9 +626,9 @@ object UkPayslipStrategies {
                 TransferField.CURRENCY to HardCodedCurrencyMapping(fieldType = TransferField.CURRENCY, currencyId = currencyId),
                 TransferField.TIMEZONE to HardCodedTimezoneMapping(fieldType = TransferField.TIMEZONE, timezoneId = "Europe/London"),
             )
-        val earningSide = isKind(PayslipLine.GROSS, PayslipLine.EARNING)
+        val earningSide = isKind(PayslipLine.GROSS, PayslipLine.EARNING, PayslipLine.REIMBURSEMENT)
         val employerPays =
-            isKind(PayslipLine.GROSS, PayslipLine.EARNING, PayslipLine.GROSS_TAXABLE, *ACCUMULATED_LINES)
+            isKind(PayslipLine.GROSS, PayslipLine.EARNING, PayslipLine.REIMBURSEMENT, PayslipLine.GROSS_TAXABLE, *ACCUMULATED_LINES)
         val completeEmployment = listOf(Condition("employer", ConditionOp.NOT_BLANK), Condition("employeeNumber", ConditionOp.NOT_BLANK))
         val rules =
             listOf(
@@ -633,6 +636,10 @@ object UkPayslipStrategies {
                 rule(
                     lineKind(PayslipLine.EMPLOYER_CONTRIBUTION),
                     conditions = listOf(isKind(PayslipLine.EARNING), Condition(ITEM, ConditionOp.MATCHES, BENEFIT_LABEL)),
+                ),
+                rule(
+                    lineKind(PayslipLine.REIMBURSEMENT),
+                    conditions = listOf(isKind(PayslipLine.EARNING), Condition(ITEM, ConditionOp.MATCHES, REIMBURSEMENT_LABEL)),
                 ),
                 rule(RuleAction.SetValue(EMPLOYMENT, RuleValue.Template("{employer} #{employeeNumber}"))),
                 rule(
@@ -682,7 +689,7 @@ object UkPayslipStrategies {
                     RuleAction.Exclude(RuleValue.constant(WellKnownIds.BREAKDOWN_EXCLUSION_REASON)),
                     conditions =
                         listOf(
-                            isKind(PayslipLine.EARNING),
+                            isKind(PayslipLine.EARNING, PayslipLine.REIMBURSEMENT),
                             Condition(SACRIFICE, ConditionOp.BLANK),
                             Condition(GROSS_TOTAL_SEEN, ConditionOp.NOT_BLANK),
                         ),
