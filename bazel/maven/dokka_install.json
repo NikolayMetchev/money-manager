@@ -4,7 +4,7 @@
     "org.jetbrains.dokka:all-modules-page-plugin": -1575098794,
     "org.jetbrains.dokka:analysis-kotlin-symbols": -1611689131,
     "org.jetbrains.dokka:dokka-base": -2108127465,
-    "org.jetbrains.dokka:dokka-cli": 1741796779,
+    "org.jetbrains.dokka:dokka-cli": -65657684,
     "org.jetbrains.dokka:templating-plugin": -699111412,
     "org.jetbrains.kotlin:kotlin-stdlib-common": -1289317699,
     "repositories": -1949687017
@@ -19,7 +19,7 @@
     "org.jetbrains.dokka:analysis-kotlin-symbols": -1905076377,
     "org.jetbrains.dokka:analysis-markdown": 1040383300,
     "org.jetbrains.dokka:dokka-base": 919596123,
-    "org.jetbrains.dokka:dokka-cli": 1617458183,
+    "org.jetbrains.dokka:dokka-cli": -652613455,
     "org.jetbrains.dokka:templating-plugin": -513261722,
     "org.jetbrains.kotlin:kotlin-reflect": 1942089702,
     "org.jetbrains.kotlin:kotlin-stdlib": 226257048,
@@ -89,9 +89,9 @@
     },
     "org.jetbrains.dokka:dokka-cli": {
       "shasums": {
-        "jar": "9c9e05b3cf19e8f794064e8290180f709721189317821ec0a7968598b8f3b422"
+        "jar": "c03b000b0eca9383d3a55598849720793c9d839104a214cfc51c6bfab5c4d7ad"
       },
-      "version": "2.3.0"
+      "version": "2.3.1"
     },
     "org.jetbrains.dokka:templating-plugin": {
       "shasums": {
@@ -1934,7 +1934,7 @@
       "com.fasterxml.jackson.core.exc",
       "com.fasterxml.jackson.core.filter",
       "com.fasterxml.jackson.core.format",
-      "com.fasterxml.jackson.core.internal.shaded.fdp.v2_22_2",
+      "com.fasterxml.jackson.core.internal.shaded.fdp.v2_22_4",
       "com.fasterxml.jackson.core.io",
       "com.fasterxml.jackson.core.io.schubfach",
       "com.fasterxml.jackson.core.json",
