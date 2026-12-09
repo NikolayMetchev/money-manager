@@ -233,6 +233,8 @@ fun MoneyManagerApp(
                         accountId = accountId,
                         accountName = account?.name ?: accountId.toString(),
                         scrollToTransferId = transferId,
+                        // The account opens on its own main asset otherwise, where a transfer in another one isn't listed.
+                        selectedAssetId = transfer.amount.asset.id,
                     ),
                 )
             }

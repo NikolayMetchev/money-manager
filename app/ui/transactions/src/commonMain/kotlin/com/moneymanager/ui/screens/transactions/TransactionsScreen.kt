@@ -224,8 +224,10 @@ fun AccountTransactionsScreen(
         AssetIdSerializer.nullable,
     ) { initialAssetId }
 
-    // A currency chosen by navigation (e.g. clicking a row's account) wins over the remembered one.
-    LaunchedEffect(initialAssetId) {
+    // A currency chosen by navigation (e.g. clicking a row's account) wins over the remembered one. Keyed on the
+    // account too: moving to another account reads that account's remembered currency, even when the navigation
+    // asks for the same currency as before.
+    LaunchedEffect(accountId, initialAssetId) {
         if (initialAssetId != null) selectedAssetId = initialAssetId
     }
 
@@ -235,9 +237,11 @@ fun AccountTransactionsScreen(
     }
 
     // Only judge the selection once the balances have loaded: an empty list just means "not yet", and
-    // clearing then would throw away the remembered asset on every return from an audit trail.
+    // clearing then would throw away the remembered asset on every return from an audit trail. Nor while the assets are
+    // still the previous account's: moving to another account would clear the currency it remembers.
     LaunchedEffect(accountAssets) {
-        if (accountAssets.isNotEmpty() && selectedAssetId != null && accountAssets.none { it.id == selectedAssetId }) {
+        val assetsLoaded = selectedAccountId == accountId && accountAssets.isNotEmpty()
+        if (assetsLoaded && selectedAssetId != null && accountAssets.none { it.id == selectedAssetId }) {
             selectedAssetId = null
         }
     }
