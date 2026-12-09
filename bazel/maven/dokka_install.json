@@ -3,7 +3,7 @@
   "__INPUT_ARTIFACTS_HASH": {
     "org.jetbrains.dokka:all-modules-page-plugin": -1575098794,
     "org.jetbrains.dokka:analysis-kotlin-symbols": -1611689131,
-    "org.jetbrains.dokka:dokka-base": -300673002,
+    "org.jetbrains.dokka:dokka-base": -2108127465,
     "org.jetbrains.dokka:dokka-cli": 1741796779,
     "org.jetbrains.dokka:templating-plugin": 1108343051,
     "org.jetbrains.kotlin:kotlin-stdlib-common": -1289317699,
@@ -11,16 +11,16 @@
   },
   "__RESOLVED_ARTIFACTS_HASH": {
     "com.fasterxml.jackson.core:jackson-annotations": -1012223496,
-    "com.fasterxml.jackson.core:jackson-core": 1787458085,
-    "com.fasterxml.jackson.core:jackson-databind": 472908527,
-    "com.fasterxml.jackson.module:jackson-module-kotlin": -555277698,
+    "com.fasterxml.jackson.core:jackson-core": -619345704,
+    "com.fasterxml.jackson.core:jackson-databind": -329639675,
+    "com.fasterxml.jackson.module:jackson-module-kotlin": 625764564,
     "org.freemarker:freemarker": -235099830,
-    "org.jetbrains.dokka:all-modules-page-plugin": 410814338,
+    "org.jetbrains.dokka:all-modules-page-plugin": -1953709401,
     "org.jetbrains.dokka:analysis-kotlin-symbols": -1905076377,
     "org.jetbrains.dokka:analysis-markdown": 1040383300,
-    "org.jetbrains.dokka:dokka-base": -1806464678,
+    "org.jetbrains.dokka:dokka-base": 919596123,
     "org.jetbrains.dokka:dokka-cli": 1617458183,
-    "org.jetbrains.dokka:templating-plugin": -868320759,
+    "org.jetbrains.dokka:templating-plugin": 1768462727,
     "org.jetbrains.kotlin:kotlin-reflect": 1942089702,
     "org.jetbrains.kotlin:kotlin-stdlib": 226257048,
     "org.jetbrains.kotlin:kotlin-stdlib-common:pom": -321718829,
@@ -41,21 +41,21 @@
     },
     "com.fasterxml.jackson.core:jackson-core": {
       "shasums": {
-        "jar": "ff167a6317be15895706c26668f45b898efe40ab8780970658210fe1393d52a6"
+        "jar": "2d30c375cddea9657a1e1ef97547a2694b663b355facb4de53a097782b312d1a"
       },
-      "version": "2.22.2"
+      "version": "2.22.4"
     },
     "com.fasterxml.jackson.core:jackson-databind": {
       "shasums": {
-        "jar": "d0da14c12b16b5d54719aa172d83b542ff4abeb8b0fb7db476fde8ceece760ca"
+        "jar": "d4cbf8947087f305869826801913abdc50735a1fab2074a1993e7bc67ca974a3"
       },
-      "version": "2.22.2"
+      "version": "2.22.4"
     },
     "com.fasterxml.jackson.module:jackson-module-kotlin": {
       "shasums": {
-        "jar": "174e917ea64c0559df824e92317782a92eba7278de488d4a11df0b8597791874"
+        "jar": "2db567181c61405c025a5209d1153bcf4947e876fd2a2592bc71634d367379b3"
       },
-      "version": "2.22.2"
+      "version": "2.22.4"
     },
     "org.freemarker:freemarker": {
       "shasums": {
@@ -83,9 +83,9 @@
     },
     "org.jetbrains.dokka:dokka-base": {
       "shasums": {
-        "jar": "25f9cce85729aa04d5f906cd67cbac3cdf43e144899cd5344b31355e4700c397"
+        "jar": "5a654dce444c52dede64db9e739ff57bbf80e530fee7ab08ea621a0b441d1115"
       },
-      "version": "2.3.0"
+      "version": "2.3.1"
     },
     "org.jetbrains.dokka:dokka-cli": {
       "shasums": {
@@ -236,7 +236,7 @@
       "com.fasterxml.jackson.core.exc",
       "com.fasterxml.jackson.core.filter",
       "com.fasterxml.jackson.core.format",
-      "com.fasterxml.jackson.core.internal.shaded.fdp.v2_22_2",
+      "com.fasterxml.jackson.core.internal.shaded.fdp.v2_22_4",
       "com.fasterxml.jackson.core.io",
       "com.fasterxml.jackson.core.io.schubfach",
       "com.fasterxml.jackson.core.json",
