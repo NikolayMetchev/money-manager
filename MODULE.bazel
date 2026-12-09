@@ -119,10 +119,10 @@ NODE = "26.15.0"
 node = use_extension("@rules_nodejs//nodejs:extensions.bzl", "node")
 node.toolchain(
     node_repositories = {
-        NODE + "-darwin_arm64": ["node-v" + NODE + "-darwin-arm64.tar.xz", "node-v" + NODE + "-darwin-arm64", "57b68150e469154b550b3c7cc37311c53daeeb8517641d601e40c53e4c8ce26a"],
-        NODE + "-linux_amd64": ["node-v" + NODE + "-linux-x64.tar.xz", "node-v" + NODE + "-linux-x64", "9d71dc178e15eb59247e7acfc863b1ad501d0c8feffbec81ff775d43cfb0e8f1"],
-        NODE + "-linux_arm64": ["node-v" + NODE + "-linux-arm64.tar.xz", "node-v" + NODE + "-linux-arm64", "99064162db575e6a4cf77a6c34ea278b41d535808078766ec6ebd833915e872b"],
-        NODE + "-windows_amd64": ["node-v" + NODE + "-win-x64.zip", "node-v" + NODE + "-win-x64", "3a86e25cddbf8d669289f91130c59ba6b0d4a0f4726a5a1d85f26ea50806920c"],
+        NODE + "-darwin_arm64": ["node-v" + NODE + "-darwin-arm64.tar.xz", "node-v" + NODE + "-darwin-arm64", "301ba5407ac685098145d542eebcba79937595064d4b65a57a94321821c2cf1f"],
+        NODE + "-linux_amd64": ["node-v" + NODE + "-linux-x64.tar.xz", "node-v" + NODE + "-linux-x64", "8cca2e7a67e8e7d21ba7929638b18c5ad1c77a3229c1105b687dd1522b7c3fc6"],
+        NODE + "-linux_arm64": ["node-v" + NODE + "-linux-arm64.tar.xz", "node-v" + NODE + "-linux-arm64", "9e5b85bcf94d014fa1790a3215f9d72974ad5832fa9f9b9459fa01d415fd30af"],
+        NODE + "-windows_amd64": ["node-v" + NODE + "-win-x64.zip", "node-v" + NODE + "-win-x64", "879421a4c4fc4c77a55c8e12ac1e1dadb3c4d4a52292d89d86a853468ba97f53"],
     },
     node_version = NODE,
 )
@@ -734,7 +734,7 @@ maven.install(
         "org.jetbrains.dokka:analysis-kotlin-symbols:2.3.1",
         "org.jetbrains.dokka:dokka-base:2.3.1",
         "org.jetbrains.dokka:dokka-cli:2.3.0",
-        "org.jetbrains.dokka:templating-plugin:2.3.0",
+        "org.jetbrains.dokka:templating-plugin:2.3.1",
         # Transitive versions held at the newest (see version_conflict_policy).
         "org.jetbrains.kotlin:kotlin-stdlib-common:2.5.0",
     ],

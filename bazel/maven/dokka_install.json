@@ -5,7 +5,7 @@
     "org.jetbrains.dokka:analysis-kotlin-symbols": -1611689131,
     "org.jetbrains.dokka:dokka-base": -2108127465,
     "org.jetbrains.dokka:dokka-cli": 1741796779,
-    "org.jetbrains.dokka:templating-plugin": 1108343051,
+    "org.jetbrains.dokka:templating-plugin": -699111412,
     "org.jetbrains.kotlin:kotlin-stdlib-common": -1289317699,
     "repositories": -1949687017
   },
@@ -15,12 +15,12 @@
     "com.fasterxml.jackson.core:jackson-databind": -329639675,
     "com.fasterxml.jackson.module:jackson-module-kotlin": 625764564,
     "org.freemarker:freemarker": -235099830,
-    "org.jetbrains.dokka:all-modules-page-plugin": -1953709401,
+    "org.jetbrains.dokka:all-modules-page-plugin": -994919577,
     "org.jetbrains.dokka:analysis-kotlin-symbols": -1905076377,
     "org.jetbrains.dokka:analysis-markdown": 1040383300,
     "org.jetbrains.dokka:dokka-base": 919596123,
     "org.jetbrains.dokka:dokka-cli": 1617458183,
-    "org.jetbrains.dokka:templating-plugin": 1768462727,
+    "org.jetbrains.dokka:templating-plugin": -513261722,
     "org.jetbrains.kotlin:kotlin-reflect": 1942089702,
     "org.jetbrains.kotlin:kotlin-stdlib": 226257048,
     "org.jetbrains.kotlin:kotlin-stdlib-common:pom": -321718829,
@@ -97,7 +97,7 @@
       "shasums": {
         "jar": "a081779cde78ac0770a55dc868ff03e683dabbc58c4f21603dbb52f2093ef375"
       },
-      "version": "2.3.0"
+      "version": "2.3.1"
     },
     "org.jetbrains.kotlin:kotlin-reflect": {
       "shasums": {
