@@ -68,8 +68,8 @@
       "jetbrains-navigation3-ui-desktop": "org.jetbrains.androidx.navigation3:navigation3-ui-desktop:1.2.0",
       "jna": "net.java.dev.jna:jna:5.19.1",
       "junit": "junit:junit:4.13.2",
-      "kermit": "co.touchlab:kermit:2.2.0",
-      "kermit-core": "co.touchlab:kermit-core:2.2.0",
+      "kermit": "co.touchlab:kermit:2.2.1",
+      "kermit-core": "co.touchlab:kermit-core:2.2.1",
       "kotlin-compose-compiler-plugin-embeddable": "org.jetbrains.kotlin:kotlin-compose-compiler-plugin-embeddable:2.5.0",
       "kotlin-serialization-compiler-plugin-embeddable": "org.jetbrains.kotlin:kotlin-serialization-compiler-plugin-embeddable:2.5.0",
       "kotlinx-browser": "org.jetbrains.kotlinx:kotlinx-browser:0.6.1",
@@ -9405,11 +9405,11 @@
     },
     "co.touchlab:kermit": {
       "android": {
-        "version": "2.2.0",
+        "version": "2.2.1",
         "files": [
           {
             "name": "kermit.aar",
-            "url": "https://repo1.maven.org/maven2/co/touchlab/kermit-android/2.2.0/kermit-android-2.2.0.aar",
+            "url": "https://repo1.maven.org/maven2/co/touchlab/kermit-android/2.2.1/kermit-android-2.2.1.aar",
             "sha256": "9bde9722ea7157166008499ddfefd49bd8c56ebc72ab88fae3b2fe616a1682dc"
           }
         ],
@@ -9418,11 +9418,11 @@
         ]
       },
       "js": {
-        "version": "2.2.0",
+        "version": "2.2.1",
         "files": [
           {
-            "name": "kermit-js-2.2.0.klib",
-            "url": "https://repo1.maven.org/maven2/co/touchlab/kermit-js/2.2.0/kermit-js-2.2.0.klib",
+            "name": "kermit-js-2.2.1.klib",
+            "url": "https://repo1.maven.org/maven2/co/touchlab/kermit-js/2.2.1/kermit-js-2.2.1.klib",
             "sha256": "25a5e24012b97dd75c7ee634c860c95a79d028b68d57482eea5b0f24b334b22e"
           }
         ],
@@ -9432,11 +9432,11 @@
         ]
       },
       "jvm": {
-        "version": "2.2.0",
+        "version": "2.2.1",
         "files": [
           {
-            "name": "kermit-jvm-2.2.0.jar",
-            "url": "https://repo1.maven.org/maven2/co/touchlab/kermit-jvm/2.2.0/kermit-jvm-2.2.0.jar",
+            "name": "kermit-jvm-2.2.1.jar",
+            "url": "https://repo1.maven.org/maven2/co/touchlab/kermit-jvm/2.2.1/kermit-jvm-2.2.1.jar",
             "sha256": "cad6ea788643721b9eca5ca77d9e683e920eec4007dc07bd521ef1f5f05487c6"
           }
         ],
@@ -9445,11 +9445,11 @@
         ]
       },
       "linuxArm64": {
-        "version": "2.2.0",
+        "version": "2.2.1",
         "files": [
           {
-            "name": "kermit-linuxArm64Main-2.2.0.klib",
-            "url": "https://repo1.maven.org/maven2/co/touchlab/kermit-linuxarm64/2.2.0/kermit-linuxarm64-2.2.0.klib",
+            "name": "kermit-linuxArm64Main-2.2.1.klib",
+            "url": "https://repo1.maven.org/maven2/co/touchlab/kermit-linuxarm64/2.2.1/kermit-linuxarm64-2.2.1.klib",
             "sha256": "32ee7b20c194033d7d695b438df31bd4e3442b3a88ff720d7daeb666e1319047"
           }
         ],
@@ -9458,11 +9458,11 @@
         ]
       },
       "linuxX64": {
-        "version": "2.2.0",
+        "version": "2.2.1",
         "files": [
           {
-            "name": "kermit-linuxX64Main-2.2.0.klib",
-            "url": "https://repo1.maven.org/maven2/co/touchlab/kermit-linuxx64/2.2.0/kermit-linuxx64-2.2.0.klib",
+            "name": "kermit-linuxX64Main-2.2.1.klib",
+            "url": "https://repo1.maven.org/maven2/co/touchlab/kermit-linuxx64/2.2.1/kermit-linuxx64-2.2.1.klib",
             "sha256": "ab3fd1def6145669822d32a4c1f313a3f2596112f4037e7d3b86064b5a5ef0db"
           }
         ],
@@ -9471,11 +9471,11 @@
         ]
       },
       "macosArm64": {
-        "version": "2.2.0",
+        "version": "2.2.1",
         "files": [
           {
-            "name": "kermit-macosArm64Main-2.2.0.klib",
-            "url": "https://repo1.maven.org/maven2/co/touchlab/kermit-macosarm64/2.2.0/kermit-macosarm64-2.2.0.klib",
+            "name": "kermit-macosArm64Main-2.2.1.klib",
+            "url": "https://repo1.maven.org/maven2/co/touchlab/kermit-macosarm64/2.2.1/kermit-macosarm64-2.2.1.klib",
             "sha256": "0be26562c6c59186019d068d4d745592261be51e5d0e7717c0a42b156cc79f08"
           }
         ],
@@ -9484,11 +9484,11 @@
         ]
       },
       "metadata": {
-        "version": "2.2.0",
+        "version": "2.2.1",
         "files": [
           {
-            "name": "kermit-metadata-2.2.0.jar",
-            "url": "https://repo1.maven.org/maven2/co/touchlab/kermit/2.2.0/kermit-2.2.0.jar",
+            "name": "kermit-metadata-2.2.1.jar",
+            "url": "https://repo1.maven.org/maven2/co/touchlab/kermit/2.2.1/kermit-2.2.1.jar",
             "sha256": "5a32e34f11ecd7cff96ebb0416e2bc317584f260a8c25b740838ca295a347bfc"
           }
         ],
@@ -9500,11 +9500,11 @@
         ]
       },
       "metadataWeb": {
-        "version": "2.2.0",
+        "version": "2.2.1",
         "files": [
           {
-            "name": "kermit-metadata-2.2.0.jar",
-            "url": "https://repo1.maven.org/maven2/co/touchlab/kermit/2.2.0/kermit-2.2.0.jar",
+            "name": "kermit-metadata-2.2.1.jar",
+            "url": "https://repo1.maven.org/maven2/co/touchlab/kermit/2.2.1/kermit-2.2.1.jar",
             "sha256": "5a32e34f11ecd7cff96ebb0416e2bc317584f260a8c25b740838ca295a347bfc"
           }
         ],
@@ -9516,11 +9516,11 @@
         ]
       },
       "mingwX64": {
-        "version": "2.2.0",
+        "version": "2.2.1",
         "files": [
           {
-            "name": "kermit-mingwX64Main-2.2.0.klib",
-            "url": "https://repo1.maven.org/maven2/co/touchlab/kermit-mingwx64/2.2.0/kermit-mingwx64-2.2.0.klib",
+            "name": "kermit-mingwX64Main-2.2.1.klib",
+            "url": "https://repo1.maven.org/maven2/co/touchlab/kermit-mingwx64/2.2.1/kermit-mingwx64-2.2.1.klib",
             "sha256": "c41c1c4b1e3a9479210e076a6fede31d9f3b115cf3ced4e7ee1a8b3a7b958ce6"
           }
         ],
@@ -9529,11 +9529,11 @@
         ]
       },
       "wasmJs": {
-        "version": "2.2.0",
+        "version": "2.2.1",
         "files": [
           {
-            "name": "kermit-wasm-js-2.2.0.klib",
-            "url": "https://repo1.maven.org/maven2/co/touchlab/kermit-wasm-js/2.2.0/kermit-wasm-js-2.2.0.klib",
+            "name": "kermit-wasm-js-2.2.1.klib",
+            "url": "https://repo1.maven.org/maven2/co/touchlab/kermit-wasm-js/2.2.1/kermit-wasm-js-2.2.1.klib",
             "sha256": "f4e742b91152d61a9f286ce8c913cba2f4e31c470c11f0aecaa6c144b934983f"
           }
         ],
@@ -9544,21 +9544,21 @@
     },
     "co.touchlab:kermit-core": {
       "android": {
-        "version": "2.2.0",
+        "version": "2.2.1",
         "files": [
           {
             "name": "kermit-core.aar",
-            "url": "https://repo1.maven.org/maven2/co/touchlab/kermit-core-android/2.2.0/kermit-core-android-2.2.0.aar",
+            "url": "https://repo1.maven.org/maven2/co/touchlab/kermit-core-android/2.2.1/kermit-core-android-2.2.1.aar",
             "sha256": "4bb156659756633a2edf211fbe08b4cf8d124b899dfe6693e970f517d37d07bd"
           }
         ]
       },
       "js": {
-        "version": "2.2.0",
+        "version": "2.2.1",
         "files": [
           {
-            "name": "kermit-core-js-2.2.0.klib",
-            "url": "https://repo1.maven.org/maven2/co/touchlab/kermit-core-js/2.2.0/kermit-core-js-2.2.0.klib",
+            "name": "kermit-core-js-2.2.1.klib",
+            "url": "https://repo1.maven.org/maven2/co/touchlab/kermit-core-js/2.2.1/kermit-core-js-2.2.1.klib",
             "sha256": "64f71610733d28f99aada6e1f9cba552fb3b0b3aa2617f876d1b3cd0ab7cb156"
           }
         ],
@@ -9567,56 +9567,56 @@
         ]
       },
       "jvm": {
-        "version": "2.2.0",
+        "version": "2.2.1",
         "files": [
           {
-            "name": "kermit-core-jvm-2.2.0.jar",
-            "url": "https://repo1.maven.org/maven2/co/touchlab/kermit-core-jvm/2.2.0/kermit-core-jvm-2.2.0.jar",
+            "name": "kermit-core-jvm-2.2.1.jar",
+            "url": "https://repo1.maven.org/maven2/co/touchlab/kermit-core-jvm/2.2.1/kermit-core-jvm-2.2.1.jar",
             "sha256": "98afb36d37d4523bf1cfec6d0d514b15365782fe17565263e6776b19e4d87979"
           }
         ]
       },
       "linuxArm64": {
-        "version": "2.2.0",
+        "version": "2.2.1",
         "files": [
           {
-            "name": "kermit-core-linuxArm64Main-2.2.0.klib",
-            "url": "https://repo1.maven.org/maven2/co/touchlab/kermit-core-linuxarm64/2.2.0/kermit-core-linuxarm64-2.2.0.klib",
+            "name": "kermit-core-linuxArm64Main-2.2.1.klib",
+            "url": "https://repo1.maven.org/maven2/co/touchlab/kermit-core-linuxarm64/2.2.1/kermit-core-linuxarm64-2.2.1.klib",
             "sha256": "ac08a40b5a990825bfe6e30749ea178bd1f7e835baf5e651d91b7ca398e3b4d2"
           }
         ]
       },
       "linuxX64": {
-        "version": "2.2.0",
+        "version": "2.2.1",
         "files": [
           {
-            "name": "kermit-core-linuxX64Main-2.2.0.klib",
-            "url": "https://repo1.maven.org/maven2/co/touchlab/kermit-core-linuxx64/2.2.0/kermit-core-linuxx64-2.2.0.klib",
+            "name": "kermit-core-linuxX64Main-2.2.1.klib",
+            "url": "https://repo1.maven.org/maven2/co/touchlab/kermit-core-linuxx64/2.2.1/kermit-core-linuxx64-2.2.1.klib",
             "sha256": "b6cc6af087ddd623e7884d7f5b63d6c6ad11f92ca996482f1da7e7ddc3102eed"
           }
         ]
       },
       "macosArm64": {
-        "version": "2.2.0",
+        "version": "2.2.1",
         "files": [
           {
-            "name": "kermit-core-macosArm64Main-2.2.0.klib",
-            "url": "https://repo1.maven.org/maven2/co/touchlab/kermit-core-macosarm64/2.2.0/kermit-core-macosarm64-2.2.0.klib",
+            "name": "kermit-core-macosArm64Main-2.2.1.klib",
+            "url": "https://repo1.maven.org/maven2/co/touchlab/kermit-core-macosarm64/2.2.1/kermit-core-macosarm64-2.2.1.klib",
             "sha256": "fffe628a31398ba699e3bff470f57f1b78ba416c1caa43afb204fcbe0901724b"
           },
           {
-            "name": "kermit-core-macosArm64Cinterop-os_logMain-2.2.0.klib",
-            "url": "https://repo1.maven.org/maven2/co/touchlab/kermit-core-macosarm64/2.2.0/kermit-core-macosarm64-2.2.0-cinterop-os_log.klib",
+            "name": "kermit-core-macosArm64Cinterop-os_logMain-2.2.1.klib",
+            "url": "https://repo1.maven.org/maven2/co/touchlab/kermit-core-macosarm64/2.2.1/kermit-core-macosarm64-2.2.1-cinterop-os_log.klib",
             "sha256": "7460ba595fd5282516c63fed1a74d661197f00604a1f78aeecdb2e531d0b76c8"
           }
         ]
       },
       "metadata": {
-        "version": "2.2.0",
+        "version": "2.2.1",
         "files": [
           {
-            "name": "kermit-core-metadata-2.2.0.jar",
-            "url": "https://repo1.maven.org/maven2/co/touchlab/kermit-core/2.2.0/kermit-core-2.2.0.jar",
+            "name": "kermit-core-metadata-2.2.1.jar",
+            "url": "https://repo1.maven.org/maven2/co/touchlab/kermit-core/2.2.1/kermit-core-2.2.1.jar",
             "sha256": "48e25cb5955a1284913de0d2c82d59abe8b6f28fe2096b3ecf7af10aada606d7"
           }
         ],
@@ -9625,11 +9625,11 @@
         ]
       },
       "metadataWeb": {
-        "version": "2.2.0",
+        "version": "2.2.1",
         "files": [
           {
-            "name": "kermit-core-metadata-2.2.0.jar",
-            "url": "https://repo1.maven.org/maven2/co/touchlab/kermit-core/2.2.0/kermit-core-2.2.0.jar",
+            "name": "kermit-core-metadata-2.2.1.jar",
+            "url": "https://repo1.maven.org/maven2/co/touchlab/kermit-core/2.2.1/kermit-core-2.2.1.jar",
             "sha256": "48e25cb5955a1284913de0d2c82d59abe8b6f28fe2096b3ecf7af10aada606d7"
           }
         ],
@@ -9638,21 +9638,21 @@
         ]
       },
       "mingwX64": {
-        "version": "2.2.0",
+        "version": "2.2.1",
         "files": [
           {
-            "name": "kermit-core-mingwX64Main-2.2.0.klib",
-            "url": "https://repo1.maven.org/maven2/co/touchlab/kermit-core-mingwx64/2.2.0/kermit-core-mingwx64-2.2.0.klib",
+            "name": "kermit-core-mingwX64Main-2.2.1.klib",
+            "url": "https://repo1.maven.org/maven2/co/touchlab/kermit-core-mingwx64/2.2.1/kermit-core-mingwx64-2.2.1.klib",
             "sha256": "71dacc7f416738f985163ed6fc2b2525c0aab851e966b7237e75faae662f272d"
           }
         ]
       },
       "wasmJs": {
-        "version": "2.2.0",
+        "version": "2.2.1",
         "files": [
           {
-            "name": "kermit-core-wasm-js-2.2.0.klib",
-            "url": "https://repo1.maven.org/maven2/co/touchlab/kermit-core-wasm-js/2.2.0/kermit-core-wasm-js-2.2.0.klib",
+            "name": "kermit-core-wasm-js-2.2.1.klib",
+            "url": "https://repo1.maven.org/maven2/co/touchlab/kermit-core-wasm-js/2.2.1/kermit-core-wasm-js-2.2.1.klib",
             "sha256": "06fb9450151bf381a32a656801bab795f113aa6661fa01f2b7461b72b4b075bb"
           }
         ]
