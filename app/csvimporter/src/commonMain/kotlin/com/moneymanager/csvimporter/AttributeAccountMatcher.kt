@@ -47,8 +47,11 @@ class AttributeAccountMatcher private constructor(
         value: String,
     ): Boolean = tokens[accountId].orEmpty().any { it.equals(value.trim(), ignoreCase = true) }
 
-    /** The accounts holding [value] itself as a token (case-insensitively): an exact lookup, for values that aren't patterns. */
-    fun holders(value: String): Set<AccountId> = tokens.filterValues { held -> held.any { it.equals(value, ignoreCase = true) } }.keys
+    /**
+     * The accounts holding [value] itself as a token: an exact lookup, for values that aren't patterns. Case counts, as
+     * it does for the import engine's own identifier lookup (`AccountMatchKey.ByExternalId`).
+     */
+    fun holders(value: String): Set<AccountId> = tokens.filterValues { value in it }.keys
 
     /** This matcher, with [values] (account to attribute value) added. */
     fun plus(values: List<Pair<AccountId, String>>): AttributeAccountMatcher {

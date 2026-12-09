@@ -34,6 +34,8 @@ class WiseStatementCsvMapperTest {
     private val transferwise = Account(id = AccountId(21), name = "TransferWise", openingDate = Clock.System.now())
 
     private val monzoEur = Account(id = AccountId(30), name = "Monzo EUR", openingDate = Clock.System.now())
+    private val alex = Account(id = AccountId(31), name = "Alex", openingDate = Clock.System.now())
+    private val alexWithNumber = Account(id = AccountId(32), name = "Alex NL00XXXX0000000000", openingDate = Clock.System.now())
 
     private val columnNames = strategy.config.identificationColumns.toList()
     private val columns = columnNames.mapIndexed { index, name -> CsvColumn(CsvColumnId(Uuid.random()), index, name) }
@@ -42,7 +44,7 @@ class WiseStatementCsvMapperTest {
         TransferMapper(
             strategy = strategy,
             columns = columns,
-            existingAccounts = listOf(wise, transferwise, monzoEur).associateBy { it.name },
+            existingAccounts = listOf(wise, transferwise, monzoEur, alex, alexWithNumber).associateBy { it.name },
             existingCurrencies = currencies.associateBy { it.id },
             existingCurrenciesByCode = currencies.associateBy { it.code },
             existingTransfers = emptyList(),
@@ -136,6 +138,20 @@ class WiseStatementCsvMapperTest {
     }
 
     @Test
+    fun `a new account takes a name nothing holds even when the name with the number is taken`() {
+        val result = map("Payee Name" to "Alex", "Payee Account Number" to "NL00XXXX0000000000")
+
+        assertEquals("Alex NL00XXXX0000000000 (2)", result.newAccounts.single().name)
+    }
+
+    @Test
+    fun `an account number differing only in case is another number`() {
+        val result = map("Payee Name" to "N Metchev", "Payee Account Number" to "nl41ccbv1000512215")
+
+        assertEquals("N Metchev", result.newAccounts.single().name)
+    }
+
+    @Test
     fun `rows with no account number are named by the payee`() {
         val result = map("Payee Name" to "N Metchev")
 
@@ -179,6 +195,6 @@ class WiseStatementCsvMapperTest {
         assertEquals(wise.id, debit.transfer.targetAccountId)
         assertEquals(BigInteger(8500L), debit.tradeTo?.amount)
         assertEquals(gbp, debit.tradeTo?.asset)
-        assertTrue(credit !is MappingResult.Success, "$credit")
+        assertIs<MappingResult.Skipped>(credit)
     }
 }

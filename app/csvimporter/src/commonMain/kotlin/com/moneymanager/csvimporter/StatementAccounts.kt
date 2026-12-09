@@ -138,17 +138,14 @@ internal class StatementAccounts(
         identifiedBy: AccountIdentifier,
         values: RowValues,
     ): Identified? {
-        val read =
-            identifiedBy.value.paths
-                .map { values.required(it).replace(WHITESPACE, "") }
-                .firstOrNull { it.isNotEmpty() } ?: return null
+        val read = rules.resolve(identifiedBy.value) { values.required(it) }.replace(WHITESPACE, "").ifEmpty { return null }
         val holders = attributeAccountMatchers[identifiedBy.attributeTypeName]?.holders(read).orEmpty()
         if (holders.size > 1) return null
         return Identified(identifiedBy.attributeTypeName to read, holders.singleOrNull())
     }
 
     // Rows of one import that carry one identifier share the account the first of them named, and an account of
-    // another identifier never takes a name already in use.
+    // another identifier never takes a name already in use: it adds the identifier, then a number, until the name is free.
     private val namesByIdentifier = HashMap<Pair<String, String>, String>()
     private val identifiedNames = HashSet<String>()
 
@@ -157,8 +154,10 @@ internal class StatementAccounts(
         name: String,
     ): String =
         namesByIdentifier.getOrPut(identifier) {
-            val taken = resolveExistingAccountId(name) != null || name.lowercase() in identifiedNames
-            (if (taken) "$name ${identifier.second}" else name).also { identifiedNames.add(it.lowercase()) }
+            val withIdentifier = "$name ${identifier.second}"
+            (sequenceOf(name, withIdentifier) + generateSequence(2) { it + 1 }.map { "$withIdentifier ($it)" })
+                .first { resolveExistingAccountId(it) == null && it.lowercase() !in identifiedNames }
+                .also { identifiedNames.add(it.lowercase()) }
         }
 
     /**

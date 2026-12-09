@@ -273,13 +273,15 @@ object WiseStrategies {
                         listOf(Condition("Transaction Details Type", ConditionOp.IN, value = "ACCRUAL_CHARGE,ASSETS_DISTRIBUTION")),
                 ),
                 // A payee's IBAN or account number identifies who was paid whatever the payee is called: the
-                // account holding it takes the payment, and one that doesn't exist yet is created holding it.
+                // account holding it takes the payment, and one that doesn't exist yet is created holding it. A row naming no
+                // one falls back to its description.
                 accounts(
                     AccountSide.TARGET,
                     naming(
                         "Merchant",
                         "Payee Name",
                         "Payer Name",
+                        "Description",
                         identifiedBy =
                             AccountIdentifier(
                                 WellKnownIds.ACCOUNT_EXTERNAL_ID_ATTR_TYPE_NAME,
@@ -287,7 +289,6 @@ object WiseStrategies {
                             ),
                     ),
                 ),
-                accounts(AccountSide.TARGET, naming("Description")),
             )
         return CsvImportStrategy(
             id = CsvImportStrategyId(wiseStatementCsvStrategyId),

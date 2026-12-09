@@ -302,4 +302,29 @@ class WiseExportsE2ETest : DbTest() {
                     .toSet()
             assertEquals(setOf("NL41CCBV1000512215", "BG77UBBS88881000371651"), held)
         }
+
+    @Test
+    fun `a payee named first without an account number and then with one is one account holding it`() =
+        runDbTest {
+            repositories.installBuiltInCsvStrategies()
+
+            fun toAlex(row: List<String>) = row.toMutableList().also { it[statementColumns.indexOf("Merchant")] = "Alex" }
+            import(
+                "statement_1_EUR.csv",
+                statementColumns,
+                listOf(toAlex(statementRows[0]), paidTo("GB11 ABCD 1234", toAlex(statementRows[1]))),
+            )
+            val accounts = repositories.accountRepository.getAllAccounts().first()
+            val alex = accounts.single { it.name == "Alex" }.id
+            val held = repositories.accountAttributeRepository.getByAccount(alex).first()
+            assertEquals(listOf("GB11ABCD1234"), held.filter { it.attributeType.name == "account-external-id" }.map { it.value })
+            assertEquals(
+                2,
+                repositories.transactionRepository
+                    .getTransactionsByAccount(alex)
+                    .first()
+                    .size,
+                accounts.map { it.name }.toString(),
+            )
+        }
 }

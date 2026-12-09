@@ -97,8 +97,9 @@ class ImportDeduper(
     /**
      * Existing transfers only other CSV strategies have recorded: another export of the movement their unique id names
      * (Wise's transaction history beside its balance statement). Such a row can't correct what it didn't book, so it is
-     * never an update: the same amount is a duplicate, and a different one is that export's own shape of the movement,
-     * booked for the matcher to reconcile (an amount gross of its fee against the net amount and the fee).
+     * never an update: the same amount on a shared account (source or target) is a duplicate, as UniqueKeyRule pairs
+     * them, and anything else is that export's own shape of the movement, booked for the matcher to reconcile (an amount
+     * gross of its fee against the net amount and the fee).
      */
     private val otherStrategyLegs: Set<TransferId> = emptySet(),
 ) {
@@ -302,9 +303,16 @@ class ImportDeduper(
                     if (transfersAreIdentical(transfer, own)) ImportStatus.DUPLICATE else ImportStatus.UPDATED
                 return Classified(transfer, status, own.transferId)
             }
-            records.lastOrNull { it.transfer.amount == transfer.amount }?.let {
-                return Classified(transfer, ImportStatus.DUPLICATE, it.transferId)
-            }
+            records
+                .lastOrNull {
+                    it.transfer.amount == transfer.amount &&
+                        (
+                            it.transfer.sourceAccountId == transfer.fromAccount.requireId() ||
+                                it.transfer.targetAccountId == transfer.toAccount.requireId()
+                        )
+                }?.let {
+                    return Classified(transfer, ImportStatus.DUPLICATE, it.transferId)
+                }
             // Not in the database; an earlier transfer in this same batch may have already claimed this key.
             if (!seenInBatch.add(key)) {
                 return Classified(transfer, ImportStatus.DUPLICATE, null)
