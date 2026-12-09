@@ -394,6 +394,18 @@ class WiseCsvMapperTest {
     }
 
     @Test
+    fun `card payment takes the balance statement id and other ids are kept`() {
+        val ids =
+            listOf("CARD_TRANSACTION-3683129415", "CARD_ORDER-1", "TRANSFER-2").map { id ->
+                val result = mapper().mapRow(wiseRow(id = id, targetName = "TransferWise"))
+                assertIs<MappingResult.Success>(result)
+                result.attributes.single { it.first == "wise-id" }.second
+            }
+
+        assertEquals(listOf("CARD-3683129415", "CARD_ORDER-1", "TRANSFER-2"), ids)
+    }
+
+    @Test
     fun `missing Wise account is discovered as a new source account`() {
         val row =
             wiseRow(

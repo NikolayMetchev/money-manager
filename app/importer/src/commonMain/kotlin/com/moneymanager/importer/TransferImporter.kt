@@ -117,6 +117,7 @@ internal class TransferImporter(
                 batch.dedupePolicy,
                 existing,
                 existingTransfers.ownSourceLegs(resolvedTransfers, existing),
+                existingTransfers.otherStrategyLegs(resolvedTransfers, existing, batch.strategyId),
             ).classify(resolvedTransfers)
 
         val toImport = reversalLinker.resolveReversalLinks(classified.filter { it.status == ImportStatus.IMPORTED })

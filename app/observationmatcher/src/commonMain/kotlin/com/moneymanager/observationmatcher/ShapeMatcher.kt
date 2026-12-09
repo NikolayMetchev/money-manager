@@ -69,6 +69,7 @@ data class ShapeMatchResult(
  * - [ShapeReason.GROSS_ITEMISED]: one leg against another source's net leg plus its fee, through the same account and
  *   direction, that change the account's balance exactly as the one leg does. The gross leg is excluded (and its own
  *   fee, if any).
+ *   Its far end is the net leg's or a placeholder, unless both records carry the same unique id.
  * - [ShapeReason.SPLIT_CONDUIT]: a placeholder leg on a conduit against two to [MAX_SPLIT_LEGS] chain movements
  *   through it to one merchant whose amounts (charges plus, refunds minus) sum to it. As a conduit statement match,
  *   once per movement.
@@ -429,8 +430,10 @@ class ShapeMatcher(
                 val g = gross.transfer()
                 val grossFar = if (inflow) g.sourceAccountId else g.targetAccountId
                 val farEnd = if (inflow) ObservationEnd.SOURCE else ObservationEnd.TARGET
+                // Two records of one id are one movement, however each export names who it was with.
+                val oneId = gross.identity.uniqueKey.isNotEmpty() && gross.identity.uniqueKey == net.identity.uniqueKey
                 val matches =
-                    (grossFar == netFar || farEnd in gross.content.facts.placeholderEnds) &&
+                    (grossFar == netFar || farEnd in gross.content.facts.placeholderEnds || oneId) &&
                         gross.content.facts.placeholderEnds
                             .none { it != farEnd } &&
                         apart(gross, net) &&

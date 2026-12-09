@@ -427,13 +427,14 @@ suspend fun runCsvImport(
     // Create new accounts first (skip failures - transfers using them will fail later).
     // Record CSV provenance pointing each account at the first row that referenced it.
     val firstRowByAccountName = buildFirstRowByAccountName(basePrep, selectedNewAccountNames)
-    createNewAccounts(
-        importEngine = importEngine,
-        accountsToCreate = accountsToCreate,
-        csvImportId = csvImport.id,
-        firstRowByAccountName = firstRowByAccountName,
-        shadowSource = strategy.shadowSource,
-    )
+    val createdAccounts =
+        createNewAccounts(
+            importEngine = importEngine,
+            accountsToCreate = accountsToCreate,
+            csvImportId = csvImport.id,
+            firstRowByAccountName = firstRowByAccountName,
+            shadowSource = strategy.shadowSource,
+        )
 
     // No auto-capture of template/regex/exact mappings: the strategy re-derives the target account
     // name on every import, and a later rename is resolved via audit history (getPreviousAccountNames),
@@ -451,6 +452,11 @@ suspend fun runCsvImport(
     val reusePreparation = visibleAccounts != null && accountsToCreate.isEmpty() && selectedMappingsToPersist.isEmpty()
     val updatedAccounts = if (accountsToCreate.isEmpty()) knownAccounts else accountRepository.accountsVisibleTo(strategy)
     val accountsByName = updatedAccounts.associateBy { it.name }
+    // The accounts just created hold the identifiers their rows carry, so the rows now resolve to them by those.
+    val matchers =
+        attributeAccountMatchers.plusValues(
+            createdAccounts.flatMap { [account, id] -> account.attributes.map { [type, value] -> type to (id to value) } },
+        )
     val mapperFor: ((String) -> TransferMapper)? =
         if (reusePreparation && foreignFiles.isEmpty()) {
             null
@@ -470,7 +476,7 @@ suspend fun runCsvImport(
                     passThroughAccounts,
                     historicalAccountNames,
                     cryptoAssets,
-                    attributeAccountMatchers,
+                    matchers,
                     assetAliases,
                     fileName,
                     accountOwnerNames,

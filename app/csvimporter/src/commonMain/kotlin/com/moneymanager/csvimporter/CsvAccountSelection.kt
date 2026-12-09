@@ -91,6 +91,7 @@ fun buildAccountsToCreate(
             NewAccount(
                 name = finalName,
                 categoryId = account.categoryId,
+                attributes = account.attributes,
             )
         }.distinctBy { it.name }
         .toList()

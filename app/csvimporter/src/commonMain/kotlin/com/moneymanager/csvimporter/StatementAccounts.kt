@@ -8,6 +8,7 @@ import com.moneymanager.domain.model.csvstrategy.AccountFromRulesMapping
 import com.moneymanager.domain.model.csvstrategy.CsvImportStrategy
 import com.moneymanager.domain.model.csvstrategy.FieldMapping
 import com.moneymanager.domain.model.csvstrategy.HardCodedAccountMapping
+import com.moneymanager.domain.model.rules.AccountIdentifier
 import com.moneymanager.domain.model.rules.AccountNaming
 import com.moneymanager.domain.model.rules.AccountSide
 import com.moneymanager.domain.model.rules.RuleEvaluator
@@ -27,6 +28,8 @@ internal data class AccountResolution(
     val accountName: String,
     val attributeAccountId: AccountId? = null,
     val personName: String? = null,
+    /** (attribute type name, value) a new account for this record is created holding: see [AccountNaming.identifiedBy]. */
+    val identifier: Pair<String, String>? = null,
 )
 
 internal class StatementAccounts(
@@ -95,8 +98,68 @@ internal class StatementAccounts(
                 value.takeIf { it.isNotBlank() }?.let { attributeAccountMatchers[naming.attributeTypeName]?.match(it) } ?: return null
             return AccountResolution(naming, value, value, attributeAccountId = matched)
         }
-        return AccountResolution(naming, value, named.name, personName = named.personName)
+        val identifier = naming.identifiedBy?.let { identify(it, values) }
+        return when {
+            identifier == null -> {
+                AccountResolution(naming, value, named.name, personName = named.personName)
+            }
+
+            identifier.matched != null -> {
+                AccountResolution(naming, value, named.name, attributeAccountId = identifier.matched)
+            }
+
+            named.name.isBlank() -> {
+                AccountResolution(naming, value, named.name, personName = named.personName)
+            }
+
+            else -> {
+                AccountResolution(
+                    naming,
+                    value,
+                    newAccountName(identifier.key, named.name),
+                    personName = named.personName,
+                    identifier = identifier.key,
+                )
+            }
+        }
     }
+
+    private class Identified(
+        val key: Pair<String, String>,
+        val matched: AccountId?,
+    )
+
+    /**
+     * The identifier a record carries, with the account already holding it; null when it has none or several accounts hold it.
+     * An identifier is a value, not a pattern: it is read without whitespace (an IBAN printed in groups of four is the
+     * same IBAN), so it is one token, and only an account holding exactly that token holds it.
+     */
+    private fun identify(
+        identifiedBy: AccountIdentifier,
+        values: RowValues,
+    ): Identified? {
+        val read =
+            identifiedBy.value.paths
+                .map { values.required(it).replace(WHITESPACE, "") }
+                .firstOrNull { it.isNotEmpty() } ?: return null
+        val holders = attributeAccountMatchers[identifiedBy.attributeTypeName]?.holders(read).orEmpty()
+        if (holders.size > 1) return null
+        return Identified(identifiedBy.attributeTypeName to read, holders.singleOrNull())
+    }
+
+    // Rows of one import that carry one identifier share the account the first of them named, and an account of
+    // another identifier never takes a name already in use.
+    private val namesByIdentifier = HashMap<Pair<String, String>, String>()
+    private val identifiedNames = HashSet<String>()
+
+    private fun newAccountName(
+        identifier: Pair<String, String>,
+        name: String,
+    ): String =
+        namesByIdentifier.getOrPut(identifier) {
+            val taken = resolveExistingAccountId(name) != null || name.lowercase() in identifiedNames
+            (if (taken) "$name ${identifier.second}" else name).also { identifiedNames.add(it.lowercase()) }
+        }
 
     /**
      * Resolves a field mapping to an account id. Persisted account mappings (the user's "map this CSV
@@ -197,7 +260,7 @@ internal class StatementAccounts(
             }
 
             else -> {
-                NewAccount(resolution.accountName, rulesMapping.defaultCategoryId) to
+                NewAccount(resolution.accountName, rulesMapping.defaultCategoryId, listOfNotNull(resolution.identifier)) to
                     DiscoveredAccountMapping(
                         csvValue = resolution.sourceValue,
                         targetAccountName = resolution.accountName,
@@ -296,3 +359,5 @@ internal class StatementAccounts(
         )
     }
 }
+
+private val WHITESPACE = Regex("\\s+")

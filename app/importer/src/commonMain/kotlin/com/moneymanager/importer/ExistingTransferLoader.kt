@@ -82,6 +82,39 @@ internal class ExistingTransferLoader(
         return ownFiles + otherLines
     }
 
+    /**
+     * Existing transfers carrying one of the batch's unique ids that only other CSV strategies have recorded (see
+     * [ImportDeduper]'s `otherStrategyLegs`). A transfer nothing recorded, or one whose file's strategy is gone, is not.
+     */
+    suspend fun otherStrategyLegs(
+        transfers: List<ImportTransfer>,
+        existing: List<ExistingTransferInfo>,
+        strategyId: String?,
+    ): Set<TransferId> {
+        if (strategyId == null || transfers.none { it.source is Source.File }) return emptySet()
+        val keys = transfers.mapNotNullTo(mutableSetOf()) { transfer -> transfer.uniqueKey?.takeIf { it.isNotEmpty() } }
+        val matched = existing.filter { it.uniqueKey in keys }.map { it.transferId }
+        if (matched.isEmpty()) return emptySet()
+        val own = MatchScopeLoader.csvFamily(strategyId)
+        return matchScopeLoader()
+            .toMatch(observationRepository.getObservationsOfTransactions(matched), emptyMap())
+            .groupBy({ it.current }, { it.family })
+            .filterValues { families -> families.all { MatchScopeLoader.isCsvFamily(it) && it != own } }
+            .keys
+            .filterIsInstance<TransferId>()
+            .toSet()
+    }
+
+    private fun matchScopeLoader() =
+        MatchScopeLoader(
+            observationRepository,
+            importRecordRepository,
+            csvImportRepository,
+            apiSessionRepository,
+            accountAttributeRepository,
+            attributeTypeRepository,
+        )
+
     /** One line of [account]'s statement: what it booked, and when. */
     private data class StatementLine(
         val account: AccountId,
@@ -251,16 +284,7 @@ internal class ExistingTransferLoader(
     ): List<Transfer> {
         if (candidates.isEmpty() || incoming.isEmpty()) return candidates
         val observations = observationRepository
-        val records = importRecordRepository
-        val loader =
-            MatchScopeLoader(
-                observations,
-                records,
-                csvImportRepository,
-                apiSessionRepository,
-                accountAttributeRepository,
-                attributeTypeRepository,
-            )
+        val loader = matchScopeLoader()
         val families =
             incoming
                 .mapNotNull {

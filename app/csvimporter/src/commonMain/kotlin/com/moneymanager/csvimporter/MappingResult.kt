@@ -103,11 +103,12 @@ val UNRESOLVED_ACCOUNT_ID = AccountId(-1)
 val OWN_FEE_ACCOUNT_ID = AccountId(-2)
 
 /**
- * A new account that needs to be created during import.
+ * A new account that needs to be created during import, holding [attributes] (attribute type name to value).
  */
 data class NewAccount(
     val name: String,
     val categoryId: Long,
+    val attributes: List<Pair<String, String>> = emptyList(),
 )
 
 /**
