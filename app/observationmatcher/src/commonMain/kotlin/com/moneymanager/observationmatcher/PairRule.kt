@@ -116,6 +116,9 @@ internal class ApiIdRule(
 /**
  * The strategy's unique-identifier columns: one key is one movement, whatever else changed (`ImportDeduper`'s UPDATED),
  * and a row repeating an earlier row's key in one file is that row again.
+ *
+ * Two strategies naming one id under one attribute type (two exports of an account) record one movement when they also
+ * agree on the asset, the amount and an account. When they don't, they are two shapes of it, for a [MatchStage].
  */
 internal class UniqueKeyRule(
     private val families: Set<String>,
@@ -127,13 +130,34 @@ internal class UniqueKeyRule(
     override fun bucket(observation: MatchObservation): Any? {
         if (observation.family !in families) return null
         val key = observation.identity.uniqueKey.takeIf { it.isNotEmpty() } ?: return null
-        return listOf(observation.family, observation.ref.slot, observation.content.values.kind, key)
+        return listOf(observation.ref.slot, observation.content.values.kind, key)
     }
 
     override fun distance(
         a: MatchObservation,
         b: MatchObservation,
-    ): Long = secondsApart(a.content.values, b.content.values)
+    ): Long? = secondsApart(a.content.values, b.content.values).takeIf { a.family == b.family || sameMovement(a, b) }
+
+    private fun sameMovement(
+        a: MatchObservation,
+        b: MatchObservation,
+    ): Boolean {
+        val one = a.content.values
+        val other = b.content.values
+        return when (one) {
+            is ObservedValues.Transfer -> {
+                other is ObservedValues.Transfer &&
+                    one.assetId == other.assetId &&
+                    one.amount == other.amount &&
+                    (one.sourceAccountId == other.sourceAccountId || one.targetAccountId == other.targetAccountId)
+            }
+
+            // A trade is one account's exchange, so both legs must agree: a conversion both exports record.
+            is ObservedValues.Trade -> {
+                other is ObservedValues.Trade && one.copy(timestamp = other.timestamp, description = other.description) == other
+            }
+        }
+    }
 }
 
 /**

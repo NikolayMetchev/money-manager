@@ -47,6 +47,21 @@ class AttributeAccountMatcher private constructor(
         value: String,
     ): Boolean = tokens[accountId].orEmpty().any { it.equals(value.trim(), ignoreCase = true) }
 
+    /**
+     * The accounts holding [value] itself as a token: an exact lookup, for values that aren't patterns. Case counts, as
+     * it does for the import engine's own identifier lookup (`AccountMatchKey.ByExternalId`).
+     */
+    fun holders(value: String): Set<AccountId> = tokens.filterValues { value in it }.keys
+
+    /** This matcher, with [values] (account to attribute value) added. */
+    fun plus(values: List<Pair<AccountId, String>>): AttributeAccountMatcher {
+        val added = of(values)
+        return AttributeAccountMatcher(
+            patterns + added.patterns,
+            (tokens.keys + added.tokens.keys).associateWith { tokens[it].orEmpty() + added.tokens[it].orEmpty() },
+        )
+    }
+
     private fun matchingAccounts(value: String): Set<AccountId> =
         patterns.mapNotNull { [regex, accountId] -> accountId.takeIf { regex.containsMatchIn(value) } }.toSet()
 
@@ -77,3 +92,12 @@ class AttributeAccountMatcher private constructor(
             attributes.groupBy { it.attributeType.name }.mapValues { [_, attrs] -> from(attrs) }
     }
 }
+
+/** This [AttributeAccountMatcher.registry] with [values] (attribute type name to account and value) added. */
+fun Map<String, AttributeAccountMatcher>.plusValues(
+    values: List<Pair<String, Pair<AccountId, String>>>,
+): Map<String, AttributeAccountMatcher> =
+    this +
+        values.groupBy({ it.first }, { it.second }).mapValues { [type, added] ->
+            this[type]?.plus(added) ?: AttributeAccountMatcher.of(added)
+        }

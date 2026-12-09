@@ -12,6 +12,7 @@ import com.moneymanager.domain.model.Trade
 import com.moneymanager.domain.model.TradeId
 import com.moneymanager.domain.model.TransactionId
 import com.moneymanager.domain.model.TransferId
+import com.moneymanager.domain.model.WellKnownIds
 import kotlin.time.Clock
 import kotlin.time.Instant
 
@@ -209,18 +210,23 @@ suspend fun ImportEngine.getOrCreateAttributeTypes(names: List<String>): Map<Str
 suspend fun ImportEngine.createAccounts(
     accounts: List<Account>,
     shadowSource: String? = null,
+    attributesFor: (Account) -> List<NewAttribute> = { emptyList() },
     sourceFor: (Account) -> Source,
 ): List<AccountId> {
     if (accounts.isEmpty()) return emptyList()
     val intents =
         accounts.mapIndexed { index, account ->
+            val attributes = attributesFor(account)
+            // An account that carries an external id is the account holding it, as the API importers match.
+            val externalId = attributes.firstOrNull { it.typeId.id == WellKnownIds.ACCOUNT_EXTERNAL_ID_ATTR_TYPE_ID }
             ImportAccountIntent(
                 key = LocalAccountKey("create-$index"),
                 source = sourceFor(account),
-                match = AccountMatchKey.ByName(account.name),
+                match = externalId?.let { AccountMatchKey.ByExternalId(it.typeId, it.value) } ?: AccountMatchKey.ByName(account.name),
                 name = account.name,
                 openingDate = account.openingDate,
                 categoryId = account.categoryId,
+                attributes = attributes,
             )
         }
     val result = import(ImportBatch(accountsToCreate = intents, shadowSource = shadowSource))
@@ -253,7 +259,8 @@ suspend fun ImportEngine.createAccount(
     account: Account,
     source: Source,
     shadowSource: String? = null,
-): AccountId = createAccounts(listOf(account), shadowSource) { source }.single()
+    attributes: List<NewAttribute> = emptyList(),
+): AccountId = createAccounts(listOf(account), shadowSource, { attributes }) { source }.single()
 
 /**
  * Sets [accountId]'s attribute of [typeId] in [groupKey] to [value]: rewrites [existingAttributeId] when the

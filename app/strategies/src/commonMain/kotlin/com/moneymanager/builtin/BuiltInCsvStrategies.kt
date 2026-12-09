@@ -23,6 +23,7 @@ object BuiltInCsvStrategies {
             BarclaycardStrategies.buildBarclaycardOfxStrategy(now),
             BarclaycardStrategies.buildBarclaycardCsvStrategy(now, qifCurrencyId),
             WiseStrategies.buildWiseCsvStrategy(now),
+            WiseStrategies.buildWiseStatementCsvStrategy(now),
             MonzoStrategies.buildMonzoCsvStrategy(now),
             MarcusStrategies.buildMarcusCsvStrategy(now, qifCurrencyId),
             RevolutStrategies.buildRevolutCsvStrategy(now),

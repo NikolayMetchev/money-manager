@@ -4,6 +4,7 @@ import com.moneymanager.domain.model.Category
 import com.moneymanager.domain.model.csvstrategy.AccountFromRulesMapping
 import com.moneymanager.domain.model.csvstrategy.FieldMapping
 import com.moneymanager.domain.model.csvstrategy.TransferField
+import com.moneymanager.domain.model.rules.AccountIdentifier
 import com.moneymanager.domain.model.rules.AccountNaming
 import com.moneymanager.domain.model.rules.AccountSide
 import com.moneymanager.domain.model.rules.Condition
@@ -48,6 +49,7 @@ internal fun naming(
     fallbackName: String? = null,
     extraction: Extraction? = null,
     attributeTypeName: String? = null,
+    identifiedBy: AccountIdentifier? = null,
     person: Boolean = false,
     personName: String? = null,
     unidentified: Boolean = false,
@@ -59,6 +61,7 @@ internal fun naming(
         name = name,
         fallbackName = fallbackName,
         attributeTypeName = attributeTypeName,
+        identifiedBy = identifiedBy,
         person = person,
         personName = personName,
         unidentified = unidentified,

@@ -97,6 +97,10 @@ enum class AccountSide {
  *   by [pattern]'s captures. A blank result means no account unless [fallbackName] is set.
  * @property fallbackName The name used when [name] renders blank.
  * @property attributeTypeName Match the value against this account-attribute type's tokens.
+ * @property identifiedBy The record also carries an identifier of the account (a payee's IBAN): an account
+ *   holding it wins whatever it is called, and otherwise the record is a new account (named as above, with the
+ *   identifier added to the name when that is taken) that is created holding it, so a later merge carries
+ *   the identifier along. A record with no identifier is named as above.
  * @property person The account belongs to a person, named [personName] (else the account name).
  * @property unidentified The record names the counterparty but not its identity (a "GBP Deposit"), so
  *   the import engine reconciles it against a real record of the same movement.
@@ -116,6 +120,8 @@ data class AccountNaming(
     @EncodeDefault(EncodeDefault.Mode.NEVER)
     val attributeTypeName: String? = null,
     @EncodeDefault(EncodeDefault.Mode.NEVER)
+    val identifiedBy: AccountIdentifier? = null,
+    @EncodeDefault(EncodeDefault.Mode.NEVER)
     val person: Boolean = false,
     @EncodeDefault(EncodeDefault.Mode.NEVER)
     val personName: String? = null,
@@ -129,6 +135,13 @@ data class AccountNaming(
         const val VALUE_PLACEHOLDER: String = "{value}"
     }
 }
+
+/** An identifier of an account a record carries: [value] is held by the account as an [attributeTypeName] attribute. */
+@Serializable
+data class AccountIdentifier(
+    val attributeTypeName: String,
+    val value: ValueExpr,
+)
 
 /** Which side of a multi-row event a [RuleAction.Leg] is. */
 @Serializable

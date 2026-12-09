@@ -22,6 +22,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 import kotlin.time.Duration.Companion.days
 import kotlin.time.Duration.Companion.hours
+import kotlin.time.Duration.Companion.seconds
 import kotlin.time.Instant
 
 class ObservationMatcherTest {
@@ -71,6 +72,40 @@ class ObservationMatcherTest {
         assertSameTransaction(result, a, b)
         assertSeparate(result, a, c)
         assertEquals(listOf("unique key"), result.joins.map { it.rule })
+    }
+
+    @Test
+    fun `two strategies' trades under one unique key are one conversion only when both legs agree`() {
+        fun conversion(
+            record: Long,
+            family: String,
+            seconds: Int,
+            bought: Long = 85,
+        ) = transfer(
+            record,
+            "csv-$record",
+            "k-$record",
+            family = family,
+            key = "BALANCE-1",
+            values =
+                ObservedValues.Trade(
+                    timestamp = START + seconds.seconds,
+                    description = "Converted",
+                    fromAccountId = AccountId(10),
+                    fromAssetId = ObservedAssetId(1),
+                    fromAmount = BigInteger(100),
+                    toAccountId = AccountId(10),
+                    toAssetId = ObservedAssetId(2),
+                    toAmount = BigInteger(bought),
+                ),
+        )
+        val history = conversion(1, "History", seconds = 0)
+        val statement = conversion(2, "Statement", seconds = 1)
+        val otherAmount = conversion(3, "Statement", seconds = 0, bought = 84)
+        val families = mapOf("History" to UNIQUE, "Statement" to UNIQUE)
+
+        assertSameTransaction(matcher(families).match(listOf(history, statement)), history, statement)
+        assertSeparate(matcher(families).match(listOf(history, otherAmount)), history, otherAmount)
     }
 
     @Test
@@ -433,6 +468,7 @@ class ObservationMatcherTest {
         stored: Long? = null,
         current: Long? = null,
         excluded: Boolean = false,
+        values: ObservedValues? = null,
     ) = MatchObservation(
         ref = ObservationRef(ObservationOwner.Record(ImportRecordId(record)), "main"),
         storedId = stored?.let(::ObservationId),
@@ -443,7 +479,7 @@ class ObservationMatcherTest {
         content =
             ObservationContent(
                 values =
-                    ObservedValues.Transfer(
+                    values ?: ObservedValues.Transfer(
                         timestamp = START + hour.hours,
                         description = description,
                         sourceAccountId = AccountId(source),

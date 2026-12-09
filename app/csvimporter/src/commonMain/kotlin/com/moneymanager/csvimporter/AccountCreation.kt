@@ -4,6 +4,7 @@ import co.touchlab.kermit.Logger
 import com.moneymanager.domain.model.Account
 import com.moneymanager.domain.model.AccountId
 import com.moneymanager.domain.model.CsvImportId
+import com.moneymanager.domain.model.NewAttribute
 import com.moneymanager.domain.model.Source
 import com.moneymanager.domain.model.accountmapping.AccountMapping
 import com.moneymanager.importengineapi.ImportEngine
@@ -11,6 +12,7 @@ import com.moneymanager.importengineapi.createAccount
 import com.moneymanager.importengineapi.createAccountMapping
 import com.moneymanager.importengineapi.createAccountMappings
 import com.moneymanager.importengineapi.createAccounts
+import com.moneymanager.importengineapi.getOrCreateAttributeTypes
 import kotlinx.coroutines.CancellationException
 import kotlin.time.Clock
 
@@ -51,8 +53,8 @@ internal suspend fun persistMappingsWithFallback(
 }
 
 /**
- * Creates the [accountsToCreate] (bulk, with per-account fallback) and returns the names actually
- * created. Failures are skipped — transfers referencing a missing account fail later.
+ * Creates the [accountsToCreate] (bulk, with per-account fallback) and returns each one created with its id.
+ * Failures are skipped — transfers referencing a missing account fail later.
  */
 internal suspend fun createNewAccounts(
     importEngine: ImportEngine,
@@ -60,9 +62,15 @@ internal suspend fun createNewAccounts(
     csvImportId: CsvImportId,
     firstRowByAccountName: Map<String, Long>,
     shadowSource: String?,
-): Set<String> {
-    if (accountsToCreate.isEmpty()) return emptySet()
-    val createdAccountNames = mutableSetOf<String>()
+): List<Pair<NewAccount, AccountId>> {
+    if (accountsToCreate.isEmpty()) return emptyList()
+    val created = mutableListOf<Pair<NewAccount, AccountId>>()
+    val attributeTypes = importEngine.getOrCreateAttributeTypes(accountsToCreate.flatMap { it.attributes }.map { it.first }.distinct())
+    val attributesByName =
+        accountsToCreate.associate { account ->
+            account.name to account.attributes.map { [type, value] -> NewAttribute(attributeTypes.getValue(type), value) }
+        }
+    val attributesFor: (Account) -> List<NewAttribute> = { attributesByName[it.name].orEmpty() }
     val newAccounts =
         accountsToCreate.map { newAccount ->
             Account(
@@ -79,18 +87,18 @@ internal suspend fun createNewAccounts(
     }
     try {
         // Bulk-create all accounts in a single engine batch
-        importEngine.createAccounts(newAccounts, shadowSource = shadowSource, sourceFor = sourceFor)
-        newAccounts.forEach { account -> createdAccountNames.add(account.name) }
+        val ids =
+            importEngine.createAccounts(newAccounts, shadowSource = shadowSource, attributesFor = attributesFor, sourceFor = sourceFor)
+        created += accountsToCreate.zip(ids)
         logger.i { "Created ${accountsToCreate.size} new accounts" }
     } catch (cancelled: CancellationException) {
         throw cancelled
     } catch (expected: Exception) {
         // Bulk create failed — fall back to per-account creation to skip only failing accounts
         logger.w(expected) { "Bulk account creation failed, falling back to per-account creation" }
-        for (account in newAccounts) {
+        for ([newAccount, account] in accountsToCreate.zip(newAccounts)) {
             try {
-                importEngine.createAccount(account, sourceFor(account), shadowSource)
-                createdAccountNames.add(account.name)
+                created += newAccount to importEngine.createAccount(account, sourceFor(account), shadowSource, attributesFor(account))
                 logger.i { "Created new account: ${account.name}" }
             } catch (cancelled: CancellationException) {
                 throw cancelled
@@ -99,7 +107,7 @@ internal suspend fun createNewAccounts(
             }
         }
     }
-    return createdAccountNames
+    return created
 }
 
 /**

@@ -43,7 +43,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.moneymanager.domain.model.WellKnownIds
 import com.moneymanager.domain.model.csvstrategy.PdfLineConfig
+import com.moneymanager.domain.model.rules.AccountIdentifier
 import com.moneymanager.domain.model.rules.AccountNaming
 import com.moneymanager.domain.model.rules.AccountSide
 import com.moneymanager.domain.model.rules.CaptureTarget
@@ -163,37 +165,68 @@ private fun RuleValue.isComplete(): Boolean =
         is RuleValue.Template -> true
     }
 
+private fun AccountIdentifier?.isCompleteOrAbsent(): Boolean =
+    this == null || (attributeTypeName.isNotBlank() && value.primaryPath.isNotBlank())
+
 private fun RuleAction.isComplete(): Boolean =
     when (this) {
-        is RuleAction.Account -> naming.value.primaryPath.isNotBlank() && naming.name.isNotBlank()
+        is RuleAction.Account -> {
+            naming.value.primaryPath.isNotBlank() && naming.name.isNotBlank() && naming.identifiedBy.isCompleteOrAbsent()
+        }
 
-        is RuleAction.SwapValues -> first.isNotBlank() && second.isNotBlank()
+        is RuleAction.SwapValues -> {
+            first.isNotBlank() && second.isNotBlank()
+        }
 
-        is RuleAction.SetValue -> path.isNotBlank() && value.isComplete()
+        is RuleAction.SetValue -> {
+            path.isNotBlank() && value.isComplete()
+        }
 
-        is RuleAction.Exclude -> reason?.isComplete() ?: true
+        is RuleAction.Exclude -> {
+            reason?.isComplete() ?: true
+        }
 
-        is RuleAction.Attribute -> typeName.isNotBlank() && value.isComplete()
+        is RuleAction.Attribute -> {
+            typeName.isNotBlank() && value.isComplete()
+        }
 
-        is RuleAction.ExternalId -> value.isComplete()
+        is RuleAction.ExternalId -> {
+            value.isComplete()
+        }
 
-        is RuleAction.Fee -> fee.amount.primaryPath.isNotBlank()
+        is RuleAction.Fee -> {
+            fee.amount.primaryPath.isNotBlank()
+        }
 
-        is RuleAction.Foreign -> foreignAmount.amount.primaryPath.isNotBlank() && foreignAmount.currency.primaryPath.isNotBlank()
+        is RuleAction.Foreign -> {
+            foreignAmount.amount.primaryPath.isNotBlank() && foreignAmount.currency.primaryPath.isNotBlank()
+        }
 
-        is RuleAction.Balance -> amount.primaryPath.isNotBlank()
+        is RuleAction.Balance -> {
+            amount.primaryPath.isNotBlank()
+        }
 
-        is RuleAction.ManualEntry -> name.isNotBlank() && description.isNotBlank() && relationshipType.isNotBlank()
+        is RuleAction.ManualEntry -> {
+            name.isNotBlank() && description.isNotBlank() && relationshipType.isNotBlank()
+        }
 
-        is RuleAction.ThroughConduit -> accountName.isNotBlank()
+        is RuleAction.ThroughConduit -> {
+            accountName.isNotBlank()
+        }
 
-        is RuleAction.Leg -> group.isNotBlank() && (role as? LegRole.BySign)?.path?.isNotBlank() ?: true
+        is RuleAction.Leg -> {
+            group.isNotBlank() && (role as? LegRole.BySign)?.path?.isNotBlank() ?: true
+        }
 
-        is RuleAction.Capture -> path.isNotBlank() && pattern.isNotBlank() && Extraction(pattern).isValid
+        is RuleAction.Capture -> {
+            path.isNotBlank() && pattern.isNotBlank() && Extraction(pattern).isValid
+        }
 
         RuleAction.Flip, is RuleAction.SetDirection, RuleAction.Skip, RuleAction.CounterpartyIsPerson,
         RuleAction.IgnoreCounterpartyId, is RuleAction.TradeSide, RuleAction.LedgerTradeLeg,
-        -> true
+        -> {
+            true
+        }
     }
 
 /**
@@ -611,6 +644,7 @@ fun AccountNamingEditor(
     TextField("Match an account attribute type (optional)", naming.attributeTypeName.orEmpty(), enabled) {
         onNamingChanged(naming.copy(attributeTypeName = it.ifBlank { null }))
     }
+    AccountIdentifierEditor(naming.identifiedBy, { onNamingChanged(naming.copy(identifiedBy = it)) }, pathField, enabled)
     CheckRow("The account belongs to a person", naming.person, enabled) { onNamingChanged(naming.copy(person = it)) }
     if (naming.person) {
         TextField("Person name (optional)", naming.personName.orEmpty(), enabled) {
@@ -624,6 +658,30 @@ fun AccountNamingEditor(
         CheckRow("Built-in counterparty: every record naming it shares one account", naming.builtIn, enabled) {
             onNamingChanged(naming.copy(builtIn = it))
         }
+    }
+}
+
+/**
+ * Edits an [AccountNaming.identifiedBy]: whether the account is identified by a value it holds (an IBAN), which
+ * attribute type holds it, and where the record carries it.
+ */
+@Composable
+private fun AccountIdentifierEditor(
+    identifier: AccountIdentifier?,
+    onIdentifierChanged: (AccountIdentifier?) -> Unit,
+    pathField: ConditionPathField,
+    enabled: Boolean,
+) {
+    CheckRow("Identify the account by a value it holds (an IBAN, an account number)", identifier != null, enabled) { checked ->
+        onIdentifierChanged(
+            if (checked) AccountIdentifier(WellKnownIds.ACCOUNT_EXTERNAL_ID_ATTR_TYPE_NAME, ValueExpr(listOf(""))) else null,
+        )
+    }
+    if (identifier != null) {
+        TextField("Attribute type holding it", identifier.attributeTypeName, enabled, isError = identifier.attributeTypeName.isBlank()) {
+            onIdentifierChanged(identifier.copy(attributeTypeName = it))
+        }
+        ValueExprEditor("Read it from", identifier.value, { onIdentifierChanged(identifier.copy(value = it)) }, pathField, enabled)
     }
 }
 

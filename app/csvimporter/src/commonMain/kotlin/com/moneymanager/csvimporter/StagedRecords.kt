@@ -96,7 +96,13 @@ suspend fun isUnchanged(
 private fun CsvStrategyConfig<*>.matchedAttributeTypes(): Set<String> =
     buildSet {
         fundingAttributeMatch?.let { add(it.attributeTypeName) }
-        rules.flatMap { it.actions }.filterIsInstance<RuleAction.Account>().mapNotNullTo(this) { it.naming.attributeTypeName }
+        rules
+            .flatMap {
+                it.actions
+            }.filterIsInstance<RuleAction.Account>()
+            .flatMapTo(this) {
+                listOfNotNull(it.naming.attributeTypeName, it.naming.identifiedBy?.attributeTypeName)
+            }
     }
 
 private val CANONICAL_JSON = Json { encodeDefaults = true }

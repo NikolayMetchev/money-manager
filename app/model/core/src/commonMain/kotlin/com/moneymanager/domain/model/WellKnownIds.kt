@@ -15,6 +15,9 @@ object WellKnownIds {
     /** "account-external-id" attribute type (e.g. counterparty.id value). */
     const val ACCOUNT_EXTERNAL_ID_ATTR_TYPE_ID: Long = -2
 
+    /** Name of the [ACCOUNT_EXTERNAL_ID_ATTR_TYPE_ID] attribute type. */
+    const val ACCOUNT_EXTERNAL_ID_ATTR_TYPE_NAME: String = "account-external-id"
+
     /** "built-in type" attribute type used by built-in counterparty accounts. */
     const val BUILT_IN_COUNTERPARTY_TYPE_ATTR_TYPE_ID: Long = -3
 

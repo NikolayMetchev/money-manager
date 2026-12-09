@@ -269,6 +269,8 @@ class MatchScopeLoader(
          */
         fun csvFamily(strategyId: String): String = "csv-strategy:$strategyId"
 
+        fun isCsvFamily(family: String): Boolean = family.startsWith(csvFamily(""))
+
         /** An API strategy's family, by its id (see [csvFamily]). */
         fun apiFamily(strategyId: String): String = "api-strategy:$strategyId"
 

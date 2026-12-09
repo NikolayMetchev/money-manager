@@ -2,6 +2,7 @@ package com.moneymanager.csvimporter
 
 import com.moneymanager.builtin.BuiltInCsvStrategies
 import com.moneymanager.builtin.FreetradeStrategies
+import com.moneymanager.builtin.WiseStrategies
 import com.moneymanager.domain.model.AccountId
 import com.moneymanager.domain.model.CsvImportStrategyId
 import com.moneymanager.domain.model.CurrencyId
@@ -234,6 +235,19 @@ class StrategySelectorTest {
         val rows = listOf(CsvRow(rowIndex = 1L, values = listOf("v2", "2026-06-16", "10:00:00", "TFL", "7721")))
 
         assertEquals("Curve CSV", builtIns.selectForCsv("Transactions 2026-06-16.csv", columns, rows)?.name)
+    }
+
+    @Test
+    fun `a Wise balance statement matches with and without its investment columns`() {
+        val statement = WiseStrategies.buildWiseStatementCsvStrategy(Clock.System.now())
+        val strategies = listOf(WiseStrategies.buildWiseCsvStrategy(Clock.System.now()), statement)
+
+        listOf(emptySet(), statement.config.optionalColumns).forEach { investments ->
+            val headings = statement.config.identificationColumns + investments
+            val columns = headings.mapIndexed { index, name -> CsvColumn(CsvColumnId(Uuid.random()), index, name) }
+            val selected = strategies.selectForCsv("statement_1_EUR.csv", columns, emptyList())
+            assertEquals("Wise Statement CSV", selected?.name)
+        }
     }
 
     @Test

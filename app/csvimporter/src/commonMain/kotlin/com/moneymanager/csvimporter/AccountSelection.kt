@@ -91,9 +91,20 @@ fun buildAccountsToCreate(
             NewAccount(
                 name = finalName,
                 categoryId = account.categoryId,
+                attributes = account.attributes,
             )
-        }.distinctBy { it.name }
-        .toList()
+        }.groupBy { it.name }
+        // One name is one account: a row naming it without an identifier and one naming it with one (or a person
+        // renaming two to one name) create it once, holding every identifier, so no row is left without its account. An
+        // account holds one value of a type, so two identifiers of one type are two tokens of it, as AttributeAccountMatcher reads them.
+        .map { [_, same] ->
+            val attributes =
+                same
+                    .flatMap { it.attributes }
+                    .groupBy({ it.first }, { it.second })
+                    .map { [type, values] -> type to values.distinct().joinToString(" ") }
+            same.first().copy(attributes = attributes)
+        }
 
 fun hasBlankNewAccountNames(
     preparation: ImportPreparation?,

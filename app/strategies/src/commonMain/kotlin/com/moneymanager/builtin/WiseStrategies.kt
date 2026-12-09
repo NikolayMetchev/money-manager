@@ -1,6 +1,9 @@
 package com.moneymanager.builtin
 
+import com.moneymanager.builtin.StatementDefaults.QIF_STATEMENT_RECONCILE_WINDOW_SECONDS
+import com.moneymanager.builtin.StatementDefaults.STATEMENT_PLACEHOLDER_WINDOW
 import com.moneymanager.domain.model.CsvImportStrategyId
+import com.moneymanager.domain.model.WellKnownIds
 import com.moneymanager.domain.model.csvstrategy.AmountMode
 import com.moneymanager.domain.model.csvstrategy.AmountParsingMapping
 import com.moneymanager.domain.model.csvstrategy.CsvImportStrategy
@@ -10,13 +13,16 @@ import com.moneymanager.domain.model.csvstrategy.DateTimeParsingMapping
 import com.moneymanager.domain.model.csvstrategy.DirectColumnMapping
 import com.moneymanager.domain.model.csvstrategy.HardCodedTimezoneMapping
 import com.moneymanager.domain.model.csvstrategy.TransferField
+import com.moneymanager.domain.model.rules.AccountIdentifier
 import com.moneymanager.domain.model.rules.AccountNaming
 import com.moneymanager.domain.model.rules.AccountSide
 import com.moneymanager.domain.model.rules.Condition
 import com.moneymanager.domain.model.rules.ConditionOp
+import com.moneymanager.domain.model.rules.Extraction
 import com.moneymanager.domain.model.rules.FeeRule
 import com.moneymanager.domain.model.rules.RuleAction
 import com.moneymanager.domain.model.rules.RuleValue
+import com.moneymanager.domain.model.rules.SettlementWindow
 import com.moneymanager.domain.model.rules.ValueExpr
 import kotlin.time.Instant
 import kotlin.uuid.Uuid
@@ -24,6 +30,7 @@ import kotlin.uuid.Uuid
 /** Built-in Wise CSV strategy. */
 object WiseStrategies {
     private val wiseCsvStrategyId: Uuid = Uuid.parse("00000000-0000-0000-0000-000000000003")
+    private val wiseStatementCsvStrategyId: Uuid = Uuid.parse("00000000-0000-0000-0000-000000000040")
 
     /** The one account every Wise currency balance lives in (an account holds one balance per currency). */
     private const val WISE_ACCOUNT = "Wise"
@@ -99,6 +106,15 @@ object WiseStrategies {
             )
         val rules =
             listOf(
+                // The history calls a card payment CARD_TRANSACTION-n where the balance statement (and the API) say
+                // CARD-n: one id, so the two exports of a payment are one transaction.
+                rule(
+                    RuleAction.SetValue(
+                        "ID",
+                        RuleValue.read("ID", extraction = Extraction("^CARD_TRANSACTION-(\\d+)$", "CARD-$1")),
+                    ),
+                    name = "Card payments take the balance statement's id",
+                ),
                 attribute("ID", "wise-id", unique = true),
                 attribute("Status", "wise-status"),
                 attribute("Direction", "wise-direction"),
@@ -174,6 +190,153 @@ object WiseStrategies {
                     identificationColumns = identificationColumns,
                     fieldMappings = fieldMappings,
                     rules = rules,
+                ),
+            createdAt = now,
+            updatedAt = now,
+        )
+    }
+
+    /**
+     * Builds the strategy for Wise's balance statement export (`statement_<balance>_<currency>_<from>_<to>.csv`), one
+     * file per currency, with a signed `Amount` that is what the balance moved by (any fee included) and the
+     * `Running Balance` after it. Rows book to the same "Wise" account as [buildWiseCsvStrategy], under the same
+     * `wise-id`s. Times are the account's own, UK time. A balance that holds investments adds the columns ending `-0`.
+     *
+     * A conversion is a row in each currency's statement: the debit books the trade, naming what it bought, and the
+     * credit is skipped. The statement lists interest itself, so unlike the history nothing is left to enter by hand.
+     */
+    fun buildWiseStatementCsvStrategy(now: Instant): CsvImportStrategy {
+        val fieldMappings =
+            mapOf(
+                accountFromRules(TransferField.SOURCE_ACCOUNT),
+                accountFromRules(TransferField.TARGET_ACCOUNT),
+                TransferField.TIMESTAMP to
+                    DateTimeParsingMapping(
+                        fieldType = TransferField.TIMESTAMP,
+                        dateColumnName = "Date Time",
+                        dateFormat = "dd-MM-yyyy",
+                        dateTimeFormat = "dd-MM-yyyy HH:mm:ss.SSS|dd-MM-yyyy HH:mm:ss|dd-MM-yyyy H:mm:ss",
+                    ),
+                TransferField.DESCRIPTION to
+                    DirectColumnMapping(
+                        fieldType = TransferField.DESCRIPTION,
+                        value = ValueExpr(listOf("Payment Reference", "Note", "Description")),
+                    ),
+                TransferField.AMOUNT to
+                    AmountParsingMapping(
+                        fieldType = TransferField.AMOUNT,
+                        mode = AmountMode.SINGLE_COLUMN,
+                        amountColumnName = "Amount",
+                    ),
+                TransferField.CURRENCY to
+                    CurrencyLookupMapping(fieldType = TransferField.CURRENCY, value = ValueExpr(listOf("Currency"))),
+                TransferField.TIMEZONE to
+                    HardCodedTimezoneMapping(fieldType = TransferField.TIMEZONE, timezoneId = "Europe/London"),
+                TransferField.TO_AMOUNT to
+                    AmountParsingMapping(
+                        fieldType = TransferField.TO_AMOUNT,
+                        mode = AmountMode.SINGLE_COLUMN,
+                        amountColumnName = WISE_TO_AMOUNT_COLUMN,
+                    ),
+                TransferField.TO_CURRENCY to
+                    CurrencyLookupMapping(fieldType = TransferField.TO_CURRENCY, value = ValueExpr(listOf(WISE_TO_CURRENCY_COLUMN))),
+            )
+        val conversion = Condition("Transaction Details Type", ConditionOp.EQUALS, value = "CONVERSION")
+        val conversionDebit = listOf(conversion, Condition("Amount", ConditionOp.NEGATIVE))
+        val rules =
+            listOf(
+                rule(
+                    RuleAction.Skip,
+                    conditions = listOf(conversion, Condition("Amount", ConditionOp.POSITIVE)),
+                    name = "A conversion's credit is booked by its debit, in the other currency's statement",
+                ),
+                attribute("TransferWise ID", "wise-id", unique = true),
+                attribute("Transaction Details Type", "wise-type"),
+                attribute("Exchange Rate", "wise-exchange-rate"),
+                attribute("Note", "note"),
+                attribute("Card Last Four Digits", "wise-card-last4"),
+                balance("Running Balance"),
+                incomingWhenPositive("Amount"),
+                accounts(AccountSide.SOURCE, fixedNaming("Currency", WISE_ACCOUNT)),
+                rule(
+                    RuleAction.SetValue(WISE_TO_CURRENCY_COLUMN, RuleValue.read("Exchange To")),
+                    RuleAction.SetValue(WISE_TO_AMOUNT_COLUMN, RuleValue.read("Exchange To Amount")),
+                    conditions = conversionDebit,
+                    name = "A balance-to-balance conversion is a trade: the target currency comes in",
+                ),
+                accounts(AccountSide.TARGET, fixedNaming("Currency", WISE_ACCOUNT), conditions = conversionDebit),
+                // Wise's own charges and interest name no counterparty.
+                accounts(
+                    AccountSide.TARGET,
+                    fixedNaming("Currency", WISE_INSTITUTION_ACCOUNT),
+                    conditions =
+                        listOf(Condition("Transaction Details Type", ConditionOp.IN, value = "ACCRUAL_CHARGE,ASSETS_DISTRIBUTION")),
+                ),
+                // A payee's IBAN or account number identifies who was paid whatever the payee is called: the
+                // account holding it takes the payment, and one that doesn't exist yet is created holding it. A row naming no
+                // one falls back to its description.
+                accounts(
+                    AccountSide.TARGET,
+                    naming(
+                        "Merchant",
+                        "Payee Name",
+                        "Payer Name",
+                        "Description",
+                        identifiedBy =
+                            AccountIdentifier(
+                                WellKnownIds.ACCOUNT_EXTERNAL_ID_ATTR_TYPE_NAME,
+                                ValueExpr.of("Payee Account Number"),
+                            ),
+                    ),
+                ),
+            )
+        return CsvImportStrategy(
+            id = CsvImportStrategyId(wiseStatementCsvStrategyId),
+            name = "Wise Statement CSV",
+            config =
+                CsvStrategyConfig(
+                    identificationColumns =
+                        setOf(
+                            "TransferWise ID",
+                            "Date",
+                            "Date Time",
+                            "Amount",
+                            "Currency",
+                            "Description",
+                            "Payment Reference",
+                            "Running Balance",
+                            "Exchange From",
+                            "Exchange To",
+                            "Exchange Rate",
+                            "Payer Name",
+                            "Payee Name",
+                            "Payee Account Number",
+                            "Merchant",
+                            "Card Last Four Digits",
+                            "Card Holder Full Name",
+                            "Attachment",
+                            "Note",
+                            "Total fees",
+                            "Exchange To Amount",
+                            "Transaction Type",
+                            "Transaction Details Type",
+                        ),
+                    optionalColumns =
+                        setOf(
+                            "Asset Base Currency Unit Price Amount-0",
+                            "Asset Base Currency Unit Price Currency-0",
+                            "Effective trade rate-0",
+                            "Settlement Currency Unit Price Amount-0",
+                            "Settlement Currency Unit Price Currency-0",
+                            "Trade Side-0",
+                            "Traded Asset Id Type-0",
+                            "Traded Asset Id Value-0",
+                            "Traded Units-0",
+                        ),
+                    fieldMappings = fieldMappings,
+                    rules = rules,
+                    crossSourceReconcileWindow = SettlementWindow.Elapsed(QIF_STATEMENT_RECONCILE_WINDOW_SECONDS),
+                    placeholderReconcileWindow = STATEMENT_PLACEHOLDER_WINDOW,
                 ),
             createdAt = now,
             updatedAt = now,

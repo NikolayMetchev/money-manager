@@ -94,6 +94,14 @@ class ImportDeduper(
      * fuzzy duplicate: it is this file's earlier record of the row, which keeps its exclusion.
      */
     private val ownSourceLegs: Set<TransferId> = emptySet(),
+    /**
+     * Existing transfers only other CSV strategies have recorded: another export of the movement their unique id names
+     * (Wise's transaction history beside its balance statement). Such a row can't correct what it didn't book, so it is
+     * never an update: the same amount on a shared account (source or target) is a duplicate, as UniqueKeyRule pairs
+     * them, and anything else is that export's own shape of the movement, booked for the matcher to reconcile (an amount
+     * gross of its fee against the net amount and the fee).
+     */
+    private val otherStrategyLegs: Set<TransferId> = emptySet(),
 ) {
     /**
      * Exact-match key over a transfer's core fields. Incoming-side fields are nullable, so an
@@ -126,8 +134,8 @@ class ImportDeduper(
     private val reconciledExclusionTypeId: AttributeTypeId? =
         policy.reconciledExclusionAttributeTypeId.takeUnless { policy is DedupePolicy.UniqueIdentifier }
 
-    private val existingByUniqueKey: Map<Map<String, String>, ExistingTransferInfo> =
-        existing.filter { it.uniqueKey.isNotEmpty() }.associateBy { it.uniqueKey }
+    private val existingByUniqueKey: Map<Map<String, String>, List<ExistingTransferInfo>> =
+        existing.filter { it.uniqueKey.isNotEmpty() }.groupBy { it.uniqueKey }
 
     /** Unique keys accepted (IMPORTED) earlier in this batch, for in-batch dedupe. */
     private val seenInBatch = mutableSetOf<Map<String, String>>()
@@ -288,12 +296,23 @@ class ImportDeduper(
     private fun classifyByUniqueId(transfer: ImportTransfer): Classified {
         val key = transfer.uniqueKey
         if (!key.isNullOrEmpty()) {
-            val existing = existingByUniqueKey[key]
-            if (existing != null) {
+            val records = existingByUniqueKey[key].orEmpty()
+            val own = records.lastOrNull { it.transferId !in otherStrategyLegs }
+            if (own != null) {
                 val status =
-                    if (transfersAreIdentical(transfer, existing)) ImportStatus.DUPLICATE else ImportStatus.UPDATED
-                return Classified(transfer, status, existing.transferId)
+                    if (transfersAreIdentical(transfer, own)) ImportStatus.DUPLICATE else ImportStatus.UPDATED
+                return Classified(transfer, status, own.transferId)
             }
+            records
+                .lastOrNull {
+                    it.transfer.amount == transfer.amount &&
+                        (
+                            it.transfer.sourceAccountId == transfer.fromAccount.requireId() ||
+                                it.transfer.targetAccountId == transfer.toAccount.requireId()
+                        )
+                }?.let {
+                    return Classified(transfer, ImportStatus.DUPLICATE, it.transferId)
+                }
             // Not in the database; an earlier transfer in this same batch may have already claimed this key.
             if (!seenInBatch.add(key)) {
                 return Classified(transfer, ImportStatus.DUPLICATE, null)

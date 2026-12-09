@@ -483,6 +483,16 @@ What isn't a per-record decision stays structural config:
 | API ledger trades | `ApiLedgerTrades` (which rows join one is `LedgerTradeLeg`) | `reconcileTradeAmounts*`, `unpairedTradeLeg*` |
 | Transfer reconciliation | Decided over stored observations, never at import time: `MatchSync` (`app/importer`) runs the `ShapeMatcher` (records that disagree on shape: a conduit's statement, gross vs itemised, a split conduit movement, a fee row) and then the `ObservationMatcher`'s ordered `CrossSourceRules` (approximate twin, same accounts, bridge, unidentified counterparty, placeholder twin, other side), so either import order reaches the same result. A sync matches only what changed since the last one could affect (#1712): triggers mark changed observations and transactions (`MatchPending.sq`), and `ScopeClosure` follows every relation the match reads (candidate pairs, potential shape matches, shared transactions, owners, pins, stored links) until it stops growing, giving the whole-database answer for that closure; a changed matching configuration (strategies, calendars, shadow accounts), a container whose own accounts moved, or a closure past half the database matches more or everything. Tests run every sync against a whole-database one too (`MatchSyncCheck.COMPARE_WITH_WHOLE`, set by `DbTest` and the re-import oracle). Twins become one transaction with several observations (the named end wins the merge); a shape-changing match is an `ExclusionLink`, a `reconciled` relationship `Source.Reconciler` owns, whose primary is excluded and whose related ends can mark legs the conduit statement supersedes. An import only records what its own source says (`ImportDeduper` is left with same-source dedupe) | nine cross-source classifiers, `ImportDeduper.reconcile()` |
 
+**Two exports of one account** (Wise's transaction history and its balance statement) are two strategies that write one
+unique-identifier attribute type (`wise-id`), rewritten by a `SetValue` rule where they spell an id differently. A row never
+updates a transfer only another CSV strategy recorded: with the same amount it is a duplicate (`UniqueKeyRule` pairs ids across
+strategies that also agree on the asset and an account), and with a different one it is booked and left to the
+`ShapeMatcher` (gross vs itemised, whatever each export calls the counterparty).
+A CSV payee's account identifier (the statement's `Payee Account Number`, an IBAN) is an `AccountNaming.identifiedBy`: the
+account holding it as its `account-external-id` takes the row whatever the payee is called, and otherwise the row's new
+account is created holding it (`AccountMatchKey.ByExternalId`, as the API importers create counterparties), so merging that
+account carries the identifier to the survivor.
+
 **SQLite reconciliation files** are stored verbatim in `import_sqlite_file`. On desktop and Android, the file detail screen
 lists the original tables and reads their rows from a read-only snapshot. A SQLite strategy supplies a SELECT in
 `CsvStrategyConfig.sqliteQuery`. Its result feeds the ordinary mappings and rules, and its reconciliation source

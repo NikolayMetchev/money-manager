@@ -340,7 +340,7 @@ object CryptoComStrategies {
      *
      * Amount/currency read the real Currency/Amount columns; a To/From Currency that is not a fiat code
      * (e.g. TGBP, or any crypto) is provisioned on demand as a crypto asset (see
-     * CsvImportApplier.ensureCryptoAssets) and held in the single Crypto.com account. To Currency is
+     * ImportApplier.ensureCryptoAssets) and held in the single Crypto.com account. To Currency is
      * populated on every row; conversions are detected by Currency != To Currency.
      */
     fun buildCryptoComFiatStrategy(now: Instant): CsvImportStrategy {
@@ -457,7 +457,7 @@ object CryptoComStrategies {
      * attribute), this one denominates each row in its **real Currency/Amount**, so the account holds a
      * genuine crypto balance (e.g. 0.37 CRO). Every row lands in the single [CRYPTO_COM_CRYPTO_ACCOUNT]
      * account (one balance per asset), and the crypto asset itself is created on demand during import
-     * (see CsvImportApplier.ensureCryptoAssets; any non-fiat currency-lookup value becomes a crypto asset).
+     * (see ImportApplier.ensureCryptoAssets; any non-fiat currency-lookup value becomes a crypto asset).
      *
      * The Crypto.com account is the SOURCE and the counterparty (from the description, e.g. "Card
      * Cashback") the TARGET; an amount-sign direction rule then makes a positive amount
