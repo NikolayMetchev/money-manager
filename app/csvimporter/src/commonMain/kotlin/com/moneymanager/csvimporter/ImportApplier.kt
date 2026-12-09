@@ -61,7 +61,7 @@ import kotlinx.coroutines.flow.first
 import kotlin.time.Clock
 import kotlin.time.Duration.Companion.seconds
 
-private val logger = Logger.withTag("CsvImportApplier")
+private val logger = Logger.withTag("ImportApplier")
 
 /**
  * Collapses consecutive duplicate accounts out of a pass-through spend-leg chain ([nodes] = the conduit
