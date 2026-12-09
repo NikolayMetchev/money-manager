@@ -144,20 +144,17 @@ internal class UniqueKeyRule(
     ): Boolean {
         val one = a.content.values
         val other = b.content.values
-        return when {
-            one is ObservedValues.Transfer && other is ObservedValues.Transfer -> {
-                one.assetId == other.assetId &&
+        return when (one) {
+            is ObservedValues.Transfer -> {
+                other is ObservedValues.Transfer &&
+                    one.assetId == other.assetId &&
                     one.amount == other.amount &&
                     (one.sourceAccountId == other.sourceAccountId || one.targetAccountId == other.targetAccountId)
             }
 
             // A trade is one account's exchange, so both legs must agree: a conversion both exports record.
-            one is ObservedValues.Trade && other is ObservedValues.Trade -> {
-                one.copy(timestamp = other.timestamp, description = other.description) == other
-            }
-
-            else -> {
-                false
+            is ObservedValues.Trade -> {
+                other is ObservedValues.Trade && one.copy(timestamp = other.timestamp, description = other.description) == other
             }
         }
     }
