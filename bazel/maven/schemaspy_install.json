@@ -11,7 +11,7 @@
     "org.ow2.asm:asm-util": -787144750,
     "org.schemaspy:schemaspy": -420104998,
     "org.slf4j:slf4j-api": -1626237844,
-    "org.xerial:sqlite-jdbc": -765649713,
+    "org.xerial:sqlite-jdbc": 737898639,
     "repositories": -1949687017
   },
   "__RESOLVED_ARTIFACTS_HASH": {
@@ -84,7 +84,7 @@
     "org.slf4j:jul-to-slf4j": -91790967,
     "org.slf4j:log4j-over-slf4j": 1820529811,
     "org.slf4j:slf4j-api": -736053657,
-    "org.xerial:sqlite-jdbc": -253132852
+    "org.xerial:sqlite-jdbc": 23728973
   },
   "artifacts": {
     "ch.qos.logback:logback-classic": {
@@ -498,9 +498,9 @@
     },
     "org.xerial:sqlite-jdbc": {
       "shasums": {
-        "jar": "f8dce420a6016278497f4f0560f65602b9db858de141b541cf91a4644ebe4639"
+        "jar": "e3c658125a6faf6399baa84bb4418c739f4eab8266be9648c0c1a0df97ec2c0f"
       },
-      "version": "3.54.1.0"
+      "version": "3.55.0.0"
     }
   },
   "dependencies": {
