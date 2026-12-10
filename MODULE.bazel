@@ -558,8 +558,8 @@ maven_kmp.install(
     ],
     # Transitive modules the app's graph would otherwise resolve older (compiler plugins' and Android's transitives),
     # pinned on every platform, as Gradle's `configurations.all`. Compose's internal annotation and collection are
-    # deliberately not pinned (it desyncs the Compose runtime), nor are the Kotlin compiler, stdlib and reflect, or
-    # dagger: each plugin needs its own.
+    # deliberately not pinned (it desyncs the Compose runtime), nor are the Kotlin compiler and stdlib, or dagger:
+    # each plugin needs its own. Reflect is pinned: it only has to be at least as new as every plugin's.
     forces = {
         "com.google.code.findbugs:jsr305": JSR305,
         "com.google.errorprone:error_prone_annotations": ERRORPRONE,
@@ -574,6 +574,7 @@ maven_kmp.install(
         "org.checkerframework:checker-qual": CHECKER_QUAL,
         "org.jetbrains.skiko:skiko": SKIKO,
         "org.jetbrains.skiko:skiko-wasm-js": SKIKO,
+        "org.jetbrains.kotlin:kotlin-reflect": KOTLIN,
         "org.jspecify:jspecify": JSPECIFY,
         "org.xerial:sqlite-jdbc": SQLITE_JDBC,
     },
@@ -703,6 +704,7 @@ maven.install(
         "com.google.errorprone:error_prone_annotations:" + ERRORPRONE,
         "dev.drewhamilton.poko:poko-annotations-jvm:" + POKO,
         "org.checkerframework:checker-qual:" + CHECKER_QUAL,
+        "org.jetbrains.kotlin:kotlin-reflect:" + KOTLIN,
         "org.jetbrains.kotlin:kotlin-stdlib-common:" + KOTLIN,
         "org.jetbrains.kotlin:kotlin-stdlib-jdk7:" + KOTLIN,
         "org.jetbrains.kotlin:kotlin-stdlib-jdk8:" + KOTLIN,
@@ -723,13 +725,14 @@ maven.install(
         # Transitive versions held at the newest (see version_conflict_policy).
         "ch.qos.logback:logback-classic:1.6.8",
         "ch.qos.logback:logback-core:1.6.8",
-        "com.google.errorprone:error_prone_annotations:" + ERRORPRONE,
         "com.google.code.findbugs:jsr305:" + JSR305,
+        "com.google.errorprone:error_prone_annotations:" + ERRORPRONE,
         "com.google.guava:failureaccess:" + FAILUREACCESS,
         "com.google.guava:guava:" + GUAVA,
         "com.google.j2objc:j2objc-annotations:" + J2OBJC,
         "dev.drewhamilton.poko:poko-annotations-jvm:" + POKO,
         "org.checkerframework:checker-qual:" + CHECKER_QUAL,
+        "org.jetbrains.kotlin:kotlin-reflect:" + KOTLIN,
         "org.jetbrains.kotlin:kotlin-stdlib-common:" + KOTLIN,
         "org.jetbrains.kotlin:kotlin-stdlib-jdk7:" + KOTLIN,
         "org.jetbrains.kotlin:kotlin-stdlib-jdk8:" + KOTLIN,
@@ -767,6 +770,7 @@ maven.install(
         "org.jetbrains.dokka:dokka-cli:2.3.1",
         "org.jetbrains.dokka:templating-plugin:2.3.1",
         # Transitive versions held at the newest (see version_conflict_policy).
+        "org.jetbrains.kotlin:kotlin-reflect:" + KOTLIN,
         "org.jetbrains.kotlin:kotlin-stdlib-common:" + KOTLIN,
         "org.jetbrains.kotlin:kotlin-stdlib-jdk7:" + KOTLIN,
         "org.jetbrains.kotlin:kotlin-stdlib-jdk8:" + KOTLIN,
@@ -848,6 +852,7 @@ maven.install(
         "org.apache.commons:commons-lang3:" + COMMONS_LANG3,
         "org.apache.httpcomponents:httpclient:4.5.14",
         "org.checkerframework:checker-qual:" + CHECKER_QUAL,
+        "org.jetbrains.kotlin:kotlin-reflect:" + KOTLIN,
         "org.jetbrains.kotlin:kotlin-stdlib-jdk7:" + KOTLIN,
         "org.jetbrains.kotlin:kotlin-stdlib-jdk8:" + KOTLIN,
         "org.jetbrains.kotlin:kotlin-stdlib:" + KOTLIN,
@@ -888,6 +893,7 @@ maven.install(
         "org.apache.commons:commons-compress:" + COMMONS_COMPRESS,
         "org.apache.commons:commons-lang3:" + COMMONS_LANG3,
         "org.apache.httpcomponents:httpclient:4.5.14",
+        "org.jetbrains.kotlin:kotlin-reflect:" + KOTLIN,
         "org.jetbrains.kotlin:kotlin-stdlib-jdk7:" + KOTLIN,
         "org.jetbrains.kotlin:kotlin-stdlib-jdk8:" + KOTLIN,
         "org.jetbrains.kotlin:kotlin-stdlib:" + KOTLIN,

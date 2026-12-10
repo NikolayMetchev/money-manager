@@ -11,6 +11,7 @@
     "dev.drewhamilton.poko:poko-annotations-jvm": 1531784200,
     "io.github.ktlint.core:ktlint-cli": 885496838,
     "org.checkerframework:checker-qual": 161784812,
+    "org.jetbrains.kotlin:kotlin-reflect": 1762994340,
     "org.jetbrains.kotlin:kotlin-stdlib": 1681865419,
     "org.jetbrains.kotlin:kotlin-stdlib-common": -1289317699,
     "org.jetbrains.kotlin:kotlin-stdlib-jdk7": -727283272,
@@ -45,8 +46,8 @@
     "com.google.j2objc:j2objc-annotations": -1008747351,
     "dev.drewhamilton.poko:poko-annotations-jvm": -174739674,
     "io.github.detekt.sarif4k:sarif4k-jvm": -97915739,
-    "io.github.ktlint.core:ktlint-cli": -993211505,
-    "io.github.ktlint.core:ktlint-cli-reporter-baseline": 1112282820,
+    "io.github.ktlint.core:ktlint-cli": 33674042,
+    "io.github.ktlint.core:ktlint-cli-reporter-baseline": -1456326840,
     "io.github.ktlint.core:ktlint-cli-reporter-checkstyle": -757421703,
     "io.github.ktlint.core:ktlint-cli-reporter-core": -574635718,
     "io.github.ktlint.core:ktlint-cli-reporter-format": 417991390,
@@ -55,12 +56,12 @@
     "io.github.ktlint.core:ktlint-cli-reporter-plain": 718244873,
     "io.github.ktlint.core:ktlint-cli-reporter-plain-summary": 2054764869,
     "io.github.ktlint.core:ktlint-cli-reporter-sarif": -1183165658,
-    "io.github.ktlint.core:ktlint-cli-ruleset-core": 787969551,
-    "io.github.ktlint.core:ktlint-com-pinterest-backward-compatibility": -1577953680,
+    "io.github.ktlint.core:ktlint-cli-ruleset-core": 1374863709,
+    "io.github.ktlint.core:ktlint-com-pinterest-backward-compatibility": 1146666946,
     "io.github.ktlint.core:ktlint-logger": -1929846203,
-    "io.github.ktlint.core:ktlint-rule-engine": -1222866612,
-    "io.github.ktlint.core:ktlint-rule-engine-core": -38364985,
-    "io.github.ktlint.core:ktlint-ruleset-standard": -1057380528,
+    "io.github.ktlint.core:ktlint-rule-engine": -730535834,
+    "io.github.ktlint.core:ktlint-rule-engine-core": 1712695888,
+    "io.github.ktlint.core:ktlint-ruleset-standard": 855918485,
     "io.github.oshai:kotlin-logging-jvm": -1631347346,
     "io.opentelemetry:opentelemetry-api": -1608865891,
     "io.opentelemetry:opentelemetry-context": -1815708223,
@@ -75,12 +76,12 @@
     "org.ec4j.core:ec4j-core": 964549551,
     "org.fusesource.jansi:jansi": -1665988609,
     "org.jetbrains.kotlin:kotlin-analysis-api-fir-diagnostics": 1880205156,
-    "org.jetbrains.kotlin:kotlin-analysis-api-implementation": 960472076,
+    "org.jetbrains.kotlin:kotlin-analysis-api-implementation": 561368789,
     "org.jetbrains.kotlin:kotlin-analysis-api-intellij-api-surface-components": 1802195940,
-    "org.jetbrains.kotlin:kotlin-analysis-api-intellij-implementation-components": 1631414517,
+    "org.jetbrains.kotlin:kotlin-analysis-api-intellij-implementation-components": 1624609424,
     "org.jetbrains.kotlin:kotlin-analysis-api-platform-interface": 1826790850,
     "org.jetbrains.kotlin:kotlin-analysis-api-surface": 515035225,
-    "org.jetbrains.kotlin:kotlin-reflect": 2011156977,
+    "org.jetbrains.kotlin:kotlin-reflect": -715504049,
     "org.jetbrains.kotlin:kotlin-stdlib": 1265773598,
     "org.jetbrains.kotlin:kotlin-stdlib-common:pom": -321718829,
     "org.jetbrains.kotlin:kotlin-stdlib-jdk7": 845460334,
@@ -438,9 +439,9 @@
     },
     "org.jetbrains.kotlin:kotlin-reflect": {
       "shasums": {
-        "jar": "33e37d9dfa86c7a29ab34e975b5f4a1287b458878611051f3485652220c1a2cb"
+        "jar": "ab765c9368e133d98b6de21f90c629248733b1a844147d0631321e4a79d8ca75"
       },
-      "version": "2.3.21"
+      "version": "2.5.0"
     },
     "org.jetbrains.kotlin:kotlin-stdlib": {
       "shasums": {

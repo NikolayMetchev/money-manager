@@ -15,6 +15,7 @@
     "org.apache.commons:commons-compress": -314451781,
     "org.apache.commons:commons-lang3": 109544183,
     "org.apache.httpcomponents:httpclient": -214613560,
+    "org.jetbrains.kotlin:kotlin-reflect": 1762994340,
     "org.jetbrains.kotlin:kotlin-stdlib": 1681865419,
     "org.jetbrains.kotlin:kotlin-stdlib-jdk7": -727283272,
     "org.jetbrains.kotlin:kotlin-stdlib-jdk8": -973596359,
@@ -33,23 +34,23 @@
     "com.android.tools.analytics-library:tracker": -204035852,
     "com.android.tools.build:aapt2-proto": -562689293,
     "com.android.tools.build:builder-model": -351734165,
-    "com.android.tools.build:manifest-merger": -875107968,
+    "com.android.tools.build:manifest-merger": -1837963592,
     "com.android.tools.external.com-intellij:intellij-core": 269615442,
     "com.android.tools.external.com-intellij:kotlin-compiler": 1889515048,
     "com.android.tools.external.org-jetbrains:uast": -1801603093,
     "com.android.tools.layoutlib:layoutlib-api": -602300163,
-    "com.android.tools.lint:lint": -63179796,
-    "com.android.tools.lint:lint-api": 1186148857,
-    "com.android.tools.lint:lint-checks": 1472637569,
-    "com.android.tools.lint:lint-gradle": -615024990,
-    "com.android.tools.lint:lint-model": -594440518,
+    "com.android.tools.lint:lint": -1098079430,
+    "com.android.tools.lint:lint-api": 837059924,
+    "com.android.tools.lint:lint-checks": 273776077,
+    "com.android.tools.lint:lint-gradle": -630036991,
+    "com.android.tools.lint:lint-model": -765340174,
     "com.android.tools.lint:lint-typedef-remover": 1360555708,
     "com.android.tools:annotations": 1368947191,
     "com.android.tools:common": 81530892,
     "com.android.tools:dvlib": 1741862952,
     "com.android.tools:play-sdk-proto": -284783350,
     "com.android.tools:repository": -1718809525,
-    "com.android.tools:sdk-common": 1873122902,
+    "com.android.tools:sdk-common": -604328870,
     "com.android.tools:sdklib": 1497534688,
     "com.google.code.findbugs:jsr305": 870839855,
     "com.google.code.gson:gson": -1712708694,
@@ -82,7 +83,7 @@
     "org.bouncycastle:bcutil-jdk18on": 525659397,
     "org.glassfish.jaxb:jaxb-runtime": -1363105419,
     "org.glassfish.jaxb:txw2": 1008506230,
-    "org.jetbrains.kotlin:kotlin-reflect": 1675564864,
+    "org.jetbrains.kotlin:kotlin-reflect": -715504049,
     "org.jetbrains.kotlin:kotlin-stdlib": 1265773598,
     "org.jetbrains.kotlin:kotlin-stdlib-jdk7": 845460334,
     "org.jetbrains.kotlin:kotlin-stdlib-jdk8": 707417123,
@@ -423,9 +424,9 @@
     },
     "org.jetbrains.kotlin:kotlin-reflect": {
       "shasums": {
-        "jar": "c48db4f8cd1bfd67f72d59255065fb41bfda43ca2942dac4d9deb897aa126ba4"
+        "jar": "ab765c9368e133d98b6de21f90c629248733b1a844147d0631321e4a79d8ca75"
       },
-      "version": "2.2.10"
+      "version": "2.5.0"
     },
     "org.jetbrains.kotlin:kotlin-stdlib": {
       "shasums": {
@@ -3215,7 +3216,8 @@
       "kotlin.reflect.jvm.internal.impl.util.capitalizeDecapitalize",
       "kotlin.reflect.jvm.internal.impl.util.collectionUtils",
       "kotlin.reflect.jvm.internal.impl.utils",
-      "kotlin.reflect.jvm.internal.impl.utils.addToStdlib"
+      "kotlin.reflect.jvm.internal.impl.utils.addToStdlib",
+      "kotlin.reflect.jvm.internal.types"
     ],
     "org.jetbrains.kotlin:kotlin-stdlib": [
       "kotlin",

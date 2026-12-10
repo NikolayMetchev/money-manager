@@ -133,6 +133,7 @@
       "commons-io:commons-io": "2.22.0",
       "dev.drewhamilton.poko:poko-annotations": "0.23.2",
       "org.checkerframework:checker-qual": "4.5.0",
+      "org.jetbrains.kotlin:kotlin-reflect": "2.5.0",
       "org.jetbrains.skiko:skiko": "0.156.1",
       "org.jetbrains.skiko:skiko-wasm-js": "0.156.1",
       "org.jspecify:jspecify": "1.0.1",
@@ -20627,12 +20628,12 @@
     },
     "org.jetbrains.kotlin:kotlin-reflect": {
       "jvm": {
-        "version": "2.4.20",
+        "version": "2.5.0",
         "files": [
           {
-            "name": "kotlin-reflect-2.4.20.jar",
-            "url": "https://repo1.maven.org/maven2/org/jetbrains/kotlin/kotlin-reflect/2.4.20/kotlin-reflect-2.4.20.jar",
-            "sha256": "b4aac2a4686ffdc110602ce153e4a90ffd7f37fa86fcca9d3b3aa39c08f8c2fc"
+            "name": "kotlin-reflect-2.5.0.jar",
+            "url": "https://repo1.maven.org/maven2/org/jetbrains/kotlin/kotlin-reflect/2.5.0/kotlin-reflect-2.5.0.jar",
+            "sha256": "ab765c9368e133d98b6de21f90c629248733b1a844147d0631321e4a79d8ca75"
           }
         ]
       }
