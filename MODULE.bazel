@@ -325,7 +325,6 @@ CRYPTOGRAPHY = "0.6.0"  # renovate: dev.whyoleg.cryptography:cryptography-bigint
 ERRORPRONE = "2.53.0"  # renovate: com.google.errorprone:error_prone_annotations
 FAILUREACCESS = "1.0.3"  # renovate: com.google.guava:failureaccess
 GUAVA = "33.7.2-jre"  # renovate: com.google.guava:guava
-HAMCREST = "2.2"  # renovate: org.hamcrest:hamcrest-core
 J2OBJC = "3.1"  # renovate: com.google.j2objc:j2objc-annotations
 JAVAWRITER = "2.5.1"  # renovate: com.squareup:javawriter
 JETBRAINS_ANNOTATIONS = "26.1.0"  # renovate: org.jetbrains:annotations
@@ -573,7 +572,6 @@ maven_kmp.install(
         "commons-io:commons-io": COMMONS_IO,
         "dev.drewhamilton.poko:poko-annotations": POKO,
         "org.checkerframework:checker-qual": CHECKER_QUAL,
-        "org.hamcrest:hamcrest-core": HAMCREST,
         "org.jetbrains.skiko:skiko": SKIKO,
         "org.jetbrains.skiko:skiko-wasm-js": SKIKO,
         "org.jspecify:jspecify": JSPECIFY,

@@ -133,7 +133,6 @@
       "commons-io:commons-io": "2.22.0",
       "dev.drewhamilton.poko:poko-annotations": "0.23.2",
       "org.checkerframework:checker-qual": "4.5.0",
-      "org.hamcrest:hamcrest-core": "2.2",
       "org.jetbrains.skiko:skiko": "0.156.1",
       "org.jetbrains.skiko:skiko-wasm-js": "0.156.1",
       "org.jspecify:jspecify": "1.0.1",
@@ -617,7 +616,6 @@
     "org.apache.poi:poi-ooxml-lite": "org_apache_poi_poi_ooxml_lite",
     "org.apache.xmlbeans:xmlbeans": "org_apache_xmlbeans_xmlbeans",
     "org.apfloat:apfloat": "org_apfloat_apfloat",
-    "org.hamcrest:hamcrest": "org_hamcrest_hamcrest",
     "org.hamcrest:hamcrest-core": "org_hamcrest_hamcrest_core",
     "org.hamcrest:hamcrest-library": "org_hamcrest_hamcrest_library",
     "org.jetbrains.androidx.lifecycle:lifecycle-common": "org_jetbrains_androidx_lifecycle_lifecycle_common",
@@ -3554,21 +3552,10 @@
       "org.apfloat.internal",
       "org.apfloat.spi"
     ],
-    "org.hamcrest:hamcrest": [
-      "org.hamcrest",
-      "org.hamcrest.beans",
-      "org.hamcrest.collection",
-      "org.hamcrest.comparator",
-      "org.hamcrest.core",
-      "org.hamcrest.internal",
-      "org.hamcrest.io",
-      "org.hamcrest.number",
-      "org.hamcrest.object",
-      "org.hamcrest.text",
-      "org.hamcrest.xml"
-    ],
     "org.hamcrest:hamcrest-core": [
-      "org.hamcrest.core.deprecated"
+      "org.hamcrest",
+      "org.hamcrest.core",
+      "org.hamcrest.internal"
     ],
     "org.hamcrest:hamcrest-library": [
       "org.hamcrest",
@@ -17109,53 +17096,25 @@
         ]
       }
     },
-    "org.hamcrest:hamcrest": {
-      "android": {
-        "version": "2.2",
-        "files": [
-          {
-            "name": "hamcrest-2.2.jar",
-            "url": "https://repo1.maven.org/maven2/org/hamcrest/hamcrest/2.2/hamcrest-2.2.jar",
-            "sha256": "5e62846a89f05cd78cd9c1a553f340d002458380c320455dd1f8fc5497a8a1c1"
-          }
-        ]
-      },
-      "jvm": {
-        "version": "2.2",
-        "files": [
-          {
-            "name": "hamcrest-2.2.jar",
-            "url": "https://repo1.maven.org/maven2/org/hamcrest/hamcrest/2.2/hamcrest-2.2.jar",
-            "sha256": "5e62846a89f05cd78cd9c1a553f340d002458380c320455dd1f8fc5497a8a1c1"
-          }
-        ]
-      }
-    },
     "org.hamcrest:hamcrest-core": {
       "android": {
-        "version": "2.2",
+        "version": "1.3",
         "files": [
           {
-            "name": "hamcrest-core-2.2.jar",
-            "url": "https://repo1.maven.org/maven2/org/hamcrest/hamcrest-core/2.2/hamcrest-core-2.2.jar",
-            "sha256": "094f5d92b4b7d9c8a2bf53cc69d356243ae89c3499457bcb4b92f7ed3bf95879"
+            "name": "hamcrest-core-1.3.jar",
+            "url": "https://repo1.maven.org/maven2/org/hamcrest/hamcrest-core/1.3/hamcrest-core-1.3.jar",
+            "sha256": "66fdef91e9739348df7a096aa384a5685f4e875584cce89386a7a47251c4d8e9"
           }
-        ],
-        "deps": [
-          "org.hamcrest:hamcrest"
         ]
       },
       "jvm": {
-        "version": "2.2",
+        "version": "1.3",
         "files": [
           {
-            "name": "hamcrest-core-2.2.jar",
-            "url": "https://repo1.maven.org/maven2/org/hamcrest/hamcrest-core/2.2/hamcrest-core-2.2.jar",
-            "sha256": "094f5d92b4b7d9c8a2bf53cc69d356243ae89c3499457bcb4b92f7ed3bf95879"
+            "name": "hamcrest-core-1.3.jar",
+            "url": "https://repo1.maven.org/maven2/org/hamcrest/hamcrest-core/1.3/hamcrest-core-1.3.jar",
+            "sha256": "66fdef91e9739348df7a096aa384a5685f4e875584cce89386a7a47251c4d8e9"
           }
-        ],
-        "deps": [
-          "org.hamcrest:hamcrest"
         ]
       }
     },
