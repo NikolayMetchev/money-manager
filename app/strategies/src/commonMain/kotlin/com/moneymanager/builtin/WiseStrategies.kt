@@ -35,8 +35,11 @@ object WiseStrategies {
     /** The one account every Wise currency balance lives in (an account holds one balance per currency). */
     private const val WISE_ACCOUNT = "Wise"
 
-    /** Wise itself as a counterparty: the account its fees go to and its interest comes from. */
-    private const val WISE_INSTITUTION_ACCOUNT = "TransferWise"
+    /**
+     * Wise itself paying interest. Its charges are fees like any other, booked to the Wise account's fee account, so
+     * interest keeps an account of its own rather than netting against them.
+     */
+    private const val WISE_INTEREST_ACCOUNT = "Wise Interest"
 
     /** Columns the Wise strategy's rules write: a balance-to-balance conversion's credited currency and amount. */
     private const val WISE_TO_CURRENCY_COLUMN = "Conversion currency"
@@ -51,12 +54,13 @@ object WiseStrategies {
      * then flips the resolved accounts. Every row books to the one account "Wise", which holds a
      * balance per currency, as Revolut's does. A balance-to-balance conversion (same name on both
      * sides, different currencies) is a trade inside that account: the source currency out, the
-     * target currency in. Wise itself as the counterparty ("Wise", paying interest) is the
-     * "TransferWise" account its fees already go to, so it never collides with the own account.
+     * target currency in. Wise's own charges (paid to "TransferWise": the monthly "Assets fee", a card order) are
+     * fees, booked to the Wise account's fee account, and Wise itself as the counterparty ("Wise", paying interest) is
+     * "Wise Interest", so it never collides with the own account.
      *
      * Wise's export omits interest-earned rows, but each monthly "Assets fee" (wise-id like
-     * `ACCRUAL_CHARGE-…`) implies one, so a manual-entry rule asks for the mirroring interest
-     * transfer.
+     * `ACCRUAL_CHARGE-…`) implies one, so a manual-entry rule asks for the interest, paid by
+     * "Wise Interest".
      */
     fun buildWiseCsvStrategy(now: Instant): CsvImportStrategy {
         val fieldMappings =
@@ -141,7 +145,7 @@ object WiseStrategies {
                 accounts(AccountSide.TARGET, fixedNaming("Target currency", WISE_ACCOUNT), conditions = conversion),
                 accounts(
                     AccountSide.TARGET,
-                    fixedNaming("Target name", WISE_INSTITUTION_ACCOUNT),
+                    fixedNaming("Target name", WISE_INTEREST_ACCOUNT),
                     conditions = listOf(Condition("Target name", ConditionOp.EQUALS, value = WISE_ACCOUNT)),
                 ),
                 accounts(AccountSide.TARGET, AccountNaming(value = ValueExpr.of("Target name", "Source name"))),
@@ -149,11 +153,15 @@ object WiseStrategies {
                     FeeRule(amount = ValueExpr(listOf("Source fee amount"))),
                     conditions = listOf(Condition("Direction", ConditionOp.EQUALS, value = "OUT")),
                 ),
+                // The history names Wise itself "TransferWise" on what it charges: the monthly assets fee, a card order. After
+                // the source fee, so a charge that carried a fee of its own keeps both amounts (a row books one fee).
+                wholeFeeWhen("Source amount (after fees)", "Target name", "^TransferWise$"),
                 rule(
                     RuleAction.ManualEntry(
                         name = "Interest earned",
                         description = "Interest earned",
                         relationshipType = "interest",
+                        counterparty = WISE_INTEREST_ACCOUNT,
                     ),
                     conditions = listOf(Condition("ID", ConditionOp.STARTS_WITH, value = "ACCRUAL_CHARGE-")),
                 ),
@@ -265,12 +273,12 @@ object WiseStrategies {
                     name = "A balance-to-balance conversion is a trade: the target currency comes in",
                 ),
                 accounts(AccountSide.TARGET, fixedNaming("Currency", WISE_ACCOUNT), conditions = conversionDebit),
-                // Wise's own charges and interest name no counterparty.
+                // Wise's own charges and interest name no counterparty: a charge is a fee, interest comes from Wise.
+                wholeFeeWhen("Amount", "Transaction Details Type", "^ACCRUAL_CHARGE$"),
                 accounts(
                     AccountSide.TARGET,
-                    fixedNaming("Currency", WISE_INSTITUTION_ACCOUNT),
-                    conditions =
-                        listOf(Condition("Transaction Details Type", ConditionOp.IN, value = "ACCRUAL_CHARGE,ASSETS_DISTRIBUTION")),
+                    fixedNaming("Currency", WISE_INTEREST_ACCOUNT),
+                    conditions = listOf(Condition("Transaction Details Type", ConditionOp.EQUALS, value = "ASSETS_DISTRIBUTION")),
                 ),
                 // A payee's IBAN or account number identifies who was paid whatever the payee is called: the
                 // account holding it takes the payment, and one that doesn't exist yet is created holding it. A row naming no

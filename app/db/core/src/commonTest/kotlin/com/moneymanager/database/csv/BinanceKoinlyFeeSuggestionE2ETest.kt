@@ -5,6 +5,7 @@ import com.moneymanager.csvimporter.bulkApplyCsv
 import com.moneymanager.domain.Maintenance
 import com.moneymanager.domain.model.WellKnownIds
 import com.moneymanager.domain.model.csv.CsvImport
+import com.moneymanager.domain.model.rules.RuleAction
 import com.moneymanager.reconciliation.FEE_SUGGESTION_WINDOW
 import com.moneymanager.reconciliation.acceptFeeSuggestions
 import com.moneymanager.reconciliation.suggestFees
@@ -170,9 +171,7 @@ class BinanceKoinlyFeeSuggestionE2ETest : DbTest() {
 
             repositories.importEngine.acceptFeeSuggestions(
                 listOf(suggestion),
-                description = "Withdrawal fee",
-                relationshipType = WellKnownIds.FEE_RELATIONSHIP_TYPE_NAME,
-                excludedFromBalances = false,
+                RuleAction.ManualEntry("Withdrawal fee", "Withdrawal fee", WellKnownIds.FEE_RELATIONSHIP_TYPE_NAME),
                 links = emptyMap(),
             )
 

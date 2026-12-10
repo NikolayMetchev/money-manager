@@ -459,3 +459,14 @@ SELECT MAX(CAST(observation_attribute.attribute_value AS INTEGER) - transfer_obs
 FROM observation_attribute
 JOIN transfer_observation ON transfer_observation.observation_id = observation_attribute.observation_id
 WHERE observation_attribute.attribute_type_id = :typeId;
+
+-- The file rows whose records observe :transactionId, the earliest-observed first. A re-import keeps a transaction's id
+-- and so the row its entity_source names as creator, which may since have become the duplicate of another file's row.
+selectCsvRowsObservingTransaction:
+SELECT csv_import_record.csv_import_id, csv_import_record.row_index
+FROM observation
+JOIN observation_record ON observation_record.observation_id = observation.id
+JOIN csv_import_record USING (record_id)
+WHERE observation.transaction_id = :transactionId
+GROUP BY csv_import_record.csv_import_id, csv_import_record.row_index
+ORDER BY min(observation.id);

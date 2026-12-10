@@ -248,6 +248,28 @@ class WiseExportsE2ETest : DbTest() {
             reimportEachAndAssertSpentOnce()
         }
 
+    @Test
+    fun `a row in two history files is recorded by both and either leads to the other`() =
+        runDbTest {
+            repositories.installBuiltInCsvStrategies()
+            import("transaction-history.csv", historyColumns, historyRows)
+            import("transaction-history 2024.csv", historyColumns, historyRows)
+            val [first, second] = imported
+            val payment =
+                repositories.accountRepository
+                    .getAllAccounts()
+                    .first()
+                    .single { it.name == "Avolta - Tenerife" }
+            val transfer =
+                repositories.transactionRepository
+                    .getTransactionsByAccount(payment.id)
+                    .first()
+                    .single()
+            val rows = repositories.transferSourceRepository.getFileRowsRecording(transfer.id)
+            assertEquals(listOf(first, second), rows.map { it.importId })
+            assertEquals(1, rows.map { it.rowIndex }.distinct().size, rows.toString())
+        }
+
     private fun paidTo(
         iban: String,
         row: List<String>,

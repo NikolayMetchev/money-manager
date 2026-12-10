@@ -78,13 +78,10 @@ class BuiltInCsvStrategyInstallTest : DbTest() {
             assertIs<DateTimeParsingMapping>(timestamp)
             assertEquals("yyyy-MM-dd HH:mm:ss", timestamp.dateTimeFormat)
 
-            // OUT rows add the source fee to the debit (the amount column is net of fees)
+            // OUT rows add the source fee to the debit (the amount column is net of fees); a charge with none is a fee in its own right
             assertEquals(
-                "Source fee amount",
-                rules
-                    .actions<RuleAction.Fee>()
-                    .single()
-                    .fee.amount.primaryPath,
+                listOf("Source fee amount" to false, "Source amount (after fees)" to true),
+                rules.actions<RuleAction.Fee>().map { it.fee.amount.primaryPath to it.fee.includedInAmount },
             )
 
             val swapRule = rules.single { RuleAction.Flip in it.actions }
@@ -96,7 +93,10 @@ class BuiltInCsvStrategyInstallTest : DbTest() {
 
             // Assets fees ask for a manually entered interest transfer (the rule survives the JSON round trip)
             val entryRule = rules.flatMap { it.actions }.filterIsInstance<RuleAction.ManualEntry>().single()
-            assertEquals(RuleAction.ManualEntry("Interest earned", "Interest earned", "interest"), entryRule)
+            assertEquals(
+                RuleAction.ManualEntry("Interest earned", "Interest earned", "interest", counterparty = "Wise Interest"),
+                entryRule,
+            )
         }
 
     @Test

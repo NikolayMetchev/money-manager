@@ -61,7 +61,6 @@ class ManualEntriesE2ETest {
             val databaseManager = createTestDatabaseManager()
             lateinit var databaseComponent: DatabaseComponent
             var wiseEurOrNull: AccountId? = null
-            var transferwiseOrNull: AccountId? = null
             val feeTimestamp = Instant.fromEpochMilliseconds(1717340000000L)
 
             runBlocking {
@@ -73,12 +72,11 @@ class ManualEntriesE2ETest {
                     databaseComponent.accountRepository.createAccount(
                         Account(id = AccountId(0), name = "Wise: EUR", openingDate = feeTimestamp),
                     )
-                val transferwise =
+                val wiseFees =
                     databaseComponent.accountRepository.createAccount(
-                        Account(id = AccountId(0), name = "TransferWise", openingDate = feeTimestamp),
+                        Account(id = AccountId(0), name = "Wise: EUR Fees", openingDate = feeTimestamp),
                     )
                 wiseEurOrNull = wiseEur
-                transferwiseOrNull = transferwise
                 val currencyId = databaseComponent.currencyRepository.upsertCurrencyByCode("EUR", "Euro")
                 val currency = databaseComponent.currencyRepository.getCurrencyById(currencyId).first()!!
 
@@ -89,7 +87,7 @@ class ManualEntriesE2ETest {
                         timestamp = feeTimestamp,
                         description = "Assets fee 18326272",
                         sourceAccountId = wiseEur,
-                        targetAccountId = transferwise,
+                        targetAccountId = wiseFees,
                         amount = Money.fromDisplayValue("0.06", currency),
                     )
                 val entryType = databaseComponent.attributeTypeRepository.getOrCreate(WellKnownIds.MANUAL_ENTRY_ATTR_TYPE_NAME)
@@ -142,17 +140,21 @@ class ManualEntriesE2ETest {
             waitForIdle()
             waitUntilAtLeastOneExists(hasText("No pending manual entries."), timeoutMillis = 15000)
 
-            // The companion mirrors the fee and is linked via wise-interest-for
+            // The interest comes from the account the rule names, not from the fee account
             runBlocking {
                 val wiseEur = assertNotNull(wiseEurOrNull)
-                val transferwise = assertNotNull(transferwiseOrNull)
                 val companion =
                     databaseComponent.transactionRepository
                         .getTransactionsByAccount(wiseEur)
                         .first()
                         .singleOrNull { it.description == "Interest earned" }
                 assertNotNull(companion, "Companion interest transfer is created")
-                assertEquals(transferwise, companion.sourceAccountId)
+                val wiseInterest =
+                    databaseComponent.accountRepository
+                        .getAllAccounts()
+                        .first()
+                        .single { it.name == "Wise Interest" }
+                assertEquals(wiseInterest.id, companion.sourceAccountId)
                 assertEquals(wiseEur, companion.targetAccountId)
                 assertEquals(feeTimestamp.toEpochMilliseconds(), companion.timestamp.toEpochMilliseconds())
                 assertEquals("EUR", companion.amount.asset.code)

@@ -44,7 +44,9 @@ import com.moneymanager.domain.model.WellKnownIds
 import com.moneymanager.domain.model.csvstrategy.LegAssembly
 import com.moneymanager.domain.model.reconciliation.ReconciliationFocus
 import com.moneymanager.domain.model.reconciliation.ReconciliationLeg
+import com.moneymanager.domain.model.rules.ManualEntryDefinition
 import com.moneymanager.domain.model.rules.RuleAction
+import com.moneymanager.domain.model.rules.manualEntryDefinitions
 import com.moneymanager.domain.repository.AccountReadRepository
 import com.moneymanager.domain.repository.CsvImportStrategyReadRepository
 import com.moneymanager.domain.repository.CurrencyReadRepository
@@ -80,15 +82,19 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 
 /**
- * Transfers one strategy's manual-entry rule asked about, still waiting for the amount.
+ * Transfers waiting for the amount of one manual-entry [definition]: every rule asking for entries under its name, from
+ * whichever strategies hold them, since a record is tagged with the name alone.
  */
 private data class PendingEntryGroup(
-    /** Unique per strategy and action, so two actions never share a list key even when they name the same transfers. */
-    val key: String,
-    val strategyName: String,
-    val entry: RuleAction.ManualEntry,
+    val definition: ManualEntryDefinition,
     val pending: List<PendingManualEntry>,
-)
+) {
+    val key: String get() = "${definition.key.relationshipType}/${definition.key.name}"
+    val title: String get() = "${definition.strategyNames.joinToString(", ")} — ${definition.key.name}"
+
+    /** The entry to make, or null while the rules under its name disagree. */
+    val entry: RuleAction.ManualEntry? get() = (definition as? ManualEntryDefinition.Agreed)?.entry
+}
 
 /**
  * Lists the imported transfers a `ManualEntry` rule action asked a person about (a Wise accrual charge's interest,
@@ -115,23 +121,10 @@ fun ManualEntriesScreen(
         remember(csvImportStrategyRepository, transactionRepository) {
             csvImportStrategyRepository.getAllStrategies().flatMapLatest { strategies ->
                 val ruleFlows =
-                    strategies.flatMap { strategy ->
-                        strategy.config.rules
-                            .flatMap { it.actions }
-                            .filterIsInstance<RuleAction.ManualEntry>()
-                            .distinct()
-                            .mapIndexed { index, entry ->
-                                transactionRepository
-                                    .getPendingManualEntries(entry.name, entry.relationshipType)
-                                    .map { pending ->
-                                        PendingEntryGroup(
-                                            "${strategy.id.id}/$index/${entry.name}/${entry.relationshipType}",
-                                            strategy.name,
-                                            entry,
-                                            pending,
-                                        )
-                                    }
-                            }
+                    manualEntryDefinitions(strategies.map { it.name to it.config.rules }).map { definition ->
+                        transactionRepository
+                            .getPendingManualEntries(definition.key.name, definition.key.relationshipType)
+                            .map { pending -> PendingEntryGroup(definition, pending) }
                     }
                 // combine() over an empty list never emits, so short-circuit instead.
                 if (ruleFlows.isEmpty()) flowOf(emptyList()) else combine(ruleFlows) { it.toList() }
@@ -192,7 +185,7 @@ fun ManualEntriesScreen(
     }
     // What the sources say, kept above the screen: found again only when what is pending or the database changes.
     val writeVersion by importEngine.writeVersion.collectAsState()
-    val withdrawals = groups.filter { it.entry.relationshipType == WellKnownIds.FEE_RELATIONSHIP_TYPE_NAME }.flatMap { it.pending }
+    val withdrawals = groups.filter { it.entry?.relationshipType == WellKnownIds.FEE_RELATIONSHIP_TYPE_NAME }.flatMap { it.pending }
     var found by remember { mutableStateOf(suggestionCache.peek(writeVersion) ?: ManualEntrySuggestions()) }
     var finding by remember { mutableStateOf<Progress?>(null) }
     LaunchedEffect(loadedPendingTrades, loadedGroups, writeVersion) {
@@ -277,6 +270,11 @@ fun ManualEntriesScreen(
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 visibleGroups.forEach { group ->
+                    val entry = group.entry
+                    if (entry == null) {
+                        item(key = group.key) { ConflictingEntriesCard(group) }
+                        return@forEach
+                    }
                     item(key = group.key) {
                         PendingGroupHeader(
                             group = group,
@@ -287,9 +285,7 @@ fun ManualEntriesScreen(
                                 runSave("Failed to use the suggestions") {
                                     importEngine.acceptFeeSuggestions(
                                         used,
-                                        description = group.entry.description,
-                                        relationshipType = group.entry.relationshipType,
-                                        excludedFromBalances = group.entry.excludedFromBalances,
+                                        entry = entry,
                                         links =
                                             linksFor(
                                                 used.mapTo(mutableSetOf()) { it.netTransfer.sourceAccountId },
@@ -301,7 +297,7 @@ fun ManualEntriesScreen(
                             },
                             onCreate = { entries ->
                                 runSave("Failed to create transactions") {
-                                    createEntries(entry = group.entry, entries = entries, importEngine = importEngine)
+                                    createEntries(entry = entry, entries = entries, importEngine = importEngine)
                                     entries.forEach { [matched, _] -> amounts.remove(matched.transferId) }
                                 }
                             },
@@ -310,7 +306,7 @@ fun ManualEntriesScreen(
                     items(group.pending, key = { "${group.key}/${it.transferId.id}" }) { matched ->
                         PendingEntryCard(
                             matched = matched,
-                            entry = group.entry,
+                            entry = entry,
                             suggestion = feeSuggestions[matched.transferId],
                             origin = feeSuggestions[matched.transferId]?.origin(found.shadowAccounts),
                             onOpenSource = onOpenSource,
@@ -321,9 +317,7 @@ fun ManualEntriesScreen(
                                     runSave("Failed to use the suggestion") {
                                         importEngine.acceptFeeSuggestions(
                                             listOf(suggestion),
-                                            description = group.entry.description,
-                                            relationshipType = group.entry.relationshipType,
-                                            excludedFromBalances = group.entry.excludedFromBalances,
+                                            entry = entry,
                                             links =
                                                 linksFor(
                                                     setOf(suggestion.netTransfer.sourceAccountId),
@@ -411,9 +405,7 @@ private suspend fun createEntries(
     importEngine: ImportEngine,
 ) = importEngine.createManualEntries(
     inputs = entries.map { [original, amount] -> ManualEntryInput(original, Money.fromDisplayValue(amount, original.amount.asset)) },
-    description = entry.description,
-    relationshipType = entry.relationshipType,
-    excludedFromBalances = entry.excludedFromBalances,
+    entry = entry,
 )
 
 private fun parseAmount(text: String): BigDecimal? {
@@ -449,7 +441,7 @@ private fun PendingGroupHeader(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(
-            text = "${group.strategyName} — ${group.entry.name}",
+            text = group.title,
             style = MaterialTheme.typography.titleLarge,
         )
         if (suggestions.isNotEmpty()) {
@@ -465,6 +457,36 @@ private fun PendingGroupHeader(
         }
     }
 }
+
+/**
+ * Rules that ask for entries under one name but say different things about them. A record carries only the name, so
+ * nothing can be entered until the strategies' rules are made to agree.
+ */
+@Composable
+private fun ConflictingEntriesCard(group: PendingEntryGroup) {
+    val conflicting = group.definition as? ManualEntryDefinition.Conflicting ?: return
+    Card(modifier = Modifier.fillMaxWidth()) {
+        Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Text(text = group.title, style = MaterialTheme.typography.titleLarge)
+            Text(
+                text =
+                    "${group.pending.size} waiting, but the rules asking for \"${conflicting.key.name}\" disagree. " +
+                        "Make them the same in the strategy editor before entering amounts:",
+                color = MaterialTheme.colorScheme.error,
+            )
+            conflicting.entries.forEach { Text("• ${it.describe()}") }
+        }
+    }
+}
+
+/** What an entry is booked as, enough to tell two definitions under one name apart. */
+internal fun RuleAction.ManualEntry.describe(): String =
+    buildList {
+        add("described \"$description\"")
+        counterparty?.let { add("against \"$it\"") }
+        if (relationshipType == WellKnownIds.FEE_RELATIONSHIP_TYPE_NAME && counterparty == null) add("into the fee account")
+        if (excludedFromBalances) add("excluded from balances")
+    }.joinToString(", ")
 
 @Composable
 private fun PendingEntryCard(

@@ -292,9 +292,7 @@ class OracleDatabase private constructor(
             val pending = db.transactionRepository.getPendingManualEntries(entry.name, entry.relationshipType).first()
             db.importEngine.createManualEntries(
                 pending.map { ManualEntryInput(it, Money.fromDisplayValue(entry.amount, it.amount.asset)) },
-                description = entry.description,
-                relationshipType = entry.relationshipType,
-                excludedFromBalances = entry.excludedFromBalances,
+                RuleAction.ManualEntry(entry.name, entry.description, entry.relationshipType, entry.excludedFromBalances),
             )
         }
 

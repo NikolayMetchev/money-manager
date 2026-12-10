@@ -21,6 +21,8 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performTextClearance
+import androidx.compose.ui.test.performTextInput
 import com.moneymanager.domain.model.rules.AccountNaming
 import com.moneymanager.domain.model.rules.AccountSide
 import com.moneymanager.domain.model.rules.Condition
@@ -225,6 +227,32 @@ class StrategyRulesEditorTest {
             onAllNodesWithContentDescription("Collapse rule")[0].assertExists()
             onAllNodesWithContentDescription("Expand rule")[0].assertExists()
             onNodeWithText("If Type = ATM → counterparty “ATM”").assertExists()
+        }
+    }
+
+    @Test
+    fun aManualEntryNamesTheAccountItBooksAgainst() {
+        val interest = RuleAction.ManualEntry("Interest earned", "Interest earned", "interest")
+        val rule = StrategyRule(actions = listOf(interest))
+        assertEquals("""Always → ask for "Interest earned"""", rule.summary())
+        assertEquals(
+            """Always → ask for "Interest earned" with "Wise Interest"""",
+            StrategyRule(actions = listOf(interest.copy(counterparty = "Wise Interest"))).summary(),
+        )
+        assertEquals(
+            """Always → ask for "Fee" into the fee account""",
+            StrategyRule(actions = listOf(RuleAction.ManualEntry("Fee", "Fee", "fee"))).summary(),
+        )
+
+        runEditor(listOf(rule)) { rules ->
+            onNodeWithContentDescription("Expand rule").performClick()
+            waitForIdle()
+            onNodeWithText("Counterparty account (blank: the fee account or the record's other end)").performTextInput("Wise Interest")
+            waitForIdle()
+            assertEquals(interest.copy(counterparty = "Wise Interest"), rules().single().actions.single())
+            onNodeWithText("Wise Interest").performTextClearance()
+            waitForIdle()
+            assertEquals(interest, rules().single().actions.single())
         }
     }
 

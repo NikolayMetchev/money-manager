@@ -2,11 +2,13 @@
 
 package com.moneymanager.ui.screens.transactions
 
+import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.waitUntilAtLeastOneExists
@@ -457,5 +459,83 @@ class ManualEntriesScreenTest {
             val matches = engine.batches.flatMap { it.relationshipMutations }.filterIsInstance<RelationshipMutation.Create>()
             assertTrue(matches.any { match -> match.members.map { it.transactionId.id }.toSet() == setOf(600L, 12L) })
             assertTrue(created.rowKey is ImportRowKey.Manual)
+        }
+
+    private val interest = RuleAction.ManualEntry("Interest earned", "Interest earned", "interest", counterparty = "Wise Interest")
+
+    private val assetsFee =
+        PendingManualEntry(
+            transferId = TransferId(40),
+            timestamp = epoch,
+            description = "Assets fee 1",
+            sourceAccountId = AccountId(2),
+            sourceAccountName = "Wise",
+            targetAccountId = AccountId(3),
+            targetAccountName = "Wise Fees",
+            amount = Money.fromDisplayValue("0.06", gbp),
+        )
+
+    private fun named(
+        name: String,
+        entry: RuleAction.ManualEntry,
+    ) = strategy(entry).copy(id = CsvImportStrategyId(Uuid.random()), name = name)
+
+    private fun pendingScreen(
+        strategyList: List<CsvImportStrategy>,
+        pending: PendingManualEntry,
+    ): @Composable () -> Unit {
+        val transactions: TransactionReadRepository =
+            mock(MockMode.autoUnit) { every { getPendingManualEntries(any(), any()) } returns flowOf(listOf(pending)) }
+        val trades: TradeReadRepository =
+            mock(MockMode.autoUnit) { every { getPendingManualTrades(any(), any()) } returns flowOf(emptyList()) }
+        val repository: CsvImportStrategyReadRepository =
+            mock(MockMode.autoUnit) { every { getAllStrategies() } returns flowOf(strategyList) }
+        return {
+            ProvideSchemaAwareScope {
+                CompositionLocalProvider(LocalImportEngine provides RecordingEngine()) {
+                    ManualEntriesScreen(
+                        csvImportStrategyRepository = repository,
+                        transactionRepository = transactions,
+                        tradeRepository = trades,
+                        currencyRepository = currencies,
+                        reconciliationRepository = reconciliation(),
+                        accountRepository = accounts,
+                        suggestionCache = ManualEntrySuggestionCache(),
+                        onOpenSource = {},
+                        onOpenReconciliation = {},
+                        maintenance = maintenance,
+                        onTransactionsImported = {},
+                    )
+                }
+            }
+        }
+    }
+
+    @Test
+    fun `strategies asking for one entry the same way list its records once`() =
+        runMoneyManagerComposeUiTest {
+            setContent(pendingScreen(listOf(named("Wise CSV", interest), named("Wise Statement CSV", interest)), assetsFee))
+
+            waitUntilAtLeastOneExists(hasText("Wise CSV, Wise Statement CSV — Interest earned"))
+            assertEquals(1, onAllNodesWithText("Assets fee 1", substring = true).fetchSemanticsNodes().size)
+            onNodeWithText("Amount (GBP)").assertExists()
+        }
+
+    @Test
+    fun `rules disagreeing about one entry name show the conflict and take no amounts`() =
+        runMoneyManagerComposeUiTest {
+            setContent(
+                pendingScreen(
+                    listOf(named("Wise CSV", interest), named("Other CSV", interest.copy(counterparty = "TransferWise"))),
+                    assetsFee,
+                ),
+            )
+
+            waitUntilAtLeastOneExists(hasText("Wise CSV, Other CSV — Interest earned"))
+            onNodeWithText("1 waiting, but the rules", substring = true).assertExists()
+            onNodeWithText("""• described "Interest earned", against "Wise Interest"""").assertExists()
+            onNodeWithText("""• described "Interest earned", against "TransferWise"""").assertExists()
+            onNodeWithText("Amount (GBP)").assertDoesNotExist()
+            onNodeWithText("Create", substring = true).assertDoesNotExist()
         }
 }
