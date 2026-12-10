@@ -41,6 +41,7 @@ const unsigned char *mm_ocr_file(int index, size_t *size) {
     X(int, TessBaseAPIInit5, (void *, const unsigned char *, int, const char *, int, char **, int, char **, char **, size_t, int)) \
     X(void, TessBaseAPISetPageSegMode, (void *, int)) \
     X(void, TessBaseAPISetImage, (void *, const unsigned char *, int, int, int, int)) \
+    X(void, TessBaseAPISetSourceResolution, (void *, int)) \
     X(int, TessBaseAPIRecognize, (void *, void *)) \
     X(void *, TessBaseAPIGetIterator, (void *)) \
     X(void *, TessResultIteratorGetPageIterator, (void *)) \
@@ -99,7 +100,7 @@ const char *mm_ocr_load(const char *path) {
 
 typedef void (*mm_ocr_word)(void *, const char *, int, int, int, int);
 
-int mm_ocr_recognize(const unsigned char *image, int width, int height, int layout, mm_ocr_word word, void *context) {
+int mm_ocr_recognize(const unsigned char *image, int width, int height, int resolution, int layout, mm_ocr_word word, void *context) {
     const int word_level = 3;
     const int lstm_only = 1;
     void *handle = TessBaseAPICreate();
@@ -113,6 +114,7 @@ int mm_ocr_recognize(const unsigned char *image, int width, int height, int layo
     }
     TessBaseAPISetPageSegMode(handle, layout);
     TessBaseAPISetImage(handle, image, width, height, 1, width);
+    TessBaseAPISetSourceResolution(handle, resolution);
     int ok = TessBaseAPIRecognize(handle, NULL) == 0;
     void *result = ok ? TessBaseAPIGetIterator(handle) : NULL;
     if (result) {

@@ -22,6 +22,7 @@ import com.moneymanager.domain.model.rules.AccountSide
 import com.moneymanager.domain.model.rules.CaptureTarget
 import com.moneymanager.domain.model.rules.Condition
 import com.moneymanager.domain.model.rules.ConditionOp
+import com.moneymanager.domain.model.rules.Extraction
 import com.moneymanager.domain.model.rules.RuleAction
 import com.moneymanager.domain.model.rules.RuleValue
 import com.moneymanager.domain.model.rules.SettlementWindow
@@ -44,8 +45,11 @@ object UkP60Strategies {
     const val AMOUNT: String = "amount"
 
     private const val EMPLOYMENT = "employment"
+    private const val MAX_NAME_WORDS = 8
     private const val STAMP = "p60Date"
-    private const val MONEY = """-?[\d,]+\.\d\d"""
+
+    // An OCR may read a space before the decimal point (`44644 .28`); the strategy rules take it out.
+    private const val MONEY = """-?[\d,]+ ?\.\d\d"""
 
     private fun lineKind(kind: P60Line) = RuleAction.SetValue(LINE_KIND, RuleValue.constant(kind.value))
 
@@ -56,10 +60,12 @@ object UkP60Strategies {
         kind: P60Line,
         item: String,
         name: String,
+        conditions: List<Condition> = emptyList(),
     ) = rule(
         RuleAction.Capture(PdfLineConfig.TEXT, pattern, CaptureTarget.NEW_ROW),
         RuleAction.SetValue(ITEM, RuleValue.constant(item)),
         lineKind(kind),
+        conditions = conditions,
         name = name,
     )
 
@@ -67,49 +73,192 @@ object UkP60Strategies {
         pattern: String,
         name: String,
         conditions: List<Condition> = emptyList(),
-    ) = rule(RuleAction.Capture(PdfLineConfig.TEXT, pattern, CaptureTarget.DOCUMENT), conditions = conditions, name = name)
+        vararg then: RuleAction,
+    ) = rule(
+        RuleAction.Capture(PdfLineConfig.TEXT, pattern, CaptureTarget.DOCUMENT),
+        *then,
+        conditions = conditions,
+        name = name,
+    )
+
+    // A label some layouts print alone, with its value on the line after: the marker is set on the label's line, and the
+    // value rule (listed before the marker, so the label's own line never reads as its value) reads the next line once.
+    private fun follows(
+        marker: String,
+        value: String,
+    ) = listOf(Condition(marker, ConditionOp.EXISTS), Condition(value, ConditionOp.MISSING))
 
     // The employee number is the part of the works/payroll number before the slash (`1258/A0K1`), which is what a
-    // payslip prints, so a P60 and its payslips name one employment. A filled-in P60 labels it instead.
+    // payslip prints, so a P60 and its payslips name one employment. Printed P60s put it after the National Insurance
+    // number (some with text from another box before it); a filled-in P60 labels it instead.
     private const val EMPLOYEE_NUMBER_LINE =
-        """^(?:[A-Z]{2}(?: ?\d\d){3} ?[A-Z] {2,}|Employee Works/Payroll Number {2,})$EMPLOYEE_NUMBER(?:/\S+)?$"""
+        """(?:\b[A-Z]{2}(?: *\d\d){3} *[A-Z] {2,}|^Employee Works/Payroll Number {2,})$EMPLOYEE_NUMBER(?:/\S+)?$"""
+
+    // A tax code's shape (`1257L`, `K485`, `0T`, `BR`), with its week 1/month 1 basis when it has one. A scan's codes are
+    // read only where a line holds one, so the shape keeps a stray word from reading as a code.
+    private const val TAX_CODE = """(?<taxCode>[SC]?(?:K\d{1,4}|\d{1,4}[A-Z]|BR|D[0-2]|NT|0T))(?: ?(?<taxBasis>[WM]1|X))?"""
+
+    // A code on a week 1/month 1 basis may print its basis apart (`0T  M1`); it is kept as HMRC writes it, `0TM1`.
+    private val joinTaxBasis = RuleAction.SetValue("taxCode", RuleValue.Template("{taxCode}{taxBasis}"))
+
+    // A company's name as a scanned form's column holds it: words at most a few spaces apart (an OCR leaves wide gaps
+    // inside a name too), ending in the company's suffix, with a wide gap or the line's end after it.
+    private const val COMPANY =
+        """(?i)(?:^|(?<= {5}))(?<employer>[A-Z0-9][^ |\[\]]*(?: {1,4}[^ |\[\]]+)*? {1,4}(?:LTD|LIMITED|PLC|LLP)\.?)(?= {5,}|\s*$)"""
+
+    /**
+     * The year's pay and tax read from a line [pattern] holds both of, where `{pay}` and `{tax}` stand for the two
+     * amounts: a row for each, and the `totalRead` mark that keeps every other way of reading them from reading again.
+     */
+    private fun totals(
+        pattern: String,
+        name: String,
+        conditions: List<Condition> = emptyList(),
+    ): List<StrategyRule> {
+        val unread = conditions + Condition("totalRead", ConditionOp.MISSING)
+
+        fun with(
+            pay: String,
+            tax: String,
+        ) = pattern.replace("{pay}", pay).replace("{tax}", tax)
+        return listOf(
+            row(with("(?<amount>$MONEY)", MONEY), P60Line.PAY, "Pay", "Pay ($name)", unread),
+            row(with(MONEY, "(?<amount>$MONEY)"), P60Line.TAX, "Income tax", "Tax ($name)", unread),
+            document("(?<totalRead>${with(MONEY, MONEY)})", "Totals read ($name)", unread),
+        )
+    }
+
+    // The earnings bands before the employee's contributions: three (a fourth on later forms), then, on a 2002 form, the
+    // employee's and employer's total.
+    private const val NI_BANDS = """\d+ {2,}\d+ {2,}\d+(?: {2,}\d+)? {2,}(?:$MONEY {2,})?"""
+
+    // The form's title, however a scan reads it: words dropped (`P60  of  Certificate`, `End     Year Certificate`) or
+    // split over two lines (`P60 End of Year`).
+    private const val P60_TITLE =
+        """(?i)^\W*P60\b.{0,60}\b(?:End|Certificate)\b|\bEnd\b.{0,12}\bYear\b.{0,4}\bCertificate\b"""
+
+    // The employer's name with its words one space apart: one rewrite per word count, each leaving any other count as it is.
+    private val singleSpaced: List<RuleAction> =
+        (2..MAX_NAME_WORDS).map { words ->
+            val pattern = (1..words).joinToString("""\s+""", "^", "$") { """(\S+)""" }
+            val output = (1..words).joinToString(" ") { $$"$$$it" }
+            RuleAction.SetValue("employer", RuleValue.read("employer", extraction = Extraction(pattern, output)))
+        }
+
+    // A pair of amounts alone on a line, as the older ADP layout prints each of its pay and tax rows (a student loan's
+    // whole pounds may follow).
+    private const val PAIR = """^{pay} {3,}{tax}(?: {3,}\d+)?\s*$"""
 
     private val lineRules: List<StrategyRule> =
         listOf(
-            document("""^P60 End of Year Certificate +(?<taxYear>\d{4})-\d\d\b""", "Tax year"),
-            document("^Tax Year to \\d+ April (?<endYear>\\d{4})$", "Tax year end"),
-            // The line after the "Pay As You Earn" heading is the employer's name. This rule comes first, as a line's rules
-            // see what the ones before them captured: the heading's own line must not read as the name.
+            // The year a P60 certifies ends on the 5 April it names; older forms print the year alone, at the end of a
+            // line after their "Tax year to 5 April" label.
+            document("""(?i)\bTax Year to 5 April +(?<endYear>\d{4})\b""", "Tax year end"),
+            document(""" {4,}(?<endYear>(?:19|20)\d\d)\s*$""", "Tax year end on a later line", follows("yearSeen", "endYear")),
+            document("""(?i)(?<yearSeen>\bTax +Year|\byear +to\b|\bto +5 +April\b)""", "Tax year end follows"),
+            // The line after the "Pay As You Earn" heading (an eP60) or the employer's address label (a substitute P60) is
+            // the employer's name, except the "Other details" heading a substitute's columns put between them. This rule
+            // comes first, as a line's rules see what the ones before them captured: the heading's own line must not
+            // read as the name.
             document(
-                "^(?<employer>\\S.*?)\\s*$",
+                """^(?!Other details\b)(?<employer>\S.*?)\s*$""",
                 "Employer",
-                conditions = listOf(Condition("payeSeen", ConditionOp.EXISTS), Condition("employer", ConditionOp.MISSING)),
+                conditions = follows("payeSeen", "employer"),
             ),
-            document("^(?<payeSeen>Pay ?As ?You ?Earn)$", "Employer follows"),
+            document("""(?<payeSeen>^Pay ?As ?You ?Earn$|\bemployer.s full name and address\b)""", "Employer follows"),
+            // A scan's employer is the first company name after its "name and address" label, in whichever column.
+            document(COMPANY, "Employer on a scan", conditions = follows("addressSeen", "employer")),
+            document("""(?i)(?<addressSeen>\bname +and +add)""", "Employer on a scan follows"),
             document(EMPLOYEE_NUMBER_LINE, "Employee number"),
-            document("^Final Tax Code {2,}(?<taxCode>\\S+(?: \\S+)*)$", "Tax code"),
+            document("""(?i)^Payroll no\.? +\d+ +/ +[0oO]*(?<employeeNumber>\d+)\b""", "Employee number after a department"),
+            // In a scan's boxes the number follows its label: alone in a box, or after the employee's names (and before
+            // a payroll office's number).
+            document(
+                """[|\[_] *[0oO]*(?<employeeNumber>[1-9]\d*)(?:/[A-Z0-9]+)? *[|\]]?\s*$""",
+                "Employee number in a box",
+                conditions = follows("worksSeen", "employeeNumber"),
+            ),
+            document(
+                """ {3,}[0oO]*(?<employeeNumber>[1-9]\d*) {3,}\(\d+\)\s*$""",
+                "Employee number after the names",
+                conditions = follows("worksSeen", "employeeNumber"),
+            ),
+            document("""(?i)(?<worksSeen>works ?/ ?payroll number)""", "Employee number follows"),
+            document("""(?i)^Final Tax Code {2,}(?<taxCode>\S+)(?: +(?<taxBasis>[WM]1|X))?$""", "Tax code", then = arrayOf(joinTaxBasis)),
+            document(
+                """(?:^|.* {2,})$TAX_CODE\s*$""",
+                "Tax code on a later line",
+                conditions = follows("taxCodeFollows", "taxCode"),
+                then = arrayOf(joinTaxBasis),
+            ),
+            document("""(?i)(?<taxCodeFollows>\bFinal Tax Code\b)""", "Tax code follows"),
+            // Some forms print the code beside the year's totals, below their label.
+            document(
+                """^$MONEY +$MONEY {2,}$TAX_CODE\s*$""",
+                "Tax code beside the totals",
+                conditions = follows("totalFollows", "taxCode"),
+                then = arrayOf(joinTaxBasis),
+            ),
             document(
                 """^(?<niLetter>[A-Z]) {2,}(?<niLel>\d+) {2,}(?<niPt>\d+) {2,}(?<niUel>\d+) {2,}$MONEY\b""",
                 "National Insurance bands",
             ),
-            row("^Total for year +(?<amount>$MONEY) +$MONEY\\b", P60Line.PAY, "Pay", "Pay"),
-            row("^Total for year +$MONEY +(?<amount>$MONEY)\\b", P60Line.TAX, "Income tax", "Tax"),
+            // The employee's contributions are the last amount after the earnings bands (a 2002 form puts the employee's
+            // and employer's total before it). A scan may lose the table letter, and later forms add a fourth band.
             row(
-                """^(?<niRow>[A-Z]) {2,}\d+ {2,}\d+ {2,}\d+ {2,}(?<amount>$MONEY)\b""",
+                "^(?:(?<niRow>[A-Z]) {2,})?$NI_BANDS(?<amount>$MONEY)\\b",
                 P60Line.NATIONAL_INSURANCE,
                 "National Insurance",
                 "National Insurance",
+                listOf(Condition("niRead", ConditionOp.MISSING)),
             ),
-            // A printed P60's loan figures sit in a box whose label and amount are on different lines, so they are only
-            // read from a filled-in P60, which prints them beside their label.
-            row("^Student Loan deductions {2,}(?<amount>$MONEY)$", P60Line.STUDENT_LOAN, "Student loan", "Student loan"),
-            row(
-                "^Postgraduate Loan deductions {2,}(?<amount>$MONEY)$",
-                P60Line.POSTGRADUATE_LOAN,
-                "Postgraduate loan",
-                "Postgraduate loan",
+            document(
+                "^(?<niRead>(?:[A-Z] {2,})?$NI_BANDS$MONEY)\\b",
+                "National Insurance read",
+                listOf(Condition("niRead", ConditionOp.MISSING)),
             ),
-        )
+        ) +
+            totals("""\bTotal for year +{pay} +{tax}\b""", "beside the label") +
+            // The pay beside the label and the tax on the line below it.
+            listOf(
+                row(
+                    """\bTotal for year +(?<amount>$MONEY)\s*$""",
+                    P60Line.PAY,
+                    "Pay",
+                    "Pay beside the label, tax below",
+                    listOf(Condition("totalRead", ConditionOp.MISSING)),
+                ),
+                document(
+                    """(?<taxFollows>\bTotal for year +$MONEY)\s*$""",
+                    "Tax follows",
+                    listOf(Condition("totalRead", ConditionOp.MISSING)),
+                ),
+                row("""^(?<amount>$MONEY)\s*$""", P60Line.TAX, "Income tax", "Tax below the pay", follows("taxFollows", "totalRead")),
+                document("""^(?<totalRead>$MONEY)\s*$""", "Totals read (tax below the pay)", follows("taxFollows", "totalRead")),
+            ) +
+            // The label alone, with both amounts on a later line (a tax code may follow them).
+            totals("""^{pay} +{tax}(?: {2,}\S.*)?$""", "below the label", follows("totalFollows", "totalRead")) +
+            listOf(document("""^\W*(?<totalFollows>Total for year)\W*$""", "Totals follow")) +
+            // Previous employments, this employment and the total on one line: the total is the last pair. With no
+            // previous employment this employment's pair is the total, which a scan reads more reliably.
+            totals("""^$MONEY +$MONEY +$MONEY +$MONEY +{pay} +{tax}\s*$""", "previous, this and total") +
+            totals("""^0\.00 +0\.00 +{pay} +{tax}\b""", "this employment, none before") +
+            // The older ADP layout prints three pairs after the National Insurance table, each above its label: previous
+            // employments, this employment, and the total for the year.
+            totals(PAIR, "third pair", listOf(Condition("pair2", ConditionOp.EXISTS))) +
+            listOf(
+                document("(?<pair2>${PAIR.replace("{pay}", MONEY).replace("{tax}", MONEY)})", "Second pair", follows("pair1", "pair2")),
+                document("(?<pair1>${PAIR.replace("{pay}", MONEY).replace("{tax}", MONEY)})", "First pair", follows("niRead", "pair1")),
+                // A printed P60's loan figures sit in a box whose label and amount are on different lines, so they are only
+                // read from a filled-in P60, which prints them beside their label.
+                row("^Student Loan deductions {2,}(?<amount>$MONEY)$", P60Line.STUDENT_LOAN, "Student loan", "Student loan"),
+                row(
+                    "^Postgraduate Loan deductions {2,}(?<amount>$MONEY)$",
+                    P60Line.POSTGRADUATE_LOAN,
+                    "Postgraduate loan",
+                    "Postgraduate loan",
+                ),
+            )
 
     /** A P60 a person fills in, in the terms its rows are booked from. */
     data class ManualP60(
@@ -162,7 +311,7 @@ object UkP60Strategies {
      * already book all of that, so every figure is excluded from balances: it is there to be checked against the
      * payslips, never counted.
      *
-     * Every row carries the `p60` attribute naming its employment, its `p60-line` and `p60-tax-year`, and the tax code and
+     * Every row carries the `p60` attribute naming its employment, its `p60-line` (its date, 5 April, says the tax year), and the tax code and
      * National Insurance details the certificate carries, which the P60 tab reads.
      */
     fun buildUkP60Strategy(
@@ -184,19 +333,22 @@ object UkP60Strategies {
         val rules =
             listOf(
                 rule(RuleAction.Skip, conditions = listOf(Condition(LINE_KIND, ConditionOp.BLANK))),
+                // A scan may leave wide gaps between a name's words (`KBC  INVESTMENTS  LTD`) and a space before an amount's
+                // decimal point; one space apart, the name is the one its payslips print.
+                rule(*singleSpaced.toTypedArray()),
+                rule(RuleAction.SetValue(AMOUNT, RuleValue.read(AMOUNT, extraction = Extraction("""^(-?[\d,]+) \.(\d\d)$""", "$1.$2")))),
                 rule(RuleAction.SetValue(EMPLOYMENT, RuleValue.Template("{employer} #{employeeNumber}"))),
                 // A tax year ends on 5 April.
                 rule(RuleAction.SetValue(STAMP, RuleValue.Template("05/04/{endYear}"))),
                 rule(
                     RuleAction.Attribute(
                         "p60-line-id",
-                        RuleValue.Template("{employer} #{employeeNumber} {taxYear} {$LINE_KIND} {niRow}"),
+                        RuleValue.Template("{employer} #{employeeNumber} {endYear} {$LINE_KIND} {niRow}"),
                         uniqueIdentifier = true,
                     ),
                 ),
                 rule(RuleAction.Attribute(WellKnownIds.P60_ATTR_TYPE_NAME, RuleValue.Template("{$EMPLOYMENT}"))),
                 rule(RuleAction.Attribute(WellKnownIds.P60_LINE_ATTR_TYPE_NAME, RuleValue.Template("{$LINE_KIND}"))),
-                rule(RuleAction.Attribute(WellKnownIds.P60_TAX_YEAR_ATTR_TYPE_NAME, RuleValue.Template("{taxYear}"))),
                 rule(
                     RuleAction.Attribute(WellKnownIds.P60_TAX_CODE_ATTR_TYPE_NAME, RuleValue.Template("{taxCode}")),
                     conditions = listOf(Condition("taxCode", ConditionOp.NOT_BLANK)),
@@ -228,8 +380,7 @@ object UkP60Strategies {
                     identificationColumns = PdfLineConfig.BASE_COLUMNS.toSet(),
                     fieldMappings = fieldMappings,
                     rules = rules,
-                    contentMatchRules =
-                        listOf(Condition(PdfLineConfig.TEXT, ConditionOp.MATCHES, "^P60 End of Year Certificate\\b")),
+                    contentMatchRules = listOf(Condition(PdfLineConfig.TEXT, ConditionOp.MATCHES, P60_TITLE)),
                     crossSourceReconcileWindow = SettlementWindow.Elapsed(QIF_STATEMENT_RECONCILE_WINDOW_SECONDS),
                     placeholderReconcileWindow = STATEMENT_PLACEHOLDER_WINDOW,
                     pdfLines = PdfLineConfig(lineRules),

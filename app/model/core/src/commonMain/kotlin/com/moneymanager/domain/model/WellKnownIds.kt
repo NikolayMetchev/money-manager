@@ -193,9 +193,6 @@ object WellKnownIds {
     /** Attribute type: which figure of its P60 a transfer is, one of [P60Line]'s values. */
     const val P60_LINE_ATTR_TYPE_NAME: String = "p60-line"
 
-    /** Attribute type: the tax year a P60 certifies, the year its 6 April starts (`2024` for 2024-25). */
-    const val P60_TAX_YEAR_ATTR_TYPE_NAME: String = "p60-tax-year"
-
     /** Attribute type: the tax code the P60 ends the year on. */
     const val P60_TAX_CODE_ATTR_TYPE_NAME: String = "p60-tax-code"
 

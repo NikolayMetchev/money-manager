@@ -6,7 +6,7 @@ import kotlin.time.Instant
  * One figure of a P60: a transfer carrying the [WellKnownIds.P60_ATTR_TYPE_NAME] attribute.
  *
  * @property employment The employment it certifies, as the attribute names it (`<employer> #<employee number>`).
- * @property taxYear The year its tax year starts in (`2024` for 2024-25), or null when the attribute is missing.
+ * @property taxYear The year its tax year starts in (`2024` for 2024-25): a P60 is dated the 5 April that year ends on.
  * @property line Which figure it is, or null when its `p60-line` attribute is missing or unknown.
  * @property taxCode The tax code the year ended on, or blank.
  * @property niLetter The National Insurance table letter, or blank.
@@ -22,7 +22,7 @@ data class P60Transfer(
     val targetAccountName: String,
     val amount: Money,
     val employment: String,
-    val taxYear: Int?,
+    val taxYear: Int,
     val line: P60Line?,
     val taxCode: String,
     val niLetter: String,

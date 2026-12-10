@@ -278,13 +278,6 @@ SELECT
     asset_details.kind AS asset_kind,
     p60_attr.attribute_value AS employment,
     COALESCE((
-        SELECT year_attr.attribute_value
-        FROM transfer_attribute year_attr
-        JOIN attribute_type year_type ON year_attr.attribute_type_id = year_type.id
-        WHERE year_attr.transaction_id = transfer.id AND year_type.name = :taxYearAttributeTypeName
-        LIMIT 1
-    ), '') AS tax_year,
-    COALESCE((
         SELECT line_attr.attribute_value
         FROM transfer_attribute line_attr
         JOIN attribute_type line_type ON line_attr.attribute_type_id = line_type.id

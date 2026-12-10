@@ -649,7 +649,10 @@ and each tax year a grid (`RunningTotalsGrid`).
 (`UkP60Strategies`, all configuration, read from an eP60's pdfium lines) books each figure of the year (pay, income tax, employee
 National Insurance, and a loan when typed) through the same `Payroll: <employer> #<employee number>` account its payslips use,
 dated 5 April and **excluded** (`P60_EXCLUSION_REASON`), so it is shown and never counted. Its rows carry the `p60` (employment),
-`p60-line` (`P60Line`), `p60-tax-year` and the tax code, NI letter and NI bands attributes, read by `getP60Transfers`. A printed
+`p60-line` (`P60Line`) and the tax code, NI letter and NI bands attributes, read by `getP60Transfers` (the tax year is the one
+its date ends). Scanned P60s (Moorepay, ADP and substitute forms, read by the bundled OCR, which is told the scan's resolution)
+are read by layout rules that each take a figure only where its line has the expected shape: a figure no rule reads is left
+out, for Manual entry to fill in. A printed
 P60's loan boxes put label and amount on different lines, so loans are read from a typed P60 only. `planP60s` (`app/reconciliation`)
 checks each employment's tax year: the P60's pay, tax, NI and loans against the sums of that year's payslips (pay is the gross
 pay; a deduction is classified by its label; within a pound agrees), and lists a P60 with no payslips, payslips with no P60 and the

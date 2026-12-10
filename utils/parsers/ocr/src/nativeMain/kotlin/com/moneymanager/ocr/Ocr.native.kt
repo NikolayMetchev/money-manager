@@ -59,6 +59,7 @@ private object NativeOcr : Ocr {
                             it.addressOf(0).reinterpret(),
                             image.width,
                             image.height,
+                            image.resolution,
                             image.layout.tesseractMode,
                             staticCFunction(::receiveWord),
                             context.asCPointer(),

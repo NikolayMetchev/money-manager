@@ -58,6 +58,7 @@ kmp_library(
         "//app/model/calendar",
         "//app/model/reconciliation",
         "//utils/bigdecimal",
+        "@maven_kmp//:kotlinx_datetime",
         "@maven_kmp//:kotlinx_serialization_json",
     ],
 )

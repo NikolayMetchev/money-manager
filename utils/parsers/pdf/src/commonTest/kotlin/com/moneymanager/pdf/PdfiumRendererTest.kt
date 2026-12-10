@@ -41,7 +41,7 @@ class PdfiumRendererTest {
         runTest {
             val ocr = createOcr() ?: return@runTest
             val image = renderer.render(STATEMENT_EXCERPT_PDF, 0, 1224, 1584)
-            val words = ocr.recognize(OcrImage(image.rgba, image.width, image.height))
+            val words = ocr.recognize(OcrImage(image.rgba, image.width, image.height, resolution = 144))
             val label = words.first { it.text == "PAYMENT" }
             val amount = words.first { it.text == "2,609.36" }
             assertTrue(amount.left > label.right)

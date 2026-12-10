@@ -50,10 +50,11 @@ internal class ScanTextExtractor(
         val scale = minOf(OCR_DPI / POINTS_PER_INCH, MAX_OCR_SIDE / maxOf(size.width, size.height).toDouble())
         val width = (size.width * scale).roundToInt().coerceAtLeast(1)
         val height = (size.height * scale).roundToInt().coerceAtLeast(1)
+        val resolution = (scale * POINTS_PER_INCH).roundToInt().coerceAtLeast(1)
         val image = renderer.render(bytes, page.number - 1, width, height)
         val words =
             try {
-                ocr.recognize(OcrImage(image.rgba, width, height, layout))
+                ocr.recognize(OcrImage(image.rgba, width, height, resolution, layout))
             } catch (e: OcrException) {
                 throw PdfParseException("OCR failed on page ${page.number}: ${e.message}", e)
             }
