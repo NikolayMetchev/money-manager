@@ -4,6 +4,7 @@
     "com.android.tools.build:builder": 46612032,
     "com.android.tools.build:gradle": 1526494174,
     "com.android.tools.build:gradle-api": 1692769704,
+    "com.google.auto.value:auto-value-annotations": -550048062,
     "com.google.code.findbugs:jsr305": 86638414,
     "com.google.code.gson:gson": -1217141342,
     "com.google.crypto.tink:tink": -841464665,
@@ -14,9 +15,19 @@
     "com.google.protobuf:protobuf-java": -226930769,
     "com.google.protobuf:protobuf-java-util": -1436597812,
     "com.squareup:javawriter": -1918113173,
+    "commons-codec:commons-codec": -1200407875,
     "commons-io:commons-io": 1226199767,
+    "net.java.dev.jna:jna": 689368867,
+    "org.apache.commons:commons-compress": -314451781,
+    "org.apache.commons:commons-lang3": 109544183,
     "org.apache.httpcomponents:httpclient": -214613560,
     "org.checkerframework:checker-qual": 161784812,
+    "org.jetbrains.kotlin:kotlin-stdlib": 1681865419,
+    "org.jetbrains.kotlin:kotlin-stdlib-jdk7": -727283272,
+    "org.jetbrains.kotlin:kotlin-stdlib-jdk8": -973596359,
+    "org.jetbrains.kotlinx:kotlinx-coroutines-core": -1223695678,
+    "org.jetbrains.kotlinx:kotlinx-coroutines-core-jvm": 162422038,
+    "org.jetbrains:annotations": 743325342,
     "org.ow2.asm:asm": 485102723,
     "org.ow2.asm:asm-analysis": 892053804,
     "org.ow2.asm:asm-commons": -1014527714,
@@ -27,41 +38,41 @@
   },
   "__RESOLVED_ARTIFACTS_HASH": {
     "androidx.databinding:databinding-common": 1641922405,
-    "androidx.databinding:databinding-compiler-common": 646040099,
+    "androidx.databinding:databinding-compiler-common": -1314766093,
     "com.android.databinding:baseLibrary": 761320083,
-    "com.android.tools.analytics-library:crash": 725202398,
+    "com.android.tools.analytics-library:crash": 524269262,
     "com.android.tools.analytics-library:protos": -846212165,
-    "com.android.tools.analytics-library:shared": 209923017,
-    "com.android.tools.analytics-library:tracker": 768671034,
-    "com.android.tools.build.jetifier:jetifier-core": 681224441,
-    "com.android.tools.build.jetifier:jetifier-processor": 518198761,
+    "com.android.tools.analytics-library:shared": 1681999949,
+    "com.android.tools.analytics-library:tracker": -204035852,
+    "com.android.tools.build.jetifier:jetifier-core": 1341451890,
+    "com.android.tools.build.jetifier:jetifier-processor": 992457148,
     "com.android.tools.build:aapt2-proto": -562689293,
-    "com.android.tools.build:aaptcompiler": 959770481,
+    "com.android.tools.build:aaptcompiler": -2061025715,
     "com.android.tools.build:apksig": -1573123696,
     "com.android.tools.build:apkzlib": 894903797,
-    "com.android.tools.build:builder": 2142161633,
-    "com.android.tools.build:builder-model": -1011961614,
-    "com.android.tools.build:builder-test-api": 1048235925,
-    "com.android.tools.build:bundletool": 1060461393,
-    "com.android.tools.build:gradle": 1896317515,
-    "com.android.tools.build:gradle-api": 1378928624,
-    "com.android.tools.build:gradle-common-api": 621319198,
-    "com.android.tools.build:gradle-settings-api": 1362819970,
-    "com.android.tools.build:manifest-merger": 1849066813,
-    "com.android.tools.ddms:ddmlib": -137989753,
-    "com.android.tools.layoutlib:layoutlib-api": 553132940,
-    "com.android.tools.lint:lint-model": -985086379,
+    "com.android.tools.build:builder": -390757491,
+    "com.android.tools.build:builder-model": -351734165,
+    "com.android.tools.build:builder-test-api": -1996225280,
+    "com.android.tools.build:bundletool": 2127539476,
+    "com.android.tools.build:gradle": 50632956,
+    "com.android.tools.build:gradle-api": 883134653,
+    "com.android.tools.build:gradle-common-api": 1281546647,
+    "com.android.tools.build:gradle-settings-api": 1717697651,
+    "com.android.tools.build:manifest-merger": -875107968,
+    "com.android.tools.ddms:ddmlib": -715069576,
+    "com.android.tools.layoutlib:layoutlib-api": -602300163,
+    "com.android.tools.lint:lint-model": -594440518,
     "com.android.tools.lint:lint-typedef-remover": 1360555708,
-    "com.android.tools.utp:gradle-work-action-api": -351870025,
+    "com.android.tools.utp:gradle-work-action-api": 308357424,
     "com.android.tools:annotations": 1368947191,
-    "com.android.tools:common": 1983188010,
-    "com.android.tools:dvlib": 1914190225,
-    "com.android.tools:repository": 1558448583,
-    "com.android.tools:sdk-common": 2122546383,
-    "com.android.tools:sdklib": 2030332804,
+    "com.android.tools:common": 81530892,
+    "com.android.tools:dvlib": 1741862952,
+    "com.android.tools:repository": -1718809525,
+    "com.android.tools:sdk-common": 1873122902,
+    "com.android.tools:sdklib": 1497534688,
     "com.android:signflinger": -2036276204,
     "com.android:zipflinger": -690694683,
-    "com.google.auto.value:auto-value-annotations": -1038469351,
+    "com.google.auto.value:auto-value-annotations": 641018093,
     "com.google.code.findbugs:jsr305": 870839855,
     "com.google.code.gson:gson": -1712708694,
     "com.google.crypto.tink:tink": -894760581,
@@ -80,21 +91,21 @@
     "com.squareup:javawriter": -381908606,
     "com.sun.istack:istack-commons-runtime": -733848051,
     "com.sun.xml.fastinfoset:FastInfoset": 705289510,
-    "commons-codec:commons-codec": 1208138832,
+    "commons-codec:commons-codec": 894289123,
     "commons-io:commons-io": 1072619124,
     "commons-logging:commons-logging": 1248790901,
     "jakarta.activation:jakarta.activation-api": 196614426,
     "jakarta.xml.bind:jakarta.xml.bind-api": 1749682402,
     "javax.inject:javax.inject": 698155243,
-    "net.java.dev.jna:jna": 1182309070,
-    "net.java.dev.jna:jna-platform": -1651247774,
+    "net.java.dev.jna:jna": 1622514527,
+    "net.java.dev.jna:jna-platform": -927502270,
     "net.sf.jopt-simple:jopt-simple": -2071864669,
     "net.sf.kxml:kxml2": 181311874,
-    "org.apache.commons:commons-compress": -2113849879,
-    "org.apache.commons:commons-lang3": -816076076,
-    "org.apache.httpcomponents:httpclient": 546847276,
+    "org.apache.commons:commons-compress": 1244309633,
+    "org.apache.commons:commons-lang3": -850748327,
+    "org.apache.httpcomponents:httpclient": 408245312,
     "org.apache.httpcomponents:httpcore": 67453319,
-    "org.apache.httpcomponents:httpmime": -381108906,
+    "org.apache.httpcomponents:httpmime": 958510054,
     "org.bitbucket.b_c:jose4j": 1753430613,
     "org.bouncycastle:bcpkix-jdk18on": 1667777654,
     "org.bouncycastle:bcprov-jdk18on": 80772800,
@@ -107,9 +118,9 @@
     "org.jetbrains.kotlin:fus-statistics-gradle-plugin": 1161599416,
     "org.jetbrains.kotlin:kotlin-build-statistics": 1978325769,
     "org.jetbrains.kotlin:kotlin-build-tools-api": -1514947754,
-    "org.jetbrains.kotlin:kotlin-compiler-runner": -901208599,
+    "org.jetbrains.kotlin:kotlin-compiler-runner": -1441501451,
     "org.jetbrains.kotlin:kotlin-daemon-client": -1682699354,
-    "org.jetbrains.kotlin:kotlin-gradle-plugin": 135463312,
+    "org.jetbrains.kotlin:kotlin-gradle-plugin": 1535826969,
     "org.jetbrains.kotlin:kotlin-gradle-plugin-annotations": 591755317,
     "org.jetbrains.kotlin:kotlin-gradle-plugin-api": 1167365977,
     "org.jetbrains.kotlin:kotlin-gradle-plugin-idea": 2050507695,
@@ -117,17 +128,17 @@
     "org.jetbrains.kotlin:kotlin-gradle-plugin-model": -2024008554,
     "org.jetbrains.kotlin:kotlin-klib-commonizer-api": -2045790065,
     "org.jetbrains.kotlin:kotlin-native-utils": -1719872404,
-    "org.jetbrains.kotlin:kotlin-reflect": 1015337415,
-    "org.jetbrains.kotlin:kotlin-stdlib": 1504828619,
-    "org.jetbrains.kotlin:kotlin-stdlib-jdk7": 593494941,
-    "org.jetbrains.kotlin:kotlin-stdlib-jdk8": 975792746,
+    "org.jetbrains.kotlin:kotlin-reflect": 1675564864,
+    "org.jetbrains.kotlin:kotlin-stdlib": 1265773598,
+    "org.jetbrains.kotlin:kotlin-stdlib-jdk7": 845460334,
+    "org.jetbrains.kotlin:kotlin-stdlib-jdk8": 707417123,
     "org.jetbrains.kotlin:kotlin-tooling-core": 362029287,
     "org.jetbrains.kotlin:kotlin-util-io": -1789723395,
     "org.jetbrains.kotlin:kotlin-util-klib": 1223669236,
     "org.jetbrains.kotlin:kotlin-util-klib-metadata": -189757929,
-    "org.jetbrains.kotlinx:kotlinx-coroutines-core": -1201425237,
-    "org.jetbrains.kotlinx:kotlinx-coroutines-core-jvm": 144024448,
-    "org.jetbrains:annotations": -1663747638,
+    "org.jetbrains.kotlinx:kotlinx-coroutines-core": 212628970,
+    "org.jetbrains.kotlinx:kotlinx-coroutines-core-jvm": 1005715927,
+    "org.jetbrains:annotations": -1687668980,
     "org.jspecify:jspecify": -109882726,
     "org.jvnet.staxex:stax-ex": -1540368555,
     "org.ow2.asm:asm": -406993722,
@@ -351,9 +362,9 @@
     },
     "com.google.auto.value:auto-value-annotations": {
       "shasums": {
-        "jar": "b48b04ddba40e8ac33bf036f06fc43995fc5084bd94bdaace807ce27d3bea3fb"
+        "jar": "5a055ce4255333b3346e1a8703da5bf8ff049532286fdcd31712d624abe111dd"
       },
-      "version": "1.6.2"
+      "version": "1.11.0"
     },
     "com.google.code.findbugs:jsr305": {
       "shasums": {
@@ -465,9 +476,9 @@
     },
     "commons-codec:commons-codec": {
       "shasums": {
-        "jar": "f9f6cb103f2ddc3c99a9d80ada2ae7bf0685111fd6bffccb72033d1da4e6ff23"
+        "jar": "47504a3ce71d73a1b0af07675546b8d8c5af87f82ef12b6381f9eb3c17dd5a5b"
       },
-      "version": "1.17.1"
+      "version": "1.23.0"
     },
     "commons-io:commons-io": {
       "shasums": {
@@ -501,9 +512,9 @@
     },
     "net.java.dev.jna:jna": {
       "shasums": {
-        "jar": "5557e235a8aa2f9766d5dc609d67948f2a8832c2d796cea9ef1d6cbe0b3b7eaf"
+        "jar": "4fb141dd8ef6b0585ffceea4bc49602fbc6312fa977e2c488794ea3e6aafecae"
       },
-      "version": "5.6.0"
+      "version": "5.19.1"
     },
     "net.java.dev.jna:jna-platform": {
       "shasums": {
@@ -525,15 +536,15 @@
     },
     "org.apache.commons:commons-compress": {
       "shasums": {
-        "jar": "293d80f54b536b74095dcd7ea3cf0a29bbfc3402519281332495f4420d370d16"
+        "jar": "e1522945218456f3649a39bc4afd70ce4bd466221519dba7d378f2141a4642ca"
       },
-      "version": "1.27.1"
+      "version": "1.28.0"
     },
     "org.apache.commons:commons-lang3": {
       "shasums": {
-        "jar": "08709dd74d602b705ce4017d26544210056a4ba583d5b20c09373406fe7a00f8"
+        "jar": "4eeeae8d20c078abb64b015ec158add383ac581571cddc45c68f0c9ae0230720"
       },
-      "version": "3.16.0"
+      "version": "3.18.0"
     },
     "org.apache.httpcomponents:httpclient": {
       "shasums": {
@@ -693,21 +704,21 @@
     },
     "org.jetbrains.kotlin:kotlin-stdlib": {
       "shasums": {
-        "jar": "9c67cc79efd6b9215b49d2a4308f5f3433537376c7c88e89bdd6729bd096e61a"
+        "jar": "6163cdd7e635d01bf9f0329f9b4e7f67bb46454497c235e82d129fee470183a7"
       },
-      "version": "2.2.10"
+      "version": "2.5.0"
     },
     "org.jetbrains.kotlin:kotlin-stdlib-jdk7": {
       "shasums": {
-        "jar": "cf95eccc6cc784dff479dee0b8834f3584b93292cc5d91972e82f5d7b9e13e3b"
+        "jar": "4095127543765c779f2b73cfc1db3c03c3aa82c6dd300f4b49b5079edd6a6c69"
       },
-      "version": "2.2.10"
+      "version": "2.5.0"
     },
     "org.jetbrains.kotlin:kotlin-stdlib-jdk8": {
       "shasums": {
-        "jar": "8974bfdd08b1d81843fe8d11f0729ab6e5b3c1f88d671ebe0c006358129ce149"
+        "jar": "5888f9397d15cae80fb7b94cc7486c434a76b73beae7629b383b1cd0d1f1a30d"
       },
-      "version": "2.2.10"
+      "version": "2.5.0"
     },
     "org.jetbrains.kotlin:kotlin-tooling-core": {
       "shasums": {
@@ -735,21 +746,21 @@
     },
     "org.jetbrains.kotlinx:kotlinx-coroutines-core": {
       "shasums": {
-        "jar": "7089c33c145865020760d3dbca5e4634133cc3dd7feb926e830f6de6ede28ac6"
+        "jar": "04e7737fb15cf5f3aed83a91141a5303a0b2acd886f5bbc35cdbe791ad63dfee"
       },
-      "version": "1.9.0"
+      "version": "1.11.0"
     },
     "org.jetbrains.kotlinx:kotlinx-coroutines-core-jvm": {
       "shasums": {
-        "jar": "ad89c2892235e670f222d819cb3d81188143cb19a05b59df9889ae4269f5c70a"
+        "jar": "d1d75aa01dffbb4d1c520e67e4c4e7f5f6174718e7cb4632412503f2f0e604fa"
       },
-      "version": "1.9.0"
+      "version": "1.11.0"
     },
     "org.jetbrains:annotations": {
       "shasums": {
-        "jar": "7b0f19724082cbfcbc66e5abea2b9bc92cf08a1ea11e191933ed43801eb3cd05"
+        "jar": "ebc7aec252ed0c7d2d04c039d7f00e69f7b86b1f493c741d67b3ef31b986b054"
       },
-      "version": "23.0.0"
+      "version": "26.1.0"
     },
     "org.jspecify:jspecify": {
       "shasums": {
@@ -1886,7 +1897,9 @@
     ],
     "com.google.auto.value:auto-value-annotations": [
       "com.google.auto.value",
-      "com.google.auto.value.extension.memoized"
+      "com.google.auto.value.extension.memoized",
+      "com.google.auto.value.extension.serializable",
+      "com.google.auto.value.extension.toprettystring"
     ],
     "com.google.code.findbugs:jsr305": [
       "javax.annotation",
@@ -3136,6 +3149,7 @@
       "kotlin.contracts",
       "kotlin.coroutines",
       "kotlin.coroutines.cancellation",
+      "kotlin.coroutines.debug",
       "kotlin.coroutines.intrinsics",
       "kotlin.coroutines.jvm.internal",
       "kotlin.enums",
@@ -3166,6 +3180,7 @@
       "kotlin.system",
       "kotlin.text",
       "kotlin.text.jdk8",
+      "kotlin.text.unicode",
       "kotlin.time",
       "kotlin.time.jdk8",
       "kotlin.uuid"
@@ -3198,7 +3213,6 @@
       "_COROUTINE",
       "kotlinx.coroutines",
       "kotlinx.coroutines.channels",
-      "kotlinx.coroutines.debug",
       "kotlinx.coroutines.debug.internal",
       "kotlinx.coroutines.flow",
       "kotlinx.coroutines.flow.internal",
