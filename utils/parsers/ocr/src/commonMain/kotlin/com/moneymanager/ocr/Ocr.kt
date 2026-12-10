@@ -8,13 +8,19 @@ fun interface Ocr {
     suspend fun recognize(image: OcrImage): List<OcrWord>
 }
 
+/**
+ * An image to recognize. [resolution] is its pixels per inch: Tesseract sizes text by it, and left to guess it from a scan
+ * it can guess far off (a form's ruled boxes read as huge text) and drop the words inside the boxes.
+ */
 class OcrImage(
     val rgba: ByteArray,
     val width: Int,
     val height: Int,
+    val resolution: Int,
     val layout: OcrLayout = OcrLayout.SPARSE,
 ) {
     init {
+        require(resolution > 0) { "OCR image resolution must be positive." }
         require(width > 0 && height > 0 && rgba.size % RGBA_BYTES == 0 && rgba.size / RGBA_BYTES.toLong() == width.toLong() * height) {
             "OCR image dimensions do not match its RGBA buffer."
         }

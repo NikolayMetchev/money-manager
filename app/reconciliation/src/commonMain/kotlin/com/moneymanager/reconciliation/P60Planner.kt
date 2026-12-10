@@ -140,7 +140,8 @@ data class EmploymentP60s(
 /**
  * Checks every P60 against the payslips of its tax year, per employment: pay (the gross pay less any reimbursed expenses), tax, employee National
  * Insurance and student and postgraduate loans, each the sum of the year's payslips against the P60's own figure.
- * A year with payslips and no P60, and a P60 with no payslips, are listed too. [payslips] is [planPayslips]'s plan.
+ * A year with payslips and no P60, and a P60 with no payslips, are listed too. Employments
+ * come most recent first. [payslips] is [planPayslips]'s plan.
  *
  * A deduction is read as tax, National Insurance or a loan from its label, as payslips name them, and a refund (a
  * deduction coming back into the payroll account) subtracts.
@@ -149,14 +150,13 @@ fun planP60s(
     p60: List<P60Transfer>,
     payslips: List<EmploymentPayslips>,
 ): List<EmploymentP60s> {
-    val p60ByEmployment = p60.filter { it.taxYear != null }.groupBy { it.employment }
+    val p60ByEmployment = p60.groupBy { it.employment }
     val payslipsByEmployment = payslips.associateBy { it.employment }
     return (p60ByEmployment.keys + payslipsByEmployment.keys)
-        .sorted()
         .map { employment ->
             val plan = payslipsByEmployment[employment]
             val ofEmployment = plan?.payslips.orEmpty()
-            val p60Years = p60ByEmployment[employment].orEmpty().groupBy { checkNotNull(it.taxYear) }
+            val p60Years = p60ByEmployment[employment].orEmpty().groupBy { it.taxYear }
             val payslipYears = ofEmployment.groupBy { taxYearOf(it.payDate) }
             EmploymentP60s(
                 employment = employment,
@@ -175,6 +175,8 @@ fun planP60s(
                     },
             )
         }
+        // The latest employment first, as the payslips list them.
+        .sortedWith(compareByDescending<EmploymentP60s> { plan -> plan.years.maxOfOrNull { it.taxYear } }.thenBy { it.employment })
 }
 
 private fun figureChecks(

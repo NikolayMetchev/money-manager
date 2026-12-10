@@ -169,6 +169,20 @@ class P60PlannerTest {
     }
 
     @Test
+    fun `the most recent employment comes first and its years oldest first`() {
+        val p60s =
+            listOf(
+                p60(P60Line.PAY, "1.00", 2003).copy(employment = "Alpha #1"),
+                p60(P60Line.PAY, "1.00", 2020).copy(employment = "Zulu #2"),
+                p60(P60Line.PAY, "1.00", 2019).copy(employment = "Zulu #2"),
+                p60(P60Line.PAY, "1.00", 2010).copy(employment = "Mike #3"),
+            )
+        val plans = planP60s(p60s, emptyList())
+        assertEquals(listOf("Zulu #2", "Mike #3", "Alpha #1"), plans.map { it.employment })
+        assertEquals(listOf(2019, 2020), plans.first().years.map { it.taxYear })
+    }
+
+    @Test
     fun `payslips either side of 6 April belong to different tax years`() {
         val years =
             plan(

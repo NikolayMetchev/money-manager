@@ -201,7 +201,6 @@ class TransactionReadRepositoryImpl(
     override fun getP60Transfers(): Flow<List<P60Transfer>> =
         transferSelectQueries
             .selectP60Transfers(
-                WellKnownIds.P60_TAX_YEAR_ATTR_TYPE_NAME,
                 WellKnownIds.P60_LINE_ATTR_TYPE_NAME,
                 WellKnownIds.P60_TAX_CODE_ATTR_TYPE_NAME,
                 WellKnownIds.P60_NI_LETTER_ATTR_TYPE_NAME,

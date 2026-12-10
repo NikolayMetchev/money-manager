@@ -37,6 +37,7 @@ internal class Tesseract(
                     api.TessBaseAPISetPageSegMode(handle, image.layout.tesseractMode)
                     pixels.write(0, grayscale, 0, grayscale.size)
                     api.TessBaseAPISetImage(handle, pixels, image.width, image.height, 1, image.width)
+                    api.TessBaseAPISetSourceResolution(handle, image.resolution)
                     if (api.TessBaseAPIRecognize(handle, null) != 0) throw OcrException("Could not recognize the scanned page.")
                     words(handle)
                 } finally {
@@ -105,6 +106,11 @@ internal class Tesseract(
             height: Int,
             pixelBytes: Int,
             stride: Int,
+        )
+
+        fun TessBaseAPISetSourceResolution(
+            handle: Pointer,
+            ppi: Int,
         )
 
         fun TessBaseAPIRecognize(
