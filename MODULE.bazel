@@ -306,22 +306,31 @@ ANDROIDX_TEST_SERVICES_STORAGE = "1.6.0"  # renovate: androidx.test.services:sto
 ANDROIDX_TEST_UIAUTOMATOR = "2.4.1"  # renovate: androidx.test.uiautomator:uiautomator
 ANDROIDX_TRACING = "2.0.5"  # renovate: androidx.tracing:tracing
 ATOMICFU = "0.33.0"  # renovate: org.jetbrains.kotlinx:atomicfu
+AUTO_VALUE = "1.11.0"  # renovate: com.google.auto.value:auto-value-annotations
 BIGNUM = "0.4.0"  # renovate: com.ionspin.kotlin:bignum
 # bignum 0.4.0 never published its mingwX64 module, so Windows stays on the last one that exists. Renovate bumps it
 # when a newer one appears; drop the force once it matches BIGNUM.
 BIGNUM_MINGWX64 = "0.4.0"  # renovate: com.ionspin.kotlin:bignum-mingwx64
+CHECKER_QUAL = "4.5.0"  # renovate: org.checkerframework:checker-qual
 CLIKT = "5.2.1"  # renovate: com.github.ajalt.clikt:clikt
+COMMONS_CODEC = "1.23.0"  # renovate: commons-codec:commons-codec
+COMMONS_COMPRESS = "1.28.0"  # renovate: org.apache.commons:commons-compress
 COMMONS_IO = "2.22.0"  # renovate: commons-io:commons-io
+COMMONS_LANG3 = "3.18.0"  # renovate: org.apache.commons:commons-lang3
 COMPOSE_CHARTS = "1.0.0"  # renovate: io.github.ehsannarmani:compose-charts
 COMPOSE_MATERIAL3_DESKTOP = "1.13.0"  # renovate: org.jetbrains.compose.material3:material3-desktop
 COMPOSE_MATERIAL_ICONS_DESKTOP = "1.7.3"  # renovate: org.jetbrains.compose.material:material-icons-core-desktop
 COMPOSE_PLUGIN = "1.13.0"  # renovate: org.jetbrains.compose.animation:animation-core-desktop
 CRYPTOGRAPHY = "0.6.0"  # renovate: dev.whyoleg.cryptography:cryptography-bigint
 ERRORPRONE = "2.53.0"  # renovate: com.google.errorprone:error_prone_annotations
+FAILUREACCESS = "1.0.3"  # renovate: com.google.guava:failureaccess
+GUAVA = "33.7.2-jre"  # renovate: com.google.guava:guava
+J2OBJC = "3.1"  # renovate: com.google.j2objc:j2objc-annotations
 JAVAWRITER = "2.5.1"  # renovate: com.squareup:javawriter
 JETBRAINS_ANNOTATIONS = "26.1.0"  # renovate: org.jetbrains:annotations
 JETBRAINS_NAVIGATION3 = "1.2.0"  # renovate: org.jetbrains.androidx.navigation3:navigation3-ui-desktop
 JNA = "5.19.1"  # renovate: net.java.dev.jna:jna
+JSPECIFY = "1.0.1"  # renovate: org.jspecify:jspecify
 JSR305 = "3.0.2"  # renovate: com.google.code.findbugs:jsr305
 JUNIT = "4.13.2"  # renovate: junit:junit
 KERMIT = "2.2.1"  # renovate: co.touchlab:kermit
@@ -329,6 +338,7 @@ KOTLIN = "2.5.0"  # renovate: org.jetbrains.kotlin:kotlin-stdlib
 KOTLINX_BROWSER = "0.6.1"  # renovate: org.jetbrains.kotlinx:kotlinx-browser
 KOTLINX_COROUTINES = "1.11.0"  # renovate: org.jetbrains.kotlinx:kotlinx-coroutines-android
 KOTLINX_DATETIME = "0.8.0"  # renovate: org.jetbrains.kotlinx:kotlinx-datetime
+KOTLINX_HTML = "0.12.0"  # renovate: org.jetbrains.kotlinx:kotlinx-html-jvm
 KOTLINX_IO = "0.9.3"  # renovate: org.jetbrains.kotlinx:kotlinx-io-core
 KOTLINX_SERIALIZATION = "1.13.0"  # renovate: org.jetbrains.kotlinx:kotlinx-serialization-core
 KTOR = "3.6.2"  # renovate: io.ktor:ktor-client-auth
@@ -358,6 +368,7 @@ http_file(
 
 SLF4J = "2.0.20"  # renovate: org.slf4j:slf4j-api
 SQLDELIGHT = "2.4.1"  # renovate: app.cash.sqldelight:android-driver
+SQLITE_JDBC = "3.55.0.0"  # renovate: org.xerial:sqlite-jdbc
 STRATA = "2.12.78"  # renovate: com.opengamma.strata:strata-basics
 TURBINE = "1.2.1"  # renovate: app.cash.turbine:turbine
 
@@ -547,17 +558,25 @@ maven_kmp.install(
     ],
     # Transitive modules the app's graph would otherwise resolve older (compiler plugins' and Android's transitives),
     # pinned on every platform, as Gradle's `configurations.all`. Compose's internal annotation and collection are
-    # deliberately not pinned (it desyncs the Compose runtime), nor are the Kotlin compiler, stdlib and reflect, or
-    # dagger: each plugin needs its own.
+    # deliberately not pinned (it desyncs the Compose runtime), nor are the Kotlin compiler and stdlib, or dagger:
+    # each plugin needs its own. Reflect is pinned: it only has to be at least as new as every plugin's.
     forces = {
         "com.google.code.findbugs:jsr305": JSR305,
         "com.google.errorprone:error_prone_annotations": ERRORPRONE,
+        # The newest the tools' lockfiles (bazel/maven) resolve, so every lockfile agrees on one version.
+        "com.google.guava:failureaccess": FAILUREACCESS,
+        "com.google.guava:guava": GUAVA,
+        "com.google.j2objc:j2objc-annotations": J2OBJC,
         "com.ionspin.kotlin:bignum-mingwx64": BIGNUM_MINGWX64,
         "com.squareup:javawriter": JAVAWRITER,
         "commons-io:commons-io": COMMONS_IO,
         "dev.drewhamilton.poko:poko-annotations": POKO,
+        "org.checkerframework:checker-qual": CHECKER_QUAL,
         "org.jetbrains.skiko:skiko": SKIKO,
         "org.jetbrains.skiko:skiko-wasm-js": SKIKO,
+        "org.jetbrains.kotlin:kotlin-reflect": KOTLIN,
+        "org.jspecify:jspecify": JSPECIFY,
+        "org.xerial:sqlite-jdbc": SQLITE_JDBC,
     },
     # The Kotlin release the toolchain's stdlib and kotlin-test are (rules_kotlin's): common code compiles against
     # their metadata jars.
@@ -681,14 +700,18 @@ maven.install(
     artifacts = [
         "dev.detekt:detekt-cli:2.0.0-alpha.7",
         # Transitive versions held at the newest (see version_conflict_policy).
-        "com.google.errorprone:error_prone_annotations:2.53.0",
-        "dev.drewhamilton.poko:poko-annotations-jvm:0.23.2",
-        "org.checkerframework:checker-qual:4.5.0",
-        "org.jetbrains.kotlin:kotlin-stdlib-common:2.5.0",
-        "org.jetbrains.kotlin:kotlin-stdlib-jdk7:2.5.0",
-        "org.jetbrains.kotlin:kotlin-stdlib-jdk8:2.5.0",
-        "org.jetbrains.kotlin:kotlin-stdlib:2.5.0",
-        "org.jetbrains.kotlinx:kotlinx-serialization-json-jvm:1.13.0",
+        "com.github.ajalt.clikt:clikt-core-jvm:" + CLIKT,
+        "com.google.errorprone:error_prone_annotations:" + ERRORPRONE,
+        "dev.drewhamilton.poko:poko-annotations-jvm:" + POKO,
+        "org.checkerframework:checker-qual:" + CHECKER_QUAL,
+        "org.jetbrains.kotlin:kotlin-reflect:" + KOTLIN,
+        "org.jetbrains.kotlin:kotlin-stdlib-common:" + KOTLIN,
+        "org.jetbrains.kotlin:kotlin-stdlib-jdk7:" + KOTLIN,
+        "org.jetbrains.kotlin:kotlin-stdlib-jdk8:" + KOTLIN,
+        "org.jetbrains.kotlin:kotlin-stdlib:" + KOTLIN,
+        "org.jetbrains.kotlinx:kotlinx-coroutines-core-jvm:" + KOTLINX_COROUTINES,
+        "org.jetbrains.kotlinx:kotlinx-serialization-json-jvm:" + KOTLINX_SERIALIZATION,
+        "org.jetbrains:annotations:" + JETBRAINS_ANNOTATIONS,
     ],
     lock_file = "//bazel/maven:detekt_cli_install.json",
     repositories = ["https://repo1.maven.org/maven2"],
@@ -702,13 +725,24 @@ maven.install(
         # Transitive versions held at the newest (see version_conflict_policy).
         "ch.qos.logback:logback-classic:1.6.8",
         "ch.qos.logback:logback-core:1.6.8",
-        "dev.drewhamilton.poko:poko-annotations-jvm:0.23.2",
-        "org.jetbrains.kotlin:kotlin-stdlib-common:2.5.0",
-        "org.jetbrains.kotlin:kotlin-stdlib-jdk7:2.5.0",
-        "org.jetbrains.kotlin:kotlin-stdlib-jdk8:2.5.0",
-        "org.jetbrains.kotlin:kotlin-stdlib:2.5.0",
-        "org.jetbrains:annotations:26.1.0",
-        "org.slf4j:slf4j-api:2.0.20",
+        "com.google.code.findbugs:jsr305:" + JSR305,
+        "com.google.errorprone:error_prone_annotations:" + ERRORPRONE,
+        "com.google.guava:failureaccess:" + FAILUREACCESS,
+        "com.google.guava:guava:" + GUAVA,
+        "com.google.j2objc:j2objc-annotations:" + J2OBJC,
+        "dev.drewhamilton.poko:poko-annotations-jvm:" + POKO,
+        "org.checkerframework:checker-qual:" + CHECKER_QUAL,
+        "org.jetbrains.kotlin:kotlin-reflect:" + KOTLIN,
+        "org.jetbrains.kotlin:kotlin-stdlib-common:" + KOTLIN,
+        "org.jetbrains.kotlin:kotlin-stdlib-jdk7:" + KOTLIN,
+        "org.jetbrains.kotlin:kotlin-stdlib-jdk8:" + KOTLIN,
+        "org.jetbrains.kotlin:kotlin-stdlib:" + KOTLIN,
+        "org.jetbrains.kotlinx:kotlinx-serialization-core-jvm:" + KOTLINX_SERIALIZATION,
+        "org.jetbrains.kotlinx:kotlinx-serialization-core:" + KOTLINX_SERIALIZATION,
+        "org.jetbrains.kotlinx:kotlinx-serialization-json-jvm:" + KOTLINX_SERIALIZATION,
+        "org.jetbrains.kotlinx:kotlinx-serialization-json:" + KOTLINX_SERIALIZATION,
+        "org.jetbrains:annotations:" + JETBRAINS_ANNOTATIONS,
+        "org.slf4j:slf4j-api:" + SLF4J,
     ],
     lock_file = "//bazel/maven:ktlint_cli_install.json",
     repositories = ["https://repo1.maven.org/maven2"],
@@ -736,7 +770,14 @@ maven.install(
         "org.jetbrains.dokka:dokka-cli:2.3.1",
         "org.jetbrains.dokka:templating-plugin:2.3.1",
         # Transitive versions held at the newest (see version_conflict_policy).
-        "org.jetbrains.kotlin:kotlin-stdlib-common:2.5.0",
+        "org.jetbrains.kotlin:kotlin-reflect:" + KOTLIN,
+        "org.jetbrains.kotlin:kotlin-stdlib-common:" + KOTLIN,
+        "org.jetbrains.kotlin:kotlin-stdlib-jdk7:" + KOTLIN,
+        "org.jetbrains.kotlin:kotlin-stdlib-jdk8:" + KOTLIN,
+        "org.jetbrains.kotlin:kotlin-stdlib:" + KOTLIN,
+        "org.jetbrains.kotlinx:kotlinx-coroutines-core-jvm:" + KOTLINX_COROUTINES,
+        "org.jetbrains.kotlinx:kotlinx-html-jvm:" + KOTLINX_HTML,
+        "org.jetbrains:annotations:" + JETBRAINS_ANNOTATIONS,
     ],
     lock_file = "//bazel/maven:dokka_install.json",
     repositories = ["https://repo1.maven.org/maven2"],
@@ -748,17 +789,17 @@ maven.install(
     name = "schemaspy",
     artifacts = [
         "org.schemaspy:schemaspy:7.0.2",
-        "org.xerial:sqlite-jdbc:3.55.0.0",
+        "org.xerial:sqlite-jdbc:" + SQLITE_JDBC,
         # Transitive versions held at the newest (see version_conflict_policy).
         "ch.qos.logback:logback-classic:1.6.8",
         "ch.qos.logback:logback-core:1.6.8",
-        "commons-io:commons-io:2.22.0",
+        "commons-io:commons-io:" + COMMONS_IO,
         "org.ow2.asm:asm-analysis:9.11.1",
         "org.ow2.asm:asm-commons:9.11.1",
         "org.ow2.asm:asm-tree:9.11.1",
         "org.ow2.asm:asm-util:9.11.1",
         "org.ow2.asm:asm:9.11.1",
-        "org.slf4j:slf4j-api:2.0.20",
+        "org.slf4j:slf4j-api:" + SLF4J,
     ],
     lock_file = "//bazel/maven:schemaspy_install.json",
     repositories = ["https://repo1.maven.org/maven2"],
@@ -793,25 +834,37 @@ maven.install(
         "com.android.tools.build:gradle:9.5.3",
         "com.android.tools.build:gradle-api:9.5.3",
         # Transitive versions held at the newest (see version_conflict_policy).
+        "com.google.auto.value:auto-value-annotations:" + AUTO_VALUE,
         "com.google.code.findbugs:jsr305:3.0.2",
         "com.google.code.gson:gson:2.15.0",
         "com.google.crypto.tink:tink:1.24.0",
-        "com.google.errorprone:error_prone_annotations:2.53.0",
-        "com.google.guava:failureaccess:1.0.3",
-        "com.google.guava:guava:33.7.2-jre",
-        "com.google.j2objc:j2objc-annotations:3.1",
+        "com.google.errorprone:error_prone_annotations:" + ERRORPRONE,
+        "com.google.guava:failureaccess:" + FAILUREACCESS,
+        "com.google.guava:guava:" + GUAVA,
+        "com.google.j2objc:j2objc-annotations:" + J2OBJC,
         "com.google.protobuf:protobuf-java-util:4.36.2",
         "com.google.protobuf:protobuf-java:4.36.2",
         "com.squareup:javawriter:2.5.1",
-        "commons-io:commons-io:2.22.0",
+        "commons-codec:commons-codec:" + COMMONS_CODEC,
+        "commons-io:commons-io:" + COMMONS_IO,
+        "net.java.dev.jna:jna:" + JNA,
+        "org.apache.commons:commons-compress:" + COMMONS_COMPRESS,
+        "org.apache.commons:commons-lang3:" + COMMONS_LANG3,
         "org.apache.httpcomponents:httpclient:4.5.14",
-        "org.checkerframework:checker-qual:4.5.0",
+        "org.checkerframework:checker-qual:" + CHECKER_QUAL,
+        "org.jetbrains.kotlin:kotlin-reflect:" + KOTLIN,
+        "org.jetbrains.kotlin:kotlin-stdlib-jdk7:" + KOTLIN,
+        "org.jetbrains.kotlin:kotlin-stdlib-jdk8:" + KOTLIN,
+        "org.jetbrains.kotlin:kotlin-stdlib:" + KOTLIN,
+        "org.jetbrains.kotlinx:kotlinx-coroutines-core-jvm:" + KOTLINX_COROUTINES,
+        "org.jetbrains.kotlinx:kotlinx-coroutines-core:" + KOTLINX_COROUTINES,
+        "org.jetbrains:annotations:" + JETBRAINS_ANNOTATIONS,
         "org.ow2.asm:asm-analysis:9.11.1",
         "org.ow2.asm:asm-commons:9.11.1",
         "org.ow2.asm:asm-tree:9.11.1",
         "org.ow2.asm:asm-util:9.11.1",
         "org.ow2.asm:asm:9.11.1",
-        "org.slf4j:slf4j-api:2.0.20",
+        "org.slf4j:slf4j-api:" + SLF4J,
     ],
     lock_file = "//bazel/maven:android_tools_install.json",
     repositories = [
@@ -829,13 +882,24 @@ maven.install(
         # Transitive versions held at the newest (see version_conflict_policy).
         "com.google.code.findbugs:jsr305:3.0.2",
         "com.google.code.gson:gson:2.15.0",
-        "com.google.errorprone:error_prone_annotations:2.53.0",
-        "com.google.guava:failureaccess:1.0.3",
-        "com.google.guava:guava:33.7.2-jre",
-        "com.google.j2objc:j2objc-annotations:3.1",
+        "com.google.errorprone:error_prone_annotations:" + ERRORPRONE,
+        "com.google.guava:failureaccess:" + FAILUREACCESS,
+        "com.google.guava:guava:" + GUAVA,
+        "com.google.j2objc:j2objc-annotations:" + J2OBJC,
         "com.google.protobuf:protobuf-java:4.36.2",
-        "commons-io:commons-io:2.22.0",
+        "commons-codec:commons-codec:" + COMMONS_CODEC,
+        "commons-io:commons-io:" + COMMONS_IO,
+        "net.java.dev.jna:jna:" + JNA,
+        "org.apache.commons:commons-compress:" + COMMONS_COMPRESS,
+        "org.apache.commons:commons-lang3:" + COMMONS_LANG3,
         "org.apache.httpcomponents:httpclient:4.5.14",
+        "org.jetbrains.kotlin:kotlin-reflect:" + KOTLIN,
+        "org.jetbrains.kotlin:kotlin-stdlib-jdk7:" + KOTLIN,
+        "org.jetbrains.kotlin:kotlin-stdlib-jdk8:" + KOTLIN,
+        "org.jetbrains.kotlin:kotlin-stdlib:" + KOTLIN,
+        "org.jetbrains.kotlinx:kotlinx-coroutines-core-jvm:" + KOTLINX_COROUTINES,
+        "org.jetbrains.kotlinx:kotlinx-coroutines-core:" + KOTLINX_COROUTINES,
+        "org.jetbrains:annotations:" + JETBRAINS_ANNOTATIONS,
         "org.ow2.asm:asm-analysis:9.11.1",
         "org.ow2.asm:asm-commons:9.11.1",
         "org.ow2.asm:asm-tree:9.11.1",

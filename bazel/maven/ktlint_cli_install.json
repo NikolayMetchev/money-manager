@@ -3,12 +3,23 @@
   "__INPUT_ARTIFACTS_HASH": {
     "ch.qos.logback:logback-classic": 1335159835,
     "ch.qos.logback:logback-core": -464466654,
+    "com.google.code.findbugs:jsr305": 86638414,
+    "com.google.errorprone:error_prone_annotations": -145426073,
+    "com.google.guava:failureaccess": 892280507,
+    "com.google.guava:guava": 1922279566,
+    "com.google.j2objc:j2objc-annotations": -57684360,
     "dev.drewhamilton.poko:poko-annotations-jvm": 1531784200,
     "io.github.ktlint.core:ktlint-cli": 885496838,
+    "org.checkerframework:checker-qual": 161784812,
+    "org.jetbrains.kotlin:kotlin-reflect": 1762994340,
     "org.jetbrains.kotlin:kotlin-stdlib": 1681865419,
     "org.jetbrains.kotlin:kotlin-stdlib-common": -1289317699,
     "org.jetbrains.kotlin:kotlin-stdlib-jdk7": -727283272,
     "org.jetbrains.kotlin:kotlin-stdlib-jdk8": -973596359,
+    "org.jetbrains.kotlinx:kotlinx-serialization-core": 2143444593,
+    "org.jetbrains.kotlinx:kotlinx-serialization-core-jvm": 1851783749,
+    "org.jetbrains.kotlinx:kotlinx-serialization-json": -894306054,
+    "org.jetbrains.kotlinx:kotlinx-serialization-json-jvm": 729622606,
     "org.jetbrains:annotations": 743325342,
     "org.slf4j:slf4j-api": -1626237844,
     "repositories": -1949687017
@@ -25,18 +36,18 @@
     "com.github.ajalt.mordant:mordant-jvm-ffm-jvm": -693907334,
     "com.github.ajalt.mordant:mordant-jvm-graal-ffi-jvm": 1647826492,
     "com.github.ajalt.mordant:mordant-jvm-jna-jvm": 1323848206,
-    "com.github.ben-manes.caffeine:caffeine": -391171631,
+    "com.github.ben-manes.caffeine:caffeine": -1225267390,
     "com.google.auto.value:auto-value-annotations": 641018093,
     "com.google.code.findbugs:jsr305": 870839855,
-    "com.google.errorprone:error_prone_annotations": 248661300,
-    "com.google.guava:failureaccess": -718864417,
-    "com.google.guava:guava": 1193262116,
+    "com.google.errorprone:error_prone_annotations": 88463668,
+    "com.google.guava:failureaccess": 1715931538,
+    "com.google.guava:guava": 1896912851,
     "com.google.guava:listenablefuture": 1079558157,
-    "com.google.j2objc:j2objc-annotations": -404209759,
+    "com.google.j2objc:j2objc-annotations": -1008747351,
     "dev.drewhamilton.poko:poko-annotations-jvm": -174739674,
-    "io.github.detekt.sarif4k:sarif4k-jvm": 732929193,
-    "io.github.ktlint.core:ktlint-cli": -1624485182,
-    "io.github.ktlint.core:ktlint-cli-reporter-baseline": 1883543296,
+    "io.github.detekt.sarif4k:sarif4k-jvm": -97915739,
+    "io.github.ktlint.core:ktlint-cli": 33674042,
+    "io.github.ktlint.core:ktlint-cli-reporter-baseline": -1456326840,
     "io.github.ktlint.core:ktlint-cli-reporter-checkstyle": -757421703,
     "io.github.ktlint.core:ktlint-cli-reporter-core": -574635718,
     "io.github.ktlint.core:ktlint-cli-reporter-format": 417991390,
@@ -44,13 +55,13 @@
     "io.github.ktlint.core:ktlint-cli-reporter-json": -920009243,
     "io.github.ktlint.core:ktlint-cli-reporter-plain": 718244873,
     "io.github.ktlint.core:ktlint-cli-reporter-plain-summary": 2054764869,
-    "io.github.ktlint.core:ktlint-cli-reporter-sarif": -35127972,
-    "io.github.ktlint.core:ktlint-cli-ruleset-core": 419766549,
-    "io.github.ktlint.core:ktlint-com-pinterest-backward-compatibility": -358047332,
+    "io.github.ktlint.core:ktlint-cli-reporter-sarif": -1183165658,
+    "io.github.ktlint.core:ktlint-cli-ruleset-core": 1374863709,
+    "io.github.ktlint.core:ktlint-com-pinterest-backward-compatibility": 1146666946,
     "io.github.ktlint.core:ktlint-logger": -1929846203,
-    "io.github.ktlint.core:ktlint-rule-engine": -463654592,
-    "io.github.ktlint.core:ktlint-rule-engine-core": -100446887,
-    "io.github.ktlint.core:ktlint-ruleset-standard": 789344862,
+    "io.github.ktlint.core:ktlint-rule-engine": -730535834,
+    "io.github.ktlint.core:ktlint-rule-engine-core": 1712695888,
+    "io.github.ktlint.core:ktlint-ruleset-standard": 855918485,
     "io.github.oshai:kotlin-logging-jvm": -1631347346,
     "io.opentelemetry:opentelemetry-api": -1608865891,
     "io.opentelemetry:opentelemetry-context": -1815708223,
@@ -60,17 +71,17 @@
     "net.java.dev.jna:jna": 1622514527,
     "one.util:streamex": 654550647,
     "org.antlr:antlr4-runtime": 460090011,
-    "org.checkerframework:checker-qual": -1158206121,
+    "org.checkerframework:checker-qual": -112080050,
     "org.codehaus.woodstox:stax2-api": 1279791166,
     "org.ec4j.core:ec4j-core": 964549551,
     "org.fusesource.jansi:jansi": -1665988609,
     "org.jetbrains.kotlin:kotlin-analysis-api-fir-diagnostics": 1880205156,
-    "org.jetbrains.kotlin:kotlin-analysis-api-implementation": -1107450231,
+    "org.jetbrains.kotlin:kotlin-analysis-api-implementation": 561368789,
     "org.jetbrains.kotlin:kotlin-analysis-api-intellij-api-surface-components": 1802195940,
-    "org.jetbrains.kotlin:kotlin-analysis-api-intellij-implementation-components": 44703122,
-    "org.jetbrains.kotlin:kotlin-analysis-api-platform-interface": -1762284695,
+    "org.jetbrains.kotlin:kotlin-analysis-api-intellij-implementation-components": 1624609424,
+    "org.jetbrains.kotlin:kotlin-analysis-api-platform-interface": 1826790850,
     "org.jetbrains.kotlin:kotlin-analysis-api-surface": 515035225,
-    "org.jetbrains.kotlin:kotlin-reflect": 2011156977,
+    "org.jetbrains.kotlin:kotlin-reflect": -715504049,
     "org.jetbrains.kotlin:kotlin-stdlib": 1265773598,
     "org.jetbrains.kotlin:kotlin-stdlib-common:pom": -321718829,
     "org.jetbrains.kotlin:kotlin-stdlib-jdk7": 845460334,
@@ -78,12 +89,13 @@
     "org.jetbrains.kotlinx:kotlinx-collections-immutable-jvm": -1507190448,
     "org.jetbrains.kotlinx:kotlinx-io-bytestring-jvm": -1598834677,
     "org.jetbrains.kotlinx:kotlinx-io-core-jvm": 13709003,
-    "org.jetbrains.kotlinx:kotlinx-serialization-core": 301776,
-    "org.jetbrains.kotlinx:kotlinx-serialization-core-jvm": 246808813,
-    "org.jetbrains.kotlinx:kotlinx-serialization-json": -1558935842,
-    "org.jetbrains.kotlinx:kotlinx-serialization-json-io-jvm": 6475321,
-    "org.jetbrains.kotlinx:kotlinx-serialization-json-jvm": -1673945663,
+    "org.jetbrains.kotlinx:kotlinx-serialization-core": 314418915,
+    "org.jetbrains.kotlinx:kotlinx-serialization-core-jvm": -1229387858,
+    "org.jetbrains.kotlinx:kotlinx-serialization-json": 1144933104,
+    "org.jetbrains.kotlinx:kotlinx-serialization-json-io-jvm": -1968471065,
+    "org.jetbrains.kotlinx:kotlinx-serialization-json-jvm": 414795919,
     "org.jetbrains:annotations": -1687668980,
+    "org.jspecify:jspecify": -109882726,
     "org.lz4:lz4-java": -1183714106,
     "org.slf4j:slf4j-api": -736053657,
     "oro:oro": -2114233828
@@ -175,21 +187,21 @@
     },
     "com.google.errorprone:error_prone_annotations": {
       "shasums": {
-        "jar": "f3fc8a3a0a4020706a373b00e7f57c2512dd26d1f83d28c7d38768f8682b231e"
+        "jar": "cd2d6921538eaa749a38b026c7a2bebad8c4d461add3177ddc07187755fac644"
       },
-      "version": "2.28.0"
+      "version": "2.53.0"
     },
     "com.google.guava:failureaccess": {
       "shasums": {
-        "jar": "8a8f81cf9b359e3f6dfa691a1e776985c061ef2f223c9b2c80753e1b458e8064"
+        "jar": "cbfc3906b19b8f55dd7cfd6dfe0aa4532e834250d7f080bd8d211a3e246b59cb"
       },
-      "version": "1.0.2"
+      "version": "1.0.3"
     },
     "com.google.guava:guava": {
       "shasums": {
-        "jar": "4bf0e2c5af8e4525c96e8fde17a4f7307f97f8478f11c4c8e35a0e3298ae4e90"
+        "jar": "b530942257fb935f8b2cfaa5f8eb5bd59c555fd8e8d01b8ce98912e077ea606c"
       },
-      "version": "33.3.1-jre"
+      "version": "33.7.2-jre"
     },
     "com.google.guava:listenablefuture": {
       "shasums": {
@@ -199,9 +211,9 @@
     },
     "com.google.j2objc:j2objc-annotations": {
       "shasums": {
-        "jar": "88241573467ddca44ffd4d74aa04c2bbfd11bf7c17e0c342c94c9de7a70a7c64"
+        "jar": "84d3a150518485f8140ea99b8a985656749629f6433c92b80c75b36aba3b099b"
       },
-      "version": "3.0.0"
+      "version": "3.1"
     },
     "dev.drewhamilton.poko:poko-annotations-jvm": {
       "shasums": {
@@ -367,9 +379,9 @@
     },
     "org.checkerframework:checker-qual": {
       "shasums": {
-        "jar": "3fbc2e98f05854c3df16df9abaa955b91b15b3ecac33623208ed6424640ef0f6"
+        "jar": "1e75841c20bfb389fcd21eb89e84b2f7849577e2470124e9a7b8f65874643d20"
       },
-      "version": "3.43.0"
+      "version": "4.5.0"
     },
     "org.codehaus.woodstox:stax2-api": {
       "shasums": {
@@ -427,9 +439,9 @@
     },
     "org.jetbrains.kotlin:kotlin-reflect": {
       "shasums": {
-        "jar": "33e37d9dfa86c7a29ab34e975b5f4a1287b458878611051f3485652220c1a2cb"
+        "jar": "ab765c9368e133d98b6de21f90c629248733b1a844147d0631321e4a79d8ca75"
       },
-      "version": "2.3.21"
+      "version": "2.5.0"
     },
     "org.jetbrains.kotlin:kotlin-stdlib": {
       "shasums": {
@@ -475,21 +487,21 @@
     },
     "org.jetbrains.kotlinx:kotlinx-serialization-core": {
       "shasums": {
-        "jar": "79ca59dee563f9cfc05e6673bd40c3c940209fc6b050067ef7e6d9da3eebb256"
+        "jar": "e4d4b24318e2dd6d6fff8bf2a92e93270237438d6ca97d13542cc1bfd1eb7a34"
       },
-      "version": "1.9.0"
+      "version": "1.13.0"
     },
     "org.jetbrains.kotlinx:kotlinx-serialization-core-jvm": {
       "shasums": {
-        "jar": "1f0afa172110e45a7231ef1b44ae8fd84c1ebaff96f3fc3ad68ef8c48120b59c"
+        "jar": "db2eb98f585a408970ce726af9dfbaccbdfe5df498ccd9dba9918d208974302d"
       },
-      "version": "1.9.0"
+      "version": "1.13.0"
     },
     "org.jetbrains.kotlinx:kotlinx-serialization-json": {
       "shasums": {
-        "jar": "f0d4643605362ab158c11b20f6c8be1726023bb931b9ead5ffa5a14e2338dfde"
+        "jar": "b40a0d893bb5bbaebbc57f20266cd74951fce088b8ad21c1e819b41973119a7d"
       },
-      "version": "1.9.0"
+      "version": "1.13.0"
     },
     "org.jetbrains.kotlinx:kotlinx-serialization-json-io-jvm": {
       "shasums": {
@@ -499,15 +511,21 @@
     },
     "org.jetbrains.kotlinx:kotlinx-serialization-json-jvm": {
       "shasums": {
-        "jar": "d94cc34cae39246a1af74fda63f9c4812ce12216ef641d5fa3bbbb539a6922d8"
+        "jar": "389b0dd9b4b952db889c160a2478b1cbe54680804f5315756108389dbe9df251"
       },
-      "version": "1.9.0"
+      "version": "1.13.0"
     },
     "org.jetbrains:annotations": {
       "shasums": {
         "jar": "ebc7aec252ed0c7d2d04c039d7f00e69f7b86b1f493c741d67b3ef31b986b054"
       },
       "version": "26.1.0"
+    },
+    "org.jspecify:jspecify": {
+      "shasums": {
+        "jar": "070d75f261fe4c5b8202508366715f7f2d4660f88c8ef7e6d3575e48c9683b66"
+      },
+      "version": "1.0.1"
     },
     "org.lz4:lz4-java": {
       "shasums": {
@@ -576,12 +594,11 @@
       "org.checkerframework:checker-qual"
     ],
     "com.google.guava:guava": [
-      "com.google.code.findbugs:jsr305",
       "com.google.errorprone:error_prone_annotations",
       "com.google.guava:failureaccess",
       "com.google.guava:listenablefuture",
       "com.google.j2objc:j2objc-annotations",
-      "org.checkerframework:checker-qual"
+      "org.jspecify:jspecify"
     ],
     "dev.drewhamilton.poko:poko-annotations-jvm": [
       "org.jetbrains.kotlin:kotlin-stdlib"
@@ -1118,13 +1135,16 @@
       "org.checkerframework.checker.initialization.qual",
       "org.checkerframework.checker.interning.qual",
       "org.checkerframework.checker.lock.qual",
+      "org.checkerframework.checker.modifiability.qual",
       "org.checkerframework.checker.mustcall.qual",
+      "org.checkerframework.checker.nonempty.qual",
       "org.checkerframework.checker.nullness.qual",
       "org.checkerframework.checker.optional.qual",
       "org.checkerframework.checker.propkey.qual",
       "org.checkerframework.checker.regex.qual",
       "org.checkerframework.checker.signature.qual",
       "org.checkerframework.checker.signedness.qual",
+      "org.checkerframework.checker.sqlquotes.qual",
       "org.checkerframework.checker.tainting.qual",
       "org.checkerframework.checker.units.qual",
       "org.checkerframework.common.aliasing.qual",
@@ -2577,6 +2597,9 @@
       "org.intellij.lang.annotations",
       "org.jetbrains.annotations"
     ],
+    "org.jspecify:jspecify": [
+      "org.jspecify.annotations"
+    ],
     "org.lz4:lz4-java": [
       "net.jpountz.lz4",
       "net.jpountz.util",
@@ -2669,6 +2692,7 @@
       "org.jetbrains.kotlinx:kotlinx-serialization-json-io-jvm",
       "org.jetbrains.kotlinx:kotlinx-serialization-json-jvm",
       "org.jetbrains:annotations",
+      "org.jspecify:jspecify",
       "org.lz4:lz4-java",
       "org.slf4j:slf4j-api",
       "oro:oro"

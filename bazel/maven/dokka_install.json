@@ -6,30 +6,37 @@
     "org.jetbrains.dokka:dokka-base": -2108127465,
     "org.jetbrains.dokka:dokka-cli": -65657684,
     "org.jetbrains.dokka:templating-plugin": -699111412,
+    "org.jetbrains.kotlin:kotlin-reflect": 1762994340,
+    "org.jetbrains.kotlin:kotlin-stdlib": 1681865419,
     "org.jetbrains.kotlin:kotlin-stdlib-common": -1289317699,
+    "org.jetbrains.kotlin:kotlin-stdlib-jdk7": -727283272,
+    "org.jetbrains.kotlin:kotlin-stdlib-jdk8": -973596359,
+    "org.jetbrains.kotlinx:kotlinx-coroutines-core-jvm": 162422038,
+    "org.jetbrains.kotlinx:kotlinx-html-jvm": 1802754356,
+    "org.jetbrains:annotations": 743325342,
     "repositories": -1949687017
   },
   "__RESOLVED_ARTIFACTS_HASH": {
     "com.fasterxml.jackson.core:jackson-annotations": -1012223496,
     "com.fasterxml.jackson.core:jackson-core": -619345704,
     "com.fasterxml.jackson.core:jackson-databind": -329639675,
-    "com.fasterxml.jackson.module:jackson-module-kotlin": 625764564,
+    "com.fasterxml.jackson.module:jackson-module-kotlin": 335051248,
     "org.freemarker:freemarker": -235099830,
-    "org.jetbrains.dokka:all-modules-page-plugin": -994919577,
+    "org.jetbrains.dokka:all-modules-page-plugin": 46392975,
     "org.jetbrains.dokka:analysis-kotlin-symbols": -1905076377,
-    "org.jetbrains.dokka:analysis-markdown": 1040383300,
-    "org.jetbrains.dokka:dokka-base": 919596123,
+    "org.jetbrains.dokka:analysis-markdown": -450972467,
+    "org.jetbrains.dokka:dokka-base": 1623232302,
     "org.jetbrains.dokka:dokka-cli": -652613455,
-    "org.jetbrains.dokka:templating-plugin": -513261722,
-    "org.jetbrains.kotlin:kotlin-reflect": 1942089702,
-    "org.jetbrains.kotlin:kotlin-stdlib": 226257048,
+    "org.jetbrains.dokka:templating-plugin": -1023334055,
+    "org.jetbrains.kotlin:kotlin-reflect": -715504049,
+    "org.jetbrains.kotlin:kotlin-stdlib": 1265773598,
     "org.jetbrains.kotlin:kotlin-stdlib-common:pom": -321718829,
-    "org.jetbrains.kotlin:kotlin-stdlib-jdk7": 1411781411,
-    "org.jetbrains.kotlin:kotlin-stdlib-jdk8": -1645692899,
-    "org.jetbrains.kotlinx:kotlinx-coroutines-core-jvm": 783025795,
-    "org.jetbrains.kotlinx:kotlinx-html-jvm": 1929787059,
-    "org.jetbrains:annotations": -1663747638,
-    "org.jetbrains:markdown-jvm": -41751880,
+    "org.jetbrains.kotlin:kotlin-stdlib-jdk7": 845460334,
+    "org.jetbrains.kotlin:kotlin-stdlib-jdk8": 707417123,
+    "org.jetbrains.kotlinx:kotlinx-coroutines-core-jvm": 1005715927,
+    "org.jetbrains.kotlinx:kotlinx-html-jvm": 1818274776,
+    "org.jetbrains:annotations": -1687668980,
+    "org.jetbrains:markdown-jvm": 1021608159,
     "org.jsoup:jsoup": 1818671647
   },
   "artifacts": {
@@ -101,15 +108,15 @@
     },
     "org.jetbrains.kotlin:kotlin-reflect": {
       "shasums": {
-        "jar": "3ad2fcad0c09ddc0922debab4444d612144b7b465b75a8bb7587e20ddfafd799"
+        "jar": "ab765c9368e133d98b6de21f90c629248733b1a844147d0631321e4a79d8ca75"
       },
-      "version": "2.0.21"
+      "version": "2.5.0"
     },
     "org.jetbrains.kotlin:kotlin-stdlib": {
       "shasums": {
-        "jar": "f31cc53f105a7e48c093683bbd5437561d1233920513774b470805641bedbc09"
+        "jar": "6163cdd7e635d01bf9f0329f9b4e7f67bb46454497c235e82d129fee470183a7"
       },
-      "version": "2.0.21"
+      "version": "2.5.0"
     },
     "org.jetbrains.kotlin:kotlin-stdlib-common:pom": {
       "shasums": {
@@ -119,33 +126,33 @@
     },
     "org.jetbrains.kotlin:kotlin-stdlib-jdk7": {
       "shasums": {
-        "jar": "af1ec40c3b951afdcc0c2a0173c7b81763c5281c2d5bafbf0a8544a24c5dcc0c"
+        "jar": "4095127543765c779f2b73cfc1db3c03c3aa82c6dd300f4b49b5079edd6a6c69"
       },
-      "version": "1.8.20"
+      "version": "2.5.0"
     },
     "org.jetbrains.kotlin:kotlin-stdlib-jdk8": {
       "shasums": {
-        "jar": "e398b67977622718bf18ff99b739c7d9da060f33fb458a2e25203221c16af010"
+        "jar": "5888f9397d15cae80fb7b94cc7486c434a76b73beae7629b383b1cd0d1f1a30d"
       },
-      "version": "1.8.20"
+      "version": "2.5.0"
     },
     "org.jetbrains.kotlinx:kotlinx-coroutines-core-jvm": {
       "shasums": {
-        "jar": "1ab3acc38f3e7355c4f9d1ec62107a46fa73c899f3070d055e5d4373dfe67e12"
+        "jar": "d1d75aa01dffbb4d1c520e67e4c4e7f5f6174718e7cb4632412503f2f0e604fa"
       },
-      "version": "1.7.3"
+      "version": "1.11.0"
     },
     "org.jetbrains.kotlinx:kotlinx-html-jvm": {
       "shasums": {
-        "jar": "b68f39cd9ad7b46de0a0e77e7f5908d4e7661f3d0c85d2d9171543fcd5b156fb"
+        "jar": "f854126f39acbd963fd54e0cd226000a151a76f7225ee28185d52f44e262befb"
       },
-      "version": "0.9.1"
+      "version": "0.12.0"
     },
     "org.jetbrains:annotations": {
       "shasums": {
-        "jar": "7b0f19724082cbfcbc66e5abea2b9bc92cf08a1ea11e191933ed43801eb3cd05"
+        "jar": "ebc7aec252ed0c7d2d04c039d7f00e69f7b86b1f493c741d67b3ef31b986b054"
       },
-      "version": "23.0.0"
+      "version": "26.1.0"
     },
     "org.jetbrains:markdown-jvm": {
       "shasums": {
@@ -213,13 +220,11 @@
       "org.jetbrains.kotlin:kotlin-stdlib-jdk7"
     ],
     "org.jetbrains.kotlinx:kotlinx-coroutines-core-jvm": [
-      "org.jetbrains.kotlin:kotlin-stdlib-common:pom",
-      "org.jetbrains.kotlin:kotlin-stdlib-jdk8",
+      "org.jetbrains.kotlin:kotlin-stdlib",
       "org.jetbrains:annotations"
     ],
     "org.jetbrains.kotlinx:kotlinx-html-jvm": [
-      "org.jetbrains.kotlin:kotlin-stdlib",
-      "org.jetbrains.kotlin:kotlin-stdlib-common:pom"
+      "org.jetbrains.kotlin:kotlin-stdlib"
     ],
     "org.jetbrains:markdown-jvm": [
       "org.jetbrains.kotlin:kotlin-stdlib"
@@ -2147,6 +2152,12 @@
       "kotlin.reflect.jvm.internal.impl.descriptors.runtime.structure",
       "kotlin.reflect.jvm.internal.impl.incremental",
       "kotlin.reflect.jvm.internal.impl.incremental.components",
+      "kotlin.reflect.jvm.internal.impl.km",
+      "kotlin.reflect.jvm.internal.impl.km.internal",
+      "kotlin.reflect.jvm.internal.impl.km.internal.common",
+      "kotlin.reflect.jvm.internal.impl.km.internal.extensions",
+      "kotlin.reflect.jvm.internal.impl.km.jvm",
+      "kotlin.reflect.jvm.internal.impl.km.jvm.internal",
       "kotlin.reflect.jvm.internal.impl.load.java",
       "kotlin.reflect.jvm.internal.impl.load.java.components",
       "kotlin.reflect.jvm.internal.impl.load.java.descriptors",
@@ -2163,6 +2174,7 @@
       "kotlin.reflect.jvm.internal.impl.metadata.deserialization",
       "kotlin.reflect.jvm.internal.impl.metadata.jvm",
       "kotlin.reflect.jvm.internal.impl.metadata.jvm.deserialization",
+      "kotlin.reflect.jvm.internal.impl.metadata.serialization",
       "kotlin.reflect.jvm.internal.impl.name",
       "kotlin.reflect.jvm.internal.impl.platform",
       "kotlin.reflect.jvm.internal.impl.protobuf",
@@ -2192,7 +2204,8 @@
       "kotlin.reflect.jvm.internal.impl.util.capitalizeDecapitalize",
       "kotlin.reflect.jvm.internal.impl.util.collectionUtils",
       "kotlin.reflect.jvm.internal.impl.utils",
-      "kotlin.reflect.jvm.internal.impl.utils.addToStdlib"
+      "kotlin.reflect.jvm.internal.impl.utils.addToStdlib",
+      "kotlin.reflect.jvm.internal.types"
     ],
     "org.jetbrains.kotlin:kotlin-stdlib": [
       "kotlin",
@@ -2203,9 +2216,12 @@
       "kotlin.collections.unsigned",
       "kotlin.comparisons",
       "kotlin.concurrent",
+      "kotlin.concurrent.atomics",
+      "kotlin.concurrent.internal",
       "kotlin.contracts",
       "kotlin.coroutines",
       "kotlin.coroutines.cancellation",
+      "kotlin.coroutines.debug",
       "kotlin.coroutines.intrinsics",
       "kotlin.coroutines.jvm.internal",
       "kotlin.enums",
@@ -2236,6 +2252,7 @@
       "kotlin.system",
       "kotlin.text",
       "kotlin.text.jdk8",
+      "kotlin.text.unicode",
       "kotlin.time",
       "kotlin.time.jdk8",
       "kotlin.uuid"
@@ -2244,7 +2261,6 @@
       "_COROUTINE",
       "kotlinx.coroutines",
       "kotlinx.coroutines.channels",
-      "kotlinx.coroutines.debug",
       "kotlinx.coroutines.debug.internal",
       "kotlinx.coroutines.flow",
       "kotlinx.coroutines.flow.internal",
@@ -2431,6 +2447,9 @@
     "org.jetbrains.kotlin:kotlin-reflect": {
       "kotlin.reflect.jvm.internal.impl.builtins.BuiltInsLoader": [
         "kotlin.reflect.jvm.internal.impl.serialization.deserialization.builtins.BuiltInsLoaderImpl"
+      ],
+      "kotlin.reflect.jvm.internal.impl.km.internal.extensions.MetadataExtensions": [
+        "kotlin.reflect.jvm.internal.impl.km.jvm.internal.JvmMetadataExtensions"
       ],
       "kotlin.reflect.jvm.internal.impl.resolve.ExternalOverridabilityCondition": [
         "kotlin.reflect.jvm.internal.impl.load.java.ErasedOverridabilityCondition",
