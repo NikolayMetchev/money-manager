@@ -78,9 +78,9 @@ class BuiltInCsvStrategyInstallTest : DbTest() {
             assertIs<DateTimeParsingMapping>(timestamp)
             assertEquals("yyyy-MM-dd HH:mm:ss", timestamp.dateTimeFormat)
 
-            // An assets fee is a fee in its own right; OUT rows add the source fee to the debit (the amount column is net of fees)
+            // OUT rows add the source fee to the debit (the amount column is net of fees); a charge with none is a fee in its own right
             assertEquals(
-                listOf("Source amount (after fees)" to true, "Source fee amount" to false),
+                listOf("Source fee amount" to false, "Source amount (after fees)" to true),
                 rules.actions<RuleAction.Fee>().map { it.fee.amount.primaryPath to it.fee.includedInAmount },
             )
 

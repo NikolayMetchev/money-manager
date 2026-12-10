@@ -149,12 +149,13 @@ object WiseStrategies {
                     conditions = listOf(Condition("Target name", ConditionOp.EQUALS, value = WISE_ACCOUNT)),
                 ),
                 accounts(AccountSide.TARGET, AccountNaming(value = ValueExpr.of("Target name", "Source name"))),
-                // The history names Wise itself "TransferWise" on what it charges: the monthly assets fee, a card order.
-                wholeFeeWhen("Source amount (after fees)", "Target name", "^TransferWise$"),
                 fee(
                     FeeRule(amount = ValueExpr(listOf("Source fee amount"))),
                     conditions = listOf(Condition("Direction", ConditionOp.EQUALS, value = "OUT")),
                 ),
+                // The history names Wise itself "TransferWise" on what it charges: the monthly assets fee, a card order. After
+                // the source fee, so a charge that carried a fee of its own keeps both amounts (a row books one fee).
+                wholeFeeWhen("Source amount (after fees)", "Target name", "^TransferWise$"),
                 rule(
                     RuleAction.ManualEntry(
                         name = "Interest earned",

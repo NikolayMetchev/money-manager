@@ -257,6 +257,24 @@ class WiseCsvMapperTest {
     }
 
     @Test
+    fun `a charge that carries a source fee keeps both amounts`() {
+        val row =
+            wiseRow(
+                id = "ACCRUAL_CHARGE-1",
+                sourceName = "",
+                sourceAmount = "0.06",
+                sourceFee = "0.01",
+                targetName = "TransferWise",
+                targetAmount = "0.07",
+            )
+        val result = mapper().mapRow(row)
+
+        assertIs<MappingResult.Success>(result)
+        assertEquals(BigInteger(6L), result.transfer.amount.amount)
+        assertEquals(BigInteger(1L), result.feeAmount?.amount)
+    }
+
+    @Test
     fun `a card order paid to TransferWise is a fee too`() {
         val row =
             wiseRow(
