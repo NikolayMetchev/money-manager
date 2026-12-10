@@ -2,11 +2,11 @@
 
 package com.moneymanager.ui.screens.transactions
 
+import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
@@ -480,17 +480,17 @@ class ManualEntriesScreenTest {
         entry: RuleAction.ManualEntry,
     ) = strategy(entry).copy(id = CsvImportStrategyId(Uuid.random()), name = name)
 
-    private fun ComposeUiTest.showPending(
+    private fun pendingScreen(
         strategyList: List<CsvImportStrategy>,
         pending: PendingManualEntry,
-    ) {
+    ): @Composable () -> Unit {
         val transactions: TransactionReadRepository =
             mock(MockMode.autoUnit) { every { getPendingManualEntries(any(), any()) } returns flowOf(listOf(pending)) }
         val trades: TradeReadRepository =
             mock(MockMode.autoUnit) { every { getPendingManualTrades(any(), any()) } returns flowOf(emptyList()) }
         val repository: CsvImportStrategyReadRepository =
             mock(MockMode.autoUnit) { every { getAllStrategies() } returns flowOf(strategyList) }
-        setContent {
+        return {
             ProvideSchemaAwareScope {
                 CompositionLocalProvider(LocalImportEngine provides RecordingEngine()) {
                     ManualEntriesScreen(
@@ -514,7 +514,7 @@ class ManualEntriesScreenTest {
     @Test
     fun `strategies asking for one entry the same way list its records once`() =
         runMoneyManagerComposeUiTest {
-            showPending(listOf(named("Wise CSV", interest), named("Wise Statement CSV", interest)), assetsFee)
+            setContent(pendingScreen(listOf(named("Wise CSV", interest), named("Wise Statement CSV", interest)), assetsFee))
 
             waitUntilAtLeastOneExists(hasText("Wise CSV, Wise Statement CSV — Interest earned"))
             assertEquals(1, onAllNodesWithText("Assets fee 1", substring = true).fetchSemanticsNodes().size)
@@ -524,7 +524,12 @@ class ManualEntriesScreenTest {
     @Test
     fun `rules disagreeing about one entry name show the conflict and take no amounts`() =
         runMoneyManagerComposeUiTest {
-            showPending(listOf(named("Wise CSV", interest), named("Other CSV", interest.copy(counterparty = "TransferWise"))), assetsFee)
+            setContent(
+                pendingScreen(
+                    listOf(named("Wise CSV", interest), named("Other CSV", interest.copy(counterparty = "TransferWise"))),
+                    assetsFee,
+                ),
+            )
 
             waitUntilAtLeastOneExists(hasText("Wise CSV, Other CSV — Interest earned"))
             onNodeWithText("1 waiting, but the rules", substring = true).assertExists()
