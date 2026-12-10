@@ -227,7 +227,7 @@ class PendingManualEntriesTest : DbTest() {
             assertFailsWith<Exception> {
                 repositories.importEngine.createManualEntries(
                     inputs = listOf(ManualEntryInput(vanished, Money.fromDisplayValue("0.10", currency))),
-                    entry = RuleAction.ManualEntry("Withdrawal fee", "Withdrawal fee", "fee", excludedFromBalances = false),
+                    entry = RuleAction.ManualEntry("Withdrawal fee", "Withdrawal fee", "fee"),
                 )
             }
 
