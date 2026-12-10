@@ -141,7 +141,7 @@ object UkP60Strategies {
     private val singleSpaced: List<RuleAction> =
         (2..MAX_NAME_WORDS).map { words ->
             val pattern = (1..words).joinToString("""\s+""", "^", "$") { """(\S+)""" }
-            val output = (1..words).joinToString(" ") { "\$$it" }
+            val output = (1..words).joinToString(" ") { $$"$$$it" }
             RuleAction.SetValue("employer", RuleValue.read("employer", extraction = Extraction(pattern, output)))
         }
 
@@ -336,7 +336,7 @@ object UkP60Strategies {
                 // A scan may leave wide gaps between a name's words (`KBC  INVESTMENTS  LTD`) and a space before an amount's
                 // decimal point; one space apart, the name is the one its payslips print.
                 rule(*singleSpaced.toTypedArray()),
-                rule(RuleAction.SetValue(AMOUNT, RuleValue.read(AMOUNT, extraction = Extraction("""^(-?[\d,]+) \.(\d\d)$""", "\$1.\$2")))),
+                rule(RuleAction.SetValue(AMOUNT, RuleValue.read(AMOUNT, extraction = Extraction("""^(-?[\d,]+) \.(\d\d)$""", "$1.$2")))),
                 rule(RuleAction.SetValue(EMPLOYMENT, RuleValue.Template("{employer} #{employeeNumber}"))),
                 // A tax year ends on 5 April.
                 rule(RuleAction.SetValue(STAMP, RuleValue.Template("05/04/{endYear}"))),
