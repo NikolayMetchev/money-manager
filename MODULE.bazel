@@ -31,7 +31,7 @@ go_sdk.download(version = "1.27.5")
 # 2.5.0 is not in the Bazel Central Registry yet: once it is, this becomes a single_version_override of the patches.
 archive_override(
     module_name = "rules_kotlin",
-    integrity = "sha256-3XslgbA7biFS+y76g1ASCiwMUsP2sN7fzw4wdFJk3VI=",
+    integrity = "sha256-Hpacc9P65GQjMHX3F9GGjXSlQ7NC63x5f4e0osaAa8E=",
     patch_strip = 1,
     patches = [
         "//bazel/third_party/rules_kotlin:fragments.patch",
