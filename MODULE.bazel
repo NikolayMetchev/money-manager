@@ -306,7 +306,7 @@ ANDROIDX_TEST_SERVICES_STORAGE = "1.6.0"  # renovate: androidx.test.services:sto
 ANDROIDX_TEST_UIAUTOMATOR = "2.4.1"  # renovate: androidx.test.uiautomator:uiautomator
 ANDROIDX_TRACING = "2.0.5"  # renovate: androidx.tracing:tracing
 ATOMICFU = "0.33.0"  # renovate: org.jetbrains.kotlinx:atomicfu
-AUTO_VALUE = "1.11.0"  # renovate: com.google.auto.value:auto-value-annotations
+AUTO_VALUE = "1.11.1"  # renovate: com.google.auto.value:auto-value-annotations
 BIGNUM = "0.4.0"  # renovate: com.ionspin.kotlin:bignum
 # bignum 0.4.0 never published its mingwX64 module, so Windows stays on the last one that exists. Renovate bumps it
 # when a newer one appears; drop the force once it matches BIGNUM.
