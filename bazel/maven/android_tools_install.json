@@ -4,7 +4,7 @@
     "com.android.tools.build:builder": 46612032,
     "com.android.tools.build:gradle": 1526494174,
     "com.android.tools.build:gradle-api": 1692769704,
-    "com.google.auto.value:auto-value-annotations": -550048062,
+    "com.google.auto.value:auto-value-annotations": 1937464771,
     "com.google.code.findbugs:jsr305": 86638414,
     "com.google.code.gson:gson": -1217141342,
     "com.google.crypto.tink:tink": -841464665,
@@ -54,8 +54,8 @@
     "com.android.tools.build:builder": 1317838947,
     "com.android.tools.build:builder-model": -351734165,
     "com.android.tools.build:builder-test-api": -1996225280,
-    "com.android.tools.build:bundletool": 2127539476,
-    "com.android.tools.build:gradle": -704201454,
+    "com.android.tools.build:bundletool": -858071995,
+    "com.android.tools.build:gradle": 1120750479,
     "com.android.tools.build:gradle-api": 883134653,
     "com.android.tools.build:gradle-common-api": 1281546647,
     "com.android.tools.build:gradle-settings-api": 1717697651,
@@ -73,7 +73,7 @@
     "com.android.tools:sdklib": 1497534688,
     "com.android:signflinger": -2036276204,
     "com.android:zipflinger": -690694683,
-    "com.google.auto.value:auto-value-annotations": 641018093,
+    "com.google.auto.value:auto-value-annotations": 641752776,
     "com.google.code.findbugs:jsr305": 870839855,
     "com.google.code.gson:gson": -1712708694,
     "com.google.crypto.tink:tink": -894760581,
@@ -363,9 +363,9 @@
     },
     "com.google.auto.value:auto-value-annotations": {
       "shasums": {
-        "jar": "5a055ce4255333b3346e1a8703da5bf8ff049532286fdcd31712d624abe111dd"
+        "jar": "6c61a11420a5cddf3313888e9d335d5eedfbeb9a8da26591470fbfe61f5bf859"
       },
-      "version": "1.11.0"
+      "version": "1.11.1"
     },
     "com.google.code.findbugs:jsr305": {
       "shasums": {
