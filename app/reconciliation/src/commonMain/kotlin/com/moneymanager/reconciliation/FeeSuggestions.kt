@@ -5,6 +5,7 @@ import com.moneymanager.domain.model.Money
 import com.moneymanager.domain.model.PendingManualEntry
 import com.moneymanager.domain.model.Transfer
 import com.moneymanager.domain.model.TransferId
+import com.moneymanager.domain.model.rules.RuleAction
 import com.moneymanager.importengineapi.ImportEngine
 import com.moneymanager.importengineapi.ManualEntryInput
 import com.moneymanager.importengineapi.createManualEntries
@@ -79,24 +80,20 @@ fun suggestFees(
 }
 
 /**
- * Takes [suggestions]: books each fee as the entry the rule asks for ([description], [relationshipType] and
- * [excludedFromBalances] as for a typed entry) and stores the match between it and the source's own fee transfer. [links]
- * (shadow wallet → the real account it mirrors, from [planAutoLinks]) are made at the same time.
+ * Takes [suggestions]: books each fee as the entry the manual-entry rule [entry] asks for, as for a typed entry, and
+ * stores the match between it and the source's own fee transfer. [links] (shadow wallet → the real account it mirrors,
+ * from [planAutoLinks]) are made at the same time.
  */
 suspend fun ImportEngine.acceptFeeSuggestions(
     suggestions: List<FeeSuggestion>,
-    description: String,
-    relationshipType: String,
-    excludedFromBalances: Boolean,
+    entry: RuleAction.ManualEntry,
     links: Map<AccountId, AccountId>,
 ) {
     if (suggestions.isEmpty()) return
     val entries =
         createManualEntries(
             inputs = suggestions.map { ManualEntryInput(it.pending, it.fee) },
-            description = description,
-            relationshipType = relationshipType,
-            excludedFromBalances = excludedFromBalances,
+            entry = entry,
         )
     // The matches are a second write: were it to fail, the entries would leave Manual Entries with nothing to show for it.
     var matched = false

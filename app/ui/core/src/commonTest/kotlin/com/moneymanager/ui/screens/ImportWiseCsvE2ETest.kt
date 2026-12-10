@@ -120,7 +120,6 @@ class ImportWiseCsvE2ETest {
             // Counterparties unknown to the database are offered as new accounts
             waitUntilAtLeastOneExists(hasText("New Account Handling"), timeoutMillis = 15000)
             waitUntilAtLeastOneExists(hasText("Avolta - Tenerife"), timeoutMillis = 10000)
-            waitUntilAtLeastOneExists(hasText("TransferWise"), timeoutMillis = 10000)
 
             // All five rows import without a source account selection
             waitUntilAtLeastOneExists(hasText("Import 5 Transfers") and isEnabled(), timeoutMillis = 15000)

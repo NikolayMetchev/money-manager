@@ -280,6 +280,8 @@ sealed interface RuleAction {
      * described [description] and linked to the record by a [relationshipType] relationship (the record is the
      * primary). A "fee" entry runs from the record's source to that account's fee account (the one
      * fees charged to it go to, found by its `fee-account-for` tag); any other runs between the record's accounts reversed.
+     * A [counterparty] names the account that takes the place of that fee account or of the record's other end, so an
+     * entry the record only implies keeps its own counterparty (Wise's interest, implied by a fee, comes from "Wise Interest").
      * [excludedFromBalances] says the record's own amount already contains the
      * entry (a withdrawal whose fee is included), so the entry must not be counted a second time.
      */
@@ -291,6 +293,8 @@ sealed interface RuleAction {
         val relationshipType: String,
         @EncodeDefault(EncodeDefault.Mode.NEVER)
         val excludedFromBalances: Boolean = false,
+        @EncodeDefault(EncodeDefault.Mode.NEVER)
+        val counterparty: String? = null,
     ) : RuleAction
 
     /** A fee the record reports (see [FeeRule]). */

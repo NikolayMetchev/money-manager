@@ -88,6 +88,7 @@ class CsvPreviewTableTest {
     @Test
     fun duplicateLink_clickInvokesDuplicateSourceCallbackWithAmountSign() {
         runMoneyManagerComposeUiTest {
+            var clickedRowIndex: Long? = null
             var clickedTransferId: TransferId? = null
             var clickedIsPositiveAmount: Boolean? = null
 
@@ -112,7 +113,8 @@ class CsvPreviewTableTest {
                                 ),
                             ),
                         amountColumnIndex = 0,
-                        onDuplicateSourceClick = { transferId, isPositiveAmount ->
+                        onDuplicateSourceClick = { rowIndex, transferId, isPositiveAmount ->
+                            clickedRowIndex = rowIndex
                             clickedTransferId = transferId
                             clickedIsPositiveAmount = isPositiveAmount
                         },
@@ -123,6 +125,7 @@ class CsvPreviewTableTest {
             onNodeWithText("Source ->").performClick()
             waitForIdle()
 
+            assertEquals(1L, clickedRowIndex)
             assertEquals(TransferId(42), clickedTransferId)
             assertEquals(false, clickedIsPositiveAmount)
         }

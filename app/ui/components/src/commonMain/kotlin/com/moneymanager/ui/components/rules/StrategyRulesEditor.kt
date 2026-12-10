@@ -561,6 +561,9 @@ private fun ActionFields(
             ) {
                 onActionChanged(action.copy(relationshipType = it))
             }
+            TextField("Counterparty account (blank: the fee account or the record's other end)", action.counterparty.orEmpty(), enabled) {
+                onActionChanged(action.copy(counterparty = it.ifBlank { null }))
+            }
             CheckRow("The record's amount already includes it", action.excludedFromBalances, enabled) {
                 onActionChanged(action.copy(excludedFromBalances = it))
             }

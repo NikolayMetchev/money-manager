@@ -4,6 +4,7 @@ import com.moneymanager.bigdecimal.BigInteger
 import com.moneymanager.builtin.WiseStrategies
 import com.moneymanager.csvimporter.AttributeAccountMatcher
 import com.moneymanager.csvimporter.MappingResult
+import com.moneymanager.csvimporter.OWN_FEE_ACCOUNT_ID
 import com.moneymanager.csvimporter.TransferMapper
 import com.moneymanager.domain.model.Account
 import com.moneymanager.domain.model.AccountId
@@ -31,7 +32,7 @@ class WiseStatementCsvMapperTest {
     private val gbp = Currency(id = CurrencyId(2), code = "GBP", name = "British Pound", scaleFactor = 100)
     private val currencies = listOf(eur, gbp)
     private val wise = Account(id = AccountId(10), name = "Wise", openingDate = Clock.System.now())
-    private val transferwise = Account(id = AccountId(21), name = "TransferWise", openingDate = Clock.System.now())
+    private val wiseInterest = Account(id = AccountId(21), name = "Wise Interest", openingDate = Clock.System.now())
 
     private val monzoEur = Account(id = AccountId(30), name = "Monzo EUR", openingDate = Clock.System.now())
     private val alex = Account(id = AccountId(31), name = "Alex", openingDate = Clock.System.now())
@@ -44,7 +45,7 @@ class WiseStatementCsvMapperTest {
         TransferMapper(
             strategy = strategy,
             columns = columns,
-            existingAccounts = listOf(wise, transferwise, monzoEur, alex, alexWithNumber).associateBy { it.name },
+            existingAccounts = listOf(wise, wiseInterest, monzoEur, alex, alexWithNumber).associateBy { it.name },
             existingCurrencies = currencies.associateBy { it.id },
             existingCurrenciesByCode = currencies.associateBy { it.code },
             existingTransfers = emptyList(),
@@ -164,12 +165,12 @@ class WiseStatementCsvMapperTest {
     }
 
     @Test
-    fun `charges and interest with no counterparty are the Wise fees account`() {
+    fun `a charge is a fee and interest comes from Wise Interest`() {
         val charge = map("Amount" to "-0.07", "Transaction Details Type" to "ACCRUAL_CHARGE")
         val interest = map("Amount" to "1.04", "Transaction Details Type" to "ASSETS_DISTRIBUTION")
 
-        assertEquals(transferwise.id, charge.transfer.targetAccountId)
-        assertEquals(transferwise.id, interest.transfer.sourceAccountId)
+        assertEquals(OWN_FEE_ACCOUNT_ID, charge.transfer.targetAccountId)
+        assertEquals(wiseInterest.id, interest.transfer.sourceAccountId)
     }
 
     @Test

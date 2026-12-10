@@ -78,7 +78,8 @@ fun CsvPreviewTable(
     failedRowIndexes: Set<Long> = emptySet(),
     scrollToRowIndex: Long? = null,
     initialColumnFilter: Map<String, Set<String>> = emptyMap(),
-    onDuplicateSourceClick: ((TransferId, Boolean) -> Unit)? = null,
+    // A DUPLICATE row's link: its own row index, the transfer it duplicates and whether its amount is positive.
+    onDuplicateSourceClick: ((Long, TransferId, Boolean) -> Unit)? = null,
     onTransferClick: ((TransferId, Boolean) -> Unit)? = null,
     showImportColumns: Boolean = true,
 ) {
@@ -347,7 +348,10 @@ fun CsvPreviewTable(
                                     importStatus = row.importStatus,
                                     transferId = row.transferId,
                                     isPositiveAmount = isPositiveAmount,
-                                    onDuplicateSourceClick = onDuplicateSourceClick,
+                                    onDuplicateSourceClick =
+                                        onDuplicateSourceClick?.let { click ->
+                                            { id, positive -> click(row.rowIndex, id, positive) }
+                                        },
                                     onClick = onTransferClick,
                                 )
                             }

@@ -33,6 +33,7 @@ kmp_library(
         "//app/model/reconciliation",
     ],
     deps = [
+        "//app/model/rules",
         "//app/tasks",
         "//utils/bigdecimal",
         "@maven_kmp//:kotlinx_coroutines_core",
@@ -64,6 +65,7 @@ kmp_test(
         "//app/importengineapi",
         "//app/model/core",
         "//app/model/reconciliation",
+        "//app/model/rules",
         "//app/tasks",
         "//bazel/kmp/deps:kotlin_test",
         "//utils/bigdecimal",

@@ -118,7 +118,11 @@ fun RuleAction.summary(): String =
 
         is RuleAction.ManualEntry -> {
             "ask for \"${name.orMissing()}\"" +
-                (if (relationshipType == WellKnownIds.FEE_RELATIONSHIP_TYPE_NAME) " into the fee account" else "") +
+                when {
+                    !counterparty.isNullOrBlank() -> " with \"$counterparty\""
+                    relationshipType == WellKnownIds.FEE_RELATIONSHIP_TYPE_NAME -> " into the fee account"
+                    else -> ""
+                } +
                 if (excludedFromBalances) " (already in the amount)" else ""
         }
 

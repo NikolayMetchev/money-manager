@@ -5,6 +5,7 @@ import com.moneymanager.builtin.WiseStrategies
 import com.moneymanager.csvimporter.ExistingTransferInfo
 import com.moneymanager.csvimporter.MappingResult
 import com.moneymanager.csvimporter.NewAccount
+import com.moneymanager.csvimporter.OWN_FEE_ACCOUNT_ID
 import com.moneymanager.csvimporter.TransferMapper
 import com.moneymanager.domain.model.Account
 import com.moneymanager.domain.model.AccountId
@@ -43,9 +44,9 @@ class WiseCsvMapperTest {
 
     private val wise = Account(id = AccountId(10), name = "Wise", openingDate = Clock.System.now())
     private val teodora = Account(id = AccountId(20), name = "Teodora Veselinova", openingDate = Clock.System.now())
-    private val transferwise = Account(id = AccountId(21), name = "TransferWise", openingDate = Clock.System.now())
+    private val wiseInterest = Account(id = AccountId(21), name = "Wise Interest", openingDate = Clock.System.now())
     private val defaultAccounts =
-        listOf(wise, teodora, transferwise).associateBy { it.name }
+        listOf(wise, teodora, wiseInterest).associateBy { it.name }
 
     private val columnNames =
         listOf(
@@ -215,7 +216,7 @@ class WiseCsvMapperTest {
     }
 
     @Test
-    fun `interest paid by Wise comes from TransferWise rather than the Wise account`() {
+    fun `interest paid by Wise comes from Wise Interest rather than the Wise account`() {
         val row =
             wiseRow(
                 id = "ASSETS_DISTRIBUTION_INTEREST-01a19b0d",
@@ -228,13 +229,13 @@ class WiseCsvMapperTest {
         val result = mapper().mapRow(row)
 
         assertIs<MappingResult.Success>(result)
-        assertEquals(transferwise.id, result.transfer.sourceAccountId)
+        assertEquals(wiseInterest.id, result.transfer.sourceAccountId)
         assertEquals(wise.id, result.transfer.targetAccountId)
         assertEquals(BigInteger(114L), result.transfer.amount.amount)
     }
 
     @Test
-    fun `fee row with empty source name resolves the counterparty from the target name`() {
+    fun `an assets fee is booked to the fee account of the Wise account`() {
         val row =
             wiseRow(
                 id = "ACCRUAL_CHARGE-18326272",
@@ -249,9 +250,32 @@ class WiseCsvMapperTest {
 
         assertIs<MappingResult.Success>(result)
         assertEquals(wise.id, result.transfer.sourceAccountId)
-        assertEquals(transferwise.id, result.transfer.targetAccountId)
+        assertEquals(OWN_FEE_ACCOUNT_ID, result.transfer.targetAccountId)
+        assertEquals(null, result.feeAmount)
         assertEquals(BigInteger(6L), result.transfer.amount.amount)
         assertEquals("Assets fee 18326272", result.transfer.description)
+    }
+
+    @Test
+    fun `a card order paid to TransferWise is a fee too`() {
+        val row =
+            wiseRow(
+                id = "CARD_ORDER-20174217",
+                sourceAmount = "9.00",
+                sourceFee = "",
+                sourceCurrency = "GBP",
+                targetName = "TransferWise",
+                targetAmount = "9.00",
+                targetCurrency = "GBP",
+                reference = "20174217",
+            )
+        val result = mapper().mapRow(row)
+
+        assertIs<MappingResult.Success>(result)
+        assertEquals(wise.id, result.transfer.sourceAccountId)
+        assertEquals(OWN_FEE_ACCOUNT_ID, result.transfer.targetAccountId)
+        assertEquals(BigInteger(900L), result.transfer.amount.amount)
+        assertTrue(result.newAccounts.isEmpty())
     }
 
     @Test
@@ -356,7 +380,7 @@ class WiseCsvMapperTest {
 
     @Test
     fun `re-mapping the same row is detected as a duplicate by the ID attribute`() {
-        val firstResult = mapper().mapRow(wiseRow(targetName = "TransferWise"))
+        val firstResult = mapper().mapRow(wiseRow(targetName = "Teodora Veselinova"))
         assertIs<MappingResult.Success>(firstResult)
 
         val existing =
@@ -366,7 +390,7 @@ class WiseCsvMapperTest {
                 attributes = firstResult.attributes,
                 uniqueIdentifierValues = mapOf("wise-id" to "TRANSFER-1"),
             )
-        val secondResult = mapper(existingTransfers = listOf(existing)).mapRow(wiseRow(targetName = "TransferWise"))
+        val secondResult = mapper(existingTransfers = listOf(existing)).mapRow(wiseRow(targetName = "Teodora Veselinova"))
 
         assertIs<MappingResult.Success>(secondResult)
         assertEquals(ImportStatus.DUPLICATE, secondResult.importStatus)
@@ -375,7 +399,7 @@ class WiseCsvMapperTest {
 
     @Test
     fun `re-mapping the same ID with a changed reference is detected as an update`() {
-        val firstResult = mapper().mapRow(wiseRow(targetName = "TransferWise"))
+        val firstResult = mapper().mapRow(wiseRow(targetName = "Teodora Veselinova"))
         assertIs<MappingResult.Success>(firstResult)
 
         val existing =
@@ -385,7 +409,7 @@ class WiseCsvMapperTest {
                 attributes = firstResult.attributes,
                 uniqueIdentifierValues = mapOf("wise-id" to "TRANSFER-1"),
             )
-        val changedRow = wiseRow(targetName = "TransferWise", reference = "corrected description")
+        val changedRow = wiseRow(targetName = "Teodora Veselinova", reference = "corrected description")
         val secondResult = mapper(existingTransfers = listOf(existing)).mapRow(changedRow)
 
         assertIs<MappingResult.Success>(secondResult)
@@ -397,7 +421,7 @@ class WiseCsvMapperTest {
     fun `card payment takes the balance statement id and other ids are kept`() {
         val ids =
             listOf("CARD_TRANSACTION-3683129415", "CARD_ORDER-1", "TRANSFER-2").map { id ->
-                val result = mapper().mapRow(wiseRow(id = id, targetName = "TransferWise"))
+                val result = mapper().mapRow(wiseRow(id = id, targetName = "Teodora Veselinova"))
                 assertIs<MappingResult.Success>(result)
                 result.attributes.single { it.first == "wise-id" }.second
             }
@@ -411,7 +435,7 @@ class WiseCsvMapperTest {
             wiseRow(
                 sourceAmount = "50.00",
                 sourceCurrency = "BGN",
-                targetName = "TransferWise",
+                targetName = "Teodora Veselinova",
                 targetAmount = "50.00",
                 targetCurrency = "BGN",
             )
@@ -439,7 +463,7 @@ class WiseCsvMapperTest {
         val accounts = defaultAccounts - "Wise" + ("My Euro Wallet" to renamedAccount)
         val result =
             mapper(accounts = accounts, accountMappings = listOf(mapping))
-                .mapRow(wiseRow(targetName = "TransferWise"))
+                .mapRow(wiseRow(targetName = "Teodora Veselinova"))
 
         assertIs<MappingResult.Success>(result)
         assertEquals(renamedAccount.id, result.transfer.sourceAccountId)
@@ -456,7 +480,7 @@ class WiseCsvMapperTest {
                     id = "TRANSFER-2",
                     sourceCurrency = "BGN",
                     targetCurrency = "BGN",
-                    targetName = "TransferWise",
+                    targetName = "Teodora Veselinova",
                 ),
             )
         val preparation = mapper(defaultAccounts - "Wise").prepareImport(rows)

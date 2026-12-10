@@ -39,7 +39,6 @@ import com.moneymanager.csvimporter.supportsFile
 import com.moneymanager.domain.Maintenance
 import com.moneymanager.domain.model.CsvImportId
 import com.moneymanager.domain.model.ImportFileKind
-import com.moneymanager.domain.model.Source
 import com.moneymanager.domain.model.SqliteRowRef
 import com.moneymanager.domain.model.TransferId
 import com.moneymanager.domain.model.csv.CsvImportHistoryEvent
@@ -495,14 +494,14 @@ fun CsvImportDetailScreen(
                         failedRowIndexes = failedRowIndexes,
                         scrollToRowIndex = scrollToRowIndex,
                         initialColumnFilter = columnFilter,
-                        onDuplicateSourceClick = { transferId, isPositiveAmount ->
+                        onDuplicateSourceClick = { rowIndex, transferId, isPositiveAmount ->
                             scope.launch {
+                                // Another file row that records the transaction: never this one, which a re-import may have left
+                                // named as its creator. With none (an API import holds it), the transaction itself.
                                 val csvSource =
                                     transferSourceRepository
-                                        .getSourcesForTransaction(transferId)
-                                        .mapNotNull { record -> (record.source as? Source.File)?.let { record to it } }
-                                        .minByOrNull { [record, _] -> record.revisionId }
-                                        ?.second
+                                        .getFileRowsRecording(transferId)
+                                        .firstOrNull { it.importId != importId || it.rowIndex != rowIndex }
                                 if (csvSource != null) {
                                     onCsvSourceClick(csvSource.importId, csvSource.rowIndex ?: 0)
                                 } else {

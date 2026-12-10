@@ -11,6 +11,7 @@ import com.moneymanager.domain.model.Source
 import com.moneymanager.domain.model.Transfer
 import com.moneymanager.domain.model.TransferId
 import com.moneymanager.domain.model.WellKnownIds
+import com.moneymanager.domain.model.rules.RuleAction
 import com.moneymanager.importengineapi.ManualEntryInput
 import com.moneymanager.importengineapi.createManualEntries
 import com.moneymanager.importengineapi.feeAccounts
@@ -66,17 +67,17 @@ class PendingManualEntriesTest : DbTest() {
         runDbTest {
             val now = Clock.System.now()
             val wiseEur = repositories.accountRepository.createAccount(Account(id = AccountId(0), name = "Wise: EUR", openingDate = now))
-            val transferwise =
+            val wiseFees =
                 repositories.accountRepository.createAccount(
-                    Account(id = AccountId(0), name = "TransferWise", openingDate = now),
+                    Account(id = AccountId(0), name = "Wise: EUR Fees", openingDate = now),
                 )
             val currencyId = repositories.currencyRepository.upsertCurrencyByCode("EUR", "Euro")
             val currency = repositories.currencyRepository.getCurrencyById(currencyId).first()!!
 
-            val fee = createTransfer(transfer(now, "Assets fee 1", wiseEur, transferwise, currency, "0.06"), "Interest earned")
+            val fee = createTransfer(transfer(now, "Assets fee 1", wiseEur, wiseFees, currency, "0.06"), "Interest earned")
             // Tagged for a different entry, and untagged: neither is reported for "Interest earned".
-            createTransfer(transfer(now, "Withdrawal", wiseEur, transferwise, currency, "5.00"), "Withdrawal fee")
-            createTransfer(transfer(now, "Card payment", wiseEur, transferwise, currency, "10.00"), null)
+            createTransfer(transfer(now, "Withdrawal", wiseEur, wiseFees, currency, "5.00"), "Withdrawal fee")
+            createTransfer(transfer(now, "Card payment", wiseEur, wiseFees, currency, "10.00"), null)
 
             val pending =
                 repositories.transactionRepository
@@ -88,12 +89,12 @@ class PendingManualEntriesTest : DbTest() {
             assertEquals(now.toEpochMilliseconds(), pending.timestamp.toEpochMilliseconds())
             assertEquals(wiseEur, pending.sourceAccountId)
             assertEquals("Wise: EUR", pending.sourceAccountName)
-            assertEquals(transferwise, pending.targetAccountId)
-            assertEquals("TransferWise", pending.targetAccountName)
+            assertEquals(wiseFees, pending.targetAccountId)
+            assertEquals("Wise: EUR Fees", pending.targetAccountName)
             assertEquals(Money.fromDisplayValue("0.06", currency), pending.amount)
 
             // An entry linked to a DIFFERENT transfer does not satisfy this one, and neither does another relationship type.
-            val entry = createTransfer(transfer(now, "Interest earned", transferwise, wiseEur, currency, "0.42"), null)
+            val entry = createTransfer(transfer(now, "Interest earned", wiseFees, wiseEur, currency, "0.42"), null)
             val typeId = repositories.relationshipTypeRepository.getOrCreate("interest")
             val otherTypeId = repositories.relationshipTypeRepository.getOrCreate("other")
             repositories.relationshipRepository.create(
@@ -172,9 +173,7 @@ class PendingManualEntriesTest : DbTest() {
 
             repositories.importEngine.createManualEntries(
                 inputs = listOf(ManualEntryInput(original, Money.fromDisplayValue("0.10", currency))),
-                description = "Withdrawal fee",
-                relationshipType = "fee",
-                excludedFromBalances = true,
+                entry = RuleAction.ManualEntry("Withdrawal fee", "Withdrawal fee", "fee", excludedFromBalances = true),
             )
             repositories.maintenanceService.refreshMaterializedViews()
 
@@ -228,9 +227,7 @@ class PendingManualEntriesTest : DbTest() {
             assertFailsWith<Exception> {
                 repositories.importEngine.createManualEntries(
                     inputs = listOf(ManualEntryInput(vanished, Money.fromDisplayValue("0.10", currency))),
-                    description = "Withdrawal fee",
-                    relationshipType = "fee",
-                    excludedFromBalances = false,
+                    entry = RuleAction.ManualEntry("Withdrawal fee", "Withdrawal fee", "fee", excludedFromBalances = false),
                 )
             }
 

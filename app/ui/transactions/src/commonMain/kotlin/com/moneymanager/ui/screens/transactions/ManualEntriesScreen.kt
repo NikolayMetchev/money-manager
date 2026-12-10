@@ -287,9 +287,7 @@ fun ManualEntriesScreen(
                                 runSave("Failed to use the suggestions") {
                                     importEngine.acceptFeeSuggestions(
                                         used,
-                                        description = group.entry.description,
-                                        relationshipType = group.entry.relationshipType,
-                                        excludedFromBalances = group.entry.excludedFromBalances,
+                                        entry = group.entry,
                                         links =
                                             linksFor(
                                                 used.mapTo(mutableSetOf()) { it.netTransfer.sourceAccountId },
@@ -321,9 +319,7 @@ fun ManualEntriesScreen(
                                     runSave("Failed to use the suggestion") {
                                         importEngine.acceptFeeSuggestions(
                                             listOf(suggestion),
-                                            description = group.entry.description,
-                                            relationshipType = group.entry.relationshipType,
-                                            excludedFromBalances = group.entry.excludedFromBalances,
+                                            entry = group.entry,
                                             links =
                                                 linksFor(
                                                     setOf(suggestion.netTransfer.sourceAccountId),
@@ -411,9 +407,7 @@ private suspend fun createEntries(
     importEngine: ImportEngine,
 ) = importEngine.createManualEntries(
     inputs = entries.map { [original, amount] -> ManualEntryInput(original, Money.fromDisplayValue(amount, original.amount.asset)) },
-    description = entry.description,
-    relationshipType = entry.relationshipType,
-    excludedFromBalances = entry.excludedFromBalances,
+    entry = entry,
 )
 
 private fun parseAmount(text: String): BigDecimal? {

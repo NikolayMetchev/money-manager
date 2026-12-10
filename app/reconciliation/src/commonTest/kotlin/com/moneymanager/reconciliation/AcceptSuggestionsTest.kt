@@ -13,6 +13,7 @@ import com.moneymanager.domain.model.Trade
 import com.moneymanager.domain.model.TradeId
 import com.moneymanager.domain.model.Transfer
 import com.moneymanager.domain.model.TransferId
+import com.moneymanager.domain.model.rules.RuleAction
 import com.moneymanager.importengineapi.ImportBatch
 import com.moneymanager.importengineapi.ImportEngine
 import com.moneymanager.importengineapi.ImportOperation
@@ -104,7 +105,12 @@ class AcceptSuggestionsTest {
             val suggestion = FeeSuggestion(withdrawal, fee.amount, fee, net)
 
             assertFailsWith<IllegalStateException> {
-                engine.acceptFeeSuggestions(listOf(suggestion), "Withdrawal fee", "fee", excludedFromBalances = false, links = emptyMap())
+                engine
+                    .acceptFeeSuggestions(
+                        listOf(suggestion),
+                        RuleAction.ManualEntry("Withdrawal fee", "Withdrawal fee", "fee"),
+                        links = emptyMap(),
+                    )
             }
 
             val deleted =
