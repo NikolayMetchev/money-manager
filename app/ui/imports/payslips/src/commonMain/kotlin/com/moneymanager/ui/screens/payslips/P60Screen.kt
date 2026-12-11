@@ -36,13 +36,13 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.moneymanager.builtin.UkP60Strategies.ManualP60
-import com.moneymanager.domain.model.AccountId
 import com.moneymanager.domain.model.Money
 import com.moneymanager.domain.model.TransferId
 import com.moneymanager.domain.repository.TransactionReadRepository
 import com.moneymanager.presenter.error.rememberFlowAsStateWithSchemaErrorHandling
 import com.moneymanager.reconciliation.EmploymentP60s
 import com.moneymanager.reconciliation.P60Figure
+import com.moneymanager.reconciliation.Payslip
 import com.moneymanager.reconciliation.TaxYearP60
 import com.moneymanager.reconciliation.planP60s
 import com.moneymanager.ui.foundation.rememberPersistedState
@@ -61,7 +61,7 @@ import kotlinx.serialization.builtins.serializer
 @Composable
 fun P60Screen(
     transactionRepository: TransactionReadRepository,
-    onOpenTransfer: (AccountId, TransferId) -> Unit,
+    onOpenPayslip: (Payslip) -> Unit,
     onOpenSource: (TransferId) -> Unit,
     onFillIn: suspend (ManualP60) -> Unit,
     onEdit: suspend (TaxYearP60, ManualP60) -> Unit = { _, _ -> },
@@ -77,7 +77,7 @@ fun P60Screen(
     if (loaded != null && loaded.isEmpty()) {
         NoP60s()
     } else if (loaded != null) {
-        P60Browser(loaded, onOpenTransfer, onOpenSource) { chosen ->
+        P60Browser(loaded, onOpenPayslip, onOpenSource) { chosen ->
             val replacing = chosen.replacing
             if (replacing == null) {
                 filling = chosen
@@ -134,7 +134,7 @@ private fun NoP60s() {
 @Composable
 private fun P60Browser(
     loaded: List<EmploymentP60s>,
-    onOpenTransfer: (AccountId, TransferId) -> Unit,
+    onOpenPayslip: (Payslip) -> Unit,
     onOpenSource: (TransferId) -> Unit,
     onFill: (P60Filling) -> Unit,
 ) {
@@ -178,7 +178,7 @@ private fun P60Browser(
                             .fillMaxWidth()
                             .padding(horizontal = DETAIL_PADDING, vertical = 24.dp),
                 ) {
-                    P60Detail(selected, onOpenTransfer, onOpenSource) {
+                    P60Detail(selected, onOpenPayslip, onOpenSource) {
                         val payslips = selected.figures.mapNotNull { check -> check.payslips?.let { check.figure to it } }.toMap()
                         val draft = draftOf(selected) ?: draftFrom(selected.suggested())
                         onFill(P60Filling(draft, payslips, replacing = selected.takeIf { it.p60.isNotEmpty() }))

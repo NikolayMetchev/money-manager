@@ -7,7 +7,11 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
@@ -28,7 +32,8 @@ import com.moneymanager.bigdecimal.BigDecimal
 import com.moneymanager.builtin.UkPayslipStrategies
 import com.moneymanager.builtin.UkPayslipStrategies.ManualItem
 import com.moneymanager.builtin.UkPayslipStrategies.ManualPayslip
-import kotlinx.datetime.LocalDate
+import com.moneymanager.ui.components.DateTimePickerField
+import kotlinx.datetime.atTime
 
 /** One editable line: its label and amount as typed. */
 internal class ItemDraft(
@@ -64,7 +69,7 @@ internal class PayslipFormState(
     var employer by mutableStateOf(draft.employer)
     var employeeNumber by mutableStateOf(draft.employeeNumber)
     var periodKind by mutableStateOf(draft.periodKind)
-    var payDate by mutableStateOf(draft.payDate.toString())
+    var date by mutableStateOf(draft.payDate)
     var periodNumber by mutableStateOf("")
     val earnings: SnapshotStateList<ItemDraft> = mutableStateListOf()
     val deductions: SnapshotStateList<ItemDraft> = mutableStateListOf()
@@ -83,7 +88,7 @@ internal class PayslipFormState(
         employer = draft.employer
         employeeNumber = draft.employeeNumber
         periodKind = draft.periodKind
-        payDate = draft.payDate.toString()
+        date = draft.payDate
         // Blank when nothing could tell the period, so the form asks for it.
         periodNumber =
             draft.periodNumber
@@ -101,7 +106,6 @@ internal class PayslipFormState(
         accumulations.addAll(draft.accumulations.map { ItemDraft(it.label, UkPayslipStrategies.money(it.amount)) })
     }
 
-    val date: LocalDate? get() = runCatching { LocalDate.parse(payDate.trim()) }.getOrNull()
     val period: Int? get() = periodNumber.trim().toIntOrNull()?.takeIf { it > 0 }
     val employeeNumberValid: Boolean get() = employeeNumber.trim().let { it.isNotEmpty() && it.all(Char::isLetterOrDigit) }
     val grossTaxableValid: Boolean get() = grossTaxable.isBlank() || amountOf(grossTaxable) != null
@@ -130,7 +134,6 @@ internal class PayslipFormState(
                     )
                 }
                 if (!employeeNumberValid) add("The employee number must be letters and digits only.")
-                if (date == null) add("The pay day must be a date, YYYY-MM-DD.")
                 if (period == null) add("The tax ${periodKind.lowercase()} must be a number above 0.")
                 if (earnings.isEmpty()) add("Add at least one earning.")
                 if (parsedEarnings.any { it == null }) add("An earning has an unreadable name or amount.")
@@ -144,9 +147,8 @@ internal class PayslipFormState(
 
     /** The payslip as typed, or null while anything in it is missing or unreadable ([problems] says what). */
     fun toPayslip(): ManualPayslip? {
-        val date = date
         val period = period
-        return if (date != null && period != null && problems.isEmpty()) {
+        return if (period != null && problems.isEmpty()) {
             ManualPayslip(
                 employer = employer.trim(),
                 employeeNumber = employeeNumber.trim(),
@@ -200,6 +202,7 @@ internal fun PayslipForm(
                     enabled = enabled,
                     modifier = Modifier.weight(1f).testTag("payslip-employee-number"),
                 )
+                Spacer(Modifier.width(REMOVE_BUTTON_WIDTH))
             }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text("Paid by the")
@@ -215,12 +218,11 @@ internal fun PayslipForm(
             }
         }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            OutlinedTextField(
-                value = state.payDate,
-                onValueChange = { state.payDate = it },
-                label = { Text("Pay day (YYYY-MM-DD)") },
-                isError = state.date == null,
-                singleLine = true,
+            DateTimePickerField(
+                value = state.date.atTime(0, 0),
+                onValueChange = { state.date = it.date },
+                dateLabel = "Pay day",
+                showTime = false,
                 enabled = enabled,
                 modifier = Modifier.weight(2f).testTag("payslip-pay-day"),
             )
@@ -233,6 +235,7 @@ internal fun PayslipForm(
                 enabled = enabled,
                 modifier = Modifier.weight(1f).testTag("payslip-period"),
             )
+            Spacer(Modifier.width(REMOVE_BUTTON_WIDTH))
         }
         ItemList("Earnings", state.earnings, "payslip-earning", enabled, total = "Total earnings")
         ItemList("Deductions", state.deductions, "payslip-deduction", enabled, total = "Total deductions")
@@ -255,6 +258,7 @@ internal fun PayslipForm(
                 enabled = enabled,
                 modifier = Modifier.weight(1f).testTag("payslip-gross-taxable"),
             )
+            Spacer(Modifier.width(REMOVE_BUTTON_WIDTH))
         }
         ItemList(
             "Running totals",
@@ -318,7 +322,9 @@ private fun ItemList(
                 isError = amountOf(item.amount)?.let(amountValid) != true,
                 modifier = Modifier.weight(1f).testTag("$tag-amount"),
             )
-            TextButton(onClick = { items.removeAt(index) }, enabled = enabled) { Text("Remove") }
+            IconButton(onClick = { items.removeAt(index) }, enabled = enabled) {
+                Icon(Icons.Default.Close, contentDescription = "Remove", tint = MaterialTheme.colorScheme.error)
+            }
         }
     }
     total?.let { ItemsTotal(it, items, "$tag-total") }
@@ -353,12 +359,12 @@ private fun ItemsTotal(
             fontWeight = FontWeight.Bold,
             modifier = Modifier.weight(1f).padding(horizontal = 16.dp).testTag(tag),
         )
-        // Where the lines' Remove buttons are, so the total sits under their amounts.
+        // Where the lines' remove buttons are, so the total sits under their amounts.
         Spacer(Modifier.width(REMOVE_BUTTON_WIDTH))
     }
 }
 
-private val REMOVE_BUTTON_WIDTH = 88.dp
+private val REMOVE_BUTTON_WIDTH = 48.dp
 
 /** What the bank received for the payslip and how far that is from its [net] pay. */
 @Composable

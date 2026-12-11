@@ -1,6 +1,7 @@
 package com.moneymanager.ui.screens.payslips
 
 import com.moneymanager.domain.model.Transfer
+import com.moneymanager.localsettings.UiStateStore
 import com.moneymanager.reconciliation.EmploymentPayslips
 import com.moneymanager.reconciliation.MissingPayslip
 import com.moneymanager.reconciliation.Payslip
@@ -9,6 +10,10 @@ import com.moneymanager.reconciliation.isPaidOn
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.toLocalDateTime
+import kotlinx.serialization.builtins.serializer
+
+/** Where the Payslips tab remembers its selection. */
+internal const val PAYSLIP_SELECTION_KEY = "imports.payslips.selected"
 
 /** What the payslip list is showing, by the key it is selected and remembered by, and the day it falls on. */
 internal sealed interface PayslipEntry {
@@ -60,3 +65,11 @@ private fun EmploymentPayslips.salaryPaymentEntry(transfer: Transfer) =
     PayslipEntry.SalaryPayment(employment, transfer, fillInOn(transfer.timestamp.toLocalDateTime(PAY_DAY_ZONE).date))
 
 internal val PAY_DAY_ZONE = TimeZone.of("Europe/London")
+
+/** Makes [payslip] the one the Payslips tab shows when it next opens, as clicking it in the list would. */
+fun selectPayslip(
+    store: UiStateStore?,
+    payslip: Payslip,
+) {
+    store?.put(PAYSLIP_SELECTION_KEY, String.serializer(), PayslipEntry.Imported(payslip).key)
+}

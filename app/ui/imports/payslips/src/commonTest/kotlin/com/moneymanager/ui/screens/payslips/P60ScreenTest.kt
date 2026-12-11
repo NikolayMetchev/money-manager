@@ -108,7 +108,7 @@ class P60ScreenTest {
                 )
             setContent {
                 ProvideSchemaAwareScope {
-                    P60Screen(transactionRepository = repository, onOpenTransfer = { _, _ -> }, onOpenSource = {}, onFillIn = {})
+                    P60Screen(transactionRepository = repository, onOpenPayslip = {}, onOpenSource = {}, onFillIn = {})
                 }
             }
 
@@ -128,7 +128,7 @@ class P60ScreenTest {
                 ProvideSchemaAwareScope {
                     P60Screen(
                         transactionRepository = repository,
-                        onOpenTransfer = { _, _ -> },
+                        onOpenPayslip = {},
                         onOpenSource = {},
                         onFillIn = { saved += it },
                     )

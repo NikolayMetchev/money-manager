@@ -59,6 +59,7 @@ import com.moneymanager.importengineapi.setCsvImportIgnored
 import com.moneymanager.importfilesource.DriveFolderBrowser
 import com.moneymanager.ui.components.imports.resolveImportDirectories
 import com.moneymanager.ui.components.imports.stagedImportPath
+import com.moneymanager.ui.foundation.LocalUiStateStore
 import com.moneymanager.ui.foundation.ReconciliationFocusState
 import com.moneymanager.ui.foundation.rememberPersistedState
 import com.moneymanager.ui.navigation.ImportTab
@@ -74,6 +75,7 @@ import com.moneymanager.ui.screens.payslips.PayslipEditor
 import com.moneymanager.ui.screens.payslips.PayslipsScreen
 import com.moneymanager.ui.screens.payslips.findPdfEditTarget
 import com.moneymanager.ui.screens.payslips.isDescribedBy
+import com.moneymanager.ui.screens.payslips.selectPayslip
 import com.moneymanager.ui.screens.payslips.stageManualP60
 import com.moneymanager.ui.screens.payslips.stageManualPayslip
 import com.moneymanager.ui.screens.reconciliation.BalanceCheckCache
@@ -94,6 +96,8 @@ import kotlinx.serialization.builtins.serializer
 fun ImportsScreen(
     selectedTab: ImportTab,
     onTabSelected: (ImportTab) -> Unit,
+    // A step of its own: Back returns to the tab it was opened from.
+    onOpenTab: (ImportTab) -> Unit = onTabSelected,
     reconciliationSubTab: ReconciliationSubTab,
     onReconciliationSubTabSelected: (ReconciliationSubTab) -> Unit,
     onOpenReconciliation: (ReconciliationFocus) -> Unit,
@@ -151,6 +155,7 @@ fun ImportsScreen(
     reconciliationFocus: ReconciliationFocusState,
     showImportDirectories: Boolean = true,
 ) {
+    val uiStateStore = LocalUiStateStore.current
     Column(modifier = Modifier.fillMaxSize()) {
         PrimaryTabRow(selectedTabIndex = selectedTab.ordinal) {
             ImportTab.entries.forEach { tab ->
@@ -421,7 +426,10 @@ fun ImportsScreen(
             ImportTab.P60 -> {
                 P60Screen(
                     transactionRepository = transactionRepository,
-                    onOpenTransfer = onOpenTransfer,
+                    onOpenPayslip = { payslip ->
+                        selectPayslip(uiStateStore, payslip)
+                        onOpenTab(ImportTab.PAYSLIPS)
+                    },
                     onOpenSource = onOpenTransferSource,
                     onFillIn = { p60 ->
                         withContext(ioDispatcher) {

@@ -661,6 +661,10 @@ fun MoneyManagerApp(
                                                     lastImportTab = tab
                                                     navigationHistory.replaceCurrentScreen(Screen.Imports(tab, screen.reconciliationSubTab))
                                                 },
+                                                onOpenTab = { tab ->
+                                                    lastImportTab = tab
+                                                    navigationHistory.navigateTo(Screen.Imports(tab))
+                                                },
                                                 reconciliationSubTab = screen.reconciliationSubTab,
                                                 onReconciliationSubTabSelected = { subTab ->
                                                     navigationHistory.replaceCurrentScreen(Screen.Imports(screen.tab, subTab))

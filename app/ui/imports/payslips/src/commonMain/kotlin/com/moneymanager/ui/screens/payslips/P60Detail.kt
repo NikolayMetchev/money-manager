@@ -22,9 +22,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import com.moneymanager.domain.model.AccountId
 import com.moneymanager.domain.model.Money
-import com.moneymanager.domain.model.PayslipLine
 import com.moneymanager.domain.model.TransferId
 import com.moneymanager.reconciliation.FigureCheck
 import com.moneymanager.reconciliation.P60Status
@@ -39,7 +37,7 @@ import com.moneymanager.ui.util.formatAmount
 @Composable
 internal fun P60Detail(
     year: TaxYearP60,
-    onOpenTransfer: (AccountId, TransferId) -> Unit,
+    onOpenPayslip: (Payslip) -> Unit,
     onOpenSource: (TransferId) -> Unit,
     onFill: () -> Unit,
 ) {
@@ -76,7 +74,7 @@ internal fun P60Detail(
         }
         year.figures.forEach { FigureCard(it) }
         if (year.niBands.isNotBlank()) NiBands(year)
-        if (year.payslips.isNotEmpty()) PayslipsBehind(year.payslips, onOpenTransfer)
+        if (year.payslips.isNotEmpty()) PayslipsBehind(year.payslips, onOpenPayslip)
         if (year.missing.isNotEmpty()) MissingPeriods(year)
     }
 }
@@ -249,18 +247,17 @@ private fun NiBands(year: TaxYearP60) {
 @Composable
 private fun PayslipsBehind(
     payslips: List<Payslip>,
-    onOpenTransfer: (AccountId, TransferId) -> Unit,
+    onOpenPayslip: (Payslip) -> Unit,
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
         Overline("Payslips behind this P60 (${payslips.size})")
         payslips.sortedBy { it.payDate }.forEach { payslip ->
-            val gross = payslip.lines.firstOrNull { it.line == PayslipLine.GROSS }
             Row(
                 modifier =
                     Modifier
                         .fillMaxWidth()
                         .clip(RoundedCornerShape(10.dp))
-                        .clickable(enabled = gross != null) { gross?.let { onOpenTransfer(it.targetAccountId, it.transferId) } }
+                        .clickable { onOpenPayslip(payslip) }
                         .padding(horizontal = 8.dp, vertical = 6.dp)
                         .testTag("p60-payslip"),
             ) {

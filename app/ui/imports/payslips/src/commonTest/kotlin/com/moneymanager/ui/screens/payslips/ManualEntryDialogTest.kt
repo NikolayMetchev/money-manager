@@ -88,7 +88,7 @@ class ManualEntryDialogTest {
                 )
             }
             waitUntilAtLeastOneExists(hasTestTag("manual-entry-save"))
-            onNodeWithTag("payslip-pay-day").performTextReplacement("not a date")
+            onNodeWithTag("payslip-employer").performTextReplacement("1 not an employer")
             onNodeWithTag("manual-entry-save").performClick()
             waitForIdle()
             assertEquals(false, saved)

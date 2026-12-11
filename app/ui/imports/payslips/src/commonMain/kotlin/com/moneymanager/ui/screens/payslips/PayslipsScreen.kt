@@ -140,7 +140,7 @@ private fun PayslipBrowser(
 ) {
     val entries = loaded.flatMap { it.entries() }
     var selectedKey by rememberPersistedState(
-        "imports.payslips.selected",
+        PAYSLIP_SELECTION_KEY,
         String.serializer(),
         restore = { key ->
             if (entries.any { it.key == key } || loaded.any { plan -> plan.yearTotals().any { it.key == key } }) {

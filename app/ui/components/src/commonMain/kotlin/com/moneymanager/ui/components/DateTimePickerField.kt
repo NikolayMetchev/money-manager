@@ -39,7 +39,8 @@ import kotlin.time.Instant
 /**
  * A date and a time picker side by side. [value] null shows both empty; picking either then fills the other
  * from [defaultTime] (so an end bound can default to the end of the day). With [onClear] a clear button
- * resets it to null; leave it null when a value is required. A pick outside [minValue, maxValue] (the other end's
+ * resets it to null; leave it null when a value is required. With [showTime] false only the date is
+ * shown and a picked day keeps the value's time (else [defaultTime]). A pick outside [minValue, maxValue] (the other end's
  * bound, say) is not offered: earlier or later days are disabled, and a time is clamped into the range.
  */
 @Composable
@@ -48,6 +49,7 @@ fun DateTimePickerField(
     onValueChange: (LocalDateTime) -> Unit,
     dateLabel: String = "Date",
     timeLabel: String = "Time",
+    showTime: Boolean = true,
     enabled: Boolean = true,
     defaultTime: LocalTime = LocalTime(0, 0),
     minValue: LocalDateTime? = null,
@@ -84,14 +86,16 @@ fun DateTimePickerField(
             iconEnabled = enabled,
             modifier = Modifier.weight(1.5f),
         )
-        PickerReadonlyField(
-            value = value?.let { LocalTime(it.hour, it.minute).toString() }.orEmpty(),
-            label = timeLabel,
-            icon = "🕔",
-            onIconClick = { showTimePicker = true },
-            iconEnabled = enabled,
-            modifier = Modifier.weight(1f),
-        )
+        if (showTime) {
+            PickerReadonlyField(
+                value = value?.let { LocalTime(it.hour, it.minute).toString() }.orEmpty(),
+                label = timeLabel,
+                icon = "🕔",
+                onIconClick = { showTimePicker = true },
+                iconEnabled = enabled,
+                modifier = Modifier.weight(1f),
+            )
+        }
         if (onClear != null) {
             TextButton(onClick = onClear, enabled = enabled && value != null) { Text("Clear") }
         }

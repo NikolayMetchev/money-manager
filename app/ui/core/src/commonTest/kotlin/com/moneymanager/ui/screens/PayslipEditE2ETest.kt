@@ -3,8 +3,8 @@ package com.moneymanager.ui.screens
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithTag
-import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -185,7 +185,7 @@ class PayslipEditE2ETest {
             waitUntilAtLeastOneExists(hasTestTag("payslip-save"), timeoutMillis = 10000)
             assertEquals(2, onAllNodesWithTag("payslip-deduction-label").fetchSemanticsNodes().size)
             // The earning has the first Remove, the two deductions the next two.
-            onAllNodesWithText("Remove")[2].performClick()
+            onAllNodesWithContentDescription("Remove")[2].performClick()
             onNodeWithTag("payslip-save").performClick()
 
             waitUntilDoesNotExist(hasTestTag("payslip-save"), timeoutMillis = 20000)
