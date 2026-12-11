@@ -3,11 +3,12 @@ package com.moneymanager.ui.screens
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithTag
-import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.waitUntilAtLeastOneExists
 import androidx.compose.ui.test.waitUntilDoesNotExist
 import com.moneymanager.bigdecimal.BigDecimal
@@ -125,6 +126,64 @@ class PayslipEditE2ETest {
     }
 
     @Test
+    fun clickingAPayslipInTheP60OpensItOnThePayslipsTab() {
+        runMoneyManagerComposeUiTest {
+            val location = createTestDatabaseLocation().also { testDbLocation = it }
+            val databaseManager = createTestDatabaseManager()
+            runBlocking {
+                val component = openDatabaseComponent(databaseManager.openDatabase(location))
+                component.installBuiltInCsvStrategies()
+                val staged =
+                    stageManualPayslip(
+                        component.importEngine,
+                        UkPayslipStrategies.ManualPayslip(
+                            employer = "ACME WIDGETS LIMITED",
+                            employeeNumber = "4711",
+                            payDate = LocalDate(2024, 6, 28),
+                            periodKind = "Week",
+                            periodNumber = 12,
+                            earnings = listOf(UkPayslipStrategies.ManualItem("Salary", BigDecimal("1000.00"))),
+                            deductions = listOf(UkPayslipStrategies.ManualItem("Tax (Code 1257L W1)", BigDecimal("150.00"))),
+                        ),
+                    )
+                val result =
+                    bulkApplyCsv(
+                        imports = listOf(component.csvImportRepository.getImport(staged).first()!!),
+                        sourceAccountOverride = null,
+                        strategies = component.csvImportStrategyRepository.getAllStrategies().first(),
+                        currencies = component.currencyRepository.getAllCurrencies().first(),
+                        accountMappingRepository = component.accountMappingRepository,
+                        accountRepository = component.accountRepository,
+                        csvImportRepository = component.csvImportRepository,
+                        maintenance = component.maintenanceService,
+                        importEngine = component.importEngine,
+                        onProgress = { },
+                        cryptoRepository = component.cryptoRepository,
+                        tradeRepository = component.tradeRepository,
+                    )
+                assertEquals(1, result.filesImported)
+            }
+
+            setContent {
+                MoneyManagerTestApp(
+                    databaseManager = PayslipEditTestDatabaseManager(databaseManager, location),
+                    appVersion = AppVersion("1.0.0-test"),
+                )
+            }
+
+            waitUntilAtLeastOneExists(hasText("Your Accounts"), timeoutMillis = 20000)
+            onNodeWithText("Imports", useUnmergedTree = true).performClick()
+            waitUntilAtLeastOneExists(hasText("P60"), timeoutMillis = 15000)
+            onNodeWithText("P60", useUnmergedTree = true).performClick()
+            waitUntilAtLeastOneExists(hasTestTag("p60-payslip"), timeoutMillis = 15000)
+            onAllNodesWithTag("p60-payslip")[0].performScrollTo().performClick()
+
+            // The payslip itself, on the Payslips tab.
+            waitUntilAtLeastOneExists(hasTestTag("payslip-edit"), timeoutMillis = 15000)
+        }
+    }
+
+    @Test
     fun savingAnEditedPayslipClosesTheForm() {
         runMoneyManagerComposeUiTest {
             val location = createTestDatabaseLocation().also { testDbLocation = it }
@@ -185,7 +244,7 @@ class PayslipEditE2ETest {
             waitUntilAtLeastOneExists(hasTestTag("payslip-save"), timeoutMillis = 10000)
             assertEquals(2, onAllNodesWithTag("payslip-deduction-label").fetchSemanticsNodes().size)
             // The earning has the first Remove, the two deductions the next two.
-            onAllNodesWithText("Remove")[2].performClick()
+            onAllNodesWithContentDescription("Remove")[2].performClick()
             onNodeWithTag("payslip-save").performClick()
 
             waitUntilDoesNotExist(hasTestTag("payslip-save"), timeoutMillis = 20000)

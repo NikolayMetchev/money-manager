@@ -125,8 +125,8 @@ internal fun ManualEntryDialog(
             }
 
             DocumentKind.P60 -> {
-                val year = p60Form.year ?: payslipForm.date?.let { taxYearOf(it) }
-                val found = year?.let { p60Prefill(p60s, chosen, it) }
+                val year = p60Form.year ?: taxYearOf(payslipForm.date)
+                val found = p60Prefill(p60s, chosen, year)
                 if (found == null) notice = "No payslips or P60s of $chosen for that tax year to start from." else p60Form.apply(found)
             }
         }

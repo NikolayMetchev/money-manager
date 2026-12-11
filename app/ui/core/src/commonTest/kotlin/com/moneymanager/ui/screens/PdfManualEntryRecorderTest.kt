@@ -435,7 +435,6 @@ class PdfManualEntryRecorderTest {
             waitUntilAtLeastOneExists(hasTestTag("manual-entry-save"))
             onNodeWithTag("payslip-employer").performTextReplacement("ACME WIDGETS LIMITED")
             onNodeWithTag("payslip-employee-number").performTextReplacement("4711")
-            onNodeWithTag("payslip-pay-day").performTextReplacement("2024-06-28")
             onNodeWithTag("payslip-earning-amount").performTextReplacement("1000.00")
             onNodeWithTag("manual-entry-save").performClick()
             waitUntil(timeoutMillis = 30_000) { saved }
@@ -531,7 +530,6 @@ class PdfManualEntryRecorderTest {
             waitUntilAtLeastOneExists(hasTestTag("manual-entry-save"))
             onNodeWithTag("payslip-employer").performTextReplacement("ACME WIDGETS LIMITED")
             onNodeWithTag("payslip-employee-number").performTextReplacement("4711")
-            onNodeWithTag("payslip-pay-day").performTextReplacement("2024-06-28")
             onNodeWithTag("payslip-earning-amount").performTextReplacement("1000.00")
             onNodeWithTag("manual-entry-save").performClick()
             waitUntil(timeoutMillis = 30_000) { saved }
