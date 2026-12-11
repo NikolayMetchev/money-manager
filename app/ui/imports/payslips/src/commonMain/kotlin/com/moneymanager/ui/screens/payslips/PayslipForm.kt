@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
@@ -14,6 +15,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -300,6 +302,8 @@ private fun ItemList(
     total: String? = null,
 ) {
     Text(title, fontWeight = FontWeight.Bold)
+    // One fixed caption instead of per-field supporting text: a hint that wraps resizes its field as it appears.
+    Text(hint, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     items.forEachIndexed { index, item ->
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -312,15 +316,16 @@ private fun ItemList(
                 singleLine = true,
                 enabled = enabled,
                 isError = !readable(item.label.trim()),
-                supportingText = if (readable(item.label.trim())) null else ({ Text(hint) }),
-                modifier = Modifier.weight(2f).testTag("$tag-label"),
+                // A fixed height: with some desktop fonts an empty field measures 2dp taller than one holding text, so the row
+                // would jump as the first letter is typed.
+                modifier = Modifier.weight(2f).height(OutlinedTextFieldDefaults.MinHeight).testTag("$tag-label"),
             )
             AmountField(
                 value = item.amount,
                 onValueChange = { item.amount = it },
                 enabled = enabled,
                 isError = amountOf(item.amount)?.let(amountValid) != true,
-                modifier = Modifier.weight(1f).testTag("$tag-amount"),
+                modifier = Modifier.weight(1f).height(OutlinedTextFieldDefaults.MinHeight).testTag("$tag-amount"),
             )
             IconButton(onClick = { items.removeAt(index) }, enabled = enabled) {
                 Icon(Icons.Default.Close, contentDescription = "Remove", tint = MaterialTheme.colorScheme.error)
