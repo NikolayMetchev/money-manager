@@ -11,9 +11,10 @@ import com.moneymanager.reconciliation.periodOf
 import kotlinx.datetime.LocalDate
 
 /**
- * The payslip to start from for [employment]'s pay day [date]: the payslip already imported for that day, else the
- * nearest one's lines on [date] (`fillInOn`). With no [date], the employment's newest numbered payslip. Null when the
- * employment has no payslip to start from.
+ * The payslip to start from for [employment]'s pay day [date]: the payslip already imported for that day when it adds up,
+ * else the lines of the nearest one that does on [date] (`fillInOn`). With no [date], the employment's newest numbered
+ * payslip that adds up. A badly scanned payslip (its tax or totals read as earnings) is only started from when no other
+ * is there. Null when the employment has no payslip to start from.
  */
 internal fun payslipPrefill(
     plans: List<EmploymentPayslips>,
@@ -24,7 +25,11 @@ internal fun payslipPrefill(
     // A payslip with no period was read too badly to start from: its neighbours say more.
     val numbered = plan.payslips.filter { it.period != null }
     val imported =
-        if (date == null) numbered.maxByOrNull { it.payDate } else numbered.firstOrNull { it.payDate == date }
+        if (date == null) {
+            numbered.filter { it.addsUp }.maxByOrNull { it.payDate } ?: numbered.maxByOrNull { it.payDate }
+        } else {
+            numbered.firstOrNull { it.payDate == date && it.addsUp }
+        }
     return imported?.let { draftOf(it, plan.periodOf(it)) } ?: date?.let { plan.fillInOn(it) }?.let { draftFrom(it, plan) }
 }
 

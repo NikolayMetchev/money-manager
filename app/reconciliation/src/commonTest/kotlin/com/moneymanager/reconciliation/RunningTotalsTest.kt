@@ -271,6 +271,26 @@ class RunningTotalsTest {
     }
 
     @Test
+    fun `a payslip before the first total printed is expected to print that total less the periods since`() {
+        // Whole payslips, whose earnings make their gross pay.
+        fun whole(
+            month: Int,
+            grossToDate: String,
+            taxToDate: String,
+        ) = month(month, grossToDate, taxToDate) + line(month, PayslipLine.EARNING, "Salary", "1000.00", employer, payroll)
+        // A scan that read its tax and gross pay as earnings: the nearest whole payslip stands in for it.
+        val badScan =
+            listOf("200.00", "1000.00").map { line(3, PayslipLine.EARNING, "Misread", it, employer, payroll) }
+        val plan = plan(badScan, whole(4, "4000.00", "800.00"), whole(5, "5000.00", "1000.00"))
+        val missing = checkNotNull(plan.fillInOn(LocalDate(2025, 5, 28)))
+        assertEquals(2, missing.period.number)
+        assertEquals(
+            listOf("Gross Pay" to gbp("2000.00"), "PAYE Tax" to gbp("400.00")),
+            plan.expectedRunningTotals(missing),
+        )
+    }
+
+    @Test
     fun `a filled in payslip is expected to print the previous totals plus its own figures`() {
         val plan =
             plan(
