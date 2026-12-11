@@ -149,6 +149,19 @@ data class Payslip(
                 if (line.targetAccountId == payroll) total + line.amount else total - line.amount
             }
         }
+
+    /**
+     * Whether its lines are the whole payslip: its earnings and expenses make its gross pay, and the gross pay less its
+     * deductions is its net pay. A badly scanned one, whose totals, tax or National Insurance were read as earnings, isn't,
+     * so it is no payslip to fill another in from.
+     */
+    val addsUp: Boolean
+        get() {
+            val gross = gross ?: return false
+            val paidIn = earnings + reimbursements
+            if (imbalance?.isZero() != true || paidIn.any { it.amount.asset != gross.asset }) return false
+            return paidIn.fold(Money.zero(gross.asset)) { total, line -> total + earned(line) } == gross
+        }
 }
 
 /**
@@ -315,19 +328,21 @@ private fun missingPayslips(
         .distinctBy { it.period }
 
 /**
- * The payslip to fill in for pay on [date] (a salary payment no payslip explains): started from the nearest payslip,
- * its tax period counted on from that payslip, or from one of the same tax year when there is one. Null when no
- * payslip says its period.
+ * The payslip to fill in for pay on [date] (a salary payment no payslip explains): started from the nearest payslip that
+ * [adds up][Payslip.addsUp] (else the nearest), its tax period counted on from the nearest, or from one of the same tax
+ * year when there is one. Null when no payslip says its period.
  */
 fun EmploymentPayslips.fillInOn(date: LocalDate): MissingPayslip? {
     val numbered = payslips.filter { it.period != null }
-    val basis = numbered.minByOrNull { (it.payDate.toEpochDays() - date.toEpochDays()).absoluteValue } ?: return null
-    val kind = checkNotNull(basis.period).kind
+    val nearest = numbered.minByOrNull { (it.payDate.toEpochDays() - date.toEpochDays()).absoluteValue } ?: return null
+    // The lines come from the nearest payslip that adds up, so a bad scan's misread lines aren't copied.
+    val basis = nearestWhole(date) ?: nearest
+    val kind = checkNotNull(nearest.period).kind
     val sameYear =
         numbered
             .filter { checkNotNull(it.period).kind == kind && it.period.taxYear == taxYearOf(date) }
             .minByOrNull { (it.payDate.toEpochDays() - date.toEpochDays()).absoluteValue }
-    val counted = sameYear ?: basis
+    val counted = sameYear ?: nearest
     val period =
         if (sameYear != null) {
             checkNotNull(counted.period).copy(number = counted.period.number + periodsBetween(kind, counted.payDate, date))
@@ -336,6 +351,10 @@ fun EmploymentPayslips.fillInOn(date: LocalDate): MissingPayslip? {
         }
     return MissingPayslip(employment, checked(period, date), date, basis)
 }
+
+/** The payslip nearest [date] that [adds up][Payslip.addsUp], if any does. */
+internal fun EmploymentPayslips.nearestWhole(date: LocalDate): Payslip? =
+    payslips.filter { it.addsUp }.minByOrNull { (it.payDate.toEpochDays() - date.toEpochDays()).absoluteValue }
 
 // The most periods of [kind] a tax year numbers: 12 months, and up to week 54 for a fortnightly or four-weekly payroll.
 private fun maxPeriods(kind: PayPeriodKind): Int =

@@ -15,6 +15,7 @@ import kotlinx.datetime.TimeZone
 import kotlinx.datetime.atStartOfDayIn
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
 
@@ -209,6 +210,25 @@ class PayslipPlannerTest {
         val yearBefore = assertNotNull(plan.fillInOn(LocalDate(2020, 3, 27)))
         assertEquals(PayPeriod(2019, PayPeriodKind.WEEK, 52), yearBefore.period)
         assertEquals(LocalDate(2020, 3, 27), yearBefore.expectedDate)
+    }
+
+    @Test
+    fun `a payslip is filled in from the nearest one that adds up and not from a bad scan`() {
+        // A scan that read the tax, the National Insurance and the totals as earnings, and lost its gross pay.
+        val badScan =
+            listOf("1000.00", "200.00", "80.00", "1000.00", "720.00").map { amount ->
+                line("ACME #1", LocalDate(2021, 3, 5), "Week 49", PayslipLine.EARNING, amount)
+            } + line("ACME #1", LocalDate(2021, 3, 5), "Week 49", PayslipLine.DEDUCTION, "200.00")
+        val plan =
+            planPayslips(payslip(LocalDate(2021, 2, 19), "Week 47") + badScan, zone = zone).single()
+        val [good, bad] = plan.payslips
+        assertTrue(good.addsUp)
+        assertFalse(bad.addsUp)
+
+        val fillIn = assertNotNull(plan.fillInOn(LocalDate(2021, 3, 12)))
+        assertEquals(LocalDate(2021, 2, 19), fillIn.basis.payDate)
+        // Its period still counts on from the nearest payslip, the scan's.
+        assertEquals(PayPeriod(2020, PayPeriodKind.WEEK, 50), fillIn.period)
     }
 
     @Test

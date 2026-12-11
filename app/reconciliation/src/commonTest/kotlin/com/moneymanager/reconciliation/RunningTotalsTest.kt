@@ -271,6 +271,58 @@ class RunningTotalsTest {
     }
 
     @Test
+    fun `a payslip before the first total printed is expected to print that total less the periods since`() {
+        // Whole payslips, whose earnings make their gross pay.
+        fun whole(
+            month: Int,
+            grossToDate: String,
+            taxToDate: String,
+        ) = month(month, grossToDate, taxToDate) + line(month, PayslipLine.EARNING, "Salary", "1000.00", employer, payroll)
+        // A scan that read its tax and gross pay as earnings: the nearest whole payslip stands in for it.
+        val badScan =
+            listOf("200.00", "1000.00").map { line(3, PayslipLine.EARNING, "Misread", it, employer, payroll) }
+        val plan = plan(badScan, whole(4, "4000.00", "800.00"), whole(5, "5000.00", "1000.00"))
+        val missing = checkNotNull(plan.fillInOn(LocalDate(2025, 5, 28)))
+        assertEquals(2, missing.period.number)
+        assertEquals(
+            listOf("Gross Pay" to gbp("2000.00"), "PAYE Tax" to gbp("400.00")),
+            plan.expectedRunningTotals(missing),
+        )
+    }
+
+    @Test
+    fun `periods before the first payslip imported are counted when working back`() {
+        val plan = plan(month(5, "5000.00", "1000.00"), month(6, "6000.00", "1200.00"))
+        val missing = checkNotNull(plan.fillInOn(LocalDate(2025, 5, 28)))
+        assertEquals(2, missing.period.number)
+        // Months 3 and 4 are neither imported nor gaps between imported payslips, but still part of Month 5's totals.
+        assertEquals(
+            listOf("Gross Pay" to gbp("2000.00"), "PAYE Tax" to gbp("400.00")),
+            plan.expectedRunningTotals(missing),
+        )
+    }
+
+    @Test
+    fun `no totals are expected when the pay cadence is too uncertain to count the periods`() {
+        // Months 5 and 7 alone: paid every other month, or monthly with Month 6 missing.
+        val plan = plan(month(5, "5000.00", "1000.00"), month(7, "7000.00", "1400.00"))
+        val missing = checkNotNull(plan.fillInOn(LocalDate(2025, 5, 28)))
+        assertEquals(2, missing.period.number)
+        assertEquals(emptyList(), plan.expectedRunningTotals(missing))
+    }
+
+    @Test
+    fun `periods after the last payslip imported are counted when adding on`() {
+        val plan = plan(month(1, "1000.00", "200.00"), month(2, "2000.00", "400.00"))
+        val missing = checkNotNull(plan.fillInOn(LocalDate(2025, 8, 28)))
+        assertEquals(5, missing.period.number)
+        assertEquals(
+            listOf("Gross Pay" to gbp("5000.00"), "PAYE Tax" to gbp("1000.00")),
+            plan.expectedRunningTotals(missing),
+        )
+    }
+
+    @Test
     fun `a filled in payslip is expected to print the previous totals plus its own figures`() {
         val plan =
             plan(

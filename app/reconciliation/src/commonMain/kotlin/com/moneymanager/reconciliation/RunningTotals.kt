@@ -5,6 +5,7 @@ import com.moneymanager.domain.model.Asset
 import com.moneymanager.domain.model.Money
 import com.moneymanager.domain.model.PayslipLine
 import com.moneymanager.domain.model.PayslipTransfer
+import kotlinx.datetime.LocalDate
 
 /** What a running total is of: a [PayslipFigure] (a sacrifice per provider), else the label the lines share with it. */
 data class RunningTotalKey(
@@ -231,39 +232,124 @@ internal fun withRunningTotals(
 }
 
 /**
- * The running totals the payslip of [missing] should print: the last total printed before it, plus what every payslip
- * and skipped period since adds, [missing] itself included (each skipped one as the basis it is filled in from).
+ * The running totals the payslip of [missing] should print. From the last total printed before it: that total plus what
+ * every payslip and skipped period since adds, [missing] itself included. With none before it in its tax year (the
+ * year's first payslips are missing, or a scan lost their totals), from the first total printed after it: that total less
+ * what every payslip and skipped period after [missing] adds, up to that payslip (one whose period is known, else none).
+ * A skipped period counts as the basis it is filled in from, a period nothing imported stands for (before the year's
+ * first payslip or after its last) as [missing]'s basis, and a payslip that doesn't [add up][Payslip.addsUp] (a bad
+ * scan) as the nearest one that does.
  * Labelled as the employment labels them.
  */
 fun EmploymentPayslips.expectedRunningTotals(missing: MissingPayslip): List<Pair<String, Money>> {
-    val booked = bookedKeys(payslips)
     val ofYear = payslips.filter { taxYearOf(it.payDate) == missing.period.taxYear }
-    val before = ofYear.filter { it.payDate < missing.expectedDate && it.accumulations.isNotEmpty() }.maxByOrNull { it.payDate }
-    val firstPeriod = missing.period.number == 1
-    // With no earlier total to add to, there is only something to say for the tax year's first period.
-    val model = before ?: (if (firstPeriod) payslips.lastOrNull { it.accumulations.isNotEmpty() } else null) ?: return emptyList()
-    val between = ofYear.filter { before != null && it.payDate > before.payDate && it.payDate < missing.expectedDate }
+    val printing = ofYear.filter { it.accumulations.isNotEmpty() }
+    val before = printing.filter { it.payDate < missing.expectedDate }.maxByOrNull { it.payDate }
+    if (before != null) {
+        val added =
+            (periodsBetween(missing, ofYear, before, missing.expectedDate, before.period, missing.period) ?: return emptyList()) +
+                missing.basis
+        return expectedTotals(before, added) { previous, period -> previous + period }
+    }
+    // With no earlier total to add to, the tax year's first period starts from nothing.
+    if (missing.period.number == 1) {
+        val model = payslips.lastOrNull { it.accumulations.isNotEmpty() } ?: return emptyList()
+        return expectedTotals(model, listOf(missing.basis), zeroPrevious = true) { previous, period -> previous + period }
+    }
+    // Worked back only from a payslip whose period is known, so the periods it counts since [missing] are too.
+    val later = printing.filter { it.payDate > missing.expectedDate && it.period != null }
+    if (missing.period.number == PayPeriod.UNKNOWN) return emptyList()
+    val after = later.filter { it.addsUp }.minByOrNull { it.payDate } ?: later.minByOrNull { it.payDate } ?: return emptyList()
+    val since =
+        (periodsBetween(missing, ofYear, after, missing.expectedDate, missing.period, after.period) ?: return emptyList()) +
+            ofYear.filter { it.payDate == after.payDate }.map { standIn(it) }
+    return expectedTotals(after, since) { total, period -> total - period }
+}
+
+// What each pay period of [missing]'s tax year strictly between [from] (the [anchor]'s pay day or [missing]'s) and
+// [to] adds: a payslip as itself, or the nearest payslip that adds up when it is a bad scan; a skipped period as its
+// basis; and a period no payslip or gap stands for (before the year's first payslip, after its last) as [missing]'s
+// basis. Those are counted from [low] and [high], the periods either end, at the employment's pay cadence. Null when
+// that cadence is too uncertain to count them.
+private fun EmploymentPayslips.periodsBetween(
+    missing: MissingPayslip,
+    ofYear: List<Payslip>,
+    anchor: Payslip,
+    from: LocalDate,
+    low: PayPeriod?,
+    high: PayPeriod?,
+): List<Payslip>? {
+    val [start, end] = if (anchor.payDate < from) anchor.payDate to from else from to anchor.payDate
+    val between = ofYear.filter { it.payDate > start && it.payDate < end }
     val skipped =
         gaps.filter { gap ->
-            before != null && gap.period.taxYear == missing.period.taxYear && gap.period != missing.period &&
-                gap.expectedDate > before.payDate && gap.expectedDate < missing.expectedDate &&
-                // A payslip whose period was lost is that period, and is counted already.
-                between.none { it.period == null && gap.isPaidOn(it.payDate) }
+            gap.period.taxYear == missing.period.taxYear && gap.period != missing.period &&
+                gap.expectedDate > start && gap.expectedDate < end &&
+                // A payslip whose period was lost is that period, and is counted already (or, the anchor, printed).
+                (between + anchor).none { it.period == null && gap.isPaidOn(it.payDate) }
         }
-    val added = between + skipped.map { it.basis } + missing.basis
+    val counted = between.distinctBy { it.period ?: it.payDate } + skipped.map { it.basis }
+    val unrepresented = ((payPeriodsBetween(low, high) ?: return null) - counted.size).coerceAtLeast(0)
+    return (between + skipped.map { it.basis } + List(unrepresented) { missing.basis }).map { standIn(it) }
+}
+
+// How many pay periods lie strictly between [low] and [high] at the employment's cadence: the smallest step between its
+// payslips' periods of that kind in a tax year (a fortnightly payroll numbering only even weeks). Nothing when either
+// period is unknown. Null when periods lie between and the cadence isn't established: a step above one seen only once
+// (Months 5 and 7 alone) may as well be a monthly payroll missing a payslip.
+private fun EmploymentPayslips.payPeriodsBetween(
+    low: PayPeriod?,
+    high: PayPeriod?,
+): Int? {
+    if (low == null || high == null) return 0
+    if (low.kind != high.kind || low.taxYear != high.taxYear) return 0
+    if (low.number == PayPeriod.UNKNOWN || high.number == PayPeriod.UNKNOWN) return 0
+    val distance = high.number - low.number
+    if (distance <= 1) return 0
+    val steps =
+        payslips
+            .mapNotNull { it.period?.takeIf { period -> period.kind == low.kind && period.number != PayPeriod.UNKNOWN } }
+            .groupBy { it.taxYear }
+            .values
+            .flatMap { year ->
+                year
+                    .map { it.number }
+                    .distinct()
+                    .sorted()
+                    .zipWithNext { a, b -> b - a }
+            }
+    val step = steps.minOrNull() ?: return null
+    if (step > 1 && steps.count { it == step } < 2) return null
+    return (distance / step - 1).coerceAtLeast(0)
+}
+
+// [payslip], or when a bad scan misread it, the nearest payslip that adds up.
+private fun EmploymentPayslips.standIn(payslip: Payslip): Payslip =
+    if (payslip.addsUp) payslip else nearestWhole(payslip.payDate) ?: payslip
+
+// Each of [model]'s running totals, [combine]d with what [payslips] add to it. A total one of them can't say is left out.
+private fun EmploymentPayslips.expectedTotals(
+    model: Payslip,
+    payslips: List<Payslip>,
+    zeroPrevious: Boolean = false,
+    combine: (Money, Money) -> Money,
+): List<Pair<String, Money>> {
+    val booked = bookedKeys(this.payslips)
     return model.accumulations.distinctBy { keyOfTotal(it) }.mapNotNull { line ->
         val key = keyOfTotal(line)
         val period =
-            added
+            payslips
                 .map { it.periodAmount(key, line.amount.asset, booked) ?: return@mapNotNull null }
-                .reduce(Money::plus)
-        val previous =
-            before
-                ?.accumulations
-                ?.filter { keyOfTotal(it) == key }
-                ?.map { it.amount }
-                ?.reduce(Money::plus)
-                ?: Money.zero(line.amount.asset)
-        line.runningTotalLabel to previous + period
+                .fold(Money.zero(line.amount.asset), Money::plus)
+        val printed =
+            if (zeroPrevious) {
+                Money.zero(line.amount.asset)
+            } else {
+                model.accumulations
+                    .filter { keyOfTotal(it) == key }
+                    .map { it.amount }
+                    .reduce(Money::plus)
+            }
+        line.runningTotalLabel to combine(printed, period)
     }
 }
