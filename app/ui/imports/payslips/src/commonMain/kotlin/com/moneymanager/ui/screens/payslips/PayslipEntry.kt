@@ -23,7 +23,7 @@ internal sealed interface PayslipEntry {
     data class Imported(
         val payslip: Payslip,
     ) : PayslipEntry {
-        override val key = "${payslip.employment}|${payslip.payDate}"
+        override val key = "${payslip.employment}|${payslip.payDate}|${payslip.period}"
         override val date get() = payslip.payDate
     }
 
