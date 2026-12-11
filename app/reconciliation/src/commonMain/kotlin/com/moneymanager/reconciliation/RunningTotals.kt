@@ -235,8 +235,10 @@ internal fun withRunningTotals(
  * The running totals the payslip of [missing] should print. From the last total printed before it: that total plus what
  * every payslip and skipped period since adds, [missing] itself included. With none before it in its tax year (the
  * year's first payslips are missing, or a scan lost their totals), from the first total printed after it: that total less
- * what every payslip and skipped period after [missing] adds, up to that payslip. A skipped period counts as the basis it
- * is filled in from, and a payslip that doesn't [add up][Payslip.addsUp] (a bad scan) as the nearest one that does.
+ * what every payslip and skipped period after [missing] adds, up to that payslip (one whose period is known, else none).
+ * A skipped period counts as the basis it is filled in from, a period nothing imported stands for (before the year's
+ * first payslip or after its last) as [missing]'s basis, and a payslip that doesn't [add up][Payslip.addsUp] (a bad
+ * scan) as the nearest one that does.
  * Labelled as the employment labels them.
  */
 fun EmploymentPayslips.expectedRunningTotals(missing: MissingPayslip): List<Pair<String, Money>> {
@@ -244,7 +246,7 @@ fun EmploymentPayslips.expectedRunningTotals(missing: MissingPayslip): List<Pair
     val printing = ofYear.filter { it.accumulations.isNotEmpty() }
     val before = printing.filter { it.payDate < missing.expectedDate }.maxByOrNull { it.payDate }
     if (before != null) {
-        val added = periodsBetween(missing, ofYear, before.payDate, missing.expectedDate) + missing.basis
+        val added = periodsBetween(missing, ofYear, before, missing.expectedDate, before.period, missing.period) + missing.basis
         return expectedTotals(before, added) { previous, period -> previous + period }
     }
     // With no earlier total to add to, the tax year's first period starts from nothing.
@@ -252,31 +254,65 @@ fun EmploymentPayslips.expectedRunningTotals(missing: MissingPayslip): List<Pair
         val model = payslips.lastOrNull { it.accumulations.isNotEmpty() } ?: return emptyList()
         return expectedTotals(model, listOf(missing.basis), zeroPrevious = true) { previous, period -> previous + period }
     }
-    val later = printing.filter { it.payDate > missing.expectedDate }
+    // Worked back only from a payslip whose period is known, so the periods it counts since [missing] are too.
+    val later = printing.filter { it.payDate > missing.expectedDate && it.period != null }
+    if (missing.period.number == PayPeriod.UNKNOWN) return emptyList()
     val after = later.filter { it.addsUp }.minByOrNull { it.payDate } ?: later.minByOrNull { it.payDate } ?: return emptyList()
     val since =
-        periodsBetween(missing, ofYear, missing.expectedDate, after.payDate) +
+        periodsBetween(missing, ofYear, after, missing.expectedDate, missing.period, after.period) +
             ofYear.filter { it.payDate == after.payDate }.map { standIn(it) }
     return expectedTotals(after, since) { total, period -> total - period }
 }
 
-// What each payslip and skipped period of [missing]'s tax year strictly between [from] and [to] adds: a skipped one
-// as its basis, a bad scan as the nearest payslip that adds up.
+// What each pay period of [missing]'s tax year strictly between [from] (the [anchor]'s pay day or [missing]'s) and
+// [to] adds: a payslip as itself, or the nearest payslip that adds up when it is a bad scan; a skipped period as its
+// basis; and a period no payslip or gap stands for (before the year's first payslip, after its last) as [missing]'s
+// basis. Those are counted from [low] and [high], the periods either end, at the employment's pay cadence.
 private fun EmploymentPayslips.periodsBetween(
     missing: MissingPayslip,
     ofYear: List<Payslip>,
+    anchor: Payslip,
     from: LocalDate,
-    to: LocalDate,
+    low: PayPeriod?,
+    high: PayPeriod?,
 ): List<Payslip> {
-    val between = ofYear.filter { it.payDate > from && it.payDate < to }
+    val [start, end] = if (anchor.payDate < from) anchor.payDate to from else from to anchor.payDate
+    val between = ofYear.filter { it.payDate > start && it.payDate < end }
     val skipped =
         gaps.filter { gap ->
             gap.period.taxYear == missing.period.taxYear && gap.period != missing.period &&
-                gap.expectedDate > from && gap.expectedDate < to &&
-                // A payslip whose period was lost is that period, and is counted already.
-                between.none { it.period == null && gap.isPaidOn(it.payDate) }
+                gap.expectedDate > start && gap.expectedDate < end &&
+                // A payslip whose period was lost is that period, and is counted already (or, the anchor, printed).
+                (between + anchor).none { it.period == null && gap.isPaidOn(it.payDate) }
         }
-    return (between + skipped.map { it.basis }).map { standIn(it) }
+    val counted = between.distinctBy { it.period ?: it.payDate } + skipped.map { it.basis }
+    val unrepresented = (payPeriodsBetween(low, high) - counted.size).coerceAtLeast(0)
+    return (between + skipped.map { it.basis } + List(unrepresented) { missing.basis }).map { standIn(it) }
+}
+
+// How many pay periods lie strictly between [low] and [high] at the employment's cadence: the smallest step between its
+// payslips' periods of that kind in a tax year (a fortnightly payroll numbering only even weeks). Nothing when either
+// period is unknown.
+private fun EmploymentPayslips.payPeriodsBetween(
+    low: PayPeriod?,
+    high: PayPeriod?,
+): Int {
+    if (low == null || high == null) return 0
+    if (low.kind != high.kind || low.taxYear != high.taxYear) return 0
+    if (low.number == PayPeriod.UNKNOWN || high.number == PayPeriod.UNKNOWN) return 0
+    val step =
+        payslips
+            .mapNotNull { it.period?.takeIf { period -> period.kind == low.kind && period.number != PayPeriod.UNKNOWN } }
+            .groupBy { it.taxYear }
+            .values
+            .flatMap { year ->
+                year
+                    .map { it.number }
+                    .distinct()
+                    .sorted()
+                    .zipWithNext { a, b -> b - a }
+            }.minOrNull() ?: 1
+    return ((high.number - low.number) / step - 1).coerceAtLeast(0)
 }
 
 // [payslip], or when a bad scan misread it, the nearest payslip that adds up.

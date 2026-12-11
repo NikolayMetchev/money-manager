@@ -291,6 +291,29 @@ class RunningTotalsTest {
     }
 
     @Test
+    fun `periods before the first payslip imported are counted when working back`() {
+        val plan = plan(month(5, "5000.00", "1000.00"), month(6, "6000.00", "1200.00"))
+        val missing = checkNotNull(plan.fillInOn(LocalDate(2025, 5, 28)))
+        assertEquals(2, missing.period.number)
+        // Months 3 and 4 are neither imported nor gaps between imported payslips, but still part of Month 5's totals.
+        assertEquals(
+            listOf("Gross Pay" to gbp("2000.00"), "PAYE Tax" to gbp("400.00")),
+            plan.expectedRunningTotals(missing),
+        )
+    }
+
+    @Test
+    fun `periods after the last payslip imported are counted when adding on`() {
+        val plan = plan(month(1, "1000.00", "200.00"), month(2, "2000.00", "400.00"))
+        val missing = checkNotNull(plan.fillInOn(LocalDate(2025, 8, 28)))
+        assertEquals(5, missing.period.number)
+        assertEquals(
+            listOf("Gross Pay" to gbp("5000.00"), "PAYE Tax" to gbp("1000.00")),
+            plan.expectedRunningTotals(missing),
+        )
+    }
+
+    @Test
     fun `a filled in payslip is expected to print the previous totals plus its own figures`() {
         val plan =
             plan(
