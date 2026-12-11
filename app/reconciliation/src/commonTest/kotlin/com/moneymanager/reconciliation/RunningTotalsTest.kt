@@ -303,6 +303,15 @@ class RunningTotalsTest {
     }
 
     @Test
+    fun `no totals are expected when the pay cadence is too uncertain to count the periods`() {
+        // Months 5 and 7 alone: paid every other month, or monthly with Month 6 missing.
+        val plan = plan(month(5, "5000.00", "1000.00"), month(7, "7000.00", "1400.00"))
+        val missing = checkNotNull(plan.fillInOn(LocalDate(2025, 5, 28)))
+        assertEquals(2, missing.period.number)
+        assertEquals(emptyList(), plan.expectedRunningTotals(missing))
+    }
+
+    @Test
     fun `periods after the last payslip imported are counted when adding on`() {
         val plan = plan(month(1, "1000.00", "200.00"), month(2, "2000.00", "400.00"))
         val missing = checkNotNull(plan.fillInOn(LocalDate(2025, 8, 28)))

@@ -246,7 +246,9 @@ fun EmploymentPayslips.expectedRunningTotals(missing: MissingPayslip): List<Pair
     val printing = ofYear.filter { it.accumulations.isNotEmpty() }
     val before = printing.filter { it.payDate < missing.expectedDate }.maxByOrNull { it.payDate }
     if (before != null) {
-        val added = periodsBetween(missing, ofYear, before, missing.expectedDate, before.period, missing.period) + missing.basis
+        val added =
+            (periodsBetween(missing, ofYear, before, missing.expectedDate, before.period, missing.period) ?: return emptyList()) +
+                missing.basis
         return expectedTotals(before, added) { previous, period -> previous + period }
     }
     // With no earlier total to add to, the tax year's first period starts from nothing.
@@ -259,7 +261,7 @@ fun EmploymentPayslips.expectedRunningTotals(missing: MissingPayslip): List<Pair
     if (missing.period.number == PayPeriod.UNKNOWN) return emptyList()
     val after = later.filter { it.addsUp }.minByOrNull { it.payDate } ?: later.minByOrNull { it.payDate } ?: return emptyList()
     val since =
-        periodsBetween(missing, ofYear, after, missing.expectedDate, missing.period, after.period) +
+        (periodsBetween(missing, ofYear, after, missing.expectedDate, missing.period, after.period) ?: return emptyList()) +
             ofYear.filter { it.payDate == after.payDate }.map { standIn(it) }
     return expectedTotals(after, since) { total, period -> total - period }
 }
@@ -267,7 +269,8 @@ fun EmploymentPayslips.expectedRunningTotals(missing: MissingPayslip): List<Pair
 // What each pay period of [missing]'s tax year strictly between [from] (the [anchor]'s pay day or [missing]'s) and
 // [to] adds: a payslip as itself, or the nearest payslip that adds up when it is a bad scan; a skipped period as its
 // basis; and a period no payslip or gap stands for (before the year's first payslip, after its last) as [missing]'s
-// basis. Those are counted from [low] and [high], the periods either end, at the employment's pay cadence.
+// basis. Those are counted from [low] and [high], the periods either end, at the employment's pay cadence. Null when
+// that cadence is too uncertain to count them.
 private fun EmploymentPayslips.periodsBetween(
     missing: MissingPayslip,
     ofYear: List<Payslip>,
@@ -275,7 +278,7 @@ private fun EmploymentPayslips.periodsBetween(
     from: LocalDate,
     low: PayPeriod?,
     high: PayPeriod?,
-): List<Payslip> {
+): List<Payslip>? {
     val [start, end] = if (anchor.payDate < from) anchor.payDate to from else from to anchor.payDate
     val between = ofYear.filter { it.payDate > start && it.payDate < end }
     val skipped =
@@ -286,21 +289,24 @@ private fun EmploymentPayslips.periodsBetween(
                 (between + anchor).none { it.period == null && gap.isPaidOn(it.payDate) }
         }
     val counted = between.distinctBy { it.period ?: it.payDate } + skipped.map { it.basis }
-    val unrepresented = (payPeriodsBetween(low, high) - counted.size).coerceAtLeast(0)
+    val unrepresented = ((payPeriodsBetween(low, high) ?: return null) - counted.size).coerceAtLeast(0)
     return (between + skipped.map { it.basis } + List(unrepresented) { missing.basis }).map { standIn(it) }
 }
 
 // How many pay periods lie strictly between [low] and [high] at the employment's cadence: the smallest step between its
 // payslips' periods of that kind in a tax year (a fortnightly payroll numbering only even weeks). Nothing when either
-// period is unknown.
+// period is unknown. Null when periods lie between and the cadence isn't established: a step above one seen only once
+// (Months 5 and 7 alone) may as well be a monthly payroll missing a payslip.
 private fun EmploymentPayslips.payPeriodsBetween(
     low: PayPeriod?,
     high: PayPeriod?,
-): Int {
+): Int? {
     if (low == null || high == null) return 0
     if (low.kind != high.kind || low.taxYear != high.taxYear) return 0
     if (low.number == PayPeriod.UNKNOWN || high.number == PayPeriod.UNKNOWN) return 0
-    val step =
+    val distance = high.number - low.number
+    if (distance <= 1) return 0
+    val steps =
         payslips
             .mapNotNull { it.period?.takeIf { period -> period.kind == low.kind && period.number != PayPeriod.UNKNOWN } }
             .groupBy { it.taxYear }
@@ -311,8 +317,10 @@ private fun EmploymentPayslips.payPeriodsBetween(
                     .distinct()
                     .sorted()
                     .zipWithNext { a, b -> b - a }
-            }.minOrNull() ?: 1
-    return ((high.number - low.number) / step - 1).coerceAtLeast(0)
+            }
+    val step = steps.minOrNull() ?: return null
+    if (step > 1 && steps.count { it == step } < 2) return null
+    return (distance / step - 1).coerceAtLeast(0)
 }
 
 // [payslip], or when a bad scan misread it, the nearest payslip that adds up.
