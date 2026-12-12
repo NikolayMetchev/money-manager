@@ -1,4 +1,4 @@
-package com.moneymanager.ui.monzo
+package com.moneymanager.database.api
 
 import com.moneymanager.apiimporter.importApiSessionTransactions
 import com.moneymanager.domain.model.ApiRequestId

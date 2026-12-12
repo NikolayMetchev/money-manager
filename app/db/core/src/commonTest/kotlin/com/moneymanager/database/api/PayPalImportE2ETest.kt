@@ -1,4 +1,4 @@
-package com.moneymanager.ui.paypal
+package com.moneymanager.database.api
 
 import com.moneymanager.apiimporter.ApiDownloadCredentials
 import com.moneymanager.apiimporter.ApiDownloadNotPossibleException

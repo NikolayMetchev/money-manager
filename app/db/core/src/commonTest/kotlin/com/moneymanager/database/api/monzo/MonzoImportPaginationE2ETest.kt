@@ -1,4 +1,4 @@
-package com.moneymanager.ui.monzo
+package com.moneymanager.database.api.monzo
 import com.moneymanager.apiimporter.downloadApiSessionAccounts
 import com.moneymanager.apiimporter.downloadApiSessionTransactions
 import com.moneymanager.apiimporter.importApiSessionTransactions
@@ -164,9 +164,10 @@ internal class MonzoImportPaginationE2ETest : MonzoImportFixture() {
                 )
                 val path = txApiSource.jsonPath?.value
                 assertNotNull(path, "Transfer $index source must have a json_path")
-                assert(path.startsWith("$.transactions[")) {
-                    "Transfer $index json_path '$path' should be a $.transactions[N] path"
-                }
+                assertTrue(
+                    path.startsWith("$.transactions["),
+                    "Transfer $index json_path '$path' should be a $.transactions[N] path",
+                )
             }
 
             // Verify each transaction maps to a distinct json_path
@@ -195,9 +196,11 @@ internal class MonzoImportPaginationE2ETest : MonzoImportFixture() {
                 // The json_path points to the counterparty section of the transaction
                 val cpJsonPath = cpApiSource.jsonPath?.value
                 assertNotNull(cpJsonPath, "${counterparty.name} must have API json_path details")
-                assert(cpJsonPath.matches(Regex("""^\$\.transactions\[\d+]\.counterparty$"""))) {
-                    "${counterparty.name} json_path '$cpJsonPath' should be a $.transactions[N].counterparty path"
-                }
+                val index = cpJsonPath.removePrefix("$.transactions[").removeSuffix("].counterparty")
+                assertTrue(
+                    index.isNotEmpty() && index.all(Char::isDigit) && cpJsonPath == "$.transactions[$index].counterparty",
+                    "${counterparty.name} json_path '$cpJsonPath' should be a $.transactions[N].counterparty path",
+                )
             }
         }
 

@@ -1,4 +1,4 @@
-package com.moneymanager.ui.monzo
+package com.moneymanager.database.api.monzo
 
 import com.moneymanager.apiimporter.downloadApiSessionAccounts
 import com.moneymanager.apiimporter.downloadApiSessionTransactions
@@ -59,7 +59,7 @@ private fun transactionsPage(
 private const val EMPTY_PAGE_JSON = """{ "transactions": [] }"""
 
 /**
- * The cursor-paging counterpart of [com.moneymanager.ui.wise.IncrementalApiDownloadE2ETest]: there are
+ * The cursor-paging counterpart of [com.moneymanager.database.api.wise.IncrementalApiDownloadE2ETest]: there are
  * no date windows to clamp, so incrementality has to come from ending the backwards walk as soon as a
  * page falls below the watermark instead of paging all the way to the account's opening.
  */
