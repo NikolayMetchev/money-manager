@@ -342,7 +342,6 @@ KOTLIN = "2.5.0"  # renovate: org.jetbrains.kotlin:kotlin-stdlib
 KOTLINX_BROWSER = "0.6.1"  # renovate: org.jetbrains.kotlinx:kotlinx-browser
 KOTLINX_COROUTINES = "1.11.0"  # renovate: org.jetbrains.kotlinx:kotlinx-coroutines-android
 KOTLINX_DATETIME = "0.8.0"  # renovate: org.jetbrains.kotlinx:kotlinx-datetime
-KOTLINX_HTML = "0.12.0"  # renovate: org.jetbrains.kotlinx:kotlinx-html-jvm
 KOTLINX_IO = "0.9.3"  # renovate: org.jetbrains.kotlinx:kotlinx-io-core
 KOTLINX_SERIALIZATION = "1.13.0"  # renovate: org.jetbrains.kotlinx:kotlinx-serialization-core
 KTOR = "3.6.2"  # renovate: io.ktor:ktor-client-auth
@@ -765,6 +764,7 @@ maven.install(
 )
 
 # Dokka (#1027), the KDoc site: its CLI (a fat jar, with Dokka's core) and the plugins the Gradle plugin ran.
+# kotlinx-html is left to Dokka's POM: Dokka's renderer is built against 0.9.1 and fails with NoSuchMethodError on 0.12.
 maven.install(
     name = "dokka",
     artifacts = [
@@ -780,7 +780,6 @@ maven.install(
         "org.jetbrains.kotlin:kotlin-stdlib-jdk8:" + KOTLIN,
         "org.jetbrains.kotlin:kotlin-stdlib:" + KOTLIN,
         "org.jetbrains.kotlinx:kotlinx-coroutines-core-jvm:" + KOTLINX_COROUTINES,
-        "org.jetbrains.kotlinx:kotlinx-html-jvm:" + KOTLINX_HTML,
         "org.jetbrains:annotations:" + JETBRAINS_ANNOTATIONS,
     ],
     lock_file = "//bazel/maven:dokka_install.json",

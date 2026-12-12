@@ -12,7 +12,6 @@
     "org.jetbrains.kotlin:kotlin-stdlib-jdk7": -727283272,
     "org.jetbrains.kotlin:kotlin-stdlib-jdk8": -973596359,
     "org.jetbrains.kotlinx:kotlinx-coroutines-core-jvm": 162422038,
-    "org.jetbrains.kotlinx:kotlinx-html-jvm": 1802754356,
     "org.jetbrains:annotations": 743325342,
     "repositories": -1949687017
   },
@@ -22,19 +21,19 @@
     "com.fasterxml.jackson.core:jackson-databind": -329639675,
     "com.fasterxml.jackson.module:jackson-module-kotlin": 335051248,
     "org.freemarker:freemarker": -235099830,
-    "org.jetbrains.dokka:all-modules-page-plugin": 46392975,
+    "org.jetbrains.dokka:all-modules-page-plugin": 1410354061,
     "org.jetbrains.dokka:analysis-kotlin-symbols": -1905076377,
     "org.jetbrains.dokka:analysis-markdown": -450972467,
-    "org.jetbrains.dokka:dokka-base": 1623232302,
+    "org.jetbrains.dokka:dokka-base": 376724487,
     "org.jetbrains.dokka:dokka-cli": -652613455,
-    "org.jetbrains.dokka:templating-plugin": -1023334055,
+    "org.jetbrains.dokka:templating-plugin": 323588193,
     "org.jetbrains.kotlin:kotlin-reflect": -715504049,
     "org.jetbrains.kotlin:kotlin-stdlib": 1265773598,
     "org.jetbrains.kotlin:kotlin-stdlib-common:pom": -321718829,
     "org.jetbrains.kotlin:kotlin-stdlib-jdk7": 845460334,
     "org.jetbrains.kotlin:kotlin-stdlib-jdk8": 707417123,
     "org.jetbrains.kotlinx:kotlinx-coroutines-core-jvm": 1005715927,
-    "org.jetbrains.kotlinx:kotlinx-html-jvm": 1818274776,
+    "org.jetbrains.kotlinx:kotlinx-html-jvm": -570804700,
     "org.jetbrains:annotations": -1687668980,
     "org.jetbrains:markdown-jvm": 1021608159,
     "org.jsoup:jsoup": 1818671647
@@ -144,9 +143,9 @@
     },
     "org.jetbrains.kotlinx:kotlinx-html-jvm": {
       "shasums": {
-        "jar": "f854126f39acbd963fd54e0cd226000a151a76f7225ee28185d52f44e262befb"
+        "jar": "b68f39cd9ad7b46de0a0e77e7f5908d4e7661f3d0c85d2d9171543fcd5b156fb"
       },
-      "version": "0.12.0"
+      "version": "0.9.1"
     },
     "org.jetbrains:annotations": {
       "shasums": {
@@ -224,7 +223,8 @@
       "org.jetbrains:annotations"
     ],
     "org.jetbrains.kotlinx:kotlinx-html-jvm": [
-      "org.jetbrains.kotlin:kotlin-stdlib"
+      "org.jetbrains.kotlin:kotlin-stdlib",
+      "org.jetbrains.kotlin:kotlin-stdlib-common:pom"
     ],
     "org.jetbrains:markdown-jvm": [
       "org.jetbrains.kotlin:kotlin-stdlib"
