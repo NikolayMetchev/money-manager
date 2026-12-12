@@ -196,8 +196,8 @@ internal class MonzoImportPaginationE2ETest : MonzoImportFixture() {
                 // The json_path points to the counterparty section of the transaction
                 val cpJsonPath = cpApiSource.jsonPath?.value
                 assertNotNull(cpJsonPath, "${counterparty.name} must have API json_path details")
-                assertTrue(
-                    cpJsonPath.matches(Regex("""^\$\.transactions\[\d+\]\.counterparty$""")),
+                assertNotNull(
+                    cpJsonPath.removeSurrounding("$.transactions[", "].counterparty").toIntOrNull(),
                     "${counterparty.name} json_path '$cpJsonPath' should be a $.transactions[N].counterparty path",
                 )
             }

@@ -35,7 +35,7 @@ import kotlin.time.Clock
  * still holds other transactions stays.
  */
 class CsvReimportMappingE2ETest : DbTest() {
-    private suspend fun DuplicatePayeeCsvImport.duplicateAccountId(): AccountId? =
+    private suspend fun duplicateAccountId(): AccountId? =
         repositories.accountRepository
             .getAllAccounts()
             .first()
@@ -51,7 +51,7 @@ class CsvReimportMappingE2ETest : DbTest() {
     fun `re-import moves the rows onto the mapped account and deletes the emptied duplicate`() =
         runDbTest {
             val fixture = repositories.importCsvWithDuplicatePayee()
-            val duplicateId = fixture.duplicateAccountId() ?: error("duplicate account not created")
+            val duplicateId = duplicateAccountId() ?: error("duplicate account not created")
             assertEquals(2L, repositories.accountRepository.countTransfersByAccount(duplicateId))
             assertEquals(0L, repositories.accountRepository.countTransfersByAccount(fixture.trueAccountId))
 
@@ -66,14 +66,14 @@ class CsvReimportMappingE2ETest : DbTest() {
             assertEquals(2, result.transfersCreated)
             assertEquals(1, result.emptyAccountsDeleted)
             assertEquals(2L, repositories.accountRepository.countTransfersByAccount(fixture.trueAccountId))
-            assertNull(fixture.duplicateAccountId())
+            assertNull(duplicateAccountId())
         }
 
     @Test
     fun `a duplicate still holding other transactions is kept`() =
         runDbTest {
             val fixture = repositories.importCsvWithDuplicatePayee()
-            val duplicateId = fixture.duplicateAccountId() ?: error("duplicate account not created")
+            val duplicateId = duplicateAccountId() ?: error("duplicate account not created")
 
             val currencies = repositories.currencyRepository.getAllCurrencies().first()
             val gbp = currencies.first { it.code == "GBP" }
@@ -101,7 +101,7 @@ class CsvReimportMappingE2ETest : DbTest() {
 
             assertEquals(0, result.emptyAccountsDeleted)
             // The imported rows moved to the true account; the hand-made transfer keeps the duplicate.
-            assertEquals(duplicateId, fixture.duplicateAccountId())
+            assertEquals(duplicateId, duplicateAccountId())
             assertEquals(1L, repositories.accountRepository.countTransfersByAccount(duplicateId))
             assertEquals(3L, repositories.accountRepository.countTransfersByAccount(fixture.trueAccountId))
         }

@@ -23,7 +23,7 @@ import kotlin.time.Instant
 private const val EMPTY_RESULT_JSON = """{ "error": [], "result": { "count": 0 } }"""
 
 /**
- * The signed-exchange counterpart of [com.moneymanager.ui.wise.IncrementalApiDownloadE2ETest], run
+ * The signed-exchange counterpart of [com.moneymanager.database.api.wise.IncrementalApiDownloadE2ETest], run
  * against Kraken specifically: two of its data endpoints share the `Ledgers` path and differ only by a
  * query param signed into the POST body, so this also pins that they get distinct watermark keys — a
  * collision there would let one endpoint's coverage silently suppress the other's download.
