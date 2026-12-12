@@ -150,6 +150,8 @@ Linux production JVM build runs that check on the optimized jars.
 
 **Web**: likewise the browser targets (`_wasmJs`, `_js`, their Node tests, `//app/main/web`) are left out of a pull request (`WEB=false` leaves the web flag off). Label the PR `web` to run them; main and manual runs always do. Another label's event skips every job.
 
+**Dokka**: label a PR `dokka` to build `//webpage:site` (the KDoc, schema docs, strategy catalog and web app) as the Pages deploy does, without deploying. No other PR job builds it, and `static.yml` runs only once merged.
+
 **Qodana** (`qodana.yml`, inspections in `qodana.yaml`) scans a PR in PR mode: it reports only problems in the files the
 PR changes. It doesn't run on main; a manual run (`workflow_dispatch`) scans a branch in full. A change whose
 effects reach other modules (a shared API, the DI graph, `qodana.yaml`, the inspection profile) should carry the
