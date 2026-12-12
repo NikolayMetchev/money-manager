@@ -163,7 +163,6 @@ kmp_test(
         "mingwX64",
     ],
     plugins = ["serialization"],
-    resources = glob(["src/commonTest/resources/**"]),
     web_targets = [
         "wasmJs",
         "js",
