@@ -521,7 +521,7 @@ which reconciles with the bank's record of the salary (`OtherSideRule`), in eith
 `Payroll -> bank`. Every payslip row carries the `payslip` (the employment), `payslip-line` (`PayslipLine`: gross,
 earning, deduction, net) and `payslip-period` (`Week 12`, `Month 8`) attributes, so the Payslips tab reads any payslip
 strategy. Expenses paid back with the salary (`General Expenses`) are `reimbursement` lines: in the breakdown like earnings, but left out
-of the gross pay to date and the P60's pay (`Payslip.pay`). Earnings are a **breakdown** of the gross pay: relationship type 7 (`BREAKDOWN_RELATIONSHIP_TYPE_ID`), each
+of the gross pay to date (`Payslip.pay`). Earnings are a **breakdown** of the gross pay: relationship type 7 (`BREAKDOWN_RELATIONSHIP_TYPE_ID`), each
 item the PRIMARY of a link to its whole (a `Linked` `LegGroupRule`), and every item `Exclude`d, so it is shown but
 never counted. A salary sacrifice into a pension (`SS-<provider>`, `Salary Exchange - <provider>`) stays an item but is counted:
 it is booked from the employer into `<provider> Pension`, its own account, so the bank's record of the net pay still pairs. The transactions list badges a whole "Breakdown (N)", which opens its items under its row (`breakdownItems`), and each item "Part of" (`account_row_source`). The
@@ -654,8 +654,8 @@ its date ends). Scanned P60s (Moorepay, ADP and substitute forms, read by the bu
 are read by layout rules that each take a figure only where its line has the expected shape: a figure no rule reads is left
 out, for Manual entry to fill in. A printed
 P60's loan boxes put label and amount on different lines, so loans are read from a typed P60 only. `planP60s` (`app/reconciliation`)
-checks each employment's tax year: the P60's pay, tax, NI and loans against the sums of that year's payslips (pay is the gross
-pay; a deduction is classified by its label; within a pound agrees), and lists a P60 with no payslips, payslips with no P60 and the
+checks each employment's tax year: the P60's pay, tax, NI and loans against the sums of that year's payslips (pay is each payslip's taxable pay, else its gross
+pay, as the P60's pay box counts a payrolled benefit (`*Payrolled Medical`) the gross leaves out; a deduction is classified by its label; within a pound agrees), and lists a P60 with no payslips, payslips with no P60 and the
 payslips' missing periods. A year with no P60 is filled in from its payslips (`TaxYearP60.suggested`) and an imported P60 edited in
 the same form (`P60Editor`), sharing `TypedImportEditor` and `stageTypedPdf` with the payslips. A P60 read from a PDF is entered by hand the same way (see Manual entry above).
 

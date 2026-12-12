@@ -138,8 +138,8 @@ data class EmploymentP60s(
 }
 
 /**
- * Checks every P60 against the payslips of its tax year, per employment: pay (the gross pay less any reimbursed expenses), tax, employee National
- * Insurance and student and postgraduate loans, each the sum of the year's payslips against the P60's own figure.
+ * Checks every P60 against the payslips of its tax year, per employment: pay (each payslip's taxable pay, see [p60Pay]),
+ * tax, employee National Insurance and student and postgraduate loans, each the sum of the year's payslips against the P60's own figure.
  * A year with payslips and no P60, and a P60 with no payslips, are listed too. Employments
  * come most recent first. [payslips] is [planPayslips]'s plan.
  *
@@ -220,7 +220,7 @@ private fun payslipFigure(
     payslips.fold(Money.zero(asset)) { total, payslip ->
         when (figure) {
             P60Figure.PAY -> {
-                payslip.pay?.let { total + it } ?: total
+                payslip.p60Pay()?.let { total + it } ?: total
             }
 
             else -> {
@@ -241,3 +241,10 @@ private fun taxCodeOf(payslips: List<Payslip>): String =
         }.orEmpty()
 
 private const val TOLERANCE = "1"
+
+/**
+ * The pay a P60 counts for [this] payslip: its taxable pay, as the P60's pay box is the year's taxable pay. That differs
+ * from the gross pay by a payrolled benefit (`*Payrolled Medical`), shown on the payslip but never paid, so never in
+ * its gross. A payslip whose taxable pay is unknown counts its [Payslip.pay].
+ */
+private fun Payslip.p60Pay(): Money? = taxable ?: pay

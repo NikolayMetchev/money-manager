@@ -74,7 +74,7 @@ data class Payslip(
     /** Expenses paid back with the salary: within [gross], but no pay. */
     val reimbursements: List<PayslipTransfer> get() = lines.filter { it.line == PayslipLine.REIMBURSEMENT }
 
-    /** The gross pay without the [reimbursements]: what the running totals and the P60 count. */
+    /** The gross pay without the [reimbursements]: what the running totals count, and the P60 where the taxable pay is unknown. */
     val pay: Money? get() = gross?.let { total -> reimbursements.fold(total) { sum, line -> sum - earned(line) } }
     val deductions: List<PayslipTransfer> get() = lines.filter { it.line == PayslipLine.DEDUCTION }
     val grossTaxable: PayslipTransfer? get() = lines.firstOrNull { it.line == PayslipLine.GROSS_TAXABLE }

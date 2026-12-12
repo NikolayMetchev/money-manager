@@ -14,6 +14,7 @@ import com.moneymanager.domain.model.TransferId
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.atStartOfDayIn
+import kotlinx.datetime.toLocalDateTime
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
@@ -124,6 +125,43 @@ class P60PlannerTest {
                 listOf(p60(P60Line.PAY, "60000.60"), p60(P60Line.TAX, "11999.50"), p60(P60Line.NATIONAL_INSURANCE, "4800.00")),
                 year2024,
             ).single()
+        assertEquals(P60Status.MATCHES, year.status)
+    }
+
+    // A payrolled benefit (`*Payrolled Medical`) is taxable but never paid: the gross leaves it out, the P60's pay counts it.
+    private val withPayrolledBenefit =
+        listOf(p60(P60Line.PAY, "66598.56"), p60(P60Line.TAX, "12000.00"), p60(P60Line.NATIONAL_INSURANCE, "4800.00"))
+
+    @Test
+    fun `the P60 pay is checked against the taxable pay each payslip prints`() {
+        val taxable =
+            year2024.filter { it.line == PayslipLine.GROSS }.map { gross ->
+                payslipLine(
+                    gross.timestamp.toLocalDateTime(zone).date,
+                    gross.period.removePrefix("Month ").toInt(),
+                    PayslipLine.GROSS_TAXABLE,
+                    "Taxable pay",
+                    "5549.88",
+                )
+            }
+        val year = plan(withPayrolledBenefit, year2024 + taxable).single()
+        assertEquals(P60Status.MATCHES, year.status)
+        assertEquals(gbp("66598.56"), year.figures.first { it.figure == P60Figure.PAY }.payslips)
+    }
+
+    @Test
+    fun `the P60 pay is checked against the taxable pay the running totals give`() {
+        val accumulated =
+            year2024.filter { it.line == PayslipLine.GROSS }.mapIndexed { index, gross ->
+                payslipLine(
+                    gross.timestamp.toLocalDateTime(zone).date,
+                    index + 1,
+                    PayslipLine.ACCUMULATED_GROSS_TAXABLE,
+                    "Year to date Taxable Pay",
+                    (BigDecimal("5549.88") * BigDecimal(index + 1)).toString(),
+                )
+            }
+        val year = plan(withPayrolledBenefit, year2024 + accumulated).single()
         assertEquals(P60Status.MATCHES, year.status)
     }
 
