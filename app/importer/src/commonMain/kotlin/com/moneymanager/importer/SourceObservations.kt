@@ -19,11 +19,9 @@ import com.moneymanager.domain.model.observation.VacantObservation
 import com.moneymanager.domain.repository.write.ImportRecordWriteRepository
 import com.moneymanager.domain.repository.write.ObservationWriteRepository
 import com.moneymanager.domain.repository.write.RecordObservationInsert
-import com.moneymanager.importengineapi.ExpandedTransfer
 import com.moneymanager.importengineapi.ObservationKey
 import com.moneymanager.importengineapi.ObservationOwnerKey
 import com.moneymanager.importengineapi.ObservationSlot
-import com.moneymanager.importengineapi.observationContent
 
 /** Observations are written this many per database transaction. */
 internal const val OBSERVATION_CHUNK_ROWS = 500

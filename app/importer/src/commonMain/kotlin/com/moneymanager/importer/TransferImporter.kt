@@ -10,14 +10,11 @@ import com.moneymanager.domain.model.withStatementAccount
 import com.moneymanager.domain.repository.write.ObservationWriteRepository
 import com.moneymanager.domain.repository.write.TransactionWriteRepository
 import com.moneymanager.domain.repository.write.TransferEdit
-import com.moneymanager.importengineapi.ExpandedTransfer
-import com.moneymanager.importengineapi.ExpansionRow
 import com.moneymanager.importengineapi.ImportBatch
 import com.moneymanager.importengineapi.ImportResult
 import com.moneymanager.importengineapi.ImportRowKey
 import com.moneymanager.importengineapi.ImportTransfer
 import com.moneymanager.importengineapi.LocalAccountKey
-import com.moneymanager.importengineapi.ObservationExpander
 import com.moneymanager.importengineapi.ObservationSlot
 import com.moneymanager.importengineapi.RowOutcome
 import com.moneymanager.importengineapi.observationKey

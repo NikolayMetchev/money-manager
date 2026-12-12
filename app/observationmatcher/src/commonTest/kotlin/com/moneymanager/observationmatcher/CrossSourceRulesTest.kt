@@ -23,8 +23,8 @@ import com.moneymanager.domain.model.observation.ObservedValues
 import com.moneymanager.domain.model.rules.SettlementWindow
 import com.moneymanager.importengineapi.AccountBridge
 import com.moneymanager.importengineapi.DedupePolicy
-import com.moneymanager.importengineapi.Materializer
 import com.moneymanager.importengineapi.ObservationSlot
+import com.moneymanager.importer.Materializer
 import kotlinx.datetime.LocalDate
 import kotlin.random.Random
 import kotlin.test.Test

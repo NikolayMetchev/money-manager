@@ -1,6 +1,7 @@
 package com.moneymanager.importengineapi
 
 import com.moneymanager.domain.model.AccountId
+import com.moneymanager.domain.model.AttributeTypeId
 import com.moneymanager.domain.model.Relationship
 import com.moneymanager.domain.model.Source
 import com.moneymanager.domain.model.TransactionId
@@ -8,6 +9,7 @@ import com.moneymanager.domain.model.observation.MaterializedTransaction
 import com.moneymanager.domain.model.observation.ObservationContent
 import com.moneymanager.domain.model.observation.ObservationOwner
 import com.moneymanager.domain.model.observation.ObservationPin
+import com.moneymanager.domain.model.observation.TransferField
 import kotlin.jvm.JvmInline
 
 /** Builder-chosen placeholder identity for a transaction this batch's observations start, before its id exists. */
@@ -46,6 +48,28 @@ sealed interface ObservationMutation {
         override val owner: ObservationOwner,
         override val slot: String,
     ) : ObservationMutation
+}
+
+/** Something a person overrode whose import value changed underneath: the override still wins. */
+data class MaterializationConflict(
+    val transactionId: Long,
+    val subject: Subject,
+    /** The person's value; null when they removed the attribute. */
+    val overrideValue: String?,
+    /** The merged import value before and after; null when no import reported it. */
+    val importBefore: String?,
+    val importAfter: String?,
+) {
+    sealed interface Subject {
+        data class Field(
+            val field: TransferField,
+        ) : Subject
+
+        data class Attribute(
+            val typeId: AttributeTypeId,
+            val groupKey: String,
+        ) : Subject
+    }
 }
 
 /**

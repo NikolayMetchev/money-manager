@@ -19,7 +19,6 @@ import com.moneymanager.importengineapi.CsvImportMutation
 import com.moneymanager.importengineapi.ImportBatch
 import com.moneymanager.importengineapi.MaterializationReport
 import com.moneymanager.importengineapi.MaterializationRequest
-import com.moneymanager.importengineapi.Materializer
 import com.moneymanager.importengineapi.ObservationMutation
 import com.moneymanager.importengineapi.ReservedTransactions
 import com.moneymanager.tasks.Progress

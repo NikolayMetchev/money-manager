@@ -1,4 +1,4 @@
-package com.moneymanager.importengineapi
+package com.moneymanager.importer
 
 import com.moneymanager.domain.model.AccountId
 import com.moneymanager.domain.model.AttributeTypeId
@@ -13,6 +13,16 @@ import com.moneymanager.domain.model.Source
 import com.moneymanager.domain.model.WellKnownIds
 import com.moneymanager.domain.model.observation.ImportGroupKey
 import com.moneymanager.domain.model.observation.ImportRecordKey
+import com.moneymanager.importengineapi.AccountRef
+import com.moneymanager.importengineapi.BatchRelationship
+import com.moneymanager.importengineapi.ImportConversion
+import com.moneymanager.importengineapi.ImportFee
+import com.moneymanager.importengineapi.ImportPassThrough
+import com.moneymanager.importengineapi.ImportRowKey
+import com.moneymanager.importengineapi.ImportTransfer
+import com.moneymanager.importengineapi.ObservationKey
+import com.moneymanager.importengineapi.ObservationOwnerKey
+import com.moneymanager.importengineapi.ObservationSlot
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith

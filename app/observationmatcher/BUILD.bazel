@@ -60,6 +60,7 @@ kmp_test(
     ],
     deps = [
         "//app/importengineapi",
+        "//app/importer",
         "//app/model/calendar",
         "//app/model/core",
         "//app/model/observation",

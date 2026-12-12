@@ -13,12 +13,6 @@ import com.moneymanager.domain.repository.write.RelationshipTypeWriteRepository
 import com.moneymanager.domain.repository.write.RelationshipWriteRepository
 import com.moneymanager.domain.repository.write.TransactionWriteRepository
 import com.moneymanager.domain.repository.write.TransferUpdate
-import com.moneymanager.importengineapi.ExpandedRow
-import com.moneymanager.importengineapi.ExpandedTransfer
-import com.moneymanager.importengineapi.ExpansionRow
-import com.moneymanager.importengineapi.LegLink
-import com.moneymanager.importengineapi.LegLinkTarget
-import com.moneymanager.importengineapi.ObservationExpander
 import com.moneymanager.importengineapi.ObservationKey
 import com.moneymanager.importengineapi.ObservationSlot
 import com.moneymanager.importengineapi.forRow
