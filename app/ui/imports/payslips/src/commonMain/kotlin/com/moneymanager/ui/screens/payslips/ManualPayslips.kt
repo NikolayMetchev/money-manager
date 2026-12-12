@@ -160,3 +160,9 @@ class PayslipEditor(
         )
     }
 }
+
+/** [this] with the running total [label] as [amount], in place of any it has under that label. */
+internal fun ManualPayslip.withRunningTotal(
+    label: String,
+    amount: BigDecimal,
+): ManualPayslip = copy(accumulations = accumulations.filterNot { it.label.equals(label, ignoreCase = true) } + ManualItem(label, amount))

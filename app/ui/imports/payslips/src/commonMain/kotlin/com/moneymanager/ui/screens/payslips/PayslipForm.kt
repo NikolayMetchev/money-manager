@@ -1,5 +1,6 @@
 package com.moneymanager.ui.screens.payslips
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -8,6 +9,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material3.FilterChip
@@ -27,6 +29,8 @@ import androidx.compose.runtime.snapshots.SnapshotStateList
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -63,10 +67,13 @@ private val PERIOD_KINDS = listOf("Week", "Month")
 
 /**
  * What the payslip form holds as typed. [apply] replaces all of it from a draft (a prefill), so a form can be started
- * again from the payslips around a date without being recreated.
+ * again from the payslips around a date without being recreated. Against [saved], the payslip it edits as saved, it says
+ * which fields were changed.
  */
 internal class PayslipFormState(
     draft: ManualPayslip,
+    // The payslip as it is saved, when the form edits one: what differs from it is highlighted.
+    val saved: ManualPayslip? = null,
 ) {
     var employer by mutableStateOf(draft.employer)
     var employeeNumber by mutableStateOf(draft.employeeNumber)
@@ -111,6 +118,25 @@ internal class PayslipFormState(
     val period: Int? get() = periodNumber.trim().toIntOrNull()?.takeIf { it > 0 }
     val employeeNumberValid: Boolean get() = employeeNumber.trim().let { it.isNotEmpty() && it.all(Char::isLetterOrDigit) }
     val grossTaxableValid: Boolean get() = grossTaxable.isBlank() || amountOf(grossTaxable) != null
+
+    val employerChanged: Boolean get() = saved != null && employer.trim() != saved.employer
+    val employeeNumberChanged: Boolean get() = saved != null && employeeNumber.trim() != saved.employeeNumber
+    val periodKindChanged: Boolean get() = saved != null && periodKind != saved.periodKind
+    val dateChanged: Boolean get() = saved != null && date != saved.payDate
+    val periodChanged: Boolean get() = saved != null && period != saved.periodNumber
+    val grossTaxableChanged: Boolean get() = saved != null && !sameAmount(amountOf(grossTaxable), saved.grossTaxable)
+
+    /** Whether anything differs from [saved]. */
+    val changed: Boolean
+        get() =
+            saved != null &&
+                (
+                    employerChanged || employeeNumberChanged || periodKindChanged ||
+                        dateChanged || periodChanged || grossTaxableChanged ||
+                        compareLines(earnings, saved.earnings).any || compareLines(deductions, saved.deductions).any ||
+                        compareLines(employerContributions, saved.employerContributions).any ||
+                        compareLines(accumulations, saved.accumulations).any
+                )
 
     private val parsedEarnings get() = earnings.map { it.parsed() }
     private val parsedDeductions get() = deductions.map { it.parsed() }
@@ -183,6 +209,18 @@ internal fun PayslipForm(
     paid: BigDecimal? = null,
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        if (state.changed) {
+            Text(
+                "Highlighted: changed from the saved payslip",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onTertiaryContainer,
+                modifier =
+                    Modifier
+                        .background(MaterialTheme.colorScheme.tertiaryContainer, RoundedCornerShape(4.dp))
+                        .padding(horizontal = 8.dp, vertical = 4.dp)
+                        .testTag("payslip-changed-legend"),
+            )
+        }
         if (editableEmployment) {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedTextField(
@@ -192,7 +230,7 @@ internal fun PayslipForm(
                     isError = !UkPayslipStrategies.readableLabel(state.employer.trim()),
                     singleLine = true,
                     enabled = enabled,
-                    modifier = Modifier.weight(2f).testTag("payslip-employer"),
+                    modifier = Modifier.weight(2f).changedMark(state.employerChanged).testTag("payslip-employer"),
                 )
                 OutlinedTextField(
                     value = state.employeeNumber,
@@ -202,11 +240,15 @@ internal fun PayslipForm(
                     supportingText = if (state.employeeNumberValid) null else ({ Text("Letters and digits only") }),
                     singleLine = true,
                     enabled = enabled,
-                    modifier = Modifier.weight(1f).testTag("payslip-employee-number"),
+                    modifier = Modifier.weight(1f).changedMark(state.employeeNumberChanged).testTag("payslip-employee-number"),
                 )
                 Spacer(Modifier.width(REMOVE_BUTTON_WIDTH))
             }
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+            Row(
+                modifier = Modifier.changedMark(state.periodKindChanged),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
                 Text("Paid by the")
                 PERIOD_KINDS.forEach { kind ->
                     FilterChip(
@@ -226,7 +268,7 @@ internal fun PayslipForm(
                 dateLabel = "Pay day",
                 showTime = false,
                 enabled = enabled,
-                modifier = Modifier.weight(2f).testTag("payslip-pay-day"),
+                modifier = Modifier.weight(2f).changedMark(state.dateChanged).testTag("payslip-pay-day"),
             )
             OutlinedTextField(
                 value = state.periodNumber,
@@ -235,12 +277,12 @@ internal fun PayslipForm(
                 isError = state.period == null,
                 singleLine = true,
                 enabled = enabled,
-                modifier = Modifier.weight(1f).testTag("payslip-period"),
+                modifier = Modifier.weight(1f).changedMark(state.periodChanged).testTag("payslip-period"),
             )
             Spacer(Modifier.width(REMOVE_BUTTON_WIDTH))
         }
-        ItemList("Earnings", state.earnings, "payslip-earning", enabled, total = "Total earnings")
-        ItemList("Deductions", state.deductions, "payslip-deduction", enabled, total = "Total deductions")
+        ItemList("Earnings", state.earnings, "payslip-earning", enabled, total = "Total earnings", saved = state.saved?.earnings)
+        ItemList("Deductions", state.deductions, "payslip-deduction", enabled, total = "Total deductions", saved = state.saved?.deductions)
         ItemList(
             "Employer contributions",
             state.employerContributions,
@@ -249,6 +291,7 @@ internal fun PayslipForm(
             readable = UkPayslipStrategies::readableEmployerContribution,
             hint = "Start with ER-, Employer or NI, e.g. ER-Royal London Employer or NI (Category A)",
             amountValid = { it >= BigDecimal.ZERO },
+            saved = state.saved?.employerContributions,
         )
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             AmountField(
@@ -258,7 +301,7 @@ internal fun PayslipForm(
                 supportingText = { Text("Worked out from the running totals when it isn't printed") },
                 isError = !state.grossTaxableValid,
                 enabled = enabled,
-                modifier = Modifier.weight(1f).testTag("payslip-gross-taxable"),
+                modifier = Modifier.weight(1f).changedMark(state.grossTaxableChanged).testTag("payslip-gross-taxable"),
             )
             Spacer(Modifier.width(REMOVE_BUTTON_WIDTH))
         }
@@ -269,6 +312,7 @@ internal fun PayslipForm(
             enabled,
             readable = UkPayslipStrategies::accumulationLabelReadable,
             hint = "The tax year to date: Gross Pay, Taxable Pay, Tax, NIC, Employee's NI, Employer's NI or ER-…",
+            saved = state.saved?.accumulations,
         )
         val payslip = state.toPayslip()
         if (payslip != null) {
@@ -300,13 +344,16 @@ private fun ItemList(
     amountValid: (BigDecimal) -> Boolean = { true },
     // Shown read-only under the lines, to check against the total the payslip prints.
     total: String? = null,
+    // The lines as saved, when the form edits a payslip: a line not among them is highlighted.
+    saved: List<ManualItem>? = null,
 ) {
+    val comparison = saved?.let { compareLines(items, it) }
     Text(title, fontWeight = FontWeight.Bold)
     // One fixed caption instead of per-field supporting text: a hint that wraps resizes its field as it appears.
     Text(hint, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     items.forEachIndexed { index, item ->
         Row(
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier.fillMaxWidth().changedMark(comparison?.changed?.contains(index) == true),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
@@ -331,6 +378,18 @@ private fun ItemList(
                 Icon(Icons.Default.Close, contentDescription = "Remove", tint = MaterialTheme.colorScheme.error)
             }
         }
+    }
+    comparison?.removed.orEmpty().forEach { line ->
+        Text(
+            "Saved as ${line.label} ${UkPayslipStrategies.money(line.amount)}, now changed or removed",
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onTertiaryContainer,
+            modifier =
+                Modifier
+                    .background(MaterialTheme.colorScheme.tertiaryContainer, RoundedCornerShape(4.dp))
+                    .padding(horizontal = 8.dp, vertical = 4.dp)
+                    .testTag("$tag-removed"),
+        )
     }
     total?.let { ItemsTotal(it, items, "$tag-total") }
     TextButton(
@@ -393,3 +452,51 @@ internal fun differenceFromNetPay(
     difference: BigDecimal,
     shown: String,
 ): String = "$shown ${if (difference < BigDecimal.ZERO) "less" else "more"} than the net pay"
+
+private fun sameAmount(
+    a: BigDecimal?,
+    b: BigDecimal?,
+): Boolean = if (a == null || b == null) a == b else a.compareTo(b) == 0
+
+// The saved line [item] still is: one of the same label (case aside) and amount.
+private fun ItemDraft.matches(saved: ManualItem): Boolean =
+    label.trim().equals(saved.label, ignoreCase = true) && sameAmount(amountOf(amount), saved.amount)
+
+/**
+ * Lines against the saved payslip's, each saved line matched by at most one line (so a duplicate added or removed shows):
+ * [changed] holds the indices of lines no saved line matches (added or changed), [removed] the saved lines no line
+ * matches (removed, or changed: the changed one is highlighted where it is).
+ */
+internal class LineComparison(
+    val changed: Set<Int>,
+    val removed: List<ManualItem>,
+) {
+    val any: Boolean get() = changed.isNotEmpty() || removed.isNotEmpty()
+}
+
+/** [items] against the saved payslip's lines [saved]. */
+internal fun compareLines(
+    items: List<ItemDraft>,
+    saved: List<ManualItem>,
+): LineComparison {
+    val unused = saved.indices.toMutableList()
+    val changed =
+        items.indices.filterTo(mutableSetOf()) { index ->
+            val match = unused.firstOrNull { items[index].matches(saved[it]) }
+            if (match != null) unused.remove(match)
+            match == null
+        }
+    return LineComparison(changed, unused.map { saved[it] })
+}
+
+/** Tints a field that differs from the saved payslip, and says so to accessibility (and tests). */
+@Composable
+internal fun Modifier.changedMark(changed: Boolean): Modifier =
+    if (changed) {
+        background(MaterialTheme.colorScheme.tertiaryContainer, RoundedCornerShape(4.dp))
+            .semantics { stateDescription = CHANGED }
+    } else {
+        this
+    }
+
+internal const val CHANGED = "Changed from the saved payslip"

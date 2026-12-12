@@ -4,16 +4,19 @@ package com.moneymanager.ui.screens.payslips
 
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onLast
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.waitUntilAtLeastOneExists
+import androidx.compose.ui.test.waitUntilDoesNotExist
 import androidx.compose.ui.unit.Density
 import com.moneymanager.bigdecimal.BigDecimal
 import com.moneymanager.builtin.UkPayslipStrategies.ManualItem
@@ -144,6 +147,7 @@ class RunningTotalsScreenTest {
 
             waitUntilAtLeastOneExists(hasTestTag("payslips-filter-all"))
             onNodeWithTag("payslips-filter-all").performClick()
+            openTaxYears()
             onNode(hasText("Month 5", substring = true) and hasTestTag("payslip-row")).performClick()
             onNodeWithText("Show the missing payslip").performScrollTo().performClick()
             // The payment's own entry, which offers to fill the payslip in.
@@ -234,7 +238,9 @@ class RunningTotalsScreenTest {
                 }
             }
 
-            fun gridRow(period: String) = onNode(hasText(period) and hasAnyAncestor(hasTestTag("payslip-running-totals-grid")))
+            // Its period, not the middle of the row, where a missing total opens the editor instead.
+            fun gridRow(period: String) =
+                onNode(hasText(period) and hasAnyAncestor(hasTestTag("payslip-running-totals-grid")), useUnmergedTree = true)
 
             waitUntilAtLeastOneExists(hasTestTag("payslip-running-totals-grid"))
             onNode(hasText("Before the first payslip")).assertExists()
@@ -273,5 +279,73 @@ class RunningTotalsScreenTest {
                 saved.single().accumulations,
             )
         }
+    }
+
+    @Test
+    fun `fill in missing opens the payslip with its missing totals as what they should be`() {
+        runMoneyManagerComposeUiTest {
+            val edited = mutableListOf<ManualPayslip>()
+            setGrid(onEdit = { edited += it })
+
+            // Month 8 prints only its gross pay; it is the last payslip with totals to fill in.
+            onAllNodesWithTag("payslip-grid-fill-missing").onLast().performClick()
+            waitUntilAtLeastOneExists(hasTestTag("payslip-save"))
+            onNodeWithTag("payslip-changed-legend").assertExists()
+            onNodeWithTag("payslip-save").performClick()
+            waitUntil { edited.isNotEmpty() }
+
+            val totals = edited.single().accumulations
+            assertEquals(ManualItem("Gross Pay", BigDecimal("8000.00")), totals.first())
+            assertEquals(ManualItem("ER-Royal London Employer", BigDecimal("400.00")), totals.single { it.label.startsWith("ER-") })
+            assertEquals(3, totals.size)
+            // Saving leaves the running totals in view.
+            waitUntilDoesNotExist(hasTestTag("payslip-save"))
+            onNodeWithTag("payslip-running-totals-grid").assertExists()
+        }
+    }
+
+    @Test
+    fun `a skipped month is a row of the grid that fills in its payslip`() {
+        runMoneyManagerComposeUiTest {
+            val filled = mutableListOf<ManualPayslip>()
+            setGrid(onFillIn = { filled += it })
+
+            onNodeWithTag("payslip-grid-gap", useUnmergedTree = true).assertExists()
+            onNodeWithTag("payslip-grid-fill-gap").performClick()
+            waitUntilAtLeastOneExists(hasTestTag("payslip-save"))
+            onNodeWithTag("payslip-changed-legend").assertDoesNotExist()
+            onNodeWithTag("payslip-save").performClick()
+            waitUntil { filled.isNotEmpty() }
+
+            assertEquals(4, filled.single().periodNumber)
+            waitUntilDoesNotExist(hasTestTag("payslip-save"))
+            onNodeWithTag("payslip-running-totals-grid").assertExists()
+        }
+    }
+
+    // The screen with 2024/25's running totals open, as when it was last left there.
+    private fun ComposeUiTest.setGrid(
+        onFillIn: (ManualPayslip) -> Unit = {},
+        onEdit: (ManualPayslip) -> Unit = {},
+    ) {
+        val uiState =
+            UiStateStore(MemoryLocalSettings()).apply {
+                put("imports.payslips.selected", String.serializer(), "ACME WIDGETS LIMITED #4711|totals|2024/25")
+            }
+        val repository = repositoryOf(year)
+        setContent {
+            CompositionLocalProvider(LocalUiStateStore provides uiState, LocalDensity provides Density(0.5f)) {
+                ProvideSchemaAwareScope {
+                    PayslipsScreen(
+                        transactionRepository = repository,
+                        onOpenTransfer = { _, _ -> },
+                        onOpenSource = {},
+                        onFillIn = { onFillIn(it) },
+                        onEdit = { _, payslip -> onEdit(payslip) },
+                    )
+                }
+            }
+        }
+        waitUntilAtLeastOneExists(hasTestTag("payslip-running-totals-grid"))
     }
 }

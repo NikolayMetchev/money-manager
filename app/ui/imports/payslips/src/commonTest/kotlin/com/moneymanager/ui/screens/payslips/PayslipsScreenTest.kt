@@ -116,6 +116,7 @@ class PayslipsScreenTest {
                     PayslipsScreen(transactionRepository = repository, onOpenTransfer = { _, _ -> }, onOpenSource = {}, onFillIn = {})
                 }
             }
+            openTaxYears()
 
             waitUntilAtLeastOneExists(hasText("Running totals differ"))
             onNodeWithText("Running totals differ").performClick()
@@ -188,6 +189,7 @@ class PayslipsScreenTest {
                     )
                 }
             }
+            openTaxYears()
 
             waitUntilAtLeastOneExists(hasText("Missing payslip"))
             onNode(hasTestTag("payslip-employment") and hasText("ACME WIDGETS LIMITED") and hasText("1 to check")).assertExists()
@@ -305,6 +307,7 @@ class PayslipsScreenTest {
                     )
                 }
             }
+            openTaxYears()
 
             waitUntilAtLeastOneExists(hasTestTag("payslip-settled-fold"))
             assertEquals(1, onAllNodesWithTag("payslip-settled-fold").fetchSemanticsNodes().size)
@@ -350,6 +353,7 @@ class PayslipsScreenTest {
                     )
                 }
             }
+            openTaxYears()
 
             waitUntilAtLeastOneExists(hasText("with no payslip", substring = true))
             onNodeWithText("with no payslip", substring = true).performClick()
@@ -423,6 +427,7 @@ class PayslipsScreenTest {
                     )
                 }
             }
+            openTaxYears()
 
             waitUntilAtLeastOneExists(hasText("Net pay mismatch", substring = true))
             assertEquals(0, onAllNodesWithText("with no payslip", substring = true).fetchSemanticsNodes().size)
@@ -464,6 +469,7 @@ class PayslipsScreenTest {
                     )
                 }
             }
+            openTaxYears()
 
             waitUntilAtLeastOneExists(hasText("Net pay mismatch", substring = true))
             onNodeWithText("Net pay mismatch", substring = true).assertTextContains("-", substring = true)

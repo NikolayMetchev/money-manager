@@ -52,6 +52,8 @@ internal class ManualEntryStart(
     val p60: ManualP60,
     val employment: String?,
     val paid: Money? = null,
+    // The payslip being edited as it is saved, so the form highlights what differs from it.
+    val savedPayslip: ManualPayslip? = null,
 )
 
 private val SIDE_BY_SIDE_MIN_WIDTH = 900.dp
@@ -87,7 +89,7 @@ internal fun ManualEntryDialog(
     save: suspend (List<String>) -> Unit,
 ) {
     var kind by remember { mutableStateOf(start.kind) }
-    val payslipForm = remember { PayslipFormState(start.payslip) }
+    val payslipForm = remember { PayslipFormState(start.payslip, start.savedPayslip) }
     val p60Form = remember { P60FormState(start.p60) }
     var saving by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
@@ -297,6 +299,8 @@ class ManualEntryInitial(
     val p60: ManualP60? = null,
     /** What the bank received for [payslip], when it disagrees with its net pay. */
     val paid: Money? = null,
+    /** The payslip [payslip] edits, as it is saved: the form highlights what differs from it. */
+    val savedPayslip: ManualPayslip? = null,
 )
 
 internal fun ManualEntryStart.withInitial(initial: ManualEntryInitial?): ManualEntryStart =
@@ -309,5 +313,6 @@ internal fun ManualEntryStart.withInitial(initial: ManualEntryInitial?): ManualE
             p60 = initial.p60 ?: p60,
             employment = employment,
             paid = initial.paid,
+            savedPayslip = initial.savedPayslip,
         )
     }

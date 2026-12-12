@@ -6,12 +6,15 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -24,6 +27,8 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.moneymanager.compose.scrollbar.HorizontalScrollbarForScrollState
 import com.moneymanager.domain.model.Money
+import com.moneymanager.reconciliation.MissingPayslip
+import com.moneymanager.reconciliation.Payslip
 import com.moneymanager.reconciliation.RunningTotalCheck
 import com.moneymanager.reconciliation.RunningTotalKey
 import com.moneymanager.ui.navigation.linuxHorizontalScrollWheel
@@ -32,12 +37,15 @@ import com.moneymanager.ui.util.formatAmount
 /**
  * A tax year's running totals as a grid: a row per payslip, a column per figure. Each cell is what the payslip prints,
  * with a tick where it adds up; the cell where a figure stops adding up is tinted, and the ones after it say how far
- * off they still are. A row opens its payslip.
+ * off they still are. A tax period skipped between payslips is a row of its own. A row opens its payslip; its button fills
+ * in what is missing: the missing totals as what they should be ([onFillMissing]), or the skipped payslip ([onFillGap]).
  */
 @Composable
 internal fun RunningTotalsGrid(
     year: YearTotals,
     onSelect: (String) -> Unit,
+    onFillMissing: (Payslip) -> Unit,
+    onFillGap: (MissingPayslip) -> Unit,
 ) {
     val columns: List<Pair<RunningTotalKey, String>> =
         year.payslips
@@ -60,7 +68,8 @@ internal fun RunningTotalsGrid(
             Overline("Running totals  ·  Tax year ${year.taxYear}", color = MaterialTheme.colorScheme.primary)
             Text(employerOf(year.employment), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.SemiBold)
             Text(
-                "What each payslip prints to date, checked against the payslips' own lines",
+                "What each payslip prints to date, checked against the payslips' own lines. " +
+                    "Fill in a payslip's missing totals, or a missing payslip, from its first column.",
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -80,20 +89,84 @@ internal fun RunningTotalsGrid(
                 }
             }
             HorizontalDivider(modifier = Modifier.width(FIRST_COLUMN + COLUMN * columns.size))
-            year.payslips.forEach { payslip ->
-                Row(modifier = Modifier.clickable { onSelect(PayslipEntry.Imported(payslip).key) }) {
-                    GridCell(
-                        payslip.period?.toString() ?: "No period",
-                        note = payslip.payDate.display(),
-                        align = TextAlign.Start,
-                        width = FIRST_COLUMN,
-                    )
-                    columns.forEach { [key, _] ->
-                        val check = payslip.runningTotals.firstOrNull { it.key == key }
-                        TotalCell(check, opening[key], noTotals = payslip.lacksRunningTotals)
+            gridRows(year).forEach { row ->
+                when (row) {
+                    is GridRow.Gap -> {
+                        Row {
+                            FirstCell(row.gap.period.toString(), row.gap.expectedDate.display(), "Fill in", "payslip-grid-fill-gap") {
+                                onFillGap(row.gap)
+                            }
+                            GridCell(
+                                "Missing payslip",
+                                note = "No payslip for this ${row.gap.period.kind.label.lowercase()}",
+                                align = TextAlign.Start,
+                                width = COLUMN * columns.size,
+                                tone = toneOf(PayslipStatus.PROBLEM),
+                                outlined = true,
+                                tag = "payslip-grid-gap",
+                            )
+                        }
+                    }
+
+                    is GridRow.Imported -> {
+                        val payslip = row.payslip
+                        Row(modifier = Modifier.clickable { onSelect(PayslipEntry.Imported(payslip).key) }) {
+                            FirstCell(
+                                payslip.period?.toString() ?: "No period",
+                                payslip.payDate.display(),
+                                action =
+                                    "Fill in missing".takeIf {
+                                        payslip.runningTotals.any { check -> check.missing && check.expected != null }
+                                    },
+                                actionTag = "payslip-grid-fill-missing",
+                            ) { onFillMissing(payslip) }
+                            columns.forEach { [key, _] ->
+                                val check = payslip.runningTotals.firstOrNull { it.key == key }
+                                TotalCell(check, opening[key], noTotals = payslip.lacksRunningTotals)
+                            }
+                        }
                     }
                 }
             }
+        }
+    }
+}
+
+/** A row of the grid: a payslip, or a tax period skipped between two. */
+private sealed interface GridRow {
+    data class Imported(
+        val payslip: Payslip,
+    ) : GridRow
+
+    data class Gap(
+        val gap: MissingPayslip,
+    ) : GridRow
+}
+
+// The year's payslips and gaps, oldest first.
+private fun gridRows(year: YearTotals): List<GridRow> =
+    (year.payslips.map { it.payDate to GridRow.Imported(it) } + year.gaps.map { it.expectedDate to GridRow.Gap(it) })
+        .sortedBy { it.first }
+        .map { it.second }
+
+/** A row's period and pay day, with a button for what can be filled in on it. */
+@Composable
+private fun FirstCell(
+    period: String,
+    payDay: String,
+    action: String?,
+    actionTag: String,
+    onAction: () -> Unit,
+) {
+    Column(modifier = Modifier.width(FIRST_COLUMN).padding(2.dp).padding(horizontal = 8.dp, vertical = 6.dp)) {
+        Text(period, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurface)
+        Text(payDay, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        if (action != null) {
+            FilledTonalButton(
+                onClick = onAction,
+                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 2.dp),
+                modifier = Modifier.padding(top = 4.dp).heightIn(min = 28.dp).testTag(actionTag),
+            ) { Text(action, style = MaterialTheme.typography.labelSmall) }
         }
     }
 }

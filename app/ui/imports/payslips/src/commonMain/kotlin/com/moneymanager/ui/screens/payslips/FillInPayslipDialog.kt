@@ -28,7 +28,8 @@ import kotlinx.coroutines.launch
 /**
  * Fills in a missing payslip, starting from [draft] (the nearest payslip, at the missing pay day): its pay day, tax
  * period and every earning and deduction can be changed, added or removed. [paid] is what the bank received, when it
- * is filled in for a salary payment, and [editing] says it replaces an imported payslip. Saving books it as UK Payslips books a PDF.
+ * is filled in for a salary payment, and [editing] says it replaces an imported payslip, [saved] as it is saved (what
+ * differs from it is highlighted). Saving books it as UK Payslips books a PDF.
  */
 @Composable
 internal fun FillInPayslipDialog(
@@ -37,8 +38,9 @@ internal fun FillInPayslipDialog(
     editing: Boolean,
     onDismiss: () -> Unit,
     onSave: suspend (ManualPayslip) -> Unit,
+    saved: ManualPayslip? = null,
 ) {
-    val form = remember { PayslipFormState(draft) }
+    val form = remember { PayslipFormState(draft, saved) }
     var saving by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
     val scope = rememberCoroutineScope()

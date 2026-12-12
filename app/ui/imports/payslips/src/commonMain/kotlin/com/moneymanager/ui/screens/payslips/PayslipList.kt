@@ -35,10 +35,10 @@ import com.moneymanager.reconciliation.EmploymentPayslips
 import com.moneymanager.ui.util.formatAmount
 
 /**
- * One employment in the list: a header that folds it, then its payslips newest first under a label per tax year, with
- * each missing period and unexplained salary payment where it falls. With [toCheckOnly], a tax year's matched payslips
- * fold into one row that opens the whole year; the selected one stays out of the fold, so what the detail shows is
- * always in the list.
+ * One employment in the list: a header that folds it, then its payslips newest first under a header per tax year that
+ * folds that year (each starts folded), with each missing period and unexplained salary payment where it falls. With [toCheckOnly], a tax
+ * year's matched payslips fold into one row that opens the whole year; the selected one stays out of that fold, so what
+ * the detail shows is in the list unless its tax year is folded.
  */
 internal fun LazyListScope.employmentBranch(
     employment: EmploymentPayslips,
@@ -56,9 +56,14 @@ internal fun LazyListScope.employmentBranch(
     byTaxYear.forEach { [taxYear, rows] ->
         val yearKey = "employment|${employment.employment}|$taxYear"
         val totals = employment.yearTotals().firstOrNull { it.taxYear == taxYear }
+        // Folded until opened, so the list starts as one line per tax year.
+        val yearOpen = expanded[yearKey] ?: false
         item(key = yearKey) {
-            TaxYearHeader(taxYear, totals, chosen = totals?.key == selectedKey, onSelect = onSelect)
+            TaxYearHeader(taxYear, totals, yearOpen, chosen = totals?.key == selectedKey, onSelect = onSelect) {
+                expanded[yearKey] = !yearOpen
+            }
         }
+        if (!yearOpen) return@forEach
         val settled = if (toCheckOnly) rows.filter { it.status == PayslipStatus.SETTLED && it.key != selectedKey } else emptyList()
         val foldKey = "$yearKey|settled"
         val foldOpen = expanded[foldKey] ?: false
@@ -72,19 +77,42 @@ internal fun LazyListScope.employmentBranch(
     }
 }
 
-/** "Tax year 2024/25", with a way to its running totals when its payslips have any to check. */
+/**
+ * "Tax year 2024/25", which folds the year's payslips away, with a way to its running totals when its payslips have any
+ * to check.
+ */
 @Composable
 private fun TaxYearHeader(
     taxYear: String,
     totals: YearTotals?,
+    open: Boolean,
     chosen: Boolean,
     onSelect: (String) -> Unit,
+    onToggle: () -> Unit,
 ) {
+    val turn by animateFloatAsState(if (open) 90f else 0f)
     Row(
-        modifier = Modifier.fillMaxWidth().padding(start = 28.dp, end = 4.dp, top = 14.dp, bottom = 4.dp),
+        modifier = Modifier.fillMaxWidth().padding(start = 12.dp, end = 4.dp, top = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Overline("Tax year $taxYear", modifier = Modifier.weight(1f))
+        Row(
+            modifier =
+                Modifier
+                    .weight(1f)
+                    .clip(RoundedCornerShape(50))
+                    .clickable(onClick = onToggle)
+                    .padding(vertical = 4.dp)
+                    .testTag("payslip-tax-year"),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                "›",
+                modifier = Modifier.width(16.dp).rotate(turn),
+                style = MaterialTheme.typography.titleSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            Overline("Tax year $taxYear")
+        }
         if (totals == null) return@Row
         val problems = totals.payslips.count { it.runningTotalsNeedAttention }
         val colors = MaterialTheme.colorScheme

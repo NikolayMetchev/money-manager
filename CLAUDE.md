@@ -632,7 +632,7 @@ source** (built-ins: Koinly, Accointing). Its data never touches real accounts:
 
 **The Payslips tab** (Imports → Payslips, `app/ui/imports/payslips`) lists every employment's payslips from those
 attributes, planned by `planPayslips` (`app/reconciliation`): a skipped tax period is missing (counted by pay day across a tax year's end, numbered in the year it falls in) where the pay
-either side of the gap is more frequent (so fortnightly pay, or a change to it, is no gap), net pay no bank record observes is unmatched,
+either side of the gap is more frequent (so fortnightly pay, or a change to it, is no gap; monthly pay is every month, so every month skipped is missing), net pay no bank record observes is unmatched,
 and so is a salary payment out of an employer's account that no payslip explains. A missing payslip is filled in from the
 one before it, and an unexplained salary payment from the nearest payslip (`fillInOn`, on the payment's day, its tax period counted on from a payslip of the same tax year, else from 6 April as that employment numbers them): `manualPayslipLines` renders it as the text lines UK Payslips reads, staged as a PDF import with no bytes
 (`stageManualPayslip`) and imported like any other, so it matches and breaks down as a PDF one would. An imported payslip
@@ -650,7 +650,10 @@ at its first period, else from the first total printed. A **break** is where the
 is one break; a break just after a missing payslip is shown and not counted (the gap is). A payslip lacking a running
 total the employment prints is flagged. Filling in a missing payslip starts its totals as what adds up; editing an
 imported one shows only what was read from it. The payslip shows each sum (`RunningTotalsCard`)
-and each tax year a grid (`RunningTotalsGrid`).
+and each tax year a grid (`RunningTotalsGrid`), with a row for each skipped period. A row's first cell fills in what it lacks:
+"Fill in missing" opens the payslip's editor with every missing total as what it should be, and a skipped period's "Fill in"
+opens the fill-in form; saving returns to the grid. An edit highlights what differs from the payslip as saved
+(`PayslipFormState.saved`).
 
 **P60s** (the Imports → P60 tab, in `app/ui/imports/payslips`, which holds both) are PDF strategies too: the built-in UK P60
 (`UkP60Strategies`, all configuration, read from an eP60's pdfium lines) books each figure of the year (pay, income tax, employee
