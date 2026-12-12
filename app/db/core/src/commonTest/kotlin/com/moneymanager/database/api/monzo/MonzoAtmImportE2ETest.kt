@@ -1,4 +1,4 @@
-package com.moneymanager.ui.monzo
+package com.moneymanager.database.api.monzo
 import com.moneymanager.apiimporter.discoverApiCounterpartiesToCreate
 import com.moneymanager.apiimporter.downloadApiSessionAccounts
 import com.moneymanager.apiimporter.downloadApiSessionTransactions

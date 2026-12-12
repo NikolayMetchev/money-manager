@@ -1,4 +1,4 @@
-package com.moneymanager.ui.wise
+package com.moneymanager.database.api.wise
 
 import com.moneymanager.apiimporter.ApiSessionImportException
 import com.moneymanager.apiimporter.downloadApiSessionAccounts

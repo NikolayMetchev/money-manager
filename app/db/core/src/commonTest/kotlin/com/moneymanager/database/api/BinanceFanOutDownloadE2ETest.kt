@@ -1,4 +1,4 @@
-package com.moneymanager.ui.binance
+package com.moneymanager.database.api
 
 import com.moneymanager.apiimporter.downloadApiSessionExchange
 import com.moneymanager.domain.model.DeviceInfo

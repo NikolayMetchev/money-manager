@@ -1,4 +1,4 @@
-package com.moneymanager.ui.monzo
+package com.moneymanager.database.api.monzo
 import com.moneymanager.test.database.DbTest
 
 /**

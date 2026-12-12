@@ -1,4 +1,4 @@
-package com.moneymanager.ui.exchange
+package com.moneymanager.database.api
 
 import com.moneymanager.apiimporter.downloadApiSessionExchange
 import com.moneymanager.domain.model.ApiCredentialId

@@ -1,4 +1,4 @@
-package com.moneymanager.ui.starling
+package com.moneymanager.database.api.starling
 import com.moneymanager.apiimporter.downloadApiSessionAccountIdentifiers
 import com.moneymanager.apiimporter.downloadApiSessionAccounts
 import com.moneymanager.apiimporter.downloadApiSessionTransactions

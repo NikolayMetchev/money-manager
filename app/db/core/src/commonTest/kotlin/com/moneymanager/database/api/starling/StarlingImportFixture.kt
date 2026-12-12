@@ -1,4 +1,4 @@
-package com.moneymanager.ui.starling
+package com.moneymanager.database.api.starling
 import com.moneymanager.test.database.DbTest
 import io.ktor.client.engine.mock.MockEngine
 import io.ktor.client.engine.mock.respond
