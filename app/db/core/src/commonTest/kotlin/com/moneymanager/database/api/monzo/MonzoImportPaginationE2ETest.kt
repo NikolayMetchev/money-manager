@@ -196,8 +196,9 @@ internal class MonzoImportPaginationE2ETest : MonzoImportFixture() {
                 // The json_path points to the counterparty section of the transaction
                 val cpJsonPath = cpApiSource.jsonPath?.value
                 assertNotNull(cpJsonPath, "${counterparty.name} must have API json_path details")
-                assertNotNull(
-                    cpJsonPath.removeSurrounding("$.transactions[", "].counterparty").toIntOrNull(),
+                val index = cpJsonPath.removePrefix("$.transactions[").removeSuffix("].counterparty")
+                assertTrue(
+                    index.isNotEmpty() && index.all(Char::isDigit) && cpJsonPath == "$.transactions[$index].counterparty",
                     "${counterparty.name} json_path '$cpJsonPath' should be a $.transactions[N].counterparty path",
                 )
             }
