@@ -1,0 +1,45 @@
+load("//bazel/kmp:defs.bzl", "kmp_library", "kmp_test")
+
+# gazelle:kmp_generate true
+# gazelle:kmp_targets android web
+# The Settings screen's "Generate sample data" is the only user, so nothing else builds on it.
+# gazelle:kmp_visibility //app/ui/settings:__pkg__
+
+kmp_library(
+    name = "sampledata",
+    android = True,
+    common_srcs = glob(["src/commonMain/kotlin/**/*.kt"]),
+    visibility = ["//app/ui/settings:__pkg__"],
+    web_targets = [
+        "wasmJs",
+        "js",
+    ],
+    deps = [
+        "//app/importengineapi",
+        "//app/model/core",
+        "//app/model/repository/read",
+        "//utils/bigdecimal",
+        "@maven_kmp//:kotlinx_coroutines_core",
+    ],
+)
+
+kmp_test(
+    name = "test",
+    android = True,
+    associate = ":sampledata",
+    common_srcs = glob(["src/commonTest/kotlin/**/*.kt"]),
+    web_targets = [
+        "wasmJs",
+        "js",
+    ],
+    deps = [
+        "//app/importengineapi",
+        "//app/model/core",
+        "//app/model/repository/read",
+        "//app/tasks",
+        "//bazel/kmp/deps:kotlin_test",
+        "//utils/bigdecimal",
+        "@maven_kmp//:kotlinx_coroutines_core",
+        "@maven_kmp//:kotlinx_coroutines_test",
+    ],
+)

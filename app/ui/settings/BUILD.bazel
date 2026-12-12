@@ -51,6 +51,7 @@ kmp_library(
         "//app/remotestorage/core",
         "//app/remotestorage/googledrive",
         "//app/remotestorage/sync",
+        "//app/sampledata",
         "//app/strategycatalog",
         "//app/tasks",
         "//app/ui/components",

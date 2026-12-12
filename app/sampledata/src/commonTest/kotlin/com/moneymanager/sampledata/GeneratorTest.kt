@@ -1,4 +1,4 @@
-package com.moneymanager.ui.util
+package com.moneymanager.sampledata
 
 import com.moneymanager.bigdecimal.BigInteger
 import com.moneymanager.domain.Maintenance
@@ -24,7 +24,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 import kotlin.time.Duration
 
-class SampleDataGeneratorTest {
+class GeneratorTest {
     private val assets: List<Asset> =
         listOf(
             // 0-decimal fiat: the scale factor that used to make the generator throw "Rounding necessary".
@@ -84,9 +84,9 @@ class SampleDataGeneratorTest {
 
                     override suspend fun fullRefreshMaterializedViews() = Duration.ZERO
                 }
-            val progress = MutableStateFlow(GenerationProgress(size = SampleDataSize.SMALL, currentOperation = "Starting"))
+            val progress = MutableStateFlow(GenerationProgress(size = DataSize.SMALL, currentOperation = "Starting"))
 
-            generateSampleData(repository, engine, maintenance, progress, SampleDataSize.SMALL, Random(42))
+            generateSampleData(repository, engine, maintenance, progress, DataSize.SMALL, Random(42))
 
             val transfers = batches.single { it.transfers.isNotEmpty() }
             assertTrue(transfers.accountsToCreate.any { it.name?.lastOrNull()?.isDigit() == true })
@@ -97,7 +97,7 @@ class SampleDataGeneratorTest {
 
             // Exercise the public entry point with its default random source too.
             batches.clear()
-            generateSampleData(repository, engine, maintenance, progress, SampleDataSize.SMALL)
+            generateSampleData(repository, engine, maintenance, progress, DataSize.SMALL)
             assertTrue(progress.value.refreshed)
         }
 
