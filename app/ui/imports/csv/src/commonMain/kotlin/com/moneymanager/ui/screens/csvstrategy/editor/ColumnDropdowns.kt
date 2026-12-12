@@ -21,6 +21,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.style.TextOverflow
 import com.moneymanager.domain.model.csv.CsvColumn
+import com.moneymanager.ui.components.DropdownRow
+import com.moneymanager.ui.components.DropdownRows
+import com.moneymanager.ui.components.SearchableDropdown
+import com.moneymanager.ui.components.matchesQuery
 import com.moneymanager.ui.util.ExposedDropdownMenu
 import kotlinx.datetime.TimeZone
 
@@ -185,86 +189,32 @@ internal fun TimezonePicker(
     onTimezoneSelected: (String) -> Unit,
     enabled: Boolean = true,
 ) {
-    var expanded by remember { mutableStateOf(false) }
-    var searchQuery by remember { mutableStateOf("") }
-
-    // Get all available timezone IDs (multiplatform via kotlinx-datetime)
-    val allTimezones = remember { TimeZone.availableZoneIds.sorted() }
-
-    // Filter timezones based on search query
-    val filteredTimezones =
-        remember(searchQuery) {
-            if (searchQuery.isBlank()) {
-                // Show common timezones first when no search
-                val common =
-                    listOf(
-                        "Europe/London",
-                        "UTC",
-                        "America/New_York",
-                        "America/Los_Angeles",
-                        "Europe/Paris",
-                        "Asia/Tokyo",
-                    ).filter { it in allTimezones }
-                common + (allTimezones - common.toSet()).take(20)
-            } else {
-                allTimezones.filter { it.contains(searchQuery, ignoreCase = true) }.take(50)
-            }
+    // Get all available timezone IDs (multiplatform via kotlinx-datetime), the common ones first
+    val timezones =
+        remember {
+            val all = TimeZone.availableZoneIds.sorted()
+            val common =
+                listOf(
+                    "Europe/London",
+                    "UTC",
+                    "America/New_York",
+                    "America/Los_Angeles",
+                    "Europe/Paris",
+                    "Asia/Tokyo",
+                ).filter { it in all }
+            common + (all - common.toSet())
         }
 
-    ExposedDropdownMenuBox(
-        expanded = expanded,
-        onExpandedChange = { if (enabled) expanded = !expanded },
-    ) {
-        OutlinedTextField(
-            value = if (expanded) searchQuery else selectedTimezone,
-            onValueChange = { searchQuery = it },
-            readOnly = !expanded,
-            label = { Text("Select Timezone") },
-            trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = expanded) },
-            modifier =
-                Modifier
-                    .fillMaxWidth()
-                    .menuAnchor(ExposedDropdownMenuAnchorType.PrimaryEditable),
-            enabled = enabled,
-            placeholder = { if (expanded) Text("Type to search...") },
-        )
-        ExposedDropdownMenu(
-            expanded = expanded,
-            onDismissRequest = {
-                expanded = false
-                searchQuery = ""
-            },
-        ) {
-            filteredTimezones.forEach { tzId ->
-                DropdownMenuItem(
-                    text = {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                        ) {
-                            Text(tzId)
-                            if (tzId == selectedTimezone) {
-                                Text(
-                                    "✓",
-                                    color = MaterialTheme.colorScheme.primary,
-                                )
-                            }
-                        }
-                    },
-                    onClick = {
-                        onTimezoneSelected(tzId)
-                        expanded = false
-                        searchQuery = ""
-                    },
-                )
-            }
-            if (filteredTimezones.isEmpty()) {
-                DropdownMenuItem(
-                    text = { Text("No timezones found", color = MaterialTheme.colorScheme.onSurfaceVariant) },
-                    onClick = {},
-                    enabled = false,
-                )
-            }
-        }
-    }
+    SearchableDropdown(
+        selectedText = selectedTimezone,
+        label = "Select Timezone",
+        rows = { query ->
+            DropdownRows(
+                timezones
+                    .filter { matchesQuery(query, it) }
+                    .map { tzId -> DropdownRow(tzId, marked = tzId == selectedTimezone) { onTimezoneSelected(tzId) } },
+            )
+        },
+        enabled = enabled,
+    )
 }

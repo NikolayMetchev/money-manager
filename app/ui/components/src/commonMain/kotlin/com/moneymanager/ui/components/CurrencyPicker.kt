@@ -2,14 +2,6 @@
 
 package com.moneymanager.ui.components
 
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.ExposedDropdownMenuAnchorType
-import androidx.compose.material3.ExposedDropdownMenuBox
-import androidx.compose.material3.ExposedDropdownMenuDefaults
-import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -21,8 +13,6 @@ import androidx.compose.ui.focus.focusRequester
 import com.moneymanager.domain.model.CurrencyId
 import com.moneymanager.domain.repository.CurrencyReadRepository
 import com.moneymanager.presenter.error.rememberFlowAsStateWithSchemaErrorHandling
-import com.moneymanager.ui.util.ExposedDropdownMenu
-import com.moneymanager.ui.util.onEnterKeyDown
 
 /**
  * A reusable currency picker component with search and inline currency creation.
@@ -30,7 +20,7 @@ import com.moneymanager.ui.util.onEnterKeyDown
  * Features:
  * - Fetches currencies from repository (auto-updates when currencies change)
  * - Searchable dropdown with type-to-filter (by code or name)
- * - "Create New Currency" option at bottom of dropdown
+ * - "Create New Currency" option at top of dropdown
  *
  * @param selectedCurrencyId The currently selected currency ID, or null if none selected
  * @param onCurrencySelected Callback invoked when a currency is selected
@@ -58,78 +48,29 @@ fun CurrencyPicker(
         currencyRepository.getAllCurrencies()
     }
 
-    var expanded by remember { mutableStateOf(false) }
-    var searchQuery by remember { mutableStateOf("") }
     var showCreateCurrencyDialog by remember { mutableStateOf(false) }
 
-    val filteredCurrencies =
-        remember(currencies, searchQuery) {
-            if (searchQuery.isBlank()) {
-                currencies
-            } else {
-                currencies.filter { currency ->
-                    currency.code.contains(searchQuery, ignoreCase = true) ||
-                        currency.name.contains(searchQuery, ignoreCase = true)
-                }
-            }
-        }
-
-    val selectedCurrency = currencies.find { it.id == selectedCurrencyId }
-
-    ExposedDropdownMenuBox(
-        expanded = expanded,
-        onExpandedChange = { if (enabled) expanded = it },
-        modifier = modifier,
-    ) {
-        OutlinedTextField(
-            value =
-                if (expanded) {
-                    searchQuery
-                } else {
-                    selectedCurrency?.let { "${it.code} - ${it.name}" }.orEmpty()
-                },
-            onValueChange = { searchQuery = it },
-            label = { Text(label) },
-            placeholder = { Text(placeholder) },
-            trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = expanded) },
-            modifier =
-                Modifier
-                    .fillMaxWidth()
-                    .menuAnchor(ExposedDropdownMenuAnchorType.PrimaryEditable)
-                    .let { if (focusRequester != null) it.focusRequester(focusRequester) else it }
-                    .let { if (onSubmit != null) it.onEnterKeyDown(onSubmit) else it },
-            enabled = enabled,
-            singleLine = true,
-            isError = isError,
-        )
-        ExposedDropdownMenu(
-            expanded = expanded,
-            onDismissRequest = {
-                expanded = false
-                searchQuery = ""
-            },
-        ) {
-            filteredCurrencies.forEach { currency ->
-                DropdownMenuItem(
-                    text = { Text("${currency.code} - ${currency.name}") },
-                    onClick = {
-                        onCurrencySelected(currency.id)
-                        expanded = false
-                        searchQuery = ""
-                    },
-                )
-            }
-            HorizontalDivider()
-            DropdownMenuItem(
-                text = { Text("+ Create New Currency") },
-                onClick = {
-                    showCreateCurrencyDialog = true
-                    expanded = false
-                    searchQuery = ""
-                },
+    SearchableDropdown(
+        selectedText = currencies.find { it.id == selectedCurrencyId }?.let { "${it.code} - ${it.name}" }.orEmpty(),
+        label = label,
+        rows = { query ->
+            DropdownRows(
+                pinned = listOf(DropdownRow("+ Create New Currency") { showCreateCurrencyDialog = true }),
+                options =
+                    currencies
+                        .filter { matchesQuery(query, it.code, it.name) }
+                        .map { currency ->
+                            DropdownRow("${currency.code} - ${currency.name}") { onCurrencySelected(currency.id) }
+                        },
             )
-        }
-    }
+        },
+        modifier = modifier,
+        enabled = enabled,
+        isError = isError,
+        placeholder = placeholder,
+        focusRequester = focusRequester,
+        onSubmit = onSubmit,
+    )
 
     if (showCreateCurrencyDialog) {
         CreateCurrencyDialog(

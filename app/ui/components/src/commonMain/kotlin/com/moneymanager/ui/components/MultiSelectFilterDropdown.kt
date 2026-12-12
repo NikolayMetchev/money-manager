@@ -2,26 +2,10 @@
 
 package com.moneymanager.ui.components
 
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.width
-import androidx.compose.material3.Checkbox
-import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.ExposedDropdownMenuAnchorType
-import androidx.compose.material3.ExposedDropdownMenuBox
-import androidx.compose.material3.ExposedDropdownMenuDefaults
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.unit.dp
-import com.moneymanager.ui.util.ExposedDropdownMenu
 
 /**
  * A searchable multi-select filter dropdown: a checkbox row per item plus an "All …" row that clears
@@ -55,12 +39,9 @@ fun <T, K> MultiSelectFilterDropdown(
     selectedLabel: (T) -> String = itemLabel,
     searchText: (T) -> String = itemLabel,
     fieldLabel: String = "Filter by $itemNoun",
-    maxVisibleItems: Int = Int.MAX_VALUE,
+    maxVisibleItems: Int = MAX_DROPDOWN_OPTIONS,
     allLabel: String = "All $itemNounPlural",
 ) {
-    var expanded by remember { mutableStateOf(false) }
-    var searchQuery by remember { mutableStateOf("") }
-
     val selectionLabel =
         when (selectedKeys.size) {
             0 -> allLabel
@@ -68,62 +49,25 @@ fun <T, K> MultiSelectFilterDropdown(
             else -> "${selectedKeys.size} $itemNounPlural"
         }
 
-    val filteredItems =
-        remember(items, searchQuery, searchText) {
-            if (searchQuery.isBlank()) {
-                items
-            } else {
-                items.filter { searchText(it).contains(searchQuery, ignoreCase = true) }
-            }
-        }
-
-    ExposedDropdownMenuBox(
-        expanded = expanded,
-        onExpandedChange = { expanded = !expanded },
-        modifier = modifier,
-    ) {
-        OutlinedTextField(
-            // Editable while expanded so the user can type to filter (like the account/currency pickers);
-            // shows the current selection summary when collapsed.
-            value = if (expanded) searchQuery else selectionLabel,
-            onValueChange = { searchQuery = it },
-            label = { Text(fieldLabel) },
-            placeholder = { Text("Type to search...") },
-            trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = expanded) },
-            modifier = Modifier.fillMaxWidth().menuAnchor(ExposedDropdownMenuAnchorType.PrimaryEditable),
-            singleLine = true,
-        )
-        ExposedDropdownMenu(
-            expanded = expanded,
-            onDismissRequest = {
-                expanded = false
-                searchQuery = ""
-            },
-        ) {
-            DropdownMenuItem(
-                text = { Text(allLabel) },
-                onClick = { onSelectionChange(emptySet()) },
+    SearchableDropdown(
+        selectedText = selectionLabel,
+        label = fieldLabel,
+        rows = { query ->
+            DropdownRows(
+                pinned = listOf(DropdownRow(allLabel, closesMenu = false) { onSelectionChange(emptySet()) }),
+                options =
+                    items
+                        .filter { matchesQuery(query, searchText(it)) }
+                        .map { item ->
+                            val key = itemKey(item)
+                            val checked = key in selectedKeys
+                            DropdownRow(itemLabel(item), checked = checked, closesMenu = false) {
+                                onSelectionChange(if (checked) selectedKeys - key else selectedKeys + key)
+                            }
+                        },
             )
-            filteredItems.take(maxVisibleItems).forEach { item ->
-                val key = itemKey(item)
-                DropdownMenuItem(
-                    text = {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Checkbox(
-                                checked = selectedKeys.contains(key),
-                                onCheckedChange = null,
-                            )
-                            Spacer(modifier = Modifier.width(8.dp))
-                            Text(itemLabel(item))
-                        }
-                    },
-                    onClick = {
-                        onSelectionChange(
-                            if (selectedKeys.contains(key)) selectedKeys - key else selectedKeys + key,
-                        )
-                    },
-                )
-            }
-        }
-    }
+        },
+        modifier = modifier,
+        maxOptions = maxVisibleItems,
+    )
 }

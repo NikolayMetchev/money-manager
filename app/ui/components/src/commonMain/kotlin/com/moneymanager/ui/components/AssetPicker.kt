@@ -2,14 +2,6 @@
 
 package com.moneymanager.ui.components
 
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.ExposedDropdownMenuAnchorType
-import androidx.compose.material3.ExposedDropdownMenuBox
-import androidx.compose.material3.ExposedDropdownMenuDefaults
-import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -26,11 +18,6 @@ import com.moneymanager.domain.model.CryptoId
 import com.moneymanager.domain.repository.CryptoReadRepository
 import com.moneymanager.domain.repository.CurrencyReadRepository
 import com.moneymanager.presenter.error.rememberFlowAsStateWithSchemaErrorHandling
-import com.moneymanager.ui.util.ExposedDropdownMenu
-import com.moneymanager.ui.util.onEnterKeyDown
-
-// The menu composes every row it holds, and an installed crypto list has thousands. Currencies come first, so they stay in.
-private const val MAX_SHOWN_ASSETS = 100
 
 /**
  * A searchable picker over every [Asset] — fiat currencies and crypto assets combined — used where a
@@ -60,20 +47,6 @@ fun AssetPicker(
 
     val assets: List<Asset> = remember(currencies, cryptos) { currencies + cryptos }
 
-    var expanded by remember { mutableStateOf(false) }
-    var searchQuery by remember { mutableStateOf("") }
-
-    val filtered =
-        remember(assets, searchQuery) {
-            if (searchQuery.isBlank()) {
-                assets
-            } else {
-                assets.filter { it.code.contains(searchQuery, ignoreCase = true) || it.name.contains(searchQuery, ignoreCase = true) }
-            }
-        }
-
-    val selected = assets.find { it.id == selectedAssetId }
-
     var showCreateCryptoDialog by remember { mutableStateOf(false) }
     // A just-created crypto asset isn't in `assets` until its flow re-emits; select it once it arrives.
     var pendingCryptoId by remember { mutableStateOf<CryptoId?>(null) }
@@ -90,62 +63,25 @@ fun AssetPicker(
         return "${asset.code} - ${asset.name}$kind"
     }
 
-    ExposedDropdownMenuBox(
-        expanded = expanded,
-        onExpandedChange = { if (enabled) expanded = it },
-        modifier = modifier,
-    ) {
-        OutlinedTextField(
-            value = if (expanded) searchQuery else selected?.let { label(it) }.orEmpty(),
-            onValueChange = { searchQuery = it },
-            label = { Text(label) },
-            placeholder = { Text(placeholder) },
-            trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = expanded) },
-            modifier =
-                Modifier
-                    .fillMaxWidth()
-                    .menuAnchor(ExposedDropdownMenuAnchorType.PrimaryEditable)
-                    .let { if (focusRequester != null) it.focusRequester(focusRequester) else it }
-                    .let { if (onSubmit != null) it.onEnterKeyDown(onSubmit) else it },
-            enabled = enabled,
-            singleLine = true,
-            isError = isError,
-        )
-        ExposedDropdownMenu(
-            expanded = expanded,
-            onDismissRequest = {
-                expanded = false
-                searchQuery = ""
-            },
-        ) {
-            filtered.take(MAX_SHOWN_ASSETS).forEach { asset ->
-                DropdownMenuItem(
-                    text = { Text(label(asset)) },
-                    onClick = {
-                        onAssetSelected(asset)
-                        expanded = false
-                        searchQuery = ""
-                    },
-                )
-            }
-            if (filtered.size > MAX_SHOWN_ASSETS) {
-                DropdownMenuItem(
-                    text = { Text("${filtered.size - MAX_SHOWN_ASSETS} more: type to narrow the list") },
-                    onClick = {},
-                    enabled = false,
-                )
-            }
-            HorizontalDivider()
-            DropdownMenuItem(
-                text = { Text("+ Create New Crypto Asset") },
-                onClick = {
-                    showCreateCryptoDialog = true
-                    expanded = false
-                    searchQuery = ""
-                },
+    SearchableDropdown(
+        selectedText = assets.find { it.id == selectedAssetId }?.let { label(it) }.orEmpty(),
+        label = label,
+        rows = { query ->
+            DropdownRows(
+                pinned = listOf(DropdownRow("+ Create New Crypto Asset") { showCreateCryptoDialog = true }),
+                options =
+                    assets
+                        .filter { matchesQuery(query, it.code, it.name) }
+                        .map { asset -> DropdownRow(label(asset)) { onAssetSelected(asset) } },
             )
-        }
-    }
+        },
+        modifier = modifier,
+        enabled = enabled,
+        isError = isError,
+        placeholder = placeholder,
+        focusRequester = focusRequester,
+        onSubmit = onSubmit,
+    )
 
     if (showCreateCryptoDialog) {
         CreateCryptoDialog(
