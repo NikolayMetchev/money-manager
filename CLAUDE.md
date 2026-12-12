@@ -136,6 +136,11 @@ Auto-format PR runs `//:format` on every PR and pushes the fixes, so a stale BUI
 
 **Native**: on a pull request every Kotlin/Native job and Bazel target (the `_linuxX64`, `_linuxArm64`, `_mingwX64`, `_macosArm64` compiles and tests, the native `mm`, `bundle_native_cli`) is skipped: `bazel/ci/build_and_test.sh` leaves the native flag off (`NATIVE=false`). Label the PR `native` to run them; main and manual runs always do. Another label's event skips every job.
 
+**macOS and Windows**: label a PR `mac` to run the macOS jobs (the macosArm64 native tests, the production `mm` and JVM app
+image), or `windows` to run the Windows ones (the mingwX64 native tests, the production `mm.exe` and JVM app image), as
+main does. Neither is part of a pull request otherwise, bar the native tests under `native`. A change to the toolchains or
+to `MODULE.bazel`'s module versions can break them alone, so label it.
+
 **Installer**: label a PR `installer` to package and smoke-test all three desktop installers. PRs skip AOT training
 and R8 optimization, and only bundle the native CLI on Linux when the PR also carries the `native` label.
 The Linux installer job checks that ServiceLoader providers survive shrinking. On main and manual runs the
