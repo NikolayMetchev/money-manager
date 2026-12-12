@@ -22,7 +22,7 @@ bazel_dep(name = "rules_cc", version = "0.2.30")
 # rules_go only hosts the Gazelle language extension (//bazel/gazelle/kmp) and its tests: Gazelle extensions are Go.
 # Everything else the build runs, the Maven resolver and the module checks included, is Kotlin.
 bazel_dep(name = "rules_go", version = "0.65.0")
-bazel_dep(name = "gazelle", version = "0.54.0")
+bazel_dep(name = "gazelle", version = "0.55.0")
 
 go_sdk = use_extension("@rules_go//go:extensions.bzl", "go_sdk")
 go_sdk.download(version = "1.27.5")
