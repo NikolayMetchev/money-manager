@@ -1,4 +1,4 @@
-package com.moneymanager.importengineapi
+package com.moneymanager.importer
 
 import com.moneymanager.bigdecimal.BigInteger
 import com.moneymanager.domain.model.AccountId
@@ -14,6 +14,7 @@ import com.moneymanager.domain.model.observation.ObservationEnd
 import com.moneymanager.domain.model.observation.ObservedAssetId
 import com.moneymanager.domain.model.observation.ObservedValues
 import com.moneymanager.domain.model.observation.TransferField
+import com.moneymanager.importengineapi.MaterializationConflict
 import kotlin.time.Instant
 
 /** What a person set on one transaction: transfer fields, as the `transfer` columns store them, and attributes. */
@@ -22,28 +23,6 @@ data class TransactionOverrides(
     val attributes: List<AttributeOverride> = emptyList(),
 ) {
     val isEmpty: Boolean get() = fields.isEmpty() && attributes.isEmpty()
-}
-
-/** Something a person overrode whose import value changed underneath: the override still wins. */
-data class MaterializationConflict(
-    val transactionId: Long,
-    val subject: Subject,
-    /** The person's value; null when they removed the attribute. */
-    val overrideValue: String?,
-    /** The merged import value before and after; null when no import reported it. */
-    val importBefore: String?,
-    val importAfter: String?,
-) {
-    sealed interface Subject {
-        data class Field(
-            val field: TransferField,
-        ) : Subject
-
-        data class Attribute(
-            val typeId: AttributeTypeId,
-            val groupKey: String,
-        ) : Subject
-    }
 }
 
 /**

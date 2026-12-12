@@ -1,4 +1,4 @@
-package com.moneymanager.importengineapi
+package com.moneymanager.importer
 
 import com.moneymanager.domain.model.AccountId
 import com.moneymanager.domain.model.Money
@@ -8,10 +8,19 @@ import com.moneymanager.domain.model.Source
 import com.moneymanager.domain.model.TransferId
 import com.moneymanager.domain.model.WellKnownIds
 import com.moneymanager.domain.model.observation.ObservationEnd
+import com.moneymanager.importengineapi.AccountRef
+import com.moneymanager.importengineapi.BatchRelationship
+import com.moneymanager.importengineapi.ImportRowKey
+import com.moneymanager.importengineapi.ImportTransfer
+import com.moneymanager.importengineapi.ObservationKey
+import com.moneymanager.importengineapi.ObservationSlot
+import com.moneymanager.importengineapi.forRow
+import com.moneymanager.importengineapi.observationKey
+import com.moneymanager.importengineapi.observationOwner
 import kotlin.time.Instant
 
 /** What an expanded leg links to: a transfer already stored, or another leg expanded from the same batch. */
-sealed interface LegLinkTarget {
+internal sealed interface LegLinkTarget {
     data class Existing(
         val id: TransferId,
     ) : LegLinkTarget
@@ -22,7 +31,7 @@ sealed interface LegLinkTarget {
 }
 
 /** A relationship from an expanded leg (the primary) to [target] (the related member). */
-data class LegLink(
+internal data class LegLink(
     val target: LegLinkTarget,
     val typeId: RelationshipTypeId,
 )
@@ -33,13 +42,13 @@ data class LegLink(
  *
  * @property reversals Per spend-leg index, the earlier spend leg that leg reverses.
  */
-data class ExpansionRow(
+internal data class ExpansionRow(
     val transfer: ImportTransfer,
     val reversals: Map<Int, LegLink> = emptyMap(),
 )
 
 /** One transfer an observation says, with every id it needs except its own. */
-data class ExpandedTransfer(
+internal data class ExpandedTransfer(
     val key: ObservationKey,
     val timestamp: Instant,
     val description: String,
@@ -58,7 +67,7 @@ data class ExpandedTransfer(
 )
 
 /** One trade an observation says (a conversion its own account settled a movement with). */
-data class ExpandedTrade(
+internal data class ExpandedTrade(
     val key: ObservationKey,
     val timestamp: Instant,
     val description: String,
@@ -70,7 +79,7 @@ data class ExpandedTrade(
 )
 
 /** Every leg one [ExpansionRow] expands into: its own movement first, then its fee, then its chain's spend legs. */
-data class ExpandedRow(
+internal data class ExpandedRow(
     val legs: List<ExpandedTransfer>,
 ) {
     val main: ExpandedTransfer get() = legs.first()
@@ -84,7 +93,7 @@ data class ExpandedRow(
  *
  * Keys come only from the records (see [ObservationKey]), so the same records expand to the same keys in any order.
  */
-object ObservationExpander {
+internal object ObservationExpander {
     /**
      * Expands [rows] into transfers, one [ExpandedRow] per row in order. [relationshipTypeIds] resolves every type a
      * [BatchRelationship] names; a batch relationship to a row not in [rows] is dropped, as is one whose type is

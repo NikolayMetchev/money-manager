@@ -18,9 +18,7 @@ import com.moneymanager.importengineapi.ImportResult
 import com.moneymanager.importengineapi.ImportTradeIntent
 import com.moneymanager.importengineapi.ImportTransfer
 import com.moneymanager.importengineapi.LocalTradeKey
-import com.moneymanager.importengineapi.ObservationExpander
 import com.moneymanager.importengineapi.TradeDedupePolicy
-import com.moneymanager.importengineapi.observationContent
 import com.moneymanager.importengineapi.observationKey
 import kotlinx.coroutines.flow.first
 

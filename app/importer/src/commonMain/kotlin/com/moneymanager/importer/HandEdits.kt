@@ -9,8 +9,8 @@ import com.moneymanager.domain.model.observation.TransferField
 import com.moneymanager.domain.repository.write.ObservationWriteRepository
 import com.moneymanager.domain.repository.write.PersonOverrideWriteRepository
 import com.moneymanager.importengineapi.ImportTransfer
-import com.moneymanager.importengineapi.Materializer.column
 import com.moneymanager.importengineapi.ObservationDecision
+import com.moneymanager.importer.Materializer.column
 
 /** What a person decides about a transaction: their edits, recorded as overrides, and their pins and splits. */
 internal class HandEdits(

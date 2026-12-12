@@ -29,10 +29,10 @@ import com.moneymanager.importengineapi.ImportResult
 import com.moneymanager.importengineapi.LocalTransactionKey
 import com.moneymanager.importengineapi.MaterializationConflict
 import com.moneymanager.importengineapi.MaterializationRequest
-import com.moneymanager.importengineapi.Materializer
 import com.moneymanager.importengineapi.ObservationMutation
 import com.moneymanager.importengineapi.ObservationTransaction
 import com.moneymanager.importengineapi.RelationshipMutation
+import com.moneymanager.importer.Materializer
 import com.moneymanager.test.database.DbTest
 import com.moneymanager.test.database.upsertCurrencyByCode
 import kotlinx.coroutines.flow.first

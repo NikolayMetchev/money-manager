@@ -1,4 +1,4 @@
-package com.moneymanager.importengineapi
+package com.moneymanager.importer
 
 import com.moneymanager.domain.model.AccountId
 import com.moneymanager.domain.model.AttributeTypeId
@@ -13,6 +13,7 @@ import com.moneymanager.domain.model.observation.ObservationFacts
 import com.moneymanager.domain.model.observation.ObservedAssetId
 import com.moneymanager.domain.model.observation.ObservedValues
 import com.moneymanager.domain.model.statementAccountId
+import com.moneymanager.importengineapi.ImportTradeIntent
 import kotlin.time.Instant
 
 /**
@@ -20,7 +21,7 @@ import kotlin.time.Instant
  * own end is the end its provenance's statement account is; a placeholder end is the one its
  * `unidentified-counterparty` attribute ([unidentifiedCounterpartyTypeId]) names.
  */
-fun ExpandedTransfer.observationContent(
+internal fun ExpandedTransfer.observationContent(
     approximateTime: Boolean,
     unidentifiedCounterpartyTypeId: AttributeTypeId?,
 ): ObservationContent =
@@ -48,11 +49,11 @@ fun ExpandedTransfer.observationContent(
     )
 
 /** What this conversion says, as an observation's content. */
-fun ExpandedTrade.observationContent(): ObservationContent =
+internal fun ExpandedTrade.observationContent(): ObservationContent =
     tradeContent(timestamp, description, accountId, fromAmount, accountId, toAmount, attributes, provenance)
 
 /** What a trade a batch books says, as an observation's content; the intent must carry every field of a create. */
-fun ImportTradeIntent.observationContent(): ObservationContent =
+internal fun ImportTradeIntent.observationContent(): ObservationContent =
     tradeContent(
         timestamp = requireNotNull(timestamp),
         description = requireNotNull(description),
