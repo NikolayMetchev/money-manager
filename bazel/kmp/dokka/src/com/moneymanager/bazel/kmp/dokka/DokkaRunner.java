@@ -29,10 +29,16 @@ public final class DokkaRunner {
         Path resolved = Files.createTempFile("dokka-configuration", ".json");
         Files.writeString(resolved, config, StandardCharsets.UTF_8);
         // The CLI is a fat jar on the runtime classpath only, so it's called the way `java -jar` would.
-        Class.forName("org.jetbrains.dokka.MainKt")
-                .getMethod("main", String[].class)
-                .invoke(null, (Object) new String[] {resolved.toString()});
-        // The Kotlin analysis leaves a non-daemon thread pool behind, which would keep the JVM up forever.
+        // The Kotlin analysis leaves a non-daemon thread pool behind, which would keep the JVM up forever:
+        // exit explicitly, on failure too, or a broken Dokka run hangs the build instead of failing it.
+        try {
+            Class.forName("org.jetbrains.dokka.MainKt")
+                    .getMethod("main", String[].class)
+                    .invoke(null, (Object) new String[] {resolved.toString()});
+        } catch (Throwable e) {
+            e.printStackTrace();
+            System.exit(1);
+        }
         System.exit(0);
     }
 
