@@ -52,14 +52,14 @@ import com.moneymanager.presenter.error.collectAsStateWithSchemaErrorHandling
 import com.moneymanager.presenter.error.rememberSchemaAwareCoroutineScope
 import com.moneymanager.remotestorage.sync.RemoteDatabaseController
 import com.moneymanager.remotestorage.sync.StrategySyncController
+import com.moneymanager.sampledata.DataSize
+import com.moneymanager.sampledata.GenerationProgress
+import com.moneymanager.sampledata.generateSampleData
 import com.moneymanager.ui.components.CurrencyPicker
 import com.moneymanager.ui.components.SettingsSectionCard
 import com.moneymanager.ui.foundation.DatabasePickerMode
 import com.moneymanager.ui.foundation.LocalImportEngine
 import com.moneymanager.ui.foundation.rememberDatabaseLocationPicker
-import com.moneymanager.ui.util.GenerationProgress
-import com.moneymanager.ui.util.SampleDataSize
-import com.moneymanager.ui.util.generateSampleData
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
@@ -174,7 +174,7 @@ fun SettingsScreen(
     var showWarningDialog by remember { mutableStateOf(false) }
     var isGenerating by remember { mutableStateOf(false) }
     var showProgressDialog by remember { mutableStateOf(false) }
-    var sampleDataSize by remember { mutableStateOf(SampleDataSize.SMALL) }
+    var sampleDataSize by remember { mutableStateOf(DataSize.SMALL) }
     var generationProgress by remember { mutableStateOf(GenerationProgress()) }
     var errorMessage by remember { mutableStateOf<String?>(null) }
     var successMessage by remember { mutableStateOf<String?>(null) }
@@ -549,7 +549,7 @@ fun SettingsScreen(
                             "(including fees, pass-throughs and conversions), trades and exchange orders " +
                             "spanning 2015-2025. This operation cannot be easily undone.",
                     )
-                    SampleDataSize.entries.forEach { option ->
+                    DataSize.entries.forEach { option ->
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
                             modifier =
