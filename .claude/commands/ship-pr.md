@@ -29,7 +29,7 @@ lower PR restacks and re-runs CI on everything above it.
    config on top (`--config=android`, `--config=native`, `--config=web`; they combine). A change to the build itself
    (`bazel/`, `.bazelrc`, `MODULE.bazel`, the `kmp_*` macros, Gazelle) or to shared platform code, such as
    `androidMain` or `nativeMain` sources, counts as touching them. CI runs the other platforms on `main` and on a
-   PR with the matching label (`native`, `android`, `web`, `installer`), so label the PR when the change needs them.
+   PR with the matching label (`native`, `mac`, `windows`, `android`, `web`, `installer`), so label the PR when the change needs them.
 4. `gh stack push` and `submit` force-push the **whole** stack, so a branch with commits on origin that you
    don't have would be rolled back. Note each branch's `git rev-parse origin/<b>` before you commit or rebase
    anything (a branch with no origin ref is new: nothing to check). Right before pushing, `git fetch origin`
