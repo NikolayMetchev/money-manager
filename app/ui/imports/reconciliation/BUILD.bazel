@@ -38,6 +38,7 @@ kmp_library(
         "//app/reconciliation",
         "//app/tasks",
         "//app/ui/components",
+        "//app/ui/components/imports",
         "//app/ui/foundation",
         "@maven_kmp//:androidx_compose_runtime",
         "@maven_kmp//:androidx_compose_runtime_runtime_saveable",

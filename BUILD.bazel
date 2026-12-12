@@ -239,6 +239,12 @@ kmp_modules(
         "//utils/parsers/ocr:ocr_module",
         "//app/sampledata:sampledata_module",
         "//app/sampledata:test_module",
+        "//app/ui/components/imports:imports_module",
+        "//app/ui/components/imports:test_module",
+        "//app/ui/components/pdf:pdf_module",
+        "//app/ui/components/pdf:test_module",
+        "//app/ui/components/rules:rules_module",
+        "//app/ui/components/rules:test_module",
     ],
     visibility = ["//visibility:public"],
 )
