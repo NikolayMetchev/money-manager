@@ -194,7 +194,7 @@ def _launch(ctx, kn, tool, arguments, inputs, tool_inputs, outputs, mnemonic, pr
             kn.launcher.path,
             kn.dist_dir + "/konan/lib/kotlin-native-compiler-embeddable.jar",
         ]),
-        "com.moneymanager.bazel.kmp.nativelauncher.KonanLauncher",
+        "com.moneymanager.bazel.kmp.nativelauncher.KonanLauncherKt",
         tool,
     ])
     for args in arguments:

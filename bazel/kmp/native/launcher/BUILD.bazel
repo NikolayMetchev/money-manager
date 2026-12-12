@@ -1,8 +1,9 @@
-load("@rules_java//java:java_library.bzl", "java_library")
+load("@rules_kotlin//kotlin:jvm.bzl", "kt_jvm_library")
 
-# Put in front of konan's main class by run_konan (see KonanLauncher.java).
-java_library(
+# Put in front of konan's main class by run_konan (see KonanLauncher.kt). Only this target's own jar joins konan's
+# classpath (toolchain.bzl), so it runs on konan's Kotlin stdlib, which is the toolchain's Kotlin version.
+kt_jvm_library(
     name = "launcher",
-    srcs = ["src/com/moneymanager/bazel/kmp/nativelauncher/KonanLauncher.java"],
+    srcs = ["src/com/moneymanager/bazel/kmp/nativelauncher/KonanLauncher.kt"],
     visibility = ["//visibility:public"],
 )

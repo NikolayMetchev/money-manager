@@ -544,6 +544,11 @@ exclude:
       - utils/localsettings/di/src/nativeMain/kotlin/com/moneymanager/localsettings/di/CreateLocalSettings.native.kt
       - utils/parsers/xlsx/src/nonJvmMain/kotlin/com/moneymanager/xlsx/XlsxParser.nonJvm.kt
       - bazel/kmp/web/tests/greeting/jvm/greeting/Platform.kt
+      # [5] — JUnitXml.count is called by the native test launcher's Main.kt (nativeMain), which the linter's JVM
+      # model of this file (the JVM test runner compiles it too) doesn't see.
+      - bazel/kmp/testing/launcher/src/commonMain/kotlin/com/moneymanager/bazel/kmp/testing/launcher/JUnitXml.kt
+      # The JVM calls CoverageAgent.premain through its jar's Premain-Class manifest line; no code references it.
+      - bazel/kmp/testing/src/com/moneymanager/bazel/kmp/testing/CoverageAgent.kt
       # [5] — `sources` and `queries` are read by every method of the file; the linter reaches its SQLDelight queries as
       # compiled classes and reported both properties unused on two scans in a row.
       - app/db/repository/src/commonMain/kotlin/com/moneymanager/database/repository/TransferSourceReadRepositoryImpl.kt

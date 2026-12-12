@@ -5,8 +5,8 @@ private const val MILLIS_DIGITS = 3
 
 /**
  * The JUnit XML report Bazel reads from `$XML_OUTPUT_FILE`: one testsuite per class, in the order the cases were first
- * seen. Writes exactly what the JVM runner's `JUnitXml.java` does, so every platform's tests report the same way: keep
- * the two in step.
+ * seen. Plain common Kotlin: the JVM runner (KmpJUnitRunner) compiles this same file, so every platform's tests
+ * report the same way.
  */
 class JUnitXml {
     class Case(

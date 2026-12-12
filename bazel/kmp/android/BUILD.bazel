@@ -1,8 +1,7 @@
 load("@rules_java//java:java_binary.bzl", "java_binary")
 load("@rules_java//java:java_import.bzl", "java_import")
-load("@rules_java//java:java_library.bzl", "java_library")
 load("@rules_kotlin//kotlin:core.bzl", "kt_kotlinc_options")
-load("@rules_kotlin//kotlin:jvm.bzl", "kt_jvm_binary")
+load("@rules_kotlin//kotlin:jvm.bzl", "kt_jvm_binary", "kt_jvm_library")
 load("//bazel/kmp:optional.bzl", "ANDROID_ONLY")
 load(":apk.bzl", "stamp_setting")
 
@@ -96,13 +95,14 @@ stamp_setting(
 
 # The lint AGP runs (#1025), on the classpath AGP resolves for it (`com.android.tools.lint:lint-gradle`).
 
-# Java, not Kotlin: it joins lint's own classpath ahead of lint, where a Kotlin target would put the toolchain's
-# stdlib before the one lint was built with, and lint's analysis then fails.
-java_library(
+# Lint is a dep, not a runtime dep, only for the classpath order: rules_kotlin puts the toolchain's stdlib after a
+# target's deps, so lint's own stdlib (the one it was built with) comes first and lint's analysis runs on it.
+kt_jvm_library(
     name = "lint_runner",
     testonly = True,
-    srcs = ["src/com/moneymanager/bazel/kmp/android/LintRunner.java"],
+    srcs = ["src/com/moneymanager/bazel/kmp/android/LintRunner.kt"],
+    kotlinc_opts = ":agp_kotlinc_options",
     target_compatible_with = ANDROID_ONLY,
     visibility = ["//visibility:public"],
-    runtime_deps = ["@android_lint//:com_android_tools_lint_lint_gradle"],
+    deps = ["@android_lint//:com_android_tools_lint_lint_gradle"],
 )
