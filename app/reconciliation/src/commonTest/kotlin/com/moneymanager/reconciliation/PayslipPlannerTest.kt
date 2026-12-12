@@ -242,6 +242,20 @@ class PayslipPlannerTest {
     }
 
     @Test
+    fun `every month skipped between monthly payslips is missing`() {
+        // Every other month: still monthly pay, with Months 6 and 8 missing, and so is a run of months.
+        val transfers =
+            payslip(LocalDate(2012, 8, 24), "Month 5") +
+                payslip(LocalDate(2012, 10, 25), "Month 7") +
+                payslip(LocalDate(2012, 12, 21), "Month 9") +
+                payslip(LocalDate(2013, 2, 25), "Month 11")
+        assertEquals(
+            listOf(6, 8, 10),
+            planPayslips(transfers, zone = zone).single().missing.map { it.period.number },
+        )
+    }
+
+    @Test
     fun `a refund of a deduction adds up`() {
         val date = LocalDate(2024, 6, 28)
         val refund =

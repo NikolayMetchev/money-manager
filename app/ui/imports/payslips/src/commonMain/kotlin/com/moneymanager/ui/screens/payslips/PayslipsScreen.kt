@@ -96,13 +96,14 @@ fun PayslipsScreen(
         }
     }
     pdfEdit?.let { [target, chosen] ->
-        manualEntry(target, ManualEntryInitial(payslip = chosen.draft, paid = chosen.paid)) { pdfEdit = null }
+        manualEntry(target, ManualEntryInitial(payslip = chosen.draft, paid = chosen.paid, savedPayslip = chosen.saved)) { pdfEdit = null }
     }
     filling?.let { current ->
         FillInPayslipDialog(
             draft = current.draft,
             paid = current.paid,
             editing = current.replacing != null,
+            saved = current.saved,
             onDismiss = { filling = null },
             onSave = { payslip ->
                 current.replacing?.let { onEdit(it, payslip) } ?: onFillIn(payslip)
@@ -196,7 +197,12 @@ private fun PayslipBrowser(
                                 .padding(horizontal = DETAIL_PADDING, vertical = 24.dp),
                     ) {
                         if (totals != null) {
-                            RunningTotalsGrid(totals) { selectedKey = it }
+                            RunningTotalsGrid(
+                                totals,
+                                onSelect = { selectedKey = it },
+                                onFillMissing = { onFill(editing(it, loaded, fillMissing = true)) },
+                                onFillGap = { gap -> fillingFor(gap, loaded)?.let(onFill) },
+                            )
                         } else {
                             Detail(selected, loaded, width, onOpenTransfer, onOpenSource, onFill) { selectedKey = it }
                         }
@@ -266,14 +272,7 @@ private fun Detail(
                 onSelect(loaded.first { it.employment == gap.employment }.entryFor(gap).key)
             }
             PayslipDetail(selected.payslip, width, onOpenTransfer, onOpenSource, showMissing) {
-                val period = loaded.first { it.employment == selected.payslip.employment }.periodOf(selected.payslip)
-                onFill(
-                    Filling(
-                        draftOf(selected.payslip, period),
-                        paid = selected.payslip.mismatchedPayment?.amount,
-                        replacing = selected.payslip,
-                    ),
-                )
+                onFill(editing(selected.payslip, loaded))
             }
         }
 
@@ -308,13 +307,49 @@ private const val NARROW_LIST_WEIGHT = 0.4f
 
 /**
  * The payslip the form is open on: [draft] to start from, what the bank received when it is filled in for a salary
- * payment, and the imported payslip it replaces when it edits one.
+ * payment, and the imported payslip it replaces when it edits one, with that payslip as [saved] (its fields as it is
+ * saved, so the form shows what changed).
  */
 private data class Filling(
     val draft: ManualPayslip,
     val paid: Money? = null,
     val replacing: Payslip? = null,
+    val saved: ManualPayslip? = null,
 )
+
+// The form open on [payslip] as it was read, to replace it; with [fillMissing], every running total it lacks filled in as
+// what it should be, where anything says.
+private fun editing(
+    payslip: Payslip,
+    loaded: List<EmploymentPayslips>,
+    fillMissing: Boolean = false,
+): Filling {
+    val period = loaded.first { it.employment == payslip.employment }.periodOf(payslip)
+    val saved = draftOf(payslip, period)
+    val draft =
+        if (fillMissing) {
+            payslip.runningTotals
+                .filter { it.missing }
+                .fold(saved) { draft, check -> check.expected?.let { draft.withRunningTotal(check.label, it.toDisplayValue()) } ?: draft }
+        } else {
+            saved
+        }
+    return Filling(draft, paid = payslip.mismatchedPayment?.amount, replacing = payslip, saved = saved)
+}
+
+// The form open on the payslip skipped at [gap]: from the payslip before it, or for the salary payment the bank made then.
+// Null where a payslip with no period stands for it, as that is edited as itself.
+private fun fillingFor(
+    gap: MissingPayslip,
+    loaded: List<EmploymentPayslips>,
+): Filling? {
+    val plan = loaded.first { it.employment == gap.employment }
+    return when (val entry = plan.entryFor(gap)) {
+        is PayslipEntry.Missing -> Filling(draftFrom(entry.missing, plan))
+        is PayslipEntry.SalaryPayment -> entry.fillIn?.let { Filling(draftFrom(it, plan), paid = entry.transfer.amount) }
+        is PayslipEntry.Imported -> null
+    }
+}
 
 /** The payslip transfers, planned, and the salary payments out of every employer a payslip names. */
 internal fun payslipPlan(transactionRepository: TransactionReadRepository): Flow<List<EmploymentPayslips>> =

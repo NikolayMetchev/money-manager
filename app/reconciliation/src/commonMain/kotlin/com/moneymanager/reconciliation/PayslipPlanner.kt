@@ -313,7 +313,7 @@ private fun missingPayslips(
             val dated = ofKind.distinctBy { it.period }.sortedWith(compareBy({ it.payDate }, { it.period?.number }))
             val gaps = dated.zipWithNext { a, b -> periodsBetween(a, b) }
             dated.zipWithNext().flatMapIndexed { index, [previous, next] ->
-                val step = cadence(gaps, index)
+                val step = cadence(kind, gaps, index)
                 if (step <= 0) return@flatMapIndexed emptyList()
                 generateSequence(step) { it + step }
                     .takeWhile { it < gaps[index] }
@@ -466,13 +466,20 @@ private fun taxPeriodIndex(
     }
 }
 
-// How many periods apart an employment pays around gap [index]: the wider of the gaps either side of it (the gap
-// itself when it has no neighbour). So a gap counts as missing payslips only where the pay on both sides of it is more
-// frequent, and a change from weekly to fortnightly pay is no gap.
+// How many periods apart an employment pays around gap [index]. Weekly pay may be fortnightly or four-weekly, so it is the
+// wider of the gaps either side of it (the gap itself when it has no neighbour): a gap counts as missing payslips only
+// where the pay on both sides of it is more frequent, and a change from weekly to fortnightly pay is no gap. Monthly pay
+// is every month, so every month skipped is missing, however many others are.
 private fun cadence(
+    kind: PayPeriodKind,
     gaps: List<Int>,
     index: Int,
-): Int = listOfNotNull(gaps.getOrNull(index - 1), gaps.getOrNull(index + 1)).maxOrNull() ?: gaps[index]
+): Int =
+    if (kind == PayPeriodKind.MONTH) {
+        minOf(1, gaps[index])
+    } else {
+        listOfNotNull(gaps.getOrNull(index - 1), gaps.getOrNull(index + 1)).maxOrNull() ?: gaps[index]
+    }
 
 private fun LocalDate.plusPeriods(
     kind: PayPeriodKind,
