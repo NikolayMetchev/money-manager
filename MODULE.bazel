@@ -15,6 +15,14 @@ bazel_dep(name = "rules_jvm_external", version = "7.2")
 bazel_dep(name = "rules_kotlin", version = "2.5.0")
 bazel_dep(name = "rules_nodejs", version = "6.7.7")
 bazel_dep(name = "rules_shell", version = "0.10.0")
+# The unreleased commit that loads without rules_java 10's removed compatibility_proxy extension (7.2 still uses it).
+# Delete this override, and bump the bazel_dep above, once a later release is in the Bazel Central Registry:
+# https://github.com/bazel-contrib/rules_jvm_external/issues/1667
+git_override(
+    module_name = "rules_jvm_external",
+    commit = "fa1aa4d96a99bc4855ae3e81ab4f28ec0d252a8a",
+    remote = "https://github.com/bazel-contrib/rules_jvm_external.git",
+)
 
 # Not used by our BUILD files: the Android Studio Bazel plugin's query-sync aspect loads @rules_cc from the main repo.
 bazel_dep(name = "rules_cc", version = "0.2.30")
