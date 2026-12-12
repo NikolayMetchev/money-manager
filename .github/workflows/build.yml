@@ -21,13 +21,13 @@ on:
     branches: [ main ]
   pull_request:
     branches: [ main ]
-    # `labeled`/`unlabeled` are for the `native`, `installer`, `android` and `web` labels; any other label's run skips every job.
+    # `labeled`/`unlabeled` are for the `native`, `installer`, `android`, `web` and `dokka` labels; any other label's run skips every job.
     types: [ opened, synchronize, reopened, labeled, unlabeled ]
 
 concurrency:
   # A run for another label is a no-op, so it gets its own group instead of cancelling the real run in progress. A later
   # push to main may cancel a release's run: its own run then finds the tag still missing and releases instead.
-  group: ${{ github.workflow }}-${{ github.ref }}${{ (contains(fromJSON('["labeled", "unlabeled"]'), github.event.action) && !contains(fromJSON('["native", "installer", "android", "web"]'), github.event.label.name)) && github.run_id || '' }}
+  group: ${{ github.workflow }}-${{ github.ref }}${{ (contains(fromJSON('["labeled", "unlabeled"]'), github.event.action) && !contains(fromJSON('["native", "installer", "android", "web", "dokka"]'), github.event.label.name)) && github.run_id || '' }}
   cancel-in-progress: true
 
 permissions:
@@ -56,15 +56,17 @@ jobs:
       # The browser targets (wasmJs and js: their compiles, Node tests and the web app) run on main, manual runs and a PR
       # labelled `web`; any other PR leaves them out of the shared Bazel commands.
       web: ${{ github.event_name != 'pull_request' || contains(github.event.pull_request.labels.*.name, 'web') }}
+      # The Pages site (the KDoc among it), which static.yml builds only once merged, on a PR labelled `dokka`.
+      dokka: ${{ github.event_name == 'pull_request' && contains(github.event.pull_request.labels.*.name, 'dokka') }}
       noise: ${{ steps.label.outputs.noise }}
       # The tag to release (`v<VERSION>`) on a push to main that changes code while VERSION is not tagged yet; empty
       # otherwise. The release jobs run only when it is set.
       release: ${{ steps.release.outputs.tag }}
     steps:
-      - name: Ignore labels other than native, installer, android and web
+      - name: Ignore labels other than native, installer, android, web and dokka
         id: label
         env:
-          NOISE: ${{ contains(fromJSON('["labeled", "unlabeled"]'), github.event.action) && !contains(fromJSON('["native", "installer", "android", "web"]'), github.event.label.name) }}
+          NOISE: ${{ contains(fromJSON('["labeled", "unlabeled"]'), github.event.action) && !contains(fromJSON('["native", "installer", "android", "web", "dokka"]'), github.event.label.name) }}
         run: echo "noise=$NOISE" >> "$GITHUB_OUTPUT"
       # Needed so paths-filter can diff against the previous commit on push
       # events (on pull_request it uses the API and the checkout is unused).
@@ -857,6 +859,27 @@ jobs:
             release-artifacts/*.apk
             release-artifacts/mm-*
 
+  # static.yml's build, without the deploy, for a PR that may break it: the KDoc and the rest of //webpage:site are
+  # manual targets no other job builds. Not filtered by `code`, which leaves out webpage/.
+  pages-site:
+    name: Pages Site
+    runs-on: ubuntu-latest
+    needs: changes
+    if: needs.changes.outputs.dokka == 'true' && needs.changes.outputs.noise != 'true'
+    # As static.yml's build job: a hung run fails here rather than after GitHub's six hours.
+    timeout-minutes: 45
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false  # read-only job, no git push
+
+      - name: Build the site
+        uses: ./.github/actions/build-pages-site
+        with:
+          buildbuddy-api-key: ${{ secrets.BUILDBUDDY_API_KEY }}
+
   lint-format:
     name: Auto-format PR
     runs-on: ubuntu-latest
@@ -927,7 +950,7 @@ jobs:
   ci-passed:
     name: CI Passed
     runs-on: ubuntu-latest
-    needs: [ changes, build, native-windows, native-macos, lint-format, android-test, mm-linux, jvm-linux, mm-macos, jvm-macos, mm-windows, jvm-windows, mm-linux-arm64, installer-linux, installer-macos, installer-windows ]
+    needs: [ changes, build, native-windows, native-macos, pages-site, lint-format, android-test, mm-linux, jvm-linux, mm-macos, jvm-macos, mm-windows, jvm-windows, mm-linux-arm64, installer-linux, installer-macos, installer-windows ]
     if: always() && needs.changes.outputs.noise != 'true'
     permissions:
       checks: read

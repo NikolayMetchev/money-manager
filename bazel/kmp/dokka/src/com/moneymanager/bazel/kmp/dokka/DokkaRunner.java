@@ -4,6 +4,8 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
+import java.util.logging.Level;
+import java.util.logging.Logger;
 
 /**
  * Runs Dokka's CLI on a configuration dokka.bzl wrote: `DokkaRunner <config> <VERSION file>`.
@@ -36,7 +38,7 @@ public final class DokkaRunner {
                     .getMethod("main", String[].class)
                     .invoke(null, (Object) new String[] {resolved.toString()});
         } catch (Throwable e) {
-            e.printStackTrace();
+            Logger.getLogger(DokkaRunner.class.getName()).log(Level.SEVERE, "Dokka failed", e);
             System.exit(1);
         }
         System.exit(0);
