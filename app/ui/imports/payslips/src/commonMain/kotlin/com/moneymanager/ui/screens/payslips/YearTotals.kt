@@ -27,9 +27,10 @@ internal fun EmploymentPayslips.yearTotals(): List<YearTotals> =
                 employment,
                 taxYear,
                 ofYear.sortedBy { it.payDate },
-                // A gap a payslip with no period stands for is that payslip, already a row of its own.
+                // A gap a payslip with no period stands for is that payslip, already a row of its own. Any of the employment's:
+                // one paid a few days before 6 April stands for a gap after it.
                 gaps
-                    .filter { gap -> gap.period.taxYearLabel == taxYear && ofYear.none { it.period == null && gap.isPaidOn(it.payDate) } }
+                    .filter { gap -> gap.period.taxYearLabel == taxYear && payslips.none { it.period == null && gap.isPaidOn(it.payDate) } }
                     .sortedBy { it.expectedDate },
             )
         }

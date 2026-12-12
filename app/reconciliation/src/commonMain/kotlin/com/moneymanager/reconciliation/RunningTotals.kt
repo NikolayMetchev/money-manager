@@ -293,10 +293,11 @@ private fun EmploymentPayslips.periodsBetween(
     return (between + skipped.map { it.basis } + List(unrepresented) { missing.basis }).map { standIn(it) }
 }
 
-// How many pay periods lie strictly between [low] and [high] at the employment's cadence: the smallest step between its
-// payslips' periods of that kind in a tax year (a fortnightly payroll numbering only even weeks). Nothing when either
-// period is unknown. Null when periods lie between and the cadence isn't established: a step above one seen only once
-// (Months 5 and 7 alone) may as well be a monthly payroll missing a payslip.
+// How many pay periods lie strictly between [low] and [high] at the employment's cadence: every month for monthly pay (as
+// the planner counts a skipped month missing), else the smallest step between its payslips' periods of that kind in a tax
+// year (a fortnightly payroll numbering only even weeks). Nothing when either period is unknown. Null when periods lie
+// between and a weekly cadence isn't established: a step above one seen only once (Weeks 5 and 7 alone) may as well be a
+// weekly payroll missing a payslip.
 private fun EmploymentPayslips.payPeriodsBetween(
     low: PayPeriod?,
     high: PayPeriod?,
@@ -306,6 +307,7 @@ private fun EmploymentPayslips.payPeriodsBetween(
     if (low.number == PayPeriod.UNKNOWN || high.number == PayPeriod.UNKNOWN) return 0
     val distance = high.number - low.number
     if (distance <= 1) return 0
+    if (low.kind == PayPeriodKind.MONTH) return distance - 1
     val steps =
         payslips
             .mapNotNull { it.period?.takeIf { period -> period.kind == low.kind && period.number != PayPeriod.UNKNOWN } }

@@ -119,6 +119,9 @@ internal class PayslipFormState(
     val employeeNumberValid: Boolean get() = employeeNumber.trim().let { it.isNotEmpty() && it.all(Char::isLetterOrDigit) }
     val grossTaxableValid: Boolean get() = grossTaxable.isBlank() || amountOf(grossTaxable) != null
 
+    val employerChanged: Boolean get() = saved != null && employer.trim() != saved.employer
+    val employeeNumberChanged: Boolean get() = saved != null && employeeNumber.trim() != saved.employeeNumber
+    val periodKindChanged: Boolean get() = saved != null && periodKind != saved.periodKind
     val dateChanged: Boolean get() = saved != null && date != saved.payDate
     val periodChanged: Boolean get() = saved != null && period != saved.periodNumber
     val grossTaxableChanged: Boolean get() = saved != null && !sameAmount(amountOf(grossTaxable), saved.grossTaxable)
@@ -128,10 +131,11 @@ internal class PayslipFormState(
         get() =
             saved != null &&
                 (
-                    dateChanged || periodChanged || grossTaxableChanged ||
-                        changedItems(earnings, saved.earnings) || changedItems(deductions, saved.deductions) ||
-                        changedItems(employerContributions, saved.employerContributions) ||
-                        changedItems(accumulations, saved.accumulations)
+                    employerChanged || employeeNumberChanged || periodKindChanged ||
+                        dateChanged || periodChanged || grossTaxableChanged ||
+                        compareLines(earnings, saved.earnings).any || compareLines(deductions, saved.deductions).any ||
+                        compareLines(employerContributions, saved.employerContributions).any ||
+                        compareLines(accumulations, saved.accumulations).any
                 )
 
     private val parsedEarnings get() = earnings.map { it.parsed() }
@@ -226,7 +230,7 @@ internal fun PayslipForm(
                     isError = !UkPayslipStrategies.readableLabel(state.employer.trim()),
                     singleLine = true,
                     enabled = enabled,
-                    modifier = Modifier.weight(2f).testTag("payslip-employer"),
+                    modifier = Modifier.weight(2f).changedMark(state.employerChanged).testTag("payslip-employer"),
                 )
                 OutlinedTextField(
                     value = state.employeeNumber,
@@ -236,11 +240,15 @@ internal fun PayslipForm(
                     supportingText = if (state.employeeNumberValid) null else ({ Text("Letters and digits only") }),
                     singleLine = true,
                     enabled = enabled,
-                    modifier = Modifier.weight(1f).testTag("payslip-employee-number"),
+                    modifier = Modifier.weight(1f).changedMark(state.employeeNumberChanged).testTag("payslip-employee-number"),
                 )
                 Spacer(Modifier.width(REMOVE_BUTTON_WIDTH))
             }
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+            Row(
+                modifier = Modifier.changedMark(state.periodKindChanged),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
                 Text("Paid by the")
                 PERIOD_KINDS.forEach { kind ->
                     FilterChip(
@@ -339,12 +347,13 @@ private fun ItemList(
     // The lines as saved, when the form edits a payslip: a line not among them is highlighted.
     saved: List<ManualItem>? = null,
 ) {
+    val comparison = saved?.let { compareLines(items, it) }
     Text(title, fontWeight = FontWeight.Bold)
     // One fixed caption instead of per-field supporting text: a hint that wraps resizes its field as it appears.
     Text(hint, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     items.forEachIndexed { index, item ->
         Row(
-            modifier = Modifier.fillMaxWidth().changedMark(isChanged(item, saved)),
+            modifier = Modifier.fillMaxWidth().changedMark(comparison?.changed?.contains(index) == true),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
@@ -370,7 +379,7 @@ private fun ItemList(
             }
         }
     }
-    removedFrom(items, saved).forEach { line ->
+    comparison?.removed.orEmpty().forEach { line ->
         Text(
             "Saved as ${line.label} ${UkPayslipStrategies.money(line.amount)}, now changed or removed",
             style = MaterialTheme.typography.bodySmall,
@@ -453,22 +462,32 @@ private fun sameAmount(
 private fun ItemDraft.matches(saved: ManualItem): Boolean =
     label.trim().equals(saved.label, ignoreCase = true) && sameAmount(amountOf(amount), saved.amount)
 
-/** [item] is not on the saved payslip, [saved] its lines, as it is: it was added or changed. */
-internal fun isChanged(
-    item: ItemDraft,
-    saved: List<ManualItem>?,
-): Boolean = saved != null && saved.none { item.matches(it) }
+/**
+ * Lines against the saved payslip's, each saved line matched by at most one line (so a duplicate added or removed shows):
+ * [changed] holds the indices of lines no saved line matches (added or changed), [removed] the saved lines no line
+ * matches (removed, or changed: the changed one is highlighted where it is).
+ */
+internal class LineComparison(
+    val changed: Set<Int>,
+    val removed: List<ManualItem>,
+) {
+    val any: Boolean get() = changed.isNotEmpty() || removed.isNotEmpty()
+}
 
-/** The saved lines nothing in [items] still is: removed, or changed (the changed one is highlighted where it is). */
-internal fun removedFrom(
-    items: List<ItemDraft>,
-    saved: List<ManualItem>?,
-): List<ManualItem> = saved.orEmpty().filter { line -> items.none { it.matches(line) } }
-
-private fun changedItems(
+/** [items] against the saved payslip's lines [saved]. */
+internal fun compareLines(
     items: List<ItemDraft>,
     saved: List<ManualItem>,
-): Boolean = items.any { isChanged(it, saved) } || removedFrom(items, saved).isNotEmpty()
+): LineComparison {
+    val unused = saved.indices.toMutableList()
+    val changed =
+        items.indices.filterTo(mutableSetOf()) { index ->
+            val match = unused.firstOrNull { items[index].matches(saved[it]) }
+            if (match != null) unused.remove(match)
+            match == null
+        }
+    return LineComparison(changed, unused.map { saved[it] })
+}
 
 /** Tints a field that differs from the saved payslip, and says so to accessibility (and tests). */
 @Composable
