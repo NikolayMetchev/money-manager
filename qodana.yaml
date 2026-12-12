@@ -391,11 +391,6 @@ exclude:
       - bazel/kmp/plugins/tests/src/commonMain/kotlin/com/moneymanager/bazel/plugins/Plugins.kt
       # The browser rules' fixture: each platform's actual names its platform.
       - bazel/kmp/web/tests/greeting/jvm/greeting/Platform.kt
-      # [5] — JUnitXml.count is called by the native test launcher's Main.kt (nativeMain), which the linter's JVM
-      # model of this file (the JVM test runner compiles it too) doesn't see.
-      - bazel/kmp/testing/launcher/src/commonMain/kotlin/com/moneymanager/bazel/kmp/testing/launcher/JUnitXml.kt
-      # The JVM calls CoverageAgent.premain through its jar's Premain-Class manifest line; no code references it.
-      - bazel/kmp/testing/src/com/moneymanager/bazel/kmp/testing/CoverageAgent.kt
 
   # [4] — deliberate no-op bodies: the Android onCreate-for-existing-DB branch and the Android
   # scrollbar actuals (Android has no desktop-style scrollbars).
