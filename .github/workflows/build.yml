@@ -21,13 +21,13 @@ on:
     branches: [ main ]
   pull_request:
     branches: [ main ]
-    # `labeled`/`unlabeled` are for the `native`, `installer`, `android` and `web` labels; any other label's run skips every job.
+    # `labeled`/`unlabeled` are for the `native`, `mac`, `windows`, `installer`, `android` and `web` labels; any other label's run skips every job.
     types: [ opened, synchronize, reopened, labeled, unlabeled ]
 
 concurrency:
   # A run for another label is a no-op, so it gets its own group instead of cancelling the real run in progress. A later
   # push to main may cancel a release's run: its own run then finds the tag still missing and releases instead.
-  group: ${{ github.workflow }}-${{ github.ref }}${{ (contains(fromJSON('["labeled", "unlabeled"]'), github.event.action) && !contains(fromJSON('["native", "installer", "android", "web"]'), github.event.label.name)) && github.run_id || '' }}
+  group: ${{ github.workflow }}-${{ github.ref }}${{ (contains(fromJSON('["labeled", "unlabeled"]'), github.event.action) && !contains(fromJSON('["native", "mac", "windows", "installer", "android", "web"]'), github.event.label.name)) && github.run_id || '' }}
   cancel-in-progress: true
 
 permissions:
@@ -46,6 +46,11 @@ jobs:
       # Kotlin/Native (the native compiles and tests, the native mm) runs on main, manual runs and a PR labelled
       # `native`; any other PR skips it, in the jobs below and in the Bazel commands they share.
       native: ${{ github.event_name != 'pull_request' || contains(github.event.pull_request.labels.*.name, 'native') }}
+      # The macOS jobs (the macosArm64 native tests, the production mm and JVM app image) run on main, manual runs and a
+      # PR labelled `mac`; on a PR without it only `native` runs one of them, the native tests.
+      mac: ${{ github.event_name != 'pull_request' || contains(github.event.pull_request.labels.*.name, 'mac') }}
+      # Likewise `windows` for the Windows ones (the mingwX64 native tests, the production mm.exe and JVM app image).
+      windows: ${{ github.event_name != 'pull_request' || contains(github.event.pull_request.labels.*.name, 'windows') }}
       # The desktop installers (deb, dmg and msi) run on main, manual runs and a PR
       # labelled `installer`; any other PR leaves them out of the jobs and the shared Bazel commands.
       installer: ${{ github.event_name != 'pull_request' || contains(github.event.pull_request.labels.*.name, 'installer') }}
@@ -61,10 +66,10 @@ jobs:
       # otherwise. The release jobs run only when it is set.
       release: ${{ steps.release.outputs.tag }}
     steps:
-      - name: Ignore labels other than native, installer, android and web
+      - name: Ignore labels other than native, mac, windows, installer, android and web
         id: label
         env:
-          NOISE: ${{ contains(fromJSON('["labeled", "unlabeled"]'), github.event.action) && !contains(fromJSON('["native", "installer", "android", "web"]'), github.event.label.name) }}
+          NOISE: ${{ contains(fromJSON('["labeled", "unlabeled"]'), github.event.action) && !contains(fromJSON('["native", "mac", "windows", "installer", "android", "web"]'), github.event.label.name) }}
         run: echo "noise=$NOISE" >> "$GITHUB_OUTPUT"
       # Needed so paths-filter can diff against the previous commit on push
       # events (on pull_request it uses the API and the checkout is unused).
@@ -265,7 +270,7 @@ jobs:
     needs: changes
     if: >-
       needs.changes.outputs.code == 'true' &&
-      needs.changes.outputs.native == 'true' &&
+      (needs.changes.outputs.native == 'true' || needs.changes.outputs.windows == 'true') &&
       (github.event_name == 'pull_request' || github.event_name == 'workflow_dispatch' ||
        (github.event_name == 'push' && github.ref == 'refs/heads/main'))
     defaults:
@@ -321,7 +326,7 @@ jobs:
     needs: changes
     if: >-
       needs.changes.outputs.code == 'true' &&
-      needs.changes.outputs.native == 'true' &&
+      (needs.changes.outputs.native == 'true' || needs.changes.outputs.mac == 'true') &&
       (github.event_name == 'pull_request' || github.event_name == 'workflow_dispatch' ||
        (github.event_name == 'push' && github.ref == 'refs/heads/main'))
     defaults:
@@ -491,7 +496,7 @@ jobs:
   mm-macos:
     name: Production mm (macOS)
     needs: changes
-    if: *production
+    if: &production-mac needs.changes.outputs.code == 'true' && needs.changes.outputs.mac == 'true'
     runs-on: macos-latest
     env: { MM_ASSET: mm-macos-arm64, MM_PLATFORM: macOS }
     steps: *mm-steps
@@ -499,7 +504,7 @@ jobs:
   mm-windows:
     name: Production mm (Windows)
     needs: changes
-    if: *production
+    if: &production-windows needs.changes.outputs.code == 'true' && needs.changes.outputs.windows == 'true'
     runs-on: ubuntu-latest
     env: { MM_ASSET: mm-windows-x64, MM_PLATFORM: Windows }
     steps: *mm-steps
@@ -536,7 +541,7 @@ jobs:
   jvm-macos:
     name: Production JVM (macOS)
     needs: changes
-    if: *production
+    if: *production-mac
     runs-on: macos-latest
     env: *desktop-oauth
     steps: *jvm-steps
@@ -544,7 +549,7 @@ jobs:
   jvm-windows:
     name: Production JVM (Windows)
     needs: changes
-    if: *production
+    if: *production-windows
     runs-on: windows-latest
     env: *desktop-oauth
     steps: *jvm-steps
