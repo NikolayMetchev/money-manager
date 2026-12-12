@@ -638,7 +638,6 @@ fun EditCategoryDialog(
 ) {
     var name by remember { mutableStateOf(category.name) }
     var selectedParentId by remember { mutableStateOf(category.parentId) }
-    var expanded by remember { mutableStateOf(false) }
     var errorMessage by remember { mutableStateOf<String?>(null) }
     var isSaving by remember { mutableStateOf(false) }
     var showDeleteConfirmation by remember { mutableStateOf(false) }
@@ -682,8 +681,6 @@ fun EditCategoryDialog(
                         categories = categories,
                         selectedParentId = selectedParentId,
                         onParentSelected = { selectedParentId = it },
-                        expanded = expanded,
-                        onExpandedChange = { expanded = it },
                         enabled = !isSaving,
                         additionalExcludedIds = descendantIds + category.id,
                     )

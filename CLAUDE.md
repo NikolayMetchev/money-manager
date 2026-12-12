@@ -800,6 +800,10 @@ front end can't back is left out by what it's given, not by platform checks: wit
 browser) the Imports screen's Files tab has no directories panel and the setup wizard no import-folders step. Likewise a caveat:
 the browser provides `LocalApiDownloadNotice`, which the API screens show.
 
+**Searchable dropdowns**: every one is built on `SearchableDropdown` (`app/ui/components`): rows as data, pinned rows such as
+"+ Create …" above a capped, separately scrolling list, and the keyboard handled once (arrows, Enter, Escape, Tab). A
+container's `onEnterKeyDown` leaves Enter to an open menu (`claimsEnterWhile`).
+
 ## Presenters
 
 Screen state lives in a **presenter** that the Compose screen and the TUI tab both call, so neither front end

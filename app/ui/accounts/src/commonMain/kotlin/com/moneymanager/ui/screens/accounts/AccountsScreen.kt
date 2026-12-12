@@ -25,11 +25,7 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.ExposedDropdownMenuAnchorType
-import androidx.compose.material3.ExposedDropdownMenuBox
-import androidx.compose.material3.ExposedDropdownMenuDefaults
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
@@ -88,13 +84,16 @@ import com.moneymanager.presenter.error.rememberSchemaAwareCoroutineScope
 import com.moneymanager.query.AccountQuery
 import com.moneymanager.ui.components.CreateAccountDialog
 import com.moneymanager.ui.components.DestructiveConfirmDialog
+import com.moneymanager.ui.components.DropdownRow
+import com.moneymanager.ui.components.DropdownRows
 import com.moneymanager.ui.components.EditAccountDialog
 import com.moneymanager.ui.components.MultiSelectFilterDropdown
+import com.moneymanager.ui.components.SearchableDropdown
+import com.moneymanager.ui.components.matchesQuery
 import com.moneymanager.ui.foundation.LocalImportEngine
 import com.moneymanager.ui.foundation.LocalStartupProbe
 import com.moneymanager.ui.foundation.StartupMilestone
 import com.moneymanager.ui.foundation.rememberPersistedState
-import com.moneymanager.ui.util.ExposedDropdownMenu
 import com.moneymanager.ui.util.formatAmount
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
@@ -524,8 +523,6 @@ fun DeleteAccountDialog(
     var conflictingTransfers by remember { mutableStateOf(emptyList<Transfer>()) }
     var conflictingObservations by remember { mutableStateOf(0L) }
     var selectedTargetAccount by remember { mutableStateOf<Account?>(null) }
-    var dropdownExpanded by remember { mutableStateOf(false) }
-    var targetSearchQuery by remember { mutableStateOf("") }
     var mapDeletedName by remember { mutableStateOf(true) }
     val importEngine = LocalImportEngine.current
 
@@ -533,12 +530,6 @@ fun DeleteAccountDialog(
         .getAllAccounts()
         .collectAsStateWithSchemaErrorHandling(initial = emptyList())
     val otherAccounts = allAccounts.filter { it.id != account.id }
-    val filteredTargetAccounts =
-        if (targetSearchQuery.isBlank()) {
-            otherAccounts
-        } else {
-            otherAccounts.filter { it.name.contains(targetSearchQuery, ignoreCase = true) }
-        }
 
     LaunchedEffect(Unit) {
         observed = observationRepository?.getAccountsWithObservations(listOf(account.id))?.contains(account.id) ?: false
@@ -598,44 +589,18 @@ fun DeleteAccountDialog(
                         color = MaterialTheme.colorScheme.error,
                     )
                 } else {
-                    ExposedDropdownMenuBox(
-                        expanded = dropdownExpanded,
-                        onExpandedChange = { if (!isBusy) dropdownExpanded = !dropdownExpanded },
-                    ) {
-                        OutlinedTextField(
-                            // Editable while expanded so the user can type to filter; shows the
-                            // selected account name when collapsed.
-                            value = if (dropdownExpanded) targetSearchQuery else (selectedTargetAccount?.name.orEmpty()),
-                            onValueChange = {
-                                targetSearchQuery = it
-                                dropdownExpanded = true
-                            },
-                            label = { Text("Merge into (surviving account)") },
-                            placeholder = { Text("Type to search...") },
-                            trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = dropdownExpanded) },
-                            modifier = Modifier.fillMaxWidth().menuAnchor(ExposedDropdownMenuAnchorType.PrimaryEditable),
-                            enabled = !isBusy,
-                            singleLine = true,
-                        )
-                        ExposedDropdownMenu(
-                            expanded = dropdownExpanded,
-                            onDismissRequest = {
-                                dropdownExpanded = false
-                                targetSearchQuery = ""
-                            },
-                        ) {
-                            filteredTargetAccounts.forEach { targetAccount ->
-                                DropdownMenuItem(
-                                    text = { Text(targetAccount.name) },
-                                    onClick = {
-                                        selectedTargetAccount = targetAccount
-                                        dropdownExpanded = false
-                                        targetSearchQuery = ""
-                                    },
-                                )
-                            }
-                        }
-                    }
+                    SearchableDropdown(
+                        selectedText = selectedTargetAccount?.name.orEmpty(),
+                        label = "Merge into (surviving account)",
+                        rows = { query ->
+                            DropdownRows(
+                                otherAccounts
+                                    .filter { matchesQuery(query, it.name) }
+                                    .map { target -> DropdownRow(target.name) { selectedTargetAccount = target } },
+                            )
+                        },
+                        enabled = !isBusy,
+                    )
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
                         modifier =

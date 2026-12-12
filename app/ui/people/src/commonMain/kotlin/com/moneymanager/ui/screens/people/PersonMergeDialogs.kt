@@ -7,11 +7,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.ExposedDropdownMenuAnchorType
-import androidx.compose.material3.ExposedDropdownMenuBox
-import androidx.compose.material3.ExposedDropdownMenuDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
@@ -32,8 +28,11 @@ import com.moneymanager.importengineapi.PersonAliasMutation
 import com.moneymanager.importengineapi.PersonMergeRequest
 import com.moneymanager.presenter.error.rememberSchemaAwareCoroutineScope
 import com.moneymanager.ui.components.DestructiveConfirmDialog
+import com.moneymanager.ui.components.DropdownRow
+import com.moneymanager.ui.components.DropdownRows
+import com.moneymanager.ui.components.SearchableDropdown
+import com.moneymanager.ui.components.matchesQuery
 import com.moneymanager.ui.foundation.LocalImportEngine
-import com.moneymanager.ui.util.ExposedDropdownMenu
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 
@@ -47,10 +46,7 @@ fun MergePersonDialog(
 ) {
     val importEngine = LocalImportEngine.current
     var selected by remember { mutableStateOf<Person?>(null) }
-    var expanded by remember { mutableStateOf(false) }
-    var query by remember { mutableStateOf("") }
     val others = allPeople.filter { it.id != person.id }
-    val shown = if (query.isBlank()) others else others.filter { it.fullName.contains(query, ignoreCase = true) }
 
     DestructiveConfirmDialog(
         title = "Merge Person?",
@@ -73,42 +69,18 @@ fun MergePersonDialog(
                     color = MaterialTheme.colorScheme.error,
                 )
             } else {
-                ExposedDropdownMenuBox(
-                    expanded = expanded,
-                    onExpandedChange = { if (!isBusy) expanded = !expanded },
-                ) {
-                    OutlinedTextField(
-                        value = if (expanded) query else (selected?.fullName.orEmpty()),
-                        onValueChange = {
-                            query = it
-                            expanded = true
-                        },
-                        label = { Text("Merge into (surviving person)") },
-                        placeholder = { Text("Type to search...") },
-                        trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = expanded) },
-                        modifier = Modifier.fillMaxWidth().menuAnchor(ExposedDropdownMenuAnchorType.PrimaryEditable),
-                        enabled = !isBusy,
-                        singleLine = true,
-                    )
-                    ExposedDropdownMenu(
-                        expanded = expanded,
-                        onDismissRequest = {
-                            expanded = false
-                            query = ""
-                        },
-                    ) {
-                        shown.forEach { candidate ->
-                            DropdownMenuItem(
-                                text = { Text(candidate.fullName) },
-                                onClick = {
-                                    selected = candidate
-                                    expanded = false
-                                    query = ""
-                                },
-                            )
-                        }
-                    }
-                }
+                SearchableDropdown(
+                    selectedText = selected?.fullName.orEmpty(),
+                    label = "Merge into (surviving person)",
+                    rows = { query ->
+                        DropdownRows(
+                            others
+                                .filter { matchesQuery(query, it.fullName) }
+                                .map { candidate -> DropdownRow(candidate.fullName) { selected = candidate } },
+                        )
+                    },
+                    enabled = !isBusy,
+                )
             }
         },
         onConfirm = {
