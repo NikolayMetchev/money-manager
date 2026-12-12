@@ -4,6 +4,9 @@ load("//bazel/kmp/lint:lint.bzl", "kmp_lint")
 
 package(default_visibility = ["//visibility:public"])
 
+# The JVM runner (//bazel/kmp/testing:runner) compiles the same report.
+exports_files(["src/commonMain/kotlin/com/moneymanager/bazel/kmp/testing/launcher/JUnitXml.kt"])
+
 # The native and browser tests' runner (Main.kt), a Kotlin/Native program: `kmp_launcher_test` (launcher.bzl) makes
 # it the test's executable, so a test runs through the launcher for the platform it runs on (`:launcher_linuxArm64`
 # on BuildBuddy's arm64 executors, `:launcher_mingwX64` on a Windows runner), with no JDK. Written by hand rather than by Gazelle: a `kmp_library`
@@ -48,6 +51,7 @@ kmp_lint(
 [
     kt_native_klib(
         name = "launcher_lib_" + target,
+        common_srcs = glob(["src/commonMain/kotlin/**/*.kt"]),
         exec_compatible_with = ["//bazel/platforms:compiles_klibs"],
         family_srcs = _FAMILY_SRCS[target],
         module = "launcher",

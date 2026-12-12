@@ -1,22 +1,18 @@
 load("@rules_java//java:java_binary.bzl", "java_binary")
-load("@rules_java//java:java_library.bzl", "java_library")
+load("@rules_kotlin//kotlin:core.bzl", "kt_kotlinc_options")
+load("@rules_kotlin//kotlin:jvm.bzl", "kt_jvm_library")
 
 package(default_visibility = ["//visibility:public"])
 
-java_library(
-    name = "junit_xml",
-    srcs = ["src/com/moneymanager/bazel/kmp/testing/JUnitXml.java"],
-    visibility = ["//visibility:private"],
-)
-
-# Runs a kmp_test's JUnit 4 classes on the JVM (see defs.bzl).
-java_library(
+# Runs a kmp_test's JUnit 4 classes on the JVM (see defs.bzl). The JUnit XML report is the native and browser
+# launcher's own file, compiled here too, so every platform's tests report the same way.
+kt_jvm_library(
     name = "runner",
-    srcs = ["src/com/moneymanager/bazel/kmp/testing/KmpJUnitRunner.java"],
-    deps = [
-        ":junit_xml",
-        "@maven_kmp//:junit_jvm",
+    srcs = [
+        "src/com/moneymanager/bazel/kmp/testing/KmpJUnitRunner.kt",
+        "//bazel/kmp/testing/launcher:src/commonMain/kotlin/com/moneymanager/bazel/kmp/testing/launcher/JUnitXml.kt",
     ],
+    deps = ["@maven_kmp//:junit_jvm"],
 )
 
 # Coverage: `--config=coverage` (`--define=coverage=intellij`) runs the JVM and Android host tests under the IntelliJ
@@ -26,15 +22,43 @@ config_setting(
     define_values = {"coverage": "intellij"},
 )
 
+# The agent's jar joins the system class path ahead of each test's own, so it must not bring a Kotlin stdlib: without
+# Kotlin's null checks (Intrinsics calls) its bytecode references no stdlib class, and the deploy jar leaves the stdlib
+# out (deploy_env).
+kt_kotlinc_options(
+    name = "agent_kotlinc_options",
+    warn = "error",
+    x_lambdas = "indy",
+    x_no_call_assertions = True,
+    x_no_param_assertions = True,
+    x_no_receiver_assertions = True,
+)
+
+kt_jvm_library(
+    name = "coverage_agent_lib",
+    srcs = ["src/com/moneymanager/bazel/kmp/testing/CoverageAgent.kt"],
+    kotlinc_opts = ":agent_kotlinc_options",
+    visibility = ["//visibility:private"],
+)
+
+# What the coverage agent's deploy jar leaves out.
+java_binary(
+    name = "kotlin_stdlib",
+    create_executable = False,
+    visibility = ["//visibility:private"],
+    runtime_deps = ["@rules_kotlin//kotlin/compiler:kotlin-stdlib"],
+)
+
 # A JVM agent jar (-javaagent), so only its deploy jar is used: CoverageAgent starts Kover's agent.
 java_binary(
     name = "coverage_agent",
-    srcs = ["src/com/moneymanager/bazel/kmp/testing/CoverageAgent.java"],
     create_executable = False,
+    deploy_env = [":kotlin_stdlib"],
     deploy_manifest_lines = [
         "Premain-Class: com.moneymanager.bazel.kmp.testing.CoverageAgent",
         "Can-Retransform-Classes: true",
     ],
+    runtime_deps = [":coverage_agent_lib"],
 )
 
 # The reporter, run by coverage.sh: the tests' binary reports and the production classes in, a JaCoCo XML report out.

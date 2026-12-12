@@ -822,7 +822,7 @@ def _jvm_test(name, lib, size, flaky, jvm_flags, data, runtime_deps, only):
         name = name,
         size = size,
         flaky = flaky,
-        main_class = "com.moneymanager.bazel.kmp.testing.KmpJUnitRunner",
+        main_class = "com.moneymanager.bazel.kmp.testing.KmpJUnitRunnerKt",
         use_testrunner = False,
         jvm_flags = [
             # The runner finds this jar on its classpath by file name.

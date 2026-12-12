@@ -213,7 +213,7 @@ def android_lint(name, apk, srcs, agp_version, java_source_level, variant = "deb
     )
     java_test(
         name = name,
-        main_class = "com.moneymanager.bazel.kmp.android.LintRunner",
+        main_class = "com.moneymanager.bazel.kmp.android.LintRunnerKt",
         use_testrunner = False,
         args = [
             "$(rootpaths :%s_model)" % name,
