@@ -25,6 +25,7 @@ internal fun GeneralTab(
     rows: List<CsvRow>,
     firstRow: CsvRow?,
     enabled: Boolean,
+    sampleFile: SampleFileControl,
 ) {
     Column(modifier = Modifier.fillMaxWidth()) {
         OutlinedTextField(
@@ -43,6 +44,16 @@ internal fun GeneralTab(
             "Select columns that uniquely identify this CSV format",
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        SampleFileButton(
+            control = sampleFile,
+            purpose =
+                if (state.sqliteQuery.isBlank()) {
+                    "A sample file shows a file's columns and values."
+                } else {
+                    "Run the query on a sample file to see its columns."
+                },
+            enabled = enabled,
         )
         Spacer(modifier = Modifier.height(4.dp))
         IdentificationColumnsSelector(

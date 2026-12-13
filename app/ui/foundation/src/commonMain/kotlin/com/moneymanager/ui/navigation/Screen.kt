@@ -76,8 +76,9 @@ sealed class Screen : NavKey {
 
     @Serializable
     data class CsvStrategyEditor(
-        val csvImportId: CsvImportId,
         val strategyId: CsvImportStrategyId? = null,
+        // The file the editor starts with as its sample: the one a strategy is being created from. Editing needs none.
+        val sampleImportId: CsvImportId? = null,
     ) : Screen() {
         override val title: String get() = if (strategyId == null) "Create Strategy" else "Edit Strategy"
     }

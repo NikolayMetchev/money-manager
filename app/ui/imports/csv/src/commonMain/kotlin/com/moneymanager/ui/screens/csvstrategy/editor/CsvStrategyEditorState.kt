@@ -79,6 +79,9 @@ internal class CsvStrategyEditorState(
     // from the model default would shift every timestamp of a source that chose another midpoint.
     var defaultTime by mutableStateOf(timestampMapping?.defaultTime ?: DateTimeParsingMapping.DEFAULT_TIME)
 
+    // Where a date with no year takes its year from (a statement date). No widget yet either, so it is carried verbatim.
+    val yearFrom = timestampMapping?.yearFrom
+
     // Keep the combined format only while its date column still exists.
     var dateTimeFormat by mutableStateOf(timestampMapping?.dateTimeFormat?.takeIf { dateColumnName != null }.orEmpty())
 

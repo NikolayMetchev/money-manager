@@ -34,9 +34,10 @@ import com.moneymanager.domain.model.accountmapping.AccountMapping
 import com.moneymanager.domain.model.csv.CsvColumn
 import com.moneymanager.domain.model.csv.CsvColumnId
 import com.moneymanager.domain.model.csv.CsvRow
-import com.moneymanager.domain.model.csv.PdfTextLine
 import com.moneymanager.domain.model.csvstrategy.CsvImportStrategy
 import com.moneymanager.domain.model.csvstrategy.FILE_NAME_COLUMN
+import com.moneymanager.domain.model.csvstrategy.documentKind
+import com.moneymanager.domain.model.csvstrategy.isPdfStrategy
 import com.moneymanager.domain.model.rules.AccountNaming
 import com.moneymanager.domain.model.rules.AccountSide
 import com.moneymanager.domain.model.rules.Condition
@@ -61,34 +62,37 @@ import com.moneymanager.ui.foundation.LocalImportEngine
 import com.moneymanager.ui.screens.accountmapping.AccountMappingEditorDialog
 import com.moneymanager.ui.screens.accountmapping.OnAccountMappingSaved
 import com.moneymanager.ui.screens.csvstrategy.ColumnDetector
+import com.moneymanager.ui.screens.csvstrategy.SelectSampleFileDialog
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlin.time.Clock
 import kotlin.time.Duration.Companion.milliseconds
+import kotlin.time.Instant
 import kotlin.uuid.Uuid
 
 /**
  * Full-screen editor for creating or editing a CSV import strategy.
  *
- * Loads the CSV [csvImportId]'s columns and sample rows (and, when [strategyId] is non-null, the
- * existing strategy) from the repositories, then presents a tabbed form. Saving builds the strategy
+ * Loads the existing strategy when [strategyId] is non-null, then presents a tabbed form. Saving builds the strategy
  * via [buildStrategyFromEditorState] and navigates back.
  *
- * Over a PDF import the editor edits a PDF strategy: its line rules run over the import's stored lines as they
+ * A sample file is optional: the column dropdowns offer the columns the strategy itself declares
+ * ([strategyColumnNames]), and only the fields that read a sample's values (format auto-detect, "Sample:" hints, the
+ * PDF line preview, a SQLite query's columns) offer to choose one ([SampleFileButton]). [sampleImportId] is the one the
+ * editor starts with: the import a new strategy is being created from.
+ *
+ * Over a PDF sample the editor edits a PDF strategy: its line rules run over the import's stored lines as they
  * change, and the rows they assemble are the columns and sample rows every tab reads.
  */
 @Composable
 fun CsvStrategyEditorScreen(
-    csvImportId: CsvImportId?,
     strategyId: CsvImportStrategyId?,
+    sampleImportId: CsvImportId?,
     csvImportRepository: CsvImportReadRepository,
-    // When set, the editor uses these fixed columns and sample rows instead of loading them from a
-    // CSV import.
-    columnsOverride: List<CsvColumn>? = null,
-    sampleRowsOverride: List<CsvRow>? = null,
     csvImportStrategyRepository: CsvImportStrategyReadRepository,
     accountMappingRepository: AccountMappingReadRepository,
     accountRepository: AccountReadRepository,
@@ -104,13 +108,28 @@ fun CsvStrategyEditorScreen(
     val importEngine = LocalImportEngine.current
     val scope = rememberSchemaAwareCoroutineScope()
 
+    // The chosen sample file, and what was read from it. A new sample replaces the old one only once it is fully
+    // loaded, so the form (and its unsaved edits) stays composed while it loads.
+    var csvImportId by remember { mutableStateOf(sampleImportId) }
+    var choosingSample by remember { mutableStateOf(false) }
+    var sampleData by remember { mutableStateOf<SampleData?>(null) }
+    LaunchedEffect(csvImportId) {
+        val id = csvImportId
+        val import = id?.let { csvImportRepository.getImport(it).first() }
+        sampleData =
+            if (id == null || import == null) {
+                SampleData.NONE
+            } else {
+                SampleData(
+                    import = import,
+                    rows = csvImportRepository.getImportRows(id, limit = import.rowCount, offset = 0),
+                    pdfLines = csvImportRepository.getPdfLines(id).orEmpty(),
+                )
+            }
+    }
+
     // Repository flows are collected via the schema-aware helper so database schema errors are
     // reported globally instead of cancelling the effect.
-    val csvImportFlow =
-        remember(csvImportId, columnsOverride) {
-            if (columnsOverride == null && csvImportId != null) csvImportRepository.getImport(csvImportId) else flowOf(null)
-        }
-    val csvImport by csvImportFlow.collectAsStateWithSchemaErrorHandling(null)
     val existingAttributeTypes by attributeTypeRepository.getAll().collectAsStateWithSchemaErrorHandling(emptyList())
 
     // Wrap the strategy in a load state so "still loading" is distinct from "loaded but missing"
@@ -135,36 +154,8 @@ fun CsvStrategyEditorScreen(
     var editingAccountMapping by remember { mutableStateOf<AccountMapping?>(null) }
     var showAddAccountMappingDialog by remember { mutableStateOf(false) }
 
-    var importRows by remember { mutableStateOf<List<CsvRow>>(emptyList()) }
-    var rowsLoaded by remember { mutableStateOf(false) }
-
-    // Null until loaded, then the import's PDF lines (empty when it isn't a PDF import).
-    var pdfLines by remember { mutableStateOf<List<PdfTextLine>?>(null) }
-    LaunchedEffect(csvImportId, columnsOverride) {
-        pdfLines =
-            if (columnsOverride == null && csvImportId != null) {
-                csvImportRepository.getPdfLines(csvImportId).orEmpty()
-            } else {
-                emptyList()
-            }
-    }
-
-    LaunchedEffect(csvImportId, csvImport?.rowCount, columnsOverride) {
-        if (columnsOverride != null) {
-            importRows = sampleRowsOverride.orEmpty()
-            rowsLoaded = true
-            return@LaunchedEffect
-        }
-        val import = csvImport ?: return@LaunchedEffect
-        val id = csvImportId ?: return@LaunchedEffect
-        importRows = csvImportRepository.getImportRows(id, limit = import.rowCount, offset = 0)
-        rowsLoaded = true
-    }
-
-    val currentImport = csvImport
-    val loadedPdfLines = pdfLines
-    val ready = (columnsOverride != null || currentImport != null) && rowsLoaded && strategyLoaded && loadedPdfLines != null
-    if (!ready) {
+    val loadedSample = sampleData
+    if (loadedSample == null || !strategyLoaded) {
         EditorPlaceholder(isEditMode = isEditMode, onBack = onBack) {
             CircularProgressIndicator()
         }
@@ -178,36 +169,46 @@ fun CsvStrategyEditorScreen(
         return
     }
 
-    val previewer = remember(loadedPdfLines) { loadedPdfLines.takeIf { it.isNotEmpty() }?.let(::PdfLinesPreviewer) }
-    val importColumns = columnsOverride ?: requireNotNull(currentImport).columns
-    val initialColumns =
-        remember(previewer, existingStrategy) {
-            previewer
-                ?.preview(
-                    existingStrategy
-                        ?.config
-                        ?.pdfLines
-                        ?.rules
-                        .orEmpty(),
-                )?.columns ?: importColumns
-        }
-    // The columns the strategy's rules set count too, a file without them still has them once the rules have run, and
-    // every record has its file name.
+    val previewer =
+        remember(loadedSample) { loadedSample.pdfLines.takeIf { it.isNotEmpty() }?.let(::PdfLinesPreviewer) }
+    val importColumns = loadedSample.import?.columns.orEmpty()
+    val declaredColumns = remember(existingStrategy) { existingStrategy?.let(::strategyColumnNames).orEmpty() }
+    // The columns the strategy declares count as much as the sample's (a sample may be an older export, or there may be
+    // none), and so do the columns its rules set (a file without them still has them once the rules have run) and every
+    // record's file name.
     val availableColumnNames =
-        remember(initialColumns, existingStrategy) {
-            initialColumns.map { it.originalName }.toSet() + FILE_NAME_COLUMN + existingStrategy?.config?.ruleColumns().orEmpty()
+        remember(previewer, importColumns, existingStrategy) {
+            val sampleColumns =
+                previewer
+                    ?.preview(
+                        existingStrategy
+                            ?.config
+                            ?.pdfLines
+                            ?.rules
+                            .orEmpty(),
+                    )?.columns ?: importColumns
+            sampleColumns.map { it.originalName }.toSet() + declaredColumns + FILE_NAME_COLUMN +
+                existingStrategy?.config?.ruleColumns().orEmpty()
         }
-    val editKey = strategyId?.toString() ?: "create:${csvImportId?.toString() ?: "external"}"
-    val state = rememberCsvStrategyEditorState(editKey, existingStrategy, availableColumnNames, pdf = previewer != null)
+    // Keyed on the sample a new strategy started from, never on the current one, so choosing another sample keeps edits.
+    val editKey = strategyId?.toString() ?: "create:${sampleImportId?.toString() ?: "external"}"
+    val state =
+        rememberCsvStrategyEditorState(
+            editKey,
+            existingStrategy,
+            availableColumnNames,
+            pdf = previewer != null || existingStrategy?.isPdfStrategy() == true,
+        )
     val pdfPreview = previewer?.let { remember(it, state.pdfLineRules) { it.preview(state.pdfLineRules.orEmpty()) } }
     var sqliteSample by remember(editKey) { mutableStateOf<CsvParseResult?>(null) }
     var sqliteColumnsSeeded by remember(editKey) { mutableStateOf(false) }
     LaunchedEffect(csvImportId, state.sqliteQuery) {
         sqliteSample = null
+        val id = csvImportId
         val query = state.sqliteQuery
-        if (csvImportId == null || query.isBlank()) return@LaunchedEffect
+        if (id == null || query.isBlank()) return@LaunchedEffect
         delay(400.milliseconds)
-        val snapshot = csvImportRepository.getSqliteFile(csvImportId) ?: return@LaunchedEffect
+        val snapshot = csvImportRepository.getSqliteFile(id) ?: return@LaunchedEffect
         try {
             val sample = previewSqliteQuery(snapshot.bytes, query)
             sqliteSample = sample
@@ -222,17 +223,34 @@ fun CsvStrategyEditorScreen(
             state.errorMessage = failure.message
         }
     }
-    val sample = sqliteSample
+    val sqlite = sqliteSample
+    // The columns the strategy declares as edited so far (its line rules' columns change as they do), after those it
+    // declared when loaded, so a column unticked from the identification columns stays on offer.
+    val liveDeclaredNames =
+        strategyColumnNames(
+            identificationColumns = state.identificationColumns,
+            optionalColumns = state.optionalColumns,
+            pdfLineRules = state.pdfLineRules,
+            documentKind = existingStrategy?.documentKind(),
+        )
     val csvColumns =
-        remember(sample, pdfPreview, importColumns) {
-            sample?.headers?.mapIndexed { i, name -> CsvColumn(CsvColumnId(Uuid.random()), i, name) } ?: pdfPreview?.columns
-                ?: importColumns
+        remember(sqlite, pdfPreview, importColumns, declaredColumns, liveDeclaredNames) {
+            val sampleColumns =
+                sqlite?.headers?.mapIndexed { i, name -> CsvColumn(CsvColumnId(Uuid.random()), i, name) } ?: pdfPreview?.columns
+                    ?: importColumns
+            withDeclaredColumns(sampleColumns, (declaredColumns + liveDeclaredNames).distinct() - FILE_NAME_COLUMN)
         }
     val rows =
-        remember(sample, pdfPreview, importRows) {
-            sample?.rows?.mapIndexed { i, row -> CsvRow(i + 1L, row) } ?: pdfPreview?.rows
-                ?: importRows
+        remember(sqlite, pdfPreview, loadedSample) {
+            sqlite?.rows?.mapIndexed { i, row -> CsvRow(i + 1L, row) } ?: pdfPreview?.rows
+                ?: loadedSample.rows
         }
+    val sampleFile =
+        SampleFileControl(
+            fileName = loadedSample.import?.originalFileName,
+            onChoose = { choosingSample = true },
+            onClear = { csvImportId = null },
+        )
 
     val firstRow = rows.firstOrNull()
 
@@ -356,6 +374,7 @@ fun CsvStrategyEditorScreen(
                         rows = rows,
                         firstRow = firstRow,
                         enabled = !state.isSaving,
+                        sampleFile = sampleFile,
                     )
                 }
 
@@ -377,6 +396,7 @@ fun CsvStrategyEditorScreen(
                         firstRow = firstRow,
                         enabled = !state.isSaving,
                         currencyRepository = currencyRepository,
+                        sampleFile = sampleFile,
                     )
                 }
 
@@ -387,6 +407,7 @@ fun CsvStrategyEditorScreen(
                         firstRow = firstRow,
                         enabled = !state.isSaving,
                         pdfPreview = pdfPreview,
+                        sampleFile = sampleFile,
                     )
                 }
 
@@ -425,6 +446,36 @@ fun CsvStrategyEditorScreen(
                     style = MaterialTheme.typography.bodySmall,
                 )
             }
+        }
+    }
+
+    if (choosingSample) {
+        // Matched as edited so far: a config the edits leave invalid is matched as saved.
+        val edited =
+            remember(choosingSample) {
+                runCatching {
+                    buildStrategyFromEditorState(
+                        state = state,
+                        id = existingStrategy?.id ?: CsvImportStrategyId(Uuid.random()),
+                        createdAt = existingStrategy?.createdAt ?: Instant.DISTANT_PAST,
+                        updatedAt = existingStrategy?.updatedAt ?: Instant.DISTANT_PAST,
+                    )
+                }.getOrNull() ?: existingStrategy
+            }
+        if (edited == null) {
+            choosingSample = false
+        } else {
+            SelectSampleFileDialog(
+                strategy = edited,
+                isNew = !isEditMode,
+                csvImportRepository = csvImportRepository,
+                csvImportStrategyRepository = csvImportStrategyRepository,
+                onSelected = {
+                    choosingSample = false
+                    csvImportId = it.id
+                },
+                onDismiss = { choosingSample = false },
+            )
         }
     }
 

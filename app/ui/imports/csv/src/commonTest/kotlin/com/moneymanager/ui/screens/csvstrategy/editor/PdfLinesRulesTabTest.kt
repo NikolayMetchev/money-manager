@@ -53,7 +53,14 @@ class PdfLinesRulesTabTest {
             setContent {
                 MaterialTheme {
                     Column(Modifier.verticalScroll(rememberScrollState())) {
-                        RulesTab(state = state, csvColumns = columns, firstRow = null, enabled = true)
+                        RulesTab(
+                            state = state,
+                            csvColumns = columns,
+                            firstRow = null,
+                            enabled = true,
+                            pdfPreview = null,
+                            sampleFile = SampleFileControl(null, onChoose = {}, onClear = {}),
+                        )
                     }
                 }
             }
