@@ -233,6 +233,8 @@ class ScreenJourneysE2ETest : DbTest() {
             runBlocking { prepare() }
             showApp(Screen.Imports())
             await("Files")
+            // Here, not by coming back at the end: returning to Files races the device harness's two layout threads.
+            click("Ignored (0)")
 
             click("Strategies")
             await("Import Strategies")
@@ -255,8 +257,6 @@ class ScreenJourneysE2ETest : DbTest() {
             click("External Account Reconciliation")
             click("Payslips")
             click("P60")
-            click("Files")
-            onNodeWithText("Ignored (0)").performClick()
         }
     }
 }
