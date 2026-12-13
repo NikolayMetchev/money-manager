@@ -17,14 +17,11 @@ import kotlin.test.Test
 private const val STEPS = 10
 
 internal class CategoryDragTest : CategoriesScreenFixture() {
-    /** Drags [from]'s row onto [onto]'s, in steps: the first movement only gets past the touch slop. */
-    private fun ComposeUiTest.drag(
-        from: String,
-        onto: String,
-    ) {
-        val start = onNodeWithText(from).fetchSemanticsNode().positionInRoot
-        val end = onNodeWithText(onto).fetchSemanticsNode().positionInRoot
-        onNodeWithText(from).performTouchInput {
+    /** Drags Transport's row onto Food's, in steps: the first movement only gets past the touch slop. */
+    private fun ComposeUiTest.dragTransportOntoFood() {
+        val start = onNodeWithText("Transport").fetchSemanticsNode().positionInRoot
+        val end = onNodeWithText("Food").fetchSemanticsNode().positionInRoot
+        onNodeWithText("Transport").performTouchInput {
             down(center)
             repeat(STEPS) { moveBy((end - start) / STEPS.toFloat()) }
             up()
@@ -45,7 +42,7 @@ internal class CategoryDragTest : CategoriesScreenFixture() {
             }
             waitForIdle()
 
-            drag("Transport", onto = "Food")
+            dragTransportOntoFood()
 
             waitUntil(timeoutMillis = 10_000) {
                 runBlocking { repository.getAllCategories().first() }.single { it.name == "Transport" }.parentId == 1L

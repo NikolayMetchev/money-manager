@@ -1,5 +1,6 @@
 package com.moneymanager.ui.screens.apistrategy
 
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
@@ -174,8 +175,7 @@ internal fun ApiConnectionsList(
             )
         }
         LazyColumn(state = lazyListState, verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            items(visibleCredentials.size) { index ->
-                val credential = visibleCredentials[index]
+            items(visibleCredentials) { credential ->
                 val credentialSessions =
                     if (selectedTab == 0) {
                         split.outstandingByCredential[credential.id].orEmpty()
@@ -241,7 +241,7 @@ internal fun ApiConnectionsList(
                     },
                     onDownload = {
                         val forceFull = credential.id in controller.forceFullDownloadByCredential
-                        controller.forceFullDownloadByCredential = controller.forceFullDownloadByCredential - credential.id
+                        controller.forceFullDownloadByCredential -= credential.id
                         controller.startDownload(credential, forceFull)
                     },
                     onImport = { session -> controller.importSession(credential, session) },

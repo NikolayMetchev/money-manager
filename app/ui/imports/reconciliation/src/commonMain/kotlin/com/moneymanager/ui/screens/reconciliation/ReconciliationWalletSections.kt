@@ -1,5 +1,6 @@
 package com.moneymanager.ui.screens.reconciliation
 
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -124,8 +125,7 @@ internal fun LazyListScope.walletSections(
                 }
             }
         }
-        items(wallets.size, key = { "unlinked-${wallets[it].wallet.accountId.id}" }) { index ->
-            val wallet = wallets[index]
+        items(wallets, key = { "unlinked-${it.wallet.accountId.id}" }) { wallet ->
             UnlinkedWalletCard(
                 wallet = wallet,
                 walletName = source.walletName(wallet.wallet),
