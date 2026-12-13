@@ -450,9 +450,10 @@ fun CsvStrategyEditorScreen(
     }
 
     if (choosingSample) {
-        // Matched as edited so far: a config the edits leave invalid is matched as saved.
+        // Matched as edited so far: a config the edits leave invalid is matched as saved. Built each time the picker
+        // opens, as this block leaves the composition when it closes.
         val edited =
-            remember(choosingSample) {
+            remember {
                 runCatching {
                     buildStrategyFromEditorState(
                         state = state,

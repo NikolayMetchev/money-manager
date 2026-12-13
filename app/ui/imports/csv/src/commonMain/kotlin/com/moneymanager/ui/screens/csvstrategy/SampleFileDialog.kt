@@ -11,7 +11,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -128,7 +127,9 @@ fun SelectSampleFileDialog(
                             modifier = Modifier.fillMaxWidth().heightIn(max = 400.dp),
                             verticalArrangement = Arrangement.spacedBy(8.dp),
                         ) {
-                            items(matchingFiles, key = { it.id.toString() }) { SampleFileCard(it, onSelected) }
+                            items(matchingFiles.size, key = { matchingFiles[it].id.toString() }) {
+                                SampleFileCard(matchingFiles[it], onSelected)
+                            }
                             if (showAll && otherFiles.isNotEmpty()) {
                                 if (!isNew) {
                                     item(key = "not-matching") {
@@ -139,7 +140,9 @@ fun SelectSampleFileDialog(
                                         )
                                     }
                                 }
-                                items(otherFiles, key = { it.id.toString() }) { SampleFileCard(it, onSelected) }
+                                items(otherFiles.size, key = { otherFiles[it].id.toString() }) {
+                                    SampleFileCard(otherFiles[it], onSelected)
+                                }
                             }
                         }
                     }
