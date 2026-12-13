@@ -4,7 +4,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyListScope
-import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.SecondaryTabRow
@@ -125,7 +124,8 @@ internal fun LazyListScope.walletSections(
                 }
             }
         }
-        items(wallets, key = { "unlinked-${it.wallet.accountId.id}" }) { wallet ->
+        items(wallets.size, key = { "unlinked-${wallets[it].wallet.accountId.id}" }) { index ->
+            val wallet = wallets[index]
             UnlinkedWalletCard(
                 wallet = wallet,
                 walletName = source.walletName(wallet.wallet),

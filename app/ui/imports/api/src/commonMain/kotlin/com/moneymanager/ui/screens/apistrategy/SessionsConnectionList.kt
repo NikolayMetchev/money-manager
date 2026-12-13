@@ -7,7 +7,6 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
@@ -175,7 +174,8 @@ internal fun ApiConnectionsList(
             )
         }
         LazyColumn(state = lazyListState, verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            items(visibleCredentials) { credential ->
+            items(visibleCredentials.size) { index ->
+                val credential = visibleCredentials[index]
                 val credentialSessions =
                     if (selectedTab == 0) {
                         split.outstandingByCredential[credential.id].orEmpty()

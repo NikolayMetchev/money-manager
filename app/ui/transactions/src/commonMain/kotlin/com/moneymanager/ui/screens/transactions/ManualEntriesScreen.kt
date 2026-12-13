@@ -379,7 +379,8 @@ private fun LazyListScope.pendingTradeItems(
             }
         }
     }
-    items(pendingTrades, key = { "trade/${it.trade.id.id}" }) { entry ->
+    items(pendingTrades.size, key = { "trade/${pendingTrades[it].trade.id.id}" }) { index ->
+        val entry = pendingTrades[index]
         PendingTradeCard(
             entry = entry,
             currencyRepository = currencyRepository,

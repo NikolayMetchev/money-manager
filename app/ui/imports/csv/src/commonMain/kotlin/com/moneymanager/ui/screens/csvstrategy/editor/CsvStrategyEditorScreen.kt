@@ -95,8 +95,6 @@ fun CsvStrategyEditorScreen(
     // loaded, so the form (and its unsaved edits) stays composed while it loads.
     var csvImportId by remember { mutableStateOf(sampleImportId) }
     var choosingSample by remember { mutableStateOf(false) }
-    val sampleData = rememberSampleData(csvImportId, csvImportRepository)
-
     // Repository flows are collected via the schema-aware helper so database schema errors are
     // reported globally instead of cancelling the effect.
     val existingAttributeTypes by attributeTypeRepository.getAll().collectAsStateWithSchemaErrorHandling(emptyList())
@@ -123,7 +121,7 @@ fun CsvStrategyEditorScreen(
     var editingAccountMapping by remember { mutableStateOf<AccountMapping?>(null) }
     var showAddAccountMappingDialog by remember { mutableStateOf(false) }
 
-    val loadedSample = sampleData
+    val loadedSample = rememberSampleData(csvImportId, csvImportRepository)
     if (loadedSample == null || !strategyLoaded) {
         EditorPlaceholder(isEditMode = isEditMode, onBack = onBack) {
             CircularProgressIndicator()
