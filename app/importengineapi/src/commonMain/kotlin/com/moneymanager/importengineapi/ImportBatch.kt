@@ -417,10 +417,14 @@ data class ImportFee(
  * The engine books the conversion as a trade on that account when it creates the transfer, excluded
  * whenever the transfer is created excluded, so the two are counted (or not) together. A later re-import
  * that only changes the transfer's exclusion does not reach the trade.
+ *
+ * @property convertedAt When the account converted, if before the transfer moved (a conversion committed at once and
+ *   received later); null: at the transfer's time.
  */
 data class ImportConversion(
     val settled: Money,
     val incoming: Boolean,
+    val convertedAt: Instant? = null,
 )
 
 /**

@@ -36,7 +36,7 @@ class ApiRuleListsTest {
     fun `a bank strategy lists its accounts and its transaction feed`() {
         val lists = builtIn("Monzo").config.ruleLists()
         assertEquals(listOf(RuleContext.API_ACCOUNT, RuleContext.API_TRANSACTION), lists.map { it.context })
-        assertEquals(listOf(3, 11), lists.map { it.rules.size })
+        assertEquals(listOf(3, 12), lists.map { it.rules.size })
     }
 
     @Test

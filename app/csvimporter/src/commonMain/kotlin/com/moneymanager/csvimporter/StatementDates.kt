@@ -4,6 +4,7 @@ import com.moneymanager.domain.model.csvstrategy.DateTimeParsingMapping
 import com.moneymanager.domain.model.csvstrategy.FieldMapping
 import com.moneymanager.domain.model.csvstrategy.HardCodedTimezoneMapping
 import com.moneymanager.domain.model.csvstrategy.TimezoneLookupMapping
+import com.moneymanager.domain.model.rules.ForeignAmount
 import com.moneymanager.domain.model.rules.RuleAction
 import com.moneymanager.domain.model.rules.RuleEvaluator
 import com.moneymanager.domain.model.rules.ValueExpr
@@ -19,10 +20,10 @@ internal class StatementDates(
     private val dateFormats = DateFormats()
 
     /**
-     * When the row's statement balance counts it ([RuleAction.Balance.at]), read as [mapping] reads the row's own date:
-     * null when the cell is blank (a pending row), so the balance is the row's own time's.
+     * A time the row reports besides its own ([RuleAction.Balance.at], [ForeignAmount.movedAt]), read as [mapping] reads
+     * the row's own date: null when the cell is blank (a pending row), so the row's own time stands.
      */
-    fun parseBalanceAt(
+    fun parseTimeAt(
         at: ValueExpr,
         mapping: DateTimeParsingMapping,
         values: RowValues,
@@ -30,7 +31,7 @@ internal class StatementDates(
     ): Instant? {
         val raw = rules.resolve(at) { values.record.text(it)?.trim() }.trim()
         if (raw.isEmpty()) return null
-        return parseTimestamp(mapping, values, timezone, raw) ?: error("Failed to parse balance time: $raw")
+        return parseTimestamp(mapping, values, timezone, raw) ?: error("Failed to parse time: $raw")
     }
 
     fun parseTimestamp(

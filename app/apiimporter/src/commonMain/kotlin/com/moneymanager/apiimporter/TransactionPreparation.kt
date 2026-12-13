@@ -203,7 +203,11 @@ internal suspend fun prepareValidTransactionItem(
     // amount; what the account settled becomes its conversion. An unknown foreign currency keeps the
     // settled amount rather than inventing one.
     val foreignMoney = resolveForeignMoney(item, currency, setup)
-    val conversion = foreignMoney?.let { ImportConversion(settled = amount, incoming = data.isIncoming) }
+    // A foreign amount that moved later than the record (ForeignAmount.movedAt) dates the transfer then; the conversion
+    // stays at the record's time.
+    val movedAt = item.foreignMovedAt?.takeIf { foreignMoney != null }
+    val conversion =
+        foreignMoney?.let { ImportConversion(settled = amount, incoming = data.isIncoming, convertedAt = movedAt?.let { item.created }) }
     val reportedBalance = resolveReportedBalance(item, currency, setup)
     val movedAmount = foreignMoney ?: amount
 
@@ -233,7 +237,7 @@ internal suspend fun prepareValidTransactionItem(
                 data.isIncoming -> ownAccountRef
                 else -> checkNotNull(counterpartyRef)
             },
-        timestamp = item.created,
+        timestamp = movedAt ?: item.created,
         description = data.description,
         amount = movedAmount,
         attributes =

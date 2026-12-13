@@ -110,6 +110,22 @@ internal object MonzoApiStrategy {
                                                                 ),
                                                             ),
                                                     ),
+                                                    // A conversion between the holder's own accounts is committed at `created`
+                                                    // and reaches the other account at `settled`, when that account's own item
+                                                    // says it arrived: the pounds move after the euros are converted.
+                                                    rule(
+                                                        RuleAction.Foreign(
+                                                            ForeignAmount(
+                                                                amount = ValueExpr(listOf("local_amount")),
+                                                                currency = ValueExpr(listOf("local_currency")),
+                                                                movedAt = ValueExpr(listOf("settled")),
+                                                            ),
+                                                        ),
+                                                        conditions =
+                                                            listOf(
+                                                                Condition("scheme", ConditionOp.EQUALS, value = MULTI_CURRENCY_CONVERSION),
+                                                            ),
+                                                    ),
                                                     // A card payment abroad: Monzo settles in GBP and reports what the merchant
                                                     // was paid alongside, so the spend is booked in that currency.
                                                     rule(
@@ -151,6 +167,9 @@ internal object MonzoApiStrategy {
             updatedAt = now,
         )
 
+    /** Monzo's `scheme` for a conversion between two of the holder's own accounts. */
+    private const val MULTI_CURRENCY_CONVERSION = "multi_currency_account_conversion"
+
     /**
      * A conversion between two of the holder's own accounts (euros into pounds) is reported by both: the sending
      * account's item converts what it sent and moves what the other received, which is the whole movement, so the
@@ -163,7 +182,7 @@ internal object MonzoApiStrategy {
             RuleAction.Skip,
             conditions =
                 listOf(
-                    Condition("scheme", ConditionOp.EQUALS, value = "multi_currency_account_conversion"),
+                    Condition("scheme", ConditionOp.EQUALS, value = MULTI_CURRENCY_CONVERSION),
                     Condition("amount", ConditionOp.POSITIVE),
                 ),
         )

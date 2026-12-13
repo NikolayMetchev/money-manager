@@ -131,7 +131,8 @@ fun RuleAction.summary(): String =
         }
 
         is RuleAction.Foreign -> {
-            "foreign amount ${foreignAmount.amount.summary()} ${foreignAmount.currency.summary()}"
+            "foreign amount ${foreignAmount.amount.summary()} ${foreignAmount.currency.summary()}" +
+                (foreignAmount.movedAt?.let { " moved at ${it.summary()}" }.orEmpty())
         }
 
         is RuleAction.Balance -> {

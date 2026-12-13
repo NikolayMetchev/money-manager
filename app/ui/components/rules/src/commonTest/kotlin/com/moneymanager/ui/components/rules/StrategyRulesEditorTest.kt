@@ -256,6 +256,24 @@ class StrategyRulesEditorTest {
         }
     }
 
+    @Test
+    fun aForeignAmountNamesWhenItMoved() {
+        val foreign = RuleAction.Foreign(ForeignAmount(ValueExpr.of("local_amount"), ValueExpr.of("local_currency")))
+        val settled = foreign.copy(foreignAmount = foreign.foreignAmount.copy(movedAt = ValueExpr.of("settled")))
+        assertEquals(
+            "Always → foreign amount local_amount local_currency moved at settled",
+            StrategyRule(actions = listOf(settled)).summary(),
+        )
+
+        runEditor(listOf(StrategyRule(actions = listOf(foreign)))) { rules ->
+            onNodeWithContentDescription("Expand rule").performClick()
+            waitForIdle()
+            onNodeWithText("Foreign amount moves at (blank: the record's time)").performTextInput("settled")
+            waitForIdle()
+            assertEquals(settled, rules().single().actions.single())
+        }
+    }
+
     private val everyAction =
         listOf(
             RuleAction.Account(AccountSide.TARGET, AccountNaming(ValueExpr.of("Name"))),

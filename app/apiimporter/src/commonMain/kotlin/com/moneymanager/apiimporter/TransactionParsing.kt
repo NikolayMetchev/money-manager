@@ -38,6 +38,11 @@ internal fun parseTransactionsWithPath(
             val currency = obj.resolveJsonPath(mappings.currencyField)
             val foreignAmount = outcome.foreignAmount?.let { parseMagnitude(obj, it.amount, mappings.amountFormat) }
             val foreignCurrency = outcome.foreignAmount?.let { obj.resolve(it.currency) }?.takeIf { it.isNotBlank() }
+            val foreignMovedAt =
+                outcome.foreignAmount?.movedAt?.let { obj.resolve(it) }?.takeIf { it.isNotBlank() }?.let { raw ->
+                    parseApiTimestamp(raw, mappings.timestampFormat, mappings.timestampPattern)
+                        ?: error("Failed to parse the foreign amount's time: $raw")
+                }
             val counterparty = outcome.namedAccountWithNaming(AccountSide.COUNTERPARTY, engine)
             val counterpartyName = counterparty?.first?.name?.ifBlank { null }
             val builtIn = counterparty?.second?.builtIn == true
@@ -85,6 +90,7 @@ internal fun parseTransactionsWithPath(
                     feeAccountCounterparty = toFeeAccount,
                     rawJson = obj,
                     foreignAmount = foreignAmount,
+                    foreignMovedAt = foreignMovedAt,
                     foreignCurrencyCode = foreignCurrency?.uppercase(),
                     feeRule = feeRule.takeUnless { toFeeAccount },
                     feeAmountMinorUnits = chargedFee?.minorUnits,

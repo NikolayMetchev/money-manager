@@ -1,5 +1,6 @@
 package com.moneymanager.domain.model.rules
 
+import kotlinx.serialization.EncodeDefault
 import kotlinx.serialization.Serializable
 
 /**
@@ -15,9 +16,14 @@ import kotlinx.serialization.Serializable
  *
  * @property amount The foreign amount; its sign is ignored (the settled amount gives the direction).
  * @property currency The foreign amount's asset code.
+ * @property movedAt When the foreign amount moved, if after the record's time, read in the record's own timestamp format
+ *   (blank: the record's time). The transfer is dated then and the conversion stays at the record's time: Monzo commits a
+ *   conversion between the holder's accounts at `created` and the other account receives it at `settled`.
  */
 @Serializable
 data class ForeignAmount(
     val amount: ValueExpr,
     val currency: ValueExpr,
+    @EncodeDefault(EncodeDefault.Mode.NEVER)
+    val movedAt: ValueExpr? = null,
 )

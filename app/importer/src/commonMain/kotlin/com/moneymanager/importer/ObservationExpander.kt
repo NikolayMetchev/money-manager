@@ -125,7 +125,7 @@ internal object ObservationExpander {
         val [from, to] = if (conversion.incoming) amount to conversion.settled else conversion.settled to amount
         return ExpandedTrade(
             key = ObservationKey(transfer.observationOwner(), ObservationSlot.TRADE),
-            timestamp = requireNotNull(transfer.timestamp),
+            timestamp = conversion.convertedAt ?: requireNotNull(transfer.timestamp),
             description = "Convert ${from.asset.code} to ${to.asset.code}",
             accountId = account,
             fromAmount = from,

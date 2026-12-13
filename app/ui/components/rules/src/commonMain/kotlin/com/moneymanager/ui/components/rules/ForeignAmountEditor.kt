@@ -24,11 +24,12 @@ fun ForeignAmountEditor(
 ) {
     var amount by remember(foreignAmount) { mutableStateOf(foreignAmount?.amount) }
     var currency by remember(foreignAmount) { mutableStateOf(foreignAmount?.currency) }
+    var movedAt by remember(foreignAmount) { mutableStateOf(foreignAmount?.movedAt) }
 
     fun emit() {
         val a = amount
         val c = currency
-        onForeignAmountChanged(if (a != null && c != null) ForeignAmount(amount = a, currency = c) else null)
+        onForeignAmountChanged(if (a != null && c != null) ForeignAmount(amount = a, currency = c, movedAt = movedAt) else null)
     }
     Column(modifier = Modifier.fillMaxWidth()) {
         pathField.Field("Foreign amount (optional)", amount?.primaryPath.orEmpty(), { path ->
@@ -39,5 +40,9 @@ fun ForeignAmountEditor(
             currency = currency.withPrimaryPath(path)
             emit()
         }, amount != null && currency == null)
+        pathField.Field("Foreign amount moves at (blank: the record's time)", movedAt?.primaryPath.orEmpty(), { path ->
+            movedAt = movedAt.withPrimaryPath(path)
+            emit()
+        }, false)
     }
 }

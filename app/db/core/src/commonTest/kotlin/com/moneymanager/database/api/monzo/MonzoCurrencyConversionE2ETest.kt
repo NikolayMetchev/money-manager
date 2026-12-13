@@ -97,14 +97,15 @@ internal class MonzoCurrencyConversionE2ETest : MonzoImportFixture() {
             assertEquals(euro, trade.toAccountId)
             assertEquals("EUR 2100", "${trade.from.asset.code} ${trade.from.toDisplayValue()}")
             assertEquals("GBP 1749.11", "${trade.to.asset.code} ${trade.to.toDisplayValue()}")
+            assertEquals(Instant.parse("2026-12-08T12:19:36.015Z"), trade.timestamp, "converted when the euro account committed it")
             assertEquals(emptyList(), repositories.tradeRepository.getTradesByAccount(personal).first())
 
             val transfers = repositories.transactionRepository.getTransactionsByAccount(personal).first()
-            assertEquals(1, transfers.size, transfers.joinToString("\n"))
             val transfer = transfers.single()
             assertEquals(euro, transfer.sourceAccountId)
             assertEquals(personal, transfer.targetAccountId)
             assertEquals("GBP 1749.11", "${transfer.amount.asset.code} ${transfer.amount.toDisplayValue()}")
+            assertEquals(Instant.parse("2026-12-08T12:19:37.18Z"), transfer.timestamp, "the pounds move once settled, after the conversion")
 
             val balances =
                 repositories.transactionRepository
