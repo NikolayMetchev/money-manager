@@ -68,6 +68,7 @@ import com.moneymanager.domain.repository.CategoryReadRepository
 import com.moneymanager.domain.repository.CurrencyReadRepository
 import com.moneymanager.importengineapi.ImportBatch
 import com.moneymanager.importengineapi.ImportCategoryIntent
+import com.moneymanager.importengineapi.ImportEngine
 import com.moneymanager.importengineapi.ImportOperation
 import com.moneymanager.importengineapi.LocalCategoryKey
 import com.moneymanager.presenter.error.rememberFlowAsStateWithSchemaErrorHandling
@@ -206,29 +207,7 @@ fun CategoriesScreen(
                 )
             }
         } else {
-            // Drop zone for making items top-level
-            Box(
-                modifier =
-                    Modifier
-                        .fillMaxWidth()
-                        .height(if (draggedCategoryId != null) 48.dp else 0.dp)
-                        .background(
-                            if (draggedCategoryId != null && dropTargetId == null) {
-                                MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.3f)
-                            } else {
-                                MaterialTheme.colorScheme.surface
-                            },
-                        ),
-                contentAlignment = Alignment.Center,
-            ) {
-                if (draggedCategoryId != null) {
-                    Text(
-                        text = "Drop here to make top-level",
-                        style = MaterialTheme.typography.labelMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-            }
+            TopLevelDropZone(isDragging = draggedCategoryId != null, isTarget = dropTargetId == null)
 
             // Currency column headers (only if there are balances)
             if (currenciesWithBalances.isNotEmpty()) {
@@ -291,55 +270,14 @@ fun CategoriesScreen(
 
                                 // Determine drop target based on position
                                 val currentY = (itemPositions[node.category.id]?.first ?: 0f) + dragOffset.y
-                                var newDropTarget: Long? = null
-
-                                for ([id, positions] in itemPositions) {
-                                    if (id != draggedCategoryId && id !in draggedDescendants) {
-                                        val [top, bottom] = positions
-                                        if (currentY in top..bottom) {
-                                            newDropTarget = id
-                                            break
-                                        }
-                                    }
-                                }
-
-                                dropTargetId = newDropTarget
+                                dropTargetId =
+                                    dropTargetAt(currentY, itemPositions, excluded = draggedDescendants + listOfNotNull(draggedCategoryId))
                             },
                             onDragEnd = {
-                                val draggedId = draggedCategoryId
-                                val targetId = dropTargetId
-
-                                if (draggedId != null) {
-                                    val draggedCategory = categories.find { it.id == draggedId }
-                                    if (draggedCategory != null) {
-                                        val newParentId = targetId // null means top-level
-                                        if (draggedCategory.parentId != newParentId) {
-                                            scope.launch {
-                                                try {
-                                                    importEngine.import(
-                                                        ImportBatch.manualEdits(
-                                                            categories =
-                                                                listOf(
-                                                                    ImportCategoryIntent(
-                                                                        key = LocalCategoryKey("update"),
-                                                                        source = Source.Manual,
-                                                                        operation = ImportOperation.UPDATE,
-                                                                        existingId = draggedCategory.id,
-                                                                        category = draggedCategory.copy(parentId = newParentId),
-                                                                    ),
-                                                                ),
-                                                        ),
-                                                    )
-                                                } catch (cancelled: CancellationException) {
-                                                    throw cancelled
-                                                } catch (expected: Exception) {
-                                                    logger.e(expected) {
-                                                        "Failed to update category hierarchy: ${expected.message}"
-                                                    }
-                                                }
-                                            }
-                                        }
-                                    }
+                                val draggedCategory = categories.find { it.id == draggedCategoryId }
+                                val newParentId = dropTargetId // null means top-level
+                                if (draggedCategory != null && draggedCategory.parentId != newParentId) {
+                                    scope.launch { importEngine.moveCategory(draggedCategory, newParentId) }
                                 }
 
                                 draggedCategoryId = null
@@ -814,4 +752,70 @@ fun DeleteCategoryDialog(
         },
         onDismiss = onDismiss,
     )
+}
+
+/** Where a dragged category is dropped to make it top-level; takes no room until something is dragged. */
+@Composable
+private fun TopLevelDropZone(
+    isDragging: Boolean,
+    isTarget: Boolean,
+) {
+    Box(
+        modifier =
+            Modifier
+                .fillMaxWidth()
+                .height(if (isDragging) 48.dp else 0.dp)
+                .background(
+                    if (isDragging && isTarget) {
+                        MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.3f)
+                    } else {
+                        MaterialTheme.colorScheme.surface
+                    },
+                ),
+        contentAlignment = Alignment.Center,
+    ) {
+        if (isDragging) {
+            Text(
+                text = "Drop here to make top-level",
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+    }
+}
+
+/** The category whose row spans [y], skipping those the dragged one can't be dropped on. */
+private fun dropTargetAt(
+    y: Float,
+    positions: Map<Long, Pair<Float, Float>>,
+    excluded: Set<Long>,
+): Long? =
+    positions.entries
+        .firstOrNull { [id, bounds] -> id !in excluded && y in bounds.first..bounds.second }
+        ?.key
+
+private suspend fun ImportEngine.moveCategory(
+    category: Category,
+    newParentId: Long?,
+) {
+    try {
+        import(
+            ImportBatch.manualEdits(
+                categories =
+                    listOf(
+                        ImportCategoryIntent(
+                            key = LocalCategoryKey("update"),
+                            source = Source.Manual,
+                            operation = ImportOperation.UPDATE,
+                            existingId = category.id,
+                            category = category.copy(parentId = newParentId),
+                        ),
+                    ),
+            ),
+        )
+    } catch (cancelled: CancellationException) {
+        throw cancelled
+    } catch (expected: Exception) {
+        logger.e(expected) { "Failed to update category hierarchy: ${expected.message}" }
+    }
 }

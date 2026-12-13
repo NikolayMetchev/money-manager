@@ -86,67 +86,7 @@ internal fun AdvancedTab(
         }
 
         Spacer(modifier = Modifier.height(16.dp))
-        Text("Cross-source Reconciliation (Optional)", style = MaterialTheme.typography.titleSmall)
-        Text(
-            "Import rows that fuzzy-match an existing transfer from another source (same accounts and " +
-                "amount, within this window) as excluded+reconciled instead of double-counting. " +
-                "Funding reconciliation above reuses this window.",
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-        Spacer(modifier = Modifier.height(4.dp))
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Switch(
-                checked = state.crossSourceReconcileWindow != null,
-                onCheckedChange = { checked -> state.crossSourceReconcileWindow = if (checked) SettlementWindow.Elapsed(60) else null },
-                enabled = enabled,
-            )
-            Text(
-                "Enable cross-source reconciliation",
-                style = MaterialTheme.typography.bodyMedium,
-                modifier = Modifier.padding(start = 8.dp),
-            )
-        }
-        state.crossSourceReconcileWindow?.let { window ->
-            Spacer(modifier = Modifier.height(4.dp))
-            SettlementWindowEditor(
-                window = window,
-                onWindowChange = { state.crossSourceReconcileWindow = it },
-                label = "Reconcile window",
-                enabled = enabled,
-            )
-            Spacer(modifier = Modifier.height(8.dp))
-            Text(
-                "A row whose counterparty is only a placeholder (a card statement's \"PAYMENT RECEIVED\") pairs with " +
-                    "the record naming the far end within this wider window. Business days skip the weekends and " +
-                    "holidays of the accounts' locations.",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Switch(
-                    checked = state.placeholderReconcileWindow != null,
-                    onCheckedChange = { checked ->
-                        state.placeholderReconcileWindow =
-                            if (checked) SettlementWindow.Elapsed(DEFAULT_PLACEHOLDER_WINDOW_SECONDS) else null
-                    },
-                    enabled = enabled,
-                )
-                Text(
-                    "Custom placeholder window (default: 3 days)",
-                    style = MaterialTheme.typography.bodyMedium,
-                    modifier = Modifier.padding(start = 8.dp),
-                )
-            }
-            state.placeholderReconcileWindow?.let { placeholder ->
-                SettlementWindowEditor(
-                    window = placeholder,
-                    onWindowChange = { state.placeholderReconcileWindow = it },
-                    label = "Placeholder window",
-                    enabled = enabled,
-                )
-            }
-        }
+        CrossSourceReconciliationSection(state, enabled)
 
         Spacer(modifier = Modifier.height(16.dp))
         Text("Duplicate detection", style = MaterialTheme.typography.titleSmall)
@@ -254,3 +194,71 @@ internal fun AdvancedTab(
 }
 
 private const val DEFAULT_PLACEHOLDER_WINDOW_SECONDS = 3 * 86_400L
+
+@Composable
+private fun CrossSourceReconciliationSection(
+    state: CsvStrategyEditorState,
+    enabled: Boolean,
+) {
+    Text("Cross-source Reconciliation (Optional)", style = MaterialTheme.typography.titleSmall)
+    Text(
+        "Import rows that fuzzy-match an existing transfer from another source (same accounts and " +
+            "amount, within this window) as excluded+reconciled instead of double-counting. " +
+            "Funding reconciliation above reuses this window.",
+        style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+    )
+    Spacer(modifier = Modifier.height(4.dp))
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Switch(
+            checked = state.crossSourceReconcileWindow != null,
+            onCheckedChange = { checked -> state.crossSourceReconcileWindow = if (checked) SettlementWindow.Elapsed(60) else null },
+            enabled = enabled,
+        )
+        Text(
+            "Enable cross-source reconciliation",
+            style = MaterialTheme.typography.bodyMedium,
+            modifier = Modifier.padding(start = 8.dp),
+        )
+    }
+    state.crossSourceReconcileWindow?.let { window ->
+        Spacer(modifier = Modifier.height(4.dp))
+        SettlementWindowEditor(
+            window = window,
+            onWindowChange = { state.crossSourceReconcileWindow = it },
+            label = "Reconcile window",
+            enabled = enabled,
+        )
+        Spacer(modifier = Modifier.height(8.dp))
+        Text(
+            "A row whose counterparty is only a placeholder (a card statement's \"PAYMENT RECEIVED\") pairs with " +
+                "the record naming the far end within this wider window. Business days skip the weekends and " +
+                "holidays of the accounts' locations.",
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Switch(
+                checked = state.placeholderReconcileWindow != null,
+                onCheckedChange = { checked ->
+                    state.placeholderReconcileWindow =
+                        if (checked) SettlementWindow.Elapsed(DEFAULT_PLACEHOLDER_WINDOW_SECONDS) else null
+                },
+                enabled = enabled,
+            )
+            Text(
+                "Custom placeholder window (default: 3 days)",
+                style = MaterialTheme.typography.bodyMedium,
+                modifier = Modifier.padding(start = 8.dp),
+            )
+        }
+        state.placeholderReconcileWindow?.let { placeholder ->
+            SettlementWindowEditor(
+                window = placeholder,
+                onWindowChange = { state.placeholderReconcileWindow = it },
+                label = "Placeholder window",
+                enabled = enabled,
+            )
+        }
+    }
+}

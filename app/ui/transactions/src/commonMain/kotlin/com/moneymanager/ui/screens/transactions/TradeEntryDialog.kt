@@ -24,6 +24,9 @@ import androidx.compose.ui.unit.dp
 import co.touchlab.kermit.Logger
 import com.moneymanager.bigdecimal.BigDecimal
 import com.moneymanager.domain.Maintenance
+import com.moneymanager.domain.model.AccountId
+import com.moneymanager.domain.model.Asset
+import com.moneymanager.domain.model.AssetId
 import com.moneymanager.domain.model.Money
 import com.moneymanager.domain.model.Trade
 import com.moneymanager.domain.model.Transfer
@@ -33,6 +36,7 @@ import com.moneymanager.domain.repository.CategoryReadRepository
 import com.moneymanager.domain.repository.CryptoReadRepository
 import com.moneymanager.domain.repository.CurrencyReadRepository
 import com.moneymanager.domain.repository.PersonReadRepository
+import com.moneymanager.importengineapi.ImportEngine
 import com.moneymanager.importengineapi.createTrade
 import com.moneymanager.importengineapi.setTradeExcluded
 import com.moneymanager.importengineapi.updateTrade
@@ -48,6 +52,7 @@ import kotlinx.datetime.TimeZone
 import kotlinx.datetime.toInstant
 import kotlinx.datetime.toLocalDateTime
 import kotlin.time.Clock
+import kotlin.time.Instant
 
 private val tradeEntryLogger = Logger.withTag("TradeEntryDialog")
 
@@ -156,35 +161,17 @@ fun TradeEntryDialog(
                 isSaving = true
                 scope.launch {
                     try {
-                        if (trade == null) {
-                            importEngine.createTrade(
-                                timestamp = dateTime.toInstant(timeZone),
-                                description = description.trim(),
-                                fromAccountId = from,
-                                fromAmount = Money.fromDisplayValue(fromValue, fromA),
-                                toAccountId = to,
-                                toAmount = Money.fromDisplayValue(toValue, toA),
-                            )
-                        } else {
-                            importEngine.updateTrade(
-                                trade.copy(
-                                    timestamp = dateTime.toInstant(timeZone),
-                                    description = description.trim(),
-                                    fromAccountId = from,
-                                    from = Money.fromDisplayValue(fromValue, fromA),
-                                    toAccountId = to,
-                                    to = Money.fromDisplayValue(toValue, toA),
-                                ),
-                            )
-                            if (isExcluded != (originalExclusion != null) ||
-                                (isExcluded && exclusionReason.trim() != originalExclusion?.value)
-                            ) {
-                                importEngine.setTradeExcluded(
-                                    trade.id,
-                                    if (isExcluded) exclusionReason.trim() else null,
-                                )
-                            }
-                        }
+                        importEngine.saveTrade(
+                            trade = trade,
+                            timestamp = dateTime.toInstant(timeZone),
+                            description = description.trim(),
+                            fromAccountId = from,
+                            fromAmount = Money.fromDisplayValue(fromValue, fromA),
+                            toAccountId = to,
+                            toAmount = Money.fromDisplayValue(toValue, toA),
+                            isExcluded = isExcluded,
+                            exclusionReason = exclusionReason.trim(),
+                        )
                         maintenance.refreshMaterializedViews()
                         onSaved()
                         onDismiss()
@@ -219,55 +206,39 @@ fun TradeEntryDialog(
                     onValueChange = { dateTime = it },
                     enabled = !isSaving,
                 )
-                AccountPicker(
-                    selectedAccountId = fromAccountId,
+                TradeSideFields(
+                    accountId = fromAccountId,
                     onAccountSelected = { fromAccountId = it },
-                    label = "From Account",
-                    accountRepository = accountRepository,
-                    categoryRepository = categoryRepository,
-                    personRepository = personRepository,
-                    enabled = !isSaving,
-                )
-                AssetPicker(
-                    selectedAssetId = fromAsset?.id,
+                    accountLabel = "From Account",
+                    assetId = fromAsset?.id,
                     onAssetSelected = { fromAsset = it },
-                    label = "You pay (asset)",
-                    currencyRepository = currencyRepository,
-                    cryptoRepository = cryptoRepository,
-                    enabled = !isSaving,
-                )
-                OutlinedTextField(
-                    value = fromAmount,
-                    onValueChange = { fromAmount = it },
-                    label = { Text("You pay (amount)") },
-                    singleLine = true,
-                    enabled = !isSaving,
-                    modifier = Modifier.fillMaxWidth(),
-                )
-                AccountPicker(
-                    selectedAccountId = toAccountId,
-                    onAccountSelected = { toAccountId = it },
-                    label = "To Account",
+                    assetLabel = "You pay (asset)",
+                    amount = fromAmount,
+                    onAmountChange = { fromAmount = it },
+                    amountLabel = "You pay (amount)",
                     accountRepository = accountRepository,
                     categoryRepository = categoryRepository,
                     personRepository = personRepository,
-                    enabled = !isSaving,
-                )
-                AssetPicker(
-                    selectedAssetId = toAsset?.id,
-                    onAssetSelected = { toAsset = it },
-                    label = "You receive (asset)",
                     currencyRepository = currencyRepository,
                     cryptoRepository = cryptoRepository,
                     enabled = !isSaving,
                 )
-                OutlinedTextField(
-                    value = toAmount,
-                    onValueChange = { toAmount = it },
-                    label = { Text("You receive (amount)") },
-                    singleLine = true,
+                TradeSideFields(
+                    accountId = toAccountId,
+                    onAccountSelected = { toAccountId = it },
+                    accountLabel = "To Account",
+                    assetId = toAsset?.id,
+                    onAssetSelected = { toAsset = it },
+                    assetLabel = "You receive (asset)",
+                    amount = toAmount,
+                    onAmountChange = { toAmount = it },
+                    amountLabel = "You receive (amount)",
+                    accountRepository = accountRepository,
+                    categoryRepository = categoryRepository,
+                    personRepository = personRepository,
+                    currencyRepository = currencyRepository,
+                    cryptoRepository = cryptoRepository,
                     enabled = !isSaving,
-                    modifier = Modifier.fillMaxWidth(),
                 )
                 OutlinedTextField(
                     value = description,
@@ -278,33 +249,14 @@ fun TradeEntryDialog(
                     modifier = Modifier.fillMaxWidth(),
                 )
                 if (trade != null) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Checkbox(
-                            checked = isExcluded,
-                            onCheckedChange = { isExcluded = it },
-                            enabled = !isSaving,
-                        )
-                        Text("Excluded from balances")
-                    }
-                    if (isExcluded) {
-                        OutlinedTextField(
-                            value = exclusionReason,
-                            onValueChange = { exclusionReason = it },
-                            label = { Text("Exclusion reason") },
-                            singleLine = true,
-                            enabled = !isSaving,
-                            modifier = Modifier.fillMaxWidth(),
-                        )
-                    }
-                    if (feeTransfers.isNotEmpty()) {
-                        Text("Associated fees", style = MaterialTheme.typography.titleSmall)
-                        feeTransfers.forEach { fee ->
-                            Text(
-                                "${formatAmount(fee.amount)} · ${fee.description.ifBlank { "Fee" }}",
-                                style = MaterialTheme.typography.bodyMedium,
-                            )
-                        }
-                    }
+                    TradeExclusionAndFees(
+                        isExcluded = isExcluded,
+                        onExcludedChange = { isExcluded = it },
+                        reason = exclusionReason,
+                        onReasonChange = { exclusionReason = it },
+                        feeTransfers = feeTransfers,
+                        enabled = !isSaving,
+                    )
                 }
                 errorMessage?.let { Text(it) }
             }
@@ -318,4 +270,129 @@ fun TradeEntryDialog(
             TextButton(onClick = onDismiss, enabled = !isSaving) { Text("Cancel") }
         },
     )
+}
+
+/** One side of a trade: the account, the asset and how much of it. */
+@Composable
+private fun TradeSideFields(
+    accountId: AccountId?,
+    onAccountSelected: (AccountId) -> Unit,
+    accountLabel: String,
+    assetId: AssetId?,
+    onAssetSelected: (Asset) -> Unit,
+    assetLabel: String,
+    amount: String,
+    onAmountChange: (String) -> Unit,
+    amountLabel: String,
+    accountRepository: AccountReadRepository,
+    categoryRepository: CategoryReadRepository,
+    personRepository: PersonReadRepository,
+    currencyRepository: CurrencyReadRepository,
+    cryptoRepository: CryptoReadRepository,
+    enabled: Boolean,
+) {
+    AccountPicker(
+        selectedAccountId = accountId,
+        onAccountSelected = onAccountSelected,
+        label = accountLabel,
+        accountRepository = accountRepository,
+        categoryRepository = categoryRepository,
+        personRepository = personRepository,
+        enabled = enabled,
+    )
+    AssetPicker(
+        selectedAssetId = assetId,
+        onAssetSelected = onAssetSelected,
+        label = assetLabel,
+        currencyRepository = currencyRepository,
+        cryptoRepository = cryptoRepository,
+        enabled = enabled,
+    )
+    OutlinedTextField(
+        value = amount,
+        onValueChange = onAmountChange,
+        label = { Text(amountLabel) },
+        singleLine = true,
+        enabled = enabled,
+        modifier = Modifier.fillMaxWidth(),
+    )
+}
+
+/** What only an existing trade has: whether it counts towards balances, and the fees charged on it. */
+@Composable
+private fun TradeExclusionAndFees(
+    isExcluded: Boolean,
+    onExcludedChange: (Boolean) -> Unit,
+    reason: String,
+    onReasonChange: (String) -> Unit,
+    feeTransfers: List<Transfer>,
+    enabled: Boolean,
+) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Checkbox(
+            checked = isExcluded,
+            onCheckedChange = onExcludedChange,
+            enabled = enabled,
+        )
+        Text("Excluded from balances")
+    }
+    if (isExcluded) {
+        OutlinedTextField(
+            value = reason,
+            onValueChange = onReasonChange,
+            label = { Text("Exclusion reason") },
+            singleLine = true,
+            enabled = enabled,
+            modifier = Modifier.fillMaxWidth(),
+        )
+    }
+    if (feeTransfers.isNotEmpty()) {
+        Text("Associated fees", style = MaterialTheme.typography.titleSmall)
+        feeTransfers.forEach { fee ->
+            Text(
+                "${formatAmount(fee.amount)} · ${fee.description.ifBlank { "Fee" }}",
+                style = MaterialTheme.typography.bodyMedium,
+            )
+        }
+    }
+}
+
+/** Creates the trade, or updates [trade] and then its exclusion where that changed. */
+private suspend fun ImportEngine.saveTrade(
+    trade: Trade?,
+    timestamp: Instant,
+    description: String,
+    fromAccountId: AccountId,
+    fromAmount: Money,
+    toAccountId: AccountId,
+    toAmount: Money,
+    isExcluded: Boolean,
+    exclusionReason: String,
+) {
+    if (trade == null) {
+        createTrade(
+            timestamp = timestamp,
+            description = description,
+            fromAccountId = fromAccountId,
+            fromAmount = fromAmount,
+            toAccountId = toAccountId,
+            toAmount = toAmount,
+        )
+        return
+    }
+    updateTrade(
+        trade.copy(
+            timestamp = timestamp,
+            description = description,
+            fromAccountId = fromAccountId,
+            from = fromAmount,
+            toAccountId = toAccountId,
+            to = toAmount,
+        ),
+    )
+    val originalExclusion =
+        trade.attributes.firstOrNull { it.attributeType.id.id == WellKnownIds.EXCLUDED_ATTR_TYPE_ID }
+    if (isExcluded != (originalExclusion != null) || (isExcluded && exclusionReason != originalExclusion?.value)) {
+        setTradeExcluded(trade.id, if (isExcluded) exclusionReason else null)
+    }
 }

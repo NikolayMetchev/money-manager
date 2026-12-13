@@ -33,6 +33,7 @@ import com.moneymanager.domain.model.Source
 import com.moneymanager.domain.repository.AttributeTypeReadRepository
 import com.moneymanager.domain.repository.PersonAttributeReadRepository
 import com.moneymanager.importengineapi.ImportBatch
+import com.moneymanager.importengineapi.ImportEngine
 import com.moneymanager.importengineapi.ImportOperation
 import com.moneymanager.importengineapi.ImportPersonIntent
 import com.moneymanager.importengineapi.LocalPersonKey
@@ -103,98 +104,16 @@ fun EditPersonDialog(
             saveState.errorMessage = null
             scope.launch {
                 try {
-                    // Build the attribute delta (delete/update/insert) the way the account
-                    // dialog does, so the whole person edit is one gated, atomic engine call.
-                    val deletedAttributeIds = mutableSetOf<Long>()
-                    val updatedAttributes = mutableMapOf<Long, NewAttribute>()
-                    val newAttributes = mutableListOf<NewAttribute>()
-                    if (attributesEditable) {
-                        val keptIds = editableAttributes.keys.filter { it > 0 }.toSet()
-                        originalAttributeList
-                            .map { it.id }
-                            .toSet()
-                            .minus(keptIds)
-                            .forEach { deletedAttributeIds.add(it) }
-                        editableAttributes.filterKeys { it > 0 }.forEach { [id, attribute] ->
-                            val typeName = attribute.typeName.trim()
-                            val value = attribute.value.trim()
-                            val original = originalAttributeList.find { it.id == id } ?: return@forEach
-                            when {
-                                typeName.isBlank() || value.isBlank() -> {
-                                    deletedAttributeIds.add(id)
-                                }
-
-                                original.attributeType.name != typeName || original.value != value -> {
-                                    updatedAttributes[id] =
-                                        NewAttribute(
-                                            importEngine.getOrCreateAttributeType(typeName),
-                                            value,
-                                            attribute.groupKey,
-                                        )
-                                }
-                            }
-                        }
-                        editableAttributes.filterKeys { it < 0 }.forEach { [_, attribute] ->
-                            val typeName = attribute.typeName.trim()
-                            val value = attribute.value.trim()
-                            if (typeName.isNotEmpty() && value.isNotEmpty()) {
-                                newAttributes.add(
-                                    NewAttribute(
-                                        importEngine.getOrCreateAttributeType(typeName),
-                                        value,
-                                        attribute.groupKey,
-                                    ),
-                                )
-                            }
-                        }
-                    }
                     val newPersonId =
-                        if (personToEdit != null) {
-                            importEngine.import(
-                                ImportBatch.manualEdits(
-                                    people =
-                                        listOf(
-                                            ImportPersonIntent(
-                                                key = LocalPersonKey("edit"),
-                                                source = Source.Manual,
-                                                operation = ImportOperation.UPDATE,
-                                                existingId = personToEdit.id,
-                                                person =
-                                                    personToEdit.copy(
-                                                        firstName = firstName.trim(),
-                                                        middleName = middleName.trim().ifBlank { null },
-                                                        lastName = lastName.trim().ifBlank { null },
-                                                    ),
-                                                deletedAttributeIds = deletedAttributeIds,
-                                                updatedAttributes = updatedAttributes,
-                                                attributes = newAttributes,
-                                            ),
-                                        ),
-                                ),
-                            )
-                            null
-                        } else {
-                            // CREATE carries its attributes, so the engine creates the row and
-                            // its attributes in one go (no follow-up update needed).
-                            val key = LocalPersonKey("new-person")
-                            val result =
-                                importEngine.import(
-                                    ImportBatch.manualEdits(
-                                        people =
-                                            listOf(
-                                                ImportPersonIntent(
-                                                    key = key,
-                                                    source = Source.Manual,
-                                                    firstName = firstName.trim(),
-                                                    middleName = middleName.trim().ifBlank { null },
-                                                    lastName = lastName.trim().ifBlank { null },
-                                                    attributes = newAttributes,
-                                                ),
-                                            ),
-                                    ),
-                                )
-                            result.createdPersonIds.getValue(key)
-                        }
+                        importEngine.savePerson(
+                            personToEdit = personToEdit,
+                            firstName = firstName.trim(),
+                            middleName = middleName.trim().ifBlank { null },
+                            lastName = lastName.trim().ifBlank { null },
+                            attributesEditable = attributesEditable,
+                            originalAttributes = originalAttributeList,
+                            editedAttributes = editableAttributes,
+                        )
                     // Only announce the new person once the full save (row + attributes)
                     // has succeeded, so the parent never selects a half-saved person.
                     if (newPersonId != null) {
@@ -300,4 +219,107 @@ fun EditPersonDialog(
             }
         },
     )
+}
+
+/** Writes the person and their attributes in one batch; the id of a newly created person, else null. */
+private suspend fun ImportEngine.savePerson(
+    personToEdit: Person?,
+    firstName: String,
+    middleName: String?,
+    lastName: String?,
+    attributesEditable: Boolean,
+    originalAttributes: List<PersonAttribute>,
+    editedAttributes: Map<Long, EditableAttribute>,
+): PersonId? {
+    // Build the attribute delta (delete/update/insert) the way the account
+    // dialog does, so the whole person edit is one gated, atomic engine call.
+    val deletedAttributeIds = mutableSetOf<Long>()
+    val updatedAttributes = mutableMapOf<Long, NewAttribute>()
+    val newAttributes = mutableListOf<NewAttribute>()
+    if (attributesEditable) {
+        val keptIds = editedAttributes.keys.filter { it > 0 }.toSet()
+        originalAttributes
+            .map { it.id }
+            .toSet()
+            .minus(keptIds)
+            .forEach { deletedAttributeIds.add(it) }
+        editedAttributes.filterKeys { it > 0 }.forEach { [id, attribute] ->
+            val typeName = attribute.typeName.trim()
+            val value = attribute.value.trim()
+            val original = originalAttributes.find { it.id == id } ?: return@forEach
+            when {
+                typeName.isBlank() || value.isBlank() -> {
+                    deletedAttributeIds.add(id)
+                }
+
+                original.attributeType.name != typeName || original.value != value -> {
+                    updatedAttributes[id] =
+                        NewAttribute(
+                            getOrCreateAttributeType(typeName),
+                            value,
+                            attribute.groupKey,
+                        )
+                }
+            }
+        }
+        editedAttributes.filterKeys { it < 0 }.forEach { [_, attribute] ->
+            val typeName = attribute.typeName.trim()
+            val value = attribute.value.trim()
+            if (typeName.isNotEmpty() && value.isNotEmpty()) {
+                newAttributes.add(
+                    NewAttribute(
+                        getOrCreateAttributeType(typeName),
+                        value,
+                        attribute.groupKey,
+                    ),
+                )
+            }
+        }
+    }
+    return if (personToEdit != null) {
+        import(
+            ImportBatch.manualEdits(
+                people =
+                    listOf(
+                        ImportPersonIntent(
+                            key = LocalPersonKey("edit"),
+                            source = Source.Manual,
+                            operation = ImportOperation.UPDATE,
+                            existingId = personToEdit.id,
+                            person =
+                                personToEdit.copy(
+                                    firstName = firstName,
+                                    middleName = middleName,
+                                    lastName = lastName,
+                                ),
+                            deletedAttributeIds = deletedAttributeIds,
+                            updatedAttributes = updatedAttributes,
+                            attributes = newAttributes,
+                        ),
+                    ),
+            ),
+        )
+        null
+    } else {
+        // CREATE carries its attributes, so the engine creates the row and
+        // its attributes in one go (no follow-up update needed).
+        val key = LocalPersonKey("new-person")
+        val result =
+            import(
+                ImportBatch.manualEdits(
+                    people =
+                        listOf(
+                            ImportPersonIntent(
+                                key = key,
+                                source = Source.Manual,
+                                firstName = firstName,
+                                middleName = middleName,
+                                lastName = lastName,
+                                attributes = newAttributes,
+                            ),
+                        ),
+                ),
+            )
+        result.createdPersonIds.getValue(key)
+    }
 }

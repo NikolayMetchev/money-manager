@@ -42,6 +42,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -145,43 +146,7 @@ fun AccountTransactionCard(
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            // Reconciled column: green tick when this transfer is part of a reconciliation, red cross otherwise.
-            Box(modifier = Modifier.width(TransactionColumns.ICON_WIDTH), contentAlignment = Alignment.Center) {
-                val reconciledLabel = if (runningBalance.isReconciled) "Reconciled" else "Not reconciled"
-                TooltipBox(
-                    positionProvider = TooltipDefaults.rememberTooltipPositionProvider(TooltipAnchorPosition.Above),
-                    tooltip = { PlainTooltip { Text(reconciledLabel) } },
-                    state = rememberTooltipState(),
-                ) {
-                    Icon(
-                        imageVector = if (runningBalance.isReconciled) Icons.Filled.Check else Icons.Filled.Close,
-                        contentDescription = reconciledLabel,
-                        tint =
-                            if (runningBalance.isReconciled) {
-                                RECONCILED_GREEN.copy(alpha = mutedAlpha)
-                            } else {
-                                MaterialTheme.colorScheme.error.copy(alpha = mutedAlpha)
-                            },
-                        modifier = Modifier.size(18.dp),
-                    )
-                }
-            }
-
-            // Transaction type column: transfer / trade / order as an icon with a hover tooltip.
-            Box(modifier = Modifier.width(TransactionColumns.ICON_WIDTH), contentAlignment = Alignment.Center) {
-                TooltipBox(
-                    positionProvider = TooltipDefaults.rememberTooltipPositionProvider(TooltipAnchorPosition.Above),
-                    tooltip = { PlainTooltip { Text(runningBalance.kind.displayLabel()) } },
-                    state = rememberTooltipState(),
-                ) {
-                    Icon(
-                        imageVector = runningBalance.kind.icon(),
-                        contentDescription = runningBalance.kind.displayLabel(),
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = mutedAlpha),
-                        modifier = Modifier.size(18.dp),
-                    )
-                }
-            }
+            TransactionStatusIcons(runningBalance = runningBalance, mutedAlpha = mutedAlpha)
 
             // Date column
             val dateTime = runningBalance.timestamp.toLocalDateTime(TimeZone.currentSystemDefault())
@@ -236,145 +201,35 @@ fun AccountTransactionCard(
                         },
             )
 
-            // Description column, prefixed with a fee badge. A main transaction that incurred a fee shows
-            // "Has fee"; the fee movement itself shows "Fee". Clicking either jumps to the linked transfer.
-            Row(
-                modifier = Modifier.weight(TransactionColumns.DESCRIPTION_WEIGHT).padding(horizontal = TransactionColumns.CELL_PADDING),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(4.dp),
-            ) {
-                runningBalance.feeTransferId?.let { linkedFeeId ->
-                    FeeBadge(
-                        text = "Has fee",
-                        containerColor = MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = mutedAlpha),
-                        contentColor = MaterialTheme.colorScheme.onTertiaryContainer.copy(alpha = mutedAlpha),
-                        onClick = { onFeeLinkClick(linkedFeeId) },
-                    )
-                }
-                runningBalance.feeParentTransferId?.let { linkedParentId ->
-                    FeeBadge(
-                        text = "Fee",
-                        containerColor = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = mutedAlpha),
-                        contentColor = MaterialTheme.colorScheme.onSecondaryContainer.copy(alpha = mutedAlpha),
-                        onClick = { onFeeLinkClick(linkedParentId) },
-                    )
-                }
-                // Pass-through (conduit) links, e.g. Curve. The funding leg (card â conduit) shows
-                // "Pass-through" â its merchant spend; the spend leg (conduit â merchant) shows
-                // "Via conduit" â its funding leg. Clicking either jumps to the linked transfer.
-                runningBalance.passThroughSpendId?.let { linkedSpendId ->
-                    FeeBadge(
-                        text = "Pass-through",
-                        containerColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = mutedAlpha),
-                        contentColor = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = mutedAlpha),
-                        onClick = { onFeeLinkClick(linkedSpendId) },
-                    )
-                }
-                runningBalance.passThroughFundingId?.let { linkedFundingId ->
-                    FeeBadge(
-                        text = "Via conduit",
-                        containerColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = mutedAlpha),
-                        contentColor = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = mutedAlpha),
-                        onClick = { onFeeLinkClick(linkedFundingId) },
-                    )
-                }
-                // A breakdown (a payslip's gross pay into its earnings): the whole shows how many items it has and opens
-                // them under its row (without a loader, it jumps to the first); each item, excluded from balances, jumps
-                // back to its whole.
-                runningBalance.breakdownFirstItemId?.let { firstItemId ->
-                    FeeBadge(
-                        text = "Breakdown (${runningBalance.breakdownCount}) " + if (breakdownOpen) "\u25B4" else "\u25BE",
-                        containerColor = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = mutedAlpha),
-                        contentColor = MaterialTheme.colorScheme.onSecondaryContainer.copy(alpha = mutedAlpha),
-                        onClick = {
-                            if (loadBreakdown == null) onFeeLinkClick(firstItemId) else breakdownOpen = !breakdownOpen
-                        },
-                    )
-                }
-                runningBalance.breakdownWholeId?.let { wholeId ->
-                    FeeBadge(
-                        text = "Part of",
-                        containerColor = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = mutedAlpha),
-                        contentColor = MaterialTheme.colorScheme.onSecondaryContainer.copy(alpha = mutedAlpha),
-                        onClick = { onFeeLinkClick(wholeId) },
-                    )
-                }
-                // A trade that fills an exchange order links to that order's detail screen.
-                runningBalance.exchangeOrderId?.let { orderId ->
-                    FeeBadge(
-                        text = "Order",
-                        containerColor = MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = mutedAlpha),
-                        contentColor = MaterialTheme.colorScheme.onTertiaryContainer.copy(alpha = mutedAlpha),
-                        onClick = { onOrderLinkClick(orderId) },
-                    )
-                }
-                if (runningBalance.description.isNotBlank()) {
-                    Text(
-                        text = runningBalance.description,
-                        style = cellStyle,
-                        color = MaterialTheme.colorScheme.onSurface.copy(alpha = mutedAlpha),
-                        maxLines = 1,
-                        autoSize = cellAutoSize,
-                        modifier = Modifier.weight(1f),
-                    )
-                }
-            }
+            DescriptionCell(
+                modifier = Modifier.weight(TransactionColumns.DESCRIPTION_WEIGHT),
+                runningBalance = runningBalance,
+                onFeeLinkClick = onFeeLinkClick,
+                onOrderLinkClick = onOrderLinkClick,
+                loadBreakdown = loadBreakdown,
+                mutedAlpha = mutedAlpha,
+                cellStyle = cellStyle,
+                cellAutoSize = cellAutoSize,
+                breakdownOpen = breakdownOpen,
+                onToggleBreakdown = { breakdownOpen = !breakdownOpen },
+            )
 
-            // Amount column: this row's leg, and for a trade its other leg under it, so both sides of the trade show.
-            Column(
-                modifier = Modifier.weight(TransactionColumns.AMOUNT_WEIGHT).testTag("transactionAmountCell"),
-                horizontalAlignment = Alignment.End,
-            ) {
-                Text(
-                    text = formatAmount(runningBalance.transactionAmount),
-                    style = cellStyle,
-                    color = amountColor(runningBalance.transactionAmount, mutedAlpha),
-                    textAlign = TextAlign.End,
-                    maxLines = 1,
-                    autoSize = cellAutoSize,
-                )
-                runningBalance.counterAmount?.let { counter ->
-                    Text(
-                        text = "⇄ ${formatAmount(counter)}",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = amountColor(counter, mutedAlpha),
-                        textAlign = TextAlign.End,
-                        maxLines = 1,
-                        autoSize = TextAutoSize.StepBased(minFontSize = 8.sp, maxFontSize = 12.sp),
-                        modifier = Modifier.testTag("tradeCounterAmount"),
-                    )
-                }
-            }
+            AmountCell(
+                modifier = Modifier.weight(TransactionColumns.AMOUNT_WEIGHT),
+                runningBalance = runningBalance,
+                mutedAlpha = mutedAlpha,
+                cellStyle = cellStyle,
+                cellAutoSize = cellAutoSize,
+            )
 
-            // Balance column: this row's asset, and for a trade inside one account the received asset's balance under it.
-            Column(
-                modifier =
-                    Modifier
-                        .weight(TransactionColumns.BALANCE_WEIGHT)
-                        .padding(start = TransactionColumns.CELL_PADDING)
-                        .testTag("transactionBalanceCell"),
-                horizontalAlignment = Alignment.End,
-            ) {
-                Text(
-                    text = formatAmount(runningBalance.runningBalance),
-                    style = cellStyle,
-                    color = amountColor(runningBalance.runningBalance, mutedAlpha),
-                    textAlign = TextAlign.End,
-                    maxLines = 1,
-                    autoSize = cellAutoSize,
-                )
-                counterBalance?.let { balance ->
-                    Text(
-                        text = formatAmount(balance),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = amountColor(balance, mutedAlpha),
-                        textAlign = TextAlign.End,
-                        maxLines = 1,
-                        autoSize = TextAutoSize.StepBased(minFontSize = 8.sp, maxFontSize = 12.sp),
-                        modifier = Modifier.testTag("tradeCounterBalance"),
-                    )
-                }
-            }
+            BalanceCell(
+                modifier = Modifier.weight(TransactionColumns.BALANCE_WEIGHT),
+                runningBalance = runningBalance,
+                counterBalance = counterBalance,
+                mutedAlpha = mutedAlpha,
+                cellStyle = cellStyle,
+                cellAutoSize = cellAutoSize,
+            )
 
             // The actions take the same width on every row, so the weighted columns line up with the header's.
             Row(
@@ -398,6 +253,222 @@ fun AccountTransactionCard(
                 firstItem = runningBalance.breakdownFirstItemId,
                 loadBreakdown = loadBreakdown,
                 onItemClick = onFeeLinkClick,
+            )
+        }
+    }
+}
+
+@Composable
+private fun TransactionStatusIcons(
+    runningBalance: AccountRow,
+    mutedAlpha: Float,
+) {
+    // Reconciled column: green tick when this transfer is part of a reconciliation, red cross otherwise.
+    Box(modifier = Modifier.width(TransactionColumns.ICON_WIDTH), contentAlignment = Alignment.Center) {
+        val reconciledLabel = if (runningBalance.isReconciled) "Reconciled" else "Not reconciled"
+        TooltipBox(
+            positionProvider = TooltipDefaults.rememberTooltipPositionProvider(TooltipAnchorPosition.Above),
+            tooltip = { PlainTooltip { Text(reconciledLabel) } },
+            state = rememberTooltipState(),
+        ) {
+            Icon(
+                imageVector = if (runningBalance.isReconciled) Icons.Filled.Check else Icons.Filled.Close,
+                contentDescription = reconciledLabel,
+                tint =
+                    if (runningBalance.isReconciled) {
+                        RECONCILED_GREEN.copy(alpha = mutedAlpha)
+                    } else {
+                        MaterialTheme.colorScheme.error.copy(alpha = mutedAlpha)
+                    },
+                modifier = Modifier.size(18.dp),
+            )
+        }
+    }
+
+    // Transaction type column: transfer / trade / order as an icon with a hover tooltip.
+    Box(modifier = Modifier.width(TransactionColumns.ICON_WIDTH), contentAlignment = Alignment.Center) {
+        TooltipBox(
+            positionProvider = TooltipDefaults.rememberTooltipPositionProvider(TooltipAnchorPosition.Above),
+            tooltip = { PlainTooltip { Text(runningBalance.kind.displayLabel()) } },
+            state = rememberTooltipState(),
+        ) {
+            Icon(
+                imageVector = runningBalance.kind.icon(),
+                contentDescription = runningBalance.kind.displayLabel(),
+                tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = mutedAlpha),
+                modifier = Modifier.size(18.dp),
+            )
+        }
+    }
+}
+
+@Composable
+private fun DescriptionCell(
+    modifier: Modifier,
+    runningBalance: AccountRow,
+    onFeeLinkClick: (TransferId) -> Unit,
+    onOrderLinkClick: (ExchangeOrderId) -> Unit,
+    loadBreakdown: (suspend (TransferId) -> List<Transfer>)?,
+    mutedAlpha: Float,
+    cellStyle: TextStyle,
+    cellAutoSize: TextAutoSize,
+    breakdownOpen: Boolean,
+    onToggleBreakdown: () -> Unit,
+) {
+    // Description column, prefixed with a fee badge. A main transaction that incurred a fee shows
+    // "Has fee"; the fee movement itself shows "Fee". Clicking either jumps to the linked transfer.
+    Row(
+        modifier = modifier.padding(horizontal = TransactionColumns.CELL_PADDING),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
+        runningBalance.feeTransferId?.let { linkedFeeId ->
+            FeeBadge(
+                text = "Has fee",
+                containerColor = MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = mutedAlpha),
+                contentColor = MaterialTheme.colorScheme.onTertiaryContainer.copy(alpha = mutedAlpha),
+                onClick = { onFeeLinkClick(linkedFeeId) },
+            )
+        }
+        runningBalance.feeParentTransferId?.let { linkedParentId ->
+            FeeBadge(
+                text = "Fee",
+                containerColor = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = mutedAlpha),
+                contentColor = MaterialTheme.colorScheme.onSecondaryContainer.copy(alpha = mutedAlpha),
+                onClick = { onFeeLinkClick(linkedParentId) },
+            )
+        }
+        // Pass-through (conduit) links, e.g. Curve. The funding leg (card â conduit) shows
+        // "Pass-through" â its merchant spend; the spend leg (conduit â merchant) shows
+        // "Via conduit" â its funding leg. Clicking either jumps to the linked transfer.
+        runningBalance.passThroughSpendId?.let { linkedSpendId ->
+            FeeBadge(
+                text = "Pass-through",
+                containerColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = mutedAlpha),
+                contentColor = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = mutedAlpha),
+                onClick = { onFeeLinkClick(linkedSpendId) },
+            )
+        }
+        runningBalance.passThroughFundingId?.let { linkedFundingId ->
+            FeeBadge(
+                text = "Via conduit",
+                containerColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = mutedAlpha),
+                contentColor = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = mutedAlpha),
+                onClick = { onFeeLinkClick(linkedFundingId) },
+            )
+        }
+        // A breakdown (a payslip's gross pay into its earnings): the whole shows how many items it has and opens
+        // them under its row (without a loader, it jumps to the first); each item, excluded from balances, jumps
+        // back to its whole.
+        runningBalance.breakdownFirstItemId?.let { firstItemId ->
+            FeeBadge(
+                text = "Breakdown (${runningBalance.breakdownCount}) " + if (breakdownOpen) "\u25B4" else "\u25BE",
+                containerColor = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = mutedAlpha),
+                contentColor = MaterialTheme.colorScheme.onSecondaryContainer.copy(alpha = mutedAlpha),
+                onClick = {
+                    if (loadBreakdown == null) onFeeLinkClick(firstItemId) else onToggleBreakdown()
+                },
+            )
+        }
+        runningBalance.breakdownWholeId?.let { wholeId ->
+            FeeBadge(
+                text = "Part of",
+                containerColor = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = mutedAlpha),
+                contentColor = MaterialTheme.colorScheme.onSecondaryContainer.copy(alpha = mutedAlpha),
+                onClick = { onFeeLinkClick(wholeId) },
+            )
+        }
+        // A trade that fills an exchange order links to that order's detail screen.
+        runningBalance.exchangeOrderId?.let { orderId ->
+            FeeBadge(
+                text = "Order",
+                containerColor = MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = mutedAlpha),
+                contentColor = MaterialTheme.colorScheme.onTertiaryContainer.copy(alpha = mutedAlpha),
+                onClick = { onOrderLinkClick(orderId) },
+            )
+        }
+        if (runningBalance.description.isNotBlank()) {
+            Text(
+                text = runningBalance.description,
+                style = cellStyle,
+                color = MaterialTheme.colorScheme.onSurface.copy(alpha = mutedAlpha),
+                maxLines = 1,
+                autoSize = cellAutoSize,
+                modifier = Modifier.weight(1f),
+            )
+        }
+    }
+}
+
+/** This row's leg, and for a trade its other leg under it, so both sides of the trade show. */
+@Composable
+private fun AmountCell(
+    modifier: Modifier,
+    runningBalance: AccountRow,
+    mutedAlpha: Float,
+    cellStyle: TextStyle,
+    cellAutoSize: TextAutoSize,
+) {
+    Column(
+        modifier = modifier.testTag("transactionAmountCell"),
+        horizontalAlignment = Alignment.End,
+    ) {
+        Text(
+            text = formatAmount(runningBalance.transactionAmount),
+            style = cellStyle,
+            color = amountColor(runningBalance.transactionAmount, mutedAlpha),
+            textAlign = TextAlign.End,
+            maxLines = 1,
+            autoSize = cellAutoSize,
+        )
+        runningBalance.counterAmount?.let { counter ->
+            Text(
+                text = "⇄ ${formatAmount(counter)}",
+                style = MaterialTheme.typography.bodySmall,
+                color = amountColor(counter, mutedAlpha),
+                textAlign = TextAlign.End,
+                maxLines = 1,
+                autoSize = TextAutoSize.StepBased(minFontSize = 8.sp, maxFontSize = 12.sp),
+                modifier = Modifier.testTag("tradeCounterAmount"),
+            )
+        }
+    }
+}
+
+/** This row's asset, and for a trade inside one account the received asset's balance under it. */
+@Composable
+private fun BalanceCell(
+    modifier: Modifier,
+    runningBalance: AccountRow,
+    counterBalance: Money?,
+    mutedAlpha: Float,
+    cellStyle: TextStyle,
+    cellAutoSize: TextAutoSize,
+) {
+    Column(
+        modifier =
+            modifier
+                .padding(start = TransactionColumns.CELL_PADDING)
+                .testTag("transactionBalanceCell"),
+        horizontalAlignment = Alignment.End,
+    ) {
+        Text(
+            text = formatAmount(runningBalance.runningBalance),
+            style = cellStyle,
+            color = amountColor(runningBalance.runningBalance, mutedAlpha),
+            textAlign = TextAlign.End,
+            maxLines = 1,
+            autoSize = cellAutoSize,
+        )
+        counterBalance?.let { balance ->
+            Text(
+                text = formatAmount(balance),
+                style = MaterialTheme.typography.bodySmall,
+                color = amountColor(balance, mutedAlpha),
+                textAlign = TextAlign.End,
+                maxLines = 1,
+                autoSize = TextAutoSize.StepBased(minFontSize = 8.sp, maxFontSize = 12.sp),
+                modifier = Modifier.testTag("tradeCounterBalance"),
             )
         }
     }

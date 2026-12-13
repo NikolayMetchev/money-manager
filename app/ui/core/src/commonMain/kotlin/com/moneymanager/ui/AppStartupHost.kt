@@ -187,17 +187,7 @@ private fun AppStartupContent(
     // otherwise each delete the database, so a second delete wipes the schema the first just created,
     // making its seed fail with "no such table". Only one recreate runs at a time.
     var isRecreatingDatabase by remember { mutableStateOf(false) }
-    val effectiveSchemaError: Pair<DbLocation, Throwable>? =
-        globalSchemaError
-            ?.takeIf { SchemaErrorDetector.isSchemaError(it) }
-            ?.let { error ->
-                val location =
-                    (databaseState as? AppDatabaseState.Loaded)?.location
-                        ?: databaseManager.getDefaultLocation()
-                location to error
-            } ?: (databaseState as? AppDatabaseState.Error)
-            ?.takeIf { SchemaErrorDetector.isSchemaError(it.error) }
-            ?.let { it.location to it.error }
+    val effectiveSchemaError = schemaErrorOf(globalSchemaError, databaseState, databaseManager)
 
     when (val state = databaseState) {
         is AppDatabaseState.Loaded -> {
@@ -295,16 +285,7 @@ private fun AppStartupContent(
         }
     }
 
-    switchError?.let { [location, error] ->
-        AlertDialog(
-            onDismissRequest = { switchError = null },
-            confirmButton = {
-                TextButton(onClick = { switchError = null }) { Text("OK") }
-            },
-            title = { Text("Couldn't open database") },
-            text = { Text("""Failed to open:${'\n'}$location${'\n'}${'\n'}${error.message ?: error::class.simpleName}""") },
-        )
-    }
+    switchError?.let { [location, error] -> SwitchErrorDialog(location, error, onDismiss = { switchError = null }) }
 
     remoteUnlock?.let { unlock ->
         // The dialog only shows for a remote-backed database, so a controller is always present here.
@@ -437,6 +418,39 @@ private fun AppStartupContent(
             )
         }
     }
+}
+
+/** The database whose schema is too old or broken to use, from a failing flow or a failed open. */
+private fun schemaErrorOf(
+    globalSchemaError: Throwable?,
+    databaseState: AppDatabaseState,
+    databaseManager: DatabaseManager,
+): Pair<DbLocation, Throwable>? =
+    globalSchemaError
+        ?.takeIf { SchemaErrorDetector.isSchemaError(it) }
+        ?.let { error ->
+            val location =
+                (databaseState as? AppDatabaseState.Loaded)?.location
+                    ?: databaseManager.getDefaultLocation()
+            location to error
+        } ?: (databaseState as? AppDatabaseState.Error)
+        ?.takeIf { SchemaErrorDetector.isSchemaError(it.error) }
+        ?.let { it.location to it.error }
+
+@Composable
+private fun SwitchErrorDialog(
+    location: DbLocation,
+    error: Throwable,
+    onDismiss: () -> Unit,
+) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        confirmButton = {
+            TextButton(onClick = onDismiss) { Text("OK") }
+        },
+        title = { Text("Couldn't open database") },
+        text = { Text("""Failed to open:${'\n'}$location${'\n'}${'\n'}${error.message ?: error::class.simpleName}""") },
+    )
 }
 
 @Composable

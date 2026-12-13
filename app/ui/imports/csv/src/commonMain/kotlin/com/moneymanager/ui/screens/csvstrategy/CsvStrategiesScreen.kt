@@ -154,39 +154,11 @@ fun CsvStrategiesScreen(
                     .fillMaxSize()
                     .padding(16.dp),
         ) {
-            Row(
-                modifier = Modifier.fillMaxWidth().padding(bottom = 16.dp),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    IconButton(onClick = onBack) {
-                        Text("<", style = MaterialTheme.typography.titleLarge)
-                    }
-                    Text(
-                        text = "Import Strategies",
-                        style = MaterialTheme.typography.headlineMedium,
-                    )
-                }
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    TextButton(onClick = onBrowseCatalog) {
-                        Text("Browse catalog")
-                    }
-                    // Import button
-                    IconButton(onClick = { filePicker.launch() }) {
-                        Text(
-                            text = "\u2B73",
-                            style = MaterialTheme.typography.titleLarge,
-                        )
-                    }
-                }
-            }
+            StrategiesHeader(
+                onBack = onBack,
+                onBrowseCatalog = onBrowseCatalog,
+                onImportClick = { filePicker.launch() },
+            )
 
             // Show import error if any
             importError?.let { error ->
@@ -206,65 +178,21 @@ fun CsvStrategiesScreen(
                 )
             }
 
-            if (strategies.isEmpty()) {
-                Box(
-                    modifier = Modifier.fillMaxSize(),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Column(
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                    ) {
-                        Text(
-                            text = "No import strategies yet",
-                            style = MaterialTheme.typography.bodyLarge,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                        Spacer(modifier = Modifier.height(8.dp))
-                        Text(
-                            text =
-                                """
-                                |To create a strategy, go to Imports → Files,
-                                |select a file, and click "Create Strategy"
-                                """.trimMargin(),
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            textAlign = TextAlign.Center,
-                        )
-                        Spacer(modifier = Modifier.height(8.dp))
-                        TextButton(onClick = onBrowseCatalog) {
-                            Text("Browse the strategy catalog")
-                        }
-                    }
-                }
-            } else {
-                val lazyListState = rememberLazyListState()
-                Box(modifier = Modifier.weight(1f)) {
-                    LazyColumn(
-                        state = lazyListState,
-                        verticalArrangement = Arrangement.spacedBy(8.dp),
-                    ) {
-                        items(strategies) { strategy ->
-                            CsvStrategyCard(
-                                strategy = strategy,
-                                onEditClick = {
-                                    onStrategyClick(strategy)
-                                    onEditStrategy(strategy.id)
-                                },
-                                onExportClick = {
-                                    exportJson = null
-                                    exportError = null
-                                    strategyToExport = strategy
-                                },
-                                onAuditClick = { onAuditHistoryClick(strategy) },
-                            )
-                        }
-                    }
-                    VerticalScrollbarForLazyList(
-                        lazyListState = lazyListState,
-                        modifier = Modifier.align(Alignment.CenterEnd).fillMaxHeight(),
-                    )
-                }
-            }
+            StrategyList(
+                modifier = Modifier.weight(1f),
+                strategies = strategies,
+                onBrowseCatalog = onBrowseCatalog,
+                onEdit = { strategy ->
+                    onStrategyClick(strategy)
+                    onEditStrategy(strategy.id)
+                },
+                onExport = { strategy ->
+                    exportJson = null
+                    exportError = null
+                    strategyToExport = strategy
+                },
+                onAuditHistoryClick = onAuditHistoryClick,
+            )
         }
     }
 
@@ -290,6 +218,111 @@ fun CsvStrategiesScreen(
                 importError = null
             },
         )
+    }
+}
+
+@Composable
+private fun StrategiesHeader(
+    onBack: () -> Unit,
+    onBrowseCatalog: () -> Unit,
+    onImportClick: () -> Unit,
+) {
+    Row(
+        modifier = Modifier.fillMaxWidth().padding(bottom = 16.dp),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            IconButton(onClick = onBack) {
+                Text("<", style = MaterialTheme.typography.titleLarge)
+            }
+            Text(
+                text = "Import Strategies",
+                style = MaterialTheme.typography.headlineMedium,
+            )
+        }
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            TextButton(onClick = onBrowseCatalog) {
+                Text("Browse catalog")
+            }
+            // Import button
+            IconButton(onClick = onImportClick) {
+                Text(
+                    text = "\u2B73",
+                    style = MaterialTheme.typography.titleLarge,
+                )
+            }
+        }
+    }
+}
+
+/** The strategies, or how to get one. */
+@Composable
+private fun StrategyList(
+    modifier: Modifier,
+    strategies: List<CsvImportStrategy>,
+    onBrowseCatalog: () -> Unit,
+    onEdit: (CsvImportStrategy) -> Unit,
+    onExport: (CsvImportStrategy) -> Unit,
+    onAuditHistoryClick: (CsvImportStrategy) -> Unit,
+) {
+    if (strategies.isEmpty()) {
+        Box(
+            modifier = Modifier.fillMaxSize(),
+            contentAlignment = Alignment.Center,
+        ) {
+            Column(
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                Text(
+                    text = "No import strategies yet",
+                    style = MaterialTheme.typography.bodyLarge,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                Spacer(modifier = Modifier.height(8.dp))
+                Text(
+                    text =
+                        """
+                        |To create a strategy, go to Imports → Files,
+                        |select a file, and click "Create Strategy"
+                        """.trimMargin(),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    textAlign = TextAlign.Center,
+                )
+                Spacer(modifier = Modifier.height(8.dp))
+                TextButton(onClick = onBrowseCatalog) {
+                    Text("Browse the strategy catalog")
+                }
+            }
+        }
+    } else {
+        val lazyListState = rememberLazyListState()
+        Box(modifier = modifier) {
+            LazyColumn(
+                state = lazyListState,
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                items(strategies) { strategy ->
+                    CsvStrategyCard(
+                        strategy = strategy,
+                        onEditClick = { onEdit(strategy) },
+                        onExportClick = { onExport(strategy) },
+                        onAuditClick = { onAuditHistoryClick(strategy) },
+                    )
+                }
+            }
+            VerticalScrollbarForLazyList(
+                lazyListState = lazyListState,
+                modifier = Modifier.align(Alignment.CenterEnd).fillMaxHeight(),
+            )
+        }
     }
 }
 

@@ -179,6 +179,9 @@ exclude:
       # doesn't resolve (the same as their UnusedReceiverParameter report).
       - app/ui/imports/payslips/src/commonMain/kotlin/com/moneymanager/ui/screens/payslips/PayslipList.kt
       - app/ui/imports/payslips/src/commonMain/kotlin/com/moneymanager/ui/screens/payslips/P60List.kt
+      # [5] — likewise: the items(List) extension on a LazyListScope the linter doesn't resolve.
+      - app/ui/imports/api/src/commonMain/kotlin/com/moneymanager/ui/screens/apistrategy/SessionsConnectionList.kt
+      - app/ui/imports/reconciliation/src/commonMain/kotlin/com/moneymanager/ui/screens/reconciliation/ReconciliationWalletSections.kt
       # [2] — `kotlinx.coroutines.flow.update` and the domain types each import-engine phase takes from another module.
       - app/importer/src/commonMain/kotlin/com/moneymanager/importer/BatchValidation.kt
       - app/importer/src/commonMain/kotlin/com/moneymanager/importer/ConfigMutationWriter.kt
@@ -254,6 +257,11 @@ exclude:
   # receiver's type lives in another module, so its members resolve to nothing here.
   - name: UnusedReceiverParameter
     paths:
+      # [5] — pendingTradeItems calls LazyListScope's item and items, which the linter doesn't resolve.
+      - app/ui/transactions/src/commonMain/kotlin/com/moneymanager/ui/screens/transactions/ManualEntriesScreen.kt
+      # [5] — the helpers call setContent on their ComposeUiTest receiver, which the linter doesn't resolve.
+      - app/ui/core/src/commonTest/kotlin/com/moneymanager/ui/screens/ScreenJourneysE2ETest.kt
+      - app/ui/settings/src/commonTest/kotlin/com/moneymanager/ui/screens/settings/SettingsCardsTest.kt
       # [5] — native code is analysed against the JVM (each module's `:<name>_ide_native`), where kotlinx.cinterop,
       # platform.* and the native-only libraries don't resolve: zStream's MemScope receiver serves alloc<z_stream>().
       - utils/archive/src/nativeMain/kotlin/com/moneymanager/archive/Compression.native.kt

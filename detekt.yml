@@ -8,7 +8,7 @@ complexity:
   LongMethod:
     active: true
     allowedLines: 200
-    ignoreAnnotated: [Composable, Test]
+    ignoreAnnotated: [Test]
     excludes: ["**/app/strategies/src/**"]
   LongParameterList:
     active: true
