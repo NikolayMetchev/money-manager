@@ -30,7 +30,6 @@ import androidx.compose.ui.unit.dp
 import com.moneymanager.compose.scrollbar.VerticalScrollbarForLazyList
 import com.moneymanager.domain.model.Account
 import com.moneymanager.domain.model.AccountId
-import com.moneymanager.domain.model.AccountRow
 import com.moneymanager.domain.model.AssetId
 import com.moneymanager.domain.model.TransactionId
 import com.moneymanager.domain.model.TransferId
