@@ -2,20 +2,13 @@
 
 package com.moneymanager.ui.screens.apistrategy
 
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExposedDropdownMenuAnchorType
@@ -26,7 +19,6 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.SecondaryTabRow
 import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -34,41 +26,24 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalClipboard
 import androidx.compose.ui.unit.dp
-import com.moneymanager.apiimport.API_DOWNLOAD_ALL_TASK_KEY
-import com.moneymanager.apiimport.API_IMPORT_ALL_TASK_KEY
 import com.moneymanager.apiimport.API_SESSIONS_ARCHIVE_IMPORT_TASK_KEY
-import com.moneymanager.apiimport.ApiConnectionsSnapshot
-import com.moneymanager.apiimport.ApiDownloadOutcome
-import com.moneymanager.apiimport.ApiImportListener
 import com.moneymanager.apiimport.ApiImportService
-import com.moneymanager.apiimport.apiDownloadTaskKey
 import com.moneymanager.apiimport.apiImportTaskKey
-import com.moneymanager.apiimport.displaySummary
 import com.moneymanager.apiimport.filterCredentialsByStrategy
-import com.moneymanager.apiimport.loadApiConnectionsSnapshot
-import com.moneymanager.apiimport.sessionsToImportInBulk
 import com.moneymanager.apiimport.splitSessionsByImportState
 import com.moneymanager.apiimport.startApiSessionsArchiveImport
-import com.moneymanager.apiimport.storeNewSigningKey
 import com.moneymanager.apiimporter.ApiImportReads
-import com.moneymanager.apiimporter.ApiSessionDownloadResult
-import com.moneymanager.apiimporter.ApiSessionImportResult
-import com.moneymanager.apiimporter.ApiSessionsArchive
 import com.moneymanager.compose.filepicker.rememberFilePicker
 import com.moneymanager.compose.filepicker.rememberFileSaver
-import com.moneymanager.compose.scrollbar.VerticalScrollbarForLazyList
-import com.moneymanager.coroutines.runCatchingCancellable
-import com.moneymanager.credentialvault.CredentialVaultLockedException
 import com.moneymanager.credentialvault.VaultState
 import com.moneymanager.csvimporter.Reimports
 import com.moneymanager.domain.Maintenance
-import com.moneymanager.domain.model.ApiCredential
-import com.moneymanager.domain.model.ApiCredentialId
 import com.moneymanager.domain.model.ApiImportStrategyId
 import com.moneymanager.domain.model.ApiSession
 import com.moneymanager.domain.model.ApiSessionId
@@ -94,7 +69,6 @@ import com.moneymanager.ui.foundation.rememberPersistedState
 import com.moneymanager.ui.tasks.LocalTaskManager
 import com.moneymanager.ui.util.ExposedDropdownMenu
 import com.moneymanager.ui.util.setPlainText
-import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.serialization.builtins.nullable
@@ -132,7 +106,6 @@ fun ApiSessionsScreen(
         importTimelineRepository.getApiSessionDateRanges().map { ranges -> ranges.associateBy { it.fileId } }
     }
 
-    var snapshot by remember { mutableStateOf(ApiConnectionsSnapshot()) }
     var selectedStrategyId by rememberPersistedState<ApiImportStrategyId?>(
         "apiSessions.strategy",
         ApiImportStrategyId.serializer().nullable,
@@ -140,36 +113,26 @@ fun ApiSessionsScreen(
         null
     }
     var selectedTab by rememberPersistedState("apiSessions.tab", Int.serializer()) { 0 }
-    var isLoading by remember { mutableStateOf(true) }
+
+    val currentOnTransactionsImported by rememberUpdatedState(onTransactionsImported)
+    val controller =
+        remember(apiImportService, apiSessionRepository, apiImportStrategyRepository, deviceId, taskManager, vault) {
+            SessionsController(
+                apiImportService,
+                apiSessionRepository,
+                apiImportStrategyRepository,
+                deviceId,
+                taskManager,
+                vault,
+                scope,
+            ) { currentOnTransactionsImported() }
+        }
+    val snapshot = controller.snapshot
+    val isLoading = controller.isLoading
     // A saved strategy may have been deleted since, which would filter to an empty list under "All strategies".
     LaunchedEffect(snapshot.strategies, isLoading) {
         if (!isLoading && selectedStrategyId != null && snapshot.strategies.none { it.id == selectedStrategyId }) selectedStrategyId = null
     }
-    // Per-session import state
-    var importResultBySession by remember { mutableStateOf<Map<ApiSessionId, ApiSessionImportResult>>(emptyMap()) }
-    var importErrorBySession by remember { mutableStateOf<Map<ApiSessionId, String>>(emptyMap()) }
-    var importProgressBySession by remember { mutableStateOf<Map<ApiSessionId, Progress>>(emptyMap()) }
-    // Sessions whose import was clicked but whose background task has not yet registered — the gap covers
-    // the counterparty-discovery scan and the engine's initial index build, both of which can run for
-    // seconds on a large database with no progress callback. Tracking it here lets the button grey out and
-    // a progress indicator appear the instant Import is pressed, rather than only once real progress arrives.
-    var preparingImportSessions by remember { mutableStateOf<Set<ApiSessionId>>(emptySet()) }
-
-    // Per-credential download result state (cleared when a new download starts)
-    var downloadResultByCredential by remember { mutableStateOf<Map<ApiCredentialId, ApiSessionDownloadResult>>(emptyMap()) }
-    // Credentials whose last download was rejected as unauthorised: the card asks for a new token.
-    var authFailureByCredential by remember { mutableStateOf<Map<ApiCredentialId, ApiDownloadOutcome.AuthFailed>>(emptyMap()) }
-
-    // Credentials whose next download should ignore what earlier sessions already covered. Consumed by
-    // that download, so the box visibly unticks rather than silently leaving every later download a
-    // full re-sweep.
-    var forceFullDownloadByCredential by remember { mutableStateOf<Set<ApiCredentialId>>(emptySet()) }
-    var signingKeyErrorByCredential by remember { mutableStateOf<Map<ApiCredentialId, String>>(emptyMap()) }
-    // Confirmations waiting for a person, shown one at a time: a card's import, or a bulk run waiting on [answer].
-    var pendingImports by remember { mutableStateOf<List<PendingApiImport>>(emptyList()) }
-    var pendingReimport by remember { mutableStateOf<PendingApiReimport?>(null) }
-    var pendingReimportAll by remember { mutableStateOf<PendingApiReimportAll?>(null) }
-
     val apiReads =
         ApiImportReads(
             apiSessionRepository = apiSessionRepository,
@@ -182,126 +145,17 @@ fun ApiSessionsScreen(
             transactionRepository = apiImportService.transactionRepository,
         )
 
-    fun refresh() {
-        scope.launch {
-            try {
-                snapshot =
-                    loadApiConnectionsSnapshot(
-                        apiSessionRepository,
-                        apiImportStrategyRepository,
-                        deviceId,
-                        apiImportService::transactionsBlockReason,
-                    )
-            } finally {
-                isLoading = false
-            }
-        }
+    val isImporting: (ApiSessionId) -> Boolean = { sessionId ->
+        tasks.isRunning(apiImportTaskKey(sessionId)) || sessionId in controller.preparingImportSessions
     }
 
-    // Keeps the cards current while a download or import runs, whichever button started it.
-    val importListener =
-        ApiImportListener(
-            onSessionCreated = { _, _ -> refresh() },
-            onDownloaded = { credentialId, result ->
-                downloadResultByCredential = downloadResultByCredential + (credentialId to result)
-                refresh()
-            },
-            onImported = { sessionId, result ->
-                importResultBySession = importResultBySession + (sessionId to result)
-                refresh()
-                onTransactionsImported()
-            },
-            confirmCounterparties = { attention ->
-                val answer = CompletableDeferred<Map<String, String>?>()
-                val pending = PendingApiImport(attention.session, attention.strategy, attention.counterparties, answer)
-                pendingImports = pendingImports + pending
-                try {
-                    answer.await()
-                } finally {
-                    // A cancelled run takes its question with it.
-                    pendingImports = pendingImports - pending
-                }
-            },
-        )
-
-    fun isImporting(sessionId: ApiSessionId): Boolean = tasks.isRunning(apiImportTaskKey(sessionId)) || sessionId in preparingImportSessions
-
-    fun startImport(
-        session: ApiSession,
-        strategy: ApiImportStrategy,
-        counterpartyAccountNames: Map<String, String>,
-    ) {
-        taskManager.start(
-            key = apiImportTaskKey(session.id),
-            title = "Import",
-            initialDetail = "Starting import for session #${session.id}.",
-        ) {
-            val result = apiImportService.import(this, session.id, strategy, counterpartyAccountNames)
-            importListener.onImported(session.id, result)
-            result.displaySummary()
-        }
-    }
-
-    fun startDownload(
-        credential: ApiCredential,
-        forceFull: Boolean,
-    ) {
-        if (taskManager.isRunning(apiDownloadTaskKey(credential.id))) return
-        downloadResultByCredential = downloadResultByCredential - credential.id
-        authFailureByCredential = authFailureByCredential - credential.id
-        taskManager.start(
-            key = apiDownloadTaskKey(credential.id),
-            title = "Download",
-            initialDetail = "Fetching credentials.",
-        ) {
-            val outcome = apiImportService.download(this, credential, forceFull, importListener)
-            if (outcome is ApiDownloadOutcome.AuthFailed) authFailureByCredential = authFailureByCredential + (credential.id to outcome)
-            outcome.message
-        }
-    }
-
-    fun downloadAll(targets: List<ApiCredential>) {
-        val forceFullIds = forceFullDownloadByCredential.intersect(targets.map { it.id }.toSet())
-        forceFullDownloadByCredential = forceFullDownloadByCredential - forceFullIds
-        scope.launch {
-            // Unlock before starting the task, so declining the prompt doesn't leave a failed task behind.
-            try {
-                vault.requireUnlocked("Download all APIs")
-            } catch (_: CredentialVaultLockedException) {
-                return@launch
-            }
-            taskManager.start(
-                key = API_DOWNLOAD_ALL_TASK_KEY,
-                title = "Download all",
-                initialDetail = "Downloading ${targets.size} API connection(s).",
-            ) {
-                apiImportService
-                    .downloadAndImportAll(this, targets, forceFullIds, importListener, importSessions = false)
-                    .summary()
-            }
-        }
-    }
-
-    fun importAll(targets: List<ApiCredential>) {
-        taskManager.start(
-            key = API_IMPORT_ALL_TASK_KEY,
-            title = "Import all",
-            initialDetail = "Importing the sessions of ${targets.size} API connection(s).",
-        ) {
-            apiImportService
-                .downloadAndImportAll(this, targets, listener = importListener, downloadSessions = false)
-                .summary()
-        }
-    }
-
-    var archiveMessage by remember { mutableStateOf<String?>(null) }
     val exportSaver = rememberFileSaver(onResult = {})
     val importPicker =
         rememberFilePicker(
             mimeTypes = listOf("application/json"),
             onResult = { result ->
                 if (result != null) {
-                    archiveMessage = null
+                    controller.archiveMessage = null
                     taskManager.startApiSessionsArchiveImport(
                         result.content,
                         deviceId,
@@ -309,48 +163,35 @@ fun ApiSessionsScreen(
                         apiImportStrategyRepository,
                         importEngine,
                     ) { summary ->
-                        archiveMessage = summary
-                        refresh()
+                        controller.archiveMessage = summary
+                        controller.refresh()
                     }
                 }
             },
         )
 
-    LaunchedEffect(Unit) { refresh() }
+    LaunchedEffect(controller) { controller.refresh() }
     EnsureApiConnectionRows(
         apiImportService = apiImportService,
         strategies = snapshot.strategies,
         credentialRows = snapshot.credentials,
-        onCreated = { refresh() },
+        onCreated = { controller.refresh() },
     )
 
     Column(
         modifier = Modifier.fillMaxSize().padding(16.dp),
     ) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Text(text = "API Sessions", style = MaterialTheme.typography.headlineMedium)
-            Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                TextButton(onClick = {
-                    // Built at click time: a snapshot taken when the session list changed would miss the
-                    // requests a download records after its session appears.
-                    scope.launch {
-                        runCatchingCancellable { ApiSessionsArchive.export(apiSessionRepository, apiImportStrategyRepository) }
-                            .onSuccess { exportSaver.launch("api-sessions.json", it) }
-                            .onFailure { archiveMessage = "Failed to export API sessions: ${it.message}" }
-                    }
-                }) { Text("Export") }
-                TextButton(
-                    onClick = { importPicker.launch() },
-                    enabled = !tasks.isRunning(API_SESSIONS_ARCHIVE_IMPORT_TASK_KEY),
-                ) { Text("Import") }
-                TextButton(onClick = onApiStrategiesClick) { Text("Strategies") }
-                TextButton(onClick = onAddCredentialClick) { Text("+ Connect") }
-            }
-        }
+        ApiSessionsHeader(
+            controller = controller,
+            apiSessionRepository = apiSessionRepository,
+            apiImportStrategyRepository = apiImportStrategyRepository,
+            scope = scope,
+            archiveImportRunning = tasks.isRunning(API_SESSIONS_ARCHIVE_IMPORT_TASK_KEY),
+            onExportArchive = { exportSaver.launch("api-sessions.json", it) },
+            onImportArchive = { importPicker.launch() },
+            onApiStrategiesClick = onApiStrategiesClick,
+            onAddCredentialClick = onAddCredentialClick,
+        )
 
         Spacer(modifier = Modifier.height(16.dp))
 
@@ -359,7 +200,7 @@ fun ApiSessionsScreen(
             Spacer(modifier = Modifier.height(8.dp))
         }
 
-        archiveMessage?.let {
+        controller.archiveMessage?.let {
             Text(text = it, style = MaterialTheme.typography.bodyMedium)
             Spacer(modifier = Modifier.height(8.dp))
         }
@@ -406,69 +247,14 @@ fun ApiSessionsScreen(
                         importedSessionRevisions = snapshot.importedSessionRevisions,
                     )
 
-                Row(
-                    horizontalArrangement = Arrangement.spacedBy(12.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    StrategyFilterDropdown(
-                        strategies = snapshot.strategies,
-                        selectedStrategyId = selectedStrategyId,
-                        onStrategySelected = { selectedStrategyId = it },
-                        modifier = Modifier.weight(1f),
-                    )
-                    // Both follow the strategy filter, so they can refresh just one provider's sessions.
-                    Button(
-                        onClick = { downloadAll(filteredCredentials) },
-                        enabled = !tasks.isRunning(API_DOWNLOAD_ALL_TASK_KEY),
-                    ) {
-                        Text("Download all (${filteredCredentials.size})")
-                    }
-                    // What "Import all" would import: sessions never imported. One imported under an older
-                    // strategy revision is left for its card's re-import.
-                    val importableCount =
-                        sessionsToImportInBulk(
-                            sessions = filteredCredentials.flatMap { snapshot.sessionsByCredential[it.id].orEmpty() },
-                            credentialIds = filteredCredentials.filter { it.strategyId != null }.map { it.id }.toSet(),
-                            everImportedSessionIds = snapshot.everImportedSessionIds,
-                        ).size
-                    Button(
-                        onClick = { importAll(filteredCredentials) },
-                        enabled = importableCount > 0 && !tasks.isRunning(API_IMPORT_ALL_TASK_KEY),
-                    ) {
-                        Text("Import all ($importableCount)")
-                    }
-                    // Every imported session of the filtered connections, as each card's own "Re-import all" does for one.
-                    val reimportableByCredential =
-                        filteredCredentials
-                            .filter { it.strategyId != null }
-                            .associateWith { credential ->
-                                snapshot.sessionsByCredential[credential.id].orEmpty().count {
-                                    it.id in snapshot.everImportedSessionIds
-                                }
-                            }.filterValues { it > 0 }
-                    val reimportableCount = reimportableByCredential.values.sum()
-                    Button(
-                        onClick = {
-                            scope.launch {
-                                val targets =
-                                    reimportableByCredential.mapNotNull { [credential, count] ->
-                                        apiImportService.resolveStrategy(credential)?.let {
-                                            ApiReimportTarget(credential.id, it, count)
-                                        }
-                                    }
-                                if (targets.isNotEmpty()) pendingReimportAll = PendingApiReimportAll(targets)
-                            }
-                        },
-                        enabled =
-                            reimportableCount > 0 &&
-                                !tasks.isRunning(API_IMPORT_ALL_TASK_KEY) &&
-                                filteredCredentials.none { credential ->
-                                    snapshot.sessionsByCredential[credential.id].orEmpty().any { isImporting(it.id) }
-                                },
-                    ) {
-                        Text("Re-import all ($reimportableCount)")
-                    }
-                }
+                ApiConnectionsActions(
+                    controller = controller,
+                    filteredCredentials = filteredCredentials,
+                    selectedStrategyId = selectedStrategyId,
+                    onStrategySelected = { selectedStrategyId = it },
+                    tasks = tasks,
+                    isImporting = isImporting,
+                )
 
                 Spacer(modifier = Modifier.height(12.dp))
 
@@ -497,248 +283,27 @@ fun ApiSessionsScreen(
                         filteredCredentials.filter { split.importedByCredential[it.id].orEmpty().isNotEmpty() }
                     }
 
-                val lazyListState = rememberLazyListState()
-                Box(modifier = Modifier.fillMaxSize()) {
-                    if (visibleCredentials.isEmpty()) {
-                        Text(
-                            text =
-                                if (selectedTab == 0) {
-                                    "No credentials for this strategy. Click '+ Connect' to add one."
-                                } else {
-                                    "No imported sessions yet."
-                                },
-                            style = MaterialTheme.typography.bodyLarge,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.align(Alignment.Center),
-                        )
-                    }
-                    LazyColumn(state = lazyListState, verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                        items(visibleCredentials) { credential ->
-                            val credentialSessions =
-                                if (selectedTab == 0) {
-                                    split.outstandingByCredential[credential.id].orEmpty()
-                                } else {
-                                    split.importedByCredential[credential.id].orEmpty()
-                                }
-                            val info = snapshot.infoByCredential[credential.id]
-                            val isDownloading = tasks.isRunning(apiDownloadTaskKey(credential.id))
-                            CredentialCard(
-                                credential = credential,
-                                dateRangeBySession = dateRangeBySession,
-                                providerLabel = info?.strategyName,
-                                requiresSigning = info?.requiresSigning == true,
-                                transactionsBlockReason = info?.transactionsBlockReason,
-                                secrets = info?.strategyName?.let { vaultBundle?.apiCredential(it) },
-                                signingKeyError = signingKeyErrorByCredential[credential.id],
-                                onGenerateSigningKey = {
-                                    signingKeyErrorByCredential = signingKeyErrorByCredential - credential.id
-                                    scope.launch {
-                                        val name = info?.strategyName ?: return@launch
-                                        val error = vault.storeNewSigningKey(name)
-                                        if (error == null) {
-                                            refresh()
-                                        } else {
-                                            signingKeyErrorByCredential = signingKeyErrorByCredential + (credential.id to error)
-                                        }
-                                    }
-                                },
-                                onCopyText = { text -> scope.launch { clipboard.setPlainText(text) } },
-                                sessions = credentialSessions,
-                                isDownloading = isDownloading,
-                                downloadResult = downloadResultByCredential[credential.id],
-                                authFailure = authFailureByCredential[credential.id],
-                                strategy = info?.strategy,
-                                otherTokens =
-                                    vaultBundle
-                                        ?.apiCredentials
-                                        .orEmpty()
-                                        .filter {
-                                            it.strategyName != info?.strategyName
-                                        }.map { it.token }
-                                        .toSet(),
-                                onTokenSaved = { startDownload(credential, false) },
-                                downloadProgress = tasks.runningProgress(apiDownloadTaskKey(credential.id)),
-                                importResultBySession = importResultBySession,
-                                importErrorBySession = importErrorBySession,
-                                // A running import reports through its task; before that, the discovery scan
-                                // reports here.
-                                importProgressBySession =
-                                    importProgressBySession +
-                                        credentialSessions.mapNotNull { session ->
-                                            tasks.runningProgress(apiImportTaskKey(session.id))?.let { session.id to it }
-                                        },
-                                importedSessionRevisions = snapshot.importedSessionRevisions,
-                                selectedStrategyRevision = info?.currentRevision,
-                                isImportingSession = ::isImporting,
-                                hasEverBeenImported = { sessionId -> sessionId in snapshot.everImportedSessionIds },
-                                importedSessionCount =
-                                    snapshot.sessionsByCredential[credential.id].orEmpty().count {
-                                        it.id in snapshot.everImportedSessionIds
-                                    },
-                                isAnySessionImporting =
-                                    snapshot.sessionsByCredential[credential.id].orEmpty().any { isImporting(it.id) },
-                                forceFullDownload = credential.id in forceFullDownloadByCredential,
-                                onForceFullDownloadChange = { checked ->
-                                    forceFullDownloadByCredential =
-                                        if (checked) {
-                                            forceFullDownloadByCredential + credential.id
-                                        } else {
-                                            forceFullDownloadByCredential - credential.id
-                                        }
-                                },
-                                onDownload = {
-                                    val forceFull = credential.id in forceFullDownloadByCredential
-                                    forceFullDownloadByCredential = forceFullDownloadByCredential - credential.id
-                                    startDownload(credential, forceFull)
-                                },
-                                onImport = { session ->
-                                    importResultBySession = importResultBySession - session.id
-                                    importErrorBySession = importErrorBySession - session.id
-                                    // Mark it importing synchronously so the button greys and a progress
-                                    // indicator appears immediately, before the discovery scan below runs.
-                                    preparingImportSessions = preparingImportSessions + session.id
-                                    scope.launch {
-                                        try {
-                                            val strategy =
-                                                apiImportService.resolveStrategy(credential) ?: run {
-                                                    importErrorBySession =
-                                                        importErrorBySession + (session.id to "No import strategy configured")
-                                                    return@launch
-                                                }
-                                            // Safe for all providers: returns empty when the strategy has no
-                                            // counterparty field, skipping the confirmation dialog. Its
-                                            // sub-step progress surfaces on the same bar as the import phases.
-                                            val suggestions =
-                                                apiImportService.counterpartiesToConfirm(
-                                                    sessionId = session.id,
-                                                    strategy = strategy,
-                                                    onProgress = { progress ->
-                                                        importProgressBySession = importProgressBySession + (session.id to progress)
-                                                    },
-                                                )
-                                            if (suggestions.isEmpty()) {
-                                                // startImport registers the task synchronously, so
-                                                // isImportingSession and its progress carry across the handoff.
-                                                startImport(session, strategy, emptyMap())
-                                            } else {
-                                                pendingImports = pendingImports +
-                                                    PendingApiImport(
-                                                        session = session,
-                                                        strategy = strategy,
-                                                        counterparties = suggestions,
-                                                    )
-                                            }
-                                        } finally {
-                                            preparingImportSessions = preparingImportSessions - session.id
-                                            importProgressBySession = importProgressBySession - session.id
-                                        }
-                                    }
-                                },
-                                onReimport = { session ->
-                                    scope.launch {
-                                        val strategy =
-                                            apiImportService.resolveStrategy(credential) ?: run {
-                                                importErrorBySession =
-                                                    importErrorBySession + (session.id to "No import strategy configured")
-                                                return@launch
-                                            }
-                                        pendingReimport = PendingApiReimport(session = session, strategy = strategy)
-                                    }
-                                },
-                                onReimportAll = { importedCount ->
-                                    scope.launch {
-                                        val strategy = apiImportService.resolveStrategy(credential) ?: return@launch
-                                        pendingReimportAll =
-                                            PendingApiReimportAll(
-                                                listOf(ApiReimportTarget(credential.id, strategy, importedCount)),
-                                            )
-                                    }
-                                },
-                                onSessionClick = onSessionClick,
-                                onCopyError = { error -> scope.launch { clipboard.setPlainText(error) } },
-                            )
-                        }
-                    }
-                    VerticalScrollbarForLazyList(
-                        lazyListState = lazyListState,
-                        modifier = Modifier.align(Alignment.CenterEnd).fillMaxHeight(),
-                    )
-                }
+                ApiConnectionsList(
+                    controller = controller,
+                    visibleCredentials = visibleCredentials,
+                    split = split,
+                    selectedTab = selectedTab,
+                    tasks = tasks,
+                    vaultBundle = vaultBundle,
+                    dateRangeBySession = dateRangeBySession,
+                    isImporting = isImporting,
+                    onCopy = { text -> scope.launch { clipboard.setPlainText(text) } },
+                    onSessionClick = onSessionClick,
+                )
             }
         }
     }
 
-    pendingImports.firstOrNull()?.let { import ->
-        // Keyed, so the next question opens with its own names rather than the last one's edits.
-        key(import) {
-            CounterpartyConfirmationDialog(
-                counterparties = import.counterparties,
-                onDismiss = {
-                    pendingImports = pendingImports - import
-                    import.answer?.complete(null)
-                },
-                onConfirm = { namesByCounterpartyId ->
-                    pendingImports = pendingImports - import
-                    val answer = import.answer
-                    if (answer != null) {
-                        answer.complete(namesByCounterpartyId)
-                    } else {
-                        startImport(
-                            session = import.session,
-                            strategy = import.strategy,
-                            counterpartyAccountNames = namesByCounterpartyId,
-                        )
-                    }
-                },
-            )
-        }
-    }
-
-    pendingReimport?.let { reimport ->
-        ApiReimportDialog(
-            session = reimport.session,
-            strategy = reimport.strategy,
-            apiReads = apiReads,
-            reimports = reimports,
-            maintenance = maintenance,
-            importEngine = importEngine,
-            onDismiss = { pendingReimport = null },
-            onComplete = { result ->
-                pendingReimport = null
-                importResultBySession =
-                    importResultBySession +
-                    (
-                        reimport.session.id to
-                            ApiSessionImportResult(
-                                accountCount = 0,
-                                transactionCount = result.rerun.transactionsImported + result.rerun.tradesImported,
-                            )
-                    )
-                refresh()
-                onTransactionsImported()
-            },
-        )
-    }
-
-    pendingReimportAll?.let { reimportAll ->
-        ApiReimportAllDialog(
-            targets = reimportAll.targets,
-            apiReads = apiReads,
-            reimports = reimports,
-            maintenance = maintenance,
-            importEngine = importEngine,
-            onDismiss = { pendingReimportAll = null },
-            onComplete = {
-                pendingReimportAll = null
-                refresh()
-                onTransactionsImported()
-            },
-        )
-    }
+    ApiSessionsDialogs(controller, apiReads, reimports, maintenance, importEngine, onTransactionsImported)
 }
 
 @Composable
-private fun StrategyFilterDropdown(
+internal fun StrategyFilterDropdown(
     strategies: List<ApiImportStrategy>,
     selectedStrategyId: ApiImportStrategyId?,
     onStrategySelected: (ApiImportStrategyId?) -> Unit,
@@ -789,4 +354,4 @@ private fun StrategyFilterDropdown(
 
 private const val ALL_STRATEGIES_LABEL = "All strategies"
 
-private fun List<TaskState>.runningProgress(key: String): Progress? = firstOrNull { it.key == key && it.isRunning }?.progress
+internal fun List<TaskState>.runningProgress(key: String): Progress? = firstOrNull { it.key == key && it.isRunning }?.progress

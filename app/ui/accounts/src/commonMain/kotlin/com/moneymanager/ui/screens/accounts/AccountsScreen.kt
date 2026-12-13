@@ -76,6 +76,7 @@ import com.moneymanager.importengineapi.ImportBatch
 import com.moneymanager.importengineapi.ImportOperation
 import com.moneymanager.importengineapi.LocalAccountKey
 import com.moneymanager.presenter.accounts.AccountsEvent
+import com.moneymanager.presenter.accounts.AccountsModel
 import com.moneymanager.presenter.accounts.SavedAccountsFilter
 import com.moneymanager.presenter.accounts.presentAccounts
 import com.moneymanager.presenter.error.collectAsStateWithSchemaErrorHandling
@@ -155,8 +156,6 @@ fun AccountsScreen(
     var showDeleteEmptyDialog by remember { mutableStateOf(false) }
 
     val accounts = model.all
-    val people = model.people
-    val availableAssets = model.availableAssets
     val displayedAccounts = model.displayed
     // Balance-less accounts are only candidates: the button counts those the engine would really delete.
     val emptyAccountCandidates =
@@ -211,51 +210,7 @@ fun AccountsScreen(
                 )
             }
         } else {
-            OutlinedTextField(
-                value = model.filter.nameText,
-                onValueChange = { model.eventSink(AccountsEvent.SetName(it)) },
-                label = { Text("Search accounts") },
-                placeholder = { Text("Type to search...") },
-                modifier = Modifier.fillMaxWidth(),
-                singleLine = true,
-            )
-            Spacer(modifier = Modifier.height(8.dp))
-
-            if (people.isNotEmpty()) {
-                MultiSelectFilterDropdown(
-                    items = people,
-                    selectedKeys = model.filter.ownerIds,
-                    itemKey = { it.id },
-                    itemLabel = { it.fullName },
-                    itemNoun = "owner",
-                    onSelectionChange = { model.eventSink(AccountsEvent.SetOwners(it)) },
-                )
-                Spacer(modifier = Modifier.height(8.dp))
-            }
-
-            if (availableAssets.isNotEmpty()) {
-                MultiSelectFilterDropdown(
-                    items = availableAssets,
-                    selectedKeys = model.filter.assetIds,
-                    itemKey = { it.id },
-                    itemLabel = { "${it.code} — ${it.name}" },
-                    itemNoun = "asset",
-                    onSelectionChange = { model.eventSink(AccountsEvent.SetAssets(it)) },
-                    selectedLabel = { it.code },
-                    searchText = { "${it.code} ${it.name}" },
-                )
-                Spacer(modifier = Modifier.height(8.dp))
-            }
-
-            if (model.shadowAccountCount > 0) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Checkbox(
-                        checked = model.filter.includeShadow,
-                        onCheckedChange = { model.eventSink(AccountsEvent.SetIncludeShadow(it)) },
-                    )
-                    Text("Show reconciliation accounts (${model.shadowAccountCount})")
-                }
-            }
+            AccountFilters(model)
 
             if (displayedAccounts.isEmpty()) {
                 Box(
@@ -833,4 +788,54 @@ private suspend fun deletableEmptyAccounts(
     val ids = candidates.map { it.id }
     val used = accountRepository.accountsWithTransfers(ids) + observationRepository?.getAccountsWithObservations(ids).orEmpty()
     return candidates.filter { it.id !in used }
+}
+
+/** Name, owner and asset filters, and whether reconciliation accounts are listed. */
+@Composable
+private fun AccountFilters(model: AccountsModel) {
+    OutlinedTextField(
+        value = model.filter.nameText,
+        onValueChange = { model.eventSink(AccountsEvent.SetName(it)) },
+        label = { Text("Search accounts") },
+        placeholder = { Text("Type to search...") },
+        modifier = Modifier.fillMaxWidth(),
+        singleLine = true,
+    )
+    Spacer(modifier = Modifier.height(8.dp))
+
+    if (model.people.isNotEmpty()) {
+        MultiSelectFilterDropdown(
+            items = model.people,
+            selectedKeys = model.filter.ownerIds,
+            itemKey = { it.id },
+            itemLabel = { it.fullName },
+            itemNoun = "owner",
+            onSelectionChange = { model.eventSink(AccountsEvent.SetOwners(it)) },
+        )
+        Spacer(modifier = Modifier.height(8.dp))
+    }
+
+    if (model.availableAssets.isNotEmpty()) {
+        MultiSelectFilterDropdown(
+            items = model.availableAssets,
+            selectedKeys = model.filter.assetIds,
+            itemKey = { it.id },
+            itemLabel = { "${it.code} — ${it.name}" },
+            itemNoun = "asset",
+            onSelectionChange = { model.eventSink(AccountsEvent.SetAssets(it)) },
+            selectedLabel = { it.code },
+            searchText = { "${it.code} ${it.name}" },
+        )
+        Spacer(modifier = Modifier.height(8.dp))
+    }
+
+    if (model.shadowAccountCount > 0) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Checkbox(
+                checked = model.filter.includeShadow,
+                onCheckedChange = { model.eventSink(AccountsEvent.SetIncludeShadow(it)) },
+            )
+            Text("Show reconciliation accounts (${model.shadowAccountCount})")
+        }
+    }
 }

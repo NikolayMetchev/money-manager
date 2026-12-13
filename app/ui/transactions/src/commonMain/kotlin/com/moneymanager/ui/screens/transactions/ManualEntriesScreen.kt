@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
@@ -27,6 +28,7 @@ import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshots.SnapshotStateMap
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
@@ -119,16 +121,7 @@ fun ManualEntriesScreen(
     val importEngine = LocalImportEngine.current
     val groupsFlow =
         remember(csvImportStrategyRepository, transactionRepository) {
-            csvImportStrategyRepository.getAllStrategies().flatMapLatest { strategies ->
-                val ruleFlows =
-                    manualEntryDefinitions(strategies.map { it.name to it.config.rules }).map { definition ->
-                        transactionRepository
-                            .getPendingManualEntries(definition.key.name, definition.key.relationshipType)
-                            .map { pending -> PendingEntryGroup(definition, pending) }
-                    }
-                // combine() over an empty list never emits, so short-circuit instead.
-                if (ruleFlows.isEmpty()) flowOf(emptyList()) else combine(ruleFlows) { it.toList() }
-            }
+            pendingEntryGroups(csvImportStrategyRepository, transactionRepository)
         }
     // Null until the first answer: nothing pending yet is not the same as nothing pending.
     val loadedGroups by groupsFlow.asNullable().collectAsStateWithSchemaErrorHandling(initial = null)
@@ -136,27 +129,7 @@ fun ManualEntriesScreen(
     val amounts = remember { mutableStateMapOf<TransferId, String>() }
     val pendingTradesFlow =
         remember(csvImportStrategyRepository, tradeRepository) {
-            csvImportStrategyRepository.getAllStrategies().flatMapLatest { strategies ->
-                val codes =
-                    strategies
-                        .flatMap { strategy -> strategy.config.legGroups.mapNotNull { (it.assembly as? LegAssembly.Trade)?.unpairedAsset } }
-                        .distinct()
-                val flows =
-                    codes.map { code ->
-                        tradeRepository
-                            .getPendingManualTrades(WellKnownIds.MANUAL_ENTRY_ATTR_TYPE_NAME, code)
-                            .map { trades -> trades.map { PendingTradeEntry(it, code) } }
-                    }
-                if (flows.isEmpty()) {
-                    flowOf(emptyList())
-                } else {
-                    combine(flows) {
-                        it.toList().flatten().distinctBy { entry ->
-                            entry.trade.id
-                        }
-                    }
-                }
-            }
+            pendingTradeEntries(csvImportStrategyRepository, tradeRepository)
         }
     val loadedPendingTrades by pendingTradesFlow.asNullable().collectAsStateWithSchemaErrorHandling(initial = null)
     val pendingTrades = loadedPendingTrades.orEmpty()
@@ -212,7 +185,6 @@ fun ManualEntriesScreen(
             finding = null
         }
     }
-    val suggestions = found.trades
     val feeSuggestions = found.fees
     val acceptSuggestions: (List<OtherSideSuggestion>) -> Unit = { accepted ->
         runSave("Failed to use the suggestions") {
@@ -334,70 +306,147 @@ fun ManualEntriesScreen(
                     }
                 }
                 if (pendingTrades.isNotEmpty()) {
-                    item(key = "pending-trades") {
-                        val answers =
-                            pendingTrades.mapNotNull { entry ->
-                                tradeAnswer(
-                                    entry,
-                                    currencies.firstOrNull { it.id == tradeCurrencies[entry.trade.id] },
-                                    tradeAmounts[entry.trade.id].orEmpty(),
-                                ).first
-                            }
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            Text(text = "Exchanges with no named currency", style = MaterialTheme.typography.titleLarge)
-                            val usable = pendingTrades.mapNotNull { suggestions[it.trade.id] }
-                            if (usable.isNotEmpty()) {
-                                Button(onClick = { acceptSuggestions(usable) }, enabled = !isSaving) {
-                                    Text("Use ${usable.size} suggestion${if (usable.size == 1) "" else "s"}")
-                                }
-                            }
-                            Button(
-                                onClick = {
-                                    runSave("Failed to create trades") {
-                                        importEngine.createManualTradeEntries(answers)
-                                        answers.forEach {
-                                            tradeAmounts.remove(it.original.id)
-                                            tradeCurrencies.remove(it.original.id)
-                                        }
-                                    }
-                                },
-                                enabled = answers.isNotEmpty() && !isSaving,
-                            ) {
-                                Text("Create ${answers.size} trade${if (answers.size == 1) "" else "s"}")
-                            }
-                        }
-                    }
-                    items(pendingTrades, key = { "trade/${it.trade.id.id}" }) { entry ->
-                        PendingTradeCard(
-                            entry = entry,
-                            currencyRepository = currencyRepository,
-                            suggestion = suggestions[entry.trade.id],
-                            origin = suggestions[entry.trade.id]?.origin(found.shadowAccounts),
-                            onOpenSource = onOpenSource,
-                            onOpenReconciliation = onOpenReconciliation,
-                            onUseSuggestion = { suggestions[entry.trade.id]?.let { acceptSuggestions(listOf(it)) } },
-                            busy = isSaving,
-                            currencyId = tradeCurrencies[entry.trade.id],
-                            problem =
-                                tradeAnswer(
-                                    entry,
-                                    currencies.firstOrNull { it.id == tradeCurrencies[entry.trade.id] },
-                                    tradeAmounts[entry.trade.id].orEmpty(),
-                                ).second,
-                            onCurrencyChange = { tradeCurrencies[entry.trade.id] = it },
-                            amountText = tradeAmounts[entry.trade.id].orEmpty(),
-                            onAmountChange = { tradeAmounts[entry.trade.id] = it },
-                        )
-                    }
+                    pendingTradeItems(
+                        pendingTrades = pendingTrades,
+                        currencies = currencies,
+                        tradeCurrencies = tradeCurrencies,
+                        tradeAmounts = tradeAmounts,
+                        found = found,
+                        isSaving = isSaving,
+                        currencyRepository = currencyRepository,
+                        importEngine = importEngine,
+                        runSave = runSave,
+                        onAcceptSuggestions = acceptSuggestions,
+                        onOpenSource = onOpenSource,
+                        onOpenReconciliation = onOpenReconciliation,
+                    )
                 }
             }
         }
     }
 }
+
+/** The exchanges that name no currency: a header offering to save them all, then one card each. */
+private fun LazyListScope.pendingTradeItems(
+    pendingTrades: List<PendingTradeEntry>,
+    currencies: List<Currency>,
+    tradeCurrencies: SnapshotStateMap<TradeId, CurrencyId>,
+    tradeAmounts: SnapshotStateMap<TradeId, String>,
+    found: ManualEntrySuggestions,
+    isSaving: Boolean,
+    currencyRepository: CurrencyReadRepository,
+    importEngine: ImportEngine,
+    runSave: (String, suspend () -> Unit) -> Unit,
+    onAcceptSuggestions: (List<OtherSideSuggestion>) -> Unit,
+    onOpenSource: (ReconciliationLeg) -> Unit,
+    onOpenReconciliation: (ReconciliationFocus) -> Unit,
+) {
+    val suggestions = found.trades
+    item(key = "pending-trades") {
+        val answers =
+            pendingTrades.mapNotNull { entry ->
+                tradeAnswer(
+                    entry,
+                    currencies.firstOrNull { it.id == tradeCurrencies[entry.trade.id] },
+                    tradeAmounts[entry.trade.id].orEmpty(),
+                ).first
+            }
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(text = "Exchanges with no named currency", style = MaterialTheme.typography.titleLarge)
+            val usable = pendingTrades.mapNotNull { suggestions[it.trade.id] }
+            if (usable.isNotEmpty()) {
+                Button(onClick = { onAcceptSuggestions(usable) }, enabled = !isSaving) {
+                    Text("Use ${usable.size} suggestion${if (usable.size == 1) "" else "s"}")
+                }
+            }
+            Button(
+                onClick = {
+                    runSave("Failed to create trades") {
+                        importEngine.createManualTradeEntries(answers)
+                        answers.forEach {
+                            tradeAmounts.remove(it.original.id)
+                            tradeCurrencies.remove(it.original.id)
+                        }
+                    }
+                },
+                enabled = answers.isNotEmpty() && !isSaving,
+            ) {
+                Text("Create ${answers.size} trade${if (answers.size == 1) "" else "s"}")
+            }
+        }
+    }
+    items(pendingTrades, key = { "trade/${it.trade.id.id}" }) { entry ->
+        PendingTradeCard(
+            entry = entry,
+            currencyRepository = currencyRepository,
+            suggestion = suggestions[entry.trade.id],
+            origin = suggestions[entry.trade.id]?.origin(found.shadowAccounts),
+            onOpenSource = onOpenSource,
+            onOpenReconciliation = onOpenReconciliation,
+            onUseSuggestion = { suggestions[entry.trade.id]?.let { onAcceptSuggestions(listOf(it)) } },
+            busy = isSaving,
+            currencyId = tradeCurrencies[entry.trade.id],
+            problem =
+                tradeAnswer(
+                    entry,
+                    currencies.firstOrNull { it.id == tradeCurrencies[entry.trade.id] },
+                    tradeAmounts[entry.trade.id].orEmpty(),
+                ).second,
+            onCurrencyChange = { tradeCurrencies[entry.trade.id] = it },
+            amountText = tradeAmounts[entry.trade.id].orEmpty(),
+            onAmountChange = { tradeAmounts[entry.trade.id] = it },
+        )
+    }
+}
+
+/** Each `ManualEntry` rule's records still waiting for an amount, rules asking for the same entry merged. */
+@OptIn(ExperimentalCoroutinesApi::class)
+private fun pendingEntryGroups(
+    csvImportStrategyRepository: CsvImportStrategyReadRepository,
+    transactionRepository: TransactionReadRepository,
+): Flow<List<PendingEntryGroup>> =
+    csvImportStrategyRepository.getAllStrategies().flatMapLatest { strategies ->
+        val ruleFlows =
+            manualEntryDefinitions(strategies.map { it.name to it.config.rules }).map { definition ->
+                transactionRepository
+                    .getPendingManualEntries(definition.key.name, definition.key.relationshipType)
+                    .map { pending -> PendingEntryGroup(definition, pending) }
+            }
+        // combine() over an empty list never emits, so short-circuit instead.
+        if (ruleFlows.isEmpty()) flowOf(emptyList()) else combine(ruleFlows) { it.toList() }
+    }
+
+/** The placeholder trades still waiting for their other side to be named. */
+@OptIn(ExperimentalCoroutinesApi::class)
+private fun pendingTradeEntries(
+    csvImportStrategyRepository: CsvImportStrategyReadRepository,
+    tradeRepository: TradeReadRepository,
+): Flow<List<PendingTradeEntry>> =
+    csvImportStrategyRepository.getAllStrategies().flatMapLatest { strategies ->
+        val codes =
+            strategies
+                .flatMap { strategy -> strategy.config.legGroups.mapNotNull { (it.assembly as? LegAssembly.Trade)?.unpairedAsset } }
+                .distinct()
+        val flows =
+            codes.map { code ->
+                tradeRepository
+                    .getPendingManualTrades(WellKnownIds.MANUAL_ENTRY_ATTR_TYPE_NAME, code)
+                    .map { trades -> trades.map { PendingTradeEntry(it, code) } }
+            }
+        if (flows.isEmpty()) {
+            flowOf(emptyList())
+        } else {
+            combine(flows) {
+                it.toList().flatten().distinctBy { entry ->
+                    entry.trade.id
+                }
+            }
+        }
+    }
 
 private suspend fun createEntries(
     entry: RuleAction.ManualEntry,

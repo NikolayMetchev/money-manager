@@ -19,6 +19,7 @@ import com.moneymanager.domain.model.Account
 import com.moneymanager.domain.model.AccountAttribute
 import com.moneymanager.domain.model.AttributeType
 import com.moneymanager.domain.model.NewAttribute
+import com.moneymanager.domain.model.PersonAccountOwnership
 import com.moneymanager.domain.model.PersonId
 import com.moneymanager.domain.model.Source
 import com.moneymanager.domain.repository.AccountAttributeReadRepository
@@ -32,6 +33,7 @@ import com.moneymanager.domain.repository.PersonReadRepository
 import com.moneymanager.importengineapi.AccountRef
 import com.moneymanager.importengineapi.ImportAccountIntent
 import com.moneymanager.importengineapi.ImportBatch
+import com.moneymanager.importengineapi.ImportEngine
 import com.moneymanager.importengineapi.ImportOperation
 import com.moneymanager.importengineapi.ImportOwnershipIntent
 import com.moneymanager.importengineapi.LocalAccountKey
@@ -148,90 +150,14 @@ fun EditAccountDialog(
             accountState.errorMessage = null
             scope.launch {
                 try {
-                    // Determine if account fields actually changed
-                    val accountFieldsChanged =
-                        accountState.name.trim() != account.name ||
-                            accountState.selectedCategoryId != account.categoryId
-                    val updatedAccount =
-                        if (accountFieldsChanged) {
-                            account.copy(
-                                name = accountState.name.trim(),
-                                categoryId = accountState.selectedCategoryId,
-                            )
-                        } else {
-                            null
-                        }
-
-                    // Resolve attribute type IDs before the atomic update
-                    val originalIds = originalAttributeList.map { it.id }.toSet()
-                    val editableIds = editableAttributes.keys.filter { it > 0 }.toSet()
-                    val deletedAttributeIds = originalIds - editableIds
-
-                    val updatedAttributes = mutableMapOf<Long, NewAttribute>()
-                    editableAttributes.filter { [id, _] -> id > 0 }.forEach { [id, attribute] ->
-                        val [typeName, value, groupKey] = attribute
-                        val original = originalAttributeList.find { it.id == id }
-                        if (original != null) {
-                            val typeChanged = original.attributeType.name != typeName
-                            val valueChanged = original.value != value
-                            val groupChanged = original.groupKey != groupKey
-                            if (typeChanged || valueChanged || groupChanged) {
-                                val typeId = importEngine.getOrCreateAttributeType(typeName.trim())
-                                // Carry the row's original group through: editing a sort code must keep the
-                                // attribute bound to its own bank identity, not move it into the ungrouped slot.
-                                updatedAttributes[id] = NewAttribute(typeId, value.trim(), groupKey)
-                            }
-                        }
-                    }
-
-                    val newAttributes = mutableListOf<NewAttribute>()
-                    editableAttributes.filter { [id, _] -> id < 0 }.forEach { [_, attribute] ->
-                        val [typeName, value, groupKey] = attribute
-                        if (typeName.isNotBlank() && value.isNotBlank()) {
-                            val typeId = importEngine.getOrCreateAttributeType(typeName.trim())
-                            newAttributes.add(NewAttribute(typeId, value.trim(), groupKey))
-                        }
-                    }
-
-                    val existingOwnerIds = existingOwnerships.map { it.personId.id }.toSet()
-                    val ownersToAdd = selectedOwnerIds - existingOwnerIds
-                    val ownersToRemove = existingOwnerIds - selectedOwnerIds
-
-                    // One atomic batch: the account update (one revision bump for fields +
-                    // attributes) plus the ownership add/remove rows.
-                    importEngine.import(
-                        ImportBatch.manualEdits(
-                            accounts =
-                                listOf(
-                                    ImportAccountIntent(
-                                        key = LocalAccountKey("edit"),
-                                        source = Source.Manual,
-                                        operation = ImportOperation.UPDATE,
-                                        existingId = account.id,
-                                        account = updatedAccount,
-                                        deletedAttributeIds = deletedAttributeIds,
-                                        updatedAttributes = updatedAttributes,
-                                        attributes = newAttributes,
-                                    ),
-                                ),
-                            ownerships =
-                                ownersToRemove.mapNotNull { personId ->
-                                    existingOwnerships.find { it.personId.id == personId }?.let {
-                                        ImportOwnershipIntent(
-                                            source = Source.Manual,
-                                            operation = ImportOperation.DELETE,
-                                            existingId = it.id,
-                                        )
-                                    }
-                                } +
-                                    ownersToAdd.map { personId ->
-                                        ImportOwnershipIntent(
-                                            source = Source.Manual,
-                                            existingPersonId = PersonId(personId),
-                                            account = AccountRef.Existing(account.id),
-                                        )
-                                    },
-                        ),
+                    importEngine.saveAccountEdit(
+                        account = account,
+                        name = accountState.name.trim(),
+                        categoryId = accountState.selectedCategoryId,
+                        originalAttributes = originalAttributeList,
+                        editedAttributes = editableAttributes,
+                        existingOwnerships = existingOwnerships,
+                        selectedOwnerIds = selectedOwnerIds,
                     )
 
                     onDismiss()
@@ -368,6 +294,103 @@ fun EditAccountDialog(
             onDismiss = { accountState.showCreateCategoryDialog = false },
         )
     }
+}
+
+/** Writes what the dialog changed about [account]: its fields, attributes and owners. */
+private suspend fun ImportEngine.saveAccountEdit(
+    account: Account,
+    name: String,
+    categoryId: Long,
+    originalAttributes: List<AccountAttribute>,
+    editedAttributes: Map<Long, EditableAttribute>,
+    existingOwnerships: List<PersonAccountOwnership>,
+    selectedOwnerIds: Set<Long>,
+) {
+    // Determine if account fields actually changed
+    val accountFieldsChanged =
+        name != account.name ||
+            categoryId != account.categoryId
+    val updatedAccount =
+        if (accountFieldsChanged) {
+            account.copy(
+                name = name,
+                categoryId = categoryId,
+            )
+        } else {
+            null
+        }
+
+    // Resolve attribute type IDs before the atomic update
+    val originalIds = originalAttributes.map { it.id }.toSet()
+    val editableIds = editedAttributes.keys.filter { it > 0 }.toSet()
+    val deletedAttributeIds = originalIds - editableIds
+
+    val updatedAttributes = mutableMapOf<Long, NewAttribute>()
+    editedAttributes.filter { [id, _] -> id > 0 }.forEach { [id, attribute] ->
+        val [typeName, value, groupKey] = attribute
+        val original = originalAttributes.find { it.id == id }
+        if (original != null) {
+            val typeChanged = original.attributeType.name != typeName
+            val valueChanged = original.value != value
+            val groupChanged = original.groupKey != groupKey
+            if (typeChanged || valueChanged || groupChanged) {
+                val typeId = getOrCreateAttributeType(typeName.trim())
+                // Carry the row's original group through: editing a sort code must keep the
+                // attribute bound to its own bank identity, not move it into the ungrouped slot.
+                updatedAttributes[id] = NewAttribute(typeId, value.trim(), groupKey)
+            }
+        }
+    }
+
+    val newAttributes = mutableListOf<NewAttribute>()
+    editedAttributes.filter { [id, _] -> id < 0 }.forEach { [_, attribute] ->
+        val [typeName, value, groupKey] = attribute
+        if (typeName.isNotBlank() && value.isNotBlank()) {
+            val typeId = getOrCreateAttributeType(typeName.trim())
+            newAttributes.add(NewAttribute(typeId, value.trim(), groupKey))
+        }
+    }
+
+    val existingOwnerIds = existingOwnerships.map { it.personId.id }.toSet()
+    val ownersToAdd = selectedOwnerIds - existingOwnerIds
+    val ownersToRemove = existingOwnerIds - selectedOwnerIds
+
+    // One atomic batch: the account update (one revision bump for fields +
+    // attributes) plus the ownership add/remove rows.
+    import(
+        ImportBatch.manualEdits(
+            accounts =
+                listOf(
+                    ImportAccountIntent(
+                        key = LocalAccountKey("edit"),
+                        source = Source.Manual,
+                        operation = ImportOperation.UPDATE,
+                        existingId = account.id,
+                        account = updatedAccount,
+                        deletedAttributeIds = deletedAttributeIds,
+                        updatedAttributes = updatedAttributes,
+                        attributes = newAttributes,
+                    ),
+                ),
+            ownerships =
+                ownersToRemove.mapNotNull { personId ->
+                    existingOwnerships.find { it.personId.id == personId }?.let {
+                        ImportOwnershipIntent(
+                            source = Source.Manual,
+                            operation = ImportOperation.DELETE,
+                            existingId = it.id,
+                        )
+                    }
+                } +
+                    ownersToAdd.map { personId ->
+                        ImportOwnershipIntent(
+                            source = Source.Manual,
+                            existingPersonId = PersonId(personId),
+                            account = AccountRef.Existing(account.id),
+                        )
+                    },
+        ),
+    )
 }
 
 /** The groups whose rows are all as stored: the ones the database can move as they are. */

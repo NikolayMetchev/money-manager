@@ -1,24 +1,16 @@
 package com.moneymanager.ui.screens.reconciliation
 
-import androidx.compose.foundation.gestures.scrollBy
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.SecondaryTabRow
-import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -28,45 +20,21 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.withFrameNanos
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
-import com.moneymanager.domain.model.AccountId
 import com.moneymanager.domain.model.RelationshipId
-import com.moneymanager.domain.model.TradeId
-import com.moneymanager.domain.model.TransferId
-import com.moneymanager.domain.model.reconciliation.IGNORED_IN_RECONCILIATION
 import com.moneymanager.domain.model.reconciliation.ReconciliationLeg
-import com.moneymanager.domain.model.reconciliation.ReconciliationLink
 import com.moneymanager.domain.model.reconciliation.ReconciliationSource
 import com.moneymanager.domain.repository.AccountReadRepository
 import com.moneymanager.domain.repository.CategoryReadRepository
 import com.moneymanager.domain.repository.PersonReadRepository
 import com.moneymanager.domain.repository.ReconciliationReadRepository
 import com.moneymanager.domain.repository.TransactionReadRepository
-import com.moneymanager.importengineapi.createManualFee
 import com.moneymanager.importengineapi.deleteRelationship
-import com.moneymanager.importengineapi.setReconciliationLinks
-import com.moneymanager.importengineapi.setTradeExcluded
-import com.moneymanager.importengineapi.setTransferExcluded
 import com.moneymanager.presenter.error.rememberFlowAsStateWithSchemaErrorHandling
 import com.moneymanager.presenter.error.rememberSchemaAwareCoroutineScope
-import com.moneymanager.reconciliation.BulkCopyPlan
-import com.moneymanager.reconciliation.CopyPlan
-import com.moneymanager.reconciliation.LegMatch
 import com.moneymanager.reconciliation.acceptMatches
-import com.moneymanager.reconciliation.applyAutoLinks
-import com.moneymanager.reconciliation.copyToMoneyManager
-import com.moneymanager.reconciliation.createAndLinkAccounts
-import com.moneymanager.reconciliation.planAccountCreation
-import com.moneymanager.reconciliation.planAutoLinks
-import com.moneymanager.reconciliation.planCopies
-import com.moneymanager.reconciliation.planCopy
-import com.moneymanager.reconciliation.planSuggestedLinks
 import com.moneymanager.reconciliation.realAccounts
-import com.moneymanager.reconciliation.reconcile
-import com.moneymanager.reconciliation.unlinkedWallets
 import com.moneymanager.tasks.Progress
 import com.moneymanager.ui.foundation.LocalImportEngine
 import com.moneymanager.ui.foundation.ReconciliationFocusState
@@ -75,15 +43,9 @@ import com.moneymanager.ui.tasks.LocalTaskManager
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.ensureActive
-import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.builtins.serializer
-import kotlin.time.Clock
 import kotlin.time.Duration
-
-/** Rows a bulk run writes per engine call: one transaction each, with the progress bar moving between them. */
-private const val BULK_CHUNK = 50
 
 /**
  * Compares each reconciliation source (a CSV strategy with a `ReconciliationConfig`, e.g. Koinly)
@@ -200,60 +162,37 @@ private fun SourceReconciliation(
     val accountNames = remember(accounts) { accounts.associate { it.id to it.name } }
     val allShadowIds = remember(allShadowAccounts) { allShadowAccounts.mapTo(mutableSetOf()) { it.accountId } }
     val existingNames = remember(accounts) { accounts.mapTo(mutableSetOf()) { it.name } }
-    var error by remember { mutableStateOf<String?>(null) }
 
     val taskManager = LocalTaskManager.current
     val tasks by taskManager.tasks.collectAsState()
-    val bulkKey = "reconciliation-bulk-${source.name}"
-    // Set on the click itself: the task list only shows the run a recomposition later.
-    var bulkSubmitted by remember { mutableStateOf(false) }
-    val bulkTask = tasks.firstOrNull { it.key == bulkKey && it.isRunning }
-    val bulkRunning = bulkSubmitted || bulkTask != null
-
-    var linkingAll by remember(source) { mutableStateOf(false) }
-    val writing = bulkRunning || linkingAll
+    val actions =
+        remember(source) {
+            ReconciliationActions(source, cache, importEngine, transactionRepository, scope, taskManager, refreshViews)
+        }
+    val bulkTask = tasks.firstOrNull { it.key == actions.bulkKey && it.isRunning }
+    val bulkRunning = actions.bulkSubmitted || bulkTask != null
+    val writing = bulkRunning || actions.linkingAll
     val linkableIds =
         remember(source, shadowAccounts) {
             shadowAccounts.filter(source::isLinkable).mapTo(mutableSetOf()) { it.accountId }
         }
 
-    var refreshKey by remember { mutableStateOf(0) }
     var walletRefreshKey by remember { mutableStateOf(0) }
-
-    fun refresh() {
-        cache.invalidate(source.name)
-        refreshKey++
-    }
-    var result by remember { mutableStateOf(cache.peek(source.name, writeVersion)) }
-    // The wallets and links the result was made for: the one shown at first may be a kept result for inputs not loaded yet.
-    var resultFor by remember { mutableStateOf<Pair<Set<AccountId>, List<ReconciliationLink>>?>(null) }
-    var progress by remember { mutableStateOf<Progress?>(null) }
-    val comparisonInputsLoaded = loadedShadows != null && loadedLinks != null
-    LaunchedEffect(source, shadowIds, links, refreshKey, writeVersion, writing, linkableIds, comparisonInputsLoaded, dispatcher) {
-        // Each chunk bumps writeVersion. Reload once the bulk task has finished.
-        if (writing || !comparisonInputsLoaded) return@LaunchedEffect
-        cache.get(source.name, shadowIds, links, writeVersion)?.let {
-            result = it
-            resultFor = shadowIds to links
-            return@LaunchedEffect
-        }
-        result = null
-        progress = Progress("Loading ${source.name} transactions")
-        val sourceLegs = reconciliationRepository.getLegs(shadowIds)
-        progress = Progress("Loading Money Manager transactions")
-        val realLegs = reconciliationRepository.getLegs(links.map { it.realAccountId }.toSet())
-        val computed =
-            withContext(dispatcher) {
-                val unlinkedIds = linkableIds - links.map { it.shadowAccountId }.toSet()
-                reconcile(sourceLegs, links, realLegs, onProgress = {
-                    ensureActive()
-                    progress = it
-                }).copy(unlinkedLegs = sourceLegs.filter { it.accountId in unlinkedIds && !it.isExcluded })
-            }
-        cache.put(source.name, shadowIds, links, writeVersion, computed)
-        result = computed
-        resultFor = shadowIds to links
-    }
+    val comparison =
+        rememberComparison(
+            source = source,
+            shadowIds = shadowIds,
+            links = links,
+            linkableIds = linkableIds,
+            inputsLoaded = loadedShadows != null && loadedLinks != null,
+            refreshKey = actions.refreshKey,
+            writeVersion = writeVersion,
+            writing = writing,
+            reconciliationRepository = reconciliationRepository,
+            cache = cache,
+            dispatcher = dispatcher,
+        )
+    val result = comparison.result
 
     val linkInputs =
         if (loadedShadows == null || loadedLinks == null || loadedAccounts == null) {
@@ -261,71 +200,13 @@ private fun SourceReconciliation(
         } else {
             WalletLinkInputs(source, shadowAccounts, links, real, accounts)
         }
-    var walletPlans by remember(cache, linkInputs, walletRefreshKey) {
-        mutableStateOf(linkInputs?.let(cache::getWalletPlans))
-    }
-    var pendingAutomatic by remember(cache, linkInputs, walletRefreshKey) {
-        mutableStateOf<Map<AccountId, AccountId>?>(null)
-    }
-    LaunchedEffect(cache, linkInputs, walletRefreshKey, dispatcher) {
-        val inputs = linkInputs ?: return@LaunchedEffect
-        if (walletPlans != null) return@LaunchedEffect
-        val [automatic, prepared] =
-            withContext(dispatcher) {
-                val automatic = planAutoLinks(source, shadowAccounts, links, real)
-                val unlinked = unlinkedWallets(source, shadowAccounts, links, real)
-                val creation = planAccountCreation(source, unlinked.filterNot { it.wallet.autoLinkDeclined }.map { it.wallet }, accounts)
-                automatic to
-                    WalletPlans(
-                        unlinked,
-                        creation,
-                        planSuggestedLinks(
-                            unlinked,
-                            links.mapTo(mutableSetOf()) { it.realAccountId } + automatic.values,
-                        ),
-                    )
-            }
-        walletPlans = prepared
-        if (automatic.isEmpty()) cache.putWalletPlans(inputs, prepared) else pendingAutomatic = automatic
-    }
-    LaunchedEffect(cache, linkInputs, walletRefreshKey, writing, pendingAutomatic) {
-        val inputs = linkInputs ?: return@LaunchedEffect
-        val automatic = pendingAutomatic ?: return@LaunchedEffect
-        val prepared = walletPlans ?: return@LaunchedEffect
-        if (writing) return@LaunchedEffect
-        runCatchingUnlessCancelled { importEngine.applyAutoLinks(automatic) }
-            .onSuccess { cache.putWalletPlans(inputs, prepared) }
-            .onFailure { error = "Automatic linking failed: ${it.message}" }
-        pendingAutomatic = null
-    }
-    val unlinked = walletPlans?.unlinked.orEmpty()
-    val createPlan = walletPlans?.creation.orEmpty()
-    var accountSearch by rememberSaveable(source.name) { mutableStateOf("") }
-    val accountQuery = accountSearch.trim()
-    val linksByWallet = remember(links) { links.groupBy({ it.shadowAccountId }, { it.realAccountId }) }
-    val visibleUnlinked =
-        remember(unlinked, accountQuery) {
-            unlinked.filter { it.wallet.name.contains(accountQuery, ignoreCase = true) }
-        }
-    val visibleLinked =
-        remember(shadowAccounts, linksByWallet, accountNames, accountQuery) {
-            shadowAccounts
-                .filter { wallet ->
-                    val realIds = linksByWallet[wallet.accountId] ?: return@filter false
-                    wallet.name.contains(accountQuery, ignoreCase = true) ||
-                        realIds.any { accountNames[it]?.contains(accountQuery, ignoreCase = true) == true }
-                }.sortedBy { it.name.lowercase() }
-        }
-    val [withSuggestion, withoutSuggestion] = remember(visibleUnlinked) { visibleUnlinked.partition { it.suggestion != null } }
-    var suggestionTab by rememberSaveable(source.name) { mutableStateOf<Boolean?>(null) }
-    val showSuggestions = suggestionTab ?: unlinked.any { it.suggestion != null }
-    val walletsInTab = if (showSuggestions) withSuggestion else withoutSuggestion
-    val walletIdsInTab = remember(walletsInTab) { walletsInTab.mapTo(mutableSetOf()) { it.wallet.accountId } }
-    val visibleCreatePlan = remember(createPlan, walletIdsInTab) { createPlan.filterKeys { it in walletIdsInTab } }
-    val suggestedLinks = walletPlans?.suggested.orEmpty()
-    val visibleLinkPlan = remember(suggestedLinks, walletIdsInTab) { suggestedLinks.filterKeys { it in walletIdsInTab } }
-    var hideUnknownAssets by rememberPersistedState("reconciliation.hideUnknownAssets", Boolean.serializer()) { true }
-    var tab by rememberPersistedState("reconciliation.tab", ResultTab.serializer()) { ResultTab.UNMATCHED }
+    val walletPlans = rememberWalletPlans(linkInputs, walletRefreshKey, writing, actions, importEngine, cache, dispatcher)
+    val listing = rememberWalletListing(source.name, walletPlans, shadowAccounts, links, accountNames)
+    val hideUnknownAssetsState =
+        rememberPersistedState("reconciliation.hideUnknownAssets", Boolean.serializer()) { true }
+    var hideUnknownAssets by hideUnknownAssetsState
+    val tabState = rememberPersistedState("reconciliation.tab", ResultTab.serializer()) { ResultTab.UNMATCHED }
+    var tab by tabState
     val walletNames =
         remember(source, shadowAccounts, accountNames) {
             accountNames + shadowAccounts.associate { it.accountId to source.walletName(it) }
@@ -338,159 +219,29 @@ private fun SourceReconciliation(
                 ReconciliationGroups(comparison, hideUnknownAssets) { walletNames[it].orEmpty() }
             }
     }
-    var showUnlinked by rememberSaveable(source.name) { mutableStateOf(false) }
-    var linkedOpen by remember(source, accountQuery.isNotEmpty()) { mutableStateOf(accountQuery.isNotEmpty()) }
+    val showUnlinkedState = rememberSaveable(source.name) { mutableStateOf(false) }
+    var showUnlinked by showUnlinkedState
+    val linkedOpenState =
+        remember(
+            source,
+            listing.searchState.value
+                .trim()
+                .isNotEmpty(),
+        ) {
+            mutableStateOf(
+                listing.searchState.value
+                    .trim()
+                    .isNotEmpty(),
+            )
+        }
     val expanded = remember(source) { mutableStateMapOf<String, Boolean>() }
+    // The movement a link named stays marked, as the CSV screen marks the row it was sent to.
+    val highlightedLeafState = remember(source) { mutableStateOf<Long?>(null) }
+    val view = ResultViewState(tabState, showUnlinkedState, hideUnknownAssetsState, expanded, highlightedLeafState)
     val listState = rememberLazyListState()
     // Where each row of the list is, as the list was last built, to scroll to the one a link named.
     val indexByKey = remember { mutableMapOf<Any, Int>() }
-    var scrollToLeaf by remember { mutableStateOf<Long?>(null) }
-    // The movement a link named stays marked, as the CSV screen marks the row it was sent to.
-    var highlightedLeaf by remember(source) { mutableStateOf<Long?>(null) }
-    // The movement a link named: found among the comparison's lists, its tab and tree opened down to it, then scrolled to.
-    LaunchedEffect(focus.request, source, result, resultFor, shadowIds, links, groups) {
-        val request = focus.request ?: return@LaunchedEffect
-        if (request.sourceName != source.name) return@LaunchedEffect
-        val comparison = result ?: return@LaunchedEffect
-        if (groups == null) return@LaunchedEffect
-        // Wait for a comparison of the wallets and links as loaded: finding the movement in one made too soon would fail and give up.
-        if (shadowIds.isEmpty() || resultFor != (shadowIds to links)) return@LaunchedEffect
-        val at = locateLeaf(comparison, request.transactionId, hideUnknownAssets)
-        if (at != null) {
-            tab = at.tab
-            showUnlinked = at.prefix == "unlinked-source"
-            val wallet = "${at.prefix}-${at.wallet.id}"
-            expanded[wallet] = true
-            expanded["$wallet-${at.month}"] = true
-            scrollToLeaf = request.transactionId
-            highlightedLeaf = request.transactionId
-        } else {
-            // Not in any list (hidden, or not compared): at least open the wallet and month it belongs to.
-            tab = ResultTab.UNMATCHED
-            showUnlinked = request.walletAccountId !in linksByWallet
-            listOf("near", "source-only", "unlinked-source", "mm-only", "accepted", "not-accepted", "ignored").forEach { prefix ->
-                val wallet = "$prefix-${request.walletAccountId.id}"
-                expanded[wallet] = true
-                expanded["$wallet-${request.month}"] = true
-            }
-        }
-        focus.clear()
-    }
-    // The list is rebuilt for the new tab and tree a frame or two later, so wait until the row has an index.
-    LaunchedEffect(scrollToLeaf, groups) {
-        val transactionId = scrollToLeaf ?: return@LaunchedEffect
-        repeat(SCROLL_ATTEMPTS) { _ ->
-            val index = indexByKey.entries.firstOrNull { entry -> leafHolds(entry.key, transactionId) }?.value
-            if (index != null) {
-                listState.scrollToItem(index)
-                // Put it in the middle: it sits at the top now, so move the list back by half of what is left of the screen.
-                withFrameNanos { }
-                val layout = listState.layoutInfo
-                layout.visibleItemsInfo.firstOrNull { item -> item.index == index }?.let { row ->
-                    val viewport = layout.viewportEndOffset - layout.viewportStartOffset
-                    listState.scrollBy(-(viewport - row.size).coerceAtLeast(0) / 2f)
-                }
-                scrollToLeaf = null
-                return@LaunchedEffect
-            }
-            withFrameNanos { }
-        }
-        scrollToLeaf = null
-    }
-
-    // Shown on the wallet the person was linking, which may be far below the list's top.
-    val linkErrors = remember(source) { mutableStateMapOf<AccountId, String>() }
-
-    fun setLinks(
-        shadow: AccountId,
-        realIds: Set<AccountId>,
-    ) {
-        scope.launch {
-            runCatchingUnlessCancelled { importEngine.setReconciliationLinks(shadow, realIds) }
-                .onSuccess { linkErrors.remove(shadow) }
-                .onFailure { linkErrors[shadow] = "Linking failed: ${it.message}" }
-        }
-    }
-
-    var creatingAll by remember { mutableStateOf(false) }
-
-    // Legs aren't a Flow, so every write reloads them.
-    fun write(
-        what: String,
-        block: suspend () -> Unit,
-    ) {
-        scope.launch {
-            runCatchingUnlessCancelled { block() }
-                .onSuccess {
-                    error = null
-                    refresh()
-                }.onFailure { error = "$what failed: ${it.message}" }
-        }
-    }
-
-    fun storeMatch(legs: List<ReconciliationLeg>) =
-        write("Matching") { importEngine.acceptMatches(listOf(legs.map { it.transactionRef }.distinct())) }
-
-    // Ignoring a source row excludes every transaction of its movement (a trade and its fee, say).
-    suspend fun applyIgnored(
-        legs: List<ReconciliationLeg>,
-        ignored: Boolean,
-    ) {
-        val reason = IGNORED_IN_RECONCILIATION.takeIf { ignored }
-        val refs = legs.map { it.transactionRef }.distinct()
-        refs.filterIsInstance<TradeId>().forEach { importEngine.setTradeExcluded(it, reason) }
-        val transferIds = refs.filterIsInstance<TransferId>()
-        if (transferIds.isNotEmpty()) {
-            transactionRepository.getTransactionsByIds(transferIds).values.forEach { importEngine.setTransferExcluded(it, reason) }
-        }
-    }
-
-    fun setIgnored(
-        legs: List<ReconciliationLeg>,
-        ignored: Boolean,
-    ) = write(if (ignored) "Ignoring" else "Un-ignoring") { applyIgnored(legs, ignored) }
-
-    fun <T> runBulk(
-        title: String,
-        what: String,
-        items: List<T>,
-        afterAll: suspend () -> Unit = {},
-        apply: suspend (List<T>) -> Unit,
-    ) {
-        if (writing) return
-        bulkSubmitted = true
-        val id =
-            taskManager.start(bulkKey, title, "Starting") {
-                try {
-                    var done = 0
-                    items.chunked(BULK_CHUNK).forEach { chunk ->
-                        report(Progress.counted(what, done, items.size))
-                        apply(chunk)
-                        done += chunk.size
-                    }
-                    report(Progress.counted(what, done, items.size))
-                    afterAll()
-                    "$done done"
-                } finally {
-                    refresh()
-                    bulkSubmitted = false
-                }
-            }
-        if (id == null) bulkSubmitted = false
-    }
-
-    fun storeMatches(matches: List<LegMatch>) =
-        runBulk("Accepting ${matches.size} matches", "Accepting matches", matches) { chunk ->
-            importEngine.acceptMatches(chunk.map { it.memberTransactions() })
-        }
-
-    fun ignoreAll(legs: List<ReconciliationLeg>) =
-        runBulk("Ignoring ${legs.size} rows", "Ignoring rows", legs) { chunk -> applyIgnored(chunk, ignored = true) }
-
-    // The rows a "Copy all" click covers, and where the person said rows to or from an account no link decides go:
-    // the dialog plans from them, so it says what it will book and what it can't before anything is written.
-    var copyAllRequest by remember(source) { mutableStateOf<List<List<ReconciliationLeg>>?>(null) }
-    var copyAllChosen by remember(source) { mutableStateOf(emptyMap<AccountId, AccountId>()) }
+    FocusRequestedMovement(focus, source, comparison, shadowIds, links, listing.linksByWallet, groups, view, listState, indexByKey)
     val copyChoices =
         remember(source, existingNames, allShadowIds) {
             CopyAccountChoices(source.name, accountRepository, categoryRepository, personRepository, existingNames) {
@@ -498,47 +249,11 @@ private fun SourceReconciliation(
             }
         }
 
-    fun planCopyAll(movements: List<List<ReconciliationLeg>>) {
-        copyAllChosen = emptyMap()
-        copyAllRequest = movements
-    }
-
-    fun copyAllToMoneyManager(plan: BulkCopyPlan) =
-        runBulk(
-            "Copying ${plan.copies.size} rows to Money Manager",
-            "Copying to Money Manager",
-            plan.copies,
-            afterAll = refreshViews,
-        ) { chunk -> importEngine.copyToMoneyManager(chunk) }
-
-    fun createAll(plan: Map<AccountId, String>) {
-        creatingAll = true
-        scope.launch {
-            runCatchingUnlessCancelled { importEngine.createAndLinkAccounts(plan, Clock.System.now()) }
-                .onSuccess { error = null }
-                .onFailure { error = "Creating accounts failed: ${it.message}" }
-            creatingAll = false
-        }
-    }
-
-    fun linkAll() {
-        linkingAll = true
-        scope.launch {
-            try {
-                runCatchingUnlessCancelled { importEngine.applyAutoLinks(visibleLinkPlan) }
-                    .onSuccess { error = null }
-                    .onFailure { error = "Linking accounts failed: ${it.message}" }
-            } finally {
-                linkingAll = false
-            }
-        }
-    }
-
     when {
         bulkRunning -> ReconciliationProgress(bulkTask?.progress ?: Progress("Starting"))
-        linkingAll -> ReconciliationProgress(Progress("Linking suggested accounts"))
+        actions.linkingAll -> ReconciliationProgress(Progress("Linking suggested accounts"))
         walletPlans == null -> ReconciliationProgress(Progress("Finding account links"))
-        result == null -> ReconciliationProgress(progress ?: Progress("Loading transactions"))
+        result == null -> ReconciliationProgress(comparison.progress ?: Progress("Loading transactions"))
         groups == null -> ReconciliationProgress(Progress("Grouping reconciliation results"))
     }
 
@@ -548,116 +263,25 @@ private fun SourceReconciliation(
                 SummaryHeader(source, result, hideUnknownAssets, onRefresh = {
                     cache.invalidateWalletPlans(source.name)
                     walletRefreshKey++
-                    refresh()
+                    actions.refresh()
                 })
             }
-            error?.let { message ->
+            actions.error?.let { message ->
                 item { Text(message, color = MaterialTheme.colorScheme.error, modifier = Modifier.padding(vertical = 4.dp)) }
             }
-            if (unlinked.isNotEmpty() || linksByWallet.isNotEmpty() || accountSearch.isNotEmpty()) {
-                item(key = "account-search") {
-                    OutlinedTextField(
-                        value = accountSearch,
-                        onValueChange = { accountSearch = it },
-                        label = { Text("Search accounts") },
-                        singleLine = true,
-                        modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
-                    )
-                }
-                if (visibleUnlinked.isEmpty() && visibleLinked.isEmpty() && accountQuery.isNotEmpty()) {
-                    item { Text("No accounts match your search", modifier = Modifier.padding(vertical = 12.dp)) }
-                }
-            }
-            if (unlinked.isNotEmpty()) {
-                item(key = "wallet-suggestion-tabs") {
-                    SecondaryTabRow(selectedTabIndex = if (showSuggestions) 0 else 1, modifier = Modifier.padding(top = 8.dp)) {
-                        Tab(
-                            selected = showSuggestions,
-                            onClick = { suggestionTab = true },
-                            text = { Text("With suggestion (${withSuggestion.size})") },
-                        )
-                        Tab(
-                            selected = !showSuggestions,
-                            onClick = { suggestionTab = false },
-                            text = { Text("Without suggestion (${withoutSuggestion.size})") },
-                        )
-                    }
-                }
-                val hasVisibleWallets = visibleUnlinked.isNotEmpty() || visibleLinked.isNotEmpty()
-                if (walletsInTab.isEmpty() && (accountQuery.isEmpty() || hasVisibleWallets)) {
-                    item {
-                        Text("No wallets in this tab", modifier = Modifier.padding(vertical = 12.dp))
-                    }
-                }
-            }
-            // Wallets the user deliberately unlinked aren't a problem to fix, just not compared.
-            val [declined, needsAttention] = walletsInTab.partition { it.wallet.autoLinkDeclined }
-            listOf(
-                needsAttention to "Needs attention: ${needsAttention.size} ${source.name} wallet(s) not linked to an account",
-                declined to "Not compared: ${declined.size} wallet(s) whose links you removed",
-            ).forEach { [wallets, heading] ->
-                if (wallets.isEmpty()) return@forEach
-                item {
-                    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 12.dp, bottom = 4.dp)) {
-                        Text(
-                            heading,
-                            style = MaterialTheme.typography.titleSmall,
-                            color =
-                                if (wallets ===
-                                    needsAttention
-                                ) {
-                                    MaterialTheme.colorScheme.error
-                                } else {
-                                    MaterialTheme.colorScheme.onSurfaceVariant
-                                },
-                            modifier = Modifier.weight(1f),
-                        )
-                        if (wallets === needsAttention && visibleLinkPlan.isNotEmpty()) {
-                            TextButton(onClick = ::linkAll, enabled = !creatingAll && !writing) {
-                                Text("Link all (${visibleLinkPlan.size})")
-                            }
-                        }
-                        if (wallets === needsAttention) {
-                            TextButton(
-                                onClick = { createAll(visibleCreatePlan) },
-                                enabled = visibleCreatePlan.isNotEmpty() && !creatingAll && !writing,
-                            ) {
-                                Text("Create all (${visibleCreatePlan.size})")
-                            }
-                        }
-                    }
-                }
-                items(wallets, key = { "unlinked-${it.wallet.accountId.id}" }) { wallet ->
-                    UnlinkedWalletCard(
-                        wallet = wallet,
-                        walletName = source.walletName(wallet.wallet),
-                        accountRepository = accountRepository,
-                        categoryRepository = categoryRepository,
-                        personRepository = personRepository,
-                        existingNames = existingNames,
-                        // "Create all" links in a second batch that would overwrite a link made meanwhile.
-                        enabled = !creatingAll && !writing,
-                        isReal = { it.id !in allShadowIds },
-                        linkError = linkErrors[wallet.wallet.accountId],
-                        onLink = { realId -> setLinks(wallet.wallet.accountId, setOf(realId)) },
-                    )
-                }
-            }
-            linkedWallets(
+            walletSections(
                 source = source,
-                linked = visibleLinked,
-                linksByWallet = linksByWallet,
-                open = linkedOpen,
-                onToggle = { linkedOpen = !linkedOpen },
-                enabled = !creatingAll && !writing,
+                listing = listing,
+                linkedOpenState = linkedOpenState,
+                actions = actions,
+                writing = writing,
                 accountNames = accountNames,
+                existingNames = existingNames,
+                allShadowIds = allShadowIds,
                 counts = groups?.counts.orEmpty(),
                 accountRepository = accountRepository,
                 categoryRepository = categoryRepository,
                 personRepository = personRepository,
-                isReal = { it.id !in allShadowIds },
-                linkErrors = linkErrors,
-                onSetLinks = ::setLinks,
             )
             val loaded = result ?: return@run
             val prepared = groups ?: return@run
@@ -672,104 +296,39 @@ private fun SourceReconciliation(
                 hideUnknownAssets = hideUnknownAssets,
                 onHideUnknownAssets = { hideUnknownAssets = it },
                 expanded = expanded,
-                highlight = highlightedLeaf,
+                highlight = highlightedLeafState.value,
                 accountNames = accountNames,
                 writing = writing,
                 onOpenLeg = onOpenLeg,
                 actions =
                     ResultActions(
-                        accept = { match -> write("Matching") { importEngine.acceptMatches(listOf(match.memberTransactions())) } },
-                        acceptAll = ::storeMatches,
-                        unmatch = { matchId -> write("Unmatching") { importEngine.deleteRelationship(RelationshipId(matchId)) } },
-                        setIgnored = ::setIgnored,
-                        ignoreAll = ::ignoreAll,
-                        copyAll = ::planCopyAll,
+                        accept = { match -> actions.write("Matching") { importEngine.acceptMatches(listOf(match.memberTransactions())) } },
+                        acceptAll = actions::storeMatches,
+                        unmatch = { id -> actions.write("Unmatching") { importEngine.deleteRelationship(RelationshipId(id)) } },
+                        setIgnored = actions::setIgnored,
+                        ignoreAll = actions::ignoreAll,
+                        copyAll = actions::planCopyAll,
                         select = { pickerState.open(it.pickerKey) },
                     ),
             )
         }
     }
 
-    copyAllRequest?.let { request ->
-        val unchosen = remember(request, shadowAccounts, links, accountNames) { planCopies(request, shadowAccounts, links, accountNames) }
-        val plan =
-            remember(unchosen, copyAllChosen) {
-                if (copyAllChosen.isEmpty()) unchosen else planCopies(request, shadowAccounts, links, accountNames, copyAllChosen)
-            }
-        CopyAllDialog(
-            sourceName = source.name,
-            plan = plan,
-            needs = plan.needsAccount + unchosen.needsAccount,
-            chosen = copyAllChosen,
-            choices = copyChoices,
-            onChoose = { shadow, account -> copyAllChosen += shadow to account },
-            onDismiss = { copyAllRequest = null },
-            onConfirm = {
-                copyAllRequest = null
-                copyAllToMoneyManager(plan)
-            },
-        )
-    }
-
-    val loaded = result
-    val picked = pickerState.pickedKey?.let { key -> loaded?.missingInMm?.firstOrNull { it.pickerKey == key } }
-    // Keyed on the picked row, not its reload: creating an account for the copy reloads the comparison, which must not
-    // forget the account just chosen.
-    var chosen by remember(pickerState.pickedKey) { mutableStateOf(emptyMap<AccountId, AccountId>()) }
-    if (loaded != null && picked != null) {
-        val movement = remember(loaded, picked) { loaded.movementOf(picked) }
-        val unchosenCopy =
-            remember(movement, shadowAccounts, links, accountNames) { planCopy(movement, shadowAccounts, links, accountNames) }
-        val copyPlan =
-            remember(unchosenCopy, chosen) {
-                if (chosen.isEmpty()) unchosenCopy else planCopy(movement, shadowAccounts, links, accountNames, chosen)
-            }
-        // Every account no link decides that the movement reaches, so a chooser stays to change once an account is chosen.
-        val copyNeeds = listOfNotNull(unchosenCopy as? CopyPlan.NeedsAccount, copyPlan as? CopyPlan.NeedsAccount).distinct()
-        MatchPickerDialog(
-            sourceName = source.name,
-            movement = movement,
-            wallet = picked.walletAccountId,
-            result = loaded,
-            accountNames = accountNames,
-            state = pickerState,
-            onDismiss = pickerState::close,
-            onIgnore = {
-                pickerState.close()
-                setIgnored(movement, ignored = true)
-            },
-            onConfirm = { selected ->
-                pickerState.close()
-                storeMatch(movement + selected)
-            },
-            onBookFee = { fee, selected ->
-                pickerState.close()
-                write("Adding the fee") {
-                    val feeId = importEngine.createManualFee(fee.account, fee.fee, fee.timestamp)
-                    importEngine.acceptMatches(listOf((movement + selected).map { it.transactionRef } + feeId))
-                    refreshViews()
-                }
-            },
-            onOpenLeg = onOpenLeg,
-            onOpenSource = onOpenSource,
-            copyPlan = copyPlan,
-            copyChoice =
-                copyNeeds.takeIf { it.isNotEmpty() }?.let { needs ->
-                    {
-                        needs.forEach { need ->
-                            CopyAccountChooser(need, chosen[need.shadow], copyChoices, onChosen = { chosen += need.shadow to it })
-                        }
-                    }
-                },
-            onCopy = { plan ->
-                pickerState.close()
-                write("Copying to Money Manager") {
-                    importEngine.copyToMoneyManager(movement, plan)
-                    refreshViews()
-                }
-            },
-        )
-    }
+    CopyAllDialogHost(actions, source.name, shadowAccounts, links, accountNames, copyChoices)
+    MatchPickerDialogHost(
+        actions = actions,
+        sourceName = source.name,
+        result = result,
+        shadowAccounts = shadowAccounts,
+        links = links,
+        accountNames = accountNames,
+        copyChoices = copyChoices,
+        pickerState = pickerState,
+        importEngine = importEngine,
+        refreshViews = refreshViews,
+        onOpenLeg = onOpenLeg,
+        onOpenSource = onOpenSource,
+    )
 }
 
 /**

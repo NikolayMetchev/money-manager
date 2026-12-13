@@ -155,7 +155,6 @@ fun ImportsScreen(
     reconciliationFocus: ReconciliationFocusState,
     showImportDirectories: Boolean = true,
 ) {
-    val uiStateStore = LocalUiStateStore.current
     Column(modifier = Modifier.fillMaxSize()) {
         PrimaryTabRow(selectedTabIndex = selectedTab.ordinal) {
             ImportTab.entries.forEach { tab ->
@@ -169,55 +168,25 @@ fun ImportsScreen(
 
         when (selectedTab) {
             ImportTab.FILES -> {
-                ImportFilesScreen(
-                    importDirectoryService = importDirectoryService,
-                    csvImportRepository = csvImportRepository,
-                    importTimelineRepository = importTimelineRepository,
+                FilesTab(
                     importDirectoryRepository = importDirectoryRepository,
+                    importTimelineRepository = importTimelineRepository,
+                    importDirectoryService = importDirectoryService,
+                    driveFolderBrowser = driveFolderBrowser,
+                    csvImportRepository = csvImportRepository,
                     csvImportStrategyRepository = csvImportStrategyRepository,
-                    accountRepository = accountRepository,
                     categoryRepository = categoryRepository,
+                    accountRepository = accountRepository,
                     currencyRepository = currencyRepository,
-                    personRepository = personRepository,
                     tradeRepository = tradeRepository,
                     maintenance = maintenance,
+                    personRepository = personRepository,
                     importEngine = importEngine,
-                    onImportClick = onCsvImportClick,
-                    onStrategiesClick = onCsvStrategiesClick,
-                    directories =
-                        if (showImportDirectories) {
-                            { onShowFiles, onRunStarted ->
-                                ImportDirectoriesSection(
-                                    importDirectoryService = importDirectoryService,
-                                    importDirectoryRepository = importDirectoryRepository,
-                                    csvImportRepository = csvImportRepository,
-                                    accountRepository = accountRepository,
-                                    categoryRepository = categoryRepository,
-                                    personRepository = personRepository,
-                                    deviceId = deviceId,
-                                    driveFolderBrowser = driveFolderBrowser,
-                                    onShowFiles = onShowFiles,
-                                    onOpenAudit = onImportDirectoryAuditClick,
-                                    unimportCsv = { id ->
-                                        executeCsvUnimport(
-                                            plan = planCsvUnimport(id, csvImportRepository),
-                                            accountRepository = accountRepository,
-                                            tradeRepository = tradeRepository,
-                                            maintenance = maintenance,
-                                            importEngine = importEngine,
-                                        )
-                                        // Unimport parks the file on the Ignored tab; re-downloading it is meant to
-                                        // import it again.
-                                        importEngine.setCsvImportIgnored(id, ignored = false)
-                                    },
-                                    onRunStarted = onRunStarted,
-                                    // The Files tab offers "Download all" in the panel's header.
-                                    showDownloadAll = false,
-                                )
-                            }
-                        } else {
-                            null
-                        },
+                    deviceId = deviceId,
+                    onCsvImportClick = onCsvImportClick,
+                    onCsvStrategiesClick = onCsvStrategiesClick,
+                    onImportDirectoryAuditClick = onImportDirectoryAuditClick,
+                    showImportDirectories = showImportDirectories,
                 )
             }
 
@@ -269,244 +238,437 @@ fun ImportsScreen(
             }
 
             ImportTab.RECONCILIATION -> {
-                ReconciliationImportsTab(
-                    subTab = reconciliationSubTab,
-                    onSubTabSelected = onReconciliationSubTabSelected,
-                    reconciliation = {
-                        ReconciliationScreen(
-                            reconciliationRepository = reconciliationRepository,
-                            accountRepository = accountRepository,
-                            categoryRepository = categoryRepository,
-                            personRepository = personRepository,
-                            transactionRepository = transactionRepository,
-                            onOpenLeg = onReconciliationLegClick,
-                            onOpenSource = onReconciliationSourceClick,
-                            refreshViews = { maintenance.refreshMaterializedViews() },
-                            pickerState = matchPickerState,
-                            cache = reconciliationCache,
-                            focus = reconciliationFocus,
-                        )
-                    },
-                    manualEntries = {
-                        ManualEntriesScreen(
-                            csvImportStrategyRepository = csvImportStrategyRepository,
-                            transactionRepository = transactionRepository,
-                            tradeRepository = tradeRepository,
-                            currencyRepository = currencyRepository,
-                            reconciliationRepository = reconciliationRepository,
-                            accountRepository = accountRepository,
-                            suggestionCache = manualEntrySuggestionCache,
-                            onOpenSource = onReconciliationSourceClick,
-                            onOpenReconciliation = onOpenReconciliation,
-                            maintenance = maintenance,
-                            onTransactionsImported = onTransactionsImported,
-                        )
-                    },
-                    cards = {
-                        CardLast4Screen(
-                            csvImportRepository = csvImportRepository,
-                            importDirectoryRepository = importDirectoryRepository,
-                            onOpenFile = onCsvImportRowsClick,
-                            csvImportStrategyRepository = csvImportStrategyRepository,
-                            accountAttributeRepository = accountAttributeRepository,
-                            accountRepository = accountRepository,
-                            categoryRepository = categoryRepository,
-                            personRepository = personRepository,
-                            prepareReimport = { ids, onProgress ->
-                                val reimports = importDirectoryService.reimports
-                                val files =
-                                    ids.mapNotNull { id -> csvImportRepository.getImport(id).first() }
-                                val directories =
-                                    resolveImportDirectories(
-                                        importDirectoryRepository.csvImportDirectories().first(),
-                                        importDirectoryRepository.getAllDirectories().first(),
-                                    )
-                                val reimport = reimports.prepareAll(files, onProgress) { stagedImportPath(it, directories) }
-                                val run: suspend () -> BulkReimportResult = {
-                                    reimport().also { if (it.transfersCreated > 0) onTransactionsImported() }
-                                }
-                                run
-                            },
-                        )
-                    },
-                    balances = {
-                        BalanceReconciliationScreen(
-                            reportedBalanceRepository = reportedBalanceRepository,
-                            reconciliationRepository = reconciliationRepository,
-                            onOpenLeg = onReconciliationLegClick,
-                            onOpenSource = onSourceClick,
-                            cache = balanceCheckCache,
-                        )
-                    },
+                ReconciliationTab(
+                    reconciliationSubTab = reconciliationSubTab,
+                    onReconciliationSubTabSelected = onReconciliationSubTabSelected,
+                    onOpenReconciliation = onOpenReconciliation,
+                    importDirectoryRepository = importDirectoryRepository,
+                    reconciliationRepository = reconciliationRepository,
+                    reportedBalanceRepository = reportedBalanceRepository,
+                    importDirectoryService = importDirectoryService,
+                    csvImportRepository = csvImportRepository,
+                    csvImportStrategyRepository = csvImportStrategyRepository,
+                    categoryRepository = categoryRepository,
+                    accountAttributeRepository = accountAttributeRepository,
+                    accountRepository = accountRepository,
+                    currencyRepository = currencyRepository,
+                    transactionRepository = transactionRepository,
+                    tradeRepository = tradeRepository,
+                    maintenance = maintenance,
+                    personRepository = personRepository,
+                    onCsvImportRowsClick = onCsvImportRowsClick,
+                    onTransactionsImported = onTransactionsImported,
+                    onReconciliationLegClick = onReconciliationLegClick,
+                    onReconciliationSourceClick = onReconciliationSourceClick,
+                    onSourceClick = onSourceClick,
+                    matchPickerState = matchPickerState,
+                    reconciliationCache = reconciliationCache,
+                    manualEntrySuggestionCache = manualEntrySuggestionCache,
+                    balanceCheckCache = balanceCheckCache,
+                    reconciliationFocus = reconciliationFocus,
                 )
             }
 
             ImportTab.PAYSLIPS -> {
-                PayslipsScreen(
+                PayslipsTab(
+                    importDirectoryService = importDirectoryService,
+                    csvImportRepository = csvImportRepository,
+                    accountRepository = accountRepository,
                     transactionRepository = transactionRepository,
+                    tradeRepository = tradeRepository,
+                    transferSourceRepository = transferSourceRepository,
+                    maintenance = maintenance,
+                    importEngine = importEngine,
+                    onTransactionsImported = onTransactionsImported,
                     onOpenTransfer = onOpenTransfer,
-                    onOpenSource = onOpenTransferSource,
-                    // Off the UI thread: matching and refreshing the views take a while on a large database, and the
-                    // form shows a moving progress bar meanwhile.
-                    onFillIn = { payslip ->
-                        withContext(ioDispatcher) {
-                            importTypedPayslip(payslip, false, importEngine, csvImportRepository, importDirectoryService)
-                        }
-                        onTransactionsImported()
-                    },
-                    onEdit = { original, edited ->
-                        withContext(ioDispatcher) {
-                            PayslipEditor(
-                                transferSourceRepository,
-                                csvImportRepository,
-                                accountRepository,
-                                tradeRepository,
-                                maintenance,
-                                importEngine,
-                            ).replace(
-                                original,
-                                edited,
-                                importTyped = { payslip, edit ->
-                                    importTypedPayslip(payslip, edit, importEngine, csvImportRepository, importDirectoryService)
-                                },
-                            ) { file ->
-                                val restored =
-                                    importDirectoryService.applyCsvImportAll(
-                                        importDirectoryService.planCsvImportAll(listOf(file)),
-                                        sourceAccountOverride = null,
-                                        onProgress = {},
-                                    )
-                                check(restored.filesImported == 1) { "The original P60 couldn't be restored: re-import its file." }
-                            }
-                        }
-                        onTransactionsImported()
-                    },
-                    pdfOf = { original ->
-                        withContext(ioDispatcher) {
-                            val editor =
-                                PayslipEditor(
-                                    transferSourceRepository,
-                                    csvImportRepository,
-                                    accountRepository,
-                                    tradeRepository,
-                                    maintenance,
-                                    importEngine,
-                                )
-                            findPdfEditTarget(
-                                csvImportRepository,
-                                editor.ownTransfers(original),
-                                ownFile = { editor.fileOf(original) },
-                                describes = original::isDescribedBy,
-                            )
-                        }
-                    },
-                    manualEntry = { target, initial, onDismiss ->
-                        PdfManualEntryHost(
-                            importId = target.importId,
-                            own = target.own,
-                            supersedes = target.supersedes,
-                            initial = initial,
-                            onDismiss = onDismiss,
-                            onSaved = {
-                                onTransactionsImported()
-                                onDismiss()
-                            },
-                            csvImportRepository = csvImportRepository,
-                            transactionRepository = transactionRepository,
-                            accountRepository = accountRepository,
-                            tradeRepository = tradeRepository,
-                            maintenance = maintenance,
-                            importEngine = importEngine,
-                            importDirectoryService = importDirectoryService,
-                        )
-                    },
+                    onOpenTransferSource = onOpenTransferSource,
                 )
             }
 
             ImportTab.P60 -> {
-                P60Screen(
+                P60Tab(
+                    onOpenTab = onOpenTab,
+                    importDirectoryService = importDirectoryService,
+                    csvImportRepository = csvImportRepository,
+                    accountRepository = accountRepository,
                     transactionRepository = transactionRepository,
-                    onOpenPayslip = { payslip ->
-                        selectPayslip(uiStateStore, payslip)
-                        onOpenTab(ImportTab.PAYSLIPS)
-                    },
-                    onOpenSource = onOpenTransferSource,
-                    onFillIn = { p60 ->
-                        withContext(ioDispatcher) {
-                            importTypedP60(p60, false, importEngine, csvImportRepository, importDirectoryService)
-                        }
-                        onTransactionsImported()
-                    },
-                    onEdit = { original, edited ->
-                        withContext(ioDispatcher) {
-                            P60Editor(
-                                transferSourceRepository,
-                                csvImportRepository,
-                                accountRepository,
-                                tradeRepository,
-                                maintenance,
-                                importEngine,
-                            ).replace(
-                                original,
-                                edited,
-                                importTyped = { p60, edit ->
-                                    importTypedP60(p60, edit, importEngine, csvImportRepository, importDirectoryService)
-                                },
-                            ) { file ->
-                                val restored =
-                                    importDirectoryService.applyCsvImportAll(
-                                        importDirectoryService.planCsvImportAll(listOf(file)),
-                                        sourceAccountOverride = null,
-                                        onProgress = {},
-                                    )
-                                check(restored.filesImported == 1) { "The original P60 couldn't be restored: re-import its file." }
-                            }
-                        }
-                        onTransactionsImported()
-                    },
-                    pdfOf = { original ->
-                        withContext(ioDispatcher) {
-                            val editor =
-                                P60Editor(
-                                    transferSourceRepository,
-                                    csvImportRepository,
-                                    accountRepository,
-                                    tradeRepository,
-                                    maintenance,
-                                    importEngine,
-                                )
-                            findPdfEditTarget(
-                                csvImportRepository,
-                                editor.ownTransfers(original),
-                                ownFile = { editor.fileOf(original) },
-                                describes = { _, lines -> original.isDescribedBy(lines) },
-                            )
-                        }
-                    },
-                    manualEntry = { target, initial, onDismiss ->
-                        PdfManualEntryHost(
-                            importId = target.importId,
-                            own = target.own,
-                            supersedes = target.supersedes,
-                            initial = initial,
-                            onDismiss = onDismiss,
-                            onSaved = {
-                                onTransactionsImported()
-                                onDismiss()
-                            },
-                            csvImportRepository = csvImportRepository,
-                            transactionRepository = transactionRepository,
-                            accountRepository = accountRepository,
-                            tradeRepository = tradeRepository,
-                            maintenance = maintenance,
-                            importEngine = importEngine,
-                            importDirectoryService = importDirectoryService,
-                        )
-                    },
+                    tradeRepository = tradeRepository,
+                    transferSourceRepository = transferSourceRepository,
+                    maintenance = maintenance,
+                    importEngine = importEngine,
+                    onTransactionsImported = onTransactionsImported,
+                    onOpenTransferSource = onOpenTransferSource,
                 )
             }
         }
     }
+}
+
+@Composable
+private fun FilesTab(
+    importDirectoryRepository: ImportDirectoryReadRepository,
+    importTimelineRepository: ImportTimelineReadRepository,
+    importDirectoryService: ImportDirectoryService,
+    driveFolderBrowser: DriveFolderBrowser?,
+    csvImportRepository: CsvImportReadRepository,
+    csvImportStrategyRepository: CsvImportStrategyReadRepository,
+    categoryRepository: CategoryReadRepository,
+    accountRepository: AccountReadRepository,
+    currencyRepository: CurrencyReadRepository,
+    tradeRepository: TradeReadRepository,
+    maintenance: Maintenance,
+    personRepository: PersonReadRepository,
+    importEngine: ImportEngine,
+    deviceId: DeviceId,
+    onCsvImportClick: (CsvImportId) -> Unit,
+    onCsvStrategiesClick: () -> Unit,
+    onImportDirectoryAuditClick: (ImportDirectory) -> Unit,
+    showImportDirectories: Boolean,
+) {
+    ImportFilesScreen(
+        importDirectoryService = importDirectoryService,
+        csvImportRepository = csvImportRepository,
+        importTimelineRepository = importTimelineRepository,
+        importDirectoryRepository = importDirectoryRepository,
+        csvImportStrategyRepository = csvImportStrategyRepository,
+        accountRepository = accountRepository,
+        categoryRepository = categoryRepository,
+        currencyRepository = currencyRepository,
+        personRepository = personRepository,
+        tradeRepository = tradeRepository,
+        maintenance = maintenance,
+        importEngine = importEngine,
+        onImportClick = onCsvImportClick,
+        onStrategiesClick = onCsvStrategiesClick,
+        directories =
+            if (showImportDirectories) {
+                { onShowFiles, onRunStarted ->
+                    ImportDirectoriesSection(
+                        importDirectoryService = importDirectoryService,
+                        importDirectoryRepository = importDirectoryRepository,
+                        csvImportRepository = csvImportRepository,
+                        accountRepository = accountRepository,
+                        categoryRepository = categoryRepository,
+                        personRepository = personRepository,
+                        deviceId = deviceId,
+                        driveFolderBrowser = driveFolderBrowser,
+                        onShowFiles = onShowFiles,
+                        onOpenAudit = onImportDirectoryAuditClick,
+                        unimportCsv = { id ->
+                            executeCsvUnimport(
+                                plan = planCsvUnimport(id, csvImportRepository),
+                                accountRepository = accountRepository,
+                                tradeRepository = tradeRepository,
+                                maintenance = maintenance,
+                                importEngine = importEngine,
+                            )
+                            // Unimport parks the file on the Ignored tab; re-downloading it is meant to
+                            // import it again.
+                            importEngine.setCsvImportIgnored(id, ignored = false)
+                        },
+                        onRunStarted = onRunStarted,
+                        // The Files tab offers "Download all" in the panel's header.
+                        showDownloadAll = false,
+                    )
+                }
+            } else {
+                null
+            },
+    )
+}
+
+@Composable
+private fun ReconciliationTab(
+    reconciliationSubTab: ReconciliationSubTab,
+    onReconciliationSubTabSelected: (ReconciliationSubTab) -> Unit,
+    onOpenReconciliation: (ReconciliationFocus) -> Unit,
+    importDirectoryRepository: ImportDirectoryReadRepository,
+    reconciliationRepository: ReconciliationReadRepository,
+    reportedBalanceRepository: ReportedBalanceReadRepository,
+    importDirectoryService: ImportDirectoryService,
+    csvImportRepository: CsvImportReadRepository,
+    csvImportStrategyRepository: CsvImportStrategyReadRepository,
+    categoryRepository: CategoryReadRepository,
+    accountAttributeRepository: AccountAttributeReadRepository,
+    accountRepository: AccountReadRepository,
+    currencyRepository: CurrencyReadRepository,
+    transactionRepository: TransactionReadRepository,
+    tradeRepository: TradeReadRepository,
+    maintenance: Maintenance,
+    personRepository: PersonReadRepository,
+    onCsvImportRowsClick: (CsvImportId, Map<String, Set<String>>) -> Unit,
+    onTransactionsImported: () -> Unit,
+    onReconciliationLegClick: (ReconciliationLeg) -> Unit,
+    onReconciliationSourceClick: (ReconciliationLeg) -> Unit,
+    onSourceClick: (Source) -> Unit,
+    matchPickerState: MatchPickerState,
+    reconciliationCache: ReconciliationCache,
+    manualEntrySuggestionCache: ManualEntrySuggestionCache,
+    balanceCheckCache: BalanceCheckCache,
+    reconciliationFocus: ReconciliationFocusState,
+) {
+    ReconciliationImportsTab(
+        subTab = reconciliationSubTab,
+        onSubTabSelected = onReconciliationSubTabSelected,
+        reconciliation = {
+            ReconciliationScreen(
+                reconciliationRepository = reconciliationRepository,
+                accountRepository = accountRepository,
+                categoryRepository = categoryRepository,
+                personRepository = personRepository,
+                transactionRepository = transactionRepository,
+                onOpenLeg = onReconciliationLegClick,
+                onOpenSource = onReconciliationSourceClick,
+                refreshViews = { maintenance.refreshMaterializedViews() },
+                pickerState = matchPickerState,
+                cache = reconciliationCache,
+                focus = reconciliationFocus,
+            )
+        },
+        manualEntries = {
+            ManualEntriesScreen(
+                csvImportStrategyRepository = csvImportStrategyRepository,
+                transactionRepository = transactionRepository,
+                tradeRepository = tradeRepository,
+                currencyRepository = currencyRepository,
+                reconciliationRepository = reconciliationRepository,
+                accountRepository = accountRepository,
+                suggestionCache = manualEntrySuggestionCache,
+                onOpenSource = onReconciliationSourceClick,
+                onOpenReconciliation = onOpenReconciliation,
+                maintenance = maintenance,
+                onTransactionsImported = onTransactionsImported,
+            )
+        },
+        cards = {
+            CardLast4Screen(
+                csvImportRepository = csvImportRepository,
+                importDirectoryRepository = importDirectoryRepository,
+                onOpenFile = onCsvImportRowsClick,
+                csvImportStrategyRepository = csvImportStrategyRepository,
+                accountAttributeRepository = accountAttributeRepository,
+                accountRepository = accountRepository,
+                categoryRepository = categoryRepository,
+                personRepository = personRepository,
+                prepareReimport = { ids, onProgress ->
+                    val reimports = importDirectoryService.reimports
+                    val files =
+                        ids.mapNotNull { id -> csvImportRepository.getImport(id).first() }
+                    val directories =
+                        resolveImportDirectories(
+                            importDirectoryRepository.csvImportDirectories().first(),
+                            importDirectoryRepository.getAllDirectories().first(),
+                        )
+                    val reimport = reimports.prepareAll(files, onProgress) { stagedImportPath(it, directories) }
+                    val run: suspend () -> BulkReimportResult = {
+                        reimport().also { if (it.transfersCreated > 0) onTransactionsImported() }
+                    }
+                    run
+                },
+            )
+        },
+        balances = {
+            BalanceReconciliationScreen(
+                reportedBalanceRepository = reportedBalanceRepository,
+                reconciliationRepository = reconciliationRepository,
+                onOpenLeg = onReconciliationLegClick,
+                onOpenSource = onSourceClick,
+                cache = balanceCheckCache,
+            )
+        },
+    )
+}
+
+@Composable
+private fun PayslipsTab(
+    importDirectoryService: ImportDirectoryService,
+    csvImportRepository: CsvImportReadRepository,
+    accountRepository: AccountReadRepository,
+    transactionRepository: TransactionReadRepository,
+    tradeRepository: TradeReadRepository,
+    transferSourceRepository: TransferSourceReadRepository,
+    maintenance: Maintenance,
+    importEngine: ImportEngine,
+    onTransactionsImported: () -> Unit,
+    onOpenTransfer: (AccountId, TransferId) -> Unit,
+    onOpenTransferSource: (TransferId) -> Unit,
+) {
+    PayslipsScreen(
+        transactionRepository = transactionRepository,
+        onOpenTransfer = onOpenTransfer,
+        onOpenSource = onOpenTransferSource,
+        // Off the UI thread: matching and refreshing the views take a while on a large database, and the
+        // form shows a moving progress bar meanwhile.
+        onFillIn = { payslip ->
+            withContext(ioDispatcher) {
+                importTypedPayslip(payslip, false, importEngine, csvImportRepository, importDirectoryService)
+            }
+            onTransactionsImported()
+        },
+        onEdit = { original, edited ->
+            withContext(ioDispatcher) {
+                PayslipEditor(
+                    transferSourceRepository,
+                    csvImportRepository,
+                    accountRepository,
+                    tradeRepository,
+                    maintenance,
+                    importEngine,
+                ).replace(
+                    original,
+                    edited,
+                    importTyped = { payslip, edit ->
+                        importTypedPayslip(payslip, edit, importEngine, csvImportRepository, importDirectoryService)
+                    },
+                ) { file ->
+                    val restored =
+                        importDirectoryService.applyCsvImportAll(
+                            importDirectoryService.planCsvImportAll(listOf(file)),
+                            sourceAccountOverride = null,
+                            onProgress = {},
+                        )
+                    check(restored.filesImported == 1) { "The original P60 couldn't be restored: re-import its file." }
+                }
+            }
+            onTransactionsImported()
+        },
+        pdfOf = { original ->
+            withContext(ioDispatcher) {
+                val editor =
+                    PayslipEditor(
+                        transferSourceRepository,
+                        csvImportRepository,
+                        accountRepository,
+                        tradeRepository,
+                        maintenance,
+                        importEngine,
+                    )
+                findPdfEditTarget(
+                    csvImportRepository,
+                    editor.ownTransfers(original),
+                    ownFile = { editor.fileOf(original) },
+                    describes = original::isDescribedBy,
+                )
+            }
+        },
+        manualEntry = { target, initial, onDismiss ->
+            PdfManualEntryHost(
+                importId = target.importId,
+                own = target.own,
+                supersedes = target.supersedes,
+                initial = initial,
+                onDismiss = onDismiss,
+                onSaved = {
+                    onTransactionsImported()
+                    onDismiss()
+                },
+                csvImportRepository = csvImportRepository,
+                transactionRepository = transactionRepository,
+                accountRepository = accountRepository,
+                tradeRepository = tradeRepository,
+                maintenance = maintenance,
+                importEngine = importEngine,
+                importDirectoryService = importDirectoryService,
+            )
+        },
+    )
+}
+
+@Composable
+private fun P60Tab(
+    onOpenTab: (ImportTab) -> Unit,
+    importDirectoryService: ImportDirectoryService,
+    csvImportRepository: CsvImportReadRepository,
+    accountRepository: AccountReadRepository,
+    transactionRepository: TransactionReadRepository,
+    tradeRepository: TradeReadRepository,
+    transferSourceRepository: TransferSourceReadRepository,
+    maintenance: Maintenance,
+    importEngine: ImportEngine,
+    onTransactionsImported: () -> Unit,
+    onOpenTransferSource: (TransferId) -> Unit,
+) {
+    val uiStateStore = LocalUiStateStore.current
+    P60Screen(
+        transactionRepository = transactionRepository,
+        onOpenPayslip = { payslip ->
+            selectPayslip(uiStateStore, payslip)
+            onOpenTab(ImportTab.PAYSLIPS)
+        },
+        onOpenSource = onOpenTransferSource,
+        onFillIn = { p60 ->
+            withContext(ioDispatcher) {
+                importTypedP60(p60, false, importEngine, csvImportRepository, importDirectoryService)
+            }
+            onTransactionsImported()
+        },
+        onEdit = { original, edited ->
+            withContext(ioDispatcher) {
+                P60Editor(
+                    transferSourceRepository,
+                    csvImportRepository,
+                    accountRepository,
+                    tradeRepository,
+                    maintenance,
+                    importEngine,
+                ).replace(
+                    original,
+                    edited,
+                    importTyped = { p60, edit ->
+                        importTypedP60(p60, edit, importEngine, csvImportRepository, importDirectoryService)
+                    },
+                ) { file ->
+                    val restored =
+                        importDirectoryService.applyCsvImportAll(
+                            importDirectoryService.planCsvImportAll(listOf(file)),
+                            sourceAccountOverride = null,
+                            onProgress = {},
+                        )
+                    check(restored.filesImported == 1) { "The original P60 couldn't be restored: re-import its file." }
+                }
+            }
+            onTransactionsImported()
+        },
+        pdfOf = { original ->
+            withContext(ioDispatcher) {
+                val editor =
+                    P60Editor(
+                        transferSourceRepository,
+                        csvImportRepository,
+                        accountRepository,
+                        tradeRepository,
+                        maintenance,
+                        importEngine,
+                    )
+                findPdfEditTarget(
+                    csvImportRepository,
+                    editor.ownTransfers(original),
+                    ownFile = { editor.fileOf(original) },
+                    describes = { _, lines -> original.isDescribedBy(lines) },
+                )
+            }
+        },
+        manualEntry = { target, initial, onDismiss ->
+            PdfManualEntryHost(
+                importId = target.importId,
+                own = target.own,
+                supersedes = target.supersedes,
+                initial = initial,
+                onDismiss = onDismiss,
+                onSaved = {
+                    onTransactionsImported()
+                    onDismiss()
+                },
+                csvImportRepository = csvImportRepository,
+                transactionRepository = transactionRepository,
+                accountRepository = accountRepository,
+                tradeRepository = tradeRepository,
+                maintenance = maintenance,
+                importEngine = importEngine,
+                importDirectoryService = importDirectoryService,
+            )
+        },
+    )
 }
 
 /** Stages a payslip a person typed (or edited) and imports it with UK Payslips, as a PDF of its lines would be. */

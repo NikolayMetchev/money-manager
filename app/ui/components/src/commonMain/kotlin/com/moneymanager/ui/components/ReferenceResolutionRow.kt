@@ -53,7 +53,6 @@ fun ReferenceResolutionRow(
     personRepository: PersonReadRepository,
     enabled: Boolean,
 ) {
-    var expanded by remember { mutableStateOf(false) }
     var createNewName by remember { mutableStateOf(reference.name) }
     var showCreateAccountDialog by remember { mutableStateOf(false) }
     var selectedOption by remember(resolution) {
@@ -112,6 +111,17 @@ fun ReferenceResolutionRow(
 
             Spacer(modifier = Modifier.height(8.dp))
 
+            // Picking from a menu both shows the choice here and reports it.
+            val select: (String, CsvResolution) -> Unit = { option, chosen ->
+                selectedOption = option
+                onResolutionChanged(chosen)
+            }
+            val createNew: () -> Unit = { select("create", CsvResolution.CreateNew(createNewName)) }
+            val rename: (String) -> Unit = { newName ->
+                createNewName = newName
+                onResolutionChanged(CsvResolution.CreateNew(newName))
+            }
+
             when (reference.type) {
                 CsvReferenceType.ACCOUNT -> {
                     Row(
@@ -119,87 +129,26 @@ fun ReferenceResolutionRow(
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        ExposedDropdownMenuBox(
-                            expanded = expanded,
-                            onExpandedChange = { if (enabled) expanded = !expanded },
+                        MappingDropdown(
+                            options =
+                                accounts.map {
+                                    MappingOption("existing:${it.id.id}", it.name, CsvResolution.MapToExisting(it.id.id))
+                                },
+                            selectedOption = selectedOption,
+                            createdValue = "Create on import: $createNewName",
+                            createItemLabel = "Create on import",
+                            createFirst = false,
+                            enabled = enabled,
+                            onSelect = select,
+                            onCreate = createNew,
                             modifier = Modifier.weight(1f),
-                        ) {
-                            OutlinedTextField(
-                                value =
-                                    when {
-                                        selectedOption?.startsWith("existing:") == true -> {
-                                            val id = checkNotNull(selectedOption).removePrefix("existing:").toLongOrNull()
-                                            accounts.find { it.id.id == id }?.name ?: "Select..."
-                                        }
-
-                                        selectedOption == "create" -> {
-                                            "Create on import: $createNewName"
-                                        }
-
-                                        else -> {
-                                            "Select..."
-                                        }
-                                    },
-                                onValueChange = {},
-                                readOnly = true,
-                                label = { Text("Map to") },
-                                trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = expanded) },
-                                modifier =
-                                    Modifier
-                                        .fillMaxWidth()
-                                        .menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable),
-                                enabled = enabled,
-                            )
-                            ExposedDropdownMenu(
-                                expanded = expanded,
-                                onDismissRequest = { expanded = false },
-                            ) {
-                                accounts.forEach { account ->
-                                    DropdownMenuItem(
-                                        text = { Text(account.name) },
-                                        onClick = {
-                                            selectedOption = "existing:${account.id.id}"
-                                            onResolutionChanged(CsvResolution.MapToExisting(account.id.id))
-                                            expanded = false
-                                        },
-                                    )
-                                }
-                                DropdownMenuItem(
-                                    text = {
-                                        Text(
-                                            "Create on import",
-                                            color = MaterialTheme.colorScheme.primary,
-                                        )
-                                    },
-                                    onClick = {
-                                        selectedOption = "create"
-                                        onResolutionChanged(CsvResolution.CreateNew(createNewName))
-                                        expanded = false
-                                    },
-                                )
-                            }
-                        }
+                        )
                         TextButton(
                             onClick = { showCreateAccountDialog = true },
                             enabled = enabled,
                         ) {
                             Text("Create Account")
                         }
-                    }
-
-                    if (selectedOption == "create") {
-                        Spacer(modifier = Modifier.height(8.dp))
-                        OutlinedTextField(
-                            value = createNewName,
-                            onValueChange = { newName ->
-                                createNewName = newName
-                                onResolutionChanged(CsvResolution.CreateNew(newName))
-                            },
-                            label = { Text("New account name") },
-                            modifier = Modifier.fillMaxWidth(),
-                            singleLine = true,
-                            enabled = enabled,
-                        )
                     }
 
                     if (showCreateAccountDialog) {
@@ -209,168 +158,139 @@ fun ReferenceResolutionRow(
                             initialName = reference.name,
                             onDismiss = { showCreateAccountDialog = false },
                             onAccountCreated = { accountId ->
-                                selectedOption = "existing:${accountId.id}"
-                                onResolutionChanged(CsvResolution.MapToExisting(accountId.id))
+                                select("existing:${accountId.id}", CsvResolution.MapToExisting(accountId.id))
                             },
                         )
                     }
                 }
 
                 CsvReferenceType.CATEGORY -> {
-                    ExposedDropdownMenuBox(
-                        expanded = expanded,
-                        onExpandedChange = { if (enabled) expanded = !expanded },
-                    ) {
-                        OutlinedTextField(
-                            value =
-                                when {
-                                    selectedOption == "create" -> {
-                                        "Create: $createNewName"
-                                    }
-
-                                    selectedOption?.startsWith("existing:") == true -> {
-                                        val id = checkNotNull(selectedOption).removePrefix("existing:").toLongOrNull()
-                                        categories.find { it.id == id }?.name ?: "Select..."
-                                    }
-
-                                    else -> {
-                                        "Select..."
-                                    }
-                                },
-                            onValueChange = {},
-                            readOnly = true,
-                            label = { Text("Map to") },
-                            trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = expanded) },
-                            modifier =
-                                Modifier
-                                    .fillMaxWidth()
-                                    .menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable),
-                            enabled = enabled,
-                        )
-                        ExposedDropdownMenu(
-                            expanded = expanded,
-                            onDismissRequest = { expanded = false },
-                        ) {
-                            DropdownMenuItem(
-                                text = {
-                                    Text(
-                                        "Create new category",
-                                        color = MaterialTheme.colorScheme.primary,
-                                    )
-                                },
-                                onClick = {
-                                    selectedOption = "create"
-                                    onResolutionChanged(CsvResolution.CreateNew(createNewName))
-                                    expanded = false
-                                },
-                            )
-                            categories.forEach { category ->
-                                DropdownMenuItem(
-                                    text = { Text(category.name) },
-                                    onClick = {
-                                        selectedOption = "existing:${category.id}"
-                                        onResolutionChanged(CsvResolution.MapToExisting(category.id))
-                                        expanded = false
-                                    },
-                                )
-                            }
-                        }
-                    }
-
-                    if (selectedOption == "create") {
-                        Spacer(modifier = Modifier.height(8.dp))
-                        OutlinedTextField(
-                            value = createNewName,
-                            onValueChange = { newName ->
-                                createNewName = newName
-                                onResolutionChanged(CsvResolution.CreateNew(newName))
+                    MappingDropdown(
+                        options =
+                            categories.map {
+                                MappingOption("existing:${it.id}", it.name, CsvResolution.MapToExisting(it.id))
                             },
-                            label = { Text("New category name") },
-                            modifier = Modifier.fillMaxWidth(),
-                            singleLine = true,
-                            enabled = enabled,
-                        )
-                    }
+                        selectedOption = selectedOption,
+                        createdValue = "Create: $createNewName",
+                        createItemLabel = "Create new category",
+                        createFirst = true,
+                        enabled = enabled,
+                        onSelect = select,
+                        onCreate = createNew,
+                    )
                 }
 
                 CsvReferenceType.CURRENCY -> {
-                    ExposedDropdownMenuBox(
-                        expanded = expanded,
-                        onExpandedChange = { if (enabled) expanded = !expanded },
-                    ) {
-                        OutlinedTextField(
-                            value =
-                                when {
-                                    selectedOption == "create" -> {
-                                        "Create: $createNewName"
-                                    }
-
-                                    selectedOption?.startsWith("existing:") == true -> {
-                                        val id = checkNotNull(selectedOption).removePrefix("existing:")
-                                        currencies.find { it.id.id.toString() == id }?.let { "${it.code} - ${it.name}" }
-                                            ?: "Select..."
-                                    }
-
-                                    else -> {
-                                        "Select..."
-                                    }
-                                },
-                            onValueChange = {},
-                            readOnly = true,
-                            label = { Text("Map to") },
-                            trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = expanded) },
-                            modifier =
-                                Modifier
-                                    .fillMaxWidth()
-                                    .menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable),
-                            enabled = enabled,
-                        )
-                        ExposedDropdownMenu(
-                            expanded = expanded,
-                            onDismissRequest = { expanded = false },
-                        ) {
-                            DropdownMenuItem(
-                                text = {
-                                    Text(
-                                        "Create new currency",
-                                        color = MaterialTheme.colorScheme.primary,
-                                    )
-                                },
-                                onClick = {
-                                    selectedOption = "create"
-                                    onResolutionChanged(CsvResolution.CreateNew(createNewName))
-                                    expanded = false
-                                },
-                            )
-                            currencies.forEach { currency ->
-                                DropdownMenuItem(
-                                    text = { Text("${currency.code} - ${currency.name}") },
-                                    onClick = {
-                                        selectedOption = "existing:${currency.id.id}"
-                                        onResolutionChanged(CsvResolution.MapToExistingCurrency(currency.id.id.toString()))
-                                        expanded = false
-                                    },
+                    MappingDropdown(
+                        options =
+                            currencies.map {
+                                MappingOption(
+                                    key = "existing:${it.id.id}",
+                                    label = "${it.code} - ${it.name}",
+                                    resolution = CsvResolution.MapToExistingCurrency(it.id.id.toString()),
                                 )
-                            }
-                        }
-                    }
-
-                    if (selectedOption == "create") {
-                        Spacer(modifier = Modifier.height(8.dp))
-                        OutlinedTextField(
-                            value = createNewName,
-                            onValueChange = { newName ->
-                                createNewName = newName
-                                onResolutionChanged(CsvResolution.CreateNew(newName))
                             },
-                            label = { Text("New currency code") },
-                            modifier = Modifier.fillMaxWidth(),
-                            singleLine = true,
-                            enabled = enabled,
-                        )
-                    }
+                        selectedOption = selectedOption,
+                        createdValue = "Create: $createNewName",
+                        createItemLabel = "Create new currency",
+                        createFirst = true,
+                        enabled = enabled,
+                        onSelect = select,
+                        onCreate = createNew,
+                    )
                 }
             }
+
+            if (selectedOption == "create") {
+                Spacer(modifier = Modifier.height(8.dp))
+                OutlinedTextField(
+                    value = createNewName,
+                    onValueChange = rename,
+                    label = {
+                        Text(
+                            when (reference.type) {
+                                CsvReferenceType.ACCOUNT -> "New account name"
+                                CsvReferenceType.CATEGORY -> "New category name"
+                                CsvReferenceType.CURRENCY -> "New currency code"
+                            },
+                        )
+                    },
+                    modifier = Modifier.fillMaxWidth(),
+                    singleLine = true,
+                    enabled = enabled,
+                )
+            }
+        }
+    }
+}
+
+/** An existing entity a reference can be mapped to. */
+private data class MappingOption(
+    val key: String,
+    val label: String,
+    val resolution: CsvResolution,
+)
+
+/** "Map to": the existing [options], and creating a new entity, listed before or after them. */
+@Composable
+private fun MappingDropdown(
+    options: List<MappingOption>,
+    selectedOption: String?,
+    createdValue: String,
+    createItemLabel: String,
+    createFirst: Boolean,
+    enabled: Boolean,
+    onSelect: (String, CsvResolution) -> Unit,
+    onCreate: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    var expanded by remember { mutableStateOf(false) }
+    ExposedDropdownMenuBox(
+        expanded = expanded,
+        onExpandedChange = { if (enabled) expanded = !expanded },
+        modifier = modifier,
+    ) {
+        OutlinedTextField(
+            value =
+                if (selectedOption == "create") {
+                    createdValue
+                } else {
+                    options.find { it.key == selectedOption }?.label ?: "Select..."
+                },
+            onValueChange = {},
+            readOnly = true,
+            label = { Text("Map to") },
+            trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = expanded) },
+            modifier =
+                Modifier
+                    .fillMaxWidth()
+                    .menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable),
+            enabled = enabled,
+        )
+        ExposedDropdownMenu(
+            expanded = expanded,
+            onDismissRequest = { expanded = false },
+        ) {
+            val createItem: @Composable () -> Unit = {
+                DropdownMenuItem(
+                    text = { Text(createItemLabel, color = MaterialTheme.colorScheme.primary) },
+                    onClick = {
+                        onCreate()
+                        expanded = false
+                    },
+                )
+            }
+            if (createFirst) createItem()
+            options.forEach { option ->
+                DropdownMenuItem(
+                    text = { Text(option.label) },
+                    onClick = {
+                        onSelect(option.key, option.resolution)
+                        expanded = false
+                    },
+                )
+            }
+            if (!createFirst) createItem()
         }
     }
 }
