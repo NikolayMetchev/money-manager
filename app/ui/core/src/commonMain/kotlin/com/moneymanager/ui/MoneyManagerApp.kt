@@ -185,6 +185,7 @@ private fun MoneyManagerContent(host: AppHost) {
         ) {
             val reimportOffers = rememberReimportOffers(sessionImports, taskManager)
             val sourceClicks = rememberSourceClicks(navigationHistory)
+            val defaultCurrency = rememberDefaultCurrency(host)
             // Null until the flag has been read: showing the wizard on a `false` we haven't loaded yet would
             // flash it over an already-configured database on every launch.
             val setupWizardCompleted by rememberFlowAsStateWithSchemaErrorHandling(initial = null) {
@@ -215,7 +216,7 @@ private fun MoneyManagerContent(host: AppHost) {
                             }
                         },
                     )
-                AppShell(app, lastImportTab, detailQuery)
+                AppShell(app, lastImportTab, detailQuery, defaultCurrency)
             }
         }
     }

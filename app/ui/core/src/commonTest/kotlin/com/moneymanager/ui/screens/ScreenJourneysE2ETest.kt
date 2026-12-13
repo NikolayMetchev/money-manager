@@ -40,8 +40,6 @@ import com.moneymanager.ui.navigation.Screen
 import com.moneymanager.ui.test.runMoneyManagerComposeUiTest
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
-import kotlinx.coroutines.test.runTest
-import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.time.Instant
 
@@ -49,12 +47,10 @@ private const val TIMEOUT_MS = 20_000L
 
 /** Ordinary journeys through the screens: open one, change something through its dialog, move on. */
 class ScreenJourneysE2ETest : DbTest() {
-    @BeforeTest
-    fun openDatabase() = runTest { openTestDatabase() }
-
     private val opening = Instant.fromEpochMilliseconds(0)
 
     private suspend fun prepare() {
+        openTestDatabase()
         repositories.settingsRepository.setSetupWizardCompleted(true)
         repositories.settingsRepository.setDefaultCurrencyId(
             repositories.currencyRepository
@@ -89,6 +85,7 @@ class ScreenJourneysE2ETest : DbTest() {
 
     private fun ComposeUiTest.awaitGone(text: String) {
         waitUntilDoesNotExist(hasText(text), timeoutMillis = TIMEOUT_MS)
+        waitForIdle()
     }
 
     private fun ComposeUiTest.click(

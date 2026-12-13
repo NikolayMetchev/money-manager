@@ -61,7 +61,7 @@ fun TransactionEditDialog(
     onSaved: () -> Unit = {},
 ) {
     val isEditMode = transaction != null
-    val form = remember { TransactionFormState(transaction, preSelectedSourceAccountId, preSelectedAssetId) }
+    val form = remember(transaction?.id) { TransactionFormState(transaction, preSelectedSourceAccountId, preSelectedAssetId) }
 
     val scope = rememberSchemaAwareCoroutineScope()
     val importEngine = LocalImportEngine.current

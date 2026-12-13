@@ -1,6 +1,7 @@
 package com.moneymanager.ui.screens.transactions
 
 import androidx.compose.runtime.Stable
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -56,11 +57,9 @@ internal class TransactionFormState(
     val originalAttributes = transaction?.attributes.orEmpty().filter { it.attributeType.name != "excluded" }
 
     // Keyed by a stable identifier: the original attribute's id, or a negative temporary one for a new attribute.
-    var editableAttributes by mutableStateOf(
-        originalAttributes.associate { attr ->
-            attr.id to EditableAttribute(attr.attributeType.name, attr.value, attr.groupKey)
-        },
-    )
+    private val originalAttributeMap =
+        originalAttributes.associate { it.id to EditableAttribute(it.attributeType.name, it.value, it.groupKey) }
+    var editableAttributes by mutableStateOf(originalAttributeMap)
     var nextTempId by mutableStateOf(-1L)
 
     var sourceError by mutableStateOf(false)
@@ -75,19 +74,17 @@ internal class TransactionFormState(
     val amountFocusRequester = FocusRequester()
     val descriptionFocusRequester = FocusRequester()
 
-    val parsedAmount: BigDecimal? get() = runCatching { BigDecimal(amount.trim()) }.getOrNull()
+    val parsedAmount: BigDecimal? by derivedStateOf { runCatching { BigDecimal(amount.trim()) }.getOrNull() }
 
     // Helper to check if attributes have changed
     private fun hasAttributeChanges(): Boolean {
-        val originalMap =
-            originalAttributes.associate { it.id to EditableAttribute(it.attributeType.name, it.value, it.groupKey) }
         // Check if any new attributes were added (negative IDs)
         if (editableAttributes.keys.any { it < 0 }) return true
         // Check if any original attributes were removed
-        if (originalMap.keys.any { it !in editableAttributes.keys }) return true
+        if (originalAttributeMap.keys.any { it !in editableAttributes.keys }) return true
         // Check if any attribute values changed
         return editableAttributes.any { [id, attribute] ->
-            val original = originalMap[id]
+            val original = originalAttributeMap[id]
             original == null || original != attribute
         }
     }
@@ -95,21 +92,21 @@ internal class TransactionFormState(
     /** In create mode, whether every required field is filled in and valid; in edit mode, whether anything changed. */
     val hasChanges: Boolean
         get() {
-            val parsedAmount = parsedAmount
+            val parsed = parsedAmount
             return if (transaction == null) {
                 // In create mode, enable save only when all required fields are filled and valid
                 sourceAccountId != null &&
                     targetAccountId != null &&
                     currencyId != null &&
                     amount.isNotBlank() &&
-                    parsedAmount != null &&
-                    parsedAmount > BigDecimal.ZERO &&
+                    parsed != null &&
+                    parsed > BigDecimal.ZERO &&
                     sourceAccountId != targetAccountId
             } else {
                 sourceAccountId != transaction.sourceAccountId ||
                     targetAccountId != transaction.targetAccountId ||
                     currencyId != transaction.amount.asset.id ||
-                    parsedAmount != transaction.amount.toDisplayValue() ||
+                    parsed != transaction.amount.toDisplayValue() ||
                     description != transaction.description ||
                     selectedDate != checkNotNull(transactionDateTime).date ||
                     selectedHour != transactionDateTime.hour ||
@@ -122,6 +119,7 @@ internal class TransactionFormState(
 
     /** Flags every invalid required field, so they all highlight at once, and moves to the first; false if any is. */
     fun validate(): Boolean {
+        // A local, so it can be smart cast: a delegated property cannot.
         val parsedAmount = parsedAmount
         sourceError = sourceAccountId == null
         targetError = targetAccountId == null || (sourceAccountId != null && sourceAccountId == targetAccountId)

@@ -31,6 +31,17 @@ import kotlin.time.Clock
 /** Rows a bulk run writes per engine call: one transaction each, with the progress bar moving between them. */
 private const val BULK_CHUNK = 50
 
+/** What a write leaves behind that must survive switching source while it runs, unlike the rest of the actions. */
+@Stable
+internal class ReconciliationWriteState {
+    var error by mutableStateOf<String?>(null)
+
+    /** Set on the click itself: the task list only shows the run a recomposition later. */
+    var bulkSubmitted by mutableStateOf(false)
+    var creatingAll by mutableStateOf(false)
+    var refreshKey by mutableStateOf(0)
+}
+
 /**
  * The writes the External Account Reconciliation screen makes, and how far each has got. Comparisons aren't a Flow, so
  * every write that succeeds asks for one again through [refreshKey].
@@ -44,14 +55,13 @@ internal class ReconciliationActions(
     private val scope: CoroutineScope,
     private val taskManager: TaskManager,
     private val refreshViews: suspend () -> Unit,
+    state: ReconciliationWriteState,
 ) {
-    var error by mutableStateOf<String?>(null)
-
-    /** Set on the click itself: the task list only shows the run a recomposition later. */
-    var bulkSubmitted by mutableStateOf(false)
+    var error by state::error
+    var bulkSubmitted by state::bulkSubmitted
+    var creatingAll by state::creatingAll
+    var refreshKey by state::refreshKey
     var linkingAll by mutableStateOf(false)
-    var creatingAll by mutableStateOf(false)
-    var refreshKey by mutableStateOf(0)
 
     /** Shown on the wallet the person was linking, which may be far below the list's top. */
     val linkErrors = mutableStateMapOf<AccountId, String>()

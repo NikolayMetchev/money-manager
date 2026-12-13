@@ -1,4 +1,4 @@
-@file:OptIn(androidx.compose.ui.test.ExperimentalTestApi::class)
+@file:OptIn(ExperimentalTestApi::class)
 
 package com.moneymanager.ui.screens.settings
 
@@ -6,6 +6,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.test.ComposeUiTest
+import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -144,6 +145,7 @@ class SettingsCardsTest {
             click("Generate Sample Data")
             click("Cancel")
             waitUntilDoesNotExist(hasText("Generate Sample Data?"), timeoutMillis = TIMEOUT_MS)
+            waitForIdle()
 
             click("Generate Sample Data")
             onNodeWithText("Generate").performClick()
@@ -152,6 +154,7 @@ class SettingsCardsTest {
             release.complete(Unit)
             await("Failed to generate sample data")
             waitUntilDoesNotExist(hasText("Generating Sample Data"), timeoutMillis = TIMEOUT_MS)
+            waitForIdle()
         }
     }
 }

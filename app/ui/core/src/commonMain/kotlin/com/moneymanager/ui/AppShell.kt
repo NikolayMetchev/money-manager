@@ -11,13 +11,11 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
-import com.moneymanager.presenter.error.collectAsStateWithSchemaErrorHandling
 import com.moneymanager.presenter.error.rememberFlowAsStateWithSchemaErrorHandling
 import com.moneymanager.query.TransactionDetailQuery
 import com.moneymanager.remotestorage.sync.SyncState
@@ -30,7 +28,6 @@ import com.moneymanager.ui.tasks.LocalTaskManager
 import com.moneymanager.ui.tasks.TaskPanel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.map
-import kotlinx.coroutines.flow.onEach
 
 /** The app's frame around the navigation: bars, the add button, the editing lock and the task panel. */
 @Composable
@@ -38,6 +35,7 @@ internal fun AppShell(
     app: AppNavigationContext,
     lastImportTab: ImportTab,
     detailQuery: TransactionDetailQuery,
+    defaultCurrency: DefaultCurrency,
 ) {
     val host = app.host
     val navigationHistory = app.navigationHistory
@@ -46,11 +44,6 @@ internal fun AppShell(
     val syncState by (host.remoteController?.syncState ?: remember { MutableStateFlow(SyncState()) }).collectAsState()
     val editingLocked = syncState.editingLocked
 
-    var defaultCurrencyLoaded by remember { mutableStateOf(false) }
-    val defaultCurrencyId by host.services.settings.settingsRepository
-        .getDefaultCurrencyId()
-        .onEach { defaultCurrencyLoaded = true }
-        .collectAsStateWithSchemaErrorHandling(initial = null)
     // A new database has no currencies until the catalog's list is installed, so there is nothing to pick yet.
     val hasCurrencies by rememberFlowAsStateWithSchemaErrorHandling(initial = false) {
         host.services.accounts.currencyRepository
@@ -84,7 +77,7 @@ internal fun AppShell(
                     currentScreen is Screen.AccountTransactions ||
                     currentScreen is Screen.Categories
             if (showTransactionFab && !editingLocked) {
-                AddFloatingButton(app.viewState, defaultCurrencyId)
+                AddFloatingButton(app.viewState, defaultCurrency.id)
             }
         },
     ) { paddingValues ->
@@ -117,7 +110,7 @@ internal fun AppShell(
         }
     }
 
-    if (defaultCurrencyLoaded && defaultCurrencyId == null && hasCurrencies) {
+    if (defaultCurrency.loaded && defaultCurrency.id == null && hasCurrencies) {
         DefaultCurrencyInitDialog(
             currencyRepository = host.services.accounts.currencyRepository,
         )

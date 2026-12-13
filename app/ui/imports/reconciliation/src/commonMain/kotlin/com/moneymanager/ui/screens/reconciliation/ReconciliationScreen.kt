@@ -165,9 +165,10 @@ private fun SourceReconciliation(
 
     val taskManager = LocalTaskManager.current
     val tasks by taskManager.tasks.collectAsState()
+    val writeState = remember { ReconciliationWriteState() }
     val actions =
         remember(source) {
-            ReconciliationActions(source, cache, importEngine, transactionRepository, scope, taskManager, refreshViews)
+            ReconciliationActions(source, cache, importEngine, transactionRepository, scope, taskManager, refreshViews, writeState)
         }
     val bulkTask = tasks.firstOrNull { it.key == actions.bulkKey && it.isRunning }
     val bulkRunning = actions.bulkSubmitted || bulkTask != null

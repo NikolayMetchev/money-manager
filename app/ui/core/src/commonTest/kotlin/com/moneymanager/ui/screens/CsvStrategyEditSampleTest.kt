@@ -16,6 +16,7 @@ import androidx.compose.ui.test.waitUntilAtLeastOneExists
 import androidx.compose.ui.test.waitUntilDoesNotExist
 import com.moneymanager.database.di.toAppServices
 import com.moneymanager.domain.model.AppVersion
+import com.moneymanager.domain.model.CsvImportId
 import com.moneymanager.domain.model.CsvImportStrategyId
 import com.moneymanager.domain.model.DbLocation
 import com.moneymanager.domain.model.csvstrategy.AccountFromRulesMapping
@@ -46,6 +47,8 @@ import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.runTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertNotNull
 import kotlin.time.Instant
 import kotlin.uuid.Uuid
 
@@ -146,6 +149,7 @@ class CsvStrategyEditSampleTest : DbTest() {
     @Test
     fun aFileIsDeletedAndAnotherImportedAndUnimported() {
         runMoneyManagerComposeUiTest {
+            var spare = CsvImportId(Uuid.NIL)
             runBlocking {
                 val engine = repositories.importEngine
                 engine.createCsvStrategy(strategy())
@@ -167,13 +171,14 @@ class CsvStrategyEditSampleTest : DbTest() {
                     "c",
                     Instant.fromEpochMilliseconds(0),
                 )
-                engine.createCsvImport(
-                    "spare.csv",
-                    columns,
-                    listOf(listOf("01/02/2026", "Tea Shop", "-1.00", "GBP")),
-                    "d",
-                    Instant.fromEpochMilliseconds(0),
-                )
+                spare =
+                    engine.createCsvImport(
+                        "spare.csv",
+                        columns,
+                        listOf(listOf("01/02/2026", "Tea Shop", "-1.00", "GBP")),
+                        "d",
+                        Instant.fromEpochMilliseconds(0),
+                    )
             }
             val services = repositories.toAppServices(repositories.importEngine)
             val uiState = UiStateStore(MemoryLocalSettings()).apply { put("lastScreen", Screen.serializer(), Screen.Imports()) }
@@ -194,10 +199,14 @@ class CsvStrategyEditSampleTest : DbTest() {
             onNodeWithText("Delete").performClick()
             waitUntilAtLeastOneExists(hasText("Delete Import?"), timeoutMillis = 20_000)
             onNodeWithText("Cancel").performClick()
+            waitForIdle()
+            assertNotNull(storedImport(spare))
             onNodeWithText("Delete").performClick()
             waitUntilAtLeastOneExists(hasText("Delete Import?"), timeoutMillis = 20_000)
             onNode(hasText("Delete") and hasAnyAncestor(isDialog())).performClick()
             waitUntilDoesNotExist(hasText("Delete Import?"), timeoutMillis = 20_000)
+            waitForIdle()
+            waitUntil(timeoutMillis = 20_000) { storedImport(spare) == null }
 
             openFile("statement.csv")
             waitUntilAtLeastOneExists(hasText("Apply Strategy") and isEnabled(), timeoutMillis = 20_000)
@@ -206,13 +215,26 @@ class CsvStrategyEditSampleTest : DbTest() {
             onNodeWithText("Import 1 Transfers").performClick()
 
             waitUntilAtLeastOneExists(hasText("Unimport") and isEnabled(), timeoutMillis = 20_000)
+            assertEquals(1, transferCount())
             onNodeWithText("Unimport").performClick()
             waitUntilAtLeastOneExists(hasText("Unimport statement.csv?"), timeoutMillis = 20_000)
             waitUntilAtLeastOneExists(hasText("Unimport") and hasAnyAncestor(isDialog()) and isEnabled(), timeoutMillis = 20_000)
             onNode(hasText("Unimport") and hasAnyAncestor(isDialog())).performClick()
             waitUntilDoesNotExist(hasText("Unimport statement.csv?"), timeoutMillis = 20_000)
+            waitForIdle()
+            waitUntil(timeoutMillis = 20_000) { transferCount() == 0 }
         }
     }
+
+    private fun storedImport(id: CsvImportId) = runBlocking { repositories.csvImportRepository.getImport(id).first() }
+
+    private fun transferCount() =
+        runBlocking {
+            repositories.transactionRepository
+                .getTransactionsByDateRange(Instant.fromEpochMilliseconds(0), Instant.parse("2030-01-01T00:00:00Z"))
+                .first()
+                .size
+        }
 
     /** The file list is lazy, so a card below the window only exists once scrolled to. */
     private fun ComposeUiTest.openFile(name: String) {
