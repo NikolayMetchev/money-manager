@@ -3,7 +3,6 @@ package com.moneymanager.ui.screens.csvstrategy
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -180,6 +179,7 @@ fun CsvStrategiesScreen(
             }
 
             StrategyList(
+                modifier = Modifier.weight(1f),
                 strategies = strategies,
                 onBrowseCatalog = onBrowseCatalog,
                 onEdit = { strategy ->
@@ -264,7 +264,8 @@ private fun StrategiesHeader(
 
 /** The strategies, or how to get one. */
 @Composable
-private fun ColumnScope.StrategyList(
+private fun StrategyList(
+    modifier: Modifier,
     strategies: List<CsvImportStrategy>,
     onBrowseCatalog: () -> Unit,
     onEdit: (CsvImportStrategy) -> Unit,
@@ -303,7 +304,7 @@ private fun ColumnScope.StrategyList(
         }
     } else {
         val lazyListState = rememberLazyListState()
-        Box(modifier = Modifier.weight(1f)) {
+        Box(modifier = modifier) {
             LazyColumn(
                 state = lazyListState,
                 verticalArrangement = Arrangement.spacedBy(8.dp),

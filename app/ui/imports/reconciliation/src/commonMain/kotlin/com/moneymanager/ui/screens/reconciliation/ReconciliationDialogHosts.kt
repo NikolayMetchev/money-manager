@@ -76,13 +76,12 @@ internal fun MatchPickerDialogHost(
     onOpenLeg: (ReconciliationLeg) -> Unit,
     onOpenSource: (ReconciliationLeg) -> Unit,
 ) {
-    val loaded = result
-    val picked = pickerState.pickedKey?.let { key -> loaded?.missingInMm?.firstOrNull { it.pickerKey == key } }
+    val picked = pickerState.pickedKey?.let { key -> result?.missingInMm?.firstOrNull { it.pickerKey == key } }
     // Keyed on the picked row, not its reload: creating an account for the copy reloads the comparison, which must not
     // forget the account just chosen.
     var chosen by remember(pickerState.pickedKey) { mutableStateOf(emptyMap<AccountId, AccountId>()) }
-    if (loaded != null && picked != null) {
-        val movement = remember(loaded, picked) { loaded.movementOf(picked) }
+    if (result != null && picked != null) {
+        val movement = remember(result, picked) { result.movementOf(picked) }
         val unchosenCopy =
             remember(movement, shadowAccounts, links, accountNames) { planCopy(movement, shadowAccounts, links, accountNames) }
         val copyPlan =
@@ -95,7 +94,7 @@ internal fun MatchPickerDialogHost(
             sourceName = sourceName,
             movement = movement,
             wallet = picked.walletAccountId,
-            result = loaded,
+            result = result,
             accountNames = accountNames,
             state = pickerState,
             onDismiss = pickerState::close,

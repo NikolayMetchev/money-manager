@@ -3,7 +3,6 @@
 package com.moneymanager.ui.screens.transactions
 
 import androidx.compose.ui.text.TextStyle
-import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -203,6 +202,7 @@ fun AccountTransactionCard(
             )
 
             DescriptionCell(
+                modifier = Modifier.weight(TransactionColumns.DESCRIPTION_WEIGHT),
                 runningBalance = runningBalance,
                 onFeeLinkClick = onFeeLinkClick,
                 onOrderLinkClick = onOrderLinkClick,
@@ -214,9 +214,16 @@ fun AccountTransactionCard(
                 onToggleBreakdown = { breakdownOpen = !breakdownOpen },
             )
 
-            AmountCell(runningBalance = runningBalance, mutedAlpha = mutedAlpha, cellStyle = cellStyle, cellAutoSize = cellAutoSize)
+            AmountCell(
+                modifier = Modifier.weight(TransactionColumns.AMOUNT_WEIGHT),
+                runningBalance = runningBalance,
+                mutedAlpha = mutedAlpha,
+                cellStyle = cellStyle,
+                cellAutoSize = cellAutoSize,
+            )
 
             BalanceCell(
+                modifier = Modifier.weight(TransactionColumns.BALANCE_WEIGHT),
                 runningBalance = runningBalance,
                 counterBalance = counterBalance,
                 mutedAlpha = mutedAlpha,
@@ -296,7 +303,8 @@ private fun TransactionStatusIcons(
 }
 
 @Composable
-private fun RowScope.DescriptionCell(
+private fun DescriptionCell(
+    modifier: Modifier,
     runningBalance: AccountRow,
     onFeeLinkClick: (TransferId) -> Unit,
     onOrderLinkClick: (ExchangeOrderId) -> Unit,
@@ -310,7 +318,7 @@ private fun RowScope.DescriptionCell(
     // Description column, prefixed with a fee badge. A main transaction that incurred a fee shows
     // "Has fee"; the fee movement itself shows "Fee". Clicking either jumps to the linked transfer.
     Row(
-        modifier = Modifier.weight(TransactionColumns.DESCRIPTION_WEIGHT).padding(horizontal = TransactionColumns.CELL_PADDING),
+        modifier = modifier.padding(horizontal = TransactionColumns.CELL_PADDING),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(4.dp),
     ) {
@@ -394,14 +402,15 @@ private fun RowScope.DescriptionCell(
 
 /** This row's leg, and for a trade its other leg under it, so both sides of the trade show. */
 @Composable
-private fun RowScope.AmountCell(
+private fun AmountCell(
+    modifier: Modifier,
     runningBalance: AccountRow,
     mutedAlpha: Float,
     cellStyle: TextStyle,
     cellAutoSize: TextAutoSize,
 ) {
     Column(
-        modifier = Modifier.weight(TransactionColumns.AMOUNT_WEIGHT).testTag("transactionAmountCell"),
+        modifier = modifier.testTag("transactionAmountCell"),
         horizontalAlignment = Alignment.End,
     ) {
         Text(
@@ -428,7 +437,8 @@ private fun RowScope.AmountCell(
 
 /** This row's asset, and for a trade inside one account the received asset's balance under it. */
 @Composable
-private fun RowScope.BalanceCell(
+private fun BalanceCell(
+    modifier: Modifier,
     runningBalance: AccountRow,
     counterBalance: Money?,
     mutedAlpha: Float,
@@ -437,8 +447,7 @@ private fun RowScope.BalanceCell(
 ) {
     Column(
         modifier =
-            Modifier
-                .weight(TransactionColumns.BALANCE_WEIGHT)
+            modifier
                 .padding(start = TransactionColumns.CELL_PADDING)
                 .testTag("transactionBalanceCell"),
         horizontalAlignment = Alignment.End,

@@ -24,11 +24,11 @@ internal fun ApiSessionsDialogs(
             CounterpartyConfirmationDialog(
                 counterparties = import.counterparties,
                 onDismiss = {
-                    controller.pendingImports = controller.pendingImports - import
+                    controller.pendingImports -= import
                     import.answer?.complete(null)
                 },
                 onConfirm = { namesByCounterpartyId ->
-                    controller.pendingImports = controller.pendingImports - import
+                    controller.pendingImports -= import
                     val answer = import.answer
                     if (answer != null) {
                         answer.complete(namesByCounterpartyId)
@@ -55,8 +55,7 @@ internal fun ApiSessionsDialogs(
             onDismiss = { controller.pendingReimport = null },
             onComplete = { result ->
                 controller.pendingReimport = null
-                controller.importResultBySession =
-                    controller.importResultBySession +
+                controller.importResultBySession +=
                     (
                         reimport.session.id to
                             ApiSessionImportResult(

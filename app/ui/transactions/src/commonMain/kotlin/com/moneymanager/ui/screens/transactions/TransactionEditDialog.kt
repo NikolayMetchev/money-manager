@@ -135,7 +135,7 @@ fun TransactionEditDialog(
                     isSaving = form.isSaving,
                     onAttributesChange = { form.editableAttributes = it },
                     onAddAttribute = {
-                        form.editableAttributes = form.editableAttributes + (form.nextTempId to EditableAttribute("", "", it))
+                        form.editableAttributes += (form.nextTempId to EditableAttribute("", "", it))
                         form.nextTempId--
                     },
                 )

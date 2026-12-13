@@ -24,7 +24,7 @@ import com.moneymanager.presenter.error.rememberSchemaAwareCoroutineScope
 import kotlinx.coroutines.launch
 
 /** A PDF import's text lines and original file, beside the rows its strategy assembled. */
-internal data class PdfImportContent(
+internal class PdfImportContent(
     val lines: List<PdfTextLine>? = null,
     /** Null too for a payslip typed in by hand, which has no file to show. */
     val file: ByteArray? = null,
@@ -54,7 +54,7 @@ internal fun rememberPdfImportContent(
     return content
 }
 
-/** A SQLite import's stored database, and the rows of it [scrollToRowIndex] was read from. */
+/** A SQLite import's stored database, and the rows of it the row scrolled to was read from. */
 internal data class SqliteImportContent(
     val file: SqliteImportFile? = null,
     val refs: List<SqliteRowRef> = emptyList(),

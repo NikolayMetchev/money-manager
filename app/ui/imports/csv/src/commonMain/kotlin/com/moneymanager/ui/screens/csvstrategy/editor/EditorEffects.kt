@@ -8,7 +8,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import com.moneymanager.csv.CsvParseResult
 import com.moneymanager.csvimporter.previewSqliteQuery
-import com.moneymanager.domain.model.Account
 import com.moneymanager.domain.model.CsvImportId
 import com.moneymanager.domain.model.csv.CsvColumn
 import com.moneymanager.domain.model.csv.CsvColumnId
@@ -44,11 +43,10 @@ internal fun rememberSqliteSample(
     var sqliteColumnsSeeded by remember(editKey) { mutableStateOf(false) }
     LaunchedEffect(csvImportId, state.sqliteQuery) {
         sqliteSample = null
-        val id = csvImportId
         val query = state.sqliteQuery
-        if (id == null || query.isBlank()) return@LaunchedEffect
+        if (csvImportId == null || query.isBlank()) return@LaunchedEffect
         delay(400.milliseconds)
-        val snapshot = csvImportRepository.getSqliteFile(id) ?: return@LaunchedEffect
+        val snapshot = csvImportRepository.getSqliteFile(csvImportId) ?: return@LaunchedEffect
         try {
             val sample = previewSqliteQuery(snapshot.bytes, query)
             sqliteSample = sample
@@ -140,16 +138,15 @@ internal fun rememberSampleData(
 ): SampleData? {
     var sampleData by remember { mutableStateOf<SampleData?>(null) }
     LaunchedEffect(csvImportId) {
-        val id = csvImportId
-        val import = id?.let { csvImportRepository.getImport(it).first() }
+        val import = csvImportId?.let { csvImportRepository.getImport(it).first() }
         sampleData =
-            if (id == null || import == null) {
+            if (csvImportId == null || import == null) {
                 SampleData.NONE
             } else {
                 SampleData(
                     import = import,
-                    rows = csvImportRepository.getImportRows(id, limit = import.rowCount, offset = 0),
-                    pdfLines = csvImportRepository.getPdfLines(id).orEmpty(),
+                    rows = csvImportRepository.getImportRows(csvImportId, limit = import.rowCount, offset = 0),
+                    pdfLines = csvImportRepository.getPdfLines(csvImportId).orEmpty(),
                 )
             }
     }
