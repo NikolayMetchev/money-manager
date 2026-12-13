@@ -9,10 +9,15 @@ import com.moneymanager.domain.model.apistrategy.ApiDataEndpoint
 import com.moneymanager.domain.model.apistrategy.ApiEndpointConfig
 import com.moneymanager.domain.model.apistrategy.ApiEndpointKind
 import com.moneymanager.domain.model.apistrategy.ApiImportStrategy
+import com.moneymanager.domain.model.apistrategy.ApiPeopleMappings
 import com.moneymanager.domain.model.apistrategy.ApiStrategyConfig
 import com.moneymanager.domain.model.apistrategy.ApiTransactionMappings
 import com.moneymanager.domain.model.apistrategy.TimestampFormat
+import com.moneymanager.domain.model.rules.Condition
+import com.moneymanager.domain.model.rules.ConditionOp
+import com.moneymanager.domain.model.rules.ForeignAmount
 import com.moneymanager.domain.model.rules.RuleAction
+import com.moneymanager.domain.model.rules.RuleValue
 import com.moneymanager.domain.model.rules.StrategyRule
 import com.moneymanager.domain.model.rules.ValueExpr
 import kotlin.test.Test
@@ -157,5 +162,63 @@ class TransactionParsingTest {
 
         assertNull(parsed.amountMinorUnits)
         assertEquals(0, BigDecimal("12.34").compareTo(assertNotNull(parsed.amountDecimalMajor)))
+    }
+
+    @Test
+    fun `values a rule rewrites are the ones the item is read with`() {
+        val rewrite =
+            StrategyRule(
+                actions =
+                    listOf(
+                        RuleAction.SetValue("currency", RuleValue.constant("eur")),
+                        RuleAction.SetValue("description", RuleValue.Template("{description} ({id})")),
+                        RuleAction.SetValue("amount", RuleValue.read("gross")),
+                        RuleAction.SwapValues("created", "posted"),
+                    ),
+            )
+        val json = """{"transactions":[${item(extra = ""","gross":2000,"posted":"2025-03-02T09:00:00Z"""")}]}"""
+
+        val parsed = parse(json, strategy(ApiTransactionMappings(rules = listOf(rewrite)))).single()
+
+        assertEquals("EUR", parsed.currencyCode)
+        assertEquals("Coffee (t1)", parsed.description)
+        assertEquals(2000L, parsed.amountMinorUnits)
+        assertEquals(Instant.parse("2025-03-02T09:00:00Z"), parsed.created)
+    }
+
+    @Test
+    fun `a foreign amount reads the values a rule fills in`() {
+        val foreign =
+            ForeignAmount(
+                amount = ValueExpr.of("local_amount"),
+                currency = ValueExpr.of("local_currency"),
+                movedAt = ValueExpr.of("settled"),
+            )
+        val rules =
+            listOf(
+                StrategyRule(
+                    conditions = listOf(Condition("settled", ConditionOp.MISSING)),
+                    actions = listOf(RuleAction.SetValue("settled", RuleValue.read("created"))),
+                ),
+                StrategyRule(actions = listOf(RuleAction.SetValue("local_currency", RuleValue.constant("usd")))),
+                StrategyRule(actions = listOf(RuleAction.Foreign(foreign))),
+            )
+        val json = """{"transactions":[${item(extra = ""","local_amount":1500,"local_currency":"eur"""")}]}"""
+
+        val parsed = parse(json, strategy(ApiTransactionMappings(rules = rules))).single()
+
+        assertEquals(1500L, parsed.foreignAmount?.minorUnits)
+        assertEquals("USD", parsed.foreignCurrencyCode)
+        assertEquals(Instant.parse("2025-03-01T10:00:00Z"), parsed.foreignMovedAt)
+    }
+
+    @Test
+    fun `a counterparty identity reads the values a rule rewrites`() {
+        val rewrite = StrategyRule(actions = listOf(RuleAction.SetValue("counterparty.account_id", RuleValue.read("merchant_account"))))
+        val json = """{"transactions":[${item(extra = ""","counterparty":{"user_id":"u1"},"merchant_account":"acc_9"""")}]}"""
+
+        val parsed = parse(json, strategy(ApiTransactionMappings(rules = listOf(rewrite)))).single()
+
+        assertEquals("acc_9", parsed.counterpartyIdentity(counterpartyIdField = "counterparty.id", peopleMappings = ApiPeopleMappings()))
     }
 }

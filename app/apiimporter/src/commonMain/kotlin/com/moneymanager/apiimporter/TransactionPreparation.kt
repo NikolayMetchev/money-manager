@@ -159,14 +159,14 @@ internal suspend fun prepareValidTransactionItem(
         if (passThroughMatch != null) null else resolveCounterpartyKey(item, ownAccountRef, counterpartyApiSource, setup)
     val counterpartyRef = counterpartyKey?.let { AccountRef.Local(it) }
     val transactionApiId =
-        item.rawJson
-            ?.resolveJsonPath(
+        item.outcome.record
+            .text(
                 setup.strategy.config
                     .bankFeedMappings()
                     .idField,
             )?.takeIf { it.isNotBlank() }
     val uniqueKey =
-        if (setup.uniqueAttributeNames.isNotEmpty() && item.rawJson != null) {
+        if (setup.uniqueAttributeNames.isNotEmpty()) {
             setup.uniqueAttributeNames.associateWith { typeName ->
                 item.outcome.attributes
                     .firstOrNull { it.typeName == typeName }
