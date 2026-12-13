@@ -44,6 +44,8 @@ internal data class ApiTransactionPageItem(
     // What the counterparty was paid when the own account settled in another currency (magnitude only).
     val foreignAmount: ParsedAmount? = null,
     val foreignCurrencyCode: String? = null,
+    // When the foreign amount moved, if after [created] (ForeignAmount.movedAt).
+    val foreignMovedAt: Instant? = null,
     // Fee charged on the transaction (magnitude only; a fee is always money out of the own account).
     val feeRule: FeeRule? = null,
     val feeAmountMinorUnits: Long? = null,

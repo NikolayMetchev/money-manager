@@ -6,7 +6,6 @@ import com.moneymanager.localsettings.KEY_LAST_DIRECTORY
 import com.moneymanager.localsettings.LocalSettings
 import com.moneymanager.localsettings.desktopLocalSettings
 import java.awt.FileDialog
-import java.awt.Frame
 import java.io.File
 import java.io.FilenameFilter
 import javax.swing.JFileChooser
@@ -52,13 +51,11 @@ private fun showLoadDialog(
     // AWT's Linux file dialog has no per-dialog control over hidden entries.
     if (System.getProperty("os.name") == "Linux") {
         val chooser = linuxLoadChooser(title, lastDirectory, extensions, multiple)
-        if (chooser.showOpenDialog(null) != JFileChooser.APPROVE_OPTION) return emptyList()
+        if (chooser.showOpenDialog(dialogOwner()) != JFileChooser.APPROVE_OPTION) return emptyList()
         return if (multiple) chooser.selectedFiles.toList() else listOfNotNull(chooser.selectedFile)
     }
 
-    val frame = Frame()
-    try {
-        val fileDialog = FileDialog(frame, title, FileDialog.LOAD)
+    return withFileDialog(title, FileDialog.LOAD) { fileDialog ->
         fileDialog.isMultipleMode = multiple
         lastDirectory?.let { fileDialog.directory = it }
 
@@ -68,9 +65,7 @@ private fun showLoadDialog(
 
         fileDialog.isVisible = true
 
-        return fileDialog.files.orEmpty().toList()
-    } finally {
-        frame.dispose()
+        fileDialog.files.orEmpty().toList()
     }
 }
 

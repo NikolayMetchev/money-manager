@@ -312,6 +312,8 @@ fun AccountTransactionsScreen(
             } else {
                 runningBalances.filter { !it.isExcluded || it.transactionId == scrollToTransferId }
             }
+        // What the list renders: a trade inside one account is one line, not a row per asset.
+        val displayedLines = remember(displayedRunningBalances) { transactionLines(displayedRunningBalances) }
         val hasLoadedFirstPage = model.loaded
         val isLoadingPage = model.extending
         if (startupProbe != null) {
@@ -443,9 +445,9 @@ fun AccountTransactionsScreen(
                 ) {
                     // Reconciliation column heading: blank; the per-row tick/cross icons are
                     // self-explanatory via their tooltips.
-                    Spacer(modifier = Modifier.width(24.dp))
+                    Spacer(modifier = Modifier.width(TransactionColumns.ICON_WIDTH))
                     // Transaction type column heading: an icon whose tooltip legends the per-row icons.
-                    Box(modifier = Modifier.width(24.dp), contentAlignment = Alignment.Center) {
+                    Box(modifier = Modifier.width(TransactionColumns.ICON_WIDTH), contentAlignment = Alignment.Center) {
                         TooltipBox(
                             positionProvider = TooltipDefaults.rememberTooltipPositionProvider(TooltipAnchorPosition.Above),
                             tooltip = {
@@ -490,7 +492,7 @@ fun AccountTransactionsScreen(
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         maxLines = 1,
                         softWrap = false,
-                        modifier = Modifier.weight(0.15f),
+                        modifier = Modifier.weight(TransactionColumns.DATE_WEIGHT),
                     )
                     if (screenSizeClass != ScreenSizeClass.Compact) {
                         Text(
@@ -499,7 +501,7 @@ fun AccountTransactionsScreen(
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             maxLines = 1,
                             softWrap = false,
-                            modifier = Modifier.weight(0.1f),
+                            modifier = Modifier.weight(TransactionColumns.TIME_WEIGHT),
                         )
                     }
                     Text(
@@ -508,7 +510,7 @@ fun AccountTransactionsScreen(
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         maxLines = 1,
                         softWrap = false,
-                        modifier = Modifier.weight(0.2f).padding(horizontal = 8.dp),
+                        modifier = Modifier.weight(TransactionColumns.ACCOUNT_WEIGHT).padding(horizontal = TransactionColumns.CELL_PADDING),
                     )
                     Text(
                         text = "Description",
@@ -516,7 +518,10 @@ fun AccountTransactionsScreen(
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         maxLines = 1,
                         softWrap = false,
-                        modifier = Modifier.weight(0.25f).padding(horizontal = 8.dp),
+                        modifier =
+                            Modifier
+                                .weight(TransactionColumns.DESCRIPTION_WEIGHT)
+                                .padding(horizontal = TransactionColumns.CELL_PADDING),
                     )
                     Text(
                         text = "Amount",
@@ -525,7 +530,7 @@ fun AccountTransactionsScreen(
                         textAlign = TextAlign.End,
                         maxLines = 1,
                         softWrap = false,
-                        modifier = Modifier.weight(0.15f),
+                        modifier = Modifier.weight(TransactionColumns.AMOUNT_WEIGHT),
                     )
                     Text(
                         text = "Balance",
@@ -534,10 +539,10 @@ fun AccountTransactionsScreen(
                         textAlign = TextAlign.End,
                         maxLines = 1,
                         softWrap = false,
-                        modifier = Modifier.weight(0.15f).padding(start = 8.dp),
+                        modifier = Modifier.weight(TransactionColumns.BALANCE_WEIGHT).padding(start = TransactionColumns.CELL_PADDING),
                     )
-                    // Spacer for edit and audit button columns
-                    Spacer(modifier = Modifier.width(48.dp))
+                    // The rows' action buttons
+                    Spacer(modifier = Modifier.width(TransactionColumns.ACTIONS_WIDTH))
                 }
 
                 val listState = rememberLazyListState()
@@ -576,7 +581,8 @@ fun AccountTransactionsScreen(
                         // Find the index in the list the LazyColumn actually renders (currency-filtered
                         // pages minus hidden excluded rows) so the centering lands on the right row
                         val index =
-                            displayedRunningBalances
+                            displayedLines
+                                .map { it.row }
                                 .filter {
                                     it.transactionAmount.asset.id == transaction.transactionAmount.asset.id
                                 }.indexOfFirst { it.transactionId.id == targetTransferId.id }
@@ -678,14 +684,15 @@ fun AccountTransactionsScreen(
                         verticalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
                         items(
-                            items = displayedRunningBalances,
-                            // A same-account trade (e.g. BTC→ETH inside one exchange account) yields two
-                            // rows with the same transaction and account, one per asset leg — the asset
+                            items = displayedLines,
+                            // A same-account trade whose legs aren't both loaded yet still has a line per asset, so the asset
                             // code keeps their keys unique.
-                            key = { "${it.transactionId}-${it.accountId}-${it.transactionAmount.asset.code}" },
-                        ) { runningBalance ->
+                            key = { "${it.row.transactionId}-${it.row.accountId}-${it.row.transactionAmount.asset.code}" },
+                        ) { line ->
+                            val runningBalance = line.row
                             AccountTransactionCard(
                                 runningBalance = runningBalance,
+                                counterBalance = line.counterBalance,
                                 accounts = allAccounts,
                                 screenSizeClass = screenSizeClass,
                                 isHighlighted = highlightedTransactionId == runningBalance.transactionId,
@@ -708,7 +715,7 @@ fun AccountTransactionsScreen(
                                     },
                                 onFeeLinkClick = { linkedTransferId ->
                                     val targetIndex =
-                                        displayedRunningBalances.indexOfFirst { it.transactionId.id == linkedTransferId.id }
+                                        displayedLines.indexOfFirst { it.row.transactionId.id == linkedTransferId.id }
                                     if (targetIndex < 0) {
                                         // The linked transfer isn't in the current list (different account/currency,
                                         // or not yet loaded): navigate, which loads its page and scrolls to it.

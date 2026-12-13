@@ -223,11 +223,15 @@ class TransferMapper(
                     null
                 }
             val amount = foreign ?: settled
+            // A foreign amount that moved later than the row (ForeignAmount.movedAt) dates the transfer then; the conversion
+            // stays at the row's time.
+            val movedAt =
+                foreign?.let { outcome.foreignAmount?.movedAt }?.let { at -> dates.parseTimeAt(at, timestampMapping, values, timezone) }
 
             val transfer =
                 Transfer(
                     id = TransferId(0L),
-                    timestamp = timestamp,
+                    timestamp = movedAt ?: timestamp,
                     description = description,
                     sourceAccountId = effectiveSourceAccountId,
                     targetAccountId = effectiveTargetAccountId,
@@ -262,13 +266,17 @@ class TransferMapper(
                             ?.takeIf { v -> v.isNotBlank() }
                     },
                 unidentifiedCounterpartyAccountId = unidentifiedCounterpartyAccountId,
-                conversion = foreign?.let { ImportConversion(settled = settled, incoming = flipAccounts) },
+                conversion =
+                    foreign?.let {
+                        ImportConversion(settled = settled, incoming = flipAccounts, convertedAt = movedAt?.let { timestamp })
+                    },
                 statementAccountId = sides.ownId,
                 reportedBalance = amounts.parseBalance(outcome.balance, values, currency),
+                // Unless the balance says when, it counts the row at its own time, not when a foreign amount moved.
                 reportedBalanceAt =
                     outcome.balance?.at?.let { at ->
-                        dates.parseBalanceAt(at, timestampMapping, values, timezone)
-                    },
+                        dates.parseTimeAt(at, timestampMapping, values, timezone)
+                    } ?: movedAt?.let { timestamp },
             )
         } catch (expected: Exception) {
             MappingResult.Error(row.rowIndex, expected.message ?: "Unknown error")

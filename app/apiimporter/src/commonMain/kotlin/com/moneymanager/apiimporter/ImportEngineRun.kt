@@ -72,7 +72,8 @@ internal suspend fun runImportEngine(
                         ImportReportedBalance(
                             record = ImportRecordKey.ApiItem(setup.sessionId, p.requestId, p.item.jsonPath.value),
                             account = p.ownAccount,
-                            timestamp = p.item.balanceAt ?: p.timestamp,
+                            // The record's own time, not when a foreign amount moved (ForeignAmount.movedAt): the statement counts it then.
+                            timestamp = p.item.balanceAt ?: p.item.created,
                             amount = it,
                         )
                     }

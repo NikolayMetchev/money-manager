@@ -4,7 +4,6 @@ package com.moneymanager.compose.filepicker
 
 import com.moneymanager.localsettings.KEY_LAST_DIRECTORY
 import java.awt.FileDialog
-import java.awt.Frame
 import java.io.File
 
 actual class FileSaverLauncher(
@@ -22,9 +21,7 @@ actual class FileSaverLauncher(
         fileName: String,
         content: String,
     ) {
-        val frame = Frame()
-        try {
-            val fileDialog = FileDialog(frame, "Save file", FileDialog.SAVE)
+        withFileDialog("Save file", FileDialog.SAVE) { fileDialog ->
             fileDialog.file = fileName
 
             // Open in the directory of the previous selection
@@ -48,8 +45,6 @@ actual class FileSaverLauncher(
                 writeFileContent(File(directory, file), content)
             }
             onResult()
-        } finally {
-            frame.dispose()
         }
     }
 }
