@@ -27,9 +27,9 @@ internal fun Record.resolveCounterpartyIdentity(
     // The counterparty's account id can be present when the transaction's explicit id is absent.
     // Prefer it to the user id, which can identify our own account on a self-transfer.
     return text(counterpartyIdField)?.takeIf { it.isNotBlank() }
-        ?: counterparty?.text(peopleMappings.counterpartyAccountIdField)?.takeIf { it.isNotBlank() }
+        ?: counterparty.text(peopleMappings.counterpartyAccountIdField)?.takeIf { it.isNotBlank() }
         ?: bankIdentity(peopleMappings)
-        ?: counterparty?.fallbackIdentity(peopleMappings, ignoreUserId)
+        ?: counterparty.fallbackIdentity(peopleMappings, ignoreUserId)
 }
 
 private fun Record.fallbackIdentity(
@@ -48,7 +48,7 @@ private fun Record.fallbackIdentity(
  * (blank means the transaction item itself, for providers with flat counterparty fields).
  */
 internal fun Record.bankIdentity(peopleMappings: ApiPeopleMappings): String? {
-    val counterparty = objectAt(peopleMappings.counterpartyObjectField) ?: return null
+    val counterparty = objectAt(peopleMappings.counterpartyObjectField)
     val sortCode = counterparty.text(peopleMappings.counterpartySortCodeField)?.takeIf { it.isNotBlank() } ?: return null
     val accountNumber =
         counterparty.text(peopleMappings.counterpartyAccountNumberField)?.takeIf { it.isNotBlank() } ?: return null

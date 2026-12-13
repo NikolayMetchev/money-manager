@@ -83,15 +83,11 @@ internal class AttributeTypeCache(
 }
 
 /**
- * The object at [path] in this record as a record of its own (its paths read under [path], rewrites
- * included), or null when there is none. A blank path is the record itself.
+ * The object at [path] in this record as a record of its own: its paths read under [path], rewrites
+ * included, so a field a rule sets counts even where the item has no such object. A blank path is the
+ * record itself.
  */
-internal fun Record.objectAt(path: String): Record? =
-    when {
-        path.isBlank() -> this
-        objectSize(path) == null -> null
-        else -> NestedRecord(this, path)
-    }
+internal fun Record.objectAt(path: String): Record = if (path.isBlank()) this else NestedRecord(this, path)
 
 private class NestedRecord(
     private val base: Record,

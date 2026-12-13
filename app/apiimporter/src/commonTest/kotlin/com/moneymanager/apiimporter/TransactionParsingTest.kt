@@ -221,4 +221,13 @@ class TransactionParsingTest {
 
         assertEquals("acc_9", parsed.counterpartyIdentity(counterpartyIdField = "counterparty.id", peopleMappings = ApiPeopleMappings()))
     }
+
+    @Test
+    fun `a counterparty field a rule sets counts where the item has no counterparty`() {
+        val rewrite = StrategyRule(actions = listOf(RuleAction.SetValue("counterparty.account_id", RuleValue.constant("acc_9"))))
+
+        val parsed = parse("""{"transactions":[${item()}]}""", strategy(ApiTransactionMappings(rules = listOf(rewrite)))).single()
+
+        assertEquals("acc_9", parsed.counterpartyIdentity(counterpartyIdField = "counterparty.id", peopleMappings = ApiPeopleMappings()))
+    }
 }
