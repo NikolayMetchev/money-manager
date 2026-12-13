@@ -14,6 +14,7 @@ import com.moneymanager.domain.model.csvstrategy.CsvImportStrategy
 import com.moneymanager.domain.model.csvstrategy.CurrencyLookupMapping
 import com.moneymanager.domain.model.csvstrategy.DateTimeParsingMapping
 import com.moneymanager.domain.model.csvstrategy.DirectColumnMapping
+import com.moneymanager.domain.model.csvstrategy.FILE_NAME_COLUMN
 import com.moneymanager.domain.model.csvstrategy.FieldMapping
 import com.moneymanager.domain.model.csvstrategy.HardCodedAccountMapping
 import com.moneymanager.domain.model.csvstrategy.HardCodedCurrencyMapping
@@ -47,7 +48,7 @@ internal enum class EditorTab(
  * Seeded straight from [strategy] when editing, or from defaults when creating; column references
  * that no longer exist in [availableColumnNames] are dropped as they are read, so stale ones never
  * survive a load and get persisted again on save. [availableColumnNames] also supplies the
- * create-mode identification-column default (all CSV columns). [buildStrategyFromEditorState] maps
+ * create-mode identification-column default (all but [FILE_NAME_COLUMN], which no file has as a header). [buildStrategyFromEditorState] maps
  * the state back to a [CsvImportStrategy] on save.
  */
 internal class CsvStrategyEditorState(
@@ -64,7 +65,10 @@ internal class CsvStrategyEditorState(
 
     var name by mutableStateOf(strategy?.name.orEmpty())
     var identificationColumns by
-        mutableStateOf(config?.identificationColumns?.filter { it in availableColumnNames }?.toSet() ?: availableColumnNames)
+        mutableStateOf(
+            (config?.identificationColumns?.filter { it in availableColumnNames }?.toSet() ?: availableColumnNames) -
+                FILE_NAME_COLUMN,
+        )
 
     // Kept whole, including columns the sample file lacks (a later export's columns, saved against an older file).
     var optionalColumns by mutableStateOf(config?.optionalColumns.orEmpty())

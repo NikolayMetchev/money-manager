@@ -9,6 +9,7 @@ import com.moneymanager.domain.model.csvstrategy.CsvImportStrategy
 import com.moneymanager.domain.model.csvstrategy.CsvStrategyConfig
 import com.moneymanager.domain.model.csvstrategy.DateTimeParsingMapping
 import com.moneymanager.domain.model.csvstrategy.DirectColumnMapping
+import com.moneymanager.domain.model.csvstrategy.FILE_NAME_COLUMN
 import com.moneymanager.domain.model.csvstrategy.FieldMapping
 import com.moneymanager.domain.model.csvstrategy.HardCodedAccountMapping
 import com.moneymanager.domain.model.csvstrategy.HardCodedTimezoneMapping
@@ -140,6 +141,45 @@ class CsvStrategyEditorStateTest {
         val columns = setOf("A", "B", "C")
         val state = CsvStrategyEditorState(strategy = null, availableColumnNames = columns)
         assertEquals(columns, state.identificationColumns)
+    }
+
+    @Test
+    fun `a new strategy matches the file it was made from although rules can read the file name`() {
+        val headers = setOf("Date", "Description", "Amount")
+        val state = CsvStrategyEditorState(strategy = null, availableColumnNames = headers + FILE_NAME_COLUMN)
+        state.name = "New"
+        state.dateColumnName = "Date"
+        state.descriptionColumnName = "Description"
+        state.amountColumnName = "Amount"
+        state.currencyMode = CurrencyMode.FROM_COLUMN
+        state.currencyColumnName = "Description"
+        val now = Instant.fromEpochMilliseconds(0)
+
+        val strategy = buildStrategyFromEditorState(state, CsvImportStrategyId(Uuid.random()), now, now)
+
+        assertEquals(headers, strategy.config.identificationColumns)
+        assertTrue(strategy.matchesColumns(headers))
+    }
+
+    @Test
+    fun `editing drops a file name saved as an identification column`() {
+        val now = Instant.fromEpochMilliseconds(0)
+        val strategy =
+            CsvImportStrategy(
+                id = CsvImportStrategyId(Uuid.random()),
+                name = "Bank",
+                config =
+                    CsvStrategyConfig(
+                        identificationColumns = setOf("Date", FILE_NAME_COLUMN),
+                        fieldMappings = emptyMap(),
+                    ),
+                createdAt = now,
+                updatedAt = now,
+            )
+
+        val state = CsvStrategyEditorState(strategy, availableColumnNames = setOf("Date", FILE_NAME_COLUMN))
+
+        assertEquals(setOf("Date"), state.identificationColumns)
     }
 
     @Test
