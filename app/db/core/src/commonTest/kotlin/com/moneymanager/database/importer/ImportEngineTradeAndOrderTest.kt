@@ -5,6 +5,8 @@ import com.moneymanager.domain.model.AccountId
 import com.moneymanager.domain.model.Category
 import com.moneymanager.domain.model.Money
 import com.moneymanager.domain.model.Source
+import com.moneymanager.domain.model.Transfer
+import com.moneymanager.domain.model.TransferId
 import com.moneymanager.importengineapi.ImportBatch
 import com.moneymanager.importengineapi.ImportCategoryIntent
 import com.moneymanager.importengineapi.ImportOperation
@@ -20,6 +22,8 @@ import kotlinx.coroutines.flow.first
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
+import kotlin.test.assertNull
+import kotlin.time.Duration.Companion.minutes
 
 internal class ImportEngineTradeAndOrderTest : ImportEngineDbFixture() {
     @Test
@@ -98,6 +102,56 @@ internal class ImportEngineTradeAndOrderTest : ImportEngineDbFixture() {
             assertEquals(BigInteger("100000000000000000000"), tradeRow.transactionAmount.amount)
             assertEquals(bank, tradeRow.sourceAccountId)
             assertEquals(wallet, tradeRow.targetAccountId)
+            // Each leg's row carries the other leg, so the list shows both sides: the wallet got its ETH for £250,000...
+            assertEquals("-250000 " + gbp.code, tradeRow.counterAmount.text())
+            // ...and the bank's £250,000 bought 100 ETH.
+            val bankRow =
+                repositories.transactionRepository
+                    .getRunningBalanceByAccountPaginated(bank, pageSize = 10, pagingInfo = null)
+                    .items
+                    .single { it.transactionId.id == tradeId.id }
+            assertEquals("100 " + eth.code, bankRow.counterAmount.text())
+        }
+
+    @Test
+    fun sameAccountTrade_eachLegRowCarriesTheOtherLeg_andTransfersCarryNone() =
+        runDbTest {
+            val e = repositories.importEngine
+            val exchange =
+                repositories.accountRepository.createAccount(Account(id = AccountId(0), name = "Exchange", openingDate = baseTime))
+            val bank = repositories.accountRepository.createAccount(Account(id = AccountId(0), name = "Bank", openingDate = baseTime))
+            val gbp = repositories.currencyRepository.getCurrencyByCode("GBP").first()!!
+            val eth = repositories.cryptoRepository.getCryptoAssetById(e.createCrypto("ETH")).first()!!
+            createTransfer(
+                Transfer(
+                    id = TransferId(0),
+                    timestamp = baseTime,
+                    description = "Top up",
+                    sourceAccountId = bank,
+                    targetAccountId = exchange,
+                    amount = Money.fromDisplayValue("1000", gbp),
+                ),
+            )
+            val tradeId =
+                e.createTrade(
+                    timestamp = baseTime.plus(1.minutes),
+                    description = "Buy ETH",
+                    fromAccountId = exchange,
+                    fromAmount = Money.fromDisplayValue("600", gbp),
+                    toAccountId = exchange,
+                    toAmount = Money.fromDisplayValue("0.25", eth),
+                )
+            repositories.maintenanceService.refreshMaterializedViews()
+
+            val rows =
+                repositories.transactionRepository
+                    .getRunningBalanceByAccountPaginated(exchange, pageSize = 10, pagingInfo = null)
+                    .items
+            val gbpLeg = rows.single { it.transactionId.id == tradeId.id && it.transactionAmount.asset.code == "GBP" }
+            val ethLeg = rows.single { it.transactionId.id == tradeId.id && it.transactionAmount.asset.code == "ETH" }
+            assertEquals("0.25 " + eth.code, gbpLeg.counterAmount.text())
+            assertEquals("-600 " + gbp.code, ethLeg.counterAmount.text())
+            assertNull(rows.single { it.transactionId.id != tradeId.id }.counterAmount)
         }
 
     @Test
@@ -180,4 +234,6 @@ internal class ImportEngineTradeAndOrderTest : ImportEngineDbFixture() {
                 )
             }
         }
+
+    private fun Money?.text() = this?.let { "${it.toDisplayValue()} ${it.asset.code}" }
 }

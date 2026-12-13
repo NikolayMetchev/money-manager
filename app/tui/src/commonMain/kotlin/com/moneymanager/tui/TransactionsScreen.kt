@@ -442,7 +442,8 @@ private fun AccountRow.line(
 ): String =
     columns(
         timestamp.local(zone),
-        description,
+        // A trade's other leg leads the description: the amount column is too narrow for both.
+        counterAmount?.let { "\u21C4 ${it.text()} · $description" } ?: description,
         names.nameOf(counterpartyId),
         transactionAmount.text(),
         runningBalance.text(),

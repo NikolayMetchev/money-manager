@@ -39,8 +39,33 @@ object AccountRowMapper {
         breakdownFirstItemId: Long?,
         breakdownWholeId: Long?,
         transactionKind: String,
+        counterAmount: String?,
+        counterSpent: Long,
+        counterAssetId: Long?,
+        counterAssetCode: String?,
+        counterAssetName: String?,
+        counterAssetScaleFactor: Long?,
+        counterAssetFractionDigits: Long?,
+        counterAssetKind: String,
     ): AccountRow {
         val asset = AssetRowMapper.buildAsset(assetId, assetCode, assetName, assetScaleFactor, assetFractionDigits, assetKind)
+        val counter =
+            if (counterAmount == null || counterAssetId == null) {
+                null
+            } else {
+                val counterAsset =
+                    AssetRowMapper.buildAsset(
+                        counterAssetId,
+                        requireNotNull(counterAssetCode),
+                        requireNotNull(counterAssetName),
+                        requireNotNull(counterAssetScaleFactor),
+                        counterAssetFractionDigits,
+                        counterAssetKind,
+                    )
+                // A trade stores both amounts unsigned; the leg this row didn't book is spent when this row received.
+                val amount = BigInteger(counterAmount)
+                Money(if (counterSpent == 1L) -amount else amount, counterAsset)
+            }
         return AccountRow(
             transactionId = TransferId(id),
             timestamp = fromEpochMilliseconds(timestamp),
@@ -61,6 +86,7 @@ object AccountRowMapper {
             breakdownFirstItemId = breakdownFirstItemId?.let { TransferId(it) },
             breakdownWholeId = breakdownWholeId?.let { TransferId(it) },
             kind = TransactionKind.valueOf(transactionKind),
+            counterAmount = counter,
         )
     }
 }

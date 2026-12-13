@@ -32,4 +32,9 @@ data class AccountRow(
     /** When this row IS an item of a breakdown, the row it breaks down. */
     val breakdownWholeId: TransferId? = null,
     val kind: TransactionKind = TransactionKind.TRANSFER,
+    /**
+     * For a trade, its other leg as this account sees it: what was received for what this row spent (positive), or
+     * what was spent for what it received (negative). Null for a transfer.
+     */
+    val counterAmount: Money? = null,
 )

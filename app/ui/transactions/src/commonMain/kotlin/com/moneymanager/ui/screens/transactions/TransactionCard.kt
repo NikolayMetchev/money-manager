@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -143,7 +144,7 @@ fun AccountTransactionCard(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             // Reconciled column: green tick when this transfer is part of a reconciliation, red cross otherwise.
-            Box(modifier = Modifier.width(24.dp), contentAlignment = Alignment.Center) {
+            Box(modifier = Modifier.width(TransactionColumns.ICON_WIDTH), contentAlignment = Alignment.Center) {
                 val reconciledLabel = if (runningBalance.isReconciled) "Reconciled" else "Not reconciled"
                 TooltipBox(
                     positionProvider = TooltipDefaults.rememberTooltipPositionProvider(TooltipAnchorPosition.Above),
@@ -165,7 +166,7 @@ fun AccountTransactionCard(
             }
 
             // Transaction type column: transfer / trade / order as an icon with a hover tooltip.
-            Box(modifier = Modifier.width(24.dp), contentAlignment = Alignment.Center) {
+            Box(modifier = Modifier.width(TransactionColumns.ICON_WIDTH), contentAlignment = Alignment.Center) {
                 TooltipBox(
                     positionProvider = TooltipDefaults.rememberTooltipPositionProvider(TooltipAnchorPosition.Above),
                     tooltip = { PlainTooltip { Text(runningBalance.kind.displayLabel()) } },
@@ -188,7 +189,7 @@ fun AccountTransactionCard(
                 color = MaterialTheme.colorScheme.onSurface.copy(alpha = mutedAlpha),
                 maxLines = 1,
                 autoSize = cellAutoSize,
-                modifier = Modifier.weight(0.15f),
+                modifier = Modifier.weight(TransactionColumns.DATE_WEIGHT),
             )
 
             // Time column (only on medium/expanded screens)
@@ -206,7 +207,7 @@ fun AccountTransactionCard(
                     color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = mutedAlpha),
                     maxLines = 1,
                     autoSize = cellAutoSize,
-                    modifier = Modifier.weight(0.1f),
+                    modifier = Modifier.weight(TransactionColumns.TIME_WEIGHT),
                 )
             }
 
@@ -224,8 +225,8 @@ fun AccountTransactionCard(
                 autoSize = cellAutoSize,
                 modifier =
                     Modifier
-                        .weight(0.2f)
-                        .padding(horizontal = 8.dp)
+                        .weight(TransactionColumns.ACCOUNT_WEIGHT)
+                        .padding(horizontal = TransactionColumns.CELL_PADDING)
                         .clickable(enabled = otherAccount != null) {
                             otherAccount?.id?.let { accountId ->
                                 onAccountClick(accountId)
@@ -236,7 +237,7 @@ fun AccountTransactionCard(
             // Description column, prefixed with a fee badge. A main transaction that incurred a fee shows
             // "Has fee"; the fee movement itself shows "Fee". Clicking either jumps to the linked transfer.
             Row(
-                modifier = Modifier.weight(0.25f).padding(horizontal = 8.dp),
+                modifier = Modifier.weight(TransactionColumns.DESCRIPTION_WEIGHT).padding(horizontal = TransactionColumns.CELL_PADDING),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(4.dp),
             ) {
@@ -317,130 +318,60 @@ fun AccountTransactionCard(
                 }
             }
 
-            // Amount column
-            Text(
-                text = formatAmount(runningBalance.transactionAmount),
-                style = cellStyle,
-                color =
-                    if (!runningBalance.transactionAmount.isNegative()) {
-                        MaterialTheme.colorScheme.primary.copy(alpha = mutedAlpha)
-                    } else {
-                        MaterialTheme.colorScheme.error.copy(alpha = mutedAlpha)
-                    },
-                textAlign = TextAlign.End,
-                maxLines = 1,
-                autoSize = cellAutoSize,
-                modifier = Modifier.weight(0.15f),
-            )
+            // Amount column: this row's leg, and for a trade its other leg under it, so both sides of the trade show.
+            Column(
+                modifier = Modifier.weight(TransactionColumns.AMOUNT_WEIGHT).testTag("transactionAmountCell"),
+                horizontalAlignment = Alignment.End,
+            ) {
+                Text(
+                    text = formatAmount(runningBalance.transactionAmount),
+                    style = cellStyle,
+                    color = amountColor(runningBalance.transactionAmount, mutedAlpha),
+                    textAlign = TextAlign.End,
+                    maxLines = 1,
+                    autoSize = cellAutoSize,
+                )
+                runningBalance.counterAmount?.let { counter ->
+                    Text(
+                        text = "⇄ ${formatAmount(counter)}",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = amountColor(counter, mutedAlpha),
+                        textAlign = TextAlign.End,
+                        maxLines = 1,
+                        autoSize = TextAutoSize.StepBased(minFontSize = 8.sp, maxFontSize = 12.sp),
+                        modifier = Modifier.testTag("tradeCounterAmount"),
+                    )
+                }
+            }
 
             // Balance column
             Text(
                 text = formatAmount(runningBalance.runningBalance),
                 style = cellStyle,
-                color =
-                    if (!runningBalance.runningBalance.isNegative()) {
-                        MaterialTheme.colorScheme.primary.copy(alpha = mutedAlpha)
-                    } else {
-                        MaterialTheme.colorScheme.error.copy(alpha = mutedAlpha)
-                    },
+                color = amountColor(runningBalance.runningBalance, mutedAlpha),
                 textAlign = TextAlign.End,
                 maxLines = 1,
                 autoSize = cellAutoSize,
-                modifier = Modifier.weight(0.15f).padding(start = 8.dp),
+                modifier =
+                    Modifier
+                        .weight(TransactionColumns.BALANCE_WEIGHT)
+                        .padding(start = TransactionColumns.CELL_PADDING)
+                        .testTag("transactionBalanceCell"),
             )
 
-            // Edit button - reconstruct Transfer from AccountRow
-            TooltipBox(
-                positionProvider = TooltipDefaults.rememberTooltipPositionProvider(TooltipAnchorPosition.Above),
-                tooltip = { PlainTooltip { Text("Edit transaction") } },
-                state = rememberTooltipState(),
+            // The actions take the same width on every row, so the weighted columns line up with the header's.
+            Row(
+                modifier = Modifier.width(TransactionColumns.ACTIONS_WIDTH),
+                verticalAlignment = Alignment.CenterVertically,
             ) {
-                IconButton(
-                    onClick = onClick@{
-                        if (runningBalance.kind == TransactionKind.TRADE) {
-                            onEditTradeClick(TradeId(runningBalance.transactionId.id))
-                            return@onClick
-                        }
-                        // Reconstruct Transfer object from AccountRow fields
-                        // Note: Amount needs to be positive value from the materialized view
-                        val amount =
-                            if (runningBalance.transactionAmount.isNegative()) {
-                                Money(-runningBalance.transactionAmount.amount, runningBalance.transactionAmount.asset)
-                            } else {
-                                runningBalance.transactionAmount
-                            }
-                        val transfer =
-                            Transfer(
-                                id = runningBalance.transactionId as TransferId,
-                                timestamp = runningBalance.timestamp,
-                                description = runningBalance.description,
-                                sourceAccountId = runningBalance.sourceAccountId,
-                                targetAccountId = runningBalance.targetAccountId,
-                                amount = amount,
-                            )
-                        onEditClick(transfer)
-                    },
-                    modifier = Modifier.size(24.dp),
-                ) {
-                    Text(
-                        text = "\u270F\uFE0F",
-                        style = MaterialTheme.typography.bodyLarge,
-                    )
-                }
-            }
-
-            if (onBreakDownClick != null && runningBalance.kind == TransactionKind.TRANSFER && runningBalance.breakdownWholeId == null) {
-                TooltipBox(
-                    positionProvider = TooltipDefaults.rememberTooltipPositionProvider(TooltipAnchorPosition.Above),
-                    tooltip = { PlainTooltip { Text("Break down\u2026") } },
-                    state = rememberTooltipState(),
-                ) {
-                    IconButton(
-                        onClick = { onBreakDownClick(runningBalance.transactionId as TransferId) },
-                        modifier = Modifier.size(24.dp).testTag("breakDownButton"),
-                    ) {
-                        Text(
-                            text = "\uD83E\uDDFE",
-                            style = MaterialTheme.typography.bodyLarge,
-                        )
-                    }
-                }
-            }
-
-            // Audit button - show audit history for this transaction
-            TooltipBox(
-                positionProvider = TooltipDefaults.rememberTooltipPositionProvider(TooltipAnchorPosition.Above),
-                tooltip = { PlainTooltip { Text("Audit history") } },
-                state = rememberTooltipState(),
-            ) {
-                IconButton(
-                    onClick = {
-                        onAuditClick(runningBalance.transactionId as TransferId)
-                    },
-                    modifier = Modifier.size(24.dp),
-                ) {
-                    Text(
-                        text = "\uD83D\uDCDC",
-                        style = MaterialTheme.typography.bodyLarge,
-                    )
-                }
-            }
-
-            // Delete button - works on transfers and trades alike
-            TooltipBox(
-                positionProvider = TooltipDefaults.rememberTooltipPositionProvider(TooltipAnchorPosition.Above),
-                tooltip = { PlainTooltip { Text("Delete transaction") } },
-                state = rememberTooltipState(),
-            ) {
-                IconButton(
-                    onClick = { onDeleteClick(runningBalance) },
-                    modifier = Modifier.size(24.dp).testTag("deleteTransactionButton"),
-                ) {
-                    Text(
-                        text = "\uD83D\uDDD1\uFE0F",
-                        style = MaterialTheme.typography.bodyLarge,
-                    )
-                }
+                TransactionActions(
+                    runningBalance = runningBalance,
+                    onEditClick = onEditClick,
+                    onEditTradeClick = onEditTradeClick,
+                    onAuditClick = onAuditClick,
+                    onDeleteClick = onDeleteClick,
+                    onBreakDownClick = onBreakDownClick,
+                )
             }
         }
         if (breakdownOpen && loadBreakdown != null) {
@@ -450,6 +381,124 @@ fun AccountTransactionCard(
                 firstItem = runningBalance.breakdownFirstItemId,
                 loadBreakdown = loadBreakdown,
                 onItemClick = onFeeLinkClick,
+            )
+        }
+    }
+}
+
+@Composable
+private fun amountColor(
+    amount: Money,
+    alpha: Float,
+): Color =
+    if (amount.isNegative()) {
+        MaterialTheme.colorScheme.error.copy(alpha = alpha)
+    } else {
+        MaterialTheme.colorScheme.primary.copy(alpha = alpha)
+    }
+
+/** Edit, break down, audit and delete, each in an [TransactionColumns.ACTION_SLOT]; break down leaves its slot empty. */
+@Composable
+private fun TransactionActions(
+    runningBalance: AccountRow,
+    onEditClick: (Transfer) -> Unit,
+    onEditTradeClick: (TradeId) -> Unit,
+    onAuditClick: (TransferId) -> Unit,
+    onDeleteClick: (AccountRow) -> Unit,
+    onBreakDownClick: ((TransferId) -> Unit)?,
+) {
+    // Edit button - reconstruct Transfer from AccountRow
+    TooltipBox(
+        positionProvider = TooltipDefaults.rememberTooltipPositionProvider(TooltipAnchorPosition.Above),
+        tooltip = { PlainTooltip { Text("Edit transaction") } },
+        state = rememberTooltipState(),
+    ) {
+        IconButton(
+            onClick = onClick@{
+                if (runningBalance.kind == TransactionKind.TRADE) {
+                    onEditTradeClick(TradeId(runningBalance.transactionId.id))
+                    return@onClick
+                }
+                // Reconstruct Transfer object from AccountRow fields
+                // Note: Amount needs to be positive value from the materialized view
+                val amount =
+                    if (runningBalance.transactionAmount.isNegative()) {
+                        Money(-runningBalance.transactionAmount.amount, runningBalance.transactionAmount.asset)
+                    } else {
+                        runningBalance.transactionAmount
+                    }
+                val transfer =
+                    Transfer(
+                        id = runningBalance.transactionId as TransferId,
+                        timestamp = runningBalance.timestamp,
+                        description = runningBalance.description,
+                        sourceAccountId = runningBalance.sourceAccountId,
+                        targetAccountId = runningBalance.targetAccountId,
+                        amount = amount,
+                    )
+                onEditClick(transfer)
+            },
+            modifier = Modifier.size(TransactionColumns.ACTION_SLOT),
+        ) {
+            Text(
+                text = "\u270F\uFE0F",
+                style = MaterialTheme.typography.bodyLarge,
+            )
+        }
+    }
+
+    if (onBreakDownClick != null && runningBalance.kind == TransactionKind.TRANSFER && runningBalance.breakdownWholeId == null) {
+        TooltipBox(
+            positionProvider = TooltipDefaults.rememberTooltipPositionProvider(TooltipAnchorPosition.Above),
+            tooltip = { PlainTooltip { Text("Break down\u2026") } },
+            state = rememberTooltipState(),
+        ) {
+            IconButton(
+                onClick = { onBreakDownClick(runningBalance.transactionId as TransferId) },
+                modifier = Modifier.size(TransactionColumns.ACTION_SLOT).testTag("breakDownButton"),
+            ) {
+                Text(
+                    text = "\uD83E\uDDFE",
+                    style = MaterialTheme.typography.bodyLarge,
+                )
+            }
+        }
+    } else {
+        Spacer(Modifier.width(TransactionColumns.ACTION_SLOT))
+    }
+
+    // Audit button - show audit history for this transaction
+    TooltipBox(
+        positionProvider = TooltipDefaults.rememberTooltipPositionProvider(TooltipAnchorPosition.Above),
+        tooltip = { PlainTooltip { Text("Audit history") } },
+        state = rememberTooltipState(),
+    ) {
+        IconButton(
+            onClick = {
+                onAuditClick(runningBalance.transactionId as TransferId)
+            },
+            modifier = Modifier.size(TransactionColumns.ACTION_SLOT),
+        ) {
+            Text(
+                text = "\uD83D\uDCDC",
+                style = MaterialTheme.typography.bodyLarge,
+            )
+        }
+    }
+
+    // Delete button - works on transfers and trades alike
+    TooltipBox(
+        positionProvider = TooltipDefaults.rememberTooltipPositionProvider(TooltipAnchorPosition.Above),
+        tooltip = { PlainTooltip { Text("Delete transaction") } },
+        state = rememberTooltipState(),
+    ) {
+        IconButton(
+            onClick = { onDeleteClick(runningBalance) },
+            modifier = Modifier.size(TransactionColumns.ACTION_SLOT).testTag("deleteTransactionButton"),
+        ) {
+            Text(
+                text = "\uD83D\uDDD1\uFE0F",
+                style = MaterialTheme.typography.bodyLarge,
             )
         }
     }

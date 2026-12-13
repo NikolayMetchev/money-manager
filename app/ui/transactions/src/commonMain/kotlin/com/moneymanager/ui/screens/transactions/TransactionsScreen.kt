@@ -443,9 +443,9 @@ fun AccountTransactionsScreen(
                 ) {
                     // Reconciliation column heading: blank; the per-row tick/cross icons are
                     // self-explanatory via their tooltips.
-                    Spacer(modifier = Modifier.width(24.dp))
+                    Spacer(modifier = Modifier.width(TransactionColumns.ICON_WIDTH))
                     // Transaction type column heading: an icon whose tooltip legends the per-row icons.
-                    Box(modifier = Modifier.width(24.dp), contentAlignment = Alignment.Center) {
+                    Box(modifier = Modifier.width(TransactionColumns.ICON_WIDTH), contentAlignment = Alignment.Center) {
                         TooltipBox(
                             positionProvider = TooltipDefaults.rememberTooltipPositionProvider(TooltipAnchorPosition.Above),
                             tooltip = {
@@ -490,7 +490,7 @@ fun AccountTransactionsScreen(
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         maxLines = 1,
                         softWrap = false,
-                        modifier = Modifier.weight(0.15f),
+                        modifier = Modifier.weight(TransactionColumns.DATE_WEIGHT),
                     )
                     if (screenSizeClass != ScreenSizeClass.Compact) {
                         Text(
@@ -499,7 +499,7 @@ fun AccountTransactionsScreen(
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             maxLines = 1,
                             softWrap = false,
-                            modifier = Modifier.weight(0.1f),
+                            modifier = Modifier.weight(TransactionColumns.TIME_WEIGHT),
                         )
                     }
                     Text(
@@ -508,7 +508,7 @@ fun AccountTransactionsScreen(
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         maxLines = 1,
                         softWrap = false,
-                        modifier = Modifier.weight(0.2f).padding(horizontal = 8.dp),
+                        modifier = Modifier.weight(TransactionColumns.ACCOUNT_WEIGHT).padding(horizontal = TransactionColumns.CELL_PADDING),
                     )
                     Text(
                         text = "Description",
@@ -516,7 +516,10 @@ fun AccountTransactionsScreen(
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         maxLines = 1,
                         softWrap = false,
-                        modifier = Modifier.weight(0.25f).padding(horizontal = 8.dp),
+                        modifier =
+                            Modifier
+                                .weight(TransactionColumns.DESCRIPTION_WEIGHT)
+                                .padding(horizontal = TransactionColumns.CELL_PADDING),
                     )
                     Text(
                         text = "Amount",
@@ -525,7 +528,7 @@ fun AccountTransactionsScreen(
                         textAlign = TextAlign.End,
                         maxLines = 1,
                         softWrap = false,
-                        modifier = Modifier.weight(0.15f),
+                        modifier = Modifier.weight(TransactionColumns.AMOUNT_WEIGHT),
                     )
                     Text(
                         text = "Balance",
@@ -534,10 +537,10 @@ fun AccountTransactionsScreen(
                         textAlign = TextAlign.End,
                         maxLines = 1,
                         softWrap = false,
-                        modifier = Modifier.weight(0.15f).padding(start = 8.dp),
+                        modifier = Modifier.weight(TransactionColumns.BALANCE_WEIGHT).padding(start = TransactionColumns.CELL_PADDING),
                     )
-                    // Spacer for edit and audit button columns
-                    Spacer(modifier = Modifier.width(48.dp))
+                    // The rows' action buttons
+                    Spacer(modifier = Modifier.width(TransactionColumns.ACTIONS_WIDTH))
                 }
 
                 val listState = rememberLazyListState()
