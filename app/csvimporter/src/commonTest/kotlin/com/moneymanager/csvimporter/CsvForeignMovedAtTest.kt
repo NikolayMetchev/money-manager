@@ -29,7 +29,10 @@ internal class CsvForeignMovedAtTest : CsvTransferMapperFixture() {
                 CsvColumn(CsvColumnId(Uuid.random()), 6, "Settled"),
             )
 
-    private fun mapRow(settled: String): MappingResult.Success {
+    private fun mapRow(
+        settled: String,
+        extraRules: List<StrategyRule> = emptyList(),
+    ): MappingResult.Success {
         val base = createStrategy()
         val foreign =
             StrategyRule(
@@ -44,7 +47,7 @@ internal class CsvForeignMovedAtTest : CsvTransferMapperFixture() {
                         ),
                     ),
             )
-        val strategy = base.copy(config = base.config.copy(rules = base.config.rules + foreign))
+        val strategy = base.copy(config = base.config.copy(rules = base.config.rules + foreign + extraRules))
         val mapper =
             TransferMapper(
                 strategy = strategy,
@@ -67,6 +70,14 @@ internal class CsvForeignMovedAtTest : CsvTransferMapperFixture() {
         val convertedAt = assertNotNull(conversion.convertedAt)
         assertEquals(2.days, result.transfer.timestamp - convertedAt)
         assertEquals("EUR", result.transfer.amount.asset.code)
+    }
+
+    @Test
+    fun aBalanceWithoutItsOwnTimeCountsTheRowAtItsOwnTime() {
+        val balance = StrategyRule(actions = listOf(RuleAction.Balance(amount = ValueExpr(listOf("Amount")))))
+        val result = mapRow(settled = "17/12/2024", extraRules = listOf(balance))
+        assertNotNull(result.reportedBalance)
+        assertEquals(result.conversion?.convertedAt, result.reportedBalanceAt)
     }
 
     @Test

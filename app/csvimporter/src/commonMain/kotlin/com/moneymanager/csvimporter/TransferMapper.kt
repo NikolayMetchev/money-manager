@@ -272,10 +272,11 @@ class TransferMapper(
                     },
                 statementAccountId = sides.ownId,
                 reportedBalance = amounts.parseBalance(outcome.balance, values, currency),
+                // Unless the balance says when, it counts the row at its own time, not when a foreign amount moved.
                 reportedBalanceAt =
                     outcome.balance?.at?.let { at ->
                         dates.parseTimeAt(at, timestampMapping, values, timezone)
-                    },
+                    } ?: movedAt?.let { timestamp },
             )
         } catch (expected: Exception) {
             MappingResult.Error(row.rowIndex, expected.message ?: "Unknown error")
