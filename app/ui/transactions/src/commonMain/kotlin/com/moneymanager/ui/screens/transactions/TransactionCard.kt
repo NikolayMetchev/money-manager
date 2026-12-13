@@ -80,6 +80,8 @@ fun AccountTransactionCard(
     runningBalance: AccountRow,
     accounts: List<Account>,
     screenSizeClass: ScreenSizeClass,
+    // A trade inside one account shown as one line: the running balance of the asset it received.
+    counterBalance: Money? = null,
     isHighlighted: Boolean = false,
     onAccountClick: (AccountId) -> Unit = {},
     onEditClick: (Transfer) -> Unit = {},
@@ -344,20 +346,35 @@ fun AccountTransactionCard(
                 }
             }
 
-            // Balance column
-            Text(
-                text = formatAmount(runningBalance.runningBalance),
-                style = cellStyle,
-                color = amountColor(runningBalance.runningBalance, mutedAlpha),
-                textAlign = TextAlign.End,
-                maxLines = 1,
-                autoSize = cellAutoSize,
+            // Balance column: this row's asset, and for a trade inside one account the received asset's balance under it.
+            Column(
                 modifier =
                     Modifier
                         .weight(TransactionColumns.BALANCE_WEIGHT)
                         .padding(start = TransactionColumns.CELL_PADDING)
                         .testTag("transactionBalanceCell"),
-            )
+                horizontalAlignment = Alignment.End,
+            ) {
+                Text(
+                    text = formatAmount(runningBalance.runningBalance),
+                    style = cellStyle,
+                    color = amountColor(runningBalance.runningBalance, mutedAlpha),
+                    textAlign = TextAlign.End,
+                    maxLines = 1,
+                    autoSize = cellAutoSize,
+                )
+                counterBalance?.let { balance ->
+                    Text(
+                        text = formatAmount(balance),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = amountColor(balance, mutedAlpha),
+                        textAlign = TextAlign.End,
+                        maxLines = 1,
+                        autoSize = TextAutoSize.StepBased(minFontSize = 8.sp, maxFontSize = 12.sp),
+                        modifier = Modifier.testTag("tradeCounterBalance"),
+                    )
+                }
+            }
 
             // The actions take the same width on every row, so the weighted columns line up with the header's.
             Row(

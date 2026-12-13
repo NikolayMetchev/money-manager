@@ -11,6 +11,7 @@ import com.moneymanager.database.mapper.AccountRowMapper
 import com.moneymanager.database.mapper.P60TransferMapper
 import com.moneymanager.database.mapper.PayslipTransferMapper
 import com.moneymanager.database.mapper.PendingManualEntryMapper
+import com.moneymanager.database.mapper.TradeMapper
 import com.moneymanager.database.mapper.TransferMapper
 import com.moneymanager.database.sql.read.MoneyManagerDatabase
 import com.moneymanager.domain.model.AccountBalance
@@ -28,6 +29,7 @@ import com.moneymanager.domain.model.PayslipTransfer
 import com.moneymanager.domain.model.PendingManualEntry
 import com.moneymanager.domain.model.RelationshipTypeId
 import com.moneymanager.domain.model.TransactionId
+import com.moneymanager.domain.model.TransactionKind
 import com.moneymanager.domain.model.Transfer
 import com.moneymanager.domain.model.TransferAttribute
 import com.moneymanager.domain.model.TransferId
@@ -46,6 +48,27 @@ class TransactionReadRepositoryImpl(
 ) : TransactionReadRepository {
     private val transferSelectQueries = database.transferSelectQueries
     private val transferAttributeSelectQueries = database.transferAttributeSelectQueries
+    private val tradeSelectQueries = database.tradeSelectQueries
+
+    /**
+     * Gives each trade row the trade's other leg as its account sees it, so a trade never shows one side only: the
+     * row for what was spent gets what was received, and the row for what was received gets what was spent (negative).
+     * The trade's CHECK makes (account, asset) identify the leg. Read from the trades rather than the stored
+     * `account_row_source` view, so databases created before this keep working.
+     */
+    private suspend fun withCounterLegs(rows: List<AccountRow>): List<AccountRow> {
+        val tradeIds = rows.filter { it.kind == TransactionKind.TRADE }.map { it.transactionId.id }.distinct()
+        if (tradeIds.isEmpty()) return rows
+        val trades =
+            queryInChunks(tradeIds, MAX_IDS_PER_QUERY) { chunk ->
+                tradeSelectQueries.selectByIds(chunk, TradeMapper::mapRaw).awaitAsList()
+            }.associateBy { it.id.id }
+        return rows.map { row ->
+            val trade = trades[row.transactionId.id] ?: return@map row
+            val isFromLeg = row.accountId == trade.fromAccountId && row.transactionAmount.asset.id == trade.from.asset.id
+            row.copy(counterAmount = if (isFromLeg) trade.to else -trade.from)
+        }
+    }
 
     private suspend fun loadAttributesForTransfers(transfers: List<Transfer>): List<Transfer> {
         if (transfers.isEmpty()) return transfers
@@ -241,6 +264,7 @@ class TransactionReadRepositoryImpl(
                         (pageSize + 1).toLong(),
                         AccountRowMapper::mapRaw,
                     ).awaitAsList()
+                    .let { withCounterLegs(it) }
 
             val hasMore = items.size > pageSize
             val pageItems = if (hasMore) items.take(pageSize) else items
@@ -285,6 +309,7 @@ class TransactionReadRepositoryImpl(
                         (pageSize + 1).toLong(),
                         AccountRowMapper::mapRaw,
                     ).awaitAsList()
+                    .let { withCounterLegs(it) }
                     // Reverse to get correct display order (newest first)
                     .reversed()
 
@@ -361,6 +386,7 @@ class TransactionReadRepositoryImpl(
                         offset = offset,
                         mapper = AccountRowMapper::mapRaw,
                     ).awaitAsList()
+                    .let { withCounterLegs(it) }
 
             // Calculate if there are more items after this page
             val hasMore = (offset + items.size) < totalCount

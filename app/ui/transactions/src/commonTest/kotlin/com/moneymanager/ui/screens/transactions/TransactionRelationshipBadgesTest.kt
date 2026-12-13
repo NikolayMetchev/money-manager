@@ -4,8 +4,10 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import com.moneymanager.domain.model.Account
@@ -24,6 +26,7 @@ import com.moneymanager.domain.repository.write.TransactionWriteRepository
 import com.moneymanager.presenter.error.ProvideSchemaAwareScope
 import com.moneymanager.ui.test.runMoneyManagerComposeUiTest
 import com.moneymanager.ui.util.ScreenSizeClass
+import com.moneymanager.ui.util.formatAmount
 import dev.mokkery.MockMode
 import dev.mokkery.answering.returns
 import dev.mokkery.every
@@ -168,7 +171,7 @@ internal class TransactionRelationshipBadgesTest : AccountTransactionsScreenFixt
     }
 
     @Test
-    fun sameAccountTrade_rendersBothAssetLegs_withoutDuplicateListKeys() {
+    fun sameAccountTrade_rendersAsOneLine_withBothLegsAndBalances() {
         runMoneyManagerComposeUiTest {
             // A trade inside one account (e.g. BTC→USD on an exchange) produces two running-balance
             // rows with the same transaction AND account ids, differing only in asset. The list key
@@ -238,9 +241,10 @@ internal class TransactionRelationshipBadgesTest : AccountTransactionsScreenFixt
             }
             waitForIdle()
 
-            onAllNodesWithText("BTC to USD trade").assertCountEquals(2)
-            // Both legs carry the trade type icon in the type column.
-            onAllNodesWithContentDescription("Trade").assertCountEquals(2)
+            // The two legs are one line: the spent BTC leg, with the received USD balance under its own.
+            onAllNodesWithText("BTC to USD trade").assertCountEquals(1)
+            onAllNodesWithContentDescription("Trade").assertCountEquals(1)
+            onNodeWithTag("tradeCounterBalance").assertTextEquals(formatAmount(Money(500, usd)))
         }
     }
 

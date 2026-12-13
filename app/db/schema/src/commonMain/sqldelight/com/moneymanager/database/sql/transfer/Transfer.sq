@@ -171,24 +171,7 @@ SELECT
     ) AS breakdown_first_item_id,
     bd_whole.transaction_id AS breakdown_whole_id,
     -- Whether this row is a trade (same-transaction asset conversion) or a plain transfer.
-    CASE WHEN trade.id IS NOT NULL THEN 'TRADE' ELSE 'TRANSFER' END AS transaction_kind,
-    -- A trade's other leg, so its row shows both sides: the row is the trade's from leg when its (account, asset) is
-    -- the from side (the trade's CHECK makes that pair identify one leg), and then its counter is what was received;
-    -- otherwise it is the to leg and its counter is what was spent (counter_spent = 1, negated by the mapper; read only
-    -- with an amount). counter_amount is NULL for a transfer by its CASE's implicit ELSE, as a leading NULL branch makes
-    -- SQLDelight type the column Nothing?. The counter asset joins the base tables, not asset_details: SQLite can't
-    -- flatten a view on the right of a LEFT JOIN, and would materialize every asset per query.
-    CASE WHEN running_balance_materialized_view.account_id = trade.from_account_id
-          AND running_balance_materialized_view.asset_id = trade.from_asset_id THEN trade.to_amount
-         WHEN trade.id IS NOT NULL THEN trade.from_amount END AS counter_amount,
-    CASE WHEN running_balance_materialized_view.account_id = trade.from_account_id
-          AND running_balance_materialized_view.asset_id = trade.from_asset_id THEN 0 ELSE 1 END AS counter_spent,
-    counter_asset.id AS counter_asset_id,
-    COALESCE(counter_currency.code, counter_crypto.code) AS counter_asset_code,
-    COALESCE(counter_currency.name, counter_crypto.name) AS counter_asset_name,
-    COALESCE(counter_currency.scale_factor, counter_crypto.scale_factor) AS counter_asset_scale_factor,
-    counter_currency.fraction_digits AS counter_asset_fraction_digits,
-    CASE WHEN counter_currency.id IS NOT NULL THEN 'FIAT' ELSE 'CRYPTO' END AS counter_asset_kind
+    CASE WHEN trade.id IS NOT NULL THEN 'TRADE' ELSE 'TRANSFER' END AS transaction_kind
 FROM running_balance_materialized_view
 JOIN asset_details ON running_balance_materialized_view.asset_id = asset_details.id
 LEFT JOIN transfer ON running_balance_materialized_view.id = transfer.id
@@ -223,10 +206,4 @@ LEFT JOIN relationship_member bd_self_item
    AND EXISTS (SELECT 1 FROM relationship r WHERE r.id = bd_self_item.relationship_id AND r.relationship_type_id = 7)
 LEFT JOIN relationship_member bd_whole
     ON bd_whole.relationship_id = bd_self_item.relationship_id AND bd_whole.role = 1
-LEFT JOIN exchange_order_trade order_link ON order_link.trade_id = running_balance_materialized_view.id
-LEFT JOIN asset counter_asset ON counter_asset.id =
-    CASE WHEN running_balance_materialized_view.account_id = trade.from_account_id
-          AND running_balance_materialized_view.asset_id = trade.from_asset_id THEN trade.to_asset_id
-         ELSE trade.from_asset_id END
-LEFT JOIN currency counter_currency ON counter_currency.id = counter_asset.id
-LEFT JOIN crypto counter_crypto ON counter_crypto.id = counter_asset.id;
+LEFT JOIN exchange_order_trade order_link ON order_link.trade_id = running_balance_materialized_view.id;

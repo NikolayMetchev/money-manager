@@ -312,6 +312,8 @@ fun AccountTransactionsScreen(
             } else {
                 runningBalances.filter { !it.isExcluded || it.transactionId == scrollToTransferId }
             }
+        // What the list renders: a trade inside one account is one line, not a row per asset.
+        val displayedLines = remember(displayedRunningBalances) { transactionLines(displayedRunningBalances) }
         val hasLoadedFirstPage = model.loaded
         val isLoadingPage = model.extending
         if (startupProbe != null) {
@@ -579,7 +581,8 @@ fun AccountTransactionsScreen(
                         // Find the index in the list the LazyColumn actually renders (currency-filtered
                         // pages minus hidden excluded rows) so the centering lands on the right row
                         val index =
-                            displayedRunningBalances
+                            displayedLines
+                                .map { it.row }
                                 .filter {
                                     it.transactionAmount.asset.id == transaction.transactionAmount.asset.id
                                 }.indexOfFirst { it.transactionId.id == targetTransferId.id }
@@ -681,14 +684,15 @@ fun AccountTransactionsScreen(
                         verticalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
                         items(
-                            items = displayedRunningBalances,
-                            // A same-account trade (e.g. BTC→ETH inside one exchange account) yields two
-                            // rows with the same transaction and account, one per asset leg — the asset
+                            items = displayedLines,
+                            // A same-account trade whose legs aren't both loaded yet still has a line per asset, so the asset
                             // code keeps their keys unique.
-                            key = { "${it.transactionId}-${it.accountId}-${it.transactionAmount.asset.code}" },
-                        ) { runningBalance ->
+                            key = { "${it.row.transactionId}-${it.row.accountId}-${it.row.transactionAmount.asset.code}" },
+                        ) { line ->
+                            val runningBalance = line.row
                             AccountTransactionCard(
                                 runningBalance = runningBalance,
+                                counterBalance = line.counterBalance,
                                 accounts = allAccounts,
                                 screenSizeClass = screenSizeClass,
                                 isHighlighted = highlightedTransactionId == runningBalance.transactionId,
@@ -711,7 +715,7 @@ fun AccountTransactionsScreen(
                                     },
                                 onFeeLinkClick = { linkedTransferId ->
                                     val targetIndex =
-                                        displayedRunningBalances.indexOfFirst { it.transactionId.id == linkedTransferId.id }
+                                        displayedLines.indexOfFirst { it.row.transactionId.id == linkedTransferId.id }
                                     if (targetIndex < 0) {
                                         // The linked transfer isn't in the current list (different account/currency,
                                         // or not yet loaded): navigate, which loads its page and scrolls to it.
