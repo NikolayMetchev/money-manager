@@ -18,12 +18,15 @@ import com.moneymanager.domain.model.Transfer
 import com.moneymanager.domain.model.csv.CsvImport
 import com.moneymanager.domain.model.csv.CsvImportHistoryEvent
 import com.moneymanager.importengineapi.createAccount
+import com.moneymanager.importengineapi.deleteCsvImport
 import com.moneymanager.importengineapi.setCsvImportIgnored
 import com.moneymanager.test.database.DbTest
 import com.moneymanager.test.database.upsertCurrencyByCode
 import kotlinx.coroutines.flow.first
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFails
+import kotlin.test.assertFalse
 import kotlin.test.assertIs
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
@@ -167,6 +170,22 @@ class CsvUnimportE2ETest : DbTest() {
     }
 
     private fun Transfer.isReconcileExcluded(): Boolean = attributes.any { it.attributeType.name == "excluded" && it.value == "reconciled" }
+
+    @Test
+    fun aFileNamedByHistory_cantBeDeleted_evenOnceUnimported() =
+        runDbTest {
+            repositories.currencyRepository.upsertCurrencyByCode("GBP", "British Pound")
+            val monzo = createAccount("Monzo")
+            val file = stage("MonzoDataExport.csv", listOf(row("tx_1", "Coffee Shop", "-3.50", "Coffee")))
+            assertFalse(repositories.csvImportRepository.isImportNamedByHistory(file.id))
+
+            apply(file, monzo)
+            unimport(reload(file.id))
+
+            assertTrue(repositories.csvImportRepository.isImportNamedByHistory(file.id))
+            assertFails { repositories.importEngine.deleteCsvImport(file.id) }
+            assertEquals(file.id, reload(file.id).id)
+        }
 
     @Test
     fun unimport_deletesCreatedTransfersAndAccounts_andResetsTheFile() =
