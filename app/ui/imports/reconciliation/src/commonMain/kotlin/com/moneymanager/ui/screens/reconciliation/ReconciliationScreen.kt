@@ -9,11 +9,8 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.LazyItemScope
-import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
@@ -58,8 +55,6 @@ import com.moneymanager.presenter.error.rememberSchemaAwareCoroutineScope
 import com.moneymanager.reconciliation.BulkCopyPlan
 import com.moneymanager.reconciliation.CopyPlan
 import com.moneymanager.reconciliation.LegMatch
-import com.moneymanager.reconciliation.ReconciliationResult
-import com.moneymanager.reconciliation.UnmatchedSourceLeg
 import com.moneymanager.reconciliation.acceptMatches
 import com.moneymanager.reconciliation.applyAutoLinks
 import com.moneymanager.reconciliation.copyToMoneyManager
@@ -83,21 +78,12 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import kotlinx.serialization.Serializable
 import kotlinx.serialization.builtins.serializer
 import kotlin.time.Clock
 import kotlin.time.Duration
 
 /** Rows a bulk run writes per engine call: one transaction each, with the progress bar moving between them. */
 private const val BULK_CHUNK = 50
-
-@Serializable
-private enum class ResultTab(
-    val label: String,
-) {
-    UNMATCHED("Unmatched"),
-    MATCHED("Matched"),
-}
 
 /**
  * Compares each reconciliation source (a CSV strategy with a `ReconciliationConfig`, e.g. Koinly)
@@ -675,179 +661,32 @@ private fun SourceReconciliation(
             )
             val loaded = result ?: return@run
             val prepared = groups ?: return@run
-            item {
-                SecondaryTabRow(selectedTabIndex = tab.ordinal, modifier = Modifier.padding(top = 12.dp)) {
-                    ResultTab.entries.forEach { entry ->
-                        Tab(selected = tab == entry, onClick = { tab = entry }, text = { Text(entry.label) })
-                    }
-                }
-            }
-            when (tab) {
-                ResultTab.UNMATCHED -> {
-                    item {
-                        SecondaryTabRow(selectedTabIndex = if (showUnlinked) 1 else 0, modifier = Modifier.padding(top = 4.dp)) {
-                            Tab(
-                                selected = !showUnlinked,
-                                onClick = { showUnlinked = false },
-                                text = { Text("Linked accounts") },
-                            )
-                            Tab(
-                                selected = showUnlinked,
-                                onClick = { showUnlinked = true },
-                                text = { Text("Unlinked accounts (${loaded.unlinkedLegs.size})") },
-                            )
-                        }
-                    }
-                    if (showUnlinked) {
-                        legGroups(
-                            prefix = "unlinked-source",
-                            groups = prepared.unlinked,
-                            expanded = expanded,
-                            leafIds = { listOf(it.transactionId) },
-                            highlight = highlightedLeaf,
-                            empty = "No transactions on unlinked wallets.",
-                        ) { LegRow(it, accountNames, onOpenLeg) }
-                    } else {
-                        sectionHeading("near", "Near matches (${prepared.nearCount})") {
-                            prepared.unstoredNear.let { BulkButton("Accept all", it.size, enabled = !writing) { storeMatches(it) } }
-                        }
-                        legGroups(
-                            prefix = "near",
-                            groups = prepared.near,
-                            expanded = expanded,
-                            leafIds = { match -> match.sourceLegs.map { it.transactionId } },
-                            highlight = highlightedLeaf,
-                            empty = "No near matches: every match agrees to the second.",
-                            headerAction = { matches, _, _ ->
-                                val pending = remember(matches) { matches.filter { it.matchId == null } }
-                                BulkButton("Accept all", pending.size, enabled = !writing) { storeMatches(pending) }
-                            },
-                        ) { match ->
-                            MatchRow(match, accountNames, onOpenLeg) {
-                                TextButton(
-                                    onClick = {
-                                        write(
-                                            "Matching",
-                                        ) { importEngine.acceptMatches(listOf(match.memberTransactions())) }
-                                    },
-                                    enabled = !writing,
-                                ) { Text("Accept") }
-                            }
-                        }
-                        val onlyInSource = prepared.onlyInSource
-                        sectionHeading("source-only", "Only in ${source.comparisonLabel} (${onlyInSource.size})") {
-                            BulkButton("Ignore all", onlyInSource.size, enabled = !writing) { ignoreAll(loaded.movementsOf(onlyInSource)) }
-                            BulkButton("Copy all to Money Manager", onlyInSource.size, enabled = !writing) {
-                                planCopyAll(loaded.eachMovementOf(onlyInSource))
-                            }
-                        }
-                        item {
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                Checkbox(checked = hideUnknownAssets, onCheckedChange = { hideUnknownAssets = it })
-                                Text("Hide assets Money Manager has never seen on the linked accounts (e.g. spam airdrops)")
-                            }
-                        }
-                        legGroups(
-                            prefix = "source-only",
-                            groups = prepared.source,
-                            expanded = expanded,
-                            leafIds = { listOf(it.leg.transactionId) },
-                            highlight = highlightedLeaf,
-                            empty = "Everything ${source.name} has on the linked wallets is in Money Manager.",
-                            headerAction = {
-                                rows,
-                                _,
-                                _,
-                                ->
-                                BulkButton("Ignore all", rows.size, enabled = !writing) { ignoreAll(loaded.movementsOf(rows)) }
-                                BulkButton("Copy all to Money Manager", rows.size, enabled = !writing) {
-                                    planCopyAll(loaded.eachMovementOf(rows))
-                                }
-                            },
-                        ) { unmatched ->
-                            LegRow(unmatched.leg, accountNames, onOpenLeg) {
-                                TextButton(
-                                    onClick = { setIgnored(loaded.movementOf(unmatched), ignored = true) },
-                                    enabled = !writing,
-                                ) { Text("Ignore") }
-                                TextButton(
-                                    onClick = { pickerState.open(unmatched.pickerKey) },
-                                    enabled = !writing,
-                                ) { Text("Select matching transactions…") }
-                            }
-                        }
-                        sectionHeading("money-manager-only", "Only in Money Manager (${loaded.missingInSource.size})")
-                        legGroups(
-                            prefix = "mm-only",
-                            groups = prepared.real,
-                            expanded = expanded,
-                            leafIds = { listOf(it.leg.transactionId) },
-                            highlight = highlightedLeaf,
-                            empty = "Everything on the linked accounts in ${source.name}'s date range is in ${source.name}.",
-                        ) { LegRow(it.leg, accountNames, onOpenLeg) }
-                    }
-                }
-
-                ResultTab.MATCHED -> {
-                    // Accepted and not-yet-accepted apart, so "Accept all" covers exactly the rows listed beneath it.
-                    val accepted = prepared.accepted
-                    val notAccepted = prepared.notAccepted
-                    sectionHeading("not-accepted", "Not accepted (${notAccepted.size})") {
-                        BulkButton("Accept all", notAccepted.size, enabled = !writing) { storeMatches(notAccepted) }
-                    }
-                    legGroups(
-                        prefix = "not-accepted",
-                        groups = prepared.notAcceptedGroups,
-                        expanded = expanded,
-                        leafIds = { match -> match.sourceLegs.map { it.transactionId } },
-                        highlight = highlightedLeaf,
-                        empty = "Nothing waiting to be accepted.",
-                        headerAction = { items, _, _ ->
-                            BulkButton("Accept all", items.size, enabled = !writing) { storeMatches(items) }
-                        },
-                    ) { match ->
-                        MatchRow(match, accountNames, onOpenLeg) {
-                            TextButton(
-                                onClick = { write("Matching") { importEngine.acceptMatches(listOf(match.memberTransactions())) } },
-                                enabled = !writing,
-                            ) { Text("Accept") }
-                        }
-                    }
-                    sectionHeading("accepted", "Accepted (${accepted.size})")
-                    legGroups(
-                        prefix = "accepted",
-                        groups = prepared.acceptedGroups,
-                        expanded = expanded,
-                        leafIds = { match -> match.sourceLegs.map { it.transactionId } },
-                        highlight = highlightedLeaf,
-                        empty = "Nothing accepted yet.",
-                    ) { match ->
-                        val matchId = requireNotNull(match.matchId)
-                        MatchRow(match, accountNames, onOpenLeg) {
-                            TextButton(
-                                onClick = { write("Unmatching") { importEngine.deleteRelationship(RelationshipId(matchId)) } },
-                                enabled = !writing,
-                            ) { Text("Unmatch") }
-                        }
-                    }
-                    sectionHeading("ignored", "Ignored (${loaded.ignored.size})")
-                    legGroups(
-                        prefix = "ignored",
-                        groups = prepared.ignored,
-                        expanded = expanded,
-                        leafIds = { listOf(it.leg.transactionId) },
-                        highlight = highlightedLeaf,
-                        empty = "No ${source.name} rows ignored.",
-                    ) { ignored ->
-                        LegRow(ignored.leg, accountNames, onOpenLeg) {
-                            TextButton(
-                                onClick = { setIgnored(listOf(ignored.leg), ignored = false) },
-                                enabled = !writing,
-                            ) { Text("Un-ignore") }
-                        }
-                    }
-                }
-            }
+            resultTabs(
+                source = source,
+                loaded = loaded,
+                prepared = prepared,
+                tab = tab,
+                onSelectTab = { tab = it },
+                showUnlinked = showUnlinked,
+                onShowUnlinked = { showUnlinked = it },
+                hideUnknownAssets = hideUnknownAssets,
+                onHideUnknownAssets = { hideUnknownAssets = it },
+                expanded = expanded,
+                highlight = highlightedLeaf,
+                accountNames = accountNames,
+                writing = writing,
+                onOpenLeg = onOpenLeg,
+                actions =
+                    ResultActions(
+                        accept = { match -> write("Matching") { importEngine.acceptMatches(listOf(match.memberTransactions())) } },
+                        acceptAll = ::storeMatches,
+                        unmatch = { matchId -> write("Unmatching") { importEngine.deleteRelationship(RelationshipId(matchId)) } },
+                        setIgnored = ::setIgnored,
+                        ignoreAll = ::ignoreAll,
+                        copyAll = ::planCopyAll,
+                        select = { pickerState.open(it.pickerKey) },
+                    ),
+            )
         }
     }
 
@@ -941,93 +780,3 @@ internal inline fun <T> runCatchingUnlessCancelled(block: () -> T): Result<T> =
     runCatching(block).onFailure { if (it is CancellationException) throw it }
 
 internal fun formatDelta(delta: Duration): String = delta.absoluteValue.toString().let { if (delta.isNegative()) "-$it" else "+$it" }
-
-/** Frames to wait for a row to appear in the list before giving up on scrolling to it. */
-private const val SCROLL_ATTEMPTS = 30
-
-/** Where a movement sits in the comparison: its [tab], the [prefix] of the list and the [wallet] and [month] groups holding it. */
-private data class LeafLocation(
-    val tab: ResultTab,
-    val prefix: String,
-    val wallet: AccountId,
-    val month: String,
-)
-
-/** Finds [transactionId] among [result]'s lists, grouped as the screen groups them; null when it is in none (or hidden). */
-private fun locateLeaf(
-    result: ReconciliationResult,
-    transactionId: Long,
-    hideUnknownAssets: Boolean,
-): LeafLocation? {
-    fun LegMatch.holds() = sourceLegs.any { it.transactionId == transactionId }
-
-    fun UnmatchedSourceLeg.holds() = leg.transactionId == transactionId
-    return result.nearMatches.firstOrNull { it.holds() }?.let {
-        LeafLocation(ResultTab.UNMATCHED, "near", it.sourceLeg.accountId, monthKey(it.sourceLeg.timestamp))
-    } ?: result.missingInMm.firstOrNull { it.holds() && (!hideUnknownAssets || !it.assetUnknownToMm) }?.let {
-        LeafLocation(ResultTab.UNMATCHED, "source-only", it.walletAccountId, monthKey(it.leg.timestamp))
-    } ?: result.unlinkedLegs.firstOrNull { it.transactionId == transactionId }?.let {
-        LeafLocation(ResultTab.UNMATCHED, "unlinked-source", it.accountId, monthKey(it.timestamp))
-    } ?: result.matched.firstOrNull { it.holds() }?.let {
-        val prefix = if (it.matchId == null) "not-accepted" else "accepted"
-        LeafLocation(ResultTab.MATCHED, prefix, it.sourceLeg.accountId, monthKey(it.sourceLeg.timestamp))
-    } ?: result.ignored.firstOrNull { it.holds() }?.let {
-        LeafLocation(ResultTab.MATCHED, "ignored", it.walletAccountId, monthKey(it.leg.timestamp))
-    }
-}
-
-/** The key of a row of a list: the transactions it shows, then where it sits, so it is unique and can be searched for. */
-internal fun leafKey(
-    transactionIds: List<Long>,
-    month: String,
-    index: Int,
-): String = "leaf:${transactionIds.joinToString("+")}:$month:$index"
-
-private fun leafHolds(
-    key: Any,
-    transactionId: Long,
-): Boolean {
-    val ids =
-        (key as? String)
-            ?.takeIf { it.startsWith("leaf:") }
-            ?.split(':')
-            ?.getOrNull(1)
-            ?.split('+')
-    return ids?.contains(transactionId.toString()) == true
-}
-
-/** Passes every item through to [delegate] and notes the index of each keyed one, so a row can be scrolled to by its key. */
-private class IndexingScope(
-    private val delegate: LazyListScope,
-    private val indexByKey: MutableMap<Any, Int>,
-) : LazyListScope by delegate {
-    private var next = 0
-
-    init {
-        indexByKey.clear()
-    }
-
-    override fun item(
-        key: Any?,
-        contentType: Any?,
-        content: @Composable LazyItemScope.() -> Unit,
-    ) {
-        key?.let { indexByKey[it] = next }
-        next++
-        delegate.item(key, contentType, content)
-    }
-
-    override fun items(
-        count: Int,
-        key: ((Int) -> Any)?,
-        contentType: (Int) -> Any?,
-        itemContent: @Composable LazyItemScope.(Int) -> Unit,
-    ) {
-        if (key != null) repeat(count) { indexByKey[key(it)] = next + it }
-        next += count
-        delegate.items(count, key, contentType, itemContent)
-    }
-}
-
-/** Test tag of the row a link named, which is marked in the list. */
-internal const val HIGHLIGHTED_TAG = "reconciliation-highlighted"
