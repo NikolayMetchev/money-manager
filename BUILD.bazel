@@ -245,6 +245,8 @@ kmp_modules(
         "//app/ui/components/pdf:test_module",
         "//app/ui/components/rules:rules_module",
         "//app/ui/components/rules:test_module",
+        "//app/presenter/people:people_module",
+        "//app/presenter/people:test_module",
     ],
     visibility = ["//visibility:public"],
 )

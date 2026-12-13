@@ -46,7 +46,11 @@ import com.moneymanager.domain.repository.AttributeTypeReadRepository
 import com.moneymanager.domain.repository.PersonAccountOwnershipReadRepository
 import com.moneymanager.domain.repository.PersonAttributeReadRepository
 import com.moneymanager.domain.repository.PersonReadRepository
-import com.moneymanager.presenter.error.rememberFlowAsStateWithSchemaErrorHandling
+import com.moneymanager.presenter.people.PeopleEvent
+import com.moneymanager.presenter.people.PeopleFilter
+import com.moneymanager.presenter.people.presentPeople
+import com.moneymanager.query.PeopleQuery
+import com.moneymanager.query.PersonDetails
 import com.moneymanager.ui.components.DeletePersonConfirmationDialog
 import com.moneymanager.ui.components.EditPersonDialog
 import com.moneymanager.ui.foundation.rememberPersistedState
@@ -63,12 +67,21 @@ fun PeopleScreen(
     onAuditClick: (Person) -> Unit = {},
     onAccountClick: (Account) -> Unit = {},
 ) {
-    val people by rememberFlowAsStateWithSchemaErrorHandling(initial = emptyList()) {
-        personRepository.getAllPeople()
-    }
-    var nameFilter by rememberPersistedState("people.nameFilter", String.serializer()) { "" }
-    var accountFilter by rememberPersistedState("people.accountFilter", String.serializer()) { "" }
-    var scrollTarget by remember(scrollToPersonId) { mutableStateOf(scrollToPersonId) }
+    var savedName by rememberPersistedState("people.nameFilter", String.serializer()) { "" }
+    var savedAccount by rememberPersistedState("people.accountFilter", String.serializer()) { "" }
+    val query =
+        remember(personRepository, personAccountOwnershipRepository, accountRepository) {
+            PeopleQuery(personRepository, personAccountOwnershipRepository, accountRepository)
+        }
+    val model =
+        presentPeople(
+            snapshots = remember(query) { query.snapshot() },
+            scrollToPersonId = scrollToPersonId,
+            initial = PeopleFilter(savedName, savedAccount),
+        ) {
+            savedName = it.nameText
+            savedAccount = it.accountText
+        }
     var personForAccounts by remember { mutableStateOf<Person?>(null) }
     var showCreateDialog by remember { mutableStateOf(false) }
     var personToEdit by remember { mutableStateOf<Person?>(null) }
@@ -76,40 +89,7 @@ fun PeopleScreen(
     var personToMerge by remember { mutableStateOf<Person?>(null) }
     var personForAliases by remember { mutableStateOf<Person?>(null) }
     var mergeToUndo by remember { mutableStateOf<PersonMerge?>(null) }
-    val allAliases by rememberFlowAsStateWithSchemaErrorHandling(initial = emptyList()) {
-        personRepository.getAllAliases()
-    }
-    val reversibleMerges by rememberFlowAsStateWithSchemaErrorHandling(initial = emptyList()) {
-        personRepository.getReversibleMerges()
-    }
-
-    val accounts by rememberFlowAsStateWithSchemaErrorHandling(initial = emptyList()) {
-        accountRepository.getAllAccounts()
-    }
-    val ownerships by rememberFlowAsStateWithSchemaErrorHandling(initial = emptyList()) {
-        personAccountOwnershipRepository.getAllOwnerships()
-    }
-    val accountsByPerson =
-        remember(accounts, ownerships) {
-            val accountsById = accounts.associateBy { it.id }
-            ownerships.groupBy { it.personId }.mapValues { [_, links] ->
-                links.mapNotNull { accountsById[it.accountId] }.sortedBy { it.name.lowercase() }
-            }
-        }
-    val aliasesByPerson = remember(allAliases) { allAliases.groupBy { it.personId } }
-    val visiblePeople =
-        remember(people, accountsByPerson, aliasesByPerson, nameFilter, accountFilter, scrollTarget) {
-            val name = nameFilter.trim()
-            val account = accountFilter.trim()
-            people.filter { person ->
-                val matchesName =
-                    person.fullName.contains(name, ignoreCase = true) ||
-                        aliasesByPerson[person.id].orEmpty().any { it.alias.contains(name, ignoreCase = true) }
-                val matchesAccount =
-                    account.isEmpty() || accountsByPerson[person.id].orEmpty().any { it.name.contains(account, ignoreCase = true) }
-                person.id == scrollTarget || (matchesName && matchesAccount)
-            }
-        }
+    val detailsOf: (Person) -> PersonDetails? = { person -> model.all.firstOrNull { it.person.id == person.id } }
 
     Column(
         modifier =
@@ -134,21 +114,15 @@ fun PeopleScreen(
 
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             OutlinedTextField(
-                value = nameFilter,
-                onValueChange = {
-                    scrollTarget = null
-                    nameFilter = it
-                },
+                value = model.filter.nameText,
+                onValueChange = { model.eventSink(PeopleEvent.SetName(it)) },
                 modifier = Modifier.weight(1f),
                 label = { Text("Name") },
                 singleLine = true,
             )
             OutlinedTextField(
-                value = accountFilter,
-                onValueChange = {
-                    scrollTarget = null
-                    accountFilter = it
-                },
+                value = model.filter.accountText,
+                onValueChange = { model.eventSink(PeopleEvent.SetAccount(it)) },
                 modifier = Modifier.weight(1f),
                 label = { Text("Account") },
                 singleLine = true,
@@ -156,21 +130,21 @@ fun PeopleScreen(
         }
         Spacer(modifier = Modifier.height(16.dp))
 
-        if (visiblePeople.isEmpty()) {
+        if (model.displayed.isEmpty()) {
             Box(
                 modifier = Modifier.fillMaxSize(),
                 contentAlignment = Alignment.Center,
             ) {
                 Text(
-                    text = if (people.isEmpty()) "No people yet. Add your first person!" else "No people match these filters.",
+                    text = if (model.all.isEmpty()) "No people yet. Add your first person!" else "No people match these filters.",
                     style = MaterialTheme.typography.bodyLarge,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
         } else {
             val lazyListState = rememberLazyListState()
-            LaunchedEffect(scrollTarget, visiblePeople) {
-                val targetIndex = scrollTarget?.let { targetId -> visiblePeople.indexOfFirst { it.id == targetId } } ?: -1
+            LaunchedEffect(model.scrollTarget, model.displayed.map { it.person }) {
+                val targetIndex = model.scrollTarget?.let { targetId -> model.displayed.indexOfFirst { it.person.id == targetId } } ?: -1
                 if (targetIndex >= 0) {
                     lazyListState.animateScrollToItem(targetIndex)
                 }
@@ -180,12 +154,13 @@ fun PeopleScreen(
                     state = lazyListState,
                     verticalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
-                    items(visiblePeople, key = { it.id.id }) { person ->
+                    items(model.displayed, key = { it.person.id.id }) { details ->
+                        val person = details.person
                         PersonCard(
                             person = person,
-                            accountCount = accountsByPerson[person.id].orEmpty().size,
-                            aliases = aliasesByPerson[person.id].orEmpty(),
-                            merges = reversibleMerges.filter { it.survivingPersonId == person.id },
+                            accountCount = details.accounts.size,
+                            aliases = details.aliases,
+                            merges = details.merges,
                             onShowAccounts = { personForAccounts = person },
                             onEdit = { personToEdit = person },
                             onMerge = { personToMerge = person },
@@ -229,7 +204,7 @@ fun PeopleScreen(
             title = { Text("Accounts owned by ${person.fullName}") },
             text = {
                 Column(modifier = Modifier.verticalScroll(rememberScrollState())) {
-                    accountsByPerson[person.id].orEmpty().forEach { account ->
+                    detailsOf(person)?.accounts.orEmpty().forEach { account ->
                         TextButton(
                             onClick = {
                                 personForAccounts = null
@@ -248,17 +223,17 @@ fun PeopleScreen(
         )
     }
 
-    personToMerge?.let { MergePersonDialog(it, people) { personToMerge = null } }
+    personToMerge?.let { MergePersonDialog(it, model.all.map { details -> details.person }) { personToMerge = null } }
     mergeToUndo?.let { UnmergePersonDialog(it) { mergeToUndo = null } }
     personForAliases?.let { target ->
-        PersonAliasesDialog(target, allAliases.filter { it.personId == target.id }) { personForAliases = null }
+        PersonAliasesDialog(target, detailsOf(target)?.aliases.orEmpty()) { personForAliases = null }
     }
 
     val currentPersonToDelete = personToDelete
     if (currentPersonToDelete != null) {
         DeletePersonConfirmationDialog(
             person = currentPersonToDelete,
-            accountCount = accountsByPerson[currentPersonToDelete.id].orEmpty().size,
+            accountCount = detailsOf(currentPersonToDelete)?.accounts.orEmpty().size,
             onDismiss = { personToDelete = null },
         )
     }

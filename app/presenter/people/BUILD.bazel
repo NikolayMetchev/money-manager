@@ -1,0 +1,63 @@
+load("//bazel/kmp:defs.bzl", "kmp_library", "kmp_test")
+
+# gazelle:kmp_generate true
+# gazelle:kmp_targets android linuxArm64 linuxX64 macosArm64 mingwX64 web
+# gazelle:kmp_plugins compose
+# gazelle:kmp_export //app/model/core
+# gazelle:kmp_export //app/query
+# gazelle:kmp_export @maven_kmp//:androidx_compose_runtime
+# gazelle:kmp_export @maven_kmp//:kotlinx_coroutines_core
+# gazelle:kmp_export @maven_kmp//:androidx_compose_runtime_desktop jvmMain
+
+kmp_library(
+    name = "people",
+    android = True,
+    common_srcs = glob(["src/commonMain/kotlin/**/*.kt"]),
+    jvm_exports = ["@maven_kmp//:androidx_compose_runtime_desktop"],
+    native_targets = [
+        "linuxArm64",
+        "linuxX64",
+        "macosArm64",
+        "mingwX64",
+    ],
+    plugins = ["compose"],
+    visibility = ["//visibility:public"],
+    web_targets = [
+        "wasmJs",
+        "js",
+    ],
+    exports = [
+        "//app/model/core",
+        "//app/query",
+        "@maven_kmp//:androidx_compose_runtime",
+        "@maven_kmp//:kotlinx_coroutines_core",
+    ],
+    deps = ["//app/presenter/core"],
+)
+
+kmp_test(
+    name = "test",
+    android = True,
+    associate = ":people",
+    common_srcs = glob(["src/commonTest/kotlin/**/*.kt"]),
+    native_targets = [
+        "linuxArm64",
+        "linuxX64",
+        "macosArm64",
+        "mingwX64",
+    ],
+    plugins = ["compose"],
+    web_targets = [
+        "wasmJs",
+        "js",
+    ],
+    deps = [
+        "//app/model/core",
+        "//app/query",
+        "//bazel/kmp/deps:kotlin_test",
+        "@maven_kmp//:kotlinx_coroutines_core",
+        "@maven_kmp//:kotlinx_coroutines_test",
+        "@maven_kmp//:molecule_runtime",
+        "@maven_kmp//:turbine",
+    ],
+)
