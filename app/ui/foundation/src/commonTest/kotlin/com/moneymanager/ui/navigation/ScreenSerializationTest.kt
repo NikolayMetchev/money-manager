@@ -38,7 +38,7 @@ class ScreenSerializationTest {
             Screen.Imports(ImportTab.API),
             Screen.Imports(ImportTab.RECONCILIATION, ReconciliationSubTab.MANUAL),
             Screen.CsvStrategies,
-            Screen.CsvStrategyEditor(CsvImportId(uuid), CsvImportStrategyId(uuid)),
+            Screen.CsvStrategyEditor(CsvImportStrategyId(uuid), CsvImportId(uuid)),
             Screen.ApiStrategies,
             Screen.StrategyCatalog(StrategyKind.PASS_THROUGH),
             Screen.ApiStrategyEditor(ApiImportStrategyId(uuid)),

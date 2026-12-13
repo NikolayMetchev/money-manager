@@ -39,6 +39,7 @@ internal fun AmountDateTab(
     firstRow: CsvRow?,
     enabled: Boolean,
     currencyRepository: CurrencyReadRepository,
+    sampleFile: SampleFileControl,
 ) {
     Column(modifier = Modifier.fillMaxWidth()) {
         Text("Amount", style = MaterialTheme.typography.titleSmall)
@@ -190,7 +191,7 @@ internal fun AmountDateTab(
         }
 
         Spacer(modifier = Modifier.height(16.dp))
-        DateTimeSection(state, csvColumns, rows, firstRow, enabled)
+        DateTimeSection(state, csvColumns, rows, firstRow, enabled, sampleFile)
     }
 }
 
@@ -207,6 +208,7 @@ private fun DateTimeSection(
     rows: List<CsvRow>,
     firstRow: CsvRow?,
     enabled: Boolean,
+    sampleFile: SampleFileControl,
 ) {
     fun columnSamples(columnName: String?): List<String> {
         val index = csvColumns.find { it.originalName == columnName }?.columnIndex ?: return emptyList()
@@ -234,6 +236,11 @@ private fun DateTimeSection(
     }
 
     Text("Date & Time", style = MaterialTheme.typography.titleSmall)
+    SampleFileButton(
+        control = sampleFile,
+        purpose = "A sample file detects the formats and checks them against its values.",
+        enabled = enabled,
+    )
     Row(verticalAlignment = Alignment.CenterVertically) {
         Checkbox(
             checked = state.dateTimeInOneColumn,
@@ -268,6 +275,7 @@ private fun DateTimeSection(
             sample = firstNonBlankSample(state.dateColumnName),
             enabled = enabled,
             validate = DateFormatDetector::parsesAsDateTime,
+            canAutoDetect = rows.isNotEmpty(),
             onAutoDetect = {
                 DateFormatDetector.detectDateTime(columnSamples(state.dateColumnName))?.let { state.dateTimeFormat = it }
             },
@@ -283,6 +291,7 @@ private fun DateTimeSection(
             sample = firstNonBlankSample(state.dateColumnName),
             enabled = enabled,
             validate = DateFormatDetector::parsesAsDate,
+            canAutoDetect = rows.isNotEmpty(),
             onAutoDetect = {
                 DateFormatDetector.detectDate(columnSamples(state.dateColumnName))?.let { state.dateFormat = it }
             },
@@ -316,6 +325,7 @@ private fun DateTimeSection(
                 sample = firstNonBlankSample(state.timeColumnName),
                 enabled = enabled,
                 validate = DateFormatDetector::parsesAsTime,
+                canAutoDetect = rows.isNotEmpty(),
                 onAutoDetect = {
                     DateFormatDetector.detectTime(columnSamples(state.timeColumnName))?.let { state.timeFormat = it }
                 },
@@ -340,6 +350,8 @@ private fun FormatField(
     sample: String?,
     enabled: Boolean,
     validate: (format: String, sample: String) -> Boolean,
+    // Detecting needs a sample file's values.
+    canAutoDetect: Boolean,
     onAutoDetect: () -> Unit,
 ) {
     val trimmedSample = sample?.trim().orEmpty()
@@ -352,11 +364,16 @@ private fun FormatField(
         singleLine = true,
         enabled = enabled,
         isError = value.isBlank() || sampleUnparseable,
-        trailingIcon = {
-            TextButton(onClick = onAutoDetect, enabled = enabled) {
-                Text("Auto-detect")
-            }
-        },
+        trailingIcon =
+            if (canAutoDetect) {
+                {
+                    TextButton(onClick = onAutoDetect, enabled = enabled) {
+                        Text("Auto-detect")
+                    }
+                }
+            } else {
+                null
+            },
         supportingText = {
             when {
                 sampleUnparseable -> Text("Sample \"$trimmedSample\" does not match this format")

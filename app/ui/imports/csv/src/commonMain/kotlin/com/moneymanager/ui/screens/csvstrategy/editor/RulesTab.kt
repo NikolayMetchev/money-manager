@@ -27,9 +27,9 @@ internal fun RulesTab(
     csvColumns: List<CsvColumn>,
     firstRow: CsvRow?,
     enabled: Boolean,
-    // The rows the line rules assemble from the PDF being edited against; null for a strategy over a CSV, QIF or
-    // Excel file.
-    pdfPreview: PdfLinesPreview? = null,
+    // The rows the line rules assemble from the sample PDF; null with none, or for a strategy over a CSV, QIF or Excel file.
+    pdfPreview: PdfLinesPreview?,
+    sampleFile: SampleFileControl,
 ) {
     Column(modifier = Modifier.fillMaxWidth()) {
         state.pdfLineRules?.let { lineRules ->
@@ -49,10 +49,13 @@ internal fun RulesTab(
                 pathField = columnPathField(csvColumns, firstRow, enabled),
                 enabled = enabled,
             )
-            pdfPreview?.let {
-                Spacer(modifier = Modifier.height(8.dp))
-                PdfLinesPreviewTable(it)
-            }
+            Spacer(modifier = Modifier.height(8.dp))
+            SampleFileButton(
+                control = sampleFile,
+                purpose = "A sample PDF shows the rows these rules build from its lines.",
+                enabled = enabled,
+            )
+            pdfPreview?.let { PdfLinesPreviewTable(it) }
             Spacer(modifier = Modifier.height(16.dp))
             Text("Rows", style = MaterialTheme.typography.titleSmall)
         }

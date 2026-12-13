@@ -90,6 +90,7 @@ internal fun buildStrategyFromEditorState(
                     timeColumnName = timeColumnName,
                     timeFormat = timeColumnName?.let { state.timeFormat },
                     defaultTime = state.defaultTime,
+                    yearFrom = state.yearFrom,
                     dateTimeFormat = state.dateTimeFormat.takeIf { state.dateTimeInOneColumn && it.isNotBlank() },
                 ),
             )

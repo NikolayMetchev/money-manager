@@ -94,6 +94,7 @@ class PdfLinesPreviewTest {
                             firstRow = preview.rows.first(),
                             enabled = true,
                             pdfPreview = preview,
+                            sampleFile = SampleFileControl("statement.pdf", onChoose = {}, onClear = {}),
                         )
                     }
                 }

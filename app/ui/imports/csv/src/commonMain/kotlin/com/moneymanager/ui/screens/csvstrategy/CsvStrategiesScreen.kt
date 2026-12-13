@@ -40,14 +40,10 @@ import com.moneymanager.compose.filepicker.rememberFileSaver
 import com.moneymanager.compose.scrollbar.VerticalScrollbarForLazyList
 import com.moneymanager.database.json.CsvStrategyExportCodec
 import com.moneymanager.domain.model.AppVersion
-import com.moneymanager.domain.model.CsvImportId
 import com.moneymanager.domain.model.CsvImportStrategyId
 import com.moneymanager.domain.model.csvstrategy.CsvImportStrategy
-import com.moneymanager.domain.model.csvstrategy.documentKind
-import com.moneymanager.domain.model.csvstrategy.isPdfStrategy
 import com.moneymanager.domain.repository.AccountReadRepository
 import com.moneymanager.domain.repository.CategoryReadRepository
-import com.moneymanager.domain.repository.CsvImportReadRepository
 import com.moneymanager.domain.repository.CsvImportStrategyReadRepository
 import com.moneymanager.domain.repository.CurrencyReadRepository
 import com.moneymanager.domain.repository.PersonReadRepository
@@ -62,7 +58,6 @@ import kotlinx.coroutines.launch
 @Composable
 fun CsvStrategiesScreen(
     csvImportStrategyRepository: CsvImportStrategyReadRepository,
-    csvImportRepository: CsvImportReadRepository,
     accountRepository: AccountReadRepository,
     categoryRepository: CategoryReadRepository,
     currencyRepository: CurrencyReadRepository,
@@ -73,17 +68,13 @@ fun CsvStrategiesScreen(
     onStrategyClick: (CsvImportStrategy) -> Unit = {},
     onBrowseCatalog: () -> Unit = {},
     onBack: () -> Unit = {},
-    onEditStrategy: (CsvImportStrategyId, CsvImportId) -> Unit = { _, _ -> },
+    onEditStrategy: (CsvImportStrategyId) -> Unit = {},
     onAuditHistoryClick: (CsvImportStrategy) -> Unit = {},
     onStrategyUpdated: (String) -> Unit = {},
 ) {
     val strategies by rememberFlowAsStateWithSchemaErrorHandling(initial = emptyList()) {
         csvImportStrategyRepository.getAllStrategies()
     }
-
-    // Edit flow state: pick a sample file to edit the strategy against, then navigate to the editor.
-    var strategyToEdit by remember { mutableStateOf<CsvImportStrategy?>(null) }
-    var showSelectFileDialog by remember { mutableStateOf(false) }
 
     // Export state
     var strategyToExport by remember { mutableStateOf<CsvImportStrategy?>(null) }
@@ -257,8 +248,7 @@ fun CsvStrategiesScreen(
                                 strategy = strategy,
                                 onEditClick = {
                                     onStrategyClick(strategy)
-                                    strategyToEdit = strategy
-                                    showSelectFileDialog = true
+                                    onEditStrategy(strategy.id)
                                 },
                                 onExportClick = {
                                     exportJson = null
@@ -276,29 +266,6 @@ fun CsvStrategiesScreen(
                 }
             }
         }
-    }
-
-    // Show the sample-file selector, then navigate to the editor.
-    val editingStrategy = strategyToEdit
-    if (showSelectFileDialog && editingStrategy != null) {
-        val dismiss = {
-            showSelectFileDialog = false
-            strategyToEdit = null
-        }
-        SelectCsvImportDialog(
-            csvImportRepository = csvImportRepository,
-            kind =
-                when {
-                    editingStrategy.config.sqliteQuery != null -> SampleFileKind.SQLITE
-                    editingStrategy.isPdfStrategy() -> SampleFileKind.PDF
-                    else -> sampleFileKindOf(editingStrategy.documentKind()) ?: SampleFileKind.CSV
-                },
-            onCsvSelected = { csvImport ->
-                dismiss()
-                onEditStrategy(editingStrategy.id, csvImport.id)
-            },
-            onDismiss = dismiss,
-        )
     }
 
     // Show import dialog when a strategy file has been parsed

@@ -90,7 +90,6 @@ internal fun importStrategyEntries(
                 navigationHistory.navigateTo(Screen.StrategyCatalog(StrategyKind.CSV))
             },
             csvImportStrategyRepository = services.imports.csvImportStrategyRepository,
-            csvImportRepository = services.imports.csvImportRepository,
             accountRepository = services.accounts.accountRepository,
             categoryRepository = services.accounts.categoryRepository,
             currencyRepository = services.accounts.currencyRepository,
@@ -99,8 +98,8 @@ internal fun importStrategyEntries(
             strategyLibrary = services.imports.strategyLibrary,
             appVersion = appVersion,
             onBack = { navigationHistory.navigateBack() },
-            onEditStrategy = { strategyId, importId ->
-                navigationHistory.navigateTo(Screen.CsvStrategyEditor(importId, strategyId))
+            onEditStrategy = { strategyId ->
+                navigationHistory.navigateTo(Screen.CsvStrategyEditor(strategyId))
             },
             onAuditHistoryClick = { strategy ->
                 navigationHistory.navigateTo(
@@ -113,7 +112,7 @@ internal fun importStrategyEntries(
         CsvStrategyEditorScreen(
             onAccountMappingSaved = onAccountMappingSaved,
             onStrategyUpdated = { name -> offerStrategyReimport(setOf(StrategyKey(StrategyKind.CSV, name))) },
-            csvImportId = screen.csvImportId,
+            sampleImportId = screen.sampleImportId,
             strategyId = screen.strategyId,
             csvImportRepository = services.imports.csvImportRepository,
             csvImportStrategyRepository = services.imports.csvImportStrategyRepository,

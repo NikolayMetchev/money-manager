@@ -55,7 +55,7 @@ internal fun importSourceEntries(
             onBack = { navigationHistory.navigateBack() },
             onDeleted = { navigationHistory.navigateTo(Screen.Imports(ImportTab.FILES)) },
             onCreateStrategy = { importId ->
-                navigationHistory.navigateTo(Screen.CsvStrategyEditor(importId))
+                navigationHistory.navigateTo(Screen.CsvStrategyEditor(sampleImportId = importId))
             },
             onCsvSourceClick = onCsvSourceClick,
             onTransferClick = onTransferClick,
