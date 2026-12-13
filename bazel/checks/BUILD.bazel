@@ -35,3 +35,19 @@ sh_test(
     ],
     target_compatible_with = HOST_CONSTRAINTS,
 )
+
+# No Kotlin file passes 1000 lines (#1758).
+sh_test(
+    name = "file_length_test",
+    size = "small",
+    srcs = ["file_length_test.sh"],
+    args = ["$(rootpath //:VERSION)"],
+    data = ["//:VERSION"],
+    # It reads the working tree (git ls-files), which a sandbox or a remote executor doesn't have.
+    tags = [
+        "external",
+        "local",
+        "no-sandbox",
+    ],
+    target_compatible_with = HOST_CONSTRAINTS,
+)
