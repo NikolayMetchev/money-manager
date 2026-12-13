@@ -52,6 +52,7 @@ kmp_library(
         "//app/model/repository/read",
         "//app/presenter/core",
         "//app/ui/components",
+        "//app/ui/components/pdf",
         "//app/ui/foundation",
         "//utils/bigdecimal",
         "//utils/compose/scrollbar",
