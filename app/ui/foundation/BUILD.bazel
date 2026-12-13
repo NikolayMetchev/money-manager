@@ -29,6 +29,7 @@ kmp_library(
         "@maven_kmp//:compose_foundation_layout_desktop",
         "@maven_kmp//:compose_ui_desktop",
         "@maven_kmp//:org_jetbrains_skiko_skiko",
+        "//utils/compose/filePicker",
     ],
     jvm_srcs = glob(["src/jvmMain/kotlin/**/*.kt"]),
     metadata_deps = [

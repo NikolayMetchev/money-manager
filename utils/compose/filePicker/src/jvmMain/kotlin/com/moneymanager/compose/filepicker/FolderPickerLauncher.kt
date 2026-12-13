@@ -28,7 +28,7 @@ actual class FolderPickerLauncher(
                 localSettings.getString(KEY_LAST_DIRECTORY)?.let { currentDirectory = java.io.File(it) }
             }
         val chosen =
-            if (chooser.showOpenDialog(null) == JFileChooser.APPROVE_OPTION) {
+            if (chooser.showOpenDialog(dialogOwner()) == JFileChooser.APPROVE_OPTION) {
                 chooser.selectedFile?.absolutePath
             } else {
                 null
