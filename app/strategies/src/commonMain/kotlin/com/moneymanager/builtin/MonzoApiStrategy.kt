@@ -80,7 +80,8 @@ internal object MonzoApiStrategy {
                                     ApiTransactionMappings(
                                         counterpartyIdField = "counterparty.id",
                                         rules =
-                                            monzoAtmRules +
+                                            listOf(monzoConversionReceived) +
+                                                monzoAtmRules +
                                                 listOf(
                                                     accounts(AccountSide.COUNTERPARTY, naming("merchant.name", "counterparty.name")),
                                                     declinedWhen(Condition("decline_reason", ConditionOp.NOT_BLANK)),
@@ -148,6 +149,23 @@ internal object MonzoApiStrategy {
                 ),
             createdAt = now,
             updatedAt = now,
+        )
+
+    /**
+     * A conversion between two of the holder's own accounts (euros into pounds) is reported by both: the sending
+     * account's item converts what it sent and moves what the other received, which is the whole movement, so the
+     * receiving account's item is skipped. Booking both would count it twice, and the two can't be told apart as one
+     * movement: they differ in time and in which currency they move. A session downloads every one of the holder's
+     * accounts, so the sending item is always there.
+     */
+    private val monzoConversionReceived: StrategyRule =
+        rule(
+            RuleAction.Skip,
+            conditions =
+                listOf(
+                    Condition("scheme", ConditionOp.EQUALS, value = "multi_currency_account_conversion"),
+                    Condition("amount", ConditionOp.POSITIVE),
+                ),
         )
 
     /**
