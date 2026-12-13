@@ -26,6 +26,12 @@ interface CsvImportReadRepository {
     fun getImport(id: CsvImportId): Flow<CsvImport?>
 
     /**
+     * Whether the history of anything this file imported names it, which it goes on doing after an unimport. Such a file
+     * can't be deleted.
+     */
+    suspend fun isImportNamedByHistory(id: CsvImportId): Boolean
+
+    /**
      * Gets rows from the import's dynamic table with pagination.
      *
      * @param id The import ID

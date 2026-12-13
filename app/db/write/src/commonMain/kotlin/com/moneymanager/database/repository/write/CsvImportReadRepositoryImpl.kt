@@ -107,6 +107,11 @@ class CsvImportReadRepositoryImpl(
             )
         }
 
+    override suspend fun isImportNamedByHistory(id: CsvImportId): Boolean =
+        withContext(coroutineContext) {
+            entitySourceSelectQueries.selectIsCsvImportNamedByHistory(id.id.toString()).awaitAsOne() > 0
+        }
+
     override suspend fun getAccountsCreatedByImport(id: CsvImportId): Set<AccountId> =
         withContext(coroutineContext) {
             entitySourceSelectQueries

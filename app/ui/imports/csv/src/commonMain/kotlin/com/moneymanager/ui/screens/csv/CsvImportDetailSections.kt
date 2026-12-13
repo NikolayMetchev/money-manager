@@ -19,13 +19,26 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
+import co.touchlab.kermit.Logger
 import com.moneymanager.domain.model.csv.CsvImport
 import com.moneymanager.domain.model.csv.CsvImportHistoryEvent
+import com.moneymanager.presenter.error.rememberSchemaAwareCoroutineScope
 import com.moneymanager.ui.util.displayDateTime
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.launch
+
+private val logger = Logger.withTag("CsvImportDetailScreen")
+
+internal const val DELETE_BLOCKED_REASON =
+    "This file can't be deleted: the history of what it imported names it. Unimport removes what it imported and keeps the file as ignored."
 
 /** Back, and what can be done with the file. */
 @Composable
@@ -35,6 +48,7 @@ internal fun CsvImportActions(
     isDeleting: Boolean,
     canApplyStrategy: Boolean,
     canEnterManually: Boolean,
+    deleteBlockedByHistory: Boolean?,
     onBack: () -> Unit,
     onManualEntry: () -> Unit,
     onCreateStrategy: () -> Unit,
@@ -115,14 +129,26 @@ internal fun CsvImportActions(
             }
             TextButton(
                 onClick = onDelete,
-                enabled = !isDeleting,
+                enabled = !isDeleting && deleteBlockedByHistory == false,
             ) {
                 Text(
                     text = "Delete",
-                    color = MaterialTheme.colorScheme.error,
+                    color =
+                        if (deleteBlockedByHistory == false) {
+                            MaterialTheme.colorScheme.error
+                        } else {
+                            MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f)
+                        },
                 )
             }
         }
+    }
+    if (deleteBlockedByHistory == true) {
+        Text(
+            text = DELETE_BLOCKED_REASON,
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
     }
 }
 
@@ -269,20 +295,55 @@ private fun CsvImportHistory(history: List<CsvImportHistoryEvent>) {
 
 private val HISTORY_MAX_HEIGHT = 120.dp
 
+/** Confirms and runs the delete, staying open to say why when it fails. */
 @Composable
 internal fun DeleteImportDialog(
-    isDeleting: Boolean,
-    onConfirm: () -> Unit,
+    onDelete: suspend () -> Unit,
+    onDeletingChange: (Boolean) -> Unit,
+    onDeleted: () -> Unit,
     onDismiss: () -> Unit,
 ) {
+    val scope = rememberSchemaAwareCoroutineScope()
+    var isDeleting by remember { mutableStateOf(false) }
+    var errorMessage by remember { mutableStateOf<String?>(null) }
+
+    fun setDeleting(deleting: Boolean) {
+        isDeleting = deleting
+        onDeletingChange(deleting)
+    }
+
     AlertDialog(
-        onDismissRequest = onDismiss,
+        onDismissRequest = { if (!isDeleting) onDismiss() },
         title = { Text("Delete Import?") },
         text = {
-            Text("Are you sure you want to delete this CSV import? This action cannot be undone.")
+            Column {
+                Text("Are you sure you want to delete this CSV import? This action cannot be undone.")
+                errorMessage?.let {
+                    Spacer(modifier = Modifier.height(8.dp))
+                    Text(text = it, color = MaterialTheme.colorScheme.error)
+                }
+            }
         },
         confirmButton = {
-            TextButton(onClick = onConfirm, enabled = !isDeleting) {
+            TextButton(
+                onClick = {
+                    setDeleting(true)
+                    errorMessage = null
+                    scope.launch {
+                        try {
+                            onDelete()
+                            onDeleted()
+                        } catch (expected: CancellationException) {
+                            throw expected
+                        } catch (expected: Exception) {
+                            logger.e(expected) { "Delete failed: ${expected.message}" }
+                            errorMessage = "Delete failed: ${expected.message}"
+                            setDeleting(false)
+                        }
+                    }
+                },
+                enabled = !isDeleting,
+            ) {
                 Text(
                     text = "Delete",
                     color = MaterialTheme.colorScheme.error,
@@ -290,7 +351,7 @@ internal fun DeleteImportDialog(
             }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) {
+            TextButton(onClick = onDismiss, enabled = !isDeleting) {
                 Text("Cancel")
             }
         },

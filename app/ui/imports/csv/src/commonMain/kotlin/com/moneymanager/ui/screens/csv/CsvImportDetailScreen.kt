@@ -83,6 +83,7 @@ fun CsvImportDetailScreen(
     var showUnimportDialog by remember { mutableStateOf(false) }
     var history by remember { mutableStateOf<List<CsvImportHistoryEvent>>(emptyList()) }
     var isDeleting by remember { mutableStateOf(false) }
+    var deleteBlockedByHistory by remember(importId) { mutableStateOf<Boolean?>(null) }
     var importSuccessMessage by remember { mutableStateOf<String?>(null) }
     var importFailedRows by remember { mutableStateOf<List<String>>(emptyList()) }
     var failedRowIndexes by remember { mutableStateOf<Set<Long>>(emptySet()) }
@@ -120,6 +121,7 @@ fun CsvImportDetailScreen(
     // The import flow re-emits whenever its applications change (import, re-import, unimport).
     LaunchedEffect(import) {
         history = if (import == null) emptyList() else auditRepository.getCsvImportHistory(importId)
+        deleteBlockedByHistory = import?.let { csvImportRepository.isImportNamedByHistory(importId) }
     }
 
     Column(
@@ -134,6 +136,7 @@ fun CsvImportDetailScreen(
             isDeleting = isDeleting,
             canApplyStrategy = canApplyStrategy,
             canEnterManually = manualEntry != null && pdf.file != null,
+            deleteBlockedByHistory = deleteBlockedByHistory,
             onBack = onBack,
             onManualEntry = { showManualEntry = true },
             onCreateStrategy = { onCreateStrategy(importId) },
@@ -193,14 +196,11 @@ fun CsvImportDetailScreen(
 
     if (showDeleteDialog) {
         DeleteImportDialog(
-            isDeleting = isDeleting,
-            onConfirm = {
-                isDeleting = true
-                scope.launch {
-                    importEngine.deleteCsvImport(importId)
-                    showDeleteDialog = false
-                    onDeleted()
-                }
+            onDelete = { importEngine.deleteCsvImport(importId) },
+            onDeletingChange = { isDeleting = it },
+            onDeleted = {
+                showDeleteDialog = false
+                onDeleted()
             },
             onDismiss = { showDeleteDialog = false },
         )

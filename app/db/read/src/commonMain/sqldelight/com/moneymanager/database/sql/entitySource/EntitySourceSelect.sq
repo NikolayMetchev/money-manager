@@ -6,6 +6,11 @@
 -- They also keep to the rows an import wrote (source types CSV_IMPORT 2 and SQLITE_IMPORT 11): a reconciliation copy
 -- (RECONCILIATION 9) names the file row it copies in csv_entity_source too, but the file didn't create it.
 
+-- Whether any provenance row names the file, whatever its source type: csv_entity_source references the file's row
+-- with no cascade, and is never cleaned, so such a file can't be deleted.
+selectIsCsvImportNamedByHistory:
+SELECT COUNT(*) FROM (SELECT 1 FROM csv_entity_source WHERE csv_import_id = ? LIMIT 1);
+
 -- Accounts (entity_type_id = 1) whose creation was recorded against the given CSV import — the
 -- accounts the import auto-created, used by re-import to scope merges/deletes to them.
 selectAccountIdsCreatedByCsvImport:

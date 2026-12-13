@@ -3,6 +3,7 @@ package com.moneymanager.ui.screens
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasScrollToNodeAction
 import androidx.compose.ui.test.hasText
@@ -33,10 +34,15 @@ import com.moneymanager.domain.model.rules.AccountNaming
 import com.moneymanager.domain.model.rules.AccountSide
 import com.moneymanager.domain.model.rules.StrategyRule
 import com.moneymanager.domain.model.rules.ValueExpr
+import com.moneymanager.importengineapi.CsvImportMutation
+import com.moneymanager.importengineapi.ImportBatch
+import com.moneymanager.importengineapi.ImportEngine
+import com.moneymanager.importengineapi.ImportResult
 import com.moneymanager.importengineapi.createCsvImport
 import com.moneymanager.importengineapi.createCsvStrategy
 import com.moneymanager.localsettings.MemoryLocalSettings
 import com.moneymanager.localsettings.UiStateStore
+import com.moneymanager.tasks.Progress
 import com.moneymanager.test.database.DbTest
 import com.moneymanager.ui.MoneyManagerApp
 import com.moneymanager.ui.foundation.LocalUiStateStore
@@ -180,7 +186,19 @@ class CsvStrategyEditSampleTest : DbTest() {
                         Instant.fromEpochMilliseconds(0),
                     )
             }
-            val services = repositories.toAppServices(repositories.importEngine)
+            var deleteFails = true
+            val engine =
+                object : ImportEngine by repositories.importEngine {
+                    override suspend fun import(
+                        batch: ImportBatch,
+                        onProgress: (suspend (Progress) -> Unit)?,
+                        batchSize: Int,
+                    ): ImportResult {
+                        check(!deleteFails || batch.csvImportMutations.none { it is CsvImportMutation.Delete }) { "disk full" }
+                        return repositories.importEngine.import(batch, onProgress, batchSize)
+                    }
+                }
+            val services = repositories.toAppServices(engine)
             val uiState = UiStateStore(MemoryLocalSettings()).apply { put("lastScreen", Screen.serializer(), Screen.Imports()) }
             setContent {
                 CompositionLocalProvider(LocalUiStateStore provides uiState) {
@@ -204,6 +222,10 @@ class CsvStrategyEditSampleTest : DbTest() {
             onNodeWithText("Delete").performClick()
             waitUntilAtLeastOneExists(hasText("Delete Import?"), timeoutMillis = 20_000)
             onNode(hasText("Delete") and hasAnyAncestor(isDialog())).performClick()
+            // A delete that fails says why and leaves the dialog open.
+            waitUntilAtLeastOneExists(hasText("Delete failed: disk full"), timeoutMillis = 20_000)
+            deleteFails = false
+            onNode(hasText("Delete") and hasAnyAncestor(isDialog())).performClick()
             waitUntilDoesNotExist(hasText("Delete Import?"), timeoutMillis = 20_000)
             waitForIdle()
             waitUntil(timeoutMillis = 20_000) { storedImport(spare) == null }
@@ -223,6 +245,10 @@ class CsvStrategyEditSampleTest : DbTest() {
             waitUntilDoesNotExist(hasText("Unimport statement.csv?"), timeoutMillis = 20_000)
             waitForIdle()
             waitUntil(timeoutMillis = 20_000) { transferCount() == 0 }
+
+            // Its history still names the file, so it can't be deleted and the screen says why.
+            waitUntilAtLeastOneExists(hasText("This file can't be deleted", substring = true), timeoutMillis = 20_000)
+            onNodeWithText("Delete").assertIsNotEnabled()
         }
     }
 
