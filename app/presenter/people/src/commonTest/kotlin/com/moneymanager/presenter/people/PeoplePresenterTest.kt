@@ -68,7 +68,7 @@ class PeoplePresenterTest {
                 val model = awaitUntil { it.all.isNotEmpty() }
                 assertEquals(listOf(1L, 3L), model.displayedIds())
                 assertEquals(carol.person.id, model.scrollTarget)
-                assertEquals(emptyList<PeopleFilter>(), changes)
+                assertEquals(emptyList(), changes)
 
                 model.eventSink(PeopleEvent.SetName("alic"))
                 val edited = awaitUntil { it.filter.nameText == "alic" }
