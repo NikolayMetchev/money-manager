@@ -82,7 +82,7 @@ internal suspend fun precreateCounterparties(
                     async {
                         val request = requestsById[response.requestId] ?: return@async emptyList()
                         parseTransactionsWithPath(response.json, strategy).mapNotNull { item ->
-                            if (item.hasFixedCounterparty) return@mapNotNull null
+                            if (item.hasFixedCounterparty || item.counterpartyIdentifier != null) return@mapNotNull null
                             val counterpartyId =
                                 item.counterpartyIdentity(counterpartyIdField, config.peopleMappings)
                                     ?: return@mapNotNull null
@@ -130,7 +130,9 @@ internal suspend fun collectCounterpartiesFromResponses(
             parseTransactionsWithPath(response.json, strategy).mapNotNull { item ->
                 // Skip transactions handled by built-in type logic — their counterpartyId is
                 // irrelevant because they all route to a single built-in account.
-                if (item.hasFixedCounterparty) return@mapNotNull null
+                // A counterparty an identifier names (a payer's IBAN) is the account holding it, named from the record, so
+                // it has no name to confirm and no id-keyed account to precreate.
+                if (item.hasFixedCounterparty || item.counterpartyIdentifier != null) return@mapNotNull null
                 val counterpartyId =
                     item.counterpartyIdentity(counterpartyIdField, strategy.config.peopleMappings)
                         ?: return@mapNotNull null

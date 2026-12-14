@@ -384,6 +384,7 @@ private suspend fun resolveCounterpartyKey(
                 personalIdentity = personalCounterpartyIdentity,
                 personalCounterparty = item.isPersonCounterparty,
                 source = counterpartyApiSource.toSource(),
+                identifiedBy = item.counterpartyIdentifierAttribute(setup.attributeTypeCache),
             )
         }
     }

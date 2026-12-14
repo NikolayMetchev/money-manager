@@ -92,10 +92,15 @@ sealed interface AccountMatchKey {
         val name: String,
     ) : AccountMatchKey
 
-    /** Match by an external-id attribute value (API source accounts + counterparties). */
+    /**
+     * Match by an external-id attribute value (API source accounts + counterparties). With [reusedByName] off the value
+     * alone identifies the account (a payer's IBAN): a same-named account created earlier in the batch is never reused
+     * for it, so two people of one name with different IBANs each keep an account holding theirs.
+     */
     data class ByExternalId(
         val typeId: AttributeTypeId,
         val value: String,
+        val reusedByName: Boolean = true,
     ) : AccountMatchKey
 
     /** Match (and consolidate onto) a single account per built-in type value, e.g. ATM (API). */
@@ -749,6 +754,11 @@ data class ImportBatch(
                 personMerges = personMerges,
                 personUnmerges = personUnmerges,
                 personAliasMutations = personAliasMutations,
+                // Merging moves records onto other accounts and owners, which decides what they match: the records a
+                // merge now puts on one account (two sources' records of one deposit) are matched before it returns.
+                syncMatches =
+                    accountMerges.isNotEmpty() || accountUnmerges.isNotEmpty() || personMerges.isNotEmpty() ||
+                        personUnmerges.isNotEmpty(),
             )
     }
 }

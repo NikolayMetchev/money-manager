@@ -49,6 +49,14 @@ internal fun parseTransactionsWithPath(
             val counterparty = outcome.namedAccountWithNaming(AccountSide.COUNTERPARTY, engine)
             val counterpartyName = counterparty?.first?.name?.ifBlank { null }
             val builtIn = counterparty?.second?.builtIn == true
+            val counterpartyIdentifier =
+                counterparty?.second?.identifiedBy?.let { identifiedBy ->
+                    engine
+                        .resolve(identifiedBy.value, item)
+                        .filterNot(Char::isWhitespace)
+                        .ifEmpty { null }
+                        ?.let { identifiedBy.attributeTypeName to it }
+                }
             val feeRule = outcome.fees.firstOrNull { engine.evaluator.carriesFee(it, item, currency) }
             val fee = feeRule?.let { parseMagnitude(engine, item, it.amount, mappings.amountFormat) }
             val feeCurrency = feeRule?.currency?.let { engine.resolve(it, item) }
@@ -89,6 +97,7 @@ internal fun parseTransactionsWithPath(
                         ),
                     outcome = outcome,
                     counterpartyAccountName = counterpartyName.takeUnless { builtIn || toFeeAccount },
+                    counterpartyIdentifier = counterpartyIdentifier.takeUnless { builtIn || toFeeAccount },
                     builtInCounterparty = counterpartyName.takeIf { builtIn && !toFeeAccount },
                     feeAccountCounterparty = toFeeAccount,
                     foreignAmount = foreignAmount,

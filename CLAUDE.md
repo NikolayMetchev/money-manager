@@ -500,7 +500,10 @@ strategies that also agree on the asset and an account), and with a different on
 A CSV payee's account identifier (the statement's `Payee Account Number`, an IBAN) is an `AccountNaming.identifiedBy`: the
 account holding it as its `account-external-id` takes the row whatever the payee is called, and otherwise the row's new
 account is created holding it (`AccountMatchKey.ByExternalId`, as the API importers create counterparties), so merging that
-account carries the identifier to the survivor.
+account carries the identifier to the survivor. An API feed's counterparty naming takes one the same way, ahead of the
+provider's own ids: Monzo names a payer abroad by the IBAN in `counterparty.account_number`, so euros from Wise land on the
+account holding Wise's IBAN. A merge (or unmerge) of accounts or people re-runs matching (`ImportBatch.manualEdits`), so the
+two records of a movement a merge puts on the same accounts become one transaction at once.
 
 **SQLite reconciliation files** are stored verbatim in `import_sqlite_file`. On desktop and Android, the file detail screen
 lists the original tables and reads their rows from a read-only snapshot. A SQLite strategy supplies a SELECT in

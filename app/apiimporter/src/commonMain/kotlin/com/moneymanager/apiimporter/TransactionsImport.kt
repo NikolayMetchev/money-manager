@@ -333,6 +333,7 @@ internal suspend fun linkCounterpartyOwner(
             // This path only runs for a personal counterparty owner, so collapse middle-name variants.
             personalCounterparty = true,
             source = counterpartyApiSource.toSource(),
+            identifiedBy = item.counterpartyIdentifierAttribute(setup.attributeTypeCache),
         )
     setup.peopleResolver.linkOwner(
         owner,
