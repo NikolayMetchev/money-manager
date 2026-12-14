@@ -1,16 +1,16 @@
 package com.moneymanager.apiimporter
 
 import com.moneymanager.domain.model.apistrategy.ApiPeopleMappings
+import com.moneymanager.domain.model.rules.Record
 import com.moneymanager.importengineapi.personalCounterpartyKey
-import kotlinx.serialization.json.JsonObject
 
 /** This item's counterparty identity, its user id dropped when the rules call that id throwaway. */
 internal fun ApiTransactionPageItem.counterpartyIdentity(
     counterpartyIdField: String?,
     peopleMappings: ApiPeopleMappings,
-): String? = rawJson?.resolveCounterpartyIdentity(counterpartyIdField, peopleMappings, ignoreUserId = outcome.ignoreCounterpartyId)
+): String? = outcome.record.resolveCounterpartyIdentity(counterpartyIdField, peopleMappings, ignoreUserId = outcome.ignoreCounterpartyId)
 
-internal fun JsonObject.resolveCounterpartyIdentity(
+internal fun Record.resolveCounterpartyIdentity(
     counterpartyIdField: String?,
     peopleMappings: ApiPeopleMappings,
     ignoreUserId: Boolean,
@@ -23,23 +23,23 @@ internal fun JsonObject.resolveCounterpartyIdentity(
     if (preferredBank != null) return preferredBank
     if (counterpartyIdField == null) return null
 
-    val counterparty = resolveJsonObjectPath(peopleMappings.counterpartyObjectField)
+    val counterparty = objectAt(peopleMappings.counterpartyObjectField)
     // The counterparty's account id can be present when the transaction's explicit id is absent.
     // Prefer it to the user id, which can identify our own account on a self-transfer.
-    return resolveJsonPath(counterpartyIdField)?.takeIf { it.isNotBlank() }
-        ?: counterparty?.stringOrNull(peopleMappings.counterpartyAccountIdField)?.takeIf { it.isNotBlank() }
+    return text(counterpartyIdField)?.takeIf { it.isNotBlank() }
+        ?: counterparty.text(peopleMappings.counterpartyAccountIdField)?.takeIf { it.isNotBlank() }
         ?: bankIdentity(peopleMappings)
-        ?: counterparty?.fallbackIdentity(peopleMappings, ignoreUserId)
+        ?: counterparty.fallbackIdentity(peopleMappings, ignoreUserId)
 }
 
-private fun JsonObject.fallbackIdentity(
+private fun Record.fallbackIdentity(
     mappings: ApiPeopleMappings,
     ignoreUserId: Boolean,
 ): String? {
-    val serviceUserNumber = stringOrNull(mappings.counterpartyServiceUserNumberField)?.takeIf { it.isNotBlank() }
+    val serviceUserNumber = text(mappings.counterpartyServiceUserNumberField)?.takeIf { it.isNotBlank() }
     if (serviceUserNumber != null) return "service_user:$serviceUserNumber"
     // Ephemeral provider user ids vary per transaction, so leave those accounts to name matching.
-    return if (ignoreUserId) null else stringOrNull(mappings.counterpartyUserIdField)?.takeIf { it.isNotBlank() }?.let { "user:$it" }
+    return if (ignoreUserId) null else text(mappings.counterpartyUserIdField)?.takeIf { it.isNotBlank() }?.let { "user:$it" }
 }
 
 /**
@@ -47,11 +47,11 @@ private fun JsonObject.fallbackIdentity(
  * account number are present, else null. Resolved relative to [ApiPeopleMappings.counterpartyObjectField]
  * (blank means the transaction item itself, for providers with flat counterparty fields).
  */
-internal fun JsonObject.bankIdentity(peopleMappings: ApiPeopleMappings): String? {
-    val counterparty = resolveJsonObjectPath(peopleMappings.counterpartyObjectField) ?: return null
-    val sortCode = counterparty.stringOrNull(peopleMappings.counterpartySortCodeField)?.takeIf { it.isNotBlank() } ?: return null
+internal fun Record.bankIdentity(peopleMappings: ApiPeopleMappings): String? {
+    val counterparty = objectAt(peopleMappings.counterpartyObjectField)
+    val sortCode = counterparty.text(peopleMappings.counterpartySortCodeField)?.takeIf { it.isNotBlank() } ?: return null
     val accountNumber =
-        counterparty.stringOrNull(peopleMappings.counterpartyAccountNumberField)?.takeIf { it.isNotBlank() } ?: return null
+        counterparty.text(peopleMappings.counterpartyAccountNumberField)?.takeIf { it.isNotBlank() } ?: return null
     return "bank:$sortCode:$accountNumber"
 }
 

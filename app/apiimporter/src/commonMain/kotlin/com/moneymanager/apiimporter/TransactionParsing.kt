@@ -6,6 +6,7 @@ import com.moneymanager.domain.model.apistrategy.ApiAmountFormat
 import com.moneymanager.domain.model.apistrategy.ApiImportStrategy
 import com.moneymanager.domain.model.apistrategy.ApiTransactionMappings
 import com.moneymanager.domain.model.rules.AccountSide
+import com.moneymanager.domain.model.rules.Record
 import com.moneymanager.domain.model.rules.RuleEngine
 import com.moneymanager.domain.model.rules.ValueExpr
 import kotlinx.serialization.SerializationException
@@ -30,25 +31,27 @@ internal fun parseTransactionsWithPath(
             val obj = element as? JsonObject ?: return@mapIndexedNotNull null
             val outcome = engine.evaluate(mappings.rules, JsonRecord(obj))
             if (outcome.skipped) return@mapIndexedNotNull null
+            // Every value is read as the rules left the item, so a rewrite counts.
+            val item = outcome.record
             val created =
-                obj.resolveJsonPath(mappings.timestampField)?.let {
+                item.text(mappings.timestampField)?.let {
                     parseApiTimestamp(it, mappings.timestampFormat, mappings.timestampPattern)
                 }
-            val amount = parseAmount(obj, mappings, outcome.incoming)
-            val currency = obj.resolveJsonPath(mappings.currencyField)
-            val foreignAmount = outcome.foreignAmount?.let { parseMagnitude(obj, it.amount, mappings.amountFormat) }
-            val foreignCurrency = outcome.foreignAmount?.let { obj.resolve(it.currency) }?.takeIf { it.isNotBlank() }
+            val amount = parseAmount(item, mappings, outcome.incoming)
+            val currency = item.text(mappings.currencyField)
+            val foreignAmount = outcome.foreignAmount?.let { parseMagnitude(engine, item, it.amount, mappings.amountFormat) }
+            val foreignCurrency = outcome.foreignAmount?.let { engine.resolve(it.currency, item) }?.takeIf { it.isNotBlank() }
             val foreignMovedAt =
-                outcome.foreignAmount?.movedAt?.let { obj.resolve(it) }?.takeIf { it.isNotBlank() }?.let { raw ->
+                outcome.foreignAmount?.movedAt?.let { engine.resolve(it, item) }?.takeIf { it.isNotBlank() }?.let { raw ->
                     parseApiTimestamp(raw, mappings.timestampFormat, mappings.timestampPattern)
                         ?: error("Failed to parse the foreign amount's time: $raw")
                 }
             val counterparty = outcome.namedAccountWithNaming(AccountSide.COUNTERPARTY, engine)
             val counterpartyName = counterparty?.first?.name?.ifBlank { null }
             val builtIn = counterparty?.second?.builtIn == true
-            val feeRule = outcome.fees.firstOrNull { obj.carriesFee(it, currency) }
-            val fee = feeRule?.let { parseMagnitude(obj, it.amount, mappings.amountFormat) }
-            val feeCurrency = feeRule?.currency?.let { obj.resolve(it) }
+            val feeRule = outcome.fees.firstOrNull { engine.evaluator.carriesFee(it, item, currency) }
+            val fee = feeRule?.let { parseMagnitude(engine, item, it.amount, mappings.amountFormat) }
+            val feeCurrency = feeRule?.currency?.let { engine.resolve(it, item) }
             // A fee included in the amount that is all of it: the item is itself a fee, booked to the own account's fee account.
             val toFeeAccount =
                 feeRule?.includedInAmount == true &&
@@ -57,15 +60,15 @@ internal fun parseTransactionsWithPath(
                     (feeCurrency.isNullOrBlank() || feeCurrency.equals(currency, ignoreCase = true)) &&
                     fee.isMagnitudeOf(amount)
             val chargedFee = fee?.takeUnless { toFeeAccount }
-            val feeDescription = feeRule?.description?.let { obj.resolve(it) }
-            val balance = outcome.balance?.let { parseSigned(obj, it.amount, mappings.amountFormat) }
+            val feeDescription = feeRule?.description?.let { engine.resolve(it, item) }
+            val balance = outcome.balance?.let { parseSigned(engine, item, it.amount, mappings.amountFormat) }
             val balanceCurrency =
                 outcome.balance
                     ?.currency
-                    ?.let { obj.resolve(it) }
+                    ?.let { engine.resolve(it, item) }
                     ?.takeIf { it.isNotBlank() }
             val balanceAt =
-                outcome.balance?.at?.let { obj.resolve(it) }?.takeIf { it.isNotBlank() }?.let { raw ->
+                outcome.balance?.at?.let { engine.resolve(it, item) }?.takeIf { it.isNotBlank() }?.let { raw ->
                     parseApiTimestamp(raw, mappings.timestampFormat, mappings.timestampPattern)
                         ?: error("Failed to parse balance time: $raw")
                 }
@@ -76,7 +79,7 @@ internal fun parseTransactionsWithPath(
                     amountSign = amount.sign,
                     created = created,
                     currencyCode = currency.uppercase(),
-                    description = obj.resolveJsonPath(mappings.descriptionField).orEmpty(),
+                    description = item.text(mappings.descriptionField).orEmpty(),
                     jsonPath =
                         arrayItemJsonPath(
                             strategy.config
@@ -88,7 +91,6 @@ internal fun parseTransactionsWithPath(
                     counterpartyAccountName = counterpartyName.takeUnless { builtIn || toFeeAccount },
                     builtInCounterparty = counterpartyName.takeIf { builtIn && !toFeeAccount },
                     feeAccountCounterparty = toFeeAccount,
-                    rawJson = obj,
                     foreignAmount = foreignAmount,
                     foreignMovedAt = foreignMovedAt,
                     foreignCurrencyCode = foreignCurrency?.uppercase(),
@@ -134,11 +136,11 @@ internal data class ParsedAmount(
  * claimed ([incoming]), else the amount's own; a zero amount has none.
  */
 internal fun parseAmount(
-    obj: JsonObject,
+    item: Record,
     mappings: ApiTransactionMappings,
     incoming: Boolean?,
 ): ParsedAmount? {
-    val raw = obj.resolveJsonPath(mappings.amountField) ?: return null
+    val raw = item.text(mappings.amountField) ?: return null
     return when (mappings.amountFormat) {
         ApiAmountFormat.MINOR_UNITS_INTEGER -> {
             val value = raw.toLongOrNull() ?: return null
@@ -158,11 +160,12 @@ internal fun parseAmount(
  * null when the amount is absent, unparseable or zero.
  */
 internal fun parseMagnitude(
-    obj: JsonObject,
+    engine: RuleEngine,
+    item: Record,
     amount: ValueExpr,
     amountFormat: ApiAmountFormat,
 ): ParsedAmount? {
-    val raw = obj.resolve(amount).ifBlank { return null }
+    val raw = engine.resolve(amount, item).ifBlank { return null }
     return when (amountFormat) {
         ApiAmountFormat.MINOR_UNITS_INTEGER -> {
             val value = raw.toLongOrNull() ?: return null
@@ -180,11 +183,12 @@ internal fun parseMagnitude(
 
 /** Parses the amount at [amount] per the strategy's [ApiAmountFormat], keeping its sign (a balance can be overdrawn). */
 internal fun parseSigned(
-    obj: JsonObject,
+    engine: RuleEngine,
+    item: Record,
     amount: ValueExpr,
     amountFormat: ApiAmountFormat,
 ): ParsedAmount? {
-    val raw = obj.resolve(amount).ifBlank { return null }
+    val raw = engine.resolve(amount, item).ifBlank { return null }
     return when (amountFormat) {
         ApiAmountFormat.MINOR_UNITS_INTEGER -> {
             val value = raw.toLongOrNull() ?: return null

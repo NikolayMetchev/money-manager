@@ -6,6 +6,7 @@ import com.moneymanager.domain.model.ApiResponse
 import com.moneymanager.domain.model.JsonPath
 import com.moneymanager.domain.model.apistrategy.ApiImportStrategy
 import com.moneymanager.domain.model.apistrategy.ApiPeopleMappings
+import com.moneymanager.domain.model.rules.Record
 import com.moneymanager.domain.model.rules.RuleAttribute
 import com.moneymanager.domain.model.rules.RuleEngine
 import com.moneymanager.importengineapi.personalCounterpartyKey
@@ -29,7 +30,10 @@ internal data class ApiImportAccount(
     val source: AccountApiSource? = null,
     val sortCode: String? = null,
     val accountNumber: String? = null,
-    val rawJson: JsonObject? = null,
+    /** The account item as its rules left it. */
+    val record: Record? = null,
+    /** The paths the account rules set: a value a rule set wins over the identifiers endpoint's. */
+    val ruleSetPaths: Set<String> = emptySet(),
 )
 
 internal data class ApiImportAccountOwner(
@@ -80,12 +84,12 @@ internal fun ApiTransactionPageItem.counterpartyJsonPath(peopleMappings: ApiPeop
 
 internal fun ApiTransactionPageItem.personalCounterpartyOwner(peopleMappings: ApiPeopleMappings): ApiImportAccountOwner? {
     if (!isPersonCounterparty) return null
-    val counterparty = rawJson?.resolveJsonObjectPath(peopleMappings.counterpartyObjectField) ?: return null
+    val counterparty = outcome.record.objectAt(peopleMappings.counterpartyObjectField)
 
-    val name = counterparty.stringOrNull(peopleMappings.counterpartyNameField)?.takeIf { it.isNotBlank() }
-    val userId = counterparty.stringOrNull(peopleMappings.counterpartyUserIdField)?.takeIf { it.isNotBlank() }.orEmpty()
-    val sortCode = counterparty.stringOrNull(peopleMappings.counterpartySortCodeField)?.takeIf { it.isNotBlank() }
-    val accountNumber = counterparty.stringOrNull(peopleMappings.counterpartyAccountNumberField)?.takeIf { it.isNotBlank() }
+    val name = counterparty.text(peopleMappings.counterpartyNameField)?.takeIf { it.isNotBlank() }
+    val userId = counterparty.text(peopleMappings.counterpartyUserIdField)?.takeIf { it.isNotBlank() }.orEmpty()
+    val sortCode = counterparty.text(peopleMappings.counterpartySortCodeField)?.takeIf { it.isNotBlank() }
+    val accountNumber = counterparty.text(peopleMappings.counterpartyAccountNumberField)?.takeIf { it.isNotBlank() }
     val hasBankDetails = sortCode != null || accountNumber != null
     if (name == null && !hasBankDetails && userId.isBlank()) return null
     return ApiImportAccountOwner(
@@ -99,10 +103,10 @@ internal fun ApiTransactionPageItem.personalCounterpartyOwner(peopleMappings: Ap
 
 internal fun ApiTransactionPageItem.personalCounterpartyIdentity(peopleMappings: ApiPeopleMappings): PersonalCounterpartyIdentity? {
     if (!isPersonCounterparty) return null
-    val counterparty = rawJson?.resolveJsonObjectPath(peopleMappings.counterpartyObjectField) ?: return null
-    val sortCode = counterparty.stringOrNull(peopleMappings.counterpartySortCodeField)?.takeIf { it.isNotBlank() } ?: return null
-    val accountNumber = counterparty.stringOrNull(peopleMappings.counterpartyAccountNumberField)?.takeIf { it.isNotBlank() } ?: return null
-    val name = counterparty.stringOrNull(peopleMappings.counterpartyNameField)?.takeIf { it.isNotBlank() } ?: return null
+    val counterparty = outcome.record.objectAt(peopleMappings.counterpartyObjectField)
+    val sortCode = counterparty.text(peopleMappings.counterpartySortCodeField)?.takeIf { it.isNotBlank() } ?: return null
+    val accountNumber = counterparty.text(peopleMappings.counterpartyAccountNumberField)?.takeIf { it.isNotBlank() } ?: return null
+    val name = counterparty.text(peopleMappings.counterpartyNameField)?.takeIf { it.isNotBlank() } ?: return null
     return PersonalCounterpartyIdentity(name = name, sortCode = sortCode, accountNumber = accountNumber)
 }
 
@@ -180,11 +184,17 @@ internal fun enrichAccountsWithIdentifiers(
     return accounts.mapValues { [id, account] ->
         val identifiers = identifiersByAccountId[id] ?: return@mapValues account
         account.copy(
-            sortCode = identifiers.stringOrNull(mappings.sortCodeField)?.takeIf { it.isNotBlank() } ?: account.sortCode,
-            accountNumber = identifiers.stringOrNull(mappings.accountNumberField)?.takeIf { it.isNotBlank() } ?: account.accountNumber,
+            sortCode = account.identifier(mappings.sortCodeField, identifiers) ?: account.sortCode,
+            accountNumber = account.identifier(mappings.accountNumberField, identifiers) ?: account.accountNumber,
         )
     }
 }
+
+/** The identifiers endpoint's non-blank value at [field], unless the account rules set that field themselves. */
+private fun ApiImportAccount.identifier(
+    field: String,
+    identifiers: JsonObject,
+): String? = identifiers.stringOrNull(field)?.takeIf { it.isNotBlank() && field !in ruleSetPaths }
 
 internal fun parseJsonObjectOrNull(json: String): JsonObject? =
     try {
@@ -200,19 +210,21 @@ internal fun parseAccount(
     accountJsonPath: JsonPath,
 ): ApiImportAccount? {
     val mappings = strategy.config.downloadedAccounts().mappings
-    val id = account.resolveJsonPath(mappings.idField) ?: return null
     val engine = RuleEngine()
     val outcome = engine.evaluate(mappings.rules, JsonRecord(account))
+    val item = outcome.record
+    val id = item.text(mappings.idField) ?: return null
     return ApiImportAccount(
         id = id,
         externalId = outcome.externalId ?: id,
-        description = account.resolveJsonPath(mappings.descriptionField).orEmpty(),
+        description = item.text(mappings.descriptionField).orEmpty(),
         ruleName = outcome.ownAccount(engine)?.name?.ifBlank { null },
         attributes = outcome.attributes,
         owners = parseAccountOwners(account, strategy, accountJsonPath),
-        sortCode = account.stringOrNull(mappings.sortCodeField),
-        accountNumber = account.stringOrNull(mappings.accountNumberField),
-        rawJson = account,
+        sortCode = item.text(mappings.sortCodeField),
+        accountNumber = item.text(mappings.accountNumberField),
+        record = item,
+        ruleSetPaths = outcome.rewrites.keys,
     )
 }
 

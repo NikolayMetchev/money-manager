@@ -120,6 +120,7 @@ class CounterpartyIdentityTest {
     ) = Json
         .parseToJsonElement(json)
         .jsonObject
+        .let(::JsonRecord)
         .resolveCounterpartyIdentity(counterpartyIdField = "counterparty.id", peopleMappings = mappings, ignoreUserId = ignoreUserId)
 
     @Test

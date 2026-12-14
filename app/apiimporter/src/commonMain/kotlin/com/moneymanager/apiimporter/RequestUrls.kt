@@ -30,7 +30,7 @@ internal class ImportUrlContext(
             }
 
             expr.startsWith("account.") -> {
-                account?.rawJson?.resolveJsonPath(expr.removePrefix("account."))
+                account?.record?.text(expr.removePrefix("account."))
             }
 
             expr == "window.start" -> {

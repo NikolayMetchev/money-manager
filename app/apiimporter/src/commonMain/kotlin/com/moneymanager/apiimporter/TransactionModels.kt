@@ -16,7 +16,6 @@ import com.moneymanager.importengineapi.ImportFee
 import com.moneymanager.importengineapi.ImportPassThrough
 import com.moneymanager.importengineapi.LocalAccountKey
 import com.moneymanager.rest.ApiHttpResponse
-import kotlinx.serialization.json.JsonObject
 import kotlin.time.Instant
 
 /**
@@ -32,7 +31,7 @@ internal data class ApiTransactionPageItem(
     val currencyCode: String,
     val description: String,
     val jsonPath: JsonPath,
-    /** What the bank feed's rules decided for this item. */
+    /** What the bank feed's rules decided for this item; its record is the item as they left it, which every value is read from. */
     val outcome: RuleOutcome,
     /** The counterparty name the rules give (never a built-in one), or null when they name none. */
     val counterpartyAccountName: String? = null,
@@ -40,7 +39,6 @@ internal data class ApiTransactionPageItem(
     val builtInCounterparty: String? = null,
     /** Whether the item is itself a fee (its fee included in the amount is all of it), paid into the own account's fee account. */
     val feeAccountCounterparty: Boolean = false,
-    val rawJson: JsonObject? = null,
     // What the counterparty was paid when the own account settled in another currency (magnitude only).
     val foreignAmount: ParsedAmount? = null,
     val foreignCurrencyCode: String? = null,
