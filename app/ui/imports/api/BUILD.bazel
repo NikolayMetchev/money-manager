@@ -97,6 +97,7 @@ kmp_test(
         "//app/tasks",
         "//app/db/read",
         "//app/ui/components/rules",
+        "//test/app/db",
     ],
     device_manifest = "src/androidDeviceTest/AndroidManifest.xml",
     device_srcs = glob(["src/commonTest/kotlin/**/*.kt"]),
@@ -120,6 +121,7 @@ kmp_test(
         "//app/tasks",
         "//app/ui/components/rules",
         "//bazel/kmp/deps:kotlin_test",
+        "//test/app/db",
         "//test/app/ui",
         "@maven_kmp//:androidx_compose_runtime",
         "@maven_kmp//:compose_foundation",
@@ -127,5 +129,6 @@ kmp_test(
         "@maven_kmp//:compose_material3_desktop",
         "@maven_kmp//:compose_ui_desktop",
         "@maven_kmp//:compose_ui_test_desktop",
+        "@maven_kmp//:kotlinx_coroutines_core",
     ],
 )

@@ -3,6 +3,7 @@
 package com.moneymanager.compose.filepicker
 
 import com.moneymanager.localsettings.KEY_LAST_DIRECTORY
+import java.awt.EventQueue
 import java.awt.FileDialog
 import java.io.File
 
@@ -14,7 +15,9 @@ actual class FileSaverLauncher(
         fileName: String,
         content: String,
     ) {
-        openSaveDialog(fileName, content)
+        // Deferred to its own AWT event: the dialog is modal, so showing it from inside a running coroutine
+        // re-enters Compose's dispatcher and crashes it.
+        EventQueue.invokeLater { openSaveDialog(fileName, content) }
     }
 
     private fun openSaveDialog(

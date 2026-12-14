@@ -2,7 +2,9 @@ package com.moneymanager.ui.screens
 
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextReplacement
@@ -115,15 +117,15 @@ class StrategyUpdateReimportTest : DbTest() {
             }
 
             val prompt = hasText("Re-import previous imports?")
-            waitUntilAtLeastOneExists(hasText("Edit"))
-            onNodeWithText("Edit").performClick()
+            waitUntilAtLeastOneExists(hasContentDescription("Edit"))
+            onNodeWithContentDescription("Edit").performClick()
             waitUntilAtLeastOneExists(hasText("Strategy name"))
             onNodeWithText("Save").performClick()
-            waitUntilAtLeastOneExists(hasText("Edit"))
+            waitUntilAtLeastOneExists(hasContentDescription("Edit"))
             waitForIdle()
             onNodeWithText("Re-import previous imports?").assertDoesNotExist()
 
-            onNodeWithText("Edit").performClick()
+            onNodeWithContentDescription("Edit").performClick()
             waitUntilAtLeastOneExists(hasText("Strategy name"))
             onNodeWithText("Strategy name").performTextReplacement("Renamed API")
             onNodeWithText("Save").performClick()

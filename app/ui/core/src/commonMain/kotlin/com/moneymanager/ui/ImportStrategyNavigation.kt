@@ -50,6 +50,7 @@ internal fun importStrategyEntries(
     entries.entry<Screen.ApiStrategies> {
         resetViewedIds()
         ApiStrategiesScreen(
+            appVersion = appVersion,
             onStrategyUpdated = { name -> offerStrategyReimport(setOf(StrategyKey(StrategyKind.API, name))) },
             apiImportStrategyRepository = services.imports.apiImportStrategyRepository,
             onBrowseCatalog = {
