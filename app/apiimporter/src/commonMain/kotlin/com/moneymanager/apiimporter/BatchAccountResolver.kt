@@ -288,7 +288,7 @@ internal class BatchAccountResolver {
                 intents[key] =
                     ImportAccountIntent(
                         key = key,
-                        match = AccountMatchKey.ByExternalId(identifiedBy.typeId, identifiedBy.value),
+                        match = AccountMatchKey.ByExternalId(identifiedBy.typeId, identifiedBy.value, reusedByName = false),
                         name = normalizedName,
                         openingDate = Clock.System.now(),
                         attributes = listOf(identifiedBy),

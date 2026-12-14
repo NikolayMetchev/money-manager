@@ -486,6 +486,10 @@ class AccountWriteRepositoryImpl(
         }
 
         mergeSelectQueries.selectTransfersForMerge(mergeId.id).awaitAsList().forEach { row ->
+            // Matching may have made a moved transfer one with another source's since (the merge put both records on
+            // the same accounts), deleting it. Its observation moved back above, and the match after the unmerge
+            // books it again.
+            transferSelectQueries.selectRevisionById(row.transfer_id).awaitAsOneOrNull() ?: return@forEach
             if (row.moved_source != 0L) {
                 transferWriteQueries.setTransferSourceAccount(sourceAccount = merge.deleted_account_id, id = row.transfer_id)
             }

@@ -101,7 +101,8 @@ internal class AccountIndex private constructor(
         // pre-existing account — so an own/source account can't merge into an unrelated account that
         // merely shares its name. Accounts that carry bank details are excluded too: two people can share
         // a name while owning different accounts.
-        if (bankKeys.isEmpty() && intent.match !is AccountMatchKey.AlwaysCreate) {
+        val reusedByName = (intent.match as? AccountMatchKey.ByExternalId)?.reusedByName != false
+        if (bankKeys.isEmpty() && intent.match !is AccountMatchKey.AlwaysCreate && reusedByName) {
             intent.name?.let { batchCreatedByName[it] }?.let { return AccountMatch(it, adopted = false) }
         }
         return null

@@ -82,6 +82,39 @@ internal class MonzoIbanCounterpartyE2ETest : MonzoImportFixture() {
             assertEquals(listOf(deposit.id), transfersOf(wise).map { it.id })
         }
 
+    @Test
+    fun `two payers of one name with different IBANs each keep an account holding theirs`() =
+        runDbTest {
+            importMonzo(deposit("tx_00009TESTfirst", WISE_IBAN), deposit("tx_00009TESTsecond", OTHER_IBAN))
+            val first = accountHolding(WISE_IBAN)
+            val second = accountHolding(OTHER_IBAN)
+            assertEquals(false, first == second, "one account would leave the other IBAN unheld")
+            assertEquals(setOf(first, second), transfersOf(accountHolding(EURO_ID)).map { it.sourceAccountId }.toSet())
+        }
+
+    @Test
+    fun `a merge whose records matching made one can be undone`() =
+        runDbTest {
+            importWiseStatement()
+            importMonzo()
+            val euro = accountHolding(EURO_ID)
+            val payee = accountHolding(MONZO_IBAN)
+            val wise = transfersOf(payee).single().sourceAccountId
+            merge(payee, euro)
+            merge(accountHolding(WISE_IBAN), wise)
+            val payerMerge =
+                repositories.accountRepository
+                    .getMergesForSurvivingAccount(wise)
+                    .first()
+                    .single()
+
+            repositories.importEngine.import(ImportBatch.manualEdits(accountUnmerges = listOf(payerMerge.id)))
+
+            val payer = accountHolding(WISE_IBAN)
+            assertEquals(false, payer == wise)
+            assertEquals(setOf(wise, payer), transfersOf(euro).map { it.sourceAccountId }.toSet())
+        }
+
     private suspend fun merge(
         deleted: AccountId,
         surviving: AccountId,
@@ -148,7 +181,7 @@ internal class MonzoIbanCounterpartyE2ETest : MonzoImportFixture() {
         assertEquals(1, result.filesImported, result.files.toString())
     }
 
-    private suspend fun importMonzo() {
+    private suspend fun importMonzo(vararg deposits: String = arrayOf(deposit("tx_00009TESTdeposit", WISE_IBAN))) {
         val strategy =
             repositories.apiImportStrategyRepository
                 .getAllStrategies()
@@ -166,7 +199,7 @@ internal class MonzoIbanCounterpartyE2ETest : MonzoImportFixture() {
                     when {
                         url.contains("/accounts") -> """{"accounts": [$EURO_ACCOUNT_JSON]}"""
                         url.contains("before=") -> EMPTY_TRANSACTIONS_JSON
-                        url.contains(EURO_ID) -> """{"transactions": [$DEPOSIT_JSON]}"""
+                        url.contains(EURO_ID) -> """{"transactions": [${deposits.joinToString()}]}"""
                         else -> error("Unexpected request: $url")
                     }
                 respond(json, HttpStatusCode.OK, headersOf(HttpHeaders.ContentType, "application/json"))
@@ -200,6 +233,7 @@ internal class MonzoIbanCounterpartyE2ETest : MonzoImportFixture() {
         const val EURO_ID = "acc_00009TEST000000000EURO"
         const val MONZO_IBAN = "NL41CCBV1000512215"
         const val WISE_IBAN = "BE17905627930921"
+        const val OTHER_IBAN = "DE89370400440532013000"
 
         const val WISE_STATEMENT_COLUMNS =
             "TransferWise ID,Date,Date Time,Amount,Currency,Description,Payment Reference,Running Balance,Exchange From," +
@@ -211,11 +245,14 @@ internal class MonzoIbanCounterpartyE2ETest : MonzoImportFixture() {
                  "type": "uk_multi_currency_personal_eur", "currency": "EUR",
                  "owners": [{ "user_id": "user_00009TESTowner", "preferred_name": "Alice Example" }] }"""
 
-        const val DEPOSIT_JSON =
-            """{ "id": "tx_00009TESTdeposit", "account_id": "$EURO_ID", "created": "2026-12-08T12:17:50.744Z",
+        /** A €2,000 deposit into the euro account from Alice Example, known by [iban]. */
+        fun deposit(
+            id: String,
+            iban: String,
+        ) = """{ "id": "$id", "account_id": "$EURO_ID", "created": "2026-12-08T12:17:50.744Z",
                  "amount": 200000, "currency": "EUR", "local_amount": 200000, "local_currency": "EUR",
                  "description": "Alice Example", "category": "transfers", "scheme": "multi_currency_account_local_receive",
-                 "counterparty": { "account_number": "$WISE_IBAN", "bank_code": "TRWIBEB1", "bank_name": "WISE EUROPE S.A",
+                 "counterparty": { "account_number": "$iban", "bank_code": "TRWIBEB1", "bank_name": "WISE EUROPE S.A",
                                    "name": "Alice Example", "user_id": "anonuser_00009TESTc" } }"""
     }
 }
