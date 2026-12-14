@@ -1,6 +1,7 @@
 package com.moneymanager.builtin
 
 import com.moneymanager.domain.model.ApiImportStrategyId
+import com.moneymanager.domain.model.WellKnownIds
 import com.moneymanager.domain.model.apistrategy.ApiAccountMappings
 import com.moneymanager.domain.model.apistrategy.ApiAccountsSource
 import com.moneymanager.domain.model.apistrategy.ApiDataEndpoint
@@ -12,6 +13,7 @@ import com.moneymanager.domain.model.apistrategy.ApiPaging
 import com.moneymanager.domain.model.apistrategy.ApiQueryParam
 import com.moneymanager.domain.model.apistrategy.ApiStrategyConfig
 import com.moneymanager.domain.model.apistrategy.ApiTransactionMappings
+import com.moneymanager.domain.model.rules.AccountIdentifier
 import com.moneymanager.domain.model.rules.AccountSide
 import com.moneymanager.domain.model.rules.Condition
 import com.moneymanager.domain.model.rules.ConditionOp
@@ -83,6 +85,7 @@ internal object MonzoApiStrategy {
                                             listOf(monzoConversionReceived) +
                                                 monzoAtmRules +
                                                 listOf(
+                                                    monzoCounterpartyByIban,
                                                     accounts(AccountSide.COUNTERPARTY, naming("merchant.name", "counterparty.name")),
                                                     declinedWhen(Condition("decline_reason", ConditionOp.NOT_BLANK)),
                                                     rule(
@@ -166,6 +169,27 @@ internal object MonzoApiStrategy {
             createdAt = now,
             updatedAt = now,
         )
+
+    /**
+     * A payer or payee abroad is known by their IBAN (a Wise account sending euros to Monzo's EUR account): the account
+     * holding it as its external id is the counterparty, whatever either is called, and one created for it holds it,
+     * so merging it into the right account carries the IBAN along. A UK counterparty's sort code and account number
+     * identify it as before.
+     */
+    private val monzoCounterpartyByIban: StrategyRule =
+        accounts(
+            AccountSide.COUNTERPARTY,
+            naming(
+                "merchant.name",
+                "counterparty.name",
+                identifiedBy =
+                    AccountIdentifier(WellKnownIds.ACCOUNT_EXTERNAL_ID_ATTR_TYPE_NAME, ValueExpr.of("counterparty.account_number")),
+            ),
+            conditions = listOf(Condition("counterparty.account_number", ConditionOp.MATCHES, IBAN_PATTERN)),
+        )
+
+    /** An IBAN: a country code, two check digits and up to 30 letters and digits. */
+    private const val IBAN_PATTERN = """^[A-Z]{2}[0-9]{2}[A-Z0-9]{11,30}$"""
 
     /** Monzo's `scheme` for a conversion between two of the holder's own accounts. */
     private const val MULTI_CURRENCY_CONVERSION = "multi_currency_account_conversion"

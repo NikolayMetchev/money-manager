@@ -35,6 +35,12 @@ internal data class ApiTransactionPageItem(
     val outcome: RuleOutcome,
     /** The counterparty name the rules give (never a built-in one), or null when they name none. */
     val counterpartyAccountName: String? = null,
+    /**
+     * The (attribute type name, value) identifying the counterparty's account, from its naming's
+     * `AccountNaming.identifiedBy` (a payer's IBAN): the
+     * account holding it is the counterparty whatever either is called. Null when the naming has none or the item lacks it.
+     */
+    val counterpartyIdentifier: Pair<String, String>? = null,
     /** The built-in counterparty (e.g. "ATM") the rules route this item to, consolidating every match. */
     val builtInCounterparty: String? = null,
     /** Whether the item is itself a fee (its fee included in the amount is all of it), paid into the own account's fee account. */
@@ -148,3 +154,7 @@ internal sealed interface ApiTransactionPreparation {
         val record: ResponseTransactionImportRecord,
     ) : ApiTransactionPreparation
 }
+
+/** [ApiTransactionPageItem.counterpartyIdentifier] as the attribute the counterparty's account holds, its type resolved. */
+internal suspend fun ApiTransactionPageItem.counterpartyIdentifierAttribute(attributeTypes: AttributeTypeCache): NewAttribute? =
+    counterpartyIdentifier?.let { [typeName, value] -> NewAttribute(attributeTypes.getOrCreate(typeName), value) }
