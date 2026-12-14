@@ -140,6 +140,11 @@ internal class SourceObservations(
             },
         )
 
+    /**
+     * Records every booking and returns the transactions whose observations this changed (a new observation, or a
+     * reserved one said again with other content or on another transaction): only their merge can differ now. A slot said
+     * again exactly as before leaves its transaction's merge as it was, as a reserved observation still counts in it.
+     */
     suspend fun recordAll(bookings: List<SourceBooking>): Set<TransactionId> {
         val loadedRecords =
             bookings.mapNotNullTo(mutableSetOf()) { booking ->
@@ -147,11 +152,22 @@ internal class SourceObservations(
             }
         val stored = observations.getObservationsOfRecords(loadedRecords).associateBy { it.owner to it.slot }
         val reserved = observations.getReservedIds(stored.values.map { it.id })
+        // Whether a reserved slot's own transaction stands vacant, read once for every slot that might take it back.
+        val vacant =
+            observations
+                .getVacantTransactionIds(stored.values.filter { it.id in reserved }.map { it.transactionId })
+                .toMutableSet()
         val changes = mutableListOf<ObservationChange>()
         val reclaimed = mutableListOf<ObservationId>()
         val booked = mutableMapOf<Pair<ObservationOwner, String>, TransactionId>()
         val pending = linkedMapOf<Pair<ImportRecordKey, String>, RecordObservationInsert>()
-        val observed = mutableSetOf<TransactionId>()
+        val changed = mutableSetOf<TransactionId>()
+
+        // An observation this call put on a transaction makes it observed, so no longer vacant once written.
+        fun says(id: TransactionId) {
+            changed += id
+            vacant -= id
+        }
 
         suspend fun flushFresh() {
             if (pending.isEmpty()) return
@@ -176,7 +192,7 @@ internal class SourceObservations(
                 key != null && recordId == null -> {
                     flushChanges()
                     val insert = pending.getOrPut(key to slot) { RecordObservationInsert(key, slot, id, booking.content()) }
-                    observed += insert.transactionId
+                    says(insert.transactionId)
                     if (pending.size >= OBSERVATION_CHUNK_ROWS) flushFresh()
                 }
 
@@ -184,15 +200,18 @@ internal class SourceObservations(
                     flushFresh()
                     val owner = ObservationOwner.Record(recordId)
                     val ownerSlot = owner to slot
-                    observed +=
+                    val _ =
                         booked.getOrPut(ownerSlot) {
                             val existing = stored[ownerSlot]
                             if (existing != null && existing.id !in reserved) return@getOrPut existing.transactionId
                             val content = booking.content()
-                            val target = if (existing == null) id else reclaimTarget(existing, id)
+                            val target = if (existing == null) id else reclaimTarget(existing, id) { it in vacant }
                             if (existing != null) reclaimed += existing.id
                             if (existing == null || existing.content != content || existing.transactionId != target) {
                                 changes += ObservationChange(owner, slot, existing, ObservationBooking(existing?.id, target, content))
+                                says(target)
+                            } else {
+                                vacant -= target
                             }
                             target
                         }
@@ -205,13 +224,14 @@ internal class SourceObservations(
                     flushChanges()
                     // A source that keeps no observations (the sample generator) says nothing: its transaction isn't
                     // observed, and rebuilding it from no observation would delete it.
-                    record(booking.key, booking.provenance, id, booking.content)?.let { observed += it }
+                    // It may have said this slot unchanged; counting it as changed only costs a refresh.
+                    record(booking.key, booking.provenance, id, booking.content)?.let(::says)
                 }
             }
         }
         flushFresh()
         flushChanges()
-        return observed
+        return changed
     }
 
     // A duplicate can say its own still-vacant id again, unless another slot of this run already took it back. Matching
@@ -219,6 +239,7 @@ internal class SourceObservations(
     private suspend fun reclaimTarget(
         existing: Observation,
         target: TransactionId,
+        isVacant: suspend (TransactionId) -> Boolean = ::isVacant,
     ): TransactionId = existing.transactionId.takeIf { it != target && isVacant(it) && claimedIds.add(it) } ?: target
 
     // Vacant: every observation of it is reserved, so nothing but this re-run's records says it any more (#1510).

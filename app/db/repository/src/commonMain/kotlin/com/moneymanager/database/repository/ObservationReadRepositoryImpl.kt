@@ -157,56 +157,58 @@ class ObservationReadRepositoryImpl(
         return assemble(headers, values, attributes, approximate, placeholders, gross, ownEnds)
     }
 
-    override suspend fun getMaterialized(transactionId: TransactionId): MaterializedTransaction? =
-        when (transactionId) {
-            is TransferId -> {
+    override suspend fun getMaterializedTransactions(
+        transactionIds: Collection<TransactionId>,
+    ): Map<TransactionId, MaterializedTransaction> {
+        val transfers = transactionIds.filterIsInstance<TransferId>().map { it.id }
+        val trades = transactionIds.filterNot { it is TransferId }.map { it.id }
+        val transferAttributes =
+            queryInChunks(transfers, MAX_IDS_PER_QUERY) { ids ->
                 queries
-                    .selectMaterializedTransfer(transactionId.id) { timestamp, description, source, target, asset, amount ->
-                        ObservedValues.Transfer(
-                            timestamp = Instant.fromEpochMilliseconds(timestamp),
-                            description = description,
-                            sourceAccountId = AccountId(source),
-                            targetAccountId = AccountId(target),
-                            assetId = ObservedAssetId(asset),
-                            amount = BigInteger(amount),
-                        )
-                    }.awaitAsOneOrNull()
-                    ?.let { values ->
-                        val attributes =
-                            queries
-                                .selectMaterializedTransferAttributes(transactionId.id) { typeId, groupKey, value ->
-                                    ObservationAttribute(AttributeTypeId(typeId), groupKey, value)
-                                }.awaitAsList()
-                        MaterializedTransaction(values, attributes.toSet())
-                    }
-            }
-
-            else -> {
+                    .selectMaterializedTransferAttributes(ids) { id, typeId, groupKey, value ->
+                        id to ObservationAttribute(AttributeTypeId(typeId), groupKey, value)
+                    }.awaitAsList()
+            }.groupBy({ it.first }, { it.second })
+        val tradeAttributes =
+            queryInChunks(trades, MAX_IDS_PER_QUERY) { ids ->
                 queries
-                    .selectMaterializedTrade(
-                        transactionId.id,
-                    ) { timestamp, description, from, fromAsset, fromAmount, to, toAsset, toAmount ->
-                        ObservedValues.Trade(
-                            timestamp = Instant.fromEpochMilliseconds(timestamp),
-                            description = description,
-                            fromAccountId = AccountId(from),
-                            fromAssetId = ObservedAssetId(fromAsset),
-                            fromAmount = BigInteger(fromAmount),
-                            toAccountId = AccountId(to),
-                            toAssetId = ObservedAssetId(toAsset),
-                            toAmount = BigInteger(toAmount),
-                        )
-                    }.awaitAsOneOrNull()
-                    ?.let { values ->
-                        val attributes =
-                            queries
-                                .selectMaterializedTradeAttributes(transactionId.id) { typeId, value ->
-                                    ObservationAttribute(AttributeTypeId(typeId), "", value)
-                                }.awaitAsList()
-                        MaterializedTransaction(values, attributes.toSet())
-                    }
-            }
+                    .selectMaterializedTradeAttributes(ids) { id, typeId, value ->
+                        id to ObservationAttribute(AttributeTypeId(typeId), "", value)
+                    }.awaitAsList()
+            }.groupBy({ it.first }, { it.second })
+        return buildMap {
+            queryInChunks(transfers, MAX_IDS_PER_QUERY) { ids ->
+                queries
+                    .selectMaterializedTransfers(ids) { id, timestamp, description, source, target, asset, amount ->
+                        TransferId(id) to
+                            ObservedValues.Transfer(
+                                timestamp = Instant.fromEpochMilliseconds(timestamp),
+                                description = description,
+                                sourceAccountId = AccountId(source),
+                                targetAccountId = AccountId(target),
+                                assetId = ObservedAssetId(asset),
+                                amount = BigInteger(amount),
+                            )
+                    }.awaitAsList()
+            }.forEach { [id, values] -> put(id, MaterializedTransaction(values, transferAttributes[id.id].orEmpty().toSet())) }
+            queryInChunks(trades, MAX_IDS_PER_QUERY) { ids ->
+                queries
+                    .selectMaterializedTrades(ids) { id, timestamp, description, from, fromAsset, fromAmount, to, toAsset, toAmount ->
+                        TradeId(id) to
+                            ObservedValues.Trade(
+                                timestamp = Instant.fromEpochMilliseconds(timestamp),
+                                description = description,
+                                fromAccountId = AccountId(from),
+                                fromAssetId = ObservedAssetId(fromAsset),
+                                fromAmount = BigInteger(fromAmount),
+                                toAccountId = AccountId(to),
+                                toAssetId = ObservedAssetId(toAsset),
+                                toAmount = BigInteger(toAmount),
+                            )
+                    }.awaitAsList()
+            }.forEach { [id, values] -> put(id, MaterializedTransaction(values, tradeAttributes[id.id].orEmpty().toSet())) }
         }
+    }
 
     override suspend fun getMaterializedIds(transactionIds: Collection<TransactionId>): Set<TransactionId> =
         buildSet {

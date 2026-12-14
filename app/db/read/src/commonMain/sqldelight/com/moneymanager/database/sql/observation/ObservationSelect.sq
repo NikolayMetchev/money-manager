@@ -113,19 +113,19 @@ SELECT from_account_id FROM trade_observation WHERE from_account_id IN :accountI
 UNION
 SELECT to_account_id FROM trade_observation WHERE to_account_id IN :accountIds;
 
--- A transaction's materialized row and attributes, as the materializer compares them with its observations' merge.
-selectMaterializedTransfer:
-SELECT timestamp, description, source_account_id, target_account_id, asset_id, amount FROM transfer WHERE id = ?;
+-- Transactions' materialized rows and attributes, as the materializer compares them with its observations' merge.
+selectMaterializedTransfers:
+SELECT id, timestamp, description, source_account_id, target_account_id, asset_id, amount FROM transfer WHERE id IN ?;
 
 selectMaterializedTransferAttributes:
-SELECT attribute_type_id, group_key, attribute_value FROM transfer_attribute WHERE transaction_id = ?;
+SELECT transaction_id, attribute_type_id, group_key, attribute_value FROM transfer_attribute WHERE transaction_id IN ?;
 
-selectMaterializedTrade:
-SELECT timestamp, description, from_account_id, from_asset_id, from_amount, to_account_id, to_asset_id, to_amount
-FROM trade WHERE id = ?;
+selectMaterializedTrades:
+SELECT id, timestamp, description, from_account_id, from_asset_id, from_amount, to_account_id, to_asset_id, to_amount
+FROM trade WHERE id IN ?;
 
 selectMaterializedTradeAttributes:
-SELECT attribute_type_id, attribute_value FROM trade_attribute WHERE trade_id = ?;
+SELECT trade_id, attribute_type_id, attribute_value FROM trade_attribute WHERE trade_id IN ?;
 
 selectMaterializedTransferIds:
 SELECT id FROM transfer WHERE id IN ?;

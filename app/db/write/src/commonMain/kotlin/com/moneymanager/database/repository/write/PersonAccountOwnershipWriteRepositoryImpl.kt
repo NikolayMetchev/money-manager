@@ -10,6 +10,7 @@ import com.moneymanager.domain.model.EntityType
 import com.moneymanager.domain.model.PersonId
 import com.moneymanager.domain.model.Source
 import com.moneymanager.domain.repository.PersonAccountOwnershipReadRepository
+import com.moneymanager.domain.repository.write.NewOwnership
 import com.moneymanager.domain.repository.write.PersonAccountOwnershipWriteRepository
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
@@ -26,26 +27,28 @@ class PersonAccountOwnershipWriteRepositoryImpl(
     private val personWriteQueries = database.personWriteQueries
     private val accountWriteQueries = database.accountWriteQueries
 
-    override suspend fun createOwnership(
-        personId: PersonId,
-        accountId: AccountId,
-        source: Source,
-    ): Long =
-        withContext(dispatcher) {
-            personWriteQueries.transactionWithResult {
-                personWriteQueries.ownershipInsert(
-                    person_id = personId.id,
-                    account_id = accountId.id,
-                )
-                val id = personWriteQueries.ownershipLastInsertRowId().awaitAsOne()
-                database.recordSource(deviceId, EntityType.PERSON_ACCOUNT_OWNERSHIP, id, 1L, source)
-                // A manual ownership change is a change to the account, so bump its revision and record
-                // it in the account audit trail (the ownership change is matched to that revision in the
-                // audit UI). Import/sample ownerships are part of bulk creation and don't bump.
-                if (source is Source.Manual) {
-                    accountWriteQueries.bumpRevisionOnly(accountId.id)
+    override suspend fun createOwnerships(ownerships: List<NewOwnership>): List<Long> =
+        if (ownerships.isEmpty()) {
+            emptyList()
+        } else {
+            withContext(dispatcher) {
+                personWriteQueries.transactionWithResult {
+                    ownerships.map { [personId, accountId, source] ->
+                        personWriteQueries.ownershipInsert(
+                            person_id = personId.id,
+                            account_id = accountId.id,
+                        )
+                        val id = personWriteQueries.ownershipLastInsertRowId().awaitAsOne()
+                        database.recordSource(deviceId, EntityType.PERSON_ACCOUNT_OWNERSHIP, id, 1L, source)
+                        // A manual ownership change is a change to the account, so bump its revision and record
+                        // it in the account audit trail (the ownership change is matched to that revision in the
+                        // audit UI). Import/sample ownerships are part of bulk creation and don't bump.
+                        if (source is Source.Manual) {
+                            accountWriteQueries.bumpRevisionOnly(accountId.id)
+                        }
+                        id
+                    }
                 }
-                id
             }
         }
 
