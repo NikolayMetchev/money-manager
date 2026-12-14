@@ -749,6 +749,11 @@ data class ImportBatch(
                 personMerges = personMerges,
                 personUnmerges = personUnmerges,
                 personAliasMutations = personAliasMutations,
+                // Merging moves records onto other accounts and owners, which decides what they match: the records a
+                // merge now puts on one account (two sources' records of one deposit) are matched before it returns.
+                syncMatches =
+                    accountMerges.isNotEmpty() || accountUnmerges.isNotEmpty() || personMerges.isNotEmpty() ||
+                        personUnmerges.isNotEmpty(),
             )
     }
 }

@@ -45,6 +45,7 @@ internal class BatchAccountResolver {
 
     // In-batch dedupe indices (key value -> the allocated LocalAccountKey).
     private val byExternalId = mutableMapOf<String, LocalAccountKey>()
+    private val byIdentifier = mutableMapOf<NewAttribute, LocalAccountKey>()
     private val byPersonalKey = mutableMapOf<String, LocalAccountKey>()
     private val byBuiltInType = mutableMapOf<String, LocalAccountKey>()
     private val byName = mutableMapOf<String, LocalAccountKey>()
@@ -265,6 +266,9 @@ internal class BatchAccountResolver {
      * Resolves the [LocalAccountKey] for a counterparty account, allocating an intent with the right
      * match key on first sight and merging onto an existing in-batch key when the identity matches.
      * Mirrors the old cache's precedence: built-in type, then counterparty id, then bank key, then name.
+     * An [identifiedBy] (the naming's `identifiedBy`: a payer's IBAN) comes before all but the built-in type: the
+     * account holding it is the counterparty whatever it is called, and one created for it holds it, so a later
+     * merge carries it along, as on a CSV statement.
      */
     suspend fun resolveCounterpartyAccount(
         counterpartyId: String?,
@@ -274,9 +278,25 @@ internal class BatchAccountResolver {
         dedupeKey: String? = null,
         personalIdentity: PersonalCounterpartyIdentity? = null,
         personalCounterparty: Boolean = false,
+        identifiedBy: NewAttribute? = null,
     ): LocalAccountKey =
         mutex.withLock {
             val normalizedName = name.ifBlank { "Unknown" }
+            if (builtInType == null && identifiedBy != null) {
+                byIdentifier[identifiedBy]?.let { return@withLock it }
+                val key = allocateKey()
+                intents[key] =
+                    ImportAccountIntent(
+                        key = key,
+                        match = AccountMatchKey.ByExternalId(identifiedBy.typeId, identifiedBy.value),
+                        name = normalizedName,
+                        openingDate = Clock.System.now(),
+                        attributes = listOf(identifiedBy),
+                        source = source,
+                    )
+                byIdentifier[identifiedBy] = key
+                return@withLock key
+            }
             if (builtInType != null) {
                 // All built-in-type transactions (e.g. every ATM withdrawal) consolidate into one account
                 // WITHIN a batch via byBuiltInType; counterpartyId is ignored so locations never split it.
