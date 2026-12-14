@@ -5,24 +5,17 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import com.moneymanager.database.json.ApiStrategyExportCodec
 import com.moneymanager.domain.model.ApiImportStrategyId
 import com.moneymanager.domain.model.AppVersion
 import com.moneymanager.domain.model.apistrategy.ApiAccountsSource
 import com.moneymanager.domain.model.apistrategy.ApiImportStrategy
-import com.moneymanager.domain.model.apistrategy.export.ApiStrategyExportMapper
 import com.moneymanager.domain.repository.ApiImportStrategyReadRepository
-import com.moneymanager.importengineapi.createApiStrategy
 import com.moneymanager.importengineapi.deleteApiStrategy
-import com.moneymanager.importengineapi.updateApiStrategy
 import com.moneymanager.presenter.error.rememberFlowAsStateWithSchemaErrorHandling
 import com.moneymanager.ui.components.DestructiveConfirmDialog
 import com.moneymanager.ui.components.imports.StrategyListActions
 import com.moneymanager.ui.components.imports.StrategyListScreen
 import com.moneymanager.ui.foundation.LocalImportEngine
-import kotlinx.coroutines.flow.first
-import kotlin.time.Clock
-import kotlin.uuid.Uuid
 
 @Composable
 fun ApiStrategiesScreen(
@@ -51,23 +44,9 @@ fun ApiStrategiesScreen(
             StrategyListActions(
                 name = { it.name },
                 details = ::strategyDetails,
-                export = { ApiStrategyExportCodec.encode(ApiStrategyExportMapper.toExport(it, appVersion.value)) },
+                export = { encodeApiStrategy(it, appVersion) },
                 exportSuffix = ".api.json",
-                // A portable export is the same distribution format the catalog publishes, so a strategy can be
-                // tried before it is published to the catalog.
-                import = { content ->
-                    val export = ApiStrategyExportCodec.decode(content)
-                    val strategy =
-                        ApiStrategyExportMapper.fromExport(export, ApiImportStrategyId(Uuid.random()), Clock.System.now())
-                    // Create outright when the name is new; otherwise confirm before clobbering the existing
-                    // same-named strategy (the name is UNIQUE so a blind create would fail).
-                    val existing = apiImportStrategyRepository.getStrategyByName(strategy.name).first()
-                    if (existing == null) {
-                        importEngine.createApiStrategy(strategy)
-                    } else {
-                        strategyPendingOverwrite = strategy.copy(id = existing.id, createdAt = existing.createdAt)
-                    }
-                },
+                import = { strategyPendingOverwrite = importApiStrategy(it, apiImportStrategyRepository, importEngine) },
                 delete = { importEngine.deleteApiStrategy(it.id) },
                 deleteConsequence = "Credentials using this strategy will no longer be associated with it.",
             ),
@@ -88,9 +67,7 @@ fun ApiStrategiesScreen(
             confirmLabel = "Overwrite",
             failureMessage = "Failed to import strategy",
             onConfirm = {
-                val before = apiImportStrategyRepository.getStrategyById(updated.id).first()
-                importEngine.updateApiStrategy(updated)
-                if (before != null && before.config != updated.config) onStrategyUpdated(updated.name)
+                if (overwriteApiStrategy(updated, apiImportStrategyRepository, importEngine)) onStrategyUpdated(updated.name)
                 strategyPendingOverwrite = null
             },
             onDismiss = { strategyPendingOverwrite = null },

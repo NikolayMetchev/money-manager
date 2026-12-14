@@ -10,7 +10,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Share
@@ -125,7 +124,8 @@ fun <T> StrategyListScreen(
                     modifier = Modifier.fillMaxSize().padding(end = 8.dp),
                     verticalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
-                    items(strategies) { strategy ->
+                    items(count = strategies.size) { index ->
+                        val strategy = strategies[index]
                         StrategyCard(
                             name = actions.name(strategy),
                             details = actions.details(strategy),
