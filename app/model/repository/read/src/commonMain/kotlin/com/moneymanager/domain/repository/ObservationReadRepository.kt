@@ -53,7 +53,11 @@ interface ObservationReadRepository {
     suspend fun getRecordSourcesOnAccount(accountId: AccountId): ObservedRecordSources
 
     /** The `transfer` or `trade` row [transactionId] has, with its attributes, or null when it has none. */
-    suspend fun getMaterialized(transactionId: TransactionId): MaterializedTransaction?
+    suspend fun getMaterialized(transactionId: TransactionId): MaterializedTransaction? =
+        getMaterializedTransactions(listOf(transactionId))[transactionId]
+
+    /** The `transfer` or `trade` row each of [transactionIds] has, with its attributes; one with none is left out. */
+    suspend fun getMaterializedTransactions(transactionIds: Collection<TransactionId>): Map<TransactionId, MaterializedTransaction>
 
     /** The IDs among [transactionIds] that currently have a transfer or trade row. */
     suspend fun getMaterializedIds(transactionIds: Collection<TransactionId>): Set<TransactionId>

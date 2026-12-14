@@ -1,29 +1,29 @@
 selectTransferOverrides:
-SELECT field, value FROM transfer_override WHERE transaction_id = ? ORDER BY field;
+SELECT transaction_id, field, value FROM transfer_override WHERE transaction_id IN ? ORDER BY transaction_id, field;
 
 selectTransferAttributeOverrides:
-SELECT attribute_type_id, group_key, attribute_value
+SELECT transaction_id, attribute_type_id, group_key, attribute_value
 FROM transfer_attribute_override
-WHERE transaction_id = ?
-ORDER BY attribute_type_id, group_key;
+WHERE transaction_id IN ?
+ORDER BY transaction_id, attribute_type_id, group_key;
 
 selectTransferAttributeRemovals:
-SELECT attribute_type_id, group_key
+SELECT transaction_id, attribute_type_id, group_key
 FROM transfer_attribute_removal
-WHERE transaction_id = ?
-ORDER BY attribute_type_id, group_key;
+WHERE transaction_id IN ?
+ORDER BY transaction_id, attribute_type_id, group_key;
 
 selectTradeAttributeOverrides:
-SELECT attribute_type_id, attribute_value
+SELECT transaction_id, attribute_type_id, attribute_value
 FROM trade_attribute_override
-WHERE transaction_id = ?
-ORDER BY attribute_type_id;
+WHERE transaction_id IN ?
+ORDER BY transaction_id, attribute_type_id;
 
 selectTradeAttributeRemovals:
-SELECT attribute_type_id
+SELECT transaction_id, attribute_type_id
 FROM trade_attribute_removal
-WHERE transaction_id = ?
-ORDER BY attribute_type_id;
+WHERE transaction_id IN ?
+ORDER BY transaction_id, attribute_type_id;
 
 selectOverriddenTransactions:
 SELECT transaction_id, 'TRANSFER' AS kind FROM transfer_override

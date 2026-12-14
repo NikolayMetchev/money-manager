@@ -5,12 +5,12 @@ import com.moneymanager.domain.model.AccountId
 import com.moneymanager.domain.model.AttributeTypeId
 import com.moneymanager.domain.model.Person
 import com.moneymanager.domain.model.PersonId
+import com.moneymanager.domain.repository.write.NewOwnership
 import com.moneymanager.domain.repository.write.PersonAccountOwnershipWriteRepository
 import com.moneymanager.domain.repository.write.PersonAttributeWriteRepository
 import com.moneymanager.domain.repository.write.PersonWriteRepository
 import com.moneymanager.importengineapi.AccountRef
 import com.moneymanager.importengineapi.ImportBatch
-import com.moneymanager.importengineapi.ImportOwnershipIntent
 import com.moneymanager.importengineapi.LocalAccountKey
 import com.moneymanager.importengineapi.LocalPersonKey
 import com.moneymanager.importengineapi.PersonMatchKey
@@ -126,31 +126,25 @@ internal class PersonResolver(
         accountKeyToId: Map<LocalAccountKey, AccountId>,
     ) {
         if (batch.ownerships.isEmpty()) return
-        // Track links created/known so duplicate intents in the same batch don't re-insert.
-        val seen = mutableSetOf<Pair<PersonId, AccountId>>()
-        for (intent in batch.ownerships) {
-            createOwnershipIfNew(intent, personKeyToId, accountKeyToId, seen)
-        }
-    }
-
-    private suspend fun createOwnershipIfNew(
-        intent: ImportOwnershipIntent,
-        personKeyToId: PersonResolution,
-        accountKeyToId: Map<LocalAccountKey, AccountId>,
-        seen: MutableSet<Pair<PersonId, AccountId>>,
-    ) {
-        val personId = intent.existingPersonId ?: intent.personKey?.let { personKeyToId[it] } ?: return
-        val accountId =
-            when (val ref = intent.account) {
-                is AccountRef.Existing -> ref.id
-                is AccountRef.Local -> accountKeyToId[ref.key] ?: return
-                null -> return
+        // Every link known so far, read once: a re-import names each of its owners again, all of them linked already.
+        val linked =
+            ownershipRepository
+                .getAllOwnerships()
+                .first()
+                .mapTo(mutableSetOf()) { it.personId to it.accountId }
+        val creates =
+            batch.ownerships.mapNotNull { intent ->
+                val personId = intent.existingPersonId ?: intent.personKey?.let { personKeyToId[it] } ?: return@mapNotNull null
+                val accountId =
+                    when (val ref = intent.account) {
+                        is AccountRef.Existing -> ref.id
+                        is AccountRef.Local -> accountKeyToId[ref.key] ?: return@mapNotNull null
+                        null -> return@mapNotNull null
+                    }
+                // Duplicate intents in the same batch link once.
+                NewOwnership(personId, accountId, intent.source).takeIf { linked.add(personId to accountId) }
             }
-        if (!seen.add(personId to accountId)) return
-        val alreadyLinked =
-            ownershipRepository.getOwnershipsByAccount(accountId).first().any { it.personId == personId }
-        if (alreadyLinked) return
-        ownershipRepository.createOwnership(personId, accountId, intent.source)
+        ownershipRepository.createOwnerships(creates)
     }
 }
 

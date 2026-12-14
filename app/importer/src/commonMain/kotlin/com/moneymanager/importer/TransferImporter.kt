@@ -43,7 +43,10 @@ internal class TransferImporter(
         val createdTransferIds: Map<ImportRowKey, TransferId>,
         val rowOutcomes: Map<ImportRowKey, RowOutcome>,
         val orderedRowOutcomes: List<RowOutcome>,
-        /** The existing transactions this batch's duplicate rows now also observe, which their merge must take in. */
+        /**
+         * The existing transactions whose observations this batch's duplicate rows changed, which their merge must take in. A
+         * re-import's row saying its slot again unchanged leaves its transaction out: its merge is as it was.
+         */
         val observedDuplicates: Set<TransactionId> = emptySet(),
         /** The kept transactions a re-run took back (#1510). */
         val retaken: Set<TransactionId> = emptySet(),

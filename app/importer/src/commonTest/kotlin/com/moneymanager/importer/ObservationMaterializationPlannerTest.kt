@@ -136,9 +136,11 @@ class ObservationMaterializationPlannerTest {
             return listOf(stored)
         }
 
-        override suspend fun getMaterialized(transactionId: TransactionId): MaterializedTransaction {
-            assertEquals(existingId, transactionId)
-            return saved
+        override suspend fun getMaterializedTransactions(
+            transactionIds: Collection<TransactionId>,
+        ): Map<TransactionId, MaterializedTransaction> {
+            assertEquals(emptyList(), transactionIds.filterNot { it == existingId })
+            return transactionIds.filter { it == existingId }.associateWith { saved }
         }
 
         override suspend fun getObservationsOfTransactions(transactionIds: Collection<TransactionId>): List<Observation> =
@@ -196,17 +198,22 @@ class ObservationMaterializationPlannerTest {
     private inner class Overrides : PersonOverrideReadRepository {
         override suspend fun getOverriddenTransactions(): Nothing = error("Unexpected override lookup")
 
-        override suspend fun getTransferOverrides(transferId: TransferId): Map<TransferField, String> {
-            assertEquals(existingId, transferId)
-            return mapOf(TransferField.DESCRIPTION to "My edit")
+        override suspend fun getTransferOverridesOf(transferIds: Collection<TransferId>): Map<TransferId, Map<TransferField, String>> {
+            assertEquals(emptyList(), transferIds.filterNot { it == existingId })
+            return transferIds.filter { it == existingId }.associateWith { mapOf(TransferField.DESCRIPTION to "My edit") }
         }
 
-        override suspend fun getTransferAttributeOverrides(transferId: TransferId): List<AttributeOverride> {
-            assertEquals(existingId, transferId)
-            return emptyList()
+        override suspend fun getTransferAttributeOverridesOf(
+            transferIds: Collection<TransferId>,
+        ): Map<TransferId, List<AttributeOverride>> {
+            assertEquals(emptyList(), transferIds.filterNot { it == existingId })
+            return emptyMap()
         }
 
-        override suspend fun getTradeAttributeOverrides(tradeId: TradeId): Nothing = error("Unexpected lookup: $tradeId")
+        override suspend fun getTradeAttributeOverridesOf(tradeIds: Collection<TradeId>): Map<TradeId, List<AttributeOverride>> {
+            assertEquals(emptyList(), tradeIds.toList())
+            return emptyMap()
+        }
 
         override suspend fun getPins(observationIds: Collection<ObservationId>): Nothing = error("Unexpected lookup: $observationIds")
 

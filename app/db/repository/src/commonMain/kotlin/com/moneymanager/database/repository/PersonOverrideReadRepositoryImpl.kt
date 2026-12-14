@@ -19,38 +19,53 @@ class PersonOverrideReadRepositoryImpl(
 ) : PersonOverrideReadRepository {
     private val queries = database.personOverrideSelectQueries
 
-    override suspend fun getTransferOverrides(transferId: TransferId): Map<TransferField, String> =
-        queries
-            .selectTransferOverrides(transferId.id) { field, value -> TransferField.fromColumn(field) to value }
-            .awaitAsList()
-            .toMap()
+    override suspend fun getTransferOverridesOf(transferIds: Collection<TransferId>): Map<TransferId, Map<TransferField, String>> =
+        queryInChunks(transferIds.map { it.id }, MAX_IDS_PER_QUERY) { ids ->
+            queries
+                .selectTransferOverrides(ids) { id, field, value -> Triple(TransferId(id), TransferField.fromColumn(field), value) }
+                .awaitAsList()
+        }.groupBy({ it.first }, { it.second to it.third }).mapValues { [_, fields] -> fields.toMap() }
 
-    override suspend fun getTransferAttributeOverrides(transferId: TransferId): List<AttributeOverride> {
+    override suspend fun getTransferAttributeOverridesOf(transferIds: Collection<TransferId>): Map<TransferId, List<AttributeOverride>> {
+        val ids = transferIds.map { it.id }
         val set =
-            queries
-                .selectTransferAttributeOverrides(transferId.id) { typeId, groupKey, value ->
-                    AttributeOverride.Set(AttributeTypeId(typeId), groupKey, value)
-                }.awaitAsList()
+            queryInChunks(ids, MAX_IDS_PER_QUERY) { chunk ->
+                queries
+                    .selectTransferAttributeOverrides(chunk) { id, typeId, groupKey, value ->
+                        TransferId(id) to AttributeOverride.Set(AttributeTypeId(typeId), groupKey, value)
+                    }.awaitAsList()
+            }
         val removed =
-            queries
-                .selectTransferAttributeRemovals(transferId.id) { typeId, groupKey ->
-                    AttributeOverride.Removed(AttributeTypeId(typeId), groupKey)
-                }.awaitAsList()
-        return (set + removed).sortedWith(BY_TYPE_AND_GROUP)
+            queryInChunks(ids, MAX_IDS_PER_QUERY) { chunk ->
+                queries
+                    .selectTransferAttributeRemovals(chunk) { id, typeId, groupKey ->
+                        TransferId(id) to AttributeOverride.Removed(AttributeTypeId(typeId), groupKey)
+                    }.awaitAsList()
+            }
+        return byTransaction(set + removed)
     }
 
-    override suspend fun getTradeAttributeOverrides(tradeId: TradeId): List<AttributeOverride> {
+    override suspend fun getTradeAttributeOverridesOf(tradeIds: Collection<TradeId>): Map<TradeId, List<AttributeOverride>> {
+        val ids = tradeIds.map { it.id }
         val set =
-            queries
-                .selectTradeAttributeOverrides(tradeId.id) { typeId, value -> AttributeOverride.Set(AttributeTypeId(typeId), "", value) }
-                .awaitAsList()
+            queryInChunks(ids, MAX_IDS_PER_QUERY) { chunk ->
+                queries
+                    .selectTradeAttributeOverrides(chunk) { id, typeId, value ->
+                        TradeId(id) to AttributeOverride.Set(AttributeTypeId(typeId), "", value)
+                    }.awaitAsList()
+            }
         val removed =
-            queries
-                .selectTradeAttributeRemovals(tradeId.id)
-                .awaitAsList()
-                .map { AttributeOverride.Removed(AttributeTypeId(it), "") }
-        return (set + removed).sortedWith(BY_TYPE_AND_GROUP)
+            queryInChunks(ids, MAX_IDS_PER_QUERY) { chunk ->
+                queries
+                    .selectTradeAttributeRemovals(chunk) { id, typeId ->
+                        TradeId(id) to AttributeOverride.Removed(AttributeTypeId(typeId), "")
+                    }.awaitAsList()
+            }
+        return byTransaction(set + removed)
     }
+
+    private fun <T> byTransaction(overrides: List<Pair<T, AttributeOverride>>): Map<T, List<AttributeOverride>> =
+        overrides.groupBy({ it.first }, { it.second }).mapValues { [_, list] -> list.sortedWith(BY_TYPE_AND_GROUP) }
 
     override suspend fun getOverriddenTransactions(): Set<TransactionId> =
         queries.selectOverriddenTransactions { id, kind -> transactionIdOf(TransactionKind.valueOf(kind), id) }.awaitAsList().toSet()

@@ -60,8 +60,9 @@ internal class ObservationMaterializationPlanner(
         val observationChanges = overlay.changes()
         val affected = request.transactionIds + overlay.affected
         val changes = observationChanges.groupBy { it.after?.transactionId }
-        val stored =
-            observations.getObservationsOfTransactions(affected.filterNot(overlay::isNew)).groupBy { it.transactionId }
+        // Read once for every transaction already booked, not per transaction: a re-import refreshes thousands.
+        val existing = affected.filterNot(overlay::isNew)
+        val stored = observations.getObservationsOfTransactions(existing).groupBy { it.transactionId }
         val replaced = observationChanges.mapNotNullTo(mutableSetOf()) { it.before?.id }
         val merged =
             affected.associateWith { id ->
@@ -71,13 +72,14 @@ internal class ObservationMaterializationPlanner(
             }
         val [gone, live] = merged.keys.partition { merged[it] == null }
         val excludedByLink = excludedByLinks(live.filterNot(overlay::isNew), gone.mapTo(mutableSetOf()) { it.id })
+        val materialized = observations.getMaterializedTransactions(existing)
+        val personalOverrides = overridesOf(existing)
         val writes = mutableListOf<MaterializedWrite>()
         val conflicts = mutableListOf<MaterializationConflict>()
         for (id in affected) {
-            val isNew = overlay.isNew(id)
-            val current = if (isNew) null else observations.getMaterialized(id)
+            val current = materialized[id]
             val merge = merged[id]?.let { if (id.id in excludedByLink) it.excludedAsReconciled() else it }
-            val personal = if (isNew) TransactionOverrides() else overridesOf(id)
+            val personal = personalOverrides[id] ?: TransactionOverrides()
             val effective = merge?.let { Materializer.applyOverrides(it, personal) }
             // Who says the transaction now, as (owner, slot).
             val sayers =
@@ -180,12 +182,20 @@ internal class ObservationMaterializationPlanner(
         }
     }
 
-    private suspend fun overridesOf(id: TransactionId): TransactionOverrides =
-        when (id) {
-            is TransferId -> TransactionOverrides(overrides.getTransferOverrides(id), overrides.getTransferAttributeOverrides(id))
-            is TradeId -> TransactionOverrides(attributes = overrides.getTradeAttributeOverrides(id))
-            else -> error("transaction $id is neither a transfer nor a trade")
+    /** What a person decided about each of [ids] that has an override; one with none is left out. */
+    private suspend fun overridesOf(ids: Collection<TransactionId>): Map<TransactionId, TransactionOverrides> {
+        require(ids.all { it is TransferId || it is TradeId }) { "transactions $ids must be transfers or trades" }
+        val transfers = ids.filterIsInstance<TransferId>()
+        val fields = overrides.getTransferOverridesOf(transfers)
+        val transferAttributes = overrides.getTransferAttributeOverridesOf(transfers)
+        val tradeAttributes = overrides.getTradeAttributeOverridesOf(ids.filterIsInstance<TradeId>())
+        return buildMap {
+            for (id in fields.keys + transferAttributes.keys) {
+                put(id, TransactionOverrides(fields[id].orEmpty(), transferAttributes[id].orEmpty()))
+            }
+            for ([id, attributes] in tradeAttributes) put(id, TransactionOverrides(attributes = attributes))
         }
+    }
 
     private inline fun <reified W : MaterializedWrite> List<MaterializedWrite>.idsOf(
         affected: Map<Long, TransactionId>,
