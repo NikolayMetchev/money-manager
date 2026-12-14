@@ -20,7 +20,7 @@ bazel_dep(name = "rules_shell", version = "0.10.0")
 # https://github.com/bazel-contrib/rules_jvm_external/issues/1667
 git_override(
     module_name = "rules_jvm_external",
-    commit = "fa1aa4d96a99bc4855ae3e81ab4f28ec0d252a8a",
+    commit = "7f85f054198548f1e0ca9f5e250533a4aea138cd",
     remote = "https://github.com/bazel-contrib/rules_jvm_external.git",
 )
 
