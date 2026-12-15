@@ -822,7 +822,7 @@ maven.install(
 maven.install(
     name = "r8",
     artifacts = [
-        "com.android.tools:r8:9.6.2",
+        "com.android.tools:r8:9.6.3",
         "org.jetbrains.compose:compose-gradle-plugin:1.13.0",
     ],
     # Optional in the plugin's POM, and Gradle-only.
