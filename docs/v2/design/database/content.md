@@ -266,19 +266,23 @@ strategies already address it by path.
 
 ## From content to legs
 
-Each record line says which row, or which part of a response, it was read from:
+A row can hold both a payment and a fee. Linking both to the row alone would highlight the same cells for
+both amounts. Store the [places](../import-engine/batch.md#the-model) each used. The index also answers
+"what came from this row?" by its first two columns. Don't keep a second link for the row.
 
 ```sql
-CREATE TABLE record_line_row (
+CREATE TABLE record_line_cell (
     record_line_id INTEGER NOT NULL,
     sheet_id INTEGER NOT NULL,
     row_index INTEGER NOT NULL,
-    PRIMARY KEY (record_line_id, sheet_id, row_index),
+    column_index INTEGER NOT NULL,
+    PRIMARY KEY (record_line_id, sheet_id, row_index, column_index),
     FOREIGN KEY (record_line_id) REFERENCES record_line(id) ON DELETE CASCADE,
-    FOREIGN KEY (sheet_id, row_index) REFERENCES sheet_row(sheet_id, row_index) ON DELETE CASCADE
+    FOREIGN KEY (sheet_id, row_index, column_index)
+        REFERENCES sheet_cell(sheet_id, row_index, column_index) ON DELETE CASCADE
 ) WITHOUT ROWID;
 
-CREATE INDEX idx_record_line_row_row ON record_line_row(sheet_id, row_index);
+CREATE INDEX idx_record_line_cell_cell ON record_line_cell(sheet_id, row_index, column_index);
 
 -- json_path is the exact place: "$.transactions[3]" for a payment, "$.transactions[3].fee" for the fee inside it.
 CREATE TABLE record_line_json_path (
@@ -310,11 +314,11 @@ WHERE record_line_match.leg_id = ?;
 And for a file, with the text of the PDF line if it was one:
 
 ```sql
-SELECT record_line_row.sheet_id, record_line_row.row_index, sheet_column.name, sheet_cell.value,
+SELECT record_line_cell.sheet_id, record_line_cell.row_index, sheet_cell.column_index, sheet_column.name, sheet_cell.value,
        pdf_line.page, pdf_line.line, pdf_line.text, pdf_page.method
 FROM record_line_match
-JOIN record_line_row ON record_line_row.record_line_id = record_line_match.record_line_id
-JOIN sheet_cell ON sheet_cell.sheet_id = record_line_row.sheet_id AND sheet_cell.row_index = record_line_row.row_index
+JOIN record_line_cell ON record_line_cell.record_line_id = record_line_match.record_line_id
+JOIN sheet_cell USING (sheet_id, row_index, column_index)
 JOIN sheet_column ON sheet_column.sheet_id = sheet_cell.sheet_id AND sheet_column.column_index = sheet_cell.column_index
 LEFT JOIN pdf_cell ON pdf_cell.sheet_id = sheet_cell.sheet_id AND pdf_cell.row_index = sheet_cell.row_index
     AND pdf_cell.column_index = sheet_cell.column_index
@@ -322,7 +326,7 @@ LEFT JOIN pdf_line ON pdf_line.reading_id = pdf_cell.reading_id AND pdf_line.pag
     AND pdf_line.line = pdf_cell.line
 LEFT JOIN pdf_page ON pdf_page.reading_id = pdf_line.reading_id AND pdf_page.page = pdf_line.page
 WHERE record_line_match.leg_id = ?
-ORDER BY record_line_row.sheet_id, record_line_row.row_index, sheet_cell.column_index;
+ORDER BY record_line_cell.sheet_id, record_line_cell.row_index, sheet_cell.column_index;
 ```
 
 What a source says about an [account, a person or an asset](entities.md#what-was-said) is linked too, each name and code to
@@ -381,13 +385,12 @@ CREATE TABLE source_reading_institution (
     FOREIGN KEY (change_id, source_id) REFERENCES source_reading(change_id, source_id) ON DELETE CASCADE
 ) WITHOUT ROWID;
 
--- What the strategy set differently from the engine's defaults. MATCHING_WINDOW, in business days, is the only one so far.
-CREATE TABLE source_reading_setting (
+-- No row means no override. An explicit three days and no override can give different matches.
+CREATE TABLE source_reading_matching_window (
     change_id INTEGER NOT NULL,
     source_id INTEGER NOT NULL,
-    name TEXT NOT NULL,
-    value TEXT NOT NULL,
-    PRIMARY KEY (change_id, source_id, name),
+    business_days INTEGER NOT NULL CHECK (business_days >= 0),
+    PRIMARY KEY (change_id, source_id),
     FOREIGN KEY (change_id, source_id) REFERENCES source_reading(change_id, source_id) ON DELETE CASCADE
 ) WITHOUT ROWID;
 

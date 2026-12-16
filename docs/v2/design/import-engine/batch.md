@@ -26,56 +26,11 @@ classDiagram
     EntityRecord <|-- PersonRecord
     ImportBatch "1" --> "*" EntityRecord : lists
     ImportLine "1" --> "*" ImportSubLine
-    class ImportBatch {
-        source
-        comparison
-        producedAt
-        reading
-        settings
-        records
-        orders
-        entities
-        unread
-    }
-    class ImportRecord {
-        time
-        description
-        identifiers
-        outcome
-        attributes
-        lines
-        gaps
-        fillOf
-        refundOf
-        allBalances
-    }
-    class ImportLine {
-        standing
-        account
-        asset
-        amount
-        figure
-        exchanged
-        places
-        subLines
-    }
-    class EntityRecord {
-        names
-        identifiers
-    }
-    class AccountRecord {
-        owners
-        through
-    }
-    class AssetRecord {
-        kind
-        decimals
-    }
-    class ImportSubLine {
-        description
-        amount
-        figure
-    }
+    ImportBatch "1" --> "*" OrderRecord
+    ImportLine --> Place
+    OrderRecord --> Place
+    EntityRecord --> Fact
+    Fact --> Place
 ```
 
 ```kotlin
@@ -87,8 +42,8 @@ class ImportBatch(
     val producedAt: Instant,
     /** Which strategy read it, whose files that strategy reads, and the account a person chose if the file doesn't say. */
     val reading: Reading,
-    /** What its strategy sets differently from the engine's defaults. Usually empty. */
-    val settings: Set<ImportSetting> = emptySet(),
+    /** Absent means the strategy leaves the choice to the other source or the engine. */
+    val matchingWindow: MatchingWindow? = null,
     val records: List<ImportRecord>,
     /** What an exchange was told to buy or sell. They move nothing. */
     val orders: List<OrderRecord> = emptyList(),
@@ -98,11 +53,7 @@ class ImportBatch(
     val unread: List<Unread>,
 )
 
-/** A value in the engine's steps that a strategy may set. Each has a default. */
-sealed interface ImportSetting {
-    /** How far apart in time two records of one event may be. */
-    class MatchingWindow(val businessDays: Int) : ImportSetting
-}
+data class MatchingWindow(val businessDays: Int)
 
 /** One event, as the source reports it. */
 class ImportRecord(
@@ -120,7 +71,7 @@ class ImportRecord(
     /** What the source says is missing, for a person to supply. */
     val gaps: List<Gap> = emptyList(),
     /** The order that this trade filled, or part of it. At most one. */
-    val fillOf: List<OrderNumber> = emptyList(),
+    val fillOf: OrderNumber? = null,
     /** An identifier of the purchase that this refunds. */
     val refundOf: Set<TransactionIdentifier> = emptySet(),
     /** The balances among its lines are all that the account holds, and anything else is zero. */
@@ -133,7 +84,7 @@ class ImportLine(
     val account: LineAccount,
     val asset: AssetRecord,
     val amount: BigDecimal,
-    /** The rows, PDF lines or JSON items it was read from. */
+    /** The cells or JSON fields used for this amount, including its sign. */
     val places: List<Place>,
     val subLines: List<ImportSubLine>,
     /** What a movement counts towards, if totals are stated for it. */
@@ -166,10 +117,10 @@ sealed interface Figure {
     class Of(val subject: String, val name: String) : Figure
 }
 
-class TransactionIdentifier(val type: String, val value: String)
+data class TransactionIdentifier(val type: String, val value: String)
 
 /** "Binance order number" and its value. */
-class OrderNumber(val type: String, val value: String)
+data class OrderNumber(val type: String, val value: String)
 
 /** One order, as the source reports it. */
 class OrderRecord(
@@ -182,9 +133,9 @@ class OrderRecord(
     val against: AssetRecord,
     val state: OrderState,
     /** Of the asset, or of what it is paid in. At most one. */
-    val quantity: List<OrderQuantity>,
+    val quantity: OrderQuantity? = null,
     /** The worst price that is accepted. None if any is. */
-    val limit: List<BigDecimal>,
+    val limit: BigDecimal? = null,
     val attributes: Map<String, String> = emptyMap(),
     val places: List<Place>,
 )
@@ -237,24 +188,24 @@ class AssetRecord(
     override val names: List<Fact<String>> = emptyList(),
     override val identifiers: List<Fact<AssetIdentifier>> = emptyList(),
     /** At most one of each. */
-    val kinds: List<Fact<AssetKind>> = emptyList(),
-    val decimals: List<Fact<Int>> = emptyList(),
+    val kind: Fact<AssetKind>? = null,
+    val decimals: Fact<Int>? = null,
 ) : EntityRecord
 
 enum class AssetKind { CURRENCY, CRYPTO, SECURITY, PROPERTY }
 
 
 /** One thing a source says, and exactly where: cells, or JSON paths such as "$.transactions[3].counterparty.name". */
-class Fact<T>(
+class Fact<out T>(
     val value: T,
     /** Several if it was put together, such as from a sort code and a number. None if it is not in the content. */
-    val places: List<FactPlace>,
+    val places: List<Place>,
 )
 
-sealed interface FactPlace {
-    class Cell(val sheet: Int, val row: Int, val column: Int) : FactPlace
+sealed interface Place {
+    data class Cell(val sheet: Int, val row: Int, val column: Int) : Place
 
-    class JsonPath(val response: Int, val path: String) : FactPlace
+    data class JsonPath(val response: Int, val path: String) : Place
 }
 
 /** "Monzo user id" and its value. */
@@ -275,7 +226,16 @@ sealed interface AssetIdentifier : EntityIdentifier {
 }
 ```
 
-It is the [record](../database/records.md#the-model) of the database design. Strategies can repeat an account record and an
+**One place type for lines, order records and entity facts.** A file place names a non-empty cell, including for a
+[PDF or SQLite query](../database/content.md#cells). A response place names a JSON path. Both are relative to the
+source, so a strategy needs no database ids. Keep every input used to compute an amount, even when several cells
+contribute. A literal supplied by a rule adds no place. The [links](../database/content.md#from-content-to-legs)
+let Why show the inputs without running today's strategy on yesterday's file.
+
+**At most one means an optional value.** A trade can't name two orders and a batch can't set two matching windows.
+The database still stores an optional fact as [a separate row](../database/README.md#principles).
+
+An import record corresponds to a [stored record](../database/records.md#the-model). Strategies can repeat an account and an
 asset record on every line. The engine stores those that say the same [once](../database/entities.md#records), with the first
 places.
 
@@ -355,9 +315,16 @@ goes when its record goes. One that another file also supports stays, with what 
 
 **Records are paired in this order**, and each pairs once:
 
-1. **Place.** The own line was read from the same row, PDF line or JSON item.
-2. **Identifier**, for what is left, if the PDF's text was read again and its lines moved.
-3. **Date, account and amount**, in the order they appear.
+1. **Place.** Compare the rows or JSON items behind the own amounts, ignoring column or field changes. Only use
+   coordinates within the same reading of the content. After OCR moves the lines, row 8 can be a different payment.
+2. **Identifier** for the records left over, including when a PDF was read again and its lines moved.
+3. **Date, account and amount**, in the order they appear. Leave tied records with decisions unpaired.
+
+Only take unique pairs in steps 1 and 2. At each step skip pairs with disjoint identifiers of the same kind.
+For a decision about a line, also pair the line within the record. Require the same standing and unique
+supporting places within the same reading, never the line's position alone.
+Inserting a fee before a payment mustn't move an amount correction to the fee. If the target is ambiguous,
+[keep the decision for review](../database/history.md#when-a-reading-loses-a-target).
 
 A record with no own line, such as a payslip, uses the places of all its lines.
 
@@ -371,7 +338,7 @@ gone, the decision is kept and reported.
 | A batch with no records | The source says nothing now. All its records go, and it is still in use. |
 | Account and person records | Replaced by the batch's. Nothing else points at them |
 | A row that can't be read any more | Its record goes, and the report says so |
-| Removing the file | `remove`, which is the same as an empty batch, except that the source is [no longer in use](../database/history.md#removing-and-erasing) |
+| Removing the file | Its last reading and records stay, [out of use](../database/history.md#removing-and-erasing), so restoring needs no parser |
 
 Because a faulty strategy could empty a good file, `preview` shows what would go before anything does.
 
@@ -384,8 +351,8 @@ Because a faulty strategy could empty a good file, `preview` shows what would go
 | A person's entry | It is the same entry, being edited |
 
 **A newer version of a file is a different source.** A statement downloaded again in March holds January's rows too. Both can
-be kept, as their rows [match](matching.md). Where an import folder shows that a file [was
-replaced](../database/folders.md#when-a-file-is-replaced), the older one is removed in the same change.
+be kept, as their rows [match](matching.md). An [import folder](../database/folders.md#when-a-file-is-replaced) can
+replace one with the other in a single change.
 
 **A download speaks only for itself.** If a new download doesn't mention an old payment, that means nothing, as it may have
 asked only for recent ones. If it does mention it with a different amount, the payment's identifier links the two and [the

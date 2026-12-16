@@ -63,29 +63,43 @@ interface ImportEngine {
     /** Keeps a file or a download as it arrived, before anything has read it. Keeping it twice gives the same source. */
     suspend fun keep(content: SourceContent): SourceKey
 
-    /** Makes the records of each batch's source be exactly that batch's, then rebuilds what depends on them. */
-    suspend fun import(batches: List<ImportBatch>): ImportReport
+    suspend fun preview(request: Request): Preview
+    suspend fun apply(request: Request): ImportReport
+    suspend fun confirm(preview: Preview): ImportReport
+}
 
-    /** The report [import] would give. Writes nothing. */
-    suspend fun preview(batches: List<ImportBatch>): ImportReport
+class Request(
+    val sources: List<SourceAction> = emptyList(),
+    val decisions: List<Decision> = emptyList(),
+    val edits: List<Edit> = emptyList(),
+)
 
-    suspend fun remove(sources: Set<SourceKey>): ImportReport
-
-    suspend fun restore(sources: Set<SourceKey>): ImportReport
-
-    /** What a person decided: these two are one event, this amount is wrong. */
-    suspend fun decide(decisions: List<Decision>): ImportReport
-
-    /** Everything a person sets up: accounts, people, assets, strategies, settings. */
-    suspend fun edit(edits: List<Edit>): ImportReport
+sealed interface SourceAction {
+    class Read(val batch: ImportBatch) : SourceAction
+    class Remove(val source: SourceKey) : SourceAction
+    class Restore(val source: SourceKey) : SourceAction
+    class Erase(val source: SourceKey) : SourceAction
 }
 ```
 
-- **A batch holds one source's records, and how they were read.** Renaming an account or installing a strategy is an `edit`,
-  so `ImportBatch` can't grow into a list of everything the app can do.
-- **Content is kept first**, because a file that no strategy can read yet still has to be stored and shown.
-- **All of them end in the same steps.** A decision, a merged account and a new file can each change which records belong
-  together. None of them has its own way of updating transactions.
+**One request describes one save.** A batch still describes just one source. A form can include both an edit
+and a decision. A [folder replacement](../database/folders.md#when-a-file-is-replaced) can read a new file,
+remove the old one and update the folder's file link in one request. No caller has to order separate writes.
+
+- **Keep content first.** Even a file no strategy can read can be shown. This separate write doesn't replace
+  anything. Cancelling the subsequent import leaves the file available to read.
+- **Check the request as a whole.** At most one action per source. If any part fails validation, report the
+  problems and apply none of it. To proceed with just the good files, submit those as a new request. In
+  particular a refused replacement can never remove its predecessor. A valid batch can still report
+  [unread rows](batch.md#importing-the-same-file-again).
+- **Work out the result once.** Steps 1 to 6 produce the proposed writes and their report from one snapshot.
+  Apply edits and decisions to the in-memory inputs before deriving the result. Skip irrelevant steps, e.g.
+  changing a favourite needs no matching. A preview holds the plan, its report and the snapshot's
+  [database mark](../database/history.md#knowing-that-something-changed) privately in the open session.
+  Only the report is exposed to the caller.
+- **Use one writer.** `apply` plans and writes in one call. `confirm` writes the previewed plan. Check the
+  mark inside the write transaction before writing anything. If it changed, or the session closed, discard
+  the plan and ask for a fresh preview. Never hold a lock while a person is deciding.
 
 ## Steps
 
@@ -98,7 +112,7 @@ flowchart TD
     E["<b>5. Conclude</b><br/>The legs of each event"]
     F["<b>6. Check the transactions</b><br/>Do they add up?"]
     G["<b>7. Write</b><br/>Only what differs, as one change"]
-    R["Left out, and reported"]
+    R["Refuse the request and report why"]
     X["Set aside for a person"]
     A --> B --> C --> D --> E --> F --> G
     A -- no --> R
@@ -113,21 +127,22 @@ flowchart TD
 | 4. [Match](matching.md) | All records, and decisions, with what people [corrected](matching.md#corrected-values) | Groups of records, and suggestions |
 | 5. [Conclude](../database/records.md#2-work-out-the-legs) | One group, and the decisions about it | Legs and sub-legs |
 | 6. [Check](../database/transactions.md#rules) | Legs | A transaction, or an event set aside |
-| 7. Write | The result, and what is stored | One `change` |
+| 7. Write | Proposed writes and the snapshot mark | One atomic commit if anything changed |
 
 **Read, then think, then write.** The engine loads what it needs, steps 1 to 6 work in memory, and step 7 saves the
 difference. No step in the middle touches the database. This is what keeps the engine small: each step is a function from one
 type to another, can be tested alone, and can't quietly rely on what another step has half written. It is also why a preview
 is exact: it is the same work without step 7.
 
-**One list is one change.** All its batches are saved together, or none are. History says "12 files added", and stopping half
-way leaves nothing behind. A batch refused in step 1 is left out, and the rest go on. Only one call runs at a time.
+**One commit for the whole request.** Save the differences, any [history](../database/history.md) and a fresh
+mark together. A no-op writes none of them. A settings-only save can renew the mark without a history entry.
+Stopping part way rolls back the entire request.
 
 ## What it promises
 
 | # | Promise | Meaning |
 |---|---|---|
-| 1 | **The batch is the truth about its source.** | Afterwards, the source's records are exactly the batch's: no more, no fewer. |
+| 1 | **The batch is the truth about its source.** | After a successful read, the source's records are exactly the batch's: no more, no fewer. |
 | 2 | **Doing it twice changes nothing.** | Importing the same batch again writes no rows. |
 | 3 | **Order doesn't matter.** | The same sources and decisions give the same transactions, whichever came first. |
 | 4 | **Other sources are never altered.** | Importing a file can change transactions that other files share, but not what those files said. |
@@ -141,10 +156,11 @@ Every one of these can be tested for any strategy, without knowing what its file
 
 `ImportReport` is all that a screen or the command line needs, for a preview and a real import alike:
 
+- Whether the request is ready, saved, refused or needs a fresh preview. Only a ready preview can be confirmed.
 - For each source, how many records are new, changed, gone and the same, and which parts of it could not be read.
 - The transactions made, changed and removed.
-- What needs a person: refused batches, events set aside, [suggestions](matching.md#suggestions), and decisions whose record
-  is gone.
+- What needs a person: refused batches, events set aside, [suggestions](matching.md#suggestions), and decisions whose
+  record or line is gone.
 - New accounts and assets, as an unexpected one is often a sign that a name or a code was not recognised.
 
 ## Matching everything, or only what changed
