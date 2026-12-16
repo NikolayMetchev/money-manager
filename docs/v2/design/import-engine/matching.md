@@ -61,8 +61,12 @@ Two more conditions apply:
 
 ## Choosing between candidates
 
-Within a step, all candidates are found first, and then taken best first: the nearest in time. Two equal payments on one day
-pair one to one.
+Within a step, all candidates are found first. Then as many as possible are paired, one to one, and among the ways to do that
+the nearest in time are preferred.
+
+**As many as possible comes first**, because the nearest alone can leave a payment out. With a window of one day, Savings
+received 5.00 on the 12th and the 13th, and the bank sent 5.00 on the 11th and the 12th. Pairing the two of the 12th looks
+best, but then the 11th and the 13th are too far apart, and one payment counts as two. In order, both pair.
 
 **A match uses up both sides.** When the bank's claim is met by Savings, then Savings' claim "from somewhere" is met by the
 bank too. It can't go on to meet another payment of the same amount.
@@ -214,11 +218,12 @@ The full rules, with step 5 and the reasons to refuse, were then run on 10,000 m
 known: a few accounts with overlapping files, equal amounts close together, and sources that often don't name the other side.
 
 - Every account's balance was right in all of them, and the order made no difference.
+- The same was true when some sources [set their own window](#settings), from one to five days.
 - None ended with fewer events than it really had, which is what happens when two payments are joined.
 - In 3%, a payment was left in two parts for a person to join.
 
-Two of the rules above came from what earlier versions got wrong: that a match uses up both sides, and that a leg is about one
-account. Both programs were throwaway ones. The real engine needs the same two tests.
+Three of the rules above came from what earlier versions got wrong: that a match uses up both sides, that a leg is about one
+account, and that as many as possible are paired. Both programs were throwaway ones. The real engine needs the same two tests.
 
 ## Still to design
 
