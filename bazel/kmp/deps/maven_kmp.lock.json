@@ -107,8 +107,8 @@
       "mosaic-tty": "com.jakewharton.mosaic:mosaic-tty:0.18.0",
       "mosaic-tty-terminal": "com.jakewharton.mosaic:mosaic-tty-terminal:0.18.0",
       "play-services-auth": "com.google.android.gms:play-services-auth:22.0.0",
-      "poi": "org.apache.poi:poi:6.0.0",
-      "poi-ooxml": "org.apache.poi:poi-ooxml:6.0.0",
+      "poi": "org.apache.poi:poi:6.0.1",
+      "poi-ooxml": "org.apache.poi:poi-ooxml:6.0.1",
       "sqldelight-android-driver": "app.cash.sqldelight:android-driver:2.4.1",
       "sqldelight-async-extensions": "app.cash.sqldelight:async-extensions:2.4.1",
       "sqldelight-compiler-env": "app.cash.sqldelight:compiler-env:2.4.1",
@@ -16951,12 +16951,12 @@
     },
     "org.apache.poi:poi": {
       "android": {
-        "version": "6.0.0",
+        "version": "6.0.1",
         "files": [
           {
-            "name": "poi-6.0.0.jar",
-            "url": "https://repo1.maven.org/maven2/org/apache/poi/poi/6.0.0/poi-6.0.0.jar",
-            "sha256": "4977f1ae04e1c77e42c81dd94cca008e0d81ff8d0daa8b85e2a0740c3c1da3cc"
+            "name": "poi-6.0.1.jar",
+            "url": "https://repo1.maven.org/maven2/org/apache/poi/poi/6.0.1/poi-6.0.1.jar",
+            "sha256": "fbe7a04ba7e060b12422ac23186ca004f99055d9fcfb3a895be42c887a4fa54d"
           }
         ],
         "deps": [
@@ -16969,12 +16969,12 @@
         ]
       },
       "jvm": {
-        "version": "6.0.0",
+        "version": "6.0.1",
         "files": [
           {
-            "name": "poi-6.0.0.jar",
-            "url": "https://repo1.maven.org/maven2/org/apache/poi/poi/6.0.0/poi-6.0.0.jar",
-            "sha256": "4977f1ae04e1c77e42c81dd94cca008e0d81ff8d0daa8b85e2a0740c3c1da3cc"
+            "name": "poi-6.0.1.jar",
+            "url": "https://repo1.maven.org/maven2/org/apache/poi/poi/6.0.1/poi-6.0.1.jar",
+            "sha256": "fbe7a04ba7e060b12422ac23186ca004f99055d9fcfb3a895be42c887a4fa54d"
           }
         ],
         "deps": [
@@ -16989,12 +16989,12 @@
     },
     "org.apache.poi:poi-ooxml": {
       "android": {
-        "version": "6.0.0",
+        "version": "6.0.1",
         "files": [
           {
-            "name": "poi-ooxml-6.0.0.jar",
-            "url": "https://repo1.maven.org/maven2/org/apache/poi/poi-ooxml/6.0.0/poi-ooxml-6.0.0.jar",
-            "sha256": "759d97d608ef03b8aa701f56fef0cf9c67fac49f7fa0de4be43c01ca97542c9c"
+            "name": "poi-ooxml-6.0.1.jar",
+            "url": "https://repo1.maven.org/maven2/org/apache/poi/poi-ooxml/6.0.1/poi-ooxml-6.0.1.jar",
+            "sha256": "451b1e6a58ffe8fd585f8bc5d9890777f4841c27acbfd3e667116897d491073e"
           }
         ],
         "deps": [
@@ -17009,12 +17009,12 @@
         ]
       },
       "jvm": {
-        "version": "6.0.0",
+        "version": "6.0.1",
         "files": [
           {
-            "name": "poi-ooxml-6.0.0.jar",
-            "url": "https://repo1.maven.org/maven2/org/apache/poi/poi-ooxml/6.0.0/poi-ooxml-6.0.0.jar",
-            "sha256": "759d97d608ef03b8aa701f56fef0cf9c67fac49f7fa0de4be43c01ca97542c9c"
+            "name": "poi-ooxml-6.0.1.jar",
+            "url": "https://repo1.maven.org/maven2/org/apache/poi/poi-ooxml/6.0.1/poi-ooxml-6.0.1.jar",
+            "sha256": "451b1e6a58ffe8fd585f8bc5d9890777f4841c27acbfd3e667116897d491073e"
           }
         ],
         "deps": [
@@ -17031,12 +17031,12 @@
     },
     "org.apache.poi:poi-ooxml-lite": {
       "android": {
-        "version": "6.0.0",
+        "version": "6.0.1",
         "files": [
           {
-            "name": "poi-ooxml-lite-6.0.0.jar",
-            "url": "https://repo1.maven.org/maven2/org/apache/poi/poi-ooxml-lite/6.0.0/poi-ooxml-lite-6.0.0.jar",
-            "sha256": "d722039d325de73562ec79758253e6a659750a53d2e8e998bb3da54c0ad157fc"
+            "name": "poi-ooxml-lite-6.0.1.jar",
+            "url": "https://repo1.maven.org/maven2/org/apache/poi/poi-ooxml-lite/6.0.1/poi-ooxml-lite-6.0.1.jar",
+            "sha256": "c77d9909e9eac2d6e71e62a85a33d4de34599fe4887cb2f4be38d11cc005b354"
           }
         ],
         "deps": [
@@ -17044,12 +17044,12 @@
         ]
       },
       "jvm": {
-        "version": "6.0.0",
+        "version": "6.0.1",
         "files": [
           {
-            "name": "poi-ooxml-lite-6.0.0.jar",
-            "url": "https://repo1.maven.org/maven2/org/apache/poi/poi-ooxml-lite/6.0.0/poi-ooxml-lite-6.0.0.jar",
-            "sha256": "d722039d325de73562ec79758253e6a659750a53d2e8e998bb3da54c0ad157fc"
+            "name": "poi-ooxml-lite-6.0.1.jar",
+            "url": "https://repo1.maven.org/maven2/org/apache/poi/poi-ooxml-lite/6.0.1/poi-ooxml-lite-6.0.1.jar",
+            "sha256": "c77d9909e9eac2d6e71e62a85a33d4de34599fe4887cb2f4be38d11cc005b354"
           }
         ],
         "deps": [
