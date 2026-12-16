@@ -187,13 +187,13 @@ This is continued in the [UI design](../../design/ui/transactions.md).
 - **The JSON output** (`docs/cli-json.md`) has one `counterpartyAccount` for each transaction. It becomes a [list of
   legs](../../design/ui/README.md#front-ends), which is a new `schemaVersion`.
 
-### Editing a transaction: open
+### Editing a transaction: settled
 
 - **`main`:** the editor has one from, one to and one amount. A trade's fields can't be edited.
 - **v2:** the same simple form when there are two legs, and a leg editor otherwise. Trades become editable.
-- **How:** a change is stored as a [decision](../../design/database/history.md#decisions) about the record behind the leg.
-- **Open:** [what editing a leg does](../../decisions.md#29-several-records-support-an-amount-which-does-an-edit-change) when
-  several records support it.
+- **How:** a change is stored as a [decision](../../design/database/history.md#correcting-a-value) that holds the right value.
+  The records stay as they are.
+- **Changes:** a corrected amount or date can also make a record match another, which an edit on `main` never does.
 
 ## What gets harder
 

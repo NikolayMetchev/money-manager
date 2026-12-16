@@ -22,7 +22,7 @@ Status: **outline**. Part of the [UI design](README.md).
 | A person wants to | It becomes |
 |---|---|
 | Add a payment, or a trade | A typed source |
-| Correct a date, amount, description or account | A decision about the record behind it. The source's own value stays visible |
+| Correct a date, amount, description or account | A [decision](../database/history.md#correcting-a-value) with the right value. The source's own stays visible |
 | Use another record's value | A decision to believe that one |
 | Say what it was made of, as on a receipt | A typed record that itemises it |
 | Join it with another, or take apart what was joined | A decision that they are, or aren't, one event |
@@ -31,14 +31,15 @@ Status: **outline**. Part of the [UI design](README.md).
 | Say what it was for | A [category](../database/categories.md), which is a decision |
 | Say that it [refunds](../database/transactions.md#refunds) a purchase, or doesn't | A decision |
 
+**A payment between two accounts has one amount to correct,** for both. With more accounts each has its own, and the form says
+what is still missing until they add up.
+
 There is one form for all of them, for transactions from any source. What was typed by hand is edited itself, and needs no
 decision.
 
 ## To fill in
 
 - The form, for two accounts and for more.
-- Which record a correction is about, when several support the same amount, which is
-  [undecided](../../decisions.md#29-several-records-support-an-amount-which-does-an-edit-change).
 - How two records that a person wants to join are found and compared.
 - How the purchase that a refund is for is found.
 - Changing many at once.

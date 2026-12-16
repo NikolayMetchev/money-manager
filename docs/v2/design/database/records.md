@@ -294,7 +294,8 @@ claims fits what another's own line says. How this is decided, and when a person
 | Sub-legs | The lines matched to the leg, preferring the record whose document itemises it, then the newest |
 | Void | For every account with an own line, the newest record says it did not happen |
 
-Decisions are applied last, and overrule all of it.
+Decisions have the last word about all of it. A [corrected](history.md#correcting-a-value) value comes before any record's,
+and if there are several for one leg, the latest counts.
 
 #### Which claims count
 
