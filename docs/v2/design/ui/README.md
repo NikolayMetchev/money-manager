@@ -52,6 +52,30 @@ History records every step of this, and Set-up is what it all rests on.
 
 **A small screen shows Accounts, Transactions, Pay and To do, and the rest behind "More".**
 
+## What the app opens with
+
+**Where the person left off.** Only a database that isn't set up yet comes first:
+
+```mermaid
+flowchart TD
+    S(["The app is opened"]) --> D{"Is there a database?"}
+    D -- no --> N["<b>Choose one,</b><br/>or where to keep a new one"] --> W
+    D -- yes --> W{"Is it set up?"}
+    W -- no --> Z["<b>The wizard</b>"]
+    Z -- "finished or skipped" --> A["<b>Accounts</b>"]
+    W -- yes --> L{"Is a place<br/>remembered?"}
+    L -- no --> A
+    L -- yes --> P["<b>That place</b>"]
+```
+
+- **The [wizard](setup.md#the-wizard) always ends in Accounts,** whatever was open before. Later it will end in the
+  [dashboard](#still-to-design).
+- **Only a place is remembered, such as Sources,** and not the page of one account or transaction. That may be gone, or
+  another database may be open. Someone who leaves the app on an account's page returns to the last place they were at.
+- **The place is remembered by the device,** outside the database. Looking something up on the phone doesn't move the
+  computer.
+- **That it is set up is kept in the database.** So opening the same one on a second device doesn't ask everything again.
+
 ## What is shown
 
 **A page is about one thing that a person would name:** an account, a transaction, a payslip, a file. It isn't about a table
@@ -212,9 +236,9 @@ Each place gets a pull request of its own, which turns its outline into a design
 
 ## Still to design
 
-- **What the app opens with:** Accounts, or an overview. This is
-  [undecided](../../decisions.md#31-what-does-the-app-open-with).
-- **What a person sees the first time,** with an empty database.
+- **The dashboard,** which will take the place of Accounts after the wizard and when no place is remembered. It could show
+  what the money [went on](spending.md), in charts, and what [needs an answer](todo.md). It can't show one total over several
+  currencies, as there are [no prices](../database/assets.md#what-something-is-worth).
 - **Locking,** when a newer copy of the database is in the cloud. Everything can then be read and nothing changed, and every
   page has to say so in the same way.
 

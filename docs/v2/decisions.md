@@ -2,25 +2,13 @@
 
 Every question in the [design](design/) and its [differences from `main`](differences/) that still needs an answer from us.
 
-- **A number never changes,** so "do 31" keeps its meaning.
+- **A number never changes,** and is never used again.
 - **When one is decided,** the answer is written into the design, and its row moves to [Decided](#decided).
 - **A new question is added here,** as well as on the page where it came up.
 
 ## Undecided
 
-| | Question | Recommended | Waits for it |
-|---|---|---|---|
-| [31](#31-what-does-the-app-open-with) | What does the app open with? | Accounts | The first page |
-
-### 31. What does the app open with?
-
-- **a. [Accounts](design/ui/accounts.md).**
-- **b. An overview of its own,** with charts. It could show [Spending](design/ui/spending.md), but no
-  total over several currencies.
-
-**Recommended, but undecided: a.**
-
-**Until then:** Nothing is designed.
+Nothing at the moment.
 
 ## Needs checking, not deciding
 
@@ -42,8 +30,8 @@ These have an answer, and only a trial can say whether it is right.
 ## Waits for its screen
 
 What each page of the app shows is decided when that page is designed. The questions are under "To fill in" on
-[its page](design/ui/README.md#places), and the order is [here](design/ui/README.md#filling-it-in). Three belong to no page:
-the [first start, locking and the overview](design/ui/README.md#still-to-design).
+[its page](design/ui/README.md#places), and the order is [here](design/ui/README.md#filling-it-in). Two belong to no page
+yet: the [dashboard, and locking](design/ui/README.md#still-to-design).
 
 ## Decided
 
@@ -79,4 +67,5 @@ the [first start, locking and the overview](design/ui/README.md#still-to-design)
 | 28 | How do names that were typed get to another database? | A file that is added like any source | [Entities](design/database/entities.md#taking-names-to-another-database) |
 | 29 | Several records support an amount: which does an edit change? | None. The decision holds the right value, and has the last word | [Correcting a value](design/database/history.md#correcting-a-value) |
 | 30 | What do the JSON commands print for a transaction? | Its legs | [Front ends](design/ui/README.md#front-ends) |
+| 31 | What does the app open with? | The wizard if the database is new, else the place that was open last, else Accounts | [What the app opens with](design/ui/README.md#what-the-app-opens-with) |
 | 32 | Will there be budgets? | Not in v2 | [Spending](design/ui/spending.md) |

@@ -31,6 +31,23 @@ It has two halves, because some of it belongs to the database and some doesn't.
 **Most of this is reached from where it is needed.** A file that nothing recognises leads to the strategies, a login that has
 expired to its connection, and an owner's name to the person. Nobody should have to come here to finish something else.
 
+## The wizard
+
+**It leads through some of these pages in order,** when a database is new:
+
+| Step | Arranges |
+|---|---|
+| 1. Database | Where it is kept. This comes before there is one |
+| 2. Strategies | Those for the person's banks, with the currencies and locations they need |
+| 3. Defaults | The currency and the location |
+| 4. Folders | Where statements are found |
+| 5. Connections | Logins, if a strategy that needs one was installed |
+
+- **Each step is the same page as here,** with a sentence about why it matters. The wizard has no pages or forms of its own.
+- **Any step can be skipped,** and so can all that are left. It then doesn't come back by itself, but can be started again
+  from here.
+- **A step that can't be done on this device** isn't shown.
+
 ## A person's page
 
 **What does this person have, and what have we paid each other?** The list of people is seldom opened, but people are
@@ -59,6 +76,6 @@ file. Every part of a record says which rule gave it.
 ## To fill in
 
 - The strategy editor, which is the largest page of all.
-- The first start, which goes through several of these in order.
+- Where the wizard offers to share strategies between devices, and to open a copy from the cloud.
 - The cloud: what is said, and when, about two copies that differ.
 - The page of an asset: what is held of it and where, and later its price.

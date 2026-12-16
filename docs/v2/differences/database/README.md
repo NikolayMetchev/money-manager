@@ -67,7 +67,7 @@ Design:
 - [ ] Review the [categories](../../design/database/categories.md) design
 - [ ] Review the [strategies](../../design/database/strategies.md) design
 - [ ] Transactions list and editor
-- [ ] Settle the [last decisions](../../decisions.md)
+- [x] Settle the [last decisions](../../decisions.md)
 
 Then build:
 
