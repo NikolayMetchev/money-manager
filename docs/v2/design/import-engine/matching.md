@@ -66,6 +66,18 @@ Two more conditions apply:
 - **Steps 4 and 6, naming somebody else.** If Savings says the money came from another bank, whose statement we also have,
   then it did not come from this one.
 
+### Corrected values
+
+A person can [correct](../database/history.md#correcting-a-value) the amount or the date of a record. **Two records then fit
+if they do with what the source said, or with what the person said.**
+
+- **With what the person said:** a scan was read as £649, and corrected to £640. The payee's record of £640 now fits.
+- **With what the source said:** two files of one bank both list £50.00. If one is corrected to £47.30, they are still the
+  same payment. Comparing only the corrected value would take them apart, and count it twice.
+
+If both lead to a match, the corrected value's is preferred. An account or an asset that a person corrected is simply the one
+that the line [is about](accounts.md#order).
+
 ## Choosing between candidates
 
 Within a step, all candidates are found first. Then as many as possible are paired, one to one, and among the ways to do that

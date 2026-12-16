@@ -144,8 +144,7 @@ CREATE TABLE decision_void (
 );
 
 -- How a transaction looked before a change altered or deleted it: its legs, sub-legs, attributes, category, refunds and
--- records, as JSON. No
--- foreign key to the transaction, which may be gone. Ids are never reused.
+-- records, as JSON. No foreign key to the transaction, which may be gone. Ids are never reused.
 CREATE TABLE transaction_version (
     transaction_id INTEGER NOT NULL,
     change_id INTEGER NOT NULL,
@@ -168,6 +167,35 @@ assets](entities.md#what-a-person-decided), and those that [reconciliation](reco
 - **Removing a source keeps its decisions where it can.** If another record still supports the same leg, the decision is
   made again for that record, in the same change. If none does, it stays with the removed record, and applies again if the
   source is restored.
+
+### Correcting a value
+
+**A correction changes no record.** It holds the right value by itself, and the transaction is worked out from the records and
+the decisions together:
+
+```mermaid
+flowchart LR
+    R1["<b>Record</b><br/>Bank.csv: −649"] --> T["<b>Transaction</b><br/>Bank −640"]
+    R2["<b>Record</b><br/>Bank.pdf: −649"] --> T
+    D["<b>Decision</b><br/>this is really −640"] -. "is about" .-> R1
+    D -- "has the last word" --> T
+```
+
+It still has to be about something that lasts, and that is a record:
+
+- **It is about the one whose value was shown,** as that is what the person corrected. It holds for the whole leg, whichever
+  of its records it is about.
+- **If that record turns out to be another event,** the correction goes with it.
+- **A leg that is a sum** of [several fills](../import-engine/matching.md#one-trade-or-several-fills), with no line for the
+  sum, has nothing to correct by itself. The fills are corrected.
+
+**Both sides of a payment are corrected together.** If £50.00 from the bank to Savings was really £47.30, that is true of
+both. So it is one edit, stored as a decision for each of the two legs, in one change. With more than two legs a person
+changes each, and can only save when the transaction [adds up](transactions.md#rules). A side that is
+[worked out](records.md#2-work-out-the-legs), such as one on Unidentified, follows by itself.
+
+**Matching knows about it.** A corrected amount or date can show that two records are one event. How it is used is in
+[matching](../import-engine/matching.md#corrected-values).
 
 ### Choosing which record to believe
 

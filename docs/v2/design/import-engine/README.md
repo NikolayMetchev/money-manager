@@ -110,8 +110,8 @@ flowchart TD
 | 1. Check | A batch | The batch, or why it is refused |
 | 2. [Recognise](accounts.md) | What lines call their accounts and assets | Accounts and assets, some of them new |
 | 3. [Compare](batch.md#importing-the-same-file-again) | The batch, and the source's stored records | Records that are new, changed, gone or the same |
-| 4. [Match](matching.md) | All records, and decisions | Groups of records, and suggestions |
-| 5. [Conclude](../database/records.md#2-work-out-the-legs) | One group | Legs and sub-legs |
+| 4. [Match](matching.md) | All records, and decisions, with what people [corrected](matching.md#corrected-values) | Groups of records, and suggestions |
+| 5. [Conclude](../database/records.md#2-work-out-the-legs) | One group, and the decisions about it | Legs and sub-legs |
 | 6. [Check](../database/transactions.md#rules) | Legs | A transaction, or an event set aside |
 | 7. Write | The result, and what is stored | One `change` |
 
