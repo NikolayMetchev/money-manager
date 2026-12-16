@@ -67,7 +67,7 @@ SELECT decision.id AS decision_id, decision.change_id
 FROM decision
 WHERE NOT EXISTS (SELECT 1 FROM decision_withdrawal WHERE decision_withdrawal.decision_id = decision.id);
 
--- The record that a decision is about. One about an account or a person has no row here: see accounts.md.
+-- The record that a decision is about. One about something else, such as an account, has no row here.
 CREATE TABLE decision_record (
     decision_id INTEGER PRIMARY KEY NOT NULL,
     record_id INTEGER NOT NULL,
@@ -151,8 +151,8 @@ CREATE TABLE transaction_version (
 The decisions about [attributes](attributes.md#schema) and about [accounts and people](accounts.md#what-a-person-decided), and
 those that [reconciliation](reconciliation.md) needs, are on their own pages.
 
-- **A decision is about a record, an account or a person, never a transaction.** Transactions are rebuilt. The others keep
-  their ids, so a decision can't lose what it is about.
+- **A decision is about a record, an account, a person or an account in other books, never a transaction.** Transactions are
+  rebuilt. The others keep their ids, so a decision can't lose what it is about.
 - **The latest decision wins** where two settle the same fact differently, even if they are about different records of one
   transaction. Undoing one adds a withdrawal. Nothing is overwritten.
 - **Removing a source keeps its decisions where it can.** If another record still supports the same leg, the decision is
