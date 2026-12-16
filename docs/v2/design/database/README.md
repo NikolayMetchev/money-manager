@@ -94,7 +94,7 @@ CREATE TABLE leg (
 
 CREATE INDEX idx_leg_account ON leg(account_id, asset_id);
 
--- A leg's own wording, where it differs from the transaction's ("Income tax" on a payslip).
+-- A leg's own wording, where it differs from the transaction's (the bank's "Transfer fee" line).
 CREATE TABLE leg_description (
     leg_id INTEGER PRIMARY KEY NOT NULL,
     description TEXT NOT NULL CHECK (length(trim(description)) > 0),
@@ -154,11 +154,12 @@ checked it is exactly what the legs leave over.
 
 ## What counts as one leg
 
-**A leg is one line on its own account's statement.** Where an account has no statement (a shop, a fee account), it gets
-one leg for each separate thing it was paid for.
+**A transaction has one leg per account and asset, unless the account's own statement prints several lines for it.** Then
+it has one leg per line.
 
-This decides the cases that would otherwise be a matter of taste. It also means a statement line and a leg match one to
-one, so an account's running balance can be compared with its statement line by line.
+A shop, HMRC or a fee account has no statement here, so it always gets one leg. What that leg was made of is for its
+sub-legs to say. Where there is a statement, its lines and the account's legs match one to one, so the running balance can
+be compared with the statement line by line.
 
 A £100 payment with a £1 fee, where the bank prints **one** line of £101:
 
@@ -188,14 +189,35 @@ A fee needs no marker of its own: it is the leg on a fee account.
 | A payment and its fee | A purchase and its later refund |
 | A trade and its fee, in any asset | An exchange order and each of its fills |
 | A card payment passing through Curve and PayPal | A PayPal top-up, and a purchase made days later |
-| A payslip: gross pay, tax, pension, net pay | A payslip and the year's P60 |
+| A payslip: pay, tax, pension, net pay | A payslip and the year's P60 |
 
 ## Leg or sub-leg?
 
-**If it changes the balance of an account we track, it is a leg. If it only says what a leg was for, it is a sub-leg.**
+**Legs say where the money went. Sub-legs say what it was for.** One amount is often split both ways: a payslip divides the
+same pay between accounts (HMRC, pension, bank) and between reasons (basic pay, overtime).
 
-- Sub-legs hang off the leg whose amount they explain, usually the counterparty's. With a £1 card fee, the bank's leg is
-  −51 and the shop's is +50; the receipt explains the shop's leg.
+To place any figure on a document, ask in order:
+
+1. **Does it change an account's balance?** Then it is a leg, or part of one.
+2. **Otherwise, which leg does it help add up to?** It is a sub-leg of that one. Overtime explains what the employer paid.
+   Income tax explains what HMRC received. With a £1 card fee, the bank's leg is −51 and the shop's is +50, so a £50 receipt
+   explains the shop's leg.
+3. **If two legs fit, which account issued the document?** It is a sub-leg of that one. Without the fee, a £50 receipt fits
+   both Bank −50 and Tesco +50. Tesco issued it.
+
+```mermaid
+flowchart TD
+    Q1{"Does it change an<br/>account's balance?"}
+    Q1 -- yes --> Q2{"Does that account's statement<br/>print it on its own line?"}
+    Q2 -- yes --> A["A leg of its own"]
+    Q2 -- "no, or no statement" --> B["Part of the account's one leg,<br/>and a sub-leg if worth naming"]
+    Q1 -- no --> Q3{"Which leg does it<br/>help add up to?"}
+    Q3 -- one --> C["A sub-leg of that leg"]
+    Q3 -- "two fit" --> E["A sub-leg of the leg of<br/>whoever issued the document"]
+```
+
+- To follow something separately, give it an account. If National Insurance should have its own balance, it needs its own
+  account, and then it is a leg.
 - Sub-legs need not add up to their leg. A person may itemise only the wine. What is left over is worked out and shown as
   "not itemised", never stored.
 - There is one level. A sub-leg has no sub-legs, because no document we read needs it. If one does, `sub_leg` can gain a
@@ -237,37 +259,40 @@ One transaction with six legs. Curve's legs add up to zero, so it ends where it 
 
 ### A payslip
 
-Basic pay £2,700, overtime £400, and £100 of salary sacrificed into a pension.
+Basic pay £2,700 and overtime £400, of which £100 is sacrificed into a pension. The employer also pays £250 of its own
+National Insurance and £60 into the pension. The payslip prints gross pay of £3,000 and net pay of £2,400.
 
-| Leg | Account | Wording | Amount |
+| Leg | Account | Amount | Sub-legs |
 |---|---|---|---|
-| 1 | Employer | Gross pay | −3,000 |
-| 2 | Employer | Pension contribution | −100 |
-| 3 | Pension | | +100 |
-| 4 | HMRC | Income tax | +420 |
-| 5 | HMRC | National Insurance | +180 |
-| 6 | Bank | Net pay | +2,400 |
-
-Leg 1 has three sub-legs: Basic pay −2,700, Overtime −400, Salary sacrifice +100. They add up to −3,000, so the payslip
-is fully explained. The payslip needs no account of its own: the transaction itself is what holds it together.
+| 1 | Employer | −3,410 | Basic pay −2,700, Overtime −400, Employer NI −250, Employer pension −60 |
+| 2 | HMRC | +850 | Income tax +420, Employee NI +180, Employer NI +250 |
+| 3 | Pension | +160 | Salary sacrifice +100, Employer pension +60 |
+| 4 | Bank | +2,400 | |
 
 ```mermaid
 flowchart LR
-    E1["<b>Employer</b><br/>Gross pay −3,000"]
-    E2["<b>Employer</b><br/>Pension −100"]
+    E["<b>Employer</b><br/>−3,410"]
     P["<b>Payday</b><br/>adds up to 0"]
-    E1 --> P
-    E2 --> P
-    P --> H1["<b>HMRC</b><br/>Income tax +420"]
-    P --> H2["<b>HMRC</b><br/>NI +180"]
-    P --> N["<b>Pension</b><br/>+100"]
-    P --> B["<b>Bank</b><br/>Net pay +2,400"]
-    S1["Basic pay −2,700"] -.-> E1
-    S2["Overtime −400"] -.-> E1
-    S3["Salary sacrifice +100"] -.-> E1
+    H["<b>HMRC</b><br/>+850"]
+    N["<b>Pension</b><br/>+160"]
+    B["<b>Bank</b><br/>+2,400"]
+    E --> P
+    P --> H
+    P --> N
+    P --> B
+    S1["Basic pay −2,700<br/>Overtime −400<br/>Employer NI −250<br/>Employer pension −60"] -.-> E
+    H -.- S2["Income tax +420<br/>Employee NI +180<br/>Employer NI +250"]
+    N -.- S3["Salary sacrifice +100<br/>Employer pension +60"]
 ```
 
-Solid lines are legs. Dotted lines are sub-legs.
+Solid lines join legs. Dotted lines join sub-legs to the leg they explain.
+
+- **Gross pay is not a leg**, because no account changes by £3,000. It is a subtotal: basic pay and overtime, less the
+  sacrifice. The printed figure is kept only to check against.
+- **Salary sacrifice needs no negative line.** It is part of the pay, and the pension's leg says where it went.
+- **The payslip needs no account of its own.** The transaction is what holds it together.
+- **A payslip that doesn't add up is refused.** It prints its own totals, so its importer can tell a misread figure from a
+  real one.
 
 ## Reading balances
 

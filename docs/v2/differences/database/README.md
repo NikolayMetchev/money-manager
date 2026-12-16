@@ -122,11 +122,15 @@ counted". Only the first survives.
 ### Payslips: open
 
 - **`main`:** one transfer per line, through a `Payroll: <employer> #<number>` account that nets to zero.
-- **v2:** one transaction per payslip. The payroll account goes. The employment and the tax period describe the
-  transaction.
+- **v2:** one transaction per payslip, with a leg each for the employer, HMRC, the pension and the bank. Earnings, tax and
+  National Insurance are sub-legs. The payroll account goes. The employment and the tax period describe the transaction.
+- **Changes:**
+  - HMRC shows one row per payslip. Income tax and National Insurance are details inside it, unless each has its own account.
+  - Gross pay is a printed figure to check against, not a movement.
+  - A misread payslip is refused. On `main` each line balances by itself, so a year-to-date total read as pay is counted.
 - **Open:**
-  - The Payslips tab finds its lines by a `payslip-line` attribute on each transfer. Legs and sub-legs need an equivalent,
-    so attributes have to say which of the three levels they belong to.
+  - The Payslips tab finds its lines by a `payslip-line` attribute on each transfer. Sub-legs need an equivalent (earning,
+    deduction, employer's contribution), so attributes have to say which of the three levels they belong to.
   - The bank's record of the salary matches one leg of the payslip, not the whole. Matching has to work on legs.
   - The payslip's net pay is known before the bank account it went to. The leg needs a placeholder account until then.
 
@@ -187,6 +191,7 @@ and asset**, except:
 - `Payroll: …` accounts and conversion intermediaries, which no longer exist and net to zero where everything matched.
 - Accounts that only held money in transit between a trade and a transfer. Their final balance is the same, but not the
   steps on the way.
+- Accounts touched by a payslip that was misread, which v2 refuses until it is corrected.
 - The destination of a withdrawal whose included fee a person entered by hand, which is corrected as described above.
 
 The number of transactions will differ. Comparing balances gives a test that can be written before the new importer is.
