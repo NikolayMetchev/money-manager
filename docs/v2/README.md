@@ -6,6 +6,8 @@ documents only. Nothing is built until the design it belongs to has been reviewe
 Start with the [database overview](design/database/README.md), then the [import engine](design/import-engine/README.md) and
 the [UI](design/ui/README.md).
 
+**What still needs an answer is on one page: [decisions to make](decisions.md).**
+
 | Directory | What it holds |
 |---|---|
 | [`design/`](design/) | The ideal design, written as if the app were new. It never mentions how `main` does it. |
