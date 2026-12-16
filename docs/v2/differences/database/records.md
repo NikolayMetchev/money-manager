@@ -143,11 +143,12 @@ The rest of this page goes further than [#1789](https://github.com/NikolayMetche
 
 This is now part of the [import engine's differences](../import-engine/README.md#rule-by-rule).
 
-### Audit screens: open
+### Audit screens: settled in outline
 
 - **`main`:** a list of revisions for each transfer, each with its source.
 - **v2:** a timeline of changes, each with the source or decision behind it and what it altered.
-- **Open:** what it looks like. Most entries on `main` are the app's own recalculations, which v2 doesn't show.
+- **Changes:** most entries on `main` are the app's own recalculations, which v2 doesn't show.
+- **How:** [why, and what changed](../../design/ui/evidence.md), on the page of everything that has them.
 
 ### Reconciliation sources (Koinly, Accointing): moved
 

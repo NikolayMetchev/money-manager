@@ -3,7 +3,8 @@
 This branch (`v2.0.0`) works out the architecture Money Manager should have, then moves the app to it. For now it holds
 documents only. Nothing is built until the design it belongs to has been reviewed.
 
-Start with the [database overview](design/database/README.md), then the [import engine](design/import-engine/README.md).
+Start with the [database overview](design/database/README.md), then the [import engine](design/import-engine/README.md) and
+the [UI](design/ui/README.md).
 
 | Directory | What it holds |
 |---|---|
@@ -27,5 +28,8 @@ Each area has a design and its differences.
 | Database: strategies and connections | [design](design/database/strategies.md) | [differences](differences/import-engine/strategies.md) | For review |
 | Import engine: strategies and downloads | [design](design/import-engine/strategies.md) | [differences](differences/import-engine/strategies.md) | For review |
 | Import engine: batches, recognising accounts and assets, matching | [design](design/import-engine/README.md) | [differences](differences/import-engine/README.md) | For review |
+| UI: places, and what every page has | [design](design/ui/README.md) | [differences](differences/ui/README.md) | For review |
+| UI: why, and what changed | [design](design/ui/evidence.md) | [differences](differences/ui/README.md#audit-history-settled-in-outline) | Outline |
+| UI: each place | [list](design/ui/README.md#places) | [list](differences/ui/README.md#where-each-screen-goes) | Outline |
 
 The problems this starts from are in [#1787](https://github.com/NikolayMetchev/money-manager/issues/1787).

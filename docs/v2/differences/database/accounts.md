@@ -80,10 +80,10 @@ people](../../design/database/accounts.md).
   payment.
 - **v2:** goes. Someone who wants to keep the real date can add it as an attribute.
 
-### Screens that filter by owner: open
+### Screens that filter by owner: settled in outline
 
-- **Open:** which screens start with the favourites. Accounts and the balances are the obvious ones. A search should probably
-  look everywhere.
+- **v2:** [one filter for the whole app](../../design/ui/README.md#finding-things), which starts with the favourites. Search
+  ignores it.
 
 ## What gets harder
 
@@ -99,6 +99,5 @@ people](../../design/database/accounts.md).
 
 - [ ] Review the [entities](../../design/database/entities.md) and [accounts and people](../../design/database/accounts.md)
       designs
-- [ ] Choose the screens that start with the favourite owners
 - [ ] Check which built-in strategies can read a statement's holder
 - [ ] A test that replays the history after every kind of edit and import
