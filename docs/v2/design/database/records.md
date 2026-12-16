@@ -40,6 +40,9 @@ Every record line has a standing:
 - **Claimed:** the line is about some other account. The bank says the card was paid, but only the card's statement knows
   when it arrived.
 
+A third standing, `STATED`, is for amounts that moved nothing, such as a balance or a year's total. They are only
+[checked against](reconciliation.md#stated-figures), and the rest of this page leaves them out.
+
 Two things follow.
 
 **A record need not balance.** The card statement says "+640.00, payment received" and nothing more. It has one line, and no
@@ -128,12 +131,12 @@ CREATE TABLE void_record (
     FOREIGN KEY (record_id) REFERENCES source_record(id) ON DELETE CASCADE
 );
 
--- One amount in a record, signed like a leg's.
+-- One amount in a record, signed like a leg's. A STATED one is a balance or a total, and moves nothing: see reconciliation.md.
 CREATE TABLE record_line (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     record_id INTEGER NOT NULL,
     position INTEGER NOT NULL,
-    standing TEXT NOT NULL CHECK (standing IN ('OWN', 'CLAIMED')),
+    standing TEXT NOT NULL CHECK (standing IN ('OWN', 'CLAIMED', 'STATED')),
     asset_id INTEGER NOT NULL,
     amount TEXT NOT NULL
         CHECK ((amount GLOB '[0-9]*' OR amount GLOB '-[1-9]*') AND substr(amount, 2) NOT GLOB '*[^0-9]*'),
@@ -219,6 +222,8 @@ a [decision](history.md#decisions), not a record.
 
 ## From records to transactions
 
+Only our own records become transactions. Those of a [portfolio tracker](reconciliation.md#other-books) are compared with them.
+
 ### 1. Find the records of one event
 
 Records belong together when they share an identifier, when two sources list the same line of one account, or when what one
@@ -233,7 +238,7 @@ claims fits what another's own line says. How this is decided, and when a person
 | A leg's amount, date and wording | Its own line. With several, [the newest](#when-records-disagree) |
 | A leg with only claims | The newest claim's amount, and the date of the transaction |
 | A side that no record names | One account, **Unidentified** (below) |
-| The transaction's date | Its earliest own line |
+| The transaction's date | Its earliest own line, or its earliest record if it has none |
 | Sub-legs | The lines matched to the leg, preferring the record whose document itemises it, then the newest |
 | Void | For every account with an own line, the newest record says it did not happen |
 
@@ -296,12 +301,10 @@ until then, so it has to be shown prominently.
 | # | Rule | Enforced by |
 |---|---|---|
 | 1 | Every own line names its account. | Writer |
-| 2 | Every own line of a source still in use is matched to a leg, unless its event is set aside. A claim may be left unmatched, when better evidence replaces it. | Writer |
+| 2 | Every own line of a source of ours still in use is matched to a leg, unless its event is set aside. A claim may be left unmatched, when better evidence replaces it. | Writer |
 | 3 | All the matched lines of one record are in one transaction. | Writer |
 | 4 | The same records and decisions always give the same transactions, in whatever order they arrived. Age comes from `produced_at`, never from when a source was added. | Tests |
 
 ## Still to design
 
 - What is still open in matching is on [its own page](../import-engine/matching.md#still-to-design).
-- **A second set of books.** A portfolio tracker's export describes the same events, but should be compared with ours, never
-  merged into them.

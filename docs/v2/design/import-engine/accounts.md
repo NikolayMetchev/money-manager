@@ -27,7 +27,7 @@ flowchart TD
     I -- several --> Q["Not decided:<br/>ask a person"]
     I -- none --> N{"Does one have<br/>the name?"}
     N -- "one, with no different<br/>identifier of that kind" --> U
-    N -- "no, or it has<br/>a different one" --> W{"Did the source give a name<br/>or an identifier?"}
+    N -- "no, or it has<br/>a different one" --> W{"Did the source give a name, or an<br/>identifier only one account can have?"}
     W -- yes --> C["A new account"]
     W -- no --> X["No account:<br/>matching may find it"]
 ```
@@ -77,5 +77,7 @@ of them.
 
 ## New accounts
 
-An account is created only from a name or an identifier that a source gave. An account that no record names any more, and that
-no person has touched, goes again. So importing a file and removing it leaves nothing behind.
+An account is created only from a name, or an identifier that only one account can have. The last four digits of a card are
+not enough: the line is left without an account, and a person is [asked whose card it
+is](../database/reconciliation.md#unknown-accounts-are-not-gaps). An account that no record names any more, and that no person
+has touched, goes again. So importing a file and removing it leaves nothing behind.

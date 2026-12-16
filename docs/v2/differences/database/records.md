@@ -148,11 +148,9 @@ This is now part of the [import engine's differences](../import-engine/README.md
 - **v2:** a timeline of changes, each with the source or decision behind it and what it altered.
 - **Open:** what it looks like. Most entries on `main` are the app's own recalculations, which v2 doesn't show.
 
-### Reconciliation sources (Koinly, Accointing): open
+### Reconciliation sources (Koinly, Accointing): moved
 
-- **`main`:** their transactions are kept on shadow accounts, so they never touch real ones.
-- **v2:** their records must not become evidence for our transactions. They could be records that are only compared, with no
-  transactions of their own.
+These have [a page of their own](reconciliation.md).
 
 ### Merging accounts: open
 

@@ -23,6 +23,7 @@ classDiagram
     ImportLine "1" --> "*" ImportSubLine
     class ImportBatch {
         source
+        book
         producedAt
         reading
         settings
@@ -35,9 +36,10 @@ classDiagram
         identifiers
         outcome
         lines
+        gaps
     }
     class ImportLine {
-        standing: OWN or CLAIMED
+        standing
         account
         asset
         amount
@@ -58,6 +60,8 @@ classDiagram
 /** Everything one source says. The engine makes the source's records match it exactly. */
 class ImportBatch(
     val source: SourceKey,
+    /** Ours, or another set of books such as a portfolio tracker's. */
+    val book: Book = Book.Ours,
     val producedAt: Instant,
     /** Which strategy read it, and the account a person chose if the file doesn't say. */
     val reading: Reading,
@@ -85,9 +89,11 @@ class ImportRecord(
     val outcome: Outcome,
     /** In the order the money moved. */
     val lines: List<ImportLine>,
+    /** What the source says is missing, for a person to supply. */
+    val gaps: List<Gap> = emptyList(),
 )
 
-/** One amount. Own: about the account this source speaks for. Claimed: what it says about another account. */
+/** One amount. */
 class ImportLine(
     val standing: Standing,
     val account: AccountDescription,
@@ -97,6 +103,20 @@ class ImportLine(
     val places: List<Place>,
     val subLines: List<ImportSubLine>,
 )
+
+sealed interface Standing {
+    /** About the account this source speaks for. */
+    data object Own : Standing
+
+    /** What it says about another account. */
+    data object Claimed : Standing
+
+    /** The account's balance, not a movement. */
+    class StatedBalance(val at: Instant) : Standing
+
+    /** A total over a period, not a movement. */
+    class StatedTotal(val subject: String, val figure: String, val period: Period) : Standing
+}
 
 /** What the source calls an account. Empty if it doesn't say. */
 class AccountDescription(
@@ -140,6 +160,10 @@ The engine trusts these. Each can be checked for a strategy alone, with its own 
   together with the address it paid.
 - **Rows that are one event share an identifier or are one record.** The rows of a trade have one order number, even if they
   are in different files.
+- **What the source leaves out is a gap, not a guess.** A withdrawal "with the fee included" has no line for the fee, and no
+  claim that the whole amount arrived. It has a [gap](../database/reconciliation.md#gaps) named "Withdrawal fee".
+- **Balances and totals are stated, not moved.** A P60's figures are [stated
+  totals](../database/reconciliation.md#stated-figures).
 - **A wording that isn't a name isn't passed as one.** "FASTER PAYMENT RECEIVED" names nobody.
 - **The holder's own name isn't the name of an account.** "Transfer from Jo Bloggs", on Jo's own statement, says the money
   came from another account of Jo's, but not which. The engine [treats it so](accounts.md#people), as it knows who owns what.
