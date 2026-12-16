@@ -54,7 +54,7 @@ still be several linked transactions. A changed import is acceptable here, withi
 | `pass-through` | Legs |
 | `conversion` | Legs |
 | `breakdown` | Sub-legs |
-| `reconciled` | Some uses go: those where one source splits a movement the other doesn't. The rest [go with records](records.md#matching-and-reconciled-open) |
+| `reconciled` | Some uses go: those where one source splits a movement the other doesn't. The rest [go with matching](../import-engine/README.md#rule-by-rule) |
 | `reversal` | Stays: a refund is a separate event |
 | `reconciliation-match` | Stays: it links two sets of books |
 
