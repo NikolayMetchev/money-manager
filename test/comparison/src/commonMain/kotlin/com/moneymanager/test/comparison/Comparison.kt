@@ -33,10 +33,9 @@ class Comparison(
 
     private suspend fun problems(scenario: OracleScenario): List<String> {
         val name = scenario.name
-        val new = newApp.balances(scenario.gift())
-        if (new == null) {
-            return if (name in notYet) emptyList() else listOf("$name: v2 can't read it, and NOT_YET doesn't say what is missing")
-        }
+        val new =
+            newApp.balances(scenario.gift())
+                ?: return listOfNotNull("$name: v2 can't read it, and NOT_YET doesn't say what is missing".takeIf { name !in notYet })
         val found = differences(oldBalances(scenario), new)
         val expected = intended.filter { it.scenario == name }.map { it.difference }
         return listOfNotNull("$name: v2 can read it now, so take it off NOT_YET".takeIf { name in notYet }) +

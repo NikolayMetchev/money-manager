@@ -24,6 +24,9 @@ class GiftTest {
     }
 
     @Test
+    fun the_cards_of_the_accounts_are_given() = assertEquals(mapOf("Crypto.com Card" to "7721"), OracleCorpus.CURVE.gift().cards)
+
+    @Test
     fun a_download_and_a_statement_are_given_as_they_came() {
         val api = OracleCorpus.KRAKEN_API
         assertEquals(
