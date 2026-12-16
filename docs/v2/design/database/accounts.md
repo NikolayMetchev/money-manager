@@ -195,14 +195,20 @@ erDiagram
     account_description_account }o--|| account : ""
     account_description ||--o| typed_account_description : "was typed for"
     typed_account_description }o--|| account : ""
-    account ||--o| account_chosen_name : "is shown as"
-    account ||--o{ account_name_pattern : "is called something like"
-    account ||--o{ account_not_name : "is not called"
-    account ||--o{ account_not_identifier : "is not identified by"
-    account ||--o{ account_not_owner : "does not belong to"
     account ||--o| account_fee_account : "has its fees in"
     account ||--o| account_location : "is in"
-    account ||--o| account_merge : "is really"
+    decision ||--o| decision_account_name : "shows it as"
+    decision ||--o| decision_account_not_name : "refuses a name"
+    decision ||--o| decision_account_not_identifier : "refuses an identifier"
+    decision ||--o| decision_account_not_owner : "refuses an owner"
+    decision ||--o| decision_account_pattern : "knows it by a pattern"
+    decision ||--o| decision_account_merge : "merges it"
+    decision_account_name }o--|| account : ""
+    decision_account_not_name }o--|| account : ""
+    decision_account_not_identifier }o--|| account : ""
+    decision_account_not_owner }o--|| account : ""
+    decision_account_pattern }o--|| account : ""
+    decision_account_merge }o--|| account : ""
 ```
 
 ```sql
@@ -232,54 +238,6 @@ CREATE TABLE typed_account_description (
 
 CREATE INDEX idx_typed_account_description ON typed_account_description(account_id);
 
--- Of the names that were typed for an account, the one to show.
-CREATE TABLE account_chosen_name (
-    account_id INTEGER PRIMARY KEY NOT NULL,
-    account_description_id INTEGER NOT NULL,
-    name_key TEXT NOT NULL,
-    FOREIGN KEY (account_id) REFERENCES account(id) ON DELETE CASCADE,
-    FOREIGN KEY (account_description_id, name_key)
-        REFERENCES account_description_name(account_description_id, name_key) ON DELETE CASCADE
-);
-
-CREATE INDEX idx_account_chosen_name ON account_chosen_name(account_description_id, name_key);
-
--- A source says this about the account, and a person said that it is wrong.
-CREATE TABLE account_not_name (
-    account_id INTEGER NOT NULL,
-    name_key TEXT NOT NULL CHECK (length(trim(name_key)) > 0),
-    PRIMARY KEY (account_id, name_key),
-    FOREIGN KEY (account_id) REFERENCES account(id) ON DELETE CASCADE
-) WITHOUT ROWID;
-
-CREATE TABLE account_not_identifier (
-    account_id INTEGER NOT NULL,
-    type_id INTEGER NOT NULL,
-    value TEXT NOT NULL CHECK (length(trim(value)) > 0),
-    PRIMARY KEY (account_id, type_id, value),
-    FOREIGN KEY (account_id) REFERENCES account(id) ON DELETE CASCADE,
-    FOREIGN KEY (type_id) REFERENCES account_identifier_type(id) ON DELETE RESTRICT
-) WITHOUT ROWID;
-
-CREATE TABLE account_not_owner (
-    account_id INTEGER NOT NULL,
-    person_id INTEGER NOT NULL,
-    PRIMARY KEY (account_id, person_id),
-    FOREIGN KEY (account_id) REFERENCES account(id) ON DELETE CASCADE,
-    FOREIGN KEY (person_id) REFERENCES person(id) ON DELETE CASCADE
-) WITHOUT ROWID;
-
-CREATE INDEX idx_account_not_owner_person ON account_not_owner(person_id);
-
--- A person said that any name like this means this account: 'AMZN MKTP .*'.
-CREATE TABLE account_name_pattern (
-    pattern TEXT PRIMARY KEY NOT NULL CHECK (length(trim(pattern)) > 0),
-    account_id INTEGER NOT NULL,
-    FOREIGN KEY (account_id) REFERENCES account(id) ON DELETE CASCADE
-) WITHOUT ROWID;
-
-CREATE INDEX idx_account_name_pattern_account ON account_name_pattern(account_id);
-
 -- Where the fees charged to this account go.
 CREATE TABLE account_fee_account (
     account_id INTEGER PRIMARY KEY NOT NULL,
@@ -298,20 +256,9 @@ CREATE TABLE account_location (
     FOREIGN KEY (account_id) REFERENCES account(id) ON DELETE CASCADE,
     FOREIGN KEY (holiday_calendar_id) REFERENCES holiday_calendar(id) ON DELETE RESTRICT
 );
-
--- A person said that this account is really the other one.
-CREATE TABLE account_merge (
-    account_id INTEGER PRIMARY KEY NOT NULL,
-    into_account_id INTEGER NOT NULL,
-    CHECK (account_id <> into_account_id),
-    FOREIGN KEY (account_id) REFERENCES account(id) ON DELETE RESTRICT,
-    FOREIGN KEY (into_account_id) REFERENCES account(id) ON DELETE RESTRICT
-);
-
-CREATE INDEX idx_account_merge_into ON account_merge(into_account_id);
 ```
 
-People have the same tables, where they apply:
+People have the same, and can be favourites:
 
 ```sql
 CREATE TABLE person (
@@ -337,54 +284,168 @@ CREATE TABLE typed_person_description (
 
 CREATE INDEX idx_typed_person_description ON typed_person_description(person_id);
 
-CREATE TABLE person_chosen_name (
-    person_id INTEGER PRIMARY KEY NOT NULL,
-    person_description_id INTEGER NOT NULL,
-    name_key TEXT NOT NULL,
-    FOREIGN KEY (person_id) REFERENCES person(id) ON DELETE CASCADE,
-    FOREIGN KEY (person_description_id, name_key)
-        REFERENCES person_description_name(person_description_id, name_key) ON DELETE CASCADE
-);
-
-CREATE INDEX idx_person_chosen_name ON person_chosen_name(person_description_id, name_key);
-
-CREATE TABLE person_not_name (
-    person_id INTEGER NOT NULL,
-    name_key TEXT NOT NULL CHECK (length(trim(name_key)) > 0),
-    PRIMARY KEY (person_id, name_key),
-    FOREIGN KEY (person_id) REFERENCES person(id) ON DELETE CASCADE
-) WITHOUT ROWID;
-
-CREATE TABLE person_not_identifier (
-    person_id INTEGER NOT NULL,
-    type_id INTEGER NOT NULL,
-    value TEXT NOT NULL CHECK (length(trim(value)) > 0),
-    PRIMARY KEY (person_id, type_id, value),
-    FOREIGN KEY (person_id) REFERENCES person(id) ON DELETE CASCADE,
-    FOREIGN KEY (type_id) REFERENCES person_identifier_type(id) ON DELETE RESTRICT
-) WITHOUT ROWID;
-
 -- Their accounts are what screens start with.
 CREATE TABLE person_favourite (
     person_id INTEGER PRIMARY KEY NOT NULL,
     FOREIGN KEY (person_id) REFERENCES person(id) ON DELETE CASCADE
 );
+```
 
-CREATE TABLE person_merge (
-    person_id INTEGER PRIMARY KEY NOT NULL,
+### What a person decided
+
+Anything that overrules how the app reads the sources is a [decision](history.md#decisions), as it is for a transaction. So it
+says when it was decided and on which device, it is undone by withdrawing it, and the latest wins.
+
+```sql
+-- Of the account's names, the one to show.
+CREATE TABLE decision_account_name (
+    decision_id INTEGER PRIMARY KEY NOT NULL,
+    account_id INTEGER NOT NULL,
+    name_key TEXT NOT NULL CHECK (length(trim(name_key)) > 0),
+    FOREIGN KEY (decision_id) REFERENCES decision(id) ON DELETE CASCADE,
+    FOREIGN KEY (account_id) REFERENCES account(id) ON DELETE RESTRICT
+);
+
+CREATE INDEX idx_decision_account_name ON decision_account_name(account_id);
+
+-- A source says this about the account, and it is wrong.
+CREATE TABLE decision_account_not_name (
+    decision_id INTEGER PRIMARY KEY NOT NULL,
+    account_id INTEGER NOT NULL,
+    name_key TEXT NOT NULL CHECK (length(trim(name_key)) > 0),
+    FOREIGN KEY (decision_id) REFERENCES decision(id) ON DELETE CASCADE,
+    FOREIGN KEY (account_id) REFERENCES account(id) ON DELETE RESTRICT
+);
+
+CREATE INDEX idx_decision_account_not_name ON decision_account_not_name(account_id, name_key);
+
+CREATE TABLE decision_account_not_identifier (
+    decision_id INTEGER PRIMARY KEY NOT NULL,
+    account_id INTEGER NOT NULL,
+    type_id INTEGER NOT NULL,
+    value TEXT NOT NULL CHECK (length(trim(value)) > 0),
+    FOREIGN KEY (decision_id) REFERENCES decision(id) ON DELETE CASCADE,
+    FOREIGN KEY (account_id) REFERENCES account(id) ON DELETE RESTRICT,
+    FOREIGN KEY (type_id) REFERENCES account_identifier_type(id) ON DELETE RESTRICT
+);
+
+CREATE INDEX idx_decision_account_not_identifier ON decision_account_not_identifier(account_id, type_id, value);
+
+CREATE TABLE decision_account_not_owner (
+    decision_id INTEGER PRIMARY KEY NOT NULL,
+    account_id INTEGER NOT NULL,
+    person_id INTEGER NOT NULL,
+    FOREIGN KEY (decision_id) REFERENCES decision(id) ON DELETE CASCADE,
+    FOREIGN KEY (account_id) REFERENCES account(id) ON DELETE RESTRICT,
+    FOREIGN KEY (person_id) REFERENCES person(id) ON DELETE RESTRICT
+);
+
+CREATE INDEX idx_decision_account_not_owner ON decision_account_not_owner(account_id, person_id);
+CREATE INDEX idx_decision_account_not_owner_person ON decision_account_not_owner(person_id);
+
+-- Any name like this means this account: 'AMZN MKTP .*'.
+CREATE TABLE decision_account_pattern (
+    decision_id INTEGER PRIMARY KEY NOT NULL,
+    account_id INTEGER NOT NULL,
+    pattern TEXT NOT NULL CHECK (length(trim(pattern)) > 0),
+    FOREIGN KEY (decision_id) REFERENCES decision(id) ON DELETE CASCADE,
+    FOREIGN KEY (account_id) REFERENCES account(id) ON DELETE RESTRICT
+);
+
+CREATE INDEX idx_decision_account_pattern ON decision_account_pattern(pattern);
+CREATE INDEX idx_decision_account_pattern_account ON decision_account_pattern(account_id);
+
+-- This account is really the other one.
+CREATE TABLE decision_account_merge (
+    decision_id INTEGER PRIMARY KEY NOT NULL,
+    account_id INTEGER NOT NULL,
+    into_account_id INTEGER NOT NULL,
+    CHECK (account_id <> into_account_id),
+    FOREIGN KEY (decision_id) REFERENCES decision(id) ON DELETE CASCADE,
+    FOREIGN KEY (account_id) REFERENCES account(id) ON DELETE RESTRICT,
+    FOREIGN KEY (into_account_id) REFERENCES account(id) ON DELETE RESTRICT
+);
+
+CREATE INDEX idx_decision_account_merge ON decision_account_merge(account_id);
+CREATE INDEX idx_decision_account_merge_into ON decision_account_merge(into_account_id);
+```
+
+The same for a person:
+
+```sql
+CREATE TABLE decision_person_name (
+    decision_id INTEGER PRIMARY KEY NOT NULL,
+    person_id INTEGER NOT NULL,
+    name_key TEXT NOT NULL CHECK (length(trim(name_key)) > 0),
+    FOREIGN KEY (decision_id) REFERENCES decision(id) ON DELETE CASCADE,
+    FOREIGN KEY (person_id) REFERENCES person(id) ON DELETE RESTRICT
+);
+
+CREATE INDEX idx_decision_person_name ON decision_person_name(person_id);
+
+CREATE TABLE decision_person_not_name (
+    decision_id INTEGER PRIMARY KEY NOT NULL,
+    person_id INTEGER NOT NULL,
+    name_key TEXT NOT NULL CHECK (length(trim(name_key)) > 0),
+    FOREIGN KEY (decision_id) REFERENCES decision(id) ON DELETE CASCADE,
+    FOREIGN KEY (person_id) REFERENCES person(id) ON DELETE RESTRICT
+);
+
+CREATE INDEX idx_decision_person_not_name ON decision_person_not_name(person_id, name_key);
+
+CREATE TABLE decision_person_not_identifier (
+    decision_id INTEGER PRIMARY KEY NOT NULL,
+    person_id INTEGER NOT NULL,
+    type_id INTEGER NOT NULL,
+    value TEXT NOT NULL CHECK (length(trim(value)) > 0),
+    FOREIGN KEY (decision_id) REFERENCES decision(id) ON DELETE CASCADE,
+    FOREIGN KEY (person_id) REFERENCES person(id) ON DELETE RESTRICT,
+    FOREIGN KEY (type_id) REFERENCES person_identifier_type(id) ON DELETE RESTRICT
+);
+
+CREATE INDEX idx_decision_person_not_identifier ON decision_person_not_identifier(person_id, type_id, value);
+
+CREATE TABLE decision_person_merge (
+    decision_id INTEGER PRIMARY KEY NOT NULL,
+    person_id INTEGER NOT NULL,
     into_person_id INTEGER NOT NULL,
     CHECK (person_id <> into_person_id),
+    FOREIGN KEY (decision_id) REFERENCES decision(id) ON DELETE CASCADE,
     FOREIGN KEY (person_id) REFERENCES person(id) ON DELETE RESTRICT,
     FOREIGN KEY (into_person_id) REFERENCES person(id) ON DELETE RESTRICT
 );
 
-CREATE INDEX idx_person_merge_into ON person_merge(into_person_id);
+CREATE INDEX idx_decision_person_merge ON decision_person_merge(person_id);
+CREATE INDEX idx_decision_person_merge_into ON decision_person_merge(into_person_id);
+```
+
+A merge, or a pattern, that is in force is then:
+
+```sql
+-- SQLite takes the other columns from the row with the highest decision_id, which is the latest.
+CREATE VIEW account_merge AS
+SELECT account_id, into_account_id, MAX(decision_id) AS decision_id
+FROM decision_account_merge
+JOIN decision_in_force USING (decision_id)
+GROUP BY account_id;
+
+CREATE VIEW person_merge AS
+SELECT person_id, into_person_id, MAX(decision_id) AS decision_id
+FROM decision_person_merge
+JOIN decision_in_force USING (decision_id)
+GROUP BY person_id;
+
+CREATE VIEW account_name_pattern AS
+SELECT pattern, account_id, MAX(decision_id) AS decision_id
+FROM decision_account_pattern
+JOIN decision_in_force USING (decision_id)
+GROUP BY pattern;
 ```
 
 ### An account's names, identifiers and owners
 
-These are views, so there is no second copy to keep in step. Each row says which description it comes from, so the same
-identifier from three sources is three rows.
+These are views of what was said, without what a person refused. So there is no second copy to keep in step. Each row says
+which description it comes from, so the same identifier from three sources is three rows.
 
 ```sql
 CREATE VIEW account_name AS
@@ -392,7 +453,8 @@ SELECT account_description_account.account_id, said.name_key, said.name, said.ac
 FROM account_description_name AS said
 JOIN account_description_account USING (account_description_id)
 WHERE NOT EXISTS (
-    SELECT 1 FROM account_not_name AS refused
+    SELECT 1 FROM decision_account_not_name AS refused
+    JOIN decision_in_force USING (decision_id)
     WHERE refused.account_id = account_description_account.account_id AND refused.name_key = said.name_key
 );
 
@@ -401,7 +463,8 @@ SELECT account_description_account.account_id, said.type_id, said.value, said.ac
 FROM account_description_identifier AS said
 JOIN account_description_account USING (account_description_id)
 WHERE NOT EXISTS (
-    SELECT 1 FROM account_not_identifier AS refused
+    SELECT 1 FROM decision_account_not_identifier AS refused
+    JOIN decision_in_force USING (decision_id)
     WHERE refused.account_id = account_description_account.account_id
         AND refused.type_id = said.type_id AND refused.value = said.value
 );
@@ -412,7 +475,8 @@ FROM account_description_owner AS said
 JOIN account_description_account USING (account_description_id)
 JOIN person_description_person USING (person_description_id)
 WHERE NOT EXISTS (
-    SELECT 1 FROM account_not_owner AS refused
+    SELECT 1 FROM decision_account_not_owner AS refused
+    JOIN decision_in_force USING (decision_id)
     WHERE refused.account_id = account_description_account.account_id
         AND refused.person_id = person_description_person.person_id
 );
@@ -422,7 +486,8 @@ SELECT person_description_person.person_id, said.name_key, said.name, said.perso
 FROM person_description_name AS said
 JOIN person_description_person USING (person_description_id)
 WHERE NOT EXISTS (
-    SELECT 1 FROM person_not_name AS refused
+    SELECT 1 FROM decision_person_not_name AS refused
+    JOIN decision_in_force USING (decision_id)
     WHERE refused.person_id = person_description_person.person_id AND refused.name_key = said.name_key
 );
 
@@ -431,7 +496,8 @@ SELECT person_description_person.person_id, said.type_id, said.value, said.perso
 FROM person_description_identifier AS said
 JOIN person_description_person USING (person_description_id)
 WHERE NOT EXISTS (
-    SELECT 1 FROM person_not_identifier AS refused
+    SELECT 1 FROM decision_person_not_identifier AS refused
+    JOIN decision_in_force USING (decision_id)
     WHERE refused.person_id = person_description_person.person_id
         AND refused.type_id = said.type_id AND refused.value = said.value
 );
@@ -476,17 +542,24 @@ description's account is worked out is in [recognising accounts](../import-engin
 Each edit that adds a name, an identifier or an owner is a `PERSON` source with a description, like a cash purchase typed by
 hand. It says which account it is for, in `typed_account_description`. Taking it away again deletes it from there.
 
-**If a source says it, taking it away is a refusal,** in one of the `_not_` tables. The source still says it, so deleting it
-would only bring it back at the next import.
+### Sources, decisions and settings
 
-A pattern, a fee account, a location, a favourite and a merge are not descriptions. No file could say them. They are simply
-what a person chose, and the [history](#history) says when.
+**If a source says it, taking it away is a decision,** such as `decision_account_not_name`. The source still says it, so
+deleting it would only bring it back at the next import. Adding the same name again later withdraws the refusal.
+
+| A person | Is kept as | Because |
+|---|---|---|
+| Adds a name, an identifier or an owner | A source | A file could have said it |
+| Refuses one, merges two accounts, chooses the name to show, adds a pattern | A decision | It overrules how sources are read |
+| Sets a favourite, a location, a fee account or an attribute | Its own row | No source says otherwise, so there is nothing to overrule |
+
+The [history](#history) says when each of them happened.
 
 ## Names
 
-- **An account has one name that is shown, and any number that mean it.** The shown name is the one a person chose, else what
-  its own statement calls it, else what others call it, else one that the app made up. Of several, the one from the newest
-  source.
+- **An account has one name that is shown, and any number that mean it.** The shown name is the one a person chose, if it
+  still has it, else what its own statement calls it, else what others call it, else one that the app made up. Of several, the
+  one from the newest source.
 - **Renaming an account keeps its old names,** so the next file that uses one still finds it.
 - **Two accounts can have one name.** Two people called Jo Bloggs each have an account. Where both are listed, the app adds
   something that tells them apart, such as the end of the account number.
@@ -515,7 +588,7 @@ share one.
 
 ## Merging
 
-**A merge is one row, and nothing moves.** The merged account keeps its own names, identifiers and everything else.
+**A merge is one decision, and nothing moves.** The merged account keeps its own names, identifiers and everything else.
 Descriptions of it are still recognised as it. Their lines then follow the merge to the other account. Transactions are then
 rebuilt.
 
@@ -526,7 +599,7 @@ rebuilt.
 | Location, fee account, attributes | Those of the one that stays. Where it has none, the other's |
 | In lists | Only the one that stays, with the other's names shown as also its own |
 
-- **Undoing it deletes the row.** Both accounts are as they were, because neither was changed.
+- **Undoing it withdraws the decision.** Both accounts are as they were, because neither was changed.
 - **Merges can follow one another.** If A is merged into B, and B into C, A leads to C. Undoing the second leaves A in B. They
   never form a circle.
 - **Two accounts that paid each other can't be merged.** The payment would be from an account to itself. The app refuses, and
@@ -541,7 +614,8 @@ People are merged in the same way. Their accounts are then owned by the one who 
   therefore leaves no stray accounts.
 - **Editing an account confirms it.** The names and identifiers that the person left in place are saved as typed, beside what
   the files say. If its file is later removed, the account stays, and adding the file again finds it.
-- **A person can delete one** only if no other source describes it and no transaction needs it. Otherwise it can be merged.
+- **A person can delete one** only if no other source describes it and no transaction needs it. What they typed and decided
+  about it goes too, and stays in its history. Otherwise it can be merged.
 - **Its id stays** for as long as any description that led to it still does, so links and open screens stay valid.
 
 ## History
@@ -569,7 +643,7 @@ CREATE TABLE account_history (
 CREATE INDEX idx_account_history_account ON account_history(account_id, id);
 CREATE INDEX idx_account_history_value ON account_history(fact, value);
 
--- The sources that said it, at that moment. What a person chose, such as a merge, has none.
+-- The sources that said it, at that moment. What a person decided or set has none.
 CREATE TABLE account_history_source (
     account_history_id INTEGER NOT NULL,
     source_id INTEGER NOT NULL,
@@ -622,7 +696,7 @@ CREATE INDEX idx_person_history_source ON person_history_source(source_id);
 
 - **Everything, whoever did it.** A person's edit, a file added, read again or removed, and an account that went by itself.
 - **Who did it is said by the change.** It lists the sources that it added, read again or removed. If there are none, a person
-  chose something, such as a merge.
+  decided or set something.
 - **Both ends.** An owner is stored once, with the account, and shown in the history of the account and of the person. A merge
   is shown for both accounts.
 - **From the first row to the last.** An account always has one shown name, so its history begins when that is added and ends
@@ -647,6 +721,7 @@ The history is still only a log. The app never reads it to decide anything.
 
 [Erasing](history.md#removing-and-erasing) a source also deletes the values that only it gave, along with the history rows
 that mention them. If another source gave the same value, its history row stays, with that source in place of the erased one.
+Refusals of an erased value go too.
 
 ## Rules
 
@@ -654,7 +729,7 @@ that mention them. If another source gave the same value, its history row stays,
 |---|---|---|
 | 1 | An identifier that can't be shared is on one account only. The same goes for a person's. | Writer |
 | 2 | Which account a description is about is worked out from all of them, and doesn't depend on their order. | Tests |
-| 3 | An import never alters what a person typed or chose. | Writer |
+| 3 | An import never alters what a person typed, decided or set. | Writer |
 | 4 | A typed description is taken to be about the account it was typed for, and has a `PERSON` source. | Writer |
 | 5 | Merges never form a circle. | Writer |
 | 6 | Two accounts in one transaction are never merged. | Writer |
@@ -675,6 +750,9 @@ this number come from?" is the first thing to ask when it is wrong.
 
 **Tables of names and identifiers for each account, with links to where each was said.** The same text would be stored twice,
 and each kind of fact would need its own links to rows and to responses.
+
+**Refusals and merges as rows that are deleted to undo them.** It is simpler to read. But it would be a second mechanism for
+what decisions already do, with its own way to undo and no date of its own.
 
 **A separate table for shops and other payees.** The list of accounts would be short without a filter. But the same thing can
 be both, such as a friend who later adds their own statement, and a leg would have to point at one of two tables.

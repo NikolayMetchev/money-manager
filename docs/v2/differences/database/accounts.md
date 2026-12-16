@@ -11,7 +11,7 @@ Status: **for review**. Part of the [database differences](README.md). The desig
 | `account.opening_date` | Nothing. The app shows the first payment's date |
 | `account.category_id` | Nothing, until categories are designed |
 | `account.revision_id`, and that of every other table here | Nothing. A `change` dates every edit |
-| `account_mapping` | A typed `account_description_name` for exact names, `account_name_pattern` for the rest |
+| `account_mapping` | A typed `account_description_name` for exact names, `decision_account_pattern` for the rest |
 | `account_attribute`: sort code, account number, external ids, `card-last4`, wallet addresses | `account_description_identifier` |
 | `account_attribute`: `counterparty-name-key`, the built-in counterparty type | `account_description_name` |
 | `account_attribute`: `fee-account-for`, `location` | `account_fee_account`, `account_location` |
@@ -20,8 +20,8 @@ Status: **for review**. Part of the [database differences](README.md). The desig
 | `person_alias` | `person_description_name` |
 | `person_attribute`: external ids | `person_description_identifier` |
 | `person_account_ownership` | `account_description_owner` |
-| `account_merge` and the seven `account_merge_…` tables | `account_merge`, one row for each merge |
-| `person_merge` and the three `person_merge_…` tables | `person_merge` |
+| `account_merge` and the seven `account_merge_…` tables | `decision_account_merge`, one row for each merge |
+| `person_merge` and the three `person_merge_…` tables | `decision_person_merge` |
 | `account_audit`, `account_attribute_audit` and their triggers | `account_history` |
 | `person_audit`, `person_attribute_audit` and their triggers | `person_history` |
 | `person_account_ownership_audit` and its triggers | `account_history`, as it is the account that has an owner |
@@ -52,6 +52,7 @@ Status: **for review**. Part of the [database differences](README.md). The desig
   bring back what was deleted.
 - **v2:** a redirect, as proposed in [#1791](https://github.com/NikolayMetchev/money-manager/issues/1791).
 - **Changes:** fee accounts need nothing special. Fees are worked out again, and go to the fee account of the one that stays.
+- **Changes:** a merge is a decision, so undoing it is like undoing any other.
 - **Stays:** two accounts that paid each other can't be merged.
 
 ### Account mappings: settled

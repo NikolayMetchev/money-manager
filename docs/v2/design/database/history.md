@@ -45,16 +45,37 @@ CREATE TABLE change_source (
 
 CREATE INDEX idx_change_source_source ON change_source(source_id, change_id);
 
--- Something a person decided about a record. Rows are only ever added. What was decided is in one of the tables below.
+-- Something a person decided. Rows are only ever added. What was decided is in one of the tables below, or on the pages
+-- about accounts, attributes and reconciliation.
 CREATE TABLE decision (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
-    record_id INTEGER NOT NULL,
     change_id INTEGER NOT NULL,
-    FOREIGN KEY (record_id) REFERENCES source_record(id) ON DELETE RESTRICT,
     FOREIGN KEY (change_id) REFERENCES change(id) ON DELETE RESTRICT
 );
 
-CREATE INDEX idx_decision_record ON decision(record_id);
+-- The decision was undone. The sources are believed again.
+CREATE TABLE decision_withdrawal (
+    decision_id INTEGER PRIMARY KEY NOT NULL,
+    change_id INTEGER NOT NULL,
+    FOREIGN KEY (decision_id) REFERENCES decision(id) ON DELETE CASCADE,
+    FOREIGN KEY (change_id) REFERENCES change(id) ON DELETE RESTRICT
+);
+
+-- The decisions that were not undone.
+CREATE VIEW decision_in_force AS
+SELECT decision.id AS decision_id, decision.change_id
+FROM decision
+WHERE NOT EXISTS (SELECT 1 FROM decision_withdrawal WHERE decision_withdrawal.decision_id = decision.id);
+
+-- The record that a decision is about. One about an account or a person has no row here: see accounts.md.
+CREATE TABLE decision_record (
+    decision_id INTEGER PRIMARY KEY NOT NULL,
+    record_id INTEGER NOT NULL,
+    FOREIGN KEY (decision_id) REFERENCES decision(id) ON DELETE CASCADE,
+    FOREIGN KEY (record_id) REFERENCES source_record(id) ON DELETE RESTRICT
+);
+
+CREATE INDEX idx_decision_record_record ON decision_record(record_id);
 
 CREATE TABLE decision_description (
     decision_id INTEGER PRIMARY KEY NOT NULL,
@@ -114,14 +135,6 @@ CREATE TABLE decision_void (
     FOREIGN KEY (decision_id) REFERENCES decision(id) ON DELETE CASCADE
 );
 
--- The decision was undone. The sources are believed again.
-CREATE TABLE decision_withdrawal (
-    decision_id INTEGER PRIMARY KEY NOT NULL,
-    change_id INTEGER NOT NULL,
-    FOREIGN KEY (decision_id) REFERENCES decision(id) ON DELETE CASCADE,
-    FOREIGN KEY (change_id) REFERENCES change(id) ON DELETE RESTRICT
-);
-
 -- How a transaction looked before a change altered or deleted it: its legs, sub-legs, attributes and records, as JSON. No
 -- foreign key to the transaction, which may be gone. Ids are never reused.
 CREATE TABLE transaction_version (
@@ -135,11 +148,11 @@ CREATE TABLE transaction_version (
 
 ## Decisions
 
-The decisions about [attributes](attributes.md#schema), and those that [reconciliation](reconciliation.md) needs, are on their
-own pages.
+The decisions about [attributes](attributes.md#schema) and about [accounts and people](accounts.md#what-a-person-decided), and
+those that [reconciliation](reconciliation.md) needs, are on their own pages.
 
-- **A decision is about a record, not a transaction.** Transactions are rebuilt and records are not, so a decision can't lose
-  what it is about.
+- **A decision is about a record, an account or a person, never a transaction.** Transactions are rebuilt. The others keep
+  their ids, so a decision can't lose what it is about.
 - **The latest decision wins** where two settle the same fact differently, even if they are about different records of one
   transaction. Undoing one adds a withdrawal. Nothing is overwritten.
 - **Removing a source keeps its decisions where it can.** If another record still supports the same leg, the decision is

@@ -93,6 +93,7 @@ What the source said is kept apart from what the engine made of it, as everywher
 | [`account_description`](../database/accounts.md#what-was-said) and its names, identifiers and owners | What a source, or a person typing, says about an account | Given |
 | `person_description` and its names and identifiers | The same for a person | Given |
 | `record_line_fee` | That it is a fee, and what was charged | Given |
+| [Decisions](../database/accounts.md#what-a-person-decided) to refuse, merge, or know by a pattern | What a person decided about an account or a person | Given |
 | `account_description_account`, `person_description_person` | Whom a description is about | Concluded |
 | `record_line_account` | The account of a line, after merges and decisions | Concluded |
 
