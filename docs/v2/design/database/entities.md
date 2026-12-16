@@ -356,7 +356,7 @@ deleting it would only bring it back at the next import. Adding the same name ag
 
 | A person | Is kept as | Because |
 |---|---|---|
-| Adds a name, an identifier or an owner | A source | A file could have said it |
+| Adds a name, an identifier, an owner or a way to write [going through it](accounts.md#accounts-that-money-passes-through) | A source | A file could have said it |
 | Refuses one, merges two entities, chooses the name to show, adds a pattern | A decision | It overrules how sources are read |
 | Sets a favourite, a location, a fee account or an attribute | Its own row | No source says otherwise, so there is nothing to overrule |
 
@@ -420,7 +420,7 @@ CREATE TABLE entity_history (
     -- others are for accounts, people and assets.
     fact TEXT NOT NULL CHECK (fact IN (
         'SHOWN_NAME', 'NAME', 'NOT_NAME', 'PATTERN', 'IDENTIFIER', 'NOT_IDENTIFIER', 'ATTRIBUTE', 'MERGED_INTO',
-        'OWNER', 'NOT_OWNER', 'FEE_ACCOUNT', 'LOCATION',
+        'OWNER', 'NOT_OWNER', 'THROUGH', 'FEE_ACCOUNT', 'LOCATION',
         'FAVOURITE',
         'SHOWN_SYMBOL', 'ASSET_KIND', 'DECIMALS'
     )),

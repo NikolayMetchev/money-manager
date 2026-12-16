@@ -18,6 +18,8 @@ flowchart LR
     main ~~~ v2
 ```
 
+What is left for a strategy to say is in [strategies](strategies.md).
+
 ## Where the size comes from
 
 Lines of Kotlin on `main`, without tests:
@@ -75,7 +77,7 @@ Every matching rule on `main` was written for a real case. This is where each on
 | Shape: `FEE_ROW` | 1 if the row shares an identifier, otherwise a suggestion | Open |
 | `TradeReconciler`, `ConversionTradeReconciler`, `ConversionGroupReconciler`, and the trade stages | 1, or 2 on each line of the trade | Open: one fill against several, and sources that round differently |
 | `LegGroupRule`, pairing rows within a window | The strategy gives the rows one identifier, or makes them one record | Open where rows have nothing in common but their time |
-| Pass-through chains and their funding account | A card's record has a line for each account on the way | Settled |
+| Pass-through chains and their funding account | One claim, which [goes through](../../design/import-engine/accounts.md#accounts-that-money-passes-through) the accounts on the way | Settled |
 | Reversals | A link between transactions | Open |
 
 ### What will behave differently
@@ -134,7 +136,7 @@ Every matching rule on `main` was written for a real case. This is where each on
 - [ ] Check the rules marked open above against the real cases they were written for
 - [ ] Trades: one fill against several, and rounding
 - [ ] Payments in two currencies, and fees taken from what arrives
-- [ ] The strategy format: what is left of the rules once matching has gone
+- [ ] Review the [strategies](strategies.md)
 
 Then build:
 
