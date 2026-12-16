@@ -81,7 +81,7 @@
 
     ["com.google.dagger:dagger:2.28.3","f1dd23f8ae34a8e91366723991ead0d6499d1a3e9163ce550c200b02d76a872b",-1894364201],
 
-    ["com.google.errorprone:error_prone_annotations:2.53.0","cd2d6921538eaa749a38b026c7a2bebad8c4d461add3177ddc07187755fac644",-1427517485,{"requests":[{"force_version":true}]}],
+    ["com.google.errorprone:error_prone_annotations:2.54.0","9f3877ad183ae1bd881f5fa609e3a912652e93b7b60029aa3b416c28adfa2829",-1428798882,{"requests":[{"force_version":true}]}],
 
     ["com.google.flatbuffers:flatbuffers-java:1.12.0","3f8c088b4dd04a9858721f2e162508c94db0dd86f961e306ee63ef2eda871bf7",-1565083566],
 

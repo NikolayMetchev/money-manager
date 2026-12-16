@@ -51,7 +51,7 @@
 
     ["com.google.code.gson:gson:2.15.0","96d3dd843dc2911de01cdabcd50064cb9e860353102a0a78c96fd833d396fc7d",-1585114320,{"requests":[{"force_version":true}]}],
 
-    ["com.google.errorprone:error_prone_annotations:2.53.0","cd2d6921538eaa749a38b026c7a2bebad8c4d461add3177ddc07187755fac644",-1427517485,{"requests":[{"force_version":true}]}],
+    ["com.google.errorprone:error_prone_annotations:2.54.0","9f3877ad183ae1bd881f5fa609e3a912652e93b7b60029aa3b416c28adfa2829",-1428798882,{"requests":[{"force_version":true}]}],
 
     ["com.google.guava:failureaccess:1.0.3","cbfc3906b19b8f55dd7cfd6dfe0aa4532e834250d7f080bd8d211a3e246b59cb",-1631019951,{"requests":[{"force_version":true}]}],
 
