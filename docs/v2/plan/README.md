@@ -24,8 +24,8 @@ screen by screen would need a translation between the two designs, which is thro
   | `pages/` | What each page shows and what can be done there, for every front end |
   | `screens/` | How it looks: windows, phone and browser |
 
-- **New code never uses old code that will go.** A check in the build sees to it. What doesn't know about transactions, such
-  as `utils/`, the cloud storage and background tasks, is kept and used by both.
+- **New code never uses old code that will go,** and old code never uses new code. A check in the build sees to it. What
+  doesn't know about transactions, such as `utils/`, the cloud storage and background tasks, is kept and used by both.
 - **The old app works until the switch.** So it can always be asked what it would have done with the same file.
 
 ```mermaid
@@ -98,8 +98,9 @@ protected. It would also break every branch and pull request that started from i
 - [ ] **G1. Settings of the branch.** `CI Passed` is required on `v2.0.0`. Merge commits are allowed, so that bringing in
   `main`, and the last merge, keep their history. *Only the owner can do this.*
 - [x] **G2. [Bring in `main`](#bringing-in-main)** for the first time, and write down how it is done.
-- [ ] **G3. An empty new app.** The three directories with their first modules, the check that they don't use old code, and a
-  second desktop program that opens an empty window. Its database is another file, so that it can't touch a real one.
+- [x] **G3. An empty new app.** The three directories with their first modules, the check that they don't use old code
+  (`//bazel/checks:old_and_new_apart_test`), and a second desktop program that opens an empty window (`bazel run
+  //screens/desktop:app`). Its database is another file, so that it can't touch a real one.
 - [ ] **G4. The comparison.** A test gives the same files to both apps and compares the [balance of every account and
   asset](../differences/database/README.md#what-must-not-change). Differences that are intended are listed, each with its
   reason. It grows out of `test/app/reimportoracle`, which has the files and reads the balances.
