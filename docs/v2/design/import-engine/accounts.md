@@ -90,20 +90,20 @@ What the source said is kept apart from what the engine made of it, as everywher
 
 | Table | Holds | |
 |---|---|---|
-| [`account_description`](../database/accounts.md#what-was-said) and its names, identifiers and owners | What a source, or a person typing, says about an account | Given |
-| `person_description` and its names and identifiers | The same for a person | Given |
+| [`account_record`](../database/accounts.md#what-was-said) and its names, identifiers and owners | What a source, or a person typing, says about an account | Given |
+| `person_record` and its names and identifiers | The same for a person | Given |
 | `record_line_fee` | That it is a fee, and what was charged | Given |
 | [Decisions](../database/accounts.md#what-a-person-decided) to refuse, merge, or know by a pattern | What a person decided about an account or a person | Given |
-| `account_description_account`, `person_description_person` | Whom a description is about | Concluded |
+| `account_record_account`, `person_record_person` | Whom such a record is about | Concluded |
 | `record_line_account` | The account of a line, after merges and decisions | Concluded |
 
 So accounts can be recognised again at any time, without reading the files. When a person merges two accounts, adds an
 identifier or corrects a name, the engine repeats this step for the lines concerned, and then matches as usual. There is
 nothing special to undo if they change their mind.
 
-Accounts and people themselves are in the [database design](../database/accounts.md). All descriptions are worked out
+Accounts and people themselves are in the [database design](../database/accounts.md). All account records are worked out
 together, never one file at a time, so the order of the files can't matter. An account has the names and identifiers of its
-descriptions, and each leads back to its source.
+records, and each leads back to its source, and to its place there.
 
 ## New accounts
 

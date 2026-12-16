@@ -307,7 +307,8 @@ WHERE record_line_match.leg_id = ?
 ORDER BY record_line_row.sheet_id, record_line_row.row_index, sheet_cell.column_index;
 ```
 
-What a source says about an [account or a person](accounts.md#what-was-said) is linked to its row or its path in the same way.
+What a source says about an [account or a person](accounts.md#what-was-said) is linked too, each name and number to its own
+cell or path.
 
 ## What became of each row
 
@@ -364,7 +365,7 @@ A row has no status column. What happened to it follows from what exists:
 | State | Because |
 |---|---|
 | Not read yet | Its source has no `source_reading` |
-| Imported | A record line or a description points at it |
+| Imported | A record line, or a fact about an account or a person, points at it |
 | Failed | It has an error |
 | Skipped by the strategy | Its source was read, and neither of those is there |
 

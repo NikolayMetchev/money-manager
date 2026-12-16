@@ -5,7 +5,8 @@ Status: **for review**. Part of the [database design](README.md).
 ## The model
 
 - A **source** is something we received: a file, an API download, or a person typing.
-- A **record** is one event, as that source reports it: a row, an API item, a whole payslip.
+- A **record** is one event, as that source reports it: a row, an API item, a whole payslip. What a source says about an
+  account or a person is an [account record or a person record](accounts.md#the-model).
 - A **record line** is one amount in a record.
 
 A transaction can have any number of records. Paying a £640 credit card bill, seen by three sources:
@@ -63,8 +64,8 @@ erDiagram
     record_transaction_identifier }o--|| transaction_identifier_type : "is a"
     source_record ||--o| record_date_only : "gives no time"
     source_record ||--o| void_record : "did not happen"
-    record_line ||--o| record_line_account_description : "describes its account"
-    record_line_account_description }o--|| account_description : ""
+    record_line ||--o| record_line_account_record : "has for its account"
+    record_line_account_record }o--|| account_record : ""
     record_line ||--o| record_line_fee : "is a fee"
     record_line ||--o| record_line_account : "is taken to be about"
     record_line ||--o{ record_sub_line : "is explained by"
@@ -155,14 +156,14 @@ CREATE TABLE record_line (
 );
 
 -- What the source says about the line's account: see accounts.md. A claim has no row when its source doesn't say.
-CREATE TABLE record_line_account_description (
+CREATE TABLE record_line_account_record (
     record_line_id INTEGER PRIMARY KEY NOT NULL,
-    account_description_id INTEGER NOT NULL,
+    account_record_id INTEGER NOT NULL,
     FOREIGN KEY (record_line_id) REFERENCES record_line(id) ON DELETE CASCADE,
-    FOREIGN KEY (account_description_id) REFERENCES account_description(id) ON DELETE CASCADE
+    FOREIGN KEY (account_record_id) REFERENCES account_record(id) ON DELETE CASCADE
 );
 
-CREATE INDEX idx_record_line_account_description ON record_line_account_description(account_description_id);
+CREATE INDEX idx_record_line_account_record ON record_line_account_record(account_record_id);
 
 -- The line is a fee, and goes to the fee account of whichever account the other line is about.
 CREATE TABLE record_line_fee (
@@ -175,7 +176,7 @@ CREATE TABLE record_line_fee (
 
 CREATE INDEX idx_record_line_fee_charged ON record_line_fee(charged_line_id);
 
--- The account we take the line to be about: its description's, after any merge, unless a person decided otherwise for this
+-- The account we take the line to be about: its account record's, after any merge, unless a person decided otherwise for this
 -- line. This is a conclusion, and is worked out again when accounts change.
 CREATE TABLE record_line_account (
     record_line_id INTEGER PRIMARY KEY NOT NULL,
@@ -211,7 +212,7 @@ CREATE INDEX idx_record_line_match_leg ON record_line_match(leg_id);
 ```
 
 How a name or an identifier becomes an account is in [recognising accounts](../import-engine/accounts.md). What a source
-contained is in [source content](content.md). `account` and `account_description` are in [accounts and people](accounts.md).
+contained is in [source content](content.md). `account` and `account_record` are in [accounts and people](accounts.md).
 `asset` and `api_connection` belong to later designs.
 
 ## Identifiers
@@ -222,14 +223,14 @@ things, and the two kinds of type are kept apart because they are used different
 | | Identifies | Examples of types | What its type says |
 |---|---|---|---|
 | `record_transaction_identifier` | The transaction | Wise transaction id, Binance order number | What it is |
-| [`account_description_identifier`](accounts.md#what-was-said) | The account that a source describes | Bank account, IBAN, card last four, Monzo account id | What it is, and whether two accounts can share it |
+| [`account_record_identifier`](accounts.md#what-was-said) | The account that a source describes | Bank account, IBAN, card last four, Monzo account id | What it is, and whether two accounts can share it |
 
 - **A type is a row, not a list in the code.** A new provider's id then needs only a strategy. The types are few, so a
   misspelt one is easy to see in the list. As free text on every record, it would just never match.
 - **Its name says whose id it is,** unlike an [attribute's](attributes.md#names). Wise's `1234` and Monzo's `1234` are
   different transactions.
-- **A transaction's identifiers are those of its records,** and an account's are those of its descriptions. They have none of
-  their own, so nothing has to be copied or kept in step.
+- **A transaction's identifiers are those of its records,** and an account's are those of its account records. They have none
+  of their own, so nothing has to be copied or kept in step.
 - **An identifier is one value.** A sort code and an account number don't identify anything alone, so together they are one
   `Bank account`. How each is written is in [recognising accounts](../import-engine/accounts.md#identifiers).
 

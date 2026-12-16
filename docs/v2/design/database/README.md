@@ -23,7 +23,7 @@ flowchart LR
 |---|---|---|
 | **Source** | Something we received | A PDF, a CSV file, an API download, a person typing |
 | **Content** | What a source contained, as it arrived | The cells of a CSV, the text of a PDF, the JSON of a response |
-| **Record** | One event, as one source reports it | A row of a file, an API item, a whole payslip |
+| **Record** | One event, as one source reports it. Accounts and people have [records](accounts.md#the-model) too | A row of a file, an API item, a whole payslip |
 | **Record line** | One amount in a record | Bank −640.00 |
 | **Transaction** | One event, as we conclude it happened | The credit card bill was paid |
 | **Leg** | One account's balance changing because of it | Card +640.00 |

@@ -47,7 +47,7 @@ changes what the app does.
 | `unidentified-counterparty` | A claim with no account |
 | `timestamp-approximate` | `record_date_only` |
 | `manual-entry` | `record_gap` |
-| `curve-funding-card`, `wise-card-last4`, `barclaycard-card-number` | `account_description_identifier` |
+| `curve-funding-card`, `wise-card-last4`, `barclaycard-card-number` | `account_record_identifier` |
 | `payslip`, `p60` | The subject of a figure or a stated total |
 | `payslip-line`, `p60-line` | `record_line_figure`, `record_sub_line_figure`, or the figure of a stated total |
 | `payslip-period` | The period of the payslip's stated totals. The wording, `Month 8`, is an attribute |

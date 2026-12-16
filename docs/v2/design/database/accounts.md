@@ -10,27 +10,28 @@ create, and the few that matter must be easy to find.
 
 ## The model
 
-Accounts and people use the same [sources](records.md) as transactions. What a source says about an account, all in one place,
-is a **description**: "called JO SAVINGS, number 20-00-00 12345678, owned by Jo Bloggs".
+Accounts and people use the same [sources](records.md) as transactions, and in the same way. What one source says about one
+account is an **account record**: "called JO SAVINGS, number 20-00-00 12345678, owned by Jo Bloggs". A person has person
+records.
 
 ```mermaid
 flowchart LR
-    CSV["<b>bank.csv</b>, row 2"] --> D1["<b>Description</b><br/>JO SAVINGS<br/>20-00-00 12345678"]
-    API["<b>API download</b><br/>$.accounts[0]"] --> D2["<b>Description</b><br/>20-00-00 12345678<br/>owned by Jo Bloggs"]
-    P["<b>A person</b>, typing"] --> D3["<b>Description</b><br/>Holiday fund"]
+    CSV["<b>bank.csv</b>, row 2"] --> D1["<b>Account record</b><br/>JO SAVINGS <i>(column 3)</i><br/>20-00-00 12345678 <i>(column 4)</i>"]
+    API["<b>API download</b>"] --> D2["<b>Account record</b><br/>20-00-00 12345678 <i>($.accounts[0].number)</i><br/>owned by Jo Bloggs <i>($.accounts[0].holder)</i>"]
+    P["<b>A person</b>, typing"] --> D3["<b>Account record</b><br/>Holiday fund"]
     D1 --> A["<b>Account</b>"]
     D2 --> A
     D3 --> A
     A -- "every fact added or removed" --> H["<b>History</b>"]
 ```
 
-- **A description has a source, and a place in it:** a row of a file or a path in a response, exactly as a
-  [record line](content.md#from-content-to-legs) has. A PDF's row leads on to the line of text.
+- **Each fact has its own place.** A name, an identifier and an owner each say which cell of a file, or which path in a
+  response, they were read from. A PDF's cell leads on to [the line of text](content.md#pdf-text) it was found on.
 - **A person typing is a source too,** of kind `PERSON`. So "entered by hand" needs nothing special.
-- **An account's names, identifiers and owners are those of its descriptions.** They are stored once, where they were said. So
+- **An account's names, identifiers and owners are those of its records.** They are stored once, where they were said. So
   "where does this number come from?" always has an answer, and can have several.
 
-Which account a description is about is worked out again whenever sources change, from all descriptions together. So it never
+Which account a record is about is worked out again whenever sources change, from all account records together. So it never
 matters which file came first. What a person typed says outright which account it is for, and an import never alters it.
 
 ## Schema
@@ -39,63 +40,69 @@ matters which file came first. What a person typed says outright which account i
 
 ```mermaid
 erDiagram
-    source ||--o{ account_description : "says"
-    record_line ||--o| record_line_account_description : "is about"
-    record_line_account_description }o--|| account_description : ""
-    account_description ||--o{ account_description_row : "was read from"
-    account_description ||--o{ account_description_json : "was read from"
-    account_description ||--o{ account_description_name : "calls it"
-    account_description ||--o{ account_description_identifier : "identifies it by"
-    account_description_identifier }o--|| account_identifier_type : "is a"
-    account_description ||--o{ account_description_owner : "says who owns it"
-    account_description_owner }o--|| person_description : ""
-    source ||--o{ person_description : "says"
+    source ||--o{ account_record : "says"
+    record_line ||--o| record_line_account_record : "is about"
+    record_line_account_record }o--|| account_record : ""
+    account_record ||--o{ account_record_name : "calls it"
+    account_record ||--o{ account_record_identifier : "identifies it by"
+    account_record_identifier }o--|| account_identifier_type : "is a"
+    account_record_identifier ||--o{ account_record_identifier_cell : "was read from"
+    account_record_identifier ||--o{ account_record_identifier_json_path : "was read from"
+    account_record ||--o{ account_record_owner : "says who owns it"
+    account_record_owner }o--|| person_record : ""
+    source ||--o{ person_record : "says"
 ```
+
+Names and owners have a cell or a JSON path too, and so do the facts of a person record. They are left out of the picture.
 
 ```sql
 -- What a source says about one account. If it says the same thing many times, it is here once.
-CREATE TABLE account_description (
+CREATE TABLE account_record (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     source_id INTEGER NOT NULL,
     FOREIGN KEY (source_id) REFERENCES source(id) ON DELETE CASCADE
 );
 
-CREATE INDEX idx_account_description_source ON account_description(source_id);
+CREATE INDEX idx_account_record_source ON account_record(source_id);
 
--- The row it was read from: the first, if several say the same. It can be several, if each gave a part.
-CREATE TABLE account_description_row (
-    account_description_id INTEGER NOT NULL,
-    sheet_id INTEGER NOT NULL,
-    row_index INTEGER NOT NULL,
-    PRIMARY KEY (account_description_id, sheet_id, row_index),
-    FOREIGN KEY (account_description_id) REFERENCES account_description(id) ON DELETE CASCADE,
-    FOREIGN KEY (sheet_id, row_index) REFERENCES sheet_row(sheet_id, row_index) ON DELETE CASCADE
+-- What it calls the account, in its own words. name_key is the name without differences of case and spacing.
+CREATE TABLE account_record_name (
+    account_record_id INTEGER NOT NULL,
+    name_key TEXT NOT NULL CHECK (length(trim(name_key)) > 0),
+    name TEXT NOT NULL CHECK (length(trim(name)) > 0),
+    PRIMARY KEY (account_record_id, name_key),
+    FOREIGN KEY (account_record_id) REFERENCES account_record(id) ON DELETE CASCADE
 ) WITHOUT ROWID;
 
-CREATE INDEX idx_account_description_row_row ON account_description_row(sheet_id, row_index);
+CREATE INDEX idx_account_record_name_key ON account_record_name(name_key);
 
--- The part of a response it was read from: "$.accounts[0]", or "$.transactions[3].counterparty".
-CREATE TABLE account_description_json (
-    account_description_id INTEGER NOT NULL,
+-- The cells the name was read from. Two, if a first and a last name are in two columns.
+CREATE TABLE account_record_name_cell (
+    account_record_id INTEGER NOT NULL,
+    name_key TEXT NOT NULL,
+    sheet_id INTEGER NOT NULL,
+    row_index INTEGER NOT NULL,
+    column_index INTEGER NOT NULL,
+    PRIMARY KEY (account_record_id, name_key, sheet_id, row_index, column_index),
+    FOREIGN KEY (account_record_id, name_key) REFERENCES account_record_name(account_record_id, name_key) ON DELETE CASCADE,
+    FOREIGN KEY (sheet_id, row_index, column_index)
+        REFERENCES sheet_cell(sheet_id, row_index, column_index) ON DELETE CASCADE
+) WITHOUT ROWID;
+
+CREATE INDEX idx_account_record_name_cell_cell ON account_record_name_cell(sheet_id, row_index, column_index);
+
+-- The same for a response: "$.transactions[3].counterparty.name".
+CREATE TABLE account_record_name_json_path (
+    account_record_id INTEGER NOT NULL,
+    name_key TEXT NOT NULL,
     request_id INTEGER NOT NULL,
     json_path TEXT NOT NULL,
-    PRIMARY KEY (account_description_id, request_id, json_path),
-    FOREIGN KEY (account_description_id) REFERENCES account_description(id) ON DELETE CASCADE,
+    PRIMARY KEY (account_record_id, name_key, request_id, json_path),
+    FOREIGN KEY (account_record_id, name_key) REFERENCES account_record_name(account_record_id, name_key) ON DELETE CASCADE,
     FOREIGN KEY (request_id) REFERENCES api_response(request_id) ON DELETE CASCADE
 ) WITHOUT ROWID;
 
-CREATE INDEX idx_account_description_json_item ON account_description_json(request_id, json_path);
-
--- What it calls the account, in its own words. name_key is the name without differences of case and spacing.
-CREATE TABLE account_description_name (
-    account_description_id INTEGER NOT NULL,
-    name_key TEXT NOT NULL CHECK (length(trim(name_key)) > 0),
-    name TEXT NOT NULL CHECK (length(trim(name)) > 0),
-    PRIMARY KEY (account_description_id, name_key),
-    FOREIGN KEY (account_description_id) REFERENCES account_description(id) ON DELETE CASCADE
-) WITHOUT ROWID;
-
-CREATE INDEX idx_account_description_name_key ON account_description_name(name_key);
+CREATE INDEX idx_account_record_name_json_path_item ON account_record_name_json_path(request_id, json_path);
 
 -- What an account's identifier is: 'Bank account', 'IBAN', 'Card last four', 'Monzo account id'.
 CREATE TABLE account_identifier_type (
@@ -106,57 +113,92 @@ CREATE TABLE account_identifier_type (
 );
 
 -- What identifies the account, in the one form of its type.
-CREATE TABLE account_description_identifier (
-    account_description_id INTEGER NOT NULL,
+CREATE TABLE account_record_identifier (
+    account_record_id INTEGER NOT NULL,
     type_id INTEGER NOT NULL,
     value TEXT NOT NULL CHECK (length(trim(value)) > 0),
-    PRIMARY KEY (account_description_id, type_id, value),
-    FOREIGN KEY (account_description_id) REFERENCES account_description(id) ON DELETE CASCADE,
+    PRIMARY KEY (account_record_id, type_id, value),
+    FOREIGN KEY (account_record_id) REFERENCES account_record(id) ON DELETE CASCADE,
     FOREIGN KEY (type_id) REFERENCES account_identifier_type(id) ON DELETE RESTRICT
 ) WITHOUT ROWID;
 
-CREATE INDEX idx_account_description_identifier_value ON account_description_identifier(type_id, value);
+CREATE INDEX idx_account_record_identifier_value ON account_record_identifier(type_id, value);
+
+-- The cells it was read from. Two, if a sort code and an account number are in two columns.
+CREATE TABLE account_record_identifier_cell (
+    account_record_id INTEGER NOT NULL,
+    type_id INTEGER NOT NULL,
+    value TEXT NOT NULL,
+    sheet_id INTEGER NOT NULL,
+    row_index INTEGER NOT NULL,
+    column_index INTEGER NOT NULL,
+    PRIMARY KEY (account_record_id, type_id, value, sheet_id, row_index, column_index),
+    FOREIGN KEY (account_record_id, type_id, value)
+        REFERENCES account_record_identifier(account_record_id, type_id, value) ON DELETE CASCADE,
+    FOREIGN KEY (sheet_id, row_index, column_index)
+        REFERENCES sheet_cell(sheet_id, row_index, column_index) ON DELETE CASCADE
+) WITHOUT ROWID;
+
+CREATE INDEX idx_account_record_identifier_cell_cell ON account_record_identifier_cell(sheet_id, row_index, column_index);
+
+CREATE TABLE account_record_identifier_json_path (
+    account_record_id INTEGER NOT NULL,
+    type_id INTEGER NOT NULL,
+    value TEXT NOT NULL,
+    request_id INTEGER NOT NULL,
+    json_path TEXT NOT NULL,
+    PRIMARY KEY (account_record_id, type_id, value, request_id, json_path),
+    FOREIGN KEY (account_record_id, type_id, value)
+        REFERENCES account_record_identifier(account_record_id, type_id, value) ON DELETE CASCADE,
+    FOREIGN KEY (request_id) REFERENCES api_response(request_id) ON DELETE CASCADE
+) WITHOUT ROWID;
+
+CREATE INDEX idx_account_record_identifier_json_path_item ON account_record_identifier_json_path(request_id, json_path);
 
 -- What a source says about one person, in the same way.
-CREATE TABLE person_description (
+CREATE TABLE person_record (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     source_id INTEGER NOT NULL,
     FOREIGN KEY (source_id) REFERENCES source(id) ON DELETE CASCADE
 );
 
-CREATE INDEX idx_person_description_source ON person_description(source_id);
+CREATE INDEX idx_person_record_source ON person_record(source_id);
 
-CREATE TABLE person_description_row (
-    person_description_id INTEGER NOT NULL,
-    sheet_id INTEGER NOT NULL,
-    row_index INTEGER NOT NULL,
-    PRIMARY KEY (person_description_id, sheet_id, row_index),
-    FOREIGN KEY (person_description_id) REFERENCES person_description(id) ON DELETE CASCADE,
-    FOREIGN KEY (sheet_id, row_index) REFERENCES sheet_row(sheet_id, row_index) ON DELETE CASCADE
+CREATE TABLE person_record_name (
+    person_record_id INTEGER NOT NULL,
+    name_key TEXT NOT NULL CHECK (length(trim(name_key)) > 0),
+    name TEXT NOT NULL CHECK (length(trim(name)) > 0),
+    PRIMARY KEY (person_record_id, name_key),
+    FOREIGN KEY (person_record_id) REFERENCES person_record(id) ON DELETE CASCADE
 ) WITHOUT ROWID;
 
-CREATE INDEX idx_person_description_row_row ON person_description_row(sheet_id, row_index);
+CREATE INDEX idx_person_record_name_key ON person_record_name(name_key);
 
-CREATE TABLE person_description_json (
-    person_description_id INTEGER NOT NULL,
+CREATE TABLE person_record_name_cell (
+    person_record_id INTEGER NOT NULL,
+    name_key TEXT NOT NULL,
+    sheet_id INTEGER NOT NULL,
+    row_index INTEGER NOT NULL,
+    column_index INTEGER NOT NULL,
+    PRIMARY KEY (person_record_id, name_key, sheet_id, row_index, column_index),
+    FOREIGN KEY (person_record_id, name_key) REFERENCES person_record_name(person_record_id, name_key) ON DELETE CASCADE,
+    FOREIGN KEY (sheet_id, row_index, column_index)
+        REFERENCES sheet_cell(sheet_id, row_index, column_index) ON DELETE CASCADE
+) WITHOUT ROWID;
+
+CREATE INDEX idx_person_record_name_cell_cell ON person_record_name_cell(sheet_id, row_index, column_index);
+
+CREATE TABLE person_record_name_json_path (
+    person_record_id INTEGER NOT NULL,
+    name_key TEXT NOT NULL,
     request_id INTEGER NOT NULL,
     json_path TEXT NOT NULL,
-    PRIMARY KEY (person_description_id, request_id, json_path),
-    FOREIGN KEY (person_description_id) REFERENCES person_description(id) ON DELETE CASCADE,
+    PRIMARY KEY (person_record_id, name_key, request_id, json_path),
+    FOREIGN KEY (person_record_id, name_key) REFERENCES person_record_name(person_record_id, name_key) ON DELETE CASCADE,
     FOREIGN KEY (request_id) REFERENCES api_response(request_id) ON DELETE CASCADE
 ) WITHOUT ROWID;
 
-CREATE INDEX idx_person_description_json_item ON person_description_json(request_id, json_path);
-
-CREATE TABLE person_description_name (
-    person_description_id INTEGER NOT NULL,
-    name_key TEXT NOT NULL CHECK (length(trim(name_key)) > 0),
-    name TEXT NOT NULL CHECK (length(trim(name)) > 0),
-    PRIMARY KEY (person_description_id, name_key),
-    FOREIGN KEY (person_description_id) REFERENCES person_description(id) ON DELETE CASCADE
-) WITHOUT ROWID;
-
-CREATE INDEX idx_person_description_name_key ON person_description_name(name_key);
+CREATE INDEX idx_person_record_name_json_path_item ON person_record_name_json_path(request_id, json_path);
 
 -- 'Monzo user id'. Two people never share one.
 CREATE TABLE person_identifier_type (
@@ -164,37 +206,96 @@ CREATE TABLE person_identifier_type (
     name TEXT NOT NULL COLLATE NOCASE UNIQUE CHECK (length(trim(name)) > 0)
 );
 
-CREATE TABLE person_description_identifier (
-    person_description_id INTEGER NOT NULL,
+CREATE TABLE person_record_identifier (
+    person_record_id INTEGER NOT NULL,
     type_id INTEGER NOT NULL,
     value TEXT NOT NULL CHECK (length(trim(value)) > 0),
-    PRIMARY KEY (person_description_id, type_id, value),
-    FOREIGN KEY (person_description_id) REFERENCES person_description(id) ON DELETE CASCADE,
+    PRIMARY KEY (person_record_id, type_id, value),
+    FOREIGN KEY (person_record_id) REFERENCES person_record(id) ON DELETE CASCADE,
     FOREIGN KEY (type_id) REFERENCES person_identifier_type(id) ON DELETE RESTRICT
 ) WITHOUT ROWID;
 
-CREATE INDEX idx_person_description_identifier_value ON person_description_identifier(type_id, value);
+CREATE INDEX idx_person_record_identifier_value ON person_record_identifier(type_id, value);
 
--- The account belongs to this person: the holder of a statement, or the friend who was paid.
-CREATE TABLE account_description_owner (
-    account_description_id INTEGER NOT NULL,
-    person_description_id INTEGER NOT NULL,
-    PRIMARY KEY (account_description_id, person_description_id),
-    FOREIGN KEY (account_description_id) REFERENCES account_description(id) ON DELETE CASCADE,
-    FOREIGN KEY (person_description_id) REFERENCES person_description(id) ON DELETE CASCADE
+CREATE TABLE person_record_identifier_cell (
+    person_record_id INTEGER NOT NULL,
+    type_id INTEGER NOT NULL,
+    value TEXT NOT NULL,
+    sheet_id INTEGER NOT NULL,
+    row_index INTEGER NOT NULL,
+    column_index INTEGER NOT NULL,
+    PRIMARY KEY (person_record_id, type_id, value, sheet_id, row_index, column_index),
+    FOREIGN KEY (person_record_id, type_id, value)
+        REFERENCES person_record_identifier(person_record_id, type_id, value) ON DELETE CASCADE,
+    FOREIGN KEY (sheet_id, row_index, column_index)
+        REFERENCES sheet_cell(sheet_id, row_index, column_index) ON DELETE CASCADE
 ) WITHOUT ROWID;
 
-CREATE INDEX idx_account_description_owner_person ON account_description_owner(person_description_id);
+CREATE INDEX idx_person_record_identifier_cell_cell ON person_record_identifier_cell(sheet_id, row_index, column_index);
+
+CREATE TABLE person_record_identifier_json_path (
+    person_record_id INTEGER NOT NULL,
+    type_id INTEGER NOT NULL,
+    value TEXT NOT NULL,
+    request_id INTEGER NOT NULL,
+    json_path TEXT NOT NULL,
+    PRIMARY KEY (person_record_id, type_id, value, request_id, json_path),
+    FOREIGN KEY (person_record_id, type_id, value)
+        REFERENCES person_record_identifier(person_record_id, type_id, value) ON DELETE CASCADE,
+    FOREIGN KEY (request_id) REFERENCES api_response(request_id) ON DELETE CASCADE
+) WITHOUT ROWID;
+
+CREATE INDEX idx_person_record_identifier_json_path_item ON person_record_identifier_json_path(request_id, json_path);
+
+-- The account belongs to this person: the holder of a statement, or the friend who was paid.
+CREATE TABLE account_record_owner (
+    account_record_id INTEGER NOT NULL,
+    person_record_id INTEGER NOT NULL,
+    PRIMARY KEY (account_record_id, person_record_id),
+    FOREIGN KEY (account_record_id) REFERENCES account_record(id) ON DELETE CASCADE,
+    FOREIGN KEY (person_record_id) REFERENCES person_record(id) ON DELETE CASCADE
+) WITHOUT ROWID;
+
+CREATE INDEX idx_account_record_owner_person ON account_record_owner(person_record_id);
+
+-- Where it says that they own it: usually where their name is.
+CREATE TABLE account_record_owner_cell (
+    account_record_id INTEGER NOT NULL,
+    person_record_id INTEGER NOT NULL,
+    sheet_id INTEGER NOT NULL,
+    row_index INTEGER NOT NULL,
+    column_index INTEGER NOT NULL,
+    PRIMARY KEY (account_record_id, person_record_id, sheet_id, row_index, column_index),
+    FOREIGN KEY (account_record_id, person_record_id)
+        REFERENCES account_record_owner(account_record_id, person_record_id) ON DELETE CASCADE,
+    FOREIGN KEY (sheet_id, row_index, column_index)
+        REFERENCES sheet_cell(sheet_id, row_index, column_index) ON DELETE CASCADE
+) WITHOUT ROWID;
+
+CREATE INDEX idx_account_record_owner_cell_cell ON account_record_owner_cell(sheet_id, row_index, column_index);
+
+CREATE TABLE account_record_owner_json_path (
+    account_record_id INTEGER NOT NULL,
+    person_record_id INTEGER NOT NULL,
+    request_id INTEGER NOT NULL,
+    json_path TEXT NOT NULL,
+    PRIMARY KEY (account_record_id, person_record_id, request_id, json_path),
+    FOREIGN KEY (account_record_id, person_record_id)
+        REFERENCES account_record_owner(account_record_id, person_record_id) ON DELETE CASCADE,
+    FOREIGN KEY (request_id) REFERENCES api_response(request_id) ON DELETE CASCADE
+) WITHOUT ROWID;
+
+CREATE INDEX idx_account_record_owner_json_path_item ON account_record_owner_json_path(request_id, json_path);
 ```
 
 ### Accounts and people
 
 ```mermaid
 erDiagram
-    account_description ||--o| account_description_account : "is taken to be about"
-    account_description_account }o--|| account : ""
-    account_description ||--o| typed_account_description : "was typed for"
-    typed_account_description }o--|| account : ""
+    account_record ||--o| account_record_account : "is taken to be about"
+    account_record_account }o--|| account : ""
+    account_record ||--o| typed_account_record : "was typed for"
+    typed_account_record }o--|| account : ""
     account ||--o| account_fee_account : "has its fees in"
     account ||--o| account_location : "is in"
     decision ||--o| decision_account_name : "shows it as"
@@ -218,25 +319,25 @@ CREATE TABLE account (
     name TEXT NOT NULL CHECK (length(trim(name)) > 0)
 );
 
--- The account we take a description to be about. This is a conclusion.
-CREATE TABLE account_description_account (
-    account_description_id INTEGER PRIMARY KEY NOT NULL,
+-- The account we take an account record to be about. This is a conclusion.
+CREATE TABLE account_record_account (
+    account_record_id INTEGER PRIMARY KEY NOT NULL,
     account_id INTEGER NOT NULL,
-    FOREIGN KEY (account_description_id) REFERENCES account_description(id) ON DELETE CASCADE,
+    FOREIGN KEY (account_record_id) REFERENCES account_record(id) ON DELETE CASCADE,
     FOREIGN KEY (account_id) REFERENCES account(id) ON DELETE RESTRICT
 );
 
-CREATE INDEX idx_account_description_account ON account_description_account(account_id);
+CREATE INDEX idx_account_record_account ON account_record_account(account_id);
 
--- A person typed the description, for this account. Nothing has to be worked out.
-CREATE TABLE typed_account_description (
-    account_description_id INTEGER PRIMARY KEY NOT NULL,
+-- A person typed the record, for this account. Nothing has to be worked out.
+CREATE TABLE typed_account_record (
+    account_record_id INTEGER PRIMARY KEY NOT NULL,
     account_id INTEGER NOT NULL,
-    FOREIGN KEY (account_description_id) REFERENCES account_description(id) ON DELETE CASCADE,
+    FOREIGN KEY (account_record_id) REFERENCES account_record(id) ON DELETE CASCADE,
     FOREIGN KEY (account_id) REFERENCES account(id) ON DELETE CASCADE
 );
 
-CREATE INDEX idx_typed_account_description ON typed_account_description(account_id);
+CREATE INDEX idx_typed_account_record ON typed_account_record(account_id);
 
 -- Where the fees charged to this account go.
 CREATE TABLE account_fee_account (
@@ -266,23 +367,23 @@ CREATE TABLE person (
     name TEXT NOT NULL CHECK (length(trim(name)) > 0)
 );
 
-CREATE TABLE person_description_person (
-    person_description_id INTEGER PRIMARY KEY NOT NULL,
+CREATE TABLE person_record_person (
+    person_record_id INTEGER PRIMARY KEY NOT NULL,
     person_id INTEGER NOT NULL,
-    FOREIGN KEY (person_description_id) REFERENCES person_description(id) ON DELETE CASCADE,
+    FOREIGN KEY (person_record_id) REFERENCES person_record(id) ON DELETE CASCADE,
     FOREIGN KEY (person_id) REFERENCES person(id) ON DELETE RESTRICT
 );
 
-CREATE INDEX idx_person_description_person ON person_description_person(person_id);
+CREATE INDEX idx_person_record_person ON person_record_person(person_id);
 
-CREATE TABLE typed_person_description (
-    person_description_id INTEGER PRIMARY KEY NOT NULL,
+CREATE TABLE typed_person_record (
+    person_record_id INTEGER PRIMARY KEY NOT NULL,
     person_id INTEGER NOT NULL,
-    FOREIGN KEY (person_description_id) REFERENCES person_description(id) ON DELETE CASCADE,
+    FOREIGN KEY (person_record_id) REFERENCES person_record(id) ON DELETE CASCADE,
     FOREIGN KEY (person_id) REFERENCES person(id) ON DELETE CASCADE
 );
 
-CREATE INDEX idx_typed_person_description ON typed_person_description(person_id);
+CREATE INDEX idx_typed_person_record ON typed_person_record(person_id);
 
 -- Their accounts are what screens start with.
 CREATE TABLE person_favourite (
@@ -445,60 +546,60 @@ GROUP BY pattern;
 ### An account's names, identifiers and owners
 
 These are views of what was said, without what a person refused. So there is no second copy to keep in step. Each row says
-which description it comes from, so the same identifier from three sources is three rows.
+which record it comes from, so the same identifier from three sources is three rows.
 
 ```sql
 CREATE VIEW account_name AS
-SELECT account_description_account.account_id, said.name_key, said.name, said.account_description_id
-FROM account_description_name AS said
-JOIN account_description_account USING (account_description_id)
+SELECT account_record_account.account_id, said.name_key, said.name, said.account_record_id
+FROM account_record_name AS said
+JOIN account_record_account USING (account_record_id)
 WHERE NOT EXISTS (
     SELECT 1 FROM decision_account_not_name AS refused
     JOIN decision_in_force USING (decision_id)
-    WHERE refused.account_id = account_description_account.account_id AND refused.name_key = said.name_key
+    WHERE refused.account_id = account_record_account.account_id AND refused.name_key = said.name_key
 );
 
 CREATE VIEW account_identifier AS
-SELECT account_description_account.account_id, said.type_id, said.value, said.account_description_id
-FROM account_description_identifier AS said
-JOIN account_description_account USING (account_description_id)
+SELECT account_record_account.account_id, said.type_id, said.value, said.account_record_id
+FROM account_record_identifier AS said
+JOIN account_record_account USING (account_record_id)
 WHERE NOT EXISTS (
     SELECT 1 FROM decision_account_not_identifier AS refused
     JOIN decision_in_force USING (decision_id)
-    WHERE refused.account_id = account_description_account.account_id
+    WHERE refused.account_id = account_record_account.account_id
         AND refused.type_id = said.type_id AND refused.value = said.value
 );
 
 CREATE VIEW account_owner AS
-SELECT account_description_account.account_id, person_description_person.person_id, said.account_description_id
-FROM account_description_owner AS said
-JOIN account_description_account USING (account_description_id)
-JOIN person_description_person USING (person_description_id)
+SELECT account_record_account.account_id, person_record_person.person_id, said.account_record_id
+FROM account_record_owner AS said
+JOIN account_record_account USING (account_record_id)
+JOIN person_record_person USING (person_record_id)
 WHERE NOT EXISTS (
     SELECT 1 FROM decision_account_not_owner AS refused
     JOIN decision_in_force USING (decision_id)
-    WHERE refused.account_id = account_description_account.account_id
-        AND refused.person_id = person_description_person.person_id
+    WHERE refused.account_id = account_record_account.account_id
+        AND refused.person_id = person_record_person.person_id
 );
 
 CREATE VIEW person_name AS
-SELECT person_description_person.person_id, said.name_key, said.name, said.person_description_id
-FROM person_description_name AS said
-JOIN person_description_person USING (person_description_id)
+SELECT person_record_person.person_id, said.name_key, said.name, said.person_record_id
+FROM person_record_name AS said
+JOIN person_record_person USING (person_record_id)
 WHERE NOT EXISTS (
     SELECT 1 FROM decision_person_not_name AS refused
     JOIN decision_in_force USING (decision_id)
-    WHERE refused.person_id = person_description_person.person_id AND refused.name_key = said.name_key
+    WHERE refused.person_id = person_record_person.person_id AND refused.name_key = said.name_key
 );
 
 CREATE VIEW person_identifier AS
-SELECT person_description_person.person_id, said.type_id, said.value, said.person_description_id
-FROM person_description_identifier AS said
-JOIN person_description_person USING (person_description_id)
+SELECT person_record_person.person_id, said.type_id, said.value, said.person_record_id
+FROM person_record_identifier AS said
+JOIN person_record_person USING (person_record_id)
 WHERE NOT EXISTS (
     SELECT 1 FROM decision_person_not_identifier AS refused
     JOIN decision_in_force USING (decision_id)
-    WHERE refused.person_id = person_description_person.person_id
+    WHERE refused.person_id = person_record_person.person_id
         AND refused.type_id = said.type_id AND refused.value = said.value
 );
 ```
@@ -507,40 +608,44 @@ So this is where each of an account's identifiers comes from:
 
 ```sql
 SELECT account_identifier_type.name, account_identifier.value, source.kind, source_file.name,
-       account_description_row.sheet_id, account_description_row.row_index,
-       account_description_json.request_id, account_description_json.json_path
+       cell.row_index, sheet_column.name, path.json_path
 FROM account_identifier
 JOIN account_identifier_type ON account_identifier_type.id = account_identifier.type_id
-JOIN account_description ON account_description.id = account_identifier.account_description_id
-JOIN source ON source.id = account_description.source_id
+JOIN account_record ON account_record.id = account_identifier.account_record_id
+JOIN source ON source.id = account_record.source_id
 LEFT JOIN source_file ON source_file.source_id = source.id
-LEFT JOIN account_description_row USING (account_description_id)
-LEFT JOIN account_description_json USING (account_description_id)
+LEFT JOIN account_record_identifier_cell AS cell USING (account_record_id, type_id, value)
+LEFT JOIN sheet_column ON sheet_column.sheet_id = cell.sheet_id AND sheet_column.column_index = cell.column_index
+LEFT JOIN account_record_identifier_json_path AS path USING (account_record_id, type_id, value)
 WHERE account_identifier.account_id = ?;
 ```
 
 | Identifier | Source | Place |
 |---|---|---|
-| Bank account `GB 200000 12345678` | `bank.csv` | Row 2 |
-| Bank account `GB 200000 12345678` | API download of 3 March | `$.accounts[0]` |
+| Bank account `GB 200000 12345678` | `bank.csv` | Row 2, column "Payee account" |
+| Bank account `GB 200000 12345678` | API download of 3 March | `$.accounts[0].number` |
 | Card last four `7721` | Entered by hand, 9 January | |
 
 Details that a person types for an account or a person are [attributes](attributes.md#accounts-and-people). How a
-description's account is worked out is in [recognising accounts](../import-engine/accounts.md).
+record's account is worked out is in [recognising accounts](../import-engine/accounts.md).
 
-## Descriptions
+## Account and person records
 
-- **Every record line points at the description of its account,** if its source gave one. A year of one bank's statements
-  repeats the same number on every row, and it is stored once for each file.
-- **A description can stand alone.** An API that lists accounts describes each, even one with no payments yet.
-- **One without a place comes from the file as a whole,** such as from its name. It still has its source.
-- **Reading a source again replaces its descriptions.** Nothing that a person decided points at one, so they need no lasting
-  id.
+- **They are to accounts what a [record](records.md) is to a transaction.** The difference is that a transaction's places are
+  on its lines, as each amount can come from other rows. An account has no amounts, only facts, so each fact has its own.
+- **Every record line points at the record of its account,** if its source gave one. A year of one bank's statements repeats
+  the same number on every row. It is stored once for each file, with the first place that gave it.
+- **An account record can stand alone.** An API that lists accounts gives each one, even without any payments yet.
+- **A fact without a place comes from the file as a whole,** such as from its name, or was supplied by the strategy. It still
+  has its source.
+- **Reading a source again replaces its account and person records.** Nothing that a person decided points at one, so they
+  need no lasting id.
 
 ### What a person types
 
-Each edit that adds a name, an identifier or an owner is a `PERSON` source with a description, like a cash purchase typed by
-hand. It says which account it is for, in `typed_account_description`. Taking it away again deletes it from there.
+Each edit that adds a name, an identifier or an owner is a `PERSON` source with an account or person record, like a cash
+purchase typed by hand. It says which account it is for, in `typed_account_record`. Taking it away again deletes it from
+there.
 
 ### Sources, decisions and settings
 
@@ -589,7 +694,7 @@ share one.
 ## Merging
 
 **A merge is one decision, and nothing moves.** The merged account keeps its own names, identifiers and everything else.
-Descriptions of it are still recognised as it. Their lines then follow the merge to the other account. Transactions are then
+Records of it are still recognised as it. Their lines then follow the merge to the other account. Transactions are then
 rebuilt.
 
 | | After a merge |
@@ -610,13 +715,13 @@ People are merged in the same way. Their accounts are then owned by the one who 
 ## Coming and going
 
 - **An account is created** when a source names one that isn't known, or by a person.
-- **It goes by itself** when no description is about it any more and nothing about it came from a person. Removing a file
+- **It goes by itself** when no record is about it any more and nothing about it came from a person. Removing a file
   therefore leaves no stray accounts.
 - **Editing an account confirms it.** The names and identifiers that the person left in place are saved as typed, beside what
   the files say. If its file is later removed, the account stays, and adding the file again finds it.
 - **A person can delete one** only if no other source describes it and no transaction needs it. What they typed and decided
   about it goes too, and stays in its history. Otherwise it can be merged.
-- **Its id stays** for as long as any description that led to it still does, so links and open screens stay valid.
+- **Its id stays** for as long as any record that led to it still does, so links and open screens stay valid.
 
 ## History
 
@@ -728,9 +833,9 @@ Refusals of an erased value go too.
 | # | Rule | Enforced by |
 |---|---|---|
 | 1 | An identifier that can't be shared is on one account only. The same goes for a person's. | Writer |
-| 2 | Which account a description is about is worked out from all of them, and doesn't depend on their order. | Tests |
+| 2 | Which account a record is about is worked out from all of them, and doesn't depend on their order. | Tests |
 | 3 | An import never alters what a person typed, decided or set. | Writer |
-| 4 | A typed description is taken to be about the account it was typed for, and has a `PERSON` source. | Writer |
+| 4 | A typed record is taken to be about the account it was typed for, and has a `PERSON` source. | Writer |
 | 5 | Merges never form a circle. | Writer |
 | 6 | Two accounts in one transaction are never merged. | Writer |
 | 7 | Every change to an account or a person is in its history, and replaying it gives the present. | Tests, and the integrity check |
@@ -753,6 +858,10 @@ and each kind of fact would need its own links to rows and to responses.
 
 **Refusals and merges as rows that are deleted to undo them.** It is simpler to read. But it would be a second mechanism for
 what decisions already do, with its own way to undo and no date of its own.
+
+**One place for a whole account record.** It is four tables instead of ten. But a row also holds a date, an amount and a
+reference, and the app could only point at all of it. If the number were at the top of the file and the name further down, it
+couldn't say which gave which.
 
 **A separate table for shops and other payees.** The list of accounts would be short without a filter. But the same thing can
 be both, such as a friend who later adds their own statement, and a leg would have to point at one of two tables.

@@ -41,7 +41,7 @@ is that the first import and the re-import are the same thing, and that nothing 
 |---|---|
 | `transfers`, `trades`, `orders` | `records`. Orders are [still open](../database/transactions.md) |
 | `dedupePolicy`, `tradeDedupePolicy`, `uniqueKeyExtractor`, `apiIdExtractor` | Gone: one set of steps. Their windows become one setting, `MatchingWindow` |
-| `accountsToCreate`, `peopleToCreate`, `ownerships`, `AccountMatchKey`, `PersonMatchKey` | `AccountDescription`. The engine decides what is new |
+| `accountsToCreate`, `peopleToCreate`, `ownerships`, `AccountMatchKey`, `PersonMatchKey` | `AccountRecord`. The engine decides what is new |
 | `ImportFee`, `ImportPassThrough`, `ImportConversion`, `reconcileGrossAmount` | More lines in a record |
 | `ImportGroupKey`, `batchRelationships` | A shared identifier |
 | `unidentifiedCounterpartyAccountId`, `reconcileFundingAccountId` | A claim that names no account |
