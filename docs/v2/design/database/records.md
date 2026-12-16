@@ -54,7 +54,6 @@ another record supplies it.
 erDiagram
     source ||--o| source_file : "is a file"
     source ||--o| source_api_download : "is a download"
-    source ||--o{ source_content : "arrived as"
     source ||--o{ source_record : "contains"
     source_record ||--|{ record_line : "has"
     source_record ||--o{ record_identifier : "is identified by"
@@ -79,6 +78,7 @@ CREATE TABLE source_file (
     name TEXT NOT NULL,
     format TEXT NOT NULL,
     checksum TEXT NOT NULL UNIQUE,
+    last_modified INTEGER NOT NULL,
     FOREIGN KEY (source_id) REFERENCES source(id) ON DELETE CASCADE
 );
 
@@ -89,26 +89,16 @@ CREATE TABLE source_api_download (
     FOREIGN KEY (connection_id) REFERENCES api_connection(id) ON DELETE RESTRICT
 );
 
--- What arrived, byte for byte: one part for a file, one per response for a download. Kept apart from source, so that it
--- can be erased without losing the fact that the source existed.
-CREATE TABLE source_content (
-    source_id INTEGER NOT NULL,
-    part INTEGER NOT NULL,
-    content BLOB NOT NULL,
-    PRIMARY KEY (source_id, part),
-    FOREIGN KEY (source_id) REFERENCES source(id) ON DELETE CASCADE
-);
-
--- One event as its source reports it. locator says where in the source: "row 12", "page 2 line 14", "0:$.transactions[3]".
+-- One event as its source reports it. Where in the source it was read from is kept for each of its lines.
 CREATE TABLE source_record (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     source_id INTEGER NOT NULL,
-    locator TEXT NOT NULL,
     timestamp INTEGER NOT NULL,
     description TEXT NOT NULL,
-    FOREIGN KEY (source_id) REFERENCES source(id) ON DELETE CASCADE,
-    UNIQUE (source_id, locator)
+    FOREIGN KEY (source_id) REFERENCES source(id) ON DELETE CASCADE
 );
+
+CREATE INDEX idx_source_record_source ON source_record(source_id);
 
 -- An id the source itself gives the event, such as a bank's transaction id or the id shared by the rows of one trade.
 CREATE TABLE record_identifier (
@@ -182,13 +172,17 @@ CREATE TABLE record_line_match (
 CREATE INDEX idx_record_line_match_leg ON record_line_match(leg_id);
 ```
 
-`account`, `asset` and `api_connection` belong to later designs.
+What a source contained is in [source content](content.md). `account`, `asset` and `api_connection` belong to later designs.
 
 ## Reading a source
 
-A strategy reads a source's content into records. The content never changes, but the reading can: when a strategy is
-corrected, its sources are **read again**. A record keeps its id if its locator is still there, so whatever was decided about
-it still applies.
+A strategy reads a source's [content](content.md) into records. The content never changes, but the reading can: when a
+strategy is corrected, its sources are **read again**.
+
+A record must keep its id when that happens, so that whatever was decided about it still applies. It is the same record if its
+own line comes from the same place: the same row of a file, the same item of a response, or the same line of a PDF. If a PDF's
+text itself was read again, its lines may have moved, so records are paired by date and amount, in order. A decision whose
+record can't be paired is shown to the person, never dropped quietly.
 
 A newer copy of a file is a new source. The old one is removed in the same change.
 
@@ -255,4 +249,3 @@ until then, so it has to be shown prominently.
 - **Two candidates that fit equally well.** Pair the nearest, or ask?
 - **A second set of books.** A portfolio tracker's export describes the same events, but should be compared with ours, never
   merged into them.
-- **How file rows and API responses are read and shown**, which is the staged files design.

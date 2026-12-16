@@ -8,7 +8,7 @@ said apart from what we conclude happened.
 ```mermaid
 flowchart LR
     subgraph given["What we were given"]
-        S["<b>Source</b><br/>file, API, person"] --> R["<b>Record</b>"] --> RL["<b>Record line</b>"]
+        S["<b>Source</b><br/>file, API, person"] --> K["<b>Content</b><br/>cells, text, JSON"] --> R["<b>Record</b>"] --> RL["<b>Record line</b>"]
         D["<b>Decision</b><br/>by a person"]
     end
     subgraph concluded["What we conclude"]
@@ -22,6 +22,7 @@ flowchart LR
 | Word | Meaning | Example |
 |---|---|---|
 | **Source** | Something we received | A PDF, a CSV file, an API download, a person typing |
+| **Content** | What a source contained, as it arrived | The cells of a CSV, the text of a PDF, the JSON of a response |
 | **Record** | One event, as one source reports it | A row of a file, an API item, a whole payslip |
 | **Record line** | One amount in a record | Bank −640.00 |
 | **Transaction** | One event, as we conclude it happened | The credit card bill was paid |
@@ -44,6 +45,7 @@ flowchart LR
 | Page | Covers |
 |---|---|
 | [Transactions, legs and sub-legs](transactions.md) | What happened, and what balances are made of |
+| [Source content](content.md) | What each source contained: cells, PDFs and their text, API responses |
 | [Sources and records](records.md) | What we were told, and how records become transactions |
 | [Changes, decisions and history](history.md) | What people decided, what changed, and when |
 
