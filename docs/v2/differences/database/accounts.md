@@ -95,10 +95,3 @@ people](../../design/database/accounts.md).
 - **Following merges** is easy to forget. Only recognising accounts does it, and everything after that sees the final account.
 - **Strategies must report places.** The rules that work out a name or a number have to pass on which columns or paths they
   read.
-
-## Worklist
-
-- [ ] Review the [entities](../../design/database/entities.md) and [accounts and people](../../design/database/accounts.md)
-      designs
-- [ ] Check which built-in strategies can read a statement's holder
-- [ ] A test that replays the history after every kind of edit and import

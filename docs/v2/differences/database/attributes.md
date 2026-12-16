@@ -113,10 +113,3 @@ None of those that `main` writes by itself is a plain detail:
 - **Reading a transaction's attributes** means going from its legs to their records, and then to its decisions. A search by
   attribute goes the other way. Both have indexes, but they should be measured on a large database.
 - **The rule needs defending.** The quickest way to add a feature will always be to give an attribute a special meaning.
-
-## Worklist
-
-- [ ] Review the [attributes](../../design/database/attributes.md) design
-- [ ] Choose a name for each attribute that the built-in strategies write, and drop those nobody would read
-- [ ] Measure searching by attribute on a large database
-- [ ] Check the payslip figures against real year-to-date totals

@@ -140,9 +140,3 @@ a file are kept is part of [source content](../../design/database/content.md#sql
   linked account.
 - **Overlapping exports** are sorted out on `main` when they are imported. In v2 that happens each time they are compared. If
   it is slow, the result can be kept, as `record_line_match` is for ours.
-
-## Worklist
-
-- [ ] Review the [reconciliation](../../design/database/reconciliation.md) design
-- [ ] Check that a comparison source's own lines are exactly its wallets, for each built-in
-- [ ] Compare the results with `main`'s for the same files: the same pairs, and the same rows left over
