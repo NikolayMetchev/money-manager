@@ -43,7 +43,8 @@ flowchart LR
 | `transfer_observation`, `trade_observation` | `record_line`, with any number of lines |
 | `import_group`, `import_group_member` | Records that share a `record_identifier` |
 | `observation_own_end` | `record_line.standing` |
-| `observation_placeholder_end` | No `record_line_account` row |
+| `observation_placeholder_end` | A claim with no `record_line_account` row |
+| Nothing: the account is chosen during the import, and what the file called it is only in its row | `record_line_account_name`, `record_line_account_identifier` |
 | `observation_approximate_time` | `record_date_only` |
 | `entity_source` and its subtypes, for transactions | Read through a transaction's records, and their `change` |
 | `transfer_override`, `transfer_attribute_override`, `transfer_attribute_removal` and the trade pair | Decisions about records. Attributes wait for their own design |
@@ -137,14 +138,9 @@ The rest of this page goes further than [#1789](https://github.com/NikolayMetche
 - **`main`:** deletes what the file made, resets rows of other files that depended on it, and marks the file ignored.
 - **v2:** the source is removed, and the transactions are rebuilt from the records that remain.
 
-### Matching and `reconciled`: open
+### Matching and `reconciled`: moved
 
-- **`main`:** an ordered list of rules for particular situations, then `reconciled` relationships that exclude what the rules
-  couldn't merge.
-- **v2:** four links between records, and no exclusions.
-- **Open:** whether four are enough. Every rule on `main` was written for a real case, so each needs checking against them.
-  Payments split by one source, and amounts that include a fee, are known not to fit yet. Neither does a revised amount with
-  no identifier to link it: £50.00 and £47.30 then look like two payments, until a person says they are one.
+This is now part of the [import engine's differences](../import-engine/README.md#rule-by-rule).
 
 ### Audit screens: open
 
@@ -173,7 +169,8 @@ The rest of this page goes further than [#1789](https://github.com/NikolayMetche
 
 - **Rebuilding must be exact.** If the same records can give different transactions on different days, history fills with
   noise and people stop trusting it. That needs strict tests from the start.
-- **Rebuilding must be small.** Adding one file can't rebuild everything. A change has to find just the records it can affect,
-  as `main`'s matcher already does.
+- **Rebuilding must be quick.** The [import
+  engine](../../design/import-engine/README.md#matching-everything-or-only-what-changed) starts by matching everything each
+  time, and may have to narrow that down on a phone.
 - **Everything is a step further away.** To say where a leg came from, the app follows its lines to a record and a source,
   rather than reading one row.

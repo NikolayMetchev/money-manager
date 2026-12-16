@@ -59,7 +59,9 @@ erDiagram
     source_record ||--o{ record_identifier : "is identified by"
     source_record ||--o| record_date_only : "gives no time"
     source_record ||--o| void_record : "did not happen"
-    record_line ||--o| record_line_account : "names an account"
+    record_line ||--o{ record_line_account_name : "calls its account"
+    record_line ||--o{ record_line_account_identifier : "identifies its account"
+    record_line ||--o| record_line_account : "is taken to be about"
     record_line ||--o{ record_sub_line : "is explained by"
     record_line ||--o| record_line_match : "is evidence for"
     record_line_match }o--|| leg : ""
@@ -140,7 +142,28 @@ CREATE TABLE record_line (
     UNIQUE (record_id, position)
 );
 
--- The account a line is about. A claim has no row when its source doesn't say which account.
+-- What the source calls the line's account, in its own words. A claim has no rows here when its source doesn't say.
+CREATE TABLE record_line_account_name (
+    record_line_id INTEGER NOT NULL,
+    name TEXT NOT NULL CHECK (length(trim(name)) > 0),
+    PRIMARY KEY (record_line_id, name),
+    FOREIGN KEY (record_line_id) REFERENCES record_line(id) ON DELETE CASCADE
+) WITHOUT ROWID;
+
+CREATE INDEX idx_record_line_account_name ON record_line_account_name(name);
+
+-- A sort code and account number, an IBAN, a provider's account id, a card's last four digits.
+CREATE TABLE record_line_account_identifier (
+    record_line_id INTEGER NOT NULL,
+    kind TEXT NOT NULL,
+    value TEXT NOT NULL,
+    PRIMARY KEY (record_line_id, kind),
+    FOREIGN KEY (record_line_id) REFERENCES record_line(id) ON DELETE CASCADE
+) WITHOUT ROWID;
+
+CREATE INDEX idx_record_line_account_identifier_value ON record_line_account_identifier(kind, value);
+
+-- The account we take the line to be about. This is a conclusion, and is worked out again when accounts change.
 CREATE TABLE record_line_account (
     record_line_id INTEGER PRIMARY KEY NOT NULL,
     account_id INTEGER NOT NULL,
@@ -174,7 +197,8 @@ CREATE TABLE record_line_match (
 CREATE INDEX idx_record_line_match_leg ON record_line_match(leg_id);
 ```
 
-What a source contained is in [source content](content.md). `account`, `asset` and `api_connection` belong to later designs.
+How a name or an identifier becomes an account is in [recognising accounts](../import-engine/accounts.md). What a source
+contained is in [source content](content.md). `account`, `asset` and `api_connection` belong to later designs.
 
 ## Reading a source
 
@@ -183,8 +207,9 @@ strategy is corrected, its sources are **read again**.
 
 A record must keep its id when that happens, so that whatever was decided about it still applies. It is the same record if its
 own line comes from the same place: the same row of a file, the same item of a response, or the same line of a PDF. If a PDF's
-text itself was read again, its lines may have moved, so records are paired by date and amount, in order. A decision whose
-record can't be paired is shown to the person, never dropped quietly.
+text itself was read again, its lines may have moved, so records are paired by [what else they
+share](../import-engine/batch.md#importing-the-same-file-again). A decision whose record can't be paired is shown to the
+person, never dropped quietly.
 
 A newer copy of a file is a new source. The old one is removed in the same change.
 
@@ -196,26 +221,15 @@ a [decision](history.md#decisions), not a record.
 
 ### 1. Find the records of one event
 
-Records belong to one transaction when one of these links them:
-
-| Link | Example |
-|---|---|
-| **The source says so.** They share an identifier. | The rows of one Binance trade |
-| **The same line twice.** Two sources' own lines are for one account, with the same amount, at the same time. | Two bank files whose dates overlap |
-| **The same line, revised.** Two sources give the event the same identifier, and each has an own line for one account and asset. The amounts may differ. | A hotel's £50.00 hold, later settled at £47.30 |
-| **A claim is met.** One record's claim fits another's own line. | The bank claims the card got 640.00, and the card's own line says so |
-
-Two own lines from the *same* source are never the same line twice: two £3 coffees on one statement are two coffees. If a
-second statement also lists two, they pair up in order. Lines that share an identifier pair the same way, equal amounts
-first.
-
-A person's decision that two records are, or are not, the same event comes before all of these.
+Records belong together when they share an identifier, when two sources list the same line of one account, or when what one
+claims fits what another's own line says. How this is decided, and when a person is asked, is in
+[matching](../import-engine/matching.md).
 
 ### 2. Work out the legs
 
 | What | Comes from |
 |---|---|
-| Which legs there are | Every own line, then each claim that no own line meets |
+| Which legs there are | Every own line, then each [claim that counts](#which-claims-count) and that no own line meets |
 | A leg's amount, date and wording | Its own line. With several, [the newest](#when-records-disagree) |
 | A leg with only claims | The newest claim's amount, and the date of the transaction |
 | A side that no record names | One account, **Unidentified** (below) |
@@ -224,6 +238,18 @@ A person's decision that two records are, or are not, the same event comes befor
 | Void | For every account with an own line, the newest record says it did not happen |
 
 Decisions are applied last, and overrule all of it.
+
+#### Which claims count
+
+A record is the authority on its own account, and knows less about others the further away they are. A card's statement says a
+payment went to `CURVE*UBER`. Curve says where it sent the money next.
+
+- **A record is believed up to the first account that speaks for itself.** Once Curve's own record is in the group, the card's
+  claims about what happened after Curve are left unmatched. A record's lines are in the order the money moved, so "after" is
+  known.
+- **Of two records of the same line, the newer one's claims count.** If it makes none, the older one's do.
+
+What is left describes each side once.
 
 #### When records disagree
 
@@ -276,9 +302,6 @@ until then, so it has to be shown prominently.
 
 ## Still to design
 
-- **Split payments.** The card lists £21.58 and £0.27, and the merchant one payment of £21.85. No line equals another, so
-  no way of matching finds it.
-- **Amounts that include a fee.** One source says −101 and another claims +100. The claim is met only once the fee is known.
-- **Two candidates that fit equally well.** Pair the nearest, or ask?
+- What is still open in matching is on [its own page](../import-engine/matching.md#still-to-design).
 - **A second set of books.** A portfolio tracker's export describes the same events, but should be compared with ours, never
   merged into them.

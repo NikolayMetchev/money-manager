@@ -328,6 +328,16 @@ CREATE TABLE source_reading_account (
     FOREIGN KEY (account_id) REFERENCES account(id) ON DELETE RESTRICT
 ) WITHOUT ROWID;
 
+-- What the strategy set differently from the engine's defaults. MATCHING_WINDOW, in business days, is the only one so far.
+CREATE TABLE source_reading_setting (
+    change_id INTEGER NOT NULL,
+    source_id INTEGER NOT NULL,
+    name TEXT NOT NULL,
+    value TEXT NOT NULL,
+    PRIMARY KEY (change_id, source_id, name),
+    FOREIGN KEY (change_id, source_id) REFERENCES source_reading(change_id, source_id) ON DELETE CASCADE
+) WITHOUT ROWID;
+
 CREATE TABLE sheet_row_error (
     sheet_id INTEGER NOT NULL,
     row_index INTEGER NOT NULL,

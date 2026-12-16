@@ -49,4 +49,6 @@ flowchart LR
 | [Sources and records](records.md) | What we were told, and how records become transactions |
 | [Changes, decisions and history](history.md) | What people decided, what changed, and when |
 
+How sources become records and transactions is the work of the [import engine](../import-engine/README.md).
+
 How this differs from `main` is in [differences](../../differences/database/README.md).
