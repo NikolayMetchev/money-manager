@@ -25,7 +25,7 @@ classDiagram
         source
         producedAt
         reading
-        matchSettings
+        settings
         records
         unread
     }
@@ -61,16 +61,17 @@ class ImportBatch(
     val producedAt: Instant,
     /** Which strategy read it, and the account a person chose if the file doesn't say. */
     val reading: Reading,
-    /** What its strategy sets differently from the engine's defaults, such as the window. Usually empty. */
-    val matchSettings: Set<MatchSetting> = emptySet(),
+    /** What its strategy sets differently from the engine's defaults. Usually empty. */
+    val settings: Set<ImportSetting> = emptySet(),
     val records: List<ImportRecord>,
     /** The rows or items that could not be read, and why. */
     val unread: List<Unread>,
 )
 
-/** A value in the matching steps that a strategy may set. Each has a default, and a rule for two sources that both set it. */
-sealed interface MatchSetting {
-    class Window(val businessDays: Int) : MatchSetting
+/** A value in the engine's steps that a strategy may set. Each has a default. */
+sealed interface ImportSetting {
+    /** How far apart in time two records of one event may be. */
+    class MatchingWindow(val businessDays: Int) : ImportSetting
 }
 
 /** One event, as the source reports it. */
@@ -124,7 +125,7 @@ what the file says.
 |---|---|
 | Ids from the database | A strategy never sees the database |
 | "Create this account" | The engine decides whether an account is new |
-| How to match | The engine's rules are the same for every source. A few of their values [can be set](matching.md#settings) |
+| How to match | The engine's rules are the same for every source. Only a [setting](matching.md#settings) can adjust them |
 | Links to other sources' records | Found by matching |
 | An "other account" the source didn't give | A claim can have an empty description. Nothing is made up to fill it. |
 | Changes to accounts, settings or strategies | Those are [edits](README.md#ways-in) |

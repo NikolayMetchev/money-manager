@@ -51,8 +51,8 @@ tested with batches and no files.
 
 **A new bank is a new strategy, and the engine doesn't change.** If a source can't be matched, either its strategy leaves out
 something the source says, or the matching rules lack something that every source should have. There is never a rule for one
-source. What a strategy can do is change a few [values](matching.md#settings) in the rules, such as how many days apart two
-records may be.
+source. What a strategy can do is change a [setting](matching.md#settings): for now, only how many days apart two records may
+be.
 
 ## Ways in
 

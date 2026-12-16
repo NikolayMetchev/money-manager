@@ -328,8 +328,8 @@ CREATE TABLE source_reading_account (
     FOREIGN KEY (account_id) REFERENCES account(id) ON DELETE RESTRICT
 ) WITHOUT ROWID;
 
--- What the strategy set differently from the engine's defaults for matching, such as WINDOW_BUSINESS_DAYS. Usually nothing.
-CREATE TABLE source_reading_match_setting (
+-- What the strategy set differently from the engine's defaults. MATCHING_WINDOW, in business days, is the only one so far.
+CREATE TABLE source_reading_setting (
     change_id INTEGER NOT NULL,
     source_id INTEGER NOT NULL,
     name TEXT NOT NULL,

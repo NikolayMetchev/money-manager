@@ -110,12 +110,12 @@ If either record gives only a date, the distance is counted in days, not hours. 
 
 ## Settings
 
-The steps are the same for every source, but a few numbers in them can be adjusted. Each has a default that suits nearly every
+The steps are the same for every source, but a value in them can be made a setting. Each setting has a default that suits nearly every
 source. A strategy's config may set another value, and the [batch](batch.md#the-model) carries only what was set.
 
 | Setting | Default | When a source might need another | If both sources set it |
 |---|---|---|---|
-| Window | 3 business days | Cheques and foreign transfers take longer. A feed of many small equal payments may be safer with less. | The wider |
+| `MatchingWindow` | 3 business days | Cheques and foreign transfers take longer. A feed of many small equal payments may be safer with less. | The wider |
 
 A match has two sources, so a setting needs a rule for combining them:
 
@@ -124,13 +124,12 @@ A match has two sources, so a setting needs a rule for combining them:
 - **Both do:** what the last column says. It must give the same answer from either side, so that it doesn't matter which
   source came first.
 
-**More can be added, and the window is the only one so far.** Likely next ones are how many lines may add up to one (step 5)
-and whether amount and time alone may ever match without asking (step 6). A new setting has to:
+`MatchingWindow` is the only setting. Another can be added if it:
 
-1. Adjust a value in a step that every source goes through. It can't add, skip or reorder steps, or name another source.
-2. Have a default, so that a strategy which says nothing works.
-3. Have a rule for two sources that both set it.
-4. Be needed by a real source. If most sources would need it, the default is wrong.
+1. Adjusts a value in a step that every source goes through. It can't add, skip or reorder steps, or name another source.
+2. Has a default, so that a strategy which says nothing works.
+3. Has a rule for two sources that both set it.
+4. Is needed by a real source. If most sources would need it, the default is wrong.
 
 Settings are [stored with the source](../database/content.md#what-became-of-each-row), as later files are matched with it too.
 If a strategy's config changes, the new values apply when its sources are read again, like any other change to a strategy.
