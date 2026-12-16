@@ -1,0 +1,33 @@
+load("//bazel/kmp:defs.bzl", "kmp_library", "kmp_test")
+
+# The only module that uses both apps, the old one and v2 (docs/v2/plan, G4). It goes with the old one.
+# gazelle:kmp_generate true
+# Every scenario imports its files into a fresh database.
+# gazelle:kmp_test_size medium
+
+kmp_library(
+    name = "comparison",
+    common_srcs = glob(["src/commonMain/kotlin/**/*.kt"]),
+    visibility = ["//visibility:public"],
+    deps = [
+        "//app/db/di",
+        "//app/model/core",
+        "//test/app/reimportoracle",
+        "//utils/bigdecimal",
+        "@maven_kmp//:kotlinx_coroutines_core",
+    ],
+)
+
+kmp_test(
+    name = "test",
+    size = "medium",
+    associate = ":comparison",
+    common_srcs = glob(["src/commonTest/kotlin/**/*.kt"]),
+    deps = [
+        "//bazel/kmp/deps:kotlin_test",
+        "//test/app/reimportoracle",
+        "//utils/bigdecimal",
+        "//utils/parsers/csv",
+        "@maven_kmp//:kotlinx_coroutines_test",
+    ],
+)
