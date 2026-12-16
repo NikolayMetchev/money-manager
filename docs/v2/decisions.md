@@ -2,7 +2,7 @@
 
 Every question in the [design](design/) and its [differences from `main`](differences/) that still needs an answer from us.
 
-- **A number never changes,** so "do 29" keeps its meaning.
+- **A number never changes,** so "do 31" keeps its meaning.
 - **When one is decided,** the answer is written into the design, and its row moves to [Decided](#decided).
 - **A new question is added here,** as well as on the page where it came up.
 
@@ -10,21 +10,7 @@ Every question in the [design](design/) and its [differences from `main`](differ
 
 | | Question | Recommended | Waits for it |
 |---|---|---|---|
-| [29](#29-several-records-support-an-amount-which-does-an-edit-change) | Several records support an amount: which does an edit change? | The one that is used | The form that edits a transaction |
 | [31](#31-what-does-the-app-open-with) | What does the app open with? | Accounts | The first page |
-
-### 29. Several records support an amount: which does an edit change?
-
-A [decision](design/database/history.md#decisions) is about a record. An amount can rest on two.
-
-- **a. The one whose value is used.** The others stay as they are, and can be seen.
-- **b. All of them.**
-- **c. The amount itself.** Amounts are worked out again, so there would be nothing lasting to attach it to.
-
-**Recommended, but undecided: a.** If a newer source then disagrees, the edit stays, and [it is pointed
-out](design/ui/evidence.md#every-fact-says-what-it-rests-on).
-
-**Until then:** Nothing is designed, and the form that edits a transaction waits for it.
 
 ### 31. What does the app open with?
 
@@ -91,5 +77,6 @@ the [first start, locking and the overview](design/ui/README.md#still-to-design)
 | 26 | What is the cause when the app itself improved? | The version of the app | [History](design/database/history.md#when-the-app-improves) |
 | 27 | How does sync know that something changed? | A random mark that every write renews | [History](design/database/history.md#knowing-that-something-changed) |
 | 28 | How do names that were typed get to another database? | A file that is added like any source | [Entities](design/database/entities.md#taking-names-to-another-database) |
+| 29 | Several records support an amount: which does an edit change? | None. The decision holds the right value, and has the last word | [Correcting a value](design/database/history.md#correcting-a-value) |
 | 30 | What do the JSON commands print for a transaction? | Its legs | [Front ends](design/ui/README.md#front-ends) |
 | 32 | Will there be budgets? | Not in v2 | [Spending](design/ui/spending.md) |
