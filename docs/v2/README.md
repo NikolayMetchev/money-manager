@@ -19,6 +19,7 @@ Each area has a design and its differences.
 | Database: sources and records | [design](design/database/records.md) | [differences](differences/database/records.md) | For review |
 | Database: changes, decisions and history | [design](design/database/history.md) | [differences](differences/database/records.md) | For review |
 | Database: reconciliation | [design](design/database/reconciliation.md) | [differences](differences/database/reconciliation.md) | For review |
+| Database: attributes | [design](design/database/attributes.md) | [differences](differences/database/attributes.md) | For review |
 | Database: accounts, people, assets, strategies | | | Not started |
 | Import engine: batches, recognising accounts, matching | [design](design/import-engine/README.md) | [differences](differences/import-engine/README.md) | For review |
 

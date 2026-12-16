@@ -35,6 +35,7 @@ classDiagram
         description
         identifiers
         outcome
+        attributes
         lines
         gaps
     }
@@ -43,6 +44,7 @@ classDiagram
         account
         asset
         amount
+        figure
         places
         subLines
     }
@@ -53,6 +55,7 @@ classDiagram
     class ImportSubLine {
         description
         amount
+        figure
     }
 ```
 
@@ -87,6 +90,8 @@ class ImportRecord(
     val identifiers: Set<RecordIdentifier>,
     /** Happened, or did not, with the reason (a declined payment). */
     val outcome: Outcome,
+    /** Details for a person to read, by name. The engine only stores them. */
+    val attributes: Map<String, String> = emptyMap(),
     /** In the order the money moved. */
     val lines: List<ImportLine>,
     /** What the source says is missing, for a person to supply. */
@@ -102,6 +107,8 @@ class ImportLine(
     /** The rows, PDF lines or JSON items it was read from. */
     val places: List<Place>,
     val subLines: List<ImportSubLine>,
+    /** What a movement counts towards, if totals are stated for it. */
+    val figure: Figure = Figure.None,
 )
 
 sealed interface Standing {
@@ -115,7 +122,14 @@ sealed interface Standing {
     class StatedBalance(val at: Instant) : Standing
 
     /** A total over a period, not a movement. */
-    class StatedTotal(val subject: String, val figure: String, val period: Period) : Standing
+    class StatedTotal(val figure: Figure.Of, val period: Period) : Standing
+}
+
+sealed interface Figure {
+    data object None : Figure
+
+    /** The income tax of one employment. */
+    class Of(val subject: String, val name: String) : Figure
 }
 
 /** What the source calls an account. Empty if it doesn't say. */
@@ -164,6 +178,8 @@ The engine trusts these. Each can be checked for a strategy alone, with its own 
   claim that the whole amount arrived. It has a [gap](../database/reconciliation.md#gaps) named "Withdrawal fee".
 - **Balances and totals are stated, not moved.** A P60's figures are [stated
   totals](../database/reconciliation.md#stated-figures).
+- **Attributes are named for people, without the source's name.** It is ["Category"](../database/attributes.md#names), not "Wise
+  category". Anything the engine should act on is not an attribute.
 - **A wording that isn't a name isn't passed as one.** "FASTER PAYMENT RECEIVED" names nobody.
 - **The holder's own name isn't the name of an account.** "Transfer from Jo Bloggs", on Jo's own statement, says the money
   came from another account of Jo's, but not which. The engine [treats it so](accounts.md#people), as it knows who owns what.

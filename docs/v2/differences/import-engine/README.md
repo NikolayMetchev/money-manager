@@ -134,7 +134,6 @@ Every matching rule on `main` was written for a real case. This is where each on
 - [ ] Trades: one fill against several, and rounding
 - [ ] Payments in two currencies, and fees taken from what arrives
 - [ ] The strategy format: what is left of the rules once matching has gone
-- [ ] Attributes: where a record keeps what isn't an amount, an account, a time or an identifier
 
 Then build:
 
