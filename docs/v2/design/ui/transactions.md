@@ -6,7 +6,7 @@ Status: **outline**. Part of the [UI design](README.md).
 
 | Page | The answer | The details |
 |---|---|---|
-| **All transactions** | The payments that fit what was asked for | By date, with filters for account, person, asset, amount, text, source and [attribute](../database/attributes.md) |
+| **All transactions** | The payments that fit what was asked for | By date, with filters for account, person, asset, amount, text, source, [category](../database/categories.md) and [attribute](../database/attributes.md) |
 | **A transaction** | How much went from where to where | Every amount, what it was made of, its attributes, and [why](evidence.md) |
 
 ## On a transaction's page
@@ -28,6 +28,8 @@ Status: **outline**. Part of the [UI design](README.md).
 | Join it with another, or take apart what was joined | A decision that they are, or aren't, one event |
 | Say that it didn't happen | A decision |
 | Change an attribute | A decision |
+| Say what it was for | A [category](../database/categories.md), which is a decision |
+| Say that it [refunds](../database/transactions.md#refunds) a purchase, or doesn't | A decision |
 
 There is one form for all of them, for transactions from any source. What was typed by hand is edited itself, and needs no
 decision.
@@ -35,7 +37,8 @@ decision.
 ## To fill in
 
 - The form, for two accounts and for more.
-- Which record a correction is about, when several support the same amount.
+- Which record a correction is about, when several support the same amount, which is
+  [undecided](../../decisions.md#29-several-records-support-an-amount-which-does-an-edit-change).
 - How two records that a person wants to join are found and compared.
-- Links between transactions, such as a refund, which are [not designed yet](../database/transactions.md).
+- How the purchase that a refund is for is found.
 - Changing many at once.

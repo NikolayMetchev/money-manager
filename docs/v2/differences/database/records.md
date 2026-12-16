@@ -158,10 +158,17 @@ These have [a page of their own](reconciliation.md).
 
 This is now part of [accounts and people](accounts.md#merging-accounts-and-people-settled).
 
-### Cloud sync: open
+### Cloud sync: settled
 
 - **`main`:** hashes audit rows and other tables to tell whether a database has changed.
-- **v2:** the latest `change` says so, provided that every write makes one.
+- **v2:** [one random mark](../../design/database/history.md#knowing-that-something-changed), which every write renews.
+
+### A newer version of the app: not on `main`
+
+- **`main`:** matches only what a later import or edit touches. So after an update, old and new conclusions are side by side,
+  and nothing says which version came to which.
+- **v2:** [it is a change](../../design/database/history.md#when-the-app-improves), caused by the version, and a person sees
+  the report first.
 
 ## What gets harder
 

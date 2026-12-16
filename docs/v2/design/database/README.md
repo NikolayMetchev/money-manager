@@ -53,7 +53,9 @@ flowchart LR
 | [Accounts and people](accounts.md) | Who owns an account, where its fees go, and whose money only passes through |
 | [Assets](assets.md) | Currencies, crypto, investments and property, and what amounts are measured in |
 | [Strategies](strategies.md) | How the ways to read each format are kept and shared |
-| [Attributes](attributes.md) | Details for people to read, such as a category or a mandate |
+| [Categories](categories.md) | What payments were for |
+| [Exchange orders](orders.md) | What an exchange was told to buy or sell, and the trades that came of it |
+| [Attributes](attributes.md) | Details for people to read, such as a mandate or a tax code |
 | [Reconciliation](reconciliation.md) | Filling gaps, comparing with other books, and checking stated balances and totals |
 
 How sources become records and transactions is the work of the [import engine](../import-engine/README.md).

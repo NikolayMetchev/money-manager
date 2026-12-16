@@ -14,7 +14,7 @@ The first of these that gives an answer is used:
 
 | # | Evidence | Example |
 |---|---|---|
-| 1 | **A person said so**, about this line, a name or a [pattern](../database/entities.md#names) | "JOINT means Joint Account" |
+| 1 | **A person said so**, about this line, else a name [in one institution's files](#one-name-at-two-institutions), else a name or a [pattern](../database/entities.md#names) anywhere | "JOINT means Joint Account" |
 | 2 | **An identifier that only one account can have** | IBAN, sort code and account number, a provider's own account id, a wallet address |
 | 3 | **An identifier that a few accounts could share**, if only one of ours has it | The last four digits of a card |
 | 4 | **A name**, exactly, ignoring case and spacing, among accounts' names and other names | `Monzo` |
@@ -47,6 +47,16 @@ is about that one.
 
 **Nothing is guessed from a similar name.** `AMAZON UK` and `Amazon.co.uk` are two accounts until a person says otherwise. The
 app can suggest it. A wrong guess here would move money between accounts, and it would be hard to see why.
+
+### One name at two institutions
+
+Two banks both write `SAVINGS`, and mean different accounts. Neither gives a number. A person is asked, as two accounts have
+the name, and can answer for all files of [that institution](strategies.md#institution): "in Santander's files, `SAVINGS` is
+this account". It is a [decision](../database/entities.md#what-a-person-decided), asked for once, and it says nothing about
+any other bank's files.
+
+This works for people and assets too. A code that a provider uses in its own way has its [own
+identifier](#assets) already.
 
 ## Accounts that money passes through
 

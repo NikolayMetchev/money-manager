@@ -22,7 +22,7 @@ therefore accounts, and need no kind of asset:
 | A house | "Home", with its owners | 1 of that house |
 
 So all of them are made of [legs](transactions.md), and one sum gives what each account holds. What a fund or a house is
-*worth* is another question, and needs [prices](#still-to-design).
+*worth* is [another question](#what-something-is-worth).
 
 ## Schema
 
@@ -32,7 +32,7 @@ erDiagram
     entity_record ||--o{ entity_record_fact : "states"
     entity_record_fact ||--o| asset_record_kind : "is a kind of asset"
     entity_record_fact ||--o| asset_record_decimals : "is a number of decimals"
-    source ||--o| asset_catalog : "is a list of assets"
+    source ||--o| source_catalog : "is a list of what exists"
     record_line }o--|| entity_record : "is in"
     record_line ||--o| record_line_asset : "is taken to be in"
     record_line_asset }o--|| asset : ""
@@ -66,8 +66,9 @@ CREATE TABLE asset_record_decimals (
     FOREIGN KEY (fact_id) REFERENCES entity_record_fact(id) ON DELETE CASCADE
 );
 
--- The source lists assets that exist, and not what anybody has. By itself it makes no assets.
-CREATE TABLE asset_catalog (
+-- The source lists what exists, and not what anybody has: a catalogue of assets, or names from another database. By itself it
+-- makes no entities.
+CREATE TABLE source_catalog (
     source_id INTEGER PRIMARY KEY NOT NULL,
     FOREIGN KEY (source_id) REFERENCES source(id) ON DELETE CASCADE
 );
@@ -282,7 +283,7 @@ transactions.
 | 3 | Broker Fees | GBP | +3 |
 
 This is an [exchange](transactions.md#a-trade-with-the-fee-in-a-third-asset) of £1,200 for 12 units. A pension that lists its
-units is the same. One that only says what it is worth has to wait for prices.
+units is the same. One that only says what it is worth has that [stated](#what-something-is-worth).
 
 ## Rules
 
@@ -296,15 +297,39 @@ Those for [all entities](entities.md#rules) apply, and:
 | 4 | A catalogue's records make no assets. | Writer |
 | 5 | Two assets that were exchanged for each other can't be merged. | Writer, as for all entities |
 
-## Still to design
+## What something is worth
 
-- **Prices and values.** What a unit of something is worth on a day, in which currency, and who says so. Investments and
-  property need it, and so does showing a total in one currency.
-- **Pensions that only give a value,** with no units and no payments to explain the change.
-- **What happens to a holding by itself:** a share split, a coin replaced by another, a fund that closes.
-- **A code that changed its meaning on a date.** `LUNA` meant another coin until May 2022. For now, the lines from before are
-  corrected one selection at a time.
-- **Terms of a loan,** such as its rate and its end. Until something is calculated from them, they are attributes.
+**The app has no prices.** Each asset is counted in its own units, and amounts of different assets are never added up. So
+there is no total over several currencies.
+
+**What a source says an account is worth is kept as [something stated](reconciliation.md#what-an-account-is-worth).** A
+pension that only gives a value, or a house, can then be shown with it, next to what was paid in. No payment is made up to
+explain the difference.
+
+## Holdings that change by themselves
+
+They are ordinary transactions, as the broker's statement has them:
+
+| What happened | Legs |
+|---|---|
+| A coin was replaced by another | An exchange: −100 of the old, +100 of the new |
+| Shares were split, ten for one | Broker +90 shares, the company −90 |
+| A fund closed | An exchange of its units for money |
+
+A rule on the asset itself, "since June, each counts as ten", would be one row. But every older balance would change, and no
+longer agree with the statements of the time.
+
+## Terms of a loan
+
+Its rate and its end are [attributes](attributes.md#entities), until something is calculated from them.
+
+## Names and codes that need a person
+
+- **A name with more words after it.** Barclaycard writes the country after the currency: `EURO FRANCE`. Where the name ends
+  is known neither to the strategy nor to the catalogue, and a pattern in a catalogue would hold for every source. So a person
+  is asked once, and answers with a [pattern](entities.md#names), `EURO .*`.
+- **A code that changed its meaning.** `LUNA` was another coin until May 2022. Its older lines are corrected together, by
+  selecting them. Whether codes should have dates is [undecided](../../decisions.md#14-a-code-that-changed-its-meaning).
 
 ## Alternatives rejected
 

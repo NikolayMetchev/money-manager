@@ -178,12 +178,52 @@ A fee needs no marker of its own: it is the leg on a fee account.
 
 **Legs belong together when none of them would have happened without the others.**
 
-| One transaction | Separate transactions, linked |
+| One transaction | Separate transactions |
 |---|---|
 | A payment and its fee | A purchase and its later refund |
-| A trade and its fee, in any asset | An exchange order and each of its fills |
+| A trade and its fee, in any asset | Two trades that fill one [order](orders.md) |
+| A staking reward, and the gas paid to claim it | |
 | A card payment passing through Curve and PayPal | A PayPal top-up, and a purchase made days later |
 | A payslip: pay, tax, pension, net pay | A payslip and the year's P60 |
+
+### Refunds
+
+A refund is an event of its own, weeks after the purchase. One link says which purchase it is for, so that
+[Spending](../ui/spending.md) can take it off what was spent.
+
+```sql
+-- The source says that this event refunds another, which it names by one of that one's identifiers.
+CREATE TABLE record_refund (
+    record_id INTEGER NOT NULL,
+    type_id INTEGER NOT NULL,
+    value TEXT NOT NULL CHECK (length(trim(value)) > 0),
+    PRIMARY KEY (record_id, type_id, value),
+    FOREIGN KEY (record_id) REFERENCES transaction_record(id) ON DELETE CASCADE,
+    FOREIGN KEY (type_id) REFERENCES transaction_identifier_type(id) ON DELETE RESTRICT
+) WITHOUT ROWID;
+
+CREATE INDEX idx_record_refund_value ON record_refund(type_id, value);
+
+-- The event of the decision's record refunds (1), or doesn't refund (0), the event of this one.
+CREATE TABLE decision_refund (
+    decision_id INTEGER PRIMARY KEY NOT NULL,
+    purchase_record_id INTEGER NOT NULL,
+    refund INTEGER NOT NULL CHECK (refund IN (0, 1)),
+    FOREIGN KEY (decision_id) REFERENCES decision(id) ON DELETE CASCADE,
+    FOREIGN KEY (purchase_record_id) REFERENCES transaction_record(id) ON DELETE RESTRICT
+);
+
+CREATE INDEX idx_decision_refund_purchase ON decision_refund(purchase_record_id);
+```
+
+- **A source says it, or a person does,** and the person has the last word.
+- **It links records, not transactions,** as every [decision](history.md#decisions) does. Which transactions those are follows
+  from the records.
+- **It changes no balance.** Both events happened, and both count.
+- **A purchase can have several refunds,** and a refund can be for part of it.
+- **If the purchase isn't here yet,** the link waits, and works as soon as its file is added.
+
+It is the only kind of link between transactions, because it is the only one that something uses.
 
 ## Leg or sub-leg?
 
@@ -332,10 +372,8 @@ declaration of rule 3 would be stored as legs. But each trade gains two legs tha
 account that isn't real and must be hidden from lists and totals. It is the strongest alternative, and worth
 reconsidering if profit and loss per asset is ever wanted.
 
-## Decisions needed
+**Links of any kind between any two transactions.** Every wish could be met without a new table. But a link that nothing uses
+is a note, and an [attribute](attributes.md) holds that.
 
-1. **Should sub-legs have to add up?** *Recommended: no*, as above.
-2. **Is one level of sub-legs enough?** *Recommended: yes*, as above.
-3. **Should a sub-leg be able to carry a category?** Categories belong to accounts, so "£20 of the Tesco shop was alcohol"
-   can be written down but not reported on. *Recommended: not now*. It can be added later as
-   `sub_leg_category(sub_leg_id, category_id)` without changing anything above.
+**A category on a sub-leg,** so that the wine in a weekly shop counts separately. [Categories](categories.md) belong to whole
+payments instead.
