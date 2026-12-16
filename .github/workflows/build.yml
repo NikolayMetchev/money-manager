@@ -20,7 +20,8 @@ on:
   push:
     branches: [ main ]
   pull_request:
-    branches: [ main ]
+    # v2.0.0 is the redesign's long-lived branch (docs/v2). Only its PRs run: a push to it builds nothing.
+    branches: [ main, v2.0.0 ]
     # `labeled`/`unlabeled` are for the `native`, `mac`, `windows`, `installer`, `android`, `web` and `dokka` labels; any other label's run skips every job.
     types: [ opened, synchronize, reopened, labeled, unlabeled ]
 

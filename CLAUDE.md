@@ -134,6 +134,9 @@ GitHub runner. Native Tests run Bazel on a Windows and a macOS runner (`rbe-wind
 Auto-format PR runs `//:format` on every PR and pushes the fixes, so a stale BUILD file is regenerated, not reported. Dependency submission reads the lockfiles (`repo-scripts dependency-snapshot`), and
 `renovate-pins.yml` re-pins Renovate's PRs.
 
+**The v2 redesign** lives on the protected branch `v2.0.0` ([`docs/v2`](docs/v2/README.md)): work on it through PRs with
+`v2.0.0` as their base, never by pushing. Those PRs run CI and Qodana as PRs into main do. A push to `v2.0.0` runs neither.
+
 **Native**: on a pull request every Kotlin/Native job and Bazel target (the `_linuxX64`, `_linuxArm64`, `_mingwX64`, `_macosArm64` compiles and tests, the native `mm`, `bundle_native_cli`) is skipped: `bazel/ci/build_and_test.sh` leaves the native flag off (`NATIVE=false`). Label the PR `native` to run them; main and manual runs always do. Another label's event skips every job.
 
 **macOS and Windows**: label a PR `mac` to run the macOS jobs (the macosArm64 native tests, the production `mm` and JVM app
