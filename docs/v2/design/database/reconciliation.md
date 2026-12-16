@@ -254,7 +254,7 @@ CREATE TABLE stated_total (
     record_line_id INTEGER PRIMARY KEY NOT NULL,
     subject TEXT NOT NULL CHECK (length(trim(subject)) > 0),
     figure TEXT NOT NULL CHECK (length(trim(figure)) > 0),
-    -- The first and last moments of the period.
+    -- The first and last moments of the period. For a figure that has lines, the amount is signed like them.
     from_timestamp INTEGER NOT NULL,
     to_timestamp INTEGER NOT NULL,
     CHECK (from_timestamp <= to_timestamp),
@@ -286,8 +286,11 @@ its leg is counted at the balance's time, as some banks date a payment when it w
 
 ### Checking totals
 
-A total is compared with the sum of the same figure, for the same subject, over the payslips of its period. As with balances,
-a difference that stays the same is one problem, found where it first appears.
+A total is compared with the sum of the same [figure](attributes.md#figures), for the same subject, over the payslips of its
+period. As with balances, a difference that stays the same is one problem, found where it first appears.
+
+Some figures are on no line, such as taxable pay when part of it is a benefit. Those are added up from the totals that the
+payslips state for their own periods.
 
 Several documents can state one figure. A P60 and the year's last payslip should also agree with each other, whether or not we
 have the payslips in between.
@@ -318,8 +321,6 @@ Comparing books and checking figures are views of their own. Most of what they s
 
 ## Still to design
 
-- **Which payslip line is which figure.** To add up income tax, each payslip's tax has to be known as income tax, whatever
-  words the employer uses. That belongs with attributes.
 - **An event the tracker has deleted.** It is missing from the newer export, but still in an older one that overlaps. It goes
   when the older file is removed. Whether a full export should replace earlier ones by itself is open.
 

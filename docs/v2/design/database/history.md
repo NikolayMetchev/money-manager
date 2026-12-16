@@ -122,8 +122,8 @@ CREATE TABLE decision_withdrawal (
     FOREIGN KEY (change_id) REFERENCES change(id) ON DELETE RESTRICT
 );
 
--- How a transaction looked before a change altered or deleted it: its legs, sub-legs and records, as JSON. No foreign key to
--- the transaction, which may be gone. Ids are never reused.
+-- How a transaction looked before a change altered or deleted it: its legs, sub-legs, attributes and records, as JSON. No
+-- foreign key to the transaction, which may be gone. Ids are never reused.
 CREATE TABLE transaction_version (
     transaction_id INTEGER NOT NULL,
     change_id INTEGER NOT NULL,
@@ -131,11 +131,29 @@ CREATE TABLE transaction_version (
     PRIMARY KEY (transaction_id, change_id),
     FOREIGN KEY (change_id) REFERENCES change(id) ON DELETE RESTRICT
 );
+
+-- The same for an account, and everything the app keeps about it: its name, identifiers, attributes and so on.
+CREATE TABLE account_version (
+    account_id INTEGER NOT NULL,
+    change_id INTEGER NOT NULL,
+    content TEXT NOT NULL,
+    PRIMARY KEY (account_id, change_id),
+    FOREIGN KEY (change_id) REFERENCES change(id) ON DELETE RESTRICT
+);
+
+CREATE TABLE person_version (
+    person_id INTEGER NOT NULL,
+    change_id INTEGER NOT NULL,
+    content TEXT NOT NULL,
+    PRIMARY KEY (person_id, change_id),
+    FOREIGN KEY (change_id) REFERENCES change(id) ON DELETE RESTRICT
+);
 ```
 
 ## Decisions
 
-The decisions that [reconciliation](reconciliation.md) needs, about gaps and other books, are on its own page.
+The decisions about [attributes](attributes.md#schema), and those that [reconciliation](reconciliation.md) needs, are on their
+own pages.
 
 - **A decision is about a record, not a transaction.** Transactions are rebuilt and records are not, so a decision can't lose
   what it is about.
@@ -191,8 +209,8 @@ records and the earlier versions they appear in have to go too, or the private d
 
 ## The rest of the database
 
-Accounts, people, categories and strategies need history too. They will point at the same `change`, so "what did this import
-do?" has one answer for everything. How they keep their earlier versions is part of their own designs.
+Accounts and people keep earlier versions in the same way as transactions. Categories and strategies need history too, as part
+of their own designs. Everything points at the same `change`, so "what did this import do?" has one answer for all of it.
 
 ## Alternatives rejected
 

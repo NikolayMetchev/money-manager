@@ -59,11 +59,13 @@ erDiagram
     source ||--o| source_api_download : "is a download"
     source ||--o{ source_record : "contains"
     source_record ||--|{ record_line : "has"
-    source_record ||--o{ record_identifier : "is identified by"
+    source_record ||--o{ record_transaction_identifier : "identifies its transaction"
+    record_transaction_identifier }o--|| transaction_identifier_type : "is a"
     source_record ||--o| record_date_only : "gives no time"
     source_record ||--o| void_record : "did not happen"
     record_line ||--o{ record_line_account_name : "calls its account"
     record_line ||--o{ record_line_account_identifier : "identifies its account"
+    record_line_account_identifier }o--|| account_identifier_type : "is a"
     record_line ||--o| record_line_account : "is taken to be about"
     record_line ||--o{ record_sub_line : "is explained by"
     record_line ||--o| record_line_match : "is evidence for"
@@ -107,16 +109,23 @@ CREATE TABLE source_record (
 
 CREATE INDEX idx_source_record_source ON source_record(source_id);
 
--- An id the source itself gives the event, such as a bank's transaction id or the id shared by the rows of one trade.
-CREATE TABLE record_identifier (
-    record_id INTEGER NOT NULL,
-    name TEXT NOT NULL,
-    value TEXT NOT NULL,
-    PRIMARY KEY (record_id, name),
-    FOREIGN KEY (record_id) REFERENCES source_record(id) ON DELETE CASCADE
+-- What a transaction's identifier is: 'Wise transaction id', 'Binance order number'.
+CREATE TABLE transaction_identifier_type (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    name TEXT NOT NULL COLLATE NOCASE UNIQUE CHECK (length(trim(name)) > 0)
 );
 
-CREATE INDEX idx_record_identifier_value ON record_identifier(name, value);
+-- An id the source itself gives the transaction, such as a bank's own id for it or the id shared by the rows of one trade.
+CREATE TABLE record_transaction_identifier (
+    record_id INTEGER NOT NULL,
+    type_id INTEGER NOT NULL,
+    value TEXT NOT NULL CHECK (length(trim(value)) > 0),
+    PRIMARY KEY (record_id, type_id),
+    FOREIGN KEY (record_id) REFERENCES source_record(id) ON DELETE CASCADE,
+    FOREIGN KEY (type_id) REFERENCES transaction_identifier_type(id) ON DELETE RESTRICT
+) WITHOUT ROWID;
+
+CREATE INDEX idx_record_transaction_identifier_value ON record_transaction_identifier(type_id, value);
 
 -- The source gave a date with no time of day.
 CREATE TABLE record_date_only (
@@ -155,16 +164,25 @@ CREATE TABLE record_line_account_name (
 
 CREATE INDEX idx_record_line_account_name ON record_line_account_name(name);
 
--- A sort code and account number, an IBAN, a provider's account id, a card's last four digits.
+-- What an account's identifier is: 'Bank account', 'IBAN', 'Card last four', 'Monzo account id'.
+CREATE TABLE account_identifier_type (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    name TEXT NOT NULL COLLATE NOCASE UNIQUE CHECK (length(trim(name)) > 0),
+    -- Whether two accounts can have the same one (1), as with a card's last four digits, or not (0).
+    shareable INTEGER NOT NULL CHECK (shareable IN (0, 1))
+);
+
+-- What the source says identifies the line's account, in the one form of its type.
 CREATE TABLE record_line_account_identifier (
     record_line_id INTEGER NOT NULL,
-    kind TEXT NOT NULL,
-    value TEXT NOT NULL,
-    PRIMARY KEY (record_line_id, kind),
-    FOREIGN KEY (record_line_id) REFERENCES record_line(id) ON DELETE CASCADE
+    type_id INTEGER NOT NULL,
+    value TEXT NOT NULL CHECK (length(trim(value)) > 0),
+    PRIMARY KEY (record_line_id, type_id),
+    FOREIGN KEY (record_line_id) REFERENCES record_line(id) ON DELETE CASCADE,
+    FOREIGN KEY (type_id) REFERENCES account_identifier_type(id) ON DELETE RESTRICT
 ) WITHOUT ROWID;
 
-CREATE INDEX idx_record_line_account_identifier_value ON record_line_account_identifier(kind, value);
+CREATE INDEX idx_record_line_account_identifier_value ON record_line_account_identifier(type_id, value);
 
 -- The account we take the line to be about. This is a conclusion, and is worked out again when accounts change.
 CREATE TABLE record_line_account (
@@ -202,6 +220,24 @@ CREATE INDEX idx_record_line_match_leg ON record_line_match(leg_id);
 
 How a name or an identifier becomes an account is in [recognising accounts](../import-engine/accounts.md). What a source
 contained is in [source content](content.md). `account`, `asset` and `api_connection` belong to later designs.
+
+## Identifiers
+
+An identifier says *which one*: which transaction, or which account. Each has a type, because the same text can mean different
+things, and the two kinds of type are kept apart because they are used differently:
+
+| | Identifies | Examples of types | What its type says |
+|---|---|---|---|
+| `record_transaction_identifier` | The transaction | Wise transaction id, Binance order number | What it is |
+| `record_line_account_identifier` | The account of one line | Bank account, IBAN, card last four, Monzo account id | What it is, and whether two accounts can share it |
+
+- **A type is a row, not a list in the code.** A new provider's id then needs only a strategy. The types are few, so a misspelt
+  one is easy to see in the list. As free text on every record, it would just never match.
+- **Its name says whose id it is,** unlike an [attribute's](attributes.md#names). Wise's `1234` and Monzo's `1234` are different
+  transactions.
+- **A transaction's identifiers are those of its records.** It has none of its own, so nothing has to be copied or kept in step.
+- **An identifier is one value.** A sort code and an account number don't identify anything alone, so together they are one
+  `Bank account`. How each is written is in [recognising accounts](../import-engine/accounts.md#identifiers).
 
 ## Reading a source
 

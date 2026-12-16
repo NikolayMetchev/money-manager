@@ -39,8 +39,19 @@ app can suggest it. A wrong guess here would move money between accounts, and it
 
 ## Identifiers
 
-- **They are put into one form first.** A British IBAN contains the sort code and account number, so the two are compared as
-  one. Spaces, dashes and case are dropped.
+- **Each has a type,** which says whether two accounts can share it, and how it is written:
+
+  | Type | Shareable | Written as |
+  |---|---|---|
+  | Bank account | No | Country, bank code and account number: `GB 200000 12345678` |
+  | IBAN | No | Capitals, without spaces |
+  | Card last four | Yes | Four digits |
+  | Wallet address, or a provider's own account id | No | As the source gives it |
+
+- **They are put into that form first.** A British IBAN contains the sort code and account number, so it is stored as a
+  `Bank account`. Then it is equal to the same account written the other way.
+- **The engine knows how to write the first three.** Any other type comes from a strategy, which says whether it can be shared.
+  Two strategies that use one type must agree, or the second is refused.
 - **An account can have several**, such as a bank account whose sort code changed.
 - **An identifier that only one account can have is never on two.** If giving it to a second is what a person wants, the two
   accounts are really one, and the app offers to merge them.

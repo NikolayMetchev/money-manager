@@ -106,11 +106,11 @@ accounts. Year-to-date, P60 and taxable pay figures are further transfers, all e
 - **`main`:** a statement's balance is stored for a row, and compared with the running balance.
 - **v2:** the same comparison. A balance that belongs to no row, such as the closing balance of a PDF, can be stored too.
 
-### P60s and year-to-date figures: open
+### P60s and year-to-date figures: settled
 
 - **`main`:** excluded transfers through the payroll account. The Payslips and P60 tabs read them back by their attributes.
 - **v2:** stated totals. Nothing moves, so there is nothing to exclude.
-- **Open:** how each payslip line says which figure it is.
+- **How:** a payslip's lines have the same [figures](../../design/database/attributes.md#figures) as the totals.
 
 ### Which of a tracker's accounts are wallets: open
 
@@ -134,7 +134,6 @@ are kept is part of [source content](../../design/database/content.md#still-to-d
 ## Worklist
 
 - [ ] Review the [reconciliation](../../design/database/reconciliation.md) design
-- [ ] Figures of payslip lines, with the attributes design
 - [ ] Whether a tracker's full export replaces its earlier ones
 - [ ] Check that a tracker's own lines are exactly its wallets, for each built-in
 - [ ] Compare the results with `main`'s for the same tracker files: the same pairs, and the same rows left over

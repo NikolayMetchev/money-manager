@@ -120,23 +120,22 @@ counted". Only the first survives.
 - **Changes:** items can no longer be opened as transactions, matched or searched for as transactions. The transactions
   list shows them under their leg, as it does now, but does not list them as rows of the account.
 
-### Payslips: open
+### Payslips: settled
 
 - **`main`:** one transfer per line, through a `Payroll: <employer> #<number>` account that nets to zero.
 - **v2:** one transaction per payslip, with a leg each for the employer, HMRC, the pension and the bank. Earnings, tax and
   National Insurance are sub-legs. Net pay is on the Unidentified account until the bank reports it. The payroll account
-  goes. The employment and the tax period describe the transaction.
+  goes.
 - **Changes:**
   - HMRC shows one row per payslip. Income tax and National Insurance are details inside it, unless each has its own account.
   - Gross pay is a printed figure to check against, not a movement.
   - A misread payslip is refused. On `main` each line balances by itself, so a year-to-date total read as pay is counted.
-- **Open:**
-  - The Payslips tab finds its lines by a `payslip-line` attribute on each transfer. Sub-legs need an equivalent (earning,
-    deduction, employer's contribution), so attributes have to say which of the three levels they belong to.
+- **How:** the Payslips tab finds them by the employment that their [figures](../../design/database/attributes.md#figures) and
+  stated totals name, and not by attributes.
 
 ### P60s and year-to-date figures: moved
 
-These are now part of [reconciliation](reconciliation.md#p60s-and-year-to-date-figures-open).
+These are now part of [reconciliation](reconciliation.md#p60s-and-year-to-date-figures-settled).
 
 ### Manual entries: settled
 
