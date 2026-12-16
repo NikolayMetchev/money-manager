@@ -6,9 +6,10 @@ import com.moneymanager.test.reimportoracle.OracleCorpus
 import com.moneymanager.test.reimportoracle.OracleDatabase
 import com.moneymanager.test.reimportoracle.OracleScenario
 import kotlinx.coroutines.test.runTest
-import java.nio.file.Files
 import java.nio.file.Path
 import kotlin.io.path.Path
+import kotlin.io.path.createTempDirectory
+import kotlin.io.path.exists
 import kotlin.io.path.name
 import kotlin.io.path.readBytes
 import kotlin.io.path.writeText
@@ -73,9 +74,9 @@ class RealFilesTest {
     @Test
     fun a_database_that_is_not_there_is_not_made() =
         runTest {
-            val missing = Files.createTempDirectory("comparison-test").resolve("typo.db")
+            val missing = createTempDirectory("comparison-test").resolve("typo.db")
             assertFailsWith<IllegalArgumentException> { readOldDatabase(missing) }
-            assertFalse(Files.exists(missing))
+            assertFalse(missing.exists())
         }
 
     /** The report on a folder with [files] and a database that the old app imported [scenario] into, which it must not change. */
@@ -84,7 +85,7 @@ class RealFilesTest {
         newApp: NewApp,
         check: (Pair<List<String>, Balances>) -> Unit,
     ) = runTest(timeout = 10.minutes) {
-        val folder = Files.createTempDirectory("comparison-test")
+        val folder = createTempDirectory("comparison-test")
         files.forEach { folder.resolve(it).writeText(it) }
         val location: DbLocation = createTestDatabaseLocation()
         OracleDatabase.with(scenario, location) {

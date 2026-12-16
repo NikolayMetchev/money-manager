@@ -6,10 +6,10 @@ import com.moneymanager.database.di.openDatabaseComponent
 import com.moneymanager.domain.model.DbLocation
 import com.moneymanager.domain.model.WellKnownIds
 import kotlinx.coroutines.flow.first
-import java.nio.file.Files
 import java.nio.file.Path
 import kotlin.io.path.ExperimentalPathApi
 import kotlin.io.path.copyTo
+import kotlin.io.path.createTempDirectory
 import kotlin.io.path.deleteRecursively
 import kotlin.io.path.exists
 import kotlin.io.path.isRegularFile
@@ -37,7 +37,7 @@ class OldDatabase(
 suspend fun readOldDatabase(file: Path): OldDatabase {
     // The old app makes a new database where it finds none, so a path with a typing error would give an empty one.
     require(file.isRegularFile()) { "There is no database at $file" }
-    val directory = Files.createTempDirectory("money-manager-comparison")
+    val directory = createTempDirectory("money-manager-comparison")
     try {
         val copy = directory.resolve("copy.db")
         file.copyTo(copy)
