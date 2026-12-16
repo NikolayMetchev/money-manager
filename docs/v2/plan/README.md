@@ -80,11 +80,24 @@ flowchart LR
 **`main` only gets fixes in the meantime.** A feature that is added there has to be built twice. Its fixes are brought over
 regularly, and a fix to something that v2 replaces brings its test.
 
+### Bringing in `main`
+
+At least once for each part of this plan, and whenever `main` fixes something that v2 needs:
+
+1. Make a branch from `v2.0.0`, and merge `main` into it: `git merge origin/main`.
+2. Where they conflict, keep both. Outside `docs/v2` and the new directories, the result should be `main` and what v2 changed
+   on purpose. `git diff origin/main HEAD` shows whether it is.
+3. Open a pull request into `v2.0.0`, and merge it **with a merge commit**. If it is squashed, git forgets that `main` was
+   merged, and later ones bring up the same conflicts again.
+
+**It is merged, not rebased.** A rebase writes every commit of `v2.0.0` anew, and has to overwrite the branch, which is
+protected. It would also break every branch and pull request that started from it.
+
 ## G. Groundwork
 
 - [ ] **G1. Settings of the branch.** `CI Passed` is required on `v2.0.0`. Merge commits are allowed, so that bringing in
   `main`, and the last merge, keep their history. *Only the owner can do this.*
-- [ ] **G2. Bring in `main`** for the first time, and write down how it is done.
+- [x] **G2. [Bring in `main`](#bringing-in-main)** for the first time, and write down how it is done.
 - [ ] **G3. An empty new app.** The three directories with their first modules, the check that they don't use old code, and a
   second desktop program that opens an empty window. Its database is another file, so that it can't touch a real one.
 - [ ] **G4. The comparison.** A test gives the same files to both apps and compares the [balance of every account and

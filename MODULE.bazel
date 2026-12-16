@@ -20,12 +20,12 @@ bazel_dep(name = "rules_shell", version = "0.10.0")
 # https://github.com/bazel-contrib/rules_jvm_external/issues/1667
 git_override(
     module_name = "rules_jvm_external",
-    commit = "7f85f054198548f1e0ca9f5e250533a4aea138cd",
+    commit = "15e5f2df63c223f46a15e418643638c99912ac71",
     remote = "https://github.com/bazel-contrib/rules_jvm_external.git",
 )
 
 # Not used by our BUILD files: the Android Studio Bazel plugin's query-sync aspect loads @rules_cc from the main repo.
-bazel_dep(name = "rules_cc", version = "0.2.30")
+bazel_dep(name = "rules_cc", version = "0.2.31")
 
 # Not used by our BUILD files either: apple_support is the macOS C++ toolchain, which arrives transitively. Before 2.13.0
 # its coverage_enabled feature clashes with rules_cc 0.2.30's, failing every macOS build at analysis.
@@ -334,9 +334,9 @@ COMPOSE_MATERIAL3_DESKTOP = "1.13.0"  # renovate: org.jetbrains.compose.material
 COMPOSE_MATERIAL_ICONS_DESKTOP = "1.7.3"  # renovate: org.jetbrains.compose.material:material-icons-core-desktop
 COMPOSE_PLUGIN = "1.13.0"  # renovate: org.jetbrains.compose.animation:animation-core-desktop
 CRYPTOGRAPHY = "0.6.0"  # renovate: dev.whyoleg.cryptography:cryptography-bigint
-ERRORPRONE = "2.53.0"  # renovate: com.google.errorprone:error_prone_annotations
+ERRORPRONE = "2.54.0"  # renovate: com.google.errorprone:error_prone_annotations
 FAILUREACCESS = "1.0.3"  # renovate: com.google.guava:failureaccess
-GUAVA = "33.7.2-jre"  # renovate: com.google.guava:guava
+GUAVA = "33.8.0-jre"  # renovate: com.google.guava:guava
 J2OBJC = "3.1"  # renovate: com.google.j2objc:j2objc-annotations
 JAVAWRITER = "2.5.1"  # renovate: com.squareup:javawriter
 JETBRAINS_ANNOTATIONS = "26.1.0"  # renovate: org.jetbrains:annotations
@@ -853,8 +853,8 @@ maven.install(
         "com.google.guava:failureaccess:" + FAILUREACCESS,
         "com.google.guava:guava:" + GUAVA,
         "com.google.j2objc:j2objc-annotations:" + J2OBJC,
-        "com.google.protobuf:protobuf-java-util:4.36.2",
-        "com.google.protobuf:protobuf-java:4.36.2",
+        "com.google.protobuf:protobuf-java-util:4.37.0",
+        "com.google.protobuf:protobuf-java:4.37.0",
         "com.squareup:javawriter:2.5.1",
         "commons-codec:commons-codec:" + COMMONS_CODEC,
         "commons-io:commons-io:" + COMMONS_IO,
@@ -897,7 +897,7 @@ maven.install(
         "com.google.guava:failureaccess:" + FAILUREACCESS,
         "com.google.guava:guava:" + GUAVA,
         "com.google.j2objc:j2objc-annotations:" + J2OBJC,
-        "com.google.protobuf:protobuf-java:4.36.2",
+        "com.google.protobuf:protobuf-java:4.37.0",
         "commons-codec:commons-codec:" + COMMONS_CODEC,
         "commons-io:commons-io:" + COMMONS_IO,
         "net.java.dev.jna:jna:" + JNA,
