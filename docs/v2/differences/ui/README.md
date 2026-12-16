@@ -63,6 +63,13 @@ Looks aside, these are the reasons, and each became a rule of the [design](../..
   words what joined it to the others. The card on `main` shows internal names, and none of this.
 - **Changes:** a change can be opened, to see everything that one file did.
 
+### What the app opens with: settled
+
+- **`main`:** the wizard for a new database, else the screen that was open last, else Accounts.
+- **v2:** [the same](../../design/ui/README.md#what-the-app-opens-with), and later a dashboard instead of Accounts.
+- **Changes:** the wizard always ends in Accounts. On `main` it ends on the screen that the device had open last, even if that
+  was with another database.
+
 ### Adding files: settled in outline
 
 - **`main`:** files are staged, then a strategy is applied to each, or to all. Files, downloads and re-imports have dialogs of
@@ -133,7 +140,8 @@ Design, one pull request each:
 - [ ] [Pay](../../design/ui/pay.md) and [Checks](../../design/ui/checks.md)
 - [ ] [History](../../design/ui/history.md) and [Set-up](../../design/ui/setup.md)
 - [ ] [Spending](../../design/ui/spending.md)
-- [ ] The overview, the first start, and locking
+- [ ] The dashboard, and locking
+- [ ] A table for the database's defaults, and for whether it is set up
 
 Then build:
 
