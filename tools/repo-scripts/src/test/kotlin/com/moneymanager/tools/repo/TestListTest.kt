@@ -1,5 +1,6 @@
 package com.moneymanager.tools.repo
 
+import java.nio.file.Files
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
@@ -92,6 +93,24 @@ class TestListTest {
     @Test
     fun `a test whose name cannot be read is not overlooked`() {
         assertFailsWith<IllegalStateException> { testsOf("ATest.kt", "@Test\nval broken = 1") }
+    }
+
+    @Test
+    fun `the tests of a repository are read whether they are committed or not`() {
+        val root = Files.createTempDirectory("repository").toFile()
+        assertEquals(0, ProcessBuilder("git", "init", "--quiet").directory(root).start().waitFor())
+
+        fun write(
+            path: String,
+            vararg lines: String,
+        ) = root.resolve(path).also { it.parentFile.mkdirs() }.writeText(lines.joinToString("\n"))
+        write("docs/v2/plan/tests-by-name.txt", "== Group", first.file, "  first", "  second one")
+        write("docs/v2/plan/tests.md", "- [ ] Group: **2**. A1")
+        write(first.file, "@Test", "fun first() = Unit", "@Test", "fun added() = Unit")
+        write("app/a/src/commonMain/kotlin/A.kt", "@Test", "fun notATestFile() = Unit")
+
+        val added = first.copy(name = "added")
+        assertEquals(listOf("not listed: $added", "gone, and nothing covers it: $second"), testProblemsIn(root))
     }
 
     private fun problems(

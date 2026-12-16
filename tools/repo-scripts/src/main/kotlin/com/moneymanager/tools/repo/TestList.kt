@@ -50,9 +50,13 @@ private val PLANNED_GROUP = Regex("""^- \[([ x])] (.+): \*\*(\d+)\*\*\.""", Rege
 /** Fails when a test of the old app is missing from the list of them, or is gone without being covered in v2. [args] is the root. */
 fun checkTests(args: List<String>) {
     val root = File(args.singleOrNull() ?: fail("usage: repo-scripts check-tests <repository>"))
-    val problems = testProblems(parseTestList(root.resolve(LIST).readText()), root.resolve(PLAN).readText(), testsIn(root))
+    val problems = testProblemsIn(root)
     if (problems.isNotEmpty()) fail((problems + "See $PLAN and the top of $LIST.").joinToString("\n"))
 }
+
+/** What [checkTests] finds in the repository at [root]. */
+fun testProblemsIn(root: File): List<String> =
+    testProblems(parseTestList(root.resolve(LIST).readText()), root.resolve(PLAN).readText(), testsIn(root))
 
 /** Every test in the working tree at [root], committed or not. */
 private fun testsIn(root: File): Set<TestName> {
