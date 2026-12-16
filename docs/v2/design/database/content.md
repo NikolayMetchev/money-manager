@@ -26,11 +26,13 @@ flowchart LR
     RL --> LEG["<b>Leg</b>"]
 ```
 
-Every step is linked to the one before it, so any leg can be followed back to the cells, the text line or the JSON it came from.
+Every step is linked to the one before it, so any leg can be followed back to the cells, the text line or the JSON it came
+from.
 
 ## Cells
 
-A **sheet** is a grid of rows and columns: a CSV, QIF or OFX file, one worksheet of a workbook, or the rows made from a PDF's lines.
+A **sheet** is a grid of rows and columns: a CSV, QIF or OFX file, one worksheet of a workbook, or the rows made from a PDF's
+lines.
 
 ```sql
 CREATE TABLE sheet (
@@ -103,8 +105,8 @@ CREATE TABLE file_blob (
 
 ## PDF text
 
-A **reading** is one attempt at getting the text out of a PDF. The same PDF can be read more than once: parsed, then again with
-a better OCR engine, then typed by hand where both got it wrong.
+A **reading** is one attempt at getting the text out of a PDF. The same PDF can be read more than once: parsed, then again
+with a better OCR engine, then typed by hand where both got it wrong.
 
 How the text was obtained is recorded for each **page**, because one PDF can mix pages that hold text with pages that are
 scans.
@@ -261,7 +263,7 @@ CREATE TABLE record_line_row (
 CREATE INDEX idx_record_line_row_row ON record_line_row(sheet_id, row_index);
 
 -- json_path is the exact place: "$.transactions[3]" for a payment, "$.transactions[3].fee" for the fee inside it.
-CREATE TABLE record_line_json (
+CREATE TABLE record_line_json_path (
     record_line_id INTEGER NOT NULL,
     request_id INTEGER NOT NULL,
     json_path TEXT NOT NULL,
@@ -270,7 +272,7 @@ CREATE TABLE record_line_json (
     FOREIGN KEY (request_id) REFERENCES api_response(request_id) ON DELETE CASCADE
 ) WITHOUT ROWID;
 
-CREATE INDEX idx_record_line_json_item ON record_line_json(request_id, json_path);
+CREATE INDEX idx_record_line_json_path_item ON record_line_json_path(request_id, json_path);
 ```
 
 The link is on the line, not the record, because different legs of one transaction come from different places. On a payslip,
@@ -279,10 +281,10 @@ HMRC's leg comes from three rows and the pension's from two others.
 So everything behind a leg can be found with one query. For an API:
 
 ```sql
-SELECT api_request.url, record_line_json.json_path, api_response.json
+SELECT api_request.url, record_line_json_path.json_path, api_response.json
 FROM record_line_match
-JOIN record_line_json ON record_line_json.record_line_id = record_line_match.record_line_id
-JOIN api_request ON api_request.id = record_line_json.request_id
+JOIN record_line_json_path ON record_line_json_path.record_line_id = record_line_match.record_line_id
+JOIN api_request ON api_request.id = record_line_json_path.request_id
 JOIN api_response ON api_response.request_id = api_request.id
 WHERE record_line_match.leg_id = ?;
 ```
@@ -304,6 +306,9 @@ LEFT JOIN pdf_page ON pdf_page.reading_id = pdf_line.reading_id AND pdf_page.pag
 WHERE record_line_match.leg_id = ?
 ORDER BY record_line_row.sheet_id, record_line_row.row_index, sheet_cell.column_index;
 ```
+
+What a source says about an [account or a person](accounts.md#what-was-said) is linked too, each name and number to its own
+cell or path.
 
 ## What became of each row
 
@@ -360,7 +365,7 @@ A row has no status column. What happened to it follows from what exists:
 | State | Because |
 |---|---|
 | Not read yet | Its source has no `source_reading` |
-| Imported | A record line points at it |
+| Imported | A record line, or a fact about an account or a person, points at it |
 | Failed | It has an error |
 | Skipped by the strategy | Its source was read, and neither of those is there |
 
@@ -380,4 +385,3 @@ older Android versions have no JSON functions in SQLite.
 - **SQLite files** (GnuCash, another Money Manager database). Their bytes fit `file_blob` and their query's result fits
   `sheet`. The links back to the original tables are still to be designed.
 - **Import folders**, and knowing which of a folder's files are already here.
-- **Accounts and people an API download lists.** They aren't events, so they aren't records.

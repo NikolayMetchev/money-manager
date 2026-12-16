@@ -23,7 +23,7 @@ flowchart LR
 |---|---|---|
 | **Source** | Something we received | A PDF, a CSV file, an API download, a person typing |
 | **Content** | What a source contained, as it arrived | The cells of a CSV, the text of a PDF, the JSON of a response |
-| **Record** | One event, as one source reports it | A row of a file, an API item, a whole payslip |
+| **Record** | One event, as one source reports it. Accounts and people have [records](accounts.md#the-model) too | A row of a file, an API item, a whole payslip |
 | **Record line** | One amount in a record | Bank −640.00 |
 | **Transaction** | One event, as we conclude it happened | The credit card bill was paid |
 | **Leg** | One account's balance changing because of it | Card +640.00 |
@@ -48,6 +48,7 @@ flowchart LR
 | [Source content](content.md) | What each source contained: cells, PDFs and their text, API responses |
 | [Sources and records](records.md) | What we were told, and how records become transactions |
 | [Changes, decisions and history](history.md) | What people decided, what changed, and when |
+| [Accounts and people](accounts.md) | What an account is called, who owns it, and everything that ever changed about it |
 | [Attributes](attributes.md) | Details for people to read, such as a category or a mandate |
 | [Reconciliation](reconciliation.md) | Filling gaps, comparing with other books, and checking stated balances and totals |
 

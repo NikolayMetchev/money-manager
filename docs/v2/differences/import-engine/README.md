@@ -41,7 +41,7 @@ is that the first import and the re-import are the same thing, and that nothing 
 |---|---|
 | `transfers`, `trades`, `orders` | `records`. Orders are [still open](../database/transactions.md) |
 | `dedupePolicy`, `tradeDedupePolicy`, `uniqueKeyExtractor`, `apiIdExtractor` | Gone: one set of steps. Their windows become one setting, `MatchingWindow` |
-| `accountsToCreate`, `peopleToCreate`, `ownerships`, `AccountMatchKey`, `PersonMatchKey` | `AccountDescription`. The engine decides what is new |
+| `accountsToCreate`, `peopleToCreate`, `ownerships`, `AccountMatchKey`, `PersonMatchKey` | `AccountRecord`. The engine decides what is new |
 | `ImportFee`, `ImportPassThrough`, `ImportConversion`, `reconcileGrossAmount` | More lines in a record |
 | `ImportGroupKey`, `batchRelationships` | A shared identifier |
 | `unidentifiedCounterpartyAccountId`, `reconcileFundingAccountId` | A claim that names no account |
@@ -82,8 +82,8 @@ Every matching rule on `main` was written for a real case. This is where each on
 
 - **One optional window instead of several.** 22 of 28 file strategies set one or more of `crossSourceReconcileWindow`,
   `placeholderReconcileWindow` and `duplicateDateTolerance`, and API strategies have `reconcileWindows`. They become one
-  [setting](../../design/import-engine/matching.md#settings), `MatchingWindow`, in business days, which a strategy needs only if the
-  default of three doesn't suit it. Percentage tolerances go.
+  [setting](../../design/import-engine/matching.md#settings), `MatchingWindow`, in business days, which a strategy needs only
+  if the default of three doesn't suit it. Percentage tolerances go.
 - **Some matches become questions.** `main` takes the nearest when only the amount fits. v2 asks if another account fits too.
 - **Two files of one account always match.** On `main` this depends on the strategies, and on how each was read. In the
   [trial](../../design/import-engine/matching.md#tried-on-real-records), v2's rules joined payments that two exports of one
@@ -108,7 +108,8 @@ Every matching rule on `main` was written for a real case. This is where each on
 ### Account mappings: settled
 
 - **`main`:** rules in the database that map a file's wording to an account, applied by the CSV importer.
-- **v2:** the first step in recognising an account, for every source. Where they are stored belongs to the accounts design.
+- **v2:** the first step in recognising an account, for every source. They are [names and patterns](../database/accounts.md)
+  of an account.
 
 ### Other writes: settled
 

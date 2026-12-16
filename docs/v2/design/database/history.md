@@ -45,16 +45,37 @@ CREATE TABLE change_source (
 
 CREATE INDEX idx_change_source_source ON change_source(source_id, change_id);
 
--- Something a person decided about a record. Rows are only ever added. What was decided is in one of the tables below.
+-- Something a person decided. Rows are only ever added. What was decided is in one of the tables below, or on the pages
+-- about accounts, attributes and reconciliation.
 CREATE TABLE decision (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
-    record_id INTEGER NOT NULL,
     change_id INTEGER NOT NULL,
-    FOREIGN KEY (record_id) REFERENCES source_record(id) ON DELETE RESTRICT,
     FOREIGN KEY (change_id) REFERENCES change(id) ON DELETE RESTRICT
 );
 
-CREATE INDEX idx_decision_record ON decision(record_id);
+-- The decision was undone. The sources are believed again.
+CREATE TABLE decision_withdrawal (
+    decision_id INTEGER PRIMARY KEY NOT NULL,
+    change_id INTEGER NOT NULL,
+    FOREIGN KEY (decision_id) REFERENCES decision(id) ON DELETE CASCADE,
+    FOREIGN KEY (change_id) REFERENCES change(id) ON DELETE RESTRICT
+);
+
+-- The decisions that were not undone.
+CREATE VIEW decision_in_force AS
+SELECT decision.id AS decision_id, decision.change_id
+FROM decision
+WHERE NOT EXISTS (SELECT 1 FROM decision_withdrawal WHERE decision_withdrawal.decision_id = decision.id);
+
+-- The record that a decision is about. One about something else, such as an account, has no row here.
+CREATE TABLE decision_transaction_record (
+    decision_id INTEGER PRIMARY KEY NOT NULL,
+    record_id INTEGER NOT NULL,
+    FOREIGN KEY (decision_id) REFERENCES decision(id) ON DELETE CASCADE,
+    FOREIGN KEY (record_id) REFERENCES transaction_record(id) ON DELETE RESTRICT
+);
+
+CREATE INDEX idx_decision_transaction_record_record ON decision_transaction_record(record_id);
 
 CREATE TABLE decision_description (
     decision_id INTEGER PRIMARY KEY NOT NULL,
@@ -104,7 +125,7 @@ CREATE TABLE decision_same_event (
     other_record_id INTEGER NOT NULL,
     same INTEGER NOT NULL CHECK (same IN (0, 1)),
     FOREIGN KEY (decision_id) REFERENCES decision(id) ON DELETE CASCADE,
-    FOREIGN KEY (other_record_id) REFERENCES source_record(id) ON DELETE RESTRICT
+    FOREIGN KEY (other_record_id) REFERENCES transaction_record(id) ON DELETE RESTRICT
 );
 
 -- The event did not happen, or should not count.
@@ -112,14 +133,6 @@ CREATE TABLE decision_void (
     decision_id INTEGER PRIMARY KEY NOT NULL,
     reason TEXT NOT NULL CHECK (length(trim(reason)) > 0),
     FOREIGN KEY (decision_id) REFERENCES decision(id) ON DELETE CASCADE
-);
-
--- The decision was undone. The sources are believed again.
-CREATE TABLE decision_withdrawal (
-    decision_id INTEGER PRIMARY KEY NOT NULL,
-    change_id INTEGER NOT NULL,
-    FOREIGN KEY (decision_id) REFERENCES decision(id) ON DELETE CASCADE,
-    FOREIGN KEY (change_id) REFERENCES change(id) ON DELETE RESTRICT
 );
 
 -- How a transaction looked before a change altered or deleted it: its legs, sub-legs, attributes and records, as JSON. No
@@ -131,32 +144,15 @@ CREATE TABLE transaction_version (
     PRIMARY KEY (transaction_id, change_id),
     FOREIGN KEY (change_id) REFERENCES change(id) ON DELETE RESTRICT
 );
-
--- The same for an account, and everything the app keeps about it: its name, identifiers, attributes and so on.
-CREATE TABLE account_version (
-    account_id INTEGER NOT NULL,
-    change_id INTEGER NOT NULL,
-    content TEXT NOT NULL,
-    PRIMARY KEY (account_id, change_id),
-    FOREIGN KEY (change_id) REFERENCES change(id) ON DELETE RESTRICT
-);
-
-CREATE TABLE person_version (
-    person_id INTEGER NOT NULL,
-    change_id INTEGER NOT NULL,
-    content TEXT NOT NULL,
-    PRIMARY KEY (person_id, change_id),
-    FOREIGN KEY (change_id) REFERENCES change(id) ON DELETE RESTRICT
-);
 ```
 
 ## Decisions
 
-The decisions about [attributes](attributes.md#schema), and those that [reconciliation](reconciliation.md) needs, are on their
-own pages.
+The decisions about [attributes](attributes.md#schema) and about [accounts and people](accounts.md#what-a-person-decided), and
+those that [reconciliation](reconciliation.md) needs, are on their own pages.
 
-- **A decision is about a record, not a transaction.** Transactions are rebuilt and records are not, so a decision can't lose
-  what it is about.
+- **A decision is about a record, an account, a person or an account in other books, never a transaction.** Transactions are
+  rebuilt. The others keep their ids, so a decision can't lose what it is about.
 - **The latest decision wins** where two settle the same fact differently, even if they are about different records of one
   transaction. Undoing one adds a withdrawal. Nothing is overwritten.
 - **Removing a source keeps its decisions where it can.** If another record still supports the same leg, the decision is
@@ -176,10 +172,10 @@ at a time: the older description, say, with the newer amount.
   newest record wins until the source is restored.
 
 **Newer evidence doesn't overturn a decision, but it is shown.** Suppose a person kept £50.00, and a record added afterwards
-says £47.30. The leg stays at £50.00, and the transaction is flagged: "a newer record says £47.30". Deciding again, either way,
-clears the flag. Nothing is stored for it: a transaction is flagged when a record added or read again since the decision gives
-a different value for the same fact, and its source is newer than the one the decision relied on. This applies to typed values
-too, where any source added since counts.
+says £47.30. The leg stays at £50.00, and the transaction is flagged: "a newer record says £47.30". Deciding again, either
+way, clears the flag. Nothing is stored for it: a transaction is flagged when a record added or read again since the decision
+gives a different value for the same fact, and its source is newer than the one the decision relied on. This applies to typed
+values too, where any source added since counts.
 
 ## Earlier versions
 
@@ -204,21 +200,22 @@ Rebuilding keeps a transaction's id wherever it can, so links and open screens s
 **Removing** a source takes its records out of use. Its transactions are rebuilt without them, and history still says that it
 existed and when it went. Adding the same file again restores it.
 
-**Erasing** also deletes its [content](content.md), for privacy. It is a separate action, and can't be undone. The source's name, its
-records and the earlier versions they appear in have to go too, or the private details would still be there.
+**Erasing** also deletes its [content](content.md), for privacy. It is a separate action, and can't be undone. The source's
+name, its records and the earlier versions they appear in have to go too, or the private details would still be there.
 
 ## The rest of the database
 
-Accounts and people keep earlier versions in the same way as transactions. Categories and strategies need history too, as part
-of their own designs. Everything points at the same `change`, so "what did this import do?" has one answer for all of it.
+[Accounts and people](accounts.md#history) have a history of each fact that was added or removed. Categories and strategies
+need history too, as part of their own designs. Everything points at the same `change`, so "what did this import do?" has one
+answer for all of it.
 
 ## Alternatives rejected
 
 **Audit every table with triggers.** It needs no thought, but it records every recalculation as if it were news. What a person
 did is then buried among what the app did to itself.
 
-**Keep no earlier versions, and replay the changes instead.** Nothing extra would be stored. But replaying gives what *today's*
-app makes of the old sources, not what the person saw at the time.
+**Keep no earlier versions, and replay the changes instead.** Nothing extra would be stored. But replaying gives what
+*today's* app makes of the old sources, not what the person saw at the time.
 
 **Treat an edit as one more record, which outranks the rest.** It is one concept fewer. But a record says what happened, and
 "these two are not the same event" doesn't. An edit also has to overrule one fact without repeating all the others.
