@@ -48,6 +48,7 @@ flowchart LR
 | [Source content](content.md) | What each source contained: cells, PDFs and their text, API responses |
 | [Sources and records](records.md) | What we were told, and how records become transactions |
 | [Changes, decisions and history](history.md) | What people decided, what changed, and when |
+| [Accounts and people](accounts.md) | What an account is called, who owns it, and everything that ever changed about it |
 | [Attributes](attributes.md) | Details for people to read, such as a category or a mandate |
 | [Reconciliation](reconciliation.md) | Filling gaps, comparing with other books, and checking stated balances and totals |
 

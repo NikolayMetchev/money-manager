@@ -12,7 +12,7 @@ The first of these that gives an answer is used:
 
 | # | Evidence | Example |
 |---|---|---|
-| 1 | **A person said so** | "When this file says JOINT, it means Joint Account" |
+| 1 | **A person said so**, about this line, a name or a [pattern](../database/accounts.md#names) | "JOINT means Joint Account" |
 | 2 | **An identifier that only one account can have** | IBAN, sort code and account number, a provider's own account id, a wallet address |
 | 3 | **An identifier that a few accounts could share**, if only one of ours has it | The last four digits of a card |
 | 4 | **A name**, exactly, ignoring case and spacing, among accounts' names and other names | `Monzo` |
@@ -27,12 +27,21 @@ flowchart TD
     I -- several --> Q["Not decided:<br/>ask a person"]
     I -- none --> N{"Does one have<br/>the name?"}
     N -- "one, with no different<br/>identifier of that kind" --> U
+    N -- several --> Q
     N -- "no, or it has<br/>a different one" --> W{"Did the source give a name, or an<br/>identifier only one account can have?"}
     W -- yes --> C["A new account"]
     W -- no --> X["No account:<br/>matching may find it"]
 ```
 
 **Names never overrule identifiers.** Two people called Jo Bloggs have different account numbers, and are two accounts.
+
+**If several accounts have the name, a person is asked.** The app never takes the first one it finds, as that would depend on
+which file came first.
+
+**Merges are followed last.** If the account found has been [merged](../database/accounts.md#merging) into another, the line
+is about that one.
+
+**A fee has no name.** It goes to the [fee account](../database/accounts.md#fees) of the account that was charged.
 
 **Nothing is guessed from a similar name.** `AMAZON UK` and `Amazon.co.uk` are two accounts until a person says otherwise. The
 app can suggest it. A wrong guess here would move money between accounts, and it would be hard to see why.
@@ -50,8 +59,8 @@ app can suggest it. A wrong guess here would move money between accounts, and it
 
 - **They are put into that form first.** A British IBAN contains the sort code and account number, so it is stored as a
   `Bank account`. Then it is equal to the same account written the other way.
-- **The engine knows how to write the first three.** Any other type comes from a strategy, which says whether it can be shared.
-  Two strategies that use one type must agree, or the second is refused.
+- **The engine knows how to write the first three.** Any other type comes from a strategy, which says whether it can be
+  shared. Two strategies that use one type must agree, or the second is refused.
 - **An account can have several**, such as a bank account whose sort code changed.
 - **An identifier that only one account can have is never on two.** If giving it to a second is what a person wants, the two
   accounts are really one, and the app offers to merge them.
@@ -70,6 +79,11 @@ A person has names too, and owns accounts. The engine uses this for two things:
   doesn't say which. It is treated as a claim with no account, unless it also has an identifier.
 - **A payment that names someone else.** It is an account owned by that person, created if needed.
 
+A statement that names its holder gives its account an owner too. Only a strategy knows that a wording is the name of a
+person, so it passes that on separately from the name of an account.
+
+People are recognised in the same order: what a person said, then an identifier such as a provider's user id, then the name.
+
 ## What is stored
 
 What the source said is kept apart from what the engine made of it, as everywhere in this design:
@@ -77,14 +91,17 @@ What the source said is kept apart from what the engine made of it, as everywher
 | Table | Holds | |
 |---|---|---|
 | `record_line_account_name`, `record_line_account_identifier` | What the source calls the account | Given |
+| `record_line_owner`, `record_line_owner_identifier` | Who the source says owns it | Given |
+| `record_line_fee` | That it is a fee, and what was charged | Given |
 | `record_line_account` | The account we take it to be | Concluded |
 
 So accounts can be recognised again at any time, without reading the files. When a person merges two accounts, adds an
 identifier or corrects a name, the engine repeats this step for the lines concerned, and then matches as usual. There is
 nothing special to undo if they change their mind.
 
-Accounts, their names and identifiers, and people belong to a later database design. This page says only what the engine needs
-of them.
+Accounts and people themselves are in the [database design](../database/accounts.md). The names and identifiers that sources
+give an account are conclusions as well. They are worked out from all lines at once, never one file at a time, so the order of
+the files can't matter.
 
 ## New accounts
 

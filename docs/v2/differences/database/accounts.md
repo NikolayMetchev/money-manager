@@ -1,0 +1,91 @@
+# Differences from `main`: accounts and people
+
+Status: **for review**. Part of the [database differences](README.md). The design is
+[here](../../design/database/accounts.md).
+
+## Tables
+
+| `main` | v2 |
+|---|---|
+| `account.name`, which no two accounts may share | `account.name`, which they may |
+| `account.opening_date` | Nothing. The app shows the first payment's date |
+| `account.category_id` | Nothing, until categories are designed |
+| `account.revision_id`, and that of every other table here | Nothing. A `change` dates every edit |
+| `account_mapping` | `account_name` for exact names, `account_name_pattern` for the rest |
+| `account_attribute`: sort code, account number, external ids, `card-last4`, wallet addresses | `account_identifier` |
+| `account_attribute`: `counterparty-name-key`, the built-in counterparty type | `account_name` |
+| `account_attribute`: `fee-account-for`, `location` | `account_fee_account`, `account_location` |
+| `account_attribute_api_owner` | Nothing. What a source gave goes with the source |
+| `person.first_name`, `middle_name`, `last_name` | `person.name` |
+| `person_alias` | `person_name` |
+| `person_attribute`: external ids | `person_identifier` |
+| `person_account_ownership` | `account_owner` |
+| `account_merge` and the seven `account_merge_…` tables | `account_merge`, one row for each merge |
+| `person_merge` and the three `person_merge_…` tables | `person_merge` |
+| `account_audit`, `account_attribute_audit` and their triggers | `account_history` |
+| `person_audit`, `person_attribute_audit` and their triggers | `person_history` |
+| `person_account_ownership_audit` and its triggers | `account_history`, as it is the account that has an owner |
+| `entity_source`, for accounts and people | `account_history_source`, `person_history_source` |
+| Nothing | `person_favourite` |
+
+## Feature by feature
+
+### Audit of accounts and people: settled
+
+- **`main`:** a table and triggers for each kind of row, each with its own revisions. What caused a change is kept elsewhere,
+  in `entity_source`.
+- **v2:** one list for an account and one for a person, with the cause on each row.
+- **Changes:** a merge appears in the history of both accounts. On `main` it has to be pieced together.
+- **Changes:** every old value can be searched for.
+
+### Merging accounts and people: settled
+
+- **`main`:** rewrites every reference and remembers each one, so that it can be undone. Undoing reads the audit trail to
+  bring back what was deleted.
+- **v2:** a redirect, as proposed in [#1791](https://github.com/NikolayMetchev/money-manager/issues/1791).
+- **Changes:** fee accounts need nothing special. Fees are worked out again, and go to the fee account of the one that stays.
+- **Stays:** two accounts that paid each other can't be merged.
+
+### Account mappings: settled
+
+- **`main`:** patterns for one strategy or for all, applied by the CSV importer.
+- **v2:** names and patterns of an account, for every source.
+- **Changes:** a mapping for one strategy only has no equivalent. See
+  [still to design](../../design/database/accounts.md#still-to-design).
+- **Changes:** a person can say that a name does *not* mean an account.
+
+### Owners: settled
+
+- **`main`:** typed by a person, or created for payees that are people.
+- **v2:** the same, and a statement can also name its holder.
+- **Changes:** the favourite owners' accounts are what the filtered screens start with.
+
+### Accounts with the same name: settled
+
+- **`main`:** refuses a second one, so importers have to vary the name.
+- **v2:** allows it. Screens, `mm` and the JSON output must show what tells them apart, and a name given on the command line
+  can mean several.
+
+### Opening date: settled
+
+- **`main`:** every account must have one. An importer can't know it, so for most accounts it is later than their first
+  payment.
+- **v2:** goes. Someone who wants to keep the real date can add it as an attribute.
+
+### Screens that filter by owner: open
+
+- **Open:** which screens start with the favourites. Accounts and the balances are the obvious ones. A search should probably
+  look everywhere.
+
+## What gets harder
+
+- **Facts from sources are conclusions now,** so removing a file can take a name or an identifier away from an account, and
+  lines of other files may then be recognised differently. That is right, but it has to be shown in the import's report.
+- **Following merges** is easy to forget. Only recognising accounts does it, and everything after that sees the final account.
+
+## Worklist
+
+- [ ] Review the [accounts and people](../../design/database/accounts.md) design
+- [ ] Choose the screens that start with the favourite owners
+- [ ] Check which built-in strategies can read a statement's holder
+- [ ] A test that replays the history after every kind of edit and import

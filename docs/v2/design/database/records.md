@@ -66,6 +66,8 @@ erDiagram
     record_line ||--o{ record_line_account_name : "calls its account"
     record_line ||--o{ record_line_account_identifier : "identifies its account"
     record_line_account_identifier }o--|| account_identifier_type : "is a"
+    record_line ||--o{ record_line_owner : "says who owns its account"
+    record_line ||--o| record_line_fee : "is a fee"
     record_line ||--o| record_line_account : "is taken to be about"
     record_line ||--o{ record_sub_line : "is explained by"
     record_line ||--o| record_line_match : "is evidence for"
@@ -184,6 +186,35 @@ CREATE TABLE record_line_account_identifier (
 
 CREATE INDEX idx_record_line_account_identifier_value ON record_line_account_identifier(type_id, value);
 
+-- A person who the source says owns the line's account: the holder of a statement, or the friend who was paid.
+CREATE TABLE record_line_owner (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    record_line_id INTEGER NOT NULL,
+    name TEXT NOT NULL CHECK (length(trim(name)) > 0),
+    FOREIGN KEY (record_line_id) REFERENCES record_line(id) ON DELETE CASCADE,
+    UNIQUE (record_line_id, name)
+);
+
+CREATE TABLE record_line_owner_identifier (
+    record_line_owner_id INTEGER NOT NULL,
+    type_id INTEGER NOT NULL,
+    value TEXT NOT NULL CHECK (length(trim(value)) > 0),
+    PRIMARY KEY (record_line_owner_id, type_id),
+    FOREIGN KEY (record_line_owner_id) REFERENCES record_line_owner(id) ON DELETE CASCADE,
+    FOREIGN KEY (type_id) REFERENCES person_identifier_type(id) ON DELETE RESTRICT
+) WITHOUT ROWID;
+
+-- The line is a fee, and goes to the fee account of whichever account the other line is about.
+CREATE TABLE record_line_fee (
+    record_line_id INTEGER PRIMARY KEY NOT NULL,
+    charged_line_id INTEGER NOT NULL,
+    CHECK (record_line_id <> charged_line_id),
+    FOREIGN KEY (record_line_id) REFERENCES record_line(id) ON DELETE CASCADE,
+    FOREIGN KEY (charged_line_id) REFERENCES record_line(id) ON DELETE CASCADE
+);
+
+CREATE INDEX idx_record_line_fee_charged ON record_line_fee(charged_line_id);
+
 -- The account we take the line to be about. This is a conclusion, and is worked out again when accounts change.
 CREATE TABLE record_line_account (
     record_line_id INTEGER PRIMARY KEY NOT NULL,
@@ -219,7 +250,8 @@ CREATE INDEX idx_record_line_match_leg ON record_line_match(leg_id);
 ```
 
 How a name or an identifier becomes an account is in [recognising accounts](../import-engine/accounts.md). What a source
-contained is in [source content](content.md). `account`, `asset` and `api_connection` belong to later designs.
+contained is in [source content](content.md). `account` is in [accounts and people](accounts.md). `asset` and
+`api_connection` belong to later designs.
 
 ## Identifiers
 

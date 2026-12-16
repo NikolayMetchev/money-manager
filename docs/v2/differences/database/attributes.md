@@ -33,7 +33,7 @@ changes what the app does.
 | `transfer_attribute_removal`, `trade_attribute_removal` | `decision_attribute_removed` |
 | `account_attribute`, `person_attribute` | The same names, but only for what a person typed |
 | `transfer_attribute_audit`, `trade_attribute_audit` | `transaction_version` |
-| `account_attribute_audit`, `person_attribute_audit` | `account_version`, `person_version` |
+| `account_attribute_audit`, `person_attribute_audit` | [`account_history`, `person_history`](accounts.md#tables) |
 | `group_key`, which ties a sort code to its account number | Nothing. The two are one identifier, of the type `Bank account` |
 | `account_attribute_api_owner` | Nothing. An identifier comes from a record, and goes with it |
 
@@ -63,9 +63,9 @@ None of those that `main` writes by itself is a plain detail:
 | `account-sort-code`, `account-account-number`, `account-external-id`, `exchange-account-external-id`, `blockchain-wallet-address`, `card-last4` | Identifiers of an account, each with an `account_identifier_type` |
 | `counterparty-name-key` | A name of an account |
 | The external ids of people | Identifiers of a person |
-| `fee-account-for`, `location` | Their own tables, in the accounts design |
+| `fee-account-for`, `location` | [`account_fee_account`, `account_location`](accounts.md#tables) |
 | `reconciliation-source`, `reconciliation-auto-link-declined` | [`source_book`, `book_account_unlinked`](reconciliation.md#tables) |
-| The built-in counterparty type | Still open, with the accounts design |
+| The built-in counterparty type | A name of an account |
 
 ## Strategies
 
@@ -105,7 +105,8 @@ None of those that `main` writes by itself is a plain detail:
 
 - **`main`:** every attribute has its own rows in an audit table, written by triggers. They outnumber the attributes
   themselves.
-- **v2:** one entry for the transaction, account or person, for each change that altered it.
+- **v2:** one earlier version of a transaction for each change that altered it. Accounts and people have
+  [a history](accounts.md#feature-by-feature) of single facts, where an edited attribute is two rows.
 
 ## What gets harder
 

@@ -51,6 +51,7 @@ classDiagram
     class AccountDescription {
         identifiers
         names
+        owners
     }
     class ImportSubLine {
         description
@@ -146,11 +147,26 @@ sealed interface AccountIdentifier {
     class Other(val type: String, val value: String, val shareable: Boolean = false) : AccountIdentifier
 }
 
-/** What the source calls an account. Empty if it doesn't say. */
-class AccountDescription(
-    val identifiers: Set<AccountIdentifier>,
-    val names: List<String>,
+sealed interface AccountDescription {
+    /** What the source calls an account. Empty if it doesn't say. */
+    class Named(
+        val identifiers: Set<AccountIdentifier>,
+        val names: List<String>,
+        /** The people the source says own it: the holder of a statement, or the friend who was paid. */
+        val owners: List<PersonDescription> = emptyList(),
+    ) : AccountDescription
+
+    /** The line is a fee that was charged to the account of another line, given by its place in the record. */
+    class FeeOf(val line: Int) : AccountDescription
+}
+
+class PersonDescription(
+    val name: String,
+    val identifiers: Set<PersonIdentifier>,
 )
+
+/** "Monzo user id" and its value. */
+class PersonIdentifier(val type: String, val value: String)
 ```
 
 It is the [record](../database/records.md#the-model) of the database design, with descriptions where the database has ids.

@@ -131,23 +131,6 @@ CREATE TABLE transaction_version (
     PRIMARY KEY (transaction_id, change_id),
     FOREIGN KEY (change_id) REFERENCES change(id) ON DELETE RESTRICT
 );
-
--- The same for an account, and everything the app keeps about it: its name, identifiers, attributes and so on.
-CREATE TABLE account_version (
-    account_id INTEGER NOT NULL,
-    change_id INTEGER NOT NULL,
-    content TEXT NOT NULL,
-    PRIMARY KEY (account_id, change_id),
-    FOREIGN KEY (change_id) REFERENCES change(id) ON DELETE RESTRICT
-);
-
-CREATE TABLE person_version (
-    person_id INTEGER NOT NULL,
-    change_id INTEGER NOT NULL,
-    content TEXT NOT NULL,
-    PRIMARY KEY (person_id, change_id),
-    FOREIGN KEY (change_id) REFERENCES change(id) ON DELETE RESTRICT
-);
 ```
 
 ## Decisions
@@ -176,10 +159,10 @@ at a time: the older description, say, with the newer amount.
   newest record wins until the source is restored.
 
 **Newer evidence doesn't overturn a decision, but it is shown.** Suppose a person kept £50.00, and a record added afterwards
-says £47.30. The leg stays at £50.00, and the transaction is flagged: "a newer record says £47.30". Deciding again, either way,
-clears the flag. Nothing is stored for it: a transaction is flagged when a record added or read again since the decision gives
-a different value for the same fact, and its source is newer than the one the decision relied on. This applies to typed values
-too, where any source added since counts.
+says £47.30. The leg stays at £50.00, and the transaction is flagged: "a newer record says £47.30". Deciding again, either
+way, clears the flag. Nothing is stored for it: a transaction is flagged when a record added or read again since the decision
+gives a different value for the same fact, and its source is newer than the one the decision relied on. This applies to typed
+values too, where any source added since counts.
 
 ## Earlier versions
 
@@ -204,21 +187,22 @@ Rebuilding keeps a transaction's id wherever it can, so links and open screens s
 **Removing** a source takes its records out of use. Its transactions are rebuilt without them, and history still says that it
 existed and when it went. Adding the same file again restores it.
 
-**Erasing** also deletes its [content](content.md), for privacy. It is a separate action, and can't be undone. The source's name, its
-records and the earlier versions they appear in have to go too, or the private details would still be there.
+**Erasing** also deletes its [content](content.md), for privacy. It is a separate action, and can't be undone. The source's
+name, its records and the earlier versions they appear in have to go too, or the private details would still be there.
 
 ## The rest of the database
 
-Accounts and people keep earlier versions in the same way as transactions. Categories and strategies need history too, as part
-of their own designs. Everything points at the same `change`, so "what did this import do?" has one answer for all of it.
+[Accounts and people](accounts.md#history) have a history of each fact that was added or removed. Categories and strategies
+need history too, as part of their own designs. Everything points at the same `change`, so "what did this import do?" has one
+answer for all of it.
 
 ## Alternatives rejected
 
 **Audit every table with triggers.** It needs no thought, but it records every recalculation as if it were news. What a person
 did is then buried among what the app did to itself.
 
-**Keep no earlier versions, and replay the changes instead.** Nothing extra would be stored. But replaying gives what *today's*
-app makes of the old sources, not what the person saw at the time.
+**Keep no earlier versions, and replay the changes instead.** Nothing extra would be stored. But replaying gives what
+*today's* app makes of the old sources, not what the person saw at the time.
 
 **Treat an edit as one more record, which outranks the rest.** It is one concept fewer. But a record says what happened, and
 "these two are not the same event" doesn't. An edit also has to overrule one fact without repeating all the others.

@@ -152,11 +152,9 @@ This is now part of the [import engine's differences](../import-engine/README.md
 
 These have [a page of their own](reconciliation.md).
 
-### Merging accounts: open
+### Merging accounts: moved
 
-- **`main`:** rewrites every reference and remembers each one, so that it can be undone.
-- **v2:** belongs to the accounts design, and probably [#1791](https://github.com/NikolayMetchev/money-manager/issues/1791)'s
-  redirect. A record keeps naming the account it named.
+This is now part of [accounts and people](accounts.md#merging-accounts-and-people-settled).
 
 ### Cloud sync: open
 
