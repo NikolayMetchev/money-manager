@@ -102,7 +102,7 @@ counted". Only the first survives.
   linked in pairs by `conversion`.
 - **v2:** one exchange with a leg per coin. There is no pairing to invent and no intermediate account.
 
-### Pass-through accounts (Curve, PayPal): open
+### Pass-through accounts (Curve, PayPal): settled
 
 - **`main`:** a chain of transfers linked by `pass-through`. When the conduit's own statement names the real payee, the
   legs of the chain beyond it are excluded in favour of that statement.
@@ -111,7 +111,8 @@ counted". Only the first survives.
   excluding transactions.
 - **How:** each account's own records give that account's legs, with their own dates. Removing one source rebuilds the
   transaction from the rest.
-- **Open:** payments that one source splits and another doesn't.
+- **Payments that one source splits** and another doesn't are added up in [step 5 of
+  matching](../../design/import-engine/matching.md#steps).
 
 ### Breakdowns: settled
 
