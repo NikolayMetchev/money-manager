@@ -127,24 +127,3 @@ Looks aside, these are the reasons, and each became a rule of the [design](../..
   screens did.
 - **More has to be read for one page.** A transaction with its records, their places and their reasons is many small queries,
   and has to open at once.
-
-## Worklist
-
-Design, one pull request each:
-
-- [ ] Review the [framework](../../design/ui/README.md)
-- [ ] [Why, and what changed](../../design/ui/evidence.md)
-- [ ] [Transactions](../../design/ui/transactions.md)
-- [ ] [Accounts](../../design/ui/accounts.md)
-- [ ] [Sources](../../design/ui/sources.md) and [To do](../../design/ui/todo.md)
-- [ ] [Pay](../../design/ui/pay.md) and [Checks](../../design/ui/checks.md)
-- [ ] [History](../../design/ui/history.md) and [Set-up](../../design/ui/setup.md)
-- [ ] [Spending](../../design/ui/spending.md)
-- [ ] The dashboard, and locking
-- [ ] A table for the database's defaults, and for whether it is set up
-
-Then build:
-
-- [ ] What every page has, once
-- [ ] The evidence of a transaction, on a real database, to see whether it is fast enough
-- [ ] Each place, in the same order

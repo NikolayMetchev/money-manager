@@ -14,18 +14,18 @@ Nothing at the moment.
 
 These have an answer, and only a trial can say whether it is right.
 
-| Check | If it fails |
-|---|---|
-| A comparison source's [own lines are exactly its wallets](differences/database/reconciliation.md), for GnuCash above all, which has an account for everything | The strategy has to say which are |
-| [Matching everything](differences/import-engine/README.md) after each import is fast enough | Match only what a change can reach |
-| A transaction, with its records and their places, [opens at once](differences/ui/README.md#what-gets-harder) on a large database | Fewer parts at first |
-| [Searching by attribute](differences/database/attributes.md) is fast enough on a large database | An index, or a search table |
-| Binance isn't asked more often than now, [one pair at a time](differences/import-engine/strategies.md) | A condition on the currencies |
-| The payslip figures agree with [real year-to-date totals](differences/database/attributes.md) | Other names, or another rule |
-| The remaining built-in strategies fit [the new format](differences/import-engine/strategies.md) | A missing part of the format |
-| The matches for a comparison source are [the same as `main`'s](differences/database/reconciliation.md) | Each difference is looked at |
-| [Several fills against one trade](design/import-engine/matching.md#one-trade-or-several-fills) are joined, and no others | Only those that name one order |
-| [The two halves of an exchange](design/import-engine/matching.md#an-exchange-in-two-files) are found by time alone | Their wording has to fit too |
+| Check | If it fails | [Item](plan/README.md#t-trials) |
+|---|---|---|
+| A comparison source's [own lines are exactly its wallets](differences/database/reconciliation.md), for GnuCash above all, which has an account for everything | The strategy has to say which are | T5 |
+| [Matching everything](differences/import-engine/README.md) after each import is fast enough | Match only what a change can reach | T2 |
+| A transaction, with its records and their places, [opens at once](differences/ui/README.md#what-gets-harder) on a large database | Fewer parts at first | T1 |
+| [Searching by attribute](differences/database/attributes.md) is fast enough on a large database | An index, or a search table | T1 |
+| Binance isn't asked more often than now, [one pair at a time](differences/import-engine/strategies.md) | A condition on the currencies | T7 |
+| The payslip figures agree with [real year-to-date totals](differences/database/attributes.md) | Other names, or another rule | T6 |
+| The remaining built-in strategies fit [the new format](differences/import-engine/strategies.md) | A missing part of the format | T4, T5 |
+| The matches for a comparison source are [the same as `main`'s](differences/database/reconciliation.md) | Each difference is looked at | E13 |
+| [Several fills against one trade](design/import-engine/matching.md#one-trade-or-several-fills) are joined, and no others | Only those that name one order | T3 |
+| [The two halves of an exchange](design/import-engine/matching.md#an-exchange-in-two-files) are found by time alone | Their wording has to fit too | T3 |
 
 ## Waits for its screen
 

@@ -128,17 +128,3 @@ Every matching rule on `main` was written for a real case. This is where each on
 - **`main`:** an importer makes an account from the wording, and tags it as a placeholder for the matcher to recognise.
 - **v2:** a claim with no account. A strategy must say that a wording isn't a name, so each built-in has to be checked for
   this.
-
-## Worklist
-
-- [ ] Review the [engine](../../design/import-engine/README.md), [batch](../../design/import-engine/batch.md),
-      [accounts](../../design/import-engine/accounts.md) and [matching](../../design/import-engine/matching.md) designs
-- [ ] Check the rules marked open above against the real cases they were written for
-- [ ] Try the newest rules on real records: fills, exchanges in two files, two currencies, and fees that nobody states
-- [ ] Review the [strategies](strategies.md)
-
-Then build:
-
-- [ ] The steps as functions, each with its own tests
-- [ ] The test that tries every order, and the made-up histories
-- [ ] The comparison with `main` on the same files

@@ -1,7 +1,8 @@
 # Money Manager v2
 
-This branch (`v2.0.0`) works out the architecture Money Manager should have, then moves the app to it. For now it holds
-documents only. Nothing is built until the design it belongs to has been reviewed.
+This branch (`v2.0.0`) works out the architecture Money Manager should have, then moves the app to it.
+
+**What is done, and what is next, is in [the plan](plan/README.md).**
 
 Start with the [database overview](design/database/README.md), then the [import engine](design/import-engine/README.md) and
 the [UI](design/ui/README.md).
@@ -11,7 +12,8 @@ the [UI](design/ui/README.md).
 | Directory | What it holds |
 |---|---|
 | [`design/`](design/) | The ideal design, written as if the app were new. It never mentions how `main` does it. |
-| [`differences/`](differences/) | How each design differs from `main`: what it replaces, how each existing feature works under it, and what is still unsolved. This is the worklist for the branch. |
+| [`differences/`](differences/) | How each design differs from `main`: what it replaces, how each existing feature works under it, and what is still unsolved. |
+| [`plan/`](plan/README.md) | The work, one pull request at a time, with every feature and test of `main` that has to be covered. |
 
 Each area has a design and its differences.
 

@@ -50,27 +50,3 @@ The old database isn't touched. The version of the app that made it can still op
 
 Before anybody switches, the [balances have to be the same](#what-must-not-change), for all accounts whose sources are still
 there.
-
-## Worklist
-
-Design:
-
-- [ ] Review the [transactions](../../design/database/transactions.md), [content](../../design/database/content.md),
-      [records](../../design/database/records.md) and [history](../../design/database/history.md) designs
-- [ ] Review the [import engine](../../design/import-engine/README.md) design, which covers matching
-- [ ] Review the [reconciliation](../../design/database/reconciliation.md) design: gaps, comparison sources and stated figures
-- [ ] Review [refunds](../../design/database/transactions.md#refunds) and [exchange orders](../../design/database/orders.md)
-- [ ] Review the [attributes](../../design/database/attributes.md) design
-- [ ] Review the [import folders](../../design/database/folders.md) design
-- [ ] Review the [entities](../../design/database/entities.md), [accounts and people](../../design/database/accounts.md) and
-      [assets](../../design/database/assets.md) designs
-- [ ] Review the [categories](../../design/database/categories.md) design
-- [ ] Review the [strategies](../../design/database/strategies.md) design
-- [ ] Transactions list and editor
-- [x] Settle the [last decisions](../../decisions.md)
-
-Then build:
-
-- [ ] The balance comparison between `main` and v2
-- [ ] Schema, writer rules and integrity check
-- [ ] Each feature, one at a time
