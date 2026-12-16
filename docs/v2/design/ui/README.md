@@ -29,6 +29,7 @@ A place answers one question. If a screen doesn't help to answer it, it belongs 
 | [Accounts](accounts.md) | What do I have, and where? |
 | [Transactions](transactions.md) | What happened? |
 | [Pay](pay.md) | What did I earn, what was taken off, and is it right? |
+| [Spending](spending.md) | What did the money go on? It waits for categories to be designed |
 | [To do](todo.md) | What does the app need from me? |
 | [Sources](sources.md) | What has the app been told, and by whom? |
 | [Checks](checks.md) | Does it all agree with what others say? |
@@ -40,6 +41,7 @@ flowchart LR
     SRC["<b>Sources</b><br/>what arrives"] --> TX["<b>Transactions</b><br/>what happened"]
     TX --> ACC["<b>Accounts</b><br/>what it adds up to"]
     TX --> PAY["<b>Pay</b><br/>the payslips among them"]
+    TX --> SP["<b>Spending</b><br/>what it went on"]
     ACC --> CHK["<b>Checks</b><br/>does it agree?"]
     PAY --> CHK
     SRC -- "a question" --> TODO["<b>To do</b>"]
@@ -48,7 +50,7 @@ flowchart LR
 
 History records every step of this, and Set-up is what it all rests on.
 
-**A small screen shows the first four, and the rest behind "More".** The order is how often they are needed.
+**A small screen shows Accounts, Transactions, Pay and To do, and the rest behind "More".**
 
 ## What is shown
 
@@ -62,6 +64,7 @@ of the database, or a step of an import.
 | Payslip, P60 | Pay |
 | File, download, something typed | Sources |
 | Statement balance, another set of books | Checks |
+| Category | Spending |
 | Change | History |
 | Person, asset, strategy, connection, import folder | Set-up |
 
@@ -134,8 +137,8 @@ thing:
 - **One search, over everything:** accounts, people, transactions, files. It also finds old names, identifiers and amounts.
   It is reachable from every page.
 - **One filter by person, for the whole app.** It starts with the [favourites](../database/accounts.md#owners), and applies to
-  Accounts, Transactions, Pay, Checks and To do. Each says what it is leaving out, such as "3 accounts have no owner". Search
-  and links ignore it.
+  Accounts, Transactions, Pay, Spending, Checks and To do. Each says what it is leaving out, such as "3 accounts have no
+  owner". Search and links ignore it.
 - **Other filters belong to a list,** such as dates, an asset or an amount. They are part of where a person is, so going back
   brings them back.
 
@@ -201,12 +204,12 @@ Each place gets a pull request of its own, which turns its outline into a design
 | 3 | [Accounts](accounts.md) | The page that is opened most |
 | 4 | [Sources](sources.md) and [To do](todo.md) | Together they are what happens when a file is added |
 | 5 | [Pay](pay.md) and [Checks](checks.md) | |
-| 6 | [History](history.md) and [Set-up](setup.md) | |
+| 6 | [History](history.md) and [Set-up](setup.md), with the page of a [person](setup.md#a-persons-page) | |
+| Later | [Spending](spending.md) | Categories have to be designed first |
 
 ## Still to design
 
-- **An overview to start with.** Accounts may be enough. Charts, totals by month and spending need
-  [categories](../database/attributes.md) and prices first.
+- **An overview to start with.** Accounts may be enough, or [Spending](spending.md) once there is one.
 - **What a person sees the first time,** with an empty database.
 - **Locking,** when a newer copy of the database is in the cloud. Everything can then be read and nothing changed, and every
   page has to say so in the same way.

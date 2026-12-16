@@ -12,9 +12,9 @@ flowchart LR
         A1["Accounts"] ~~~ A2["Assets"] ~~~ A3["Categories"]
         A4["People"] ~~~ A5["Imports<br/>7 tabs, some with tabs of their own"] ~~~ A6["Settings"]
     end
-    subgraph v2["v2: 8 places"]
-        B1["Accounts"] ~~~ B2["Transactions"] ~~~ B3["Pay"] ~~~ B4["To do"]
-        B5["Sources"] ~~~ B6["Checks"] ~~~ B7["History"] ~~~ B8["Set-up"]
+    subgraph v2["v2: 9 places"]
+        B1["Accounts"] ~~~ B2["Transactions"] ~~~ B3["Pay"] ~~~ B4["Spending"] ~~~ B5["To do"]
+        B6["Sources"] ~~~ B7["Checks"] ~~~ B8["History"] ~~~ B9["Set-up"]
     end
     main ~~~ v2
 ```
@@ -37,7 +37,7 @@ Looks aside, these are the reasons, and each became a rule of the [design](../..
 | Accounts, and an account's transactions | [Accounts](../../design/ui/accounts.md) |
 | Nothing: transactions can only be seen account by account | [Transactions](../../design/ui/transactions.md) |
 | Assets, People | [Set-up](../../design/ui/setup.md), and their own pages |
-| Categories | Waits for the design of categories |
+| Categories | [Spending](../../design/ui/spending.md), and their tree in Set-up. Both wait for the design of categories |
 | Imports → Files: folders, staged files, a file's detail | [Sources](../../design/ui/sources.md) |
 | Imports → API: connections, sessions, traffic | Sources. Connections are in Set-up |
 | Imports → Timeline | Sources: what is covered |
@@ -74,6 +74,23 @@ Looks aside, these are the reasons, and each became a rule of the [design](../..
 - **`main`:** filters on some screens, and no search over everything
   ([#205](https://github.com/NikolayMetchev/money-manager/issues/205)).
 - **v2:** one search over everything, and a list of all transactions.
+
+### People: settled in outline
+
+- **`main`:** one of the six places: a list of people, with the accounts of each.
+- **v2:** the list moves to Set-up, and [a person gets a page](../../design/ui/setup.md#a-persons-page), which any mention of
+  them leads to.
+
+### Categories: open
+
+- **`main`:** a place for the tree of categories. A category belongs to an account.
+- **v2:** [what the money went on](../../design/ui/spending.md) gets the place, and the tree is arranged in Set-up.
+- **Open:** what a category belongs to, which is for the database design.
+
+### Settings: settled in outline
+
+- **`main`:** one long page. What belongs to the database and what belongs to the device are side by side.
+- **v2:** [two halves](../../design/ui/setup.md).
 
 ### Filtering by owner: settled in outline
 
@@ -115,6 +132,7 @@ Design, one pull request each:
 - [ ] [Sources](../../design/ui/sources.md) and [To do](../../design/ui/todo.md)
 - [ ] [Pay](../../design/ui/pay.md) and [Checks](../../design/ui/checks.md)
 - [ ] [History](../../design/ui/history.md) and [Set-up](../../design/ui/setup.md)
+- [ ] [Spending](../../design/ui/spending.md), once categories are designed
 - [ ] The overview, the first start, and locking
 
 Then build:

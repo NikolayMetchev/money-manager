@@ -25,6 +25,7 @@ Each area has a design and its differences.
 | Database: accounts and people | [design](design/database/accounts.md) | [differences](differences/database/accounts.md) | For review |
 | Database: assets | [design](design/database/assets.md) | [differences](differences/database/assets.md) | For review |
 | Database: prices, investments and property | | | Not started |
+| Database: categories | | | Not started |
 | Database: strategies and connections | [design](design/database/strategies.md) | [differences](differences/import-engine/strategies.md) | For review |
 | Import engine: strategies and downloads | [design](design/import-engine/strategies.md) | [differences](differences/import-engine/strategies.md) | For review |
 | Import engine: batches, recognising accounts and assets, matching | [design](design/import-engine/README.md) | [differences](differences/import-engine/README.md) | For review |
