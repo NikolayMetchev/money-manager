@@ -427,8 +427,3 @@ queries on them can't be checked when the app is built, and the number of tables
 
 **A row's cells as one JSON array.** It is probably smaller too, but a cell couldn't name its column or its PDF line, and
 older Android versions have no JSON functions in SQLite.
-
-## Still to design
-
-- **Import folders**, and knowing which of a folder's files are already here: an [open
-  decision](../../decisions.md#19-import-folders-what-does-the-database-know).

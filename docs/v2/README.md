@@ -27,6 +27,7 @@ Each area has a design and its differences.
 | Database: accounts and people | [design](design/database/accounts.md) | [differences](differences/database/accounts.md) | For review |
 | Database: assets | [design](design/database/assets.md) | [differences](differences/database/assets.md) | For review |
 | Database: categories | [design](design/database/categories.md) | [differences](differences/database/transactions.md#categories-settled) | For review |
+| Database: import folders | [design](design/database/folders.md) | [differences](differences/database/records.md#import-folders-settled) | For review |
 | Database: exchange orders | [design](design/database/orders.md) | [differences](differences/database/transactions.md#exchange-orders-settled) | For review |
 | Database: strategies and connections | [design](design/database/strategies.md) | [differences](differences/import-engine/strategies.md) | For review |
 | Import engine: strategies and downloads | [design](design/import-engine/strategies.md) | [differences](differences/import-engine/strategies.md) | For review |
