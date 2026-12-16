@@ -34,7 +34,7 @@ Design:
 
 - [ ] Review the [transactions](../../design/database/transactions.md), [content](../../design/database/content.md),
       [records](../../design/database/records.md) and [history](../../design/database/history.md) designs
-- [ ] Matching: split payments, included fees, and candidates that fit equally well
+- [ ] Matching: split payments, included fees, revised amounts with no identifier, and candidates that fit equally well
 - [ ] A second set of books (Koinly, Accointing, GnuCash), which is compared and never merged
 - [ ] Links between transactions: refunds and exchange orders
 - [ ] Attributes: which belong to a record, a transaction, a leg or a sub-leg

@@ -88,6 +88,16 @@ CREATE TABLE decision_amount (
     FOREIGN KEY (record_line_id) REFERENCES record_line(id) ON DELETE RESTRICT
 );
 
+-- For this one fact, believe this line, even if a newer record says otherwise. VOID means believe its record about whether
+-- the event happened. The line belongs to the decision's record.
+CREATE TABLE decision_use_line (
+    decision_id INTEGER PRIMARY KEY NOT NULL,
+    record_line_id INTEGER NOT NULL,
+    fact TEXT NOT NULL CHECK (fact IN ('AMOUNT', 'DATE', 'DESCRIPTION', 'VOID')),
+    FOREIGN KEY (decision_id) REFERENCES decision(id) ON DELETE CASCADE,
+    FOREIGN KEY (record_line_id) REFERENCES record_line(id) ON DELETE RESTRICT
+);
+
 -- The record and another one are the same event (1), or are not (0).
 CREATE TABLE decision_same_event (
     decision_id INTEGER PRIMARY KEY NOT NULL,
@@ -127,11 +137,29 @@ CREATE TABLE transaction_version (
 
 - **A decision is about a record, not a transaction.** Transactions are rebuilt and records are not, so a decision can't lose
   what it is about.
-- **The latest decision wins** where two say different things about the same record. Undoing one adds a withdrawal. Nothing is
-  overwritten.
+- **The latest decision wins** where two settle the same fact differently, even if they are about different records of one
+  transaction. Undoing one adds a withdrawal. Nothing is overwritten.
 - **Removing a source keeps its decisions where it can.** If another record still supports the same leg, the decision is
   made again for that record, in the same change. If none does, it stays with the removed record, and applies again if the
   source is restored.
+
+### Choosing which record to believe
+
+When records disagree, [the newest wins](records.md#when-records-disagree). A person can choose an older one instead, one fact
+at a time: the older description, say, with the newer amount.
+
+- **The decision points at the record, and copies nothing.** The app can then say "amount from January.csv, chosen by you". If
+  that source is read again and corrected, the corrected value is used.
+- **Typing a value is for when every record is wrong.** That is `decision_amount`, `decision_timestamp` or
+  `decision_description`.
+- **If the chosen record is removed,** the decision moves only to a record that gives the same value. If there is none, the
+  newest record wins until the source is restored.
+
+**Newer evidence doesn't overturn a decision, but it is shown.** Suppose a person kept £50.00, and a record added afterwards
+says £47.30. The leg stays at £50.00, and the transaction is flagged: "a newer record says £47.30". Deciding again, either way,
+clears the flag. Nothing is stored for it: a transaction is flagged when a record added or read again since the decision gives
+a different value for the same fact, and its source is newer than the one the decision relied on. This applies to typed values
+too, where any source added since counts.
 
 ## Earlier versions
 
