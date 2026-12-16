@@ -41,13 +41,13 @@ flowchart LR
 | `import_record`, `csv_import_record`, `api_import_record` | `source_record`. Each of its lines points at the row or the JSON it was read from |
 | `observation`, `observation_record`, `observation_group`, `observation_manual` | `source_record`. A record owns itself, so nothing has to say who does |
 | `transfer_observation`, `trade_observation` | `record_line`, with any number of lines |
-| `import_group`, `import_group_member` | Records that share a `record_identifier` |
+| `import_group`, `import_group_member` | Records that share a `record_transaction_identifier` |
 | `observation_own_end` | `record_line.standing` |
 | `observation_placeholder_end` | A claim with no `record_line_account` row |
 | Nothing: the account is chosen during the import, and what the file called it is only in its row | `record_line_account_name`, `record_line_account_identifier` |
 | `observation_approximate_time` | `record_date_only` |
 | `entity_source` and its subtypes, for transactions | Read through a transaction's records, and their `change` |
-| `transfer_override`, `transfer_attribute_override`, `transfer_attribute_removal` and the trade pair | Decisions about records. Attributes wait for their own design |
+| `transfer_override`, `transfer_attribute_override`, `transfer_attribute_removal` and the trade pair | Decisions about records, including [attributes](attributes.md) |
 | `observation_pin`, `observation_split` | `decision_same_event` |
 | Nothing | `source.produced_at`, and `decision_use_line` to choose an older record |
 | `transfer_audit`, `trade_audit`, `transfer_attribute_audit`, `trade_attribute_audit` and their triggers | `transaction_version` |
