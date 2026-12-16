@@ -25,7 +25,7 @@ git_override(
 )
 
 # Not used by our BUILD files: the Android Studio Bazel plugin's query-sync aspect loads @rules_cc from the main repo.
-bazel_dep(name = "rules_cc", version = "0.2.30")
+bazel_dep(name = "rules_cc", version = "0.2.31")
 
 # Not used by our BUILD files either: apple_support is the macOS C++ toolchain, which arrives transitively. Before 2.13.0
 # its coverage_enabled feature clashes with rules_cc 0.2.30's, failing every macOS build at analysis.
