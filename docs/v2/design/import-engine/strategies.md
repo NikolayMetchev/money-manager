@@ -162,7 +162,7 @@ A line has a name, so that several rules can add to it. The name is only used in
 |---|---|
 | `is` | `own`, `claimed`, `fee`, `balance`, `worth` or `total`: the [standing](batch.md#the-model) of the line |
 | `account` | What the source says about it, below |
-| `asset` | One or more of `currency`, `ticker`, `name`, and `ids` for a provider's own codes: `{ "Kraken asset code": "{asset}" }`. Left out, it is that of the row's first own line |
+| `asset` | One or more of `currency`, `ticker`, `name`, `ids` for a provider's own codes: `{ "Kraken asset code": "{asset}" }`, and `sharedIds` for a code that it gives [beside an id](accounts.md#a-code-with-an-id). Left out, it is that of the row's first own line |
 | `amount` | Above zero if the account receives it |
 | `feeOf` | For a fee, the line whose account was charged |
 | `exchanged` | `true` on both sides of a trade, below |
