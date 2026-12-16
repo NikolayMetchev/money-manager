@@ -40,7 +40,7 @@ is that the first import and the re-import are the same thing, and that nothing 
 | On `main` | In v2 |
 |---|---|
 | `transfers`, `trades`, `orders` | `records`. Orders are [still open](../database/transactions.md) |
-| `dedupePolicy`, `tradeDedupePolicy`, `uniqueKeyExtractor`, `apiIdExtractor` | Gone: one set of steps |
+| `dedupePolicy`, `tradeDedupePolicy`, `uniqueKeyExtractor`, `apiIdExtractor` | Gone: one set of steps. Their windows become one of the `matchSettings` |
 | `accountsToCreate`, `peopleToCreate`, `ownerships`, `AccountMatchKey`, `PersonMatchKey` | `AccountDescription`. The engine decides what is new |
 | `ImportFee`, `ImportPassThrough`, `ImportConversion`, `reconcileGrossAmount` | More lines in a record |
 | `ImportGroupKey`, `batchRelationships` | A shared identifier |
@@ -80,8 +80,10 @@ Every matching rule on `main` was written for a real case. This is where each on
 
 ### What will behave differently
 
-- **No windows or tolerances in a strategy.** 22 of 28 file strategies set one or more of `crossSourceReconcileWindow`,
-  `placeholderReconcileWindow` and `duplicateDateTolerance`. They go, along with the API's `reconcileWindows`.
+- **One optional window instead of several.** 22 of 28 file strategies set one or more of `crossSourceReconcileWindow`,
+  `placeholderReconcileWindow` and `duplicateDateTolerance`, and API strategies have `reconcileWindows`. They become one
+  [setting](../../design/import-engine/matching.md#settings), the window in business days, which a strategy needs only if the
+  default of three doesn't suit it. Percentage tolerances go.
 - **Some matches become questions.** `main` takes the nearest when only the amount fits. v2 asks if another account fits too.
 - **Two files of one account always match.** On `main` this depends on the strategies, and on how each was read. In the
   [trial](../../design/import-engine/matching.md#tried-on-real-records), v2's rules joined payments that two exports of one

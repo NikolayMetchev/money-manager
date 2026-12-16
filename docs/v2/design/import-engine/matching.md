@@ -48,7 +48,8 @@ flowchart TD
 | **5** | Two to four claims of one source add up to the other's own line exactly, and no other set of them does. | Card: £21.58 and £0.27 to Uber. Uber: £21.85. |
 | **6** | The amounts are opposite, at least one doesn't say where its money went or came from, and only one account fits. | Bank: "1,000 to Jo Bloggs". Savings: "1,000 received". |
 
-In steps 2 to 6 the two have to be within [three business days](#time) of each other.
+In steps 2 to 6 the two have to be close enough in [time](#time): three business days, unless a strategy [sets another
+window](#settings).
 
 Two more conditions apply:
 
@@ -66,8 +67,8 @@ pair one to one.
 **A match uses up both sides.** When the bank's claim is met by Savings, then Savings' claim "from somewhere" is met by the
 bank too. It can't go on to meet another payment of the same amount.
 
-**When the times are equal too**, the order is the newest source first, then the source's own key (a file's checksum), then the place
-in it. The choice doesn't change any balance, but it has to be the same every time.
+**When the times are equal too**, the order is the newest source first, then the source's own key (a file's checksum), then
+the place in it. The choice doesn't change any balance, but it has to be the same every time.
 
 **Step 6 is stricter.** With only an amount and a time, the nearest is a guess if the other end could be Savings or ISA. If
 more than one account fits, nothing is matched and it becomes a [suggestion](#suggestions).
@@ -90,17 +91,45 @@ aside](../database/records.md#3-check) and reported.
 
 ## Time
 
-**There is one window, for every source: three business days.** A business day is one on which both accounts' locations are
-open.
+**Two records can match if they are at most three business days apart.** A business day is one on which both accounts'
+locations are open.
 
-It can be one value because of everything else on this page. A window decides how far to look. The steps decide what counts,
-and the nearest candidate wins. In the [trial](#tried-on-real-records), windows of two, three and five days gave almost the
-same matches. A source that stamps its payments to the second doesn't need a narrower one, as its nearest candidate is seconds
-away.
+Three suits nearly every source, because a window only decides how far to look. The steps decide what counts, and the nearest
+candidate wins. In the [trial](#tried-on-real-records), windows of two, three and five days gave almost the same matches. A
+source that stamps its payments to the second doesn't need a narrower one, as its nearest candidate is seconds away.
+
+A strategy can [set another window](#settings) for its sources.
 
 Step 1 has no window. A hotel can settle weeks after it took the hold.
 
 If either record gives only a date, the distance is counted in days, not hours. Midnight is not a time that anyone gave.
+
+## Settings
+
+The steps are the same for every source, but a few numbers in them can be adjusted. Each has a default that suits nearly every
+source. A strategy's config may set another value, and the [batch](batch.md#the-model) carries only what was set.
+
+| Setting | Default | When a source might need another | If both sources set it |
+|---|---|---|---|
+| Window | 3 business days | Cheques and foreign transfers take longer. A feed of many small equal payments may be safer with less. | The wider |
+
+A match has two sources, so a setting needs a rule for combining them:
+
+- **Neither sets it:** the default.
+- **One does:** that value, whether it is more or less strict than the default.
+- **Both do:** what the last column says. It must give the same answer from either side, so that it doesn't matter which
+  source came first.
+
+**More can be added, and the window is the only one so far.** Likely next ones are how many lines may add up to one (step 5)
+and whether amount and time alone may ever match without asking (step 6). A new setting has to:
+
+1. Adjust a value in a step that every source goes through. It can't add, skip or reorder steps, or name another source.
+2. Have a default, so that a strategy which says nothing works.
+3. Have a rule for two sources that both set it.
+4. Be needed by a real source. If most sources would need it, the default is wrong.
+
+Settings are [stored with the source](../database/content.md#what-became-of-each-row), as later files are matched with it too.
+If a strategy's config changes, the new values apply when its sources are read again, like any other change to a strategy.
 
 ## Worked examples
 
@@ -205,8 +234,9 @@ account. Both programs were throwaway ones. The real engine needs the same two t
 **A score for each pair**, adding up the amount, time, name and wording. It is flexible. But nobody can say why two records
 scored 0.83, and changing one weight moves matches everywhere. With steps, the answer to "why?" is one sentence.
 
-**Settings for each source**: its own window, or which rules apply. It solves today's case. But a match is between two
-sources, so their settings can contradict each other.
+**Let each source choose its matching rules**, such as which steps apply. It solves today's case. But a match is between two
+sources, and their choices can contradict each other. [Settings](#settings) avoid this: each is one value, with a rule for
+combining two.
 
 **Match nothing without an identifier.** It would never be wrong. But banks rarely share identifiers with each other, so
 nearly every transfer would be left to a person.

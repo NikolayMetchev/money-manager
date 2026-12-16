@@ -50,8 +50,9 @@ A strategy is therefore a function: content in, batches out. It can be tested wi
 tested with batches and no files.
 
 **A new bank is a new strategy, and the engine doesn't change.** If a source can't be matched, either its strategy leaves out
-something the source says, or the matching rules lack something that every source should have. There is never a rule, a window
-or a switch for one source.
+something the source says, or the matching rules lack something that every source should have. There is never a rule for one
+source. What a strategy can do is change a few [values](matching.md#settings) in the rules, such as how many days apart two
+records may be.
 
 ## Ways in
 
@@ -78,8 +79,8 @@ interface ImportEngine {
 }
 ```
 
-- **A batch holds records and nothing else.** Renaming an account or installing a strategy is an `edit`, so `ImportBatch`
-  can't grow into a list of everything the app can do.
+- **A batch holds one source's records, and how they were read.** Renaming an account or installing a strategy is an `edit`,
+  so `ImportBatch` can't grow into a list of everything the app can do.
 - **Content is kept first**, because a file that no strategy can read yet still has to be stored and shown.
 - **All of them end in the same steps.** A decision, a merged account and a new file can each change which records belong
   together. None of them has its own way of updating transactions.
