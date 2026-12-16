@@ -41,7 +41,7 @@ flowchart LR
 | `import_record`, `csv_import_record`, `api_import_record` | `source_record`. Each of its lines points at the row or the JSON it was read from |
 | `observation`, `observation_record`, `observation_group`, `observation_manual` | `source_record`. A record owns itself, so nothing has to say who does |
 | `transfer_observation`, `trade_observation` | `record_line`, with any number of lines |
-| `import_group`, `import_group_member` | Records that share a `record_identifier` |
+| `import_group`, `import_group_member` | Records that share a `record_transaction_identifier` |
 | `observation_own_end` | `record_line.standing` |
 | `observation_placeholder_end` | A claim with no `record_line_account` row |
 | Nothing: the account is chosen during the import, and what the file called it is only in its row | `record_line_account_name`, `record_line_account_identifier` |

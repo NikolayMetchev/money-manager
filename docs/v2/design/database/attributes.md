@@ -13,7 +13,7 @@ missing attribute can never change a balance, a match or an account.
 
 | The fact | Is the app's to use? | Kept in |
 |---|---|---|
-| The bank's id for the payment | Yes, to match it | [`record_identifier`](records.md#schema) |
+| The bank's id for the payment | Yes, to match it | [`record_transaction_identifier`](records.md#schema) |
 | It was declined | Yes, it isn't counted | [`void_record`](records.md#schema) |
 | The card it was paid with | Yes, to find the account | [`record_line_account_identifier`](records.md#schema) |
 | The fee is missing | Yes, a person is asked | [`record_gap`](reconciliation.md#gaps) |

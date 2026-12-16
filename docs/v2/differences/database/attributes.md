@@ -14,7 +14,7 @@ flowchart LR
     A --> D["Other amounts and dates<br/>foreign amount, posted date"]
     A --> E["Things the app acts on<br/>excluded, payslip-line"]
     B --> B2["<b>Attributes</b>"]
-    C --> C2["<code>record_identifier</code>"]
+    C --> C2["<code>record_transaction_identifier</code>"]
     D --> D2["Attributes, or the design for<br/>payments in two currencies"]
     E --> E2["A table each"]
 ```
@@ -34,7 +34,7 @@ changes what the app does.
 | `account_attribute`, `person_attribute` | The same names, but only for what a person typed |
 | `transfer_attribute_audit`, `trade_attribute_audit` | `transaction_version` |
 | `account_attribute_audit`, `person_attribute_audit` | `account_version`, `person_version` |
-| `group_key`, which ties a sort code to its account number | Nothing. The two are one identifier |
+| `group_key`, which ties a sort code to its account number | Nothing. The two are one identifier, of the type `Bank account` |
 | `account_attribute_api_owner` | Nothing. An identifier comes from a record, and goes with it |
 
 ## Attributes the app acts on
@@ -52,7 +52,7 @@ changes what the app does.
 | `payslip-line`, `p60-line` | `record_line_figure`, `record_sub_line_figure`, or the figure of a stated total |
 | `payslip-period` | The period of the payslip's stated totals. The wording, `Month 8`, is an attribute |
 | `p60-tax-code`, `p60-ni-letter`, `p60-ni-bands` | Attributes. A form filled in from an earlier P60 copies all of them, without knowing what they are |
-| Any attribute a strategy marks as a unique identifier | `record_identifier` |
+| Any attribute a strategy marks as a unique identifier | `record_transaction_identifier`, with a `transaction_identifier_type` |
 
 ### On accounts and people
 
@@ -60,7 +60,7 @@ None of those that `main` writes by itself is a plain detail:
 
 | `main` | v2 |
 |---|---|
-| `account-sort-code`, `account-account-number`, `account-external-id`, `exchange-account-external-id`, `blockchain-wallet-address`, `card-last4` | Identifiers of an account |
+| `account-sort-code`, `account-account-number`, `account-external-id`, `exchange-account-external-id`, `blockchain-wallet-address`, `card-last4` | Identifiers of an account, each with an `account_identifier_type` |
 | `counterparty-name-key` | A name of an account |
 | The external ids of people | Identifiers of a person |
 | `fee-account-for`, `location` | Their own tables, in the accounts design |

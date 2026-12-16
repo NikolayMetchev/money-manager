@@ -86,8 +86,8 @@ class ImportRecord(
     /** Exact, or a date with no time of day. */
     val time: EventTime,
     val description: String,
-    /** Ids the source gives this event and no other. */
-    val identifiers: Set<RecordIdentifier>,
+    /** Ids the source gives this event and no other, such as "Wise transaction id" 1234. */
+    val identifiers: Set<TransactionIdentifier>,
     /** Happened, or did not, with the reason (a declined payment). */
     val outcome: Outcome,
     /** Details for a person to read, by name. The engine only stores them. */
@@ -130,6 +130,20 @@ sealed interface Figure {
 
     /** The income tax of one employment. */
     class Of(val subject: String, val name: String) : Figure
+}
+
+class TransactionIdentifier(val type: String, val value: String)
+
+/** The engine puts each into one form. */
+sealed interface AccountIdentifier {
+    class BankAccount(val country: String, val bankCode: String, val number: String) : AccountIdentifier
+
+    class Iban(val value: String) : AccountIdentifier
+
+    class CardLastFour(val digits: String) : AccountIdentifier
+
+    /** A provider's own account id, a wallet address. */
+    class Other(val type: String, val value: String, val shareable: Boolean = false) : AccountIdentifier
 }
 
 /** What the source calls an account. Empty if it doesn't say. */
