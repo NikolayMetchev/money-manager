@@ -95,9 +95,9 @@
 
     ["com.google.jimfs:jimfs:1.1","c4828e28d7c0a930af9387510b3bada7daa5c04d7c25a75c7b8b081f1c257ddd",-1804082842],
 
-    ["com.google.protobuf:protobuf-java-util:4.36.2","b67a109066cf06f60bb447a6cbcc6709b94d1a5a41ced84330d68e8023e8e0c5",1189571159,{"requests":[{"force_version":true}]}],
+    ["com.google.protobuf:protobuf-java-util:4.37.0","927af8a41f4d9dca08d41dafaf2a361be5277cfc43b7579f4939f3bb7db48243",-96912149,{"requests":[{"force_version":true}]}],
 
-    ["com.google.protobuf:protobuf-java:4.36.2","0773e72eaf375e1285df330575bfec5bda5da674d544d0e142a17f89c8f754da",600171056,{"requests":[{"force_version":true}]}],
+    ["com.google.protobuf:protobuf-java:4.37.0","043e6078ef32c2d68f161e22740b6b5002800f4b850b6ed918381f241f49c781",-877344385,{"requests":[{"force_version":true}]}],
 
     ["com.googlecode.juniversalchardet:juniversalchardet:1.0.3","757bfe906193b8b651e79dc26cd67d6b55d0770a2cdfb0381591504f779d4a76",-1069751650],
 
