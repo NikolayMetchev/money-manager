@@ -267,10 +267,10 @@ sealed interface AssetIdentifier : EntityIdentifier {
     /** The source says that it is a ticker. Other assets can have the same one. */
     class Ticker(val value: String) : AssetIdentifier
 
-    /** "Kraken asset code". The source doesn't say what sort of code it is. */
-    class ProviderCode(val type: String, val code: String) : AssetIdentifier
+    /** "Kraken asset code". The source doesn't say what sort of code it is. Shareable if the provider gives an id as well. */
+    class ProviderCode(val type: String, val code: String, val shareable: Boolean = false) : AssetIdentifier
 
-    /** An ISIN, a contract address. */
+    /** An ISIN, a contract address, a provider's id. */
     class Other(val type: String, val value: String) : AssetIdentifier
 }
 ```
@@ -322,7 +322,8 @@ The engine trusts these. Each can be checked for a strategy alone, with its own 
 - **Attributes are named for people, without the source's name.** It is ["Bank's
   category"](../database/attributes.md#names), not "Wise category". Anything the engine should act on is not an attribute.
 - **A code is passed on as whose code it is.** Only a source that says so gives a currency code or a ticker. Anything else is
-  the provider's own: `LUNA` in a Koinly file is a [Koinly asset code](../database/assets.md#identifiers).
+  the provider's own: `XBT` in a Kraken file is a [Kraken asset code](../database/assets.md#identifiers). If it gives an id
+  too, both are passed on.
 - **Every name, code and other fact says where it was read.** Only the strategy knows which columns or paths it used. One
   that the strategy supplies itself has no place.
 - **A wording that isn't a name isn't passed as one.** "FASTER PAYMENT RECEIVED" names nobody.
