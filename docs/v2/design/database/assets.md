@@ -351,7 +351,7 @@ a code that two providers use differently, and an alias leads from many codes to
 two assets.
 
 **A first and a last date for a code.** `LUNA` would mean one coin until May 2022 and another from then on. But providers
-changed over on different days, or never did, and they go on listing the old coin after the new one exists. A tracker can have
+changed over on different days, or never did, and they go on listing the old coin after the new one exists. Koinly can have
 both on one day, weeks later. So a date would give some lines the wrong coin, without anybody being asked.
 
 **A table for each kind of asset.** Currencies and coins would each have their own columns. But they have the same ones, and

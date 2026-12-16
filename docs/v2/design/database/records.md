@@ -271,8 +271,8 @@ a [decision](history.md#decisions), not a record.
 
 ## From records to transactions
 
-Only our own records become transactions. Those of a [portfolio tracker](reconciliation.md#other-books) are compared with
-them.
+Only our own records become transactions. Those of a [comparison source](reconciliation.md#comparison-sources) are compared
+with them.
 
 ### 1. Find the records of one event
 

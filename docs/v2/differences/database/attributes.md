@@ -64,7 +64,7 @@ None of those that `main` writes by itself is a plain detail:
 | `counterparty-name-key` | A name of an account |
 | The external ids of people | Identifiers of a person |
 | `fee-account-for`, `location` | [`account_fee_account`, `account_location`](accounts.md#tables) |
-| `reconciliation-source`, `reconciliation-auto-link-declined` | [`source_book`, `decision_book_account_none`](reconciliation.md#tables) |
+| `reconciliation-source`, `reconciliation-auto-link-declined` | [`source_comparison`, `decision_comparison_account_none`](reconciliation.md#tables) |
 | The built-in counterparty type | A name of an account |
 
 ## Strategies

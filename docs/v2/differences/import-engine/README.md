@@ -54,7 +54,7 @@ is that the first import and the re-import are the same thing, and that nothing 
 | `observationDecisions` | `decide` |
 | Categories, currencies, merges, aliases, mappings, strategies, settings and the other mutations | `edit` |
 | `csvImportMutations`, `apiSessionMutations` | `keep`, and the batch's `reading` |
-| `shadowSource`, `reconciliationLinkMutations`, `reconciliationCopies` | The batch's `book`, with links and decisions as [edits and decisions](../database/reconciliation.md) |
+| `shadowSource`, `reconciliationLinkMutations`, `reconciliationCopies` | The batch's `comparison`, with links and decisions as [edits and decisions](../database/reconciliation.md) |
 | `reportedBalances` | [Stated balances](../../design/database/reconciliation.md#stated-figures) |
 
 ## Rule by rule

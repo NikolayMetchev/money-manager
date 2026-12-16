@@ -326,8 +326,9 @@ format, such as QIF, has none.
 
 ## Settings
 
-`"settings": { "matchingWindow": 5 }` is the only [setting](matching.md#settings) there is. `"book": "Koinly"` says that a
-file isn't about our own books, but about [another set](../database/reconciliation.md#other-books).
+`"settings": { "matchingWindow": 5 }` is the only [setting](matching.md#settings) there is. `"comparison": "Koinly"` says
+that its files are [comparison sources](../database/reconciliation.md#comparison-sources): they are compared with our
+accounts, and not counted.
 
 ## What a strategy can't do
 

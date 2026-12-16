@@ -7,7 +7,7 @@ Status: **outline**. Part of the [UI design](README.md).
 | Page | Compares | The answer |
 |---|---|---|
 | **Statement balances** | Our balance of each account with the [balances that its statements state](../database/reconciliation.md#checking-balances) | Until when it agrees, and the first place where it doesn't |
-| **Other books** | Our transactions with a [portfolio tracker's or another program's](../database/reconciliation.md#comparing) | What only they have, and what only we have |
+| **Comparisons** | Our transactions with those of a [comparison source](../database/reconciliation.md#comparison-sources), such as Koinly | What only they have, and what only we have |
 | **Totals** | Payslips with their own running totals, and with P60s | Shown in [Pay](pay.md), and counted here |
 
 ## How it works
@@ -27,6 +27,6 @@ Status: **outline**. Part of the [UI design](README.md).
 
 ## To fill in
 
-- The page that compares two sets of books. It has the most rows of all, and nearly all of them agree.
+- The page that compares us with another program. It has the most rows of all, and nearly all of them agree.
 - How a person gets from a difference to its cause.
 - The app's own [integrity check](../database/entities.md#knowing-that-nothing-is-missed), and whether a person ever sees it.

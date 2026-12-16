@@ -330,7 +330,7 @@ its own cell or path.
 
 ## SQLite files
 
-GnuCash's books, and another Money Manager database, are SQLite files. Their bytes are a `file_blob` like any other, and the
+A GnuCash file, and another Money Manager database, are SQLite files. Their bytes are a `file_blob` like any other, and the
 result of the [strategy's query](../import-engine/strategies.md#sqlite-files) is a sheet. What is special is one step more:
 each row of the sheet came from rows of the file's own tables.
 
