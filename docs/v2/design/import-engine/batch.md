@@ -1,0 +1,203 @@
+# Import batch
+
+Status: **for review**. Part of the [import engine design](README.md).
+
+An `ImportBatch` is everything one source says, in a form that no longer depends on what kind of source it was.
+
+| Source | One batch is |
+|---|---|
+| CSV, Excel, QIF, OFX, PDF | One file |
+| API | One download |
+| A person | One thing they entered |
+
+A strategy gives a list, because one run can cover many files.
+
+## The model
+
+```mermaid
+classDiagram
+    direction LR
+    ImportBatch "1" --> "*" ImportRecord
+    ImportRecord "1" --> "1..*" ImportLine
+    ImportLine --> AccountDescription
+    ImportLine "1" --> "*" ImportSubLine
+    class ImportBatch {
+        source
+        producedAt
+        reading
+        records
+        unread
+    }
+    class ImportRecord {
+        time
+        description
+        identifiers
+        outcome
+        lines
+    }
+    class ImportLine {
+        standing: OWN or CLAIMED
+        account
+        asset
+        amount
+        places
+        subLines
+    }
+    class AccountDescription {
+        identifiers
+        names
+    }
+    class ImportSubLine {
+        description
+        amount
+    }
+```
+
+```kotlin
+/** Everything one source says. The engine makes the source's records match it exactly. */
+class ImportBatch(
+    val source: SourceKey,
+    val producedAt: Instant,
+    /** Which strategy read it, and the account a person chose if the file doesn't say. */
+    val reading: Reading,
+    val records: List<ImportRecord>,
+    /** The rows or items that could not be read, and why. */
+    val unread: List<Unread>,
+)
+
+/** One event, as the source reports it. */
+class ImportRecord(
+    /** Exact, or a date with no time of day. */
+    val time: EventTime,
+    val description: String,
+    /** Ids the source gives this event and no other. */
+    val identifiers: Set<RecordIdentifier>,
+    /** Happened, or did not, with the reason (a declined payment). */
+    val outcome: Outcome,
+    /** In the order the money moved. */
+    val lines: List<ImportLine>,
+)
+
+/** One amount. Own: about the account this source speaks for. Claimed: what it says about another account. */
+class ImportLine(
+    val standing: Standing,
+    val account: AccountDescription,
+    val asset: AssetCode,
+    val amount: BigDecimal,
+    /** The rows, PDF lines or JSON items it was read from. */
+    val places: List<Place>,
+    val subLines: List<ImportSubLine>,
+)
+
+/** What the source calls an account. Empty if it doesn't say. */
+class AccountDescription(
+    val identifiers: Set<AccountIdentifier>,
+    val names: List<String>,
+)
+```
+
+It is the [record](../database/records.md#the-model) of the database design, with descriptions where the database has ids.
+
+### An example
+
+A bank's CSV has the row `05/01/2026, CARD PAYMENT, 20-00-00 12345678, -640.00`:
+
+| | Standing | Account | Amount |
+|---|---|---|---|
+| Line 1 | Own | Sort code 10-00-00, account 87654321 *(from the top of the file)* | −640.00 GBP |
+| Line 2 | Claimed | Sort code 20-00-00, account 12345678 | +640.00 GBP |
+
+The strategy doesn't know that the second account is a credit card, or that its statement is already in the database. It says
+what the file says.
+
+## What a batch never contains
+
+| Not in a batch | Why |
+|---|---|
+| Ids from the database | A strategy never sees the database |
+| "Create this account" | The engine decides whether an account is new |
+| How to match, or how far apart two dates may be | The engine's rules are the same for every source |
+| Links to other sources' records | Found by matching |
+| An "other account" the source didn't give | A claim can have an empty description. Nothing is made up to fill it. |
+| Changes to accounts, settings or strategies | Those are [edits](README.md#ways-in) |
+
+## What a strategy must get right
+
+The engine trusts these. Each can be checked for a strategy alone, with its own sample files.
+
+- **Every own line describes its account.** If the file doesn't say, a person is asked before a batch is made.
+- **An identifier belongs to one event.** A bank's transaction id does. A payment reference that a person reuses every month
+  doesn't, and goes in the description. A blockchain transaction can pay many people, so its hash is only an identifier
+  together with the address it paid.
+- **Rows that are one event share an identifier or are one record.** The rows of a trade have one order number, even if they
+  are in different files.
+- **A wording that isn't a name isn't passed as one.** "FASTER PAYMENT RECEIVED" names nobody.
+- **The holder's own name isn't the name of an account.** "Transfer from Jo Bloggs", on Jo's own statement, says the money
+  came from another account of Jo's, but not which. The engine [treats it so](accounts.md#people), as it knows who owns what.
+- **Lines follow the money.** For a payment from a card, through Curve, to a shop: card, Curve in, Curve out, shop. The engine
+  uses the order to see [whom to believe](../database/records.md#which-claims-count).
+
+## Importing the same file again
+
+**A batch always replaces everything its source said before.** There is no separate re-import. Whether a source is new, its
+strategy was corrected, or someone pressed the button twice, the engine does the same:
+
+```mermaid
+flowchart LR
+    Old["<b>Stored records</b><br/>of this source"] --> P{"Pair them up"}
+    New["<b>The batch</b>"] --> P
+    P -- "in both, equal" --> S["Nothing to do"]
+    P -- "in both, different" --> C["Update the record,<br/>which keeps its id"]
+    P -- "only in the batch" --> A["Add a record"]
+    P -- "only stored" --> D["Remove the record"]
+```
+
+Then everything those records were evidence for is matched and built again. So a transaction that only this file supported
+goes when its record goes. One that another file also supports stays, with what the other file says.
+
+**Records are paired in this order**, and each pairs once:
+
+1. **Place.** The own line was read from the same row, PDF line or JSON item.
+2. **Identifier**, for what is left, if the PDF's text was read again and its lines moved.
+3. **Date, account and amount**, in the order they appear.
+
+A record with no own line, such as a payslip, uses the places of all its lines.
+
+A record keeps its id so that [decisions](../database/history.md#decisions) about it still apply. If a decision's record is
+gone, the decision is kept and reported.
+
+| Case | What happens |
+|---|---|
+| The same batch again | Nothing is written |
+| A corrected strategy | The records that read differently are updated |
+| A batch with no records | The source says nothing now. All its records go, and it is still in use. |
+| A row that can't be read any more | Its record goes, and the report says so |
+| Removing the file | `remove`, which is the same as an empty batch, except that the source is [no longer in use](../database/history.md#removing-and-erasing) |
+
+Because a faulty strategy could empty a good file, `preview` shows what would go before anything does.
+
+## Which source is it?
+
+| Source | It is the same one if |
+|---|---|
+| File | Its bytes are the same (the checksum), whatever it is called and wherever it was found |
+| API download | It is the same download. Reading it again uses the responses already stored. |
+| A person's entry | It is the same entry, being edited |
+
+**A newer version of a file is a different source.** A statement downloaded again in March holds January's rows too. Both can
+be kept, as their rows [match](matching.md). Where an import folder shows that a file was replaced, the older one is removed
+in the same change.
+
+**A download speaks only for itself.** If a new download doesn't mention an old payment, that means nothing, as it may have
+asked only for recent ones. If it does mention it with a different amount, the payment's identifier links the two and [the
+newest wins](../database/records.md#when-records-disagree).
+
+## Alternatives rejected
+
+**Batches that only add.** Rows could never go away, so correcting a strategy would leave behind what it got wrong.
+
+**A batch for each account or each event.** Then "everything this file says" is not in one place, and the engine can't tell a
+row that disappeared from one that is still to come.
+
+**The strategy gives the differences.** It would have to read the database to know them, and every strategy would do it in its
+own way.

@@ -1,0 +1,212 @@
+# Matching
+
+Status: **for review**. Part of the [import engine design](README.md).
+
+Matching decides which records are the same event. It sees records only, whatever source they came from, and it is the only
+place where this is decided.
+
+A wrong match hides a payment. A missed one counts a payment twice, or leaves it on Unidentified, where it can be seen. So
+**the engine matches when the evidence is good, and asks when it is not.**
+
+## What the evidence is
+
+| Evidence | Strength |
+|---|---|
+| A person said so | Final |
+| An identifier of the event, such as a bank's transaction id | Strong |
+| Whose account each line is about | Strong, once accounts are [recognised](accounts.md) |
+| The amount and asset | Needed by every step but the first, and weak alone |
+| The time | Picks between candidates |
+| The description | Never decides. Shown to a person who has to choose. |
+
+Descriptions are left out on purpose. Two banks word the same payment differently, and one bank words two payments the same
+way.
+
+## Steps
+
+Each step works on what the earlier ones left:
+
+```mermaid
+flowchart TD
+    D["<b>Decisions</b><br/>A person said they are, or are not, one event"]
+    S1["<b>1. Shared identifier</b>"]
+    S2["<b>2. The same line twice</b><br/>Two sources about one account"]
+    S3["<b>3. Each names the other</b>"]
+    S4["<b>4. One names the other</b>"]
+    S5["<b>5. Several lines add up to one</b>"]
+    S6["<b>6. Amount and time alone</b>"]
+    Q["<b>Suggestions</b><br/>for a person"]
+    D --> S1 --> S2 --> S3 --> S4 --> S5 --> S6 --> Q
+```
+
+| Step | Two records are one event if | Example |
+|---|---|---|
+| **1** | They share an identifier. | The rows of one trade. A £50.00 hold, later settled at £47.30. |
+| **2** | They are from different sources, and their own lines have the same account, asset and amount. | Two bank files whose dates overlap |
+| **3** | Each claims what the other's own line says. | Bank: "640 to Card". Card: "640 from Bank". |
+| **4** | One claims what the other's own line says, and the other doesn't name somebody else. | Bank: "640 to Card". Card: "640 received". |
+| **5** | Two to four claims of one source add up to the other's own line exactly, and no other set of them does. | Card: £21.58 and £0.27 to Uber. Uber: £21.85. |
+| **6** | The amounts are opposite, at least one doesn't say where its money went or came from, and only one account fits. | Bank: "1,000 to Jo Bloggs". Savings: "1,000 received". |
+
+In steps 2 to 6 the two have to be within [three business days](#time) of each other.
+
+Two more conditions apply:
+
+- **Step 2, on different days.** Two files may date one payment a day apart. They may also each have a £3 coffee, on different
+  days. They are one line only if each file covers the other's day: if January's file ends on the 4th, and February's starts
+  on the 5th, a coffee on each side is two coffees.
+- **Steps 4 and 6, naming somebody else.** If Savings says the money came from another bank, whose statement we also have,
+  then it did not come from this one.
+
+## Choosing between candidates
+
+Within a step, all candidates are found first, and then taken best first: the nearest in time. Two equal payments on one day
+pair one to one.
+
+**A match uses up both sides.** When the bank's claim is met by Savings, then Savings' claim "from somewhere" is met by the
+bank too. It can't go on to meet another payment of the same amount.
+
+**When the times are equal too**, the order is the newest source first, then the source's own key (a file's checksum), then the place
+in it. The choice doesn't change any balance, but it has to be the same every time.
+
+**Step 6 is stricter.** With only an amount and a time, the nearest is a guess if the other end could be Savings or ISA. If
+more than one account fits, nothing is matched and it becomes a [suggestion](#suggestions).
+
+## When a match is refused
+
+Joining two records also joins everything each is already matched to. The whole group has to make sense, or the match isn't
+made:
+
+1. **A leg never has two lines from one source**, unless they share an identifier. A statement that lists two coffees means
+   two coffees.
+2. **A leg is about one account.** A claim that names none can't join Savings' line and ISA's.
+3. **Two sources that cover the same account and days agree line for line.** A group can't contain a payment that one of them
+   lists and the other, covering that day, doesn't.
+4. **Two different identifiers of one kind are two events**, when they are for the same account.
+5. **No two records in it were separated by a person.**
+
+A match from step 1, or made by a person, is never refused. If such a group doesn't make sense, it is [set
+aside](../database/records.md#3-check) and reported.
+
+## Time
+
+**There is one window, for every source: three business days.** A business day is one on which both accounts' locations are
+open.
+
+It can be one value because of everything else on this page. A window decides how far to look. The steps decide what counts,
+and the nearest candidate wins. In the [trial](#tried-on-real-records), windows of two, three and five days gave almost the
+same matches. A source that stamps its payments to the second doesn't need a narrower one, as its nearest candidate is seconds
+away.
+
+Step 1 has no window. A hotel can settle weeks after it took the hold.
+
+If either record gives only a date, the distance is counted in days, not hours. Midnight is not a time that anyone gave.
+
+## Worked examples
+
+### A payment through other accounts
+
+A card pays Uber, through Curve and then PayPal. Three sources each see a part:
+
+```mermaid
+flowchart LR
+    subgraph c["Card's record"]
+        c1["<b>Card −21</b>"] --> c2["Curve"] --> c3["PayPal"] --> c4["UBER*TRIP +21"]
+    end
+    subgraph v["Curve's record"]
+        v1["? −21"] --> v2["<b>Curve +21, −21</b>"] --> v3["PayPal"] --> v4["Uber Trip +21"]
+    end
+    subgraph p["PayPal's record"]
+        p1["? −21"] --> p2["<b>PayPal +21, −21</b>"] --> p3["Uber +21"]
+    end
+    c2 -. "step 4" .-> v2
+    c3 -. "step 4" .-> p2
+    v3 -. "step 4" .-> p2
+```
+
+Own lines are in bold. There is no rule for payments that pass through an account. The card's claims about Curve and PayPal
+are met by what those two say themselves, and all three become one transaction. The shop's name comes from PayPal, because it
+was [the last to handle the money](../database/records.md#which-claims-count).
+
+### An amount that includes a fee
+
+The bank says −101 and claims +100 for the payee and +1 for the fee. The payee says +100. That is step 3 or 4, with nothing
+special about it.
+
+If the bank says only "101 to Savings", and Savings says "100 received", the engine can't know whether £1 was a fee or these
+are two payments. It becomes a suggestion, with the difference shown. When a person accepts, the £1 is kept as a record from
+that person, so that the transaction adds up.
+
+### A salary
+
+A payslip claims £2,400 was paid, and doesn't say where. The bank received £2,400 from `ACME LTD`. If the payslip's employer
+is recognised as Acme, or the bank's line names no account we have a statement for, step 6 joins them.
+
+### A refund
+
+A refund is money coming back. It is an event of its own, not another record of the purchase. [Linking
+it](../database/transactions.md#what-counts-as-one-transaction) to the purchase is a separate matter.
+
+## Suggestions
+
+These are shown to a person, and change nothing until they answer:
+
+| Suggestion | Because |
+|---|---|
+| These could be one event | Step 6 found more than one account that fits |
+| These could be one event, with a fee of £1 | One names the other, and the amounts are close |
+| These lines could be one payment | More than one set of lines adds up to it |
+| These accounts could be one | The same two names keep matching, or a name is nearly the same |
+
+Suggestions are worked out when they are needed, and not stored. An answer is a [decision](../database/history.md#decisions),
+yes or no, so the same question isn't asked again.
+
+## Tried on real records
+
+A simple form of these steps was run on the records of a real database: about 70,000 of them, from some 30 kinds of source. It
+was given none of the settings that those sources have today.
+
+| Step | Share of matches |
+|---|---|
+| 1. Shared identifier | 6% |
+| 2. The same line twice | 79% |
+| 3. Each names the other | 3% |
+| 4. One names the other | 8% |
+| 6. Amount and time alone, nearest | 4% |
+
+- **The result was the same in every order tried.** Before ties had a fixed order, it wasn't.
+- **Step 6 is where the doubt is.** Of its matches, 28% were not ones the app makes today. When only one account was allowed
+  to fit, that fell to 18%. This is why it asks.
+- **It found 87% of the matches the app makes today.** Most of the rest were payments through another account, as the old
+  records don't show that account's own lines. The next largest group named one account in two ways, which is why accounts are
+  recognised first.
+
+The full rules, with step 5 and the reasons to refuse, were then run on 10,000 made-up histories, where the right answer is
+known: a few accounts with overlapping files, equal amounts close together, and sources that often don't name the other side.
+
+- Every account's balance was right in all of them, and the order made no difference.
+- None ended with fewer events than it really had, which is what happens when two payments are joined.
+- In 3%, a payment was left in two parts for a person to join.
+
+Two of the rules above came from what earlier versions got wrong: that a match uses up both sides, and that a leg is about one
+account. Both programs were throwaway ones. The real engine needs the same two tests.
+
+## Still to design
+
+- **A second set of books.** Records from a portfolio tracker should go through the same steps, but to be compared and never
+  merged.
+- **Payments in two currencies.** A card says −80 GBP and the shop's account says +100 USD. Neither amount appears in the
+  other record, unless the card's statement also gives the original one.
+- **A fee taken from what arrives.** An exchange sends 1 BTC and 0.9995 arrives. With a shared identifier the two are matched,
+  but something has to say that the rest is a fee. It could be assumed for withdrawals from an exchange, or always asked.
+
+## Alternatives rejected
+
+**A score for each pair**, adding up the amount, time, name and wording. It is flexible. But nobody can say why two records
+scored 0.83, and changing one weight moves matches everywhere. With steps, the answer to "why?" is one sentence.
+
+**Settings for each source**: its own window, or which rules apply. It solves today's case. But a match is between two
+sources, so their settings can contradict each other.
+
+**Match nothing without an identifier.** It would never be wrong. But banks rarely share identifiers with each other, so
+nearly every transfer would be left to a person.
