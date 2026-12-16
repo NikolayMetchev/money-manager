@@ -126,7 +126,7 @@
       "com.google.code.findbugs:jsr305": "3.0.2",
       "com.google.errorprone:error_prone_annotations": "2.53.0",
       "com.google.guava:failureaccess": "1.0.3",
-      "com.google.guava:guava": "33.7.2-jre",
+      "com.google.guava:guava": "33.8.0-jre",
       "com.google.j2objc:j2objc-annotations": "3.1",
       "com.ionspin.kotlin:bignum-mingwx64": "0.4.0",
       "com.squareup:javawriter": "2.5.1",
@@ -10785,11 +10785,11 @@
     },
     "com.google.guava:guava": {
       "jvm": {
-        "version": "33.7.2-jre",
+        "version": "33.8.0-jre",
         "files": [
           {
-            "name": "guava-33.7.2-jre.jar",
-            "url": "https://repo1.maven.org/maven2/com/google/guava/guava/33.7.2-jre/guava-33.7.2-jre.jar",
+            "name": "guava-33.8.0-jre.jar",
+            "url": "https://repo1.maven.org/maven2/com/google/guava/guava/33.8.0-jre/guava-33.8.0-jre.jar",
             "sha256": ""
           }
         ],
