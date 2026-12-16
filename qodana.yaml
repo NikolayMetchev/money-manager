@@ -101,6 +101,7 @@ exclude:
   - name: FunctionName
     paths:
       - app/ui
+      - screens
       - app/main/android/src
       # Mosaic composables (the terminal progress widgets, the TUI) follow the same convention.
       - app/terminal/src/commonMain/kotlin/com/moneymanager/terminal/TaskProgressView.kt
@@ -165,6 +166,7 @@ exclude:
   - name: EditorConfigKeyCorrectness
     paths:
       - app/ui/.editorconfig
+      - screens/.editorconfig
       - app/terminal/.editorconfig
       - app/tui/.editorconfig
       - app/presenter/.editorconfig
