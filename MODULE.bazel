@@ -709,7 +709,7 @@ maven = use_extension("@rules_jvm_external//:extensions.bzl", "maven")
 maven.install(
     name = "detekt_cli",
     artifacts = [
-        "dev.detekt:detekt-cli:2.0.0-alpha.7",
+        "dev.detekt:detekt-cli:2.0.0-alpha.8",
         # Transitive versions held at the newest (see version_conflict_policy).
         "com.github.ajalt.clikt:clikt-core-jvm:" + CLIKT,
         "com.google.errorprone:error_prone_annotations:" + ERRORPRONE,
