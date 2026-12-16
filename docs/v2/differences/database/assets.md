@@ -17,7 +17,7 @@ Status: **for review**. Part of the [database differences](README.md). The desig
 | `scale_factor`, which is always the same | Nothing. One scale for every amount |
 | `currency_audit`, `crypto_audit`, `asset_alias_audit` and their triggers | `entity_history` |
 | `transfer.asset_id`, `trade.from_asset_id`, `trade.to_asset_id`, set by the importer | `record_line.asset_record_id`, and what is concluded in `record_line_asset` |
-| The published asset list, and the coins compiled into the app | `asset_catalog` |
+| The published asset list, and the coins compiled into the app | `source_catalog` |
 
 This settles [#1795](https://github.com/NikolayMetchev/money-manager/issues/1795), and
 [#1331](https://github.com/NikolayMetchev/money-manager/issues/1331), which asks for identifiers with types.
@@ -68,23 +68,24 @@ This settles [#1795](https://github.com/NikolayMetchev/money-manager/issues/1795
 - **`main`:** `AssetCodeRules.stripSuffixes`, set for each strategy.
 - **v2:** the same, before the code is passed on.
 
-### Names with more words after them: open
+### Names with more words after them: settled
 
 - **`main`:** reads `EURO FRANCE` as the euro, by trying the longest run of words that is a name. Barclaycard writes the
   country after the currency.
-- **Open:** either the strategy cuts off the country, for which it would have to know where the name ends, or the pattern
-  `EURO .*` is listed. A person can add a pattern today, but a catalogue can't.
+- **v2:** a person is asked once for each currency, and answers with the pattern `EURO .*`.
+- **Changes:** that is one question more than now.
 
-### Assets as a file: open
+### Assets as a file: settled
 
 - **`main`:** exports a database's own assets and aliases as `assets.json`, and syncs it with the strategies.
-- **Open:** in v2 these are what a person typed and decided, which is the same for accounts and people. One way to carry such
-  things between databases would serve all three.
+- **v2:** [one file](../../design/database/entities.md#taking-names-to-another-database) of names, identifiers and owners, for
+  accounts, people and assets. It is added like any source.
+- **Changes:** it isn't kept in step by itself.
 
 ### Prices, investments and property: not on `main`
 
-Nothing to replace. They are [still to design](../../design/database/assets.md#still-to-design), and the kinds are there for
-them.
+Nothing to replace. v2 has [no prices](../../design/database/assets.md#what-something-is-worth) either. What a source says an
+account is worth can be kept, and the kinds of asset are there for funds and houses.
 
 ## What gets harder
 
@@ -97,5 +98,4 @@ them.
 
 - [ ] Review the [assets](../../design/database/assets.md) design
 - [ ] Publish a catalogue that keeps every coin, and gives each ticker to the one that is normally meant
-- [ ] Decide how names with a country after them are read
 - [ ] A catalogue format that says whose code each one is

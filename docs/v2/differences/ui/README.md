@@ -37,7 +37,7 @@ Looks aside, these are the reasons, and each became a rule of the [design](../..
 | Accounts, and an account's transactions | [Accounts](../../design/ui/accounts.md) |
 | Nothing: transactions can only be seen account by account | [Transactions](../../design/ui/transactions.md) |
 | Assets, People | [Set-up](../../design/ui/setup.md), and their own pages |
-| Categories | [Spending](../../design/ui/spending.md), and their tree in Set-up. Both wait for the design of categories |
+| Categories | [Spending](../../design/ui/spending.md), and their tree in Set-up. |
 | Imports → Files: folders, staged files, a file's detail | [Sources](../../design/ui/sources.md) |
 | Imports → API: connections, sessions, traffic | Sources. Connections are in Set-up |
 | Imports → Timeline | Sources: what is covered |
@@ -47,7 +47,7 @@ Looks aside, these are the reasons, and each became a rule of the [design](../..
 | Imports → Misc: pass-through accounts, account mappings | Facts on an account's page |
 | The strategy lists, two editors, the catalogue | [Set-up](../../design/ui/setup.md#the-strategy-editor), with one editor |
 | Nine audit screens: transactions, accounts, people, currencies, categories, both kinds of strategy, folders and orders | [Why and History](../../design/ui/evidence.md) on every page, and [History](../../design/ui/history.md) |
-| Orders | Open, like [orders themselves](../database/transactions.md) |
+| Orders | The page of the exchange's [account](../../design/ui/accounts.md) |
 | Settings: cloud, credentials, locations, maintenance, size | [Set-up](../../design/ui/setup.md) |
 
 ## Feature by feature
@@ -81,11 +81,11 @@ Looks aside, these are the reasons, and each became a rule of the [design](../..
 - **v2:** the list moves to Set-up, and [a person gets a page](../../design/ui/setup.md#a-persons-page), which any mention of
   them leads to.
 
-### Categories: open
+### Categories: settled in outline
 
 - **`main`:** a place for the tree of categories. A category belongs to an account.
 - **v2:** [what the money went on](../../design/ui/spending.md) gets the place, and the tree is arranged in Set-up.
-- **Open:** what a category belongs to, which is for the database design.
+- **Changes:** a category [belongs to a payment](../database/transactions.md#categories-settled), so every payment needs one.
 
 ### Settings: settled in outline
 
@@ -106,7 +106,7 @@ Looks aside, these are the reasons, and each became a rule of the [design](../..
 
 - **`main`:** has none ([#384](https://github.com/NikolayMetchev/money-manager/issues/384)), other than the bars of the pay
   screens.
-- **Open:** a balance over time needs nothing new. Spending needs categories.
+- **Open:** a balance over time needs nothing new. Spending has its own place now, and can have one too.
 
 ### The terminal and the command line: open
 
@@ -132,7 +132,7 @@ Design, one pull request each:
 - [ ] [Sources](../../design/ui/sources.md) and [To do](../../design/ui/todo.md)
 - [ ] [Pay](../../design/ui/pay.md) and [Checks](../../design/ui/checks.md)
 - [ ] [History](../../design/ui/history.md) and [Set-up](../../design/ui/setup.md)
-- [ ] [Spending](../../design/ui/spending.md), once categories are designed
+- [ ] [Spending](../../design/ui/spending.md)
 - [ ] The overview, the first start, and locking
 
 Then build:

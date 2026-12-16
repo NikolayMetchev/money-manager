@@ -9,8 +9,9 @@ something kept.
 
 ## The model
 
-- A **change** is one thing that happened to the database: a source was added, removed or read again, or a person edited
-  something. It says when, and on which device.
+- A **change** is one thing that happened to the database: a source was added, removed or read again, a person edited
+  something, or a newer version of the app [came to other conclusions](#when-the-app-improves). It says when, and on which
+  device.
 - A **decision** is something a person decided, which overrules what the sources say.
 - An **earlier version** is how a transaction looked before a change altered it.
 
@@ -44,6 +45,13 @@ CREATE TABLE change_source (
 );
 
 CREATE INDEX idx_change_source_source ON change_source(source_id, change_id);
+
+-- The change was a newer version of the app working everything out again: '2.3.0'. See "When the app improves".
+CREATE TABLE change_app_version (
+    change_id INTEGER PRIMARY KEY NOT NULL,
+    version TEXT NOT NULL CHECK (length(trim(version)) > 0),
+    FOREIGN KEY (change_id) REFERENCES change(id) ON DELETE RESTRICT
+);
 
 -- Something a person decided. Rows are only ever added. What was decided is in one of the tables below, or on the pages
 -- about accounts, attributes and reconciliation.
@@ -135,7 +143,8 @@ CREATE TABLE decision_void (
     FOREIGN KEY (decision_id) REFERENCES decision(id) ON DELETE CASCADE
 );
 
--- How a transaction looked before a change altered or deleted it: its legs, sub-legs, attributes and records, as JSON. No
+-- How a transaction looked before a change altered or deleted it: its legs, sub-legs, attributes, category, refunds and
+-- records, as JSON. No
 -- foreign key to the transaction, which may be gone. Ids are never reused.
 CREATE TABLE transaction_version (
     transaction_id INTEGER NOT NULL,
@@ -148,7 +157,8 @@ CREATE TABLE transaction_version (
 
 ## Decisions
 
-The decisions about [attributes](attributes.md#schema) and about [accounts, people and
+The decisions about [attributes](attributes.md#schema), [categories](categories.md#schema) and
+[refunds](transactions.md#refunds), about [accounts, people and
 assets](entities.md#what-a-person-decided), and those that [reconciliation](reconciliation.md) needs, are on their own pages.
 
 - **A decision is about a record, an entity or an account in other books, never a transaction.** Transactions are
@@ -184,6 +194,20 @@ values too, where any source added since counts.
 - **They are a log, and nothing is ever calculated from them.** If one were wrong, no balance would be.
 - **The account of who and why is the change's.** "19 January, card.pdf added" comes from the change and its source.
 
+## When the app improves
+
+A newer version may match better. No file was added and nobody decided anything, and still some transactions come out
+differently. The cause is then the version, and history says "Money Manager 2.3.0 worked these out again".
+
+- **It happens once,** when a database is first opened for writing with a version whose rules differ. All records are
+  [matched](../import-engine/matching.md) again, as one change.
+- **A person sees the [report](../import-engine/README.md#the-report) first,** as for a file. Until they accept it, the
+  database can be read and not changed. Otherwise the next file would bring both at once, and nobody could tell them apart.
+- **If nothing comes out differently,** nobody is asked.
+- **Never backwards.** An older version that opens the database later doesn't undo it. It can read the database, and has to be
+  updated before it can change anything.
+- **Decisions still hold,** so whatever a person settled stays.
+
 ## What happens to ids
 
 Rebuilding keeps a transaction's id wherever it can, so links and open screens stay valid:
@@ -205,9 +229,35 @@ name, its records and the earlier versions they appear in have to go too, or the
 
 ## The rest of the database
 
-[Accounts, people and assets](entities.md#history) have a history of each fact that was added or removed. Categories
-need one too, as part of their own design. [Strategies](strategies.md#no-history) have none. Everything points at the same
-`change`, so "what did this import do?" has one answer for all of it.
+[Accounts, people and assets](entities.md#history) have a history of each fact that was added or removed.
+[Categories](categories.md#changing-the-tree) keep earlier versions, and an [order's](orders.md#how-it-works) older records
+are its history. [Strategies](strategies.md#no-history) have none. Everything points at the same `change`, so "what did this
+import do?" has one answer for all of it.
+
+## Knowing that something changed
+
+A copy of the database in the cloud has to be compared with the one here. The latest `change` isn't enough for that, as
+[strategies](strategies.md#no-history), favourites and other settings are edited without one.
+
+```sql
+-- A random value that every write replaces. Always one row.
+CREATE TABLE database_mark (
+    id INTEGER PRIMARY KEY NOT NULL CHECK (id = 1),
+    mark TEXT NOT NULL CHECK (length(mark) >= 32)
+);
+```
+
+Each device remembers the mark that it last uploaded or downloaded, outside the database:
+
+| The mark here | The mark in the cloud | So |
+|---|---|---|
+| Is the remembered one | Is too | Nothing to do |
+| Differs | Is the remembered one | Upload |
+| Is the remembered one | Differs | Download |
+| Differs | Differs | Both changed, and a person chooses |
+
+**It is random, and not a counter.** Two copies that were each edited once would have the same count. The engine is the only
+writer, so there is one place that renews it, together with whatever was written.
 
 ## Alternatives rejected
 

@@ -42,8 +42,8 @@ Every record line has a standing:
 - **Claimed:** the line is about some other account. The bank says the card was paid, but only the card's statement knows
   when it arrived.
 
-A third standing, `STATED`, is for amounts that moved nothing, such as a balance or a year's total. They are only
-[checked against](reconciliation.md#stated-figures), and the rest of this page leaves them out.
+A third standing, `STATED`, is for amounts that moved nothing, such as a balance, what an account is worth, or a year's total.
+They are only [checked against](reconciliation.md#stated-figures), and the rest of this page leaves them out.
 
 Two things follow.
 
@@ -113,18 +113,20 @@ CREATE TABLE transaction_record (
 
 CREATE INDEX idx_transaction_record_source ON transaction_record(source_id);
 
--- What a transaction's identifier is: 'Wise transaction id', 'Binance order number'.
+-- What a transaction's identifier is: 'Wise transaction id', 'Binance trade id'. The number of an order has a type here too,
+-- but identifies an order: see orders.md.
 CREATE TABLE transaction_identifier_type (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     name TEXT NOT NULL COLLATE NOCASE UNIQUE CHECK (length(trim(name)) > 0)
 );
 
 -- An id the source itself gives the transaction, such as a bank's own id for it or the id shared by the rows of one trade.
+-- A record made from several rows can have several of one type.
 CREATE TABLE transaction_record_identifier (
     record_id INTEGER NOT NULL,
     type_id INTEGER NOT NULL,
     value TEXT NOT NULL CHECK (length(trim(value)) > 0),
-    PRIMARY KEY (record_id, type_id),
+    PRIMARY KEY (record_id, type_id, value),
     FOREIGN KEY (record_id) REFERENCES transaction_record(id) ON DELETE CASCADE,
     FOREIGN KEY (type_id) REFERENCES transaction_identifier_type(id) ON DELETE RESTRICT
 ) WITHOUT ROWID;
@@ -236,7 +238,7 @@ things, and the two kinds of type are kept apart because they are used different
 
 | | Identifies | Examples of types | What its type says |
 |---|---|---|---|
-| `transaction_record_identifier` | The transaction | Wise transaction id, Binance order number | What it is |
+| `transaction_record_identifier` | The transaction | Wise transaction id, Binance trade id | What it is |
 | [`entity_record_identifier`](entities.md#what-was-said) | The account, person or asset that a source describes | IBAN, card last four, Monzo user id, ISIN | Which kind of entity it is for, and whether two can share it |
 
 - **A type is a row, not a list in the code.** A new provider's id then needs only a strategy. The types are few, so a
@@ -245,6 +247,8 @@ things, and the two kinds of type are kept apart because they are used different
   different transactions.
 - **A transaction's identifiers are those of its records,** and an entity's are those of its entity records. They have none
   of their own, so nothing has to be copied or kept in step.
+- **A record can have several of one type,** when it was made from several rows with an id each. Having any one of them in
+  common is enough.
 - **An identifier is one value.** A sort code and an account number don't identify anything alone, so together they are one
   `Bank account`. How each is written is in [recognising accounts](../import-engine/accounts.md#identifiers).
 
@@ -282,9 +286,11 @@ claims fits what another's own line says. How this is decided, and when a person
 |---|---|
 | Which legs there are | Every own line, then each [claim that counts](#which-claims-count) and that no own line meets |
 | A leg's amount, date and wording | Its own line. With several, [the newest](#when-records-disagree) |
+| A leg whose own lines [add up to another](../import-engine/matching.md#one-trade-or-several-fills) | The line that they add up to. If that one was rounded, their sum |
 | A leg with only claims | The newest claim's amount, and the date of the transaction |
 | A side that no record names | One account, **Unidentified** (below) |
 | The transaction's date | Its earliest own line, or its earliest record if it has none |
+| A fee that [nobody states](#a-fee-that-nobody-states) | What was sent, less what arrived |
 | Sub-legs | The lines matched to the leg, preferring the record whose document itemises it, then the newest |
 | Void | For every account with an own line, the newest record says it did not happen |
 
@@ -302,6 +308,15 @@ payment went to `CURVE*UBER`. Curve says where it sent the money next.
 - **Of two records of the same line, the newer one's claims count.** If it makes none, the older one's do.
 
 What is left describes each side once.
+
+#### A fee that nobody states
+
+An exchange says it sent 1 BTC, and the wallet says that 0.9995 arrived. If their records share an identifier, they are about
+one payment, so the difference was taken on the way. It becomes a leg on the sender's [fee account](accounts.md#fees).
+
+- **No record supports that leg,** and the app says so: "worked out: 1 was sent, and 0.9995 arrived".
+- **If the sender states a fee,** that is used, and there is no difference left.
+- **If more arrived than was sent,** or there is no identifier in common, nothing is assumed.
 
 #### When records disagree
 
@@ -335,7 +350,8 @@ stays. If the newer one says 6 January, its date wins. An empty description neve
 
 **Unidentified.** If the card's statement arrives before the bank's, all we know is "Card +640.00". The other leg goes to one
 built-in account called Unidentified. When the bank's record arrives, the transaction is rebuilt and the bank takes its
-place. A payslip's net pay waits there too, until the bank reports it. The account's balance is what is still unexplained,
+place. A payslip's net pay waits there too, until the bank reports it, and so does an exchange
+of which only one half is known. The account's balance is what is still unexplained,
 and its legs are the list of what to look into.
 
 ### 3. Check
@@ -352,7 +368,3 @@ shown prominently.
 | 2 | Every own line of a source of ours still in use is matched to a leg, unless its event is set aside. A claim may be left unmatched, when better evidence replaces it. | Writer |
 | 3 | All the matched lines of one record are in one transaction. | Writer |
 | 4 | The same records and decisions always give the same transactions, in whatever order they arrived. Age comes from `produced_at`, never from when a source was added. | Tests |
-
-## Still to design
-
-- What is still open in matching is on [its own page](../import-engine/matching.md#still-to-design).

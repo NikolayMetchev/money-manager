@@ -55,7 +55,7 @@ still be several linked transactions. A changed import is acceptable here, withi
 | `conversion` | Legs |
 | `breakdown` | Sub-legs |
 | `reconciled` | Some uses go: those where one source splits a movement the other doesn't. The rest [go with matching](../import-engine/README.md#rule-by-rule) |
-| `reversal` | Stays: a refund is a separate event |
+| `reversal` | [`record_refund` and `decision_refund`](../../design/database/transactions.md#refunds): a refund is a separate event |
 | `reconciliation-match` | Goes: the two sets of books are [compared](reconciliation.md), and only what a person settled is stored |
 
 ## Exclusion reasons
@@ -87,7 +87,7 @@ counted". Only the first survives.
 
 - **`main`:** a `trade` row, with the fee as a separate transfer.
 - **v2:** one transaction. Its rate is what is left over per asset, so it excludes the fee.
-- **Changes:** exchange orders link to transactions rather than to `trade` rows.
+- **Changes:** [exchange orders](#exchange-orders-settled) link to transactions rather than to `trade` rows.
 
 ### Card payments in another currency: settled
 
@@ -149,10 +149,31 @@ These are now part of [reconciliation](reconciliation.md#p60s-and-year-to-date-f
 - **How:** the amount is a record from the person, so reading the source again doesn't lose it. See
   [gaps](../../design/database/reconciliation.md#gaps).
 
-### Koinly's `Parent ID`, and other rows that name a parent: open
+### Koinly's `Parent ID`, and other rows that name a parent: settled
 
-`LegAssembly.Linked` links any rows to an anchor row. For payslips that means sub-legs. A staking reward and the gas paid
-to claim it could be one transaction or two linked ones: is the reward an event without the gas?
+- **`main`:** `LegAssembly.Linked` links any rows to an anchor row.
+- **v2:** one record, as the rows have one key. A staking reward and the gas paid to claim it are one transaction. For
+  payslips the rows are sub-legs.
+
+### Refunds: settled
+
+- **`main`:** a person can link two transactions as a `reversal`.
+- **v2:** [one kind of link](../../design/database/transactions.md#refunds), from a refund to its purchase. A source can give
+  it too.
+
+### Exchange orders: settled
+
+- **`main`:** `exchange_order`, with a row for each trade that filled it, and an audit of its own.
+- **v2:** [records of an order](../../design/database/orders.md), from each source that lists it. The older ones are its
+  history, so it needs no audit table.
+- **Changes:** files that name the order of a trade lead to it too, and not only the API.
+
+### Categories: settled
+
+- **`main`:** an account has one.
+- **v2:** [a payment has one](../../design/database/categories.md), and a person gives it.
+- **Changes:** one answer for a shop no longer covers all of its payments. Giving many at once, and suggesting what the shop's
+  last payment had, make up for some of that.
 
 ### Transactions list: open
 
@@ -161,21 +182,24 @@ This is continued in the [UI design](../../design/ui/transactions.md).
 - **`main`:** every row has one other account.
 - **v2:** a row can have several. Proposal: name the single other account when there is one, leaving fee accounts out and
   showing the fee beside the amount. Otherwise say "3 accounts", and open the row to show the legs.
-- **Open:** an account with several legs in one transaction gets a row for each, as its statement does. Filters and JSON
-  output (`docs/cli-json.md`) that name a source and a target need a new shape.
+- **Open:** an account with several legs in one transaction gets a row for each, as its statement does. Filters that name
+  one other account need a new shape.
+- **The JSON output** (`docs/cli-json.md`) has one `counterpartyAccount` for each transaction. It becomes a [list of
+  legs](../../design/ui/README.md#front-ends), which is a new `schemaVersion`.
 
 ### Editing a transaction: open
 
 - **`main`:** the editor has one from, one to and one amount. A trade's fields can't be edited.
 - **v2:** the same simple form when there are two legs, and a leg editor otherwise. Trades become editable.
 - **How:** a change is stored as a [decision](../../design/database/history.md#decisions) about the record behind the leg.
-- **Open:** what editing a leg does when several records support it.
+- **Open:** [what editing a leg does](../../decisions.md#29-several-records-support-an-amount-which-does-an-edit-change) when
+  several records support it.
 
 ## What gets harder
 
 - **Matching.** Today a record has two ends to compare. Comparing sets of legs is harder, and it is the largest risk in
   this design. Matching [one line to one leg](../../design/database/records.md#from-records-to-transactions) is what keeps it
-  manageable, but split payments and included fees still need an answer.
+  manageable, and split payments, included fees and trades that were filled in parts each need a rule of their own.
 - **Constraints.** `main` can reject a self-transfer in SQL. The balance rules here can only be checked by the writer and
   an integrity check.
 - **"From" and "to".** Code and people both think of a payment as A → B. That stays true for two legs, so it should be a

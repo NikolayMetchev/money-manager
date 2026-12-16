@@ -56,6 +56,7 @@ The amount may come from one record and the description from another. So the rea
 | A person chose one | "From January.csv, chosen by you" |
 | A person typed it | "Changed by you. Monzo says 47.30" |
 | A newer source disagrees with what a person decided | The same, and **it is pointed out** |
+| The app worked it out | "Worked out: 1 was sent, and 0.9995 arrived" |
 | Nobody says it | "Nobody has said where this went", for what is on Unidentified |
 
 ### Why these belong together
@@ -69,7 +70,7 @@ so". Beside it is "These aren't the same payment".
 | Source | Opens as |
 |---|---|
 | CSV, Excel, QIF, OFX | Its rows, at this one, with the columns that were used marked |
-| PDF | The page itself, and beside it the text that was read, with the line marked |
+| PDF | The page itself, with the [line marked on it](../database/content.md#pdf-text), and the text that was read beside it |
 | API | The item in the response, with the fields that were used marked, and the request |
 | Typed | What was typed, and when |
 
@@ -101,7 +102,7 @@ A timeline, newest first. Each entry is one [change](../database/history.md#the-
 | Part | Example |
 |---|---|
 | When, and on which device | 19 January, 10:42, laptop |
-| What caused it | "card.pdf was added", "You changed it", "Wise CSV was read again" |
+| What caused it | "card.pdf was added", "You changed it", "Wise CSV was read again", "[Money Manager 2.3.0](../database/history.md#when-the-app-improves) worked it out again" |
 | What it altered here | Card: 5 January → 2 January. Nothing else is listed |
 | Where it leads | The file, and everything else that this change altered |
 
@@ -123,11 +124,7 @@ The list of all changes is a [place](history.md) of its own.
 
 ## To fill in
 
-- **Where on a PDF's page a line is.** The [text](../database/content.md#pdf-text) is kept by page and line. Marking the place
-  on the page itself needs its position too.
 - **How three steps fit on a phone,** and how many are open at once on a large screen.
 - **Many records.** An account with two overlapping exports has two records for everything. Those that say the same should be
   one line, with a count.
 - **Trades and payslips,** where one transaction has many amounts, each with its own records.
-- **What is shown after the app itself improves.** A new version may match better, and alter transactions with no file added
-  and no person deciding. The [change](../database/history.md#schema) has no way to say that yet.

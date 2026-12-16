@@ -67,7 +67,7 @@ The models on `main` are 4,417 lines of Kotlin, and the built-in strategies 9,03
 | `reconciliation` | `book` |
 | `assetCodes.stripSuffixes` | Patterns, where the code is read |
 | `pdfLines` | `text` |
-| `sqliteQuery` | [Open](#sqlite-files-open) |
+| `sqliteQuery` | [`query`](#sqlite-files-settled) |
 | `ruleColumns` | Nothing: `set` needs no declaration |
 
 ### Configuration of an API strategy
@@ -84,7 +84,7 @@ The models on `main` are 4,417 lines of Kotlin, and the built-in strategies 9,03
 | `internalTransferReconcile`, `reconcileWindows` | The engine's steps, and `matchingWindow` |
 | `minorUnitDecimalPlaces`, `amountFormat` | `minor` |
 | `requestSigning`, `tokenExchange`, `signing`, `isSigned` and the rest about the connection | `api`. Much the same, in one place |
-| `balanceSnapshot` | Balances are lines. Coins that are left out are [open](#balances-that-leave-something-out-open) |
+| `balanceSnapshot` | Balances are lines. Coins that are left out are [zero](#balances-that-leave-something-out-settled) |
 
 ### Tables
 
@@ -145,27 +145,28 @@ The models on `main` are 4,417 lines of Kotlin, and the built-in strategies 9,03
 - **To check:** that Binance isn't asked more often than now. A coin can have dozens of pairs, so the currencies need a
   condition too.
 
-### Two files that hold two halves: open
+### Two files that hold two halves: settled, not tried
 
 - **`main`:** a `LegGroupRule` with `acrossFiles` pairs the halves of Revolut's exchanges, by the time and the wording.
-- **Open:** a record key only joins rows of one file. Either the engine gets a step for opposite sides of an exchange, or
-  these two files are read as one source.
+- **v2:** [step 7 of matching](../../design/import-engine/matching.md#an-exchange-in-two-files), by the institution and the
+  time.
+- **To check:** whether the wording is needed as well, when somebody makes several exchanges within seconds.
 
-### SQLite files: open
+### SQLite files: settled
 
 - **`main`:** the strategy holds a query, whose result is read like a CSV. A column lists the rows each came from.
-- **Open:** the same would work, once [content](../../design/database/content.md#still-to-design) has a place for those
-  links.
+- **v2:** [the same](../../design/import-engine/strategies.md#sqlite-files), except that the strategy says which columns are
+  keys. The query no longer has to put JSON together.
 
-### Balances that leave something out: open
+### Balances that leave something out: settled
 
 - **`main`:** `omittedAssetsAreZero`: a coin that isn't in the list has a balance of zero.
-- **Open:** a rule only sees the items that are there.
+- **v2:** `allBalances`, which says the same of a [record](../../design/database/reconciliation.md#checking-balances).
 
-### Orders: open
+### Orders: settled
 
 - **`main`:** stores an exchange's orders, and links trades to them.
-- **Open:** they are [still to design](../database/transactions.md). Until then no strategy gives them.
+- **v2:** [the same](../../design/import-engine/strategies.md#orders), with an `order` in place of lines.
 
 ## What gets harder
 
@@ -180,8 +181,7 @@ The models on `main` are 4,417 lines of Kotlin, and the built-in strategies 9,03
 
 - [ ] Review the [strategies](../../design/import-engine/strategies.md), [downloads](../../design/import-engine/downloads.md)
       and [storage](../../design/database/strategies.md) designs
-- [ ] The two halves of Revolut's exchanges
-- [ ] SQLite files, and balances that leave something out
+- [ ] Try the two halves of Revolut's exchanges, and GnuCash's file
 - [ ] Try the rest of the built-in strategies in the new format, starting with Revolut, Bybit and Crypto.com
 
 Then build:

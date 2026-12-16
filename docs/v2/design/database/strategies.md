@@ -34,9 +34,10 @@ CREATE TABLE import_strategy_removed (
 
 ## No history
 
-A strategy has no earlier versions, and changing one isn't a [change](history.md). What matters is what it did to the
-records, and that has a history of its own: "read again with Example Bank CSV" is a change, and shows every transaction that
-it altered.
+A strategy has no earlier versions, and changing one isn't a [change](history.md). It still renews the
+[mark](history.md#knowing-that-something-changed) by which a copy in the cloud is known to be older. What matters is what it
+did to the records, and that has a history of its own: "read again with Example Bank CSV" is a change, and shows every
+transaction that it altered.
 
 Saving a strategy alters no records. The app says which sources were read with it, and offers to [read them
 again](records.md#reading-a-source).

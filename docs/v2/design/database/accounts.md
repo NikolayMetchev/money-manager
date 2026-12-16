@@ -178,12 +178,10 @@ the same for every card, so it is stored once, as a pattern that belongs to PayP
 - **A claim then knows the way the money went,** even if PayPal's own file is never added. How that is used is in [recognising
   accounts](../import-engine/accounts.md#accounts-that-money-passes-through).
 
-## Still to design
-
-- **Sharing an account in parts,** such as half each. An owner is an owner, and the whole balance counts.
-- **Categories of accounts,** if any are needed, together with those of transactions.
-
 ## Alternatives rejected
+
+**Owners with a share,** such as half each. Totals for one person would be more exact. But a bank doesn't know of shares, and
+neither does a payment. An owner is an owner, and the whole balance counts for each. A share could be added to an owner later.
 
 **Legs for an account that money only passed through,** even without a file of its own. It would show every payment that used
 PayPal in PayPal's account. But they would be two made-up legs each time, which add up to nothing. Those payments can be

@@ -40,8 +40,9 @@ flowchart TD
     S4["<b>4. One names the other</b>"]
     S5["<b>5. Several lines add up to one</b>"]
     S6["<b>6. Amount and time alone</b>"]
+    S7["<b>7. Two halves of an exchange</b>"]
     Q["<b>Suggestions</b><br/>for a person"]
-    D --> S1 --> S2 --> S3 --> S4 --> S5 --> S6 --> Q
+    D --> S1 --> S2 --> S3 --> S4 --> S5 --> S6 --> S7 --> Q
 ```
 
 | Step | Two records are one event if | Example |
@@ -50,8 +51,9 @@ flowchart TD
 | **2** | They are from different sources, and their own lines have the same account, asset and amount. | Two bank files whose dates overlap |
 | **3** | Each claims what the other's own line says. | Bank: "640 to Card". Card: "640 from Bank". |
 | **4** | One claims what the other's own line says, and the other doesn't name somebody else. | Bank: "640 to Card". Card: "640 received". |
-| **5** | Two to four claims of one source add up to the other's own line exactly, and no other set of them does. | Card: £21.58 and £0.27 to Uber. Uber: £21.85. |
+| **5** | Two to four claims of one source add up to the other's own line exactly, and no other set of them does. [Trades](#one-trade-or-several-fills) add up too. | Card: £21.58 and £0.27 to Uber. Uber: £21.85. |
 | **6** | The amounts are opposite, at least one doesn't say where its money went or came from, and only one account fits. | Bank: "1,000 to Jo Bloggs". Savings: "1,000 received". |
+| **7** | Each is [one half of an exchange](#an-exchange-in-two-files), from the same institution, at most five seconds apart, and no other half fits. | One file: "Exchanged to EUR, −10 GBP". Another: "Exchanged to EUR, +11.50 EUR". |
 
 In steps 2 to 6 the two have to be close enough in [time](#time): three business days, unless a strategy [sets another
 window](#settings).
@@ -87,12 +89,13 @@ more than one account fits, nothing is matched and it becomes a [suggestion](#su
 Joining two records also joins everything each is already matched to. The whole group has to make sense, or the match isn't
 made:
 
-1. **A leg never has two lines from one source**, unless they share an identifier. A statement that lists two coffees means
-   two coffees.
+1. **A leg never has two lines from one source**, unless they share an identifier, or step 5 added them up. A statement that
+   lists two coffees means two coffees.
 2. **A leg is about one account.** A claim that names none can't join Savings' line and ISA's.
 3. **Two sources that cover the same account and days agree line for line.** A group can't contain a payment that one of them
-   lists and the other, covering that day, doesn't.
-4. **Two different identifiers of one kind are two events**, when they are for the same account.
+   lists and the other, covering that day, doesn't, unless it is part of a sum from step 5.
+4. **Records whose identifiers of one kind are all different are two events**, when they are for the same account. A record
+   can have several of a kind, and one in common is enough. The fills of one trade are excepted.
 5. **No two records in it were separated by a person.**
 
 A match from step 1, or made by a person, is never refused. If such a group doesn't make sense, it is [set
@@ -109,7 +112,8 @@ source that stamps its payments to the second doesn't need a narrower one, as it
 
 A strategy can [set another window](#settings) for its sources.
 
-Step 1 has no window. A hotel can settle weeks after it took the hold.
+Step 1 has no window. A hotel can settle weeks after it took the hold. Step 7 has one of its own, as both halves come from one
+institution's clock.
 
 If either record gives only a date, the distance is counted in days, not hours. Midnight is not a time that anyone gave.
 
@@ -175,6 +179,55 @@ If the bank says only "101 to Savings", and Savings says "100 received", the eng
 are two payments. It becomes a suggestion, with the difference shown. When a person accepts, the £1 is kept as a record from
 that person, so that the transaction adds up.
 
+### A fee that nobody states
+
+An exchange says it sent 1 BTC, and the wallet says that 0.9995 arrived.
+
+- **If they share an identifier,** such as the blockchain's, it is one payment, and the rest can only have gone on the way.
+  The [missing 0.0005 is taken to be a fee](../database/records.md#a-fee-that-nobody-states).
+- **If they don't,** it is a suggestion, as above.
+
+The same goes for a fee that has a row of its own. If it shares an identifier with the payment, they are one event. Otherwise
+joining them is a suggestion.
+
+### A payment in two currencies
+
+A card in pounds pays a shop that takes dollars. The card's statement says `-80.00 GBP` and also `100.00 USD`.
+
+| Record | Own line | Claim |
+|---|---|---|
+| Card | −80 GBP, exchanged | The shop received +100 USD, exchanged |
+| Shop | +100 USD | |
+
+The claim is in the shop's own currency, so steps 3 and 4 work as always. If the statement doesn't give the original amount,
+the card only claims that the shop received 80 GBP. Nothing then matches by itself, and a person can accept it as a
+suggestion. A rate of exchange is never guessed.
+
+### One trade, or several fills
+
+An exchange's API lists three fills. Its CSV has one trade, with their sum. Step 5 finds that too, between the own lines of
+two sources about one account:
+
+- **Both assets have to add up,** what was given and what was received. One of the two alone proves little.
+- **Two to four fills** are tried. If all of them and the trade name the same [order](../database/orders.md), any number are.
+- **Sources round differently,** so the sums are compared at the decimals that both give. That holds for a trade against a
+  single fill as well.
+
+They become one transaction. [The sum gives the amount](../database/records.md#2-work-out-the-legs), and each fill is still
+there as a record. If the CSV is removed, there are three trades again.
+
+### An exchange in two files
+
+Some banks have a file for each currency. Pounds go out in one, and euros come in in the other. Each record is half of an
+exchange: one own line marked as exchanged, and nothing on the other side. Step 7 joins two halves if:
+
+- one gives and the other receives, in different assets,
+- both files are from the same [institution](strategies.md#institution),
+- they are at most five seconds apart, and neither fits a third.
+
+If several fit, it is a suggestion. Until the other file is added, what was received is on
+[Unidentified](../database/records.md#2-work-out-the-legs), so nothing looks finished that isn't.
+
 ### A salary
 
 A payslip claims £2,400 was paid, and doesn't say where. The bank received £2,400 from `ACME LTD`. If the payslip's employer
@@ -193,6 +246,8 @@ These are shown to a person, and change nothing until they answer:
 |---|---|
 | These could be one event | Step 6 found more than one account that fits |
 | These could be one event, with a fee of £1 | One names the other, and the amounts are close |
+| These could be one event, in two currencies | One names the other, and the amounts are in different assets |
+| These could be the two halves of one exchange | Step 7 found several that fit |
 | These lines could be one payment | More than one set of lines adds up to it |
 | These accounts could be one | The same two names keep matching, or a name is nearly the same |
 
@@ -229,13 +284,6 @@ known: a few accounts with overlapping files, equal amounts close together, and 
 
 Three of the rules above came from what earlier versions got wrong: that a match uses up both sides, that a leg is about one
 account, and that as many as possible are paired. Both programs were throwaway ones. The real engine needs the same two tests.
-
-## Still to design
-
-- **Payments in two currencies.** A card says −80 GBP and the shop's account says +100 USD. Neither amount appears in the
-  other record, unless the card's statement also gives the original one.
-- **A fee taken from what arrives.** An exchange sends 1 BTC and 0.9995 arrives. With a shared identifier the two are matched,
-  but something has to say that the rest is a fee. It could be assumed for withdrawals from an exchange, or always asked.
 
 ## Alternatives rejected
 

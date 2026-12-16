@@ -262,6 +262,22 @@ CREATE TABLE stated_balance (
 
 CREATE INDEX idx_stated_balance_timestamp ON stated_balance(timestamp);
 
+-- The line is what its account is worth at this time, in the line's asset: a pension's value, a house's. It isn't compared
+-- with the balance.
+CREATE TABLE stated_worth (
+    record_line_id INTEGER PRIMARY KEY NOT NULL,
+    timestamp INTEGER NOT NULL,
+    FOREIGN KEY (record_line_id) REFERENCES record_line(id) ON DELETE CASCADE
+);
+
+CREATE INDEX idx_stated_worth_timestamp ON stated_worth(timestamp);
+
+-- The balances that this record states are all that its account holds. Any other asset is stated to be zero.
+CREATE TABLE record_all_balances (
+    record_id INTEGER PRIMARY KEY NOT NULL,
+    FOREIGN KEY (record_id) REFERENCES transaction_record(id) ON DELETE CASCADE
+);
+
 -- The line is the total of one figure over a period: an employment's income tax since the start of the tax year.
 CREATE TABLE stated_total (
     record_line_id INTEGER PRIMARY KEY NOT NULL,
@@ -281,6 +297,8 @@ CREATE INDEX idx_stated_total_subject ON stated_total(subject, figure, to_timest
 |---|---|
 | A statement row with a running balance | An own line, and a stated balance |
 | A statement's closing balance | A stated balance only |
+| An exchange's list of what an account holds | A stated balance for each asset, and that they are all |
+| A pension's yearly letter | What it is worth, and perhaps what was paid in |
 | A payslip | Its claims, and a stated total for gross pay, and for each year-to-date figure |
 | A yearly tax summary, such as a P60 | Stated totals only |
 
@@ -295,7 +313,18 @@ its leg is counted at the balance's time, as some banks date a payment when it w
 - **The first difference is the opening balance:** what the account held before our first record. It isn't an error.
 - **A later change in the difference is a break.** Something between the two balances is missing, extra or wrong. One
   mistake gives one break, not one for every balance after it.
+- **What a complete list leaves out is zero.** Some exchanges don't list a coin that was sold. The strategy can't say so about
+  a coin it doesn't see. It says that the list is complete, and the check knows what the account holds. No line is made up.
 - **Only whole moments are compared.** When several payments share a second, the order of their rows proves nothing.
+
+### What an account is worth
+
+A pension's letter says "worth 52,300", and nothing that explains the change since last year. That isn't a balance: the
+account was paid 40,000, and its legs say so. Both are shown, "paid in" and "worth", with the date of the second.
+
+- **It is never added to a balance or a total,** as it is an opinion of one day, not money that moved.
+- **The newest is shown,** and the older ones are its history.
+- **A person can type one,** such as the value of a house.
 
 ### Checking totals
 
@@ -329,7 +358,7 @@ Comparing books and checking figures are views of their own. Most of what they s
 |---|---|---|
 | 1 | A line of other books supports a leg only if its event is adopted, and only as a claim. | Writer |
 | 2 | A line has `record_line_account` or `record_line_book_account`, never both, unless its event is adopted. | Writer |
-| 3 | A `STATED` line has either a `stated_balance` or a `stated_total`, and no other line has one. | Writer |
+| 3 | A `STATED` line is exactly one of `stated_balance`, `stated_worth` and `stated_total`, and no other line is any. | Writer |
 | 4 | A `STATED` line never supports a leg. | Writer |
 | 5 | An account of other books never has both a link and "none of ours" in force. | Writer |
 | 6 | Records of different books are never matched into one event, except an adopted one with ours. | Writer |

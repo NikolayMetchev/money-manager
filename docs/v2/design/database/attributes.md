@@ -2,7 +2,8 @@
 
 Status: **for review**. Part of the [database design](README.md).
 
-An **attribute** is a named detail, such as "Category: Groceries" or "Mandate: 0042". A source gives it, or a person types it.
+An **attribute** is a named detail, such as "Bank's category: Groceries" or "Mandate: 0042". A source gives it, or a person
+types it.
 
 ## The one rule
 
@@ -18,7 +19,8 @@ missing attribute can never change a balance, a match or an account.
 | The card it was paid with | Yes, to find the account | [`entity_record_identifier`](entities.md#what-was-said) |
 | The fee is missing | Yes, a person is asked | [`record_gap`](reconciliation.md#gaps) |
 | This part is income tax | Yes, it is added up | [A figure](#figures) |
-| Category, mandate, merchant type, tax code | No | An attribute |
+| What the payment was for, as a person sees it | Yes, spending is added up by it | [`decision_category`](categories.md) |
+| The bank's own category, mandate, merchant type, tax code | No | An attribute |
 
 The app may treat all attributes alike: show them, search them, list the values in use, or copy them all into a form. It may
 not look for one by its name.
@@ -27,9 +29,9 @@ not look for one by its name.
 
 ```mermaid
 flowchart LR
-    S["<b>A record</b> says<br/>Category: Shopping"] --> T["<b>The transaction</b> shows<br/>Category: Gifts<br/>Mandate: 0042"]
+    S["<b>A record</b> says<br/>Bank's category: Shopping"] --> T["<b>The transaction</b> shows<br/>Bank's category: Gifts<br/>Mandate: 0042"]
     S2["<b>Another record</b> says<br/>Mandate: 0042"] --> T
-    P["<b>A person</b> decides<br/>Category: Gifts"] --> T
+    P["<b>A person</b> decides<br/>Bank's category: Gifts"] --> T
 ```
 
 **A transaction has no attributes of its own.** It shows those of its records, with what a person decided on top:
@@ -97,8 +99,8 @@ CREATE INDEX idx_entity_attribute_name ON entity_attribute(attribute_name_id);
 
 ## Names
 
-- **A name doesn't say where it came from.** It is "Category", not "Wise category". The record already knows its source, and
-  one search then finds the groceries of every bank.
+- **A name doesn't say where it came from.** It is "Bank's category", not "Wise category". The record already knows its
+  source, and one search then finds the groceries of every bank.
 - **It is what a person would call it,** as it is shown as it is.
 - **A strategy chooses the names,** and can be changed. Its sources are then [read again](records.md#reading-a-source). A name
   that nothing uses any more goes.
@@ -108,20 +110,20 @@ Values are text. Nothing is calculated from them, so they have no other type.
 ## Whole records only
 
 A line has no attributes, and neither does a leg or a sub-leg. A transaction then has one short list to show, and nobody has
-to ask which of its parts "Category" describes.
+to ask which of its parts "Merchant type" describes.
 
 A record can be made from several rows that say different things, such as the three rows of a trade with a remark each. The
 strategy picks one. The rows themselves are a click away, because every line [links to its source](content.md).
 
 **One value for each name.** Several labels on one transaction, such as "holiday" and "work", are a way of sorting
-transactions. That belongs with categories.
+transactions, and so is a [category](categories.md), of which each has one. Labels can be added if somebody needs them.
 
 ## Entities
 
 Accounts, people and assets have attributes too: simply what a person typed. The facts the app uses about them, such as bank
 details, an account's location or a currency's code, are not attributes. They are part of [entities](entities.md).
 
-Something that isn't an entity gets a table of this shape when somebody needs one.
+[Exchange orders](orders.md) have a table of this shape too. Anything else gets one when somebody needs it.
 
 ## History
 
@@ -209,11 +211,6 @@ the employment `Acme #1234`:
 | 2 | A record gives each name one value. | Schema |
 | 3 | Attributes never take part in matching, in recognising accounts or in a balance. | Types: those steps aren't given them |
 | 4 | A line and its sub-lines don't share a figure. | Writer |
-
-## Still to design
-
-- **The original amount of a foreign payment.** "Paid as 12.50 USD" can help to match the other side, so it belongs with
-  payments in two currencies, not here.
 
 ## Alternatives rejected
 

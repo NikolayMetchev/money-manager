@@ -88,12 +88,16 @@ has already said what that line is.
 |---|---|---|
 | `time` | When it happened. A format without a time of day gives a date only. | The first |
 | `description` | The source's own words | The first |
-| `identifiers` | Ids of this event and no other, by type: `"Monzo transaction id": "{id}"` | The first of each type |
+| `identifiers` | Ids of this event and no other, by type: `"Monzo transaction id": "{id}"` | All |
+| `refundOf` | The same, for the purchase that this [refunds](../database/transactions.md#refunds) | All |
+| `fillOf` | The order that this trade filled: `{ "Binance order number": "{orderId}" }` | The first |
 | `attributes` | [Details for people](../database/attributes.md), by name | The first of each name |
 | `lines` | The amounts, each under a name of the strategy's choosing | [The first of each part](#lines) |
 | `void` | Why it didn't happen, such as a declined payment | The first |
 | `gaps` | What the source says is [missing](../database/reconciliation.md#gaps) | All |
+| `allBalances` | `true` if the balances in this record are [all that the account holds](../database/reconciliation.md#checking-balances) | The first |
 | `account`, `person` | An account or a person by themselves, as when an API lists them | All |
+| `order` | [An order by itself](#orders) | The first of each part |
 
 Those are the parts of a record. Only three more are needed:
 
@@ -156,14 +160,14 @@ A line has a name, so that several rules can add to it. The name is only used in
 
 | Part | Holds |
 |---|---|
-| `is` | `own`, `claimed`, `fee`, `balance` or `total`: the [standing](batch.md#the-model) of the line |
+| `is` | `own`, `claimed`, `fee`, `balance`, `worth` or `total`: the [standing](batch.md#the-model) of the line |
 | `account` | What the source says about it, below |
 | `asset` | One or more of `currency`, `ticker`, `name`, and `ids` for a provider's own codes: `{ "Kraken asset code": "{asset}" }`. Left out, it is that of the row's first own line |
 | `amount` | Above zero if the account receives it |
 | `feeOf` | For a fee, the line whose account was charged |
 | `exchanged` | `true` on both sides of a trade, below |
 | `partOf`, `description` | It isn't a line but part of one: overtime within the gross pay. It becomes a [sub-leg](../database/transactions.md) |
-| `figure`, `at`, `period` | For [balances and totals](../database/reconciliation.md#stated-figures) |
+| `figure`, `at`, `period` | For [balances, what an account is worth, and totals](../database/reconciliation.md#stated-figures) |
 
 - **The sign is the direction.** There is nothing else that says whether money came in or went out. If a column says it, a
   rule chooses the sign:
@@ -211,6 +215,8 @@ Usually each row is a record. Rows with the same `record` key are one:
 | A payslip, with a row for each thing on it | `"{employer} {employee number} {pay date}"` |
 | A ledger, and the list of deposits that has the blockchain's id for each | `"{refid}"`, in both |
 | A card deposit, and the payment it was for, in the same second | `"{Date} {Time} {Currency} {size}"` |
+| A staking reward, and the gas paid to claim it, whose row names the reward's as its parent | `["{Parent ID}", "{ID}"]` |
+| A list of balances, with an item for each coin | `"balances"` |
 | Rows a few seconds apart | `{ "key": "{Type}", "within": 5 }`, in seconds |
 
 - **The first row to say something wins,** as with rules. Lines, identifiers and gaps are all kept.
@@ -219,7 +225,32 @@ Usually each row is a record. Rows with the same `record` key are one:
 - **The rows must agree on whether it happened.** If some are void and others not, the record is refused and reported.
 
 Keys join rows of one source only. Records from different files are joined by the engine, for which they need an
-[identifier](matching.md#steps).
+[identifier](matching.md#steps). The two halves of an exchange in two files are the exception: each is a line marked
+`exchanged` with nothing on the other side, and [the engine joins them](matching.md#an-exchange-in-two-files).
+
+## Orders
+
+Where an API lists [orders](../database/orders.md), an item gives an `order` instead of lines:
+
+```json
+"order": {
+  "number": { "Binance order number": "{orderId}" },
+  "account": { "name": "Binance" },
+  "placed": { "read": "{time}", "formats": ["milliseconds"] },
+  "side": { "read": "{side}", "cases": [{ "matches": "^BUY$", "gives": "buy" }, { "matches": "^SELL$", "gives": "sell" }] },
+  "asset": { "ids": { "Binance asset code": "{@pairs.baseAsset}" } },
+  "against": { "ids": { "Binance asset code": "{@pairs.quoteAsset}" } },
+  "state": { "read": "{status}", "cases": [
+    { "matches": "^NEW$", "gives": "open" }, { "matches": "^PARTIALLY_FILLED$", "gives": "partly filled" },
+    { "matches": "^FILLED$", "gives": "filled" }, { "matches": "^REJECTED$", "gives": "rejected" },
+    { "matches": "^(CANCELED|EXPIRED)$", "gives": "cancelled" }] },
+  "quantity": "{origQty}",
+  "limit": "{price}"
+}
+```
+
+`state` is one of `open`, `filled`, `partly filled`, `cancelled` and `rejected`. `quantityAgainst` is for an order that says
+how much to spend, and a blank or zero `limit` means any price.
 
 ## Recognising a file
 
@@ -232,7 +263,7 @@ Keys join rows of one source only. Records from different files are joined by th
 }
 ```
 
-- **`kind`** is `csv`, `excel`, `qif`, `ofx` or `pdf`. An Excel file can name its `sheet`.
+- **`kind`** is `csv`, `excel`, `qif`, `ofx`, `pdf` or [`sqlite`](#sqlite-files). An Excel file can name its `sheet`.
 - **It must have all of `columns`,** and none that is in neither list. A new column in an export may mean something, so it is
   better to notice it than to ignore it.
 - **Each condition in `if` must hold for at least one row.**
@@ -270,6 +301,29 @@ with two words of their own:
 
 Text rules also work on lines above the heading of a CSV, where banks put the sort code and the account number.
 
+## SQLite files
+
+GnuCash, or another Money Manager database, is a file of tables. The strategy has a query, and its result is the rows:
+
+```json
+"recognise": { "kind": "sqlite", "tables": ["accounts", "splits", "transactions"] },
+"query": "SELECT s.guid AS split, t.guid AS tx, decimal_ratio(s.value_num, s.value_denom) AS amount FROM splits s JOIN transactions t ON t.guid = s.tx_guid",
+"rowsFrom": { "splits": { "guid": "{split}" }, "transactions": { "guid": "{tx}" } }
+```
+
+- **It is one `SELECT`,** run on a copy that can't be written to.
+- **`rowsFrom` says which row of which table each came from,** by its key. So "why?" leads to [the original
+  row](../database/content.md#sqlite-files).
+- **`decimal_ratio` divides exactly,** as some programs store an amount as two whole numbers.
+- **The ordinary rules run over the result,** and can't tell that it came from a database.
+
+## Institution
+
+`"institution": "Santander"` says whose files these are. Several strategies can have the same one, such as a bank's CSV and
+its PDF. The engine uses it for two things: what [a name means](accounts.md#one-name-at-two-institutions) in that
+institution's files, and the [two halves of an exchange](matching.md#an-exchange-in-two-files). A strategy for a general
+format, such as QIF, has none.
+
 ## Settings
 
 `"settings": { "matchingWindow": 5 }` is the only [setting](matching.md#settings) there is. `"book": "Koinly"` says that a
@@ -306,15 +360,6 @@ payslip. Each could be expressed, and gave the lines it should. Two rules above 
 keep all of their identifiers, and a description must not stand in for a name.
 
 The examples on this page were run in the same way. Real files come next, when the strategies are written.
-
-## Still to design
-
-- **Rows close in time, but in different files.** Revolut puts the two halves of an exchange in two files, up to a second
-  apart, with nothing in common but their wording. See [matching](matching.md#still-to-design).
-- **Exchange orders.** Some APIs list them apart from their trades. They move no money, and
-  [have no place yet](../database/transactions.md).
-- **SQLite files,** such as GnuCash's, whose rows come from a query. Where each came from has
-  [to be designed](../database/content.md#still-to-design) first.
 
 ## Alternatives rejected
 
