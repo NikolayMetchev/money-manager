@@ -51,3 +51,19 @@ sh_test(
     ],
     target_compatible_with = HOST_CONSTRAINTS,
 )
+
+# The v2 app is built beside the old one (docs/v2/plan), and neither uses the other's code.
+sh_test(
+    name = "old_and_new_apart_test",
+    size = "small",
+    srcs = ["old_and_new_apart_test.sh"],
+    args = ["$(rootpath //:VERSION)"],
+    data = ["//:VERSION"],
+    # It reads the working tree (git grep), which a sandbox or a remote executor doesn't have.
+    tags = [
+        "external",
+        "local",
+        "no-sandbox",
+    ],
+    target_compatible_with = HOST_CONSTRAINTS,
+)

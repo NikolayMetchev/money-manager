@@ -247,6 +247,13 @@ kmp_modules(
         "//app/ui/components/rules:test_module",
         "//app/presenter/people:people_module",
         "//app/presenter/people:test_module",
+        "//core/session:session_module",
+        "//core/session:test_module",
+        "//pages/frame:frame_module",
+        "//pages/frame:test_module",
+        "//screens/desktop:desktop_module",
+        "//screens/frame:frame_module",
+        "//screens/frame:test_module",
     ],
     visibility = ["//visibility:public"],
 )

@@ -1,0 +1,27 @@
+load("@rules_java//java:java_binary.bzl", "java_binary")
+load("//bazel/kmp:defs.bzl", "kmp_library")
+
+# gazelle:kmp_generate true
+# gazelle:kmp_plugins compose
+
+# The v2 app (docs/v2/plan), beside `//app/main/jvm:app` until it takes its place: bazel run //screens/desktop:app
+java_binary(
+    name = "app",
+    main_class = "com.moneymanager.screens.desktop.MainKt",
+    runtime_deps = [
+        ":desktop_jvm",
+        "//bazel/kmp/deps:compose_desktop_current_os_jvm",
+    ],
+)
+
+kmp_library(
+    name = "desktop",
+    jvm_deps = [
+        "//core/session",
+        "//screens/frame",
+        "@maven_kmp//:compose_ui_desktop",
+    ],
+    jvm_srcs = glob(["src/main/kotlin/**/*.kt"]),
+    plugins = ["compose"],
+    visibility = ["//visibility:public"],
+)
