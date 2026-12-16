@@ -23,8 +23,9 @@ flowchart LR
 |---|---|---|
 | **Source** | Something we received | A PDF, a CSV file, an API download, a person typing |
 | **Content** | What a source contained, as it arrived | The cells of a CSV, the text of a PDF, the JSON of a response |
-| **Record** | One event, as one source reports it. Accounts and people have [records](accounts.md#the-model) too | A row of a file, an API item, a whole payslip |
+| **Record** | One event, as one source reports it. Accounts, people and assets have [records](entities.md#the-model) too | A row of a file, an API item, a whole payslip |
 | **Record line** | One amount in a record | Bank −640.00 |
+| **Entity** | An account, a person or an asset | Jo's savings account, Jo, pounds |
 | **Transaction** | One event, as we conclude it happened | The credit card bill was paid |
 | **Leg** | One account's balance changing because of it | Card +640.00 |
 | **Sub-leg** | Part of a leg, explained | £20 of the £50 shop was wine |
@@ -34,8 +35,8 @@ flowchart LR
 ## Principles
 
 1. **What we were given is kept as given.** A record is never altered to agree with another source.
-2. **What we conclude can be rebuilt.** Transactions and legs follow from the records and the decisions, and from nothing else.
-   The order in which sources arrived makes no difference.
+2. **What we conclude can be rebuilt.** Transactions and legs follow from the records and the decisions, and from nothing
+   else. The order in which sources arrived makes no difference.
 3. **Balances come only from legs.**
 4. **Every change says when, where and why.**
 5. **No nullable columns.** A fact that only some rows have is its own table.
@@ -48,7 +49,9 @@ flowchart LR
 | [Source content](content.md) | What each source contained: cells, PDFs and their text, API responses |
 | [Sources and records](records.md) | What we were told, and how records become transactions |
 | [Changes, decisions and history](history.md) | What people decided, what changed, and when |
-| [Accounts and people](accounts.md) | What an account is called, who owns it, and everything that ever changed about it |
+| [Entities](entities.md) | What accounts, people and assets share: names, identifiers, merging, and everything that ever changed about them |
+| [Accounts and people](accounts.md) | Who owns an account, and where its fees go |
+| [Assets](assets.md) | Currencies, crypto, investments and property, and what amounts are measured in |
 | [Attributes](attributes.md) | Details for people to read, such as a category or a mandate |
 | [Reconciliation](reconciliation.md) | Filling gaps, comparing with other books, and checking stated balances and totals |
 

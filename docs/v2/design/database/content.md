@@ -307,8 +307,8 @@ WHERE record_line_match.leg_id = ?
 ORDER BY record_line_row.sheet_id, record_line_row.row_index, sheet_cell.column_index;
 ```
 
-What a source says about an [account or a person](accounts.md#what-was-said) is linked too, each name and number to its own
-cell or path.
+What a source says about an [account, a person or an asset](entities.md#what-was-said) is linked too, each name and code to
+its own cell or path.
 
 ## What became of each row
 

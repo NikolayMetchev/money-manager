@@ -7,6 +7,7 @@ Status: **for review**. The design is [here](../../design/database/README.md).
 | [Transactions, legs and sub-legs](transactions.md) | What replaces `transfer`, `trade` and most relationships |
 | [Sources, records and history](records.md) | What replaces staged files, observations, provenance, overrides and audit tables |
 | [Accounts and people](accounts.md) | What replaces mappings, aliases, merges and the audit of accounts |
+| [Assets](assets.md) | What replaces currencies, coins, their aliases and the asset list |
 | [Attributes](attributes.md) | What replaces attributes, and the facts that were kept as one |
 | [Reconciliation](reconciliation.md) | What replaces manual entries, hidden tracker accounts, card last-4 and reported balances |
 
@@ -24,7 +25,8 @@ and asset**, except:
 - Accounts that only held money in transit between a trade and a transfer. Their final balance is the same, but not the
   steps on the way.
 - Accounts touched by a payslip that was misread, which v2 refuses until it is corrected.
-- The destination of a withdrawal whose included fee a person entered by hand, which is [corrected](transactions.md#manual-entries-settled).
+- The destination of a withdrawal whose included fee a person entered by hand, which is
+  [corrected](transactions.md#manual-entries-settled).
 
 The number of transactions will differ. Comparing balances gives a test that can be written before the new importer is.
 
@@ -42,8 +44,10 @@ Design:
 - [ ] Links between transactions: refunds and exchange orders
 - [ ] Review the [attributes](../../design/database/attributes.md) design
 - [ ] Import folders, and SQLite files as sources
-- [ ] Review the [accounts and people](../../design/database/accounts.md) design
-- [ ] Assets and strategies
+- [ ] Review the [entities](../../design/database/entities.md), [accounts and people](../../design/database/accounts.md) and
+      [assets](../../design/database/assets.md) designs
+- [ ] Prices, investments and property
+- [ ] Strategies
 - [ ] Transactions list, editor and JSON output
 
 Then build:

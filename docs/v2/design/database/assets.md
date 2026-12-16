@@ -1,0 +1,324 @@
+# Assets
+
+Status: **for review**. Part of the [database design](README.md).
+
+An **asset** is anything that an account can hold a quantity of: pounds, bitcoin, units of a fund, a house.
+
+Assets are [entities](entities.md), like accounts and people. Their names, identifiers, sources, merging and history are
+described there. This page is about what only they have.
+
+## An asset, or an account?
+
+**An asset is what is held. An account is where it is held, or whom it is owed to.** A pension, a loan and a mortgage are
+therefore accounts, and need no kind of asset:
+
+| We have | Account | Asset and quantity |
+|---|---|---|
+| Savings | The savings account | 500 GBP |
+| Crypto | The exchange, or the wallet | 0.5 BTC |
+| Shares or a fund | The broker | 12 units of the fund |
+| A pension | The pension plan | Units of its funds, or GBP |
+| A loan or a mortgage | The lender's account | −150,000 GBP |
+| A house | "Home", with its owners | 1 of that house |
+
+So all of them are made of [legs](transactions.md), and one sum gives what each account holds. What a fund or a house is
+*worth* is another question, and needs [prices](#still-to-design).
+
+## Schema
+
+```mermaid
+erDiagram
+    entity ||--o| asset : "is"
+    entity_record ||--o{ entity_record_fact : "states"
+    entity_record_fact ||--o| asset_record_kind : "is a kind of asset"
+    entity_record_fact ||--o| asset_record_decimals : "is a number of decimals"
+    source ||--o| asset_catalog : "is a list of assets"
+    record_line }o--|| entity_record : "is in"
+    record_line ||--o| record_line_asset : "is taken to be in"
+    record_line_asset }o--|| asset : ""
+    asset ||--o{ leg : "is measured in"
+    decision ||--o| decision_asset : "corrects a line"
+    decision ||--o| decision_asset_symbol : "shows it as"
+    decision_asset }o--|| asset : ""
+    decision_asset_symbol }o--|| asset : ""
+```
+
+```sql
+-- An entity of kind ASSET. What has an amount, such as a leg, points here.
+CREATE TABLE asset (
+    id INTEGER PRIMARY KEY NOT NULL,
+    -- What is shown after an amount, worked out as described in "Names and symbols". Two assets can have the same one.
+    symbol TEXT NOT NULL CHECK (length(trim(symbol)) > 0),
+    FOREIGN KEY (id) REFERENCES entity(id) ON DELETE CASCADE
+);
+
+-- What sort of asset a source says it is.
+CREATE TABLE asset_record_kind (
+    fact_id INTEGER PRIMARY KEY NOT NULL,
+    asset_kind TEXT NOT NULL CHECK (asset_kind IN ('CURRENCY', 'CRYPTO', 'SECURITY', 'PROPERTY')),
+    FOREIGN KEY (fact_id) REFERENCES entity_record_fact(id) ON DELETE CASCADE
+);
+
+-- How many decimals its amounts are usually written with: 2 for GBP, 0 for JPY.
+CREATE TABLE asset_record_decimals (
+    fact_id INTEGER PRIMARY KEY NOT NULL,
+    decimals INTEGER NOT NULL CHECK (decimals BETWEEN 0 AND 18),
+    FOREIGN KEY (fact_id) REFERENCES entity_record_fact(id) ON DELETE CASCADE
+);
+
+-- The source lists assets that exist, and not what anybody has. By itself it makes no assets.
+CREATE TABLE asset_catalog (
+    source_id INTEGER PRIMARY KEY NOT NULL,
+    FOREIGN KEY (source_id) REFERENCES source(id) ON DELETE CASCADE
+);
+
+-- The asset we take a line to be in: its asset record's, after any merge, unless a person decided otherwise for this line.
+-- This is a conclusion, and is worked out again when assets change. While it is unclear, it has no row.
+CREATE TABLE record_line_asset (
+    record_line_id INTEGER PRIMARY KEY NOT NULL,
+    asset_id INTEGER NOT NULL,
+    FOREIGN KEY (record_line_id) REFERENCES record_line(id) ON DELETE CASCADE,
+    FOREIGN KEY (asset_id) REFERENCES asset(id) ON DELETE RESTRICT
+);
+
+CREATE INDEX idx_record_line_asset ON record_line_asset(asset_id);
+
+-- The line is really in this asset.
+CREATE TABLE decision_asset (
+    decision_id INTEGER PRIMARY KEY NOT NULL,
+    record_line_id INTEGER NOT NULL,
+    asset_id INTEGER NOT NULL,
+    FOREIGN KEY (decision_id) REFERENCES decision(id) ON DELETE CASCADE,
+    FOREIGN KEY (record_line_id) REFERENCES record_line(id) ON DELETE RESTRICT,
+    FOREIGN KEY (asset_id) REFERENCES asset(id) ON DELETE RESTRICT
+);
+
+CREATE INDEX idx_decision_asset ON decision_asset(asset_id);
+CREATE INDEX idx_decision_asset_line ON decision_asset(record_line_id);
+
+-- Of the asset's identifiers, the one to show as its symbol.
+CREATE TABLE decision_asset_symbol (
+    decision_id INTEGER PRIMARY KEY NOT NULL,
+    asset_id INTEGER NOT NULL,
+    type_id INTEGER NOT NULL,
+    value TEXT NOT NULL CHECK (length(trim(value)) > 0),
+    FOREIGN KEY (decision_id) REFERENCES decision(id) ON DELETE CASCADE,
+    FOREIGN KEY (asset_id) REFERENCES asset(id) ON DELETE RESTRICT,
+    FOREIGN KEY (type_id) REFERENCES entity_identifier_type(id) ON DELETE RESTRICT
+);
+
+CREATE INDEX idx_decision_asset_symbol ON decision_asset_symbol(asset_id);
+```
+
+An asset has many names, but one kind and one number of decimals. If sources disagree, what a person typed comes first, then
+the newest source:
+
+```sql
+CREATE VIEW asset_kind AS
+SELECT asset_id, asset_kind
+FROM (
+    SELECT entity_record_entity.entity_id AS asset_id, said.asset_kind,
+        ROW_NUMBER() OVER (
+            PARTITION BY entity_record_entity.entity_id
+            ORDER BY typed_entity_record.entity_id IS NULL, source.produced_at DESC, said.asset_kind
+        ) AS position
+    FROM asset_record_kind AS said
+    JOIN entity_record_fact ON entity_record_fact.id = said.fact_id
+    JOIN entity_record ON entity_record.id = entity_record_fact.entity_record_id
+    JOIN source ON source.id = entity_record.source_id
+    JOIN entity_record_entity ON entity_record_entity.entity_record_id = entity_record.id
+    LEFT JOIN typed_entity_record ON typed_entity_record.entity_record_id = entity_record.id
+)
+WHERE position = 1;
+
+CREATE VIEW asset_decimals AS
+SELECT asset_id, decimals
+FROM (
+    SELECT entity_record_entity.entity_id AS asset_id, said.decimals,
+        ROW_NUMBER() OVER (
+            PARTITION BY entity_record_entity.entity_id
+            ORDER BY typed_entity_record.entity_id IS NULL, source.produced_at DESC, said.decimals
+        ) AS position
+    FROM asset_record_decimals AS said
+    JOIN entity_record_fact ON entity_record_fact.id = said.fact_id
+    JOIN entity_record ON entity_record.id = entity_record_fact.entity_record_id
+    JOIN source ON source.id = entity_record.source_id
+    JOIN entity_record_entity ON entity_record_entity.entity_record_id = entity_record.id
+    LEFT JOIN typed_entity_record ON typed_entity_record.entity_record_id = entity_record.id
+)
+WHERE position = 1;
+```
+
+## The asset of a line
+
+**A line points at what its source called the asset, never at our asset.** "XBT" is what Kraken said. That it means Bitcoin is
+our conclusion, and can be wrong.
+
+```mermaid
+flowchart LR
+    K["<b>Kraken</b><br/>−0.5 XBT"] --> KR["<b>Asset record</b><br/>Kraken asset code XBT"]
+    C["<b>Coinbase</b><br/>+0.5 BTC"] --> CR["<b>Asset record</b><br/>Coinbase asset code BTC"]
+    L["<b>Asset catalogue</b>"] --> LR["<b>Asset record</b><br/>Bitcoin, ticker BTC,<br/>Kraken asset code XBT"]
+    KR --> A["<b>Asset</b><br/>Bitcoin"]
+    CR --> A
+    LR --> A
+```
+
+- **Every line has an asset record,** as an amount of nothing in particular means nothing. If a bank's file never says that it
+  is in pounds, its strategy does, and the fact has no place.
+- **The asset is worked out** by [recognising](../import-engine/accounts.md#assets) it, together with accounts and before
+  matching.
+- **If it is unclear, a person is asked,** and the event is [set aside](records.md#3-check) until then. A leg always has an
+  asset, and a wrong one would be hard to notice.
+
+## Identifiers
+
+| Type | Shareable | Example |
+|---|---|---|
+| Currency code | No | `GBP`, as in ISO 4217 |
+| Ticker | Yes | `BTC`, `LUNA` |
+| ISIN | No | `IE00B4L5Y983` |
+| Contract address | No | The chain, and the address of the token on it |
+| One provider's own code | No | Kraken asset code `XBT`, Koinly asset code `LUNA` |
+
+**A code belongs to the source that uses it.** A file says `LUNA` without saying whether that is a ticker, and two coins have
+had that one. So a strategy passes it on as "Koinly asset code". If a person says what it means, that settles it for
+everything from Koinly, and for nobody else.
+
+**There is nothing called an alias.** `XBT` is an identifier of Bitcoin, and `POUND STERLING` is a name of GBP, like any
+other.
+
+## Names and symbols
+
+An asset is shown by its name in lists, `Bitcoin`, and by its **symbol** after an amount, `0.5 BTC`. The symbol is the one a
+person chose, if the asset still has it, else its currency code, else its ticker, else another identifier that is made to be
+read, such as a provider's code, else its name.
+
+Two assets can have one symbol. Where both could be meant, the name is shown as well.
+
+## Kinds
+
+| Kind | Examples |
+|---|---|
+| `CURRENCY` | Pounds, euros |
+| `CRYPTO` | Bitcoin, a token |
+| `SECURITY` | A share, a fund, a bond |
+| `PROPERTY` | A house, a car, a painting |
+
+- **A kind is for finding and grouping,** and later for knowing where a price comes from. No balance or match depends on it.
+- **It can be missing.** A source may name an asset that no other source describes. It then works like any other, and is
+  listed as "other" until somebody says what it is.
+- **A new kind is a new value in the list,** such as a commodity.
+
+## The catalogue
+
+A catalogue lists the assets that exist, with their names, codes, kinds and decimals. It is a [source](records.md) like any
+other: a file that can be read, replaced by a newer one, and shown as the place where "Kraken calls it XBT" comes from.
+
+**It makes no assets.** There are thousands of currencies and coins, and a person uses a few dozen. An asset exists when
+another source uses it, or when a person adds it.
+
+**Only the entries that something mentions are read into records:** those with a code or a name that another source gives, or
+that a person picked. All of them, so that two coins with one ticker are both there to be asked about. The rest stays
+in the file, where it can be searched.
+
+**It gives a code only to the asset that is normally meant by it.** Thousands of coins exist, and several call themselves
+`BTC`. If the catalogue listed it for all of them, a person would be asked about every common code. So it lists `BTC` for
+Bitcoin, and the others by their names and contract addresses. Where the meaning really is in doubt, as with `LUNA`, it lists
+the code for both, or says what each provider means. This is a matter for whoever publishes it, so the engine needs no rule
+for which asset is better known.
+
+Without a catalogue everything still works. Assets are then called by the codes that the sources use, and a person has to say
+that `XBT` and `BTC` are one.
+
+## Amounts
+
+**Every amount is in units of 10⁻¹⁸ of its asset, whichever asset it is.** £1.00 is `1000000000000000000`.
+
+- **An amount can be read before the asset is known,** and stays right when a line turns out to be in another asset.
+- **No asset has a setting that changes what its amounts mean.** The number of decimals is only for showing them.
+- **An amount with more than 18 decimals is not rounded.** Its row is reported as one that could not be read.
+
+They are shown with the usual number of decimals, and with more if the amount has more, so nothing is hidden. If no source
+says what is usual, all the decimals there are.
+
+## Worked examples
+
+### Buying a house
+
+A £200,000 house, with £50,000 from savings and the rest from a mortgage.
+
+| Leg | Account | Asset | Amount |
+|---|---|---|---|
+| 1 | Bank | GBP | −50,000 |
+| 2 | Mortgage | GBP | −150,000 |
+| 3 | Seller | GBP | +200,000 |
+| 4 | Seller | The house | −1 |
+| 5 | Home | The house | +1 |
+
+Both assets add up to zero, so it isn't even an exchange. Half of a house is an amount of 0.5. The bank only knows about leg
+1, the lender about leg 2, and a person types the rest.
+
+### Paying the mortgage
+
+£900 is paid, of which £300 is interest. The lender's statement prints the interest as a line of its own.
+
+| Leg | Account | Amount |
+|---|---|---|
+| 1 | Bank | −900 |
+| 2 | Mortgage | +900 |
+| 3 | Mortgage *(interest)* | −300 |
+| 4 | Interest paid | +300 |
+
+The balance goes from −150,000 to −149,400. If the interest is charged on another day than the payment, these are two
+transactions.
+
+### Buying units of a fund
+
+| Leg | Account | Asset | Amount |
+|---|---|---|---|
+| 1 | Broker | GBP | −1,203 |
+| 2 | Broker | The fund | +12 |
+| 3 | Broker Fees | GBP | +3 |
+
+This is an [exchange](transactions.md#a-trade-with-the-fee-in-a-third-asset) of £1,200 for 12 units. A pension that lists its
+units is the same. One that only says what it is worth has to wait for prices.
+
+## Rules
+
+Those for [all entities](entities.md#rules) apply, and:
+
+| # | Rule | Enforced by |
+|---|---|---|
+| 1 | Every record line has an asset record. | Schema, and the writer for its kind |
+| 2 | A line without a known asset supports no leg. | Writer |
+| 3 | Every amount is in units of 10⁻¹⁸. | Writer |
+| 4 | A catalogue's records make no assets. | Writer |
+| 5 | Two assets that were exchanged for each other can't be merged. | Writer, as for all entities |
+
+## Still to design
+
+- **Prices and values.** What a unit of something is worth on a day, in which currency, and who says so. Investments and
+  property need it, and so does showing a total in one currency.
+- **Pensions that only give a value,** with no units and no payments to explain the change.
+- **What happens to a holding by itself:** a share split, a coin replaced by another, a fund that closes.
+- **A code that changed its meaning on a date.** `LUNA` meant another coin until May 2022. For now, the lines from before are
+  corrected one selection at a time.
+- **Terms of a loan,** such as its rate and its end. Until something is calculated from them, they are attributes.
+
+## Alternatives rejected
+
+**A table for each kind of asset.** Currencies and coins would each have their own columns. But they have the same ones, and
+every amount would have to look in several tables for its symbol.
+
+**The asset's id on the record line.** It is one table less. But it stores a conclusion as if the source had said it, so a
+wrong one could only be corrected by reading the source again.
+
+**An asset for every entry of the catalogue.** Nothing has to be made during an import. But every list would hold thousands of
+assets that nobody has, and two coins with one code would be a problem for everyone instead of for the few who have them.
+
+**A scale for each asset:** pence for pounds, satoshis for bitcoin. Amounts would be shorter. But an amount could not be read
+until its asset was known, and correcting the asset or its scale would change what every stored amount means.
+
+**A kind of asset for pensions and loans.** They would have a place of their own on the screen. But a loan is an amount of
+pounds owed to somebody, and the same payment must reduce both the bank account and the loan.

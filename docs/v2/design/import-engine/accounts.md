@@ -1,4 +1,4 @@
-# Recognising accounts and people
+# Recognising accounts, people and assets
 
 Status: **for review**. Part of the [import engine design](README.md).
 
@@ -6,13 +6,15 @@ Sources never use our accounts. One says `20-00-00 12345678`, another `GB29 ABCD
 Before records can be [matched](matching.md), the engine has to see that all three are one account. Most matching then becomes
 easy: "the bank says it paid this account, and this account says it was paid".
 
+Accounts, people and assets are all [entities](../database/entities.md), so one step recognises all three.
+
 ## Order
 
 The first of these that gives an answer is used:
 
 | # | Evidence | Example |
 |---|---|---|
-| 1 | **A person said so**, about this line, a name or a [pattern](../database/accounts.md#names) | "JOINT means Joint Account" |
+| 1 | **A person said so**, about this line, a name or a [pattern](../database/entities.md#names) | "JOINT means Joint Account" |
 | 2 | **An identifier that only one account can have** | IBAN, sort code and account number, a provider's own account id, a wallet address |
 | 3 | **An identifier that a few accounts could share**, if only one of ours has it | The last four digits of a card |
 | 4 | **A name**, exactly, ignoring case and spacing, among accounts' names and other names | `Monzo` |
@@ -38,7 +40,7 @@ flowchart TD
 **If several accounts have the name, a person is asked.** The app never takes the first one it finds, as that would depend on
 which file came first.
 
-**Merges are followed last.** If the account found has been [merged](../database/accounts.md#merging) into another, the line
+**Merges are followed last.** If the account found has been [merged](../database/entities.md#merging) into another, the line
 is about that one.
 
 **A fee has no name.** It goes to the [fee account](../database/accounts.md#fees) of the account that was charged.
@@ -84,26 +86,65 @@ person, so it passes that on separately from the name of an account.
 
 People are recognised in the same order: what a person said, then an identifier such as a provider's user id, then the name.
 
+## Assets
+
+An asset is recognised in the same order. What is special is the code, because most files give one without saying what sort of
+code it is. A strategy passes it on as [the provider's own](../database/assets.md#identifiers):
+
+| # | Evidence | Example |
+|---|---|---|
+| 1 | **A person said so**, about this line, a name or a pattern | "This line is in Terra Classic" |
+| 2 | **An identifier that only one asset can have**, including a provider's code that someone listed for that provider | Currency code `GBP`, an ISIN, Kraken asset code `XBT` |
+| 3 | **A provider's code that nobody listed**, if only one asset has it as a currency code or a ticker | Koinly asset code `ETH` |
+| 4 | **A name**, exactly | `POUND STERLING` |
+| 5 | **Nothing fits** | A new asset, shown by its code |
+
+```mermaid
+flowchart TD
+    A["Koinly says <code>LUNA</code>"] --> L{"Did someone list what<br/>Koinly means by it?"}
+    L -- yes --> U["That asset"]
+    L -- no --> T{"How many assets have it as a<br/>currency code or a ticker?"}
+    T -- one --> U
+    T -- several --> Q["Not decided:<br/>ask a person"]
+    T -- none --> N{"Does one have<br/>the name?"}
+    N -- yes --> U
+    N -- no --> C["A new asset"]
+    Q -. "the answer is listed for Koinly" .-> L
+```
+
+- **The assets of a [catalogue](../database/assets.md#the-catalogue) are counted too**, even those that nobody has yet. It
+  lists a code only for what is [normally meant by it](../database/assets.md#the-catalogue), so being asked is rare.
+- **One answer is enough.** It is stored as "Koinly asset code `LUNA` is Terra Classic", a typed identifier. It settles every
+  line of every Koinly file, and nothing from other providers.
+- **Currencies don't go before coins.** If one asset has a code as a currency and another as a ticker, those are "several"
+  too.
+- **Codes that nothing explains, and that are written the same, are one asset.** So a new coin that moves from one exchange to
+  another is the same coin at both. If it isn't, a person refuses the code for one of them, and it becomes an asset of its
+  own.
+- **Only the strategy knows how a provider dresses up its codes,** such as `DOT.S` for DOT that is earning. It takes that off
+  first.
+- **If no asset can be given, the event is set aside.** For an account there is
+  [Unidentified](../database/records.md#2-work-out-the-legs). But an amount of an unknown asset can't be added to anything.
+
 ## What is stored
 
 What the source said is kept apart from what the engine made of it, as everywhere in this design:
 
 | Table | Holds | |
 |---|---|---|
-| [`account_record`](../database/accounts.md#what-was-said) and its names, identifiers and owners | What a source, or a person typing, says about an account | Given |
-| `person_record` and its names and identifiers | The same for a person | Given |
+| [`entity_record`](../database/entities.md#what-was-said) and its facts | What a source, or a person typing, says about an account, a person or an asset | Given |
 | `record_line_fee` | That it is a fee, and what was charged | Given |
-| [Decisions](../database/accounts.md#what-a-person-decided) to refuse, merge, or know by a pattern | What a person decided about an account or a person | Given |
-| `account_record_account`, `person_record_person` | Whom such a record is about | Concluded |
-| `record_line_account` | The account of a line, after merges and decisions | Concluded |
+| [Decisions](../database/entities.md#what-a-person-decided) to refuse, merge, or know by a pattern | What a person decided about an entity | Given |
+| `entity_record_entity` | What such a record is about | Concluded |
+| `record_line_account`, `record_line_asset` | The account and the asset of a line, after merges and decisions | Concluded |
 
-So accounts can be recognised again at any time, without reading the files. When a person merges two accounts, adds an
+So entities can be recognised again at any time, without reading the files. When a person merges two accounts, adds an
 identifier or corrects a name, the engine repeats this step for the lines concerned, and then matches as usual. There is
 nothing special to undo if they change their mind.
 
-Accounts and people themselves are in the [database design](../database/accounts.md). All account records are worked out
-together, never one file at a time, so the order of the files can't matter. An account has the names and identifiers of its
-records, and each leads back to its source, and to its place there.
+Entities themselves are in the [database design](../database/entities.md). All entity records are worked out together, never
+one file at a time, so the order of the files can't matter. An entity has the names and identifiers of its records, and each
+leads back to its source, and to its place there.
 
 ## New accounts
 

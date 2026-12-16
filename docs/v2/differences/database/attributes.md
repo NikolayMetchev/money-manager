@@ -31,9 +31,9 @@ changes what the app does.
 | `transfer_attribute`, `trade_attribute` | Nothing. A transaction shows its records' attributes |
 | `transfer_attribute_override`, `trade_attribute_override` | `decision_attribute` |
 | `transfer_attribute_removal`, `trade_attribute_removal` | `decision_attribute_removed` |
-| `account_attribute`, `person_attribute` | The same names, but only for what a person typed |
+| `account_attribute`, `person_attribute` | `entity_attribute`, but only for what a person typed |
 | `transfer_attribute_audit`, `trade_attribute_audit` | `transaction_version` |
-| `account_attribute_audit`, `person_attribute_audit` | [`account_history`, `person_history`](accounts.md#tables) |
+| `account_attribute_audit`, `person_attribute_audit` | [`entity_history`](accounts.md#tables) |
 | `group_key`, which ties a sort code to its account number | Nothing. The two are one identifier, of the type `Bank account` |
 | `account_attribute_api_owner` | Nothing. An identifier comes from a record, and goes with it |
 
@@ -47,7 +47,7 @@ changes what the app does.
 | `unidentified-counterparty` | A claim with no account |
 | `timestamp-approximate` | `record_date_only` |
 | `manual-entry` | `record_gap` |
-| `curve-funding-card`, `wise-card-last4`, `barclaycard-card-number` | `account_record_identifier` |
+| `curve-funding-card`, `wise-card-last4`, `barclaycard-card-number` | `entity_record_identifier` |
 | `payslip`, `p60` | The subject of a figure or a stated total |
 | `payslip-line`, `p60-line` | `record_line_figure`, `record_sub_line_figure`, or the figure of a stated total |
 | `payslip-period` | The period of the payslip's stated totals. The wording, `Month 8`, is an attribute |
@@ -60,7 +60,7 @@ None of those that `main` writes by itself is a plain detail:
 
 | `main` | v2 |
 |---|---|
-| `account-sort-code`, `account-account-number`, `account-external-id`, `exchange-account-external-id`, `blockchain-wallet-address`, `card-last4` | Identifiers of an account, each with an `account_identifier_type` |
+| `account-sort-code`, `account-account-number`, `account-external-id`, `exchange-account-external-id`, `blockchain-wallet-address`, `card-last4` | Identifiers of an account, each with an `entity_identifier_type` |
 | `counterparty-name-key` | A name of an account |
 | The external ids of people | Identifiers of a person |
 | `fee-account-for`, `location` | [`account_fee_account`, `account_location`](accounts.md#tables) |

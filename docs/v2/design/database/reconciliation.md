@@ -95,7 +95,7 @@ While it is open, the event stays as the source reports it, with the rest on Uni
 ### Unknown accounts are not gaps
 
 A source may say that a payment came from "card ending 7721", when no account is known to have that card. Nothing is missing
-from the record: the card is kept in `account_record_identifier`. What is missing is on our side.
+from the record: the card is kept in `entity_record_identifier`. What is missing is on our side.
 
 So the answer is an edit to an account: "this card is mine". [Recognising accounts](../import-engine/accounts.md) runs again,
 and every record with that card follows, with no file read again. The cards still to be settled are the ones on lines that
@@ -199,7 +199,7 @@ compared.
 
 Linking an account, and saying that it is none of ours, are [decisions](history.md#decisions). One account can have several
 links, so a new link doesn't replace the others: each is undone by itself. Linking an account that was said to be none of
-ours withdraws that, and the reverse. A link to an account that was [merged](accounts.md#merging) follows the merge.
+ours withdraws that, and the reverse. A link to an account that was [merged](entities.md#merging) follows the merge.
 
 **Records only match within their own books.** Trackers are exported again and again, so most of their files overlap. Steps
 [1 and 2](../import-engine/matching.md#steps) of matching find the records of one event, and the newest wins. No
@@ -316,6 +316,7 @@ One list can hold everything that is waiting, whichever part of the design it co
 |---|---|
 | Gaps | `record_gap`, less the closed ones |
 | Unknown cards and accounts | Lines of our own sources whose account record has an identifier, and that have no `record_line_account` |
+| Unclear [assets](assets.md#the-asset-of-a-line) | Lines that have no `record_line_asset` |
 | Events [set aside](records.md#3-check) | Own lines of our own sources with no leg |
 | [Suggestions](../import-engine/matching.md#suggestions) from matching | Worked out |
 | A payment that a person typed, which the account's own statement doesn't list for that day | Worked out |

@@ -1,7 +1,8 @@
 # Differences from `main`: sources, records and history
 
-Status: **for review**. Part of the [database differences](README.md). The designs are
-[source content](../../design/database/content.md), [sources and records](../../design/database/records.md) and [changes, decisions and history](../../design/database/history.md).
+Status: **for review**. Part of the [database differences](README.md). The designs are [source
+content](../../design/database/content.md), [sources and records](../../design/database/records.md) and [changes, decisions
+and history](../../design/database/history.md).
 
 ## The difference in one picture
 
@@ -44,7 +45,7 @@ flowchart LR
 | `import_group`, `import_group_member` | Records that share a `transaction_record_identifier` |
 | `observation_own_end` | `record_line.standing` |
 | `observation_placeholder_end` | A claim with no `record_line_account` row |
-| Nothing: the account is chosen during the import, and what the file called it is only in its row | [`account_record`](accounts.md#tables) |
+| Nothing: the account is chosen during the import, and what the file called it is only in its row | [`entity_record`](accounts.md#tables) |
 | `observation_approximate_time` | `record_date_only` |
 | `entity_source` and its subtypes, for transactions | Read through a transaction's records, and their `change` |
 | `transfer_override`, `transfer_attribute_override`, `transfer_attribute_removal` and the trade pair | Decisions about records, including [attributes](attributes.md) |
@@ -97,8 +98,8 @@ The rest of this page goes further than [#1789](https://github.com/NikolayMetche
 ### The file and API screens: settled
 
 - **`main`:** pages through a file's own table, and finds what a row made through its record and observations.
-- **v2:** pages through `sheet_cell`, and follows `record_line_row` or `record_line_json_path` to the legs. The same links work
-  backwards, from a leg to its row, PDF line or JSON.
+- **v2:** pages through `sheet_cell`, and follows `record_line_row` or `record_line_json_path` to the legs. The same links
+  work backwards, from a leg to its row, PDF line or JSON.
 - **Changes:** `mm sql` can't query a file by its own column names unless a temporary view is made for it.
 
 ### Importing a file that overlaps another: settled
@@ -108,9 +109,9 @@ The rest of this page goes further than [#1789](https://github.com/NikolayMetche
 
 ### Records of one account that disagree: settled
 
-- **`main`:** the most precise observation wins. Between equally precise ones, the values are put in sorted order and the first
-  is taken, so the winner has nothing to do with which is more up to date. A person can type a value over the result, but not
-  choose one of the observations.
+- **`main`:** the most precise observation wins. Between equally precise ones, the values are put in sorted order and the
+  first is taken, so the winner has nothing to do with which is more up to date. A person can type a value over the result,
+  but not choose one of the observations.
 - **v2:** the newest record wins, by when its source was produced. A person can choose an older one for a single fact, and is
   told if newer evidence disagrees.
 - **Changes:** some amounts, dates and descriptions will differ from `main` where two files disagree. The balance comparison
