@@ -3,6 +3,8 @@
 This branch (`v2.0.0`) works out the architecture Money Manager should have, then moves the app to it. For now it holds
 documents only. Nothing is built until the design it belongs to has been reviewed.
 
+Start with the [database overview](design/database/README.md).
+
 | Directory | What it holds |
 |---|---|
 | [`design/`](design/) | The ideal design, written as if the app were new. It never mentions how `main` does it. |
@@ -12,8 +14,9 @@ Each area has one page in each directory.
 
 | Area | Design | Differences | Status |
 |---|---|---|---|
-| Database: transactions, legs and sub-legs | [design](design/database/README.md) | [differences](differences/database/README.md) | For review |
-| Database: observations, provenance, history, overrides | | | Not started |
+| Database: transactions, legs and sub-legs | [design](design/database/transactions.md) | [differences](differences/database/transactions.md) | For review |
+| Database: sources and records | [design](design/database/records.md) | [differences](differences/database/records.md) | For review |
+| Database: changes, decisions and history | [design](design/database/history.md) | [differences](differences/database/records.md) | For review |
 | Database: accounts, people, assets, strategies, staged files | | | Not started |
 
 The problems this starts from are in [#1787](https://github.com/NikolayMetchev/money-manager/issues/1787).
