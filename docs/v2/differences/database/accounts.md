@@ -11,21 +11,22 @@ Status: **for review**. Part of the [database differences](README.md). The desig
 | `account.opening_date` | Nothing. The app shows the first payment's date |
 | `account.category_id` | Nothing, until categories are designed |
 | `account.revision_id`, and that of every other table here | Nothing. A `change` dates every edit |
-| `account_mapping` | `account_name` for exact names, `account_name_pattern` for the rest |
-| `account_attribute`: sort code, account number, external ids, `card-last4`, wallet addresses | `account_identifier` |
-| `account_attribute`: `counterparty-name-key`, the built-in counterparty type | `account_name` |
+| `account_mapping` | A typed `account_description_name` for exact names, `account_name_pattern` for the rest |
+| `account_attribute`: sort code, account number, external ids, `card-last4`, wallet addresses | `account_description_identifier` |
+| `account_attribute`: `counterparty-name-key`, the built-in counterparty type | `account_description_name` |
 | `account_attribute`: `fee-account-for`, `location` | `account_fee_account`, `account_location` |
-| `account_attribute_api_owner` | Nothing. What a source gave goes with the source |
+| `account_attribute_api_owner` | `account_description`, which says the source of every name and identifier |
 | `person.first_name`, `middle_name`, `last_name` | `person.name` |
-| `person_alias` | `person_name` |
-| `person_attribute`: external ids | `person_identifier` |
-| `person_account_ownership` | `account_owner` |
+| `person_alias` | `person_description_name` |
+| `person_attribute`: external ids | `person_description_identifier` |
+| `person_account_ownership` | `account_description_owner` |
 | `account_merge` and the seven `account_merge_…` tables | `account_merge`, one row for each merge |
 | `person_merge` and the three `person_merge_…` tables | `person_merge` |
 | `account_audit`, `account_attribute_audit` and their triggers | `account_history` |
 | `person_audit`, `person_attribute_audit` and their triggers | `person_history` |
 | `person_account_ownership_audit` and its triggers | `account_history`, as it is the account that has an owner |
-| `entity_source`, for accounts and people | `account_history_source`, `person_history_source` |
+| `entity_source`, for accounts and people | `account_description` and `person_description`, with their rows and JSON paths |
+| Nothing | `account_history_source`, `person_history_source` |
 | Nothing | `person_favourite` |
 
 ## Feature by feature
@@ -34,9 +35,16 @@ Status: **for review**. Part of the [database differences](README.md). The desig
 
 - **`main`:** a table and triggers for each kind of row, each with its own revisions. What caused a change is kept elsewhere,
   in `entity_source`.
-- **v2:** one list for an account and one for a person, with the cause on each row.
+- **v2:** one list for an account and one for a person, with the sources of each fact.
 - **Changes:** a merge appears in the history of both accounts. On `main` it has to be pieced together.
 - **Changes:** every old value can be searched for.
+
+### Where a name or a number comes from: settled
+
+- **`main`:** an account has the source that created it, and one for each edit. A single sort code doesn't.
+- **v2:** each name, identifier and owner leads to every source that gives it, and to the row or JSON path. Typed ones lead to
+  a source of kind `PERSON`.
+- **Changes:** accounts that an API lists need no tables or pipeline of their own.
 
 ### Merging accounts and people: settled
 
@@ -79,7 +87,7 @@ Status: **for review**. Part of the [database differences](README.md). The desig
 
 ## What gets harder
 
-- **Facts from sources are conclusions now,** so removing a file can take a name or an identifier away from an account, and
+- **An account has no facts of its own,** so removing a file can take a name or an identifier away from an account, and
   lines of other files may then be recognised differently. That is right, but it has to be shown in the import's report.
 - **Following merges** is easy to forget. Only recognising accounts does it, and everything after that sees the final account.
 

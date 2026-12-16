@@ -90,22 +90,23 @@ What the source said is kept apart from what the engine made of it, as everywher
 
 | Table | Holds | |
 |---|---|---|
-| `record_line_account_name`, `record_line_account_identifier` | What the source calls the account | Given |
-| `record_line_owner`, `record_line_owner_identifier` | Who the source says owns it | Given |
+| [`account_description`](../database/accounts.md#what-was-said) and its names, identifiers and owners | What a source, or a person typing, says about an account | Given |
+| `person_description` and its names and identifiers | The same for a person | Given |
 | `record_line_fee` | That it is a fee, and what was charged | Given |
-| `record_line_account` | The account we take it to be | Concluded |
+| `account_description_account`, `person_description_person` | Whom a description is about | Concluded |
+| `record_line_account` | The account of a line, after merges and decisions | Concluded |
 
 So accounts can be recognised again at any time, without reading the files. When a person merges two accounts, adds an
 identifier or corrects a name, the engine repeats this step for the lines concerned, and then matches as usual. There is
 nothing special to undo if they change their mind.
 
-Accounts and people themselves are in the [database design](../database/accounts.md). The names and identifiers that sources
-give an account are conclusions as well. They are worked out from all lines at once, never one file at a time, so the order of
-the files can't matter.
+Accounts and people themselves are in the [database design](../database/accounts.md). All descriptions are worked out
+together, never one file at a time, so the order of the files can't matter. An account has the names and identifiers of its
+descriptions, and each leads back to its source.
 
 ## New accounts
 
 An account is created only from a name, or an identifier that only one account can have. The last four digits of a card are
 not enough: the line is left without an account, and a person is [asked whose card it
-is](../database/reconciliation.md#unknown-accounts-are-not-gaps). An account that no record names any more, and that no person
-has touched, goes again. So importing a file and removing it leaves nothing behind.
+is](../database/reconciliation.md#unknown-accounts-are-not-gaps). An account that no source describes any more, and that no
+person has touched, goes again. So importing a file and removing it leaves nothing behind.

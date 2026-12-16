@@ -63,10 +63,8 @@ erDiagram
     record_transaction_identifier }o--|| transaction_identifier_type : "is a"
     source_record ||--o| record_date_only : "gives no time"
     source_record ||--o| void_record : "did not happen"
-    record_line ||--o{ record_line_account_name : "calls its account"
-    record_line ||--o{ record_line_account_identifier : "identifies its account"
-    record_line_account_identifier }o--|| account_identifier_type : "is a"
-    record_line ||--o{ record_line_owner : "says who owns its account"
+    record_line ||--o| record_line_account_description : "describes its account"
+    record_line_account_description }o--|| account_description : ""
     record_line ||--o| record_line_fee : "is a fee"
     record_line ||--o| record_line_account : "is taken to be about"
     record_line ||--o{ record_sub_line : "is explained by"
@@ -156,53 +154,15 @@ CREATE TABLE record_line (
     UNIQUE (record_id, position)
 );
 
--- What the source calls the line's account, in its own words. A claim has no rows here when its source doesn't say.
-CREATE TABLE record_line_account_name (
-    record_line_id INTEGER NOT NULL,
-    name TEXT NOT NULL CHECK (length(trim(name)) > 0),
-    PRIMARY KEY (record_line_id, name),
-    FOREIGN KEY (record_line_id) REFERENCES record_line(id) ON DELETE CASCADE
-) WITHOUT ROWID;
-
-CREATE INDEX idx_record_line_account_name ON record_line_account_name(name);
-
--- What an account's identifier is: 'Bank account', 'IBAN', 'Card last four', 'Monzo account id'.
-CREATE TABLE account_identifier_type (
-    id INTEGER PRIMARY KEY AUTOINCREMENT,
-    name TEXT NOT NULL COLLATE NOCASE UNIQUE CHECK (length(trim(name)) > 0),
-    -- Whether two accounts can have the same one (1), as with a card's last four digits, or not (0).
-    shareable INTEGER NOT NULL CHECK (shareable IN (0, 1))
+-- What the source says about the line's account: see accounts.md. A claim has no row when its source doesn't say.
+CREATE TABLE record_line_account_description (
+    record_line_id INTEGER PRIMARY KEY NOT NULL,
+    account_description_id INTEGER NOT NULL,
+    FOREIGN KEY (record_line_id) REFERENCES record_line(id) ON DELETE CASCADE,
+    FOREIGN KEY (account_description_id) REFERENCES account_description(id) ON DELETE CASCADE
 );
 
--- What the source says identifies the line's account, in the one form of its type.
-CREATE TABLE record_line_account_identifier (
-    record_line_id INTEGER NOT NULL,
-    type_id INTEGER NOT NULL,
-    value TEXT NOT NULL CHECK (length(trim(value)) > 0),
-    PRIMARY KEY (record_line_id, type_id),
-    FOREIGN KEY (record_line_id) REFERENCES record_line(id) ON DELETE CASCADE,
-    FOREIGN KEY (type_id) REFERENCES account_identifier_type(id) ON DELETE RESTRICT
-) WITHOUT ROWID;
-
-CREATE INDEX idx_record_line_account_identifier_value ON record_line_account_identifier(type_id, value);
-
--- A person who the source says owns the line's account: the holder of a statement, or the friend who was paid.
-CREATE TABLE record_line_owner (
-    id INTEGER PRIMARY KEY AUTOINCREMENT,
-    record_line_id INTEGER NOT NULL,
-    name TEXT NOT NULL CHECK (length(trim(name)) > 0),
-    FOREIGN KEY (record_line_id) REFERENCES record_line(id) ON DELETE CASCADE,
-    UNIQUE (record_line_id, name)
-);
-
-CREATE TABLE record_line_owner_identifier (
-    record_line_owner_id INTEGER NOT NULL,
-    type_id INTEGER NOT NULL,
-    value TEXT NOT NULL CHECK (length(trim(value)) > 0),
-    PRIMARY KEY (record_line_owner_id, type_id),
-    FOREIGN KEY (record_line_owner_id) REFERENCES record_line_owner(id) ON DELETE CASCADE,
-    FOREIGN KEY (type_id) REFERENCES person_identifier_type(id) ON DELETE RESTRICT
-) WITHOUT ROWID;
+CREATE INDEX idx_record_line_account_description ON record_line_account_description(account_description_id);
 
 -- The line is a fee, and goes to the fee account of whichever account the other line is about.
 CREATE TABLE record_line_fee (
@@ -215,7 +175,8 @@ CREATE TABLE record_line_fee (
 
 CREATE INDEX idx_record_line_fee_charged ON record_line_fee(charged_line_id);
 
--- The account we take the line to be about. This is a conclusion, and is worked out again when accounts change.
+-- The account we take the line to be about: its description's, after any merge, unless a person decided otherwise for this
+-- line. This is a conclusion, and is worked out again when accounts change.
 CREATE TABLE record_line_account (
     record_line_id INTEGER PRIMARY KEY NOT NULL,
     account_id INTEGER NOT NULL,
@@ -250,8 +211,8 @@ CREATE INDEX idx_record_line_match_leg ON record_line_match(leg_id);
 ```
 
 How a name or an identifier becomes an account is in [recognising accounts](../import-engine/accounts.md). What a source
-contained is in [source content](content.md). `account` is in [accounts and people](accounts.md). `asset` and
-`api_connection` belong to later designs.
+contained is in [source content](content.md). `account` and `account_description` are in [accounts and people](accounts.md).
+`asset` and `api_connection` belong to later designs.
 
 ## Identifiers
 
@@ -261,13 +222,14 @@ things, and the two kinds of type are kept apart because they are used different
 | | Identifies | Examples of types | What its type says |
 |---|---|---|---|
 | `record_transaction_identifier` | The transaction | Wise transaction id, Binance order number | What it is |
-| `record_line_account_identifier` | The account of one line | Bank account, IBAN, card last four, Monzo account id | What it is, and whether two accounts can share it |
+| [`account_description_identifier`](accounts.md#what-was-said) | The account that a source describes | Bank account, IBAN, card last four, Monzo account id | What it is, and whether two accounts can share it |
 
-- **A type is a row, not a list in the code.** A new provider's id then needs only a strategy. The types are few, so a misspelt
-  one is easy to see in the list. As free text on every record, it would just never match.
-- **Its name says whose id it is,** unlike an [attribute's](attributes.md#names). Wise's `1234` and Monzo's `1234` are different
-  transactions.
-- **A transaction's identifiers are those of its records.** It has none of its own, so nothing has to be copied or kept in step.
+- **A type is a row, not a list in the code.** A new provider's id then needs only a strategy. The types are few, so a
+  misspelt one is easy to see in the list. As free text on every record, it would just never match.
+- **Its name says whose id it is,** unlike an [attribute's](attributes.md#names). Wise's `1234` and Monzo's `1234` are
+  different transactions.
+- **A transaction's identifiers are those of its records,** and an account's are those of its descriptions. They have none of
+  their own, so nothing has to be copied or kept in step.
 - **An identifier is one value.** A sort code and an account number don't identify anything alone, so together they are one
   `Bank account`. How each is written is in [recognising accounts](../import-engine/accounts.md#identifiers).
 
@@ -290,7 +252,8 @@ a [decision](history.md#decisions), not a record.
 
 ## From records to transactions
 
-Only our own records become transactions. Those of a [portfolio tracker](reconciliation.md#other-books) are compared with them.
+Only our own records become transactions. Those of a [portfolio tracker](reconciliation.md#other-books) are compared with
+them.
 
 ### 1. Find the records of one event
 
@@ -351,7 +314,8 @@ decides nothing and the [check](#3-check) sets the event aside.
 **Less detail is not a disagreement.** If the older record says 5 January 14:32 and the newer one only 5 January, the time
 stays. If the newer one says 6 January, its date wins. An empty description never replaces a real one.
 
-**A person can choose an older record** for any of these facts. That is a [decision](history.md#choosing-which-record-to-believe).
+**A person can choose an older record** for any of these facts. That is a
+[decision](history.md#choosing-which-record-to-believe).
 
 **Unidentified.** If the card's statement arrives before the bank's, all we know is "Card +640.00". The other leg goes to one
 built-in account called Unidentified. When the bank's record arrives, the transaction is rebuilt and the bank takes its
@@ -360,9 +324,9 @@ and its legs are the list of what to look into.
 
 ### 3. Check
 
-The result must satisfy the [rules for transactions](transactions.md#rules). If its records
-name both sides and the two still don't agree, nothing is guessed: the event is set aside for a person to resolve. It isn't counted
-until then, so it has to be shown prominently.
+The result must satisfy the [rules for transactions](transactions.md#rules). If its records name both sides and the two still
+don't agree, nothing is guessed: the event is set aside for a person to resolve. It isn't counted until then, so it has to be
+shown prominently.
 
 ## Rules
 

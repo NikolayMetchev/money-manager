@@ -44,7 +44,7 @@ flowchart LR
 | `import_group`, `import_group_member` | Records that share a `record_transaction_identifier` |
 | `observation_own_end` | `record_line.standing` |
 | `observation_placeholder_end` | A claim with no `record_line_account` row |
-| Nothing: the account is chosen during the import, and what the file called it is only in its row | `record_line_account_name`, `record_line_account_identifier` |
+| Nothing: the account is chosen during the import, and what the file called it is only in its row | [`account_description`](accounts.md#tables) |
 | `observation_approximate_time` | `record_date_only` |
 | `entity_source` and its subtypes, for transactions | Read through a transaction's records, and their `change` |
 | `transfer_override`, `transfer_attribute_override`, `transfer_attribute_removal` and the trade pair | Decisions about records, including [attributes](attributes.md) |

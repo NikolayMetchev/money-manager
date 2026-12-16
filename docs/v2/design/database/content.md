@@ -26,11 +26,13 @@ flowchart LR
     RL --> LEG["<b>Leg</b>"]
 ```
 
-Every step is linked to the one before it, so any leg can be followed back to the cells, the text line or the JSON it came from.
+Every step is linked to the one before it, so any leg can be followed back to the cells, the text line or the JSON it came
+from.
 
 ## Cells
 
-A **sheet** is a grid of rows and columns: a CSV, QIF or OFX file, one worksheet of a workbook, or the rows made from a PDF's lines.
+A **sheet** is a grid of rows and columns: a CSV, QIF or OFX file, one worksheet of a workbook, or the rows made from a PDF's
+lines.
 
 ```sql
 CREATE TABLE sheet (
@@ -103,8 +105,8 @@ CREATE TABLE file_blob (
 
 ## PDF text
 
-A **reading** is one attempt at getting the text out of a PDF. The same PDF can be read more than once: parsed, then again with
-a better OCR engine, then typed by hand where both got it wrong.
+A **reading** is one attempt at getting the text out of a PDF. The same PDF can be read more than once: parsed, then again
+with a better OCR engine, then typed by hand where both got it wrong.
 
 How the text was obtained is recorded for each **page**, because one PDF can mix pages that hold text with pages that are
 scans.
@@ -305,6 +307,8 @@ WHERE record_line_match.leg_id = ?
 ORDER BY record_line_row.sheet_id, record_line_row.row_index, sheet_cell.column_index;
 ```
 
+What a source says about an [account or a person](accounts.md#what-was-said) is linked to its row or its path in the same way.
+
 ## What became of each row
 
 ```sql
@@ -360,7 +364,7 @@ A row has no status column. What happened to it follows from what exists:
 | State | Because |
 |---|---|
 | Not read yet | Its source has no `source_reading` |
-| Imported | A record line points at it |
+| Imported | A record line or a description points at it |
 | Failed | It has an error |
 | Skipped by the strategy | Its source was read, and neither of those is there |
 
@@ -380,4 +384,3 @@ older Android versions have no JSON functions in SQLite.
 - **SQLite files** (GnuCash, another Money Manager database). Their bytes fit `file_blob` and their query's result fits
   `sheet`. The links back to the original tables are still to be designed.
 - **Import folders**, and knowing which of a folder's files are already here.
-- **Accounts and people an API download lists.** They aren't events, so they aren't records.

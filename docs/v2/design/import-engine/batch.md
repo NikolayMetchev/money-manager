@@ -20,6 +20,7 @@ classDiagram
     ImportBatch "1" --> "*" ImportRecord
     ImportRecord "1" --> "1..*" ImportLine
     ImportLine --> AccountDescription
+    ImportBatch "1" --> "*" AccountDescription : lists
     ImportLine "1" --> "*" ImportSubLine
     class ImportBatch {
         source
@@ -28,6 +29,8 @@ classDiagram
         reading
         settings
         records
+        accounts
+        people
         unread
     }
     class ImportRecord {
@@ -52,6 +55,7 @@ classDiagram
         identifiers
         names
         owners
+        places
     }
     class ImportSubLine {
         description
@@ -72,6 +76,9 @@ class ImportBatch(
     /** What its strategy sets differently from the engine's defaults. Usually empty. */
     val settings: Set<ImportSetting> = emptySet(),
     val records: List<ImportRecord>,
+    /** Accounts and people the source describes by themselves, as when an API lists them. */
+    val accounts: List<AccountDescription.Named> = emptyList(),
+    val people: List<PersonDescription> = emptyList(),
     /** The rows or items that could not be read, and why. */
     val unread: List<Unread>,
 )
@@ -154,6 +161,8 @@ sealed interface AccountDescription {
         val names: List<String>,
         /** The people the source says own it: the holder of a statement, or the friend who was paid. */
         val owners: List<PersonDescription> = emptyList(),
+        /** Where the source says so, such as "$.transactions[3].counterparty". Empty for the file's own name. */
+        val places: List<Place>,
     ) : AccountDescription
 
     /** The line is a fee that was charged to the account of another line, given by its place in the record. */
@@ -163,13 +172,15 @@ sealed interface AccountDescription {
 class PersonDescription(
     val name: String,
     val identifiers: Set<PersonIdentifier>,
+    val places: List<Place>,
 )
 
 /** "Monzo user id" and its value. */
 class PersonIdentifier(val type: String, val value: String)
 ```
 
-It is the [record](../database/records.md#the-model) of the database design, with descriptions where the database has ids.
+It is the [record](../database/records.md#the-model) of the database design. Strategies can repeat a description on every
+line: the engine stores equal ones [once](../database/accounts.md#descriptions), with the first place.
 
 ### An example
 
@@ -208,8 +219,8 @@ The engine trusts these. Each can be checked for a strategy alone, with its own 
   claim that the whole amount arrived. It has a [gap](../database/reconciliation.md#gaps) named "Withdrawal fee".
 - **Balances and totals are stated, not moved.** A P60's figures are [stated
   totals](../database/reconciliation.md#stated-figures).
-- **Attributes are named for people, without the source's name.** It is ["Category"](../database/attributes.md#names), not "Wise
-  category". Anything the engine should act on is not an attribute.
+- **Attributes are named for people, without the source's name.** It is ["Category"](../database/attributes.md#names), not
+  "Wise category". Anything the engine should act on is not an attribute.
 - **A wording that isn't a name isn't passed as one.** "FASTER PAYMENT RECEIVED" names nobody.
 - **The holder's own name isn't the name of an account.** "Transfer from Jo Bloggs", on Jo's own statement, says the money
   came from another account of Jo's, but not which. The engine [treats it so](accounts.md#people), as it knows who owns what.
@@ -250,6 +261,7 @@ gone, the decision is kept and reported.
 | The same batch again | Nothing is written |
 | A corrected strategy | The records that read differently are updated |
 | A batch with no records | The source says nothing now. All its records go, and it is still in use. |
+| Descriptions of accounts and people | Replaced by the batch's. Nothing else points at them |
 | A row that can't be read any more | Its record goes, and the report says so |
 | Removing the file | `remove`, which is the same as an empty batch, except that the source is [no longer in use](../database/history.md#removing-and-erasing) |
 

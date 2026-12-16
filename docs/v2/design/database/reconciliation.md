@@ -95,7 +95,7 @@ While it is open, the event stays as the source reports it, with the rest on Uni
 ### Unknown accounts are not gaps
 
 A source may say that a payment came from "card ending 7721", when no account is known to have that card. Nothing is missing
-from the record: the card is kept in `record_line_account_identifier`. What is missing is on our side.
+from the record: the card is kept in `account_description_identifier`. What is missing is on our side.
 
 So the answer is an edit to an account: "this card is mine". [Recognising accounts](../import-engine/accounts.md) runs again,
 and every record with that card follows, with no file read again. The cards still to be settled are the ones on lines that
@@ -302,7 +302,7 @@ One list can hold everything that is waiting, whichever part of the design it co
 | Waiting | Found by |
 |---|---|
 | Gaps | `record_gap`, less the closed ones |
-| Unknown cards and accounts | Lines of our own sources with an identifier and no `record_line_account` |
+| Unknown cards and accounts | Lines of our own sources whose description has an identifier, and that have no `record_line_account` |
 | Events [set aside](records.md#3-check) | Own lines of our own sources with no leg |
 | [Suggestions](../import-engine/matching.md#suggestions) from matching | Worked out |
 | A payment that a person typed, which the account's own statement doesn't list for that day | Worked out |

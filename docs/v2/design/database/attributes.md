@@ -15,7 +15,7 @@ missing attribute can never change a balance, a match or an account.
 |---|---|---|
 | The bank's id for the payment | Yes, to match it | [`record_transaction_identifier`](records.md#schema) |
 | It was declined | Yes, it isn't counted | [`void_record`](records.md#schema) |
-| The card it was paid with | Yes, to find the account | [`record_line_account_identifier`](records.md#schema) |
+| The card it was paid with | Yes, to find the account | [`account_description_identifier`](accounts.md#what-was-said) |
 | The fee is missing | Yes, a person is asked | [`record_gap`](reconciliation.md#gaps) |
 | This part is income tax | Yes, it is added up | [A figure](#figures) |
 | Category, mandate, merchant type, tax code | No | An attribute |
