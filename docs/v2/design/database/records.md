@@ -69,7 +69,9 @@ erDiagram
 -- Something we received. A person adding a transaction by hand is a source too. When it arrived is in change_source.
 CREATE TABLE source (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
-    kind TEXT NOT NULL CHECK (kind IN ('FILE', 'API', 'PERSON'))
+    kind TEXT NOT NULL CHECK (kind IN ('FILE', 'API', 'PERSON')),
+    -- How up to date it is: when it was produced, not when it was added. See "When records disagree".
+    produced_at INTEGER NOT NULL
 );
 
 -- The checksum stops the same file being added twice.
@@ -200,10 +202,12 @@ Records belong to one transaction when one of these links them:
 |---|---|
 | **The source says so.** They share an identifier. | The rows of one Binance trade |
 | **The same line twice.** Two sources' own lines are for one account, with the same amount, at the same time. | Two bank files whose dates overlap |
+| **The same line, revised.** Two sources give the event the same identifier, and each has an own line for one account and asset. The amounts may differ. | A hotel's £50.00 hold, later settled at £47.30 |
 | **A claim is met.** One record's claim fits another's own line. | The bank claims the card got 640.00, and the card's own line says so |
 
 Two own lines from the *same* source are never the same line twice: two £3 coffees on one statement are two coffees. If a
-second statement also lists two, they pair up in order.
+second statement also lists two, they pair up in order. Lines that share an identifier pair the same way, equal amounts
+first.
 
 A person's decision that two records are, or are not, the same event comes before all of these.
 
@@ -212,14 +216,43 @@ A person's decision that two records are, or are not, the same event comes befor
 | What | Comes from |
 |---|---|
 | Which legs there are | Every own line, then each claim that no own line meets |
-| A leg's amount, date and wording | Its own line. With several, the most precise: a time beats a date alone |
-| A leg with only claims | The claim's amount, and the date of the transaction |
+| A leg's amount, date and wording | Its own line. With several, [the newest](#when-records-disagree) |
+| A leg with only claims | The newest claim's amount, and the date of the transaction |
 | A side that no record names | One account, **Unidentified** (below) |
 | The transaction's date | Its earliest own line |
-| Sub-legs | The lines matched to the leg, preferring the record whose document itemises it |
-| Void | Every record with an own line says it did not happen |
+| Sub-legs | The lines matched to the leg, preferring the record whose document itemises it, then the newest |
+| Void | For every account with an own line, the newest record says it did not happen |
 
 Decisions are applied last, and overrule all of it.
+
+#### When records disagree
+
+**The newest record wins.** A hotel holds £50.00 and later settles at £47.30. Both records have the bank's id for the payment:
+
+| Record | Produced | Amount | |
+|---|---|---|---|
+| Download of 3 May | 3 May | −50.00 | Kept, and shown as the older value |
+| Download of 8 May | 8 May | −47.30 | The leg's amount |
+
+The same goes for a payment that is pending in one download and declined in the next.
+
+**Newest means produced last, not added last.** Someone who finds an old statement and adds it today must not undo what newer
+ones say. A source's `produced_at` is the first of these that it has:
+
+1. The date the document gives itself, such as a statement date.
+2. When it was downloaded from an API, or typed by a person.
+3. When the file was last modified. This is the weakest, as copying a file can change it.
+
+If two sources were produced at the same moment and still disagree, neither is newer, and the event is set aside.
+
+**It only settles disagreements about one account.** An account's own statement beats what another source claims about that
+account, however new the claim is. When two accounts' own statements disagree, such as card +640.00 and bank −650.00, age
+decides nothing and the [check](#3-check) sets the event aside.
+
+**Less detail is not a disagreement.** If the older record says 5 January 14:32 and the newer one only 5 January, the time
+stays. If the newer one says 6 January, its date wins. An empty description never replaces a real one.
+
+**A person can choose an older record** for any of these facts. That is a [decision](history.md#choosing-which-record-to-believe).
 
 **Unidentified.** If the card's statement arrives before the bank's, all we know is "Card +640.00". The other leg goes to one
 built-in account called Unidentified. When the bank's record arrives, the transaction is rebuilt and the bank takes its
@@ -229,7 +262,7 @@ and its legs are the list of what to look into.
 ### 3. Check
 
 The result must satisfy the [rules for transactions](transactions.md#rules). If its records
-name both sides and the two don't agree, nothing is guessed: the event is set aside for a person to resolve. It isn't counted
+name both sides and the two still don't agree, nothing is guessed: the event is set aside for a person to resolve. It isn't counted
 until then, so it has to be shown prominently.
 
 ## Rules
@@ -239,12 +272,12 @@ until then, so it has to be shown prominently.
 | 1 | Every own line names its account. | Writer |
 | 2 | Every own line of a source still in use is matched to a leg, unless its event is set aside. A claim may be left unmatched, when better evidence replaces it. | Writer |
 | 3 | All the matched lines of one record are in one transaction. | Writer |
-| 4 | The same records and decisions always give the same transactions, in whatever order they arrived. | Tests |
+| 4 | The same records and decisions always give the same transactions, in whatever order they arrived. Age comes from `produced_at`, never from when a source was added. | Tests |
 
 ## Still to design
 
 - **Split payments.** The card lists £21.58 and £0.27, and the merchant one payment of £21.85. No line equals another, so
-  neither way of matching finds it.
+  no way of matching finds it.
 - **Amounts that include a fee.** One source says −101 and another claims +100. The claim is met only once the fee is known.
 - **Two candidates that fit equally well.** Pair the nearest, or ask?
 - **A second set of books.** A portfolio tracker's export describes the same events, but should be compared with ours, never

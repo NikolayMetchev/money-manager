@@ -48,6 +48,7 @@ flowchart LR
 | `entity_source` and its subtypes, for transactions | Read through a transaction's records, and their `change` |
 | `transfer_override`, `transfer_attribute_override`, `transfer_attribute_removal` and the trade pair | Decisions about records. Attributes wait for their own design |
 | `observation_pin`, `observation_split` | `decision_same_event` |
+| Nothing | `source.produced_at`, and `decision_use_line` to choose an older record |
 | `transfer_audit`, `trade_audit`, `transfer_attribute_audit`, `trade_attribute_audit` and their triggers | `transaction_version` |
 | `observation_reserved`, `relationship_reserved`, `vacant_transaction` | Nothing: records keep their ids when a source is read again |
 
@@ -104,6 +105,16 @@ The rest of this page goes further than [#1789](https://github.com/NikolayMetche
 - **`main`:** an observation for each, on one transaction.
 - **v2:** the same, as records. Their lines support the same leg.
 
+### Records of one account that disagree: settled
+
+- **`main`:** the most precise observation wins. Between equally precise ones, the values are put in sorted order and the first
+  is taken, so the winner has nothing to do with which is more up to date. A person can type a value over the result, but not
+  choose one of the observations.
+- **v2:** the newest record wins, by when its source was produced. A person can choose an older one for a single fact, and is
+  told if newer evidence disagrees.
+- **Changes:** some amounts, dates and descriptions will differ from `main` where two files disagree. The balance comparison
+  has to list those, so each can be checked.
+
 ### Two statements that give different dates: settled
 
 - **`main`:** a transfer has one date, so one of the two accounts disagrees with its statement. Statement Balances corrects
@@ -130,9 +141,10 @@ The rest of this page goes further than [#1789](https://github.com/NikolayMetche
 
 - **`main`:** an ordered list of rules for particular situations, then `reconciled` relationships that exclude what the rules
   couldn't merge.
-- **v2:** three links between records, and no exclusions.
-- **Open:** whether three are enough. Every rule on `main` was written for a real case, so each needs checking against them.
-  Payments split by one source, and amounts that include a fee, are known not to fit yet.
+- **v2:** four links between records, and no exclusions.
+- **Open:** whether four are enough. Every rule on `main` was written for a real case, so each needs checking against them.
+  Payments split by one source, and amounts that include a fee, are known not to fit yet. Neither does a revised amount with
+  no identifier to link it: £50.00 and £47.30 then look like two payments, until a person says they are one.
 
 ### Audit screens: open
 
