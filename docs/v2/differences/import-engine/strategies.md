@@ -64,7 +64,7 @@ The models on `main` are 4,417 lines of Kotlin, and the built-in strategies 9,03
 | `crossSourceReconcileWindow`, `placeholderReconcileWindow`, `duplicateDateTolerance` | `matchingWindow`, and only where three days don't suit |
 | `fundingAttributeMatch` | A line whose account has `cardLastFour` |
 | `legGroups` | The `record` key, with `within` where the rows are seconds apart |
-| `reconciliation` | `book` |
+| `reconciliation` | `comparison` |
 | `assetCodes.stripSuffixes` | Patterns, where the code is read |
 | `pdfLines` | `text` |
 | `sqliteQuery` | [`query`](#sqlite-files-settled) |

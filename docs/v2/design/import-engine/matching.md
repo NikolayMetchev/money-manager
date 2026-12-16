@@ -5,10 +5,10 @@ Status: **for review**. Part of the [import engine design](README.md).
 Matching decides which records are the same event. It sees records only, whatever source they came from, and it is the only
 place where this is decided.
 
-It looks at our own records, and those [adopted](../database/reconciliation.md#adopting-an-event) from other books. Within
-another set of books, only steps 1 and 2 are used, to see past overlapping exports. Comparing those books with ours is
-[something else](../database/reconciliation.md#comparing). [Stated figures](../database/reconciliation.md#stated-figures) take
-no part.
+It looks at our own records, and those [adopted](../database/reconciliation.md#adopting-an-event) from a [comparison
+source](../database/reconciliation.md#comparison-sources). Among the sources of one comparison, only steps 1 and 2 are used,
+to recognise an event in overlapping exports. Comparing them with ours is [something
+else](../database/reconciliation.md#comparing). [Stated figures](../database/reconciliation.md#stated-figures) take no part.
 
 A wrong match hides a payment. A missed one counts a payment twice, or leaves it on Unidentified, where it can be seen. So
 **the engine matches when the evidence is good, and asks when it is not.**

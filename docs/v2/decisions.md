@@ -2,7 +2,7 @@
 
 Every question in the [design](design/) and its [differences from `main`](differences/) that still needs an answer from us.
 
-- **A number never changes,** so "do 21 and 29" keeps its meaning.
+- **A number never changes,** so "do 29" keeps its meaning.
 - **When one is decided,** the answer is written into the design, and its row moves to [Decided](#decided).
 - **A new question is added here,** as well as on the page where it came up.
 
@@ -10,20 +10,8 @@ Every question in the [design](design/) and its [differences from `main`](differ
 
 | | Question | Recommended | Waits for it |
 |---|---|---|---|
-| [21](#21-does-a-trackers-new-export-replace-the-old-one) | Does a tracker's new export replace the old one? | Yes, if its strategy says that it is complete | Nothing |
 | [29](#29-several-records-support-an-amount-which-does-an-edit-change) | Several records support an amount: which does an edit change? | The one that is used | The form that edits a transaction |
 | [31](#31-what-does-the-app-open-with) | What does the app open with? | Accounts | The first page |
-
-### 21. Does a tracker's new export replace the old one?
-
-Something deleted at the tracker is missing from the new export, but still in the old one.
-
-- **a. No.** A person removes the old one.
-- **b. Yes, if the strategy says that an export is always complete.** The report shows what goes, before it happens.
-
-**Recommended, but undecided: b.** Two complete exports of one tracker are never needed together.
-
-**Until then:** The old export stays until a person removes it.
 
 ### 29. Several records support an amount: which does an edit change?
 
@@ -54,14 +42,14 @@ These have an answer, and only a trial can say whether it is right.
 
 | Check | If it fails |
 |---|---|
-| A tracker's [own lines are exactly its wallets](differences/database/reconciliation.md), for GnuCash above all, which has an account for everything | The strategy has to say which are |
+| A comparison source's [own lines are exactly its wallets](differences/database/reconciliation.md), for GnuCash above all, which has an account for everything | The strategy has to say which are |
 | [Matching everything](differences/import-engine/README.md) after each import is fast enough | Match only what a change can reach |
 | A transaction, with its records and their places, [opens at once](differences/ui/README.md#what-gets-harder) on a large database | Fewer parts at first |
 | [Searching by attribute](differences/database/attributes.md) is fast enough on a large database | An index, or a search table |
 | Binance isn't asked more often than now, [one pair at a time](differences/import-engine/strategies.md) | A condition on the currencies |
 | The payslip figures agree with [real year-to-date totals](differences/database/attributes.md) | Other names, or another rule |
 | The remaining built-in strategies fit [the new format](differences/import-engine/strategies.md) | A missing part of the format |
-| The matches for a tracker's files are [the same as `main`'s](differences/database/reconciliation.md) | Each difference is looked at |
+| The matches for a comparison source are [the same as `main`'s](differences/database/reconciliation.md) | Each difference is looked at |
 | [Several fills against one trade](design/import-engine/matching.md#one-trade-or-several-fills) are joined, and no others | Only those that name one order |
 | [The two halves of an exchange](design/import-engine/matching.md#an-exchange-in-two-files) are found by time alone | Their wording has to fit too |
 
@@ -95,6 +83,7 @@ the [first start, locking and the overview](design/ui/README.md#still-to-design)
 | 18 | Terms of a loan | Attributes | [Assets](design/database/assets.md#terms-of-a-loan) |
 | 19 | Import folders: what does the database know? | Drive folders by their id, for every device. Local ones by device and path, for that device only | [Import folders](design/database/folders.md) |
 | 20 | SQLite files | Kept, with the table and key of each row | [Content](design/database/content.md#sqlite-files) |
+| 21 | Does a newer export of a comparison source replace the old one? | Yes, for the time that it covers | [The newest source wins](design/database/reconciliation.md#the-newest-source-wins) |
 | 22 | A list of balances that leaves out the empty ones | The strategy says that the list is complete | [Checking balances](design/database/reconciliation.md#checking-balances) |
 | 23 | Does the app download by itself? | No | [Downloads](design/import-engine/downloads.md#when-it-happens) |
 | 24 | Can a record have two identifiers of one type? | Yes | [Identifiers](design/database/records.md#identifiers) |

@@ -57,7 +57,7 @@ flowchart LR
 | [Categories](categories.md) | What payments were for |
 | [Exchange orders](orders.md) | What an exchange was told to buy or sell, and the trades that came of it |
 | [Attributes](attributes.md) | Details for people to read, such as a mandate or a tax code |
-| [Reconciliation](reconciliation.md) | Filling gaps, comparing with other books, and checking stated balances and totals |
+| [Reconciliation](reconciliation.md) | Filling gaps, comparing with other programs, and checking stated balances and totals |
 
 How sources become records and transactions is the work of the [import engine](../import-engine/README.md).
 
