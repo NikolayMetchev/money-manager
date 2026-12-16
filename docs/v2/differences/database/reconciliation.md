@@ -19,7 +19,7 @@ flowchart LR
     end
     subgraph v2["v2"]
         F["Gaps"] --> F2["A person's records"]
-        G["Other books"] --> G2["Records, compared"]
+        G["Comparison sources"] --> G2["Records, compared"]
         H["Unknown accounts"] --> H2["An account's identifiers"]
         I["Stated figures"] --> I2["Stated lines, checked"]
     end
@@ -28,7 +28,7 @@ flowchart LR
 
 ## What it removes
 
-Someone who keeps a tracker alongside their own files has most movements in the database twice, and the second copy sits on
+Someone who uses Koinly as well as their own files has most movements in the database twice, and the second copy sits on
 hidden accounts. Year-to-date, P60 and taxable pay figures are further transfers, all excluded. In v2 none of these are
 transactions.
 
@@ -36,9 +36,9 @@ transactions.
 
 | `main` | v2 |
 |---|---|
-| `reconciliation-source` account attribute (-9) | `source_book`. A hidden account becomes a `book_account` |
-| `reconciliation_account_link` | `decision_book_account` |
-| The record that a wallet's last link was removed | `decision_book_account_none` |
+| `reconciliation-source` account attribute (-9) | `source_comparison`. A hidden account becomes a `comparison_account` |
+| `reconciliation_account_link` | `decision_comparison_account` |
+| The record that a wallet's last link was removed | `decision_comparison_account_none` |
 | Transfers and trades on hidden accounts | `transaction_record` and `record_line` |
 | `reconciliation-match` relationships | Worked out, with `decision_same_event` for what a person settled |
 | `excluded` = `ignored in reconciliation` | `decision_void` |
@@ -54,8 +54,8 @@ transactions.
 
 | `main` | v2 |
 |---|---|
-| `ReconciliationConfig.sourceName` | The batch's `book` |
-| `ReconciliationConfig.linkableAccountPrefix`, which tells a wallet from other accounts by its name | Still open. See [below](#which-of-a-trackers-accounts-are-wallets-open) |
+| `ReconciliationConfig.sourceName` | The batch's `comparison` |
+| `ReconciliationConfig.linkableAccountPrefix`, which tells a wallet from other accounts by its name | Still open. See [below](#which-of-their-accounts-are-wallets-open) |
 | `RuleAction.ManualEntry` | A gap. It keeps the name, and whether the answer is part of the event or another one |
 | `ManualEntry.excludedFromBalances` | Gone: the answer splits the amount instead of repeating it |
 | `LegGroupRule.unpairedAsset`, a placeholder trade until a person names the other currency | A gap |
@@ -75,24 +75,26 @@ transactions.
 
 ### Suggested answers: settled
 
-- **`main`:** offers the fee a tracker charged on the same withdrawal, or its trade for an unpaired currency. Taking one books
-  the entry and stores a match.
-- **v2:** the same, worked out from the tracker's records. Taking one adds the person's record and a "same event" decision.
+- **`main`:** offers the fee that a reconciliation source charged on the same withdrawal, or its trade for an unpaired
+  currency. Taking one books the entry and stores a match.
+- **v2:** the same, worked out from the comparison source's records. Taking one adds the person's record and a "same event"
+  decision.
 
 ### External Account Reconciliation: settled
 
-- **`main`:** the tracker's data is imported like any other, onto hidden accounts. `LegMatcher` then compares it with the real
-  accounts.
-- **v2:** the tracker's records are compared directly. The way `LegMatcher` compares, by steps that get looser, stays.
-- **Changes:** a tracker's wallet can't be opened as an account with transactions and a balance. The comparison can list its
+- **`main`:** a reconciliation source's data is imported like any other, onto hidden accounts. `LegMatcher` then compares it
+  with the real accounts.
+- **v2:** it is called a [comparison source](../../design/database/reconciliation.md#comparison-sources), and its records are
+  compared directly. The way `LegMatcher` compares, by steps that get looser, stays.
+- **Changes:** one of its wallets can't be opened as an account with transactions and a balance. The comparison can list its
   records and add up what they come to.
 - **Changes:** accepting a match stores one decision for each pair of records. A match of one event with twenty is twenty of
   them, in one change.
 
 ### Copy to Money Manager: settled
 
-- **`main`:** books new transactions with the tracker as their source. A re-import of the tracker updates or removes them.
-- **v2:** the tracker's event is adopted, so there is no copy to update.
+- **`main`:** books new transactions with the reconciliation source as theirs. Its re-import updates or removes them.
+- **v2:** the comparison source's event is adopted, so there is no copy to update.
 - **Changes:** nothing in the result, as long as the same accounts are chosen.
 
 ### Card Last-4: settled
@@ -113,29 +115,34 @@ transactions.
 - **v2:** stated totals. Nothing moves, so there is nothing to exclude.
 - **How:** a payslip's lines have the same [figures](../../design/database/attributes.md#figures) as the totals.
 
-### Which of a tracker's accounts are wallets: open
+### Which of their accounts are wallets: open
 
-- **`main`:** by a prefix that the strategy puts on their names, such as a tracker's own wallets against its "External".
-- **v2:** own lines are about the tracker's wallets, and claims are about everything else, which may be enough. GnuCash is the
-  one to check, as it has an account for everything.
+- **`main`:** by a prefix that the strategy puts on their names, such as Koinly's own wallets against its "External".
+- **v2:** own lines are about the other program's wallets, and claims are about everything else, which may be enough. GnuCash
+  is the one to check, as it has an account for everything.
+
+### Something that was deleted there: settled
+
+- **`main`:** every export is kept. An entry that is missing from the newer ones stays, as "only they have this".
+- **v2:** [the newest wins](../../design/database/reconciliation.md#the-newest-source-wins), for the time it covers.
+- **Tried:** on overlapping exports of one program. Hundreds of events in an older one were gone from the newest, nearly all
+  of them from an account that it no longer has.
 
 ### SQLite files: settled
 
-GnuCash and other Money Manager databases are other books too, so comparing them is covered here. How the rows of such a file
-are kept is part of [source content](../../design/database/content.md#sqlite-files).
+GnuCash and other Money Manager databases are comparison sources too, so comparing them is covered here. How the rows of such
+a file are kept is part of [source content](../../design/database/content.md#sqlite-files).
 
 ## What gets harder
 
-- **Comparing two shapes.** `main` compares like with like, as both sides are transfers and trades. v2 compares a tracker's
-  records with our transactions, and one of ours can now have many legs. It has to compare leg by leg, for each linked
-  account.
-- **A tracker's overlapping exports** are sorted out on `main` when they are imported. In v2 that happens each time they are
-  matched within their book. If it is slow, the result can be kept, as `record_line_match` is for ours.
+- **Comparing two shapes.** `main` compares like with like, as both sides are transfers and trades. v2 compares another
+  program's records with our transactions, and one of ours can now have many legs. It has to compare leg by leg, for each
+  linked account.
+- **Overlapping exports** are sorted out on `main` when they are imported. In v2 that happens each time they are compared. If
+  it is slow, the result can be kept, as `record_line_match` is for ours.
 
 ## Worklist
 
 - [ ] Review the [reconciliation](../../design/database/reconciliation.md) design
-- [ ] Whether a tracker's full export replaces its earlier ones, which is
-  [undecided](../../decisions.md#21-does-a-trackers-new-export-replace-the-old-one)
-- [ ] Check that a tracker's own lines are exactly its wallets, for each built-in
-- [ ] Compare the results with `main`'s for the same tracker files: the same pairs, and the same rows left over
+- [ ] Check that a comparison source's own lines are exactly its wallets, for each built-in
+- [ ] Compare the results with `main`'s for the same files: the same pairs, and the same rows left over

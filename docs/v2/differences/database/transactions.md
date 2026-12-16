@@ -56,7 +56,7 @@ still be several linked transactions. A changed import is acceptable here, withi
 | `breakdown` | Sub-legs |
 | `reconciled` | Some uses go: those where one source splits a movement the other doesn't. The rest [go with matching](../import-engine/README.md#rule-by-rule) |
 | `reversal` | [`record_refund` and `decision_refund`](../../design/database/transactions.md#refunds): a refund is a separate event |
-| `reconciliation-match` | Goes: the two sets of books are [compared](reconciliation.md), and only what a person settled is stored |
+| `reconciliation-match` | Goes: [comparison sources](reconciliation.md) are compared, and only what a person settled is stored |
 
 ## Exclusion reasons
 

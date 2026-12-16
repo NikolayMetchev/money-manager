@@ -28,7 +28,7 @@ classDiagram
     ImportLine "1" --> "*" ImportSubLine
     class ImportBatch {
         source
-        book
+        comparison
         producedAt
         reading
         settings
@@ -82,8 +82,8 @@ classDiagram
 /** Everything one source says. The engine makes the source's records match it exactly. */
 class ImportBatch(
     val source: SourceKey,
-    /** Ours, or another set of books such as a portfolio tracker's. */
-    val book: Book = Book.Ours,
+    /** The program that this is a comparison source of, such as "Koinly". Null for our own sources. */
+    val comparison: String? = null,
     val producedAt: Instant,
     /** Which strategy read it, whose files that strategy reads, and the account a person chose if the file doesn't say. */
     val reading: Reading,

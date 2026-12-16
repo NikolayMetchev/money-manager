@@ -63,7 +63,7 @@ of the database, or a step of an import.
 | Transaction | Transactions |
 | Payslip, P60 | Pay |
 | File, download, something typed | Sources |
-| Statement balance, another set of books | Checks |
+| Statement balance, comparison source | Checks |
 | Category | Spending |
 | Exchange order | Accounts |
 | Change | History |

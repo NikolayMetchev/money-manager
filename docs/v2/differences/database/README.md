@@ -10,7 +10,7 @@ Status: **for review**. The design is [here](../../design/database/README.md).
 | [Assets](assets.md) | What replaces currencies, coins, their aliases and the asset list |
 | [Attributes](attributes.md) | What replaces attributes, and the facts that were kept as one |
 | [Strategies](../import-engine/strategies.md) | What replaces the three kinds of strategy and their audit |
-| [Reconciliation](reconciliation.md) | What replaces manual entries, hidden tracker accounts, card last-4 and reported balances |
+| [Reconciliation](reconciliation.md) | What replaces manual entries, hidden reconciliation accounts, card last-4 and reported balances |
 
 In short: `main` keeps a transaction as two ends, then links and excludes transactions until the balances come out right. v2
 keeps a transaction as any number of legs. `main` also stores its conclusions alongside their own history and origin, where
@@ -58,7 +58,7 @@ Design:
 - [ ] Review the [transactions](../../design/database/transactions.md), [content](../../design/database/content.md),
       [records](../../design/database/records.md) and [history](../../design/database/history.md) designs
 - [ ] Review the [import engine](../../design/import-engine/README.md) design, which covers matching
-- [ ] Review the [reconciliation](../../design/database/reconciliation.md) design: gaps, other books and stated figures
+- [ ] Review the [reconciliation](../../design/database/reconciliation.md) design: gaps, comparison sources and stated figures
 - [ ] Review [refunds](../../design/database/transactions.md#refunds) and [exchange orders](../../design/database/orders.md)
 - [ ] Review the [attributes](../../design/database/attributes.md) design
 - [ ] Review the [import folders](../../design/database/folders.md) design

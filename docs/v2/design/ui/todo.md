@@ -28,7 +28,7 @@ A [longer list](../database/reconciliation.md#what-needs-a-person) says where ea
 - **A question goes by itself** if another file answers it.
 - **The same questions are shown where they belong,** on the account or the transaction.
 
-**It isn't a list of everything that could be better.** What needs nothing done, such as what a tracker rounds differently, is
+**It isn't a list of everything that could be better.** What needs nothing done, such as what Koinly rounds differently, is
 in [Checks](checks.md).
 
 ## To fill in
