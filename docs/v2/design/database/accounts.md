@@ -22,6 +22,9 @@ erDiagram
     person ||--o| person_favourite : "is a favourite"
     entity_record_fact ||--o| account_record_owner : "says who owns it"
     account_record_owner }o--|| entity_record : "a person record"
+    entity_record_fact ||--o| account_record_through : "says how others write it"
+    record_line ||--o{ record_line_through : "passes through"
+    record_line_through }o--|| account : ""
     decision ||--o| decision_account_not_owner : "refuses an owner"
     decision_account_not_owner }o--|| account : ""
     decision_account_not_owner }o--|| person : ""
@@ -106,6 +109,37 @@ WHERE NOT EXISTS (
 );
 ```
 
+### Accounts on the way in the database
+
+```sql
+-- How others write that money goes through the fact's account to somebody else, whom the pattern's first group names:
+-- 'PAYPAL \*(.+)'.
+CREATE TABLE account_record_through (
+    fact_id INTEGER PRIMARY KEY NOT NULL,
+    pattern TEXT NOT NULL CHECK (length(trim(pattern)) > 0),
+    FOREIGN KEY (fact_id) REFERENCES entity_record_fact(id) ON DELETE CASCADE
+);
+
+CREATE VIEW account_through AS
+SELECT entity_record_entity.entity_id AS account_id, said.pattern, said.fact_id
+FROM account_record_through AS said
+JOIN entity_record_fact ON entity_record_fact.id = said.fact_id
+JOIN entity_record_entity USING (entity_record_id);
+
+-- The accounts that a line's money passes through, in order, before the one in record_line_account. This is a conclusion,
+-- and is worked out again when accounts change.
+CREATE TABLE record_line_through (
+    record_line_id INTEGER NOT NULL,
+    position INTEGER NOT NULL,
+    account_id INTEGER NOT NULL,
+    PRIMARY KEY (record_line_id, position),
+    FOREIGN KEY (record_line_id) REFERENCES record_line(id) ON DELETE CASCADE,
+    FOREIGN KEY (account_id) REFERENCES account(id) ON DELETE RESTRICT
+) WITHOUT ROWID;
+
+CREATE INDEX idx_record_line_through_account ON record_line_through(account_id);
+```
+
 ## Owners
 
 An account can have several owners, or none. A source can name them: the top of a statement says whose it is, and a payment to
@@ -128,12 +162,32 @@ A source says that it charged a fee, not who received it. The fee goes to the fe
 there is none yet, the app makes one, called after it: `Binance Fees`. A person can choose another, and several accounts can
 share one.
 
+## Accounts that money passes through
+
+PayPal and Curve pass money on. A card's statement then names both them and the shop: `PAYPAL *UBER`. How it writes this is
+the same for every card, so it is stored once, as a pattern that belongs to PayPal's account:
+
+| Account | Pattern | Takes `PAYPAL *UBER` to mean |
+|---|---|---|
+| PayPal | `PAYPAL \*(.+)` | Through PayPal, to `UBER` |
+
+- **It is a fact with a source, like a name.** Whoever adds a PayPal file gets it from PayPal's strategy. Without one, a
+  person can type it.
+- **It isn't a [pattern for a name](entities.md#names).** That one says who is meant. This one says who is meant *and* who is
+  next.
+- **A claim then knows the way the money went,** even if PayPal's own file is never added. How that is used is in [recognising
+  accounts](../import-engine/accounts.md#accounts-that-money-passes-through).
+
 ## Still to design
 
 - **Sharing an account in parts,** such as half each. An owner is an owner, and the whole balance counts.
 - **Categories of accounts,** if any are needed, together with those of transactions.
 
 ## Alternatives rejected
+
+**Legs for an account that money only passed through,** even without a file of its own. It would show every payment that used
+PayPal in PayPal's account. But they would be two made-up legs each time, which add up to nothing. Those payments can be
+found without them.
 
 **A separate table for shops and other payees.** The list of accounts would be short without a filter. But the same thing can
 be both, such as a friend who later adds their own statement, and a leg would have to point at one of two tables.

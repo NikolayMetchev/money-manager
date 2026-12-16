@@ -9,6 +9,7 @@ Status: **for review**. The design is [here](../../design/database/README.md).
 | [Accounts and people](accounts.md) | What replaces mappings, aliases, merges and the audit of accounts |
 | [Assets](assets.md) | What replaces currencies, coins, their aliases and the asset list |
 | [Attributes](attributes.md) | What replaces attributes, and the facts that were kept as one |
+| [Strategies](../import-engine/strategies.md) | What replaces the three kinds of strategy and their audit |
 | [Reconciliation](reconciliation.md) | What replaces manual entries, hidden tracker accounts, card last-4 and reported balances |
 
 In short: `main` keeps a transaction as two ends, then links and excludes transactions until the balances come out right. v2
@@ -47,7 +48,7 @@ Design:
 - [ ] Review the [entities](../../design/database/entities.md), [accounts and people](../../design/database/accounts.md) and
       [assets](../../design/database/assets.md) designs
 - [ ] Prices, investments and property
-- [ ] Strategies
+- [ ] Review the [strategies](../../design/database/strategies.md) design
 - [ ] Transactions list, editor and JSON output
 
 Then build:

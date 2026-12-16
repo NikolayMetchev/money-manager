@@ -183,6 +183,12 @@ CREATE TABLE record_line_fee (
 
 CREATE INDEX idx_record_line_fee_charged ON record_line_fee(charged_line_id);
 
+-- The line is one side of a trade. In each asset that isn't exchanged, the lines of an event have to add up to zero.
+CREATE TABLE record_line_exchanged (
+    record_line_id INTEGER PRIMARY KEY NOT NULL,
+    FOREIGN KEY (record_line_id) REFERENCES record_line(id) ON DELETE CASCADE
+);
+
 -- The account we take the line to be about: its account record's, after any merge, unless a person decided otherwise for this
 -- line. This is a conclusion, and is worked out again when accounts change.
 CREATE TABLE record_line_account (
@@ -219,9 +225,9 @@ CREATE INDEX idx_record_line_match_leg ON record_line_match(leg_id);
 ```
 
 How a name or an identifier becomes an account is in [recognising accounts](../import-engine/accounts.md). What a source
-contained is in [source content](content.md). `entity_record` is in [entities](entities.md),
-`account` in [accounts and people](accounts.md), and `asset` and `record_line_asset` in [assets](assets.md). `api_connection`
-belongs to a later design.
+contained is in [source content](content.md). `entity_record` is in [entities](entities.md), `account` in [accounts and
+people](accounts.md), and `asset` and `record_line_asset` in [assets](assets.md). `api_connection` is in
+[strategies](strategies.md#connections).
 
 ## Identifiers
 
@@ -291,7 +297,8 @@ payment went to `CURVE*UBER`. Curve says where it sent the money next.
 
 - **A record is believed up to the first account that speaks for itself.** Once Curve's own record is in the group, the card's
   claims about what happened after Curve are left unmatched. A record's lines are in the order the money moved, so "after" is
-  known.
+  known. The same goes for one claim that goes [through several
+  accounts](accounts.md#accounts-that-money-passes-through).
 - **Of two records of the same line, the newer one's claims count.** If it makes none, the older one's do.
 
 What is left describes each side once.

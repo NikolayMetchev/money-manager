@@ -24,6 +24,7 @@ people](../../design/database/accounts.md).
 | `account_merge` and the seven `account_merge_…` tables, `person_merge` and the three `person_merge_…` tables | `decision_entity_merge`, one row for each merge |
 | `account_audit`, `person_audit`, the audits of their attributes and of ownership, and their triggers | `entity_history` |
 | `entity_source`, for accounts and people | `entity_record`, with a cell or a JSON path for each fact |
+| `pass_through_account` | `account_record_through`, a [fact of the account](../import-engine/strategies.md#paypal-and-curve-on-other-cards-statements-settled) |
 | Nothing | `entity_history_source` |
 | Nothing | `person_favourite` |
 

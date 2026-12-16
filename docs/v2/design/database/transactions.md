@@ -142,8 +142,9 @@ trade also charges a £5 fee and the importer forgets the fee account's leg:
 | Binance | GBP | −5 |
 
 Looking at the legs alone, this could be an exchange of BTC *and* GBP for ETH, so the mistake passes. If the importer
-declares "BTC for ETH", GBP has to add up to zero and the mistake is refused. The declaration isn't stored, because once
-checked it is exactly what the legs leave over.
+declares "BTC for ETH", GBP has to add up to zero and the mistake is refused. The records
+[keep the declaration](records.md#schema), as transactions are built from them again. A transaction doesn't, because once
+checked it is exactly what its legs leave over.
 
 ## What counts as one leg
 

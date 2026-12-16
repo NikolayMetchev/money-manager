@@ -106,7 +106,8 @@ counted". Only the first survives.
 
 - **`main`:** a chain of transfers linked by `pass-through`. When the conduit's own statement names the real payee, the
   legs of the chain beyond it are excluded in favour of that statement.
-- **v2:** one transaction, in which the conduit's legs add up to zero. A better source replaces legs instead of
+- **v2:** one transaction, in which the conduit's legs add up to zero. It has none until the conduit's own file is added: the
+  card's claim then only [says that it went through](../import-engine/strategies.md). A better source replaces legs instead of
   excluding transactions.
 - **How:** each account's own records give that account's legs, with their own dates. Removing one source rebuilds the
   transaction from the rest.
