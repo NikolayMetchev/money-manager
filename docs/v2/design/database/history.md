@@ -67,7 +67,7 @@ SELECT decision.id AS decision_id, decision.change_id
 FROM decision
 WHERE NOT EXISTS (SELECT 1 FROM decision_withdrawal WHERE decision_withdrawal.decision_id = decision.id);
 
--- The record that a decision is about. One about something else, such as an account, has no row here.
+-- The record that a decision is about. One about something else, such as an entity, has no row here.
 CREATE TABLE decision_transaction_record (
     decision_id INTEGER PRIMARY KEY NOT NULL,
     record_id INTEGER NOT NULL,
@@ -148,10 +148,10 @@ CREATE TABLE transaction_version (
 
 ## Decisions
 
-The decisions about [attributes](attributes.md#schema) and about [accounts and people](accounts.md#what-a-person-decided), and
-those that [reconciliation](reconciliation.md) needs, are on their own pages.
+The decisions about [attributes](attributes.md#schema) and about [accounts, people and
+assets](entities.md#what-a-person-decided), and those that [reconciliation](reconciliation.md) needs, are on their own pages.
 
-- **A decision is about a record, an account, a person or an account in other books, never a transaction.** Transactions are
+- **A decision is about a record, an entity or an account in other books, never a transaction.** Transactions are
   rebuilt. The others keep their ids, so a decision can't lose what it is about.
 - **The latest decision wins** where two settle the same fact differently, even if they are about different records of one
   transaction. Undoing one adds a withdrawal. Nothing is overwritten.
@@ -205,9 +205,9 @@ name, its records and the earlier versions they appear in have to go too, or the
 
 ## The rest of the database
 
-[Accounts and people](accounts.md#history) have a history of each fact that was added or removed. Categories and strategies
-need history too, as part of their own designs. Everything points at the same `change`, so "what did this import do?" has one
-answer for all of it.
+[Accounts, people and assets](entities.md#history) have a history of each fact that was added or removed. Categories and
+strategies need history too, as part of their own designs. Everything points at the same `change`, so "what did this import
+do?" has one answer for all of it.
 
 ## Alternatives rejected
 

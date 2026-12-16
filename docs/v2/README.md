@@ -20,8 +20,11 @@ Each area has a design and its differences.
 | Database: changes, decisions and history | [design](design/database/history.md) | [differences](differences/database/records.md) | For review |
 | Database: reconciliation | [design](design/database/reconciliation.md) | [differences](differences/database/reconciliation.md) | For review |
 | Database: attributes | [design](design/database/attributes.md) | [differences](differences/database/attributes.md) | For review |
+| Database: what accounts, people and assets share | [design](design/database/entities.md) | [differences](differences/database/accounts.md) | For review |
 | Database: accounts and people | [design](design/database/accounts.md) | [differences](differences/database/accounts.md) | For review |
-| Database: assets, strategies | | | Not started |
-| Import engine: batches, recognising accounts, matching | [design](design/import-engine/README.md) | [differences](differences/import-engine/README.md) | For review |
+| Database: assets | [design](design/database/assets.md) | [differences](differences/database/assets.md) | For review |
+| Database: prices, investments and property | | | Not started |
+| Database: strategies | | | Not started |
+| Import engine: batches, recognising accounts and assets, matching | [design](design/import-engine/README.md) | [differences](differences/import-engine/README.md) | For review |
 
 The problems this starts from are in [#1787](https://github.com/NikolayMetchev/money-manager/issues/1787).
