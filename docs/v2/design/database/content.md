@@ -378,6 +378,6 @@ older Android versions have no JSON functions in SQLite.
 ## Still to design
 
 - **SQLite files** (GnuCash, another Money Manager database). Their bytes fit `file_blob` and their query's result fits
-  `sheet`. The links back to the original tables belong with the second set of books.
+  `sheet`. The links back to the original tables are still to be designed.
 - **Import folders**, and knowing which of a folder's files are already here.
 - **Accounts and people an API download lists.** They aren't events, so they aren't records.

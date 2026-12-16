@@ -98,7 +98,7 @@ CREATE TABLE decision_use_line (
     FOREIGN KEY (record_line_id) REFERENCES record_line(id) ON DELETE RESTRICT
 );
 
--- The record and another one are the same event (1), or are not (0).
+-- The record and another one are the same event (1), or are not (0). In another set of books, the same means corresponding.
 CREATE TABLE decision_same_event (
     decision_id INTEGER PRIMARY KEY NOT NULL,
     other_record_id INTEGER NOT NULL,
@@ -134,6 +134,8 @@ CREATE TABLE transaction_version (
 ```
 
 ## Decisions
+
+The decisions that [reconciliation](reconciliation.md) needs, about gaps and other books, are on its own page.
 
 - **A decision is about a record, not a transaction.** Transactions are rebuilt and records are not, so a decision can't lose
   what it is about.

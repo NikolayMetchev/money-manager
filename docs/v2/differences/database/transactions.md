@@ -56,7 +56,7 @@ still be several linked transactions. A changed import is acceptable here, withi
 | `breakdown` | Sub-legs |
 | `reconciled` | Some uses go: those where one source splits a movement the other doesn't. The rest [go with matching](../import-engine/README.md#rule-by-rule) |
 | `reversal` | Stays: a refund is a separate event |
-| `reconciliation-match` | Stays: it links two sets of books |
+| `reconciliation-match` | Goes: the two sets of books are [compared](reconciliation.md), and only what a person settled is stored |
 
 ## Exclusion reasons
 
@@ -70,7 +70,7 @@ counted". Only the first survives.
 | A manual entry already contained in its record's amount | Legs: the record's amount is split |
 | Both halves of a reversal a person marked as reversed | Not decided: both did happen, and they cancel out anyway |
 | The other source's record of a movement already counted | A [record](../../design/database/records.md) of the same transaction |
-| P60 figures, year-to-date figures, gross taxable pay | Not transactions. They need a table of reported figures, like `reported_balance` |
+| P60 figures, year-to-date figures, gross taxable pay | Not transactions, but [stated totals](../../design/database/reconciliation.md#stated-figures) |
 
 ## Feature by feature
 
@@ -134,19 +134,19 @@ counted". Only the first survives.
   - The Payslips tab finds its lines by a `payslip-line` attribute on each transfer. Sub-legs need an equivalent (earning,
     deduction, employer's contribution), so attributes have to say which of the three levels they belong to.
 
-### P60s and year-to-date figures: open
+### P60s and year-to-date figures: moved
 
-- **`main`:** excluded transfers, so that they can be stored at all.
-- **v2:** not transactions. A reported figure belongs to an employment and a tax year, and nothing moves.
+These are now part of [reconciliation](reconciliation.md#p60s-and-year-to-date-figures-open).
 
-### Manual entries: open
+### Manual entries: settled
 
 - **`main`:** the amount a person types becomes a new transfer linked to the record.
 - **v2:** it changes the record's legs. A Binance withdrawal of 1.0 that includes a 0.0005 fee becomes Binance −1.0,
   destination +0.9995, Binance Fees +0.0005.
 - **Changes:** the destination now receives 0.9995, which is what its own records say. On `main` it receives 1.0, with the
   fee shown but excluded.
-- **How:** the amount is a record from the person, so reading the source again doesn't lose it.
+- **How:** the amount is a record from the person, so reading the source again doesn't lose it. See
+  [gaps](../../design/database/reconciliation.md#gaps).
 
 ### Koinly's `Parent ID`, and other rows that name a parent: open
 

@@ -6,6 +6,7 @@ Status: **for review**. The design is [here](../../design/database/README.md).
 |---|---|
 | [Transactions, legs and sub-legs](transactions.md) | What replaces `transfer`, `trade` and most relationships |
 | [Sources, records and history](records.md) | What replaces staged files, observations, provenance, overrides and audit tables |
+| [Reconciliation](reconciliation.md) | What replaces manual entries, hidden tracker accounts, card last-4 and reported balances |
 
 In short: `main` keeps a transaction as two ends, then links and excludes transactions until the balances come out right. v2
 keeps a transaction as any number of legs. `main` also stores its conclusions alongside their own history and origin, where
@@ -21,7 +22,7 @@ and asset**, except:
 - Accounts that only held money in transit between a trade and a transfer. Their final balance is the same, but not the
   steps on the way.
 - Accounts touched by a payslip that was misread, which v2 refuses until it is corrected.
-- The destination of a withdrawal whose included fee a person entered by hand, which is [corrected](transactions.md#manual-entries-open).
+- The destination of a withdrawal whose included fee a person entered by hand, which is [corrected](transactions.md#manual-entries-settled).
 
 The number of transactions will differ. Comparing balances gives a test that can be written before the new importer is.
 
@@ -35,10 +36,9 @@ Design:
 - [ ] Review the [transactions](../../design/database/transactions.md), [content](../../design/database/content.md),
       [records](../../design/database/records.md) and [history](../../design/database/history.md) designs
 - [ ] Review the [import engine](../../design/import-engine/README.md) design, which covers matching
-- [ ] A second set of books (Koinly, Accointing, GnuCash), which is compared and never merged
+- [ ] Review the [reconciliation](../../design/database/reconciliation.md) design: gaps, other books and stated figures
 - [ ] Links between transactions: refunds and exchange orders
 - [ ] Attributes: which belong to a record, a transaction, a leg or a sub-leg
-- [ ] Reported figures: P60s, year-to-date totals, statement balances
 - [ ] Import folders, and SQLite files as sources
 - [ ] Accounts, people, assets and strategies, and how merging accounts works
 - [ ] Transactions list, editor and JSON output
