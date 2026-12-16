@@ -38,7 +38,7 @@ accounts. Year-to-date, P60 and taxable pay figures are further transfers, all e
 | `reconciliation-source` account attribute (-9) | `source_book`. A hidden account becomes a `book_account` |
 | `reconciliation_account_link` | `decision_book_account` |
 | The record that a wallet's last link was removed | `decision_book_account_none` |
-| Transfers and trades on hidden accounts | `source_record` and `record_line` |
+| Transfers and trades on hidden accounts | `transaction_record` and `record_line` |
 | `reconciliation-match` relationships | Worked out, with `decision_same_event` for what a person settled |
 | `excluded` = `ignored in reconciliation` | `decision_void` |
 | Copies, in `copy/…` slots | `decision_adopt`. Nothing is copied |

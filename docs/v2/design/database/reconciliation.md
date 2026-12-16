@@ -45,7 +45,7 @@ CREATE TABLE record_gap (
     name TEXT NOT NULL CHECK (length(trim(name)) > 0),
     kind TEXT NOT NULL CHECK (kind IN ('PART', 'EVENT')),
     PRIMARY KEY (record_id, name),
-    FOREIGN KEY (record_id) REFERENCES source_record(id) ON DELETE CASCADE
+    FOREIGN KEY (record_id) REFERENCES transaction_record(id) ON DELETE CASCADE
 ) WITHOUT ROWID;
 
 -- The person's answer, which is a record of its own. The gap is the one with this name on the decision's record. No foreign
@@ -55,7 +55,7 @@ CREATE TABLE decision_gap_answer (
     gap_name TEXT NOT NULL,
     answer_record_id INTEGER NOT NULL,
     FOREIGN KEY (decision_id) REFERENCES decision(id) ON DELETE CASCADE,
-    FOREIGN KEY (answer_record_id) REFERENCES source_record(id) ON DELETE RESTRICT
+    FOREIGN KEY (answer_record_id) REFERENCES transaction_record(id) ON DELETE RESTRICT
 );
 
 -- There is nothing to add.

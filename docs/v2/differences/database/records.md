@@ -38,10 +38,10 @@ flowchart LR
 
 | `main` | v2 |
 |---|---|
-| `import_record`, `csv_import_record`, `api_import_record` | `source_record`. Each of its lines points at the row or the JSON it was read from |
-| `observation`, `observation_record`, `observation_group`, `observation_manual` | `source_record`. A record owns itself, so nothing has to say who does |
+| `import_record`, `csv_import_record`, `api_import_record` | `transaction_record`. Each of its lines points at the row or the JSON it was read from |
+| `observation`, `observation_record`, `observation_group`, `observation_manual` | `transaction_record`. A record owns itself, so nothing has to say who does |
 | `transfer_observation`, `trade_observation` | `record_line`, with any number of lines |
-| `import_group`, `import_group_member` | Records that share a `record_transaction_identifier` |
+| `import_group`, `import_group_member` | Records that share a `transaction_record_identifier` |
 | `observation_own_end` | `record_line.standing` |
 | `observation_placeholder_end` | A claim with no `record_line_account` row |
 | Nothing: the account is chosen during the import, and what the file called it is only in its row | [`account_record`](accounts.md#tables) |
@@ -97,7 +97,7 @@ The rest of this page goes further than [#1789](https://github.com/NikolayMetche
 ### The file and API screens: settled
 
 - **`main`:** pages through a file's own table, and finds what a row made through its record and observations.
-- **v2:** pages through `sheet_cell`, and follows `record_line_row` or `record_line_json` to the legs. The same links work
+- **v2:** pages through `sheet_cell`, and follows `record_line_row` or `record_line_json_path` to the legs. The same links work
   backwards, from a leg to its row, PDF line or JSON.
 - **Changes:** `mm sql` can't query a file by its own column names unless a temporary view is made for it.
 

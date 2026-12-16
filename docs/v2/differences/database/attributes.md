@@ -14,7 +14,7 @@ flowchart LR
     A --> D["Other amounts and dates<br/>foreign amount, posted date"]
     A --> E["Things the app acts on<br/>excluded, payslip-line"]
     B --> B2["<b>Attributes</b>"]
-    C --> C2["<code>record_transaction_identifier</code>"]
+    C --> C2["<code>transaction_record_identifier</code>"]
     D --> D2["Attributes, or the design for<br/>payments in two currencies"]
     E --> E2["A table each"]
 ```
@@ -52,7 +52,7 @@ changes what the app does.
 | `payslip-line`, `p60-line` | `record_line_figure`, `record_sub_line_figure`, or the figure of a stated total |
 | `payslip-period` | The period of the payslip's stated totals. The wording, `Month 8`, is an attribute |
 | `p60-tax-code`, `p60-ni-letter`, `p60-ni-bands` | Attributes. A form filled in from an earlier P60 copies all of them, without knowing what they are |
-| Any attribute a strategy marks as a unique identifier | `record_transaction_identifier`, with a `transaction_identifier_type` |
+| Any attribute a strategy marks as a unique identifier | `transaction_record_identifier`, with a `transaction_identifier_type` |
 
 ### On accounts and people
 

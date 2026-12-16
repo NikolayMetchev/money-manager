@@ -68,14 +68,14 @@ FROM decision
 WHERE NOT EXISTS (SELECT 1 FROM decision_withdrawal WHERE decision_withdrawal.decision_id = decision.id);
 
 -- The record that a decision is about. One about something else, such as an account, has no row here.
-CREATE TABLE decision_record (
+CREATE TABLE decision_transaction_record (
     decision_id INTEGER PRIMARY KEY NOT NULL,
     record_id INTEGER NOT NULL,
     FOREIGN KEY (decision_id) REFERENCES decision(id) ON DELETE CASCADE,
-    FOREIGN KEY (record_id) REFERENCES source_record(id) ON DELETE RESTRICT
+    FOREIGN KEY (record_id) REFERENCES transaction_record(id) ON DELETE RESTRICT
 );
 
-CREATE INDEX idx_decision_record_record ON decision_record(record_id);
+CREATE INDEX idx_decision_transaction_record_record ON decision_transaction_record(record_id);
 
 CREATE TABLE decision_description (
     decision_id INTEGER PRIMARY KEY NOT NULL,
@@ -125,7 +125,7 @@ CREATE TABLE decision_same_event (
     other_record_id INTEGER NOT NULL,
     same INTEGER NOT NULL CHECK (same IN (0, 1)),
     FOREIGN KEY (decision_id) REFERENCES decision(id) ON DELETE CASCADE,
-    FOREIGN KEY (other_record_id) REFERENCES source_record(id) ON DELETE RESTRICT
+    FOREIGN KEY (other_record_id) REFERENCES transaction_record(id) ON DELETE RESTRICT
 );
 
 -- The event did not happen, or should not count.

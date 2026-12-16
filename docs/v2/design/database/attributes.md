@@ -13,7 +13,7 @@ missing attribute can never change a balance, a match or an account.
 
 | The fact | Is the app's to use? | Kept in |
 |---|---|---|
-| The bank's id for the payment | Yes, to match it | [`record_transaction_identifier`](records.md#schema) |
+| The bank's id for the payment | Yes, to match it | [`transaction_record_identifier`](records.md#schema) |
 | It was declined | Yes, it isn't counted | [`void_record`](records.md#schema) |
 | The card it was paid with | Yes, to find the account | [`account_record_identifier`](accounts.md#what-was-said) |
 | The fee is missing | Yes, a person is asked | [`record_gap`](reconciliation.md#gaps) |
@@ -55,7 +55,7 @@ CREATE TABLE record_attribute (
     attribute_name_id INTEGER NOT NULL,
     value TEXT NOT NULL CHECK (length(trim(value)) > 0),
     PRIMARY KEY (record_id, attribute_name_id),
-    FOREIGN KEY (record_id) REFERENCES source_record(id) ON DELETE CASCADE,
+    FOREIGN KEY (record_id) REFERENCES transaction_record(id) ON DELETE CASCADE,
     FOREIGN KEY (attribute_name_id) REFERENCES attribute_name(id) ON DELETE RESTRICT
 ) WITHOUT ROWID;
 

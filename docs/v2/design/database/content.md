@@ -263,7 +263,7 @@ CREATE TABLE record_line_row (
 CREATE INDEX idx_record_line_row_row ON record_line_row(sheet_id, row_index);
 
 -- json_path is the exact place: "$.transactions[3]" for a payment, "$.transactions[3].fee" for the fee inside it.
-CREATE TABLE record_line_json (
+CREATE TABLE record_line_json_path (
     record_line_id INTEGER NOT NULL,
     request_id INTEGER NOT NULL,
     json_path TEXT NOT NULL,
@@ -272,7 +272,7 @@ CREATE TABLE record_line_json (
     FOREIGN KEY (request_id) REFERENCES api_response(request_id) ON DELETE CASCADE
 ) WITHOUT ROWID;
 
-CREATE INDEX idx_record_line_json_item ON record_line_json(request_id, json_path);
+CREATE INDEX idx_record_line_json_path_item ON record_line_json_path(request_id, json_path);
 ```
 
 The link is on the line, not the record, because different legs of one transaction come from different places. On a payslip,
@@ -281,10 +281,10 @@ HMRC's leg comes from three rows and the pension's from two others.
 So everything behind a leg can be found with one query. For an API:
 
 ```sql
-SELECT api_request.url, record_line_json.json_path, api_response.json
+SELECT api_request.url, record_line_json_path.json_path, api_response.json
 FROM record_line_match
-JOIN record_line_json ON record_line_json.record_line_id = record_line_match.record_line_id
-JOIN api_request ON api_request.id = record_line_json.request_id
+JOIN record_line_json_path ON record_line_json_path.record_line_id = record_line_match.record_line_id
+JOIN api_request ON api_request.id = record_line_json_path.request_id
 JOIN api_response ON api_response.request_id = api_request.id
 WHERE record_line_match.leg_id = ?;
 ```

@@ -5,8 +5,9 @@ Status: **for review**. Part of the [database design](README.md).
 ## The model
 
 - A **source** is something we received: a file, an API download, or a person typing.
-- A **record** is one event, as that source reports it: a row, an API item, a whole payslip. What a source says about an
-  account or a person is an [account record or a person record](accounts.md#the-model).
+- A **record** is one event, as that source reports it: a row, an API item, a whole payslip. Its table is
+  `transaction_record`, because what a source says about an account or a person is a record too: an [account record or a
+  person record](accounts.md#the-model). Without either word, "record" always means one of a transaction.
 - A **record line** is one amount in a record.
 
 A transaction can have any number of records. Paying a £640 credit card bill, seen by three sources:
@@ -58,12 +59,12 @@ another record supplies it.
 erDiagram
     source ||--o| source_file : "is a file"
     source ||--o| source_api_download : "is a download"
-    source ||--o{ source_record : "contains"
-    source_record ||--|{ record_line : "has"
-    source_record ||--o{ record_transaction_identifier : "identifies its transaction"
-    record_transaction_identifier }o--|| transaction_identifier_type : "is a"
-    source_record ||--o| record_date_only : "gives no time"
-    source_record ||--o| void_record : "did not happen"
+    source ||--o{ transaction_record : "contains"
+    transaction_record ||--|{ record_line : "has"
+    transaction_record ||--o{ transaction_record_identifier : "identifies its transaction"
+    transaction_record_identifier }o--|| transaction_identifier_type : "is a"
+    transaction_record ||--o| record_date_only : "gives no time"
+    transaction_record ||--o| void_record : "did not happen"
     record_line ||--o| record_line_account_record : "has for its account"
     record_line_account_record }o--|| account_record : ""
     record_line ||--o| record_line_fee : "is a fee"
@@ -100,7 +101,7 @@ CREATE TABLE source_api_download (
 );
 
 -- One event as its source reports it. Where in the source it was read from is kept for each of its lines.
-CREATE TABLE source_record (
+CREATE TABLE transaction_record (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     source_id INTEGER NOT NULL,
     timestamp INTEGER NOT NULL,
@@ -108,7 +109,7 @@ CREATE TABLE source_record (
     FOREIGN KEY (source_id) REFERENCES source(id) ON DELETE CASCADE
 );
 
-CREATE INDEX idx_source_record_source ON source_record(source_id);
+CREATE INDEX idx_transaction_record_source ON transaction_record(source_id);
 
 -- What a transaction's identifier is: 'Wise transaction id', 'Binance order number'.
 CREATE TABLE transaction_identifier_type (
@@ -117,28 +118,28 @@ CREATE TABLE transaction_identifier_type (
 );
 
 -- An id the source itself gives the transaction, such as a bank's own id for it or the id shared by the rows of one trade.
-CREATE TABLE record_transaction_identifier (
+CREATE TABLE transaction_record_identifier (
     record_id INTEGER NOT NULL,
     type_id INTEGER NOT NULL,
     value TEXT NOT NULL CHECK (length(trim(value)) > 0),
     PRIMARY KEY (record_id, type_id),
-    FOREIGN KEY (record_id) REFERENCES source_record(id) ON DELETE CASCADE,
+    FOREIGN KEY (record_id) REFERENCES transaction_record(id) ON DELETE CASCADE,
     FOREIGN KEY (type_id) REFERENCES transaction_identifier_type(id) ON DELETE RESTRICT
 ) WITHOUT ROWID;
 
-CREATE INDEX idx_record_transaction_identifier_value ON record_transaction_identifier(type_id, value);
+CREATE INDEX idx_transaction_record_identifier_value ON transaction_record_identifier(type_id, value);
 
 -- The source gave a date with no time of day.
 CREATE TABLE record_date_only (
     record_id INTEGER PRIMARY KEY NOT NULL,
-    FOREIGN KEY (record_id) REFERENCES source_record(id) ON DELETE CASCADE
+    FOREIGN KEY (record_id) REFERENCES transaction_record(id) ON DELETE CASCADE
 );
 
 -- The source says the event did not happen (a declined payment).
 CREATE TABLE void_record (
     record_id INTEGER PRIMARY KEY NOT NULL,
     reason TEXT NOT NULL CHECK (length(trim(reason)) > 0),
-    FOREIGN KEY (record_id) REFERENCES source_record(id) ON DELETE CASCADE
+    FOREIGN KEY (record_id) REFERENCES transaction_record(id) ON DELETE CASCADE
 );
 
 -- One amount in a record, signed like a leg's. A STATED one is a balance or a total, and moves nothing: see reconciliation.md.
@@ -150,7 +151,7 @@ CREATE TABLE record_line (
     asset_id INTEGER NOT NULL,
     amount TEXT NOT NULL
         CHECK ((amount GLOB '[0-9]*' OR amount GLOB '-[1-9]*') AND substr(amount, 2) NOT GLOB '*[^0-9]*'),
-    FOREIGN KEY (record_id) REFERENCES source_record(id) ON DELETE CASCADE,
+    FOREIGN KEY (record_id) REFERENCES transaction_record(id) ON DELETE CASCADE,
     FOREIGN KEY (asset_id) REFERENCES asset(id) ON DELETE RESTRICT,
     UNIQUE (record_id, position)
 );
@@ -222,7 +223,7 @@ things, and the two kinds of type are kept apart because they are used different
 
 | | Identifies | Examples of types | What its type says |
 |---|---|---|---|
-| `record_transaction_identifier` | The transaction | Wise transaction id, Binance order number | What it is |
+| `transaction_record_identifier` | The transaction | Wise transaction id, Binance order number | What it is |
 | [`account_record_identifier`](accounts.md#what-was-said) | The account that a source describes | Bank account, IBAN, card last four, Monzo account id | What it is, and whether two accounts can share it |
 
 - **A type is a row, not a list in the code.** A new provider's id then needs only a strategy. The types are few, so a
