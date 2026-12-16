@@ -13,9 +13,9 @@ missing attribute can never change a balance, a match or an account.
 
 | The fact | Is the app's to use? | Kept in |
 |---|---|---|
-| The bank's id for the payment | Yes, to match it | [`record_transaction_identifier`](records.md#schema) |
+| The bank's id for the payment | Yes, to match it | [`transaction_record_identifier`](records.md#schema) |
 | It was declined | Yes, it isn't counted | [`void_record`](records.md#schema) |
-| The card it was paid with | Yes, to find the account | [`record_line_account_identifier`](records.md#schema) |
+| The card it was paid with | Yes, to find the account | [`account_record_identifier`](accounts.md#what-was-said) |
 | The fee is missing | Yes, a person is asked | [`record_gap`](reconciliation.md#gaps) |
 | This part is income tax | Yes, it is added up | [A figure](#figures) |
 | Category, mandate, merchant type, tax code | No | An attribute |
@@ -55,7 +55,7 @@ CREATE TABLE record_attribute (
     attribute_name_id INTEGER NOT NULL,
     value TEXT NOT NULL CHECK (length(trim(value)) > 0),
     PRIMARY KEY (record_id, attribute_name_id),
-    FOREIGN KEY (record_id) REFERENCES source_record(id) ON DELETE CASCADE,
+    FOREIGN KEY (record_id) REFERENCES transaction_record(id) ON DELETE CASCADE,
     FOREIGN KEY (attribute_name_id) REFERENCES attribute_name(id) ON DELETE RESTRICT
 ) WITHOUT ROWID;
 
@@ -130,7 +130,8 @@ transactions. That belongs with categories.
 ## Accounts and people
 
 These are not rebuilt from records, so their attributes are simply what a person typed. The facts the app uses about them,
-such as bank details, an account's location or whose fees it collects, are not attributes. They belong to the accounts design.
+such as bank details, an account's location or whose fees it collects, are not attributes. They are part of [accounts
+and people](accounts.md).
 
 Another kind of object gets a table of this shape when somebody needs one.
 
@@ -142,15 +143,15 @@ Attributes have no history of their own. They are part of the history of what th
 |---|---|---|
 | A record | Its source | The [earlier version](history.md#earlier-versions) of its transaction |
 | A transaction, by a person | The decision, and its change | The earlier version, and the older decisions |
-| An account or a person | The change | `account_version`, `person_version` |
+| An account or a person | Its [history](accounts.md#history) | The same: each old value is a row |
 
 An earlier version holds the attributes as they were shown, with their names as text. Editing an account's name and two of its
-attributes at once is one change, and one entry in its history.
+attributes at once is one change, and the app shows it as one.
 
 ### Every edit is kept
 
-A person's edit never overwrites the one before. Each is a new decision, with the time and device of its change. Suppose a bank
-says "Shopping", and a person then changes their mind a few times:
+A person's edit never overwrites the one before. Each is a new decision, with the time and device of its change. Suppose a
+bank says "Shopping", and a person then changes their mind a few times:
 
 | When | What happened | What is stored | Shown |
 |---|---|---|---|
@@ -162,9 +163,8 @@ says "Shopping", and a person then changes their mind a few times:
 
 The audit trail is these rows in order. Reading the file again changes none of them.
 
-An account or a person has no record underneath, so an edit does replace the value in `account_attribute` or `person_attribute`.
-There, each save that alters something first keeps a version of the whole account or person, and the trail is the difference
-between one version and the next.
+An account or a person has no record underneath, so an edit does replace the value in `account_attribute` or
+`person_attribute`. The old and the new value are both kept in its [history](accounts.md#history), as two rows of one change.
 
 ## Figures
 
@@ -226,7 +226,6 @@ the employment `Acme #1234`:
 
 - **The original amount of a foreign payment.** "Paid as 12.50 USD" can help to match the other side, so it belongs with
   payments in two currencies, not here.
-- **Merging two accounts that both have a name,** with different values. That is part of how accounts are merged.
 
 ## Alternatives rejected
 

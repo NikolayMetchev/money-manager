@@ -45,7 +45,7 @@ CREATE TABLE record_gap (
     name TEXT NOT NULL CHECK (length(trim(name)) > 0),
     kind TEXT NOT NULL CHECK (kind IN ('PART', 'EVENT')),
     PRIMARY KEY (record_id, name),
-    FOREIGN KEY (record_id) REFERENCES source_record(id) ON DELETE CASCADE
+    FOREIGN KEY (record_id) REFERENCES transaction_record(id) ON DELETE CASCADE
 ) WITHOUT ROWID;
 
 -- The person's answer, which is a record of its own. The gap is the one with this name on the decision's record. No foreign
@@ -55,7 +55,7 @@ CREATE TABLE decision_gap_answer (
     gap_name TEXT NOT NULL,
     answer_record_id INTEGER NOT NULL,
     FOREIGN KEY (decision_id) REFERENCES decision(id) ON DELETE CASCADE,
-    FOREIGN KEY (answer_record_id) REFERENCES source_record(id) ON DELETE RESTRICT
+    FOREIGN KEY (answer_record_id) REFERENCES transaction_record(id) ON DELETE RESTRICT
 );
 
 -- There is nothing to add.
@@ -95,7 +95,7 @@ While it is open, the event stays as the source reports it, with the rest on Uni
 ### Unknown accounts are not gaps
 
 A source may say that a payment came from "card ending 7721", when no account is known to have that card. Nothing is missing
-from the record: the card is kept in `record_line_account_identifier`. What is missing is on our side.
+from the record: the card is kept in `account_record_identifier`. What is missing is on our side.
 
 So the answer is an edit to an account: "this card is mine". [Recognising accounts](../import-engine/accounts.md) runs again,
 and every record with that card follows, with no file read again. The cards still to be settled are the ones on lines that
@@ -114,8 +114,9 @@ erDiagram
     book ||--o{ source_book : "has"
     source_book |o--|| source : "comes from"
     book ||--o{ book_account : "has"
-    book_account ||--o{ book_account_link : "is the same as"
-    book_account_link }o--|| account : ""
+    book_account ||--o{ decision_book_account : "is the same as"
+    decision_book_account }o--|| account : ""
+    book_account ||--o{ decision_book_account_none : "is none of ours"
     record_line ||--o| record_line_book_account : "is taken to be about"
     record_line_book_account }o--|| book_account : ""
 ```
@@ -146,26 +147,34 @@ CREATE TABLE book_account (
     UNIQUE (book_id, name)
 );
 
--- A person said which of our accounts it is. It can be several, and several of theirs can be one of ours.
-CREATE TABLE book_account_link (
+-- The other books' account is this one of ours. It can be several, and several of theirs can be one of ours.
+CREATE TABLE decision_book_account (
+    decision_id INTEGER PRIMARY KEY NOT NULL,
     book_account_id INTEGER NOT NULL,
     account_id INTEGER NOT NULL,
-    change_id INTEGER NOT NULL,
-    PRIMARY KEY (book_account_id, account_id),
-    FOREIGN KEY (book_account_id) REFERENCES book_account(id) ON DELETE CASCADE,
-    FOREIGN KEY (account_id) REFERENCES account(id) ON DELETE CASCADE,
-    FOREIGN KEY (change_id) REFERENCES change(id) ON DELETE RESTRICT
-) WITHOUT ROWID;
-
-CREATE INDEX idx_book_account_link_account ON book_account_link(account_id);
-
--- A person said that it is none of ours.
-CREATE TABLE book_account_unlinked (
-    book_account_id INTEGER PRIMARY KEY NOT NULL,
-    change_id INTEGER NOT NULL,
-    FOREIGN KEY (book_account_id) REFERENCES book_account(id) ON DELETE CASCADE,
-    FOREIGN KEY (change_id) REFERENCES change(id) ON DELETE RESTRICT
+    FOREIGN KEY (decision_id) REFERENCES decision(id) ON DELETE CASCADE,
+    FOREIGN KEY (book_account_id) REFERENCES book_account(id) ON DELETE RESTRICT,
+    FOREIGN KEY (account_id) REFERENCES account(id) ON DELETE RESTRICT
 );
+
+CREATE INDEX idx_decision_book_account ON decision_book_account(book_account_id);
+CREATE INDEX idx_decision_book_account_account ON decision_book_account(account_id);
+
+-- It is none of ours.
+CREATE TABLE decision_book_account_none (
+    decision_id INTEGER PRIMARY KEY NOT NULL,
+    book_account_id INTEGER NOT NULL,
+    FOREIGN KEY (decision_id) REFERENCES decision(id) ON DELETE CASCADE,
+    FOREIGN KEY (book_account_id) REFERENCES book_account(id) ON DELETE RESTRICT
+);
+
+CREATE INDEX idx_decision_book_account_none ON decision_book_account_none(book_account_id);
+
+-- The links that are in force.
+CREATE VIEW book_account_link AS
+SELECT DISTINCT book_account_id, account_id
+FROM decision_book_account
+JOIN decision_in_force USING (decision_id);
 
 -- For a line in other books, this takes the place of record_line_account.
 CREATE TABLE record_line_book_account (
@@ -187,6 +196,10 @@ CREATE TABLE decision_adopt (
 **An account of theirs with no link and the same name as one of ours is taken to be that one**, unless a person said it is
 none. The rest are listed for a person to link. One that can't be linked, such as a tracker's "External", is simply not
 compared.
+
+Linking an account, and saying that it is none of ours, are [decisions](history.md#decisions). One account can have several
+links, so a new link doesn't replace the others: each is undone by itself. Linking an account that was said to be none of
+ours withdraws that, and the reverse. A link to an account that was [merged](accounts.md#merging) follows the merge.
 
 **Records only match within their own books.** Trackers are exported again and again, so most of their files overlap. Steps
 [1 and 2](../import-engine/matching.md#steps) of matching find the records of one event, and the newest wins. No
@@ -302,7 +315,7 @@ One list can hold everything that is waiting, whichever part of the design it co
 | Waiting | Found by |
 |---|---|
 | Gaps | `record_gap`, less the closed ones |
-| Unknown cards and accounts | Lines of our own sources with an identifier and no `record_line_account` |
+| Unknown cards and accounts | Lines of our own sources whose account record has an identifier, and that have no `record_line_account` |
 | Events [set aside](records.md#3-check) | Own lines of our own sources with no leg |
 | [Suggestions](../import-engine/matching.md#suggestions) from matching | Worked out |
 | A payment that a person typed, which the account's own statement doesn't list for that day | Worked out |
@@ -317,7 +330,8 @@ Comparing books and checking figures are views of their own. Most of what they s
 | 2 | A line has `record_line_account` or `record_line_book_account`, never both, unless its event is adopted. | Writer |
 | 3 | A `STATED` line has either a `stated_balance` or a `stated_total`, and no other line has one. | Writer |
 | 4 | A `STATED` line never supports a leg. | Writer |
-| 5 | Records of different books are never matched into one event, except an adopted one with ours. | Writer |
+| 5 | An account of other books never has both a link and "none of ours" in force. | Writer |
+| 6 | Records of different books are never matched into one event, except an adopted one with ours. | Writer |
 
 ## Still to design
 

@@ -19,7 +19,8 @@ classDiagram
     direction LR
     ImportBatch "1" --> "*" ImportRecord
     ImportRecord "1" --> "1..*" ImportLine
-    ImportLine --> AccountDescription
+    ImportLine --> AccountRecord
+    ImportBatch "1" --> "*" AccountRecord : lists
     ImportLine "1" --> "*" ImportSubLine
     class ImportBatch {
         source
@@ -28,6 +29,8 @@ classDiagram
         reading
         settings
         records
+        accounts
+        people
         unread
     }
     class ImportRecord {
@@ -48,9 +51,10 @@ classDiagram
         places
         subLines
     }
-    class AccountDescription {
+    class AccountRecord {
         identifiers
         names
+        owners
     }
     class ImportSubLine {
         description
@@ -71,6 +75,9 @@ class ImportBatch(
     /** What its strategy sets differently from the engine's defaults. Usually empty. */
     val settings: Set<ImportSetting> = emptySet(),
     val records: List<ImportRecord>,
+    /** Accounts and people by themselves, as when an API lists them. */
+    val accounts: List<AccountRecord> = emptyList(),
+    val people: List<PersonRecord> = emptyList(),
     /** The rows or items that could not be read, and why. */
     val unread: List<Unread>,
 )
@@ -101,7 +108,7 @@ class ImportRecord(
 /** One amount. */
 class ImportLine(
     val standing: Standing,
-    val account: AccountDescription,
+    val account: LineAccount,
     val asset: AssetCode,
     val amount: BigDecimal,
     /** The rows, PDF lines or JSON items it was read from. */
@@ -146,14 +153,47 @@ sealed interface AccountIdentifier {
     class Other(val type: String, val value: String, val shareable: Boolean = false) : AccountIdentifier
 }
 
-/** What the source calls an account. Empty if it doesn't say. */
-class AccountDescription(
-    val identifiers: Set<AccountIdentifier>,
-    val names: List<String>,
+sealed interface LineAccount {
+    /** What the source says about the line's account. */
+    class Reported(val record: AccountRecord) : LineAccount
+
+    /** The line is a fee that was charged to the account of another line, given by its place in the record. */
+    class FeeOf(val line: Int) : LineAccount
+}
+
+/** What the source says about one account. Empty if it says nothing. */
+class AccountRecord(
+    val identifiers: List<Fact<AccountIdentifier>>,
+    val names: List<Fact<String>>,
+    /** The people the source says own it: the holder of a statement, or the friend who was paid. */
+    val owners: List<Fact<PersonRecord>> = emptyList(),
 )
+
+class PersonRecord(
+    val names: List<Fact<String>>,
+    val identifiers: List<Fact<PersonIdentifier>> = emptyList(),
+)
+
+/** One thing a source says, and exactly where: cells, or JSON paths such as "$.transactions[3].counterparty.name". */
+class Fact<T>(
+    val value: T,
+    /** Several if it was put together, such as from a sort code and a number. None if it is not in the content. */
+    val places: List<FactPlace>,
+)
+
+sealed interface FactPlace {
+    class Cell(val sheet: Int, val row: Int, val column: Int) : FactPlace
+
+    class JsonPath(val response: Int, val path: String) : FactPlace
+}
+
+/** "Monzo user id" and its value. */
+class PersonIdentifier(val type: String, val value: String)
 ```
 
-It is the [record](../database/records.md#the-model) of the database design, with descriptions where the database has ids.
+It is the [record](../database/records.md#the-model) of the database design. Strategies can repeat an account record on every
+line. The engine stores those that say the same [once](../database/accounts.md#account-and-person-records), with the first
+places.
 
 ### An example
 
@@ -175,14 +215,14 @@ what the file says.
 | "Create this account" | The engine decides whether an account is new |
 | How to match | The engine's rules are the same for every source. Only a [setting](matching.md#settings) can adjust them |
 | Links to other sources' records | Found by matching |
-| An "other account" the source didn't give | A claim can have an empty description. Nothing is made up to fill it. |
+| An "other account" the source didn't give | A claim can have an empty account record. Nothing is made up to fill it. |
 | Changes to accounts, settings or strategies | Those are [edits](README.md#ways-in) |
 
 ## What a strategy must get right
 
 The engine trusts these. Each can be checked for a strategy alone, with its own sample files.
 
-- **Every own line describes its account.** If the file doesn't say, a person is asked before a batch is made.
+- **Every own line says which account it is about.** If the file doesn't say, a person is asked before a batch is made.
 - **An identifier belongs to one event.** A bank's transaction id does. A payment reference that a person reuses every month
   doesn't, and goes in the description. A blockchain transaction can pay many people, so its hash is only an identifier
   together with the address it paid.
@@ -192,8 +232,10 @@ The engine trusts these. Each can be checked for a strategy alone, with its own 
   claim that the whole amount arrived. It has a [gap](../database/reconciliation.md#gaps) named "Withdrawal fee".
 - **Balances and totals are stated, not moved.** A P60's figures are [stated
   totals](../database/reconciliation.md#stated-figures).
-- **Attributes are named for people, without the source's name.** It is ["Category"](../database/attributes.md#names), not "Wise
-  category". Anything the engine should act on is not an attribute.
+- **Attributes are named for people, without the source's name.** It is ["Category"](../database/attributes.md#names), not
+  "Wise category". Anything the engine should act on is not an attribute.
+- **Every name, identifier and owner says where it was read.** Only the strategy knows which columns or paths it used. One
+  that the strategy supplies itself has no place.
 - **A wording that isn't a name isn't passed as one.** "FASTER PAYMENT RECEIVED" names nobody.
 - **The holder's own name isn't the name of an account.** "Transfer from Jo Bloggs", on Jo's own statement, says the money
   came from another account of Jo's, but not which. The engine [treats it so](accounts.md#people), as it knows who owns what.
@@ -234,6 +276,7 @@ gone, the decision is kept and reported.
 | The same batch again | Nothing is written |
 | A corrected strategy | The records that read differently are updated |
 | A batch with no records | The source says nothing now. All its records go, and it is still in use. |
+| Account and person records | Replaced by the batch's. Nothing else points at them |
 | A row that can't be read any more | Its record goes, and the report says so |
 | Removing the file | `remove`, which is the same as an empty batch, except that the source is [no longer in use](../database/history.md#removing-and-erasing) |
 

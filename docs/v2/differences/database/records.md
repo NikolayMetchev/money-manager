@@ -38,13 +38,13 @@ flowchart LR
 
 | `main` | v2 |
 |---|---|
-| `import_record`, `csv_import_record`, `api_import_record` | `source_record`. Each of its lines points at the row or the JSON it was read from |
-| `observation`, `observation_record`, `observation_group`, `observation_manual` | `source_record`. A record owns itself, so nothing has to say who does |
+| `import_record`, `csv_import_record`, `api_import_record` | `transaction_record`. Each of its lines points at the row or the JSON it was read from |
+| `observation`, `observation_record`, `observation_group`, `observation_manual` | `transaction_record`. A record owns itself, so nothing has to say who does |
 | `transfer_observation`, `trade_observation` | `record_line`, with any number of lines |
-| `import_group`, `import_group_member` | Records that share a `record_transaction_identifier` |
+| `import_group`, `import_group_member` | Records that share a `transaction_record_identifier` |
 | `observation_own_end` | `record_line.standing` |
 | `observation_placeholder_end` | A claim with no `record_line_account` row |
-| Nothing: the account is chosen during the import, and what the file called it is only in its row | `record_line_account_name`, `record_line_account_identifier` |
+| Nothing: the account is chosen during the import, and what the file called it is only in its row | [`account_record`](accounts.md#tables) |
 | `observation_approximate_time` | `record_date_only` |
 | `entity_source` and its subtypes, for transactions | Read through a transaction's records, and their `change` |
 | `transfer_override`, `transfer_attribute_override`, `transfer_attribute_removal` and the trade pair | Decisions about records, including [attributes](attributes.md) |
@@ -97,7 +97,7 @@ The rest of this page goes further than [#1789](https://github.com/NikolayMetche
 ### The file and API screens: settled
 
 - **`main`:** pages through a file's own table, and finds what a row made through its record and observations.
-- **v2:** pages through `sheet_cell`, and follows `record_line_row` or `record_line_json` to the legs. The same links work
+- **v2:** pages through `sheet_cell`, and follows `record_line_row` or `record_line_json_path` to the legs. The same links work
   backwards, from a leg to its row, PDF line or JSON.
 - **Changes:** `mm sql` can't query a file by its own column names unless a temporary view is made for it.
 
@@ -152,11 +152,9 @@ This is now part of the [import engine's differences](../import-engine/README.md
 
 These have [a page of their own](reconciliation.md).
 
-### Merging accounts: open
+### Merging accounts: moved
 
-- **`main`:** rewrites every reference and remembers each one, so that it can be undone.
-- **v2:** belongs to the accounts design, and probably [#1791](https://github.com/NikolayMetchev/money-manager/issues/1791)'s
-  redirect. A record keeps naming the account it named.
+This is now part of [accounts and people](accounts.md#merging-accounts-and-people-settled).
 
 ### Cloud sync: open
 

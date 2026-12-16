@@ -6,6 +6,7 @@ Status: **for review**. The design is [here](../../design/database/README.md).
 |---|---|
 | [Transactions, legs and sub-legs](transactions.md) | What replaces `transfer`, `trade` and most relationships |
 | [Sources, records and history](records.md) | What replaces staged files, observations, provenance, overrides and audit tables |
+| [Accounts and people](accounts.md) | What replaces mappings, aliases, merges and the audit of accounts |
 | [Attributes](attributes.md) | What replaces attributes, and the facts that were kept as one |
 | [Reconciliation](reconciliation.md) | What replaces manual entries, hidden tracker accounts, card last-4 and reported balances |
 
@@ -41,7 +42,8 @@ Design:
 - [ ] Links between transactions: refunds and exchange orders
 - [ ] Review the [attributes](../../design/database/attributes.md) design
 - [ ] Import folders, and SQLite files as sources
-- [ ] Accounts, people, assets and strategies, and how merging accounts works
+- [ ] Review the [accounts and people](../../design/database/accounts.md) design
+- [ ] Assets and strategies
 - [ ] Transactions list, editor and JSON output
 
 Then build:
