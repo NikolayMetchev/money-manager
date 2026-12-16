@@ -384,8 +384,8 @@ Because a faulty strategy could empty a good file, `preview` shows what would go
 | A person's entry | It is the same entry, being edited |
 
 **A newer version of a file is a different source.** A statement downloaded again in March holds January's rows too. Both can
-be kept, as their rows [match](matching.md). Where an import folder shows that a file was replaced, the older one is removed
-in the same change.
+be kept, as their rows [match](matching.md). Where an import folder shows that a file [was
+replaced](../database/folders.md#when-a-file-is-replaced), the older one is removed in the same change.
 
 **A download speaks only for itself.** If a new download doesn't mention an old payment, that means nothing, as it may have
 asked only for recent ones. If it does mention it with a different amount, the payment's identifier links the two and [the

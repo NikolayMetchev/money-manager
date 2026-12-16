@@ -2,7 +2,7 @@
 
 Every question in the [design](design/) and its [differences from `main`](differences/) that still needs an answer from us.
 
-- **A number never changes,** so "do 19 and 29" keeps its meaning.
+- **A number never changes,** so "do 21 and 29" keeps its meaning.
 - **When one is decided,** the answer is written into the design, and its row moves to [Decided](#decided).
 - **A new question is added here,** as well as on the page where it came up.
 
@@ -10,24 +10,9 @@ Every question in the [design](design/) and its [differences from `main`](differ
 
 | | Question | Recommended | Waits for it |
 |---|---|---|---|
-| [19](#19-import-folders-what-does-the-database-know) | Import folders: what does the database know? | The folder and its files. Each device knows where it is | Adding files from a folder |
 | [21](#21-does-a-trackers-new-export-replace-the-old-one) | Does a tracker's new export replace the old one? | Yes, if its strategy says that it is complete | Nothing |
 | [29](#29-several-records-support-an-amount-which-does-an-edit-change) | Several records support an amount: which does an edit change? | The one that is used | The form that edits a transaction |
 | [31](#31-what-does-the-app-open-with) | What does the app open with? | Accounts | The first page |
-
-### 19. Import folders: what does the database know?
-
-It travels between devices, but `/home/jo/Statements` doesn't exist on a phone.
-
-- **a. Nothing.** Folders are a setting of each device, and the database only knows files.
-- **b. The folder, by name, and which of its files are already here.** Each device has its own path to it. A folder in the
-  cloud has the same id everywhere, so it needs no path.
-- **c. The path too.** That works on one device.
-
-**Recommended, but undecided: b.** Knowing the files means that another device doesn't add them again, and that a replaced
-file is noticed.
-
-**Until then:** Nothing is designed, and adding files from a folder waits for it.
 
 ### 21. Does a tracker's new export replace the old one?
 
@@ -108,6 +93,7 @@ the [first start, locking and the overview](design/ui/README.md#still-to-design)
 | 16 | A pension that only gives its value | The value is stated, and no payment is made up | [Stated figures](design/database/reconciliation.md#what-an-account-is-worth) |
 | 17 | Shares that split, and coins that are replaced | An ordinary transaction | [Assets](design/database/assets.md#holdings-that-change-by-themselves) |
 | 18 | Terms of a loan | Attributes | [Assets](design/database/assets.md#terms-of-a-loan) |
+| 19 | Import folders: what does the database know? | Drive folders by their id, for every device. Local ones by device and path, for that device only | [Import folders](design/database/folders.md) |
 | 20 | SQLite files | Kept, with the table and key of each row | [Content](design/database/content.md#sqlite-files) |
 | 22 | A list of balances that leaves out the empty ones | The strategy says that the list is complete | [Checking balances](design/database/reconciliation.md#checking-balances) |
 | 23 | Does the app download by itself? | No | [Downloads](design/import-engine/downloads.md#when-it-happens) |

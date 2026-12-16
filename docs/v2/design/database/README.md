@@ -47,6 +47,7 @@ flowchart LR
 |---|---|
 | [Transactions, legs and sub-legs](transactions.md) | What happened, and what balances are made of |
 | [Source content](content.md) | What each source contained: cells, PDFs and their text, API responses |
+| [Import folders and devices](folders.md) | Where files are found, on a disk or on Drive, and which are already here |
 | [Sources and records](records.md) | What we were told, and how records become transactions |
 | [Changes, decisions and history](history.md) | What people decided, what changed, and when |
 | [Entities](entities.md) | What accounts, people and assets share: names, identifiers, merging, and everything that ever changed about them |
