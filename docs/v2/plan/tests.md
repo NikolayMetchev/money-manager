@@ -2,8 +2,8 @@
 
 Status: **for review**. Part of [the plan](README.md).
 
-**No test of `main` is dropped without a reason.** It has 3,058 of them, apart from those of the build itself. 465 test things
-that stay. The other 2,593 are about something that changes.
+**No test of `main` is dropped without a reason.** It had 3,058 of them when this plan was made, apart from those of the build
+itself. 465 test things that stay. The other 2,593 are about something that changes.
 
 **What is kept is the case, not the code.** A test that gives a Curve file and a PayPal file to the importer, and expects
 PayPal to end at zero, is about a real mistake that was once made. Which table it looks in to find that zero doesn't matter.
@@ -20,8 +20,20 @@ Tests often repeat each other at several levels. Two old tests can become one, i
 
 ## Where they go
 
-Each group has a box, which is ticked when all of its cases are covered. The [check](README.md#g-groundwork) from G6 lists
-them by name.
+Each group has a box, which is ticked when all of its cases are covered.
+
+[tests-by-name.txt](tests-by-name.txt) lists every test of every group. When v2 covers one, its line says so:
+
+```text
+the old test -> core/engine/src/commonTest/kotlin/com/moneymanager/core/engine/SomeTest.kt: the new test
+```
+
+A check compares the list with the code and with this page. It fails when
+
+- a test is added to the old app and isn't listed, such as one that comes with a fix from `main`,
+- a test is deleted and nothing covers it,
+- what covers a test doesn't exist,
+- a box is ticked too early, or not when it should be, or a number is wrong.
 
 ### Kept as they are
 

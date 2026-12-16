@@ -109,8 +109,8 @@ protected. It would also break every branch and pull request that started from i
   [`RealFiles.kt`](../../../test/comparison/src/jvmMain/kotlin/com/moneymanager/test/comparison/RealFiles.kt) says how to
   start. It also reads the API downloads that the old database kept. The old balances are the ones in that database, so they
   have in them what was done there by hand. It only prints, and nothing of it is ever committed.
-- [ ] **G6. No test gets lost.** A check that fails when a test of the old app is deleted, or added, without being in
-  [tests](tests.md).
+- [x] **G6. No test gets lost.** A check (`//bazel/checks:old_tests_listed_test`) that fails when a test of the old app is
+  added, or is deleted before something covers it, without that being in [the list](tests-by-name.txt).
 
 ## T. Trials
 
@@ -306,8 +306,8 @@ balances are the same, on the files of the tests and on [real ones](#g-groundwor
   `main`.
 - [ ] **X5. Lived with.** The owner uses it for real, beside the old one, until nothing is missing. What comes up becomes an
   item here.
-- [ ] **X6. The old app is deleted,** with its tests and the comparison. What the comparison expected is kept as text, so
-  later changes are still checked against it.
+- [ ] **X6. The old app is deleted,** with its tests, the comparison, the list of its tests, and the checks from G3 and G6.
+  What the comparison expected is kept as text, so later changes are still checked against it.
 - [ ] **X7. The documentation:** `CLAUDE.md`, `README.md`, the website, the guide to `mm`, its JSON and the documentation of
   the tables. `docs/v2/design` becomes the app's documentation. The differences and this plan go.
 - [ ] **X8. Moving over.** What someone with an old database sees, and [what they have to
