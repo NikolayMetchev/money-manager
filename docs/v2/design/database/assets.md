@@ -180,14 +180,19 @@ flowchart LR
 | Ticker | Yes | `BTC`, `LUNA` |
 | ISIN | No | `IE00B4L5Y983` |
 | Contract address | No | The chain, and the address of the token on it |
-| One provider's own code | No | Kraken asset code `XBT`, Koinly asset code `LUNA` |
+| One provider's own code or id | No | Kraken asset code `XBT`, Koinly asset id `3960` |
+| One provider's code, if it gives an id as well | Yes | Koinly asset code `LUNA` |
 
 **A code belongs to the source that uses it.** A file says `LUNA` without saying whether that is a ticker, and two coins have
-had that one. So a strategy passes it on as "Koinly asset code". If a person says what it means, that settles it for
-everything from Koinly, and for nobody else.
+had that one. So a strategy passes it on as that provider's, such as "Crypto.com asset code". If a person says what it means,
+that settles it for everything from Crypto.com, and for nobody else.
+
+**An id goes before a code.** Koinly writes `LUNA;3960` for one coin and `LUNA;6089` for the other. The number is never used
+for two, so the strategy passes on both parts, and [what the number means](../import-engine/accounts.md#a-code-with-an-id)
+decides.
 
 **There is nothing called an alias.** `XBT` is an identifier of Bitcoin, and `POUND STERLING` is a name of GBP, like any
-other.
+other. A screen can still list them under "Also known as".
 
 ## Names and symbols
 
@@ -328,10 +333,26 @@ Its rate and its end are [attributes](attributes.md#entities), until something i
 - **A name with more words after it.** Barclaycard writes the country after the currency: `EURO FRANCE`. Where the name ends
   is known neither to the strategy nor to the catalogue, and a pattern in a catalogue would hold for every source. So a person
   is asked once, and answers with a [pattern](entities.md#names), `EURO .*`.
-- **A code that changed its meaning.** `LUNA` was another coin until May 2022. Its older lines are corrected together, by
-  selecting them. Whether codes should have dates is [undecided](../../decisions.md#14-a-code-that-changed-its-meaning).
+- **A code that changed its meaning.** `LUNA` was another coin until May 2022. The old one is now called `LUNC`. Providers
+  mostly tell the two apart themselves:
+
+  | | The old coin | The new one |
+  |---|---|---|
+  | Crypto.com | `LUNA`, and later `LUNC` | `LUNA2` |
+  | Koinly | `LUNA;3960` | `LUNA;6089` |
+
+  So each needs one answer at most for a code or an id, as always. If a file has only `LUNA` for both, the lines of one of
+  them are selected and corrected together.
 
 ## Alternatives rejected
+
+**Aliases: a list of codes, each with the asset it means.** They are easy to explain. But one list for all sources can't hold
+a code that two providers use differently, and an alias leads from many codes to one asset. The difficult case is one code for
+two assets.
+
+**A first and a last date for a code.** `LUNA` would mean one coin until May 2022 and another from then on. But providers
+changed over on different days, or never did, and they go on listing the old coin after the new one exists. A tracker can have
+both on one day, weeks later. So a date would give some lines the wrong coin, without anybody being asked.
 
 **A table for each kind of asset.** Currencies and coins would each have their own columns. But they have the same ones, and
 every amount would have to look in several tables for its symbol.

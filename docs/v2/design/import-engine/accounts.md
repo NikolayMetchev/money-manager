@@ -129,13 +129,13 @@ code it is. A strategy passes it on as [the provider's own](../database/assets.m
 |---|---|---|
 | 1 | **A person said so**, about this line, a name or a pattern | "This line is in Terra Classic" |
 | 2 | **An identifier that only one asset can have**, including a provider's code that someone listed for that provider | Currency code `GBP`, an ISIN, Kraken asset code `XBT` |
-| 3 | **A provider's code that nobody listed**, if only one asset has it as a currency code or a ticker | Koinly asset code `ETH` |
+| 3 | **A provider's code that nobody listed**, if only one asset has it as a currency code or a ticker | Binance asset code `ETH` |
 | 4 | **A name**, exactly | `POUND STERLING` |
 | 5 | **Nothing fits** | A new asset, shown by its code |
 
 ```mermaid
 flowchart TD
-    A["Koinly says <code>LUNA</code>"] --> L{"Did someone list what<br/>Koinly means by it?"}
+    A["Crypto.com says <code>LUNA</code>"] --> L{"Did someone list what<br/>Crypto.com means by it?"}
     L -- yes --> U["That asset"]
     L -- no --> T{"How many assets have it as a<br/>currency code or a ticker?"}
     T -- one --> U
@@ -143,13 +143,13 @@ flowchart TD
     T -- none --> N{"Does one have<br/>the name?"}
     N -- yes --> U
     N -- no --> C["A new asset"]
-    Q -. "the answer is listed for Koinly" .-> L
+    Q -. "the answer is listed for Crypto.com" .-> L
 ```
 
 - **The assets of a [catalogue](../database/assets.md#the-catalogue) are counted too**, even those that nobody has yet. It
   lists a code only for what is [normally meant by it](../database/assets.md#the-catalogue), so being asked is rare.
-- **One answer is enough.** It is stored as "Koinly asset code `LUNA` is Terra Classic", a typed identifier. It settles every
-  line of every Koinly file, and nothing from other providers.
+- **One answer is enough.** It is stored as "Crypto.com asset code `LUNA` is Terra Classic", a typed identifier. It settles
+  every line of every Crypto.com file, and nothing from other providers.
 - **Currencies don't go before coins.** If one asset has a code as a currency and another as a ticker, those are "several"
   too.
 - **Codes that nothing explains, and that are written the same, are one asset.** So a new coin that moves from one exchange to
@@ -159,6 +159,26 @@ flowchart TD
   first.
 - **If no asset can be given, the event is set aside.** For an account there is
   [Unidentified](../database/records.md#2-work-out-the-legs). But an amount of an unknown asset can't be added to anything.
+
+### A code with an id
+
+Some providers give a code that people read, and an id that is never used twice: Koinly's `LUNA;3960`. The strategy passes on
+both, and says that [several assets can have the code](strategies.md#lines).
+
+1. **The id alone decides, if somebody listed it.**
+2. **Otherwise the code is looked up** as in step 3 above. Assets that are known to have a different id of that type are left
+   out, as [for accounts](#order).
+3. **Two ids never get one asset by themselves.** If the code would give both the same one, a person is asked which of them it
+   is. They can be merged, but only by a person.
+
+| Koinly says | The catalogue has | Result |
+|---|---|---|
+| `BTC;1` | One `BTC` | Bitcoin, and nobody is asked |
+| `LUNA;3960` and `LUNA;6089` | Two with `LUNA` | A person is asked. Once `3960` is Terra Classic, only Terra is left for `6089` |
+| `ETH;3`, and `ETH;9000` for a worthless token of that name | One `ETH` | A person is asked. Once `3` is Ether, `9000` is an asset of its own |
+
+So a token that borrows a well-known code can make the real one wait for an answer. That is better than adding it to the real
+one's balance. A catalogue that lists the provider's ids prevents it.
 
 ## What is stored
 

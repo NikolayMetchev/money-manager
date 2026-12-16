@@ -10,22 +10,10 @@ Every question in the [design](design/) and its [differences from `main`](differ
 
 | | Question | Recommended | Waits for it |
 |---|---|---|---|
-| [14](#14-a-code-that-changed-its-meaning) | A code that changed its meaning | Correct the old lines by hand | Nothing |
 | [19](#19-import-folders-what-does-the-database-know) | Import folders: what does the database know? | The folder and its files. Each device knows where it is | Adding files from a folder |
 | [21](#21-does-a-trackers-new-export-replace-the-old-one) | Does a tracker's new export replace the old one? | Yes, if its strategy says that it is complete | Nothing |
 | [29](#29-several-records-support-an-amount-which-does-an-edit-change) | Several records support an amount: which does an edit change? | The one that is used | The form that edits a transaction |
 | [31](#31-what-does-the-app-open-with) | What does the app open with? | Accounts | The first page |
-
-### 14. A code that changed its meaning
-
-`LUNA` was another coin until May 2022.
-
-- **a. Correct the old lines,** one selection at a time, as designed now.
-- **b. Give codes a first and last date.** Every lookup has to consider it, for one known case.
-
-**Recommended, but undecided: a,** until there is a second case.
-
-**Until then:** The older lines are corrected together, by hand.
 
 ### 19. Import folders: what does the database know?
 
@@ -115,6 +103,7 @@ the [first start, locking and the overview](design/ui/README.md#still-to-design)
 | 11 | One trade against several fills | Step 5 adds up trades too | [Matching](design/import-engine/matching.md#one-trade-or-several-fills) |
 | 12 | One name that means different accounts | One answer for each institution | [Recognising accounts](design/import-engine/accounts.md#one-name-at-two-institutions) |
 | 13 | `EURO FRANCE`: who cuts off the country? | A person, once, with a pattern | [Assets](design/database/assets.md#names-and-codes-that-need-a-person) |
+| 14 | A code that changed its meaning: are aliases or dates needed? | Neither. A provider's id goes before its code | [A code with an id](design/import-engine/accounts.md#a-code-with-an-id) |
 | 15 | Can an account be shared in parts? | No | [Accounts](design/database/accounts.md#alternatives-rejected) |
 | 16 | A pension that only gives its value | The value is stated, and no payment is made up | [Stated figures](design/database/reconciliation.md#what-an-account-is-worth) |
 | 17 | Shares that split, and coins that are replaced | An ordinary transaction | [Assets](design/database/assets.md#holdings-that-change-by-themselves) |

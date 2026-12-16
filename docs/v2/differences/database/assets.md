@@ -63,6 +63,13 @@ This settles [#1795](https://github.com/NikolayMetchev/money-manager/issues/1795
 - **`main`:** fails the import if an alias made both sides of a trade one asset.
 - **v2:** that event is set aside and the rest goes on. Two assets that were traded for each other can't be merged.
 
+### One code for two coins: settled
+
+- **`main`:** cuts the number off Koinly's `LUNA;3960` and `LUNA;6089`, so both become one coin. The asset list also makes
+  `LUNC`, the old coin, an alias of `LUNA`, the new one.
+- **v2:** passes on [the id and the code](../../design/import-engine/accounts.md#a-code-with-an-id), and the id decides.
+- **Changes:** Koinly's balances for such codes split in two. The catalogue must list `LUNC` for the old coin only.
+
 ### Suffixes of a code: settled
 
 - **`main`:** `AssetCodeRules.stripSuffixes`, set for each strategy.
