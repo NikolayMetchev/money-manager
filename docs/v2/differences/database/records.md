@@ -1,7 +1,7 @@
 # Differences from `main`: sources, records and history
 
 Status: **for review**. Part of the [database differences](README.md). The designs are
-[sources and records](../../design/database/records.md) and [changes, decisions and history](../../design/database/history.md).
+[source content](../../design/database/content.md), [sources and records](../../design/database/records.md) and [changes, decisions and history](../../design/database/history.md).
 
 ## The difference in one picture
 
@@ -38,7 +38,7 @@ flowchart LR
 
 | `main` | v2 |
 |---|---|
-| `import_record`, `csv_import_record`, `api_import_record` | `source_record`, with one `locator` for every kind of source |
+| `import_record`, `csv_import_record`, `api_import_record` | `source_record`. Each of its lines points at the row or the JSON it was read from |
 | `observation`, `observation_record`, `observation_group`, `observation_manual` | `source_record`. A record owns itself, so nothing has to say who does |
 | `transfer_observation`, `trade_observation` | `record_line`, with any number of lines |
 | `import_group`, `import_group_member` | Records that share a `record_identifier` |
@@ -51,11 +51,53 @@ flowchart LR
 | `transfer_audit`, `trade_audit`, `transfer_attribute_audit`, `trade_attribute_audit` and their triggers | `transaction_version` |
 | `observation_reserved`, `relationship_reserved`, `vacant_transaction` | Nothing: records keep their ids when a source is read again |
 
-This goes further than [#1789](https://github.com/NikolayMetchev/money-manager/issues/1789),
+### Content
+
+| `main` | v2 |
+|---|---|
+| `csv_import_metadata` | `source_file`, and `source_reading` for how it was read |
+| A `csv_import_…` table for each file, created while the app runs | `sheet_row` and `sheet_cell`, one row per cell |
+| `csv_column_metadata` | `sheet_column` |
+| `pdf_import_blob`, `xlsx_import_blob`, `import_sqlite_file` | `file_blob`, which also keeps the bytes of CSV, QIF and OFX files |
+| `pdf_import_line` | `pdf_line`, kept for every reading of the PDF |
+| `pdf_import_typed` | `pdf_page.method`, which also tells parsed text from OCR |
+| Nothing | `pdf_cell`: the line each cell came from |
+| `csv_import_application` | `source_reading`, `source_reading_account` |
+| `import_status`, `csv_import_error`, `api_response_transaction` | `sheet_row_error`, `api_item_error`. Any other state follows from the records |
+| `api_session` | `source_api_download`, with its change saying when and on which device |
+| `api_request`, `api_request_header`, `api_response`, `api_download_coverage` | The same |
+
+The cells follow [#1793](https://github.com/NikolayMetchev/money-manager/issues/1793), which measured them on a real database:
+somewhat larger than a table per file, and quick to load, page and delete. v2 adds `sheet_row`, so that records and errors
+have a row to point at, and the link from a cell to its PDF line.
+
+The rest of this page goes further than [#1789](https://github.com/NikolayMetchev/money-manager/issues/1789),
 [#1790](https://github.com/NikolayMetchev/money-manager/issues/1790) and
 [#1792](https://github.com/NikolayMetchev/money-manager/issues/1792), and in the same direction.
 
 ## Feature by feature
+
+### Reading a PDF: settled
+
+- **`main`:** a page without text goes through OCR, but nothing records that it did. Typing a PDF's figures by hand replaces
+  the lines that were read from it.
+- **v2:** each page says whether it was parsed, read by OCR or typed, and with which program. Every reading is kept, so typed
+  figures can be compared with the PDF's, and pages read by an older OCR engine can be found.
+- **Changes:** a payslip or P60 typed with no PDF at all is a record from a person, not text lines made up for the strategy to
+  read.
+
+### A CSV, QIF or OFX file that was parsed wrongly: settled
+
+- **`main`:** keeps only the rows it parsed, so fixing the parser means finding the file again.
+- **v2:** keeps the file, and parses it again.
+- **Changes:** the database grows by the size of those files.
+
+### The file and API screens: settled
+
+- **`main`:** pages through a file's own table, and finds what a row made through its record and observations.
+- **v2:** pages through `sheet_cell`, and follows `record_line_row` or `record_line_json` to the legs. The same links work
+  backwards, from a leg to its row, PDF line or JSON.
+- **Changes:** `mm sql` can't query a file by its own column names unless a temporary view is made for it.
 
 ### Importing a file that overlaps another: settled
 

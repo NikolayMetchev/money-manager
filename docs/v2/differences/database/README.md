@@ -5,7 +5,7 @@ Status: **for review**. The design is [here](../../design/database/README.md).
 | Page | Covers |
 |---|---|
 | [Transactions, legs and sub-legs](transactions.md) | What replaces `transfer`, `trade` and most relationships |
-| [Sources, records and history](records.md) | What replaces observations, provenance, overrides and audit tables |
+| [Sources, records and history](records.md) | What replaces staged files, observations, provenance, overrides and audit tables |
 
 In short: `main` keeps a transaction as two ends, then links and excludes transactions until the balances come out right. v2
 keeps a transaction as any number of legs. `main` also stores its conclusions alongside their own history and origin, where
@@ -32,14 +32,14 @@ The *steps* to a balance can differ where an account's own statement dates a pay
 
 Design:
 
-- [ ] Review the [transactions](../../design/database/transactions.md), [records](../../design/database/records.md) and
-      [history](../../design/database/history.md) designs
+- [ ] Review the [transactions](../../design/database/transactions.md), [content](../../design/database/content.md),
+      [records](../../design/database/records.md) and [history](../../design/database/history.md) designs
 - [ ] Matching: split payments, included fees, and candidates that fit equally well
 - [ ] A second set of books (Koinly, Accointing, GnuCash), which is compared and never merged
 - [ ] Links between transactions: refunds and exchange orders
 - [ ] Attributes: which belong to a record, a transaction, a leg or a sub-leg
 - [ ] Reported figures: P60s, year-to-date totals, statement balances
-- [ ] Staged files: how rows and responses are read and shown ([#1793](https://github.com/NikolayMetchev/money-manager/issues/1793))
+- [ ] Import folders, and SQLite files as sources
 - [ ] Accounts, people, assets and strategies, and how merging accounts works
 - [ ] Transactions list, editor and JSON output
 

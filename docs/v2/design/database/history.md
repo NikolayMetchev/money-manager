@@ -156,7 +156,7 @@ Rebuilding keeps a transaction's id wherever it can, so links and open screens s
 **Removing** a source takes its records out of use. Its transactions are rebuilt without them, and history still says that it
 existed and when it went. Adding the same file again restores it.
 
-**Erasing** also deletes its content, for privacy. It is a separate action, and can't be undone. The source's name, its
+**Erasing** also deletes its [content](content.md), for privacy. It is a separate action, and can't be undone. The source's name, its
 records and the earlier versions they appear in have to go too, or the private details would still be there.
 
 ## The rest of the database

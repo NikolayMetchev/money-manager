@@ -15,8 +15,9 @@ Each area has one page in each directory.
 | Area | Design | Differences | Status |
 |---|---|---|---|
 | Database: transactions, legs and sub-legs | [design](design/database/transactions.md) | [differences](differences/database/transactions.md) | For review |
+| Database: source content | [design](design/database/content.md) | [differences](differences/database/records.md#content) | For review |
 | Database: sources and records | [design](design/database/records.md) | [differences](differences/database/records.md) | For review |
 | Database: changes, decisions and history | [design](design/database/history.md) | [differences](differences/database/records.md) | For review |
-| Database: accounts, people, assets, strategies, staged files | | | Not started |
+| Database: accounts, people, assets, strategies | | | Not started |
 
 The problems this starts from are in [#1787](https://github.com/NikolayMetchev/money-manager/issues/1787).
