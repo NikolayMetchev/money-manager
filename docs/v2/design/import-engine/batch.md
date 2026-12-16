@@ -51,6 +51,7 @@ classDiagram
         asset
         amount
         figure
+        exchanged
         places
         subLines
     }
@@ -60,6 +61,7 @@ classDiagram
     }
     class AccountRecord {
         owners
+        through
     }
     class AssetRecord {
         kind
@@ -124,6 +126,8 @@ class ImportLine(
     val subLines: List<ImportSubLine>,
     /** What a movement counts towards, if totals are stated for it. */
     val figure: Figure = Figure.None,
+    /** One side of a trade. What a record exchanges doesn't have to add up to zero. Everything else does. */
+    val exchanged: Boolean = false,
 )
 
 sealed interface Standing {
@@ -183,6 +187,8 @@ class AccountRecord(
     override val identifiers: List<Fact<AccountIdentifier>>,
     /** The people the source says own it: the holder of a statement, or the friend who was paid. */
     val owners: List<Fact<PersonRecord>> = emptyList(),
+    /** How others write that money goes through it to somebody else: 'PAYPAL \*(.+)'. */
+    val through: List<Fact<String>> = emptyList(),
 ) : EntityRecord
 
 class PersonRecord(
@@ -283,8 +289,11 @@ The engine trusts these. Each can be checked for a strategy alone, with its own 
 - **A wording that isn't a name isn't passed as one.** "FASTER PAYMENT RECEIVED" names nobody.
 - **The holder's own name isn't the name of an account.** "Transfer from Jo Bloggs", on Jo's own statement, says the money
   came from another account of Jo's, but not which. The engine [treats it so](accounts.md#people), as it knows who owns what.
-- **Lines follow the money.** For a payment from a card, through Curve, to a shop: card, Curve in, Curve out, shop. The engine
-  uses the order to see [whom to believe](../database/records.md#which-claims-count).
+- **Lines follow the money.** For Curve's own record of a payment: card, Curve in, Curve out, shop. The engine uses the order
+  to see [whom to believe](../database/records.md#which-claims-count).
+- **Both sides of a trade say that they are exchanged.** Otherwise a trade with a fee left out would look like any other.
+- **A name that mentions two accounts is passed on whole.** `PAYPAL *UBER` is what the card's statement says. The engine
+  [takes it apart](accounts.md#accounts-that-money-passes-through).
 
 ## Importing the same file again
 

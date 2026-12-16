@@ -29,6 +29,8 @@ flowchart LR
 
 | Page | Covers |
 |---|---|
+| [Strategies](strategies.md) | How a file or a response is turned into batches |
+| [Downloading from APIs](downloads.md) | What a strategy asks a provider for, and how |
 | [Import batch](batch.md) | What a strategy hands over, and what importing the same file again does |
 | [Recognising accounts, people and assets](accounts.md) | Working out which account a sort code or a name means, and which asset a code means |
 | [Matching](matching.md) | Finding the records of one event, across any number of sources |

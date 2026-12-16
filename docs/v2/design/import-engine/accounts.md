@@ -48,6 +48,30 @@ is about that one.
 **Nothing is guessed from a similar name.** `AMAZON UK` and `Amazon.co.uk` are two accounts until a person says otherwise. The
 app can suggest it. A wrong guess here would move money between accounts, and it would be hard to see why.
 
+## Accounts that money passes through
+
+A card's statement says `PAYPAL *UBER`. The money went to Uber, through PayPal. The engine takes such a name apart:
+
+```mermaid
+flowchart LR
+    N["<code>CRV*PAYPAL *UBER</code>"] -- "Curve is written<br/><code>CRV\*(.+)</code>" --> N2["<code>PAYPAL *UBER</code>"]
+    N2 -- "PayPal is written<br/><code>PAYPAL \*(.+)</code>" --> N3["<code>UBER</code>"]
+    N -.-> C["through <b>Curve</b>"]
+    N2 -.-> P["through <b>PayPal</b>"]
+    N3 -.-> U["to <b>Uber</b>"]
+```
+
+- **The pattern is something known about the account,** like its name. It comes from [PayPal's own
+  source](../database/accounts.md#accounts-that-money-passes-through), or a person types it. Then it works for every card, and
+  no strategy of a card has to know about PayPal.
+- **What is left is a name like any other.** Uber is recognised in the usual order. Any identifiers that the claim has are
+  Uber's.
+- **What a person said about the whole name comes first.** If someone says that `PAYPAL *UBER` is Taxi, it is Taxi.
+- **If patterns of two accounts fit, a person is asked.**
+- **It is still one claim.** It can be [met](matching.md#a-payment-through-other-accounts) by the own line of any account on
+  the way, and the first of them that has one is taken. If none has, the money went to Uber, and the app shows "through
+  PayPal". Nothing is made up for PayPal's account, where it would come in and go out again.
+
 ## Identifiers
 
 - **Each has a type,** which says whether two accounts can share it, and how it is written:
@@ -134,8 +158,10 @@ What the source said is kept apart from what the engine made of it, as everywher
 |---|---|---|
 | [`entity_record`](../database/entities.md#what-was-said) and its facts | What a source, or a person typing, says about an account, a person or an asset | Given |
 | `record_line_fee` | That it is a fee, and what was charged | Given |
+| `account_record_through` | How names say that money goes through an account | Given |
 | [Decisions](../database/entities.md#what-a-person-decided) to refuse, merge, or know by a pattern | What a person decided about an entity | Given |
 | `entity_record_entity` | What such a record is about | Concluded |
+| `record_line_through` | The accounts that a line's money passes through | Concluded |
 | `record_line_account`, `record_line_asset` | The account and the asset of a line, after merges and decisions | Concluded |
 
 So entities can be recognised again at any time, without reading the files. When a person merges two accounts, adds an

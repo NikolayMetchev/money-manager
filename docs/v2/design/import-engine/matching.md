@@ -143,27 +143,28 @@ If a strategy's config changes, the new values apply when its sources are read a
 
 ### A payment through other accounts
 
-A card pays Uber, through Curve and then PayPal. Three sources each see a part:
+A card pays Uber, through Curve and then PayPal. Its statement calls that `CRV*PAYPAL *UBER`, which is [taken
+apart](accounts.md#accounts-that-money-passes-through). Three sources each see a part:
 
 ```mermaid
 flowchart LR
     subgraph c["Card's record"]
-        c1["<b>Card −21</b>"] --> c2["Curve"] --> c3["PayPal"] --> c4["UBER*TRIP +21"]
+        c1["<b>Card −21</b>"] --> c4["+21 through Curve<br/>and PayPal, to UBER"]
     end
     subgraph v["Curve's record"]
-        v1["? −21"] --> v2["<b>Curve +21, −21</b>"] --> v3["PayPal"] --> v4["Uber Trip +21"]
+        v1["? −21"] --> v2["<b>Curve +21, −21</b>"] --> v4["+21 through PayPal,<br/>to Uber Trip"]
     end
     subgraph p["PayPal's record"]
         p1["? −21"] --> p2["<b>PayPal +21, −21</b>"] --> p3["Uber +21"]
     end
-    c2 -. "step 4" .-> v2
-    c3 -. "step 4" .-> p2
-    v3 -. "step 4" .-> p2
+    c4 -. "step 4" .-> v2
+    v4 -. "step 4" .-> p2
 ```
 
-Own lines are in bold. There is no rule for payments that pass through an account. The card's claims about Curve and PayPal
-are met by what those two say themselves, and all three become one transaction. The shop's name comes from PayPal, because it
-was [the last to handle the money](../database/records.md#which-claims-count).
+Own lines are in bold. There is no step for payments that pass through an account. A claim that names several can be met by
+any of them, and the first that has an own line is taken. So Curve meets the card's claim, and PayPal meets Curve's. If
+Curve's file isn't here, PayPal meets the card's. All of them become one transaction. The shop's name comes from PayPal,
+because it was [the last to handle the money](../database/records.md#which-claims-count).
 
 ### An amount that includes a fee
 

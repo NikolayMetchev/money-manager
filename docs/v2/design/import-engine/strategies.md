@@ -1,0 +1,335 @@
+# Strategies
+
+Status: **for review**. Part of the [import engine design](README.md).
+
+A strategy turns one kind of file, or one provider's API, into [import batches](batch.md). It is data, not code: a JSON
+document that a person can edit in the app, save to a file and give to someone else.
+
+**The main idea: a rule fills in a piece of a record.** The engine takes [import records](batch.md#the-model), so that is what
+a rule's `then` looks like. There is no second vocabulary to learn or to translate.
+
+```mermaid
+flowchart LR
+    F["<b>File</b>"] --> T["<b>Text rules</b><br/>PDFs only"] --> R["<b>Rows</b>"]
+    F --> R
+    A["<b>API</b><br/>requests"] --> I["<b>Items</b>"]
+    R --> Q["<b>Rules</b><br/>if … then …"]
+    I --> Q
+    Q --> P["<b>Pieces</b><br/>of records"] -- "joined by key" --> B["<b>ImportBatch</b>"]
+```
+
+## An example
+
+A bank's CSV has these columns: `Date`, `Type`, `Name`, `Amount`, `Balance`, `Reference`.
+
+```json
+{
+  "name": "Example Bank CSV",
+  "recognise": {
+    "kind": "csv",
+    "columns": ["Date", "Type", "Name", "Amount", "Balance", "Reference"]
+  },
+  "rules": [
+    {
+      "name": "Not settled yet",
+      "if": [{ "value": "{Type}", "is": "PENDING" }],
+      "then": { "skip": "The next export has it settled" }
+    },
+    {
+      "name": "The bank's own charges",
+      "if": [{ "value": "{Type}", "is": ["FEE", "CHARGE"] }],
+      "then": { "lines": { "other": { "is": "fee", "feeOf": "own" } } }
+    },
+    {
+      "name": "Everything",
+      "then": {
+        "time": { "read": "{Date}", "formats": ["dd/MM/yyyy"], "zone": "Europe/London" },
+        "description": ["{Reference}", "{Name}", "{Type}"],
+        "attributes": { "Type": "{Type}" },
+        "lines": {
+          "own": {
+            "is": "own",
+            "account": { "name": "Example Bank" },
+            "asset": { "currency": "GBP" },
+            "amount": "{Amount}"
+          },
+          "other": { "is": "claimed", "account": { "name": "{Name}" } },
+          "balance": { "is": "balance", "account": { "name": "Example Bank" }, "amount": "{Balance}" }
+        }
+      }
+    }
+  ]
+}
+```
+
+| Row | Gives |
+|---|---|
+| `PAYMENT, A Shop, -20.00` | Own −20.00, and a claim that A Shop received 20.00 |
+| `FEE, , -5.00` | Own −5.00, and a fee of 5.00 |
+| `PENDING, A Shop, -8.00` | Nothing |
+
+The last rule also says that the other line is a claim about `{Name}`. For a fee that has no effect, because an earlier rule
+has already said what that line is.
+
+## Rules
+
+**For each row, the rules are tried from top to bottom.** A rule applies if all of its conditions hold, or if it has none.
+
+- **The first to fill in a part wins.** So a rule without an `if` at the end is the "else". Parts are filled in one by one:
+  one rule can give a line its amount, and a later one its account.
+- **A blank never fills anything in.** If `{Name}` is empty, a later rule can still give a name.
+- **Nothing is overwritten.** A row's columns always hold what the file says. What a rule means can't depend on an earlier
+  one having changed something.
+- **`skip` ends it.** The row gives nothing, whatever other rules have said.
+
+### What a rule can fill in
+
+| Part | Holds | Of several rules |
+|---|---|---|
+| `time` | When it happened. A format without a time of day gives a date only. | The first |
+| `description` | The source's own words | The first |
+| `identifiers` | Ids of this event and no other, by type: `"Monzo transaction id": "{id}"` | The first of each type |
+| `attributes` | [Details for people](../database/attributes.md), by name | The first of each name |
+| `lines` | The amounts, each under a name of the strategy's choosing | [The first of each part](#lines) |
+| `void` | Why it didn't happen, such as a declined payment | The first |
+| `gaps` | What the source says is [missing](../database/reconciliation.md#gaps) | All |
+| `account`, `person` | An account or a person by themselves, as when an API lists them | All |
+
+Those are the parts of a record. Only three more are needed:
+
+| | Does |
+|---|---|
+| `set` | Names a value, for later rules to use: `"set": { "payee": "ATM" }`, then `{payee}` |
+| `record` | The [key](#rows-that-are-one-record) that joins rows into one record |
+| `skip` | Leaves the row out, and says why |
+
+## Values
+
+Wherever a value is expected, it is one of these:
+
+| Form | Example | Gives |
+|---|---|---|
+| Text, with columns in it | `"{Payee} {Reference}"`, `"GBP"` | The text. Blank if any of its columns is |
+| The first that isn't blank | `["{Merchant}", "{Name}"]` | The merchant, or else the name |
+| Patterns | `{ "read": "{Payee}", "cases": [{ "matches": "^CARD PAYMENT TO (.+?) ON\\b", "gives": "$1" }] }` | What the first matching case gives. Blank if none matches |
+| A sum | `{ "sum": ["{Paid in}", "-{Paid out}"] }` | The total of those that aren't blank |
+
+They can be put inside one another. In an API, a column is a path: `{merchant.name}`, `{owners[0].name}`, and `{labels[*]}`
+for all of a list.
+
+Names that start with `@` aren't columns. `{@file}` is the file's name. `{@accounts.id}` is the id of
+[the account that was asked about](downloads.md#one-request-for-each-item).
+
+**A value remembers where it was read.** Text made from two columns has two places, and a case has those of what it read. This
+is how every name and code gets its [places](batch.md#the-model), without a strategy having to say anything.
+
+**Two kinds of value need more than text:**
+
+- **Times** have `formats`, tried in order, and a `zone`, which can come from a column too. An API's are `iso`, `seconds` and
+  `milliseconds`. Where a statement prints only a day and a month, `yearFrom` names a date, such as the statement's, and the
+  year is the latest that isn't after it.
+- **Amounts in pence** are written `{ "minor": "{amount}", "of": "{currency}" }`. The app knows how many decimals each
+  currency has in ISO 4217: two, except for a short list. That list is part of reading the format, and isn't a list of
+  currencies.
+
+## Conditions
+
+| | Holds if the value |
+|---|---|
+| `"is": "FEE"`, or a list | Is equal to it, or to one of them. These can have columns in them too: `"is": "{Currency}"` |
+| `"matches": "^PAYM\\b"` | Fits the pattern |
+| `"blank": true` | Is blank. So is a column that the file doesn't have, and an empty list or object |
+| `"sign": "-"` | Is an amount below zero. With `"+"`, above |
+
+`"not": true` turns any of them round.
+
+All of a rule's conditions must hold. For "this or that", use a list, a pattern, or two rules. Because the first one wins, the
+second rule does nothing if the first one applied.
+
+## Lines
+
+A line has a name, so that several rules can add to it. The name is only used inside the strategy.
+
+```json
+"lines": { "own": { "is": "own", "account": { "name": "Curve" }, "asset": { "currency": "GBP" }, "amount": "{Amount}" } }
+```
+
+| Part | Holds |
+|---|---|
+| `is` | `own`, `claimed`, `fee`, `balance` or `total`: the [standing](batch.md#the-model) of the line |
+| `account` | What the source says about it, below |
+| `asset` | One or more of `currency`, `ticker`, `name`, and `ids` for a provider's own codes: `{ "Kraken asset code": "{asset}" }`. Left out, it is that of the row's first own line |
+| `amount` | Above zero if the account receives it |
+| `feeOf` | For a fee, the line whose account was charged |
+| `exchanged` | `true` on both sides of a trade, below |
+| `partOf`, `description` | It isn't a line but part of one: overtime within the gross pay. It becomes a [sub-leg](../database/transactions.md) |
+| `figure`, `at`, `period` | For [balances and totals](../database/reconciliation.md#stated-figures) |
+
+- **The sign is the direction.** There is nothing else that says whether money came in or went out. If a column says it, a
+  rule chooses the sign:
+
+  ```json
+  [
+    { "if": [{ "value": "{Direction}", "is": "OUT" }], "then": { "lines": { "own": { "amount": "-{Amount}" } } } },
+    { "then": { "lines": { "own": { "is": "own", "amount": "{Amount}" } } } }
+  ]
+  ```
+
+- **A claim or a fee can leave out its amount.** It then gets what makes the row add up to zero in its asset. Only one line
+  of each asset can do this, and none can if the row has a gap: then nobody knows how much arrived.
+- **A line of zero, or with no amount, isn't there.** So a fee column needs no condition for the rows without a fee.
+- **Both sides of a trade are marked `exchanged`.** Anything else has to [add up to
+  zero](../database/transactions.md#rules), so a forgotten fee is noticed.
+- **They are put in the order the money moved:** first those that give, then those that receive. With a third account involved
+  that isn't enough, and `order` at the top of the strategy lists the lines' names: `"order": ["card", "in", "out", "shop"]`.
+
+### Accounts
+
+| Part | Example |
+|---|---|
+| `name` | `"{Merchant}"` |
+| `bank` | `{ "country": "GB", "code": "{Sort code}", "number": "{Account number}" }` |
+| `iban`, `cardLastFour` | `"{IBAN}"` |
+| `ids` | `{ "Monzo account id": "{account_id}" }`, for a provider's own |
+| `sharedIds` | The same, where [several accounts can have one](accounts.md#identifiers) |
+| `owner` | A person, with a `name` and `ids` |
+| `through` | `["CRV\\*(.+)"]`: how others write that money [goes through this account](accounts.md#accounts-that-money-passes-through). Only for the source's own |
+
+`"account": "chosen"` means that the file doesn't say, and the app asks which account it is for.
+
+**A claim about nobody has no account.** "PAYMENT RECEIVED" isn't a name, so the strategy doesn't give it as one. If there is
+nothing else to say, the claim can be left out altogether. The engine [finds the other side](matching.md), or shows that it is
+missing.
+
+## Rows that are one record
+
+Usually each row is a record. Rows with the same `record` key are one:
+
+| Source | Key |
+|---|---|
+| A trade with a row for each coin and its fee | `"{Order number}"` |
+| A payslip, with a row for each thing on it | `"{employer} {employee number} {pay date}"` |
+| A ledger, and the list of deposits that has the blockchain's id for each | `"{refid}"`, in both |
+| A card deposit, and the payment it was for, in the same second | `"{Date} {Time} {Currency} {size}"` |
+| Rows a few seconds apart | `{ "key": "{Type}", "within": 5 }`, in seconds |
+
+- **The first row to say something wins,** as with rules. Lines, identifiers and gaps are all kept.
+- **A row can have no lines of its own.** The list of deposits only adds an identifier to what the ledger says.
+- **`partOf` can name a line of another row.** An earning is part of the gross pay, wherever that is printed.
+- **The rows must agree on whether it happened.** If some are void and others not, the record is refused and reported.
+
+Keys join rows of one source only. Records from different files are joined by the engine, for which they need an
+[identifier](matching.md#steps).
+
+## Recognising a file
+
+```json
+"recognise": {
+  "kind": "csv",
+  "columns": ["Date", "Merchant", "Amount"],
+  "optional": ["Notes"],
+  "if": [{ "value": "{@file}", "matches": "^card_transactions" }]
+}
+```
+
+- **`kind`** is `csv`, `excel`, `qif`, `ofx` or `pdf`. An Excel file can name its `sheet`.
+- **It must have all of `columns`,** and none that is in neither list. A new column in an export may mean something, so it is
+  better to notice it than to ignore it.
+- **Each condition in `if` must hold for at least one row.**
+- **The row that has the columns is the heading,** even if it isn't the first.
+- **If several strategies fit, the app asks.** A strategy never has a priority. If two often fit the same files, one of them
+  lacks a condition.
+
+## PDFs
+
+A PDF is [lines of text](../database/content.md#pdf-text), not rows. Text rules make the rows. They are rules like any other,
+with two words of their own:
+
+```json
+"text": [
+  { "name": "Statement date",
+    "then": { "capture": "^Statement date +(?<statementDate>\\d\\d/\\d\\d/\\d\\d)$", "row": "every" } },
+  { "name": "Payment",
+    "then": { "capture": "^(?<day>\\d\\d \\w{3}) +(?<payee>.+?) {2,}(?<amount>[\\d,]+\\.\\d\\d)$", "row": "new" } },
+  { "name": "Credit",
+    "then": { "capture": "^(?<credit>CR)$", "row": "same" } }
+]
+```
+
+| `row` | What the capture's named groups belong to |
+|---|---|
+| `new` | A new row, which starts at this line |
+| `same` | The row above |
+| `every` | All rows of the file |
+
+- **A rule applies if its capture fits the line.** Several can fit one line: a payslip prints an earning and a deduction side
+  by side, which are two rows.
+- **`if` and `set` work as in other rules,** and see what has been captured so far. `{@text}`, `{@page}` and `{@line}` are the
+  line itself.
+- **Then the ordinary rules run over the rows,** and can't tell that they came from a PDF.
+
+Text rules also work on lines above the heading of a CSV, where banks put the sort code and the account number.
+
+## Settings
+
+`"settings": { "matchingWindow": 5 }` is the only [setting](matching.md#settings) there is. `"book": "Koinly"` says that a
+file isn't about our own books, but about [another set](../database/reconciliation.md#other-books).
+
+## What a strategy can't do
+
+| It can't | Because |
+|---|---|
+| See the database, or use an id from it | The same file would be read differently on another computer, and the strategy couldn't be shared |
+| Say how its records match, or with what | [The engine decides](README.md#alternatives-rejected) |
+| Say that a wording means one of our accounts | That is a [name](../database/entities.md#names) of the account, and holds for every source |
+| Split another provider's names, such as `PAYPAL *UBER` | Every card would have to repeat it. PayPal's own strategy says it once, and [the engine does it](accounts.md#accounts-that-money-passes-through) |
+| Decide what a missing fee is | It is a gap, and a person fills it in |
+| Run code | What can't be expressed shows what the format lacks, and is then added for every strategy |
+
+## Checking a strategy
+
+Before it is saved, the app refuses a strategy with a field it doesn't know, a pattern that isn't valid, a column that the
+file can't have, or a line that has no `is`. **An unknown field is never ignored,** as it would be a rule that silently does
+nothing.
+
+The editor shows the records that the strategy makes from a real file as it is edited. For each part, it can show which rule
+gave it. That is always one rule, because nothing is overwritten.
+
+[What a strategy must get right](batch.md#what-a-strategy-must-get-right) can be tested with the strategy and a sample file,
+without a database.
+
+## Tried on real formats
+
+The format was tried on 12 sources by a small throwaway program, with a few made-up rows each and not every wording: Wise,
+Binance, PayPal, Curve, Koinly, Santander, and the APIs of Monzo, Starling, Kraken and Binance, an American Express PDF and a
+payslip. Each could be expressed, and gave the lines it should. Two rules above came from what went wrong: joined rows have to
+keep all of their identifiers, and a description must not stand in for a name.
+
+The examples on this page were run in the same way. Real files come next, when the strategies are written.
+
+## Still to design
+
+- **Rows close in time, but in different files.** Revolut puts the two halves of an exchange in two files, up to a second
+  apart, with nothing in common but their wording. See [matching](matching.md#still-to-design).
+- **Exchange orders.** Some APIs list them apart from their trades. They move no money, and
+  [have no place yet](../database/transactions.md).
+- **SQLite files,** such as GnuCash's, whose rows come from a query. Where each came from has
+  [to be designed](../database/content.md#still-to-design) first.
+
+## Alternatives rejected
+
+**Actions with meanings of their own,** such as "charge a fee", "flip", "pass through" or "this is a trade". Each is easy to
+read alone. But every new kind of source then needs a new one, and how they combine has to be learned and tested. Fees,
+trades and payments through other accounts are all just lines.
+
+**Separate formats for files and APIs.** Each would be a little shorter. But they would be the same rules written twice, and
+drift apart.
+
+**Nested rules,** with an `else` in each. They can say everything. But the 24 wordings of a Santander statement would be 24
+levels deep. Both "the first wins" and a list of cases stay flat.
+
+**Rules that change the row.** It is sometimes convenient to swap two columns, then go on as if the file had been like that.
+But a rule can then only be understood by following all those before it, and where a value was read is lost.
+
+**A script.** It could do anything. But people couldn't edit it in a form, running someone else's would be a risk, and nobody
+would notice when two strategies solve the same thing differently.
