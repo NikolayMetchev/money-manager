@@ -1,0 +1,104 @@
+package com.moneymanager.test.comparison
+
+import com.moneymanager.domain.model.DbLocation
+import com.moneymanager.test.database.createTestDatabaseLocation
+import com.moneymanager.test.reimportoracle.OracleCorpus
+import com.moneymanager.test.reimportoracle.OracleDatabase
+import com.moneymanager.test.reimportoracle.OracleScenario
+import kotlinx.coroutines.test.runTest
+import java.nio.file.Path
+import kotlin.io.path.Path
+import kotlin.io.path.createTempDirectory
+import kotlin.io.path.exists
+import kotlin.io.path.name
+import kotlin.io.path.readBytes
+import kotlin.io.path.writeText
+import kotlin.test.Test
+import kotlin.test.assertContentEquals
+import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
+import kotlin.test.assertFalse
+import kotlin.time.Duration.Companion.minutes
+
+/** The report on real files, with the files of a scenario in place of real ones. */
+class RealFilesTest {
+    private val scenario = OracleCorpus.PAYPAL_CSV_API
+    private val csv =
+        scenario.sources
+            .first()
+            .file.fileName
+
+    @Test
+    fun it_says_which_files_are_missing_and_what_the_database_kept() =
+        report(files = listOf("new.csv", "notes.txt"), newApp = { null }) { [lines, old] ->
+            assertEquals(
+                listOf(
+                    "Files: 0 in both, 1 only in the folder, 1 only in the database",
+                    "  only in the folder: new.csv",
+                    "  only in the database: $csv",
+                    "Downloads: 1",
+                    "  PayPal API: 1, with ${scenario.download().answers.size} answers",
+                    "Balances: ${old.holdings.size} in the old app",
+                    "v2 can't read all of this yet",
+                ),
+                lines,
+            )
+        }
+
+    @Test
+    fun v2_gets_the_files_that_were_imported_and_the_downloads() {
+        var gift: Gift? = null
+        report(
+            files = listOf(csv, "new.csv"),
+            newApp = {
+                gift = it
+                null
+            },
+        ) {
+            val [file, download] = requireNotNull(gift).sources
+            assertEquals(csv, file.name)
+            assertEquals(scenario.download().answers, (download as Given.Download).answers)
+        }
+    }
+
+    @Test
+    fun balances_that_differ_are_listed() =
+        report(files = listOf(csv), newApp = { Balances(emptyList()) }) { [lines, old] ->
+            assertEquals(
+                listOf("${old.holdings.size} balances differ in v2, which has 0") +
+                    old.holdings.sortedBy { it.toString() }.map { "  $it: was ${old[it].plain()}, is 0" },
+                lines.takeLast(old.holdings.size + 1),
+            )
+        }
+
+    @Test
+    fun a_database_that_is_not_there_is_not_made() =
+        runTest {
+            val missing = createTempDirectory("comparison-test").resolve("typo.db")
+            assertFailsWith<IllegalArgumentException> { readOldDatabase(missing) }
+            assertFalse(missing.exists())
+        }
+
+    /** The report on a folder with [files] and a database that the old app imported [scenario] into, which it must not change. */
+    private fun report(
+        files: List<String>,
+        newApp: NewApp,
+        check: (Pair<List<String>, Balances>) -> Unit,
+    ) = runTest(timeout = 10.minutes) {
+        val folder = createTempDirectory("comparison-test")
+        files.forEach { folder.resolve(it).writeText(it) }
+        val location: DbLocation = createTestDatabaseLocation()
+        OracleDatabase.with(scenario, location) {
+            import()
+            val old = db.balances()
+            val database = Path(location.path)
+            val before = database.readBytes()
+            // The oracle gives its files a made-up checksum.
+            val lines = realFilesReport(folder, database, newApp) { file: Path -> "checksum-${file.name}" }
+            assertContentEquals(before, database.readBytes())
+            check(lines to old)
+        }
+    }
+
+    private fun OracleScenario.download() = gift().sources.filterIsInstance<Given.Download>().single()
+}

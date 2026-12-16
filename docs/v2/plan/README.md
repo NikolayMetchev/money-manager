@@ -105,8 +105,10 @@ protected. It would also break every branch and pull request that started from i
   every account and asset](../differences/database/README.md#what-must-not-change). Differences that are intended are listed,
   each with its reason. So are the files that v2 can't read yet, each with the item that changes that. It grows out of
   `test/app/reimportoracle`, which has the files and reads the balances.
-- [ ] **G5. The comparison on real files.** The same, for a folder and an old database on one's own computer. It also reads
-  the API downloads that the old database kept. It only prints, and nothing of it is ever committed.
+- [x] **G5. The comparison on real files.** The same, for a folder and an old database on one's own computer: a program, which
+  [`RealFiles.kt`](../../../test/comparison/src/jvmMain/kotlin/com/moneymanager/test/comparison/RealFiles.kt) says how to
+  start. It also reads the API downloads that the old database kept. The old balances are the ones in that database, so they
+  have in them what was done there by hand. It only prints, and nothing of it is ever committed.
 - [ ] **G6. No test gets lost.** A check that fails when a test of the old app is deleted, or added, without being in
   [tests](tests.md).
 
