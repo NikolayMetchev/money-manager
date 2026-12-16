@@ -15,7 +15,7 @@ It has two halves, because some of it belongs to the database and some doesn't.
 | **Categories** | The [tree of them](../database/categories.md#changing-the-tree), for [Spending](spending.md) |
 | **Strategies** | Those installed, the published ones, and the [editor](#the-strategy-editor) |
 | **Connections** | Each login with a provider: whether it works, and when it was last used |
-| **Folders** | Those that are watched for new files |
+| **Folders** | Those that are [looked through](../database/folders.md) for new files, and which device has each |
 | **Locations** | Holidays, for counting business days |
 | **Defaults** | The currency and the location that are used when nothing else says |
 | **The database itself** | Its copy in the cloud, and its size |
@@ -26,7 +26,7 @@ It has two halves, because some of it belongs to the database and some doesn't.
 |---|---|
 | **Databases** | Which one is open, where it is, and making or opening another |
 | **Credentials** | The password-protected file with the secrets of connections: where it is, unlocking it, and its backup |
-| **The app** | How it looks, and what it remembers, such as filters |
+| **The app** | What this device is called, how it looks, and what it remembers, such as filters |
 
 **Most of this is reached from where it is needed.** A file that nothing recognises leads to the strategies, a login that has
 expired to its connection, and an owner's name to the person. Nobody should have to come here to finish something else.
@@ -61,5 +61,4 @@ file. Every part of a record says which rule gave it.
 - The strategy editor, which is the largest page of all.
 - The first start, which goes through several of these in order.
 - The cloud: what is said, and when, about two copies that differ.
-- Folders, whose place on the disk differs from one device to the next, though the database knows them.
 - The page of an asset: what is held of it and where, and later its price.

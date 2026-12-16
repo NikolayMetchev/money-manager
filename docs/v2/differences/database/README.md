@@ -61,7 +61,7 @@ Design:
 - [ ] Review the [reconciliation](../../design/database/reconciliation.md) design: gaps, other books and stated figures
 - [ ] Review [refunds](../../design/database/transactions.md#refunds) and [exchange orders](../../design/database/orders.md)
 - [ ] Review the [attributes](../../design/database/attributes.md) design
-- [ ] Import folders
+- [ ] Review the [import folders](../../design/database/folders.md) design
 - [ ] Review the [entities](../../design/database/entities.md), [accounts and people](../../design/database/accounts.md) and
       [assets](../../design/database/assets.md) designs
 - [ ] Review the [categories](../../design/database/categories.md) design

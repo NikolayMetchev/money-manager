@@ -67,6 +67,10 @@ flowchart LR
 | Nothing | `pdf_cell`: the line each cell came from |
 | `csv_import_application` | `source_reading`, `source_reading_account` |
 | `import_status`, `csv_import_error`, `api_response_transaction` | `sheet_row_error`, `api_item_error`. Any other state follows from the records |
+| `import_directory` | `import_folder`, with `import_folder_local` or `import_folder_drive` |
+| `import_directory.excluded`, `account_id` | `import_folder_skipped`, `import_folder_account` |
+| `import_directory_file`, `import_directory_file_csv_import` | `import_folder_file`, `import_folder_file_source` |
+| `device`, with `platform`, `os`, `machine`, `device_make` and `device_model` | `device` |
 | `api_session` | `source_api_download`, with its change saying when and on which device |
 | `api_request`, `api_request_header`, `api_response`, `api_download_coverage` | The same |
 
@@ -138,6 +142,22 @@ The rest of this page goes further than [#1789](https://github.com/NikolayMetche
 
 - **`main`:** deletes what the file made, resets rows of other files that depended on it, and marks the file ignored.
 - **v2:** the source is removed, and the transactions are rebuilt from the records that remain.
+
+### Import folders: settled
+
+- **`main`:** a Drive folder for every device, and a local one for the device that added it.
+- **v2:** [the same](../../design/database/folders.md).
+- **Changes:** folders inside a folder are part of it. On `main` each becomes an entry of its own, which is some of what
+  [#1397](https://github.com/NikolayMetchev/money-manager/issues/1397) found confusing.
+- **Changes:** a replaced file takes the place of the older one. On `main` both stay until a person removes one.
+- **Changes:** a person can say where a folder is now.
+
+### Devices: settled
+
+- **`main`:** a device is the kind of app, the operating system and the computer's name. So the desktop app and `mm` on one
+  computer are two devices, and neither can open the other's local folders.
+- **v2:** [an installation](../../design/database/folders.md#devices), known by a random value in the settings that both
+  share.
 
 ### Matching and `reconciled`: moved
 

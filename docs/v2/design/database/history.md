@@ -11,7 +11,7 @@ something kept.
 
 - A **change** is one thing that happened to the database: a source was added, removed or read again, a person edited
   something, or a newer version of the app [came to other conclusions](#when-the-app-improves). It says when, and on which
-  device.
+  [device](folders.md#devices).
 - A **decision** is something a person decided, which overrules what the sources say.
 - An **earlier version** is how a transaction looked before a change altered it.
 

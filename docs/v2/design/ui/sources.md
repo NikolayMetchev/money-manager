@@ -24,7 +24,8 @@ flowchart LR
 - **Any number are added together,** as one change.
 - **One that can't be read is still kept,** and can be looked at. It can be read later, when there is a strategy.
 - **Many files a day shouldn't need many clicks.** A person can say that a folder or a connection is added without asking, and
-  look at the reports afterwards.
+  look at the reports afterwards. If a replaced file would make a transaction
+  [disappear](../database/folders.md#when-a-file-is-replaced), they are asked anyway.
 
 ## What can be done
 
@@ -34,6 +35,6 @@ would go with it.**
 ## To fill in
 
 - The report, which is the most important page here. A normal month should take a glance.
-- Import folders, which are [undecided](../../decisions.md#19-import-folders-what-does-the-database-know).
+- Import [folders](../database/folders.md): what is new in each, and how a person says where one is now.
 - Reading again after a strategy was changed: which files, and what would differ.
 - Making a strategy from a file that nothing recognises.
