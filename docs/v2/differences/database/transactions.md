@@ -155,6 +155,8 @@ to claim it could be one transaction or two linked ones: is the reward an event 
 
 ### Transactions list: open
 
+This is continued in the [UI design](../../design/ui/transactions.md).
+
 - **`main`:** every row has one other account.
 - **v2:** a row can have several. Proposal: name the single other account when there is one, leaving fee accounts out and
   showing the fee beside the amount. Otherwise say "3 accounts", and open the row to show the legs.

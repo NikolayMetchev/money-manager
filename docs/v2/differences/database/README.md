@@ -48,6 +48,7 @@ Design:
 - [ ] Review the [entities](../../design/database/entities.md), [accounts and people](../../design/database/accounts.md) and
       [assets](../../design/database/assets.md) designs
 - [ ] Prices, investments and property
+- [ ] Categories: of accounts, transactions or items, for [Spending](../../design/ui/spending.md)
 - [ ] Review the [strategies](../../design/database/strategies.md) design
 - [ ] Transactions list, editor and JSON output
 
