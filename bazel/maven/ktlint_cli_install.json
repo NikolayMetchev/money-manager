@@ -29,11 +29,11 @@
 
     ["com.google.code.findbugs:jsr305:3.0.2","766ad2a0783f2687962c8ad74ceecc38a28b9f72a2d085ee438b7813e928d0c7",-898095146,{"requests":[{"force_version":true}]}],
 
-    ["com.google.errorprone:error_prone_annotations:2.53.0","cd2d6921538eaa749a38b026c7a2bebad8c4d461add3177ddc07187755fac644",-1427517485,{"requests":[{"force_version":true}]}],
+    ["com.google.errorprone:error_prone_annotations:2.54.0","9f3877ad183ae1bd881f5fa609e3a912652e93b7b60029aa3b416c28adfa2829",-1428798882,{"requests":[{"force_version":true}]}],
 
     ["com.google.guava:failureaccess:1.0.3","cbfc3906b19b8f55dd7cfd6dfe0aa4532e834250d7f080bd8d211a3e246b59cb",-1631019951,{"requests":[{"force_version":true}]}],
 
-    ["com.google.guava:guava:33.7.2-jre","b530942257fb935f8b2cfaa5f8eb5bd59c555fd8e8d01b8ce98912e077ea606c",-672082633,{"requests":[{"force_version":true}]}],
+    ["com.google.guava:guava:33.8.0-jre","97b79ec3f2c0a6313a0c2df51ce1abdf8907e6531803467b81efcaaf99b35161",-292356720,{"requests":[{"force_version":true}]}],
 
     ["com.google.guava:listenablefuture:9999.0-empty-to-avoid-conflict-with-guava","b372a037d4230aa57fbeffdef30fd6123f9c0c2db85d0aced00c91b974f33f99",-631423410],
 

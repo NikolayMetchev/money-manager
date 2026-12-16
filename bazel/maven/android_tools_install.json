@@ -81,13 +81,13 @@
 
     ["com.google.dagger:dagger:2.28.3","f1dd23f8ae34a8e91366723991ead0d6499d1a3e9163ce550c200b02d76a872b",-1894364201],
 
-    ["com.google.errorprone:error_prone_annotations:2.53.0","cd2d6921538eaa749a38b026c7a2bebad8c4d461add3177ddc07187755fac644",-1427517485,{"requests":[{"force_version":true}]}],
+    ["com.google.errorprone:error_prone_annotations:2.54.0","9f3877ad183ae1bd881f5fa609e3a912652e93b7b60029aa3b416c28adfa2829",-1428798882,{"requests":[{"force_version":true}]}],
 
     ["com.google.flatbuffers:flatbuffers-java:1.12.0","3f8c088b4dd04a9858721f2e162508c94db0dd86f961e306ee63ef2eda871bf7",-1565083566],
 
     ["com.google.guava:failureaccess:1.0.3","cbfc3906b19b8f55dd7cfd6dfe0aa4532e834250d7f080bd8d211a3e246b59cb",-1631019951,{"requests":[{"force_version":true}]}],
 
-    ["com.google.guava:guava:33.7.2-jre","b530942257fb935f8b2cfaa5f8eb5bd59c555fd8e8d01b8ce98912e077ea606c",-672082633,{"requests":[{"force_version":true}]}],
+    ["com.google.guava:guava:33.8.0-jre","97b79ec3f2c0a6313a0c2df51ce1abdf8907e6531803467b81efcaaf99b35161",-292356720,{"requests":[{"force_version":true}]}],
 
     ["com.google.guava:listenablefuture:9999.0-empty-to-avoid-conflict-with-guava","b372a037d4230aa57fbeffdef30fd6123f9c0c2db85d0aced00c91b974f33f99",-631423410],
 
@@ -95,9 +95,9 @@
 
     ["com.google.jimfs:jimfs:1.1","c4828e28d7c0a930af9387510b3bada7daa5c04d7c25a75c7b8b081f1c257ddd",-1804082842],
 
-    ["com.google.protobuf:protobuf-java-util:4.36.2","b67a109066cf06f60bb447a6cbcc6709b94d1a5a41ced84330d68e8023e8e0c5",1189571159,{"requests":[{"force_version":true}]}],
+    ["com.google.protobuf:protobuf-java-util:4.37.0","927af8a41f4d9dca08d41dafaf2a361be5277cfc43b7579f4939f3bb7db48243",-96912149,{"requests":[{"force_version":true}]}],
 
-    ["com.google.protobuf:protobuf-java:4.36.2","0773e72eaf375e1285df330575bfec5bda5da674d544d0e142a17f89c8f754da",600171056,{"requests":[{"force_version":true}]}],
+    ["com.google.protobuf:protobuf-java:4.37.0","043e6078ef32c2d68f161e22740b6b5002800f4b850b6ed918381f241f49c781",-877344385,{"requests":[{"force_version":true}]}],
 
     ["com.googlecode.juniversalchardet:juniversalchardet:1.0.3","757bfe906193b8b651e79dc26cd67d6b55d0770a2cdfb0381591504f779d4a76",-1069751650],
 

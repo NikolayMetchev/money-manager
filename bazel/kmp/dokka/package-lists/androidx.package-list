@@ -32,6 +32,9 @@ androidx.appcompat.text
 androidx.appcompat.view
 androidx.appcompat.widget
 androidx.appfunctions
+androidx.appfunctions.evaluation.agent
+androidx.appfunctions.evaluation.metric
+androidx.appfunctions.evaluation.model
 androidx.appfunctions.metadata
 androidx.appfunctions.testing
 androidx.appsearch.annotation
@@ -85,6 +88,7 @@ androidx.camera.core
 androidx.camera.core.featuregroup
 androidx.camera.core.resolutionselector
 androidx.camera.effects
+androidx.camera.effects.playservices.lowlight
 androidx.camera.extensions
 androidx.camera.featurecombinationquery
 androidx.camera.lifecycle
@@ -151,6 +155,7 @@ androidx.compose.foundation.lazy.grid
 androidx.compose.foundation.lazy.layout
 androidx.compose.foundation.lazy.staggeredgrid
 androidx.compose.foundation.pager
+androidx.compose.foundation.particles
 androidx.compose.foundation.relocation
 androidx.compose.foundation.selection
 androidx.compose.foundation.shape
@@ -209,6 +214,7 @@ androidx.compose.remote.foundation.image
 androidx.compose.remote.foundation.layout
 androidx.compose.remote.foundation.text
 androidx.compose.remote.generator
+androidx.compose.remote.testing
 androidx.compose.remote.tooling.preview
 androidx.compose.runtime
 androidx.compose.runtime.annotation
@@ -679,6 +685,9 @@ androidx.pdf.selection
 androidx.pdf.selection.model
 androidx.pdf.view
 androidx.pdf.viewer.fragment
+androidx.people
+androidx.people.client
+androidx.people.testing
 androidx.percentlayout.widget
 androidx.photopicker
 androidx.photopicker.activity
@@ -916,7 +925,6 @@ androidx.window.core
 androidx.window.core.layout
 androidx.window.embedding
 androidx.window.extensions.core.util.function
-androidx.window.java.area
 androidx.window.java.embedding
 androidx.window.java.layout
 androidx.window.layout
