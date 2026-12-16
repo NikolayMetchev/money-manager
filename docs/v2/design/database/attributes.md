@@ -147,6 +147,25 @@ Attributes have no history of their own. They are part of the history of what th
 An earlier version holds the attributes as they were shown, with their names as text. Editing an account's name and two of its
 attributes at once is one change, and one entry in its history.
 
+### Every edit is kept
+
+A person's edit never overwrites the one before. Each is a new decision, with the time and device of its change. Suppose a bank
+says "Shopping", and a person then changes their mind a few times:
+
+| When | What happened | What is stored | Shown |
+|---|---|---|---|
+| 5 January | The file is added | `record_attribute`: Shopping | Shopping |
+| 10 January | Changed to Gifts | Decision 1, with `decision_attribute`: Gifts | Gifts |
+| 12 January | Changed to Travel | Decision 2, with `decision_attribute`: Travel | Travel |
+| 20 January | Removed | Decision 3, with `decision_attribute_removed` | *nothing* |
+| 21 January | The removal is undone | `decision_withdrawal` of decision 3 | Travel |
+
+The audit trail is these rows in order. Reading the file again changes none of them.
+
+An account or a person has no record underneath, so an edit does replace the value in `account_attribute` or `person_attribute`.
+There, each save that alters something first keeps a version of the whole account or person, and the trail is the difference
+between one version and the next.
+
 ## Figures
 
 A payslip prints "Tax paid this year: £4,120". To [check it](reconciliation.md#checking-totals), the app has to find the
