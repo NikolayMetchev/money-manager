@@ -100,9 +100,3 @@ account is worth can be kept, and the kinds of asset are there for funds and hou
   missing.
 - **Strategies must say whose code it is.** Every built-in one needs the name of its provider's codes. Banks mostly give
   currency codes.
-
-## Worklist
-
-- [ ] Review the [assets](../../design/database/assets.md) design
-- [ ] Publish a catalogue that keeps every coin, and gives each ticker to the one that is normally meant
-- [ ] A catalogue format that says whose code each one is

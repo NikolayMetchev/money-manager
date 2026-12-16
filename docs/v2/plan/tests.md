@@ -1,0 +1,109 @@
+# Tests
+
+Status: **for review**. Part of [the plan](README.md).
+
+**No test of `main` is dropped without a reason.** It has 3,058 of them, apart from those of the build itself. 465 test things
+that stay. The other 2,593 are about something that changes.
+
+**What is kept is the case, not the code.** A test that gives a Curve file and a PayPal file to the importer, and expects
+PayPal to end at zero, is about a real mistake that was once made. Which table it looks in to find that zero doesn't matter.
+
+| An old test | Becomes |
+|---|---|
+| Gives a file to the app, and looks at what comes out | The same file, and the same balances, transactions and report |
+| Clicks through a screen | The same task, done on the new page |
+| Checks one function, whose job still exists | The same inputs and results, for the function that has the job now |
+| Checks one function, whose job is gone | The case it was written for, tested through the engine. If there is none, it is listed [below](#when-the-outcome-differs) |
+| Checks that a query or a table behaves | What the app needs from it |
+
+Tests often repeat each other at several levels. Two old tests can become one, if it would fail wherever either of them would.
+
+## Where they go
+
+Each group has a box, which is ticked when all of its cases are covered. The [check](README.md#g-groundwork) from G6 lists
+them by name.
+
+### Kept as they are
+
+- Reading files, numbers, archives, the password file and the other tools in `utils/`: 299
+- Background tasks and their progress in a terminal: 59
+- Google Drive and its sign-in, folders on disk: 43
+- The build, scripts and devices in `tools/`: 57
+- Business days: 7
+
+### Database
+
+- [ ] Assets, amounts, devices and other basic types: **61**. F1, D4, D10
+- [ ] Creating, opening, backing up and shrinking a database, and its drivers: **17**. F2, D12
+- [ ] Balances that are worked out ahead: **12**. A3: the same balances, however they are read
+- [ ] Names of tables and files, and indexes for lookups: **7**. F2
+- [ ] Where things came from, and their history: **25**. D3, D5, E16
+- [ ] Accounts and their merges, people, fee accounts, mappings: **62**. D3, E2, E9
+- [ ] Currencies, coins and aliases: **28**. D4, E3
+- [ ] Files, downloads and connections as they are stored: **40**. D1, D2, D10
+- [ ] Devices, locations and settings: **16**. D10, D11
+- [ ] Transactions, links between them, fees by hand, breakdowns, orders, pending entries: **47**. D7, D8, D9, E11, E12
+
+### Engine
+
+- [ ] What an import writes, and what is kept of it: **132**. E1 to E9
+- [ ] Matching: **78**. E5, E6, E17
+- [ ] Comparing with another program, balances, payslips and P60s: **150**. E12, E13, E14
+- [ ] Re-importing gives what a fresh import gives: **19**. G4, E4, E16
+
+### Sources
+
+- [ ] Rules and conditions: **33**. S1
+- [ ] Strategies as files: reading, writing, sharing: **98**. S1, S8, S9
+- [ ] Adding a file again, removing it, replacing it: **50**. E4, S2, S7
+- [ ] Folders: **36**. S7
+- [ ] Files of one bank, card or exchange, from the file to the balances: **353**. S10 to S28
+- [ ] Reading rows, PDFs, spreadsheets and SQLite files: **241**. S1 to S4
+- [ ] Downloads of one bank or exchange, from the answer to the balances: **106**. S13 to S24
+- [ ] Downloading in general: **143**. S5, S6
+
+### Around the app
+
+- [ ] Opening databases, the cloud copy: **62**. A1, A2
+- [ ] Queries, commands and their JSON: **94**. A3, A4, A5
+- [ ] Sample data, the database for speed tests, the coin list: **7**. A6, S8
+- [ ] The support for tests: **10**. With what it supports
+
+### Pages
+
+- [ ] What screens show, apart from how it looks: **29**. U6 to U28
+- [ ] The terminal: **24**. U30
+- [ ] Shared parts: pickers, dialogs, going back, passwords: **46**. U2, U3
+- [ ] Transactions: the list, the form, links and orders: **62**. U8, U10, U14
+- [ ] Accounts, categories, assets: **82**. U10, U22, U26
+- [ ] Audit screens: **5**. U6, U20
+- [ ] Editors of strategies and rules: **92**. U24
+- [ ] Files, downloads and the timeline: **111**. U12
+- [ ] Payslips and P60s: **65**. U16, S3
+- [ ] Reconciliation: **54**. U14, U18
+- [ ] Settings: **9**. U22
+- [ ] Whole journeys through the app, the wizard, errors: **87**. The page where each journey ends
+
+## New kinds of test
+
+What `main` doesn't have, and the new design makes possible:
+
+| Test | Item |
+|---|---|
+| The same files give the same balances in both apps | G4, S10 to S29 |
+| Files in any order, or twice, give the same result | E16 |
+| Made-up histories, where the right answer is known | E16 |
+| Every rule of the design holds at the end of every test | D13 |
+| The history of an account, replayed, gives the account | E16 |
+| Pictures of pages, in light and dark | U2 |
+| Queries and imports within a time limit | A3, E17 |
+
+## When the outcome differs
+
+Every case where v2 gives something else than the old test expected, and why that is right. The kinds that are already known
+are in [what must not change](../differences/database/README.md#what-must-not-change) and [what will behave
+differently](../differences/import-engine/README.md#what-will-behave-differently).
+
+| Test | `main` | v2 | Why |
+|---|---|---|---|
+| None yet | | | |

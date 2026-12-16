@@ -176,18 +176,3 @@ The models on `main` are 4,417 lines of Kotlin, and the built-in strategies 9,03
   [balance comparison](../database/README.md#what-must-not-change) on real files.
 - **What people changed themselves doesn't carry over.** Their own strategies have to be made again.
 - **The engine has to be good enough.** There is no setting left to turn to when two records don't match.
-
-## Worklist
-
-- [ ] Review the [strategies](../../design/import-engine/strategies.md), [downloads](../../design/import-engine/downloads.md)
-      and [storage](../../design/database/strategies.md) designs
-- [ ] Try the two halves of Revolut's exchanges, and GnuCash's file
-- [ ] Try the rest of the built-in strategies in the new format, starting with Revolut, Bybit and Crypto.com
-
-Then build:
-
-- [ ] Reading a strategy, with clear messages for what is wrong in it
-- [ ] The rules, as one function that files and APIs share
-- [ ] Downloading, with `for`, pages and dates
-- [ ] The built-in strategies, each compared with `main` on the same files
-- [ ] The editor, showing the records as it goes
