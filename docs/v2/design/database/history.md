@@ -205,9 +205,9 @@ name, its records and the earlier versions they appear in have to go too, or the
 
 ## The rest of the database
 
-[Accounts, people and assets](entities.md#history) have a history of each fact that was added or removed. Categories and
-strategies need history too, as part of their own designs. Everything points at the same `change`, so "what did this import
-do?" has one answer for all of it.
+[Accounts, people and assets](entities.md#history) have a history of each fact that was added or removed. Categories
+need one too, as part of their own design. [Strategies](strategies.md#no-history) have none. Everything points at the same
+`change`, so "what did this import do?" has one answer for all of it.
 
 ## Alternatives rejected
 
