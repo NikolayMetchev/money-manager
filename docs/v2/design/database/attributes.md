@@ -15,7 +15,7 @@ missing attribute can never change a balance, a match or an account.
 |---|---|---|
 | The bank's id for the payment | Yes, to match it | [`transaction_record_identifier`](records.md#schema) |
 | It was declined | Yes, it isn't counted | [`void_record`](records.md#schema) |
-| The card it was paid with | Yes, to find the account | [`account_record_identifier`](accounts.md#what-was-said) |
+| The card it was paid with | Yes, to find the account | [`entity_record_identifier`](entities.md#what-was-said) |
 | The fee is missing | Yes, a person is asked | [`record_gap`](reconciliation.md#gaps) |
 | This part is income tax | Yes, it is added up | [A figure](#figures) |
 | Category, mandate, merchant type, tax code | No | An attribute |
@@ -82,28 +82,17 @@ CREATE TABLE decision_attribute_removed (
 
 CREATE INDEX idx_decision_attribute_removed_name ON decision_attribute_removed(attribute_name_id);
 
--- A detail that a person gave an account.
-CREATE TABLE account_attribute (
-    account_id INTEGER NOT NULL,
+-- A detail that a person gave an account, a person or an asset.
+CREATE TABLE entity_attribute (
+    entity_id INTEGER NOT NULL,
     attribute_name_id INTEGER NOT NULL,
     value TEXT NOT NULL CHECK (length(trim(value)) > 0),
-    PRIMARY KEY (account_id, attribute_name_id),
-    FOREIGN KEY (account_id) REFERENCES account(id) ON DELETE CASCADE,
+    PRIMARY KEY (entity_id, attribute_name_id),
+    FOREIGN KEY (entity_id) REFERENCES entity(id) ON DELETE CASCADE,
     FOREIGN KEY (attribute_name_id) REFERENCES attribute_name(id) ON DELETE RESTRICT
 ) WITHOUT ROWID;
 
-CREATE INDEX idx_account_attribute_name ON account_attribute(attribute_name_id);
-
-CREATE TABLE person_attribute (
-    person_id INTEGER NOT NULL,
-    attribute_name_id INTEGER NOT NULL,
-    value TEXT NOT NULL CHECK (length(trim(value)) > 0),
-    PRIMARY KEY (person_id, attribute_name_id),
-    FOREIGN KEY (person_id) REFERENCES person(id) ON DELETE CASCADE,
-    FOREIGN KEY (attribute_name_id) REFERENCES attribute_name(id) ON DELETE RESTRICT
-) WITHOUT ROWID;
-
-CREATE INDEX idx_person_attribute_name ON person_attribute(attribute_name_id);
+CREATE INDEX idx_entity_attribute_name ON entity_attribute(attribute_name_id);
 ```
 
 ## Names
@@ -127,13 +116,12 @@ strategy picks one. The rows themselves are a click away, because every line [li
 **One value for each name.** Several labels on one transaction, such as "holiday" and "work", are a way of sorting
 transactions. That belongs with categories.
 
-## Accounts and people
+## Entities
 
-These are not rebuilt from records, so their attributes are simply what a person typed. The facts the app uses about them,
-such as bank details, an account's location or whose fees it collects, are not attributes. They are part of [accounts
-and people](accounts.md).
+Accounts, people and assets have attributes too: simply what a person typed. The facts the app uses about them, such as bank
+details, an account's location or a currency's code, are not attributes. They are part of [entities](entities.md).
 
-Another kind of object gets a table of this shape when somebody needs one.
+Something that isn't an entity gets a table of this shape when somebody needs one.
 
 ## History
 
@@ -143,7 +131,7 @@ Attributes have no history of their own. They are part of the history of what th
 |---|---|---|
 | A record | Its source | The [earlier version](history.md#earlier-versions) of its transaction |
 | A transaction, by a person | The decision, and its change | The earlier version, and the older decisions |
-| An account or a person | Its [history](accounts.md#history) | The same: each old value is a row |
+| An entity | Its [history](entities.md#history) | The same: each old value is a row |
 
 An earlier version holds the attributes as they were shown, with their names as text. Editing an account's name and two of its
 attributes at once is one change, and the app shows it as one.
@@ -163,8 +151,8 @@ bank says "Shopping", and a person then changes their mind a few times:
 
 The audit trail is these rows in order. Reading the file again changes none of them.
 
-An account or a person has no record underneath, so an edit does replace the value in `account_attribute` or
-`person_attribute`. The old and the new value are both kept in its [history](accounts.md#history), as two rows of one change.
+An entity's attributes have no record underneath, so an edit does replace the value in `entity_attribute`. The old and the new
+value are both kept in its [history](entities.md#history), as two rows of one change.
 
 ## Figures
 

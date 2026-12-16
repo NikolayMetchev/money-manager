@@ -30,7 +30,7 @@ flowchart LR
 | Page | Covers |
 |---|---|
 | [Import batch](batch.md) | What a strategy hands over, and what importing the same file again does |
-| [Recognising accounts and people](accounts.md) | Working out which account a sort code, a card number or a name means |
+| [Recognising accounts, people and assets](accounts.md) | Working out which account a sort code or a name means, and which asset a code means |
 | [Matching](matching.md) | Finding the records of one event, across any number of sources |
 
 It writes the tables of the [database design](../database/README.md), and uses its words.
@@ -106,7 +106,7 @@ flowchart TD
 | Step | Takes | Gives |
 |---|---|---|
 | 1. Check | A batch | The batch, or why it is refused |
-| 2. [Recognise](accounts.md) | What lines call their accounts | Accounts, some of them new |
+| 2. [Recognise](accounts.md) | What lines call their accounts and assets | Accounts and assets, some of them new |
 | 3. [Compare](batch.md#importing-the-same-file-again) | The batch, and the source's stored records | Records that are new, changed, gone or the same |
 | 4. [Match](matching.md) | All records, and decisions | Groups of records, and suggestions |
 | 5. [Conclude](../database/records.md#2-work-out-the-legs) | One group | Legs and sub-legs |
@@ -143,7 +143,7 @@ Every one of these can be tested for any strategy, without knowing what its file
 - The transactions made, changed and removed.
 - What needs a person: refused batches, events set aside, [suggestions](matching.md#suggestions), and decisions whose record
   is gone.
-- New accounts, as an unexpected one is often a sign that a name was not recognised.
+- New accounts and assets, as an unexpected one is often a sign that a name or a code was not recognised.
 
 ## Matching everything, or only what changed
 

@@ -20,7 +20,11 @@ classDiagram
     ImportBatch "1" --> "*" ImportRecord
     ImportRecord "1" --> "1..*" ImportLine
     ImportLine --> AccountRecord
-    ImportBatch "1" --> "*" AccountRecord : lists
+    ImportLine --> AssetRecord
+    EntityRecord <|-- AccountRecord
+    EntityRecord <|-- AssetRecord
+    EntityRecord <|-- PersonRecord
+    ImportBatch "1" --> "*" EntityRecord : lists
     ImportLine "1" --> "*" ImportSubLine
     class ImportBatch {
         source
@@ -29,8 +33,7 @@ classDiagram
         reading
         settings
         records
-        accounts
-        people
+        entities
         unread
     }
     class ImportRecord {
@@ -51,10 +54,16 @@ classDiagram
         places
         subLines
     }
-    class AccountRecord {
-        identifiers
+    class EntityRecord {
         names
+        identifiers
+    }
+    class AccountRecord {
         owners
+    }
+    class AssetRecord {
+        kind
+        decimals
     }
     class ImportSubLine {
         description
@@ -75,9 +84,8 @@ class ImportBatch(
     /** What its strategy sets differently from the engine's defaults. Usually empty. */
     val settings: Set<ImportSetting> = emptySet(),
     val records: List<ImportRecord>,
-    /** Accounts and people by themselves, as when an API lists them. */
-    val accounts: List<AccountRecord> = emptyList(),
-    val people: List<PersonRecord> = emptyList(),
+    /** Accounts, people and assets by themselves, as when an API lists them. */
+    val entities: List<EntityRecord> = emptyList(),
     /** The rows or items that could not be read, and why. */
     val unread: List<Unread>,
 )
@@ -109,7 +117,7 @@ class ImportRecord(
 class ImportLine(
     val standing: Standing,
     val account: LineAccount,
-    val asset: AssetCode,
+    val asset: AssetRecord,
     val amount: BigDecimal,
     /** The rows, PDF lines or JSON items it was read from. */
     val places: List<Place>,
@@ -141,8 +149,10 @@ sealed interface Figure {
 
 class TransactionIdentifier(val type: String, val value: String)
 
+sealed interface EntityIdentifier
+
 /** The engine puts each into one form. */
-sealed interface AccountIdentifier {
+sealed interface AccountIdentifier : EntityIdentifier {
     class BankAccount(val country: String, val bankCode: String, val number: String) : AccountIdentifier
 
     class Iban(val value: String) : AccountIdentifier
@@ -161,18 +171,36 @@ sealed interface LineAccount {
     class FeeOf(val line: Int) : LineAccount
 }
 
-/** What the source says about one account. Empty if it says nothing. */
+/** What the source says about one account, person or asset. */
+sealed interface EntityRecord {
+    val names: List<Fact<String>>
+    val identifiers: List<Fact<EntityIdentifier>>
+}
+
+/** Empty if the source says nothing about the account. */
 class AccountRecord(
-    val identifiers: List<Fact<AccountIdentifier>>,
-    val names: List<Fact<String>>,
+    override val names: List<Fact<String>>,
+    override val identifiers: List<Fact<AccountIdentifier>>,
     /** The people the source says own it: the holder of a statement, or the friend who was paid. */
     val owners: List<Fact<PersonRecord>> = emptyList(),
-)
+) : EntityRecord
 
 class PersonRecord(
-    val names: List<Fact<String>>,
-    val identifiers: List<Fact<PersonIdentifier>> = emptyList(),
-)
+    override val names: List<Fact<String>>,
+    override val identifiers: List<Fact<PersonIdentifier>> = emptyList(),
+) : EntityRecord
+
+/** Never empty: an amount is always of something. */
+class AssetRecord(
+    override val names: List<Fact<String>> = emptyList(),
+    override val identifiers: List<Fact<AssetIdentifier>> = emptyList(),
+    /** At most one of each. */
+    val kinds: List<Fact<AssetKind>> = emptyList(),
+    val decimals: List<Fact<Int>> = emptyList(),
+) : EntityRecord
+
+enum class AssetKind { CURRENCY, CRYPTO, SECURITY, PROPERTY }
+
 
 /** One thing a source says, and exactly where: cells, or JSON paths such as "$.transactions[3].counterparty.name". */
 class Fact<T>(
@@ -188,11 +216,25 @@ sealed interface FactPlace {
 }
 
 /** "Monzo user id" and its value. */
-class PersonIdentifier(val type: String, val value: String)
+class PersonIdentifier(val type: String, val value: String) : EntityIdentifier
+
+sealed interface AssetIdentifier : EntityIdentifier {
+    /** The source says that it is a currency. */
+    class CurrencyCode(val code: String) : AssetIdentifier
+
+    /** The source says that it is a ticker. Other assets can have the same one. */
+    class Ticker(val value: String) : AssetIdentifier
+
+    /** "Kraken asset code". The source doesn't say what sort of code it is. */
+    class ProviderCode(val type: String, val code: String) : AssetIdentifier
+
+    /** An ISIN, a contract address. */
+    class Other(val type: String, val value: String) : AssetIdentifier
+}
 ```
 
-It is the [record](../database/records.md#the-model) of the database design. Strategies can repeat an account record on every
-line. The engine stores those that say the same [once](../database/accounts.md#account-and-person-records), with the first
+It is the [record](../database/records.md#the-model) of the database design. Strategies can repeat an account record and an
+asset record on every line. The engine stores those that say the same [once](../database/entities.md#records), with the first
 places.
 
 ### An example
@@ -204,8 +246,8 @@ A bank's CSV has the row `05/01/2026, CARD PAYMENT, 20-00-00 12345678, -640.00`:
 | Line 1 | Own | Sort code 10-00-00, account 87654321 *(from the top of the file)* | −640.00 GBP |
 | Line 2 | Claimed | Sort code 20-00-00, account 12345678 | +640.00 GBP |
 
-The strategy doesn't know that the second account is a credit card, or that its statement is already in the database. It says
-what the file says.
+The file never mentions pounds. The strategy supplies that, as a currency code without a place. It doesn't know that the
+second account is a credit card, or that its statement is already in the database. It says what the file says.
 
 ## What a batch never contains
 
@@ -234,7 +276,9 @@ The engine trusts these. Each can be checked for a strategy alone, with its own 
   totals](../database/reconciliation.md#stated-figures).
 - **Attributes are named for people, without the source's name.** It is ["Category"](../database/attributes.md#names), not
   "Wise category". Anything the engine should act on is not an attribute.
-- **Every name, identifier and owner says where it was read.** Only the strategy knows which columns or paths it used. One
+- **A code is passed on as whose code it is.** Only a source that says so gives a currency code or a ticker. Anything else is
+  the provider's own: `LUNA` in a Koinly file is a [Koinly asset code](../database/assets.md#identifiers).
+- **Every name, code and other fact says where it was read.** Only the strategy knows which columns or paths it used. One
   that the strategy supplies itself has no place.
 - **A wording that isn't a name isn't passed as one.** "FASTER PAYMENT RECEIVED" names nobody.
 - **The holder's own name isn't the name of an account.** "Transfer from Jo Bloggs", on Jo's own statement, says the money

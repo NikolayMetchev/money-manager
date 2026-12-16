@@ -6,8 +6,8 @@ Status: **for review**. Part of the [database design](README.md).
 
 - A **source** is something we received: a file, an API download, or a person typing.
 - A **record** is one event, as that source reports it: a row, an API item, a whole payslip. Its table is
-  `transaction_record`, because what a source says about an account or a person is a record too: an [account record or a
-  person record](accounts.md#the-model). Without either word, "record" always means one of a transaction.
+  `transaction_record`, because what a source says about an account, a person or an asset is a record too: an [entity
+  record](entities.md#the-model). Alone, "record" always means one of a transaction.
 - A **record line** is one amount in a record.
 
 A transaction can have any number of records. Paying a £640 credit card bill, seen by three sources:
@@ -66,7 +66,9 @@ erDiagram
     transaction_record ||--o| record_date_only : "gives no time"
     transaction_record ||--o| void_record : "did not happen"
     record_line ||--o| record_line_account_record : "has for its account"
-    record_line_account_record }o--|| account_record : ""
+    record_line_account_record }o--|| entity_record : ""
+    record_line }o--|| entity_record : "has for its asset"
+    record_line ||--o| record_line_asset : "is taken to be in"
     record_line ||--o| record_line_fee : "is a fee"
     record_line ||--o| record_line_account : "is taken to be about"
     record_line ||--o{ record_sub_line : "is explained by"
@@ -142,26 +144,30 @@ CREATE TABLE void_record (
     FOREIGN KEY (record_id) REFERENCES transaction_record(id) ON DELETE CASCADE
 );
 
--- One amount in a record, signed like a leg's. A STATED one is a balance or a total, and moves nothing: see reconciliation.md.
+-- One amount in a record, signed like a leg's. A STATED one is a balance or a total, and moves nothing: see
+-- reconciliation.md. asset_record_id is what the source says about the asset, such as its code: see assets.md. It belongs to
+-- the same source, and goes with it.
 CREATE TABLE record_line (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     record_id INTEGER NOT NULL,
     position INTEGER NOT NULL,
     standing TEXT NOT NULL CHECK (standing IN ('OWN', 'CLAIMED', 'STATED')),
-    asset_id INTEGER NOT NULL,
+    asset_record_id INTEGER NOT NULL,
     amount TEXT NOT NULL
         CHECK ((amount GLOB '[0-9]*' OR amount GLOB '-[1-9]*') AND substr(amount, 2) NOT GLOB '*[^0-9]*'),
     FOREIGN KEY (record_id) REFERENCES transaction_record(id) ON DELETE CASCADE,
-    FOREIGN KEY (asset_id) REFERENCES asset(id) ON DELETE RESTRICT,
+    FOREIGN KEY (asset_record_id) REFERENCES entity_record(id),
     UNIQUE (record_id, position)
 );
+
+CREATE INDEX idx_record_line_asset_record ON record_line(asset_record_id);
 
 -- What the source says about the line's account: see accounts.md. A claim has no row when its source doesn't say.
 CREATE TABLE record_line_account_record (
     record_line_id INTEGER PRIMARY KEY NOT NULL,
     account_record_id INTEGER NOT NULL,
     FOREIGN KEY (record_line_id) REFERENCES record_line(id) ON DELETE CASCADE,
-    FOREIGN KEY (account_record_id) REFERENCES account_record(id) ON DELETE CASCADE
+    FOREIGN KEY (account_record_id) REFERENCES entity_record(id) ON DELETE CASCADE
 );
 
 CREATE INDEX idx_record_line_account_record ON record_line_account_record(account_record_id);
@@ -213,24 +219,25 @@ CREATE INDEX idx_record_line_match_leg ON record_line_match(leg_id);
 ```
 
 How a name or an identifier becomes an account is in [recognising accounts](../import-engine/accounts.md). What a source
-contained is in [source content](content.md). `account` and `account_record` are in [accounts and people](accounts.md).
-`asset` and `api_connection` belong to later designs.
+contained is in [source content](content.md). `entity_record` is in [entities](entities.md),
+`account` in [accounts and people](accounts.md), and `asset` and `record_line_asset` in [assets](assets.md). `api_connection`
+belongs to a later design.
 
 ## Identifiers
 
-An identifier says *which one*: which transaction, or which account. Each has a type, because the same text can mean different
+An identifier says *which one*: which transaction, or which entity. Each has a type, because the same text can mean different
 things, and the two kinds of type are kept apart because they are used differently:
 
 | | Identifies | Examples of types | What its type says |
 |---|---|---|---|
 | `transaction_record_identifier` | The transaction | Wise transaction id, Binance order number | What it is |
-| [`account_record_identifier`](accounts.md#what-was-said) | The account that a source describes | Bank account, IBAN, card last four, Monzo account id | What it is, and whether two accounts can share it |
+| [`entity_record_identifier`](entities.md#what-was-said) | The account, person or asset that a source describes | IBAN, card last four, Monzo user id, ISIN | Which kind of entity it is for, and whether two can share it |
 
 - **A type is a row, not a list in the code.** A new provider's id then needs only a strategy. The types are few, so a
   misspelt one is easy to see in the list. As free text on every record, it would just never match.
 - **Its name says whose id it is,** unlike an [attribute's](attributes.md#names). Wise's `1234` and Monzo's `1234` are
   different transactions.
-- **A transaction's identifiers are those of its records,** and an account's are those of its account records. They have none
+- **A transaction's identifiers are those of its records,** and an entity's are those of its entity records. They have none
   of their own, so nothing has to be copied or kept in step.
 - **An identifier is one value.** A sort code and an account number don't identify anything alone, so together they are one
   `Bank account`. How each is written is in [recognising accounts](../import-engine/accounts.md#identifiers).

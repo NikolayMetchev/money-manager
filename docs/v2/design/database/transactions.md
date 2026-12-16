@@ -72,7 +72,7 @@ CREATE TABLE ledger_transaction (
     description TEXT NOT NULL
 );
 
--- One account's balance changing in one asset. amount is a signed decimal string in the asset's smallest unit:
+-- One account's balance changing in one asset. amount is a signed decimal string in units of 10^-18 of the asset:
 -- positive into the account, negative out of it. position orders the legs for display. timestamp and description are
 -- what the account's own statement says, else the transaction's.
 CREATE TABLE leg (

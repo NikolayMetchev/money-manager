@@ -1,32 +1,30 @@
 # Differences from `main`: accounts and people
 
-Status: **for review**. Part of the [database differences](README.md). The design is
-[here](../../design/database/accounts.md).
+Status: **for review**. Part of the [database differences](README.md). The design is in
+[entities](../../design/database/entities.md), for what accounts and people share with assets, and in [accounts and
+people](../../design/database/accounts.md).
 
 ## Tables
 
 | `main` | v2 |
 |---|---|
-| `account.name`, which no two accounts may share | `account.name`, which they may |
+| `account.name`, which no two accounts may share | `entity.name`, which they may |
 | `account.opening_date` | Nothing. The app shows the first payment's date |
 | `account.category_id` | Nothing, until categories are designed |
 | `account.revision_id`, and that of every other table here | Nothing. A `change` dates every edit |
-| `account_mapping` | A typed `account_record_name` for exact names, `decision_account_pattern` for the rest |
-| `account_attribute`: sort code, account number, external ids, `card-last4`, wallet addresses | `account_record_identifier` |
-| `account_attribute`: `counterparty-name-key`, the built-in counterparty type | `account_record_name` |
+| `account_mapping` | A typed `entity_record_name` for exact names, `decision_entity_pattern` for the rest |
+| `account_attribute`: sort code, account number, external ids, `card-last4`, wallet addresses | `entity_record_identifier` |
+| `account_attribute`: `counterparty-name-key`, the built-in counterparty type | `entity_record_name` |
 | `account_attribute`: `fee-account-for`, `location` | `account_fee_account`, `account_location` |
-| `account_attribute_api_owner` | `account_record`, which says the source of every name and identifier |
-| `person.first_name`, `middle_name`, `last_name` | `person.name` |
-| `person_alias` | `person_record_name` |
-| `person_attribute`: external ids | `person_record_identifier` |
+| `account_attribute_api_owner` | `entity_record`, which says the source of every name and identifier |
+| `person.first_name`, `middle_name`, `last_name` | `entity.name` |
+| `person_alias` | `entity_record_name` |
+| `person_attribute`: external ids | `entity_record_identifier` |
 | `person_account_ownership` | `account_record_owner` |
-| `account_merge` and the seven `account_merge_…` tables | `decision_account_merge`, one row for each merge |
-| `person_merge` and the three `person_merge_…` tables | `decision_person_merge` |
-| `account_audit`, `account_attribute_audit` and their triggers | `account_history` |
-| `person_audit`, `person_attribute_audit` and their triggers | `person_history` |
-| `person_account_ownership_audit` and its triggers | `account_history`, as it is the account that has an owner |
-| `entity_source`, for accounts and people | `account_record` and `person_record`, with a cell or a JSON path for each fact |
-| Nothing | `account_history_source`, `person_history_source` |
+| `account_merge` and the seven `account_merge_…` tables, `person_merge` and the three `person_merge_…` tables | `decision_entity_merge`, one row for each merge |
+| `account_audit`, `person_audit`, the audits of their attributes and of ownership, and their triggers | `entity_history` |
+| `entity_source`, for accounts and people | `entity_record`, with a cell or a JSON path for each fact |
+| Nothing | `entity_history_source` |
 | Nothing | `person_favourite` |
 
 ## Feature by feature
@@ -35,7 +33,7 @@ Status: **for review**. Part of the [database differences](README.md). The desig
 
 - **`main`:** a table and triggers for each kind of row, each with its own revisions. What caused a change is kept elsewhere,
   in `entity_source`.
-- **v2:** one list for an account and one for a person, with the sources of each fact.
+- **v2:** one list for each account and each person, with the sources of each fact.
 - **Changes:** a merge appears in the history of both accounts. On `main` it has to be pieced together.
 - **Changes:** every old value can be searched for.
 
@@ -60,7 +58,7 @@ Status: **for review**. Part of the [database differences](README.md). The desig
 - **`main`:** patterns for one strategy or for all, applied by the CSV importer.
 - **v2:** names and patterns of an account, for every source.
 - **Changes:** a mapping for one strategy only has no equivalent. See
-  [still to design](../../design/database/accounts.md#still-to-design).
+  [still to design](../../design/database/entities.md#still-to-design).
 - **Changes:** a person can say that a name does *not* mean an account.
 
 ### Owners: settled
@@ -88,6 +86,8 @@ Status: **for review**. Part of the [database differences](README.md). The desig
 
 ## What gets harder
 
+- **The shared tables have general names.** A query for accounts has to say `kind = 'ACCOUNT'`, or join `account`. Without
+  that it also finds people and assets.
 - **An account has no facts of its own,** so removing a file can take a name or an identifier away from an account, and
   lines of other files may then be recognised differently. That is right, but it has to be shown in the import's report.
 - **Following merges** is easy to forget. Only recognising accounts does it, and everything after that sees the final account.
@@ -96,7 +96,8 @@ Status: **for review**. Part of the [database differences](README.md). The desig
 
 ## Worklist
 
-- [ ] Review the [accounts and people](../../design/database/accounts.md) design
+- [ ] Review the [entities](../../design/database/entities.md) and [accounts and people](../../design/database/accounts.md)
+      designs
 - [ ] Choose the screens that start with the favourite owners
 - [ ] Check which built-in strategies can read a statement's holder
 - [ ] A test that replays the history after every kind of edit and import
