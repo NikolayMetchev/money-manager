@@ -81,7 +81,7 @@ None of those that `main` writes by itself is a plain detail:
 
 - **`main`:** lists every attribute, including ids and the app's own markers.
 - **v2:** lists attributes, and the identifiers separately. Each can say which record it came from.
-- **Changes:** names lose the source's prefix. `wise-category` and `curve-category` are both `Category`, and
+- **Changes:** names lose the source's prefix. `wise-category` and `curve-category` are both `Bank's category`, and
   `santander-transaction-type` is `Transaction type`.
 
 ### Editing an attribute: settled

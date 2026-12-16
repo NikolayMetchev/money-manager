@@ -34,6 +34,23 @@ The number of transactions will differ. Comparing balances gives a test that can
 The *steps* to a balance can differ where an account's own statement dates a payment differently from the other account's. On
 `main` both use one date.
 
+## Existing databases
+
+**Nothing is converted.** A person starts a new database and adds their files again. What that means:
+
+| In the old database | In the new one |
+|---|---|
+| What files say | The same, once the files are added again |
+| What APIs said | Downloaded again, as far back as the provider still goes. **Some only go back a few months** |
+| Payments, names, owners, merges and corrections that a person typed | Typed again |
+| Categories of accounts | Not used: a category [belongs to a payment](../../design/database/categories.md) |
+| Strategies | Installed again, in their new form |
+
+The old database isn't touched. The version of the app that made it can still open it, to look things up or to export.
+
+Before anybody switches, the [balances have to be the same](#what-must-not-change), for all accounts whose sources are still
+there.
+
 ## Worklist
 
 Design:
@@ -42,15 +59,15 @@ Design:
       [records](../../design/database/records.md) and [history](../../design/database/history.md) designs
 - [ ] Review the [import engine](../../design/import-engine/README.md) design, which covers matching
 - [ ] Review the [reconciliation](../../design/database/reconciliation.md) design: gaps, other books and stated figures
-- [ ] Links between transactions: refunds and exchange orders
+- [ ] Review [refunds](../../design/database/transactions.md#refunds) and [exchange orders](../../design/database/orders.md)
 - [ ] Review the [attributes](../../design/database/attributes.md) design
-- [ ] Import folders, and SQLite files as sources
+- [ ] Import folders
 - [ ] Review the [entities](../../design/database/entities.md), [accounts and people](../../design/database/accounts.md) and
       [assets](../../design/database/assets.md) designs
-- [ ] Prices, investments and property
-- [ ] Categories: of accounts, transactions or items, for [Spending](../../design/ui/spending.md)
+- [ ] Review the [categories](../../design/database/categories.md) design
 - [ ] Review the [strategies](../../design/database/strategies.md) design
-- [ ] Transactions list, editor and JSON output
+- [ ] Transactions list and editor
+- [ ] Settle the [last decisions](../../decisions.md)
 
 Then build:
 

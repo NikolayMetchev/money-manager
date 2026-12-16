@@ -148,11 +148,13 @@ erDiagram
     decision ||--o| decision_entity_not_name : "refuses a name"
     decision ||--o| decision_entity_not_identifier : "refuses an identifier"
     decision ||--o| decision_entity_pattern : "knows it by a pattern"
+    decision ||--o| decision_entity_institution_name : "knows it by a name, at one institution"
     decision ||--o| decision_entity_merge : "merges it"
     decision_entity_name }o--|| entity : ""
     decision_entity_not_name }o--|| entity : ""
     decision_entity_not_identifier }o--|| entity : ""
     decision_entity_pattern }o--|| entity : ""
+    decision_entity_institution_name }o--|| entity : ""
     decision_entity_merge }o--|| entity : ""
 ```
 
@@ -239,6 +241,19 @@ CREATE TABLE decision_entity_pattern (
 
 CREATE INDEX idx_decision_entity_pattern ON decision_entity_pattern(pattern);
 CREATE INDEX idx_decision_entity_pattern_entity ON decision_entity_pattern(entity_id);
+
+-- In the files of this institution, this name means this entity.
+CREATE TABLE decision_entity_institution_name (
+    decision_id INTEGER PRIMARY KEY NOT NULL,
+    entity_id INTEGER NOT NULL,
+    institution TEXT NOT NULL COLLATE NOCASE CHECK (length(trim(institution)) > 0),
+    name_key TEXT NOT NULL CHECK (length(trim(name_key)) > 0),
+    FOREIGN KEY (decision_id) REFERENCES decision(id) ON DELETE CASCADE,
+    FOREIGN KEY (entity_id) REFERENCES entity(id) ON DELETE RESTRICT
+);
+
+CREATE INDEX idx_decision_entity_institution_name ON decision_entity_institution_name(institution, name_key);
+CREATE INDEX idx_decision_entity_institution_name_entity ON decision_entity_institution_name(entity_id);
 
 -- This entity is really the other one, which has the same kind.
 CREATE TABLE decision_entity_merge (
@@ -357,7 +372,7 @@ deleting it would only bring it back at the next import. Adding the same name ag
 | A person | Is kept as | Because |
 |---|---|---|
 | Adds a name, an identifier, an owner or a way to write [going through it](accounts.md#accounts-that-money-passes-through) | A source | A file could have said it |
-| Refuses one, merges two entities, chooses the name to show, adds a pattern | A decision | It overrules how sources are read |
+| Refuses one, merges two entities, chooses the name to show, adds a pattern, says what a name means at one institution | A decision | It overrules how sources are read |
 | Sets a favourite, a location, a fee account or an attribute | Its own row | No source says otherwise, so there is nothing to overrule |
 
 The [history](#history) says when each of them happened.
@@ -419,7 +434,8 @@ CREATE TABLE entity_history (
     -- What kind of fact. The ones starting with NOT_ are a person's refusals. The first line is for every entity, and the
     -- others are for accounts, people and assets.
     fact TEXT NOT NULL CHECK (fact IN (
-        'SHOWN_NAME', 'NAME', 'NOT_NAME', 'PATTERN', 'IDENTIFIER', 'NOT_IDENTIFIER', 'ATTRIBUTE', 'MERGED_INTO',
+        'SHOWN_NAME', 'NAME', 'NOT_NAME', 'PATTERN', 'INSTITUTION_NAME', 'IDENTIFIER', 'NOT_IDENTIFIER',
+        'ATTRIBUTE', 'MERGED_INTO',
         'OWNER', 'NOT_OWNER', 'THROUGH', 'FEE_ACCOUNT', 'LOCATION',
         'FAVOURITE',
         'SHOWN_SYMBOL', 'ASSET_KIND', 'DECIMALS'
@@ -489,6 +505,19 @@ The history is still only a log. The app never reads it to decide anything.
 that mention them. If another source gave the same value, its history row stays, with that source in place of the erased one.
 Refusals of an erased value go too.
 
+## Taking names to another database
+
+A new database knows nobody. What was typed in an old one can be saved to a file, and added to the new one **like any other
+source**:
+
+- **It holds names, identifiers, owners,** and how [money goes through](accounts.md#accounts-that-money-passes-through) an
+  account, for accounts, people and assets. Entities that were merged are one entry, with the names of both.
+- **It is a list of what exists, like a [catalogue](assets.md#the-catalogue).** By itself it makes no accounts. When a bank's
+  file mentions one of its names or numbers, the rest of the entry is known at once.
+- **Every fact from it says so,** "from names.json, row 12", and goes if the file is removed.
+- **It holds no payments, decisions, categories or secrets.** But it has account numbers and the names of people, and says so
+  before it is saved.
+
 ## Another kind later
 
 A bank or an employer could be one, if the app ever has something to do with it. It needs a value in `kind`, a table for what
@@ -511,11 +540,6 @@ A thing that no source names, such as a setting or a strategy, isn't an entity.
 | 8 | A line is recognised as an entity at the end of its merges, never as a merged one. | Writer |
 | 9 | A record, its entity, its identifiers' types and anything it is merged into have one kind, and the entity has a row in that kind's table. | Writer |
 | 10 | A fact is in exactly one of the tables keyed by it, and a record says each thing once. | Writer |
-
-## Still to design
-
-- **A name that means different things in different sources,** where neither gives an identifier. For now, each line is
-  settled by a person.
 
 ## Alternatives rejected
 

@@ -12,7 +12,7 @@ It has two halves, because some of it belongs to the database and some doesn't.
 |---|---|
 | **People** | Everyone who owns an account, and who is a favourite. Each has [a page](#a-persons-page) |
 | **Assets** | Currencies, coins and others in use, what each source calls them, and [catalogues](../database/assets.md#the-catalogue) |
-| **Categories** | The tree of them, for [Spending](spending.md). Not designed yet |
+| **Categories** | The [tree of them](../database/categories.md#changing-the-tree), for [Spending](spending.md) |
 | **Strategies** | Those installed, the published ones, and the [editor](#the-strategy-editor) |
 | **Connections** | Each login with a provider: whether it works, and when it was last used |
 | **Folders** | Those that are watched for new files |

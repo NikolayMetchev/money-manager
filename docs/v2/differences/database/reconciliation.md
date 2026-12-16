@@ -28,8 +28,9 @@ flowchart LR
 
 ## What it removes
 
-Someone who keeps a tracker alongside their own files has most movements in the database twice, and the second copy sits on hidden
-accounts. Year-to-date, P60 and taxable pay figures are further transfers, all excluded. In v2 none of these are transactions.
+Someone who keeps a tracker alongside their own files has most movements in the database twice, and the second copy sits on
+hidden accounts. Year-to-date, P60 and taxable pay figures are further transfers, all excluded. In v2 none of these are
+transactions.
 
 ## Tables
 
@@ -118,10 +119,10 @@ accounts. Year-to-date, P60 and taxable pay figures are further transfers, all e
 - **v2:** own lines are about the tracker's wallets, and claims are about everything else, which may be enough. GnuCash is the
   one to check, as it has an account for everything.
 
-### SQLite files: open
+### SQLite files: settled
 
 GnuCash and other Money Manager databases are other books too, so comparing them is covered here. How the rows of such a file
-are kept is part of [source content](../../design/database/content.md#still-to-design).
+are kept is part of [source content](../../design/database/content.md#sqlite-files).
 
 ## What gets harder
 
@@ -134,6 +135,7 @@ are kept is part of [source content](../../design/database/content.md#still-to-d
 ## Worklist
 
 - [ ] Review the [reconciliation](../../design/database/reconciliation.md) design
-- [ ] Whether a tracker's full export replaces its earlier ones
+- [ ] Whether a tracker's full export replaces its earlier ones, which is
+  [undecided](../../decisions.md#21-does-a-trackers-new-export-replace-the-old-one)
 - [ ] Check that a tracker's own lines are exactly its wallets, for each built-in
 - [ ] Compare the results with `main`'s for the same tracker files: the same pairs, and the same rows left over

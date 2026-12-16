@@ -163,11 +163,11 @@ A **connection** is one login with a provider. It is what a download [belongs to
 it got is known for each. Two people can each have their own with one bank. It is a name and a strategy, and
 [is stored](../database/strategies.md#connections) with no secret in it.
 
-## Still to design
+## When it happens
 
-- **Balances that leave something out.** Some exchanges list only the coins that the person has. For one that isn't listed the
-  balance is zero, but no item says so.
-- **How often to ask.** A person starts a download. Whether the app should also do it by itself is a separate question.
+**A person starts a download.** The app never does by itself. The file with the secrets would have to be unlocked for it, and
+many banks ask for a new login every few months. Whoever wants one every night can schedule the
+[command](../ui/README.md#front-ends).
 
 ## Alternatives rejected
 

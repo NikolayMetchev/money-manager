@@ -34,6 +34,6 @@ would go with it.**
 ## To fill in
 
 - The report, which is the most important page here. A normal month should take a glance.
-- Import folders, which the [database](../database/content.md#still-to-design) doesn't cover yet.
+- Import folders, which are [undecided](../../decisions.md#19-import-folders-what-does-the-database-know).
 - Reading again after a strategy was changed: which files, and what would differ.
 - Making a strategy from a file that nothing recognises.

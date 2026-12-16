@@ -18,6 +18,10 @@ Status: **outline**. Part of the [UI design](README.md).
   folded.
 - **What it has besides transactions:** owners, names, identifiers, its fee account and its location. Each
   [says where it comes from](evidence.md#accounts-people-and-assets).
+- **If a source says what it is [worth](../database/reconciliation.md#what-an-account-is-worth),** that is shown beside what
+  was paid in, with its date.
+- **An exchange's [orders](../database/orders.md)** are listed apart from its transactions: what was asked for, what became of
+  it, and the trades that filled it.
 - **An account with dozens of coins** shows those it holds. The others are a count.
 
 ## What can be done
@@ -28,10 +32,11 @@ for another account.
 **Unidentified is an account like any other,** but its page is about what is still unexplained. It leads to
 [To do](todo.md).
 
+There is no total over several assets, as the app has [no prices](../database/assets.md#what-something-is-worth).
+
 ## To fill in
 
 - What a list of accounts is grouped by: owner, kind, or bank.
-- A total over several assets, which needs [prices](../database/assets.md#still-to-design).
 - A chart of the balance.
 - The page of a shop, where the balance means little, and what was spent there is the answer.
 - Accounts with the same name, and what tells them apart.

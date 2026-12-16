@@ -41,7 +41,7 @@ is that the first import and the re-import are the same thing, and that nothing 
 
 | On `main` | In v2 |
 |---|---|
-| `transfers`, `trades`, `orders` | `records`. Orders are [still open](../database/transactions.md) |
+| `transfers`, `trades`, `orders` | `records` and `orders` |
 | `dedupePolicy`, `tradeDedupePolicy`, `uniqueKeyExtractor`, `apiIdExtractor` | Gone: one set of steps. Their windows become one setting, `MatchingWindow` |
 | `accountsToCreate`, `peopleToCreate`, `ownerships`, `AccountMatchKey`, `PersonMatchKey` | `AccountRecord`. The engine decides what is new |
 | `ImportFee`, `ImportPassThrough`, `ImportConversion`, `reconcileGrossAmount` | More lines in a record |
@@ -74,11 +74,11 @@ Every matching rule on `main` was written for a real case. This is where each on
 | Shape: `CONDUIT_STATEMENT` | 3 and 4, with [whom to believe](../../design/database/records.md#which-claims-count) | Settled |
 | Shape: `SPLIT_CONDUIT` | 5. Several lines add up | Settled |
 | Shape: `GROSS_ITEMISED` | 2 or 4, as a fee is a line of its own | Settled if a source gives the fee |
-| Shape: `FEE_ROW` | 1 if the row shares an identifier, otherwise a suggestion | Open |
-| `TradeReconciler`, `ConversionTradeReconciler`, `ConversionGroupReconciler`, and the trade stages | 1, or 2 on each line of the trade | Open: one fill against several, and sources that round differently |
-| `LegGroupRule`, pairing rows within a window | The strategy gives the rows one identifier, or makes them one record | Open where rows have nothing in common but their time |
+| Shape: `FEE_ROW` | 1 if the row shares an identifier, otherwise a suggestion | Settled |
+| `TradeReconciler`, `ConversionTradeReconciler`, `ConversionGroupReconciler`, and the trade stages | 1, or 2 on each line of the trade, or 5 for [several fills](../../design/import-engine/matching.md#one-trade-or-several-fills) and for sources that round differently | Settled, not tried |
+| `LegGroupRule`, pairing rows within a window | The strategy gives the rows one identifier, or makes them one record. In two files, [step 7](../../design/import-engine/matching.md#an-exchange-in-two-files) | Settled, not tried |
 | Pass-through chains and their funding account | One claim, which [goes through](../../design/import-engine/accounts.md#accounts-that-money-passes-through) the accounts on the way | Settled |
-| Reversals | A link between transactions | Open |
+| Reversals | A [refund](../../design/database/transactions.md#refunds), which isn't matching | Settled |
 
 ### What will behave differently
 
@@ -134,8 +134,7 @@ Every matching rule on `main` was written for a real case. This is where each on
 - [ ] Review the [engine](../../design/import-engine/README.md), [batch](../../design/import-engine/batch.md),
       [accounts](../../design/import-engine/accounts.md) and [matching](../../design/import-engine/matching.md) designs
 - [ ] Check the rules marked open above against the real cases they were written for
-- [ ] Trades: one fill against several, and rounding
-- [ ] Payments in two currencies, and fees taken from what arrives
+- [ ] Try the newest rules on real records: fills, exchanges in two files, two currencies, and fees that nobody states
 - [ ] Review the [strategies](strategies.md)
 
 Then build:

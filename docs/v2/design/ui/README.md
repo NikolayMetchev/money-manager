@@ -29,7 +29,7 @@ A place answers one question. If a screen doesn't help to answer it, it belongs 
 | [Accounts](accounts.md) | What do I have, and where? |
 | [Transactions](transactions.md) | What happened? |
 | [Pay](pay.md) | What did I earn, what was taken off, and is it right? |
-| [Spending](spending.md) | What did the money go on? It waits for categories to be designed |
+| [Spending](spending.md) | What did the money go on? |
 | [To do](todo.md) | What does the app need from me? |
 | [Sources](sources.md) | What has the app been told, and by whom? |
 | [Checks](checks.md) | Does it all agree with what others say? |
@@ -65,6 +65,7 @@ of the database, or a step of an import.
 | File, download, something typed | Sources |
 | Statement balance, another set of books | Checks |
 | Category | Spending |
+| Exchange order | Accounts |
 | Change | History |
 | Person, asset, strategy, connection, import folder | Set-up |
 
@@ -94,7 +95,7 @@ A payslip shows what this gives:
 | The answer | Gross 3,000.00, deductions 520.00, net 2,480.00 |
 | The verdict | It adds up. The bank received the net pay on 28 February. But month 10 is missing: **fill in** |
 | The details | Earnings and deductions, each leading to its transaction |
-| Why | The PDF, next to the text that was read from it, at the line of each figure |
+| Why | The PDF, with the line of each figure marked |
 | History | "Added", "Pension corrected by you" |
 
 **A list and the page of what is chosen in it belong together.** They are side by side where there is room, and one after the
@@ -181,6 +182,8 @@ flowchart LR
 ```
 
 - **What a page shows is worked out once,** without knowing how it is drawn. Each front end draws it.
+- **Commands print a transaction as its legs:** the account, asset and amount of each. When one account is listed, its own leg
+  comes first, and the others are in a list.
 - **A page never writes.** It hands the [engine](../import-engine/README.md#ways-in) a batch, a decision or an edit.
 - **A page asks for what it shows,** and no more. Long lists are read in parts.
 - **Not every front end has every page.** But what it does have means the same.
@@ -205,11 +208,12 @@ Each place gets a pull request of its own, which turns its outline into a design
 | 4 | [Sources](sources.md) and [To do](todo.md) | Together they are what happens when a file is added |
 | 5 | [Pay](pay.md) and [Checks](checks.md) | |
 | 6 | [History](history.md) and [Set-up](setup.md), with the page of a [person](setup.md#a-persons-page) | |
-| Later | [Spending](spending.md) | Categories have to be designed first |
+| 7 | [Spending](spending.md) | Nothing has a category at first |
 
 ## Still to design
 
-- **An overview to start with.** Accounts may be enough, or [Spending](spending.md) once there is one.
+- **What the app opens with:** Accounts, or an overview. This is
+  [undecided](../../decisions.md#31-what-does-the-app-open-with).
 - **What a person sees the first time,** with an empty database.
 - **Locking,** when a newer copy of the database is in the cloud. Everything can then be read and nothing changed, and every
   page has to say so in the same way.

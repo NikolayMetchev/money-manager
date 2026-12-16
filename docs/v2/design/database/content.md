@@ -31,8 +31,8 @@ from.
 
 ## Cells
 
-A **sheet** is a grid of rows and columns: a CSV, QIF or OFX file, one worksheet of a workbook, or the rows made from a PDF's
-lines.
+A **sheet** is a grid of rows and columns: a CSV, QIF or OFX file, one worksheet of a workbook, the rows made from a PDF's
+lines, or the result of a query on a [SQLite file](#sqlite-files).
 
 ```sql
 CREATE TABLE sheet (
@@ -117,6 +117,7 @@ erDiagram
     pdf_reading ||--|{ pdf_page : "covers"
     pdf_page ||--o| pdf_page_tool : "was read with"
     pdf_page ||--o{ pdf_line : "gave"
+    pdf_line ||--o| pdf_line_box : "is printed at"
     pdf_reading ||--o| pdf_sheet : "is laid out as"
     pdf_sheet |o--|| sheet : "is"
     sheet ||--o{ sheet_cell : "holds"
@@ -162,7 +163,24 @@ CREATE TABLE pdf_line (
     PRIMARY KEY (reading_id, page, line),
     FOREIGN KEY (reading_id, page) REFERENCES pdf_page(reading_id, page) ON DELETE CASCADE
 ) WITHOUT ROWID;
+
+-- Where on its page the line is, in hundredths of a point from the top left corner. A typed line has no row.
+CREATE TABLE pdf_line_box (
+    reading_id INTEGER NOT NULL,
+    page INTEGER NOT NULL,
+    line INTEGER NOT NULL,
+    left_edge INTEGER NOT NULL,
+    top_edge INTEGER NOT NULL,
+    right_edge INTEGER NOT NULL,
+    bottom_edge INTEGER NOT NULL,
+    PRIMARY KEY (reading_id, page, line),
+    CHECK (left_edge < right_edge AND top_edge < bottom_edge),
+    FOREIGN KEY (reading_id, page, line) REFERENCES pdf_line(reading_id, page, line) ON DELETE CASCADE
+) WITHOUT ROWID;
 ```
+
+The box is what lets the app [mark the line on the page](../ui/evidence.md#what-the-source-looks-like). Both the parser and
+OCR find the text by its position, so they know it already.
 
 A strategy's line rules then turn the lines into cells. Each cell remembers the line it came from.
 
@@ -310,6 +328,27 @@ ORDER BY record_line_row.sheet_id, record_line_row.row_index, sheet_cell.column_
 What a source says about an [account, a person or an asset](entities.md#what-was-said) is linked too, each name and code to
 its own cell or path.
 
+## SQLite files
+
+GnuCash's books, and another Money Manager database, are SQLite files. Their bytes are a `file_blob` like any other, and the
+result of the [strategy's query](../import-engine/strategies.md#sqlite-files) is a sheet. What is special is one step more:
+each row of the sheet came from rows of the file's own tables.
+
+```sql
+-- A row of the original file that this row was made from. key is its key, as JSON: {"guid": "9f2c"}.
+CREATE TABLE sheet_row_database_row (
+    sheet_id INTEGER NOT NULL,
+    row_index INTEGER NOT NULL,
+    table_name TEXT NOT NULL,
+    key TEXT NOT NULL,
+    PRIMARY KEY (sheet_id, row_index, table_name, key),
+    FOREIGN KEY (sheet_id, row_index) REFERENCES sheet_row(sheet_id, row_index) ON DELETE CASCADE
+) WITHOUT ROWID;
+```
+
+The app opens a copy of the stored file to show that row, and the rest of its table. The tables aren't copied into ours, as
+most of them would never be read. If a strategy's query changes, the sheet is made again from the same bytes.
+
 ## What became of each row
 
 ```sql
@@ -331,6 +370,15 @@ CREATE TABLE source_reading_account (
     PRIMARY KEY (change_id, source_id),
     FOREIGN KEY (change_id, source_id) REFERENCES source_reading(change_id, source_id) ON DELETE CASCADE,
     FOREIGN KEY (account_id) REFERENCES account(id) ON DELETE RESTRICT
+) WITHOUT ROWID;
+
+-- Whose files the strategy reads: 'Santander'. One for a general format has no row.
+CREATE TABLE source_reading_institution (
+    change_id INTEGER NOT NULL,
+    source_id INTEGER NOT NULL,
+    institution TEXT NOT NULL COLLATE NOCASE CHECK (length(trim(institution)) > 0),
+    PRIMARY KEY (change_id, source_id),
+    FOREIGN KEY (change_id, source_id) REFERENCES source_reading(change_id, source_id) ON DELETE CASCADE
 ) WITHOUT ROWID;
 
 -- What the strategy set differently from the engine's defaults. MATCHING_WINDOW, in business days, is the only one so far.
@@ -365,7 +413,7 @@ A row has no status column. What happened to it follows from what exists:
 | State | Because |
 |---|---|
 | Not read yet | Its source has no `source_reading` |
-| Imported | A record line, or a fact about an account or a person, points at it |
+| Imported | A record line, an [order](orders.md), or a fact about an account or a person, points at it |
 | Failed | It has an error |
 | Skipped by the strategy | Its source was read, and neither of those is there |
 
@@ -382,6 +430,5 @@ older Android versions have no JSON functions in SQLite.
 
 ## Still to design
 
-- **SQLite files** (GnuCash, another Money Manager database). Their bytes fit `file_blob` and their query's result fits
-  `sheet`. The links back to the original tables are still to be designed.
-- **Import folders**, and knowing which of a folder's files are already here.
+- **Import folders**, and knowing which of a folder's files are already here: an [open
+  decision](../../decisions.md#19-import-folders-what-does-the-database-know).

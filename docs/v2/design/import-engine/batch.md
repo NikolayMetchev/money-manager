@@ -33,6 +33,7 @@ classDiagram
         reading
         settings
         records
+        orders
         entities
         unread
     }
@@ -44,6 +45,9 @@ classDiagram
         attributes
         lines
         gaps
+        fillOf
+        refundOf
+        allBalances
     }
     class ImportLine {
         standing
@@ -81,11 +85,13 @@ class ImportBatch(
     /** Ours, or another set of books such as a portfolio tracker's. */
     val book: Book = Book.Ours,
     val producedAt: Instant,
-    /** Which strategy read it, and the account a person chose if the file doesn't say. */
+    /** Which strategy read it, whose files that strategy reads, and the account a person chose if the file doesn't say. */
     val reading: Reading,
     /** What its strategy sets differently from the engine's defaults. Usually empty. */
     val settings: Set<ImportSetting> = emptySet(),
     val records: List<ImportRecord>,
+    /** What an exchange was told to buy or sell. They move nothing. */
+    val orders: List<OrderRecord> = emptyList(),
     /** Accounts, people and assets by themselves, as when an API lists them. */
     val entities: List<EntityRecord> = emptyList(),
     /** The rows or items that could not be read, and why. */
@@ -113,6 +119,12 @@ class ImportRecord(
     val lines: List<ImportLine>,
     /** What the source says is missing, for a person to supply. */
     val gaps: List<Gap> = emptyList(),
+    /** The order that this trade filled, or part of it. At most one. */
+    val fillOf: List<OrderNumber> = emptyList(),
+    /** An identifier of the purchase that this refunds. */
+    val refundOf: Set<TransactionIdentifier> = emptySet(),
+    /** The balances among its lines are all that the account holds, and anything else is zero. */
+    val allBalances: Boolean = false,
 )
 
 /** One amount. */
@@ -140,6 +152,9 @@ sealed interface Standing {
     /** The account's balance, not a movement. */
     class StatedBalance(val at: Instant) : Standing
 
+    /** What the account is worth, not a movement, and not what it holds. */
+    class StatedWorth(val at: Instant) : Standing
+
     /** A total over a period, not a movement. */
     class StatedTotal(val figure: Figure.Of, val period: Period) : Standing
 }
@@ -152,6 +167,27 @@ sealed interface Figure {
 }
 
 class TransactionIdentifier(val type: String, val value: String)
+
+/** "Binance order number" and its value. */
+class OrderNumber(val type: String, val value: String)
+
+/** One order, as the source reports it. */
+class OrderRecord(
+    val number: OrderNumber,
+    val account: AccountRecord,
+    val placedAt: Instant,
+    val side: OrderSide,
+    val asset: AssetRecord,
+    /** What it is paid in. */
+    val against: AssetRecord,
+    val state: OrderState,
+    /** Of the asset, or of what it is paid in. At most one. */
+    val quantity: List<OrderQuantity>,
+    /** The worst price that is accepted. None if any is. */
+    val limit: List<BigDecimal>,
+    val attributes: Map<String, String> = emptyMap(),
+    val places: List<Place>,
+)
 
 sealed interface EntityIdentifier
 
@@ -274,14 +310,17 @@ The engine trusts these. Each can be checked for a strategy alone, with its own 
 - **An identifier belongs to one event.** A bank's transaction id does. A payment reference that a person reuses every month
   doesn't, and goes in the description. A blockchain transaction can pay many people, so its hash is only an identifier
   together with the address it paid.
-- **Rows that are one event share an identifier or are one record.** The rows of a trade have one order number, even if they
-  are in different files.
+- **Rows that are one event share an identifier or are one record.** The rows of a trade are joined into one record, or have
+  one trade id.
+- **The number of an order isn't an identifier of a trade.** Several trades can fill one order. It goes in `fillOf`.
+- **A payment in another currency has both amounts,** if the source gives them: what left the account, and what the shop
+  [received](matching.md#a-payment-in-two-currencies).
 - **What the source leaves out is a gap, not a guess.** A withdrawal "with the fee included" has no line for the fee, and no
   claim that the whole amount arrived. It has a [gap](../database/reconciliation.md#gaps) named "Withdrawal fee".
 - **Balances and totals are stated, not moved.** A P60's figures are [stated
   totals](../database/reconciliation.md#stated-figures).
-- **Attributes are named for people, without the source's name.** It is ["Category"](../database/attributes.md#names), not
-  "Wise category". Anything the engine should act on is not an attribute.
+- **Attributes are named for people, without the source's name.** It is ["Bank's
+  category"](../database/attributes.md#names), not "Wise category". Anything the engine should act on is not an attribute.
 - **A code is passed on as whose code it is.** Only a source that says so gives a currency code or a ticker. Anything else is
   the provider's own: `LUNA` in a Koinly file is a [Koinly asset code](../database/assets.md#identifiers).
 - **Every name, code and other fact says where it was read.** Only the strategy knows which columns or paths it used. One

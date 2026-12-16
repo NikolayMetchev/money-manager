@@ -10,7 +10,7 @@ people](../../design/database/accounts.md).
 |---|---|
 | `account.name`, which no two accounts may share | `entity.name`, which they may |
 | `account.opening_date` | Nothing. The app shows the first payment's date |
-| `account.category_id` | Nothing, until categories are designed |
+| `account.category_id` | Nothing. A category [belongs to a payment](../../design/database/categories.md) |
 | `account.revision_id`, and that of every other table here | Nothing. A `change` dates every edit |
 | `account_mapping` | A typed `entity_record_name` for exact names, `decision_entity_pattern` for the rest |
 | `account_attribute`: sort code, account number, external ids, `card-last4`, wallet addresses | `entity_record_identifier` |
@@ -58,8 +58,9 @@ people](../../design/database/accounts.md).
 
 - **`main`:** patterns for one strategy or for all, applied by the CSV importer.
 - **v2:** names and patterns of an account, for every source.
-- **Changes:** a mapping for one strategy only has no equivalent. See
-  [still to design](../../design/database/entities.md#still-to-design).
+- **Changes:** a mapping for one strategy becomes a name at [one
+  institution](../../design/import-engine/accounts.md#one-name-at-two-institutions), so it covers the bank's CSV and its PDF
+  alike.
 - **Changes:** a person can say that a name does *not* mean an account.
 
 ### Owners: settled
