@@ -11,7 +11,7 @@
 
     ["com.google.code.findbugs:jsr305:3.0.2","766ad2a0783f2687962c8ad74ceecc38a28b9f72a2d085ee438b7813e928d0c7",456195924],
 
-    ["com.google.errorprone:error_prone_annotations:2.53.0","cd2d6921538eaa749a38b026c7a2bebad8c4d461add3177ddc07187755fac644",-1427517485,{"requests":[{"force_version":true}]}],
+    ["com.google.errorprone:error_prone_annotations:2.54.0","9f3877ad183ae1bd881f5fa609e3a912652e93b7b60029aa3b416c28adfa2829",-1428798882,{"requests":[{"force_version":true}]}],
 
     ["com.google.guava:failureaccess:1.0.2","8a8f81cf9b359e3f6dfa691a1e776985c061ef2f223c9b2c80753e1b458e8064",-1421506776],
 
