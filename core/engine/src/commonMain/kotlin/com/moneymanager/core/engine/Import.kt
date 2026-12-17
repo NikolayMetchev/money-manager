@@ -64,6 +64,12 @@ private suspend fun MoneyManagerDatabase.write(
         queries.insertSource(file.batch.producedAt.toString())
         val source = queries.lastId().awaitAsOne()
         queries.insertFile(source, file.fileName, file.batch.source.value)
+        file.original?.let { filesQueries.insertBlob(source, it) }
+        for (sheet in file.rows.keys
+            .map { it.sheet }
+            .distinct()) {
+            filesQueries.insertSheet(source, sheet.toLong(), file.fileName)
+        }
         queries.linkChange(change, source)
         for ([row, cells] in file.rows) {
             queries.insertRow(source, row.sheet.toLong(), row.row.toLong())

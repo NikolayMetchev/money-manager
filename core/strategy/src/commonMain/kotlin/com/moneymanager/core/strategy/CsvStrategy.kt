@@ -95,7 +95,7 @@ suspend fun readCsvFile(
             .hash(file.bytes)
             .toHexString()
     val batch = ImportBatch(SourceKey(checksum), producedAt = producedAt, reading = Reading(strategy.name), records = records)
-    return FileBatch(file.name, rows + (SourceRow(0, 0) to parsed.headers), batch)
+    return FileBatch(file.name, rows + (SourceRow(0, 0) to parsed.headers), batch, original = file.bytes)
 }
 
 private data class Input(
