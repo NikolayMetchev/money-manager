@@ -1,0 +1,20 @@
+CREATE TABLE source_removed (
+    source_id INTEGER PRIMARY KEY NOT NULL REFERENCES source(id) ON DELETE CASCADE,
+    change_id INTEGER NOT NULL REFERENCES change(id)
+);
+CREATE INDEX idx_source_removed_change ON source_removed(change_id);
+
+isSourceRemoved:
+SELECT EXISTS (SELECT 1 FROM source_removed WHERE source_id = ?);
+
+removeSource:
+INSERT INTO source_removed (source_id, change_id) VALUES (?, ?);
+
+restoreSource:
+DELETE FROM source_removed WHERE source_id = ?;
+
+unlinkSourceHistory:
+DELETE FROM change_source WHERE source_id = ?;
+
+eraseSource:
+DELETE FROM source WHERE id = ?;
