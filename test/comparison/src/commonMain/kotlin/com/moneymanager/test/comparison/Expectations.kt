@@ -15,7 +15,6 @@ val NOT_YET: Map<String, String> =
         "Kraken overlapping API sessions" to "S24",
         "Monzo + Freetrade ISA with two like top-ups" to "S13, S19",
         "Monzo CSV + overlapping API sessions" to "S13",
-        "Monzo personal + joint" to "S13",
         "PayPal CSV + API session" to "S17",
         "Revolut EUR + USD statements (acrossFiles)" to "S16",
         "Santander QIF + two American Express statements" to "S10, S11",

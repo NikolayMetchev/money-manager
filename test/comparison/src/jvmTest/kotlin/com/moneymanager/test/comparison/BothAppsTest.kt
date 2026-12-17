@@ -12,7 +12,7 @@ class BothAppsTest {
     @Test
     fun every_scenario_gives_the_same_balances_in_both_apps() =
         runTest(timeout = 10.minutes) {
-            val problems = Comparison(::oldBalances, newApp, NOT_YET, INTENDED).problems(OracleCorpus.ALL)
+            val problems = Comparison(::oldBalances, newApp, NOT_YET, INTENDED).problems(OracleCorpus.ALL + OracleCorpus.MONZO_MARCUS)
             assertTrue(problems.isEmpty(), problems.joinToString("\n"))
         }
 
