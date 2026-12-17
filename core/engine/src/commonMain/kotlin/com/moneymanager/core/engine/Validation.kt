@@ -18,6 +18,43 @@ internal fun checkBatches(request: ImportRequest): List<FileBatch> {
         require(batch.comparison == null && batch.entities.all { it is AssetRecord }) { "Unsupported file batch" }
         require(batch.matchingWindow?.businessDays?.let { it >= 0 } != false) { "Invalid matching window" }
         require(file.rows.keys.all { it.sheet >= 0 && it.row >= 0 }) { "Invalid row address" }
+        require(file.sheets.keys.all { it >= 0 })
+        require(file.sheets.values.all { it.name.isNotBlank() })
+        require(
+            file.rows.all { (row, cells) ->
+                file.sheets[row.sheet]
+                    ?.columns
+                    ?.size
+                    ?.let { cells.size <= it } != false
+            },
+        )
+        require(file.databaseRows.keys.all { it in file.rows })
+        require(
+            file.databaseRows.values
+                .flatten()
+                .all { it.table.isNotBlank() && it.key.isNotBlank() },
+        )
+        file.pdf?.let { pdf ->
+            require(pdf.pages.isNotEmpty())
+            for (page in pdf.pages) {
+                require((page.method == PdfMethod.TYPED && page.tool == null) || !page.tool.isNullOrBlank())
+                require(
+                    page.lines.all { line ->
+                        val box = line.box
+                        box == null || (page.method != PdfMethod.TYPED && box.left < box.right && box.top < box.bottom)
+                    },
+                )
+            }
+            for ((cell, address) in pdf.cellOrigins) {
+                require(!file.rows[SourceRow(cell.sheet, cell.row)]?.getOrNull(cell.column).isNullOrEmpty())
+                requireNotNull(
+                    pdf.pages
+                        .getOrNull(address.page)
+                        ?.lines
+                        ?.getOrNull(address.line),
+                )
+            }
+        }
         require(batch.unread.distinctBy { it.row }.size == batch.unread.size) { "Duplicate unread row" }
         require(batch.unread.all { it.row in file.rows && it.reason.isNotBlank() }) { "Invalid unread row" }
         val unread = batch.unread.map { it.row }.toSet()

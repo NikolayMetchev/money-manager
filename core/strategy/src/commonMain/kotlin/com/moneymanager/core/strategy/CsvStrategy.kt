@@ -2,6 +2,7 @@ package com.moneymanager.core.strategy
 
 import com.moneymanager.bigdecimal.BigDecimal
 import com.moneymanager.core.engine.FileBatch
+import com.moneymanager.core.engine.SheetContent
 import com.moneymanager.core.model.AccountRecord
 import com.moneymanager.core.model.AssetIdentifier
 import com.moneymanager.core.model.AssetRecord
@@ -95,7 +96,13 @@ suspend fun readCsvFile(
             .hash(file.bytes)
             .toHexString()
     val batch = ImportBatch(SourceKey(checksum), producedAt = producedAt, reading = Reading(strategy.name), records = records)
-    return FileBatch(file.name, rows + (SourceRow(0, 0) to parsed.headers), batch, original = file.bytes)
+    return FileBatch(
+        file.name,
+        rows + (SourceRow(0, 0) to parsed.headers),
+        batch,
+        original = file.bytes,
+        sheets = mapOf(0 to SheetContent(file.name, parsed.headers)),
+    )
 }
 
 private data class Input(

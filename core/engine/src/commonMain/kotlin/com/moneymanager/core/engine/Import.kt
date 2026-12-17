@@ -54,7 +54,12 @@ suspend fun MoneyManagerDatabase.previewImport(request: ImportRequest): ImportPr
                 file.fileName,
                 file.rows.mapValues { [_, values] -> values.toList() },
                 file.batch.copy(unread = file.batch.unread.toList()),
-                file.original?.copyOf(),
+                file.original.copyOf(),
+                file.sheets.mapValues { (_, content) -> content.copy(columns = content.columns.toList()) },
+                file.pdf?.let { pdf ->
+                    pdf.copy(pages = pdf.pages.map { it.copy(lines = it.lines.toList()) }, cellOrigins = pdf.cellOrigins.toMap())
+                },
+                file.databaseRows.mapValues { (_, origins) -> origins.toSet() },
             )
         }
     return this.transactionWithResult {
@@ -118,11 +123,13 @@ private suspend fun MoneyManagerDatabase.write(
         queries.insertSource(file.batch.producedAt.toString())
         val source = queries.lastId().awaitAsOne()
         queries.insertFile(source, file.fileName, file.batch.source.value)
-        file.original?.let { filesQueries.insertBlob(source, it) }
-        for (sheet in file.rows.keys
-            .map { it.sheet }
-            .distinct()) {
-            filesQueries.insertSheet(source, sheet.toLong(), file.fileName)
+        filesQueries.insertBlob(source, file.original)
+        val rowsBySheet = file.rows.entries.groupBy { it.key.sheet }
+        for (sheet in rowsBySheet.keys + file.sheets.keys) {
+            val content = file.sheets[sheet]
+            filesQueries.insertSheet(source, sheet.toLong(), content?.name ?: file.fileName)
+            val columns = content?.columns ?: List(rowsBySheet[sheet].orEmpty().maxOfOrNull { it.value.size } ?: 0) { "" }
+            columns.forEachIndexed { index, name -> filesQueries.insertColumn(source, sheet.toLong(), index.toLong(), name) }
         }
         queries.linkChange(change, source)
         for ([row, cells] in file.rows) {
@@ -131,6 +138,12 @@ private suspend fun MoneyManagerDatabase.write(
                 if (value.isNotEmpty()) queries.insertCell(source, row.sheet.toLong(), row.row.toLong(), column.toLong(), value)
             }
         }
+        for ((row, origins) in file.databaseRows) {
+            for (origin in origins) {
+                filesQueries.rememberDatabaseRow(source, row.sheet.toLong(), row.row.toLong(), origin.table, origin.key)
+            }
+        }
+        file.pdf?.let { pdf -> this.storePdf(source, change, rowsBySheet.keys + file.sheets.keys, pdf) }
         for (unread in file.batch.unread) {
             filesQueries.recordRowError(source, unread.row.sheet.toLong(), unread.row.row.toLong(), unread.reason)
         }
@@ -200,4 +213,38 @@ private suspend fun storeRecord(
             line.copy(id = lineId)
         }
     return record.copy(id = id, lines = lines)
+}
+
+private suspend fun MoneyManagerDatabase.storePdf(
+    source: Long,
+    change: Long,
+    sheets: Set<Int>,
+    pdf: PdfContent,
+) {
+    val files = this.filesQueries
+    files.insertPdfReading(source, change)
+    val reading = ledgerQueries.lastId().awaitAsOne()
+    for (sheet in sheets) files.setPdfSheet(source, sheet.toLong(), reading)
+    pdf.pages.forEachIndexed { pageIndex, page ->
+        val pageNumber = pageIndex.toLong()
+        files.insertPdfPage(reading, pageNumber, page.method.name)
+        page.tool?.let { files.rememberPdfPageTool(reading, pageNumber, it) }
+        page.lines.forEachIndexed { lineIndex, line ->
+            val lineNumber = lineIndex.toLong()
+            files.insertPdfLine(reading, pageNumber, lineNumber, line.text)
+            line.box?.let { files.insertPdfLineBox(reading, pageNumber, lineNumber, it.left, it.top, it.right, it.bottom) }
+        }
+    }
+    for ((cell, address) in pdf.cellOrigins) {
+        files
+            .linkPdfCell(
+                source,
+                cell.sheet.toLong(),
+                cell.row.toLong(),
+                cell.column.toLong(),
+                reading,
+                address.page.toLong(),
+                address.line.toLong(),
+            )
+    }
 }

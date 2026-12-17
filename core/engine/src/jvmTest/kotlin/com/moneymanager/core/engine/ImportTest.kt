@@ -24,6 +24,7 @@ import com.moneymanager.core.model.Unread
 import kotlinx.coroutines.test.runTest
 import kotlinx.datetime.LocalDate
 import kotlin.test.Test
+import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
 import kotlin.test.assertFails
 import kotlin.test.assertFailsWith
@@ -33,6 +34,80 @@ import kotlin.test.assertTrue
 import kotlin.time.Instant
 
 class ImportTest {
+    @Test
+    fun `PDF cells and SQLite rows keep original content and provenance`() =
+        runTest {
+            JdbcSqliteDriver(JdbcSqliteDriver.IN_MEMORY).use { driver ->
+                driver.execute(null, "PRAGMA foreign_keys = ON", 0)
+                MoneyManagerDatabase.Schema.create(driver).await()
+                val database = MoneyManagerDatabase(driver)
+                val pdf = file("PDF account", "Shop", "-25")
+                val pdfBytes = byteArrayOf(1, 2, 3)
+                val pdfFile =
+                    FileBatch(
+                        "statement.pdf",
+                        pdf.rows + (SourceRow(0, 2) to listOf("skipped")),
+                        pdf.batch,
+                        pdfBytes,
+                        sheets = mapOf(0 to SheetContent("Statement", listOf("Amount"))),
+                        pdf =
+                            PdfContent(
+                                listOf(
+                                    PdfPageContent(PdfMethod.OCR, "OCR 1.0", listOf(PdfTextLine("-25", PdfLineBox(10, 20, 30, 40)))),
+                                    PdfPageContent(PdfMethod.TYPED, null, listOf(PdfTextLine("Typed"))),
+                                ),
+                                mapOf(Place.Cell(0, 1, 0) to PdfLineAddress(0, 0)),
+                            ),
+                    )
+                val sqlite = file("SQLite account", "Shop", "-10")
+                val sqliteBytes = byteArrayOf(4, 5, 6)
+                val originalRows = setOf(DatabaseRow("transactions", "1"), DatabaseRow("splits", "2"))
+                val workbook =
+                    FileBatch(
+                        "ledger.sqlite",
+                        sqlite.rows,
+                        sqlite.batch,
+                        sqliteBytes,
+                        sheets = mapOf(0 to SheetContent("Transactions", listOf("Amount")), 1 to SheetContent("Accounts", emptyList())),
+                        databaseRows = mapOf(SourceRow(0, 1) to originalRows),
+                    )
+                assertTrue(database.previewImport(ImportRequest(listOf(pdfFile, workbook), TIME)).confirm())
+                val files = database.filesQueries
+                val pdfSource = files.fileByChecksum(pdf.batch.source.value).awaitAsOne()
+                assertContentEquals(pdfBytes, files.originalFile(pdfSource).awaitAsOne())
+                val reading = files.readings(pdfSource).awaitAsOne()
+                assertEquals(reading, files.pdfSheetReading(pdfSource, 0).awaitAsOne())
+                assertEquals(listOf("OCR", "TYPED"), files.pdfPages(reading).awaitAsList().map { it.method })
+                assertEquals(
+                    "OCR 1.0",
+                    files
+                        .pdfPages(reading)
+                        .awaitAsList()
+                        .first()
+                        .tool,
+                )
+                val origin = files.pdfOriginOfCell(pdfSource, 0, 1, 0).awaitAsOne()
+                assertEquals("-25", origin.text)
+                assertEquals(10L, origin.left_edge)
+                val rows = files.rowResults(pdfSource).awaitAsList()
+                assertEquals(listOf(1L, 2L), rows.map { it.row_number })
+                assertEquals(listOf(true, false), rows.map { it.imported })
+                val sqliteSource = files.fileByChecksum(sqlite.batch.source.value).awaitAsOne()
+                assertContentEquals(sqliteBytes, files.originalFile(sqliteSource).awaitAsOne())
+                assertEquals(listOf("Transactions", "Accounts"), files.sheets(sqliteSource).awaitAsList().map { it.name })
+                assertEquals("Amount", files.columns(sqliteSource, 0).awaitAsOne().name)
+                assertEquals(
+                    originalRows,
+                    files
+                        .databaseRows(sqliteSource, 0, 1)
+                        .awaitAsList()
+                        .map { DatabaseRow(it.table_name, it.row_key) }
+                        .toSet(),
+                )
+                assertTrue(database.integrityProblems().isEmpty())
+            }
+        }
+
     @Test
     fun `an intervening import makes a preview stale`() =
         runTest {
@@ -63,7 +138,7 @@ class ImportTest {
                 val database = MoneyManagerDatabase(driver)
                 val initial = database.ledgerQueries.mark().awaitAsOne()
                 val file = file("Monzo", "Marcus", "-25")
-                val invalid = FileBatch(file.fileName, emptyMap(), file.batch)
+                val invalid = FileBatch(file.fileName, emptyMap(), file.batch, file.original)
                 assertFailsWith<IllegalArgumentException> { database.importFiles(ImportRequest(listOf(file, file), TIME)) }
                 assertFailsWith<IllegalArgumentException> { database.importFiles(ImportRequest(listOf(invalid), TIME)) }
                 assertEquals(initial, database.ledgerQueries.mark().awaitAsOne())
@@ -80,6 +155,7 @@ class ImportTest {
                         file.fileName,
                         file.rows + (unreadRow to listOf("broken")),
                         file.batch.copy(unread = listOf(Unread(unreadRow, "Invalid amount"))),
+                        file.original,
                     )
                 assertTrue(database.importFiles(ImportRequest(listOf(unread), TIME)))
                 val source = database.filesQueries.fileByChecksum(file.batch.source.value).awaitAsOne()
@@ -176,5 +252,6 @@ internal fun file(
         "$account.csv",
         mapOf(row to listOf(amountText)),
         ImportBatch(SourceKey(account), producedAt = TIME, reading = Reading(account), records = listOf(record)),
+        amountText.encodeToByteArray(),
     )
 }
