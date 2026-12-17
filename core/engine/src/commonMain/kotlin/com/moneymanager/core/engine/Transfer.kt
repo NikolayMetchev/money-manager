@@ -59,11 +59,8 @@ internal fun recognise(file: FileBatch): List<Record> =
             }
         val lines =
             record.lines.map { line ->
-                val account =
-                    (line.account as LineAccount.Reported)
-                        .record.names
-                        .first { it.value.isNotBlank() }
-                        .value
+                val reported = (line.account as LineAccount.Reported).record
+                val account = (recogniseAccount(reported, listOfNotNull(file.batch.reading.account)) ?: reported).displayName()
                 val asset =
                     line.asset.identifiers
                         .map { it.value }
