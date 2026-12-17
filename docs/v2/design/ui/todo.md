@@ -13,6 +13,7 @@ everything the app was told has been understood.
 | Are these one? | "Is 1,000.00 to Jo Bloggs the 1,000.00 that Savings received?" | Yes or no |
 | It [doesn't agree](../database/records.md#3-check) | "The bank says 650.00, and the card 640.00" | Choosing, or saying that they are two |
 | How is this file read? | "Two strategies fit", "which account is it for?" | Choosing |
+| [A correction lost its target](../database/history.md#when-a-reading-loses-a-target) | "Which payment was meant to be £50?" | Choose a new target or withdraw it |
 | Something failed | "Monzo needs you to log in again" | Doing it |
 
 A [longer list](../database/reconciliation.md#what-needs-a-person) says where each is found.

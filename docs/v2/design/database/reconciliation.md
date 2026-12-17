@@ -381,6 +381,7 @@ One list can hold everything that is waiting, whichever part of the design it co
 
 | Waiting | Found by |
 |---|---|
+| [Decisions whose target disappeared](history.md#when-a-reading-loses-a-target) | `decision_unpaired` without a withdrawal |
 | Gaps | `record_gap`, less the closed ones |
 | Unknown cards and accounts | Lines of our own sources whose account record has an identifier, and that have no `record_line_account` |
 | Unclear [assets](assets.md#the-asset-of-a-line) | Lines that have no `record_line_asset` |

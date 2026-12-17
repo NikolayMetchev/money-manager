@@ -80,16 +80,18 @@ CREATE TABLE order_record_attribute (
 CREATE INDEX idx_order_record_attribute_value ON order_record_attribute(attribute_name_id, value);
 
 -- Where it was read.
-CREATE TABLE order_record_row (
+CREATE TABLE order_record_cell (
     order_record_id INTEGER NOT NULL,
     sheet_id INTEGER NOT NULL,
     row_index INTEGER NOT NULL,
-    PRIMARY KEY (order_record_id, sheet_id, row_index),
+    column_index INTEGER NOT NULL,
+    PRIMARY KEY (order_record_id, sheet_id, row_index, column_index),
     FOREIGN KEY (order_record_id) REFERENCES order_record(id) ON DELETE CASCADE,
-    FOREIGN KEY (sheet_id, row_index) REFERENCES sheet_row(sheet_id, row_index) ON DELETE CASCADE
+    FOREIGN KEY (sheet_id, row_index, column_index)
+        REFERENCES sheet_cell(sheet_id, row_index, column_index) ON DELETE CASCADE
 ) WITHOUT ROWID;
 
-CREATE INDEX idx_order_record_row_row ON order_record_row(sheet_id, row_index);
+CREATE INDEX idx_order_record_cell_cell ON order_record_cell(sheet_id, row_index, column_index);
 
 CREATE TABLE order_record_json_path (
     order_record_id INTEGER NOT NULL,

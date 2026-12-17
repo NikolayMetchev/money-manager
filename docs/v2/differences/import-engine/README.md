@@ -51,8 +51,8 @@ is that the first import and the re-import are the same thing, and that nothing 
 | `approximateUntil` | `EventTime`, for a date with no time |
 | `operation`, `existingId`, `updatedAttributes`, `deletedAttributeIds` | Gone: the engine compares the batch with what is stored |
 | `settle`, `materialization`, `syncMatches`, `observationMutations` | Gone: steps inside the engine |
-| `observationDecisions` | `decide` |
-| Categories, currencies, merges, aliases, mappings, strategies, settings and the other mutations | `edit` |
+| `observationDecisions` | `Request.decisions` |
+| Categories, currencies, merges, aliases, mappings, strategies, settings and the other mutations | `Request.edits` |
 | `csvImportMutations`, `apiSessionMutations` | `keep`, and the batch's `reading` |
 | `shadowSource`, `reconciliationLinkMutations`, `reconciliationCopies` | The batch's `comparison`, with links and decisions as [edits and decisions](../database/reconciliation.md) |
 | `reportedBalances` | [Stated balances](../../design/database/reconciliation.md#stated-figures) |
