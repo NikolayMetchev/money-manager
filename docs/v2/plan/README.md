@@ -129,7 +129,7 @@ validation for T1 and T2 is deferred.
 - [x] **T2. Speed of matching and adding up.** [Matching
   everything](../design/import-engine/README.md#matching-everything-or-only-what-changed) after each import, and [adding up
   balances](../design/database/transactions.md#reading-balances) in Kotlin, on the same three.
-- [ ] **T3. The newest matching rules** on real records: several fills, exchanges in two files, two currencies, fees that
+- [x] **T3. The newest matching rules** on real records: several fills, exchanges in two files, two currencies, fees that
   nobody states, and corrected values.
 - [ ] **T4. The format on the hardest sources:** Revolut with its two halves, Bybit, Crypto.com and GnuCash.
 - [ ] **T5. The format on all other sources.** Including which can read the holder of a statement, and whether a comparison
