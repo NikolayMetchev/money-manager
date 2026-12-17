@@ -1,0 +1,86 @@
+CREATE TABLE category (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    name TEXT NOT NULL CHECK (length(trim(name)) > 0)
+);
+
+CREATE TABLE category_parent (
+    category_id INTEGER PRIMARY KEY NOT NULL,
+    parent_id INTEGER NOT NULL,
+    CHECK (category_id <> parent_id),
+    FOREIGN KEY (category_id) REFERENCES category(id) ON DELETE CASCADE,
+    FOREIGN KEY (parent_id) REFERENCES category(id) ON DELETE RESTRICT
+);
+
+CREATE INDEX idx_category_parent_parent ON category_parent(parent_id);
+
+CREATE TABLE category_removed (
+    category_id INTEGER PRIMARY KEY NOT NULL,
+    FOREIGN KEY (category_id) REFERENCES category(id) ON DELETE CASCADE
+);
+
+CREATE TABLE decision_category (
+    decision_id INTEGER PRIMARY KEY NOT NULL,
+    category_id INTEGER NOT NULL,
+    FOREIGN KEY (decision_id) REFERENCES decision(id) ON DELETE CASCADE,
+    FOREIGN KEY (category_id) REFERENCES category(id) ON DELETE RESTRICT
+);
+
+CREATE INDEX idx_decision_category_category ON decision_category(category_id);
+
+CREATE TABLE decision_category_none (
+    decision_id INTEGER PRIMARY KEY NOT NULL,
+    FOREIGN KEY (decision_id) REFERENCES decision(id) ON DELETE CASCADE
+);
+
+CREATE TABLE category_version (
+    category_id INTEGER NOT NULL,
+    change_id INTEGER NOT NULL,
+    content TEXT NOT NULL,
+    PRIMARY KEY (category_id, change_id),
+    FOREIGN KEY (category_id) REFERENCES category(id) ON DELETE RESTRICT,
+    FOREIGN KEY (change_id) REFERENCES change(id) ON DELETE RESTRICT
+);
+
+CREATE TABLE transaction_identifier_type (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    name TEXT NOT NULL COLLATE NOCASE UNIQUE CHECK (length(trim(name)) > 0)
+);
+
+CREATE TABLE transaction_record_identifier (
+    record_id INTEGER NOT NULL,
+    type_id INTEGER NOT NULL,
+    value TEXT NOT NULL CHECK (length(trim(value)) > 0),
+    PRIMARY KEY (record_id, type_id, value),
+    FOREIGN KEY (record_id) REFERENCES transaction_record(id) ON DELETE CASCADE,
+    FOREIGN KEY (type_id) REFERENCES transaction_identifier_type(id) ON DELETE RESTRICT
+) WITHOUT ROWID;
+
+CREATE INDEX idx_transaction_record_identifier_value ON transaction_record_identifier(type_id, value);
+
+CREATE TABLE record_refund (
+    record_id INTEGER NOT NULL,
+    type_id INTEGER NOT NULL,
+    value TEXT NOT NULL CHECK (length(trim(value)) > 0),
+    PRIMARY KEY (record_id, type_id, value),
+    FOREIGN KEY (record_id) REFERENCES transaction_record(id) ON DELETE CASCADE,
+    FOREIGN KEY (type_id) REFERENCES transaction_identifier_type(id) ON DELETE RESTRICT
+) WITHOUT ROWID;
+
+CREATE INDEX idx_record_refund_value ON record_refund(type_id, value);
+
+CREATE TABLE decision_refund (
+    decision_id INTEGER PRIMARY KEY NOT NULL,
+    purchase_record_id INTEGER NOT NULL,
+    refund INTEGER NOT NULL CHECK (refund IN (0, 1)),
+    FOREIGN KEY (decision_id) REFERENCES decision(id) ON DELETE CASCADE,
+    FOREIGN KEY (purchase_record_id) REFERENCES transaction_record(id) ON DELETE RESTRICT
+);
+
+CREATE INDEX idx_decision_refund_purchase ON decision_refund(purchase_record_id);
+
+childrenOfCategory:
+SELECT category.* FROM category
+JOIN category_parent ON category_parent.category_id = category.id
+WHERE category_parent.parent_id = ?
+AND NOT EXISTS (SELECT 1 FROM category_removed WHERE category_removed.category_id = category.id)
+ORDER BY category.name, category.id;
