@@ -1,0 +1,115 @@
+package com.moneymanager.core.engine
+
+import app.cash.sqldelight.async.coroutines.awaitAsList
+import app.cash.sqldelight.async.coroutines.awaitAsOne
+import com.moneymanager.bigdecimal.BigDecimal
+import com.moneymanager.core.db.sql.LedgerQueries
+import com.moneymanager.core.db.sql.MoneyManagerDatabase
+import com.moneymanager.core.model.SourceKey
+import com.moneymanager.core.model.Standing
+
+/** Import both files in one transaction. Returns whether the database changed. */
+suspend fun MoneyManagerDatabase.importFiles(request: ImportRequest): Boolean =
+    transactionWithResult {
+        val checked = checkBatches(request)
+        val recognised = checked.associate { it.batch.source to recognise(it) }
+        val newFiles = compare(checked, ledgerQueries.knownFiles().awaitAsList().toSet())
+        if (newFiles.isEmpty()) return@transactionWithResult false
+
+        val pending = newFiles.flatMap { recognised.getValue(it.batch.source) }
+        val conclusions = checkTransactions(match(recordsForMatching() + pending).map(::conclude))
+        write(request, newFiles, pending, conclusions)
+        true
+    }
+
+private suspend fun MoneyManagerDatabase.recordsForMatching(): List<Record> =
+    ledgerQueries.recordsForMatching().awaitAsList().groupBy { it.id }.map { [id, lines] ->
+        val first = lines.first()
+        Record(
+            SourceKey(first.checksum),
+            first.event_date,
+            first.description,
+            lines.map {
+                Line(
+                    if (it.standing == "OWN") Standing.Own else Standing.Claimed,
+                    Movement(it.account, it.asset, BigDecimal(it.amount)),
+                    id = it.line_id,
+                )
+            },
+            id = id,
+        )
+    }
+
+private suspend fun MoneyManagerDatabase.write(
+    request: ImportRequest,
+    files: List<FileBatch>,
+    pending: List<Record>,
+    conclusions: List<Conclusion>,
+) {
+    val queries = ledgerQueries
+    val existing =
+        queries
+            .matchedRecords()
+            .awaitAsList()
+            .groupBy { it.transaction_id }
+            .map { [transaction, records] -> records.map { it.record_id }.toSet() to transaction }
+            .toMap()
+    val unchanged = conclusions.map { conclusion -> conclusion.records.map { it.id }.toSet() }.toSet()
+    existing.filterKeys { it !in unchanged }.values.forEach { queries.deleteTransaction(it) }
+
+    queries.insertChange(request.time.toString())
+    val change = queries.lastId().awaitAsOne()
+    val records = mutableMapOf<Record, Record>()
+    for (file in files) {
+        queries.insertSource(file.batch.producedAt.toString())
+        val source = queries.lastId().awaitAsOne()
+        queries.insertFile(source, file.fileName, file.batch.source.value)
+        queries.linkChange(change, source)
+        for ([row, cells] in file.rows) {
+            queries.insertRow(source, row.sheet.toLong(), row.row.toLong())
+            cells.forEachIndexed { column, value ->
+                if (value.isNotEmpty()) queries.insertCell(source, row.sheet.toLong(), row.row.toLong(), column.toLong(), value)
+            }
+        }
+        for (record in pending.filter { it.source == file.batch.source }) {
+            records[record] = storeRecord(queries, source, record)
+        }
+    }
+
+    for (conclusion in conclusions) {
+        if (conclusion.records.map { it.id }.toSet() in existing) continue
+        val saved = conclusion.records.map { records[it] ?: it }
+        queries.insertTransaction(saved.minOf { it.date })
+        val transaction = queries.lastId().awaitAsOne()
+        saved.forEach { queries.matchRecord(it.id, transaction) }
+        for (movement in conclusion.legs) {
+            queries.insertLeg(transaction, movement.account, movement.asset, movement.amount.toString())
+            val leg = queries.lastId().awaitAsOne()
+            saved.flatMap { it.lines }.filter { it.movement.sameAmountAs(movement) }.forEach { queries.matchLine(it.id, leg) }
+        }
+    }
+    queries.renewMark()
+}
+
+private suspend fun storeRecord(
+    queries: LedgerQueries,
+    source: Long,
+    record: Record,
+): Record {
+    queries.insertRecord(source, record.date, record.description)
+    val id = queries.lastId().awaitAsOne()
+    val lines =
+        record.lines.mapIndexed { position, line ->
+            val standing = if (line.standing == Standing.Own) "OWN" else "CLAIMED"
+            val [account, asset, amount] = line.movement
+            queries.insertLine(id, source, position.toLong(), standing, account, asset, amount.toString())
+            val lineId = queries.lastId().awaitAsOne()
+            for (row in line.rows) queries.linkRow(lineId, source, row.sheet.toLong(), row.row.toLong())
+            for (cell in line.cells.distinct()) {
+                queries
+                    .linkCell(lineId, source, cell.sheet.toLong(), cell.row.toLong(), cell.column.toLong())
+            }
+            line.copy(id = lineId)
+        }
+    return record.copy(id = id, lines = lines)
+}
