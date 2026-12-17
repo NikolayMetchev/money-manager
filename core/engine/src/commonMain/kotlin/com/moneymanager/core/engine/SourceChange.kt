@@ -1,0 +1,51 @@
+package com.moneymanager.core.engine
+
+import app.cash.sqldelight.async.coroutines.awaitAsOne
+import app.cash.sqldelight.async.coroutines.awaitAsOneOrNull
+import com.moneymanager.core.db.sql.MoneyManagerDatabase
+import com.moneymanager.core.model.SourceKey
+import kotlin.time.Instant
+
+enum class SourceChange { REMOVE, RESTORE, ERASE }
+
+/** Changes a stored source and rebuilds conclusions from the surviving records. */
+suspend fun MoneyManagerDatabase.changeFileSource(
+    key: SourceKey,
+    action: SourceChange,
+    at: Instant,
+): Boolean =
+    this.transactionWithResult {
+        val source = filesQueries.fileByChecksum(key.value).awaitAsOneOrNull() ?: return@transactionWithResult false
+        val lifecycle = sourceLifecycleQueries
+        val removed = lifecycle.isSourceRemoved(source).awaitAsOne()
+        val alreadyRemoved = action == SourceChange.REMOVE && removed
+        val alreadyRestored = action == SourceChange.RESTORE && !removed
+        if (alreadyRemoved || alreadyRestored) {
+            return@transactionWithResult false
+        }
+
+        ledgerQueries.insertChange(at.toString())
+        val change = ledgerQueries.lastId().awaitAsOne()
+        when (action) {
+            SourceChange.REMOVE -> {
+                lifecycle.removeSource(source, change)
+                ledgerQueries.linkChange(change, source)
+            }
+
+            SourceChange.RESTORE -> {
+                lifecycle.restoreSource(source)
+                ledgerQueries.linkChange(change, source)
+            }
+
+            SourceChange.ERASE -> {
+                if (!removed) lifecycle.removeSource(source, change)
+            }
+        }
+        replaceConclusions(checkTransactions(match(recordsForMatching()).map(::conclude)))
+        if (action == SourceChange.ERASE) {
+            lifecycle.unlinkSourceHistory(source)
+            lifecycle.eraseSource(source)
+        }
+        ledgerQueries.renewMark()
+        true
+    }
