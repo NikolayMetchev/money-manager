@@ -131,7 +131,7 @@ validation for T1 and T2 is deferred.
   balances](../design/database/transactions.md#reading-balances) in Kotlin, on the same three.
 - [x] **T3. The newest matching rules** on real records: several fills, exchanges in two files, two currencies, fees that
   nobody states, and corrected values.
-- [ ] **T4. The format on the hardest sources:** Revolut with its two halves, Bybit, Crypto.com and GnuCash.
+- [x] **T4. The format on the hardest sources:** Revolut with its two halves, Bybit, Crypto.com and GnuCash.
 - [ ] **T5. The format on all other sources.** Including which can read the holder of a statement, and whether a comparison
   source's own lines are exactly its wallets.
 - [ ] **T6. Payslip figures** against real year-to-date totals.
