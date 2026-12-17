@@ -177,9 +177,11 @@ SELECT checksum FROM source_file ORDER BY checksum;
 
 recordsForMatching:
 SELECT transaction_record.id, source_file.checksum, event_date, transaction_record.description, record_line.id AS line_id, position,
-       standing, account, asset, amount
+       standing, account, asset, amount, business_days, instant
 FROM transaction_record JOIN source_file ON transaction_record.source_id = source_file.source_id
 JOIN record_line ON transaction_record.id = record_line.record_id
+LEFT JOIN record_matching_window ON record_matching_window.record_id = transaction_record.id
+LEFT JOIN record_instant ON record_instant.record_id = transaction_record.id
 WHERE NOT EXISTS (SELECT 1 FROM source_removed WHERE source_removed.source_id = transaction_record.source_id)
 ORDER BY checksum, transaction_record.id, position;
 

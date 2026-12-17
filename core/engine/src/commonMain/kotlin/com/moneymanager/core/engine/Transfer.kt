@@ -9,6 +9,7 @@ import com.moneymanager.core.model.Place
 import com.moneymanager.core.model.SourceKey
 import com.moneymanager.core.model.SourceRow
 import com.moneymanager.core.model.Standing
+import com.moneymanager.core.model.TransactionIdentifier
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.toLocalDateTime
 import kotlin.time.Instant
@@ -45,6 +46,9 @@ internal data class Record(
     val description: String,
     val lines: List<Line>,
     val id: Long = 0,
+    val identifiers: Set<TransactionIdentifier> = emptySet(),
+    val window: Int? = null,
+    val instant: Instant? = null,
 ) {
     val own: Line get() = lines.single { it.standing == Standing.Own }
     val claim: Line get() = lines.single { it.standing == Standing.Claimed }
@@ -60,41 +64,28 @@ internal fun recognise(file: FileBatch): List<Record> =
         val lines =
             record.lines.map { line ->
                 val reported = (line.account as LineAccount.Reported).record
-                val account = (recogniseAccount(reported, listOfNotNull(file.batch.reading.account)) ?: reported).displayName()
+                val account =
+                    runCatching { (recogniseAccount(reported, listOfNotNull(file.batch.reading.account)) ?: reported).displayName() }
+                        .getOrDefault(UNIDENTIFIED)
                 val knownAssets = file.batch.entities.filterIsInstance<AssetRecord>()
                 val asset = checkNotNull((recogniseAsset(line.asset, knownAssets) ?: line.asset).displayCode())
                 Line(line.standing, Movement(account, asset, line.amount), line.rows, line.places.filterIsInstance<Place.Cell>())
             }
-        Record(file.batch.source, date.toString(), record.description, lines)
+        Record(
+            file.batch.source,
+            date.toString(),
+            record.description,
+            lines,
+            identifiers = record.identifiers,
+            window = file.batch.matchingWindow?.businessDays,
+            instant = (record.time as? EventTime.Exact)?.instant,
+        )
     }
 
 internal fun compare(
     files: List<FileBatch>,
     known: Set<String>,
 ): List<FileBatch> = files.filter { it.batch.source.value !in known }
-
-internal fun match(records: List<Record>): List<List<Record>> {
-    val sameDay = records.groupBy { it.date }
-    val possible =
-        records.associateWith { record ->
-            sameDay.getValue(record.date).filter { other ->
-                record.source != other.source &&
-                    record.own.movement.sameAmountAs(other.claim.movement) &&
-                    record.claim.movement.sameAmountAs(other.own.movement)
-            }
-        }
-    val matched = mutableSetOf<Record>()
-    return records.mapNotNull { record ->
-        if (!matched.add(record)) return@mapNotNull null
-        val partner = possible.getValue(record).singleOrNull()
-        if (partner != null && possible.getValue(partner).singleOrNull() == record) {
-            matched.add(partner)
-            listOf(record, partner)
-        } else {
-            listOf(record)
-        }
-    }
-}
 
 internal fun Movement.sameAmountAs(other: Movement): Boolean =
     account == other.account && asset == other.asset && amount.compareTo(other.amount) == 0
@@ -105,7 +96,14 @@ internal data class Conclusion(
 )
 
 internal fun conclude(records: List<Record>): Conclusion =
-    Conclusion(records, if (records.size == 1) records.single().lines.map { it.movement } else records.map { it.own.movement })
+    Conclusion(
+        records,
+        if (records.map { it.own.movement.account }.distinct().size == 1) {
+            records.last().lines.map { it.movement }
+        } else {
+            records.map { it.own.movement }
+        },
+    )
 
 internal fun checkTransactions(conclusions: List<Conclusion>): List<Conclusion> =
     conclusions.onEach { conclusion ->

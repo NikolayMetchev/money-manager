@@ -31,9 +31,14 @@ internal fun checkBatches(request: ImportRequest): List<FileBatch> {
             val assets =
                 record.lines.map { line ->
                     val account = (line.account as? LineAccount.Reported)?.record
-                    require(account != null && runCatching { account.displayName() }.isSuccess) {
-                        "Missing account name or unique identifier"
-                    }
+                    require(
+                        account != null && (
+                            line.standing == Standing.Claimed ||
+                                runCatching {
+                                    account.displayName()
+                                }.isSuccess
+                        ),
+                    ) { "Missing account name or unique identifier" }
                     require(line.rows.isNotEmpty() && file.rows.keys.containsAll(line.rows)) { "Missing source row" }
                     require(line.rows.none { it in unread }) { "An unread row also produced a line" }
                     for (place in line.places) {
