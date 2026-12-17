@@ -57,7 +57,8 @@ internal fun match(records: List<Record>): List<List<Record>> {
             groups.add(listOf(record, partner))
         }
     }
-    return groups + unmatched.map(::listOf)
+    val residual = residualPairs(unmatched)
+    return groups + residual + unmatched.filter { record -> residual.none { record in it } }.map(::listOf)
 }
 
 private fun timeDistance(
