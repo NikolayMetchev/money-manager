@@ -1,0 +1,210 @@
+CREATE TABLE entity_record (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    source_id INTEGER NOT NULL,
+    kind TEXT NOT NULL CHECK (kind IN ('ACCOUNT', 'PERSON', 'ASSET')),
+    FOREIGN KEY (source_id) REFERENCES source(id) ON DELETE CASCADE
+);
+
+CREATE INDEX idx_entity_record_source ON entity_record(source_id);
+
+CREATE TABLE entity_record_fact (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    entity_record_id INTEGER NOT NULL,
+    FOREIGN KEY (entity_record_id) REFERENCES entity_record(id) ON DELETE CASCADE
+);
+
+CREATE INDEX idx_entity_record_fact_record ON entity_record_fact(entity_record_id);
+
+CREATE TABLE entity_record_name (
+    fact_id INTEGER PRIMARY KEY NOT NULL,
+    name_key TEXT NOT NULL CHECK (length(trim(name_key)) > 0),
+    name TEXT NOT NULL CHECK (length(trim(name)) > 0),
+    FOREIGN KEY (fact_id) REFERENCES entity_record_fact(id) ON DELETE CASCADE
+);
+
+CREATE INDEX idx_entity_record_name_key ON entity_record_name(name_key);
+
+CREATE TABLE entity_identifier_type (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    kind TEXT NOT NULL CHECK (kind IN ('ACCOUNT', 'PERSON', 'ASSET')),
+    name TEXT NOT NULL COLLATE NOCASE CHECK (length(trim(name)) > 0),
+    -- Whether two entities can have the same one (1), as with a card's last four digits or a ticker, or not (0).
+    shareable INTEGER NOT NULL CHECK (shareable IN (0, 1)),
+    UNIQUE (kind, name)
+);
+
+CREATE TABLE entity_record_identifier (
+    fact_id INTEGER PRIMARY KEY NOT NULL,
+    type_id INTEGER NOT NULL,
+    value TEXT NOT NULL CHECK (length(trim(value)) > 0),
+    FOREIGN KEY (fact_id) REFERENCES entity_record_fact(id) ON DELETE CASCADE,
+    FOREIGN KEY (type_id) REFERENCES entity_identifier_type(id) ON DELETE RESTRICT
+);
+
+CREATE INDEX idx_entity_record_identifier_value ON entity_record_identifier(type_id, value);
+
+CREATE TABLE entity (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    kind TEXT NOT NULL CHECK (kind IN ('ACCOUNT', 'PERSON', 'ASSET')),
+    -- The name it is shown by, worked out as described in "Names". Two entities can have the same one.
+    name TEXT NOT NULL CHECK (length(trim(name)) > 0)
+);
+
+CREATE TABLE entity_record_entity (
+    entity_record_id INTEGER PRIMARY KEY NOT NULL,
+    entity_id INTEGER NOT NULL,
+    FOREIGN KEY (entity_record_id) REFERENCES entity_record(id) ON DELETE CASCADE,
+    FOREIGN KEY (entity_id) REFERENCES entity(id) ON DELETE RESTRICT
+);
+
+CREATE INDEX idx_entity_record_entity ON entity_record_entity(entity_id);
+
+CREATE TABLE typed_entity_record (
+    entity_record_id INTEGER PRIMARY KEY NOT NULL,
+    entity_id INTEGER NOT NULL,
+    FOREIGN KEY (entity_record_id) REFERENCES entity_record(id) ON DELETE CASCADE,
+    FOREIGN KEY (entity_id) REFERENCES entity(id) ON DELETE CASCADE
+);
+
+CREATE INDEX idx_typed_entity_record ON typed_entity_record(entity_id);
+
+CREATE TABLE entity_history (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    change_id INTEGER NOT NULL,
+    entity_id INTEGER NOT NULL,
+    action TEXT NOT NULL CHECK (action IN ('ADDED', 'REMOVED')),
+    -- What kind of fact. The ones starting with NOT_ are a person's refusals. The first line is for every entity, and the
+    -- others are for accounts, people and assets.
+    fact TEXT NOT NULL CHECK (fact IN (
+        'SHOWN_NAME', 'NAME', 'NOT_NAME', 'PATTERN', 'INSTITUTION_NAME', 'IDENTIFIER', 'NOT_IDENTIFIER',
+        'ATTRIBUTE', 'MERGED_INTO',
+        'OWNER', 'NOT_OWNER', 'THROUGH', 'FEE_ACCOUNT', 'LOCATION',
+        'FAVOURITE',
+        'SHOWN_SYMBOL', 'ASSET_KIND', 'DECIMALS'
+    )),
+    -- What it is called on the screen: 'Name', 'IBAN', or the attribute's own name.
+    label TEXT NOT NULL,
+    -- As text. For another entity or a location, its id.
+    value TEXT NOT NULL,
+    FOREIGN KEY (change_id) REFERENCES change(id) ON DELETE RESTRICT
+);
+
+CREATE INDEX idx_entity_history_entity ON entity_history(entity_id, id);
+
+CREATE INDEX idx_entity_history_value ON entity_history(fact, value);
+
+CREATE TABLE entity_history_source (
+    entity_history_id INTEGER NOT NULL,
+    source_id INTEGER NOT NULL,
+    PRIMARY KEY (entity_history_id, source_id),
+    FOREIGN KEY (entity_history_id) REFERENCES entity_history(id) ON DELETE CASCADE,
+    FOREIGN KEY (source_id) REFERENCES source(id) ON DELETE CASCADE
+);
+
+CREATE INDEX idx_entity_history_source ON entity_history_source(source_id);
+
+CREATE TABLE account (
+    id INTEGER PRIMARY KEY NOT NULL,
+    FOREIGN KEY (id) REFERENCES entity(id) ON DELETE CASCADE
+);
+
+CREATE TABLE account_fee_account (
+    account_id INTEGER PRIMARY KEY NOT NULL,
+    fee_account_id INTEGER NOT NULL,
+    CHECK (account_id <> fee_account_id),
+    FOREIGN KEY (account_id) REFERENCES account(id) ON DELETE CASCADE,
+    FOREIGN KEY (fee_account_id) REFERENCES account(id) ON DELETE RESTRICT
+);
+
+CREATE INDEX idx_account_fee_account ON account_fee_account(fee_account_id);
+
+CREATE TABLE person (
+    id INTEGER PRIMARY KEY NOT NULL,
+    FOREIGN KEY (id) REFERENCES entity(id) ON DELETE CASCADE
+);
+
+CREATE TABLE person_favourite (
+    person_id INTEGER PRIMARY KEY NOT NULL,
+    FOREIGN KEY (person_id) REFERENCES person(id) ON DELETE CASCADE
+);
+
+CREATE TABLE account_record_owner (
+    fact_id INTEGER PRIMARY KEY NOT NULL,
+    person_record_id INTEGER NOT NULL,
+    FOREIGN KEY (fact_id) REFERENCES entity_record_fact(id) ON DELETE CASCADE,
+    FOREIGN KEY (person_record_id) REFERENCES entity_record(id) ON DELETE CASCADE
+);
+
+CREATE INDEX idx_account_record_owner_person ON account_record_owner(person_record_id);
+
+CREATE TABLE account_record_through (
+    fact_id INTEGER PRIMARY KEY NOT NULL,
+    pattern TEXT NOT NULL CHECK (length(trim(pattern)) > 0),
+    FOREIGN KEY (fact_id) REFERENCES entity_record_fact(id) ON DELETE CASCADE
+);
+
+CREATE TABLE record_line_through (
+    record_line_id INTEGER NOT NULL,
+    position INTEGER NOT NULL,
+    account_id INTEGER NOT NULL,
+    PRIMARY KEY (record_line_id, position),
+    FOREIGN KEY (record_line_id) REFERENCES record_line(id) ON DELETE CASCADE,
+    FOREIGN KEY (account_id) REFERENCES account(id) ON DELETE RESTRICT
+) WITHOUT ROWID;
+
+CREATE INDEX idx_record_line_through_account ON record_line_through(account_id);
+
+
+namesForRecord:
+SELECT entity_record_name.* FROM entity_record_name
+JOIN entity_record_fact ON entity_record_name.fact_id = entity_record_fact.id
+WHERE entity_record_fact.entity_record_id = ?
+ORDER BY entity_record_name.fact_id;
+
+identifiersForRecord:
+SELECT entity_record_identifier.* FROM entity_record_identifier
+JOIN entity_record_fact ON entity_record_identifier.fact_id = entity_record_fact.id
+WHERE entity_record_fact.entity_record_id = ?
+ORDER BY entity_record_identifier.fact_id;
+
+CREATE TABLE entity_record_fact_cell (
+    fact_id INTEGER NOT NULL REFERENCES entity_record_fact(id) ON DELETE CASCADE,
+    source_id INTEGER NOT NULL,
+    sheet INTEGER NOT NULL,
+    row_number INTEGER NOT NULL,
+    column_number INTEGER NOT NULL,
+    PRIMARY KEY (fact_id, source_id, sheet, row_number, column_number),
+    FOREIGN KEY (source_id, sheet, row_number, column_number)
+        REFERENCES sheet_cell(source_id, sheet, row_number, column_number) ON DELETE CASCADE
+);
+CREATE INDEX idx_entity_record_fact_cell_source ON entity_record_fact_cell(source_id, sheet, row_number, column_number);
+
+CREATE TABLE entity_record_fact_json_path (
+    fact_id INTEGER NOT NULL REFERENCES entity_record_fact(id) ON DELETE CASCADE,
+    request_id INTEGER NOT NULL REFERENCES api_response(request_id) ON DELETE CASCADE,
+    path TEXT NOT NULL CHECK (length(trim(path)) > 0),
+    PRIMARY KEY (fact_id, request_id, path)
+);
+CREATE INDEX idx_entity_record_fact_json_response ON entity_record_fact_json_path(request_id);
+
+insertEntityRecord:
+INSERT INTO entity_record (source_id, kind) VALUES (?, ?);
+
+insertEntityFact:
+INSERT INTO entity_record_fact (entity_record_id) VALUES (?);
+
+insertReportedName:
+INSERT INTO entity_record_name (fact_id, name_key, name) VALUES (?, ?, ?);
+
+insertIdentifierType:
+INSERT INTO entity_identifier_type (kind, name, shareable) VALUES (?, ?, ?);
+
+insertReportedIdentifier:
+INSERT INTO entity_record_identifier (fact_id, type_id, value) VALUES (?, ?, ?);
+
+putRecordEntity:
+INSERT INTO entity_record_entity (entity_record_id, entity_id) VALUES (?, ?)
+ON CONFLICT (entity_record_id) DO UPDATE SET entity_id = excluded.entity_id;
+
+historyForEntity:
+SELECT * FROM entity_history WHERE entity_id = ? ORDER BY change_id, id;
