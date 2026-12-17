@@ -23,7 +23,7 @@ suspend fun MoneyManagerDatabase.importFiles(request: ImportRequest): Boolean {
     }
 }
 
-private suspend fun MoneyManagerDatabase.recordsForMatching(): List<Record> =
+internal suspend fun MoneyManagerDatabase.recordsForMatching(): List<Record> =
     ledgerQueries.recordsForMatching().awaitAsList().groupBy { it.id }.map { [id, lines] ->
         val first = lines.first()
         Record(
@@ -48,16 +48,6 @@ private suspend fun MoneyManagerDatabase.write(
     conclusions: List<Conclusion>,
 ) {
     val queries = ledgerQueries
-    val existing =
-        queries
-            .matchedRecords()
-            .awaitAsList()
-            .groupBy { it.transaction_id }
-            .map { [transaction, matched] -> matched.map { it.record_id }.toSet() to transaction }
-            .toMap()
-    val unchanged = conclusions.map { conclusion -> conclusion.records.map { it.id }.toSet() }.toSet()
-    existing.filterKeys { it !in unchanged }.values.forEach { queries.deleteTransaction(it) }
-
     queries.insertChange(request.time.toString())
     val change = queries.lastId().awaitAsOne()
     val records = mutableMapOf<Record, Record>()
@@ -86,6 +76,25 @@ private suspend fun MoneyManagerDatabase.write(
         }
     }
 
+    replaceConclusions(conclusions, records)
+    queries.renewMark()
+}
+
+internal suspend fun MoneyManagerDatabase.replaceConclusions(
+    conclusions: List<Conclusion>,
+    records: Map<Record, Record> = emptyMap(),
+) {
+    val queries = this.ledgerQueries
+    val existing =
+        queries
+            .matchedRecords()
+            .awaitAsList()
+            .groupBy { it.transaction_id }
+            .map { [transaction, matched] -> matched.map { it.record_id }.toSet() to transaction }
+            .toMap()
+    val unchanged = conclusions.map { conclusion -> conclusion.records.map { it.id }.toSet() }.toSet()
+    existing.filterKeys { it !in unchanged }.values.forEach { queries.deleteTransaction(it) }
+
     for (conclusion in conclusions) {
         if (conclusion.records.map { it.id }.toSet() in existing) continue
         val saved = conclusion.records.map { records[it] ?: it }
@@ -98,7 +107,6 @@ private suspend fun MoneyManagerDatabase.write(
             saved.flatMap { it.lines }.filter { it.movement.sameAmountAs(movement) }.forEach { queries.matchLine(it.id, leg) }
         }
     }
-    queries.renewMark()
 }
 
 private suspend fun storeRecord(
