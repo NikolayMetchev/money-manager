@@ -4,9 +4,12 @@ import app.cash.sqldelight.async.coroutines.awaitAsList
 import app.cash.sqldelight.async.coroutines.awaitAsOne
 import com.moneymanager.bigdecimal.BigDecimal
 import com.moneymanager.core.db.sql.LedgerQueries
+import com.moneymanager.core.db.sql.MatchingEvidenceQueries
 import com.moneymanager.core.db.sql.MoneyManagerDatabase
 import com.moneymanager.core.model.SourceKey
 import com.moneymanager.core.model.Standing
+import com.moneymanager.core.model.TransactionIdentifier
+import kotlin.time.Instant
 
 /** Import both files in one transaction. Returns whether the database changed. */
 suspend fun MoneyManagerDatabase.importFiles(request: ImportRequest): Boolean {
@@ -23,8 +26,9 @@ suspend fun MoneyManagerDatabase.importFiles(request: ImportRequest): Boolean {
     }
 }
 
-internal suspend fun MoneyManagerDatabase.recordsForMatching(): List<Record> =
-    ledgerQueries.recordsForMatching().awaitAsList().groupBy { it.id }.map { [id, lines] ->
+internal suspend fun MoneyManagerDatabase.recordsForMatching(): List<Record> {
+    val identifiers = matchingEvidenceQueries.allIdentifiers().awaitAsList().groupBy { it.record_id }
+    return ledgerQueries.recordsForMatching().awaitAsList().groupBy { it.id }.map { [id, lines] ->
         val first = lines.first()
         Record(
             SourceKey(first.checksum),
@@ -38,8 +42,12 @@ internal suspend fun MoneyManagerDatabase.recordsForMatching(): List<Record> =
                 )
             },
             id = id,
+            identifiers = identifiers[id].orEmpty().map { TransactionIdentifier(it.name, it.identifier_value) }.toSet(),
+            window = first.business_days?.toInt(),
+            instant = first.instant?.let(Instant::parse),
         )
     }
+}
 
 private suspend fun MoneyManagerDatabase.write(
     request: ImportRequest,
@@ -72,7 +80,7 @@ private suspend fun MoneyManagerDatabase.write(
             filesQueries.recordRowError(source, unread.row.sheet.toLong(), unread.row.row.toLong(), unread.reason)
         }
         for (record in pending.filter { it.source == file.batch.source }) {
-            records[record] = storeRecord(queries, source, record)
+            records[record] = storeRecord(queries, matchingEvidenceQueries, source, record)
         }
     }
 
@@ -111,11 +119,18 @@ internal suspend fun MoneyManagerDatabase.replaceConclusions(
 
 private suspend fun storeRecord(
     queries: LedgerQueries,
+    evidence: MatchingEvidenceQueries,
     source: Long,
     record: Record,
 ): Record {
     queries.insertRecord(source, record.date, record.description)
     val id = queries.lastId().awaitAsOne()
+    record.window?.let { evidence.saveWindow(id, it.toLong()) }
+    record.instant?.let { evidence.saveInstant(id, it.toString()) }
+    for (identifier in record.identifiers) {
+        evidence.insertIdentifierType(identifier.type)
+        evidence.saveIdentifier(id, identifier.value, identifier.type)
+    }
     val lines =
         record.lines.mapIndexed { position, line ->
             val standing = if (line.standing == Standing.Own) "OWN" else "CLAIMED"
