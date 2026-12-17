@@ -7,6 +7,29 @@ import com.moneymanager.domain.model.WellKnownIds
  * the same money. Every scenario uses built-in strategies only.
  */
 object OracleCorpus {
+    val MONZO_MARCUS =
+        OracleScenario(
+            name = "Monzo + Marcus transfer",
+            sources =
+                listOf(
+                    OracleSource(
+                        monzoFile(
+                            "MonzoDataExport.csv",
+                            monzoRow("tx_marcus_1", "01/12/2026", "09:00:00", "Marcus", "-25.00", "To Marcus"),
+                        ),
+                        account = "Account 40005678",
+                    ),
+                    OracleSource(
+                        OracleFile.Csv(
+                            "Transactions 40001234 2026-12-01.csv",
+                            listOf("TransactionDate", "Description", "Value", "AccountBalance", "AccountName", "AccountNumber"),
+                            listOf(listOf("20261201", "Transfer from 40005678", "25.00", "25.00", "Savings", "40001234")),
+                        ),
+                    ),
+                ),
+            changedStrategy = "Marcus CSV",
+        )
+
     val MONZO_JOINT =
         OracleScenario(
             name = "Monzo personal + joint",
