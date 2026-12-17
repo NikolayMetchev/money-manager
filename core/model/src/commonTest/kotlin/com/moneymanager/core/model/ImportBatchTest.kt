@@ -4,7 +4,7 @@ import com.moneymanager.bigdecimal.BigDecimal
 import kotlinx.datetime.LocalDate
 import kotlin.test.Test
 import kotlin.test.assertEquals
-import kotlin.test.assertFalse
+import kotlin.test.assertNotEquals
 import kotlin.test.assertTrue
 import kotlin.time.Instant
 
@@ -33,9 +33,9 @@ class ImportBatchTest {
                 .last()
                 .places,
         )
-        assertFalse(credit.places == claim.places)
+        assertNotEquals(credit.places, claim.places)
         assertEquals(credit.rows, claim.rows)
-        assertFalse(sent.time == received.time)
+        assertNotEquals(sent.time, received.time)
         assertEquals(0, leg.amount.compareTo(claim.amount))
     }
 
@@ -56,7 +56,7 @@ class ImportBatchTest {
     @Test
     fun `identifiers keep their namespace when providers reuse the same value`() {
         val accountIds =
-            listOf<AccountIdentifier>(
+            listOf(
                 AccountIdentifier.BankAccount("GB", "010203", "40005678"),
                 AccountIdentifier.Iban("GB00TEST01020340005678"),
                 AccountIdentifier.CardLastFour("5678"),
