@@ -38,15 +38,25 @@ internal fun recordsFitWindow(
 }
 
 internal fun match(records: List<Record>): List<List<Record>> {
-    val unmatched = records.sortedWith(compareBy(Record::date, Record::instant, { it.source.value }, Record::id)).toMutableList()
+    val unmatched = records.sortedWith(compareBy(Record::date, Record::instant, { it.source.value }, Record::id)).toMutableSet()
     val groups = mutableListOf<List<Record>>()
+    val byOwn = unmatched.groupBy { it.own.movement }
+    val byClaim = unmatched.groupBy { it.claim.movement }
+    val byIdentifier = unmatched.flatMap { record -> record.identifiers.map { it to record } }.groupBy({ it.first }, { it.second })
     for (step in 1..4) {
         val available = unmatched.toList()
         for (record in available) {
+            val pool =
+                when (step) {
+                    1 -> record.identifiers.flatMap { byIdentifier[it].orEmpty() }
+                    2 -> byOwn[record.own.movement].orEmpty()
+                    3 -> byOwn[record.claim.movement].orEmpty()
+                    else -> byOwn[record.claim.movement].orEmpty() + byClaim[record.own.movement].orEmpty()
+                }
             val partner =
                 if (record in unmatched) {
-                    unmatched
-                        .filter { it != record && matchStep(record, it) == step }
+                    pool
+                        .filter { it != record && it in unmatched && matchStep(record, it) == step }
                         .minByOrNull { timeDistance(record, it) }
                 } else {
                     null
@@ -57,8 +67,9 @@ internal fun match(records: List<Record>): List<List<Record>> {
             groups.add(listOf(record, partner))
         }
     }
-    val residual = residualPairs(unmatched)
-    return groups + residual + unmatched.filter { record -> residual.none { record in it } }.map(::listOf)
+    val residual = residualPairs(unmatched.toList())
+    val paired = residual.flatten().toSet()
+    return groups + residual + (unmatched - paired).map(::listOf)
 }
 
 private fun timeDistance(
