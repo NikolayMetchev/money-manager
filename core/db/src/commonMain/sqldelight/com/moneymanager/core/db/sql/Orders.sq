@@ -1,0 +1,92 @@
+CREATE TABLE exchange_order (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    type_id INTEGER NOT NULL,
+    number TEXT NOT NULL CHECK (length(trim(number)) > 0),
+    UNIQUE (type_id, number),
+    FOREIGN KEY (type_id) REFERENCES transaction_identifier_type(id) ON DELETE RESTRICT
+);
+
+CREATE TABLE order_record (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    source_id INTEGER NOT NULL,
+    order_id INTEGER NOT NULL,
+    account_record_id INTEGER NOT NULL,
+    placed_at INTEGER NOT NULL,
+    side TEXT NOT NULL CHECK (side IN ('BUY', 'SELL')),
+    asset_record_id INTEGER NOT NULL,
+    against_asset_record_id INTEGER NOT NULL,
+    state TEXT NOT NULL CHECK (state IN ('OPEN', 'FILLED', 'PARTLY_FILLED', 'CANCELLED', 'REJECTED')),
+    UNIQUE (source_id, order_id),
+    FOREIGN KEY (source_id) REFERENCES source(id) ON DELETE CASCADE,
+    FOREIGN KEY (order_id) REFERENCES exchange_order(id) ON DELETE RESTRICT,
+    FOREIGN KEY (account_record_id) REFERENCES entity_record(id) ON DELETE CASCADE,
+    FOREIGN KEY (asset_record_id) REFERENCES entity_record(id) ON DELETE CASCADE,
+    FOREIGN KEY (against_asset_record_id) REFERENCES entity_record(id) ON DELETE CASCADE
+);
+
+CREATE INDEX idx_order_record_order ON order_record(order_id);
+
+CREATE INDEX idx_order_record_account ON order_record(account_record_id);
+
+CREATE INDEX idx_order_record_asset ON order_record(asset_record_id);
+
+CREATE INDEX idx_order_record_against ON order_record(against_asset_record_id);
+
+CREATE TABLE order_record_quantity (
+    order_record_id INTEGER PRIMARY KEY NOT NULL,
+    measured_in TEXT NOT NULL CHECK (measured_in IN ('ASSET', 'AGAINST')),
+    amount TEXT NOT NULL CHECK (amount GLOB '[1-9]*' AND amount NOT GLOB '*[^0-9]*'),
+    FOREIGN KEY (order_record_id) REFERENCES order_record(id) ON DELETE CASCADE
+);
+
+CREATE TABLE order_record_limit (
+    order_record_id INTEGER PRIMARY KEY NOT NULL,
+    price TEXT NOT NULL CHECK (price GLOB '[1-9]*' AND price NOT GLOB '*[^0-9]*'),
+    FOREIGN KEY (order_record_id) REFERENCES order_record(id) ON DELETE CASCADE
+);
+
+CREATE TABLE order_record_attribute (
+    order_record_id INTEGER NOT NULL,
+    attribute_name_id INTEGER NOT NULL,
+    value TEXT NOT NULL CHECK (length(trim(value)) > 0),
+    PRIMARY KEY (order_record_id, attribute_name_id),
+    FOREIGN KEY (order_record_id) REFERENCES order_record(id) ON DELETE CASCADE,
+    FOREIGN KEY (attribute_name_id) REFERENCES attribute_name(id) ON DELETE RESTRICT
+) WITHOUT ROWID;
+
+CREATE INDEX idx_order_record_attribute_value ON order_record_attribute(attribute_name_id, value);
+
+CREATE TABLE order_record_json_path (
+    order_record_id INTEGER NOT NULL,
+    request_id INTEGER NOT NULL,
+    json_path TEXT NOT NULL,
+    PRIMARY KEY (order_record_id, request_id, json_path),
+    FOREIGN KEY (order_record_id) REFERENCES order_record(id) ON DELETE CASCADE,
+    FOREIGN KEY (request_id) REFERENCES api_response(request_id) ON DELETE CASCADE
+) WITHOUT ROWID;
+
+CREATE INDEX idx_order_record_json_path_item ON order_record_json_path(request_id, json_path);
+
+CREATE TABLE record_order (
+    record_id INTEGER PRIMARY KEY NOT NULL,
+    order_id INTEGER NOT NULL,
+    FOREIGN KEY (record_id) REFERENCES transaction_record(id) ON DELETE CASCADE,
+    FOREIGN KEY (order_id) REFERENCES exchange_order(id) ON DELETE RESTRICT
+);
+
+CREATE INDEX idx_record_order_order ON record_order(order_id);
+
+CREATE TABLE order_record_cell (
+    order_record_id INTEGER NOT NULL REFERENCES order_record(id) ON DELETE CASCADE,
+    source_id INTEGER NOT NULL,
+    sheet INTEGER NOT NULL,
+    row_number INTEGER NOT NULL,
+    column_number INTEGER NOT NULL,
+    PRIMARY KEY (order_record_id, source_id, sheet, row_number, column_number),
+    FOREIGN KEY (source_id, sheet, row_number, column_number)
+        REFERENCES sheet_cell(source_id, sheet, row_number, column_number) ON DELETE CASCADE
+);
+CREATE INDEX idx_order_record_cell_source ON order_record_cell(source_id, sheet, row_number, column_number);
+
+recordsForOrder:
+SELECT * FROM order_record WHERE order_id = ? ORDER BY id;
