@@ -49,6 +49,7 @@ internal data class Record(
     val identifiers: Set<TransactionIdentifier> = emptySet(),
     val window: Int? = null,
     val instant: Instant? = null,
+    val producedAt: Instant? = null,
 ) {
     val own: Line get() = lines.single { it.standing == Standing.Own }
     val claim: Line get() = lines.single { it.standing == Standing.Claimed }
@@ -79,6 +80,7 @@ internal fun recognise(file: FileBatch): List<Record> =
             identifiers = record.identifiers,
             window = file.batch.matchingWindow?.businessDays,
             instant = (record.time as? EventTime.Exact)?.instant,
+            producedAt = file.batch.producedAt,
         )
     }
 
@@ -94,16 +96,6 @@ internal data class Conclusion(
     val records: List<Record>,
     val legs: List<Movement>,
 )
-
-internal fun conclude(records: List<Record>): Conclusion =
-    Conclusion(
-        records,
-        if (records.map { it.own.movement.account }.distinct().size == 1) {
-            records.last().lines.map { it.movement }
-        } else {
-            records.map { it.own.movement }
-        },
-    )
 
 internal fun checkTransactions(conclusions: List<Conclusion>): List<Conclusion> =
     conclusions.onEach { conclusion ->

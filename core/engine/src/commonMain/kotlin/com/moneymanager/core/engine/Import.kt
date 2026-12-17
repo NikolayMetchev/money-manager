@@ -45,6 +45,7 @@ internal suspend fun MoneyManagerDatabase.recordsForMatching(): List<Record> {
             identifiers = identifiers[id].orEmpty().map { TransactionIdentifier(it.name, it.identifier_value) }.toSet(),
             window = first.business_days?.toInt(),
             instant = first.instant?.let(Instant::parse),
+            producedAt = Instant.parse(first.produced_at),
         )
     }
 }
