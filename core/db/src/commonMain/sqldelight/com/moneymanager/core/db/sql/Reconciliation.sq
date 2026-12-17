@@ -146,3 +146,15 @@ JOIN source ON source.id = source_comparison.source_id
 LEFT JOIN source_file ON source_file.source_id = source.id
 WHERE NOT EXISTS (SELECT 1 FROM source_removed WHERE source_removed.source_id = source.id)
 ORDER BY source_comparison.comparison_id, source.produced_at DESC, source_file.checksum, source.id;
+
+movementsForFigure:
+SELECT leg.amount FROM leg
+JOIN ledger_transaction ON ledger_transaction.id = leg.transaction_id
+WHERE ledger_transaction.event_date BETWEEN ? AND ?
+  AND EXISTS (
+      SELECT 1 FROM record_line_match
+      JOIN record_line_figure ON record_line_figure.record_line_id = record_line_match.line_id
+      WHERE record_line_match.leg_id = leg.id
+        AND record_line_figure.subject = ? AND record_line_figure.figure = ?
+  )
+ORDER BY leg.id;
