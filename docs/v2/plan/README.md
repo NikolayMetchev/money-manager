@@ -134,7 +134,7 @@ validation for T1 and T2 is deferred.
 - [x] **T4. The format on the hardest sources:** Revolut with its two halves, Bybit, Crypto.com and GnuCash.
 - [x] **T5. The format on all other sources.** Including which can read the holder of a statement, and whether a comparison
   source's own lines are exactly its wallets.
-- [ ] **T6. Payslip figures** against real year-to-date totals.
+- [x] **T6. Payslip figures** against [real year-to-date totals](../design/database/reconciliation.md#trial-on-payslip-totals).
 - [ ] **T7. How often Binance is asked,** one pair at a time.
 
 ## F. One file, all the way
