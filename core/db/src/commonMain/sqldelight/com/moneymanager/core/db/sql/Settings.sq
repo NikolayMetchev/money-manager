@@ -1,0 +1,57 @@
+CREATE TABLE holiday_calendar (
+    id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+    name TEXT NOT NULL COLLATE NOCASE UNIQUE CHECK (length(trim(name)) > 0),
+    time_zone TEXT NOT NULL CHECK (length(trim(time_zone)) > 0)
+);
+
+CREATE TABLE holiday (
+    calendar_id INTEGER NOT NULL REFERENCES holiday_calendar(id) ON DELETE CASCADE,
+    date TEXT NOT NULL,
+    PRIMARY KEY (calendar_id, date)
+);
+
+CREATE TABLE default_currency (
+    id INTEGER PRIMARY KEY NOT NULL CHECK (id = 1),
+    asset_id INTEGER NOT NULL REFERENCES asset(id) ON DELETE RESTRICT
+);
+CREATE INDEX idx_default_currency_asset ON default_currency(asset_id);
+
+CREATE TABLE default_location (
+    id INTEGER PRIMARY KEY NOT NULL CHECK (id = 1),
+    calendar_id INTEGER NOT NULL REFERENCES holiday_calendar(id) ON DELETE RESTRICT
+);
+CREATE INDEX idx_default_location_calendar ON default_location(calendar_id);
+
+CREATE TABLE setup_wizard_completed (
+    id INTEGER PRIMARY KEY NOT NULL CHECK (id = 1)
+);
+
+CREATE TABLE account_location (
+    account_id INTEGER PRIMARY KEY NOT NULL,
+    holiday_calendar_id INTEGER NOT NULL,
+    FOREIGN KEY (account_id) REFERENCES account(id) ON DELETE CASCADE,
+    FOREIGN KEY (holiday_calendar_id) REFERENCES holiday_calendar(id) ON DELETE RESTRICT
+);
+
+setDefaultCurrency:
+INSERT INTO default_currency (id, asset_id) VALUES (1, ?)
+ON CONFLICT (id) DO UPDATE SET asset_id = excluded.asset_id;
+
+setDefaultLocation:
+INSERT INTO default_location (id, calendar_id) VALUES (1, ?)
+ON CONFLICT (id) DO UPDATE SET calendar_id = excluded.calendar_id;
+
+completeSetupWizard:
+INSERT OR IGNORE INTO setup_wizard_completed (id) VALUES (1);
+
+setupWizardCompleted:
+SELECT EXISTS (SELECT 1 FROM setup_wizard_completed);
+
+defaultCurrency:
+SELECT asset_id FROM default_currency WHERE id = 1;
+
+defaultLocation:
+SELECT calendar_id FROM default_location WHERE id = 1;
+
+calendarHolidays:
+SELECT date FROM holiday WHERE calendar_id = ? ORDER BY date;
