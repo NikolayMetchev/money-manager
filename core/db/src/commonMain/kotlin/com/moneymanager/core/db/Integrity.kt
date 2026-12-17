@@ -9,7 +9,10 @@ suspend fun MoneyManagerDatabase.integrityProblems(): List<String> =
     buildList {
         val queries = this@integrityProblems.ledgerQueries
         if (queries.mark().awaitAsOneOrNull() == null) add("The database has no mark")
-        for (id in queries.linesWithoutRows().awaitAsList()) {
-            add("Record line $id has no source row")
+        for (id in queries.linesWithoutEvidence().awaitAsList()) {
+            add("Record line $id has no source row or response path")
+        }
+        for (id in queries.mismatchedEvidenceLines().awaitAsList()) {
+            add("Record line $id supports a leg from another transaction")
         }
     }
