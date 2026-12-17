@@ -1,0 +1,142 @@
+CREATE TABLE file_blob (
+    source_id INTEGER PRIMARY KEY NOT NULL REFERENCES source_file(source_id) ON DELETE CASCADE,
+    bytes BLOB NOT NULL
+);
+
+CREATE TABLE sheet (
+    source_id INTEGER NOT NULL REFERENCES source_file(source_id) ON DELETE CASCADE,
+    sheet INTEGER NOT NULL CHECK (sheet >= 0),
+    name TEXT NOT NULL,
+    PRIMARY KEY (source_id, sheet)
+);
+
+CREATE TABLE pdf_reading (
+    id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+    source_id INTEGER NOT NULL REFERENCES file_blob(source_id) ON DELETE CASCADE,
+    UNIQUE (id, source_id)
+);
+CREATE INDEX idx_pdf_reading_source ON pdf_reading(source_id);
+
+CREATE TABLE pdf_page (
+    reading_id INTEGER NOT NULL REFERENCES pdf_reading(id) ON DELETE CASCADE,
+    page INTEGER NOT NULL CHECK (page >= 0),
+    method TEXT NOT NULL CHECK (method IN ('PARSED', 'OCR', 'TYPED')),
+    PRIMARY KEY (reading_id, page)
+);
+
+CREATE TABLE pdf_line (
+    reading_id INTEGER NOT NULL,
+    page INTEGER NOT NULL CHECK (page >= 0),
+    line INTEGER NOT NULL CHECK (line >= 0),
+    text TEXT NOT NULL,
+    PRIMARY KEY (reading_id, page, line),
+    FOREIGN KEY (reading_id, page) REFERENCES pdf_page(reading_id, page) ON DELETE CASCADE
+);
+
+CREATE TABLE pdf_line_box (
+    reading_id INTEGER NOT NULL,
+    page INTEGER NOT NULL,
+    line INTEGER NOT NULL,
+    left_edge INTEGER NOT NULL,
+    top_edge INTEGER NOT NULL,
+    right_edge INTEGER NOT NULL,
+    bottom_edge INTEGER NOT NULL,
+    CHECK (left_edge < right_edge AND top_edge < bottom_edge),
+    PRIMARY KEY (reading_id, page, line),
+    FOREIGN KEY (reading_id, page, line) REFERENCES pdf_line(reading_id, page, line) ON DELETE CASCADE
+);
+
+CREATE TABLE pdf_cell (
+    source_id INTEGER NOT NULL,
+    sheet INTEGER NOT NULL,
+    row_number INTEGER NOT NULL,
+    column_number INTEGER NOT NULL,
+    reading_id INTEGER NOT NULL,
+    page INTEGER NOT NULL,
+    line INTEGER NOT NULL,
+    PRIMARY KEY (source_id, sheet, row_number, column_number),
+    FOREIGN KEY (source_id, sheet, row_number, column_number)
+        REFERENCES sheet_cell(source_id, sheet, row_number, column_number) ON DELETE CASCADE,
+    FOREIGN KEY (reading_id, source_id) REFERENCES pdf_reading(id, source_id),
+    FOREIGN KEY (reading_id, page, line) REFERENCES pdf_line(reading_id, page, line)
+);
+CREATE INDEX idx_pdf_cell_line ON pdf_cell(reading_id, page, line);
+
+CREATE TABLE sheet_row_database_row (
+    source_id INTEGER NOT NULL,
+    sheet INTEGER NOT NULL,
+    row_number INTEGER NOT NULL,
+    table_name TEXT NOT NULL,
+    row_key TEXT NOT NULL,
+    PRIMARY KEY (source_id, sheet, row_number),
+    FOREIGN KEY (source_id, sheet, row_number) REFERENCES sheet_row(source_id, sheet, row_number) ON DELETE CASCADE
+);
+
+CREATE TABLE sheet_row_error (
+    source_id INTEGER NOT NULL,
+    sheet INTEGER NOT NULL,
+    row_number INTEGER NOT NULL,
+    reason TEXT NOT NULL CHECK (length(trim(reason)) > 0),
+    PRIMARY KEY (source_id, sheet, row_number),
+    FOREIGN KEY (source_id, sheet, row_number) REFERENCES sheet_row(source_id, sheet, row_number) ON DELETE CASCADE
+);
+
+insertBlob:
+INSERT INTO file_blob (source_id, bytes) VALUES (?, ?);
+
+originalFile:
+SELECT bytes FROM file_blob WHERE source_id = ?;
+
+insertSheet:
+INSERT INTO sheet (source_id, sheet, name) VALUES (?, ?, ?);
+
+sheets:
+SELECT sheet, name FROM sheet WHERE source_id = ? ORDER BY sheet;
+
+rowResults:
+SELECT sheet_row.sheet, sheet_row.row_number, sheet_row_error.reason,
+    EXISTS (
+        SELECT 1 FROM record_line_row
+        WHERE record_line_row.source_id = sheet_row.source_id
+            AND record_line_row.sheet = sheet_row.sheet AND record_line_row.row_number = sheet_row.row_number
+    ) AS imported
+FROM sheet_row LEFT JOIN sheet_row_error
+    ON sheet_row_error.source_id = sheet_row.source_id
+        AND sheet_row_error.sheet = sheet_row.sheet AND sheet_row_error.row_number = sheet_row.row_number
+WHERE sheet_row.source_id = ?
+ORDER BY sheet_row.sheet, sheet_row.row_number;
+
+fileByChecksum:
+SELECT source_id FROM source_file WHERE checksum = ?;
+
+insertPdfReading:
+INSERT INTO pdf_reading (source_id) VALUES (?);
+
+insertPdfPage:
+INSERT INTO pdf_page (reading_id, page, method) VALUES (?, ?, ?);
+
+insertPdfLine:
+INSERT INTO pdf_line (reading_id, page, line, text) VALUES (?, ?, ?, ?);
+
+insertPdfLineBox:
+INSERT INTO pdf_line_box (reading_id, page, line, left_edge, top_edge, right_edge, bottom_edge)
+VALUES (?, ?, ?, ?, ?, ?, ?);
+
+linkPdfCell:
+INSERT INTO pdf_cell (source_id, sheet, row_number, column_number, reading_id, page, line)
+VALUES (?, ?, ?, ?, ?, ?, ?);
+
+pdfOriginOfCell:
+SELECT pdf_cell.page, pdf_line.text, left_edge, top_edge, right_edge, bottom_edge
+FROM pdf_cell JOIN pdf_line ON pdf_line.reading_id = pdf_cell.reading_id
+    AND pdf_line.page = pdf_cell.page AND pdf_line.line = pdf_cell.line
+LEFT JOIN pdf_line_box ON pdf_line_box.reading_id = pdf_cell.reading_id
+    AND pdf_line_box.page = pdf_cell.page AND pdf_line_box.line = pdf_cell.line
+WHERE pdf_cell.source_id = ? AND pdf_cell.sheet = ? AND pdf_cell.row_number = ? AND pdf_cell.column_number = ?;
+
+rememberDatabaseRow:
+INSERT INTO sheet_row_database_row (source_id, sheet, row_number, table_name, row_key)
+VALUES (?, ?, ?, ?, ?);
+
+recordRowError:
+INSERT INTO sheet_row_error (source_id, sheet, row_number, reason) VALUES (?, ?, ?, ?);
