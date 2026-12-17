@@ -20,8 +20,6 @@ on:
   push:
     branches: [ main ]
   pull_request:
-    # Run checks for v2 PRs targeting the integration branch or another branch in a stack.
-    branches: [ main, v2.0.0, "codex/v2-*" ]
     # `labeled`/`unlabeled` are for the `native`, `mac`, `windows`, `installer`, `android`, `web` and `dokka` labels; any other label's run skips every job.
     types: [ opened, synchronize, reopened, labeled, unlabeled ]
 
