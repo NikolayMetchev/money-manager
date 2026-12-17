@@ -126,7 +126,7 @@ validation for T1 and T2 is deferred.
   cell](../design/database/content.md#cells) and [links to the cells used](../design/database/content.md#from-content-to-legs).
   Measure size before and after cloud compression, and time to open, import, search and show one transaction with
   its evidence. On a computer, a phone and in a browser.
-- [ ] **T2. Speed of matching and adding up.** [Matching
+- [x] **T2. Speed of matching and adding up.** [Matching
   everything](../design/import-engine/README.md#matching-everything-or-only-what-changed) after each import, and [adding up
   balances](../design/database/transactions.md#reading-balances) in Kotlin, on the same three.
 - [ ] **T3. The newest matching rules** on real records: several fills, exchanges in two files, two currencies, fees that
