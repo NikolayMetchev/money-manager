@@ -256,6 +256,7 @@ kmp_modules(
         "//screens/frame:test_module",
         "//test/comparison:comparison_module",
         "//test/comparison:test_module",
+        "//core/model:model_module",
     ],
     visibility = ["//visibility:public"],
 )
