@@ -90,3 +90,9 @@ CREATE INDEX idx_order_record_cell_source ON order_record_cell(source_id, sheet,
 
 recordsForOrder:
 SELECT * FROM order_record WHERE order_id = ? ORDER BY id;
+
+fillsForOrder:
+SELECT transaction_record.* FROM record_order
+JOIN transaction_record ON record_order.record_id = transaction_record.id
+WHERE record_order.order_id = ?
+ORDER BY transaction_record.event_date, transaction_record.id;
