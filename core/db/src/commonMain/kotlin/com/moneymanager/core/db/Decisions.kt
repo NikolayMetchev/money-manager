@@ -9,7 +9,7 @@ suspend fun MoneyManagerDatabase.dropCorrectedLine(
     changeId: Long,
     snapshot: String,
 ) {
-    transaction {
+    this.transaction {
         for (correction in decisionsQueries.amountCorrectionsForLine(lineId).awaitAsList()) {
             decisionsQueries.saveUnpairedDecision(correction.decision_id, changeId, snapshot)
             decisionsQueries.clearAmountTarget(correction.decision_id)
