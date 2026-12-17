@@ -88,6 +88,57 @@ ORDER BY row_index, column_index;
 
 Kotlin puts the cells of each row together, and fills the gaps with empty text.
 
+### Cell storage trial
+
+A local SQLite prototype loaded the preserved tabular data of a real ledger, about 159,000 rows from 644
+imports. It used the composite cell key above, skipped empty cells and added up to three illustrative evidence
+links per row. It held 2.28 million cells and 476,000 evidence links. The links used the cell key and were
+looked up by record ID.
+
+| Cell and evidence storage | SQLite | After cloud compression |
+|---|---:|---:|
+| Without a value index | 61.7 MB | 19.5 MB |
+| With an exact-value index on every cell | 116.2 MB | 30.8 MB |
+
+The table uses a compacted SQLite copy and level-1 zlib, as in the desktop cloud archive before encryption.
+The initial desktop load and commit took 5.3 s before compaction. The timed queries used one exact cell
+value and one record with three evidence links.
+
+| Platform | Open and first read | Scan for value | Indexed value | Evidence lookup |
+|---|---:|---:|---:|---:|
+| Desktop SQLite, warm median | 0.14 ms | 144 ms | 0.03 ms | 0.014 ms |
+| Android 36 x86-64 emulator, single SQLite read | | 145 ms | <1 ms | <1 ms |
+| Chrome SQLite WASM, in-memory query median | 24 ms | 269 ms | 0.4 ms | 0.3 ms |
+
+The browser open figure measures attaching bytes already in memory and reading the schema. The desktop
+and emulator ran on an i5-8250U. These are storage and query timings. The prototype still needs measurements
+of original file import and rendering on a physical phone and of browser persistence, import and rendering.
+It excludes original file blobs, the full transaction graph and attribute data.
+
+Keep the cell key and indexed evidence path for F2. A blanket cell-value index nearly doubled compacted storage.
+For typed attribute searches, measure a targeted index over the typed values that the query actually uses.
+
+### Original-file follow-up
+
+The follow-up read 409 original Drive exports (122 CSV, 63 QIF, 25 OFX, 196 PDF and three spreadsheets).
+The storage prototype kept the original bytes, 186,122 parsed rows, 2.05 million nonempty cells and 504,000
+illustrative evidence links. It represented PDF lines as text cells and QIF and OFX records as parsed fields.
+It used one prototype transaction per nonempty row to exercise the evidence path.
+
+| Measurement | Desktop SQLite | Chrome SQLite WASM |
+|---|---:|---:|
+| Parse original exports | 8.9 s | |
+| Bulk write from parsed input | 4.4 s | 28.7 s |
+| Open and first read | 0.12 ms | 71 ms |
+| Exact cell-value scan | 126 ms | 268 ms |
+| Transaction and three evidence cells | 0.014 ms | 0.4 ms |
+
+The browser bulk write began with the same parsed input and reproduced the desktop table counts. Browser open includes
+copying the SQLite image into WASM memory. Its evidence timing includes updating the DOM and forcing layout. The compacted
+database occupied 99.2 MB and compressed to 42.5 MB at level 1. The prototype did not implement durable browser storage
+or the final app screen. Keep import work out of the UI thread, batch inserts and time durable browser import at F2.
+Physical Android validation is deferred.
+
 ## Files kept whole
 
 Every file's bytes are kept exactly as they arrived, whatever its format. Cells and text lines are what a parser made of them,

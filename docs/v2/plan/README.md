@@ -119,9 +119,10 @@ protected. It would also break every branch and pull request that started from i
 ## T. Trials
 
 Each answers a question from [decisions](../decisions.md#needs-checking-not-deciding), on real data. The answer is written
-into the design, and the program is thrown away.
+into the design, and the program is thrown away. The original-file follow-up covers desktop and browser. Physical Android
+validation for T1 and T2 is deferred.
 
-- [ ] **T1. Size and speed of the database.** A real collection of files with a [row for each
+- [x] **T1. Size and speed of the database.** A real collection of files with a [row for each
   cell](../design/database/content.md#cells) and [links to the cells used](../design/database/content.md#from-content-to-legs).
   Measure size before and after cloud compression, and time to open, import, search and show one transaction with
   its evidence. On a computer, a phone and in a browser.
