@@ -1,0 +1,67 @@
+CREATE TABLE import_strategy (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    name TEXT NOT NULL COLLATE NOCASE UNIQUE CHECK (length(trim(name)) > 0),
+    -- The strategy as JSON, without its name.
+    definition TEXT NOT NULL CHECK (length(trim(definition)) > 0)
+);
+
+CREATE TABLE import_strategy_removed (
+    strategy_id INTEGER PRIMARY KEY NOT NULL,
+    FOREIGN KEY (strategy_id) REFERENCES import_strategy(id) ON DELETE CASCADE
+);
+
+CREATE TABLE api_connection (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    strategy_id INTEGER NOT NULL,
+    name TEXT NOT NULL COLLATE NOCASE UNIQUE CHECK (length(trim(name)) > 0),
+    FOREIGN KEY (strategy_id) REFERENCES import_strategy(id) ON DELETE RESTRICT
+);
+
+CREATE INDEX idx_api_connection_strategy ON api_connection(strategy_id);
+
+CREATE TABLE source_reading (
+    change_id INTEGER NOT NULL,
+    source_id INTEGER NOT NULL,
+    strategy_id INTEGER NOT NULL,
+    PRIMARY KEY (change_id, source_id),
+    FOREIGN KEY (change_id, source_id) REFERENCES change_source(change_id, source_id) ON DELETE CASCADE,
+    FOREIGN KEY (strategy_id) REFERENCES import_strategy(id) ON DELETE RESTRICT
+) WITHOUT ROWID;
+
+CREATE TABLE source_reading_account (
+    change_id INTEGER NOT NULL,
+    source_id INTEGER NOT NULL,
+    account_id INTEGER NOT NULL,
+    PRIMARY KEY (change_id, source_id),
+    FOREIGN KEY (change_id, source_id) REFERENCES source_reading(change_id, source_id) ON DELETE CASCADE,
+    FOREIGN KEY (account_id) REFERENCES account(id) ON DELETE RESTRICT
+) WITHOUT ROWID;
+
+CREATE TABLE source_reading_institution (
+    change_id INTEGER NOT NULL,
+    source_id INTEGER NOT NULL,
+    institution TEXT NOT NULL COLLATE NOCASE CHECK (length(trim(institution)) > 0),
+    PRIMARY KEY (change_id, source_id),
+    FOREIGN KEY (change_id, source_id) REFERENCES source_reading(change_id, source_id) ON DELETE CASCADE
+) WITHOUT ROWID;
+
+CREATE TABLE source_reading_matching_window (
+    change_id INTEGER NOT NULL,
+    source_id INTEGER NOT NULL,
+    business_days INTEGER NOT NULL CHECK (business_days >= 0),
+    PRIMARY KEY (change_id, source_id),
+    FOREIGN KEY (change_id, source_id) REFERENCES source_reading(change_id, source_id) ON DELETE CASCADE
+) WITHOUT ROWID;
+
+CREATE TABLE download_connection (
+    source_id INTEGER PRIMARY KEY NOT NULL REFERENCES source_api_download(source_id) ON DELETE CASCADE,
+    connection_id INTEGER NOT NULL REFERENCES api_connection(id) ON DELETE RESTRICT
+);
+CREATE INDEX idx_download_connection_connection ON download_connection(connection_id);
+
+availableStrategies:
+SELECT * FROM import_strategy
+WHERE NOT EXISTS (
+    SELECT 1 FROM import_strategy_removed WHERE import_strategy_removed.strategy_id = import_strategy.id
+)
+ORDER BY name;

@@ -1,0 +1,75 @@
+CREATE TABLE device (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    -- A random value that the installation made for itself and keeps in its own settings.
+    installation TEXT NOT NULL UNIQUE CHECK (length(installation) >= 32),
+    -- What people see: "Jo's laptop". Two devices can have the same one.
+    name TEXT NOT NULL CHECK (length(trim(name)) > 0)
+);
+
+CREATE TABLE import_folder (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    name TEXT NOT NULL CHECK (length(trim(name)) > 0)
+);
+
+CREATE TABLE import_folder_local (
+    folder_id INTEGER PRIMARY KEY NOT NULL,
+    device_id INTEGER NOT NULL,
+    path TEXT NOT NULL CHECK (length(path) > 0),
+    UNIQUE (device_id, path),
+    FOREIGN KEY (folder_id) REFERENCES import_folder(id) ON DELETE CASCADE,
+    FOREIGN KEY (device_id) REFERENCES device(id) ON DELETE RESTRICT
+);
+
+CREATE TABLE import_folder_drive (
+    folder_id INTEGER PRIMARY KEY NOT NULL,
+    drive_id TEXT NOT NULL UNIQUE CHECK (length(drive_id) > 0),
+    FOREIGN KEY (folder_id) REFERENCES import_folder(id) ON DELETE CASCADE
+);
+
+CREATE TABLE import_folder_unasked (
+    folder_id INTEGER PRIMARY KEY NOT NULL,
+    FOREIGN KEY (folder_id) REFERENCES import_folder(id) ON DELETE CASCADE
+);
+
+CREATE TABLE import_folder_skipped (
+    folder_id INTEGER NOT NULL,
+    path TEXT NOT NULL CHECK (length(path) > 0),
+    PRIMARY KEY (folder_id, path),
+    FOREIGN KEY (folder_id) REFERENCES import_folder(id) ON DELETE CASCADE
+) WITHOUT ROWID;
+
+CREATE TABLE import_folder_account (
+    folder_id INTEGER NOT NULL,
+    path TEXT NOT NULL,
+    account_id INTEGER NOT NULL,
+    PRIMARY KEY (folder_id, path),
+    FOREIGN KEY (folder_id) REFERENCES import_folder(id) ON DELETE CASCADE,
+    FOREIGN KEY (account_id) REFERENCES account(id) ON DELETE RESTRICT
+) WITHOUT ROWID;
+
+CREATE INDEX idx_import_folder_account ON import_folder_account(account_id);
+
+CREATE TABLE import_folder_file (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    folder_id INTEGER NOT NULL,
+    -- What stays the same when its content changes: its path in a local folder, or Drive's id for the file.
+    file_key TEXT NOT NULL CHECK (length(file_key) > 0),
+    -- Where it is inside the folder: '2026/bank.csv'.
+    path TEXT NOT NULL CHECK (length(path) > 0),
+    -- What tells whether it changed, without fetching it: its size and time, or Drive's own checksum.
+    version TEXT NOT NULL CHECK (length(version) > 0),
+    UNIQUE (folder_id, file_key),
+    FOREIGN KEY (folder_id) REFERENCES import_folder(id) ON DELETE CASCADE
+);
+
+CREATE TABLE import_folder_file_source (
+    file_id INTEGER PRIMARY KEY NOT NULL,
+    source_id INTEGER NOT NULL,
+    FOREIGN KEY (file_id) REFERENCES import_folder_file(id) ON DELETE CASCADE,
+    FOREIGN KEY (source_id) REFERENCES source_file(source_id) ON DELETE CASCADE
+);
+
+CREATE INDEX idx_import_folder_file_source ON import_folder_file_source(source_id);
+
+filesInFolder:
+SELECT * FROM import_folder_file WHERE folder_id = ? ORDER BY id;
