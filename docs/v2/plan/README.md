@@ -156,7 +156,7 @@ made-up transfer throughout. A balance alone can't tell whether it appeared as t
   Add a Monzo and Marcus scenario to the shared corpus. Remove any newly supported cases from `NOT_YET`.
 - [x] **F5. Three plain pages:** accounts, a transaction, and [why](../design/ui/evidence.md#why), down to the marked cell of
   the file. Start A3 with these queries and use them again in U6, U8 and U10.
-- [ ] **F6. Look back.** G4 passes for the pair. In v2, import both ways round, together and twice. Assert one
+- [x] **F6. Look back.** G4 passes for the pair. In v2, import both ways round, together and twice. Assert one
   transfer with both records, the same legs and the correct cells. Fix the design where the slice exposed problems.
 
 The desktop slice can read these two statements at startup. Pass the Monzo account name and absolute paths to the CSVs.

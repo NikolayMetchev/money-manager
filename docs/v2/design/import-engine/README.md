@@ -138,6 +138,21 @@ is exact: it is the same work without step 7.
 mark together. A no-op writes none of them. A settings-only save can renew the mark without a history entry.
 Stopping part way rolls back the entire request.
 
+### The Monzo and Marcus slice
+
+A date with no time can corroborate a timestamped record from the same statement date. The first matcher links
+records when their own and claimed lines name the same accounts and asset, the amounts agree and each record
+has exactly one candidate. If either record has several candidates, it leaves the records separate. E5 adds the
+full time and business-day rules.
+
+Each record keeps its own signed reading of the amount and the original text of its input cell. When two records
+match, each account contributes one leg. Why can show both the account's own line and the other account's claim,
+even when a strategy obtained the claim by reversing the sign of the same input cell. If the strategy supplies
+a literal, Why still opens the originating row and leaves its cells unmarked.
+
+F deduplicates identical file bytes. E4 compares readings of a source when the strategy changes or a later file
+covers some of the same rows.
+
 ## What it promises
 
 | # | Promise | Meaning |
