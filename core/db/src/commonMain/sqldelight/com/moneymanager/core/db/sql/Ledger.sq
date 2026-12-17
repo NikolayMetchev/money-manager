@@ -135,9 +135,11 @@ FROM record_line_cell JOIN sheet_cell USING (source_id, sheet, row_number, colum
 WHERE line_id = ?
 ORDER BY sheet, row_number, column_number;
 
-linesWithoutRows:
+linesWithoutEvidence:
 SELECT id FROM record_line WHERE NOT EXISTS (
     SELECT 1 FROM record_line_row WHERE line_id = record_line.id
+) AND NOT EXISTS (
+    SELECT 1 FROM record_line_json_path WHERE line_id = record_line.id
 );
 
 importedRows:
@@ -233,3 +235,14 @@ rowCells:
 SELECT column_number, value AS cell_text FROM sheet_cell
 WHERE source_id = (SELECT source_id FROM record_line WHERE id = ?) AND sheet = ? AND row_number = ?
 ORDER BY column_number;
+
+mismatchedEvidenceLines:
+SELECT record_line_match.line_id FROM record_line_match
+JOIN record_line ON record_line.id = record_line_match.line_id
+JOIN leg ON leg.id = record_line_match.leg_id
+WHERE NOT EXISTS (
+    SELECT 1 FROM transaction_record_match
+    WHERE transaction_record_match.record_id = record_line.record_id
+    AND transaction_record_match.transaction_id = leg.transaction_id
+)
+ORDER BY record_line_match.line_id;
