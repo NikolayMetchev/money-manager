@@ -14,16 +14,69 @@ import kotlin.time.Instant
 /** Import both files in one transaction. Returns whether the database changed. */
 suspend fun MoneyManagerDatabase.importFiles(request: ImportRequest): Boolean {
     val checked = checkBatches(request)
-    return transactionWithResult {
-        val recognised = checked.associate { it.batch.source to recognise(it) }
-        val newFiles = compare(checked, ledgerQueries.knownFiles().awaitAsList().toSet())
-        if (newFiles.isEmpty()) return@transactionWithResult false
-
-        val pending = newFiles.flatMap { recognised.getValue(it.batch.source) }
-        val conclusions = checkTransactions(match(recordsForMatching() + pending).map(::conclude))
-        write(request, newFiles, pending, conclusions)
-        true
+    return this.transactionWithResult {
+        applyImport(prepareImport(checked, request.time))
     }
+}
+
+data class ImportReport(
+    val addedFiles: Int,
+    val unreadRows: Int,
+    val projectedTransactions: Int,
+)
+
+class ImportPreview internal constructor(
+    val report: ImportReport,
+    private val mark: String,
+    private val database: MoneyManagerDatabase,
+    private val plan: PreparedImport,
+) {
+    /** Commits exactly the previewed plan. A newer database mark invalidates it. */
+    suspend fun confirm(): Boolean =
+        database.transactionWithResult {
+            check(database.ledgerQueries.mark().awaitAsOne() == mark) { "The database changed after the preview" }
+            database.applyImport(plan)
+        }
+}
+
+internal data class PreparedImport(
+    val request: ImportRequest,
+    val pending: List<Record>,
+    val conclusions: List<Conclusion>,
+) {
+    val report = ImportReport(request.files.size, request.files.sumOf { it.batch.unread.size }, conclusions.size)
+}
+
+suspend fun MoneyManagerDatabase.previewImport(request: ImportRequest): ImportPreview {
+    val checked =
+        checkBatches(request).map { file ->
+            FileBatch(
+                file.fileName,
+                file.rows.mapValues { [_, values] -> values.toList() },
+                file.batch.copy(unread = file.batch.unread.toList()),
+                file.original?.copyOf(),
+            )
+        }
+    return this.transactionWithResult {
+        val plan = prepareImport(checked, request.time)
+        ImportPreview(plan.report, ledgerQueries.mark().awaitAsOne(), this@previewImport, plan)
+    }
+}
+
+private suspend fun MoneyManagerDatabase.prepareImport(
+    files: List<FileBatch>,
+    time: Instant,
+): PreparedImport {
+    val stored = this.recordsForMatching()
+    val newFiles = compare(files, ledgerQueries.knownFiles().awaitAsList().toSet())
+    val pending = newFiles.flatMap(::recognise)
+    return PreparedImport(ImportRequest(newFiles, time), pending, checkTransactions(match(stored + pending).map(::conclude)))
+}
+
+private suspend fun MoneyManagerDatabase.applyImport(plan: PreparedImport): Boolean {
+    if (plan.request.files.isEmpty()) return false
+    this.write(plan.request, plan.request.files, plan.pending, plan.conclusions)
+    return true
 }
 
 internal suspend fun MoneyManagerDatabase.recordsForMatching(): List<Record> {

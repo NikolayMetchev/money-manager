@@ -34,6 +34,28 @@ import kotlin.time.Instant
 
 class ImportTest {
     @Test
+    fun `an intervening import makes a preview stale`() =
+        runTest {
+            JdbcSqliteDriver(JdbcSqliteDriver.IN_MEMORY).use { driver ->
+                MoneyManagerDatabase.Schema.create(driver).await()
+                val database = MoneyManagerDatabase(driver)
+                val preview = database.previewImport(ImportRequest(listOf(file("Monzo", "Marcus", "-25")), TIME))
+                assertEquals(1, preview.report.addedFiles)
+                assertTrue(
+                    database.ledgerQueries
+                        .allLegs()
+                        .awaitAsList()
+                        .isEmpty(),
+                )
+                assertTrue(database.importFiles(ImportRequest(listOf(file("Savings", "Shop", "-10")), TIME)))
+                val mark = database.ledgerQueries.mark().awaitAsOne()
+                assertFailsWith<IllegalStateException> { preview.confirm() }
+                assertEquals(mark, database.ledgerQueries.mark().awaitAsOne())
+                assertEquals(listOf("Savings"), database.ledgerQueries.knownFiles().awaitAsList())
+            }
+        }
+
+    @Test
     fun `conflicting and invalid batches fail before writes but unread rows are saved`() =
         runTest {
             JdbcSqliteDriver(JdbcSqliteDriver.IN_MEMORY).use { driver ->
