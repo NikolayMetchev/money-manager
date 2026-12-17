@@ -387,6 +387,20 @@ both currency sides. The saved Crypto.com Exchange responses also carry order an
 The staged Bybit execution responses had no fill records with both order and execution IDs in this sample.
 Production batch validation belongs with the relevant source implementations.
 
+### Statement holders in the source-format trial
+
+The real ledger had real imports under 26 file strategy names. The holder check needs provenance outside the transaction
+rows as well. The Wise API strategy already reads the holder ID from the enclosing profile. Wise card export readings had 53 populated card-holder cells. These may name an authorised cardholder and must be kept
+distinct from proof of account ownership.
+Payslip employee details come from a document header. For the other statement formats, verify the original header or
+response before filling the account's owner. A filename, bank name, counterparty or account chosen at import supplies no
+holder evidence.
+
+The original Drive archive provided 409 readable files across 17 source folders. All 195 American Express PDFs had a
+`Prepared For` label. Capture it as statement-holder evidence tied to the header. All 25 Barclaycard OFX files exposed an
+account identifier in the statement header and none exposed a `NAME` field there. Transaction-level merchant names cannot
+fill the holder field. This leaves the exhaustive holder matrix and source formats absent from this collection open.
+
 ## Alternatives rejected
 
 **Actions with meanings of their own,** such as "charge a fee", "flip", "pass through" or "this is a trade". Each is easy to
