@@ -1,0 +1,85 @@
+CREATE TABLE record_sub_line (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    record_line_id INTEGER NOT NULL,
+    position INTEGER NOT NULL,
+    description TEXT NOT NULL CHECK (length(trim(description)) > 0),
+    amount TEXT NOT NULL
+        CHECK ((amount GLOB '[0-9]*' OR amount GLOB '-[1-9]*') AND substr(amount, 2) NOT GLOB '*[^0-9]*'),
+    FOREIGN KEY (record_line_id) REFERENCES record_line(id) ON DELETE CASCADE,
+    UNIQUE (record_line_id, position)
+);
+
+CREATE TABLE attribute_name (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    name TEXT NOT NULL COLLATE NOCASE UNIQUE CHECK (length(trim(name)) > 0)
+);
+
+CREATE TABLE record_attribute (
+    record_id INTEGER NOT NULL,
+    attribute_name_id INTEGER NOT NULL,
+    value TEXT NOT NULL CHECK (length(trim(value)) > 0),
+    PRIMARY KEY (record_id, attribute_name_id),
+    FOREIGN KEY (record_id) REFERENCES transaction_record(id) ON DELETE CASCADE,
+    FOREIGN KEY (attribute_name_id) REFERENCES attribute_name(id) ON DELETE RESTRICT
+) WITHOUT ROWID;
+
+CREATE INDEX idx_record_attribute_value ON record_attribute(attribute_name_id, value);
+
+CREATE TABLE decision_attribute (
+    decision_id INTEGER PRIMARY KEY NOT NULL,
+    attribute_name_id INTEGER NOT NULL,
+    value TEXT NOT NULL CHECK (length(trim(value)) > 0),
+    FOREIGN KEY (decision_id) REFERENCES decision(id) ON DELETE CASCADE,
+    FOREIGN KEY (attribute_name_id) REFERENCES attribute_name(id) ON DELETE RESTRICT
+);
+
+CREATE INDEX idx_decision_attribute_value ON decision_attribute(attribute_name_id, value);
+
+CREATE TABLE decision_attribute_removed (
+    decision_id INTEGER PRIMARY KEY NOT NULL,
+    attribute_name_id INTEGER NOT NULL,
+    FOREIGN KEY (decision_id) REFERENCES decision(id) ON DELETE CASCADE,
+    FOREIGN KEY (attribute_name_id) REFERENCES attribute_name(id) ON DELETE RESTRICT
+);
+
+CREATE INDEX idx_decision_attribute_removed_name ON decision_attribute_removed(attribute_name_id);
+
+CREATE TABLE entity_attribute (
+    entity_id INTEGER NOT NULL,
+    attribute_name_id INTEGER NOT NULL,
+    value TEXT NOT NULL CHECK (length(trim(value)) > 0),
+    PRIMARY KEY (entity_id, attribute_name_id),
+    FOREIGN KEY (entity_id) REFERENCES entity(id) ON DELETE CASCADE,
+    FOREIGN KEY (attribute_name_id) REFERENCES attribute_name(id) ON DELETE RESTRICT
+) WITHOUT ROWID;
+
+CREATE INDEX idx_entity_attribute_name ON entity_attribute(attribute_name_id);
+
+CREATE TABLE record_line_figure (
+    record_line_id INTEGER PRIMARY KEY NOT NULL,
+    subject TEXT NOT NULL CHECK (length(trim(subject)) > 0),
+    figure TEXT NOT NULL CHECK (length(trim(figure)) > 0),
+    FOREIGN KEY (record_line_id) REFERENCES record_line(id) ON DELETE CASCADE
+);
+
+CREATE INDEX idx_record_line_figure ON record_line_figure(subject, figure);
+
+CREATE TABLE record_sub_line_figure (
+    record_sub_line_id INTEGER PRIMARY KEY NOT NULL,
+    subject TEXT NOT NULL CHECK (length(trim(subject)) > 0),
+    figure TEXT NOT NULL CHECK (length(trim(figure)) > 0),
+    FOREIGN KEY (record_sub_line_id) REFERENCES record_sub_line(id) ON DELETE CASCADE
+);
+
+CREATE INDEX idx_record_sub_line_figure ON record_sub_line_figure(subject, figure);
+
+attributesForRecord:
+SELECT attribute_name.name, record_attribute.value
+FROM record_attribute JOIN attribute_name ON attribute_name.id = record_attribute.attribute_name_id
+WHERE record_attribute.record_id = ? ORDER BY attribute_name.name;
+
+linesForFigure:
+SELECT record_line.* FROM record_line_figure
+JOIN record_line ON record_line.id = record_line_figure.record_line_id
+WHERE record_line_figure.subject = ? AND record_line_figure.figure = ?
+ORDER BY record_line.id;
