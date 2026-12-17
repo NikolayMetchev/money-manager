@@ -1,6 +1,7 @@
 load("//bazel/kmp:defs.bzl", "kmp_library", "kmp_test")
 
 # gazelle:kmp_generate true
+# gazelle:kmp_export //pages/ledger
 # gazelle:kmp_targets android web
 # gazelle:kmp_web_tests false
 # gazelle:kmp_android_host_tests false
@@ -22,10 +23,12 @@ kmp_library(
         "wasmJs",
         "js",
     ],
+    exports = ["//pages/ledger"],
     deps = [
         "//pages/frame",
         "@maven_kmp//:androidx_compose_runtime",
         "@maven_kmp//:androidx_compose_runtime_runtime_saveable",
+        "@maven_kmp//:compose_foundation",
         "@maven_kmp//:compose_ui",
         "@maven_kmp//:org_jetbrains_compose_foundation_foundation_layout",
     ],

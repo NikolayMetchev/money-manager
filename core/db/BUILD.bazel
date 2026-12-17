@@ -6,6 +6,7 @@ load("//bazel/kmp/sqldelight:sqldelight.bzl", "sqldelight_library")
 # gazelle:kmp_sqldelight_package com.moneymanager.core.db.sql
 # gazelle:kmp_keep_dep @maven_kmp//:sqldelight_sqlite_driver jvmTest
 # gazelle:kmp_keep_dep @maven_kmp//:sqldelight_sqlite_driver jvmMain
+# gazelle:kmp_export @maven_kmp//:kotlinx_io_core jvmMain
 
 sqldelight_library(
     name = "sqldelight",
@@ -19,7 +20,11 @@ kmp_library(
     name = "db",
     android = True,
     common_srcs = glob(["src/commonMain/kotlin/**/*.kt"]),
-    jvm_deps = ["@maven_kmp//:sqldelight_sqlite_driver"],
+    jvm_deps = [
+        "@maven_kmp//:sqldelight_sqlite_driver",
+        "//utils/files",
+    ],
+    jvm_exports = ["@maven_kmp//:kotlinx_io_core"],
     jvm_srcs = glob(["src/jvmMain/kotlin/**/*.kt"]),
     keep_deps = ["@maven_kmp//:sqldelight_sqlite_driver"],
     native_targets = [
