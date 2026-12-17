@@ -1,0 +1,171 @@
+CREATE TABLE database_mark (
+    id INTEGER PRIMARY KEY NOT NULL CHECK (id = 1),
+    mark TEXT NOT NULL CHECK (length(mark) >= 32)
+);
+
+INSERT INTO database_mark (id, mark) VALUES (1, lower(hex(randomblob(16))));
+
+CREATE TABLE change (
+    id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+    happened_at TEXT NOT NULL
+);
+
+CREATE TABLE source (
+    id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+    produced_at TEXT NOT NULL
+);
+
+CREATE TABLE source_file (
+    source_id INTEGER PRIMARY KEY NOT NULL REFERENCES source(id) ON DELETE CASCADE,
+    name TEXT NOT NULL,
+    checksum TEXT NOT NULL UNIQUE
+);
+
+CREATE TABLE change_source (
+    change_id INTEGER NOT NULL REFERENCES change(id),
+    source_id INTEGER NOT NULL REFERENCES source(id),
+    PRIMARY KEY (change_id, source_id)
+);
+CREATE INDEX idx_change_source_source ON change_source(source_id);
+
+CREATE TABLE sheet_row (
+    source_id INTEGER NOT NULL REFERENCES source(id) ON DELETE CASCADE,
+    sheet INTEGER NOT NULL CHECK (sheet >= 0),
+    row_number INTEGER NOT NULL CHECK (row_number >= 0),
+    PRIMARY KEY (source_id, sheet, row_number)
+);
+
+CREATE TABLE sheet_cell (
+    source_id INTEGER NOT NULL,
+    sheet INTEGER NOT NULL,
+    row_number INTEGER NOT NULL,
+    column_number INTEGER NOT NULL CHECK (column_number >= 0),
+    value TEXT NOT NULL CHECK (length(value) > 0),
+    PRIMARY KEY (source_id, sheet, row_number, column_number),
+    FOREIGN KEY (source_id, sheet, row_number) REFERENCES sheet_row(source_id, sheet, row_number) ON DELETE CASCADE
+);
+
+CREATE TABLE transaction_record (
+    id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+    source_id INTEGER NOT NULL REFERENCES source(id) ON DELETE CASCADE,
+    event_date TEXT NOT NULL,
+    description TEXT NOT NULL,
+    UNIQUE (id, source_id)
+);
+CREATE INDEX idx_transaction_record_source ON transaction_record(source_id);
+
+CREATE TABLE record_line (
+    id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+    record_id INTEGER NOT NULL,
+    source_id INTEGER NOT NULL,
+    position INTEGER NOT NULL,
+    standing TEXT NOT NULL CHECK (standing IN ('OWN', 'CLAIMED')),
+    account TEXT NOT NULL,
+    asset TEXT NOT NULL,
+    amount TEXT NOT NULL,
+    FOREIGN KEY (record_id, source_id) REFERENCES transaction_record(id, source_id) ON DELETE CASCADE,
+    UNIQUE (record_id, position),
+    UNIQUE (id, source_id)
+);
+
+CREATE TABLE record_line_row (
+    line_id INTEGER NOT NULL,
+    source_id INTEGER NOT NULL,
+    sheet INTEGER NOT NULL,
+    row_number INTEGER NOT NULL,
+    PRIMARY KEY (line_id, source_id, sheet, row_number),
+    FOREIGN KEY (line_id, source_id) REFERENCES record_line(id, source_id) ON DELETE CASCADE,
+    FOREIGN KEY (source_id, sheet, row_number) REFERENCES sheet_row(source_id, sheet, row_number)
+);
+CREATE INDEX idx_record_line_row_source ON record_line_row(source_id, sheet, row_number);
+
+CREATE TABLE record_line_cell (
+    line_id INTEGER NOT NULL,
+    source_id INTEGER NOT NULL,
+    sheet INTEGER NOT NULL,
+    row_number INTEGER NOT NULL,
+    column_number INTEGER NOT NULL,
+    PRIMARY KEY (line_id, source_id, sheet, row_number, column_number),
+    FOREIGN KEY (line_id, source_id, sheet, row_number)
+        REFERENCES record_line_row(line_id, source_id, sheet, row_number) ON DELETE CASCADE,
+    FOREIGN KEY (source_id, sheet, row_number, column_number)
+        REFERENCES sheet_cell(source_id, sheet, row_number, column_number)
+);
+CREATE INDEX idx_record_line_cell_source ON record_line_cell(source_id, sheet, row_number, column_number);
+
+CREATE TABLE ledger_transaction (
+    id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+    event_date TEXT NOT NULL
+);
+
+CREATE TABLE transaction_record_match (
+    record_id INTEGER PRIMARY KEY NOT NULL REFERENCES transaction_record(id) ON DELETE CASCADE,
+    transaction_id INTEGER NOT NULL REFERENCES ledger_transaction(id) ON DELETE CASCADE
+);
+CREATE INDEX idx_transaction_record_match_transaction ON transaction_record_match(transaction_id);
+
+CREATE TABLE leg (
+    id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+    transaction_id INTEGER NOT NULL REFERENCES ledger_transaction(id) ON DELETE CASCADE,
+    account TEXT NOT NULL,
+    asset TEXT NOT NULL,
+    amount TEXT NOT NULL
+);
+CREATE INDEX idx_leg_transaction ON leg(transaction_id);
+CREATE INDEX idx_leg_account ON leg(account, asset);
+
+CREATE TABLE record_line_match (
+    line_id INTEGER PRIMARY KEY NOT NULL REFERENCES record_line(id) ON DELETE CASCADE,
+    leg_id INTEGER NOT NULL REFERENCES leg(id) ON DELETE CASCADE
+);
+CREATE INDEX idx_record_line_match_leg ON record_line_match(leg_id);
+
+mark:
+SELECT mark FROM database_mark WHERE id = 1;
+
+renewMark:
+UPDATE database_mark SET mark = lower(hex(randomblob(16))) WHERE id = 1;
+
+lineRows:
+SELECT sheet, row_number FROM record_line_row WHERE line_id = ? ORDER BY sheet, row_number;
+
+lineCells:
+SELECT sheet_cell.sheet, sheet_cell.row_number, sheet_cell.column_number, sheet_cell.value
+FROM record_line_cell JOIN sheet_cell USING (source_id, sheet, row_number, column_number)
+WHERE line_id = ?
+ORDER BY sheet, row_number, column_number;
+
+linesWithoutRows:
+SELECT id FROM record_line WHERE NOT EXISTS (
+    SELECT 1 FROM record_line_row WHERE line_id = record_line.id
+);
+
+importedRows:
+SELECT DISTINCT sheet, row_number FROM record_line_row WHERE source_id = ? ORDER BY sheet, row_number;
+
+insertSource:
+INSERT INTO source (produced_at) VALUES (?);
+
+insertFile:
+INSERT INTO source_file (source_id, name, checksum) VALUES (?, ?, ?);
+
+insertRow:
+INSERT INTO sheet_row (source_id, sheet, row_number) VALUES (?, ?, ?);
+
+insertCell:
+INSERT INTO sheet_cell (source_id, sheet, row_number, column_number, value) VALUES (?, ?, ?, ?, ?);
+
+insertRecord:
+INSERT INTO transaction_record (source_id, event_date, description) VALUES (?, ?, ?);
+
+insertLine:
+INSERT INTO record_line (record_id, source_id, position, standing, account, asset, amount) VALUES (?, ?, ?, ?, ?, ?, ?);
+
+linkRow:
+INSERT INTO record_line_row (line_id, source_id, sheet, row_number) VALUES (?, ?, ?, ?);
+
+linkCell:
+INSERT INTO record_line_cell (line_id, source_id, sheet, row_number, column_number) VALUES (?, ?, ?, ?, ?);
+
+lastId:
+SELECT last_insert_rowid();

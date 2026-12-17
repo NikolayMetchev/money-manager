@@ -144,7 +144,7 @@ made-up transfer throughout. A balance alone can't tell whether it appeared as t
 
 - [x] **F1. The model:** amounts, accounts, sources, records, lines and legs, as plain types without a database.
   Use the [batch types](../design/import-engine/batch.md#the-model) directly, including one type for places.
-- [ ] **F2. The first tables:** sources, cells, records, transactions, changes. With the checks that apply to every later one:
+- [x] **F2. The first tables:** sources, cells, records, transactions, changes. With the checks that apply to every later one:
   no nullable column, names, and an index for every lookup. Include the database mark and start D13's integrity
   check here. Two amounts on the same row must lead back to different cells.
   A literal with no input cells still opens its row and counts as imported.
