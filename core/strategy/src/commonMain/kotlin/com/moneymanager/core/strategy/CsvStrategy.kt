@@ -24,7 +24,7 @@ import dev.whyoleg.cryptography.algorithms.SHA256
 import kotlinx.datetime.LocalDate
 import kotlin.time.Instant
 
-data class CsvFile(
+class CsvFile(
     val name: String,
     val bytes: ByteArray,
     val account: String?,
