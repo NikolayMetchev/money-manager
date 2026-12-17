@@ -84,3 +84,20 @@ JOIN category_parent ON category_parent.category_id = category.id
 WHERE category_parent.parent_id = ?
 AND NOT EXISTS (SELECT 1 FROM category_removed WHERE category_removed.category_id = category.id)
 ORDER BY category.name, category.id;
+
+purchaseCandidates:
+SELECT DISTINCT transaction_record_identifier.record_id
+FROM record_refund
+JOIN transaction_record_identifier
+    ON transaction_record_identifier.type_id = record_refund.type_id
+    AND transaction_record_identifier.value = record_refund.value
+WHERE record_refund.record_id = ? AND transaction_record_identifier.record_id <> record_refund.record_id
+ORDER BY transaction_record_identifier.record_id;
+
+decidedPurchase:
+SELECT decision_refund.purchase_record_id, decision_refund.refund
+FROM decision_in_force
+JOIN decision_refund ON decision_refund.decision_id = decision_in_force.decision_id
+JOIN decision_transaction_record ON decision_transaction_record.decision_id = decision_in_force.decision_id
+WHERE decision_transaction_record.record_id = ?
+ORDER BY decision_in_force.decision_id DESC LIMIT 1;
