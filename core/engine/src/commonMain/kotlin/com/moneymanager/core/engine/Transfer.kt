@@ -14,10 +14,11 @@ import kotlinx.datetime.TimeZone
 import kotlinx.datetime.toLocalDateTime
 import kotlin.time.Instant
 
-data class FileBatch(
+class FileBatch(
     val fileName: String,
     val rows: Map<SourceRow, List<String>>,
     val batch: ImportBatch,
+    val original: ByteArray? = null,
 )
 
 data class ImportRequest(

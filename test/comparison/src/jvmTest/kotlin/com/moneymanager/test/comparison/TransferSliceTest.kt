@@ -10,6 +10,7 @@ import com.moneymanager.pages.ledger.LedgerPages
 import com.moneymanager.test.reimportoracle.OracleCorpus
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
+import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
@@ -26,6 +27,10 @@ class TransferSliceTest {
                 withInMemoryLedger { database ->
                     for (batch in route) assertTrue(database.importFiles(ImportRequest(batch, FILE_TIME)))
                     val queries = database.ledgerQueries
+                    for (file in files) {
+                        val source = database.filesQueries.fileByChecksum(file.batch.source.value).awaitAsOne()
+                        assertContentEquals(file.original, database.filesQueries.originalFile(source).awaitAsOne())
+                    }
                     val mark = queries.mark().awaitAsOne()
                     val changes = queries.changes().awaitAsList()
                     for (batch in route) assertFalse(database.importFiles(ImportRequest(batch, FILE_TIME)))
