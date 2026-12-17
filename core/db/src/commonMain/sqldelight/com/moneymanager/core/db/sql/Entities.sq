@@ -208,3 +208,16 @@ ON CONFLICT (entity_record_id) DO UPDATE SET entity_id = excluded.entity_id;
 
 historyForEntity:
 SELECT * FROM entity_history WHERE entity_id = ? ORDER BY change_id, id;
+
+insertEntity:
+INSERT INTO entity (kind, name) VALUES (?, ?);
+
+entityName:
+SELECT name FROM entity WHERE id = ?;
+
+setEntityName:
+UPDATE entity SET name = ? WHERE id = ?;
+
+addNameHistory:
+INSERT INTO entity_history (change_id, entity_id, action, fact, label, value)
+VALUES (?, ?, ?, 'SHOWN_NAME', 'Name', ?);
