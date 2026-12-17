@@ -190,7 +190,11 @@ original change and any withdrawal. Only one representation may exist for a deci
 
 Show unwithdrawn cases in the report and To do. A person can withdraw one or apply it to a chosen target
 as a new decision and withdraw the old one together. Ordinary source removal needs none of this because it
-keeps the records. [Erasing](#removing-and-erasing) must purge snapshots mentioning the source too.
+keeps the records.
+
+When [erasing](#removing-and-erasing) a source, withdraw every still-unwithdrawn decision whose snapshot
+mentions it, then delete those snapshots in the same transaction. Keep existing withdrawals. Otherwise,
+deleting a snapshot alone would put a decision with no details back into `decision_in_force`.
 
 ### Correcting a value
 

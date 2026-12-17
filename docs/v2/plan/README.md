@@ -146,6 +146,7 @@ made-up transfer throughout. A balance alone can't tell whether it appeared as t
 - [ ] **F2. The first tables:** sources, cells, records, transactions, changes. With the checks that apply to every later one:
   no nullable column, names, and an index for every lookup. Include the database mark and start D13's integrity
   check here. Two amounts on the same row must lead back to different cells.
+  A literal with no input cells still opens its row and counts as imported.
 - [ ] **F3. The batch and the seven [steps](../design/import-engine/README.md#steps),** each in its simplest form, as
   functions. Start with hand-built batches. One [request](../design/import-engine/README.md#ways-in) saves both.
   Test a failed write and a repeat. Neither changes the mark, balances or history.
@@ -168,7 +169,8 @@ Each item brings its tables, queries and rules, on every platform.
   passes through, and the [history](../design/database/entities.md#history) of each fact.
 - [ ] **D4. [Assets](../design/database/assets.md):** kinds, codes, identifiers.
 - [ ] **D5. [Decisions](../design/database/history.md#decisions) and earlier versions.** With foreign keys on,
-  lose one corrected line, reopen the database and recover the decision for review. Check erasure too.
+  lose one corrected line, reopen the database and recover the decision for review. Erase its source and
+  check that the decision is neither in force nor waiting for review, including if already withdrawn.
 - [ ] **D6. [Attributes and figures](../design/database/attributes.md).** With a name for each attribute that the built-in
   strategies write, leaving out those that nobody would read.
 - [ ] **D7. [Categories](../design/database/categories.md) and [refunds](../design/database/transactions.md#refunds).**
@@ -195,6 +197,7 @@ Each item brings its tables, queries and rules, on every platform.
 - [ ] **E4. [The same file again](../design/import-engine/batch.md#importing-the-same-file-again):** reading again, replacing,
   removing, restoring and erasing. Remove and restore without parsing. Contrast an empty reading. Exercise
   [pairing](../design/import-engine/batch.md#importing-the-same-file-again) with shifted PDF rows and repeated amounts.
+  A description-only CSV strategy change preserves the correction to an unchanged amount cell.
 - [ ] **E5. [Matching](../design/import-engine/matching.md), steps 1 to 4,** with times, business days, the matching window
   and the reasons to refuse. Test an unset window against one day, then an explicit three against one, in both orders.
 - [ ] **E6. Matching, steps 5 to 7:** sums, amount and time alone, exchanges in two files. And suggestions.

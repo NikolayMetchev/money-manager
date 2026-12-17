@@ -39,7 +39,7 @@ flowchart LR
 
 | `main` | v2 |
 |---|---|
-| `import_record`, `csv_import_record`, `api_import_record` | `transaction_record`. Each of its lines points at the cells or the JSON it was read from |
+| `import_record`, `csv_import_record`, `api_import_record` | `transaction_record`. Each file line points at its rows and any cells used. API lines point at JSON |
 | `observation`, `observation_record`, `observation_group`, `observation_manual` | `transaction_record`. A record owns itself, so nothing has to say who does |
 | `transfer_observation`, `trade_observation` | `record_line`, with any number of lines |
 | `import_group`, `import_group_member` | Records that share a `transaction_record_identifier` |
@@ -102,8 +102,8 @@ The rest of this page goes further than [#1789](https://github.com/NikolayMetche
 ### The file and API screens: settled
 
 - **`main`:** pages through a file's own table, and finds what a row made through its record and observations.
-- **v2:** pages through `sheet_cell`, and follows `record_line_cell` or `record_line_json_path` to the legs. The same links
-  work backwards, from a leg to its row, PDF line or JSON.
+- **v2:** follows `record_line_row` or `record_line_json_path` between source and leg. For files,
+  `record_line_cell` identifies the exact inputs to highlight, if any.
 - **Changes:** `mm sql` can't query a file by its own column names unless a temporary view is made for it.
 
 ### Importing a file that overlaps another: settled

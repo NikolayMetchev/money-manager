@@ -84,6 +84,8 @@ class ImportLine(
     val account: LineAccount,
     val asset: AssetRecord,
     val amount: BigDecimal,
+    /** Every file row that produced this line, even when the rule supplies the amount. */
+    val rows: Set<SourceRow>,
     /** The cells or JSON fields used for this amount, including its sign. */
     val places: List<Place>,
     val subLines: List<ImportSubLine>,
@@ -202,6 +204,8 @@ class Fact<out T>(
     val places: List<Place>,
 )
 
+data class SourceRow(val sheet: Int, val row: Int)
+
 sealed interface Place {
     data class Cell(val sheet: Int, val row: Int, val column: Int) : Place
 
@@ -229,7 +233,8 @@ sealed interface AssetIdentifier : EntityIdentifier {
 **One place type for lines, order records and entity facts.** A file place names a non-empty cell, including for a
 [PDF or SQLite query](../database/content.md#cells). A response place names a JSON path. Both are relative to the
 source, so a strategy needs no database ids. Keep every input used to compute an amount, even when several cells
-contribute. A literal supplied by a rule adds no place. The [links](../database/content.md#from-content-to-legs)
+contribute. A literal supplied by a rule adds no place, but the line still names its originating file rows.
+The [links](../database/content.md#from-content-to-legs)
 let Why show the inputs without running today's strategy on yesterday's file.
 
 **At most one means an optional value.** A trade can't name two orders and a batch can't set two matching windows.
@@ -313,16 +318,21 @@ flowchart LR
 Then everything those records were evidence for is matched and built again. So a transaction that only this file supported
 goes when its record goes. One that another file also supports stays, with what the other file says.
 
+**Coordinates belong to the content, independently of the strategy run.** Reapplying a strategy to the same
+sheet layout or stored API response keeps its coordinates. Fixing a CSV description therefore preserves a
+correction to an unchanged amount cell. A changed row layout invalidates the coordinates. For a PDF, also
+require the same [`pdf_reading`](../database/content.md#pdf-text). New OCR can move a payment into a different row.
+
 **Records are paired in this order**, and each pairs once:
 
-1. **Place.** Compare the rows or JSON items behind the own amounts, ignoring column or field changes. Only use
-   coordinates within the same reading of the content. After OCR moves the lines, row 8 can be a different payment.
+1. **Place.** Compare the originating rows or JSON items of the own lines where coordinates remain valid.
+   Ignore column or field changes at this step. An empty set of coordinates proves nothing.
 2. **Identifier** for the records left over, including when a PDF was read again and its lines moved.
 3. **Date, account and amount**, in the order they appear. Leave tied records with decisions unpaired.
 
 Only take unique pairs in steps 1 and 2. At each step skip pairs with disjoint identifiers of the same kind.
 For a decision about a line, also pair the line within the record. Require the same standing and unique
-supporting places within the same reading, never the line's position alone.
+supporting places with valid coordinates, never the line's position alone.
 Inserting a fee before a payment mustn't move an amount correction to the fee. If the target is ambiguous,
 [keep the decision for review](../database/history.md#when-a-reading-loses-a-target).
 

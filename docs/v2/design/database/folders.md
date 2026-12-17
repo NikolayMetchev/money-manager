@@ -141,6 +141,7 @@ flowchart TD
     F --> K{"Did this file point to<br/>a different source?"}
     K -- no --> L["Link the file to the source"]
     K -- yes --> R["Check whether to keep the old source too"]
+    R --> L
 ```
 
 - **A person starts it,** as with a [download](../import-engine/downloads.md#when-it-happens).

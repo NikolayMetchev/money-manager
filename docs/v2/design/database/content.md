@@ -267,10 +267,22 @@ strategies already address it by path.
 ## From content to legs
 
 A row can hold both a payment and a fee. Linking both to the row alone would highlight the same cells for
-both amounts. Store the [places](../import-engine/batch.md#the-model) each used. The index also answers
-"what came from this row?" by its first two columns. Don't keep a second link for the row.
+both amounts. Keep two facts separately. `record_line_row` says which rows produced a line, even when a
+rule supplied a fixed amount. `record_line_cell` says which cells contributed to that amount. A literal
+uses no cells. Why opens its originating row without highlighting an invented input.
 
 ```sql
+CREATE TABLE record_line_row (
+    record_line_id INTEGER NOT NULL,
+    sheet_id INTEGER NOT NULL,
+    row_index INTEGER NOT NULL,
+    PRIMARY KEY (record_line_id, sheet_id, row_index),
+    FOREIGN KEY (record_line_id) REFERENCES record_line(id) ON DELETE CASCADE,
+    FOREIGN KEY (sheet_id, row_index) REFERENCES sheet_row(sheet_id, row_index) ON DELETE CASCADE
+) WITHOUT ROWID;
+
+CREATE INDEX idx_record_line_row_row ON record_line_row(sheet_id, row_index);
+
 CREATE TABLE record_line_cell (
     record_line_id INTEGER NOT NULL,
     sheet_id INTEGER NOT NULL,
@@ -300,7 +312,7 @@ CREATE INDEX idx_record_line_json_path_item ON record_line_json_path(request_id,
 The link is on the line, not the record, because different legs of one transaction come from different places. On a payslip,
 HMRC's leg comes from three rows and the pension's from two others.
 
-So everything behind a leg can be found with one query. For an API:
+For an API, follow the path to the response:
 
 ```sql
 SELECT api_request.url, record_line_json_path.json_path, api_response.json
@@ -311,7 +323,8 @@ JOIN api_response ON api_response.request_id = api_request.id
 WHERE record_line_match.leg_id = ?;
 ```
 
-And for a file, with the text of the PDF line if it was one:
+For a file, open the rows from `record_line_row` via `record_line_match`. Use this query for the highlights,
+including the text of a PDF line where available:
 
 ```sql
 SELECT record_line_cell.sheet_id, record_line_cell.row_index, sheet_cell.column_index, sheet_column.name, sheet_cell.value,
@@ -416,7 +429,7 @@ A row has no status column. What happened to it follows from what exists:
 | State | Because |
 |---|---|
 | Not read yet | Its source has no `source_reading` |
-| Imported | A record line, an [order](orders.md), or a fact about an account or a person, points at it |
+| Imported | A line links to the row through `record_line_row` or `record_line_cell`, or an [order](orders.md) or entity fact points at it |
 | Failed | It has an error |
 | Skipped by the strategy | Its source was read, and neither of those is there |
 
