@@ -151,7 +151,7 @@ made-up transfer throughout. A balance alone can't tell whether it appeared as t
 - [x] **F3. The batch and the seven [steps](../design/import-engine/README.md#steps),** each in its simplest form, as
   functions. Start with hand-built batches. One [request](../design/import-engine/README.md#ways-in) saves both.
   Test a failed write and a repeat. Neither changes the mark, balances or history.
-- [ ] **F4. Reading a strategy:** [values, conditions, rules and lines](../design/import-engine/strategies.md), enough for
+- [x] **F4. Reading a strategy:** [values, conditions, rules and lines](../design/import-engine/strategies.md), enough for
   these two files. Wire the real reader and engine into `NewApp.balances(Gift)` in `//test/comparison`.
   Add a Monzo and Marcus scenario to the shared corpus. Remove any newly supported cases from `NOT_YET`.
 - [ ] **F5. Three plain pages:** accounts, a transaction, and [why](../design/ui/evidence.md#why), down to the marked cell of

@@ -1,0 +1,49 @@
+load("//bazel/kmp:defs.bzl", "kmp_library")
+
+# gazelle:kmp_generate true
+# gazelle:kmp_targets android linuxArm64 linuxX64 macosArm64 mingwX64 web
+# gazelle:kmp_export //core/engine
+# gazelle:kmp_keep_dep @maven_kmp//:cryptography_provider_jdk jvmMain
+# gazelle:kmp_keep_dep @maven_kmp//:cryptography_bigint jvmMain
+# gazelle:kmp_keep_dep @maven_kmp//:cryptography_provider_jdk androidMain
+# gazelle:kmp_keep_dep @maven_kmp//:cryptography_provider_openssl3_prebuilt nativeMain
+# gazelle:kmp_keep_dep @maven_kmp//:cryptography_provider_webcrypto webMain
+
+kmp_library(
+    name = "strategy",
+    android = True,
+    android_deps = ["@maven_kmp//:cryptography_provider_jdk"],
+    common_srcs = glob(["src/commonMain/kotlin/**/*.kt"]),
+    jvm_deps = [
+        "@maven_kmp//:cryptography_bigint",
+        "@maven_kmp//:cryptography_provider_jdk",
+    ],
+    keep_deps = [
+        "@maven_kmp//:cryptography_bigint",
+        "@maven_kmp//:cryptography_provider_jdk",
+        "@maven_kmp//:cryptography_provider_openssl3_prebuilt",
+        "@maven_kmp//:cryptography_provider_webcrypto",
+    ],
+    native_deps = ["@maven_kmp//:cryptography_provider_openssl3_prebuilt"],
+    native_targets = [
+        "linuxArm64",
+        "linuxX64",
+        "macosArm64",
+        "mingwX64",
+    ],
+    visibility = ["//visibility:public"],
+    web_deps = ["@maven_kmp//:cryptography_provider_webcrypto"],
+    web_targets = [
+        "wasmJs",
+        "js",
+    ],
+    exports = ["//core/engine"],
+    deps = [
+        "//core/model",
+        "//utils/bigdecimal",
+        "//utils/parsers/csv",
+        "//utils/regex",
+        "@maven_kmp//:cryptography_core",
+        "@maven_kmp//:kotlinx_datetime",
+    ],
+)
