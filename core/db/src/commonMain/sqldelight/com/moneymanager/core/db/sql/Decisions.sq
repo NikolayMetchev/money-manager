@@ -259,3 +259,17 @@ SELECT decision_id FROM decision_in_force ORDER BY decision_id;
 
 storedDecision:
 SELECT EXISTS (SELECT 1 FROM decision WHERE id = ?);
+
+insertRecordTarget:
+INSERT INTO decision_transaction_record (decision_id, record_id) VALUES (?, ?);
+
+insertVoidDecision:
+INSERT INTO decision_void (decision_id, reason) VALUES (?, ?);
+
+recordSource:
+SELECT source_id FROM transaction_record WHERE id = ?;
+
+voidedRecords:
+SELECT decision_transaction_record.record_id FROM decision_in_force
+JOIN decision_void ON decision_void.decision_id = decision_in_force.decision_id
+JOIN decision_transaction_record ON decision_transaction_record.decision_id = decision_in_force.decision_id;
