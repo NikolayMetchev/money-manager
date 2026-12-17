@@ -1,7 +1,7 @@
 package com.moneymanager.core.engine
 
 import com.moneymanager.bigdecimal.BigDecimal
-import com.moneymanager.core.model.AssetIdentifier
+import com.moneymanager.core.model.AssetRecord
 import com.moneymanager.core.model.LineAccount
 import com.moneymanager.core.model.Outcome
 import com.moneymanager.core.model.Place
@@ -15,7 +15,7 @@ internal fun checkBatches(request: ImportRequest): List<FileBatch> {
         val batch = file.batch
         require(batch.source.value.isNotBlank() && file.fileName.isNotBlank()) { "Missing file identity" }
         require(batch.reading.strategy.isNotBlank()) { "Missing strategy" }
-        require(batch.comparison == null && batch.entities.isEmpty()) { "Unsupported file batch" }
+        require(batch.comparison == null && batch.entities.all { it is AssetRecord }) { "Unsupported file batch" }
         require(batch.matchingWindow?.businessDays?.let { it >= 0 } != false) { "Invalid matching window" }
         require(file.rows.keys.all { it.sheet >= 0 && it.row >= 0 }) { "Invalid row address" }
         require(batch.unread.distinctBy { it.row }.size == batch.unread.size) { "Duplicate unread row" }
@@ -41,13 +41,9 @@ internal fun checkBatches(request: ImportRequest): List<FileBatch> {
                         val row = SourceRow(place.sheet, place.row)
                         require(row in line.rows && !file.rows[row]?.getOrNull(place.column).isNullOrEmpty()) { "Missing input cell" }
                     }
-                    val currency =
-                        line.asset.identifiers
-                            .map { it.value }
-                            .filterIsInstance<AssetIdentifier.CurrencyCode>()
-                            .singleOrNull()
-                    require(currency != null && currency.code.isNotBlank()) { "Missing currency code" }
-                    currency.code.trim().uppercase()
+                    val asset = line.asset.displayCode()
+                    require(!asset.isNullOrBlank()) { "Missing asset code" }
+                    asset
                 }
             require(
                 assets.distinct().size == 1 &&
