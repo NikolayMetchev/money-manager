@@ -169,3 +169,43 @@ INSERT INTO record_line_cell (line_id, source_id, sheet, row_number, column_numb
 
 lastId:
 SELECT last_insert_rowid();
+
+knownFiles:
+SELECT checksum FROM source_file ORDER BY checksum;
+
+recordsForMatching:
+SELECT transaction_record.id, source_file.checksum, event_date, transaction_record.description, record_line.id AS line_id, position,
+       standing, account, asset, amount
+FROM transaction_record JOIN source_file ON transaction_record.source_id = source_file.source_id
+JOIN record_line ON transaction_record.id = record_line.record_id
+ORDER BY checksum, transaction_record.id, position;
+
+matchedRecords:
+SELECT transaction_id, record_id FROM transaction_record_match ORDER BY transaction_id, record_id;
+
+insertChange:
+INSERT INTO change (happened_at) VALUES (?);
+
+linkChange:
+INSERT INTO change_source (change_id, source_id) VALUES (?, ?);
+
+insertTransaction:
+INSERT INTO ledger_transaction (event_date) VALUES (?);
+
+deleteTransaction:
+DELETE FROM ledger_transaction WHERE id = ?;
+
+matchRecord:
+INSERT INTO transaction_record_match (record_id, transaction_id) VALUES (?, ?);
+
+insertLeg:
+INSERT INTO leg (transaction_id, account, asset, amount) VALUES (?, ?, ?, ?);
+
+matchLine:
+INSERT INTO record_line_match (line_id, leg_id) VALUES (?, ?);
+
+allLegs:
+SELECT account, asset, amount FROM leg ORDER BY account, asset, id;
+
+changes:
+SELECT id FROM change ORDER BY id;
