@@ -273,3 +273,14 @@ voidedRecords:
 SELECT decision_transaction_record.record_id FROM decision_in_force
 JOIN decision_void ON decision_void.decision_id = decision_in_force.decision_id
 JOIN decision_transaction_record ON decision_transaction_record.decision_id = decision_in_force.decision_id;
+
+insertAppVersionChange:
+INSERT INTO change_app_version (change_id, version) VALUES (?, ?);
+
+latestAppVersionChange:
+SELECT version FROM change_app_version ORDER BY change_id DESC LIMIT 1;
+CREATE TABLE change_app_version (
+    change_id INTEGER PRIMARY KEY NOT NULL,
+    version TEXT NOT NULL CHECK (length(trim(version)) > 0),
+    FOREIGN KEY (change_id) REFERENCES change(id) ON DELETE RESTRICT
+);
