@@ -177,6 +177,33 @@ So that is the starting point. If it is too slow on a phone, the engine can matc
 
 This is an optimisation, so it has to give the same answer as matching everything. Tests run both and compare.
 
+### Matching and summing trial
+
+A Kotlin prototype read saved observations from a real ledger. The 187,020 input entries were transfer observations and
+the two sides of trade observations. The matching pass sorted them by timestamp and indexed candidates by the two accounts,
+asset and exact amount, with a three-day cutoff. The summing pass added signed amounts by account and asset with
+arbitrary-precision decimals. The inputs contain overlapping observations, so those totals measure the cost of summing
+and are separate from customer-visible balances.
+
+| Host | Read and decode input | Candidate pass | Sum |
+|---|---:|---:|---:|
+| Desktop JVM on i5-8250U | 370 ms | 46 ms | 24 ms |
+| Android 36 emulator on the same host | 888 ms | 104 ms | 68 ms |
+| Chrome on the same host | 284 ms | 106 ms | 65 ms |
+
+The input was a local tab-separated export. The Chrome run compiled the same sort and candidate lookup to Kotlin/JS
+and summed exact fixed-scale integers with JavaScript BigInt. Its decode measurement starts with the text already loaded.
+Pass times are warm medians across ten runs. Keep a full-pass baseline in E17 and measure load, matching and writing
+separately. The candidate pass excludes choosing matches, summing fills, date calendars and decisions. The full matcher,
+production browser build and physical phone still need to be measured.
+
+A desktop follow-up replayed 595 input batches in saved import order and ran both passes over the entire prefix
+after each batch. At the last batch it processed all 187,020 entries. The candidate scan took 24 ms at the median,
+38 ms at the 95th percentile and 52 ms on the last batch. Exact summing took 18 ms, 31 ms and 22 ms,
+respectively. All 5,842 account and asset totals from the observation input agreed with an independent decimal sum.
+This measures the growth of a full rescan. The full matcher still needs a repeat of this experiment because
+the candidate scan does not measure the more expensive steps or durable writes.
+
 ## Alternatives rejected
 
 **Let a strategy say how its records match.** It knows its source best. But matching is about two sources, and neither
