@@ -154,10 +154,20 @@ made-up transfer throughout. A balance alone can't tell whether it appeared as t
 - [x] **F4. Reading a strategy:** [values, conditions, rules and lines](../design/import-engine/strategies.md), enough for
   these two files. Wire the real reader and engine into `NewApp.balances(Gift)` in `//test/comparison`.
   Add a Monzo and Marcus scenario to the shared corpus. Remove any newly supported cases from `NOT_YET`.
-- [ ] **F5. Three plain pages:** accounts, a transaction, and [why](../design/ui/evidence.md#why), down to the marked cell of
+- [x] **F5. Three plain pages:** accounts, a transaction, and [why](../design/ui/evidence.md#why), down to the marked cell of
   the file. Start A3 with these queries and use them again in U6, U8 and U10.
 - [ ] **F6. Look back.** G4 passes for the pair. In v2, import both ways round, together and twice. Assert one
   transfer with both records, the same legs and the correct cells. Fix the design where the slice exposed problems.
+
+The desktop slice can read these two statements at startup. Pass the Monzo account name and absolute paths to the CSVs.
+
+```sh
+bazel run --config=rbe //screens/desktop:app -- 'Account 40005678' /path/to/monzo.csv /path/to/marcus.csv
+```
+
+For the transfer in the comparison corpus, Marcus identifies the other account as `40005678`. The slice uses the
+display name `Account 40005678` until [account recognition](#e-engine) resolves bank identifiers. In Accounts, open
+either account, select the transfer, and select **Why?** on a leg to see the source rows and the marked amount cells.
 
 ## D. Database
 

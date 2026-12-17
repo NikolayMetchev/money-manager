@@ -17,10 +17,11 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.moneymanager.pages.frame.Place
+import com.moneymanager.pages.ledger.LedgerPages
 
-/** The whole app: its places, and the one that is open. None is built yet, so each only says what it will answer. */
+/** The app frame opens the pages available in this slice. */
 @Composable
-fun AppFrame() {
+fun AppFrame(ledger: LedgerPages? = null) {
     var open by rememberSaveable { mutableStateOf(Place.FIRST) }
     MaterialTheme {
         Surface(Modifier.fillMaxSize()) {
@@ -31,8 +32,12 @@ fun AppFrame() {
                     }
                 }
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text(open.question, style = MaterialTheme.typography.headlineSmall)
-                    Text("Not built yet")
+                    if (open == Place.ACCOUNTS && ledger != null) {
+                        LedgerView(ledger)
+                    } else {
+                        Text(open.question, style = MaterialTheme.typography.headlineSmall)
+                        Text("Not built yet")
+                    }
                 }
             }
         }

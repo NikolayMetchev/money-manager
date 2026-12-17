@@ -37,6 +37,9 @@ kmp_test(
     jvm_deps = [
         "//app/model/core",
         "//test/app/db",
+        "//core/db",
+        "//core/engine",
+        "//pages/ledger",
     ],
     jvm_srcs = glob(["src/jvmTest/kotlin/**/*.kt"]),
     deps = [
