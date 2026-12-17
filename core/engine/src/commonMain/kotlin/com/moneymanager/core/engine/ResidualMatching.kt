@@ -4,7 +4,11 @@ import com.moneymanager.bigdecimal.BigDecimal
 
 /** A residual amount is evidence only when both records have exactly one compatible candidate. */
 internal fun residualPairs(records: List<Record>): List<List<Record>> {
-    val candidates = records.associateWith { record -> records.filter { oppositeAmounts(record, it) } }
+    val byAmount = records.groupBy { it.own.movement.asset to it.own.movement.amount }
+    val candidates =
+        records.associateWith { record ->
+            byAmount[record.own.movement.asset to -record.own.movement.amount].orEmpty().filter { oppositeAmounts(record, it) }
+        }
     val used = mutableSetOf<Record>()
     return records.mapNotNull { record ->
         val other = candidates.getValue(record).singleOrNull() ?: return@mapNotNull null
