@@ -312,8 +312,8 @@ GnuCash, or another Money Manager database, is a file of tables. The strategy ha
 ```
 
 - **It is one `SELECT`,** run on a copy that can't be written to.
-- **`rowsFrom` says which row of which table each came from,** by its key. So "why?" leads to [the original
-  row](../database/content.md#sqlite-files).
+- **`rowsFrom` says which rows of which tables each came from,** by key. A table can have one key mapping or a list of key
+  mappings for a joined result. So "why?" leads to [the original rows](../database/content.md#sqlite-files).
 - **`decimal_ratio` divides exactly,** as some programs store an amount as two whole numbers.
 - **The ordinary rules run over the result,** and can't tell that it came from a database.
 
@@ -360,7 +360,32 @@ Binance, PayPal, Curve, Koinly, Santander, and the APIs of Monzo, Starling, Krak
 payslip. Each could be expressed, and gave the lines it should. Two rules above came from what went wrong: joined rows have to
 keep all of their identifiers, and a description must not stand in for a name.
 
-The examples on this page were run in the same way. Real files come next, when the strategies are written.
+The examples on this page were run in the same way.
+
+### Trial on the hard sources
+
+The first pass used saved tabular readings from real imports. The follow-up read the original Drive exports and saved
+provider responses. Row counts include overlapping exports.
+
+| Source | Readings and rows | Representation to exercise |
+|---|---:|---|
+| Revolut CSV | 5, 615 | A completed exchange row is a signed own line in its currency. Keep the exchange marker, timestamp and explicit fee. The matcher joins the separate currency files. |
+| Bybit Funding, Spot and Unified CSVs | 4, 25 | Keep each ledger's own account and the signed amount. The Spot reading has an account UID and a wallet balance. Treat those as account and stated-balance evidence. A UID cannot group trades. |
+| Crypto.com crypto, fiat, card CSV and card Excel | 66, 30,873 | Crypto rows can express both sides with `To Amount` and `To Currency`. Its native appraisal columns do not move money. Keep the card and fiat records distinct when linking funding and spend. |
+| GnuCash | 1, 5,823 | Keep the transaction and all linked splits, posting quantities in each account's asset. Use the split keys for evidence and keep split quantity separate from its value in the transaction currency. |
+
+The staged GnuCash export had 5,747 rows with two split references and 76 rows with one. Every single-split row named the
+synthetic clearing account. The v2 query can emit postings directly and group by transaction key, avoiding those synthetic
+movements. Its provenance must allow one output row to point to
+several originating rows in the same table, since queries can also emit a row per transaction. In the original SQLite snapshot, all 5,785 transactions balanced when their signed split values were summed as exact
+ratios. Every split quantity had a finite decimal representation. The snapshot includes both wallet accounts and income,
+expense and equity accounts. Preserve both the signed quantity and the transaction-currency value through the query.
+
+All four original Bybit CSVs had a preamble before the 25 data rows. Keep the account-identifying preamble available
+to the text rules when locating the heading. The original Crypto.com export collection included 2,356 crypto rows with
+both currency sides. The saved Crypto.com Exchange responses also carry order and fill identifiers, quantities and prices.
+The staged Bybit execution responses had no fill records with both order and execution IDs in this sample.
+Production batch validation belongs with the relevant source implementations.
 
 ## Alternatives rejected
 
