@@ -28,7 +28,8 @@ suspend fun MoneyManagerDatabase.importFiles(request: ImportRequest): Boolean {
 
 internal suspend fun MoneyManagerDatabase.recordsForMatching(): List<Record> {
     val identifiers = matchingEvidenceQueries.allIdentifiers().awaitAsList().groupBy { it.record_id }
-    return ledgerQueries.recordsForMatching().awaitAsList().groupBy { it.id }.map { [id, lines] ->
+    val voided = decisionsQueries.voidedRecords().awaitAsList().toSet()
+    return ledgerQueries.recordsForMatching().awaitAsList().filterNot { it.id in voided }.groupBy { it.id }.map { [id, lines] ->
         val first = lines.first()
         Record(
             SourceKey(first.checksum),
