@@ -20,17 +20,59 @@ import com.moneymanager.core.model.Reading
 import com.moneymanager.core.model.SourceKey
 import com.moneymanager.core.model.SourceRow
 import com.moneymanager.core.model.Standing
+import com.moneymanager.core.model.Unread
 import kotlinx.coroutines.test.runTest
 import kotlinx.datetime.LocalDate
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFails
+import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
 import kotlin.test.assertNotEquals
 import kotlin.test.assertTrue
 import kotlin.time.Instant
 
 class ImportTest {
+    @Test
+    fun `conflicting and invalid batches fail before writes but unread rows are saved`() =
+        runTest {
+            JdbcSqliteDriver(JdbcSqliteDriver.IN_MEMORY).use { driver ->
+                MoneyManagerDatabase.Schema.create(driver).await()
+                val database = MoneyManagerDatabase(driver)
+                val initial = database.ledgerQueries.mark().awaitAsOne()
+                val file = file("Monzo", "Marcus", "-25")
+                val invalid = FileBatch(file.fileName, emptyMap(), file.batch)
+                assertFailsWith<IllegalArgumentException> { database.importFiles(ImportRequest(listOf(file, file), TIME)) }
+                assertFailsWith<IllegalArgumentException> { database.importFiles(ImportRequest(listOf(invalid), TIME)) }
+                assertEquals(initial, database.ledgerQueries.mark().awaitAsOne())
+                assertTrue(
+                    database.ledgerQueries
+                        .changes()
+                        .awaitAsList()
+                        .isEmpty(),
+                )
+
+                val unreadRow = SourceRow(0, 2)
+                val unread =
+                    FileBatch(
+                        file.fileName,
+                        file.rows + (unreadRow to listOf("broken")),
+                        file.batch.copy(unread = listOf(Unread(unreadRow, "Invalid amount"))),
+                    )
+                assertTrue(database.importFiles(ImportRequest(listOf(unread), TIME)))
+                val source = database.filesQueries.fileByChecksum(file.batch.source.value).awaitAsOne()
+                val rows = database.filesQueries.rowResults(source).awaitAsList()
+                assertEquals("Invalid amount", rows.single { it.row_number == 2L }.reason)
+                assertEquals(
+                    2,
+                    database.ledgerQueries
+                        .allLegs()
+                        .awaitAsList()
+                        .size,
+                )
+            }
+        }
+
     @Test
     fun `a failed write and a repeated request leave balances history and mark alone`() =
         runTest {
@@ -78,9 +120,9 @@ class ImportTest {
         }
 }
 
-private val TIME = Instant.parse("2026-12-01T00:00:00Z")
+internal val TIME = Instant.parse("2026-12-01T00:00:00Z")
 
-private fun file(
+internal fun file(
     account: String,
     counterparty: String,
     amountText: String,

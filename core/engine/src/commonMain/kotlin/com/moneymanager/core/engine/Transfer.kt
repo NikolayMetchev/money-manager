@@ -5,7 +5,6 @@ import com.moneymanager.core.model.AssetIdentifier
 import com.moneymanager.core.model.EventTime
 import com.moneymanager.core.model.ImportBatch
 import com.moneymanager.core.model.LineAccount
-import com.moneymanager.core.model.Outcome
 import com.moneymanager.core.model.Place
 import com.moneymanager.core.model.SourceKey
 import com.moneymanager.core.model.SourceRow
@@ -51,35 +50,6 @@ internal data class Record(
     val claim: Line get() = lines.single { it.standing == Standing.Claimed }
 }
 
-internal fun checkBatches(request: ImportRequest): List<FileBatch> {
-    require(
-        request.files
-            .map { it.batch.source }
-            .toSet()
-            .size == request.files.size,
-    ) { "A file occurs twice in the request" }
-    return request.files.onEach { file ->
-        require(
-            file.batch.source.value
-                .isNotBlank() && file.fileName.isNotBlank(),
-        )
-        require(file.batch.comparison == null && file.batch.entities.isEmpty())
-        require(file.batch.unread.isEmpty()) { "The file contains unread rows" }
-        for (record in file.batch.records) {
-            require(record.outcome == Outcome.Happened)
-            require(record.lines.size == 2 && record.lines.count { it.standing == Standing.Own } == 1)
-            for (line in record.lines) {
-                require(line.rows.isNotEmpty() && file.rows.keys.containsAll(line.rows)) { "Missing source row" }
-                for (place in line.places) {
-                    require(place is Place.Cell)
-                    val row = SourceRow(place.sheet, place.row)
-                    require(row in line.rows && !file.rows[row]?.getOrNull(place.column).isNullOrEmpty()) { "Missing input cell" }
-                }
-            }
-        }
-    }
-}
-
 internal fun recognise(file: FileBatch): List<Record> =
     file.batch.records.map { record ->
         val date =
@@ -92,7 +62,7 @@ internal fun recognise(file: FileBatch): List<Record> =
                 val account =
                     (line.account as LineAccount.Reported)
                         .record.names
-                        .first()
+                        .first { it.value.isNotBlank() }
                         .value
                 val asset =
                     line.asset.identifiers
@@ -100,6 +70,8 @@ internal fun recognise(file: FileBatch): List<Record> =
                         .filterIsInstance<AssetIdentifier.CurrencyCode>()
                         .single()
                         .code
+                        .trim()
+                        .uppercase()
                 Line(line.standing, Movement(account, asset, line.amount), line.rows, line.places.filterIsInstance<Place.Cell>())
             }
         Record(file.batch.source, date.toString(), record.description, lines)

@@ -9,9 +9,9 @@ import com.moneymanager.core.model.SourceKey
 import com.moneymanager.core.model.Standing
 
 /** Import both files in one transaction. Returns whether the database changed. */
-suspend fun MoneyManagerDatabase.importFiles(request: ImportRequest): Boolean =
-    transactionWithResult {
-        val checked = checkBatches(request)
+suspend fun MoneyManagerDatabase.importFiles(request: ImportRequest): Boolean {
+    val checked = checkBatches(request)
+    return transactionWithResult {
         val recognised = checked.associate { it.batch.source to recognise(it) }
         val newFiles = compare(checked, ledgerQueries.knownFiles().awaitAsList().toSet())
         if (newFiles.isEmpty()) return@transactionWithResult false
@@ -21,6 +21,7 @@ suspend fun MoneyManagerDatabase.importFiles(request: ImportRequest): Boolean =
         write(request, newFiles, pending, conclusions)
         true
     }
+}
 
 private suspend fun MoneyManagerDatabase.recordsForMatching(): List<Record> =
     ledgerQueries.recordsForMatching().awaitAsList().groupBy { it.id }.map { [id, lines] ->
@@ -52,7 +53,7 @@ private suspend fun MoneyManagerDatabase.write(
             .matchedRecords()
             .awaitAsList()
             .groupBy { it.transaction_id }
-            .map { [transaction, records] -> records.map { it.record_id }.toSet() to transaction }
+            .map { [transaction, matched] -> matched.map { it.record_id }.toSet() to transaction }
             .toMap()
     val unchanged = conclusions.map { conclusion -> conclusion.records.map { it.id }.toSet() }.toSet()
     existing.filterKeys { it !in unchanged }.values.forEach { queries.deleteTransaction(it) }
@@ -76,6 +77,9 @@ private suspend fun MoneyManagerDatabase.write(
             cells.forEachIndexed { column, value ->
                 if (value.isNotEmpty()) queries.insertCell(source, row.sheet.toLong(), row.row.toLong(), column.toLong(), value)
             }
+        }
+        for (unread in file.batch.unread) {
+            filesQueries.recordRowError(source, unread.row.sheet.toLong(), unread.row.row.toLong(), unread.reason)
         }
         for (record in pending.filter { it.source == file.batch.source }) {
             records[record] = storeRecord(queries, source, record)
