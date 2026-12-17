@@ -34,8 +34,7 @@ class ImportTest {
     @Test
     fun `a failed write and a repeated request leave balances history and mark alone`() =
         runTest {
-            val driver = JdbcSqliteDriver(JdbcSqliteDriver.IN_MEMORY)
-            try {
+            JdbcSqliteDriver(JdbcSqliteDriver.IN_MEMORY).use { driver ->
                 driver.execute(null, "PRAGMA foreign_keys = ON", 0)
                 MoneyManagerDatabase.Schema.create(driver).await()
                 val database = MoneyManagerDatabase(driver)
@@ -75,8 +74,6 @@ class ImportTest {
                 assertEquals(changes, queries.changes().awaitAsList())
                 assertEquals(legs, queries.allLegs().awaitAsList())
                 assertTrue(database.integrityProblems().isEmpty())
-            } finally {
-                driver.close()
             }
         }
 }

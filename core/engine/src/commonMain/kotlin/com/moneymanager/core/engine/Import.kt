@@ -3,6 +3,7 @@ package com.moneymanager.core.engine
 import app.cash.sqldelight.async.coroutines.awaitAsList
 import app.cash.sqldelight.async.coroutines.awaitAsOne
 import com.moneymanager.bigdecimal.BigDecimal
+import com.moneymanager.core.db.sql.LedgerQueries
 import com.moneymanager.core.db.sql.MoneyManagerDatabase
 import com.moneymanager.core.model.SourceKey
 import com.moneymanager.core.model.Standing
@@ -71,7 +72,7 @@ private suspend fun MoneyManagerDatabase.write(
             }
         }
         for (record in pending.filter { it.source == file.batch.source }) {
-            records[record] = storeRecord(source, record)
+            records[record] = storeRecord(queries, source, record)
         }
     }
 
@@ -90,11 +91,11 @@ private suspend fun MoneyManagerDatabase.write(
     queries.renewMark()
 }
 
-private suspend fun MoneyManagerDatabase.storeRecord(
+private suspend fun storeRecord(
+    queries: LedgerQueries,
     source: Long,
     record: Record,
 ): Record {
-    val queries = ledgerQueries
     queries.insertRecord(source, record.date, record.description)
     val id = queries.lastId().awaitAsOne()
     val lines =
