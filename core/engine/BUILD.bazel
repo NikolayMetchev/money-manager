@@ -1,0 +1,50 @@
+load("//bazel/kmp:defs.bzl", "kmp_library", "kmp_test")
+
+# gazelle:kmp_generate true
+# gazelle:kmp_targets android linuxArm64 linuxX64 macosArm64 mingwX64 web
+# gazelle:kmp_export //core/db
+# gazelle:kmp_export //core/model
+# gazelle:kmp_keep_dep @maven_kmp//:sqldelight_sqlite_driver jvmTest
+
+kmp_library(
+    name = "engine",
+    android = True,
+    common_srcs = glob(["src/commonMain/kotlin/**/*.kt"]),
+    native_targets = [
+        "linuxArm64",
+        "linuxX64",
+        "macosArm64",
+        "mingwX64",
+    ],
+    visibility = ["//visibility:public"],
+    web_targets = [
+        "wasmJs",
+        "js",
+    ],
+    exports = [
+        "//core/db",
+        "//core/model",
+    ],
+    deps = [
+        "//utils/bigdecimal",
+        "@maven_kmp//:kotlinx_datetime",
+        "@maven_kmp//:sqldelight_async_extensions",
+    ],
+)
+
+kmp_test(
+    name = "test",
+    associate = ":engine",
+    jvm_deps = [
+        "//bazel/kmp/deps:kotlin_test",
+        "//core/db",
+        "//core/model",
+        "//utils/bigdecimal",
+        "@maven_kmp//:kotlinx_coroutines_test",
+        "@maven_kmp//:kotlinx_datetime",
+        "@maven_kmp//:sqldelight_async_extensions",
+        "@maven_kmp//:sqldelight_sqlite_driver",
+    ],
+    jvm_srcs = glob(["src/jvmTest/kotlin/**/*.kt"]),
+    keep_deps = ["@maven_kmp//:sqldelight_sqlite_driver"],
+)

@@ -148,7 +148,7 @@ made-up transfer throughout. A balance alone can't tell whether it appeared as t
   no nullable column, names, and an index for every lookup. Include the database mark and start D13's integrity
   check here. Two amounts on the same row must lead back to different cells.
   A literal with no input cells still opens its row and counts as imported.
-- [ ] **F3. The batch and the seven [steps](../design/import-engine/README.md#steps),** each in its simplest form, as
+- [x] **F3. The batch and the seven [steps](../design/import-engine/README.md#steps),** each in its simplest form, as
   functions. Start with hand-built batches. One [request](../design/import-engine/README.md#ways-in) saves both.
   Test a failed write and a repeat. Neither changes the mark, balances or history.
 - [ ] **F4. Reading a strategy:** [values, conditions, rules and lines](../design/import-engine/strategies.md), enough for
