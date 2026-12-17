@@ -1,0 +1,44 @@
+CREATE TABLE asset (
+    id INTEGER PRIMARY KEY NOT NULL,
+    -- What is shown after an amount, worked out as described in "Names and symbols". Two assets can have the same one.
+    symbol TEXT NOT NULL CHECK (length(trim(symbol)) > 0),
+    FOREIGN KEY (id) REFERENCES entity(id) ON DELETE CASCADE
+);
+
+CREATE TABLE asset_record_kind (
+    fact_id INTEGER PRIMARY KEY NOT NULL,
+    asset_kind TEXT NOT NULL CHECK (asset_kind IN ('CURRENCY', 'CRYPTO', 'SECURITY', 'PROPERTY')),
+    FOREIGN KEY (fact_id) REFERENCES entity_record_fact(id) ON DELETE CASCADE
+);
+
+CREATE TABLE asset_record_decimals (
+    fact_id INTEGER PRIMARY KEY NOT NULL,
+    decimals INTEGER NOT NULL CHECK (decimals BETWEEN 0 AND 18),
+    FOREIGN KEY (fact_id) REFERENCES entity_record_fact(id) ON DELETE CASCADE
+);
+
+CREATE TABLE source_catalog (
+    source_id INTEGER PRIMARY KEY NOT NULL,
+    FOREIGN KEY (source_id) REFERENCES source(id) ON DELETE CASCADE
+);
+
+CREATE TABLE record_line_asset (
+    record_line_id INTEGER PRIMARY KEY NOT NULL,
+    asset_id INTEGER NOT NULL,
+    FOREIGN KEY (record_line_id) REFERENCES record_line(id) ON DELETE CASCADE,
+    FOREIGN KEY (asset_id) REFERENCES asset(id) ON DELETE RESTRICT
+);
+
+CREATE INDEX idx_record_line_asset ON record_line_asset(asset_id);
+
+assetsBySymbol:
+SELECT * FROM asset WHERE symbol = ? ORDER BY id;
+
+insertAsset:
+INSERT INTO asset (id, symbol) VALUES (?, ?);
+
+insertAssetKind:
+INSERT INTO asset_record_kind (fact_id, asset_kind) VALUES (?, ?);
+
+insertAssetDecimals:
+INSERT INTO asset_record_decimals (fact_id, decimals) VALUES (?, ?);
