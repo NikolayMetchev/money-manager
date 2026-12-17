@@ -118,3 +118,23 @@ SELECT * FROM record_gap WHERE record_id = ? ORDER BY name;
 
 statedTotalsForFigure:
 SELECT * FROM stated_total WHERE subject = ? AND figure = ? ORDER BY to_timestamp, record_line_id;
+
+openGaps:
+SELECT record_gap.* FROM record_gap
+JOIN transaction_record ON transaction_record.id = record_gap.record_id
+WHERE NOT EXISTS (SELECT 1 FROM source_removed WHERE source_removed.source_id = transaction_record.source_id)
+    AND NOT EXISTS (
+        SELECT 1 FROM decision_transaction_record
+        JOIN decision_in_force ON decision_in_force.decision_id = decision_transaction_record.decision_id
+        LEFT JOIN decision_gap_answer ON decision_gap_answer.decision_id = decision_in_force.decision_id
+        LEFT JOIN decision_gap_nothing ON decision_gap_nothing.decision_id = decision_in_force.decision_id
+        WHERE decision_transaction_record.record_id = record_gap.record_id
+          AND (decision_gap_answer.gap_name = record_gap.name OR decision_gap_nothing.gap_name = record_gap.name)
+    )
+ORDER BY record_gap.record_id, record_gap.name;
+
+answerGap:
+INSERT INTO decision_gap_answer (decision_id, gap_name, answer_record_id) VALUES (?, ?, ?);
+
+dismissGap:
+INSERT INTO decision_gap_nothing (decision_id, gap_name) VALUES (?, ?);
