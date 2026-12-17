@@ -1,0 +1,120 @@
+CREATE TABLE record_gap (
+    record_id INTEGER NOT NULL,
+    -- What is missing, as a person is asked for it: 'Withdrawal fee'.
+    name TEXT NOT NULL CHECK (length(trim(name)) > 0),
+    kind TEXT NOT NULL CHECK (kind IN ('PART', 'EVENT')),
+    PRIMARY KEY (record_id, name),
+    FOREIGN KEY (record_id) REFERENCES transaction_record(id) ON DELETE CASCADE
+) WITHOUT ROWID;
+
+CREATE TABLE decision_gap_answer (
+    decision_id INTEGER PRIMARY KEY NOT NULL,
+    gap_name TEXT NOT NULL,
+    answer_record_id INTEGER NOT NULL,
+    FOREIGN KEY (decision_id) REFERENCES decision(id) ON DELETE CASCADE,
+    FOREIGN KEY (answer_record_id) REFERENCES transaction_record(id) ON DELETE RESTRICT
+);
+
+CREATE TABLE decision_gap_nothing (
+    decision_id INTEGER PRIMARY KEY NOT NULL,
+    gap_name TEXT NOT NULL,
+    FOREIGN KEY (decision_id) REFERENCES decision(id) ON DELETE CASCADE
+);
+
+CREATE TABLE comparison (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    name TEXT NOT NULL UNIQUE CHECK (length(trim(name)) > 0)
+);
+
+CREATE TABLE source_comparison (
+    source_id INTEGER PRIMARY KEY NOT NULL,
+    comparison_id INTEGER NOT NULL,
+    FOREIGN KEY (source_id) REFERENCES source(id) ON DELETE CASCADE,
+    FOREIGN KEY (comparison_id) REFERENCES comparison(id) ON DELETE RESTRICT
+);
+
+CREATE INDEX idx_source_comparison_comparison ON source_comparison(comparison_id);
+
+CREATE TABLE comparison_account (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    comparison_id INTEGER NOT NULL,
+    name TEXT NOT NULL CHECK (length(trim(name)) > 0),
+    FOREIGN KEY (comparison_id) REFERENCES comparison(id) ON DELETE CASCADE,
+    UNIQUE (comparison_id, name)
+);
+
+CREATE TABLE decision_comparison_account (
+    decision_id INTEGER PRIMARY KEY NOT NULL,
+    comparison_account_id INTEGER NOT NULL,
+    account_id INTEGER NOT NULL,
+    FOREIGN KEY (decision_id) REFERENCES decision(id) ON DELETE CASCADE,
+    FOREIGN KEY (comparison_account_id) REFERENCES comparison_account(id) ON DELETE RESTRICT,
+    FOREIGN KEY (account_id) REFERENCES account(id) ON DELETE RESTRICT
+);
+
+CREATE INDEX idx_decision_comparison_account ON decision_comparison_account(comparison_account_id);
+
+CREATE INDEX idx_decision_comparison_account_account ON decision_comparison_account(account_id);
+
+CREATE TABLE decision_comparison_account_none (
+    decision_id INTEGER PRIMARY KEY NOT NULL,
+    comparison_account_id INTEGER NOT NULL,
+    FOREIGN KEY (decision_id) REFERENCES decision(id) ON DELETE CASCADE,
+    FOREIGN KEY (comparison_account_id) REFERENCES comparison_account(id) ON DELETE RESTRICT
+);
+
+CREATE INDEX idx_decision_comparison_account_none ON decision_comparison_account_none(comparison_account_id);
+
+CREATE TABLE record_line_comparison_account (
+    record_line_id INTEGER PRIMARY KEY NOT NULL,
+    comparison_account_id INTEGER NOT NULL,
+    FOREIGN KEY (record_line_id) REFERENCES record_line(id) ON DELETE CASCADE,
+    FOREIGN KEY (comparison_account_id) REFERENCES comparison_account(id) ON DELETE RESTRICT
+);
+
+CREATE INDEX idx_record_line_comparison_account ON record_line_comparison_account(comparison_account_id);
+
+CREATE TABLE decision_adopt (
+    decision_id INTEGER PRIMARY KEY NOT NULL,
+    FOREIGN KEY (decision_id) REFERENCES decision(id) ON DELETE CASCADE
+);
+
+CREATE TABLE stated_balance (
+    record_line_id INTEGER PRIMARY KEY NOT NULL,
+    timestamp INTEGER NOT NULL,
+    FOREIGN KEY (record_line_id) REFERENCES record_line(id) ON DELETE CASCADE
+);
+
+CREATE INDEX idx_stated_balance_timestamp ON stated_balance(timestamp);
+
+CREATE TABLE stated_worth (
+    record_line_id INTEGER PRIMARY KEY NOT NULL,
+    timestamp INTEGER NOT NULL,
+    FOREIGN KEY (record_line_id) REFERENCES record_line(id) ON DELETE CASCADE
+);
+
+CREATE INDEX idx_stated_worth_timestamp ON stated_worth(timestamp);
+
+CREATE TABLE record_all_balances (
+    record_id INTEGER PRIMARY KEY NOT NULL,
+    FOREIGN KEY (record_id) REFERENCES transaction_record(id) ON DELETE CASCADE
+);
+
+CREATE TABLE stated_total (
+    record_line_id INTEGER PRIMARY KEY NOT NULL,
+    subject TEXT NOT NULL CHECK (length(trim(subject)) > 0),
+    figure TEXT NOT NULL CHECK (length(trim(figure)) > 0),
+    -- The first and last moments of the period. For a figure that has lines, the amount is signed like them.
+    from_timestamp INTEGER NOT NULL,
+    to_timestamp INTEGER NOT NULL,
+    CHECK (from_timestamp <= to_timestamp),
+    FOREIGN KEY (record_line_id) REFERENCES record_line(id) ON DELETE CASCADE
+);
+
+CREATE INDEX idx_stated_total_subject ON stated_total(subject, figure, to_timestamp);
+
+gapsForRecord:
+SELECT * FROM record_gap WHERE record_id = ? ORDER BY name;
+
+statedTotalsForFigure:
+SELECT * FROM stated_total WHERE subject = ? AND figure = ? ORDER BY to_timestamp, record_line_id;
