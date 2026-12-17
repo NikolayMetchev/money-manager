@@ -1,0 +1,27 @@
+CREATE TABLE record_matching_window (
+    record_id INTEGER PRIMARY KEY NOT NULL REFERENCES transaction_record(id) ON DELETE CASCADE,
+    business_days INTEGER NOT NULL CHECK (business_days >= 0)
+);
+
+CREATE TABLE record_instant (
+    record_id INTEGER PRIMARY KEY NOT NULL REFERENCES transaction_record(id) ON DELETE CASCADE,
+    instant TEXT NOT NULL
+);
+
+saveWindow:
+INSERT INTO record_matching_window VALUES (?, ?);
+
+saveInstant:
+INSERT INTO record_instant VALUES (?, ?);
+
+insertIdentifierType:
+INSERT OR IGNORE INTO transaction_identifier_type (name) VALUES (?);
+
+saveIdentifier:
+INSERT INTO transaction_record_identifier (record_id, type_id, value)
+SELECT ?, id, ? FROM transaction_identifier_type WHERE name = ?;
+
+allIdentifiers:
+SELECT record_id, name, value AS identifier_value
+FROM transaction_record_identifier JOIN transaction_identifier_type ON type_id = transaction_identifier_type.id
+ORDER BY record_id, name, identifier_value;
