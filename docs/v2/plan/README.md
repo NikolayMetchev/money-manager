@@ -44,6 +44,7 @@ flowchart LR
 flowchart LR
     G["<b>G</b> Groundwork"] --> F["<b>F</b> One file,<br/>all the way"]
     T["<b>T</b> Trials"] --> D["<b>D</b> Database"]
+    T -->|T1 before F2| F
     F --> D --> E["<b>E</b> Engine"] --> S["<b>S</b> Sources and<br/>strategies"] --> X["<b>X</b> Switch"]
     E --> A["<b>A</b> Around<br/>the app"] --> X
     E --> U["<b>U</b> Pages"] --> X
@@ -61,6 +62,9 @@ flowchart LR
 - **The thin slice comes first.** F goes through every layer with two simple files. What is awkward about the design shows up
   there, while it is cheap to change.
 - **Trials come before what they could overturn.** They are throwaway programs, and only their result is kept.
+- **Extend the slice in place.** F owns the first production types, queries, strategies and pages. D, E, S, A and U
+  extend them and their tests. Only trial programs are thrown away. U1 chooses the finished appearance before
+  U2 builds the reusable controls. F5 uses plain controls to exercise the page models.
 - **Pages are drawn early.** The design of a page only needs the [framework](../design/ui/README.md), so it can be done while
   the engine is being built. Building the page needs the engine.
 
@@ -118,8 +122,9 @@ Each answers a question from [decisions](../decisions.md#needs-checking-not-deci
 into the design, and the program is thrown away.
 
 - [ ] **T1. Size and speed of the database.** A real collection of files with a [row for each
-  cell](../design/database/content.md#cells): how large it gets, also compressed for the cloud, and how long it takes to open,
-  import, search, and show one transaction with everything behind it. On a computer, a phone and in a browser.
+  cell](../design/database/content.md#cells) and [links to the cells used](../design/database/content.md#from-content-to-legs).
+  Measure size before and after cloud compression, and time to open, import, search and show one transaction with
+  its evidence. On a computer, a phone and in a browser.
 - [ ] **T2. Speed of matching and adding up.** [Matching
   everything](../design/import-engine/README.md#matching-everything-or-only-what-changed) after each import, and [adding up
   balances](../design/database/transactions.md#reading-balances) in Kotlin, on the same three.
@@ -133,19 +138,25 @@ into the design, and the program is thrown away.
 
 ## F. One file, all the way
 
-Monzo's and Marcus's CSV files. Money moves between the two, so they also need matching.
+Monzo's and Marcus's CSV files. Money moves between the two, so they also need matching. Use the same
+made-up transfer throughout. A balance alone can't tell whether it appeared as two unrelated payments.
 
 - [ ] **F1. The model:** amounts, accounts, sources, records, lines and legs, as plain types without a database.
+  Use the [batch types](../design/import-engine/batch.md#the-model) directly, including one type for places.
 - [ ] **F2. The first tables:** sources, cells, records, transactions, changes. With the checks that apply to every later one:
-  no nullable column, names, and an index for every lookup.
+  no nullable column, names, and an index for every lookup. Include the database mark and start D13's integrity
+  check here. Two amounts on the same row must lead back to different cells.
+  A literal with no input cells still opens its row and counts as imported.
 - [ ] **F3. The batch and the seven [steps](../design/import-engine/README.md#steps),** each in its simplest form, as
-  functions. Saved as one change.
+  functions. Start with hand-built batches. One [request](../design/import-engine/README.md#ways-in) saves both.
+  Test a failed write and a repeat. Neither changes the mark, balances or history.
 - [ ] **F4. Reading a strategy:** [values, conditions, rules and lines](../design/import-engine/strategies.md), enough for
-  these two files.
+  these two files. Wire the real reader and engine into `NewApp.balances(Gift)` in `//test/comparison`.
+  Add a Monzo and Marcus scenario to the shared corpus. Remove any newly supported cases from `NOT_YET`.
 - [ ] **F5. Three plain pages:** accounts, a transaction, and [why](../design/ui/evidence.md#why), down to the marked cell of
-  the file.
-- [ ] **F6. Look back.** Both files give the same balances as on `main`. What was awkward is changed in the design before
-  going on.
+  the file. Start A3 with these queries and use them again in U6, U8 and U10.
+- [ ] **F6. Look back.** G4 passes for the pair. In v2, import both ways round, together and twice. Assert one
+  transfer with both records, the same legs and the correct cells. Fix the design where the slice exposed problems.
 
 ## D. Database
 
@@ -157,7 +168,9 @@ Each item brings its tables, queries and rules, on every platform.
 - [ ] **D3. [Accounts and people](../design/database/accounts.md):** names, identifiers, owners, merges, accounts that money
   passes through, and the [history](../design/database/entities.md#history) of each fact.
 - [ ] **D4. [Assets](../design/database/assets.md):** kinds, codes, identifiers.
-- [ ] **D5. [Decisions](../design/database/history.md#decisions) and earlier versions.**
+- [ ] **D5. [Decisions](../design/database/history.md#decisions) and earlier versions.** With foreign keys on,
+  lose one corrected line, reopen the database and recover the decision for review. Erase its source and
+  check that the decision is neither in force nor waiting for review, including if already withdrawn.
 - [ ] **D6. [Attributes and figures](../design/database/attributes.md).** With a name for each attribute that the built-in
   strategies write, leaving out those that nobody would read.
 - [ ] **D7. [Categories](../design/database/categories.md) and [refunds](../design/database/transactions.md#refunds).**
@@ -165,31 +178,37 @@ Each item brings its tables, queries and rules, on every platform.
 - [ ] **D9. [Gaps, comparison sources and stated figures](../design/database/reconciliation.md).**
 - [ ] **D10. [Folders and devices](../design/database/folders.md), [strategies and
   connections](../design/database/strategies.md).**
-- [ ] **D11. Defaults and locations.** The design has no table yet for the default currency and location, for holidays, and
-  for whether the wizard is done.
-- [ ] **D12. The [mark that something changed](../design/database/history.md#knowing-that-something-changed),** shrinking for
-  the cloud, and backups.
-- [ ] **D13. The integrity check:** every rule of the design that SQL can't enforce, as one function. All later tests run it
-  at their end.
+- [ ] **D11. Defaults and locations.** Design and add the tables for the default currency and location, holidays
+  and wizard completion. Add `account_location` here with its missing parent `holiday_calendar`. Check all
+  foreign keys with the assembled schema.
+- [ ] **D12. Shrinking for the cloud and backups.** Check that copying preserves F2's
+  [mark](../design/database/history.md#knowing-that-something-changed) and a settings write renews it.
+- [ ] **D13. Complete the integrity check** started in F2. Each table brings its own checks for rules SQL can't
+  enforce. Run them together at the end of every database test.
 - [ ] **D14. An old database is recognised.** The app says what it is and leaves it alone.
 
 ## E. Engine
 
-- [ ] **E1. [Checking a batch](../design/import-engine/batch.md#what-a-strategy-must-get-right).**
+- [ ] **E1. [Checking a batch](../design/import-engine/batch.md#what-a-strategy-must-get-right).** Reject conflicting
+  actions on one source and invalid batches before any changes. A reported unread row is a separate case.
 - [ ] **E2. [Recognising accounts and people](../design/import-engine/accounts.md):** identifiers, names, patterns, one name
   at two institutions, and accounts that money passes through.
 - [ ] **E3. [Recognising assets](../design/import-engine/accounts.md#assets).**
 - [ ] **E4. [The same file again](../design/import-engine/batch.md#importing-the-same-file-again):** reading again, replacing,
-  removing, restoring and erasing.
+  removing, restoring and erasing. Remove and restore without parsing. Contrast an empty reading. Exercise
+  [pairing](../design/import-engine/batch.md#importing-the-same-file-again) with shifted PDF rows and repeated amounts.
+  A description-only CSV strategy change preserves the correction to an unchanged amount cell.
 - [ ] **E5. [Matching](../design/import-engine/matching.md), steps 1 to 4,** with times, business days, the matching window
-  and the reasons to refuse.
+  and the reasons to refuse. Test an unset window against one day, then an explicit three against one, in both orders.
 - [ ] **E6. Matching, steps 5 to 7:** sums, amount and time alone, exchanges in two files. And suggestions.
 - [ ] **E7. [Working out the legs](../design/database/records.md#2-work-out-the-legs):** which claims count, records that
   disagree, fees that nobody states, sub-legs, Unidentified.
 - [ ] **E8. Decisions:** [corrections](../design/database/history.md#correcting-a-value), choosing a record, joining and
   taking apart, voiding. And what happens to ids, and to a decision whose source is removed.
+  Insert a fee before a corrected line and verify the decision stays with the payment or waits for review.
 - [ ] **E9. Edits:** accounts, people, assets, merges and their undoing.
-- [ ] **E10. [The report](../design/import-engine/README.md#the-report) and the preview.**
+- [ ] **E10. [The report](../design/import-engine/README.md#the-report) and the preview.** Confirm gives the displayed result.
+  An intervening edit invalidates the preview and saves nothing. Test a form mixing an edit and a decision.
 - [ ] **E11. [Refunds and orders](../design/database/transactions.md#refunds).**
 - [ ] **E12. [Gaps](../design/database/reconciliation.md#gaps):** finding them, answering them, suggested answers.
 - [ ] **E13. [Comparison sources](../design/database/reconciliation.md#comparison-sources):** the newest wins, comparing,
@@ -211,6 +230,8 @@ Each item brings its tables, queries and rules, on every platform.
   new.
 - [ ] **S6. Connections and the password-protected file,** including signing in with the provider.
 - [ ] **S7. [Folders](../design/database/folders.md#looking-through-a-folder):** local and on Google Drive.
+  Replace A with already known B, with and without another copy of A. Swap filenames. Refuse a replacement
+  and verify the old link, version and transactions survive and the next scan retries.
 - [ ] **S8. [The catalogue](../design/database/assets.md#the-catalogue):** strategies, assets and locations, its website, and
   which coin a ticker means.
 - [ ] **S9. Sharing:** strategies through Google Drive and as files, and [names for another
@@ -223,6 +244,7 @@ balances are the same, on the files of the tests and on [real ones](#g-groundwor
 - [ ] **S11. American Express** (QIF, PDF)
 - [ ] **S12. Barclaycard** (CSV, OFX)
 - [ ] **S13. Monzo** (CSV, API)
+- [ ] **S13a. Marcus** (CSV). Finish the F4 strategy and cover the remaining Marcus cases, including a receipt from someone else.
 - [ ] **S14. Starling** (API)
 - [ ] **S15. Wise** (both CSVs, API)
 - [ ] **S16. Revolut** (CSV)
@@ -254,10 +276,10 @@ balances are the same, on the files of the tests and on [real ones](#g-groundwor
 
 ## U. Pages
 
-**First how it looks.** Looks are decided once, before there are pages to change:
+**First how it looks.** Use the plain F5 pages to try the design before applying it to every page.
 
 - [ ] **U1. The look.** Two pages drawn in full, Accounts and a transaction, in light and dark, for a window and a phone.
-  Type, colours, spacing, and how amounts, lists and problems look. *The owner chooses before anything is built.*
+  Type, colours, spacing, and how amounts, lists and problems look. *The owner chooses before U2.*
 - [ ] **U2. The parts,** built: amounts, lists, filters, pickers, forms, the verdict, with pictures that tests compare.
 - [ ] **U3. The frame:** places, going back, list and page side by side, the phone's "More", background work, errors, and the
   filter by person.
@@ -274,7 +296,7 @@ balances are the same, on the files of the tests and on [real ones](#g-groundwor
 - [ ] **U11. Design:** [Sources](../design/ui/sources.md), with adding and the report
 - [ ] **U12. Build:** Sources, with adding and the report
 - [ ] **U13. Design:** [To do](../design/ui/todo.md)
-- [ ] **U14. Build:** To do
+- [ ] **U14. Build:** To do, including [corrections that lost their target](../design/database/history.md#when-a-reading-loses-a-target)
 - [ ] **U15. Design:** [Pay](../design/ui/pay.md)
 - [ ] **U16. Build:** Pay
 - [ ] **U17. Design:** [Checks](../design/ui/checks.md)
@@ -323,5 +345,5 @@ balances are the same, on the files of the tests and on [real ones](#g-groundwor
 | A cell for each row and column makes the database too large | T1 finds out before there is anything to change |
 | Matching goes wrong in a case that nobody thought of | Made-up histories, real files, and S29 |
 | The last 10% never ends | Features and tests are counted, so what is left can be seen at any time |
-| It is correct, but no pleasure to use | U1 comes before any page, and X5 before the merge |
+| It is correct, but no pleasure to use | U1 comes before the finished pages, and X5 before the merge |
 | APIs no longer give out old payments | G5 reads those that the old database kept, so they are at least compared. A new database [starts without them](../differences/database/README.md#existing-databases) |

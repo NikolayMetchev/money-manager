@@ -266,7 +266,10 @@ strategies already address it by path.
 
 ## From content to legs
 
-Each record line says which row, or which part of a response, it was read from:
+A row can hold both a payment and a fee. Linking both to the row alone would highlight the same cells for
+both amounts. Keep two facts separately. `record_line_row` says which rows produced a line, even when a
+rule supplied a fixed amount. `record_line_cell` says which cells contributed to that amount. A literal
+uses no cells. Why opens its originating row without highlighting an invented input.
 
 ```sql
 CREATE TABLE record_line_row (
@@ -279,6 +282,19 @@ CREATE TABLE record_line_row (
 ) WITHOUT ROWID;
 
 CREATE INDEX idx_record_line_row_row ON record_line_row(sheet_id, row_index);
+
+CREATE TABLE record_line_cell (
+    record_line_id INTEGER NOT NULL,
+    sheet_id INTEGER NOT NULL,
+    row_index INTEGER NOT NULL,
+    column_index INTEGER NOT NULL,
+    PRIMARY KEY (record_line_id, sheet_id, row_index, column_index),
+    FOREIGN KEY (record_line_id) REFERENCES record_line(id) ON DELETE CASCADE,
+    FOREIGN KEY (sheet_id, row_index, column_index)
+        REFERENCES sheet_cell(sheet_id, row_index, column_index) ON DELETE CASCADE
+) WITHOUT ROWID;
+
+CREATE INDEX idx_record_line_cell_cell ON record_line_cell(sheet_id, row_index, column_index);
 
 -- json_path is the exact place: "$.transactions[3]" for a payment, "$.transactions[3].fee" for the fee inside it.
 CREATE TABLE record_line_json_path (
@@ -296,7 +312,7 @@ CREATE INDEX idx_record_line_json_path_item ON record_line_json_path(request_id,
 The link is on the line, not the record, because different legs of one transaction come from different places. On a payslip,
 HMRC's leg comes from three rows and the pension's from two others.
 
-So everything behind a leg can be found with one query. For an API:
+For an API, follow the path to the response:
 
 ```sql
 SELECT api_request.url, record_line_json_path.json_path, api_response.json
@@ -307,14 +323,15 @@ JOIN api_response ON api_response.request_id = api_request.id
 WHERE record_line_match.leg_id = ?;
 ```
 
-And for a file, with the text of the PDF line if it was one:
+For a file, open the rows from `record_line_row` via `record_line_match`. Use this query for the highlights,
+including the text of a PDF line where available:
 
 ```sql
-SELECT record_line_row.sheet_id, record_line_row.row_index, sheet_column.name, sheet_cell.value,
+SELECT record_line_cell.sheet_id, record_line_cell.row_index, sheet_cell.column_index, sheet_column.name, sheet_cell.value,
        pdf_line.page, pdf_line.line, pdf_line.text, pdf_page.method
 FROM record_line_match
-JOIN record_line_row ON record_line_row.record_line_id = record_line_match.record_line_id
-JOIN sheet_cell ON sheet_cell.sheet_id = record_line_row.sheet_id AND sheet_cell.row_index = record_line_row.row_index
+JOIN record_line_cell ON record_line_cell.record_line_id = record_line_match.record_line_id
+JOIN sheet_cell USING (sheet_id, row_index, column_index)
 JOIN sheet_column ON sheet_column.sheet_id = sheet_cell.sheet_id AND sheet_column.column_index = sheet_cell.column_index
 LEFT JOIN pdf_cell ON pdf_cell.sheet_id = sheet_cell.sheet_id AND pdf_cell.row_index = sheet_cell.row_index
     AND pdf_cell.column_index = sheet_cell.column_index
@@ -322,7 +339,7 @@ LEFT JOIN pdf_line ON pdf_line.reading_id = pdf_cell.reading_id AND pdf_line.pag
     AND pdf_line.line = pdf_cell.line
 LEFT JOIN pdf_page ON pdf_page.reading_id = pdf_line.reading_id AND pdf_page.page = pdf_line.page
 WHERE record_line_match.leg_id = ?
-ORDER BY record_line_row.sheet_id, record_line_row.row_index, sheet_cell.column_index;
+ORDER BY record_line_cell.sheet_id, record_line_cell.row_index, sheet_cell.column_index;
 ```
 
 What a source says about an [account, a person or an asset](entities.md#what-was-said) is linked too, each name and code to
@@ -381,13 +398,12 @@ CREATE TABLE source_reading_institution (
     FOREIGN KEY (change_id, source_id) REFERENCES source_reading(change_id, source_id) ON DELETE CASCADE
 ) WITHOUT ROWID;
 
--- What the strategy set differently from the engine's defaults. MATCHING_WINDOW, in business days, is the only one so far.
-CREATE TABLE source_reading_setting (
+-- No row means no override. An explicit three days and no override can give different matches.
+CREATE TABLE source_reading_matching_window (
     change_id INTEGER NOT NULL,
     source_id INTEGER NOT NULL,
-    name TEXT NOT NULL,
-    value TEXT NOT NULL,
-    PRIMARY KEY (change_id, source_id, name),
+    business_days INTEGER NOT NULL CHECK (business_days >= 0),
+    PRIMARY KEY (change_id, source_id),
     FOREIGN KEY (change_id, source_id) REFERENCES source_reading(change_id, source_id) ON DELETE CASCADE
 ) WITHOUT ROWID;
 
@@ -413,7 +429,7 @@ A row has no status column. What happened to it follows from what exists:
 | State | Because |
 |---|---|
 | Not read yet | Its source has no `source_reading` |
-| Imported | A record line, an [order](orders.md), or a fact about an account or a person, points at it |
+| Imported | A line links to the row through `record_line_row` or `record_line_cell`, or an [order](orders.md) or entity fact points at it |
 | Failed | It has an error |
 | Skipped by the strategy | Its source was read, and neither of those is there |
 

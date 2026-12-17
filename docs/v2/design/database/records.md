@@ -257,13 +257,10 @@ things, and the two kinds of type are kept apart because they are used different
 A strategy reads a source's [content](content.md) into records. The content never changes, but the reading can: when a
 strategy is corrected, its sources are **read again**.
 
-A record must keep its id when that happens, so that whatever was decided about it still applies. It is the same record if its
-own line comes from the same place: the same row of a file, the same item of a response, or the same line of a PDF. If a PDF's
-text itself was read again, its lines may have moved, so records are paired by [what else they
-share](../import-engine/batch.md#importing-the-same-file-again). A decision whose record can't be paired is shown to the
-person, never dropped quietly.
-
-A newer copy of a file is a new source. The old one is removed in the same change.
+The [pairing rules](../import-engine/batch.md#importing-the-same-file-again) say which records and lines keep
+their ids and what happens to a decision if its target goes. A newer copy with different bytes is another
+source. Both can stay. Only a [replacement](folders.md#when-a-file-is-replaced) can retire the old one
+as part of importing the new one.
 
 Anything a person adds is also a record, from a `PERSON` source: a cash purchase, or the items on a receipt. If the bank
 reports the same purchase later, the two are matched like any other records. Correcting something that is already there is

@@ -154,8 +154,8 @@ thing:
 - **Nobody has to know which kind it is.** They edit a field. The app stores it in the [right
   way](../database/entities.md#sources-decisions-and-settings), and can say afterwards "you changed this on 9 January".
 - **The effect is shown before it is saved,** if it goes beyond what is on the page. It is the engine's
-  [preview](../import-engine/README.md#ways-in), so it is exactly what will happen.
-- **Saving writes one change.** Several fields edited together are one line in the history, and are undone together.
+  [preview](../import-engine/README.md#ways-in). If another save intervened, show the updated preview before confirming.
+- **Save the form together.** Fields with history share one change and are undone together. Settings have no history.
 
 ## Finding things
 
@@ -208,7 +208,7 @@ flowchart LR
 - **What a page shows is worked out once,** without knowing how it is drawn. Each front end draws it.
 - **Commands print a transaction as its legs:** the account, asset and amount of each. When one account is listed, its own leg
   comes first, and the others are in a list.
-- **A page never writes.** It hands the [engine](../import-engine/README.md#ways-in) a batch, a decision or an edit.
+- **A page never writes.** It hands the [engine](../import-engine/README.md#ways-in) one request for the whole form.
 - **A page asks for what it shows,** and no more. Long lists are read in parts.
 - **Not every front end has every page.** But what it does have means the same.
 

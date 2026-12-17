@@ -69,11 +69,21 @@ CREATE TABLE decision_withdrawal (
     FOREIGN KEY (change_id) REFERENCES change(id) ON DELETE RESTRICT
 );
 
--- The decisions that were not undone.
+-- A new reading lost the target. Keep the old decision and its context for review, like a transaction_version.
+CREATE TABLE decision_unpaired (
+    decision_id INTEGER PRIMARY KEY NOT NULL,
+    change_id INTEGER NOT NULL,
+    content TEXT NOT NULL,
+    FOREIGN KEY (decision_id) REFERENCES decision(id) ON DELETE CASCADE,
+    FOREIGN KEY (change_id) REFERENCES change(id) ON DELETE RESTRICT
+);
+
+-- Decisions still applicable.
 CREATE VIEW decision_in_force AS
 SELECT decision.id AS decision_id, decision.change_id
 FROM decision
-WHERE NOT EXISTS (SELECT 1 FROM decision_withdrawal WHERE decision_withdrawal.decision_id = decision.id);
+WHERE NOT EXISTS (SELECT 1 FROM decision_withdrawal WHERE decision_withdrawal.decision_id = decision.id)
+  AND NOT EXISTS (SELECT 1 FROM decision_unpaired WHERE decision_unpaired.decision_id = decision.id);
 
 -- The record that a decision is about. One about something else, such as an entity, has no row here.
 CREATE TABLE decision_transaction_record (
@@ -161,12 +171,30 @@ The decisions about [attributes](attributes.md#schema), [categories](categories.
 assets](entities.md#what-a-person-decided), and those that [reconciliation](reconciliation.md) needs, are on their own pages.
 
 - **A decision is about a record, an entity or an account of a comparison, never a transaction.** Transactions are
-  rebuilt. The others keep their ids, so a decision can't lose what it is about.
+  rebuilt. A [new reading](../import-engine/batch.md#importing-the-same-file-again) keeps ids where it can.
 - **The latest decision wins** where two settle the same fact differently, even if they are about different records of one
   transaction. Undoing one adds a withdrawal. Nothing is overwritten.
 - **Removing a source keeps its decisions where it can.** If another record still supports the same leg, the decision is
   made again for that record, in the same change. If none does, it stays with the removed record, and applies again if the
   source is restored.
+
+### When a reading loses a target
+
+A corrected strategy can drop just one line. Deleting it would violate the foreign key from an amount
+correction. Reusing its id for the next line would silently correct the wrong amount.
+
+Before deleting an unpaired record or line, move each affected decision's details, including **both** ends
+of a link, to `decision_unpaired` in the same transaction. Store the original values, target ids, source ids
+and places as JSON. Remove the old detail and target rows that refer to live data. Keep the decision id,
+original change and any withdrawal. Only one representation may exist for a decision.
+
+Show unwithdrawn cases in the report and To do. A person can withdraw one or apply it to a chosen target
+as a new decision and withdraw the old one together. Ordinary source removal needs none of this because it
+keeps the records.
+
+When [erasing](#removing-and-erasing) a source, withdraw every still-unwithdrawn decision whose snapshot
+mentions it, then delete those snapshots in the same transaction. Keep existing withdrawals. Otherwise,
+deleting a snapshot alone would put a decision with no details back into `decision_in_force`.
 
 ### Correcting a value
 
@@ -250,7 +278,8 @@ Rebuilding keeps a transaction's id wherever it can, so links and open screens s
 ## Removing and erasing
 
 **Removing** a source takes its records out of use. Its transactions are rebuilt without them, and history still says that it
-existed and when it went. Adding the same file again restores it.
+existed and when it went. Explicitly adding the same file restores it.
+A [folder scan](folders.md#looking-through-a-folder) leaves it removed.
 
 **Erasing** also deletes its [content](content.md), for privacy. It is a separate action, and can't be undone. The source's
 name, its records and the earlier versions they appear in have to go too, or the private details would still be there.

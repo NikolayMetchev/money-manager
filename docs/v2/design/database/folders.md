@@ -137,11 +137,11 @@ settings. So:
 flowchart TD
     A["A file in the folder"] --> V{"Seen before, with<br/>the same version?"}
     V -- yes --> N["Nothing to do"]
-    V -- no --> F["Fetch it"] --> C{"Is there a source<br/>with the same bytes?"}
-    C -- yes --> L["Point at that source"]
-    C -- no --> K{"Was there another<br/>source from this file?"}
-    K -- no --> NEW["A new source"]
-    K -- yes --> R["A new source, which<br/>replaces the older one"]
+    V -- no --> F["Fetch and find or keep the source by checksum"]
+    F --> K{"Did this file point to<br/>a different source?"}
+    K -- no --> L["Link the file to the source"]
+    K -- yes --> R["Check whether to keep the old source too"]
+    R --> L
 ```
 
 - **A person starts it,** as with a [download](../import-engine/downloads.md#when-it-happens).
@@ -158,8 +158,14 @@ flowchart TD
 
 The same file now has other bytes: the bank's export was saved again, under the same name.
 
-**The new source is added and the older one is removed, as one [change](history.md).** Whatever both of them say stays as it
-is, with its decisions. There are two exceptions:
+**Find the new content and check the old link independently.** If a laptop file changes from A to B and Drive
+already holds B, reuse B and still check whether A should go. Do this over the final set of links for the scan,
+so that swapping two filenames removes neither source. Reuse an existing reading.
+A source kept but never read still needs its first reading, including after a failed attempt.
+
+Save the links, versions, new readings and removals as [one request](../import-engine/README.md#ways-in).
+If it fails, the next scan sees the old versions and can retry. [Decisions](history.md#decisions) follow
+the evidence that remains. Remove the older source unless one of these applies.
 
 - **If the older content is still in another place,** it isn't removed.
 - **If a transaction would disappear, a person is asked,** even for a folder that is added without asking. Some banks call
