@@ -1,7 +1,7 @@
 package com.moneymanager.core.engine
 
 import com.moneymanager.bigdecimal.BigDecimal
-import com.moneymanager.core.model.AssetIdentifier
+import com.moneymanager.core.model.AssetRecord
 import com.moneymanager.core.model.EventTime
 import com.moneymanager.core.model.ImportBatch
 import com.moneymanager.core.model.LineAccount
@@ -61,14 +61,8 @@ internal fun recognise(file: FileBatch): List<Record> =
             record.lines.map { line ->
                 val reported = (line.account as LineAccount.Reported).record
                 val account = (recogniseAccount(reported, listOfNotNull(file.batch.reading.account)) ?: reported).displayName()
-                val asset =
-                    line.asset.identifiers
-                        .map { it.value }
-                        .filterIsInstance<AssetIdentifier.CurrencyCode>()
-                        .single()
-                        .code
-                        .trim()
-                        .uppercase()
+                val knownAssets = file.batch.entities.filterIsInstance<AssetRecord>()
+                val asset = checkNotNull((recogniseAsset(line.asset, knownAssets) ?: line.asset).displayCode())
                 Line(line.standing, Movement(account, asset, line.amount), line.rows, line.places.filterIsInstance<Place.Cell>())
             }
         Record(file.batch.source, date.toString(), record.description, lines)

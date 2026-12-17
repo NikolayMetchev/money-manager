@@ -2,6 +2,8 @@ package com.moneymanager.core.engine
 
 import com.moneymanager.core.model.AccountIdentifier
 import com.moneymanager.core.model.AccountRecord
+import com.moneymanager.core.model.AssetIdentifier
+import com.moneymanager.core.model.AssetRecord
 import com.moneymanager.core.model.PersonRecord
 
 private const val GB_IBAN_LENGTH = 22
@@ -81,3 +83,39 @@ internal fun recognisePerson(
     val names = reported.names.map { nameKey(it.value) }.toSet()
     return known.singleOrNull { person -> person.names.any { nameKey(it.value) in names } }
 }
+
+/** A provider code can be resolved by an unambiguous public code but keeps its own namespace first. */
+internal fun recogniseAsset(
+    reported: AssetRecord,
+    known: List<AssetRecord>,
+): AssetRecord? {
+    val identities = reported.identifiers.map { it.value }.toSet()
+    val exact = known.filter { asset -> asset.identifiers.any { it.value in identities } }
+    if (exact.isNotEmpty()) return exact.singleOrNull()
+    val codes = identities.filterIsInstance<AssetIdentifier.ProviderCode>().map { it.code.trim().uppercase() }.toSet()
+    val public =
+        known.filter { asset ->
+            asset.identifiers.any { it.value.publicCode() in codes }
+        }
+    if (public.isNotEmpty()) return public.singleOrNull()
+    val names = reported.names.map { nameKey(it.value) }.toSet()
+    return known.singleOrNull { asset -> asset.names.any { nameKey(it.value) in names } }
+}
+
+private fun AssetIdentifier.publicCode(): String? =
+    when (this) {
+        is AssetIdentifier.CurrencyCode -> code.trim().uppercase()
+        is AssetIdentifier.Ticker -> value.trim().uppercase()
+        else -> null
+    }
+
+internal fun AssetRecord.displayCode(): String? =
+    identifiers.firstNotNullOfOrNull { it.value.publicCode() }
+        ?: identifiers.firstNotNullOfOrNull { fact ->
+            when (val value = fact.value) {
+                is AssetIdentifier.ProviderCode -> value.code.trim().uppercase()
+                is AssetIdentifier.Other -> value.value.trim()
+                else -> null
+            }?.takeIf(String::isNotBlank)
+        }
+        ?: names.firstNotNullOfOrNull { it.value.trim().takeIf(String::isNotBlank) }
