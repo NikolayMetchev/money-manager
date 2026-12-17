@@ -209,3 +209,27 @@ SELECT account, asset, amount FROM leg ORDER BY account, asset, id;
 
 changes:
 SELECT id FROM change ORDER BY id;
+
+transactionsForAccount:
+SELECT DISTINCT ledger_transaction.id AS id, ledger_transaction.event_date AS event_date, transaction_record.description AS description
+FROM leg JOIN ledger_transaction ON leg.transaction_id = ledger_transaction.id
+JOIN transaction_record_match ON transaction_record_match.transaction_id = ledger_transaction.id
+JOIN transaction_record ON transaction_record_match.record_id = transaction_record.id
+WHERE leg.account = ?
+ORDER BY event_date DESC, id DESC, description;
+
+transactionLegs:
+SELECT id, account, asset, amount FROM leg WHERE transaction_id = ? ORDER BY account, asset, id;
+
+evidenceLines:
+SELECT record_line.id, record_line.standing, source_file.name, transaction_record.description
+FROM record_line_match JOIN record_line ON record_line_match.line_id = record_line.id
+JOIN transaction_record ON record_line.record_id = transaction_record.id
+JOIN source_file ON record_line.source_id = source_file.source_id
+WHERE leg_id = ?
+ORDER BY record_line.standing DESC, source_file.name, record_line.id;
+
+rowCells:
+SELECT column_number, value AS cell_text FROM sheet_cell
+WHERE source_id = (SELECT source_id FROM record_line WHERE id = ?) AND sheet = ? AND row_number = ?
+ORDER BY column_number;

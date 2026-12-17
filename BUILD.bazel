@@ -263,6 +263,7 @@ kmp_modules(
         "//core/engine:engine_module",
         "//core/engine:test_module",
         "//core/strategy:strategy_module",
+        "//pages/ledger:ledger_module",
     ],
     visibility = ["//visibility:public"],
 )
