@@ -103,13 +103,36 @@ lists trades for one pair at a time, out of thousands, is then asked about the c
 {
   "name": "trades",
   "for": "pairs",
-  "if": [{ "value": "{@pairs.base}", "is": ["{@deposits[*].coin}", "{@conversions[*].to}"] }],
+  "if": [{ "value": "{@pairs.base}", "is": ["{@deposits[*].coin}", "{@conversions[*].to}"] },
+         { "value": "{@pairs.quote}", "is": ["USDT", "USDC", "EUR"] }],
   "path": "/trades",
   "query": { "symbol": "{@pairs.symbol}" }
 }
 ```
 
 Each item of `pairs` also says which two coins it is made of. So nobody has to work out that `BTCUSDT` is BTC and USDT.
+The example uses a short quote list. Binance uses the existing strategy's 21 configured quotes and its union of seen assets,
+including current holdings and historical activity.
+
+### Binance fan-out trial
+
+Two real recorded downloads made 348 and 22 requests to the trade endpoint, each for a distinct symbol within its
+download. A read-only replay used the recorded symbols to recover the base set for each download from a public
+`exchangeInfo` catalogue with 3,773 symbols.
+
+| Candidate predicate | First download | Second download |
+|---|---:|---:|
+| Base asset only | 459 | 35 |
+| Base asset and the existing quote set | 348 | 22 |
+
+The second predicate reproduced the recorded symbol sets exactly. The replay measures fan-out given those bases and does
+not validate how v2 discovers them or whether newly listed pairs contain historical trades. Use both conditions and
+maintain a trade-ID cursor per symbol. An incremental run should be checked against the old importer with the same
+upstream responses, including an empty page and a symbol that needs another page.
+
+Binance documents weight 20 for a `myTrades` request without an order ID. At that weight the two sweeps represent 6,960
+and 440 units of IP weight, before other endpoints, retries and pagination. Use the documented weight
+when scheduling calls. [Binance Spot REST account trade list](https://developers.binance.com/en/docs/catalog/core-trading-spot-trading/api/rest-api/account#account-trade-list-user_data)
 
 ### Pages
 

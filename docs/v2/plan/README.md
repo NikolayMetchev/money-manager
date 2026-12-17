@@ -135,7 +135,7 @@ validation for T1 and T2 is deferred.
 - [x] **T5. The format on all other sources.** Including which can read the holder of a statement, and whether a comparison
   source's own lines are exactly its wallets.
 - [x] **T6. Payslip figures** against [real year-to-date totals](../design/database/reconciliation.md#trial-on-payslip-totals).
-- [ ] **T7. How often Binance is asked,** one pair at a time.
+- [x] **T7. How often Binance is asked,** [one pair at a time](../design/import-engine/downloads.md#binance-fan-out-trial).
 
 ## F. One file, all the way
 
