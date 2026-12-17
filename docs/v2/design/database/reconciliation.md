@@ -206,6 +206,19 @@ Linking an account, and saying that it is none of ours, are [decisions](history.
 links, so a new link doesn't replace the others: each is undone by itself. Linking an account that was said to be none of
 ours withdraws that, and the reverse. A link to an account that was [merged](entities.md#merging) follows the merge.
 
+### Wallets in the source-format trial
+
+Four real Koinly readings exposed explicit From and To wallet IDs and labels. Of 64,191 rows, 58,336 had one wallet ID
+and 5,855 had two. Use the wallet on each populated side for that side's own line. Missing sides can still carry external
+address or counterparty evidence. All 18,847 rows in two Accointing readings exposed a wallet name and provider, and 444
+carried an associated-transfer ID. The row's wallet supplies the own line. When complementary rows identify two wallets, preserve both own lines and use the association
+as matching evidence.
+
+The original GnuCash account tree confirmed that account presence alone cannot identify a wallet. It supplied 2,032 expense,
+1,949 income and nine equity postings alongside bank, cash, credit, investment and other asset postings. Carry the source
+account type and stable account key and let the strategy mark which account types produce own lines. Preserve other postings
+as evidence about the other side.
+
 ### The newest source wins
 
 Such a program is exported again and again, so most of its files overlap. Something that was deleted there is missing from the
