@@ -297,6 +297,32 @@ known: a few accounts with overlapping files, equal amounts close together, and 
 Three of the rules above came from what earlier versions got wrong: that a match uses up both sides, that a leg is about one
 account, and that as many as possible are paired. Both programs were throwaway ones. The real engine needs the same two tests.
 
+### Trial of the newer evidence
+
+Five real Revolut exports contained 76 distinct completed exchange halves after identical overlapping rows were collapsed.
+A replay requiring separate files, opposite signs, different assets, at most five seconds, and a unique partner in both
+directions yielded 36 pairs and four unpaired halves. There were no ambiguous candidates. The result was the same with
+either start time or completion time. All pairs agreed on the exchange wording. This sample supports using time and
+uniqueness first, with wording held as independent evidence. It has no case where wording distinguishes candidates.
+
+The same ledger had 1,899 trades with multiple observations, including 1,217 with at least three observations. These groups
+find candidate evidence for the fills trial, but the number of observations also includes overlapping sources describing
+the same fill. The existing ledger’s merges provide a baseline, with independent file or order evidence needed to confirm an outcome.
+
+The follow-up on five original Revolut exports reproduced all 36 pairs and four unpaired halves. Saved Crypto.com
+Exchange trade and order responses supplied independent expected totals for 16 multi-fill orders. Grouping by order ID
+and deduplicating fill IDs reproduced all 16 cumulative base and quote amounts exactly. Three orders contained more
+than four fills, supporting the separate limit for fills with a shared order identifier.
+
+Across original Crypto.com and Koinly exports, 51 transaction hashes were shared. In ten unambiguous same-asset
+comparisons with a quantity difference and a single candidate quantity on each side, the difference equalled a fee
+that Koinly stated separately. The Crypto.com export had no separate fee column. Keep the shared identifier and inferred
+amount, with the independently stated fee when available. A hash alone does not identify which legs agree when it
+describes several movements.
+
+The original exports and saved records have not yielded a labelled cross-currency card payment pair or a known
+amount/date correction to check against the newest rule. Those two checks remain open.
+
 ## Alternatives rejected
 
 **A score for each pair**, adding up the amount, time, name and wording. It is flexible. But nobody can say why two records
