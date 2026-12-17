@@ -3,7 +3,6 @@ package com.moneymanager.screens.frame
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
-import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -40,7 +39,8 @@ internal fun LedgerView(pages: LedgerPages) {
             LedgerList {
                 item { TextButton(onClick = { account = null }) { Text("Back to accounts") } }
                 item { PageTitle(selectedAccount) }
-                items(rows) { row ->
+                items(rows.size) { index ->
+                    val row = rows[index]
                     TextButton(onClick = { transaction = row }) { Text((listOf(row.date) + row.descriptions).joinToString(" · ")) }
                 }
             }
@@ -51,7 +51,8 @@ internal fun LedgerView(pages: LedgerPages) {
             LedgerList {
                 item { PageTitle("Accounts") }
                 if (accounts.isEmpty()) item { Text("No imported transactions") }
-                items(accounts) { balance ->
+                items(accounts.size) { index ->
+                    val balance = accounts[index]
                     TextButton(onClick = { account = balance.account }) {
                         Text("${balance.account} · ${balance.amount} ${balance.asset}")
                     }
@@ -72,8 +73,9 @@ private fun TransactionPage(
     LedgerList {
         item { TextButton(onClick = back) { Text("Back to transactions") } }
         item { PageTitle(transaction.date) }
-        items(transaction.descriptions) { Text(it) }
-        items(legs) { leg ->
+        items(transaction.descriptions.size) { Text(transaction.descriptions[it]) }
+        items(legs.size) { index ->
+            val leg = legs[index]
             TextButton(onClick = { openWhy(leg.id) }) { Text("${leg.account} · ${leg.amount} ${leg.asset} · Why?") }
         }
     }
@@ -89,7 +91,7 @@ private fun WhyPage(
     LedgerList {
         item { TextButton(onClick = back) { Text("Back to transaction") } }
         item { PageTitle("Why") }
-        items(evidence) { line -> Evidence(line) }
+        items(evidence.size) { Evidence(evidence[it]) }
     }
 }
 
