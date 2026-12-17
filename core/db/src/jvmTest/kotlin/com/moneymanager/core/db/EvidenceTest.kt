@@ -14,8 +14,7 @@ class EvidenceTest {
     @Test
     fun `two amounts on one row keep their own cells and a literal still opens its row`() =
         runTest {
-            val driver = JdbcSqliteDriver(JdbcSqliteDriver.IN_MEMORY)
-            try {
+            JdbcSqliteDriver(JdbcSqliteDriver.IN_MEMORY).use { driver ->
                 driver.execute(null, "PRAGMA foreign_keys = ON", 0)
                 MoneyManagerDatabase.Schema.create(driver).await()
                 val database = MoneyManagerDatabase(driver)
@@ -52,8 +51,6 @@ class EvidenceTest {
                 assertTrue(database.integrityProblems().isEmpty())
                 queries.renewMark()
                 assertNotEquals(mark, queries.mark().awaitAsOne())
-            } finally {
-                driver.close()
             }
         }
 }
