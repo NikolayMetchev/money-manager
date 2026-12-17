@@ -388,6 +388,32 @@ payslips state for their own periods.
 Several documents can state one figure. A P60 and the year's last payslip should also agree with each other, whether or not we
 have the payslips in between.
 
+### Trial on payslip totals
+
+Of 211 saved payslip readings, 174 had at least one staged year-to-date label, 157 had both period and year-to-date gross
+pay, and 29 had both a period tax label and the canonical year-to-date tax label. Counts are based on the labels that
+were stored when the slips were read.
+
+The replay grouped by employer, employee number and UK tax year, then compared adjacent dated readings 25 to 35 days
+apart. It used exact decimals and included only dates with a single value for each required figure. The change in stated
+total was compared with the current period figure.
+
+| Figure | Agreed | Compared |
+|---|---:|---:|
+| Gross pay | 41 | 42 |
+| Income tax | 29 | 29 |
+| Employee National Insurance | 28 | 28 |
+| Employer National Insurance | 20 | 20 |
+| Employer pension | 12 | 12 |
+
+Both cumulative gross figures in the discrepant comparison were present in the original PDF text. The slips had
+nonconsecutive numbered pay periods, despite the dates falling within the replay's 25-to-35-day window. The check
+had assumed one period of activity where the printed period markers indicated a gap.
+
+Retain the printed period and cumulative figures as separate evidence for the same named figure. Compare within one job
+and tax year and keep a missing statement or missing figure visible in the result. For period-by-period checks use the
+pay period number and frequency when they are printed, since a date gap alone does not establish consecutive periods.
+
 ## What needs a person
 
 One list can hold everything that is waiting, whichever part of the design it comes from:
