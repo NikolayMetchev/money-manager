@@ -200,7 +200,7 @@ Each item brings its tables, queries and rules, on every platform.
 
 ## E. Engine
 
-- [ ] **E1. [Checking a batch](../design/import-engine/batch.md#what-a-strategy-must-get-right).** Reject conflicting
+- [x] **E1. [Checking a batch](../design/import-engine/batch.md#what-a-strategy-must-get-right).** Reject conflicting
   actions on one source and invalid batches before any changes. A reported unread row is a separate case.
 - [ ] **E2. [Recognising accounts and people](../design/import-engine/accounts.md):** identifiers, names, patterns, one name
   at two institutions, and accounts that money passes through.
