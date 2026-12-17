@@ -221,3 +221,260 @@ UPDATE entity SET name = ? WHERE id = ?;
 addNameHistory:
 INSERT INTO entity_history (change_id, entity_id, action, fact, label, value)
 VALUES (?, ?, ?, 'SHOWN_NAME', 'Name', ?);
+
+
+CREATE TABLE record_line_account (
+    record_line_id INTEGER PRIMARY KEY NOT NULL REFERENCES record_line(id) ON DELETE CASCADE,
+    account_id INTEGER NOT NULL REFERENCES account(id) ON DELETE RESTRICT
+);
+CREATE INDEX idx_record_line_account ON record_line_account(account_id);
+
+CREATE TABLE leg_account (
+    leg_id INTEGER PRIMARY KEY NOT NULL REFERENCES leg(id) ON DELETE CASCADE,
+    account_id INTEGER NOT NULL REFERENCES account(id) ON DELETE RESTRICT
+);
+CREATE INDEX idx_leg_account_entity ON leg_account(account_id);
+
+
+CREATE VIEW active_entity_record AS
+SELECT entity_record.* FROM entity_record
+WHERE NOT EXISTS (SELECT 1 FROM source_removed WHERE source_removed.source_id = entity_record.source_id);
+
+CREATE VIEW entity_merge AS
+SELECT decision_entity_merge.entity_id, into_entity_id, MAX(decision_entity_merge.decision_id) AS decision_id
+FROM decision_entity_merge JOIN decision_in_force ON decision_in_force.decision_id = decision_entity_merge.decision_id
+GROUP BY decision_entity_merge.entity_id;
+
+CREATE VIEW entity_name_pattern AS
+SELECT entity.kind, decision_entity_pattern.pattern, decision_entity_pattern.entity_id,
+    MAX(decision_entity_pattern.decision_id) AS decision_id
+FROM decision_entity_pattern
+JOIN decision_in_force ON decision_in_force.decision_id = decision_entity_pattern.decision_id
+JOIN entity ON entity.id = decision_entity_pattern.entity_id
+GROUP BY entity.kind, decision_entity_pattern.pattern;
+
+CREATE VIEW entity_name AS
+SELECT entity_record_entity.entity_id, said.name_key, said.name, said.fact_id
+FROM entity_record_name AS said
+JOIN entity_record_fact ON entity_record_fact.id = said.fact_id
+JOIN active_entity_record ON active_entity_record.id = entity_record_fact.entity_record_id
+JOIN entity_record_entity ON entity_record_entity.entity_record_id = entity_record_fact.entity_record_id
+WHERE NOT EXISTS (
+    SELECT 1 FROM decision_entity_not_name AS refused
+    JOIN decision_in_force ON decision_in_force.decision_id = refused.decision_id
+    WHERE refused.entity_id = entity_record_entity.entity_id AND refused.name_key = said.name_key
+);
+
+CREATE VIEW entity_identifier AS
+SELECT entity_record_entity.entity_id, said.type_id, said.value, said.fact_id
+FROM entity_record_identifier AS said
+JOIN entity_record_fact ON entity_record_fact.id = said.fact_id
+JOIN active_entity_record ON active_entity_record.id = entity_record_fact.entity_record_id
+JOIN entity_record_entity ON entity_record_entity.entity_record_id = entity_record_fact.entity_record_id
+WHERE NOT EXISTS (
+    SELECT 1 FROM decision_entity_not_identifier AS refused
+    JOIN decision_in_force ON decision_in_force.decision_id = refused.decision_id
+    WHERE refused.entity_id = entity_record_entity.entity_id
+        AND refused.type_id = said.type_id AND refused.value = said.value
+);
+
+CREATE VIEW account_owner AS
+SELECT owned.entity_id AS account_id, owner.entity_id AS person_id, said.fact_id
+FROM account_record_owner AS said
+JOIN entity_record_fact ON entity_record_fact.id = said.fact_id
+JOIN active_entity_record AS account_record ON account_record.id = entity_record_fact.entity_record_id
+JOIN active_entity_record AS person_record ON person_record.id = said.person_record_id
+JOIN entity_record_entity AS owned ON owned.entity_record_id = account_record.id
+JOIN entity_record_entity AS owner ON owner.entity_record_id = person_record.id
+JOIN account ON account.id = owned.entity_id
+JOIN person ON person.id = owner.entity_id
+WHERE NOT EXISTS (
+    SELECT 1 FROM decision_account_not_owner AS refused
+    JOIN decision_in_force ON decision_in_force.decision_id = refused.decision_id
+    WHERE refused.account_id = owned.entity_id AND refused.person_id = owner.entity_id
+);
+
+CREATE VIEW account_through AS
+SELECT entity_record_entity.entity_id AS account_id, said.pattern, said.fact_id
+FROM account_record_through AS said
+JOIN entity_record_fact ON entity_record_fact.id = said.fact_id
+JOIN active_entity_record ON active_entity_record.id = entity_record_fact.entity_record_id
+JOIN entity_record_entity ON entity_record_entity.entity_record_id = entity_record_fact.entity_record_id
+JOIN account ON account.id = entity_record_entity.entity_id;
+
+insertAccount:
+INSERT INTO account (id) VALUES (?);
+
+insertPerson:
+INSERT INTO person (id) VALUES (?);
+
+insertTypedRecord:
+INSERT INTO typed_entity_record (entity_record_id, entity_id) VALUES (?, ?);
+
+insertOwner:
+INSERT INTO account_record_owner (fact_id, person_record_id) VALUES (?, ?);
+
+insertThrough:
+INSERT INTO account_record_through (fact_id, pattern) VALUES (?, ?);
+
+saveThrough:
+INSERT INTO record_line_through (record_line_id, position, account_id) VALUES (?, ?, ?);
+
+lineThrough:
+SELECT account_id FROM record_line_through WHERE record_line_id = ? ORDER BY position;
+
+saveLineAccount:
+INSERT INTO record_line_account (record_line_id, account_id) VALUES (?, ?)
+ON CONFLICT (record_line_id) DO UPDATE SET account_id = excluded.account_id;
+
+saveLegAccount:
+INSERT INTO leg_account (leg_id, account_id) VALUES (?, ?)
+ON CONFLICT (leg_id) DO UPDATE SET account_id = excluded.account_id;
+
+ownersOf:
+SELECT person_id, fact_id FROM account_owner WHERE account_id = ? ORDER BY person_id, fact_id;
+
+throughPatterns:
+SELECT account_id, pattern, fact_id FROM account_through ORDER BY account_id, fact_id;
+
+namesOf:
+SELECT name_key, name, fact_id FROM entity_name WHERE entity_id = ? ORDER BY fact_id;
+
+identifiersOf:
+SELECT entity_identifier.type_id, entity_identifier.value AS identifier_value, fact_id, entity_identifier_type.shareable
+FROM entity_identifier JOIN entity_identifier_type ON entity_identifier_type.id = entity_identifier.type_id
+WHERE entity_id = ? ORDER BY fact_id;
+
+findEntityNames:
+SELECT entity_name.entity_id FROM entity_name JOIN entity ON entity.id = entity_name.entity_id
+WHERE entity.kind = ? AND entity_name.name_key = ? GROUP BY entity_name.entity_id ORDER BY entity_name.entity_id;
+
+findEntityIdentifier:
+SELECT entity_id FROM entity_identifier WHERE type_id = ? AND value = ? GROUP BY entity_id ORDER BY entity_id;
+
+mergeTarget:
+SELECT into_entity_id FROM entity_merge WHERE entity_id = ?;
+
+activeMerges:
+SELECT entity_id, into_entity_id FROM entity_merge ORDER BY entity_id;
+
+namePatterns:
+SELECT entity_id, pattern FROM entity_name_pattern WHERE kind = ? ORDER BY pattern;
+
+entityKind:
+SELECT kind FROM entity WHERE id = ?;
+
+identifierType:
+SELECT * FROM entity_identifier_type WHERE kind = ? AND name = ?;
+
+recordEntity:
+SELECT entity_id FROM entity_record_entity WHERE entity_record_id = ?;
+
+factCell:
+INSERT INTO entity_record_fact_cell (fact_id, source_id, sheet, row_number, column_number) VALUES (?, ?, ?, ?, ?);
+
+factJsonPath:
+INSERT INTO entity_record_fact_json_path (fact_id, request_id, path) VALUES (?, ?, ?);
+
+factSources:
+SELECT entity_record.source_id FROM entity_record_fact
+JOIN entity_record ON entity_record.id = entity_record_fact.entity_record_id
+WHERE entity_record_fact.id = ?;
+
+addEntityHistory:
+INSERT INTO entity_history (change_id, entity_id, action, fact, label, value) VALUES (?, ?, ?, ?, ?, ?);
+
+linkEntityHistorySource:
+INSERT INTO entity_history_source (entity_history_id, source_id) VALUES (?, ?);
+
+sourcesForHistory:
+SELECT source_id FROM entity_history_source WHERE entity_history_id = ? ORDER BY source_id;
+
+CREATE VIEW institution_entity_name AS
+SELECT decision_entity_institution_name.institution, decision_entity_institution_name.name_key,
+    entity.kind, decision_entity_institution_name.entity_id, MAX(decision_entity_institution_name.decision_id) AS decision_id
+FROM decision_entity_institution_name
+JOIN decision_in_force ON decision_in_force.decision_id = decision_entity_institution_name.decision_id
+JOIN entity ON entity.id = decision_entity_institution_name.entity_id
+GROUP BY decision_entity_institution_name.institution, decision_entity_institution_name.name_key, entity.kind;
+
+institutionEntity:
+SELECT entity_id FROM institution_entity_name WHERE institution = ? AND name_key = ? AND kind = ?;
+
+CREATE TRIGGER account_kind_insert BEFORE INSERT ON account
+WHEN (SELECT kind FROM entity WHERE id = new.id) <> 'ACCOUNT'
+BEGIN
+    SELECT RAISE(ABORT, 'Account entity kind must be ACCOUNT');
+END;
+
+CREATE TRIGGER person_kind_insert BEFORE INSERT ON person
+WHEN (SELECT kind FROM entity WHERE id = new.id) <> 'PERSON'
+BEGIN
+    SELECT RAISE(ABORT, 'Person entity kind must be PERSON');
+END;
+
+CREATE TRIGGER record_entity_kind_insert BEFORE INSERT ON entity_record_entity
+WHEN (SELECT kind FROM entity_record WHERE id = new.entity_record_id) <> (SELECT kind FROM entity WHERE id = new.entity_id)
+BEGIN
+    SELECT RAISE(ABORT, 'Entity record kind must match the entity');
+END;
+
+CREATE TRIGGER record_entity_kind_update BEFORE UPDATE ON entity_record_entity
+WHEN (SELECT kind FROM entity_record WHERE id = new.entity_record_id) <> (SELECT kind FROM entity WHERE id = new.entity_id)
+BEGIN
+    SELECT RAISE(ABORT, 'Entity record kind must match the entity');
+END;
+
+CREATE TRIGGER typed_record_entity_kind_insert BEFORE INSERT ON typed_entity_record
+WHEN (SELECT kind FROM entity_record WHERE id = new.entity_record_id) <> (SELECT kind FROM entity WHERE id = new.entity_id)
+BEGIN
+    SELECT RAISE(ABORT, 'Typed entity record kind must match the entity');
+END;
+
+CREATE TRIGGER reported_identifier_kind_insert BEFORE INSERT ON entity_record_identifier
+WHEN (SELECT entity_record.kind FROM entity_record_fact JOIN entity_record ON entity_record.id = entity_record_fact.entity_record_id
+    WHERE entity_record_fact.id = new.fact_id) <> (SELECT kind FROM entity_identifier_type WHERE id = new.type_id)
+BEGIN
+    SELECT RAISE(ABORT, 'Identifier kind must match the entity record');
+END;
+
+CREATE TRIGGER account_owner_kind_insert BEFORE INSERT ON account_record_owner
+WHEN (SELECT entity_record.kind FROM entity_record_fact JOIN entity_record ON entity_record.id = entity_record_fact.entity_record_id
+    WHERE entity_record_fact.id = new.fact_id) <> 'ACCOUNT'
+    OR (SELECT kind FROM entity_record WHERE id = new.person_record_id) <> 'PERSON'
+BEGIN
+    SELECT RAISE(ABORT, 'Owner must be a person record and owned entity must be an account record');
+END;
+
+CREATE TRIGGER account_through_kind_insert BEFORE INSERT ON account_record_through
+WHEN (SELECT entity_record.kind FROM entity_record_fact JOIN entity_record ON entity_record.id = entity_record_fact.entity_record_id
+    WHERE entity_record_fact.id = new.fact_id) <> 'ACCOUNT'
+BEGIN
+    SELECT RAISE(ABORT, 'Pass-through pattern must belong to an account');
+END;
+
+CREATE TABLE record_line_account_record (
+    record_line_id INTEGER PRIMARY KEY NOT NULL REFERENCES record_line(id) ON DELETE CASCADE,
+    account_record_id INTEGER NOT NULL REFERENCES entity_record(id) ON DELETE CASCADE
+);
+CREATE INDEX idx_record_line_account_record ON record_line_account_record(account_record_id);
+
+CREATE TRIGGER line_account_record_insert BEFORE INSERT ON record_line_account_record
+WHEN (SELECT kind FROM entity_record WHERE id = new.account_record_id) <> 'ACCOUNT'
+    OR (SELECT source_id FROM entity_record WHERE id = new.account_record_id)
+        <> (SELECT source_id FROM record_line WHERE id = new.record_line_id)
+BEGIN
+    SELECT RAISE(ABORT, 'Line account record must be an account from the same source');
+END;
+
+saveLineAccountRecord:
+INSERT INTO record_line_account_record (record_line_id, account_record_id) VALUES (?, ?);
+
+lineAccountRecord:
+SELECT account_record_id FROM record_line_account_record WHERE record_line_id = ?;
+
+lineAccount:
+SELECT account_id FROM record_line_account WHERE record_line_id = ?;
+
+legAccount:
+SELECT account_id FROM leg_account WHERE leg_id = ?;
