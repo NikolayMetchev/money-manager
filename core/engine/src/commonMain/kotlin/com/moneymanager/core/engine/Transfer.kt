@@ -13,6 +13,7 @@ import com.moneymanager.core.model.Standing
 import com.moneymanager.core.model.TransactionIdentifier
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.toLocalDateTime
+import kotlinx.serialization.Serializable
 import kotlin.time.Instant
 
 class FileBatch(
@@ -25,18 +26,22 @@ class FileBatch(
     val databaseRows: Map<SourceRow, Set<DatabaseRow>> = emptyMap(),
 )
 
+@Serializable
 data class SheetContent(
     val name: String,
     val columns: List<String>,
 )
 
+@Serializable
 data class DatabaseRow(
     val table: String,
     val key: String,
 )
 
+@Serializable
 enum class PdfMethod { PARSED, OCR, TYPED }
 
+@Serializable
 data class PdfLineBox(
     val left: Long,
     val top: Long,
@@ -44,22 +49,26 @@ data class PdfLineBox(
     val bottom: Long,
 )
 
+@Serializable
 data class PdfTextLine(
     val text: String,
     val box: PdfLineBox? = null,
 )
 
+@Serializable
 data class PdfPageContent(
     val method: PdfMethod,
     val tool: String?,
     val lines: List<PdfTextLine>,
 )
 
+@Serializable
 data class PdfLineAddress(
     val page: Int,
     val line: Int,
 )
 
+@Serializable
 data class PdfContent(
     val pages: List<PdfPageContent>,
     val cellOrigins: Map<Place.Cell, PdfLineAddress>,
@@ -140,11 +149,6 @@ internal fun recognise(file: FileBatch): List<Record> =
             attributes = record.attributes.toMap(),
         )
     }
-
-internal fun compare(
-    files: List<FileBatch>,
-    known: Set<String>,
-): List<FileBatch> = files.filter { it.batch.source.value !in known }
 
 internal fun Movement.sameAmountAs(other: Movement): Boolean =
     (if (accountId != null && other.accountId != null) accountId == other.accountId else account == other.account) &&

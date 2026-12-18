@@ -232,3 +232,9 @@ SELECT entity_record_fact.entity_record_id, asset_record_decimals.decimals FROM 
 JOIN entity_record_fact ON entity_record_fact.id = asset_record_decimals.fact_id
 JOIN active_entity_record ON active_entity_record.id = entity_record_fact.entity_record_id
 ORDER BY entity_record_fact.entity_record_id;
+
+clearCatalog:
+DELETE FROM source_catalog WHERE source_id = ?;
+
+clearLineAssetReport:
+DELETE FROM record_line_asset_record WHERE record_line_id = ?;

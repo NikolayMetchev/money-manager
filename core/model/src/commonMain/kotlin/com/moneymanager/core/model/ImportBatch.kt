@@ -2,13 +2,16 @@ package com.moneymanager.core.model
 
 import com.moneymanager.bigdecimal.BigDecimal
 import kotlinx.datetime.LocalDate
+import kotlinx.serialization.Serializable
 import kotlin.time.Instant
 
+@Serializable
 data class SourceKey(
     val value: String,
 )
 
 /** The context in which the strategy read it. */
+@Serializable
 data class Reading(
     val strategy: String,
     val account: AccountRecord? = null,
@@ -16,39 +19,49 @@ data class Reading(
     val institution: String? = null,
 )
 
+@Serializable
 sealed interface EventTime {
+    @Serializable
     data class Exact(
         val instant: Instant,
     ) : EventTime
 
+    @Serializable
     data class DateOnly(
         val date: LocalDate,
     ) : EventTime
 }
 
+@Serializable
 sealed interface Outcome {
+    @Serializable
     data object Happened : Outcome
 
+    @Serializable
     data class Declined(
         val reason: String,
     ) : Outcome
 }
 
+@Serializable
 data class MatchingWindow(
     val businessDays: Int,
 )
 
+@Serializable
 data class TransactionIdentifier(
     val type: String,
     val value: String,
 )
 
+@Serializable
 data class Unread(
     val row: SourceRow,
     val reason: String,
 )
 
 /** Everything one reading says about one source. */
+@Serializable
 data class ImportBatch(
     val source: SourceKey,
     val comparison: String? = null,
@@ -61,6 +74,7 @@ data class ImportBatch(
     val catalogue: Boolean = false,
 )
 
+@Serializable
 data class ImportRecord(
     val time: EventTime,
     val description: String,
@@ -70,26 +84,34 @@ data class ImportRecord(
     val lines: List<ImportLine>,
 )
 
+@Serializable
 sealed interface Standing {
+    @Serializable
     data object Own : Standing
 
+    @Serializable
     data object Claimed : Standing
 }
 
+@Serializable
 sealed interface LineAccount {
+    @Serializable
     data class Reported(
         val record: AccountRecord,
     ) : LineAccount
 
+    @Serializable
     data class FeeOf(
         val line: Int,
     ) : LineAccount
 }
 
+@Serializable
 data class ImportLine(
     val standing: Standing,
     val account: LineAccount,
     val asset: AssetRecord,
+    @Serializable(with = LedgerDecimalSerializer::class)
     val amount: BigDecimal,
     /** A rule can supply the amount, in which case there is still a row to open. */
     val rows: Set<SourceRow>,
@@ -97,8 +119,10 @@ data class ImportLine(
 )
 
 /** A movement worked out from the source records. */
+@Serializable
 data class Leg(
     val account: AccountRecord,
     val asset: AssetRecord,
+    @Serializable(with = LedgerDecimalSerializer::class)
     val amount: BigDecimal,
 )
