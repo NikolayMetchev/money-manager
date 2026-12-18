@@ -11,6 +11,7 @@ import com.moneymanager.core.model.SourceKey
 import com.moneymanager.core.model.SourceRow
 import com.moneymanager.core.model.Standing
 import com.moneymanager.core.model.TransactionIdentifier
+import kotlinx.datetime.LocalDate
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.toLocalDateTime
 import kotlinx.serialization.Serializable
@@ -108,6 +109,7 @@ internal data class Record(
     val instant: Instant? = null,
     val producedAt: Instant? = null,
     val attributes: Map<String, String> = emptyMap(),
+    val holidays: Set<LocalDate> = emptySet(),
 ) {
     val own: Line get() = lines.single { it.standing == Standing.Own }
     val claim: Line get() = lines.single { it.standing == Standing.Claimed }

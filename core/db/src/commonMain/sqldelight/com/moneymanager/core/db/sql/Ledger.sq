@@ -362,3 +362,9 @@ UPDATE source SET produced_at = ? WHERE id = ?;
 
 updateTransactionDate:
 UPDATE ledger_transaction SET event_date = ? WHERE id = ?;
+
+matchingLineRows:
+SELECT record_line_row.line_id, sheet, row_number FROM record_line_row
+JOIN record_line ON record_line.id = record_line_row.line_id
+WHERE NOT EXISTS (SELECT 1 FROM source_removed WHERE source_removed.source_id = record_line.source_id)
+ORDER BY record_line_row.line_id, sheet, row_number;

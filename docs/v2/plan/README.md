@@ -209,7 +209,7 @@ Each item brings its tables, queries and rules, on every platform.
   removing, restoring and erasing. Remove and restore without parsing. Contrast an empty reading. Exercise
   [pairing](../design/import-engine/batch.md#importing-the-same-file-again) with shifted PDF rows and repeated amounts.
   A description-only CSV strategy change preserves the correction to an unchanged amount cell.
-- [ ] **E5. [Matching](../design/import-engine/matching.md), steps 1 to 4,** with times, business days, the matching window
+- [x] **E5. [Matching](../design/import-engine/matching.md), steps 1 to 4,** with times, business days, the matching window
   and the reasons to refuse. Test an unset window against one day, then an explicit three against one, in both orders.
 - [ ] **E6. Matching, steps 5 to 7:** sums, amount and time alone, exchanges in two files. And suggestions.
 - [ ] **E7. [Working out the legs](../design/database/records.md#2-work-out-the-legs):** which claims count, records that
