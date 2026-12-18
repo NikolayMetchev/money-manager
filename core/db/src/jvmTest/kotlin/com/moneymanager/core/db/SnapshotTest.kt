@@ -1,6 +1,7 @@
 package com.moneymanager.core.db
 
 import app.cash.sqldelight.async.coroutines.awaitAsOne
+import app.cash.sqldelight.driver.jdbc.sqlite.JdbcSqliteDriver
 import kotlinx.coroutines.test.runTest
 import kotlinx.io.files.Path
 import kotlinx.io.files.SystemFileSystem
@@ -54,6 +55,14 @@ class SnapshotTest {
                     requireNotNull(SystemFileSystem.metadataOrNull(backup)).size <
                         requireNotNull(SystemFileSystem.metadataOrNull(live)).size,
                 )
+                JdbcSqliteDriver("jdbc:sqlite:$live").use { driver ->
+                    compactLedger(driver)
+                }
+                withFileLedger(live) { database ->
+                    assertEquals(saved, database.ledgerQueries.mark().awaitAsOne())
+                    val source = database.filesQueries.fileByChecksum("retained").awaitAsOne()
+                    assertContentEquals(content, database.filesQueries.originalFile(source).awaitAsOne())
+                }
                 withFileLedger(backup) { database ->
                     assertTrue(database.settingsQueries.setupWizardCompleted().awaitAsOne())
                     assertEquals(saved, database.ledgerQueries.mark().awaitAsOne())

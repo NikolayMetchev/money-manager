@@ -2,15 +2,14 @@ package com.moneymanager.core.db
 
 import app.cash.sqldelight.db.SqlDriver
 
-/** Compact a ledger in place before exporting it from a storage backend without filesystem paths. */
-suspend fun compactLedger(driver: SqlDriver) {
-    driver.execute(null, "VACUUM", 0).await()
-}
-
-/** Write a consistent compact SQLite database image to a new file on a filesystem-capable backend. */
-suspend fun writeCompactLedger(
+/** Compact a ledger in place or write a consistent compact SQLite image to a fresh destination. */
+suspend fun compactLedger(
     driver: SqlDriver,
-    destination: String,
+    destination: String? = null,
 ) {
-    driver.execute(null, "VACUUM INTO ?", 1) { bindString(0, destination) }.await()
+    if (destination == null) {
+        driver.execute(null, "VACUUM", 0).await()
+    } else {
+        driver.execute(null, "VACUUM INTO ?", 1) { bindString(0, destination) }.await()
+    }
 }

@@ -15,6 +15,6 @@ suspend fun snapshotLedger(
     require(SystemFileSystem.metadataOrNull(from)?.isRegularFile == true) { "Ledger does not exist: $from" }
     require(SystemFileSystem.metadataOrNull(to) == null) { "Backup destination already exists: $to" }
     JdbcSqliteDriver("jdbc:sqlite:$from").use { driver ->
-        writeCompactLedger(driver, to.toString())
+        compactLedger(driver, to.toString())
     }
 }
