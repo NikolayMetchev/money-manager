@@ -63,7 +63,7 @@ internal fun checkBatches(request: ImportRequest): List<FileBatch> {
         require(identifiers.toSet().size == identifiers.size) { "A transaction identifier occurs on multiple records" }
 
         for (record in batch.records) {
-            require(record.attributes.all { (name, value) -> name.isNotBlank() && value.isNotBlank() })
+            require(record.attributes.all { [name, value] -> name.isNotBlank() && value.isNotBlank() })
             require(
                 record.attributes.keys
                     .map { it.lowercase() }

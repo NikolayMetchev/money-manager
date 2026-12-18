@@ -200,7 +200,7 @@ private suspend fun storeRecord(
 ): Record {
     queries.insertRecord(source, record.date, record.description)
     val id = queries.lastId().awaitAsOne()
-    for ((name, value) in record.attributes) {
+    for ([name, value] in record.attributes) {
         attributes.insertAttributeName(name)
         attributes.saveRecordAttribute(id, attributes.attributeNameId(name).awaitAsOne(), value)
     }
