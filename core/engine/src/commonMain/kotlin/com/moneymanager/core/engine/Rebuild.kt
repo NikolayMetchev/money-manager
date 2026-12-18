@@ -78,12 +78,12 @@ private suspend fun MoneyManagerDatabase.unchanged(
     conclusion: Conclusion,
 ): Boolean {
     if (records != conclusion.records.map { it.id }.toSet()) return false
-    val stored = ledgerQueries.transaction(transaction).awaitAsOne()
+    val stored = this.ledgerQueries.transaction(transaction).awaitAsOne()
     if (stored.event_date != conclusion.date || stored.description != conclusion.description || stored.void_reason != conclusion.void) {
         return false
     }
     val old =
-        ledgerQueries
+        this.ledgerQueries
             .transactionLegsWithAccounts(transaction)
             .awaitAsList()
             .map { Movement(it.account, it.asset, BigDecimal(it.amount), accountId = it.account_id, assetId = it.asset_id) }
@@ -94,7 +94,7 @@ private suspend fun MoneyManagerDatabase.writeConclusion(
     transaction: Long,
     conclusion: Conclusion,
 ) {
-    val queries = ledgerQueries
+    val queries = this.ledgerQueries
     conclusion.records.forEach { queries.matchRecord(it.id, transaction) }
     conclusion.void?.let { queries.voidTransaction(transaction, it) }
     val matched = mutableSetOf<Long>()

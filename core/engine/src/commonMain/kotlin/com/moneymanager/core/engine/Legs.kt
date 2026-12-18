@@ -215,9 +215,8 @@ private fun route(
         entries += Entry(record, arrives, line.takeIf { entries.isEmpty() })
         entries += Entry(record, arrives.copy(amount = -amount), null)
     }
-    val final = counted
-    if (final.accountKey() !in speaking && final.account != UNIDENTIFIED) {
-        entries += Entry(record, final, line.takeIf { entries.isEmpty() })
+    if (counted.accountKey() !in speaking && counted.account != UNIDENTIFIED) {
+        entries += Entry(record, counted, line.takeIf { entries.isEmpty() })
     }
     return entries
 }

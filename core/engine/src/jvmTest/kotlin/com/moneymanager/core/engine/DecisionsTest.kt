@@ -203,11 +203,11 @@ class DecisionsTest {
     @Test
     fun `a fee inserted before a corrected payment never takes its decision`() =
         decisions { database ->
-            val paid = payment("Card", "Hotel", "-50.00", row = 1)
+            val paid = payment("Card", "Hotel", "-50.00")
             database.import(statement("Card", paid))
             val [card, hotel] = database.lines(database.onlyRecord())
             val corrections = database.correctAmounts(mapOf(card to BigDecimal("-47.30"), hotel to BigDecimal("47.30")), TIME)
-            val fee = payment("Card", "Card Fees", "-2.00", row = 1)
+            val fee = payment("Card", "Card Fees", "-2.00")
             database.import(statement("Card", fee, paid.atRow(2)))
             // The reading moved every row, so nothing says which line the correction was about: it waits for review.
             assertEquals(setOf("Card" to "-50", "Hotel" to "50", "Card" to "-2", "Card Fees" to "2"), database.legs())
@@ -219,7 +219,7 @@ class DecisionsTest {
     @Test
     fun `a decision whose record cannot be told apart waits for review`() =
         decisions { database ->
-            val paid = payment("Card", "Hotel", "-50.00", row = 1)
+            val paid = payment("Card", "Hotel", "-50.00")
             database.import(statement("Card", paid))
             val [card, hotel] = database.lines(database.onlyRecord())
             val corrections = database.correctAmounts(mapOf(card to BigDecimal("-47.30"), hotel to BigDecimal("47.30")), TIME)
@@ -243,21 +243,29 @@ class DecisionsTest {
 
     private suspend fun MoneyManagerDatabase.import(file: FileBatch) = assertTrue(importFiles(ImportRequest(listOf(file), TIME)))
 
-    private suspend fun MoneyManagerDatabase.onlyRecord(): Long = ledgerQueries.matchedRecords().awaitAsOne().record_id
+    private suspend fun MoneyManagerDatabase.onlyRecord(): Long =
+        this.ledgerQueries
+            .matchedRecords()
+            .awaitAsOne()
+            .record_id
 
     private suspend fun MoneyManagerDatabase.recordOf(source: String): Long {
-        val file = filesQueries.fileByChecksum(source).awaitAsOne()
+        val file = this.filesQueries.fileByChecksum(source).awaitAsOne()
         return ledgerQueries
             .matchedRecords()
             .awaitAsList()
             .map { it.record_id }
-            .single { decisionsQueries.recordSource(it).awaitAsOne() == file }
+            .single { this.decisionsQueries.recordSource(it).awaitAsOne() == file }
     }
 
-    private suspend fun MoneyManagerDatabase.lines(record: Long): List<Long> = ledgerQueries.recordLines(record).awaitAsList().map { it.id }
+    private suspend fun MoneyManagerDatabase.lines(record: Long): List<Long> =
+        this.ledgerQueries
+            .recordLines(record)
+            .awaitAsList()
+            .map { it.id }
 
     private suspend fun MoneyManagerDatabase.transactions(): List<Long> =
-        ledgerQueries
+        this.ledgerQueries
             .matchedRecords()
             .awaitAsList()
             .map { it.transaction_id }
@@ -265,7 +273,7 @@ class DecisionsTest {
             .sorted()
 
     private suspend fun MoneyManagerDatabase.legs(): Set<Pair<String, String>> =
-        ledgerQueries
+        this.ledgerQueries
             .allLegs()
             .awaitAsList()
             .map { it.account to BigDecimal(it.amount).toString() }
