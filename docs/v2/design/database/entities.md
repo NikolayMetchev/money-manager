@@ -150,12 +150,14 @@ erDiagram
     decision ||--o| decision_entity_pattern : "knows it by a pattern"
     decision ||--o| decision_entity_institution_name : "knows it by a name, at one institution"
     decision ||--o| decision_entity_merge : "merges it"
+    decision ||--o| decision_entity_not_same : "says two are not one"
     decision_entity_name }o--|| entity : ""
     decision_entity_not_name }o--|| entity : ""
     decision_entity_not_identifier }o--|| entity : ""
     decision_entity_pattern }o--|| entity : ""
     decision_entity_institution_name }o--|| entity : ""
     decision_entity_merge }o--|| entity : ""
+    decision_entity_not_same }o--|| entity : ""
 ```
 
 ```sql
@@ -268,6 +270,20 @@ CREATE TABLE decision_entity_merge (
 
 CREATE INDEX idx_decision_entity_merge ON decision_entity_merge(entity_id);
 CREATE INDEX idx_decision_entity_merge_into ON decision_entity_merge(into_entity_id);
+
+-- A person answered "no" to the suggestion that the two could be one. The lower id comes first, so a pair is stored one way.
+CREATE TABLE decision_entity_not_same (
+    decision_id INTEGER PRIMARY KEY NOT NULL,
+    entity_id INTEGER NOT NULL,
+    other_entity_id INTEGER NOT NULL,
+    CHECK (entity_id < other_entity_id),
+    FOREIGN KEY (decision_id) REFERENCES decision(id) ON DELETE CASCADE,
+    FOREIGN KEY (entity_id) REFERENCES entity(id) ON DELETE RESTRICT,
+    FOREIGN KEY (other_entity_id) REFERENCES entity(id) ON DELETE RESTRICT
+);
+
+CREATE INDEX idx_decision_entity_not_same ON decision_entity_not_same(entity_id, other_entity_id);
+CREATE INDEX idx_decision_entity_not_same_other ON decision_entity_not_same(other_entity_id);
 ```
 
 A merge, or a pattern, that is in force is then:

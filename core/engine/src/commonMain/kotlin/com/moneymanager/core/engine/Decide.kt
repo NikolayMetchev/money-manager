@@ -99,7 +99,12 @@ suspend fun MoneyManagerDatabase.withdrawDecision(
         require(decisionsQueries.decisionInForce(decision).awaitAsOne()) { "Decision $decision is not in force" }
         val change = newChange(at)
         decisionsQueries.withdrawDecision(decision, change)
+        entityDecisionHistory(decision, change, "REMOVED")
+        refreshAccountRecognition(change)
+        refreshAssetRecognition(change)
         replaceConclusions(concludeAll(), change)
+        cleanupUnusedAccountPeople()
+        cleanupUnusedAssets()
         ledgerQueries.renewMark()
     }
 }
