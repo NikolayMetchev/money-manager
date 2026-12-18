@@ -213,14 +213,14 @@ class EntityEditsTest {
             database.import(
                 statement(
                     "Santander",
-                    payment("Santander", "MONZO BANK", "-10", LocalDate(2026, 12, 1), row = 1),
+                    payment("Santander", "MONZO BANK", "-10", LocalDate(2026, 12, 1)),
                     payment("Santander", "MONZO BANK", "-20", LocalDate(2026, 12, 8), row = 2),
                 ),
             )
             database.import(
                 statement(
                     "Monzo",
-                    payment("Monzo", "Santander", "10", LocalDate(2026, 12, 1), row = 1),
+                    payment("Monzo", "Santander", "10", LocalDate(2026, 12, 1)),
                     payment("Monzo", "Santander", "20", LocalDate(2026, 12, 8), row = 2),
                 ),
             )
@@ -267,17 +267,18 @@ class EntityEditsTest {
 
     private suspend fun MoneyManagerDatabase.import(file: FileBatch) = assertTrue(importFiles(ImportRequest(listOf(file), TIME)))
 
-    private suspend fun MoneyManagerDatabase.accountNamed(key: String): Long = entitiesQueries.findEntityNames("ACCOUNT", key).awaitAsOne()
+    private suspend fun MoneyManagerDatabase.accountNamed(key: String): Long =
+        this.entitiesQueries.findEntityNames("ACCOUNT", key).awaitAsOne()
 
     private suspend fun MoneyManagerDatabase.shownNames(entity: Long): List<String> =
-        entitiesQueries
+        this.entitiesQueries
             .historyForEntity(entity)
             .awaitAsList()
             .filter { it.fact == "SHOWN_NAME" }
             .map { "${it.action} ${it.value_}" }
 
     private suspend fun MoneyManagerDatabase.transactions(): List<Long> =
-        ledgerQueries
+        this.ledgerQueries
             .matchedRecords()
             .awaitAsList()
             .map { it.transaction_id }
@@ -285,7 +286,7 @@ class EntityEditsTest {
             .sorted()
 
     private suspend fun MoneyManagerDatabase.legs(): Set<Pair<String, String>> =
-        ledgerQueries
+        this.ledgerQueries
             .allLegs()
             .awaitAsList()
             .map { it.account to BigDecimal(it.amount).toString() }
