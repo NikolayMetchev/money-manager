@@ -212,7 +212,7 @@ Each item brings its tables, queries and rules, on every platform.
 - [x] **E5. [Matching](../design/import-engine/matching.md), steps 1 to 4,** with times, business days, the matching window
   and the reasons to refuse. Test an unset window against one day, then an explicit three against one, in both orders.
 - [x] **E6. Matching, steps 5 to 7:** sums, amount and time alone, exchanges in two files. And suggestions.
-- [ ] **E7. [Working out the legs](../design/database/records.md#2-work-out-the-legs):** which claims count, records that
+- [x] **E7. [Working out the legs](../design/database/records.md#2-work-out-the-legs):** which claims count, records that
   disagree, fees that nobody states, sub-legs, Unidentified.
 - [ ] **E8. Decisions:** [corrections](../design/database/history.md#correcting-a-value), choosing a record, joining and
   taking apart, voiding. And what happens to ids, and to a decision whose source is removed.

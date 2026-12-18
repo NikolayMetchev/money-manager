@@ -87,7 +87,7 @@ class LaterStepsTest {
         val conclusion = checkTransactions(groups.map(::conclude)).single()
         assertEquals(
             setOf("GBP" to BigDecimal("-10"), "EUR" to BigDecimal("11.50")),
-            conclusion.legs.map { it.asset to it.amount }.toSet(),
+            conclusion.movements.map { it.asset to it.amount }.toSet(),
         )
     }
 

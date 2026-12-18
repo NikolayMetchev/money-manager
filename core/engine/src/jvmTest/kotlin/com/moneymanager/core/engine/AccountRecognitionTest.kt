@@ -76,7 +76,7 @@ class AccountRecognitionTest {
                     database.decisionsQueries.insertDecision(change)
                     database.decisionsQueries.setInstitutionName(ledger.lastId().awaitAsOne(), savings[0], "Santander", "savings")
                     database.refreshAccountRecognition(change)
-                    database.replaceConclusions(checkTransactions(match(database.recordsForMatching()).map(::conclude)), change)
+                    database.replaceConclusions(database.concludeAll(), change)
                     ledger.renewMark()
                 }
                 val claim =
@@ -103,7 +103,7 @@ class AccountRecognitionTest {
                 assertTrue(database.importFiles(ImportRequest(listOf(withPatterns), TIME)))
                 val ledger = database.ledgerQueries
                 assertEquals(
-                    setOf("Bank", "Uber"),
+                    setOf("Bank", "Curve", "PayPal", "Uber"),
                     ledger
                         .allLegs()
                         .awaitAsList()

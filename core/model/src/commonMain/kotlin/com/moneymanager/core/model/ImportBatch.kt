@@ -118,6 +118,16 @@ data class ImportLine(
     val places: List<Place>,
     /** One side of an exchange. What a record exchanges doesn't have to add up to zero. */
     val exchanged: Boolean = false,
+    /** Parts of the line the document explains: a payslip's overtime, an item on a receipt. */
+    val subLines: List<ImportSubLine> = emptyList(),
+)
+
+/** Part of a line, explained. Its amount has the line's asset and sign. */
+@Serializable
+data class ImportSubLine(
+    val description: String,
+    @Serializable(with = LedgerDecimalSerializer::class)
+    val amount: BigDecimal,
 )
 
 /** A movement worked out from the source records. */

@@ -14,7 +14,7 @@ class MatchingPropertiesTest {
             val debit = record("bank", "Current", "Savings", -amount)
             val credit = record("savings", "Savings", "Current", amount)
             for (input in listOf(listOf(debit, credit), listOf(credit, debit))) {
-                val legs = checkTransactions(match(input).map(::conclude)).single().legs
+                val legs = checkTransactions(match(input).map(::conclude)).single().movements
                 assertEquals(2, legs.size)
                 assertEquals(0, legs.single { it.account == "Current" }.amount.compareTo(-amount))
                 assertEquals(0, legs.single { it.account == "Savings" }.amount.compareTo(amount))

@@ -102,7 +102,7 @@ internal fun matchAll(records: List<Record>): Matched {
         }
     }
     val byOwn = ordered.indices.groupBy { ordered[it].own.movement }
-    val byClaim = ordered.indices.groupBy { ordered[it].claim.movement }
+    val byClaim = ordered.indices.groupBy { ordered[it].claim.landing }
     val coverage = coverage(ordered)
     for (step in 2..4) {
         val possible =
@@ -111,8 +111,8 @@ internal fun matchAll(records: List<Record>): Matched {
                 val pool =
                     when (step) {
                         2 -> byOwn[record.own.movement].orEmpty()
-                        3 -> byOwn[record.claim.movement].orEmpty()
-                        else -> byOwn[record.claim.movement].orEmpty() + byClaim[record.own.movement].orEmpty()
+                        3 -> byOwn[record.claim.landing].orEmpty()
+                        else -> byOwn[record.claim.landing].orEmpty() + byClaim[record.own.movement].orEmpty()
                     }
                 pool
                     .filter {
@@ -196,8 +196,8 @@ private fun matchStep(
         coverage[CoverageKey(first.source.value, own.accountKey())]?.contains(second.date) == true &&
             coverage[CoverageKey(second.source.value, otherOwn.accountKey())]?.contains(first.date) == true
     if (own.sameAmountAs(otherOwn) && (first.date == second.date || bothCoverDates)) return 2
-    val firstNamesSecond = first.claim.movement.sameAmountAs(otherOwn)
-    val secondNamesFirst = second.claim.movement.sameAmountAs(own)
+    val firstNamesSecond = first.claim.landing.sameAmountAs(otherOwn)
+    val secondNamesFirst = second.claim.landing.sameAmountAs(own)
     if (firstNamesSecond && secondNamesFirst) return 3
     val firstCompletesSecond = firstNamesSecond && second.claim.movement.account == UNIDENTIFIED
     val secondCompletesFirst = secondNamesFirst && first.claim.movement.account == UNIDENTIFIED
