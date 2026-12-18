@@ -60,7 +60,7 @@ class LocationSettingsTest {
                         }, 0)
                         .value
                 assertFalse(hasViolation)
-                assertTrue(database.integrityProblems().isEmpty())
+                assertNoProblems(database.integrityProblems() + foreignKeyProblems(driver))
             }
         }
 }

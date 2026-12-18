@@ -2,6 +2,7 @@ package com.moneymanager.core.engine
 
 import app.cash.sqldelight.async.coroutines.awaitAsList
 import app.cash.sqldelight.async.coroutines.awaitAsOne
+import com.moneymanager.core.db.integrityProblems
 import com.moneymanager.core.db.withInMemoryLedger
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
@@ -29,6 +30,7 @@ class VoidDecisionTest {
                         .isEmpty(),
                 )
                 assertEquals(listOf("Monzo"), database.ledgerQueries.knownFiles().awaitAsList())
+                assertTrue(database.integrityProblems().isEmpty())
             }
         }
 }

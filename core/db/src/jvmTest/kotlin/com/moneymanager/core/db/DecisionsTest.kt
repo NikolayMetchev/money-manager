@@ -19,7 +19,7 @@ class DecisionsTest {
                 val path = Path(SystemTemporaryDirectory, "mm-decision-${Random.nextLong().toULong()}.db")
                 try {
                     val [source, change, decision] =
-                        withFileLedger(path) { database ->
+                        withCheckedFileLedger(path) { database ->
                             database.transactionWithResult {
                                 val ledger = database.ledgerQueries
                                 val decisions = database.decisionsQueries
@@ -37,11 +37,11 @@ class DecisionsTest {
                                 assertEquals(listOf(source), decisions.decisionSources(decision).awaitAsList())
                                 assertEquals(listOf(decision), decisions.activeDecisions().awaitAsList())
                                 database.dropCorrectedLine(line, change, RecordContext(record, "2026-12-01", "Coffee", emptyList()))
-                                assertTrue(database.integrityProblems().isEmpty())
+                                assertNoProblems(database.integrityProblems())
                                 Triple(source, change, decision)
                             }
                         }
-                    withFileLedger(path) { database ->
+                    withCheckedFileLedger(path) { database ->
                         val decisions = database.decisionsQueries
                         val review = decisions.decisionsForReview().awaitAsOne()
                         assertEquals(decision, review.decision_id)
@@ -63,7 +63,7 @@ class DecisionsTest {
                         assertEquals(if (withdrawBeforeErasure) change else erasure, decisions.withdrawalChange(decision).awaitAsOne())
                         assertTrue(decisions.activeDecisions().awaitAsList().isEmpty())
                         assertTrue(decisions.decisionsForReview().awaitAsList().isEmpty())
-                        assertTrue(database.integrityProblems().isEmpty())
+                        assertNoProblems(database.integrityProblems())
                     }
                 } finally {
                     SystemFileSystem.delete(path, mustExist = false)
@@ -74,7 +74,7 @@ class DecisionsTest {
     @Test
     fun `erasing a source withdraws an active correction and removes its target`() =
         runTest {
-            withInMemoryLedger { database ->
+            withCheckedInMemoryLedger { database ->
                 val ledger = database.ledgerQueries
                 val decisions = database.decisionsQueries
                 ledger.insertSource("2026-12-01T00:00:00Z")
@@ -94,7 +94,7 @@ class DecisionsTest {
                 assertTrue(decisions.activeDecisions().awaitAsList().isEmpty())
                 assertTrue(decisions.decisionsForReview().awaitAsList().isEmpty())
                 assertTrue(decisions.amountCorrectionsForLine(line).awaitAsList().isEmpty())
-                assertTrue(database.integrityProblems().isEmpty())
+                assertNoProblems(database.integrityProblems())
             }
         }
 }

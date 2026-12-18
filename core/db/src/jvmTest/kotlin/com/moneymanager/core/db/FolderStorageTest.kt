@@ -15,7 +15,7 @@ class FolderStorageTest {
     @Test
     fun `devices and folder places are distinct but the saved content is shared`() =
         runTest {
-            withInMemoryLedger { database ->
+            withCheckedInMemoryLedger { database ->
                 val ledger = database.ledgerQueries
                 val folders = database.importFoldersQueries
                 val strategies = database.strategiesQueries
@@ -97,7 +97,7 @@ class FolderStorageTest {
                 database.downloadsQueries.insertDownload(download)
                 strategies.linkDownloadConnection(download, connection)
                 assertEquals(download, strategies.downloadsForConnection(connection).awaitAsOne())
-                assertTrue(database.integrityProblems().isEmpty())
+                assertNoProblems(database.integrityProblems())
             }
         }
 }
