@@ -117,6 +117,8 @@ internal suspend fun MoneyManagerDatabase.recordsForMatching(): List<Record> {
     val identifiers = matchingEvidenceQueries.allIdentifiers().awaitAsList().groupBy { it.record_id }
     val voided = decisionsQueries.voidedRecords().awaitAsList().toSet()
     val rowPlaces = ledgerQueries.matchingLineRows().awaitAsList().groupBy { it.line_id }
+    val exchanged = ledgerQueries.exchangedLines().awaitAsList().toSet()
+    val institutions = ledgerQueries.sourceInstitutions().awaitAsList().associate { it.checksum to it.institution }
     val calendars = mutableMapOf<Long, MatchingCalendar>()
     val accountCalendars = mutableMapOf<Long, Long?>()
     val default = settingsQueries.defaultLocation().awaitAsOneOrNull()
@@ -153,6 +155,7 @@ internal suspend fun MoneyManagerDatabase.recordsForMatching(): List<Record> {
                             .map { place -> SourceRow(place.sheet.toInt(), place.row_number.toInt()) }
                             .toSet(),
                     id = it.line_id,
+                    exchanged = it.line_id in exchanged,
                 )
             },
             id = id,
@@ -161,6 +164,7 @@ internal suspend fun MoneyManagerDatabase.recordsForMatching(): List<Record> {
             instant = instant,
             producedAt = Instant.parse(first.produced_at),
             holidays = calendar?.holidays.orEmpty(),
+            institution = institutions[first.checksum],
         )
     }
 }
@@ -377,6 +381,8 @@ private suspend fun MoneyManagerDatabase.storeRecord(
                 line.id
             }
         assetsQueries.saveLineAssetRecord(lineId, writer.storeAsset(checkNotNull(line.reportedAsset)))
+        queries.clearLineExchanged(lineId)
+        if (line.exchanged) queries.markLineExchanged(lineId)
         for (row in line.rows) queries.linkRow(lineId, source, row.sheet.toLong(), row.row.toLong())
         for (cell in line.cells.distinct()) {
             queries

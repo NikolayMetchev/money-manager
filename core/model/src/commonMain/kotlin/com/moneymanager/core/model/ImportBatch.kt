@@ -116,6 +116,8 @@ data class ImportLine(
     /** A rule can supply the amount, in which case there is still a row to open. */
     val rows: Set<SourceRow>,
     val places: List<Place>,
+    /** One side of an exchange. What a record exchanges doesn't have to add up to zero. */
+    val exchanged: Boolean = false,
 )
 
 /** A movement worked out from the source records. */

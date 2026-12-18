@@ -96,6 +96,7 @@ internal data class Line(
     val id: Long = 0,
     val reportedAccount: AccountRecord? = null,
     val reportedAsset: AssetRecord? = null,
+    val exchanged: Boolean = false,
 )
 
 internal data class Record(
@@ -110,9 +111,13 @@ internal data class Record(
     val producedAt: Instant? = null,
     val attributes: Map<String, String> = emptyMap(),
     val holidays: Set<LocalDate> = emptySet(),
+    val institution: String? = null,
 ) {
     val own: Line get() = lines.single { it.standing == Standing.Own }
     val claim: Line get() = lines.single { it.standing == Standing.Claimed }
+
+    /** Half of an exchange whose other half is in another file. */
+    val exchangeHalf: Boolean get() = own.exchanged && claim.movement.account == UNIDENTIFIED
 }
 
 internal fun recognise(file: FileBatch): List<Record> =
@@ -137,14 +142,26 @@ internal fun recognise(file: FileBatch): List<Record> =
                     line.places.filterIsInstance<Place.Cell>(),
                     reportedAccount = reported,
                     reportedAsset = line.asset,
+                    exchanged = line.exchanged,
                 )
             }
+        val completed =
+            lines.singleOrNull()?.takeIf { it.exchanged }?.let { half ->
+                lines +
+                    half.copy(
+                        standing = Standing.Claimed,
+                        movement = Movement(UNIDENTIFIED, half.movement.asset, -half.movement.amount),
+                        cells = emptyList(),
+                        reportedAccount = AccountRecord(emptyList(), emptyList()),
+                    )
+            } ?: lines
         Record(
             file.batch.source,
             date.toString(),
             record.description,
-            lines,
+            completed,
             identifiers = record.identifiers,
+            institution = file.batch.reading.institution,
             window = file.batch.matchingWindow?.businessDays,
             instant = (record.time as? EventTime.Exact)?.instant,
             producedAt = file.batch.producedAt,
@@ -164,7 +181,13 @@ internal data class Conclusion(
 
 internal fun checkTransactions(conclusions: List<Conclusion>): List<Conclusion> =
     conclusions.onEach { conclusion ->
-        val totals = conclusion.legs.groupBy { it.assetId to it.asset }
+        val exchanged =
+            conclusion.records
+                .flatMap { it.lines }
+                .filter { it.exchanged }
+                .map { it.movement.assetId to it.movement.asset }
+                .toSet()
+        val totals = conclusion.legs.groupBy { it.assetId to it.asset }.filterKeys { it !in exchanged }
         require(
             totals.values.all { legs ->
                 legs.fold(BigDecimal.ZERO) { total, leg -> total + leg.amount }.compareTo(BigDecimal.ZERO) == 0
