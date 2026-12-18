@@ -63,6 +63,13 @@ internal fun checkBatches(request: ImportRequest): List<FileBatch> {
         require(identifiers.toSet().size == identifiers.size) { "A transaction identifier occurs on multiple records" }
 
         for (record in batch.records) {
+            require(record.attributes.all { (name, value) -> name.isNotBlank() && value.isNotBlank() })
+            require(
+                record.attributes.keys
+                    .map { it.lowercase() }
+                    .distinct()
+                    .size == record.attributes.size,
+            )
             require(record.outcome == Outcome.Happened) { "Unsupported record outcome" }
             require(record.lines.size == 2 && record.lines.count { it.standing == Standing.Own } == 1) { "Invalid transfer lines" }
             val assets =

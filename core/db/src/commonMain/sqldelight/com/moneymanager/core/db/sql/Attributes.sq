@@ -83,3 +83,100 @@ SELECT record_line.* FROM record_line_figure
 JOIN record_line ON record_line.id = record_line_figure.record_line_id
 WHERE record_line_figure.subject = ? AND record_line_figure.figure = ?
 ORDER BY record_line.id;
+
+
+CREATE VIEW transaction_attribute AS
+SELECT transaction_id, attribute_name_id, attribute_value FROM (
+    SELECT transaction_id, attribute_name_id, attribute_value, removed,
+        ROW_NUMBER() OVER (
+            PARTITION BY transaction_id, attribute_name_id ORDER BY is_decided DESC, decision_id DESC, produced_at DESC, record_id DESC
+        ) AS position
+    FROM (
+        SELECT transaction_record_match.transaction_id, record_attribute.attribute_name_id, record_attribute.value AS attribute_value,
+            0 AS removed, 0 AS is_decided, 0 AS decision_id, source.produced_at, transaction_record.id AS record_id
+        FROM record_attribute
+        JOIN transaction_record ON transaction_record.id = record_attribute.record_id
+        JOIN source ON source.id = transaction_record.source_id
+        JOIN transaction_record_match ON transaction_record_match.record_id = transaction_record.id
+        UNION ALL
+        SELECT transaction_record_match.transaction_id, decision_attribute.attribute_name_id, decision_attribute.value,
+            0, 1, decision_attribute.decision_id, '', decision_transaction_record.record_id
+        FROM decision_attribute JOIN decision_in_force ON decision_in_force.decision_id = decision_attribute.decision_id
+        JOIN decision_transaction_record ON decision_transaction_record.decision_id = decision_attribute.decision_id
+        JOIN transaction_record_match ON transaction_record_match.record_id = decision_transaction_record.record_id
+        UNION ALL
+        SELECT transaction_record_match.transaction_id, decision_attribute_removed.attribute_name_id, '',
+            1, 1, decision_attribute_removed.decision_id, '', decision_transaction_record.record_id
+        FROM decision_attribute_removed JOIN decision_in_force ON decision_in_force.decision_id = decision_attribute_removed.decision_id
+        JOIN decision_transaction_record ON decision_transaction_record.decision_id = decision_attribute_removed.decision_id
+        JOIN transaction_record_match ON transaction_record_match.record_id = decision_transaction_record.record_id
+    )
+) WHERE position = 1 AND removed = 0;
+
+insertAttributeName:
+INSERT OR IGNORE INTO attribute_name (name) VALUES (?);
+
+attributeNameId:
+SELECT id FROM attribute_name WHERE name = ?;
+
+saveRecordAttribute:
+INSERT INTO record_attribute (record_id, attribute_name_id, value) VALUES (?, ?, ?)
+ON CONFLICT (record_id, attribute_name_id) DO UPDATE SET value = excluded.value;
+
+transactionAttributes:
+SELECT attribute_name.name, transaction_attribute.attribute_value
+FROM transaction_attribute JOIN attribute_name ON attribute_name.id = transaction_attribute.attribute_name_id
+WHERE transaction_id = ? ORDER BY attribute_name.name;
+
+setAttributeDecision:
+INSERT INTO decision_attribute (decision_id, attribute_name_id, value) VALUES (?, ?, ?);
+
+removeAttributeDecision:
+INSERT INTO decision_attribute_removed (decision_id, attribute_name_id) VALUES (?, ?);
+
+saveEntityAttribute:
+INSERT INTO entity_attribute (entity_id, attribute_name_id, value) VALUES (?, ?, ?)
+ON CONFLICT (entity_id, attribute_name_id) DO UPDATE SET value = excluded.value;
+
+removeEntityAttribute:
+DELETE FROM entity_attribute WHERE entity_id = ? AND attribute_name_id = ?;
+
+entityAttributes:
+SELECT attribute_name.name, entity_attribute.value AS attribute_value
+FROM entity_attribute JOIN attribute_name ON attribute_name.id = entity_attribute.attribute_name_id
+WHERE entity_id = ? ORDER BY attribute_name.name;
+
+saveLineFigure:
+INSERT INTO record_line_figure (record_line_id, subject, figure) VALUES (?, ?, ?);
+
+saveSubLine:
+INSERT INTO record_sub_line (record_line_id, position, description, amount) VALUES (?, ?, ?, ?);
+
+saveSubLineFigure:
+INSERT INTO record_sub_line_figure (record_sub_line_id, subject, figure) VALUES (?, ?, ?);
+
+subLinesForFigure:
+SELECT record_sub_line.* FROM record_sub_line_figure
+JOIN record_sub_line ON record_sub_line.id = record_sub_line_figure.record_sub_line_id
+WHERE record_sub_line_figure.subject = ? AND record_sub_line_figure.figure = ?
+ORDER BY record_sub_line.record_line_id, record_sub_line.position;
+
+CREATE TRIGGER figure_not_counted_on_line_and_part BEFORE INSERT ON record_sub_line_figure
+WHEN EXISTS (
+    SELECT 1 FROM record_line_figure
+    JOIN record_sub_line ON record_sub_line.record_line_id = record_line_figure.record_line_id
+    WHERE record_sub_line.id = new.record_sub_line_id AND record_line_figure.subject = new.subject AND record_line_figure.figure = new.figure
+)
+BEGIN
+    SELECT RAISE(ABORT, 'A line and its part cannot count towards the same figure');
+END;
+
+CREATE TRIGGER figure_not_counted_on_part_and_line BEFORE INSERT ON record_line_figure
+WHEN EXISTS (
+    SELECT 1 FROM record_sub_line_figure
+    JOIN record_sub_line ON record_sub_line.id = record_sub_line_figure.record_sub_line_id
+    WHERE record_sub_line.record_line_id = new.record_line_id AND record_sub_line_figure.subject = new.subject AND record_sub_line_figure.figure = new.figure
+)
+BEGIN
+    SELECT RAISE(ABORT, 'A line and its part cannot count towards the same figure');
+END;
