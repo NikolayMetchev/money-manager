@@ -28,7 +28,7 @@ suspend fun MoneyManagerDatabase.saveHolidayCalendar(
         calendar
     }
 
-suspend fun MoneyManagerDatabase.setLedgerDefaultCurrency(asset: Long) =
+suspend fun MoneyManagerDatabase.setLedgerDefaultCurrency(asset: Long): Unit =
     this.transaction {
         if (settingsQueries.defaultCurrency().awaitAsOneOrNull() != asset) {
             settingsQueries.setDefaultCurrency(asset)
@@ -36,7 +36,7 @@ suspend fun MoneyManagerDatabase.setLedgerDefaultCurrency(asset: Long) =
         }
     }
 
-suspend fun MoneyManagerDatabase.setLedgerDefaultLocation(calendar: Long) =
+suspend fun MoneyManagerDatabase.setLedgerDefaultLocation(calendar: Long): Unit =
     this.transaction {
         if (settingsQueries.defaultLocation().awaitAsOneOrNull() != calendar) {
             settingsQueries.setDefaultLocation(calendar)
@@ -47,7 +47,7 @@ suspend fun MoneyManagerDatabase.setLedgerDefaultLocation(calendar: Long) =
 suspend fun MoneyManagerDatabase.setAccountHolidayCalendar(
     account: Long,
     calendar: Long?,
-) = this.transaction {
+): Unit = this.transaction {
     if (settingsQueries.accountLocation(account).awaitAsOneOrNull() != calendar) {
         if (calendar != null) settingsQueries.setAccountLocation(account, calendar) else settingsQueries.clearAccountLocation(account)
         ledgerQueries.renewMark()
