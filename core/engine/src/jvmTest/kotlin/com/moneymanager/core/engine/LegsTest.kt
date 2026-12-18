@@ -55,7 +55,7 @@ class LegsTest {
         assertEquals("Worked out: 1 was sent, and 0.9995 arrived", fee.workedOut)
         val chosen =
             conclude(
-                listOf(sent.withAccountId("Binance", 7), arrived.withAccountId("Binance", 7)),
+                listOf(sent.withBinanceKnown(), arrived.withBinanceKnown()),
                 mapOf(7L to FeeAccount(9, "Exchange costs")),
             )
         assertEquals(
@@ -78,7 +78,7 @@ class LegsTest {
 
     @Test
     fun `a claim through other accounts is believed until one speaks for itself`() {
-        val card = record("card", 1, "Card" to "-10", "Uber" to "10").withThrough("PayPal")
+        val card = record("card", 1, "Card" to "-10", "Uber" to "10").throughPayPal()
         assertEquals(
             listOf("Card" to "-10", "PayPal" to "10", "PayPal" to "-10", "Uber" to "10"),
             conclude(listOf(card)).legs.map { it.movement.account to it.movement.amount.toString() },
@@ -195,13 +195,12 @@ class LegsTest {
     private fun amounts(conclusion: Conclusion): Set<Pair<String, String>> =
         conclusion.legs.map { it.movement.account to it.movement.amount.toString() }.toSet()
 
-    private fun Record.withThrough(account: String): Record =
-        copy(lines = lines.map { if (it.standing == Standing.Claimed) it.copy(through = listOf(Via(null, account))) else it })
+    private fun Record.throughPayPal(): Record =
+        copy(lines = lines.map { if (it.standing == Standing.Claimed) it.copy(through = listOf(Via(null, "PayPal"))) else it })
 
-    private fun Record.withAccountId(
-        account: String,
-        id: Long,
-    ): Record = copy(lines = lines.map { if (it.movement.account == account) it.copy(movement = it.movement.copy(accountId = id)) else it })
+    /** Both records recognised Binance as the same account. */
+    private fun Record.withBinanceKnown(): Record =
+        copy(lines = lines.map { if (it.movement.account == "Binance") it.copy(movement = it.movement.copy(accountId = 7)) else it })
 
     private fun record(
         source: String,
