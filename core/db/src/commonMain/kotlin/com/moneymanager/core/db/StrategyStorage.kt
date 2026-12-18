@@ -1,7 +1,7 @@
 package com.moneymanager.core.db
 
+import app.cash.sqldelight.async.coroutines.awaitAsList
 import app.cash.sqldelight.async.coroutines.awaitAsOne
-import app.cash.sqldelight.async.coroutines.awaitAsOneOrNull
 import com.moneymanager.core.db.sql.MoneyManagerDatabase
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
@@ -23,11 +23,17 @@ suspend fun MoneyManagerDatabase.saveImportStrategy(
 
 suspend fun MoneyManagerDatabase.removeImportStrategy(name: String): Boolean =
     this.transactionWithResult {
-        val strategy = strategiesQueries.strategyByName(name).awaitAsOneOrNull() ?: return@transactionWithResult false
-        if (strategiesQueries.strategyIsUsed(strategy.id).awaitAsOne()) {
-            strategiesQueries.hideStrategy(strategy.id)
+        val strategy: Long? =
+            this@removeImportStrategy
+                .strategiesQueries
+                .strategyIdByName(name)
+                .awaitAsList()
+                .singleOrNull()
+        if (strategy == null) return@transactionWithResult false
+        if (strategiesQueries.strategyIsUsed(strategy).awaitAsOne()) {
+            strategiesQueries.hideStrategy(strategy)
         } else {
-            strategiesQueries.deleteStrategy(strategy.id)
+            strategiesQueries.deleteStrategy(strategy)
         }
         ledgerQueries.renewMark()
         true

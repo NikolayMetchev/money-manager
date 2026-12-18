@@ -131,3 +131,6 @@ INSERT INTO download_connection (source_id, connection_id) VALUES (?, ?);
 
 downloadsForConnection:
 SELECT source_id FROM download_connection WHERE connection_id = ? ORDER BY source_id;
+
+strategyIdByName:
+SELECT id FROM import_strategy WHERE name = ?;
