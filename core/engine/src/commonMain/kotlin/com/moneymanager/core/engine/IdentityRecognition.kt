@@ -73,7 +73,7 @@ private fun followThrough(
     val visited = mutableSetOf<String>()
     while (effective.size == 1 && visited.add(effective.single())) {
         val name = effective.single()
-        val hits =
+        val hits: List<Pair<ThroughPattern, String>> =
             patterns
                 .mapNotNull { pattern ->
                     pattern.pattern
@@ -84,7 +84,9 @@ private fun followThrough(
                         ?.let { pattern to it }
                 }.distinctBy { Triple(it.first.names, it.first.identifiers, it.second) }
         if (hits.size > 1) return ThroughRoute(effective, accounts, ambiguous = true)
-        val hit = hits.singleOrNull()?.takeIf { it.first.recordId !in accounts && it.second.isNotBlank() } ?: break
+        if (hits.isEmpty()) return ThroughRoute(effective, accounts)
+        val hit = hits.first()
+        if (hit.first.recordId in accounts || hit.second.isBlank()) break
         accounts.add(hit.first.recordId)
         effective = listOf(hit.second)
     }
