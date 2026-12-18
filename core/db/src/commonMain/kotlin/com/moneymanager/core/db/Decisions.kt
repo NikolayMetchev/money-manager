@@ -5,7 +5,7 @@ import app.cash.sqldelight.async.coroutines.awaitAsOne
 import app.cash.sqldelight.async.coroutines.awaitAsOneOrNull
 import com.moneymanager.core.db.sql.MoneyManagerDatabase
 import kotlinx.serialization.json.Json
-import kotlinx.serialization.json.add
+import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.addJsonObject
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
@@ -23,7 +23,7 @@ suspend fun MoneyManagerDatabase.dropCorrectedLine(
         val line = ledger.lineById(lineId).awaitAsOne()
         val rows = ledger.lineRows(lineId).awaitAsList()
         val cells = ledger.lineCells(lineId).awaitAsList()
-        for ((decisionId, details) in decisions.lineDecisionDetails(lineId).awaitAsList().groupBy { it.decision_id }) {
+        for ([decisionId, details] in decisions.lineDecisionDetails(lineId).awaitAsList().groupBy { it.decision_id }) {
             decisions.linkDecisionSource(decisionId, line.source_id)
             val sources = decisions.decisionSources(decisionId).awaitAsList()
             val content =
@@ -35,7 +35,7 @@ suspend fun MoneyManagerDatabase.dropCorrectedLine(
                     put("originalAmount", line.amount)
                     put("standing", line.standing)
                     put("context", Json.parseToJsonElement(snapshot))
-                    putJsonArray("sources") { sources.forEach { add(it) } }
+                    putJsonArray("sources") { sources.forEach { add(JsonPrimitive(it)) } }
                     putJsonArray("details") {
                         details.forEach { detail ->
                             addJsonObject {
@@ -92,7 +92,7 @@ suspend fun MoneyManagerDatabase.preserveTransactionVersion(
     transaction: Long,
     change: Long,
 ) {
-    val ledger = ledgerQueries
+    val ledger = this.ledgerQueries
     val records = ledger.transactionRecords(transaction).awaitAsList()
     val legs = ledger.transactionLegs(transaction).awaitAsList()
     val lines = ledger.transactionRecordLines(transaction).awaitAsList()
