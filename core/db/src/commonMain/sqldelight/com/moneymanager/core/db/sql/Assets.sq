@@ -172,3 +172,63 @@ ON CONFLICT (leg_id) DO UPDATE SET asset_id = excluded.asset_id;
 
 legAsset:
 SELECT asset_id FROM leg_asset WHERE leg_id = ?;
+
+
+CREATE TABLE asset_provider_code_type (
+    type_id INTEGER PRIMARY KEY NOT NULL REFERENCES entity_identifier_type(id) ON DELETE CASCADE
+);
+
+markProviderCodeType:
+INSERT OR IGNORE INTO asset_provider_code_type (type_id) VALUES (?);
+
+isProviderCodeType:
+SELECT EXISTS (SELECT 1 FROM asset_provider_code_type WHERE type_id = ?);
+
+lineAssetReports:
+SELECT record_line_asset_record.record_line_id, record_line_asset_record.asset_record_id
+FROM record_line_asset_record JOIN record_line ON record_line.id = record_line_asset_record.record_line_id
+WHERE NOT EXISTS (SELECT 1 FROM source_removed WHERE source_removed.source_id = record_line.source_id)
+ORDER BY record_line_asset_record.record_line_id;
+
+clearLineAsset:
+DELETE FROM record_line_asset WHERE record_line_id = ?;
+
+assetSymbol:
+SELECT symbol FROM asset WHERE id = ?;
+
+unusedAssets:
+SELECT asset.id FROM asset
+WHERE NOT EXISTS (SELECT 1 FROM entity_record_entity WHERE entity_id = asset.id)
+AND NOT EXISTS (SELECT 1 FROM typed_entity_record WHERE entity_id = asset.id)
+AND NOT EXISTS (SELECT 1 FROM record_line_asset WHERE asset_id = asset.id)
+AND NOT EXISTS (SELECT 1 FROM leg_asset WHERE asset_id = asset.id)
+AND NOT EXISTS (SELECT 1 FROM decision_asset WHERE asset_id = asset.id)
+AND NOT EXISTS (SELECT 1 FROM decision_asset_symbol WHERE asset_id = asset.id)
+AND NOT EXISTS (SELECT 1 FROM decision_entity_name WHERE entity_id = asset.id)
+AND NOT EXISTS (SELECT 1 FROM decision_entity_not_name WHERE entity_id = asset.id)
+AND NOT EXISTS (SELECT 1 FROM decision_entity_not_identifier WHERE entity_id = asset.id)
+AND NOT EXISTS (SELECT 1 FROM decision_entity_pattern WHERE entity_id = asset.id)
+AND NOT EXISTS (SELECT 1 FROM decision_entity_institution_name WHERE entity_id = asset.id)
+AND NOT EXISTS (SELECT 1 FROM decision_entity_merge WHERE entity_id = asset.id OR into_entity_id = asset.id)
+AND NOT EXISTS (SELECT 1 FROM default_currency WHERE asset_id = asset.id)
+AND NOT EXISTS (SELECT 1 FROM entity_attribute WHERE entity_id = asset.id)
+ORDER BY asset.id;
+
+CREATE TRIGGER provider_code_kind_insert BEFORE INSERT ON asset_provider_code_type
+WHEN (SELECT kind FROM entity_identifier_type WHERE id = new.type_id) <> 'ASSET'
+BEGIN
+    SELECT RAISE(ABORT, 'Only an asset identifier type can be a provider code');
+END;
+
+
+assetReportKinds:
+SELECT entity_record_fact.entity_record_id, asset_record_kind.asset_kind FROM asset_record_kind
+JOIN entity_record_fact ON entity_record_fact.id = asset_record_kind.fact_id
+JOIN active_entity_record ON active_entity_record.id = entity_record_fact.entity_record_id
+ORDER BY entity_record_fact.entity_record_id;
+
+assetReportDecimals:
+SELECT entity_record_fact.entity_record_id, asset_record_decimals.decimals FROM asset_record_decimals
+JOIN entity_record_fact ON entity_record_fact.id = asset_record_decimals.fact_id
+JOIN active_entity_record ON active_entity_record.id = entity_record_fact.entity_record_id
+ORDER BY entity_record_fact.entity_record_id;

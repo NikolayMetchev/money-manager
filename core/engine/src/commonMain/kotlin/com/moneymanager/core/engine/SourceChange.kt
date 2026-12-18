@@ -49,10 +49,12 @@ suspend fun MoneyManagerDatabase.changeFileSource(
             }
         }
         this@changeFileSource.refreshAccountRecognition(change)
+        this@changeFileSource.refreshAssetRecognition(change)
         replaceConclusions(checkTransactions(match(recordsForMatching()).map(::conclude)), change)
         if (action == SourceChange.ERASE) {
             this@changeFileSource.eraseSourceWithHistory(source, change)
             this@changeFileSource.cleanupUnusedAccountPeople()
+            this@changeFileSource.cleanupUnusedAssets()
         } else {
             ledgerQueries.renewMark()
         }

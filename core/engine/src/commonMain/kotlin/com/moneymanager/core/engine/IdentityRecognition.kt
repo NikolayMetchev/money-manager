@@ -2,6 +2,7 @@ package com.moneymanager.core.engine
 
 import app.cash.sqldelight.async.coroutines.awaitAsList
 import app.cash.sqldelight.async.coroutines.awaitAsOne
+import app.cash.sqldelight.async.coroutines.awaitAsOneOrNull
 import com.moneymanager.core.db.sql.MoneyManagerDatabase
 import com.moneymanager.regex.PortableRegex
 import com.moneymanager.regex.compileRegex
@@ -13,14 +14,6 @@ internal suspend fun MoneyManagerDatabase.refreshAccountRecognition(change: Long
     val accounts = resolveEntityKind("ACCOUNT", change, people.entities)
     val merges = entitiesQueries.activeMerges().awaitAsList().associate { it.entity_id to it.into_entity_id }
 
-    fun merged(id: Long): Long {
-        var current = id
-        val seen = mutableSetOf<Long>()
-        while (seen.add(current)) {
-            current = merges[current] ?: return current
-        }
-        error("Entity merge cycle")
-    }
     val throughByReport = accounts.reports.associate { it.id to it.through }
     for (line in entitiesQueries.lineAccountReports().awaitAsList()) {
         val account = accounts.entities[line.account_record_id]
@@ -28,8 +21,9 @@ internal suspend fun MoneyManagerDatabase.refreshAccountRecognition(change: Long
         if (account == null) {
             entitiesQueries.clearLineAccount(line.record_line_id)
         } else {
-            entitiesQueries.saveLineAccount(line.record_line_id, merged(account))
-            val through = throughByReport[line.account_record_id].orEmpty().mapNotNull { accounts.entities[it] }.map(::merged)
+            entitiesQueries.saveLineAccount(line.record_line_id, followEntityMerge(account, merges))
+            val through =
+                throughByReport[line.account_record_id].orEmpty().mapNotNull { accounts.entities[it] }.map { followEntityMerge(it, merges) }
             through.distinct().forEachIndexed { index, via ->
                 entitiesQueries.saveThrough(line.record_line_id, index.toLong(), via)
             }
@@ -41,7 +35,7 @@ internal suspend fun MoneyManagerDatabase.refreshAccountRecognition(change: Long
         val person = people.entities[owner.person_record_id]
         val report = reportsById[owner.entity_record_id] ?: continue
         if (account != null && person != null && report.previous != account) {
-            addIdentityHistory(change, account, report.source, "ADDED", "OWNER", "Owner", merged(person).toString())
+            addIdentityHistory(change, account, report.source, "ADDED", "OWNER", "Owner", followEntityMerge(person, merges).toString())
         }
     }
 }
@@ -101,6 +95,22 @@ private suspend fun MoneyManagerDatabase.loadIdentityReports(
     val names = queries.identityReportNames(kind).awaitAsList().groupBy { it.entity_record_id }
     val identifiers = queries.identityReportIdentifiers(kind).awaitAsList().groupBy { it.entity_record_id }
     val reports = queries.identityReports(kind).awaitAsList()
+    val kinds =
+        if (kind ==
+            "ASSET"
+        ) {
+            assetsQueries.assetReportKinds().awaitAsList().associate { it.entity_record_id to it.asset_kind }
+        } else {
+            emptyMap()
+        }
+    val decimals =
+        if (kind ==
+            "ASSET"
+        ) {
+            assetsQueries.assetReportDecimals().awaitAsList().associate { it.entity_record_id to it.decimals }
+        } else {
+            emptyMap()
+        }
     val institutions =
         queries.institutionNames(kind).awaitAsList().associate { [institution, name, entity] -> (nameKey(institution) to name) to entity }
     val patterns = queries.namePatterns(kind).awaitAsList().map { it.entity_id to compileRegex(it.pattern) }
@@ -138,7 +148,7 @@ private suspend fun MoneyManagerDatabase.loadIdentityReports(
         val reportedIdentifiers =
             identifiers[report.id]
                 .orEmpty()
-                .map { ReportedIdentifier(it.identifier_type, it.identifier_value, it.shareable == 1L) }
+                .map { ReportedIdentifier(it.identifier_type, it.identifier_value, it.shareable == 1L, it.provider_code) }
                 .toSet()
         val institutionIds =
             report.institution
@@ -176,6 +186,9 @@ private suspend fun MoneyManagerDatabase.loadIdentityReports(
             report.typed_entity_id != null,
             ambiguous || route.ambiguous,
             reportedNames,
+            report.catalog,
+            kinds[report.id],
+            decimals[report.id],
         )
     }
 }
@@ -186,8 +199,10 @@ private suspend fun MoneyManagerDatabase.resolveEntityKind(
     people: Map<Long, Long> = emptyMap(),
 ): ResolvedIdentities {
     val queries = this.entitiesQueries
-    val raw = this.loadIdentityReports(kind, people)
-    val groups = groupIdentities(raw)
+    val reports = this.loadIdentityReports(kind, people)
+    val ambiguous = if (kind == "ASSET") ambiguousProviderReports(reports) else emptySet()
+    val raw = reports.map { if (it.id in ambiguous) it.copy(ambiguous = true) else it }
+    val groups = groupIdentities(raw, kind)
     val existing = queries.entitiesOfKind(kind).awaitAsList().associate { it.id to it.name }
     val preferredNames = queries.chosenEntityNames(kind).awaitAsList().associate { it.entity_id to it.name_key }
     val mapped = mutableMapOf<Long, Long>()
@@ -240,9 +255,23 @@ private suspend fun MoneyManagerDatabase.saveRecognisedEntity(
         queries.insertEntity(kind, name)
         val id = ledgerQueries.lastId().awaitAsOne()
         when (kind) {
-            "ACCOUNT" -> queries.insertAccount(id)
-            "PERSON" -> queries.insertPerson(id)
-            else -> error("Unsupported entity kind $kind")
+            "ACCOUNT" -> {
+                queries.insertAccount(id)
+            }
+
+            "PERSON" -> {
+                queries.insertPerson(id)
+            }
+
+            "ASSET" -> {
+                val symbol = group.assetSymbol()
+                assetsQueries.insertAsset(id, symbol)
+                queries.addEntityHistory(change, id, "ADDED", "SHOWN_SYMBOL", "Symbol", symbol)
+            }
+
+            else -> {
+                error("Unsupported entity kind $kind")
+            }
         }
         queries.addNameHistory(change, id, "ADDED", name)
         id
@@ -253,6 +282,7 @@ private suspend fun MoneyManagerDatabase.saveRecognisedEntity(
             queries.setEntityName(name, previous)
             queries.addNameHistory(change, previous, "ADDED", name)
         }
+        if (kind == "ASSET") this.updateAssetSymbol(previous, group, change)
         previous
     }
 }
@@ -267,6 +297,8 @@ private suspend fun MoneyManagerDatabase.recordFactHistory(
     for (identifier in report.identifiers) {
         this.addIdentityHistory(change, entity, report.source, action, "IDENTIFIER", identifier.type, identifier.value)
     }
+    report.assetKind?.let { this.addIdentityHistory(change, entity, report.source, action, "ASSET_KIND", "Kind", it) }
+    report.decimals?.let { this.addIdentityHistory(change, entity, report.source, action, "DECIMALS", "Decimals", it.toString()) }
 }
 
 private suspend fun MoneyManagerDatabase.addIdentityHistory(
@@ -287,4 +319,48 @@ internal suspend fun MoneyManagerDatabase.cleanupUnusedAccountPeople() {
     for (id in queries.unusedAccountPeople().awaitAsList()) {
         queries.deleteEntity(id)
     }
+}
+
+private suspend fun MoneyManagerDatabase.updateAssetSymbol(
+    asset: Long,
+    group: IdentityGroup,
+    change: Long,
+) {
+    val old = this.assetsQueries.assetSymbol(asset).awaitAsOne()
+    val symbol = assetsQueries.chosenSymbol(asset).awaitAsOneOrNull() ?: group.assetSymbol()
+    if (old != symbol) {
+        entitiesQueries.addEntityHistory(change, asset, "REMOVED", "SHOWN_SYMBOL", "Symbol", old)
+        assetsQueries.setSymbol(symbol, asset)
+        entitiesQueries.addEntityHistory(change, asset, "ADDED", "SHOWN_SYMBOL", "Symbol", symbol)
+    }
+}
+
+internal suspend fun MoneyManagerDatabase.refreshAssetRecognition(change: Long) {
+    val resolved = this.resolveEntityKind("ASSET", change)
+    val merges = entitiesQueries.activeMerges().awaitAsList().associate { it.entity_id to it.into_entity_id }
+    for (line in assetsQueries.lineAssetReports().awaitAsList()) {
+        val asset = resolved.entities[line.asset_record_id]
+        if (asset == null) {
+            assetsQueries.clearLineAsset(line.record_line_id)
+        } else {
+            assetsQueries.saveLineAsset(line.record_line_id, followEntityMerge(asset, merges))
+        }
+    }
+    ledgerQueries.clearAssetSetAside()
+    ledgerQueries.setAsideUnresolvedAssets()
+}
+
+internal fun followEntityMerge(
+    id: Long,
+    merges: Map<Long, Long>,
+): Long {
+    var current = id
+    val seen = mutableSetOf<Long>()
+    while (seen.add(current)) current = merges[current] ?: return current
+    error("Entity merge cycle")
+}
+
+internal suspend fun MoneyManagerDatabase.cleanupUnusedAssets() {
+    val queries = this.entitiesQueries
+    for (id in assetsQueries.unusedAssets().awaitAsList()) queries.deleteEntity(id)
 }

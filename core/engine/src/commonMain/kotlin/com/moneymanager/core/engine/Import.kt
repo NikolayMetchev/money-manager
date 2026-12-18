@@ -7,6 +7,7 @@ import com.moneymanager.bigdecimal.BigDecimal
 import com.moneymanager.core.db.preserveTransactionVersion
 import com.moneymanager.core.db.sql.MoneyManagerDatabase
 import com.moneymanager.core.model.AccountRecord
+import com.moneymanager.core.model.AssetRecord
 import com.moneymanager.core.model.Fact
 import com.moneymanager.core.model.PersonRecord
 import com.moneymanager.core.model.SourceKey
@@ -94,7 +95,7 @@ internal suspend fun MoneyManagerDatabase.recordsForMatching(): List<Record> {
             lines.map {
                 Line(
                     if (it.standing == "OWN") Standing.Own else Standing.Claimed,
-                    Movement(it.account, it.asset, BigDecimal(it.amount), accountId = it.account_id),
+                    Movement(it.account, it.asset, BigDecimal(it.amount), accountId = it.account_id, assetId = it.asset_id),
                     id = it.line_id,
                 )
             },
@@ -120,6 +121,7 @@ private suspend fun MoneyManagerDatabase.write(
         val source = queries.lastId().awaitAsOne()
         queries.insertFile(source, file.fileName, file.batch.source.value)
         filesQueries.insertBlob(source, file.original)
+        if (file.batch.catalogue) assetsQueries.insertCatalog(source)
         val rowsBySheet = file.rows.entries.groupBy { it.key.sheet }
         for (sheet in rowsBySheet.keys + file.sheets.keys) {
             val content = file.sheets[sheet]
@@ -161,19 +163,21 @@ private suspend fun MoneyManagerDatabase.write(
             when (entity) {
                 is AccountRecord -> writer.storeAccount(entity)
                 is PersonRecord -> writer.storePerson(entity)
-                else -> Unit
+                is AssetRecord -> writer.storeAsset(entity)
             }
         }
         for (record in recognise(file)) storeRecord(source, record, writer, file.batch.reading.holder)
     }
 
     this.refreshAccountRecognition(change)
+    this.refreshAssetRecognition(change)
     for ([source, record] in readingAccounts) {
         entitiesQueries.recordEntity(record).awaitAsOneOrNull()?.let { strategiesQueries.recordReadingAccount(change, source, it) }
     }
     val conclusions = checkTransactions(match(this.recordsForMatching()).map(::conclude))
     replaceConclusions(conclusions, change)
     this.cleanupUnusedAccountPeople()
+    this.cleanupUnusedAssets()
     queries.renewMark()
     return ImportReport(files.size, files.sumOf { it.batch.unread.size }, conclusions.size)
 }
@@ -205,7 +209,7 @@ internal suspend fun MoneyManagerDatabase.replaceConclusions(
                     queries
                         .transactionLegsWithAccounts(previous)
                         .awaitAsList()
-                        .map { Movement(it.account, it.asset, BigDecimal(it.amount), accountId = it.account_id) }
+                        .map { Movement(it.account, it.asset, BigDecimal(it.amount), accountId = it.account_id, assetId = it.asset_id) }
                 if (old.groupingBy { it }.eachCount() == conclusion.legs.groupingBy { it }.eachCount()) continue
                 this.preserveTransactionVersion(previous, change)
                 queries.deleteTransactionLegs(previous)
@@ -220,6 +224,7 @@ internal suspend fun MoneyManagerDatabase.replaceConclusions(
             queries.insertLeg(transaction, movement.account, movement.asset, movement.amount.toString())
             val leg = queries.lastId().awaitAsOne()
             movement.accountId?.let { entitiesQueries.saveLegAccount(leg, it) }
+            movement.assetId?.let { assetsQueries.saveLegAsset(leg, it) }
             saved.flatMap { it.lines }.filter { it.movement.sameAmountAs(movement) }.forEach { queries.matchLine(it.id, leg) }
         }
     }
@@ -251,6 +256,7 @@ private suspend fun MoneyManagerDatabase.storeRecord(
         val [account, asset, amount] = line.movement
         queries.insertLine(id, source, position.toLong(), standing, account, asset, amount.toString())
         val lineId = queries.lastId().awaitAsOne()
+        assetsQueries.saveLineAssetRecord(lineId, writer.storeAsset(checkNotNull(line.reportedAsset)))
         for (row in line.rows) queries.linkRow(lineId, source, row.sheet.toLong(), row.row.toLong())
         for (cell in line.cells.distinct()) {
             queries
