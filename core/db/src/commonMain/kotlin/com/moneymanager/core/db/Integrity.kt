@@ -38,7 +38,7 @@ suspend fun MoneyManagerDatabase.integrityProblems(): List<String> =
             }
             val exchanged = exchanges[id].orEmpty().map { it.asset }.toSet()
             val exchangedTotals = mutableListOf<BigDecimal>()
-            for ((asset, amounts) in movements.groupBy { it.asset }) {
+            for ([asset, amounts] in movements.groupBy { it.asset }) {
                 val numbers = amounts.mapNotNull { runCatching { BigDecimal(it.amount) }.getOrNull() }
                 if (numbers.size != amounts.size) {
                     add("Transaction $id has an invalid amount in $asset")
