@@ -300,7 +300,7 @@ http_archive(
 # into bazel/kmp/deps/maven_kmp.lock.json (#1000), which rules_jvm_external's POM resolution can't do. A version shared
 # by several coordinates moves them together; its `# renovate:` comment names the artifact Renovate looks up for it.
 # After changing any of this, re-pin: bazel run @maven_kmp//:pin
-ANDROIDX_ACTIVITY_COMPOSE = "1.13.0"  # renovate: androidx.activity:activity
+ANDROIDX_ACTIVITY_COMPOSE = "1.13.1"  # renovate: androidx.activity:activity
 ANDROIDX_ANNOTATION = "1.11.0"  # renovate: androidx.annotation:annotation
 ANDROIDX_COLLECTION = "1.7.0"  # renovate: androidx.collection:collection
 ANDROIDX_COMPOSE = "1.13.1"  # renovate: androidx.compose.animation:animation
