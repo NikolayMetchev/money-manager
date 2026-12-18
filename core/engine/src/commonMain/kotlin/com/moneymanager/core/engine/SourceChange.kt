@@ -1,7 +1,7 @@
 package com.moneymanager.core.engine
 
-import app.cash.sqldelight.async.coroutines.awaitAsOne
 import app.cash.sqldelight.async.coroutines.awaitAsList
+import app.cash.sqldelight.async.coroutines.awaitAsOne
 import com.moneymanager.core.db.eraseSourceWithHistory
 import com.moneymanager.core.db.sql.MoneyManagerDatabase
 import com.moneymanager.core.model.SourceKey
@@ -16,7 +16,12 @@ suspend fun MoneyManagerDatabase.changeFileSource(
     at: Instant,
 ): Boolean =
     this.transactionWithResult {
-        val source: Long? = this@changeFileSource.filesQueries.fileByChecksum(key.value).awaitAsList().singleOrNull()
+        val source: Long? =
+            this@changeFileSource
+                .filesQueries
+                .fileByChecksum(key.value)
+                .awaitAsList()
+                .singleOrNull()
         if (source == null) return@transactionWithResult false
         val lifecycle = sourceLifecycleQueries
         val removed = lifecycle.isSourceRemoved(source).awaitAsOne()
