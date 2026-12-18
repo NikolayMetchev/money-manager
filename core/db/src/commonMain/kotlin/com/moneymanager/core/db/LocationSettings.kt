@@ -47,12 +47,13 @@ suspend fun MoneyManagerDatabase.setLedgerDefaultLocation(calendar: Long): Unit 
 suspend fun MoneyManagerDatabase.setAccountHolidayCalendar(
     account: Long,
     calendar: Long?,
-): Unit = this.transaction {
-    if (settingsQueries.accountLocation(account).awaitAsOneOrNull() != calendar) {
-        if (calendar != null) settingsQueries.setAccountLocation(account, calendar) else settingsQueries.clearAccountLocation(account)
-        ledgerQueries.renewMark()
+): Unit =
+    this.transaction {
+        if (settingsQueries.accountLocation(account).awaitAsOneOrNull() != calendar) {
+            if (calendar != null) settingsQueries.setAccountLocation(account, calendar) else settingsQueries.clearAccountLocation(account)
+            ledgerQueries.renewMark()
+        }
     }
-}
 
 suspend fun MoneyManagerDatabase.calendarForAccount(account: Long): Long? =
     this.settingsQueries.accountLocation(account).awaitAsOneOrNull() ?: settingsQueries.defaultLocation().awaitAsOneOrNull()
