@@ -18,8 +18,8 @@ internal suspend fun MoneyManagerDatabase.storedRecords(
     source: Long,
     key: SourceKey,
 ): List<Record> {
-    val ledger = ledgerQueries
-    val identifiers = matchingEvidenceQueries.allIdentifiers().awaitAsList().groupBy { it.record_id }
+    val ledger = this.ledgerQueries
+    val identifiers = this.matchingEvidenceQueries.allIdentifiers().awaitAsList().groupBy { it.record_id }
     return ledger.sourceRecords(source).awaitAsList().map { record ->
         val lines =
             ledger.recordLines(record.id).awaitAsList().map { line ->
