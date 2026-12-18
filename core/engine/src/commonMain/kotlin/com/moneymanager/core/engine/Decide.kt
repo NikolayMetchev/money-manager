@@ -104,20 +104,20 @@ suspend fun MoneyManagerDatabase.withdrawDecision(
     }
 }
 
-private suspend fun MoneyManagerDatabase.lineRecord(line: Long): Long = decisionsQueries.lineRecord(line).awaitAsOne()
+private suspend fun MoneyManagerDatabase.lineRecord(line: Long): Long = this.decisionsQueries.lineRecord(line).awaitAsOne()
 
 private suspend fun MoneyManagerDatabase.newChange(at: Instant): Long {
-    ledgerQueries.insertChange(at.toString())
-    return ledgerQueries.lastId().awaitAsOne()
+    this.ledgerQueries.insertChange(at.toString())
+    return this.ledgerQueries.lastId().awaitAsOne()
 }
 
 internal suspend fun MoneyManagerDatabase.newDecision(
     change: Long,
     record: Long,
 ): Long {
-    decisionsQueries.insertDecision(change)
-    val decision = ledgerQueries.lastId().awaitAsOne()
-    decisionsQueries.insertRecordTarget(decision, record)
+    this.decisionsQueries.insertDecision(change)
+    val decision = this.ledgerQueries.lastId().awaitAsOne()
+    this.decisionsQueries.insertRecordTarget(decision, record)
     return decision
 }
 

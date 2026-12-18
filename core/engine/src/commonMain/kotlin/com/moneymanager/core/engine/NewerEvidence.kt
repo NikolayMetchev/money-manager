@@ -20,8 +20,8 @@ data class NewerEvidence(
 suspend fun MoneyManagerDatabase.newerEvidence(transaction: Long): List<NewerEvidence> {
     val decided = this.decisionsInForce()
     val found = mutableListOf<NewerEvidence>()
-    for (leg in ledgerQueries.transactionLegsWithAccounts(transaction).awaitAsList()) {
-        val lines = ledgerQueries.legLines(leg.id).awaitAsList()
+    for (leg in this.ledgerQueries.transactionLegsWithAccounts(transaction).awaitAsList()) {
+        val lines = this.ledgerQueries.legLines(leg.id).awaitAsList()
         val corrections = lines.mapNotNull { decided.amounts[it.id]?.let { amount -> Decision(amount.decision, null) } }
         val choices =
             lines.mapNotNull { line -> this.choiceOf(decided, line.record_id, ChosenFact.AMOUNT)?.let { Decision(it, line.source_id) } }
@@ -31,8 +31,8 @@ suspend fun MoneyManagerDatabase.newerEvidence(transaction: Long): List<NewerEvi
             .filter { BigDecimal(it.amount).compareTo(amount) != 0 && this.newer(it.source_id, winning) }
             .forEach { found += NewerEvidence(ChosenFact.AMOUNT, BigDecimal(it.amount).plain()) }
     }
-    val records = ledgerQueries.transactionRecords(transaction).awaitAsList()
-    val stored = ledgerQueries.transaction(transaction).awaitAsOne()
+    val records = this.ledgerQueries.transactionRecords(transaction).awaitAsList()
+    val stored = this.ledgerQueries.transaction(transaction).awaitAsOne()
     for (fact in listOf(ChosenFact.DATE, ChosenFact.DESCRIPTION)) {
         val typed =
             records.mapNotNull { record ->
@@ -60,22 +60,26 @@ private suspend fun MoneyManagerDatabase.newer(
     source: Long,
     decision: Decision,
 ): Boolean {
-    val decidedAt = decisionsQueries.decisionChange(decision.id).awaitAsOne()
-    val changed = ledgerQueries.sourceLastChange(source).awaitAsOne().change_id ?: return false
+    val decidedAt = this.decisionsQueries.decisionChange(decision.id).awaitAsOne()
+    val changed =
+        this.ledgerQueries
+            .sourceLastChange(source)
+            .awaitAsOne()
+            .change_id ?: return false
     if (changed <= decidedAt || source == decision.reliedOn) return false
     val reliedOn = decision.reliedOn ?: return true
     return producedAt(source) > producedAt(reliedOn)
 }
 
 private suspend fun MoneyManagerDatabase.producedAt(source: Long): Instant =
-    Instant.parse(ledgerQueries.sourceProducedAt(source).awaitAsOne())
+    Instant.parse(this.ledgerQueries.sourceProducedAt(source).awaitAsOne())
 
 private suspend fun MoneyManagerDatabase.choiceOf(
     decided: DecisionsInForce,
     record: Long,
     fact: ChosenFact,
 ): Long? =
-    ledgerQueries
+    this.ledgerQueries
         .recordLines(record)
         .awaitAsList()
         .mapNotNull { decided.chosen[it.id]?.get(fact) }

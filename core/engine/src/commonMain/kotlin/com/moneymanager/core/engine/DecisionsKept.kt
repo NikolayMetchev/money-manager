@@ -18,7 +18,7 @@ internal suspend fun MoneyManagerDatabase.keepDecisionsOf(
     source: Long,
     change: Long,
 ) {
-    val decisions = decisionsQueries
+    val decisions = this.decisionsQueries
     for (amount in decisions.amountsInForce().awaitAsList()) {
         val other = this.amountTarget(amount.record_line_id, source, sameAmount = false) ?: continue
         decisions.correctAmount(newDecision(change, other.record_id), other.id, amount.amount)
@@ -36,7 +36,7 @@ private suspend fun MoneyManagerDatabase.amountTarget(
     source: Long,
     sameAmount: Boolean,
 ): Record_line? {
-    val line = ledgerQueries.lineById(lineId).awaitAsOne()
+    val line = this.ledgerQueries.lineById(lineId).awaitAsOne()
     if (line.source_id != source) return null
     return this.sameLeg(line).firstOrNull {
         this.live(it.source_id, source) && (!sameAmount || BigDecimal(it.amount).compareTo(BigDecimal(line.amount)) == 0)
@@ -50,21 +50,24 @@ private suspend fun MoneyManagerDatabase.choiceTarget(
     source: Long,
 ): Record_line? {
     if (fact == ChosenFact.AMOUNT.name) return amountTarget(lineId, source, sameAmount = true)
-    val line = ledgerQueries.lineById(lineId).awaitAsOne()
+    val line = this.ledgerQueries.lineById(lineId).awaitAsOne()
     if (line.source_id != source) return null
-    val gives = this.chosenValue(ledgerQueries.recordById(line.record_id).awaitAsOne(), fact)
+    val gives = this.chosenValue(this.ledgerQueries.recordById(line.record_id).awaitAsOne(), fact)
     val record =
         this.sameTransaction(line.record_id).firstOrNull {
             this.live(it.source_id, source) && this.chosenValue(it, fact) == gives
         } ?: return null
-    return ledgerQueries.recordLines(record.id).awaitAsList().firstOrNull()
+    return this.ledgerQueries
+        .recordLines(record.id)
+        .awaitAsList()
+        .firstOrNull()
 }
 
 private suspend fun MoneyManagerDatabase.keepRecordDecisions(
     source: Long,
     change: Long,
 ) {
-    val decisions = decisionsQueries
+    val decisions = this.decisionsQueries
 
     suspend fun moved(record: Long): Long? {
         if (decisions.recordSource(record).awaitAsOne() != source) return null
@@ -88,22 +91,25 @@ private suspend fun MoneyManagerDatabase.keepRecordDecisions(
 private suspend fun MoneyManagerDatabase.live(
     candidate: Long,
     removing: Long,
-): Boolean = candidate != removing && !sourceLifecycleQueries.isSourceRemoved(candidate).awaitAsOne()
+): Boolean = candidate != removing && !this.sourceLifecycleQueries.isSourceRemoved(candidate).awaitAsOne()
 
 /** The other lines that support the leg this line supports. */
 private suspend fun MoneyManagerDatabase.sameLeg(line: Record_line): List<Record_line> {
-    val leg = ledgerQueries.lineMatchLeg(line.id).awaitAsOneOrNull() ?: return emptyList()
-    return ledgerQueries
+    val leg = this.ledgerQueries.lineMatchLeg(line.id).awaitAsOneOrNull() ?: return emptyList()
+    return this.ledgerQueries
         .legLines(leg)
         .awaitAsList()
         .filter { it.id != line.id }
-        .map { ledgerQueries.lineById(it.id).awaitAsOne() }
+        .map { this.ledgerQueries.lineById(it.id).awaitAsOne() }
 }
 
 /** The other records of the transaction this record is in. */
 private suspend fun MoneyManagerDatabase.sameTransaction(record: Long): List<Transaction_record> {
-    val transaction = ledgerQueries.recordTransaction(record).awaitAsOneOrNull() ?: return emptyList()
-    return ledgerQueries.transactionRecords(transaction).awaitAsList().filter { it.id != record }
+    val transaction = this.ledgerQueries.recordTransaction(record).awaitAsOneOrNull() ?: return emptyList()
+    return this.ledgerQueries
+        .transactionRecords(transaction)
+        .awaitAsList()
+        .filter { it.id != record }
 }
 
 /** What a record says about a fact a person can choose it for. */
@@ -114,6 +120,6 @@ private suspend fun MoneyManagerDatabase.chosenValue(
     when (ChosenFact.valueOf(fact)) {
         ChosenFact.DATE -> record.event_date
         ChosenFact.DESCRIPTION -> record.description
-        ChosenFact.VOID -> ledgerQueries.recordVoidReason(record.id).awaitAsOneOrNull()
+        ChosenFact.VOID -> this.ledgerQueries.recordVoidReason(record.id).awaitAsOneOrNull()
         ChosenFact.AMOUNT -> error("An amount is chosen by line")
     }
