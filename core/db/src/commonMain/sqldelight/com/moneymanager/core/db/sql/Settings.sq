@@ -55,3 +55,35 @@ SELECT calendar_id FROM default_location WHERE id = 1;
 
 calendarHolidays:
 SELECT date FROM holiday WHERE calendar_id = ? ORDER BY date;
+
+saveHolidayCalendar:
+INSERT INTO holiday_calendar (name, time_zone) VALUES (?, ?)
+ON CONFLICT (name) DO UPDATE SET time_zone = excluded.time_zone;
+
+calendarByName:
+SELECT * FROM holiday_calendar WHERE name = ?;
+
+calendarById:
+SELECT * FROM holiday_calendar WHERE id = ?;
+
+holidayCalendars:
+SELECT * FROM holiday_calendar ORDER BY name;
+
+insertHoliday:
+INSERT OR IGNORE INTO holiday (calendar_id, date) VALUES (?, ?);
+
+clearHolidays:
+DELETE FROM holiday WHERE calendar_id = ?;
+
+setAccountLocation:
+INSERT INTO account_location (account_id, holiday_calendar_id) VALUES (?, ?)
+ON CONFLICT (account_id) DO UPDATE SET holiday_calendar_id = excluded.holiday_calendar_id;
+
+clearAccountLocation:
+DELETE FROM account_location WHERE account_id = ?;
+
+accountLocation:
+SELECT holiday_calendar_id FROM account_location WHERE account_id = ?;
+
+deleteCalendar:
+DELETE FROM holiday_calendar WHERE id = ?;

@@ -42,6 +42,7 @@ kmp_library(
         "js",
     ],
     deps = [
+        "@maven_kmp//:kotlinx_datetime",
         "@maven_kmp//:kotlinx_serialization_core",
         "@maven_kmp//:kotlinx_serialization_json",
         "@maven_kmp//:sqldelight_async_extensions",
@@ -58,6 +59,7 @@ kmp_test(
         "@maven_kmp//:sqldelight_sqlite_driver",
         "@maven_kmp//:kotlinx_io_core",
         "@maven_kmp//:sqldelight_runtime",
+        "@maven_kmp//:kotlinx_datetime",
     ],
     jvm_srcs = glob(["src/jvmTest/kotlin/**/*.kt"]),
     keep_deps = ["@maven_kmp//:sqldelight_sqlite_driver"],
