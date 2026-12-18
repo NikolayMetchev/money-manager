@@ -63,6 +63,18 @@ internal fun checkBatches(request: ImportRequest): List<FileBatch> {
         val unread = batch.unread.map { it.row }.toSet()
         val identifiers = batch.records.flatMap { it.identifiers }
         require(identifiers.all { it.type.isNotBlank() && it.value.isNotBlank() }) { "Invalid transaction identifier" }
+        val named =
+            batch.records.flatMap { record ->
+                record.refundOf.map { it.type to it.value } + listOfNotNull(record.fillOf?.let { it.type to it.value })
+            } +
+                batch.orders.map { it.number.type to it.number.value }
+        require(named.all { [type, value] -> type.isNotBlank() && value.isNotBlank() }) { "Invalid transaction identifier" }
+        require(
+            batch.records.none { record ->
+                record.fillOf != null && !record.lines.all { it.exchanged }
+            },
+        ) { "Only a trade fills an order" }
+        checkOrders(file)
 
         for (record in batch.records) {
             require(record.attributes.all { [name, value] -> name.isNotBlank() && value.isNotBlank() })
@@ -103,14 +115,23 @@ internal fun checkBatches(request: ImportRequest): List<FileBatch> {
     }
 }
 
-/** A transfer of one asset that adds up to zero, an exchange of two assets, or half of an exchange. */
+/**
+ * A transfer of one asset that adds up to zero, an exchange of two assets, half of an exchange, or a trade: what one account
+ * gave and what it received, both its own lines.
+ */
 private fun checkLineShape(
     record: ImportRecord,
     assets: List<String?>,
 ) {
     val half = record.lines.singleOrNull()?.takeIf { it.exchanged && it.standing == Standing.Own }
-    require(half != null || (record.lines.size == 2 && record.lines.count { it.standing == Standing.Own } == 1)) {
+    val owns = record.lines.count { it.standing == Standing.Own }
+    val trade = record.lines.size == 2 && owns == 2 && record.lines.all { it.exchanged }
+    require(half != null || trade || (record.lines.size == 2 && owns == 1)) {
         "Invalid transfer lines"
+    }
+    if (trade) {
+        val accounts = record.lines.map { (it.account as LineAccount.Reported).record.displayName() }
+        require(accounts.distinct().size == 1) { "A trade gives and receives in one account" }
     }
     val exchange = record.lines.all { it.exchanged }
     require(exchange || record.lines.none { it.exchanged }) { "Both sides of an exchange must be marked exchanged" }
@@ -125,6 +146,26 @@ private fun checkLineShape(
                 record.lines.fold(BigDecimal.ZERO) { sum, line -> sum + line.amount }.compareTo(BigDecimal.ZERO) == 0,
         ) {
             "A transfer must balance in one currency"
+        }
+    }
+}
+
+/** An order is about an account and two assets, once per source, and what it asks for is more than nothing. */
+private fun checkOrders(file: FileBatch) {
+    val orders = file.batch.orders
+    require(orders.distinctBy { it.number }.size == orders.size) { "An order is reported twice" }
+    for (order in orders) {
+        require(runCatching { order.account.displayName() }.isSuccess) { "An order needs an account" }
+        val asset = order.asset.displayCode()
+        val against = order.against.displayCode()
+        require(!asset.isNullOrBlank() && !against.isNullOrBlank() && asset != against) { "An order needs two assets" }
+        require(order.quantity?.amount?.let { it > BigDecimal.ZERO } != false) { "An order asks for more than nothing" }
+        require(order.limit?.let { it > BigDecimal.ZERO } != false) { "An order's price is more than nothing" }
+        require(order.attributes.all { [name, value] -> name.isNotBlank() && value.isNotBlank() })
+        for (place in order.places) {
+            require(place is Place.Cell && !file.rows[SourceRow(place.sheet, place.row)]?.getOrNull(place.column).isNullOrEmpty()) {
+                "Missing input cell"
+            }
         }
     }
 }

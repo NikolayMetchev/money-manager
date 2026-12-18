@@ -224,6 +224,8 @@ two sources about one account:
 - **Two to four fills** are tried. If all of them and the trade name the same [order](../database/orders.md), any number are.
 - **Sources round differently,** so the sums are compared at the decimals that both give. That holds for a trade against a
   single fill as well.
+- **A trade only ever matches a trade,** what one account gave and received in two own lines. In step 2 both of them have
+  to agree, on the same day; in step 5 both sums do.
 
 They become one transaction. [The sum gives the amount](../database/records.md#2-work-out-the-legs), and each fill is still
 there as a record. If the CSV is removed, there are three trades again.

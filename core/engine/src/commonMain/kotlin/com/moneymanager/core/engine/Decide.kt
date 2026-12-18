@@ -130,7 +130,7 @@ internal suspend fun MoneyManagerDatabase.newDecision(
  * Records a person's decisions as one change and works everything out again. The records it is about must still be
  * counted afterwards, and not set aside because their sides no longer agree: otherwise nothing is saved.
  */
-private suspend fun <T> MoneyManagerDatabase.decide(
+internal suspend fun <T> MoneyManagerDatabase.decide(
     at: Instant,
     about: List<Long>,
     write: suspend (Long) -> T,

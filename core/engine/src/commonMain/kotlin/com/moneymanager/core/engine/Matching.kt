@@ -234,6 +234,7 @@ private fun matchStep(
 ): Int? {
     if (first.source == second.source || !recordsFitWindow(first, second) || conflictingIdentifiers(first, second)) return null
     if (sameEvent(first, second) == false) return null
+    if (first.trade || second.trade) return if (tradesAgree(first, second, values)) 2 else null
     val own = first.own.movement
     val otherOwn = second.own.movement
     val bothCoverDates =
@@ -249,6 +250,15 @@ private fun matchStep(
     if (firstCompletesSecond || secondCompletesFirst) return 4
     return null
 }
+
+/** Two trades of one account, at about the same time, that gave and received the same. */
+private fun tradesAgree(
+    first: Record,
+    second: Record,
+    values: (Line) -> List<Movement>,
+): Boolean =
+    first.trade && second.trade && first.dates.any { it in second.dates } &&
+        fits(values(first.own), values(second.own)) && fits(values(first.claim), values(second.claim))
 
 private fun fits(
     first: List<Movement>,

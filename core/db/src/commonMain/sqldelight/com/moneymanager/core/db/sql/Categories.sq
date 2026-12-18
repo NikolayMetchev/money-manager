@@ -316,3 +316,6 @@ ORDER BY transaction_record_match.transaction_id;
 saveRefundIdentifierByName:
 INSERT INTO record_refund (record_id, type_id, value)
 SELECT :record_id, id, :identifier_value FROM transaction_identifier_type WHERE name = :identifier_type;
+
+clearRecordRefunds:
+DELETE FROM record_refund WHERE record_id = ?;
