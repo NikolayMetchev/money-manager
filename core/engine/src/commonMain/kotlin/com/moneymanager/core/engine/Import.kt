@@ -55,11 +55,11 @@ suspend fun MoneyManagerDatabase.previewImport(request: ImportRequest): ImportPr
                 file.rows.mapValues { [_, values] -> values.toList() },
                 file.batch.copy(unread = file.batch.unread.toList()),
                 file.original.copyOf(),
-                file.sheets.mapValues { (_, content) -> content.copy(columns = content.columns.toList()) },
+                file.sheets.mapValues { [_, content] -> content.copy(columns = content.columns.toList()) },
                 file.pdf?.let { pdf ->
                     pdf.copy(pages = pdf.pages.map { it.copy(lines = it.lines.toList()) }, cellOrigins = pdf.cellOrigins.toMap())
                 },
-                file.databaseRows.mapValues { (_, origins) -> origins.toSet() },
+                file.databaseRows.mapValues { [_, origins] -> origins.toSet() },
             )
         }
     return this.transactionWithResult {
@@ -138,7 +138,7 @@ private suspend fun MoneyManagerDatabase.write(
                 if (value.isNotEmpty()) queries.insertCell(source, row.sheet.toLong(), row.row.toLong(), column.toLong(), value)
             }
         }
-        for ((row, origins) in file.databaseRows) {
+        for ([row, origins] in file.databaseRows) {
             for (origin in origins) {
                 filesQueries.rememberDatabaseRow(source, row.sheet.toLong(), row.row.toLong(), origin.table, origin.key)
             }
@@ -235,7 +235,7 @@ private suspend fun MoneyManagerDatabase.storePdf(
             line.box?.let { files.insertPdfLineBox(reading, pageNumber, lineNumber, it.left, it.top, it.right, it.bottom) }
         }
     }
-    for ((cell, address) in pdf.cellOrigins) {
+    for ([cell, address] in pdf.cellOrigins) {
         files
             .linkPdfCell(
                 source,

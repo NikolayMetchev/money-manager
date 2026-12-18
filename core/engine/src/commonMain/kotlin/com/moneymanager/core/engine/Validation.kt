@@ -21,7 +21,7 @@ internal fun checkBatches(request: ImportRequest): List<FileBatch> {
         require(file.sheets.keys.all { it >= 0 })
         require(file.sheets.values.all { it.name.isNotBlank() })
         require(
-            file.rows.all { (row, cells) ->
+            file.rows.all { [row, cells] ->
                 file.sheets[row.sheet]
                     ?.columns
                     ?.size
@@ -45,7 +45,7 @@ internal fun checkBatches(request: ImportRequest): List<FileBatch> {
                     },
                 )
             }
-            for ((cell, address) in pdf.cellOrigins) {
+            for ([cell, address] in pdf.cellOrigins) {
                 require(!file.rows[SourceRow(cell.sheet, cell.row)]?.getOrNull(cell.column).isNullOrEmpty())
                 requireNotNull(
                     pdf.pages

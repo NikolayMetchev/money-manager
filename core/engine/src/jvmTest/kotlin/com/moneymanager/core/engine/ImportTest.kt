@@ -55,6 +55,7 @@ class ImportTest {
                                 listOf(
                                     PdfPageContent(PdfMethod.OCR, "OCR 1.0", listOf(PdfTextLine("-25", PdfLineBox(10, 20, 30, 40)))),
                                     PdfPageContent(PdfMethod.TYPED, null, listOf(PdfTextLine("Typed"))),
+                                    PdfPageContent(PdfMethod.PARSED, "Parser 1.0", listOf(PdfTextLine("Parsed"))),
                                 ),
                                 mapOf(Place.Cell(0, 1, 0) to PdfLineAddress(0, 0)),
                             ),
@@ -77,7 +78,7 @@ class ImportTest {
                 assertContentEquals(pdfBytes, files.originalFile(pdfSource).awaitAsOne())
                 val reading = files.readings(pdfSource).awaitAsOne()
                 assertEquals(reading, files.pdfSheetReading(pdfSource, 0).awaitAsOne())
-                assertEquals(listOf("OCR", "TYPED"), files.pdfPages(reading).awaitAsList().map { it.method })
+                assertEquals(listOf("OCR", "TYPED", "PARSED"), files.pdfPages(reading).awaitAsList().map { it.method })
                 assertEquals(
                     "OCR 1.0",
                     files
