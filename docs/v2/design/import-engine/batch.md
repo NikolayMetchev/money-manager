@@ -124,6 +124,12 @@ data class TransactionIdentifier(val type: String, val value: String)
 /** "Binance order number" and its value. */
 data class OrderNumber(val type: String, val value: String)
 
+/** What the source says it leaves out: "Withdrawal fee". With a PART gap, a record may give its one own line alone. */
+data class Gap(val name: String, val kind: GapKind)
+
+/** Whether the answer is part of the record's own event, or an event of its own. */
+enum class GapKind { PART, EVENT }
+
 /** One order, as the source reports it. */
 class OrderRecord(
     val number: OrderNumber,
