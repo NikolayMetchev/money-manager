@@ -133,7 +133,8 @@ transactionIds:
 SELECT id FROM ledger_transaction ORDER BY id;
 
 allLegsForIntegrity:
-SELECT transaction_id, account, asset, amount FROM leg ORDER BY transaction_id, id;
+SELECT leg.transaction_id, leg.account, leg.asset, leg.amount, leg_account.account_id
+FROM leg LEFT JOIN leg_account ON leg_account.leg_id = leg.id ORDER BY leg.transaction_id, leg.id;
 
 mergeCycles:
 WITH RECURSIVE chain(origin, target) AS (

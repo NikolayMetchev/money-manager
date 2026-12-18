@@ -1,0 +1,288 @@
+package com.moneymanager.core.engine
+
+import app.cash.sqldelight.async.coroutines.awaitAsList
+import app.cash.sqldelight.async.coroutines.awaitAsOne
+import com.moneymanager.core.db.sql.MoneyManagerDatabase
+import com.moneymanager.regex.PortableRegex
+import com.moneymanager.regex.compileRegex
+import com.moneymanager.regex.firstMatch
+import kotlin.time.Instant
+
+internal suspend fun MoneyManagerDatabase.refreshAccountRecognition(change: Long) {
+    val people = resolveEntityKind("PERSON", change)
+    val accounts = resolveEntityKind("ACCOUNT", change, people.entities)
+    val merges = entitiesQueries.activeMerges().awaitAsList().associate { it.entity_id to it.into_entity_id }
+
+    fun merged(id: Long): Long {
+        var current = id
+        val seen = mutableSetOf<Long>()
+        while (seen.add(current)) {
+            current = merges[current] ?: return current
+        }
+        error("Entity merge cycle")
+    }
+    val throughByReport = accounts.reports.associate { it.id to it.through }
+    for (line in entitiesQueries.lineAccountReports().awaitAsList()) {
+        val account = accounts.entities[line.account_record_id]
+        entitiesQueries.clearLineThrough(line.record_line_id)
+        if (account == null) {
+            entitiesQueries.clearLineAccount(line.record_line_id)
+        } else {
+            entitiesQueries.saveLineAccount(line.record_line_id, merged(account))
+            val through = throughByReport[line.account_record_id].orEmpty().mapNotNull { accounts.entities[it] }.map(::merged)
+            through.distinct().forEachIndexed { index, via ->
+                entitiesQueries.saveThrough(line.record_line_id, index.toLong(), via)
+            }
+        }
+    }
+    val reportsById = accounts.reports.associateBy { it.id }
+    for (owner in entitiesQueries.identityReportOwners().awaitAsList()) {
+        val account = accounts.entities[owner.entity_record_id]
+        val person = people.entities[owner.person_record_id]
+        val report = reportsById[owner.entity_record_id] ?: continue
+        if (account != null && person != null && report.previous != account) {
+            addIdentityHistory(change, account, report.source, "ADDED", "OWNER", "Owner", merged(person).toString())
+        }
+    }
+}
+
+private data class ResolvedIdentities(
+    val reports: List<IdentityReport>,
+    val entities: Map<Long, Long>,
+)
+
+private data class ThroughPattern(
+    val recordId: Long,
+    val pattern: PortableRegex,
+    val names: List<String>,
+    val identifiers: List<String>,
+)
+
+private data class ThroughRoute(
+    val names: List<String>,
+    val accounts: List<Long> = emptyList(),
+    val ambiguous: Boolean = false,
+)
+
+private fun followThrough(
+    names: List<String>,
+    patterns: List<ThroughPattern>,
+): ThroughRoute {
+    var effective = names
+    val accounts = mutableListOf<Long>()
+    val visited = mutableSetOf<String>()
+    while (effective.size == 1 && visited.add(effective.single())) {
+        val name = effective.single()
+        val hits =
+            patterns
+                .mapNotNull { pattern ->
+                    pattern.pattern
+                        .firstMatch(name)
+                        ?.takeIf { it.value == name }
+                        ?.groupValues
+                        ?.getOrNull(1)
+                        ?.let { pattern to it }
+                }.distinctBy { Triple(it.first.names, it.first.identifiers, it.second) }
+        if (hits.size > 1) return ThroughRoute(effective, accounts, ambiguous = true)
+        val hit = hits.singleOrNull()?.takeIf { it.first.recordId !in accounts && it.second.isNotBlank() } ?: break
+        accounts.add(hit.first.recordId)
+        effective = listOf(hit.second)
+    }
+    return ThroughRoute(effective, accounts)
+}
+
+private suspend fun MoneyManagerDatabase.loadIdentityReports(
+    kind: String,
+    people: Map<Long, Long>,
+): List<IdentityReport> {
+    val queries = this.entitiesQueries
+    val names = queries.identityReportNames(kind).awaitAsList().groupBy { it.entity_record_id }
+    val identifiers = queries.identityReportIdentifiers(kind).awaitAsList().groupBy { it.entity_record_id }
+    val reports = queries.identityReports(kind).awaitAsList()
+    val institutions =
+        queries.institutionNames(kind).awaitAsList().associate { [institution, name, entity] -> (nameKey(institution) to name) to entity }
+    val patterns = queries.namePatterns(kind).awaitAsList().map { it.entity_id to compileRegex(it.pattern) }
+    val through =
+        if (kind == "ACCOUNT") {
+            queries.identityReportThrough().awaitAsList().map {
+                ThroughPattern(
+                    it.entity_record_id,
+                    compileRegex(it.pattern),
+                    names[it.entity_record_id].orEmpty().map { name -> name.name_key }.sorted(),
+                    identifiers[it.entity_record_id].orEmpty().map { id -> id.identifier_value }.sorted(),
+                )
+            }
+        } else {
+            emptyList()
+        }
+    val ownerReports = if (kind == "ACCOUNT") queries.identityReportOwners().awaitAsList().groupBy { it.entity_record_id } else emptyMap()
+    val personNames =
+        if (kind ==
+            "ACCOUNT"
+        ) {
+            queries.identityReportNames("PERSON").awaitAsList().groupBy { it.entity_record_id }
+        } else {
+            emptyMap()
+        }
+    val ownOwners =
+        reports.filter { it.from_own_line }.groupBy { it.source_id }.mapValues { [_, owned] ->
+            owned.flatMap { ownerReports[it.id].orEmpty() }.mapNotNull { people[it.person_record_id] }.toSet()
+        }
+    return reports.map { report ->
+        val reportedNames =
+            names[report.id].orEmpty().map { it.name }.ifEmpty {
+                ownerReports[report.id].orEmpty().flatMap { owner -> personNames[owner.person_record_id].orEmpty().map { it.name } }
+            }
+        val reportedIdentifiers =
+            identifiers[report.id]
+                .orEmpty()
+                .map { ReportedIdentifier(it.identifier_type, it.identifier_value, it.shareable == 1L) }
+                .toSet()
+        val institutionIds =
+            report.institution
+                ?.let { institution ->
+                    reportedNames.mapNotNull { institutions[nameKey(institution) to nameKey(it)] }.distinct()
+                }.orEmpty()
+        val patternIds =
+            patterns
+                .filter { [_, pattern] -> reportedNames.any { text -> pattern.firstMatch(text)?.value == text } }
+                .map { it.first }
+                .distinct()
+        val explicit = report.typed_entity_id ?: institutionIds.singleOrNull() ?: patternIds.singleOrNull()
+        val sameHolder =
+            !report.from_own_line && reportedIdentifiers.none { !it.shareable } &&
+                ownerReports[report.id].orEmpty().any { people[it.person_record_id] in ownOwners[report.source_id].orEmpty() }
+        val ambiguous = explicit == null && (institutionIds.size > 1 || patternIds.size > 1 || sameHolder)
+        val route =
+            if (explicit == null &&
+                !report.from_own_line
+            ) {
+                followThrough(reportedNames, through)
+            } else {
+                ThroughRoute(reportedNames)
+            }
+        IdentityReport(
+            report.id,
+            report.source_id,
+            Instant.parse(report.produced_at),
+            report.from_own_line,
+            route.names,
+            reportedIdentifiers,
+            report.previous_entity_id,
+            explicit,
+            route.accounts,
+            report.typed_entity_id != null,
+            ambiguous || route.ambiguous,
+            reportedNames,
+        )
+    }
+}
+
+private suspend fun MoneyManagerDatabase.resolveEntityKind(
+    kind: String,
+    change: Long,
+    people: Map<Long, Long> = emptyMap(),
+): ResolvedIdentities {
+    val queries = this.entitiesQueries
+    val raw = this.loadIdentityReports(kind, people)
+    val groups = groupIdentities(raw)
+    val existing = queries.entitiesOfKind(kind).awaitAsList().associate { it.id to it.name }
+    val preferredNames = queries.chosenEntityNames(kind).awaitAsList().associate { it.entity_id to it.name_key }
+    val mapped = mutableMapOf<Long, Long>()
+    val assigned = mutableSetOf<Long>()
+    for (group in groups) {
+        val entity = this.saveRecognisedEntity(kind, group, existing, preferredNames, assigned, change)
+        assigned.add(entity)
+        for (report in group.reports) {
+            mapped[report.id] = entity
+            queries.putRecordEntity(report.id, entity)
+            if (report.previous != entity) {
+                report.previous?.let { this.recordFactHistory(report, it, "REMOVED", change) }
+                this.recordFactHistory(report, entity, "ADDED", change)
+            }
+        }
+    }
+    for (report in raw.filter { it.id !in mapped }) {
+        queries.clearRecordEntity(report.id)
+        report.previous?.let { this.recordFactHistory(report, it, "REMOVED", change) }
+    }
+    return ResolvedIdentities(raw, mapped)
+}
+
+private suspend fun MoneyManagerDatabase.saveRecognisedEntity(
+    kind: String,
+    group: IdentityGroup,
+    existing: Map<Long, String>,
+    preferredNames: Map<Long, String>,
+    assigned: Set<Long>,
+    change: Long,
+): Long {
+    val queries = this.entitiesQueries
+    val previous =
+        group.forced ?: group.reports
+            .mapNotNull { it.previous }
+            .distinct()
+            .sorted()
+            .firstOrNull { it !in assigned && it in existing }
+    val chosen =
+        previous?.let { preferredNames[it] }?.let { preferred ->
+            group.reports.flatMap { it.names }.firstOrNull { nameKey(it) == preferred }
+        }
+    val name =
+        chosen ?: if (group.forced != null && group.reports.none { it.own || it.typed }) {
+            existing[group.forced] ?: group.displayName()
+        } else {
+            group.displayName()
+        }
+    return if (previous == null) {
+        queries.insertEntity(kind, name)
+        val id = ledgerQueries.lastId().awaitAsOne()
+        when (kind) {
+            "ACCOUNT" -> queries.insertAccount(id)
+            "PERSON" -> queries.insertPerson(id)
+            else -> error("Unsupported entity kind $kind")
+        }
+        queries.addNameHistory(change, id, "ADDED", name)
+        id
+    } else {
+        val oldName = existing.getValue(previous)
+        if (oldName != name) {
+            queries.addNameHistory(change, previous, "REMOVED", oldName)
+            queries.setEntityName(name, previous)
+            queries.addNameHistory(change, previous, "ADDED", name)
+        }
+        previous
+    }
+}
+
+private suspend fun MoneyManagerDatabase.recordFactHistory(
+    report: IdentityReport,
+    entity: Long,
+    action: String,
+    change: Long,
+) {
+    for (name in report.reportedNames) this.addIdentityHistory(change, entity, report.source, action, "NAME", "Name", name)
+    for (identifier in report.identifiers) {
+        this.addIdentityHistory(change, entity, report.source, action, "IDENTIFIER", identifier.type, identifier.value)
+    }
+}
+
+private suspend fun MoneyManagerDatabase.addIdentityHistory(
+    change: Long,
+    entity: Long,
+    source: Long,
+    action: String,
+    fact: String,
+    label: String,
+    value: String,
+) {
+    this.entitiesQueries.addEntityHistory(change, entity, action, fact, label, value)
+    entitiesQueries.linkEntityHistorySource(ledgerQueries.lastId().awaitAsOne(), source)
+}
+
+internal suspend fun MoneyManagerDatabase.cleanupUnusedAccountPeople() {
+    val queries = this.entitiesQueries
+    for (id in queries.unusedAccountPeople().awaitAsList()) {
+        queries.deleteEntity(id)
+    }
+}

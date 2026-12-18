@@ -53,7 +53,7 @@ internal fun AccountRecord.displayName(): String =
             when (val id = fact.value.normalised()) {
                 is AccountIdentifier.BankAccount -> "${id.country} ${id.bankCode} ${id.number}"
                 is AccountIdentifier.Iban -> id.value
-                is AccountIdentifier.Other -> id.value
+                is AccountIdentifier.Other -> id.value.takeUnless { id.shareable }
                 is AccountIdentifier.CardLastFour -> null
             }?.takeIf(String::isNotBlank)
         } ?: error("An account needs a name or a unique identifier")
