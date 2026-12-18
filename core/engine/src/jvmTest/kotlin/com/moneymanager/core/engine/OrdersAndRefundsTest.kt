@@ -130,6 +130,25 @@ class OrdersAndRefundsTest {
         }
 
     @Test
+    fun `an order keeps its side and what its quantity is measured in whatever its state`() =
+        ledger { database ->
+            val states = listOf(OrderState.PARTLY_FILLED, OrderState.CANCELLED, OrderState.REJECTED)
+            val orders =
+                states.mapIndexed { index, state ->
+                    order(OrderNumber("Binance order", "90$index"), state).copy(
+                        side = OrderSide.SELL,
+                        quantity = OrderQuantity(OrderMeasure.AGAINST, BigDecimal("6000")),
+                    )
+                }
+            database.applyRequest(ImportRequest(listOf(trades("orders", orders = orders)), TIME)).requireSaved()
+            for ([index, state] in states.withIndex()) {
+                val id = database.ordersQueries.orderByNumber("Binance order", "90$index").awaitAsOne()
+                val current = database.ordersQueries.currentOrder(id).awaitAsOne()
+                assertEquals(listOf(state.name, "SELL", "AGAINST"), listOf(current.state, current.side, current.measured_in))
+            }
+        }
+
+    @Test
     fun `only a trade fills an order and an order is reported once`() =
         ledger { database ->
             val number = OrderNumber("Binance order", "8841")
@@ -153,7 +172,7 @@ class OrdersAndRefundsTest {
             assertEquals(emptyList(), database.categoriesQueries.purchaseTransaction(refundTransaction).awaitAsList())
 
             // The link waits for the purchase, and works as soon as its file is added.
-            val purchase = purchaseFile("R-1")
+            val purchase = purchaseFile()
             database.applyRequest(ImportRequest(listOf(purchase), TIME)).requireSaved()
             val purchaseTransaction = database.transactionOf("Shop.csv")
             assertEquals(
@@ -269,12 +288,12 @@ class OrdersAndRefundsTest {
         )
     }
 
-    private fun purchaseFile(receipt: String): FileBatch {
+    private fun purchaseFile(): FileBatch {
         val base = file("Current", "Shop", "-4")
         val record =
             base.batch.records
                 .single()
-                .copy(identifiers = setOf(TransactionIdentifier("Receipt", receipt)))
+                .copy(identifiers = setOf(TransactionIdentifier("Receipt", "R-1")))
         return FileBatch(
             "Shop.csv",
             base.rows,
@@ -292,7 +311,7 @@ class OrdersAndRefundsTest {
         }
 
     private suspend fun MoneyManagerDatabase.transactionCount(): Int =
-        ledgerQueries
+        this.ledgerQueries
             .matchedRecords()
             .awaitAsList()
             .map { it.transaction_id }
@@ -300,7 +319,7 @@ class OrdersAndRefundsTest {
             .size
 
     private suspend fun MoneyManagerDatabase.recordOf(file: String): Long =
-        reportQueries
+        this.reportQueries
             .reportRecords()
             .awaitAsList()
             .single { record ->
