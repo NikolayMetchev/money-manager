@@ -157,13 +157,14 @@ ORDER BY source_comparison.comparison_id, source.produced_at DESC, source_file.c
 movementsForFigure:
 SELECT leg.amount FROM leg
 JOIN ledger_transaction ON ledger_transaction.id = leg.transaction_id
-WHERE ledger_transaction.event_date BETWEEN ? AND ?
+WHERE (ledger_transaction.event_date BETWEEN :from AND :through)
   AND EXISTS (
       SELECT 1 FROM record_line_match
       JOIN record_line_figure ON record_line_figure.record_line_id = record_line_match.line_id
       WHERE record_line_match.leg_id = leg.id
-        AND record_line_figure.subject = ? AND record_line_figure.figure = ?
+        AND record_line_figure.subject = :subject AND record_line_figure.figure = :figure
   )
+  AND NOT EXISTS (SELECT 1 FROM void_transaction WHERE void_transaction.transaction_id = leg.transaction_id)
 ORDER BY leg.id;
 
 

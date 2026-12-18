@@ -37,9 +37,11 @@ internal fun pairRecords(
     }
 
     if (coordinatesValid) {
+        // A row inserted above a decided record takes its place: the decision must not move to what is now in that row.
         uniqueMatches { previous, next ->
             val places = previous.originRows()
-            places.isNotEmpty() && places == next.originRows()
+            places.isNotEmpty() && places == next.originRows() &&
+                (previous.id !in recordsWithDecisions || sameDateAndMovements(previous, next))
         }
     }
     uniqueMatches { previous, next -> previous.identifiers.intersect(next.identifiers).isNotEmpty() }

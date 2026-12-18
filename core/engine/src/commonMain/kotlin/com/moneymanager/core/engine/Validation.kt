@@ -72,7 +72,7 @@ internal fun checkBatches(request: ImportRequest): List<FileBatch> {
                     .distinct()
                     .size == record.attributes.size,
             )
-            require(record.outcome == Outcome.Happened) { "Unsupported record outcome" }
+            require((record.outcome as? Outcome.Declined)?.reason?.isBlank() != true) { "A declined record needs a reason" }
             val assets =
                 record.lines.map { line ->
                     val account = (line.account as? LineAccount.Reported)?.record

@@ -22,7 +22,56 @@ internal data class Conclusion(
     val setAside: String? = null,
 ) {
     val movements: List<Movement> get() = legs.map { it.movement }
+
+    /** The date a person typed or chose, else the earliest record's. */
+    val date: String
+        get() =
+            latest(records.flatMap { record -> listOfNotNull(record.decided.date) + record.chosen(ChosenFact.DATE) { it.date } })
+                ?: records.minOf { it.date }
+
+    /** The description a person typed or chose, else the newest record's. */
+    val description: String
+        get() =
+            latest(
+                records.flatMap { record ->
+                    listOfNotNull(record.decided.description) + record.chosen(ChosenFact.DESCRIPTION) { it.description }
+                },
+            ) ?: records
+                .sortedWith(age)
+                .lastOrNull { it.description.isNotBlank() }
+                ?.description
+                .orEmpty()
+
+    /**
+     * Why the event did not happen, or should not count. A person's latest decision says, typed or by choosing a record.
+     * Otherwise it is void when, for every account with an own line, the newest record says so.
+     */
+    val void: String?
+        get() {
+            val typed = records.mapNotNull { record -> record.decided.void?.let { Decided<String?>(it.value, it.decision) } }
+            val chosen = records.flatMap { record -> record.chosen(ChosenFact.VOID) { it.voidReason } }
+            (typed + chosen).maxByOrNull { it.decision }?.let { return it.value }
+            val accounts = records.flatMap { record -> record.ownLines().map { it.movement.accountKey() } }.distinct()
+            val believed =
+                if (accounts.isEmpty()) {
+                    listOfNotNull(records.maxWithOrNull(age))
+                } else {
+                    accounts.map { account ->
+                        records.filter { record -> record.ownLines().any { it.movement.accountKey() == account } }.maxWith(age)
+                    }
+                }
+            return believed.map { it.voidReason }.takeIf { reasons -> reasons.all { it != null } }?.firstOrNull()
+        }
 }
+
+private fun Record.ownLines(): List<Line> = lines.filter { it.standing == Standing.Own }
+
+private fun <T> latest(decided: List<Decided<T>>): T? = decided.maxByOrNull { it.decision }?.value
+
+private fun <T> Record.chosen(
+    fact: ChosenFact,
+    value: (Record) -> T,
+): List<Decided<T>> = lines.mapNotNull { line -> line.chosen[fact]?.let { Decided(value(this), it) } }
 
 internal class FeeAccount(
     val accountId: Long,
@@ -75,11 +124,12 @@ internal fun conclude(
         legs.map { leg ->
             val meeting =
                 ordered.flatMap { it.lines }.filter {
-                    it.standing == Standing.Claimed && it.id !in counted && it.landing.sameAmountAs(leg.movement)
+                    it.standing == Standing.Claimed && it.id !in counted &&
+                        it.landingVariants.any { landing -> landing.sameAmountAs(leg.movement) }
                 }
             if (leg.own) leg.copy(lines = leg.lines + meeting) else leg
         }
-    return balance(ordered, met, feeAccounts)
+    return balance(ordered, met.map(::corrected), feeAccounts)
 }
 
 /**
@@ -93,6 +143,15 @@ private fun legsFor(
 ): List<ConcludedLeg>? {
     val bySource = entries.groupBy { it.record.source }
     if (bySource.size == 1) return entries.map { leg(it, listOf(it)) }
+    val chosen =
+        entries
+            .mapNotNull { entry ->
+                entry.line
+                    ?.chosen
+                    ?.get(ChosenFact.AMOUNT)
+                    ?.let { it to entry.record.source }
+            }.maxByOrNull { it.first }
+    if (chosen != null) return assign(bySource.getValue(chosen.second), entries)
     val totals = bySource.mapValues { [_, values] -> values.map { it.movement.amount }.total() }
     val agree = totals.values.all { first -> totals.values.all { agreeAtCommonDecimals(first, it) } }
     val newestFirst = bySource.values.sortedWith(compareBy(age) { it.last().record }).reversed()
@@ -147,15 +206,16 @@ private fun route(
     line: Line,
     speaking: Set<String>,
 ): List<Entry> {
-    val amount = line.movement.amount
+    val counted = line.decidedVariants.single()
+    val amount = counted.amount
     val entries = mutableListOf<Entry>()
     for (via in line.through) {
-        val arrives = line.movement.copy(account = via.account, accountId = via.accountId)
+        val arrives = counted.copy(account = via.account, accountId = via.accountId)
         if (arrives.accountKey() in speaking) return entries
         entries += Entry(record, arrives, line.takeIf { entries.isEmpty() })
         entries += Entry(record, arrives.copy(amount = -amount), null)
     }
-    val final = line.movement
+    val final = counted
     if (final.accountKey() !in speaking && final.account != UNIDENTIFIED) {
         entries += Entry(record, final, line.takeIf { entries.isEmpty() })
     }
@@ -231,3 +291,11 @@ internal fun checkTransactions(conclusions: List<Conclusion>): List<Conclusion> 
             "A transaction does not balance"
         }
     }
+
+/** A typed amount holds for the whole leg, whichever of its records it is about, unless a record was chosen since. */
+private fun corrected(leg: ConcludedLeg): ConcludedLeg {
+    val correction = leg.lines.mapNotNull { it.correction }.maxByOrNull { it.decision } ?: return leg
+    val choice = leg.lines.mapNotNull { it.chosen[ChosenFact.AMOUNT] }.maxOrNull()
+    if (choice != null && choice > correction.decision) return leg
+    return leg.copy(movement = leg.movement.copy(amount = correction.value))
+}

@@ -1,0 +1,119 @@
+package com.moneymanager.core.engine
+
+import app.cash.sqldelight.async.coroutines.awaitAsList
+import app.cash.sqldelight.async.coroutines.awaitAsOne
+import app.cash.sqldelight.async.coroutines.awaitAsOneOrNull
+import com.moneymanager.bigdecimal.BigDecimal
+import com.moneymanager.core.db.sql.MoneyManagerDatabase
+import com.moneymanager.core.db.sql.Record_line
+import com.moneymanager.core.db.sql.Transaction_record
+
+/**
+ * Removing a source keeps its decisions where it can (history.md, "Decisions"). One about a line moves to another live
+ * line of the same leg, and one about a record to another live record of the same transaction, as a new decision in the
+ * removing change. A chosen record moves only to one that gives the same value. Otherwise the decision stays with the
+ * removed record, and applies again if the source is restored.
+ */
+internal suspend fun MoneyManagerDatabase.keepDecisionsOf(
+    source: Long,
+    change: Long,
+) {
+    val decisions = decisionsQueries
+    for (amount in decisions.amountsInForce().awaitAsList()) {
+        val other = this.amountTarget(amount.record_line_id, source, sameAmount = false) ?: continue
+        decisions.correctAmount(newDecision(change, other.record_id), other.id, amount.amount)
+    }
+    for (use in decisions.useLinesInForce().awaitAsList()) {
+        val other = this.choiceTarget(use.record_line_id, use.fact, source) ?: continue
+        decisions.useLine(newDecision(change, other.record_id), other.id, use.fact)
+    }
+    keepRecordDecisions(source, change)
+}
+
+/** Another live line of the same leg, for a decision about a line of the removed source. */
+private suspend fun MoneyManagerDatabase.amountTarget(
+    lineId: Long,
+    source: Long,
+    sameAmount: Boolean,
+): Record_line? {
+    val line = ledgerQueries.lineById(lineId).awaitAsOne()
+    if (line.source_id != source) return null
+    return this.sameLeg(line).firstOrNull {
+        this.live(it.source_id, source) && (!sameAmount || BigDecimal(it.amount).compareTo(BigDecimal(line.amount)) == 0)
+    }
+}
+
+/** A live record of the same transaction that gives the value the removed source's chosen record gave. */
+private suspend fun MoneyManagerDatabase.choiceTarget(
+    lineId: Long,
+    fact: String,
+    source: Long,
+): Record_line? {
+    if (fact == ChosenFact.AMOUNT.name) return amountTarget(lineId, source, sameAmount = true)
+    val line = ledgerQueries.lineById(lineId).awaitAsOne()
+    if (line.source_id != source) return null
+    val gives = this.chosenValue(ledgerQueries.recordById(line.record_id).awaitAsOne(), fact)
+    val record =
+        this.sameTransaction(line.record_id).firstOrNull {
+            this.live(it.source_id, source) && this.chosenValue(it, fact) == gives
+        } ?: return null
+    return ledgerQueries.recordLines(record.id).awaitAsList().firstOrNull()
+}
+
+private suspend fun MoneyManagerDatabase.keepRecordDecisions(
+    source: Long,
+    change: Long,
+) {
+    val decisions = decisionsQueries
+
+    suspend fun moved(record: Long): Long? {
+        if (decisions.recordSource(record).awaitAsOne() != source) return null
+        return this.sameTransaction(record).firstOrNull { this.live(it.source_id, source) }?.id
+    }
+    for (decided in decisions.timestampsInForce().awaitAsList()) {
+        moved(decided.record_id)?.let { decisions.correctTimestamp(newDecision(change, it), decided.timestamp) }
+    }
+    for (decided in decisions.descriptionsInForce().awaitAsList()) {
+        moved(decided.record_id)?.let { decisions.correctDescription(newDecision(change, it), decided.description) }
+    }
+    for (decided in decisions.voidsInForce().awaitAsList()) {
+        moved(decided.record_id)?.let { decisions.insertVoidDecision(newDecision(change, it), decided.reason) }
+    }
+    for (decided in decisions.sameEventsInForce().awaitAsList()) {
+        val record = moved(decided.record_id) ?: continue
+        if (record != decided.other_record_id) decisions.decideSameEvent(newDecision(change, record), decided.other_record_id, decided.same)
+    }
+}
+
+private suspend fun MoneyManagerDatabase.live(
+    candidate: Long,
+    removing: Long,
+): Boolean = candidate != removing && !sourceLifecycleQueries.isSourceRemoved(candidate).awaitAsOne()
+
+/** The other lines that support the leg this line supports. */
+private suspend fun MoneyManagerDatabase.sameLeg(line: Record_line): List<Record_line> {
+    val leg = ledgerQueries.lineMatchLeg(line.id).awaitAsOneOrNull() ?: return emptyList()
+    return ledgerQueries
+        .legLines(leg)
+        .awaitAsList()
+        .filter { it.id != line.id }
+        .map { ledgerQueries.lineById(it.id).awaitAsOne() }
+}
+
+/** The other records of the transaction this record is in. */
+private suspend fun MoneyManagerDatabase.sameTransaction(record: Long): List<Transaction_record> {
+    val transaction = ledgerQueries.recordTransaction(record).awaitAsOneOrNull() ?: return emptyList()
+    return ledgerQueries.transactionRecords(transaction).awaitAsList().filter { it.id != record }
+}
+
+/** What a record says about a fact a person can choose it for. */
+private suspend fun MoneyManagerDatabase.chosenValue(
+    record: Transaction_record,
+    fact: String,
+): String? =
+    when (ChosenFact.valueOf(fact)) {
+        ChosenFact.DATE -> record.event_date
+        ChosenFact.DESCRIPTION -> record.description
+        ChosenFact.VOID -> ledgerQueries.recordVoidReason(record.id).awaitAsOneOrNull()
+        ChosenFact.AMOUNT -> error("An amount is chosen by line")
+    }
