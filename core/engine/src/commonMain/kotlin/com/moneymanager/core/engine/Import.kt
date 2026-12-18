@@ -20,66 +20,14 @@ import kotlinx.datetime.TimeZone
 import kotlinx.datetime.toLocalDateTime
 import kotlin.time.Instant
 
-/** Import both files in one transaction. Returns whether the database changed. */
-suspend fun MoneyManagerDatabase.importFiles(request: ImportRequest): Boolean {
-    val checked = checkBatches(request)
-    val identities = checked.associateWith { it.readingIdentity() }
-    return this.transactionWithResult {
-        applyImport(ImportRequest(checked, request.time), identities).addedFiles > 0
-    }
-}
-
-data class ImportReport(
-    val addedFiles: Int,
-    val unreadRows: Int,
-    val projectedTransactions: Int,
-)
-
-class ImportPreview internal constructor(
-    val report: ImportReport,
-    private val mark: String,
-    private val database: MoneyManagerDatabase,
-    private val request: ImportRequest,
-    private val identities: Map<FileBatch, ReadingIdentity>,
-) {
-    /** Commits exactly the previewed plan. A newer database mark invalidates it. */
-    suspend fun confirm(): Boolean =
-        database.transactionWithResult {
-            check(database.ledgerQueries.mark().awaitAsOne() == mark) { "The database changed after the preview" }
-            database.applyImport(request, identities).addedFiles > 0
-        }
-}
-
-suspend fun MoneyManagerDatabase.previewImport(request: ImportRequest): ImportPreview {
-    val checked =
-        checkBatches(request).map { file ->
-            FileBatch(
-                file.fileName,
-                file.rows.mapValues { [_, values] -> values.toList() },
-                file.batch.copy(unread = file.batch.unread.toList()),
-                file.original.copyOf(),
-                file.sheets.mapValues { [_, content] -> content.copy(columns = content.columns.toList()) },
-                file.pdf?.let { pdf ->
-                    pdf.copy(pages = pdf.pages.map { it.copy(lines = it.lines.toList()) }, cellOrigins = pdf.cellOrigins.toMap())
-                },
-                file.databaseRows.mapValues { [_, origins] -> origins.toSet() },
-            )
-        }
-    val identities = checked.associateWith { it.readingIdentity() }
-    return this.transactionWithResult {
-        val mark = ledgerQueries.mark().awaitAsOne()
-        val prepared = ImportRequest(checked, request.time)
-        val report = applyImport(prepared, identities)
-        rollback(ImportPreview(report, mark, this@previewImport, prepared, identities))
-    }
-}
-
-private suspend fun MoneyManagerDatabase.applyImport(
-    request: ImportRequest,
+/** Reads the request's files, skipping any already read the same way. */
+internal suspend fun MoneyManagerDatabase.applyImport(
+    files: List<FileBatch>,
+    time: Instant,
     identities: Map<FileBatch, ReadingIdentity>,
-): ImportReport {
+) {
     val newFiles =
-        request.files.filter { file ->
+        files.filter { file ->
             val source = filesQueries.fileByChecksum(file.batch.source.value).awaitAsOneOrNull()
             if (source == null) {
                 true
@@ -93,19 +41,7 @@ private suspend fun MoneyManagerDatabase.applyImport(
                     sourceLifecycleQueries.isSourceRemoved(source).awaitAsOne()
             }
         }
-    if (newFiles.isEmpty()) {
-        return ImportReport(
-            0,
-            0,
-            ledgerQueries
-                .matchedRecords()
-                .awaitAsList()
-                .map { it.transaction_id }
-                .distinct()
-                .size,
-        )
-    }
-    return this.write(request, newFiles, identities)
+    if (newFiles.isNotEmpty()) this.write(time, newFiles, identities)
 }
 
 private data class MatchingCalendar(
@@ -129,7 +65,7 @@ internal suspend fun MoneyManagerDatabase.recordsForMatching(): List<Record> {
     val accountCalendars = mutableMapOf<Long, Long?>()
     val default = settingsQueries.defaultLocation().awaitAsOneOrNull()
     val voids = ledgerQueries.voidRecords().awaitAsList().associate { it.record_id to it.reason }
-    return ledgerQueries.recordsForMatching().awaitAsList().groupBy { it.id }.map { [id, lines] ->
+    return ledgerQueries.recordsForMatching(WORKED_OUT_SET_ASIDE).awaitAsList().groupBy { it.id }.map { [id, lines] ->
         val first = lines.first()
         val own = lines.firstOrNull { it.standing == "OWN" }
         val calendarId = own?.account_id?.let { accountCalendars.getOrPut(it) { this.calendarForAccount(it) } } ?: default
@@ -197,19 +133,19 @@ internal suspend fun MoneyManagerDatabase.concludeAll(): List<Conclusion> {
     return checkTransactions(conclusions.filter { it.setAside == null })
 }
 
-/** Every event worked out from the records not already set aside, without writing anything. */
+/** Every event worked out from the records, without writing anything. Only a person sets a record aside for good. */
 internal suspend fun MoneyManagerDatabase.workOutAll(): List<Conclusion> {
     val feeAccounts = entitiesQueries.feeAccounts().awaitAsList().associate { it.account_id to FeeAccount(it.fee_account_id, it.name) }
     return match(recordsForMatching()).map { conclude(it, feeAccounts) }
 }
 
 private suspend fun MoneyManagerDatabase.write(
-    request: ImportRequest,
+    time: Instant,
     files: List<FileBatch>,
     identities: Map<FileBatch, ReadingIdentity>,
-): ImportReport {
+) {
     val queries = ledgerQueries
-    queries.insertChange(request.time.toString())
+    queries.insertChange(time.toString())
     val change = queries.lastId().awaitAsOne()
     val readingAccounts = mutableMapOf<Long, Long>()
     val existing = this.matchedRecordSets()
@@ -316,7 +252,6 @@ private suspend fun MoneyManagerDatabase.write(
     this.cleanupUnusedAccountPeople()
     this.cleanupUnusedAssets()
     queries.renewMark()
-    return ImportReport(files.size, files.sumOf { it.batch.unread.size }, conclusions.size)
 }
 
 private suspend fun MoneyManagerDatabase.storeRecord(

@@ -7,7 +7,8 @@ import androidx.compose.ui.window.rememberWindowState
 import com.moneymanager.core.db.LedgerOpenException
 import com.moneymanager.core.db.withFileLedger
 import com.moneymanager.core.engine.ImportRequest
-import com.moneymanager.core.engine.importFiles
+import com.moneymanager.core.engine.applyRequest
+import com.moneymanager.core.engine.requireSaved
 import com.moneymanager.core.session.defaultDatabaseFile
 import com.moneymanager.core.strategy.CsvFile
 import com.moneymanager.core.strategy.readCsvFile
@@ -38,7 +39,7 @@ fun main(args: Array<String>) {
                         }
                     }.distinctBy { it.batch.source }
             withFileLedger(file) { database ->
-                database.importFiles(ImportRequest(files, Clock.System.now()))
+                database.applyRequest(ImportRequest(files, Clock.System.now())).requireSaved()
                 val pages = LedgerPages(database)
                 application(exitProcessOnExit = false) {
                     Window(

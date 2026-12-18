@@ -59,28 +59,21 @@ be.
 ## Ways in
 
 ```kotlin
-interface ImportEngine {
-    /** Keeps a file or a download as it arrived, before anything has read it. Keeping it twice gives the same source. */
-    suspend fun keep(content: SourceContent): SourceKey
+// Each is a function on the database. keep() comes with the sources (S items).
+suspend fun MoneyManagerDatabase.previewRequest(request: ImportRequest): ImportPreview // .report, and .confirm()
+suspend fun MoneyManagerDatabase.applyRequest(request: ImportRequest): ImportReport
 
-    suspend fun preview(request: Request): Preview
-    suspend fun apply(request: Request): ImportReport
-    suspend fun confirm(preview: Preview): ImportReport
-}
-
-class Request(
-    val sources: List<SourceAction> = emptyList(),
-    val decisions: List<Decision> = emptyList(),
-    val edits: List<Edit> = emptyList(),
+data class ImportRequest(
+    val files: List<FileBatch> = emptyList(),               // each reads one source
+    val time: Instant,
+    val sourceChanges: Map<SourceKey, SourceChange> = emptyMap(), // REMOVE, RESTORE or ERASE
+    val edits: List<Edit> = emptyList(),                    // accounts, people and assets: create, rename, merge, …
+    val decisions: List<RequestDecision> = emptyList(),     // corrections, choosing a record, joining, voiding, …
 )
-
-sealed interface SourceAction {
-    class Read(val batch: ImportBatch) : SourceAction
-    class Remove(val source: SourceKey) : SourceAction
-    class Restore(val source: SourceKey) : SourceAction
-    class Erase(val source: SourceKey) : SourceAction
-}
 ```
+
+Files are read first, then sources change, then edits, then decisions, so one form can edit an account and decide about
+the records it was just given.
 
 **One request describes one save.** A batch still describes just one source. A form can include both an edit
 and a decision. A [folder replacement](../database/folders.md#when-a-file-is-replaced) can read a new file,
@@ -171,7 +164,9 @@ Every one of these can be tested for any strategy, without knowing what its file
 
 `ImportReport` is all that a screen or the command line needs, for a preview and a real import alike:
 
-- Whether the request is ready, saved, refused or needs a fresh preview. Only a ready preview can be confirmed.
+- Whether the request is ready, saved, refused or needs a fresh preview (`RequestStatus`: `READY`, `SAVED`, `REFUSED`,
+  `STALE`), with the problems that refused it. Only a ready preview can be confirmed, and confirming it gives the report it
+  showed.
 - For each source, how many records are new, changed, gone and the same, and which parts of it could not be read.
 - The transactions made, changed and removed.
 - What needs a person: refused batches, events set aside, [suggestions](matching.md#suggestions), and decisions whose

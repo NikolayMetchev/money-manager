@@ -265,7 +265,7 @@ class EntityEditsTest {
         second: Long,
     ): Pair<Long, Long> = minOf(first, second) to maxOf(first, second)
 
-    private suspend fun MoneyManagerDatabase.import(file: FileBatch) = assertTrue(importFiles(ImportRequest(listOf(file), TIME)))
+    private suspend fun MoneyManagerDatabase.import(file: FileBatch) = assertTrue(applyRequest(ImportRequest(listOf(file), TIME)).changed)
 
     private suspend fun MoneyManagerDatabase.accountNamed(key: String): Long =
         this.entitiesQueries.findEntityNames("ACCOUNT", key).awaitAsOne()

@@ -5,7 +5,8 @@ import com.moneymanager.bigdecimal.BigDecimal
 import com.moneymanager.core.db.withInMemoryLedger
 import com.moneymanager.core.engine.FileBatch
 import com.moneymanager.core.engine.ImportRequest
-import com.moneymanager.core.engine.importFiles
+import com.moneymanager.core.engine.applyRequest
+import com.moneymanager.core.engine.requireSaved
 import com.moneymanager.core.strategy.CsvFile
 import com.moneymanager.core.strategy.readCsvFile
 import kotlin.time.Instant
@@ -23,7 +24,7 @@ val newApp =
     NewApp { gift ->
         val files = gift.readFiles() ?: return@NewApp null
         withInMemoryLedger { database ->
-            database.importFiles(ImportRequest(files, FILE_TIME))
+            database.applyRequest(ImportRequest(files, FILE_TIME)).requireSaved()
             Balances(
                 database.ledgerQueries
                     .allLegs()
