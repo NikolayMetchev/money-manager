@@ -153,15 +153,23 @@ class RequestsTest {
             }
         }
 
-    private suspend fun MoneyManagerDatabase.accountNamed(key: String): Long = entitiesQueries.findEntityNames("ACCOUNT", key).awaitAsOne()
+    private suspend fun MoneyManagerDatabase.accountNamed(key: String): Long =
+        this.entitiesQueries.findEntityNames("ACCOUNT", key).awaitAsOne()
 
-    private suspend fun MoneyManagerDatabase.records(): List<Long> = ledgerQueries.matchedRecords().awaitAsList().map { it.record_id }
+    private suspend fun MoneyManagerDatabase.records(): List<Long> =
+        this.ledgerQueries
+            .matchedRecords()
+            .awaitAsList()
+            .map { it.record_id }
 
     private suspend fun MoneyManagerDatabase.lineIds(record: Long): List<Long> =
-        ledgerQueries.recordLines(record).awaitAsList().map { it.id }
+        this.ledgerQueries
+            .recordLines(record)
+            .awaitAsList()
+            .map { it.id }
 
     private suspend fun MoneyManagerDatabase.transactions(): List<Long> =
-        ledgerQueries
+        this.ledgerQueries
             .matchedRecords()
             .awaitAsList()
             .map { it.transaction_id }
@@ -169,7 +177,7 @@ class RequestsTest {
             .sorted()
 
     private suspend fun MoneyManagerDatabase.legs(): Set<Pair<String, String>> =
-        ledgerQueries
+        this.ledgerQueries
             .allLegs()
             .awaitAsList()
             .map { it.account to BigDecimal(it.amount).toString() }
