@@ -40,7 +40,10 @@ kmp_library(
         "wasmJs",
         "js",
     ],
-    deps = ["@maven_kmp//:sqldelight_async_extensions"],
+    deps = [
+        "@maven_kmp//:kotlinx_serialization_json",
+        "@maven_kmp//:sqldelight_async_extensions",
+    ],
 )
 
 kmp_test(

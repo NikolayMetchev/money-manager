@@ -20,7 +20,7 @@ suspend fun MoneyManagerDatabase.voidRecord(
         decisions.insertRecordTarget(decision, record)
         decisions.insertVoidDecision(decision, reason)
         decisions.linkDecisionSource(decision, source)
-        replaceConclusions(checkTransactions(match(recordsForMatching()).map(::conclude)))
+        replaceConclusions(checkTransactions(match(recordsForMatching()).map(::conclude)), change)
         ledgerQueries.renewMark()
     }
 }

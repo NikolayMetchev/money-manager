@@ -3,6 +3,7 @@ package com.moneymanager.core.engine
 import app.cash.sqldelight.async.coroutines.awaitAsList
 import app.cash.sqldelight.async.coroutines.awaitAsOne
 import com.moneymanager.bigdecimal.BigDecimal
+import com.moneymanager.core.db.preserveTransactionVersion
 import com.moneymanager.core.db.sql.LedgerQueries
 import com.moneymanager.core.db.sql.MatchingEvidenceQueries
 import com.moneymanager.core.db.sql.MoneyManagerDatabase
@@ -152,12 +153,13 @@ private suspend fun MoneyManagerDatabase.write(
         }
     }
 
-    replaceConclusions(conclusions, records)
+    replaceConclusions(conclusions, change, records)
     queries.renewMark()
 }
 
 internal suspend fun MoneyManagerDatabase.replaceConclusions(
     conclusions: List<Conclusion>,
+    change: Long,
     records: Map<Record, Record> = emptyMap(),
 ) {
     val queries = this.ledgerQueries
@@ -169,7 +171,10 @@ internal suspend fun MoneyManagerDatabase.replaceConclusions(
             .map { [transaction, matched] -> matched.map { it.record_id }.toSet() to transaction }
             .toMap()
     val unchanged = conclusions.map { conclusion -> conclusion.records.map { it.id }.toSet() }.toSet()
-    existing.filterKeys { it !in unchanged }.values.forEach { queries.deleteTransaction(it) }
+    for (transaction in existing.filterKeys { it !in unchanged }.values) {
+        this.preserveTransactionVersion(transaction, change)
+        queries.deleteTransaction(transaction)
+    }
 
     for (conclusion in conclusions) {
         if (conclusion.records.map { it.id }.toSet() in existing) continue

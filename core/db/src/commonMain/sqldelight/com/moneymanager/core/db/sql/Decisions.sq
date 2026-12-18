@@ -207,7 +207,40 @@ CREATE INDEX idx_decision_source_source ON decision_source(source_id);
 CREATE TRIGGER erase_source_decisions
 BEFORE DELETE ON source
 BEGIN
-    DELETE FROM decision WHERE id IN (SELECT decision_id FROM decision_source WHERE source_id = old.id);
+    SELECT RAISE(ABORT, 'Source decisions must be withdrawn before erasure')
+    WHERE EXISTS (SELECT 1 FROM decision_source WHERE source_id = old.id
+        AND NOT EXISTS (SELECT 1 FROM decision_withdrawal WHERE decision_withdrawal.decision_id = decision_source.decision_id));
+    DELETE FROM decision_unpaired WHERE decision_id IN (SELECT decision_id FROM decision_source WHERE source_id = old.id);
+    DELETE FROM decision_description WHERE decision_id IN (SELECT decision_id FROM decision_source WHERE source_id = old.id);
+    DELETE FROM decision_timestamp WHERE decision_id IN (SELECT decision_id FROM decision_source WHERE source_id = old.id);
+    DELETE FROM decision_account WHERE decision_id IN (SELECT decision_id FROM decision_source WHERE source_id = old.id);
+    DELETE FROM decision_amount WHERE decision_id IN (SELECT decision_id FROM decision_source WHERE source_id = old.id);
+    DELETE FROM decision_use_line WHERE decision_id IN (SELECT decision_id FROM decision_source WHERE source_id = old.id);
+    DELETE FROM decision_same_event WHERE decision_id IN (SELECT decision_id FROM decision_source WHERE source_id = old.id);
+    DELETE FROM decision_void WHERE decision_id IN (SELECT decision_id FROM decision_source WHERE source_id = old.id);
+    DELETE FROM decision_asset WHERE decision_id IN (SELECT decision_id FROM decision_source WHERE source_id = old.id);
+    DELETE FROM decision_asset_symbol WHERE decision_id IN (SELECT decision_id FROM decision_source WHERE source_id = old.id);
+    DELETE FROM decision_refund WHERE decision_id IN (SELECT decision_id FROM decision_source WHERE source_id = old.id);
+    DELETE FROM decision_attribute WHERE decision_id IN (SELECT decision_id FROM decision_source WHERE source_id = old.id);
+    DELETE FROM decision_attribute_removed WHERE decision_id IN (SELECT decision_id FROM decision_source WHERE source_id = old.id);
+    DELETE FROM decision_category WHERE decision_id IN (SELECT decision_id FROM decision_source WHERE source_id = old.id);
+    DELETE FROM decision_category_none WHERE decision_id IN (SELECT decision_id FROM decision_source WHERE source_id = old.id);
+    DELETE FROM decision_gap_answer WHERE decision_id IN (SELECT decision_id FROM decision_source WHERE source_id = old.id);
+    DELETE FROM decision_gap_nothing WHERE decision_id IN (SELECT decision_id FROM decision_source WHERE source_id = old.id);
+    DELETE FROM decision_adopt WHERE decision_id IN (SELECT decision_id FROM decision_source WHERE source_id = old.id);
+    DELETE FROM decision_comparison_account WHERE decision_id IN (SELECT decision_id FROM decision_source WHERE source_id = old.id);
+    DELETE FROM decision_comparison_account_none WHERE decision_id IN (SELECT decision_id FROM decision_source WHERE source_id = old.id);
+    DELETE FROM decision_entity_name WHERE decision_id IN (SELECT decision_id FROM decision_source WHERE source_id = old.id);
+    DELETE FROM decision_entity_not_name WHERE decision_id IN (SELECT decision_id FROM decision_source WHERE source_id = old.id);
+    DELETE FROM decision_entity_not_identifier WHERE decision_id IN (SELECT decision_id FROM decision_source WHERE source_id = old.id);
+    DELETE FROM decision_entity_pattern WHERE decision_id IN (SELECT decision_id FROM decision_source WHERE source_id = old.id);
+    DELETE FROM decision_entity_institution_name WHERE decision_id IN (SELECT decision_id FROM decision_source WHERE source_id = old.id);
+    DELETE FROM decision_entity_merge WHERE decision_id IN (SELECT decision_id FROM decision_source WHERE source_id = old.id);
+    DELETE FROM decision_account_not_owner WHERE decision_id IN (SELECT decision_id FROM decision_source WHERE source_id = old.id);
+    DELETE FROM decision_transaction_record WHERE decision_id IN (SELECT decision_id FROM decision_source WHERE source_id = old.id);
+    DELETE FROM transaction_version WHERE (transaction_id, change_id) IN (
+        SELECT transaction_id, change_id FROM transaction_version_source WHERE source_id = old.id
+    );
 END;
 
 CREATE VIEW decision_in_force AS
@@ -237,7 +270,7 @@ clearRecordTarget:
 DELETE FROM decision_transaction_record WHERE decision_id = ?;
 
 linkDecisionSource:
-INSERT INTO decision_source (decision_id, source_id) VALUES (?, ?);
+INSERT OR IGNORE INTO decision_source (decision_id, source_id) VALUES (?, ?);
 
 insertDecision:
 INSERT INTO decision (change_id) VALUES (?);
@@ -247,9 +280,6 @@ INSERT INTO decision_amount (decision_id, record_line_id, amount) VALUES (?, ?, 
 
 withdrawDecision:
 INSERT INTO decision_withdrawal (decision_id, change_id) VALUES (?, ?);
-
-eraseDecisionSource:
-DELETE FROM source WHERE id = ?;
 
 deleteCorrectedLine:
 DELETE FROM record_line WHERE id = ?;
@@ -330,3 +360,102 @@ INSERT INTO decision_asset_symbol (decision_id, asset_id, type_id, value) VALUES
 
 correctAsset:
 INSERT INTO decision_asset (decision_id, record_line_id, asset_id) VALUES (?, ?, ?);
+
+
+CREATE TABLE transaction_version_source (
+    transaction_id INTEGER NOT NULL,
+    change_id INTEGER NOT NULL,
+    source_id INTEGER NOT NULL REFERENCES source(id) ON DELETE CASCADE,
+    PRIMARY KEY (transaction_id, change_id, source_id),
+    FOREIGN KEY (transaction_id, change_id) REFERENCES transaction_version(transaction_id, change_id) ON DELETE CASCADE
+);
+CREATE INDEX idx_transaction_version_source ON transaction_version_source(source_id);
+
+saveTransactionVersion:
+INSERT OR IGNORE INTO transaction_version (transaction_id, change_id, content) VALUES (?, ?, ?);
+
+linkTransactionVersionSource:
+INSERT OR IGNORE INTO transaction_version_source (transaction_id, change_id, source_id) VALUES (?, ?, ?);
+
+transactionVersions:
+SELECT * FROM transaction_version WHERE transaction_id = ? ORDER BY change_id;
+
+allTransactionVersions:
+SELECT * FROM transaction_version ORDER BY transaction_id, change_id;
+
+withdrawSourceDecisions:
+INSERT OR IGNORE INTO decision_withdrawal (decision_id, change_id)
+SELECT decision_id, :erased_at FROM decision_source WHERE source_id = :source;
+
+withdrawalChange:
+SELECT change_id FROM decision_withdrawal WHERE decision_id = ?;
+
+lineDecisionDetails:
+SELECT decision_id, 'AMOUNT' AS kind, amount AS detail FROM decision_amount WHERE record_line_id = :line
+UNION ALL SELECT decision_id, 'ACCOUNT', CAST(account_id AS TEXT) FROM decision_account WHERE record_line_id = :line
+UNION ALL SELECT decision_id, 'ASSET', CAST(asset_id AS TEXT) FROM decision_asset WHERE record_line_id = :line
+UNION ALL SELECT decision_id, 'USE_LINE', fact FROM decision_use_line WHERE record_line_id = :line
+ORDER BY decision_id;
+
+clearAccountTarget:
+DELETE FROM decision_account WHERE decision_id = ?;
+
+clearAssetTarget:
+DELETE FROM decision_asset WHERE decision_id = ?;
+
+clearUseLineTarget:
+DELETE FROM decision_use_line WHERE decision_id = ?;
+
+decisionSources:
+SELECT source_id FROM decision_source WHERE decision_id = ? ORDER BY source_id;
+
+clearUnpairedDecision:
+DELETE FROM decision_unpaired WHERE decision_id = ?;
+
+CREATE TRIGGER link_source_decision_transaction_record AFTER INSERT ON decision_transaction_record
+BEGIN
+    INSERT OR IGNORE INTO decision_source (decision_id, source_id)
+    SELECT new.decision_id, source_id FROM transaction_record WHERE id = new.record_id;
+END;
+
+CREATE TRIGGER link_source_decision_same_event AFTER INSERT ON decision_same_event
+BEGIN
+    INSERT OR IGNORE INTO decision_source (decision_id, source_id)
+    SELECT new.decision_id, source_id FROM transaction_record WHERE id = new.other_record_id;
+END;
+
+CREATE TRIGGER link_source_decision_refund AFTER INSERT ON decision_refund
+BEGIN
+    INSERT OR IGNORE INTO decision_source (decision_id, source_id)
+    SELECT new.decision_id, source_id FROM transaction_record WHERE id = new.purchase_record_id;
+END;
+
+CREATE TRIGGER link_source_decision_gap_answer AFTER INSERT ON decision_gap_answer
+BEGIN
+    INSERT OR IGNORE INTO decision_source (decision_id, source_id)
+    SELECT new.decision_id, source_id FROM transaction_record WHERE id = new.answer_record_id;
+END;
+
+CREATE TRIGGER link_source_decision_amount AFTER INSERT ON decision_amount
+BEGIN
+    INSERT OR IGNORE INTO decision_source (decision_id, source_id)
+    SELECT new.decision_id, source_id FROM record_line WHERE id = new.record_line_id;
+END;
+
+CREATE TRIGGER link_source_decision_account AFTER INSERT ON decision_account
+BEGIN
+    INSERT OR IGNORE INTO decision_source (decision_id, source_id)
+    SELECT new.decision_id, source_id FROM record_line WHERE id = new.record_line_id;
+END;
+
+CREATE TRIGGER link_source_decision_asset AFTER INSERT ON decision_asset
+BEGIN
+    INSERT OR IGNORE INTO decision_source (decision_id, source_id)
+    SELECT new.decision_id, source_id FROM record_line WHERE id = new.record_line_id;
+END;
+
+CREATE TRIGGER link_source_decision_use_line AFTER INSERT ON decision_use_line
+BEGIN
+    INSERT OR IGNORE INTO decision_source (decision_id, source_id)
+    SELECT new.decision_id, source_id FROM record_line WHERE id = new.record_line_id;
+END;
