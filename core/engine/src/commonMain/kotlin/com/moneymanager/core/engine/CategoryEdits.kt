@@ -5,7 +5,6 @@ import app.cash.sqldelight.async.coroutines.awaitAsOne
 import app.cash.sqldelight.async.coroutines.awaitAsOneOrNull
 import com.moneymanager.core.db.preserveTransactionVersion
 import com.moneymanager.core.db.sql.MoneyManagerDatabase
-import kotlinx.serialization.json.add
 import kotlinx.serialization.json.Json
 import kotlin.time.Instant
 
