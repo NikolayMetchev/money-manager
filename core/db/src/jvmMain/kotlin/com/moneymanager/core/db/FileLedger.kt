@@ -12,8 +12,8 @@ suspend fun <T> withFileLedger(
     val exists = isRegularFile(path)
     if (exists) {
         when (detectLedgerFormat(path)) {
-            LedgerFormat.LEGACY -> error("This is a Money Manager 1 database. Open it in Money Manager 1.")
-            LedgerFormat.UNKNOWN -> error("This file is not a Money Manager database.")
+            LedgerFormat.LEGACY -> throw LedgerOpenException("This is a Money Manager 1 database. Open it in Money Manager 1.")
+            LedgerFormat.UNKNOWN -> throw LedgerOpenException("This file is not a Money Manager database.")
             LedgerFormat.V2 -> Unit
         }
     }

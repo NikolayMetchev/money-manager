@@ -24,7 +24,7 @@ class LedgerFormatTest {
                     driver.execute(null, "CREATE TABLE transfer (id INTEGER PRIMARY KEY)", 0)
                 }
                 val before = SystemFileSystem.source(path).buffered().use { it.readByteArray() }
-                val failure = assertFailsWith<IllegalStateException> { withFileLedger(path) { } }
+                val failure = assertFailsWith<LedgerOpenException> { withFileLedger(path) { } }
                 assertEquals("This is a Money Manager 1 database. Open it in Money Manager 1.", failure.message)
                 val after = SystemFileSystem.source(path).buffered().use { it.readByteArray() }
                 assertContentEquals(before, after)
