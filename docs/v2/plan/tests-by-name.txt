@@ -1947,7 +1947,7 @@ app/apiimporter/src/commonTest/kotlin/com/moneymanager/apiimporter/BulkReimportR
   a failing refresh surfaces when the run itself succeeded
   a run without writes does not refresh the views
 app/apiimporter/src/commonTest/kotlin/com/moneymanager/apiimporter/ExchangeNonceTest.kt
-  nonce tracks current time yet stays strictly increasing
+  nonce tracks current time yet stays strictly increasing -> core/strategy/src/commonTest/kotlin/com/moneymanager/core/strategy/SigningTest.kt: a nonce follows the clock but always goes up
 app/apiimporter/src/commonTest/kotlin/com/moneymanager/apiimporter/FanOutValueSetTest.kt
   static values pass through - uppercased and blank-filtered
   preserveCase keeps opaque ids exactly as the provider spelled them
@@ -1958,7 +1958,7 @@ app/apiimporter/src/commonTest/kotlin/com/moneymanager/apiimporter/FanOutValueSe
   union combines several sets
   cross product substitutes the template for every left-right pair
   an unknown endpoint path resolves to no values rather than throwing
-  validAgainst intersection drops a candidate not in the real symbol universe
+  validAgainst intersection drops a candidate not in the real symbol universe -> core/strategy/src/commonTest/kotlin/com/moneymanager/core/strategy/DownloadTest.kt: a list reads everything a request returned
 app/apiimporter/src/commonTest/kotlin/com/moneymanager/apiimporter/ImportHelpersTest.kt
   download summaries say what was fetched or skipped
   an incremental transaction download names the date it started from
@@ -1978,14 +1978,14 @@ app/apiimporter/src/commonTest/kotlin/com/moneymanager/apiimporter/ImportHelpers
 app/apiimporter/src/commonTest/kotlin/com/moneymanager/apiimporter/ImportProgressTest.kt
   a bulk run scales each session into its own slice and labels it
 app/apiimporter/src/commonTest/kotlin/com/moneymanager/apiimporter/IncrementalDateWindowsTest.kt
-  no watermark sweeps the whole configured lookback
-  a watermark starts the sweep at the watermark less the overlap
-  a watermark older than the lookback cannot widen the sweep
-  a single date range uses the exact lookback or incremental start
-  window boundaries stay anchored so earlier windows keep stable urls
-  every window's span stays strictly under the configured window length
-  a negative overlap is clamped so it can never skip past the watermark
-  zero overlap starts exactly at the watermark
+  no watermark sweeps the whole configured lookback -> core/strategy/src/commonTest/kotlin/com/moneymanager/core/strategy/TimeWindowTest.kt: without coverage the windows reach back as far as the request goes
+  a watermark starts the sweep at the watermark less the overlap -> core/strategy/src/commonTest/kotlin/com/moneymanager/core/strategy/TimeWindowTest.kt: coverage starts the windows a week before it
+  a watermark older than the lookback cannot widen the sweep -> core/strategy/src/commonTest/kotlin/com/moneymanager/core/strategy/TimeWindowTest.kt: coverage older than how far the request goes back changes nothing
+  a single date range uses the exact lookback or incremental start -> core/strategy/src/commonTest/kotlin/com/moneymanager/core/strategy/TimeWindowTest.kt: without days one window covers everything
+  window boundaries stay anchored so earlier windows keep stable urls -> core/strategy/src/commonTest/kotlin/com/moneymanager/core/strategy/TimeWindowTest.kt: windows start at multiples of their length so a later download asks the same questions
+  every window's span stays strictly under the configured window length -> core/strategy/src/commonTest/kotlin/com/moneymanager/core/strategy/TimeWindowTest.kt: every window spans less than its length
+  a negative overlap is clamped so it can never skip past the watermark -> differs
+  zero overlap starts exactly at the watermark -> differs
 app/apiimporter/src/commonTest/kotlin/com/moneymanager/apiimporter/ItemFilterPredicateTest.kt
   NOT_EQUALS matches any value other than the operand
   NOT_EQUALS treats an absent field as not equal
@@ -1999,8 +1999,8 @@ app/apiimporter/src/commonTest/kotlin/com/moneymanager/apiimporter/ItemTimestamp
 app/apiimporter/src/commonTest/kotlin/com/moneymanager/apiimporter/JsonPrimitivesTest.kt
   resolves nested object and array paths
   success code check honors envelope status
-  error array check honors an empty or absent array as success - Kraken
-  keyed-object response array splices the map key into each item
+  error array check honors an empty or absent array as success - Kraken -> core/strategy/src/commonTest/kotlin/com/moneymanager/core/strategy/DownloadTest.kt: an error in a normal response fails the request
+  keyed-object response array splices the map key into each item -> core/strategy/src/commonTest/kotlin/com/moneymanager/core/strategy/DownloadReadingTest.kt: an object's values are items whose keys are read as the key
   keyed-object items report their real key so audit paths can locate them
   a nested items key flattens each container into its own rows - with resolvable audit paths
   a container with no nested array contributes no rows
@@ -2020,17 +2020,17 @@ app/apiimporter/src/commonTest/kotlin/com/moneymanager/apiimporter/MerchantMappi
   the first matching mapping wins
   a strategy scoped mapping is never part of the global set
 app/apiimporter/src/commonTest/kotlin/com/moneymanager/apiimporter/NextPageTokenTest.kt
-  a plain token is sent back exactly as received
-  a pre-encoded token is decoded so request encoding reproduces the provider bytes
-  a blank or absent or echoed token ends the walk
+  a plain token is sent back exactly as received -> core/strategy/src/commonTest/kotlin/com/moneymanager/core/strategy/NextTokenTest.kt: a token is sent back exactly as it came
+  a pre-encoded token is decoded so request encoding reproduces the provider bytes -> core/strategy/src/commonTest/kotlin/com/moneymanager/core/strategy/NextTokenTest.kt: a percent-encoded token is decoded so that it goes back as the server wrote it
+  a blank or absent or echoed token ends the walk -> core/strategy/src/commonTest/kotlin/com/moneymanager/core/strategy/NextTokenTest.kt: a blank or absent or echoed token ends the pages
 app/apiimporter/src/commonTest/kotlin/com/moneymanager/apiimporter/PageWalkerTest.kt
-  offset paging advances by the page size until a short page
-  page numbers start at one
-  a before-cursor walk sends the earliest position and stops at the watermark
-  a token walk stops on a blank token
-  a forward-id sweep pages from one past the largest id
-  an out-of-range window is skipped and a failed one stops the walk
-  a watermark starts the first window later
+  offset paging advances by the page size until a short page -> core/strategy/src/commonTest/kotlin/com/moneymanager/core/strategy/DownloadTest.kt: offset paging moves on by the page until a short page
+  page numbers start at one -> core/strategy/src/commonTest/kotlin/com/moneymanager/core/strategy/DownloadTest.kt: page numbers start at one
+  a before-cursor walk sends the earliest position and stops at the watermark -> core/strategy/src/commonTest/kotlin/com/moneymanager/core/strategy/DownloadTest.kt: paging by the time of the last item stops at what was fetched before
+  a token walk stops on a blank token -> core/strategy/src/commonTest/kotlin/com/moneymanager/core/strategy/DownloadTest.kt: token paging stops on a blank token
+  a forward-id sweep pages from one past the largest id -> core/strategy/src/commonTest/kotlin/com/moneymanager/core/strategy/DownloadTest.kt: paging by id starts one past the last
+  an out-of-range window is skipped and a failed one stops the walk -> core/strategy/src/commonTest/kotlin/com/moneymanager/core/strategy/DownloadTest.kt: a window the server won't answer is passed over and a failed one stops the walk
+  a watermark starts the first window later -> core/strategy/src/commonTest/kotlin/com/moneymanager/core/strategy/DownloadTest.kt: coverage starts the first window later
 app/apiimporter/src/commonTest/kotlin/com/moneymanager/apiimporter/PatternedTimestampTest.kt
   parses Binance's withdrawal-history date-time pattern as UTC
   epoch boundary and leap-year dates round-trip
@@ -2079,9 +2079,9 @@ app/db/core/src/commonTest/kotlin/com/moneymanager/database/api/ApiSessionsArchi
   an unsupported version is refused
   a session that fails partway is removed rather than left half imported
 app/db/core/src/commonTest/kotlin/com/moneymanager/database/api/IncrementalExchangeDownloadE2ETest.kt
-  a second exchange download fetches only the trailing windows
-  endpoints sharing a path get their own watermark
-  forcing a full exchange download ignores the watermark
+  a second exchange download fetches only the trailing windows -> core/strategy/src/commonTest/kotlin/com/moneymanager/core/strategy/DownloadTest.kt: a later download fetches only the windows since the last
+  endpoints sharing a path get their own watermark -> core/strategy/src/commonTest/kotlin/com/moneymanager/core/strategy/DownloadTest.kt: requests to one path with different questions each have their own coverage
+  forcing a full exchange download ignores the watermark -> core/strategy/src/commonTest/kotlin/com/moneymanager/core/strategy/DownloadTest.kt: a full download ignores the coverage
 
 == Opening databases, the cloud copy
 app/remotestorage/sync/src/commonTest/kotlin/com/moneymanager/remotestorage/sync/CredentialSyncControllerTest.kt
