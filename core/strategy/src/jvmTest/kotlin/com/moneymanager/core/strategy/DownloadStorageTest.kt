@@ -32,7 +32,7 @@ class DownloadStorageTest {
                         if (before == 0) {
                             HttpReply(429, "{}", mapOf("retry-after" to "0"))
                         } else {
-                            ok("""{"payments":[{"id":"p","date":"2026-05-02","amount":"-5"},{"id":"bad"}]}""")
+                            ok("""{"payments":[{"id":"p","date":"2026-05-02","amount":"-5","account":"Bank"},{"id":"bad"}]}""")
                         }
                     }
                 val download = connections.prepareDownload(connection, server)
@@ -119,7 +119,7 @@ class DownloadStorageTest {
           "requests":[{"name":"payments","path":"/payments","items":"payments","rules":[{"then":{
             "time":{"read":"{date}","formats":["yyyy-MM-dd"]},
             "description":"{id}",
-            "lines":{"own":{"is":"own","account":{"name":"Bank"},"asset":{"currency":"GBP"},"amount":"{amount}"},
+            "lines":{"own":{"is":"own","account":{"name":"{account}"},"asset":{"currency":"GBP"},"amount":"{amount}"},
                     "other":{"is":"claimed","account":{"name":"Shop"}}}
           }}]}]
         }
