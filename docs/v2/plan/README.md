@@ -235,7 +235,9 @@ Each item brings its tables, queries and rules, on every platform.
 
 - [x] **S1. The whole [format](../design/import-engine/strategies.md),** with clear messages for what is wrong in a strategy.
 - [x] **S2. CSV, Excel, QIF and OFX,** with the readers in `utils/parsers`.
-- [ ] **S3. [PDFs](../design/import-engine/strategies.md#pdfs),** also scanned ones, and typing in what can't be read.
+- [x] **S3. [PDFs](../design/import-engine/strategies.md#pdfs),** also scanned ones, and typing in what can't be read.
+- [ ] **S3a. The version of the program that read a page,** as [`pdf_page_tool`](../design/database/content.md#pdf-text) says
+  ("Tesseract 5.5.1"): S3 records only the program's name, as pdfium and Tesseract don't say their versions at run time.
 - [ ] **S4. [SQLite files](../design/import-engine/strategies.md#sqlite-files).**
 - [ ] **S5. [Downloads](../design/import-engine/downloads.md):** requests, pages, dates, signatures, limits, and only what is
   new.
