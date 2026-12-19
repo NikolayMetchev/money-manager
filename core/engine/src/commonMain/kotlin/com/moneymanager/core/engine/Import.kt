@@ -4,6 +4,7 @@ import app.cash.sqldelight.async.coroutines.awaitAsList
 import app.cash.sqldelight.async.coroutines.awaitAsOne
 import app.cash.sqldelight.async.coroutines.awaitAsOneOrNull
 import com.moneymanager.bigdecimal.BigDecimal
+import com.moneymanager.core.db.calendarForAccount
 import com.moneymanager.core.db.preserveTransactionVersion
 import com.moneymanager.core.db.sql.MoneyManagerDatabase
 import com.moneymanager.core.model.AccountRecord
@@ -11,8 +12,12 @@ import com.moneymanager.core.model.AssetRecord
 import com.moneymanager.core.model.Fact
 import com.moneymanager.core.model.PersonRecord
 import com.moneymanager.core.model.SourceKey
+import com.moneymanager.core.model.SourceRow
 import com.moneymanager.core.model.Standing
 import com.moneymanager.core.model.TransactionIdentifier
+import kotlinx.datetime.LocalDate
+import kotlinx.datetime.TimeZone
+import kotlinx.datetime.toLocalDateTime
 import kotlin.time.Instant
 
 /** Import both files in one transaction. Returns whether the database changed. */
@@ -103,27 +108,59 @@ private suspend fun MoneyManagerDatabase.applyImport(
     return this.write(request, newFiles, identities)
 }
 
+private data class MatchingCalendar(
+    val zone: TimeZone,
+    val holidays: Set<LocalDate>,
+)
+
 internal suspend fun MoneyManagerDatabase.recordsForMatching(): List<Record> {
     val identifiers = matchingEvidenceQueries.allIdentifiers().awaitAsList().groupBy { it.record_id }
     val voided = decisionsQueries.voidedRecords().awaitAsList().toSet()
+    val rowPlaces = ledgerQueries.matchingLineRows().awaitAsList().groupBy { it.line_id }
+    val calendars = mutableMapOf<Long, MatchingCalendar>()
+    val accountCalendars = mutableMapOf<Long, Long?>()
+    val default = settingsQueries.defaultLocation().awaitAsOneOrNull()
     return ledgerQueries.recordsForMatching().awaitAsList().filterNot { it.id in voided }.groupBy { it.id }.map { [id, lines] ->
         val first = lines.first()
+        val own = lines.firstOrNull { it.standing == "OWN" }
+        val calendarId = own?.account_id?.let { accountCalendars.getOrPut(it) { this.calendarForAccount(it) } } ?: default
+        val calendar =
+            calendarId?.let { calendar ->
+                calendars.getOrPut(calendar) {
+                    val info = settingsQueries.calendarById(calendar).awaitAsOne()
+                    MatchingCalendar(
+                        TimeZone.of(info.time_zone),
+                        settingsQueries
+                            .calendarHolidays(calendar)
+                            .awaitAsList()
+                            .map(LocalDate::parse)
+                            .toSet(),
+                    )
+                }
+            }
+        val instant = first.instant?.let(Instant::parse)
         Record(
             SourceKey(first.checksum),
-            first.event_date,
+            if (instant != null && calendar != null) instant.toLocalDateTime(calendar.zone).date.toString() else first.event_date,
             first.description,
             lines.map {
                 Line(
                     if (it.standing == "OWN") Standing.Own else Standing.Claimed,
                     Movement(it.account, it.asset, BigDecimal(it.amount), accountId = it.account_id, assetId = it.asset_id),
+                    rows =
+                        rowPlaces[it.line_id]
+                            .orEmpty()
+                            .map { place -> SourceRow(place.sheet.toInt(), place.row_number.toInt()) }
+                            .toSet(),
                     id = it.line_id,
                 )
             },
             id = id,
             identifiers = identifiers[id].orEmpty().map { TransactionIdentifier(it.name, it.identifier_value) }.toSet(),
             window = first.business_days?.toInt(),
-            instant = first.instant?.let(Instant::parse),
+            instant = instant,
             producedAt = Instant.parse(first.produced_at),
+            holidays = calendar?.holidays.orEmpty(),
         )
     }
 }
