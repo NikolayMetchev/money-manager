@@ -6,7 +6,7 @@ import kotlinx.io.files.Path
 import kotlinx.io.files.SystemFileSystem
 
 /** Writes a compact, consistent copy to a fresh destination. SQLite refuses to replace an existing file. */
-fun snapshotLedger(
+suspend fun snapshotLedger(
     source: Path,
     destination: Path,
 ) {
@@ -15,6 +15,6 @@ fun snapshotLedger(
     require(SystemFileSystem.metadataOrNull(from)?.isRegularFile == true) { "Ledger does not exist: $from" }
     require(SystemFileSystem.metadataOrNull(to) == null) { "Backup destination already exists: $to" }
     JdbcSqliteDriver("jdbc:sqlite:$from").use { driver ->
-        driver.execute(null, "VACUUM INTO ?", 1) { bindString(0, to.toString()) }
+        compactLedger(driver, to.toString())
     }
 }

@@ -192,7 +192,7 @@ Each item brings its tables, queries and rules, on every platform.
 - [x] **D11. Defaults and locations.** Design and add the tables for the default currency and location, holidays
   and wizard completion. Add `account_location` here with its missing parent `holiday_calendar`. Check all
   foreign keys with the assembled schema.
-- [ ] **D12. Shrinking for the cloud and backups.** Check that copying preserves F2's
+- [x] **D12. Shrinking for the cloud and backups.** Check that copying preserves F2's
   [mark](../design/database/history.md#knowing-that-something-changed) and a settings write renews it.
 - [ ] **D13. Complete the integrity check** started in F2. Each table brings its own checks for rules SQL can't
   enforce. Run them together at the end of every database test.
