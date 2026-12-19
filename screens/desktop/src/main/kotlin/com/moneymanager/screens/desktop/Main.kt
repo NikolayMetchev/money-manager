@@ -9,9 +9,12 @@ import com.moneymanager.core.db.withFileLedger
 import com.moneymanager.core.engine.ImportRequest
 import com.moneymanager.core.engine.applyRequest
 import com.moneymanager.core.engine.requireSaved
+import com.moneymanager.core.model.AccountRecord
+import com.moneymanager.core.model.Fact
 import com.moneymanager.core.session.defaultDatabaseFile
-import com.moneymanager.core.strategy.CsvFile
-import com.moneymanager.core.strategy.readCsvFile
+import com.moneymanager.core.strategy.FileReading
+import com.moneymanager.core.strategy.SourceFile
+import com.moneymanager.core.strategy.readFile
 import com.moneymanager.files.lastModifiedEpochMs
 import com.moneymanager.files.readBytes
 import com.moneymanager.pages.ledger.LedgerPages
@@ -33,9 +36,12 @@ fun main(args: Array<String>) {
                     .drop(1)
                     .map { name ->
                         val path = Path(name)
-                        val csv = CsvFile(path.name, readBytes(path), args.first())
-                        requireNotNull(readCsvFile(csv, Instant.fromEpochMilliseconds(lastModifiedEpochMs(path)))) {
-                            "Unsupported CSV: $name"
+                        val account = AccountRecord(listOf(Fact(args.first())), emptyList())
+                        val source = SourceFile(path.name, readBytes(path), account)
+                        when (val reading = readFile(source, Instant.fromEpochMilliseconds(lastModifiedEpochMs(path)))) {
+                            is FileReading.Read -> reading.file
+                            FileReading.NotRecognised -> error("No strategy reads $name")
+                            is FileReading.Several -> error("$name fits ${reading.strategies.joinToString()}")
                         }
                     }.distinctBy { it.batch.source }
             withFileLedger(file) { database ->

@@ -1,4 +1,4 @@
-load("//bazel/kmp:defs.bzl", "kmp_library")
+load("//bazel/kmp:defs.bzl", "kmp_library", "kmp_test")
 
 # gazelle:kmp_generate true
 # gazelle:kmp_targets android linuxArm64 linuxX64 macosArm64 mingwX64 web
@@ -31,6 +31,7 @@ kmp_library(
         "macosArm64",
         "mingwX64",
     ],
+    plugins = ["serialization"],
     visibility = ["//visibility:public"],
     web_deps = ["@maven_kmp//:cryptography_provider_webcrypto"],
     web_targets = [
@@ -44,6 +45,32 @@ kmp_library(
         "//utils/parsers/csv",
         "//utils/regex",
         "@maven_kmp//:cryptography_core",
+        "@maven_kmp//:kotlinx_datetime",
+        "@maven_kmp//:kotlinx_serialization_core",
+        "@maven_kmp//:kotlinx_serialization_json",
+    ],
+)
+
+kmp_test(
+    name = "test",
+    android = True,
+    associate = ":strategy",
+    common_srcs = glob(["src/commonTest/kotlin/**/*.kt"]),
+    native_targets = [
+        "linuxArm64",
+        "linuxX64",
+        "macosArm64",
+        "mingwX64",
+    ],
+    plugins = ["serialization"],
+    web_targets = [
+        "wasmJs",
+        "js",
+    ],
+    deps = [
+        "//bazel/kmp/deps:kotlin_test",
+        "//core/model",
+        "@maven_kmp//:kotlinx_coroutines_test",
         "@maven_kmp//:kotlinx_datetime",
     ],
 )

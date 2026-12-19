@@ -65,7 +65,7 @@ A check compares the list with the code and with this page. It fails when
 
 ### Sources
 
-- [ ] Rules and conditions: **33**. S1
+- [x] Rules and conditions: **33**. S1
 - [ ] Strategies as files: reading, writing, sharing: **98**. S1, S8, S9
 - [ ] Adding a file again, removing it, replacing it: **50**. E4, S2, S7
 - [ ] Folders: **36**. S7
@@ -118,4 +118,12 @@ differently](../differences/import-engine/README.md#what-will-behave-differently
 
 | Test | `main` | v2 | Why |
 |---|---|---|---|
-| None yet | | | |
+| Rules: identical actions in one strategy or several are one definition; actions under one name that differ conflict whichever strategy holds them; the same name under another relationship type is another key | A manual entry is defined by every rule that asks for its name, and rules that disagree are a conflict | A gap is a name and a kind on the record that has it | Nothing defines a gap across rules, so there is nothing to agree on or conflict |
+| Rules: two flips cancel | A flip swaps source and target, twice is none | There is no flip | A line gives or receives by the sign of its amount, so nothing is swapped |
+| Rules: structural ops never hold for a flat row | `EXISTS` and `MISSING` test the shape of an item | A condition tests a value: blank or not | A path that isn't there is blank, in a row or an item alike |
+| Rules: a blank suffix never hides a real one | A strategy's suffix list strips an asset code | A case's pattern rewrites the code | There is no suffix setting, so there is no blank suffix |
+| Rules: switching op keeps only the operand the new op uses | The editor drops the operand the new op doesn't use | A condition with two tests is refused with a message | The format says what is wrong; what an editor keeps is the editor's own concern (U12) |
+| Windows: an elapsed window is clock time on any calendar | A window is clock time or business days | A window is business days | Every source's records are matched by date; clock time only kept exchanges' trades apart, which a record's key and `within` now do |
+| Windows: ranges meet when they overlap or their nearest ends are in the window; widening covers every instant the window could match; widening on a calendar in another zone still covers every instant the pair calendar matches | Records are compared as instants, widened by the window | Records are compared by date | A business day is a date; widening instants to dates was only needed to compare them as instants |
+| Windows: business days have no bound without a calendar or on one that never opens | No calendar means no bound | No calendar means weekends only | A window always ends, so a record can't match one from years before |
+
