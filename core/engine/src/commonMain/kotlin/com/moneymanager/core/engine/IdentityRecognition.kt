@@ -146,7 +146,9 @@ private suspend fun MoneyManagerDatabase.loadIdentityReports(
         }
     return reports.map { report ->
         val reportedNames =
+            // A claim that names only a person is about their account. What a person typed about an account names nothing.
             names[report.id].orEmpty().map { it.name }.ifEmpty {
+                if (report.typed_entity_id != null) return@ifEmpty emptyList()
                 ownerReports[report.id].orEmpty().flatMap { owner -> personNames[owner.person_record_id].orEmpty().map { it.name } }
             }
         val reportedIdentifiers =
@@ -193,6 +195,7 @@ private suspend fun MoneyManagerDatabase.loadIdentityReports(
             report.catalog && report.id !in catalogueOwners,
             kinds[report.id],
             decimals[report.id],
+            ownerReports[report.id].orEmpty().mapNotNull { people[it.person_record_id] }.toSet(),
         )
     }
 }
@@ -206,7 +209,8 @@ private suspend fun MoneyManagerDatabase.resolveEntityKind(
     val reports = this.loadIdentityReports(kind, people)
     val ambiguous = if (kind == "ASSET") ambiguousProviderReports(reports) else emptySet()
     val raw = reports.map { if (it.id in ambiguous) it.copy(ambiguous = true) else it }
-    val groups = groupIdentities(raw, kind)
+    val groups =
+        groupIdentities(raw, kind).let { first -> if (kind == "ACCOUNT") regroupHoldersOwnAccounts(raw, first) ?: first else first }
     val existing = queries.entitiesOfKind(kind).awaitAsList().associate { it.id to it.name }
     val preferredNames = queries.chosenEntityNames(kind).awaitAsList().associate { it.entity_id to it.name_key }
     val mapped = mutableMapOf<Long, Long>()

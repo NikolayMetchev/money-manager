@@ -90,12 +90,15 @@ flowchart LR
   |---|---|---|
   | Bank account | No | Country, bank code and account number: `GB 200000 12345678` |
   | IBAN | No | Capitals, without spaces |
+  | Account number | Yes | Country and account number, for a statement that writes no bank code: `GB 12345678` |
   | Card last four | Yes | Four digits |
   | Wallet address, or a provider's own account id | No | As the source gives it |
 
 - **They are put into that form first.** A British IBAN contains the sort code and account number, so it is stored as a
-  `Bank account`. Then it is equal to the same account written the other way.
-- **The engine knows how to write the first three.** Any other type comes from a strategy, which says whether it can be
+  `Bank account`. Then it is equal to the same account written the other way. A `Bank account` also says its `Account number`,
+  so a statement that names an account by number alone finds the account a bank feed named by sort code and number, if only
+  one of ours has that number.
+- **The engine knows how to write the first four.** Any other type comes from a strategy, which says whether it can be
   shared. Two strategies that use one type must agree, or the second is refused.
 - **An account can have several**, such as a bank account whose sort code changed.
 - **An identifier that only one account can have is never on two.** If giving it to a second is what a person wants, the two
@@ -112,7 +115,8 @@ flowchart LR
 A person has names too, and owns accounts. The engine uses this for two things:
 
 - **A payment that names the holder of the account.** It went to or came from another of their accounts, and the source
-  doesn't say which. It is treated as a claim with no account, unless it also has an identifier.
+  doesn't say which. It is treated as a claim with no account, unless it also has an identifier. The holder is whoever the account is known
+  to be owned by: the statement may say so, another source may, or a person.
 - **A payment that names someone else.** It is an account owned by that person, created if needed.
 
 A statement that names its holder gives its account an owner too. Only a strategy knows that a wording is the name of a

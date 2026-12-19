@@ -42,6 +42,10 @@ internal fun AccountIdentifier.normalised(): AccountIdentifier =
             copy(digits = digits.trim())
         }
 
+        is AccountIdentifier.AccountNumber -> {
+            copy(country = country.uppercase(), number = number.trim())
+        }
+
         is AccountIdentifier.Other -> {
             copy(type = nameKey(type), value = value.trim())
         }
@@ -55,6 +59,7 @@ internal fun AccountRecord.displayName(): String =
                 is AccountIdentifier.Iban -> id.value
                 is AccountIdentifier.Other -> id.value.takeUnless { id.shareable }
                 is AccountIdentifier.CardLastFour -> null
+                is AccountIdentifier.AccountNumber -> null
             }?.takeIf(String::isNotBlank)
         } ?: error("An account needs a name or a unique identifier")
 

@@ -8,6 +8,13 @@ val builtInStrategies: List<Strategy> by lazy {
         }
 }
 
+/**
+ * Marcus by Goldman Sachs savings exports: one signed GBP row per movement, dated without a time. Marcus names both ends only by
+ * account number, without a sort code: its own in `AccountNumber`, the other in the description ("Transfer from 40005678"). So a
+ * transfer a bank feed records, naming the accounts by sort code and number, lands on the same two accounts. The export has no
+ * transaction id, but its running balance makes each row unique, and overlapping exports repeat a row exactly, so the account,
+ * date, amount and balance identify a row.
+ */
 private const val MARCUS_CSV =
     """
     {
@@ -21,7 +28,22 @@ private const val MARCUS_CSV =
         {
           "then": {
             "time": { "read": "{TransactionDate}", "formats": ["yyyyMMdd"] },
-            "description": "{Description}"
+            "description": "{Description}",
+            "identifiers": { "Marcus row": "{AccountNumber} {TransactionDate} {Value} {AccountBalance}" },
+            "lines": {
+              "own": {
+                "is": "own",
+                "account": { "name": "Marcus", "bank": { "country": "GB", "number": "{AccountNumber}" } },
+                "asset": { "currency": "GBP" },
+                "amount": "{Value}"
+              },
+              "balance": {
+                "is": "balance",
+                "account": { "name": "Marcus", "bank": { "country": "GB", "number": "{AccountNumber}" } },
+                "asset": { "currency": "GBP" },
+                "amount": "{AccountBalance}"
+              }
+            }
           }
         },
         {
@@ -29,15 +51,24 @@ private const val MARCUS_CSV =
           "if": [{ "value": "{Description}", "matches": "^(?:Transfer from|Withdrawal to)\\s+\\d+$" }],
           "then": {
             "lines": {
-              "own": { "is": "own", "account": { "name": "Marcus" }, "asset": { "currency": "GBP" }, "amount": "{Value}" },
               "other": {
                 "is": "claimed",
                 "account": {
-                  "name": { "read": "{Description}", "cases": [{ "matches": "(\\d+)$", "gives": "Account $1" }] }
+                  "name": { "read": "{Description}", "cases": [{ "matches": "(\\d+)$", "gives": "Account $1" }] },
+                  "bank": { "country": "GB", "number": { "read": "{Description}", "cases": [{ "matches": "(\\d+)$", "gives": "$1" }] } }
                 }
               }
             }
           }
+        },
+        {
+          "name": "Interest",
+          "if": [{ "value": "{Description}", "matches": "^Interest\\b" }],
+          "then": { "lines": { "other": { "is": "claimed", "account": { "name": "Marcus Interest" } } } }
+        },
+        {
+          "name": "Anything else",
+          "then": { "lines": { "other": { "is": "claimed", "account": { "name": "{Description}" } } } }
         }
       ]
     }

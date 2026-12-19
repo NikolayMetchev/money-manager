@@ -38,6 +38,10 @@ internal fun AccountIdentifier.reportedIdentifier(): ReportedIdentifier =
             ReportedIdentifier("Card last four", normal.digits, true)
         }
 
+        is AccountIdentifier.AccountNumber -> {
+            ReportedIdentifier(ACCOUNT_NUMBER, "${normal.country} ${normal.number}", true)
+        }
+
         is AccountIdentifier.Other -> {
             ReportedIdentifier(normal.type, normal.value, normal.shareable)
         }
@@ -186,3 +190,5 @@ private fun AssetRecord.withoutPlaces(): AssetRecord =
         kind = kind?.let { Fact(it.value) },
         decimals = decimals?.let { Fact(it.value) },
     )
+
+internal const val ACCOUNT_NUMBER = "Account number"

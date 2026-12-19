@@ -146,6 +146,10 @@ private fun accountIdentifier(
             AccountIdentifier.CardLastFour(value)
         }
 
+        ACCOUNT_NUMBER -> {
+            AccountIdentifier.AccountNumber(value.substringBefore(' '), value.substringAfter(' '))
+        }
+
         "Bank account" -> {
             val parts = value.split(' ', limit = BANK_ACCOUNT_PARTS)
             if (parts.size ==

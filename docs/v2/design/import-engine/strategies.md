@@ -192,7 +192,7 @@ A line has a name, so that several rules can add to it. The name is only used in
 | Part | Example |
 |---|---|
 | `name` | `"{Merchant}"` |
-| `bank` | `{ "country": "GB", "code": "{Sort code}", "number": "{Account number}" }` |
+| `bank` | `{ "country": "GB", "code": "{Sort code}", "number": "{Account number}" }`, without `code` when the source writes the number alone |
 | `iban`, `cardLastFour` | `"{IBAN}"` |
 | `ids` | `{ "Monzo account id": "{account_id}" }`, for a provider's own |
 | `sharedIds` | The same, where [several accounts can have one](accounts.md#identifiers) |

@@ -1411,16 +1411,16 @@ app/db/core/src/commonTest/kotlin/com/moneymanager/database/csv/KoinlyReconcilia
   aMovementThroughAnAccountNoLinkDecidesAsksWhereItGoes
   aRealAccountWithTheShadowNameIsNeverReused
 app/db/core/src/commonTest/kotlin/com/moneymanager/database/csv/MarcusCsvE2ETest.kt
-  an export naming numbers no account carries books against accounts of its own
-  both ends resolve to the accounts carrying their numbers
-  a transfer the bank feed already records counts once
-  a transfer the bank feed records later counts once
-  equal transfers on one day are both kept
-  a later export overlapping an earlier one adds only what is new
-  re-importing changes nothing
-  a receipt from the account holder is the other side of a Marcus withdrawal
-  a Marcus withdrawal is the other side of a later receipt from the account holder
-  a receipt from someone else is not a Marcus withdrawal
+  an export naming numbers no account carries books against accounts of its own -> core/strategy/src/jvmTest/kotlin/com/moneymanager/core/strategy/MarcusTest.kt: an export naming numbers no account carries books against accounts of its own
+  both ends resolve to the accounts carrying their numbers -> core/strategy/src/jvmTest/kotlin/com/moneymanager/core/strategy/MarcusTest.kt: both ends resolve to the accounts carrying their numbers
+  a transfer the bank feed already records counts once -> core/strategy/src/jvmTest/kotlin/com/moneymanager/core/strategy/MarcusTest.kt: a transfer the bank feed already records counts once
+  a transfer the bank feed records later counts once -> core/strategy/src/jvmTest/kotlin/com/moneymanager/core/strategy/MarcusTest.kt: a transfer the bank feed records later counts once
+  equal transfers on one day are both kept -> core/strategy/src/jvmTest/kotlin/com/moneymanager/core/strategy/MarcusTest.kt: equal transfers on one day are both kept
+  a later export overlapping an earlier one adds only what is new -> core/strategy/src/jvmTest/kotlin/com/moneymanager/core/strategy/MarcusTest.kt: a later export overlapping an earlier one adds only what is new
+  re-importing changes nothing -> core/strategy/src/jvmTest/kotlin/com/moneymanager/core/strategy/MarcusTest.kt: re-importing changes nothing
+  a receipt from the account holder is the other side of a Marcus withdrawal -> core/strategy/src/jvmTest/kotlin/com/moneymanager/core/strategy/MarcusTest.kt: a receipt from the account holder is the other side of a Marcus withdrawal
+  a Marcus withdrawal is the other side of a later receipt from the account holder -> core/strategy/src/jvmTest/kotlin/com/moneymanager/core/strategy/MarcusTest.kt: a Marcus withdrawal is the other side of a later receipt from the account holder
+  a receipt from someone else is not a Marcus withdrawal -> core/strategy/src/jvmTest/kotlin/com/moneymanager/core/strategy/MarcusTest.kt: a receipt from someone else is not a Marcus withdrawal
 app/db/core/src/commonTest/kotlin/com/moneymanager/database/csv/MonzoCsvOwnerE2ETest.kt
   monzoToMonzoTransfer_createsMonzoPrefixedAccountOwnedByThatPerson -> core/strategy/src/commonTest/kotlin/com/moneymanager/core/strategy/MonzoTest.kt: CSV distinguishes a Monzo customer from a faster payment and keeps the identifier
   ordinaryFasterPayment_toSomeoneNamedLikeAPerson_isNotTreatedAsAnOwnedAccount -> core/strategy/src/commonTest/kotlin/com/moneymanager/core/strategy/MonzoTest.kt: CSV distinguishes a Monzo customer from a faster payment and keeps the identifier
@@ -1758,7 +1758,7 @@ app/csvimporter/src/commonTest/kotlin/com/moneymanager/csvimporter/StrategySelec
   one Koinly strategy selects both export formats
   one Accointing strategy selects both export formats
   a Freetrade export selects the Freetrade strategy when its file name says the account type
-  a Marcus export selects the Marcus strategy by its columns
+  a Marcus export selects the Marcus strategy by its columns -> core/strategy/src/jvmTest/kotlin/com/moneymanager/core/strategy/MarcusTest.kt: a Marcus export selects the Marcus strategy by its columns
   a Revolut statement selects the Revolut strategy by its columns
   a Celsius export selects the Celsius strategy by its spaced headers
   a Monzo export still selects the Monzo CSV strategy alongside Binance

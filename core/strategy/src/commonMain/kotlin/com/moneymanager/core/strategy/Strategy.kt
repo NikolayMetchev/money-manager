@@ -210,7 +210,8 @@ data class AccountPart(
 @Serializable
 data class BankPart(
     val country: Value,
-    val code: Value,
+    /** Left out when the source writes the account number alone. */
+    val code: Value? = null,
     val number: Value,
 )
 

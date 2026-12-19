@@ -118,6 +118,8 @@ internal data class Line(
     val reportedAccount: AccountRecord? = null,
     val reportedAsset: AssetRecord? = null,
     val exchanged: Boolean = false,
+    /** The source said whose account it is. */
+    val namesOwner: Boolean = false,
     val subLines: List<SubLine> = emptyList(),
     /** The accounts a claim says the money passed through on its way, in order. */
     val through: List<Via> = emptyList(),

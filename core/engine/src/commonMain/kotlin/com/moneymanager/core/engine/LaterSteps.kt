@@ -183,10 +183,14 @@ private fun ownsAddUp(
     agreeAtCommonDecimals(total(parts.map { it.own.movement.amount }), target.own.movement.amount) &&
         (!target.trade || agreeAtCommonDecimals(total(parts.map { it.claim.movement.amount }), target.claim.movement.amount))
 
-/** A claim that says nothing, or names an account whose own statement we don't have. */
+/**
+ * A claim that says nothing, or names an account whose own statement we don't have. A claim that says whose account it is,
+ * a person's, says where the money went even without that person's statement.
+ */
 private fun Record.claimIsOpen(statements: Set<Pair<Long?, String>>): Boolean {
     val claim = claim.movement
-    return claim.account == UNIDENTIFIED || (claim.accountId to (if (claim.accountId == null) claim.account else "")) !in statements
+    return claim.account == UNIDENTIFIED ||
+        (!this.claim.namesOwner && claim.statementKey() !in statements)
 }
 
 private fun Movement.statementKey() = accountId to (if (accountId == null) account else "")
