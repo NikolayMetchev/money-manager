@@ -2,17 +2,16 @@ package com.moneymanager.core.engine
 
 import app.cash.sqldelight.async.coroutines.awaitAsList
 import com.moneymanager.bigdecimal.BigDecimal
+import com.moneymanager.core.db.IdentifierSnapshot
+import com.moneymanager.core.db.RecordContext
 import com.moneymanager.core.db.dropCorrectedLine
+import com.moneymanager.core.db.saveUnpairedRecordDecision
 import com.moneymanager.core.db.sql.MoneyManagerDatabase
 import com.moneymanager.core.model.Place
 import com.moneymanager.core.model.SourceKey
 import com.moneymanager.core.model.SourceRow
 import com.moneymanager.core.model.Standing
 import com.moneymanager.core.model.TransactionIdentifier
-import kotlinx.serialization.json.addJsonObject
-import kotlinx.serialization.json.buildJsonObject
-import kotlinx.serialization.json.put
-import kotlinx.serialization.json.putJsonArray
 
 internal suspend fun MoneyManagerDatabase.storedRecords(
     source: Long,
@@ -73,13 +72,7 @@ internal suspend fun MoneyManagerDatabase.prepareReplacement(
             for (line in record.lines) dropCorrectedLine(line.id, change, recordContext(record))
             for (decision in decisionsQueries.recordDecisions(record.id).awaitAsList()) {
                 decisionsQueries.linkDecisionSource(decision, source)
-                val content =
-                    buildJsonObject {
-                        put("recordId", record.id)
-                        put("description", record.description)
-                        put("date", record.date)
-                    }
-                decisionsQueries.saveUnpairedDecision(decision, change, content.toString())
+                saveUnpairedRecordDecision(decision, change, recordContext(record))
                 decisionsQueries.clearRecordTarget(decision)
                 decisionsQueries.clearSameEventTarget(decision)
                 decisionsQueries.clearRefundTarget(decision)
@@ -129,17 +122,5 @@ private fun pairLines(
     }
 }
 
-private fun recordContext(record: Record): String =
-    buildJsonObject {
-        put("recordId", record.id)
-        put("date", record.date)
-        put("description", record.description)
-        putJsonArray("identifiers") {
-            for (identifier in record.identifiers) {
-                addJsonObject {
-                    put("type", identifier.type)
-                    put("value", identifier.value)
-                }
-            }
-        }
-    }.toString()
+private fun recordContext(record: Record) =
+    RecordContext(record.id, record.date, record.description, record.identifiers.map { IdentifierSnapshot(it.type, it.value) })
