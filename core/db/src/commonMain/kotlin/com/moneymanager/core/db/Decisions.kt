@@ -55,6 +55,7 @@ suspend fun MoneyManagerDatabase.eraseSourceWithHistory(
         decisionsQueries.withdrawSourceDecisions(change, source)
         sourceLifecycleQueries.unlinkSourceHistory(source)
         sourceLifecycleQueries.eraseSource(source)
+        ordersQueries.removeEmptyOrders()
         ledgerQueries.renewMark()
     }
 }
