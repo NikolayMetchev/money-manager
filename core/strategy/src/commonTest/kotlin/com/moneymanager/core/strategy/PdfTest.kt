@@ -159,22 +159,9 @@ class PdfTest {
                     .single()
                     .amounts(),
             )
-            assertEquals(
-                PdfMethod.TYPED,
-                file.pdf!!
-                    .pages
-                    .single()
-                    .method,
-            )
-            assertEquals(
-                null,
-                file.pdf!!
-                    .pages
-                    .single()
-                    .lines
-                    .first()
-                    .box,
-            )
+            val page = requireNotNull(file.pdf).pages.single()
+            assertEquals(PdfMethod.TYPED, page.method)
+            assertEquals(null, page.lines.first().box)
         }
 
     @Test
