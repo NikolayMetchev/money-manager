@@ -69,11 +69,12 @@ internal class ApiChecker(
         request.form.forEach { [name, value] -> checkValue("$where.form.$name", value) }
         request.conditions.forEachIndexed { index, condition -> checkCondition("$where.if[$index]", condition) }
         request.ok.forEachIndexed { index, condition -> checkCondition("$where.ok[$index]", condition) }
-        val lists = (request.conditions + request.ok).flatMap { listsRead(it) } + request.query.values.flatMap { listsRead(it) }
+        val lists = listsRead(request)
         lists.filter { it !in earlier && it != request.name }.forEach { problems += "$where: no request is called \"$it\"" }
         request.paging?.let { checkPaging("$where.paging", it) }
         request.window?.let { checkWindow("$where.window", it) }
-        if (request.rules.isEmpty() && strategy.requests.none { it.forEach == request.name } && lists.isEmpty()) {
+        val used = strategy.requests.any { it.forEach == request.name || request.name in listsRead(it) }
+        if (request.rules.isEmpty() && !used && lists.isEmpty()) {
             problems += "$where.rules: a request that no rule reads and no other request uses is never needed"
         }
     }
@@ -106,6 +107,10 @@ internal class ApiChecker(
         if (window.format !in WINDOW_FORMATS) problems += "$where.format: one of ${WINDOW_FORMATS.joinToString()}"
         window.skip.forEachIndexed { index, condition -> checkCondition("$where.skip[$index]", condition) }
     }
+
+    /** The requests whose every item [request] reads, to decide whether to ask and what to ask. */
+    private fun listsRead(request: Request): List<String> =
+        (request.conditions + request.ok).flatMap { listsRead(it) } + request.query.values.flatMap { listsRead(it) }
 
     private fun listsRead(condition: Condition): List<String> =
         listsRead(condition.value) + condition.isAny.orEmpty().flatMap { listsRead(it) }

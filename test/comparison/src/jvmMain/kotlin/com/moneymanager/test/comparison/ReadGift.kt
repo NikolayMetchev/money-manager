@@ -31,9 +31,12 @@ internal val FILE_TIME = Instant.parse("2026-12-01T00:00:00Z")
 internal suspend fun Gift.readFiles(): List<FileBatch>? =
     sources
         .filterIsInstance<Given.File>()
-        .map { source ->
+        .let { files -> files.mapIndexed { index, file -> file to FILE_TIME - (files.size - index).seconds } }
+        // Each file is produced a moment after the one before, as files a person downloads one by one are: two produced at the
+        // same moment that disagree are set aside.
+        .map { [source, producedAt] ->
             val account = source.account?.let { AccountRecord(listOf(Fact(it)), emptyList()) }
-            val reading = readFile(SourceFile(source.name, source.content, account), FILE_TIME) as? FileReading.Read ?: return null
+            val reading = readFile(SourceFile(source.name, source.content, account), producedAt) as? FileReading.Read ?: return null
             // v2 reads a scenario only once it reads every row of every file.
             reading.file.takeIf { it.batch.unread.isEmpty() } ?: return null
         }.distinctBy { it.batch.source }
