@@ -101,6 +101,7 @@ exclude:
   - name: FunctionName
     paths:
       - app/ui
+      - screens
       - app/main/android/src
       # Mosaic composables (the terminal progress widgets, the TUI) follow the same convention.
       - app/terminal/src/commonMain/kotlin/com/moneymanager/terminal/TaskProgressView.kt
@@ -110,6 +111,9 @@ exclude:
   # [3] — `?: error(...)` inside runMoneyManagerComposeUiTest/use{} lambdas.
   - name: KotlinUnreachableCode
     paths:
+      # [5] — `awaitAsOneOrNull() ?: return false` in addsUpWithoutUnidentified, as for DecisionsKept.kt below. GapsTest's
+      # gap tests run what follows.
+      - core/engine/src/commonMain/kotlin/com/moneymanager/core/engine/Gaps.kt
       - app/ui/core/src/commonTest/kotlin/com/moneymanager/ui/screens/CsvAccountSourceAuditE2ETest.kt
       - app/ui/core/src/commonTest/kotlin/com/moneymanager/ui/screens/MonzoImportAuditE2ETest.kt
       - app/ui/core/src/commonTest/kotlin/com/moneymanager/ui/screens/CsvReimportE2ETest.kt
@@ -124,6 +128,12 @@ exclude:
       - app/db/write/src/commonMain/kotlin/com/moneymanager/database/repository/write/CsvImportWriteRepositoryImpl.kt
       - app/db/write/src/commonMain/kotlin/com/moneymanager/database/repository/write/TradeWriteRepositoryImpl.kt
       - app/db/write/src/commonMain/kotlin/com/moneymanager/database/repository/write/TransactionWriteRepositoryImpl.kt
+      - core/engine/src/commonMain/kotlin/com/moneymanager/core/engine/DecisionsKept.kt
+      # [5] — the same, for `maxByOrNull { … } ?: continue` over the generated rows of a leg's lines.
+      - core/engine/src/commonMain/kotlin/com/moneymanager/core/engine/NewerEvidence.kt
+      # [3] — the same defect for `for ([a, b] in …)` with `?: continue` inside: the body of keptMatching's loop over
+      # the set-aside lines looks unreachable (and its result constant). EntityEditsTest's suggestion test runs it.
+      - core/engine/src/commonMain/kotlin/com/moneymanager/core/engine/EntityMerges.kt
       # The version check after `json.decodeFromString` (in a try whose catch throws) runs — the vault's
       # "newer version is refused" test exercises it; the linter resolves the reified call to Nothing.
       - utils/credentialvault/src/commonMain/kotlin/com/moneymanager/credentialvault/CredentialVaultImpl.kt
@@ -165,6 +175,7 @@ exclude:
   - name: EditorConfigKeyCorrectness
     paths:
       - app/ui/.editorconfig
+      - screens/.editorconfig
       - app/terminal/.editorconfig
       - app/tui/.editorconfig
       - app/presenter/.editorconfig
@@ -247,6 +258,8 @@ exclude:
       # [2] `this == XLSX || this == PDF` is true for those two kinds: ImportFileStaging reads them as bytes, and the
       # Excel and PDF imports run in production. The linter reports each comparison as always false.
       - app/model/core/src/commonMain/kotlin/com/moneymanager/domain/model/ImportFileKind.kt
+      # [3] — keptMatching's pairs look always empty for the reason given under KotlinUnreachableCode.
+      - core/engine/src/commonMain/kotlin/com/moneymanager/core/engine/EntityMerges.kt
 
   # `assertEquals(emptyList(), decodeRowRules(...))` already has the expected value first.
   - name: KotlinMisorderedAssertEqualsArguments
@@ -257,6 +270,17 @@ exclude:
   # receiver's type lives in another module, so its members resolve to nothing here.
   - name: UnusedReceiverParameter
     paths:
+      # [5] — these MoneyManagerDatabase extensions read its generated queries (`ledgerQueries`, `reportQueries`, …), which the
+      # linter doesn't resolve.
+      - core/engine/src/jvmTest/kotlin/com/moneymanager/core/engine/GapsTest.kt
+      - core/engine/src/commonMain/kotlin/com/moneymanager/core/engine/Comparisons.kt
+      - core/engine/src/jvmTest/kotlin/com/moneymanager/core/engine/ComparisonsTest.kt
+      - core/engine/src/commonMain/kotlin/com/moneymanager/core/engine/Import.kt
+      - core/engine/src/commonMain/kotlin/com/moneymanager/core/engine/StatedFigures.kt
+      - core/engine/src/jvmTest/kotlin/com/moneymanager/core/engine/StatedFiguresTest.kt
+      - core/engine/src/commonMain/kotlin/com/moneymanager/core/engine/EngineVersion.kt
+      - core/engine/src/jvmTest/kotlin/com/moneymanager/core/engine/EngineVersionTest.kt
+      - core/engine/src/jvmTest/kotlin/com/moneymanager/core/engine/PromisesTest.kt
       # [5] — pendingTradeItems calls LazyListScope's item and items, which the linter doesn't resolve.
       - app/ui/transactions/src/commonMain/kotlin/com/moneymanager/ui/screens/transactions/ManualEntriesScreen.kt
       # [5] — the helpers call setContent on their ComposeUiTest receiver, which the linter doesn't resolve.

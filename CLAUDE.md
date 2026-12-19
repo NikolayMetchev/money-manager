@@ -134,6 +134,14 @@ GitHub runner. Native Tests run Bazel on a Windows and a macOS runner (`rbe-wind
 Auto-format PR runs `//:format` on every PR and pushes the fixes, so a stale BUILD file is regenerated, not reported. Dependency submission reads the lockfiles (`repo-scripts dependency-snapshot`), and
 `renovate-pins.yml` re-pins Renovate's PRs.
 
+**The v2 redesign** lives on the protected branch `v2.0.0` ([`docs/v2`](docs/v2/README.md)): work on it through PRs with
+`v2.0.0` as their base, never by pushing. Those PRs run CI and Qodana as PRs into main do. A push to `v2.0.0` runs neither.
+The work, in order, is in [`docs/v2/plan`](docs/v2/plan/README.md). The new app is built beside the old one, in `core/` (model, database, engine:
+nothing that draws), `pages/` (what each page shows) and `screens/` (how it looks; `bazel run //screens/desktop:app`), with test support in
+`test/core/`. Neither app may use the other's code (`//bazel/checks:old_and_new_apart_test`).
+`//test/comparison` gives the same files to both and compares the balances. Every test of the old app is named in `docs/v2/plan/tests-by-name.txt`:
+list one that is added, and say what covers it before one is deleted (`//bazel/checks:old_tests_listed_test`).
+
 **Native**: on a pull request every Kotlin/Native job and Bazel target (the `_linuxX64`, `_linuxArm64`, `_mingwX64`, `_macosArm64` compiles and tests, the native `mm`, `bundle_native_cli`) is skipped: `bazel/ci/build_and_test.sh` leaves the native flag off (`NATIVE=false`). Label the PR `native` to run them; main and manual runs always do. Another label's event skips every job.
 
 **macOS and Windows**: label a PR `mac` to run the macOS jobs (the macosArm64 native tests, the production `mm` and JVM app
@@ -222,7 +230,7 @@ workflow because label events start it: any other label's run skips, without can
 | `app/ui/components/{rules,imports,pdf}/` | What only some screens share, each its own module so the other screens never compile against it: `rules` the rule editors (`StrategyRulesEditor`, `ConditionsEditor`, …) for the strategy editors; `imports` the import screens' staged-file lists, cards and re-import dialogs (it depends on `app/csvimporter`); `pdf` `PdfViewer` |
 | `app/ui/{accounts,audit,categories,currencies,people,settings,transactions}/`, `app/ui/imports/{api,csv,importDirectory,payslips,reconciliation,timeline}/` | One module per feature screen |
 | `tools/{strategy-catalog,crypto-dataset}/` | Build-time tools: catalog site renderer; crypto dataset builder |
-| `tools/repo-scripts/` | The repository's scripts, in Kotlin: `repin` (what a version bump leaves stale, run by `bazel/renovate/repin.sh`), `dependency-snapshot` (GitHub's dependency graph from the lockfiles), `startup-bench` (the installed launchers' startup times) and `accept-android-license` (records the Android SDK License, so Bazel downloads the SDK). Run with `bazel run //tools/repo-scripts:repo-scripts-tool -- <script> <args>` |
+| `tools/repo-scripts/` | The repository's scripts, in Kotlin: `repin` (what a version bump leaves stale, run by `bazel/renovate/repin.sh`), `dependency-snapshot` (GitHub's dependency graph from the lockfiles), `startup-bench` (the installed launchers' startup times), `accept-android-license` (records the Android SDK License, so Bazel downloads the SDK) and `check-tests` (no test of the old app gets lost on the way to v2). Run with `bazel run //tools/repo-scripts:repo-scripts-tool -- <script> <args>` |
 | `test/app/db/read/`, `test/app/db/write/` | SQLDelight queries only tests need (row counts, audit history, schema introspection; fixture writes): `testReads`/`testWrites` on `MoneyManagerDatabaseWrapper`. Kept apart from `app/db/{read,write}` so production code can't reach them |
 | `test/{app/db,app/ui,app/remotestorage,utils/credentialvault}/` | Test fixtures only (see **Testing**); `app/remotestorage` is the in-memory cloud store (`InMemoryStorageProvider`, `SingleProviderFactory`) |
 | `app/main/jvm/` | JVM Desktop entry point |
@@ -887,6 +895,7 @@ set of writes.
 - **No Python in the repo** (#1264): write a script as a subcommand of `tools/repo-scripts` (Kotlin), Starlark or small shell. Don't commit `.py` files or call `python`; `bazel test //bazel/checks:no_python_test` fails on it. The test reads the working tree, so it runs locally even with `--config=rbe`, and only when the build targets the machine running Bazel (`HOST_CONSTRAINTS`): `--config=rbe` from Windows or macOS skips it
 - Run `bazel run //:format` before committing
 - **Destructure with square brackets, never parentheses**: `val [a, b] = pair`, `.map { [a, b] -> … }`. Qodana's "Position-based destructuring should use positional syntax" fails the PR on every `val (a, b) = …`, and ktlint and the compiler accept both, so only Qodana catches it. Check what you write (and what you generate in tests) before pushing: `git diff origin/main -U0 | grep -E '^\+.*val \('`
+- **JSON is `@Serializable` classes, never built by hand**: declare a `@Serializable` class for every JSON shape the code writes or reads (a stored snapshot, history content, a config) and use `Json.encodeToString`/`decodeFromString`. Never assemble or pick apart JSON with `buildJsonObject`, `putJsonArray`, `JsonPrimitive` or `jsonObject["…"]`: a class names every field once, documents the shape and is checked by the compiler
 - Import types explicitly, never use fully qualified names in code
 - Comments should explain "why", not "what" - prefer self-documenting code
 - Never skip the dependency checks (strict deps, `:<name>_unused_deps`)

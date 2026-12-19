@@ -1,0 +1,136 @@
+CREATE TABLE import_strategy (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    name TEXT NOT NULL COLLATE NOCASE UNIQUE CHECK (length(trim(name)) > 0),
+    -- The strategy as JSON, without its name.
+    definition TEXT NOT NULL CHECK (length(trim(definition)) > 0)
+);
+
+CREATE TABLE import_strategy_removed (
+    strategy_id INTEGER PRIMARY KEY NOT NULL,
+    FOREIGN KEY (strategy_id) REFERENCES import_strategy(id) ON DELETE CASCADE
+);
+
+CREATE TABLE api_connection (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    strategy_id INTEGER NOT NULL,
+    name TEXT NOT NULL COLLATE NOCASE UNIQUE CHECK (length(trim(name)) > 0),
+    FOREIGN KEY (strategy_id) REFERENCES import_strategy(id) ON DELETE RESTRICT
+);
+
+CREATE INDEX idx_api_connection_strategy ON api_connection(strategy_id);
+
+CREATE TABLE source_reading (
+    change_id INTEGER NOT NULL,
+    source_id INTEGER NOT NULL,
+    strategy_id INTEGER NOT NULL,
+    PRIMARY KEY (change_id, source_id),
+    FOREIGN KEY (change_id, source_id) REFERENCES change_source(change_id, source_id) ON DELETE CASCADE,
+    FOREIGN KEY (strategy_id) REFERENCES import_strategy(id) ON DELETE RESTRICT
+) WITHOUT ROWID;
+
+CREATE TABLE source_reading_account (
+    change_id INTEGER NOT NULL,
+    source_id INTEGER NOT NULL,
+    account_id INTEGER NOT NULL,
+    PRIMARY KEY (change_id, source_id),
+    FOREIGN KEY (change_id, source_id) REFERENCES source_reading(change_id, source_id) ON DELETE CASCADE,
+    FOREIGN KEY (account_id) REFERENCES account(id) ON DELETE RESTRICT
+) WITHOUT ROWID;
+
+CREATE TABLE source_reading_institution (
+    change_id INTEGER NOT NULL,
+    source_id INTEGER NOT NULL,
+    institution TEXT NOT NULL COLLATE NOCASE CHECK (length(trim(institution)) > 0),
+    PRIMARY KEY (change_id, source_id),
+    FOREIGN KEY (change_id, source_id) REFERENCES source_reading(change_id, source_id) ON DELETE CASCADE
+) WITHOUT ROWID;
+
+CREATE TABLE source_reading_matching_window (
+    change_id INTEGER NOT NULL,
+    source_id INTEGER NOT NULL,
+    business_days INTEGER NOT NULL CHECK (business_days >= 0),
+    PRIMARY KEY (change_id, source_id),
+    FOREIGN KEY (change_id, source_id) REFERENCES source_reading(change_id, source_id) ON DELETE CASCADE
+) WITHOUT ROWID;
+
+CREATE TABLE download_connection (
+    source_id INTEGER PRIMARY KEY NOT NULL REFERENCES source_api_download(source_id) ON DELETE CASCADE,
+    connection_id INTEGER NOT NULL REFERENCES api_connection(id) ON DELETE RESTRICT
+);
+CREATE INDEX idx_download_connection_connection ON download_connection(connection_id);
+
+availableStrategies:
+SELECT * FROM import_strategy
+WHERE NOT EXISTS (
+    SELECT 1 FROM import_strategy_removed WHERE import_strategy_removed.strategy_id = import_strategy.id
+)
+ORDER BY name;
+
+
+saveStrategy:
+INSERT INTO import_strategy (name, definition) VALUES (?, ?)
+ON CONFLICT (name) DO UPDATE SET definition = excluded.definition;
+
+strategyByName:
+SELECT * FROM import_strategy WHERE name = ?;
+
+restoreStrategy:
+DELETE FROM import_strategy_removed WHERE strategy_id = ?;
+
+hideStrategy:
+INSERT OR IGNORE INTO import_strategy_removed (strategy_id) VALUES (?);
+
+strategyIsUsed:
+SELECT EXISTS (SELECT 1 FROM source_reading WHERE strategy_id = :strategy_id)
+OR EXISTS (SELECT 1 FROM api_connection WHERE strategy_id = :strategy_id);
+
+deleteStrategy:
+DELETE FROM import_strategy WHERE id = ?;
+
+saveConnection:
+INSERT INTO api_connection (strategy_id, name) VALUES (?, ?)
+ON CONFLICT (name) DO UPDATE SET strategy_id = excluded.strategy_id;
+
+connectionByName:
+SELECT * FROM api_connection WHERE name = ?;
+
+connections:
+SELECT api_connection.id, api_connection.name, import_strategy.name AS strategy_name
+FROM api_connection JOIN import_strategy ON import_strategy.id = api_connection.strategy_id
+ORDER BY api_connection.name;
+
+recordReading:
+INSERT INTO source_reading (change_id, source_id, strategy_id) VALUES (?, ?, ?);
+
+recordReadingAccount:
+INSERT INTO source_reading_account (change_id, source_id, account_id) VALUES (?, ?, ?);
+
+recordReadingInstitution:
+INSERT INTO source_reading_institution (change_id, source_id, institution) VALUES (?, ?, ?);
+
+recordReadingWindow:
+INSERT INTO source_reading_matching_window (change_id, source_id, business_days) VALUES (?, ?, ?);
+
+readingsForSource:
+SELECT source_reading.change_id, import_strategy.name, source_reading_account.account_id,
+    source_reading_institution.institution, source_reading_matching_window.business_days
+FROM source_reading JOIN import_strategy ON import_strategy.id = source_reading.strategy_id
+LEFT JOIN source_reading_account ON source_reading_account.source_id = source_reading.source_id
+    AND source_reading_account.change_id = source_reading.change_id
+LEFT JOIN source_reading_institution ON source_reading_institution.source_id = source_reading.source_id
+    AND source_reading_institution.change_id = source_reading.change_id
+LEFT JOIN source_reading_matching_window ON source_reading_matching_window.source_id = source_reading.source_id
+    AND source_reading_matching_window.change_id = source_reading.change_id
+WHERE source_reading.source_id = ? ORDER BY source_reading.change_id DESC;
+
+sourcesReadWithStrategy:
+SELECT DISTINCT source_id FROM source_reading WHERE strategy_id = ? ORDER BY source_id;
+
+linkDownloadConnection:
+INSERT INTO download_connection (source_id, connection_id) VALUES (?, ?);
+
+downloadsForConnection:
+SELECT source_id FROM download_connection WHERE connection_id = ? ORDER BY source_id;
+
+strategyIdByName:
+SELECT id FROM import_strategy WHERE name = ?;

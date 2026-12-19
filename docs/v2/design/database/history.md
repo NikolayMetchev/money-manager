@@ -1,0 +1,336 @@
+# Changes, decisions and history
+
+Status: **for review**. Part of the [database design](README.md).
+
+Two questions have to be answerable about any transaction: *why does it look like this?* and *what did it look like before?*
+
+The first needs no history. Its records and decisions are still there, and they are the reason. Only the second needs
+something kept.
+
+## The model
+
+- A **change** is one thing that happened to the database: a source was added, removed or read again, a person edited
+  something, or a newer version of the app [came to other conclusions](#when-the-app-improves). It says when, and on which
+  [device](folders.md#devices).
+- A **decision** is something a person decided, which overrules what the sources say.
+- An **earlier version** is how a transaction looked before a change altered it.
+
+```mermaid
+flowchart TD
+    C1["<b>5 January</b><br/>bank.csv added"] --> V1["Created.<br/>Card and Bank: 5 January"]
+    C2["<b>19 January</b><br/>card.pdf added"] --> V2["Card: 2 January"]
+    C3["<b>3 February</b><br/>Edited by hand"] --> V3["Description: January card bill"]
+    V1 -- "earlier version kept" --> V2
+    V2 -- "earlier version kept" --> V3
+```
+
+## Schema
+
+```sql
+CREATE TABLE change (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    timestamp INTEGER NOT NULL,
+    device_id INTEGER NOT NULL,
+    FOREIGN KEY (device_id) REFERENCES device(id) ON DELETE RESTRICT
+);
+
+-- What a change did to a source. The latest row says whether the source is in use: it is unless that row is REMOVED.
+CREATE TABLE change_source (
+    change_id INTEGER NOT NULL,
+    source_id INTEGER NOT NULL,
+    action TEXT NOT NULL CHECK (action IN ('ADDED', 'READ_AGAIN', 'REMOVED', 'RESTORED')),
+    PRIMARY KEY (change_id, source_id),
+    FOREIGN KEY (change_id) REFERENCES change(id) ON DELETE RESTRICT,
+    FOREIGN KEY (source_id) REFERENCES source(id) ON DELETE CASCADE
+);
+
+CREATE INDEX idx_change_source_source ON change_source(source_id, change_id);
+
+-- The change was a newer version of the app working everything out again: '2.3.0'. See "When the app improves".
+CREATE TABLE change_app_version (
+    change_id INTEGER PRIMARY KEY NOT NULL,
+    version TEXT NOT NULL CHECK (length(trim(version)) > 0),
+    FOREIGN KEY (change_id) REFERENCES change(id) ON DELETE RESTRICT
+);
+
+-- The revision of the matching rules that the database was worked out with, from the first change on. The latest row
+-- counts: a version with newer rules works everything out again once, and one with older rules only reads.
+CREATE TABLE change_rules (
+    change_id INTEGER PRIMARY KEY NOT NULL,
+    rules INTEGER NOT NULL CHECK (rules >= 0),
+    FOREIGN KEY (change_id) REFERENCES change(id) ON DELETE RESTRICT
+);
+
+-- Something a person decided. Rows are only ever added. What was decided is in one of the tables below, or on the pages
+-- about accounts, attributes and reconciliation.
+CREATE TABLE decision (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    change_id INTEGER NOT NULL,
+    FOREIGN KEY (change_id) REFERENCES change(id) ON DELETE RESTRICT
+);
+
+-- The decision was undone. The sources are believed again.
+CREATE TABLE decision_withdrawal (
+    decision_id INTEGER PRIMARY KEY NOT NULL,
+    change_id INTEGER NOT NULL,
+    FOREIGN KEY (decision_id) REFERENCES decision(id) ON DELETE CASCADE,
+    FOREIGN KEY (change_id) REFERENCES change(id) ON DELETE RESTRICT
+);
+
+-- A new reading lost the target. Keep the old decision and its context for review, like a transaction_version.
+CREATE TABLE decision_unpaired (
+    decision_id INTEGER PRIMARY KEY NOT NULL,
+    change_id INTEGER NOT NULL,
+    content TEXT NOT NULL,
+    FOREIGN KEY (decision_id) REFERENCES decision(id) ON DELETE CASCADE,
+    FOREIGN KEY (change_id) REFERENCES change(id) ON DELETE RESTRICT
+);
+
+-- Decisions still applicable.
+CREATE VIEW decision_in_force AS
+SELECT decision.id AS decision_id, decision.change_id
+FROM decision
+WHERE NOT EXISTS (SELECT 1 FROM decision_withdrawal WHERE decision_withdrawal.decision_id = decision.id)
+  AND NOT EXISTS (SELECT 1 FROM decision_unpaired WHERE decision_unpaired.decision_id = decision.id);
+
+-- The record that a decision is about. One about something else, such as an entity, has no row here.
+CREATE TABLE decision_transaction_record (
+    decision_id INTEGER PRIMARY KEY NOT NULL,
+    record_id INTEGER NOT NULL,
+    FOREIGN KEY (decision_id) REFERENCES decision(id) ON DELETE CASCADE,
+    FOREIGN KEY (record_id) REFERENCES transaction_record(id) ON DELETE RESTRICT
+);
+
+CREATE INDEX idx_decision_transaction_record_record ON decision_transaction_record(record_id);
+
+CREATE TABLE decision_description (
+    decision_id INTEGER PRIMARY KEY NOT NULL,
+    description TEXT NOT NULL,
+    FOREIGN KEY (decision_id) REFERENCES decision(id) ON DELETE CASCADE
+);
+
+CREATE TABLE decision_timestamp (
+    decision_id INTEGER PRIMARY KEY NOT NULL,
+    timestamp INTEGER NOT NULL,
+    FOREIGN KEY (decision_id) REFERENCES decision(id) ON DELETE CASCADE
+);
+
+-- The line is really about this account.
+CREATE TABLE decision_account (
+    decision_id INTEGER PRIMARY KEY NOT NULL,
+    record_line_id INTEGER NOT NULL,
+    account_id INTEGER NOT NULL,
+    FOREIGN KEY (decision_id) REFERENCES decision(id) ON DELETE CASCADE,
+    FOREIGN KEY (record_line_id) REFERENCES record_line(id) ON DELETE RESTRICT,
+    FOREIGN KEY (account_id) REFERENCES account(id) ON DELETE RESTRICT
+);
+
+-- The line's amount is really this.
+CREATE TABLE decision_amount (
+    decision_id INTEGER PRIMARY KEY NOT NULL,
+    record_line_id INTEGER NOT NULL,
+    amount TEXT NOT NULL
+        CHECK ((amount GLOB '[0-9]*' OR amount GLOB '-[1-9]*') AND substr(amount, 2) NOT GLOB '*[^0-9]*'),
+    FOREIGN KEY (decision_id) REFERENCES decision(id) ON DELETE CASCADE,
+    FOREIGN KEY (record_line_id) REFERENCES record_line(id) ON DELETE RESTRICT
+);
+
+-- For this one fact, believe this line, even if a newer record says otherwise. VOID means believe its record about whether
+-- the event happened. The line belongs to the decision's record.
+CREATE TABLE decision_use_line (
+    decision_id INTEGER PRIMARY KEY NOT NULL,
+    record_line_id INTEGER NOT NULL,
+    fact TEXT NOT NULL CHECK (fact IN ('AMOUNT', 'DATE', 'DESCRIPTION', 'VOID')),
+    FOREIGN KEY (decision_id) REFERENCES decision(id) ON DELETE CASCADE,
+    FOREIGN KEY (record_line_id) REFERENCES record_line(id) ON DELETE RESTRICT
+);
+
+-- The record and another one are the same event (1), or are not (0). For a comparison source, the same means corresponding.
+CREATE TABLE decision_same_event (
+    decision_id INTEGER PRIMARY KEY NOT NULL,
+    other_record_id INTEGER NOT NULL,
+    same INTEGER NOT NULL CHECK (same IN (0, 1)),
+    FOREIGN KEY (decision_id) REFERENCES decision(id) ON DELETE CASCADE,
+    FOREIGN KEY (other_record_id) REFERENCES transaction_record(id) ON DELETE RESTRICT
+);
+
+-- The event did not happen, or should not count.
+CREATE TABLE decision_void (
+    decision_id INTEGER PRIMARY KEY NOT NULL,
+    reason TEXT NOT NULL CHECK (length(trim(reason)) > 0),
+    FOREIGN KEY (decision_id) REFERENCES decision(id) ON DELETE CASCADE
+);
+
+-- How a transaction looked before a change altered or deleted it: its legs, sub-legs, attributes, category, refunds and
+-- records, as JSON. No foreign key to the transaction, which may be gone. Ids are never reused.
+CREATE TABLE transaction_version (
+    transaction_id INTEGER NOT NULL,
+    change_id INTEGER NOT NULL,
+    content TEXT NOT NULL,
+    PRIMARY KEY (transaction_id, change_id),
+    FOREIGN KEY (change_id) REFERENCES change(id) ON DELETE RESTRICT
+);
+```
+
+## Decisions
+
+The decisions about [attributes](attributes.md#schema), [categories](categories.md#schema) and
+[refunds](transactions.md#refunds), about [accounts, people and
+assets](entities.md#what-a-person-decided), and those that [reconciliation](reconciliation.md) needs, are on their own pages.
+
+- **A decision is about a record, an entity or an account of a comparison, never a transaction.** Transactions are
+  rebuilt. A [new reading](../import-engine/batch.md#importing-the-same-file-again) keeps ids where it can.
+- **The latest decision wins** where two settle the same fact differently, even if they are about different records of one
+  transaction. Undoing one adds a withdrawal. Nothing is overwritten.
+- **Removing a source keeps its decisions where it can.** If another record still supports the same leg, the decision is
+  made again for that record, in the same change. If none does, it stays with the removed record, and applies again if the
+  source is restored.
+
+### When a reading loses a target
+
+A corrected strategy can drop just one line. Deleting it would violate the foreign key from an amount
+correction. Reusing its id for the next line would silently correct the wrong amount.
+
+Before deleting an unpaired record or line, move each affected decision's details, including **both** ends
+of a link, to `decision_unpaired` in the same transaction. Store the original values, target ids, source ids
+and places as JSON. Remove the old detail and target rows that refer to live data. Keep the decision id,
+original change and any withdrawal. Only one representation may exist for a decision.
+
+Show unwithdrawn cases in the report and To do. A person can withdraw one or apply it to a chosen target
+as a new decision and withdraw the old one together. Ordinary source removal needs none of this because it
+keeps the records.
+
+When [erasing](#removing-and-erasing) a source, withdraw every still-unwithdrawn decision whose snapshot
+mentions it, then delete those snapshots in the same transaction. Keep existing withdrawals. Otherwise,
+deleting a snapshot alone would put a decision with no details back into `decision_in_force`.
+
+### Correcting a value
+
+**A correction changes no record.** It holds the right value by itself, and the transaction is worked out from the records and
+the decisions together:
+
+```mermaid
+flowchart LR
+    R1["<b>Record</b><br/>Bank.csv: −649"] --> T["<b>Transaction</b><br/>Bank −640"]
+    R2["<b>Record</b><br/>Bank.pdf: −649"] --> T
+    D["<b>Decision</b><br/>this is really −640"] -. "is about" .-> R1
+    D -- "has the last word" --> T
+```
+
+It still has to be about something that lasts, and that is a record:
+
+- **It is about the one whose value was shown,** as that is what the person corrected. It holds for the whole leg, whichever
+  of its records it is about.
+- **If that record turns out to be another event,** the correction goes with it.
+- **A leg that is a sum** of [several fills](../import-engine/matching.md#one-trade-or-several-fills), with no line for the
+  sum, has nothing to correct by itself. The fills are corrected.
+
+**Both sides of a payment are corrected together.** If £50.00 from the bank to Savings was really £47.30, that is true of
+both. So it is one edit, stored as a decision for each of the two legs, in one change. With more than two legs a person
+changes each, and can only save when the transaction [adds up](transactions.md#rules). A side that is
+[worked out](records.md#2-work-out-the-legs), such as one on Unidentified, follows by itself.
+
+**Matching knows about it.** A corrected amount or date can show that two records are one event. How it is used is in
+[matching](../import-engine/matching.md#corrected-values).
+
+### Choosing which record to believe
+
+When records disagree, [the newest wins](records.md#when-records-disagree). A person can choose an older one instead, one fact
+at a time: the older description, say, with the newer amount.
+
+- **The decision points at the record, and copies nothing.** The app can then say "amount from January.csv, chosen by you". If
+  that source is read again and corrected, the corrected value is used.
+- **Typing a value is for when every record is wrong.** That is `decision_amount`, `decision_timestamp` or
+  `decision_description`.
+- **If the chosen record is removed,** the decision moves only to a record that gives the same value. If there is none, the
+  newest record wins until the source is restored.
+
+**Newer evidence doesn't overturn a decision, but it is shown.** Suppose a person kept £50.00, and a record added afterwards
+says £47.30. The leg stays at £50.00, and the transaction is flagged: "a newer record says £47.30". Deciding again, either
+way, clears the flag. Nothing is stored for it: a transaction is flagged when a record added or read again since the decision
+gives a different value for the same fact, and its source is newer than the one the decision relied on. This applies to typed
+values too, where any source added since counts.
+
+## Earlier versions
+
+- **Only a real difference is kept.** Creating a transaction keeps nothing, and neither does reading a source again with the
+  same result.
+- **They are a log, and nothing is ever calculated from them.** If one were wrong, no balance would be.
+- **The account of who and why is the change's.** "19 January, card.pdf added" comes from the change and its source.
+
+## When the app improves
+
+A newer version may match better. No file was added and nobody decided anything, and still some transactions come out
+differently. The cause is then the version, and history says "Money Manager 2.3.0 worked these out again".
+
+- **It happens once,** when a database is first opened for writing with a version whose rules differ. All records are
+  [matched](../import-engine/matching.md) again, as one change.
+- **A person sees the [report](../import-engine/README.md#the-report) first,** as for a file. Until they accept it, the
+  database can be read and not changed. Otherwise the next file would bring both at once, and nobody could tell them apart.
+- **If nothing comes out differently,** nobody is asked.
+- **Never backwards.** An older version that opens the database later doesn't undo it. It can read the database, and has to be
+  updated before it can change anything.
+- **Decisions still hold,** so whatever a person settled stays.
+
+## What happens to ids
+
+Rebuilding keeps a transaction's id wherever it can, so links and open screens stay valid:
+
+| When | The id |
+|---|---|
+| It still has at least one of its records | Stays |
+| Two transactions turn out to be one | The older stays. The other is gone, with an earlier version |
+| One turns out to be two | Stays with its oldest record. The other gets a new one |
+| It has no records left | Gone, with an earlier version |
+
+## Removing and erasing
+
+**Removing** a source takes its records out of use. Its transactions are rebuilt without them, and history still says that it
+existed and when it went. Explicitly adding the same file restores it.
+A [folder scan](folders.md#looking-through-a-folder) leaves it removed.
+
+**Erasing** also deletes its [content](content.md), for privacy. It is a separate action, and can't be undone. The source's
+name, its records and the earlier versions they appear in have to go too, or the private details would still be there.
+
+## The rest of the database
+
+[Accounts, people and assets](entities.md#history) have a history of each fact that was added or removed.
+[Categories](categories.md#changing-the-tree) keep earlier versions, and an [order's](orders.md#how-it-works) older records
+are its history. [Strategies](strategies.md#no-history) have none. Everything points at the same `change`, so "what did this
+import do?" has one answer for all of it.
+
+## Knowing that something changed
+
+A copy of the database in the cloud has to be compared with the one here. The latest `change` isn't enough for that, as
+[strategies](strategies.md#no-history), favourites and other settings are edited without one.
+
+```sql
+-- A random value that every write replaces. Always one row.
+CREATE TABLE database_mark (
+    id INTEGER PRIMARY KEY NOT NULL CHECK (id = 1),
+    mark TEXT NOT NULL CHECK (length(mark) >= 32)
+);
+```
+
+Each device remembers the mark that it last uploaded or downloaded, outside the database:
+
+| The mark here | The mark in the cloud | So |
+|---|---|---|
+| Is the remembered one | Is too | Nothing to do |
+| Differs | Is the remembered one | Upload |
+| Is the remembered one | Differs | Download |
+| Differs | Differs | Both changed, and a person chooses |
+
+**It is random, and not a counter.** Two copies that were each edited once would have the same count. The engine is the only
+writer, so there is one place that renews it, together with whatever was written.
+
+## Alternatives rejected
+
+**Audit every table with triggers.** It needs no thought, but it records every recalculation as if it were news. What a person
+did is then buried among what the app did to itself.
+
+**Keep no earlier versions, and replay the changes instead.** Nothing extra would be stored. But replaying gives what
+*today's* app makes of the old sources, not what the person saw at the time.
+
+**Treat an edit as one more record, which outranks the rest.** It is one concept fewer. But a record says what happened, and
+"these two are not the same event" doesn't. An edit also has to overrule one fact without repeating all the others.

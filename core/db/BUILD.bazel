@@ -1,0 +1,69 @@
+load("//bazel/kmp:defs.bzl", "kmp_library", "kmp_test")
+load("//bazel/kmp/sqldelight:sqldelight.bzl", "sqldelight_library")
+
+# gazelle:kmp_generate true
+# gazelle:kmp_targets android linuxArm64 linuxX64 macosArm64 mingwX64 web
+# gazelle:kmp_sqldelight_package com.moneymanager.core.db.sql
+# gazelle:kmp_keep_dep @maven_kmp//:sqldelight_sqlite_driver jvmTest
+# gazelle:kmp_keep_dep @maven_kmp//:sqldelight_sqlite_driver jvmMain
+# gazelle:kmp_export @maven_kmp//:kotlinx_io_core jvmMain
+
+sqldelight_library(
+    name = "sqldelight",
+    srcs = glob(["src/commonMain/sqldelight/**/*.sq"]),
+    module_name = "db",
+    package = "com.moneymanager.core.db.sql",
+    visibility = ["//visibility:public"],
+)
+
+kmp_library(
+    name = "db",
+    android = True,
+    common_srcs = glob(["src/commonMain/kotlin/**/*.kt"]),
+    jvm_deps = [
+        "@maven_kmp//:sqldelight_sqlite_driver",
+        "//utils/files",
+        "@maven_kmp//:sqldelight_jdbc_driver",
+    ],
+    jvm_exports = ["@maven_kmp//:kotlinx_io_core"],
+    jvm_srcs = glob(["src/jvmMain/kotlin/**/*.kt"]),
+    keep_deps = ["@maven_kmp//:sqldelight_sqlite_driver"],
+    native_targets = [
+        "linuxArm64",
+        "linuxX64",
+        "macosArm64",
+        "mingwX64",
+    ],
+    plugins = ["serialization"],
+    sqldelight = ":sqldelight",
+    visibility = ["//visibility:public"],
+    web_targets = [
+        "wasmJs",
+        "js",
+    ],
+    deps = [
+        "//utils/bigdecimal",
+        "@maven_kmp//:kotlinx_datetime",
+        "@maven_kmp//:kotlinx_serialization_core",
+        "@maven_kmp//:kotlinx_serialization_json",
+        "@maven_kmp//:sqldelight_async_extensions",
+        "@maven_kmp//:sqldelight_runtime",
+    ],
+)
+
+kmp_test(
+    name = "test",
+    associate = ":db",
+    jvm_deps = [
+        "//bazel/kmp/deps:kotlin_test",
+        "@maven_kmp//:kotlinx_coroutines_test",
+        "@maven_kmp//:sqldelight_async_extensions",
+        "@maven_kmp//:sqldelight_sqlite_driver",
+        "@maven_kmp//:kotlinx_io_core",
+        "@maven_kmp//:sqldelight_runtime",
+        "@maven_kmp//:kotlinx_datetime",
+    ],
+    jvm_srcs = glob(["src/jvmTest/kotlin/**/*.kt"]),
+    keep_deps = ["@maven_kmp//:sqldelight_sqlite_driver"],
+    plugins = ["serialization"],
+)

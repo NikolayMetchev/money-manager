@@ -1,0 +1,35 @@
+package com.moneymanager.core.db
+
+import app.cash.sqldelight.driver.jdbc.sqlite.JdbcSqliteDriver
+import kotlinx.coroutines.test.runTest
+import kotlinx.io.buffered
+import kotlinx.io.files.Path
+import kotlinx.io.files.SystemFileSystem
+import kotlinx.io.files.SystemTemporaryDirectory
+import kotlinx.io.readByteArray
+import kotlin.random.Random
+import kotlin.test.Test
+import kotlin.test.assertContentEquals
+import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
+
+class LedgerFormatTest {
+    @Test
+    fun `opening a version one ledger reports the version and preserves the file`() =
+        runTest {
+            val path = Path(SystemTemporaryDirectory, "mm-old-${Random.nextLong().toULong()}.db")
+            try {
+                JdbcSqliteDriver("jdbc:sqlite:$path").use { driver ->
+                    driver.execute(null, "CREATE TABLE account (id INTEGER PRIMARY KEY)", 0)
+                    driver.execute(null, "CREATE TABLE transfer (id INTEGER PRIMARY KEY)", 0)
+                }
+                val before = SystemFileSystem.source(path).buffered().use { it.readByteArray() }
+                val failure = assertFailsWith<LedgerOpenException> { withFileLedger(path) { } }
+                assertEquals("This is a Money Manager 1 database. Open it in Money Manager 1.", failure.message)
+                val after = SystemFileSystem.source(path).buffered().use { it.readByteArray() }
+                assertContentEquals(before, after)
+            } finally {
+                SystemFileSystem.delete(path, mustExist = false)
+            }
+        }
+}

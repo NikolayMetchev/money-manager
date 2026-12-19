@@ -1,0 +1,108 @@
+CREATE TABLE source_api_download (
+    source_id INTEGER PRIMARY KEY NOT NULL REFERENCES source(id) ON DELETE CASCADE
+);
+
+CREATE TABLE api_request (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    source_id INTEGER NOT NULL,
+    requested_at INTEGER NOT NULL,
+    method TEXT NOT NULL CHECK (length(trim(method)) > 0),
+    url TEXT NOT NULL CHECK (length(trim(url)) > 0),
+    FOREIGN KEY (source_id) REFERENCES source_api_download(source_id) ON DELETE CASCADE,
+    UNIQUE (id, source_id)
+);
+
+CREATE INDEX idx_api_request_source ON api_request(source_id);
+
+-- Only headers explicitly known to carry public request metadata are retained.
+CREATE TABLE api_request_header (
+    id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+    request_id INTEGER NOT NULL REFERENCES api_request(id) ON DELETE CASCADE,
+    name TEXT NOT NULL COLLATE NOCASE CHECK (lower(name) IN (
+        'accept', 'accept-encoding', 'accept-language', 'cache-control', 'content-type', 'date',
+        'if-modified-since', 'user-agent'
+    )),
+    value TEXT NOT NULL
+);
+CREATE INDEX idx_api_request_header_request ON api_request_header(request_id);
+
+CREATE TABLE api_response (
+    request_id INTEGER PRIMARY KEY NOT NULL,
+    responded_at INTEGER NOT NULL,
+    json TEXT NOT NULL CHECK (length(trim(json)) > 0),
+    FOREIGN KEY (request_id) REFERENCES api_request(id) ON DELETE CASCADE
+);
+
+CREATE TABLE api_download_coverage (
+    source_id INTEGER NOT NULL,
+    endpoint_key TEXT NOT NULL CHECK (length(trim(endpoint_key)) > 0),
+    covers_until INTEGER NOT NULL,
+    PRIMARY KEY (source_id, endpoint_key),
+    FOREIGN KEY (source_id) REFERENCES source_api_download(source_id) ON DELETE CASCADE
+) WITHOUT ROWID;
+
+CREATE TABLE record_line_json_path (
+    line_id INTEGER NOT NULL,
+    source_id INTEGER NOT NULL,
+    request_id INTEGER NOT NULL REFERENCES api_response(request_id) ON DELETE CASCADE,
+    path TEXT NOT NULL CHECK (length(trim(path)) > 0),
+    PRIMARY KEY (line_id, request_id, path),
+    FOREIGN KEY (line_id, source_id) REFERENCES record_line(id, source_id) ON DELETE CASCADE,
+    FOREIGN KEY (request_id, source_id) REFERENCES api_request(id, source_id) ON DELETE CASCADE
+);
+CREATE INDEX idx_record_line_json_path_response ON record_line_json_path(request_id, source_id);
+CREATE INDEX idx_record_line_json_path_line ON record_line_json_path(line_id, source_id);
+CREATE INDEX idx_record_line_json_path_item ON record_line_json_path(request_id, path);
+
+CREATE TABLE api_item_error (
+    request_id INTEGER NOT NULL REFERENCES api_response(request_id) ON DELETE CASCADE,
+    path TEXT NOT NULL CHECK (length(trim(path)) > 0),
+    reason TEXT NOT NULL CHECK (length(trim(reason)) > 0),
+    PRIMARY KEY (request_id, path)
+);
+
+insertDownload:
+INSERT INTO source_api_download (source_id) VALUES (?);
+
+insertRequest:
+INSERT INTO api_request (source_id, requested_at, method, url) VALUES (?, ?, ?, ?);
+
+insertResponse:
+INSERT INTO api_response (request_id, responded_at, json) VALUES (?, ?, ?);
+
+requestsForDownload:
+SELECT api_request.id, api_request.method, api_request.url, api_request.requested_at, api_response.responded_at, api_response.json AS response_json
+FROM api_request LEFT JOIN api_response ON api_response.request_id = api_request.id
+WHERE api_request.source_id = ?
+ORDER BY api_request.id;
+
+saveCoverage:
+INSERT INTO api_download_coverage (source_id, endpoint_key, covers_until)
+VALUES (?, ?, ?)
+ON CONFLICT (source_id, endpoint_key) DO UPDATE
+SET covers_until = max(api_download_coverage.covers_until, excluded.covers_until);
+
+downloadCoverage:
+SELECT endpoint_key, covers_until FROM api_download_coverage
+WHERE source_id = ? ORDER BY endpoint_key;
+
+insertPublicRequestHeader:
+INSERT INTO api_request_header (request_id, name, value) VALUES (?, ?, ?);
+
+requestHeaders:
+SELECT name, value AS header_value FROM api_request_header WHERE request_id = ? ORDER BY id;
+
+linkJsonPath:
+INSERT INTO record_line_json_path (line_id, source_id, request_id, path) VALUES (?, ?, ?, ?);
+
+jsonEvidenceForLine:
+SELECT api_request.url, record_line_json_path.path, api_response.json
+FROM record_line_json_path JOIN api_request ON api_request.id = record_line_json_path.request_id
+JOIN api_response ON api_response.request_id = api_request.id
+WHERE record_line_json_path.line_id = ? ORDER BY api_request.id, record_line_json_path.path;
+
+recordItemError:
+INSERT INTO api_item_error (request_id, path, reason) VALUES (?, ?, ?);
+
+itemErrors:
+SELECT path, reason FROM api_item_error WHERE request_id = ? ORDER BY path;

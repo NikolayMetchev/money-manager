@@ -1,0 +1,71 @@
+load("//bazel/kmp:defs.bzl", "kmp_library", "kmp_test")
+
+# gazelle:kmp_generate true
+# gazelle:kmp_plugins serialization
+# gazelle:kmp_keep_dep @maven_kmp//:cryptography_provider_jdk jvmMain
+# gazelle:kmp_keep_dep @maven_kmp//:cryptography_provider_jdk androidMain
+# gazelle:kmp_keep_dep @maven_kmp//:cryptography_provider_openssl3_prebuilt nativeMain
+# gazelle:kmp_keep_dep @maven_kmp//:cryptography_provider_webcrypto webMain
+# gazelle:kmp_targets android linuxArm64 linuxX64 macosArm64 mingwX64 web
+# gazelle:kmp_export //core/db
+# gazelle:kmp_export //core/model
+# gazelle:kmp_keep_dep @maven_kmp//:sqldelight_sqlite_driver jvmTest
+
+kmp_library(
+    name = "engine",
+    android = True,
+    android_deps = ["@maven_kmp//:cryptography_provider_jdk"],
+    common_srcs = glob(["src/commonMain/kotlin/**/*.kt"]),
+    jvm_deps = ["@maven_kmp//:cryptography_provider_jdk"],
+    keep_deps = [
+        "@maven_kmp//:cryptography_provider_jdk",
+        "@maven_kmp//:cryptography_provider_openssl3_prebuilt",
+        "@maven_kmp//:cryptography_provider_webcrypto",
+    ],
+    native_deps = ["@maven_kmp//:cryptography_provider_openssl3_prebuilt"],
+    native_targets = [
+        "linuxArm64",
+        "linuxX64",
+        "macosArm64",
+        "mingwX64",
+    ],
+    plugins = ["serialization"],
+    visibility = ["//visibility:public"],
+    web_deps = ["@maven_kmp//:cryptography_provider_webcrypto"],
+    web_targets = [
+        "wasmJs",
+        "js",
+    ],
+    exports = [
+        "//core/db",
+        "//core/model",
+    ],
+    deps = [
+        "//utils/bigdecimal",
+        "//utils/regex",
+        "@maven_kmp//:cryptography_core",
+        "@maven_kmp//:kotlinx_coroutines_core",
+        "@maven_kmp//:kotlinx_datetime",
+        "@maven_kmp//:kotlinx_serialization_core",
+        "@maven_kmp//:kotlinx_serialization_json",
+        "@maven_kmp//:sqldelight_async_extensions",
+    ],
+)
+
+kmp_test(
+    name = "test",
+    associate = ":engine",
+    jvm_deps = [
+        "//bazel/kmp/deps:kotlin_test",
+        "//core/db",
+        "//core/model",
+        "//utils/bigdecimal",
+        "@maven_kmp//:kotlinx_coroutines_test",
+        "@maven_kmp//:kotlinx_datetime",
+        "@maven_kmp//:sqldelight_async_extensions",
+        "@maven_kmp//:sqldelight_sqlite_driver",
+    ],
+    jvm_srcs = glob(["src/jvmTest/kotlin/**/*.kt"]),
+    keep_deps = ["@maven_kmp//:sqldelight_sqlite_driver"],
+    plugins = ["serialization"],
+)

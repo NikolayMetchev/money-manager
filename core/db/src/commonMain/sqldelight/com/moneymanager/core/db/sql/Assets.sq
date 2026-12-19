@@ -1,0 +1,241 @@
+CREATE TABLE asset (
+    id INTEGER PRIMARY KEY NOT NULL,
+    -- What is shown after an amount, worked out as described in "Names and symbols". Two assets can have the same one.
+    symbol TEXT NOT NULL CHECK (length(trim(symbol)) > 0),
+    FOREIGN KEY (id) REFERENCES entity(id) ON DELETE CASCADE
+);
+
+CREATE TABLE asset_record_kind (
+    fact_id INTEGER PRIMARY KEY NOT NULL,
+    asset_kind TEXT NOT NULL CHECK (asset_kind IN ('CURRENCY', 'CRYPTO', 'SECURITY', 'PROPERTY')),
+    FOREIGN KEY (fact_id) REFERENCES entity_record_fact(id) ON DELETE CASCADE
+);
+
+CREATE TABLE asset_record_decimals (
+    fact_id INTEGER PRIMARY KEY NOT NULL,
+    decimals INTEGER NOT NULL CHECK (decimals BETWEEN 0 AND 18),
+    FOREIGN KEY (fact_id) REFERENCES entity_record_fact(id) ON DELETE CASCADE
+);
+
+CREATE TABLE source_catalog (
+    source_id INTEGER PRIMARY KEY NOT NULL,
+    FOREIGN KEY (source_id) REFERENCES source(id) ON DELETE CASCADE
+);
+
+CREATE TABLE record_line_asset (
+    record_line_id INTEGER PRIMARY KEY NOT NULL,
+    asset_id INTEGER NOT NULL,
+    FOREIGN KEY (record_line_id) REFERENCES record_line(id) ON DELETE CASCADE,
+    FOREIGN KEY (asset_id) REFERENCES asset(id) ON DELETE RESTRICT
+);
+
+CREATE INDEX idx_record_line_asset ON record_line_asset(asset_id);
+
+assetsBySymbol:
+SELECT * FROM asset WHERE symbol = ? ORDER BY id;
+
+insertAsset:
+INSERT INTO asset (id, symbol) VALUES (?, ?);
+
+insertAssetKind:
+INSERT INTO asset_record_kind (fact_id, asset_kind) VALUES (?, ?);
+
+insertAssetDecimals:
+INSERT INTO asset_record_decimals (fact_id, decimals) VALUES (?, ?);
+
+
+CREATE INDEX idx_asset_symbol ON asset(symbol);
+
+CREATE TABLE record_line_asset_record (
+    record_line_id INTEGER PRIMARY KEY NOT NULL REFERENCES record_line(id) ON DELETE CASCADE,
+    asset_record_id INTEGER NOT NULL REFERENCES entity_record(id) ON DELETE CASCADE
+);
+CREATE INDEX idx_record_line_asset_record ON record_line_asset_record(asset_record_id);
+
+CREATE TABLE leg_asset (
+    leg_id INTEGER PRIMARY KEY NOT NULL REFERENCES leg(id) ON DELETE CASCADE,
+    asset_id INTEGER NOT NULL REFERENCES asset(id) ON DELETE RESTRICT
+);
+CREATE INDEX idx_leg_asset ON leg_asset(asset_id);
+
+CREATE VIEW asset_kind AS
+SELECT asset_id, asset_kind FROM (
+    SELECT entity_record_entity.entity_id AS asset_id, said.asset_kind,
+        ROW_NUMBER() OVER (
+            PARTITION BY entity_record_entity.entity_id
+            ORDER BY typed_entity_record.entity_id IS NULL, source.produced_at DESC, said.fact_id DESC
+        ) AS position
+    FROM asset_record_kind AS said
+    JOIN entity_record_fact ON entity_record_fact.id = said.fact_id
+    JOIN active_entity_record ON active_entity_record.id = entity_record_fact.entity_record_id
+    JOIN source ON source.id = active_entity_record.source_id
+    JOIN entity_record_entity ON entity_record_entity.entity_record_id = active_entity_record.id
+    LEFT JOIN typed_entity_record ON typed_entity_record.entity_record_id = active_entity_record.id
+    JOIN asset ON asset.id = entity_record_entity.entity_id
+) WHERE position = 1;
+
+CREATE VIEW asset_decimals AS
+SELECT asset_id, decimals FROM (
+    SELECT entity_record_entity.entity_id AS asset_id, said.decimals,
+        ROW_NUMBER() OVER (
+            PARTITION BY entity_record_entity.entity_id
+            ORDER BY typed_entity_record.entity_id IS NULL, source.produced_at DESC, said.fact_id DESC
+        ) AS position
+    FROM asset_record_decimals AS said
+    JOIN entity_record_fact ON entity_record_fact.id = said.fact_id
+    JOIN active_entity_record ON active_entity_record.id = entity_record_fact.entity_record_id
+    JOIN source ON source.id = active_entity_record.source_id
+    JOIN entity_record_entity ON entity_record_entity.entity_record_id = active_entity_record.id
+    LEFT JOIN typed_entity_record ON typed_entity_record.entity_record_id = active_entity_record.id
+    JOIN asset ON asset.id = entity_record_entity.entity_id
+) WHERE position = 1;
+
+CREATE VIEW asset_symbol_choice AS
+SELECT decision_asset_symbol.asset_id, decision_asset_symbol.type_id, decision_asset_symbol.value AS symbol,
+    MAX(decision_asset_symbol.decision_id) AS decision_id
+FROM decision_asset_symbol
+JOIN decision_in_force ON decision_in_force.decision_id = decision_asset_symbol.decision_id
+JOIN entity_identifier ON entity_identifier.entity_id = decision_asset_symbol.asset_id
+    AND entity_identifier.type_id = decision_asset_symbol.type_id AND entity_identifier.value = decision_asset_symbol.value
+GROUP BY decision_asset_symbol.asset_id;
+
+CREATE TRIGGER asset_entity_kind_insert BEFORE INSERT ON asset
+WHEN (SELECT kind FROM entity WHERE id = new.id) <> 'ASSET'
+BEGIN
+    SELECT RAISE(ABORT, 'Asset entity kind must be ASSET');
+END;
+
+CREATE TRIGGER line_asset_record_insert BEFORE INSERT ON record_line_asset_record
+WHEN (SELECT kind FROM entity_record WHERE id = new.asset_record_id) <> 'ASSET'
+    OR (SELECT source_id FROM entity_record WHERE id = new.asset_record_id)
+        <> (SELECT source_id FROM record_line WHERE id = new.record_line_id)
+BEGIN
+    SELECT RAISE(ABORT, 'Line asset record must be an asset from the same source');
+END;
+
+CREATE TRIGGER asset_kind_fact_insert BEFORE INSERT ON asset_record_kind
+WHEN (SELECT entity_record.kind FROM entity_record_fact JOIN entity_record ON entity_record.id = entity_record_fact.entity_record_id
+    WHERE entity_record_fact.id = new.fact_id) <> 'ASSET'
+    OR EXISTS (
+        SELECT 1 FROM asset_record_kind AS existing JOIN entity_record_fact AS existing_fact ON existing_fact.id = existing.fact_id
+        WHERE existing_fact.entity_record_id = (SELECT entity_record_id FROM entity_record_fact WHERE id = new.fact_id)
+    )
+BEGIN
+    SELECT RAISE(ABORT, 'An asset record may have one kind');
+END;
+
+CREATE TRIGGER asset_decimals_fact_insert BEFORE INSERT ON asset_record_decimals
+WHEN (SELECT entity_record.kind FROM entity_record_fact JOIN entity_record ON entity_record.id = entity_record_fact.entity_record_id
+    WHERE entity_record_fact.id = new.fact_id) <> 'ASSET'
+    OR EXISTS (
+        SELECT 1 FROM asset_record_decimals AS existing JOIN entity_record_fact AS existing_fact ON existing_fact.id = existing.fact_id
+        WHERE existing_fact.entity_record_id = (SELECT entity_record_id FROM entity_record_fact WHERE id = new.fact_id)
+    )
+BEGIN
+    SELECT RAISE(ABORT, 'An asset record may have one decimal count');
+END;
+
+kindOf:
+SELECT asset_kind FROM asset_kind WHERE asset_id = ?;
+
+decimalsOf:
+SELECT decimals FROM asset_decimals WHERE asset_id = ?;
+
+chosenSymbol:
+SELECT symbol FROM asset_symbol_choice WHERE asset_id = ?;
+
+setSymbol:
+UPDATE asset SET symbol = ? WHERE id = ?;
+
+insertCatalog:
+INSERT INTO source_catalog (source_id) VALUES (?);
+
+isCatalog:
+SELECT EXISTS (SELECT 1 FROM source_catalog WHERE source_id = ?);
+
+saveLineAssetRecord:
+INSERT INTO record_line_asset_record (record_line_id, asset_record_id) VALUES (?, ?);
+
+lineAssetRecord:
+SELECT asset_record_id FROM record_line_asset_record WHERE record_line_id = ?;
+
+saveLineAsset:
+INSERT INTO record_line_asset (record_line_id, asset_id) VALUES (?, ?)
+ON CONFLICT (record_line_id) DO UPDATE SET asset_id = excluded.asset_id;
+
+lineAsset:
+SELECT asset_id FROM record_line_asset WHERE record_line_id = ?;
+
+saveLegAsset:
+INSERT INTO leg_asset (leg_id, asset_id) VALUES (?, ?)
+ON CONFLICT (leg_id) DO UPDATE SET asset_id = excluded.asset_id;
+
+legAsset:
+SELECT asset_id FROM leg_asset WHERE leg_id = ?;
+
+
+CREATE TABLE asset_provider_code_type (
+    type_id INTEGER PRIMARY KEY NOT NULL REFERENCES entity_identifier_type(id) ON DELETE CASCADE
+);
+
+markProviderCodeType:
+INSERT OR IGNORE INTO asset_provider_code_type (type_id) VALUES (?);
+
+isProviderCodeType:
+SELECT EXISTS (SELECT 1 FROM asset_provider_code_type WHERE type_id = ?);
+
+lineAssetReports:
+SELECT record_line_asset_record.record_line_id, record_line_asset_record.asset_record_id
+FROM record_line_asset_record JOIN record_line ON record_line.id = record_line_asset_record.record_line_id
+WHERE NOT EXISTS (SELECT 1 FROM source_removed WHERE source_removed.source_id = record_line.source_id)
+ORDER BY record_line_asset_record.record_line_id;
+
+clearLineAsset:
+DELETE FROM record_line_asset WHERE record_line_id = ?;
+
+assetSymbol:
+SELECT symbol FROM asset WHERE id = ?;
+
+unusedAssets:
+SELECT asset.id FROM asset
+WHERE NOT EXISTS (SELECT 1 FROM entity_record_entity WHERE entity_id = asset.id)
+AND NOT EXISTS (SELECT 1 FROM typed_entity_record WHERE entity_id = asset.id)
+AND NOT EXISTS (SELECT 1 FROM record_line_asset WHERE asset_id = asset.id)
+AND NOT EXISTS (SELECT 1 FROM leg_asset WHERE asset_id = asset.id)
+AND NOT EXISTS (SELECT 1 FROM decision_asset WHERE asset_id = asset.id)
+AND NOT EXISTS (SELECT 1 FROM decision_asset_symbol WHERE asset_id = asset.id)
+AND NOT EXISTS (SELECT 1 FROM decision_entity_name WHERE entity_id = asset.id)
+AND NOT EXISTS (SELECT 1 FROM decision_entity_not_name WHERE entity_id = asset.id)
+AND NOT EXISTS (SELECT 1 FROM decision_entity_not_identifier WHERE entity_id = asset.id)
+AND NOT EXISTS (SELECT 1 FROM decision_entity_pattern WHERE entity_id = asset.id)
+AND NOT EXISTS (SELECT 1 FROM decision_entity_institution_name WHERE entity_id = asset.id)
+AND NOT EXISTS (SELECT 1 FROM decision_entity_merge WHERE entity_id = asset.id OR into_entity_id = asset.id)
+AND NOT EXISTS (SELECT 1 FROM decision_entity_not_same WHERE entity_id = asset.id OR other_entity_id = asset.id)
+AND NOT EXISTS (SELECT 1 FROM default_currency WHERE asset_id = asset.id)
+AND NOT EXISTS (SELECT 1 FROM entity_attribute WHERE entity_id = asset.id)
+ORDER BY asset.id;
+
+CREATE TRIGGER provider_code_kind_insert BEFORE INSERT ON asset_provider_code_type
+WHEN (SELECT kind FROM entity_identifier_type WHERE id = new.type_id) <> 'ASSET'
+BEGIN
+    SELECT RAISE(ABORT, 'Only an asset identifier type can be a provider code');
+END;
+
+
+assetReportKinds:
+SELECT entity_record_fact.entity_record_id, asset_record_kind.asset_kind FROM asset_record_kind
+JOIN entity_record_fact ON entity_record_fact.id = asset_record_kind.fact_id
+JOIN active_entity_record ON active_entity_record.id = entity_record_fact.entity_record_id
+ORDER BY entity_record_fact.entity_record_id;
+
+assetReportDecimals:
+SELECT entity_record_fact.entity_record_id, asset_record_decimals.decimals FROM asset_record_decimals
+JOIN entity_record_fact ON entity_record_fact.id = asset_record_decimals.fact_id
+JOIN active_entity_record ON active_entity_record.id = entity_record_fact.entity_record_id
+ORDER BY entity_record_fact.entity_record_id;
+
+clearCatalog:
+DELETE FROM source_catalog WHERE source_id = ?;
+
+clearLineAssetReport:
+DELETE FROM record_line_asset_record WHERE record_line_id = ?;

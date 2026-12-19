@@ -1,0 +1,213 @@
+package com.moneymanager.core.engine
+
+import app.cash.sqldelight.async.coroutines.awaitAsList
+import com.moneymanager.bigdecimal.BigDecimal
+import com.moneymanager.core.db.saveHolidayCalendar
+import com.moneymanager.core.db.setLedgerDefaultLocation
+import com.moneymanager.core.db.withInMemoryLedger
+import com.moneymanager.core.model.EventTime
+import com.moneymanager.core.model.MatchingWindow
+import com.moneymanager.core.model.SourceKey
+import com.moneymanager.core.model.Standing
+import com.moneymanager.core.model.TransactionIdentifier
+import kotlinx.coroutines.test.runTest
+import kotlinx.datetime.LocalDate
+import kotlinx.datetime.TimeZone
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertTrue
+import kotlin.time.Instant
+
+class MatchingTest {
+    @Test
+    fun `explicit windows override defaults and combine in either direction`() {
+        assertEquals(1, matchingWindow(null, 1))
+        assertEquals(1, matchingWindow(1, null))
+        assertEquals(3, matchingWindow(3, 1))
+        assertEquals(3, matchingWindow(1, 3))
+        assertEquals(1, businessDaysApart(LocalDate.parse("2026-12-04"), LocalDate.parse("2026-12-07"), 3))
+        val debit = payment("bank", "Current", "Savings", "2026-12-07", "-25")
+        val credit = payment("savings", "Savings", "Current", "2026-12-09", "25").copy(window = 1)
+        for ([a, b] in listOf(debit to credit, credit to debit)) assertEquals(2, match(listOf(a, b)).size)
+        val wide = debit.copy(window = 3)
+        for ([a, b] in listOf(wide to credit, credit to wide)) assertEquals(1, match(listOf(a, b)).size)
+    }
+
+    @Test
+    fun `a holiday of either account is excluded from the window`() {
+        val debit = payment("bank", "Current", "Savings", "2026-12-07", "-25").copy(window = 1)
+        val credit = payment("savings", "Savings", "Current", "2026-12-09", "25").copy(holidays = setOf(LocalDate.parse("2026-12-08")))
+        assertEquals(1, match(listOf(debit, credit)).size)
+        assertEquals(1, match(listOf(credit, debit)).size)
+    }
+
+    @Test
+    fun `import uses the saved default holiday calendar`() =
+        runTest {
+            withInMemoryLedger { database ->
+                val calendar = database.saveHolidayCalendar("London", TimeZone.of("Europe/London"), setOf(LocalDate.parse("2026-12-08")))
+                database.setLedgerDefaultLocation(calendar)
+
+                fun dated(
+                    file: FileBatch,
+                    date: String,
+                ): FileBatch =
+                    FileBatch(
+                        file.fileName,
+                        file.rows,
+                        file.batch.copy(
+                            matchingWindow = MatchingWindow(1),
+                            records = file.batch.records.map { it.copy(time = EventTime.DateOnly(LocalDate.parse(date))) },
+                        ),
+                        file.original,
+                    )
+                val debit = dated(file("Current", "Savings", "-25"), "2026-12-07")
+                val credit = dated(file("Savings", "Current", "25"), "2026-12-09")
+                assertTrue(database.applyRequest(ImportRequest(listOf(debit, credit), TIME)).changed)
+                assertEquals(
+                    1,
+                    database.ledgerQueries
+                        .matchedRecords()
+                        .awaitAsList()
+                        .map { it.transaction_id }
+                        .distinct()
+                        .size,
+                )
+            }
+        }
+
+    @Test
+    fun `maximum number of pairs takes precedence over the nearest date`() {
+        val debit1 = payment("bank", "Current", "Savings", "2026-12-07", "-25").copy(id = 1, window = 1)
+        val debit2 = payment("bank", "Current", "Savings", "2026-12-08", "-25").copy(id = 2, window = 1)
+        val credit1 = payment("savings", "Savings", "Current", "2026-12-08", "25").copy(id = 3, window = 1)
+        val credit2 = payment("savings", "Savings", "Current", "2026-12-09", "25").copy(id = 4, window = 1)
+        val expected = setOf(setOf(1L, 3L), setOf(2L, 4L))
+        val input = listOf(debit1, debit2, credit1, credit2)
+        assertEquals(expected, match(input).map { group -> group.map { it.id }.toSet() }.toSet())
+        assertEquals(expected, match(input.reversed()).map { group -> group.map { it.id }.toSet() }.toSet())
+    }
+
+    @Test
+    fun `exact times distinguish two equal amounts on the same date`() {
+        val debit1 =
+            payment("bank", "Current", "Savings", "2026-12-07", "-25").copy(id = 1, instant = Instant.parse("2026-12-07T10:00:00Z"))
+        val debit2 = debit1.copy(id = 2, instant = Instant.parse("2026-12-07T14:00:00Z"))
+        val credit1 =
+            payment("savings", "Savings", "Current", "2026-12-07", "25").copy(id = 3, instant = Instant.parse("2026-12-07T14:00:01Z"))
+        val credit2 = credit1.copy(id = 4, instant = Instant.parse("2026-12-07T10:00:01Z"))
+        val expected = setOf(setOf(1L, 4L), setOf(2L, 3L))
+        assertEquals(expected, match(listOf(debit1, debit2, credit1, credit2)).map { group -> group.map { it.id }.toSet() }.toSet())
+    }
+
+    @Test
+    fun `shared identifiers connect more than two reports outside the window`() {
+        val first = payment("first", "Current", "Shop", "2026-12-01", "-25").copy(identifiers = setOf(TransactionIdentifier("Bank", "1")))
+        val second =
+            first
+                .copy(
+                    source = SourceKey("second"),
+                    date = "2026-12-09",
+                    identifiers = first.identifiers + TransactionIdentifier("Card", "2"),
+                )
+        val third = first.copy(source = SourceKey("third"), date = "2026-12-15", identifiers = setOf(TransactionIdentifier("Card", "2")))
+        assertEquals(setOf(first, second, third), match(listOf(third, first, second)).single().toSet())
+    }
+
+    @Test
+    fun `different dates match only within both sources coverage`() {
+        val a = payment("first", "Current", "Shop", "2026-12-04", "-3")
+        val b = payment("second", "Current", "Shop", "2026-12-05", "-3")
+        assertEquals(2, match(listOf(a, b)).size)
+        val later = payment("first", "Current", "Shop", "2026-12-06", "-8")
+        val earlier = payment("second", "Current", "Shop", "2026-12-03", "-4")
+        assertEquals(3, match(listOf(a, b, later, earlier)).size)
+    }
+
+    @Test
+    fun `two reports with conflicting identifiers stay apart`() {
+        val a = payment("first", "Current", "Shop", "2026-12-04", "-3").copy(identifiers = setOf(TransactionIdentifier("Bank", "1")))
+        val b = a.copy(source = SourceKey("second"), identifiers = setOf(TransactionIdentifier("Bank", "2")))
+        assertEquals(2, match(listOf(a, b)).size)
+    }
+
+    @Test
+    fun `a claim that names a different known account cannot match`() {
+        val debit = payment("bank", "Current", "Savings", "2026-12-04", "-25")
+        val credit = payment("savings", "Savings", "Other bank", "2026-12-04", "25")
+        val other = payment("other", "Other bank", "Shop", "2026-12-04", "-30")
+        assertEquals(3, match(listOf(debit, credit, other)).size)
+    }
+
+    @Test
+    fun `overlapping reports and the receiving account join one event`() {
+        val debit = payment("bank", "Current", "Savings", "2026-12-04", "-25")
+        val overlap = debit.copy(source = SourceKey("yearly"))
+        val credit = payment("savings", "Savings", "Current", "2026-12-04", "25")
+        assertEquals(setOf(debit, overlap, credit), match(listOf(credit, debit, overlap)).single().toSet())
+    }
+
+    @Test
+    fun `a match uses up both sides`() {
+        val first = payment("bank", "Current", "Savings", "2026-12-07", "-25").copy(id = 1)
+        val second = payment("bank", "Current", "Savings", "2026-12-08", "-25").copy(id = 2)
+        val received =
+            Record(
+                SourceKey("savings"),
+                "2026-12-08",
+                "Received",
+                listOf(
+                    Line(Standing.Own, Movement("Savings", "GBP", BigDecimal("25"))),
+                    Line(Standing.Claimed, Movement(UNIDENTIFIED, "GBP", BigDecimal("-25"))),
+                ),
+                id = 3,
+            )
+        for (input in listOf(listOf(first, second, received), listOf(received, second, first))) {
+            val groups = match(input).map { group -> group.map { it.id }.toSet() }.toSet()
+            assertEquals(setOf(setOf(1L), setOf(2L, 3L)), groups)
+        }
+    }
+
+    @Test
+    fun `a card payment claimed in the shop currency matches the shop own line`() {
+        val card =
+            Record(
+                SourceKey("card"),
+                "2026-12-07",
+                "SHOP USD",
+                listOf(
+                    Line(Standing.Own, Movement("Card", "GBP", BigDecimal("-80"))),
+                    Line(Standing.Claimed, Movement("Shop", "USD", BigDecimal("100"))),
+                ),
+            )
+        val shop =
+            Record(
+                SourceKey("shop"),
+                "2026-12-08",
+                "Sale",
+                listOf(
+                    Line(Standing.Own, Movement("Shop", "USD", BigDecimal("100"))),
+                    Line(Standing.Claimed, Movement(UNIDENTIFIED, "USD", BigDecimal("-100"))),
+                ),
+            )
+        assertEquals(1, match(listOf(card, shop)).size)
+        assertEquals(1, match(listOf(shop, card)).size)
+    }
+
+    private fun payment(
+        source: String,
+        own: String,
+        claim: String,
+        date: String,
+        amount: String,
+    ): Record =
+        Record(
+            SourceKey(source),
+            date,
+            "Transfer",
+            listOf(
+                Line(Standing.Own, Movement(own, "GBP", BigDecimal(amount))),
+                Line(Standing.Claimed, Movement(claim, "GBP", -BigDecimal(amount))),
+            ),
+        )
+}

@@ -20,7 +20,6 @@ on:
   push:
     branches: [ main ]
   pull_request:
-    branches: [ main ]
     # `labeled`/`unlabeled` are for the `native`, `mac`, `windows`, `installer`, `android`, `web` and `dokka` labels; any other label's run skips every job.
     types: [ opened, synchronize, reopened, labeled, unlabeled ]
 
