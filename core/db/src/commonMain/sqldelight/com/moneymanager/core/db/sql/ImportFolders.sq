@@ -33,14 +33,14 @@ CREATE TABLE import_folder_unasked (
 
 CREATE TABLE import_folder_skipped (
     folder_id INTEGER NOT NULL,
-    path TEXT NOT NULL CHECK (length(path) > 0),
+    path TEXT NOT NULL CHECK (length(path) > 0 AND instr(path, char(92)) = 0),
     PRIMARY KEY (folder_id, path),
     FOREIGN KEY (folder_id) REFERENCES import_folder(id) ON DELETE CASCADE
 ) WITHOUT ROWID;
 
 CREATE TABLE import_folder_account (
     folder_id INTEGER NOT NULL,
-    path TEXT NOT NULL,
+    path TEXT NOT NULL CHECK (instr(path, char(92)) = 0),
     account_id INTEGER NOT NULL,
     PRIMARY KEY (folder_id, path),
     FOREIGN KEY (folder_id) REFERENCES import_folder(id) ON DELETE CASCADE,
@@ -55,7 +55,7 @@ CREATE TABLE import_folder_file (
     -- What stays the same when its content changes: its path in a local folder, or Drive's id for the file.
     file_key TEXT NOT NULL CHECK (length(file_key) > 0),
     -- Where it is inside the folder: '2026/bank.csv'.
-    path TEXT NOT NULL CHECK (length(path) > 0),
+    path TEXT NOT NULL CHECK (length(path) > 0 AND instr(path, char(92)) = 0),
     -- What tells whether it changed, without fetching it: its size and time, or Drive's own checksum.
     version TEXT NOT NULL CHECK (length(version) > 0),
     UNIQUE (folder_id, file_key),
@@ -73,3 +73,108 @@ CREATE INDEX idx_import_folder_file_source ON import_folder_file_source(source_i
 
 filesInFolder:
 SELECT * FROM import_folder_file WHERE folder_id = ? ORDER BY id;
+
+
+CREATE TABLE change_device (
+    change_id INTEGER PRIMARY KEY NOT NULL REFERENCES change(id) ON DELETE CASCADE,
+    device_id INTEGER NOT NULL REFERENCES device(id) ON DELETE RESTRICT
+);
+CREATE INDEX idx_change_device_device ON change_device(device_id);
+
+registerDevice:
+INSERT INTO device (installation, name) VALUES (?, ?)
+ON CONFLICT (installation) DO UPDATE SET name = excluded.name;
+
+deviceByInstallation:
+SELECT * FROM device WHERE installation = ?;
+
+linkChangeDevice:
+INSERT INTO change_device (change_id, device_id) VALUES (?, ?);
+
+deviceForChange:
+SELECT device.* FROM change_device JOIN device ON device.id = change_device.device_id WHERE change_id = ?;
+
+insertFolder:
+INSERT INTO import_folder (name) VALUES (?);
+
+renameFolder:
+UPDATE import_folder SET name = ? WHERE id = ?;
+
+saveLocalFolder:
+INSERT INTO import_folder_local (folder_id, device_id, path) VALUES (?, ?, ?)
+ON CONFLICT (folder_id) DO UPDATE SET device_id = excluded.device_id, path = excluded.path;
+
+saveDriveFolder:
+INSERT INTO import_folder_drive (folder_id, drive_id) VALUES (?, ?)
+ON CONFLICT (folder_id) DO UPDATE SET drive_id = excluded.drive_id;
+
+localFoldersForDevice:
+SELECT import_folder.id, import_folder.name, import_folder_local.path
+FROM import_folder JOIN import_folder_local ON import_folder_local.folder_id = import_folder.id
+WHERE device_id = ? ORDER BY import_folder.name, import_folder.id;
+
+driveFolders:
+SELECT import_folder.id, import_folder.name, import_folder_drive.drive_id
+FROM import_folder JOIN import_folder_drive ON import_folder_drive.folder_id = import_folder.id ORDER BY import_folder.name, import_folder.id;
+
+setFolderUnasked:
+INSERT OR IGNORE INTO import_folder_unasked (folder_id) VALUES (?);
+
+clearFolderUnasked:
+DELETE FROM import_folder_unasked WHERE folder_id = ?;
+
+folderUnasked:
+SELECT EXISTS (SELECT 1 FROM import_folder_unasked WHERE folder_id = ?);
+
+skipFolderPath:
+INSERT OR IGNORE INTO import_folder_skipped (folder_id, path) VALUES (?, ?);
+
+unskipFolderPath:
+DELETE FROM import_folder_skipped WHERE folder_id = ? AND path = ?;
+
+skippedFolderPaths:
+SELECT path FROM import_folder_skipped WHERE folder_id = ? ORDER BY path;
+
+setFolderAccount:
+INSERT INTO import_folder_account (folder_id, path, account_id) VALUES (?, ?, ?)
+ON CONFLICT (folder_id, path) DO UPDATE SET account_id = excluded.account_id;
+
+clearFolderAccount:
+DELETE FROM import_folder_account WHERE folder_id = ? AND path = ?;
+
+folderAccounts:
+SELECT path, account_id FROM import_folder_account WHERE folder_id = ? ORDER BY length(path) DESC, path;
+
+rememberFolderFile:
+INSERT INTO import_folder_file (folder_id, file_key, path, version) VALUES (?, ?, ?, ?)
+ON CONFLICT (folder_id, file_key) DO UPDATE SET path = excluded.path, version = excluded.version;
+
+folderFile:
+SELECT * FROM import_folder_file WHERE folder_id = ? AND file_key = ?;
+
+linkFolderFile:
+INSERT INTO import_folder_file_source (file_id, source_id) VALUES (?, ?)
+ON CONFLICT (file_id) DO UPDATE SET source_id = excluded.source_id;
+
+folderFileSource:
+SELECT source_id FROM import_folder_file_source WHERE file_id = ?;
+
+placesForSource:
+SELECT import_folder_file.* FROM import_folder_file_source
+JOIN import_folder_file ON import_folder_file.id = import_folder_file_source.file_id
+WHERE import_folder_file_source.source_id = ? ORDER BY import_folder_file.id;
+
+removeFolder:
+DELETE FROM import_folder WHERE id = ?;
+
+CREATE TRIGGER folder_local_kind BEFORE INSERT ON import_folder_local
+WHEN EXISTS (SELECT 1 FROM import_folder_drive WHERE folder_id = new.folder_id)
+BEGIN
+    SELECT RAISE(ABORT, 'A folder cannot be local and on Drive');
+END;
+
+CREATE TRIGGER folder_drive_kind BEFORE INSERT ON import_folder_drive
+WHEN EXISTS (SELECT 1 FROM import_folder_local WHERE folder_id = new.folder_id)
+BEGIN
+    SELECT RAISE(ABORT, 'A folder cannot be local and on Drive');
+END;
