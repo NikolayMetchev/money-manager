@@ -97,7 +97,7 @@
 
     ["com.google.protobuf:protobuf-java-util:4.37.0","927af8a41f4d9dca08d41dafaf2a361be5277cfc43b7579f4939f3bb7db48243",-96912149,{"requests":[{"force_version":true}]}],
 
-    ["com.google.protobuf:protobuf-java:4.37.0","043e6078ef32c2d68f161e22740b6b5002800f4b850b6ed918381f241f49c781",-877344385,{"requests":[{"force_version":true}]}],
+    ["com.google.protobuf:protobuf-java:4.37.1","fd095d0dfc1823c6278def082433c7d644def7518d81f033f13592b1e3c143b3",-362505656,{"requests":[{"force_version":true}]}],
 
     ["com.googlecode.juniversalchardet:juniversalchardet:1.0.3","757bfe906193b8b651e79dc26cd67d6b55d0770a2cdfb0381591504f779d4a76",-1069751650],
 
