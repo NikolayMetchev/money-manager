@@ -17,6 +17,7 @@ internal fun checkBatches(request: ImportRequest): List<FileBatch> {
         require(batch.reading.institution?.isNotBlank() != false) { "Missing institution name" }
         require(batch.reading.holder?.isNotBlank() != false) { "Missing holder name" }
         require(batch.comparison == null) { "Unsupported file batch" }
+        require(!batch.catalogue || batch.records.isEmpty()) { "A catalogue cannot contain movements" }
         require(batch.matchingWindow?.businessDays?.let { it >= 0 } != false) { "Invalid matching window" }
         require(file.rows.keys.all { it.sheet >= 0 && it.row >= 0 }) { "Invalid row address" }
         require(file.sheets.keys.all { it >= 0 })

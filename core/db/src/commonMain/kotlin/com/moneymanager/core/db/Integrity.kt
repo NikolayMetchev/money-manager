@@ -33,18 +33,18 @@ suspend fun MoneyManagerDatabase.integrityProblems(): List<String> =
         val legs = integrity.allLegsForIntegrity().awaitAsList().groupBy { it.transaction_id }
         for (id in integrity.transactionIds().awaitAsList()) {
             val movements = legs[id].orEmpty()
-            if (movements.size < 2 || movements.map { Triple(it.account_id, it.account, it.asset) }.distinct().size < 2) {
+            if (movements.size < 2 || movements.map { (it.account_id to it.account) to (it.asset_id to it.asset) }.distinct().size < 2) {
                 add("Transaction $id has fewer than two distinct account and asset pairs")
             }
             val exchanged = exchanges[id].orEmpty().map { it.asset }.toSet()
             val exchangedTotals = mutableListOf<BigDecimal>()
-            for ([asset, amounts] in movements.groupBy { it.asset }) {
+            for ([asset, amounts] in movements.groupBy { it.asset_id to it.asset }) {
                 val numbers = amounts.mapNotNull { runCatching { BigDecimal(it.amount) }.getOrNull() }
                 if (numbers.size != amounts.size) {
                     add("Transaction $id has an invalid amount in $asset")
                 } else {
                     val total = numbers.fold(BigDecimal.ZERO, BigDecimal::plus)
-                    if (asset in exchanged) {
+                    if (asset.second in exchanged) {
                         exchangedTotals += total
                     } else if (total.compareTo(BigDecimal.ZERO) != 0) {
                         add("Transaction $id does not balance in $asset")

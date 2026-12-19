@@ -58,6 +58,7 @@ data class ImportBatch(
     val records: List<ImportRecord>,
     val entities: List<EntityRecord> = emptyList(),
     val unread: List<Unread> = emptyList(),
+    val catalogue: Boolean = false,
 )
 
 data class ImportRecord(

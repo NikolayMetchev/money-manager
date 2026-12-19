@@ -75,6 +75,7 @@ internal data class Movement(
     val asset: String,
     val amount: BigDecimal,
     val accountId: Long? = null,
+    val assetId: Long? = null,
 )
 
 internal data class Line(
@@ -84,6 +85,7 @@ internal data class Line(
     val cells: List<Place.Cell> = emptyList(),
     val id: Long = 0,
     val reportedAccount: AccountRecord? = null,
+    val reportedAsset: AssetRecord? = null,
 )
 
 internal data class Record(
@@ -123,6 +125,7 @@ internal fun recognise(file: FileBatch): List<Record> =
                     line.rows,
                     line.places.filterIsInstance<Place.Cell>(),
                     reportedAccount = reported,
+                    reportedAsset = line.asset,
                 )
             }
         Record(
@@ -145,7 +148,8 @@ internal fun compare(
 
 internal fun Movement.sameAmountAs(other: Movement): Boolean =
     (if (accountId != null && other.accountId != null) accountId == other.accountId else account == other.account) &&
-        asset == other.asset && amount.compareTo(other.amount) == 0
+        (if (assetId != null && other.assetId != null) assetId == other.assetId else asset == other.asset) &&
+        amount.compareTo(other.amount) == 0
 
 internal data class Conclusion(
     val records: List<Record>,
@@ -154,7 +158,7 @@ internal data class Conclusion(
 
 internal fun checkTransactions(conclusions: List<Conclusion>): List<Conclusion> =
     conclusions.onEach { conclusion ->
-        val totals = conclusion.legs.groupBy { it.asset }
+        val totals = conclusion.legs.groupBy { it.assetId to it.asset }
         require(
             totals.values.all { legs ->
                 legs.fold(BigDecimal.ZERO) { total, leg -> total + leg.amount }.compareTo(BigDecimal.ZERO) == 0

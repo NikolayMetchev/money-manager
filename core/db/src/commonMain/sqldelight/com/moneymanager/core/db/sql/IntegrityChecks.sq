@@ -64,6 +64,10 @@ FROM record_line_account_record JOIN record_line ON record_line.id = record_line
 JOIN entity_record ON entity_record.id = record_line_account_record.account_record_id
 WHERE entity_record.source_id <> record_line.source_id OR entity_record.kind <> 'ACCOUNT'
 UNION ALL
+SELECT 'Imported line has no reported asset', record_line.id FROM record_line
+WHERE EXISTS (SELECT 1 FROM change_source WHERE change_source.source_id = record_line.source_id)
+AND NOT EXISTS (SELECT 1 FROM record_line_asset_record WHERE record_line_asset_record.record_line_id = record_line.id)
+UNION ALL
 SELECT 'Line asset record belongs to another source or kind', record_line_asset_record.record_line_id
 FROM record_line_asset_record JOIN record_line ON record_line.id = record_line_asset_record.record_line_id
 JOIN entity_record ON entity_record.id = record_line_asset_record.asset_record_id
@@ -133,8 +137,9 @@ transactionIds:
 SELECT id FROM ledger_transaction ORDER BY id;
 
 allLegsForIntegrity:
-SELECT leg.transaction_id, leg.account, leg.asset, leg.amount, leg_account.account_id
-FROM leg LEFT JOIN leg_account ON leg_account.leg_id = leg.id ORDER BY leg.transaction_id, leg.id;
+SELECT leg.transaction_id, leg.account, leg.asset, leg.amount, leg_account.account_id, leg_asset.asset_id
+FROM leg LEFT JOIN leg_account ON leg_account.leg_id = leg.id
+LEFT JOIN leg_asset ON leg_asset.leg_id = leg.id ORDER BY leg.transaction_id, leg.id;
 
 mergeCycles:
 WITH RECURSIVE chain(origin, target) AS (
@@ -155,6 +160,7 @@ SELECT DISTINCT origin FROM chain WHERE origin = target ORDER BY origin;
 unmatchedOwnLines:
 SELECT record_line.id FROM record_line
 WHERE standing = 'OWN'
+AND NOT EXISTS (SELECT 1 FROM record_set_aside WHERE record_set_aside.record_id = record_line.record_id)
 AND EXISTS (SELECT 1 FROM change_source WHERE change_source.source_id = record_line.source_id)
 AND NOT EXISTS (SELECT 1 FROM source_removed WHERE source_removed.source_id = record_line.source_id)
 AND NOT EXISTS (SELECT 1 FROM source_comparison WHERE source_comparison.source_id = record_line.source_id)
