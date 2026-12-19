@@ -323,10 +323,10 @@ private suspend fun MoneyManagerDatabase.storeRecord(
     (record.lines + record.stated).forEachIndexed { position, line ->
         // A comparison source is the statement of no account of ours, so all it says is claimed.
         val standing =
-            when {
-                line.standing is Standing.Stated -> "STATED"
-                line.standing == Standing.Own && comparison == null -> "OWN"
-                else -> "CLAIMED"
+            when (line.standing) {
+                is Standing.Stated -> "STATED"
+                Standing.Own -> if (comparison == null) "OWN" else "CLAIMED"
+                Standing.Claimed -> "CLAIMED"
             }
         val [account, asset, amount] = line.movement
         val lineId =

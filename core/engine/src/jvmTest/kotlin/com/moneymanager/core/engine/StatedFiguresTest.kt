@@ -172,7 +172,7 @@ class StatedFiguresTest {
         ledger { database ->
             val rows = listOf(row(1, "2026-01-10T10:00:00Z", "300000", account = "House"))
             database.applyRequest(ImportRequest(listOf(batch("Purchase", rows)), TIME)).requireSaved()
-            val house = database.entityIdNamed("House")
+            val house = database.house()
             val gbp = database.gbpId()
             val at = Instant.parse("2026-06-01T00:00:00Z")
             database
@@ -189,13 +189,13 @@ class StatedFiguresTest {
     fun `payslip totals agree with their lines and a P60 agrees with the last payslip`() =
         ledger { database ->
             val payslips =
-                listOf(payslip(1, "2026-04-30", "20", "20"), payslip(2, "2026-05-31", "20", "40"), payslip(3, "2026-06-30", "20", "60"))
+                listOf(payslip(1, "2026-04-30", "20"), payslip(2, "2026-05-31", "40"), payslip(3, "2026-06-30", "60"))
             database.applyRequest(ImportRequest(listOf(batch("Payslips", payslips)), TIME)).requireSaved()
             val check = database.checkTotals(SUBJECT, TAX)
             assertEquals(listOf("20", "40", "60"), check.points.map { it.ours.plain() })
             assertEquals(emptyList(), check.problems)
 
-            database.applyRequest(ImportRequest(listOf(batch("P60", listOf(p60(1, "60")))), TIME)).requireSaved()
+            database.applyRequest(ImportRequest(listOf(batch("P60", listOf(p60()))), TIME)).requireSaved()
             val withP60 = database.checkTotals(SUBJECT, TAX)
             assertEquals(emptyList(), withP60.problems)
             assertEquals(emptyList(), withP60.disagreements)
@@ -212,9 +212,9 @@ class StatedFiguresTest {
     fun `a wrong total is one problem where it first appears and a disagreeing P60 is shown`() =
         ledger { database ->
             val payslips =
-                listOf(payslip(1, "2026-04-30", "20", "20"), payslip(2, "2026-05-31", "20", "45"), payslip(3, "2026-06-30", "20", "65"))
+                listOf(payslip(1, "2026-04-30", "20"), payslip(2, "2026-05-31", "45"), payslip(3, "2026-06-30", "65"))
             database
-                .applyRequest(ImportRequest(listOf(batch("Payslips", payslips), batch("P60", listOf(p60(1, "60")))), TIME))
+                .applyRequest(ImportRequest(listOf(batch("Payslips", payslips), batch("P60", listOf(p60()))), TIME))
                 .requireSaved()
             val check = database.checkTotals(SUBJECT, TAX)
             assertEquals(listOf("45"), check.problems.map { it.stated.plain() })
@@ -280,26 +280,23 @@ class StatedFiguresTest {
             }
         }
 
+    // Every payslip takes 20 in income tax.
     private fun payslip(
         row: Int,
         date: String,
-        tax: String,
         taxToDate: String,
     ) = record(
         row,
         date,
         lines =
             listOf(
-                line(row, "Payroll", "-$tax", standing = Standing.Own),
-                line(row, "HMRC", tax).copy(figure = LineFigure(SUBJECT, TAX)),
+                line(row, "Payroll", "-20", standing = Standing.Own),
+                line(row, "HMRC", "20").copy(figure = LineFigure(SUBJECT, TAX)),
             ),
         stated = listOf(total(row, TAX, taxToDate, "2026-04-06", date)),
     )
 
-    private fun p60(
-        row: Int,
-        tax: String,
-    ) = record(row, "2027-04-05", stated = listOf(total(row, TAX, tax, "2026-04-06", "2026-06-30")))
+    private fun p60() = record(1, "2027-04-05", stated = listOf(total(1, TAX, "60", "2026-04-06", "2026-06-30")))
 
     private fun total(
         row: Int,
@@ -392,11 +389,11 @@ class StatedFiguresTest {
             .single { it.amount == amount }
             .id
 
-    private suspend fun MoneyManagerDatabase.entityIdNamed(name: String): Long =
+    private suspend fun MoneyManagerDatabase.house(): Long =
         entitiesQueries
             .entitiesOfKind("ACCOUNT")
             .awaitAsList()
-            .single { it.name == name }
+            .single { it.name == "House" }
             .id
 
     private suspend fun MoneyManagerDatabase.gbpId(): Long =

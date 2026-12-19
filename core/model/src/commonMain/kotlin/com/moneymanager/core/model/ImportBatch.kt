@@ -180,7 +180,7 @@ sealed interface StatedFigure {
         val at: Instant? = null,
     ) : StatedFigure
 
-    /** The line is the total of [figure] for [subject] over the period [from] to [to]: the income tax of a tax year so far. */
+    /** The line is the total of [figure] (a figure of its subject) over the period [from] to [to]: the income tax of a tax year so far. */
     @Serializable
     data class Total(
         val figure: LineFigure,
