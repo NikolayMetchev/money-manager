@@ -1697,13 +1697,13 @@ app/csvimporter/src/commonTest/kotlin/com/moneymanager/csvimporter/OfxStagingTes
   everyStatementOfTheFileIsStaged -> core/strategy/src/commonTest/kotlin/com/moneymanager/core/strategy/SheetsTest.kt: everyStatementOfTheFileIsStaged
   onlyDocumentFormatsParseAsDocuments -> core/strategy/src/commonTest/kotlin/com/moneymanager/core/strategy/SheetsTest.kt: onlyDocumentFormatsParseAsDocuments
 app/csvimporter/src/commonTest/kotlin/com/moneymanager/csvimporter/PdfRowAssemblerTest.kt
-  rows start and continue and carry the document values
-  a document value captured after a row still fills it
-  a continuation before any row and a skipped line are dropped
-  identical lines stay separate rows
-  each column of a two-column line starts its own row
-  raw lines stage one row per line
-  the rules hash changes with the rules
+  rows start and continue and carry the document values -> core/strategy/src/commonTest/kotlin/com/moneymanager/core/strategy/PdfTest.kt: rows start and continue and carry the document values
+  a document value captured after a row still fills it -> core/strategy/src/commonTest/kotlin/com/moneymanager/core/strategy/PdfTest.kt: a document value captured after a row still fills it
+  a continuation before any row and a skipped line are dropped -> core/strategy/src/commonTest/kotlin/com/moneymanager/core/strategy/PdfTest.kt: a continuation before any row and a skipped line are dropped
+  identical lines stay separate rows -> core/strategy/src/commonTest/kotlin/com/moneymanager/core/strategy/PdfTest.kt: identical lines stay separate rows
+  each column of a two-column line starts its own row -> core/strategy/src/commonTest/kotlin/com/moneymanager/core/strategy/PdfTest.kt: each column of a two-column line starts its own row
+  raw lines stage one row per line -> differs
+  the rules hash changes with the rules -> differs
 app/csvimporter/src/commonTest/kotlin/com/moneymanager/csvimporter/PersistedCsvAccountMappingTest.kt
   global mapping applies under any strategy
   mapping scoped to a different strategy is ignored
@@ -1774,7 +1774,7 @@ app/db/core/src/jvmTest/kotlin/com/moneymanager/database/csv/SqliteReconciliatio
   aGnuCashTransferLinksBackToTheOriginalTransactionAndBothPostings
   anUnknownSchemaIsBrowsableWithoutAnyStrategy
 app/db/core/src/jvmTest/kotlin/com/moneymanager/database/csv/StagePdfImportTest.kt
-  aPickedPdfIsStagedWithItsLinesAsRawRows
+  aPickedPdfIsStagedWithItsLinesAsRawRows -> core/strategy/src/commonTest/kotlin/com/moneymanager/core/strategy/PdfTest.kt: a PDF is read through its text rules into one sheet whose cells know their lines
   pdfRestagingCommitsTheRowsFromItsReadOnlyPlan
   aPdfInAnImportFolderIsStagedTheSameWay
 app/db/core/src/jvmTest/kotlin/com/moneymanager/database/csv/StageXlsxImportTest.kt

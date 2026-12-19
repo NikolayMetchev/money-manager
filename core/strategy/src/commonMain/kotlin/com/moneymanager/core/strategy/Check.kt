@@ -50,6 +50,14 @@ private class StrategyChecker(
             recognise.kind == FileKind.SQLITE && strategy.query.isNullOrBlank() -> {
                 problems += "query: a SQLite file is read with a query"
             }
+
+            recognise.kind == FileKind.PDF && strategy.text.isEmpty() -> {
+                problems += "text: a PDF is read with text rules, which make its rows"
+            }
+
+            recognise.kind == FileKind.PDF && recognise.columns.isEmpty() && recognise.conditions.isEmpty() -> {
+                problems += "recognise: a PDF is recognised by the columns its text rules capture, or by if"
+            }
         }
         if (recognise.kind != FileKind.SQLITE) {
             if (strategy.query != null) problems += "query: only a SQLite file is read with a query"

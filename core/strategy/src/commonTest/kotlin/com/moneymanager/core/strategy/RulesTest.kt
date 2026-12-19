@@ -241,7 +241,7 @@ class RulesTest {
 
     private fun textStrategy(text: String): Strategy =
         StrategyJson.read(
-            """{ "name": "Text", "recognise": { "kind": "pdf" }, "text": $text,
+            """{ "name": "Text", "recognise": { "kind": "pdf", "if": [{ "value": "{@file}", "matches": "pdf" }] }, "text": $text,
                  "rules": [{ "then": { "time": { "read": "{Date}/2026", "formats": ["dd/MM/yyyy"] }, "description": "{Description}", $PAYMENT } }] }""",
         )
 
