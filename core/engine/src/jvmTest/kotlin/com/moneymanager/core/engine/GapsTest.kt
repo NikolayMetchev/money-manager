@@ -107,12 +107,12 @@ class GapsTest {
             database.applyRequest(ImportRequest(time = TIME, decisions = listOf(answer))).requireSaved()
             assertEquals(emptyList(), database.openGaps())
             assertEquals(2, database.transactionCount())
-            assertEquals(BigDecimal("4.5"), database.balanceOf("Savings"))
+            assertEquals(BigDecimal("4.5"), database.savingsBalance())
 
             // The statement lists the interest: it is matched with the person's record and counted once.
             database.applyRequest(ImportRequest(listOf(interestStatement()), TIME)).requireSaved()
             assertEquals(2, database.transactionCount())
-            assertEquals(BigDecimal("4.5"), database.balanceOf("Savings"))
+            assertEquals(BigDecimal("4.5"), database.savingsBalance())
         }
 
     @Test
@@ -243,11 +243,11 @@ class GapsTest {
 
     private suspend fun MoneyManagerDatabase.assetOf(record: Long): Long = checkNotNull(legOf(record).asset_id)
 
-    private suspend fun MoneyManagerDatabase.balanceOf(account: String): BigDecimal =
+    private suspend fun MoneyManagerDatabase.savingsBalance(): BigDecimal =
         ledgerQueries
             .allLegs()
             .awaitAsList()
-            .filter { it.account == account }
+            .filter { it.account == "Savings" }
             .fold(BigDecimal.ZERO) { sum, leg -> sum + BigDecimal(leg.amount) }
 
     private suspend fun MoneyManagerDatabase.transactionCount(): Int =
