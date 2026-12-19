@@ -266,6 +266,11 @@ These are shown to a person, and change nothing until they answer:
 Suggestions are worked out when they are needed, and not stored. An answer is a [decision](../database/history.md#decisions),
 yes or no, so the same question isn't asked again.
 
+Two accounts "keep matching" when records were matched as one event more than once, and each time set aside because one
+claims the first account where the other's own line is the second, for the same amount. A name is "nearly the same" when,
+with only its letters and digits kept and case ignored, it is at least five long and one letter away from the other. Two
+accounts that met in one transaction are never suggested, as they can't be merged.
+
 ## Tried on real records
 
 A simple form of these steps was run on the records of a real database: about 70,000 of them, from some 30 kinds of source. It

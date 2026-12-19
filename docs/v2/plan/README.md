@@ -217,7 +217,7 @@ Each item brings its tables, queries and rules, on every platform.
 - [x] **E8. Decisions:** [corrections](../design/database/history.md#correcting-a-value), choosing a record, joining and
   taking apart, voiding. And what happens to ids, and to a decision whose source is removed.
   Insert a fee before a corrected line and verify the decision stays with the payment or waits for review.
-- [ ] **E9. Edits:** accounts, people, assets, merges and their undoing. And the suggestion that two accounts could be one.
+- [x] **E9. Edits:** accounts, people, assets, merges and their undoing. And the suggestion that two accounts could be one.
 - [ ] **E10. [The report](../design/import-engine/README.md#the-report) and the preview.** Confirm gives the displayed result.
   An intervening edit invalidates the preview and saves nothing. Test a form mixing an edit and a decision.
 - [ ] **E11. [Refunds and orders](../design/database/transactions.md#refunds).** With trades, whose fills add up in both assets in step 5.

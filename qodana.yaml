@@ -128,6 +128,9 @@ exclude:
       - core/engine/src/commonMain/kotlin/com/moneymanager/core/engine/DecisionsKept.kt
       # [5] — the same, for `maxByOrNull { … } ?: continue` over the generated rows of a leg's lines.
       - core/engine/src/commonMain/kotlin/com/moneymanager/core/engine/NewerEvidence.kt
+      # [3] — the same defect for `for ([a, b] in …)` with `?: continue` inside: the body of keptMatching's loop over
+      # the set-aside lines looks unreachable (and its result constant). EntityEditsTest's suggestion test runs it.
+      - core/engine/src/commonMain/kotlin/com/moneymanager/core/engine/EntityMerges.kt
       # The version check after `json.decodeFromString` (in a try whose catch throws) runs — the vault's
       # "newer version is refused" test exercises it; the linter resolves the reified call to Nothing.
       - utils/credentialvault/src/commonMain/kotlin/com/moneymanager/credentialvault/CredentialVaultImpl.kt
@@ -252,6 +255,8 @@ exclude:
       # [2] `this == XLSX || this == PDF` is true for those two kinds: ImportFileStaging reads them as bytes, and the
       # Excel and PDF imports run in production. The linter reports each comparison as always false.
       - app/model/core/src/commonMain/kotlin/com/moneymanager/domain/model/ImportFileKind.kt
+      # [3] — keptMatching's pairs look always empty for the reason given under KotlinUnreachableCode.
+      - core/engine/src/commonMain/kotlin/com/moneymanager/core/engine/EntityMerges.kt
 
   # `assertEquals(emptyList(), decodeRowRules(...))` already has the expected value first.
   - name: KotlinMisorderedAssertEqualsArguments

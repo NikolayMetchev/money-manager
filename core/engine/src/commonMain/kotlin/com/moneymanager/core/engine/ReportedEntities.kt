@@ -51,7 +51,7 @@ internal fun AssetIdentifier.reportedIdentifier(): ReportedIdentifier =
         is AssetIdentifier.Other -> ReportedIdentifier(nameKey(type), value.trim(), false)
     }
 
-private fun PersonIdentifier.reportedIdentifier(): ReportedIdentifier = ReportedIdentifier(nameKey(type), value.trim(), false)
+internal fun PersonIdentifier.reportedIdentifier(): ReportedIdentifier = ReportedIdentifier(nameKey(type), value.trim(), false)
 
 /** Raw reports belong to their source. Their inferred entity can be changed without changing the facts. */
 internal class ReportedEntityWriter(

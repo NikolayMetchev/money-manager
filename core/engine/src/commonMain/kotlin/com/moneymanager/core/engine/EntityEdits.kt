@@ -1,27 +1,423 @@
 package com.moneymanager.core.engine
 
+import app.cash.sqldelight.async.coroutines.awaitAsList
 import app.cash.sqldelight.async.coroutines.awaitAsOne
+import app.cash.sqldelight.async.coroutines.awaitAsOneOrNull
 import com.moneymanager.core.db.sql.MoneyManagerDatabase
+import com.moneymanager.core.model.AccountIdentifier
+import com.moneymanager.core.model.AssetIdentifier
+import com.moneymanager.core.model.PersonIdentifier
+import com.moneymanager.regex.compileRegex
 import kotlin.time.Instant
 
-/** Records both sides of a display name edit in the entity's history. */
+/** What an entity is. Each kind has its own table, so a leg can only point at an account and an asset. */
+enum class EntityKind { ACCOUNT, PERSON, ASSET }
+
+/** Something a person says about an entity, which a file could have said too. So it is kept as a source. */
+sealed interface TypedFact {
+    data class Name(
+        val name: String,
+    ) : TypedFact
+
+    data class AccountId(
+        val identifier: AccountIdentifier,
+    ) : TypedFact
+
+    data class PersonId(
+        val identifier: PersonIdentifier,
+    ) : TypedFact
+
+    data class AssetId(
+        val identifier: AssetIdentifier,
+    ) : TypedFact
+
+    /** The person owns the account. */
+    data class Owner(
+        val person: Long,
+    ) : TypedFact
+
+    /** How the account's statements write a payment going through it, such as `PAYPAL \*(.+)`. */
+    data class Through(
+        val pattern: String,
+    ) : TypedFact
+}
+
+/** Creates an entity that no source names yet. What the person typed says outright which entity it is. */
+suspend fun MoneyManagerDatabase.createEntity(
+    kind: EntityKind,
+    name: String,
+    at: Instant,
+): Long {
+    val trimmed = name.trim()
+    require(trimmed.isNotEmpty()) { "An entity name is required" }
+    return entityEdit(at) { change ->
+        this.entitiesQueries.insertEntity(kind.name, trimmed)
+        val id = this.ledgerQueries.lastId().awaitAsOne()
+        when (kind) {
+            EntityKind.ACCOUNT -> {
+                this.entitiesQueries.insertAccount(id)
+            }
+
+            EntityKind.PERSON -> {
+                this.entitiesQueries.insertPerson(id)
+            }
+
+            EntityKind.ASSET -> {
+                this.assetsQueries.insertAsset(id, trimmed)
+                this.entitiesQueries.addEntityHistory(change, id, "ADDED", "SHOWN_SYMBOL", "Symbol", trimmed)
+            }
+        }
+        this.entitiesQueries.addNameHistory(change, id, "ADDED", trimmed)
+        typeFacts(id, kind, listOf(TypedFact.Name(trimmed)), at)
+        id
+    }
+}
+
+/**
+ * Adds what a person typed about an entity. Editing an entity confirms it: the names and identifiers it has are saved as
+ * typed beside what the files say, so it stays if its files are removed. Saying something again that was refused before
+ * withdraws the refusal.
+ */
+suspend fun MoneyManagerDatabase.addEntityFacts(
+    entity: Long,
+    facts: List<TypedFact>,
+    at: Instant,
+) {
+    require(facts.isNotEmpty()) { "Nothing to add" }
+    entityEdit(at) { change ->
+        val kind = kindOf(entity)
+        for (fact in facts) withdrawRefusal(entity, kind, fact, change)
+        typeFacts(entity, kind, confirmed(entity) + facts, at)
+    }
+}
+
+/**
+ * Takes away a name, an identifier or an owner. What a person typed is deleted. What a source says is refused, as
+ * deleting it would only bring it back at the next import.
+ */
+suspend fun MoneyManagerDatabase.removeEntityFact(
+    entity: Long,
+    fact: TypedFact,
+    at: Instant,
+) {
+    entityEdit(at) { change ->
+        val kind = kindOf(entity)
+        typeFacts(entity, kind, confirmed(entity), at)
+        val queries = this.entitiesQueries
+        when (fact) {
+            is TypedFact.Name -> {
+                val key = nameKey(fact.name)
+                queries.typedNameFacts(entity, key).awaitAsList().forEach { queries.deleteEntityFact(it) }
+                if (queries.nameSaidBySources(entity, key).awaitAsOne() > 0) {
+                    refuse(change) { this.decisionsQueries.refuseEntityName(it, entity, key) }
+                }
+            }
+
+            is TypedFact.Owner -> {
+                queries.typedOwnerFacts(entity, fact.person).awaitAsList().forEach { queries.deleteEntityFact(it) }
+                if (queries.ownerSaidBySources(entity, fact.person).awaitAsOne() > 0) {
+                    refuse(change) { this.decisionsQueries.refuseAccountOwner(it, entity, fact.person) }
+                }
+            }
+
+            is TypedFact.Through -> {
+                error("A way to write going through an account is taken away by deleting what was typed")
+            }
+
+            else -> {
+                val identifier = fact.reportedIdentifier()
+                val type = identifierTypeId(kind, identifier)
+                queries.typedIdentifierFacts(entity, type, identifier.value).awaitAsList().forEach { queries.deleteEntityFact(it) }
+                if (queries.identifierSaidBySources(entity, type, identifier.value).awaitAsOne() > 0) {
+                    refuse(change) { this.decisionsQueries.refuseEntityIdentifier(it, entity, type, identifier.value) }
+                }
+            }
+        }
+    }
+}
+
+/** Renaming keeps the old names, so the next file that uses one still finds it. The new one is chosen to be shown. */
 suspend fun MoneyManagerDatabase.renameEntity(
-    id: Long,
+    entity: Long,
     name: String,
     at: Instant,
 ): Boolean {
     val trimmed = name.trim()
     require(trimmed.isNotEmpty()) { "An entity name is required" }
-    return this.transactionWithResult {
-        val queries = entitiesQueries
-        val before = queries.entityName(id).awaitAsOne()
-        if (before == trimmed) return@transactionWithResult false
-        ledgerQueries.insertChange(at.toString())
-        val change = ledgerQueries.lastId().awaitAsOne()
-        queries.addNameHistory(change, id, "REMOVED", before)
-        queries.setEntityName(trimmed, id)
-        queries.addNameHistory(change, id, "ADDED", trimmed)
-        ledgerQueries.renewMark()
-        true
+    if (this.entitiesQueries.entityName(entity).awaitAsOne() == trimmed) return false
+    entityEdit(at) { change ->
+        val kind = kindOf(entity)
+        withdrawRefusal(entity, kind, TypedFact.Name(trimmed), change)
+        typeFacts(entity, kind, confirmed(entity) + TypedFact.Name(trimmed), at)
+        entityDecision(change) { this.decisionsQueries.chooseEntityName(it, entity, nameKey(trimmed)) }
+    }
+    return true
+}
+
+/** Any name the pattern matches, whole, means this entity. If two patterns fit one name, a person is asked. */
+suspend fun MoneyManagerDatabase.setEntityPattern(
+    entity: Long,
+    pattern: String,
+    at: Instant,
+): Long {
+    require(pattern.isNotBlank()) { "A pattern is required" }
+    compileRegex(pattern)
+    return entityEdit(at) { change -> entityDecision(change) { this.decisionsQueries.setEntityPattern(it, entity, pattern) } }
+}
+
+/** In the files of this institution, this name means this entity. */
+suspend fun MoneyManagerDatabase.setInstitutionName(
+    entity: Long,
+    institution: String,
+    name: String,
+    at: Instant,
+): Long {
+    require(institution.isNotBlank() && name.isNotBlank()) { "An institution and a name are required" }
+    return entityEdit(at) { change ->
+        entityDecision(change) { this.decisionsQueries.setInstitutionName(it, entity, institution.trim(), nameKey(name)) }
     }
 }
+
+/**
+ * Deletes an entity that only a person describes and nothing needs. What they typed and decided about it goes too, and
+ * stays in its history. Otherwise it can be merged.
+ */
+suspend fun MoneyManagerDatabase.deleteEntity(
+    entity: Long,
+    at: Instant,
+) {
+    entityEdit(at) { change ->
+        val queries = this.entitiesQueries
+        val name = queries.entityName(entity).awaitAsOne()
+        require(queries.sourceRecordsAbout(entity).awaitAsOne() == 0L) { "A source describes $name, so it can only be merged" }
+        require(queries.entityUses(entity).awaitAsOne() == 0L) { "$name is still used, so it can only be merged" }
+        for (decision in this.decisionsQueries.decisionsAboutEntity(entity).awaitAsList()) {
+            if (this.decisionsQueries.decisionInForce(decision).awaitAsOne()) {
+                this.decisionsQueries.withdrawDecision(decision, change)
+                entityDecisionHistory(decision, change, "REMOVED")
+            }
+            this.decisionsQueries.deleteDecision(decision)
+        }
+        for (record in queries.typedRecordsOf(entity).awaitAsList()) queries.removeEntityRecord(record)
+        queries.addNameHistory(change, entity, "REMOVED", name)
+        queries.deleteEntity(entity)
+    }
+}
+
+/** Every change to an entity is one change, after which records and transactions are worked out again. */
+internal suspend fun <T> MoneyManagerDatabase.entityEdit(
+    at: Instant,
+    write: suspend (Long) -> T,
+): T =
+    this.transactionWithResult {
+        this@entityEdit.ledgerQueries.insertChange(at.toString())
+        val change = this@entityEdit.ledgerQueries.lastId().awaitAsOne()
+        val result = write(change)
+        refreshAccountRecognition(change)
+        refreshAssetRecognition(change)
+        replaceConclusions(concludeAll(), change)
+        cleanupUnusedAccountPeople()
+        cleanupUnusedAssets()
+        this@entityEdit.ledgerQueries.renewMark()
+        result
+    }
+
+/** A decision about entities, with what it says written to their history. */
+internal suspend fun MoneyManagerDatabase.entityDecision(
+    change: Long,
+    write: suspend (Long) -> Unit,
+): Long {
+    this.decisionsQueries.insertDecision(change)
+    val decision = this.ledgerQueries.lastId().awaitAsOne()
+    write(decision)
+    entityDecisionHistory(decision, change, "ADDED")
+    return decision
+}
+
+internal suspend fun MoneyManagerDatabase.entityDecisionHistory(
+    decision: Long,
+    change: Long,
+    action: String,
+) {
+    for (fact in this.decisionsQueries.entityDecisionFacts(decision).awaitAsList()) {
+        this.entitiesQueries.addEntityHistory(change, fact.entity_id, action, fact.fact, fact.label, fact.value_)
+    }
+}
+
+private suspend fun MoneyManagerDatabase.refuse(
+    change: Long,
+    write: suspend (Long) -> Unit,
+) {
+    entityDecision(change, write)
+}
+
+internal suspend fun MoneyManagerDatabase.kindOf(entity: Long): EntityKind =
+    EntityKind.valueOf(this.entitiesQueries.entityKind(entity).awaitAsOne())
+
+/** The names and identifiers that the entity has now, which an edit saves as typed. */
+private suspend fun MoneyManagerDatabase.confirmed(entity: Long): List<TypedFact> {
+    val queries = this.entitiesQueries
+    val names =
+        queries
+            .namesOf(entity)
+            .awaitAsList()
+            .distinctBy { it.name_key }
+            .map { TypedFact.Name(it.name) }
+    val identifiers =
+        queries.identifiersOf(entity).awaitAsList().distinctBy { it.type_id to it.identifier_value }.map {
+            SavedIdentifier(it.type_id, it.identifier_value)
+        }
+    return names + identifiers
+}
+
+/** Stores the facts as one typed record for the entity, in a source of their own, leaving out what is typed already. */
+private suspend fun MoneyManagerDatabase.typeFacts(
+    entity: Long,
+    kind: EntityKind,
+    facts: List<TypedFact>,
+    at: Instant,
+) {
+    val queries = this.entitiesQueries
+    val fresh = facts.filterNot { alreadyTyped(entity, kind, it) }.distinct()
+    if (fresh.isEmpty()) return
+    this.ledgerQueries.insertSource(at.toString())
+    val source = this.ledgerQueries.lastId().awaitAsOne()
+    queries.insertEntityRecord(source, kind.name)
+    val record = this.ledgerQueries.lastId().awaitAsOne()
+    queries.insertTypedRecord(record, entity)
+    for (fact in fresh) {
+        queries.insertEntityFact(record)
+        val id = this.ledgerQueries.lastId().awaitAsOne()
+        when (fact) {
+            is TypedFact.Name -> {
+                val key = nameKey(fact.name)
+                require(key.isNotBlank()) { "An entity name cannot be blank" }
+                queries.insertReportedName(id, key, fact.name.trim())
+            }
+
+            is TypedFact.Owner -> {
+                require(kind == EntityKind.ACCOUNT) { "Only an account has owners" }
+                queries.insertOwner(id, typedPersonRecord(source, fact.person))
+            }
+
+            is TypedFact.Through -> {
+                require(kind == EntityKind.ACCOUNT && fact.pattern.isNotBlank()) { "Only an account has a way to go through it" }
+                compileRegex(fact.pattern)
+                queries.insertThrough(id, fact.pattern)
+            }
+
+            is SavedIdentifier -> {
+                queries.insertReportedIdentifier(id, fact.type, fact.value)
+            }
+
+            else -> {
+                val identifier = fact.reportedIdentifier()
+                queries.insertReportedIdentifier(id, identifierTypeId(kind, identifier), identifier.value)
+            }
+        }
+    }
+}
+
+private suspend fun MoneyManagerDatabase.alreadyTyped(
+    entity: Long,
+    kind: EntityKind,
+    fact: TypedFact,
+): Boolean {
+    val queries = this.entitiesQueries
+    return when (fact) {
+        is TypedFact.Name -> {
+            queries.typedNameFacts(entity, nameKey(fact.name)).awaitAsList().isNotEmpty()
+        }
+
+        is TypedFact.Owner -> {
+            queries.typedOwnerFacts(entity, fact.person).awaitAsList().isNotEmpty()
+        }
+
+        is TypedFact.Through -> {
+            false
+        }
+
+        is SavedIdentifier -> {
+            queries.typedIdentifierFacts(entity, fact.type, fact.value).awaitAsList().isNotEmpty()
+        }
+
+        else -> {
+            val identifier = fact.reportedIdentifier()
+            queries.typedIdentifierFacts(entity, identifierTypeId(kind, identifier), identifier.value).awaitAsList().isNotEmpty()
+        }
+    }
+}
+
+/** A typed owner points at a typed record of that person, so nothing has to be worked out. */
+private suspend fun MoneyManagerDatabase.typedPersonRecord(
+    source: Long,
+    person: Long,
+): Long {
+    require(kindOf(person) == EntityKind.PERSON) { "An owner must be a person" }
+    val queries = this.entitiesQueries
+    queries.insertEntityRecord(source, EntityKind.PERSON.name)
+    val record = this.ledgerQueries.lastId().awaitAsOne()
+    queries.insertTypedRecord(record, person)
+    queries.insertEntityFact(record)
+    val fact = this.ledgerQueries.lastId().awaitAsOne()
+    val name = queries.entityName(person).awaitAsOne()
+    queries.insertReportedName(fact, nameKey(name), name)
+    return record
+}
+
+private suspend fun MoneyManagerDatabase.withdrawRefusal(
+    entity: Long,
+    kind: EntityKind,
+    fact: TypedFact,
+    change: Long,
+) {
+    val refusals =
+        when (fact) {
+            is TypedFact.Name -> {
+                this.decisionsQueries.refusedNames(entity, nameKey(fact.name)).awaitAsList()
+            }
+
+            is TypedFact.Owner -> {
+                this.decisionsQueries.refusedOwners(entity, fact.person).awaitAsList()
+            }
+
+            is TypedFact.Through, is SavedIdentifier -> {
+                emptyList()
+            }
+
+            else -> {
+                val identifier = fact.reportedIdentifier()
+                this.decisionsQueries.refusedIdentifiers(entity, identifierTypeId(kind, identifier), identifier.value).awaitAsList()
+            }
+        }
+    for (decision in refusals) {
+        this.decisionsQueries.withdrawDecision(decision, change)
+        entityDecisionHistory(decision, change, "REMOVED")
+    }
+}
+
+private fun TypedFact.reportedIdentifier(): ReportedIdentifier =
+    when (this) {
+        is TypedFact.AccountId -> identifier.reportedIdentifier()
+        is TypedFact.AssetId -> identifier.reportedIdentifier()
+        is TypedFact.PersonId -> identifier.reportedIdentifier()
+        else -> error("$this is not an identifier")
+    }
+
+private suspend fun MoneyManagerDatabase.identifierTypeId(
+    kind: EntityKind,
+    identifier: ReportedIdentifier,
+): Long {
+    val queries = this.entitiesQueries
+    queries.identifierType(kind.name, identifier.type).awaitAsOneOrNull()?.let { return it.id }
+    queries.insertIdentifierType(kind.name, identifier.type, if (identifier.shareable) 1 else 0)
+    val created = queries.identifierType(kind.name, identifier.type).awaitAsOne().id
+    if (identifier.providerCode) this.assetsQueries.markProviderCodeType(created)
+    return created
+}
+
+/** An identifier the entity already has, by its stored type, which an edit saves as typed. */
+private data class SavedIdentifier(
+    val type: Long,
+    val value: String,
+) : TypedFact
