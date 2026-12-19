@@ -13,7 +13,11 @@ data class Strategy(
     val name: String,
     /** Whose files these are: 'Santander'. A general format, such as QIF, has none. */
     val institution: String? = null,
-    val recognise: Recognise,
+    /** How to recognise its files. A strategy for an API has none, but [api] and [requests]. */
+    val recognise: Recognise? = null,
+    val api: Api? = null,
+    /** What to ask an API for. An item of a response is a row for the request's own rules. */
+    val requests: List<Request> = emptyList(),
     /** Rules over the lines of a PDF's text, or the lines above a table's heading, that make rows. */
     val text: List<Rule> = emptyList(),
     /** For a SQLite file, the one `SELECT` whose result is the rows. */

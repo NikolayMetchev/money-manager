@@ -55,52 +55,47 @@ class MadeRow(
         listOfNotNull((context.values[name] ?: values[name])?.takeIf { it.value.isNotBlank() })
 }
 
+/** A value within a response, where it is, and its key in an object read with `[*]`. Without a [response] it has no place. */
+class Item(
+    val element: JsonElement,
+    val path: String = "$",
+    val response: Int? = null,
+    val key: String? = null,
+)
+
 /**
- * An item of an API's response, at [path] within [response]. A column is a path: `{merchant.name}`, `{owners[0].name}`, and
- * `{labels[*]}` for all of a list.
+ * An item of an API's response. A column is a path: `{merchant.name}`, `{owners[0].name}`, and `{labels[*]}` for all of a
+ * list. `{@accounts.id}` reads the item of `accounts` it was asked about, `{@deposits[*].coin}` every item `deposits` returned,
+ * and `{@key}` the item's key.
  */
 @Suppress("unused") // The API reader uses this row in S5.
 class ItemRow(
-    private val item: JsonElement,
-    private val response: Int,
-    private val path: String,
+    private val item: Item,
+    override val rows: Set<SourceRow> = emptySet(),
+    private val scopes: Map<String, Item> = emptyMap(),
+    private val lists: Map<String, List<Item>> = emptyMap(),
     private val context: Context = Context(),
 ) : Row {
-    override val rows: Set<SourceRow> = emptySet()
-
     override fun read(name: String): List<Fact<String>> {
         context.values[name]?.let { return listOfNotNull(it.takeIf { fact -> fact.value.isNotBlank() }) }
-        if (name.startsWith("@")) return emptyList()
-        return walk(item, path, steps(name)).mapNotNull { [element, at] ->
-            element.text()?.let { Fact(it, listOf(Place.JsonPath(response, at))) }
+        if (!name.startsWith("@")) return facts(item, steps(name))
+        if (name == "@key") return listOfNotNull(item.key?.takeIf { it.isNotBlank() }?.let { Fact(it) })
+        listName(name)?.let { list ->
+            val rest = steps(name.substringAfter("[*]").removePrefix("."))
+            return lists[list].orEmpty().flatMap { facts(it, rest) }
         }
+        val scope = name.substring(1).substringBefore('.').substringBefore('[')
+        val within = scopes[scope] ?: return emptyList()
+        return facts(within, steps(name.substring(1 + scope.length).removePrefix(".")))
     }
 
-    private fun walk(
-        element: JsonElement,
-        at: String,
+    private fun facts(
+        item: Item,
         steps: List<Step>,
-    ): List<Pair<JsonElement, String>> {
-        val step = steps.firstOrNull() ?: return listOf(element to at)
-        val rest = steps.drop(1)
-        return when (step) {
-            is Step.Field -> {
-                (element as? JsonObject)?.get(step.name)?.let { walk(it, "$at.${step.name}", rest) }.orEmpty()
-            }
-
-            is Step.Index -> {
-                (element as? JsonArray)?.getOrNull(step.index)?.let { walk(it, "$at[${step.index}]", rest) }.orEmpty()
-            }
-
-            Step.All -> {
-                when (element) {
-                    is JsonArray -> element.flatMapIndexed { index, child -> walk(child, "$at[$index]", rest) }
-                    is JsonObject -> element.entries.flatMap { [key, child] -> walk(child, "$at.$key", rest) }
-                    else -> emptyList()
-                }
-            }
+    ): List<Fact<String>> =
+        walkJson(item.element, item.path, steps).mapNotNull { found ->
+            found.element.text()?.let { Fact(it, listOfNotNull(item.response?.let { response -> Place.JsonPath(response, found.path) })) }
         }
-    }
 
     private fun JsonElement.text(): String? =
         when (this) {
@@ -110,7 +105,52 @@ class ItemRow(
         }
 }
 
-private sealed interface Step {
+/** What [path] finds within [element], at [at]: an object read with `[*]` gives each value's key. */
+internal fun walkJson(
+    element: JsonElement,
+    at: String,
+    steps: List<Step>,
+    key: String? = null,
+): List<Item> {
+    val step = steps.firstOrNull() ?: return listOf(Item(element, at, key = key))
+    val rest = steps.drop(1)
+    return when (step) {
+        is Step.Field -> {
+            (element as? JsonObject)?.get(step.name)?.let { walkJson(it, "$at.${step.name}", rest, key) }.orEmpty()
+        }
+
+        is Step.Index -> {
+            (element as? JsonArray)?.getOrNull(step.index)?.let { walkJson(it, "$at[${step.index}]", rest, key) }.orEmpty()
+        }
+
+        Step.All -> {
+            when (element) {
+                is JsonArray -> element.flatMapIndexed { index, child -> walkJson(child, "$at[$index]", rest, key) }
+                is JsonObject -> element.entries.flatMap { [name, child] -> walkJson(child, "$at.$name", rest, name) }
+                else -> emptyList()
+            }
+        }
+    }
+}
+
+/** The items of [response] at [path], which may be an array (each element) or an object read with `[*]`; all of it without one. */
+internal fun itemsOf(
+    response: JsonElement,
+    path: String?,
+    index: Int?,
+): List<Item> {
+    if (path.isNullOrBlank()) return listOf(Item(response, "$", index))
+    return walkJson(response, "$", steps(path)).flatMap { found ->
+        val element = found.element
+        if (element is JsonArray && !path.endsWith("[*]")) {
+            element.mapIndexed { i, child -> Item(child, "${found.path}[$i]", index, found.key) }
+        } else {
+            listOf(Item(element, found.path, index, found.key))
+        }
+    }
+}
+
+internal sealed interface Step {
     data class Field(
         val name: String,
     ) : Step
@@ -123,7 +163,7 @@ private sealed interface Step {
 }
 
 /** `owners[0].name` as its steps. */
-private fun steps(path: String): List<Step> =
+internal fun steps(path: String): List<Step> =
     path.split('.').flatMap { part ->
         val name = part.substringBefore('[')
         val indexes =
