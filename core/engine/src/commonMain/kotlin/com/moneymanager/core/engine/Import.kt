@@ -2,12 +2,13 @@ package com.moneymanager.core.engine
 
 import app.cash.sqldelight.async.coroutines.awaitAsList
 import app.cash.sqldelight.async.coroutines.awaitAsOne
+import app.cash.sqldelight.async.coroutines.awaitAsOneOrNull
 import com.moneymanager.bigdecimal.BigDecimal
 import com.moneymanager.core.db.preserveTransactionVersion
-import com.moneymanager.core.db.sql.AttributesQueries
-import com.moneymanager.core.db.sql.LedgerQueries
-import com.moneymanager.core.db.sql.MatchingEvidenceQueries
 import com.moneymanager.core.db.sql.MoneyManagerDatabase
+import com.moneymanager.core.model.AccountRecord
+import com.moneymanager.core.model.Fact
+import com.moneymanager.core.model.PersonRecord
 import com.moneymanager.core.model.SourceKey
 import com.moneymanager.core.model.Standing
 import com.moneymanager.core.model.TransactionIdentifier
@@ -17,7 +18,7 @@ import kotlin.time.Instant
 suspend fun MoneyManagerDatabase.importFiles(request: ImportRequest): Boolean {
     val checked = checkBatches(request)
     return this.transactionWithResult {
-        applyImport(prepareImport(checked, request.time))
+        applyImport(ImportRequest(checked, request.time)).addedFiles > 0
     }
 }
 
@@ -31,22 +32,14 @@ class ImportPreview internal constructor(
     val report: ImportReport,
     private val mark: String,
     private val database: MoneyManagerDatabase,
-    private val plan: PreparedImport,
+    private val request: ImportRequest,
 ) {
     /** Commits exactly the previewed plan. A newer database mark invalidates it. */
     suspend fun confirm(): Boolean =
         database.transactionWithResult {
             check(database.ledgerQueries.mark().awaitAsOne() == mark) { "The database changed after the preview" }
-            database.applyImport(plan)
+            database.applyImport(request).addedFiles > 0
         }
-}
-
-internal data class PreparedImport(
-    val request: ImportRequest,
-    val pending: List<Record>,
-    val conclusions: List<Conclusion>,
-) {
-    val report = ImportReport(request.files.size, request.files.sumOf { it.batch.unread.size }, conclusions.size)
 }
 
 suspend fun MoneyManagerDatabase.previewImport(request: ImportRequest): ImportPreview {
@@ -65,25 +58,28 @@ suspend fun MoneyManagerDatabase.previewImport(request: ImportRequest): ImportPr
             )
         }
     return this.transactionWithResult {
-        val plan = prepareImport(checked, request.time)
-        ImportPreview(plan.report, ledgerQueries.mark().awaitAsOne(), this@previewImport, plan)
+        val mark = ledgerQueries.mark().awaitAsOne()
+        val prepared = ImportRequest(checked, request.time)
+        val report = applyImport(prepared)
+        rollback(ImportPreview(report, mark, this@previewImport, prepared))
     }
 }
 
-private suspend fun MoneyManagerDatabase.prepareImport(
-    files: List<FileBatch>,
-    time: Instant,
-): PreparedImport {
-    val stored = this.recordsForMatching()
-    val newFiles = compare(files, ledgerQueries.knownFiles().awaitAsList().toSet())
-    val pending = newFiles.flatMap(::recognise)
-    return PreparedImport(ImportRequest(newFiles, time), pending, checkTransactions(match(stored + pending).map(::conclude)))
-}
-
-private suspend fun MoneyManagerDatabase.applyImport(plan: PreparedImport): Boolean {
-    if (plan.request.files.isEmpty()) return false
-    this.write(plan.request, plan.request.files, plan.pending, plan.conclusions)
-    return true
+private suspend fun MoneyManagerDatabase.applyImport(request: ImportRequest): ImportReport {
+    val newFiles = compare(request.files, ledgerQueries.knownFiles().awaitAsList().toSet())
+    if (newFiles.isEmpty()) {
+        return ImportReport(
+            0,
+            0,
+            ledgerQueries
+                .matchedRecords()
+                .awaitAsList()
+                .map { it.transaction_id }
+                .distinct()
+                .size,
+        )
+    }
+    return this.write(request, newFiles)
 }
 
 internal suspend fun MoneyManagerDatabase.recordsForMatching(): List<Record> {
@@ -98,7 +94,7 @@ internal suspend fun MoneyManagerDatabase.recordsForMatching(): List<Record> {
             lines.map {
                 Line(
                     if (it.standing == "OWN") Standing.Own else Standing.Claimed,
-                    Movement(it.account, it.asset, BigDecimal(it.amount)),
+                    Movement(it.account, it.asset, BigDecimal(it.amount), accountId = it.account_id),
                     id = it.line_id,
                 )
             },
@@ -114,13 +110,11 @@ internal suspend fun MoneyManagerDatabase.recordsForMatching(): List<Record> {
 private suspend fun MoneyManagerDatabase.write(
     request: ImportRequest,
     files: List<FileBatch>,
-    pending: List<Record>,
-    conclusions: List<Conclusion>,
-) {
+): ImportReport {
     val queries = ledgerQueries
     queries.insertChange(request.time.toString())
     val change = queries.lastId().awaitAsOne()
-    val records = mutableMapOf<Record, Record>()
+    val readingAccounts = mutableMapOf<Long, Long>()
     for (file in files) {
         queries.insertSource(file.batch.producedAt.toString())
         val source = queries.lastId().awaitAsOne()
@@ -134,6 +128,15 @@ private suspend fun MoneyManagerDatabase.write(
             columns.forEachIndexed { index, name -> filesQueries.insertColumn(source, sheet.toLong(), index.toLong(), name) }
         }
         queries.linkChange(change, source)
+        file.batch.reading.institution
+            ?.let { entitiesQueries.setSourceInstitution(source, it) }
+        val storedStrategy = strategiesQueries.strategyByName(file.batch.reading.strategy).awaitAsOneOrNull()
+        storedStrategy?.let { strategy ->
+            strategiesQueries.recordReading(change, source, strategy.id)
+            file.batch.reading.institution
+                ?.let { strategiesQueries.recordReadingInstitution(change, source, it) }
+            file.batch.matchingWindow?.let { strategiesQueries.recordReadingWindow(change, source, it.businessDays.toLong()) }
+        }
         for ([row, cells] in file.rows) {
             queries.insertRow(source, row.sheet.toLong(), row.row.toLong())
             cells.forEachIndexed { column, value ->
@@ -149,19 +152,35 @@ private suspend fun MoneyManagerDatabase.write(
         for (unread in file.batch.unread) {
             filesQueries.recordRowError(source, unread.row.sheet.toLong(), unread.row.row.toLong(), unread.reason)
         }
-        for (record in pending.filter { it.source == file.batch.source }) {
-            records[record] = storeRecord(queries, attributesQueries, matchingEvidenceQueries, source, record)
+        val writer = ReportedEntityWriter(this, source)
+        val readingAccount =
+            file.batch.reading.account
+                ?.let { writer.storeAccount(it) }
+        if (readingAccount != null && storedStrategy != null) readingAccounts[source] = readingAccount
+        for (entity in file.batch.entities) {
+            when (entity) {
+                is AccountRecord -> writer.storeAccount(entity)
+                is PersonRecord -> writer.storePerson(entity)
+                else -> Unit
+            }
         }
+        for (record in recognise(file)) storeRecord(source, record, writer, file.batch.reading.holder)
     }
 
-    replaceConclusions(conclusions, change, records)
+    this.refreshAccountRecognition(change)
+    for ([source, record] in readingAccounts) {
+        entitiesQueries.recordEntity(record).awaitAsOneOrNull()?.let { strategiesQueries.recordReadingAccount(change, source, it) }
+    }
+    val conclusions = checkTransactions(match(this.recordsForMatching()).map(::conclude))
+    replaceConclusions(conclusions, change)
+    this.cleanupUnusedAccountPeople()
     queries.renewMark()
+    return ImportReport(files.size, files.sumOf { it.batch.unread.size }, conclusions.size)
 }
 
 internal suspend fun MoneyManagerDatabase.replaceConclusions(
     conclusions: List<Conclusion>,
     change: Long,
-    records: Map<Record, Record> = emptyMap(),
 ) {
     val queries = this.ledgerQueries
     val existing =
@@ -178,26 +197,43 @@ internal suspend fun MoneyManagerDatabase.replaceConclusions(
     }
 
     for (conclusion in conclusions) {
-        if (conclusion.records.map { it.id }.toSet() in existing) continue
-        val saved = conclusion.records.map { records[it] ?: it }
-        queries.insertTransaction(saved.minOf { it.date })
-        val transaction = queries.lastId().awaitAsOne()
-        saved.forEach { queries.matchRecord(it.id, transaction) }
+        val saved = conclusion.records
+        val previous = existing[saved.map { it.id }.toSet()]
+        val transaction =
+            if (previous != null) {
+                val old =
+                    queries
+                        .transactionLegsWithAccounts(previous)
+                        .awaitAsList()
+                        .map { Movement(it.account, it.asset, BigDecimal(it.amount), accountId = it.account_id) }
+                if (old.groupingBy { it }.eachCount() == conclusion.legs.groupingBy { it }.eachCount()) continue
+                this.preserveTransactionVersion(previous, change)
+                queries.deleteTransactionLegs(previous)
+                previous
+            } else {
+                queries.insertTransaction(saved.minOf { it.date })
+                val id = queries.lastId().awaitAsOne()
+                saved.forEach { queries.matchRecord(it.id, id) }
+                id
+            }
         for (movement in conclusion.legs) {
             queries.insertLeg(transaction, movement.account, movement.asset, movement.amount.toString())
             val leg = queries.lastId().awaitAsOne()
+            movement.accountId?.let { entitiesQueries.saveLegAccount(leg, it) }
             saved.flatMap { it.lines }.filter { it.movement.sameAmountAs(movement) }.forEach { queries.matchLine(it.id, leg) }
         }
     }
 }
 
-private suspend fun storeRecord(
-    queries: LedgerQueries,
-    attributes: AttributesQueries,
-    evidence: MatchingEvidenceQueries,
+private suspend fun MoneyManagerDatabase.storeRecord(
     source: Long,
     record: Record,
-): Record {
+    writer: ReportedEntityWriter,
+    holder: String?,
+) {
+    val queries = this.ledgerQueries
+    val attributes = this.attributesQueries
+    val evidence = this.matchingEvidenceQueries
     queries.insertRecord(source, record.date, record.description)
     val id = queries.lastId().awaitAsOne()
     for ([name, value] in record.attributes) {
@@ -210,20 +246,26 @@ private suspend fun storeRecord(
         evidence.insertIdentifierType(identifier.type)
         evidence.saveIdentifier(id, identifier.value, identifier.type)
     }
-    val lines =
-        record.lines.mapIndexed { position, line ->
-            val standing = if (line.standing == Standing.Own) "OWN" else "CLAIMED"
-            val [account, asset, amount] = line.movement
-            queries.insertLine(id, source, position.toLong(), standing, account, asset, amount.toString())
-            val lineId = queries.lastId().awaitAsOne()
-            for (row in line.rows) queries.linkRow(lineId, source, row.sheet.toLong(), row.row.toLong())
-            for (cell in line.cells.distinct()) {
-                queries
-                    .linkCell(lineId, source, cell.sheet.toLong(), cell.row.toLong(), cell.column.toLong())
-            }
-            line.copy(id = lineId)
+    record.lines.forEachIndexed { position, line ->
+        val standing = if (line.standing == Standing.Own) "OWN" else "CLAIMED"
+        val [account, asset, amount] = line.movement
+        queries.insertLine(id, source, position.toLong(), standing, account, asset, amount.toString())
+        val lineId = queries.lastId().awaitAsOne()
+        for (row in line.rows) queries.linkRow(lineId, source, row.sheet.toLong(), row.row.toLong())
+        for (cell in line.cells.distinct()) {
+            queries
+                .linkCell(lineId, source, cell.sheet.toLong(), cell.row.toLong(), cell.column.toLong())
         }
-    return record.copy(id = id, lines = lines)
+        line.reportedAccount?.let { reported ->
+            val account =
+                if (line.standing == Standing.Own && holder != null && reported.owners.isEmpty()) {
+                    reported.copy(owners = listOf(Fact(PersonRecord(listOf(Fact(holder))))))
+                } else {
+                    reported
+                }
+            writer.storeAccount(account)?.let { entitiesQueries.saveLineAccountRecord(lineId, it) }
+        }
+    }
 }
 
 private suspend fun MoneyManagerDatabase.storePdf(

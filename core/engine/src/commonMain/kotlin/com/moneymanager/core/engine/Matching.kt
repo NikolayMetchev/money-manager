@@ -90,7 +90,19 @@ private fun matchStep(
     if (first.source == second.source || !recordsFitWindow(first, second)) return null
     val own = first.own.movement
     val otherOwn = second.own.movement
-    if (own.account == otherOwn.account && first.identifiers.any { id -> second.identifiers.any { it.type == id.type } }) return null
+    if ((
+            if (own.accountId != null &&
+                otherOwn.accountId != null
+            ) {
+                own.accountId == otherOwn.accountId
+            } else {
+                own.account == otherOwn.account
+            }
+        ) &&
+        first.identifiers.any { id -> second.identifiers.any { it.type == id.type } }
+    ) {
+        return null
+    }
     if (first.date == second.date && own.sameAmountAs(otherOwn)) return 2
     val firstNamesSecond = first.claim.movement.sameAmountAs(otherOwn)
     val secondNamesFirst = second.claim.movement.sameAmountAs(own)

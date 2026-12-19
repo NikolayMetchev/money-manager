@@ -48,9 +48,11 @@ suspend fun MoneyManagerDatabase.changeFileSource(
                 if (!removed) lifecycle.removeSource(source, change)
             }
         }
+        this@changeFileSource.refreshAccountRecognition(change)
         replaceConclusions(checkTransactions(match(recordsForMatching()).map(::conclude)), change)
         if (action == SourceChange.ERASE) {
             this@changeFileSource.eraseSourceWithHistory(source, change)
+            this@changeFileSource.cleanupUnusedAccountPeople()
         } else {
             ledgerQueries.renewMark()
         }
