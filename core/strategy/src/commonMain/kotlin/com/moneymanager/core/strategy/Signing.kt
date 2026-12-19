@@ -99,6 +99,7 @@ internal class Signer(
         val json = runCatching { Json.parseToJsonElement(reply.body) }.getOrNull()
         require(reply.status in OK && json != null) { "The server refused the id and secret (${reply.status})" }
         val read = { template: String -> Evaluation(ItemRow(Item(json)), emptyMap(), Compiled()).text(Value.Text(template))?.value }
+
         @Suppress("RedundantRequireNotNullCall") // The token field can be missing.
         val got = requireNotNull(read(exchange.token)) { "The server gave no token" }
         val lasts = read(exchange.expires)?.toLongOrNull() ?: DEFAULT_TOKEN_SECONDS
