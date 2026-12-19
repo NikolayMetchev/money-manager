@@ -43,7 +43,7 @@ fun Strategy.read(
     chosen: AccountRecord? = null,
 ): StrategyOutput {
     val compiled = Compiled()
-    val pieces = rows.mapIndexed { index, row -> runRules(rules, row, index, compiled) }
+    val pieces = rows.map { row -> runRules(rules, row, compiled) }
     val skipped = pieces.flatMap { piece -> piece.skipped?.let { reason -> piece.row.rows.map { it to reason } }.orEmpty() }.toMap()
     val kept = pieces.filter { it.skipped == null }
     val records = mutableListOf<ImportRecord>()

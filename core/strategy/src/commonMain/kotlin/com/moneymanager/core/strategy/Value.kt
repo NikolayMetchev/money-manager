@@ -1,6 +1,5 @@
 package com.moneymanager.core.strategy
 
-import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.KSerializer
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.SerializationException
@@ -74,7 +73,6 @@ data class Case(
 
 /** A value is text, a list, or an object with `sum`, `minor`, `cases` or `formats`. */
 internal object ValueSerializer : KSerializer<Value> {
-    @OptIn(ExperimentalSerializationApi::class)
     override val descriptor: SerialDescriptor =
         SerialDescriptor("com.moneymanager.core.strategy.Value", JsonElement.serializer().descriptor)
 

@@ -3,7 +3,7 @@ package com.moneymanager.core.strategy
 /** The strategies the app knows before a catalogue is installed: each written in the format a person writes one in. */
 val builtInStrategies: List<Strategy> by lazy { listOf(MONZO_CSV, MARCUS_CSV).map { StrategyJson.read(it) } }
 
-private val MONZO_CSV =
+private const val MONZO_CSV =
     """
     {
       "name": "Monzo CSV",
@@ -46,7 +46,7 @@ private val MONZO_CSV =
     }
     """.trimIndent()
 
-private val MARCUS_CSV =
+private const val MARCUS_CSV =
     """
     {
       "name": "Marcus CSV",

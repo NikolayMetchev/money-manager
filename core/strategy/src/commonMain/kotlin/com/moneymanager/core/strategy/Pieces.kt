@@ -21,8 +21,6 @@ import kotlin.time.Instant
 /** What the rules said about one row, each part filled in by the first rule that gave it something that isn't blank. */
 internal class Piece(
     val row: Row,
-    /** Its place among the rows, which decides who says something first. */
-    val index: Int,
 ) {
     var skipped: String? = null
     var time: Fact<EventTime>? = null
@@ -93,10 +91,9 @@ internal class OrderBuild {
 internal fun runRules(
     rules: List<Rule>,
     row: Row,
-    index: Int,
     compiled: Compiled,
 ): Piece {
-    val piece = Piece(row, index)
+    val piece = Piece(row)
     for (rule in rules) {
         val evaluation = Evaluation(row, piece.sets, compiled)
         if (!rule.conditions.all { evaluation.holds(it) }) continue
@@ -277,7 +274,7 @@ private fun Evaluation.fillOrder(
     if (order.quantity == null) order.quantity = part.quantity?.let { amount(it) }?.value
     if (order.quantityAgainst == null) order.quantityAgainst = part.quantityAgainst?.let { amount(it) }?.value
     if (order.limit == null) order.limit = part.limit?.let { amount(it) }
-    if (part.placed != null && order.placed == null && part.placed.let { text(it) } != null) {
+    if (part.placed != null && order.placed == null && text(part.placed) != null) {
         piece.problems += "the order's time \"${text(part.placed)?.value}\" fits none of its formats"
     }
 }
