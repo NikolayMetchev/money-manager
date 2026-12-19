@@ -37,7 +37,11 @@ internal fun recordsFitWindow(
     second: Record,
 ): Boolean {
     val limit = matchingWindow(first.window, second.window)
-    return businessDaysApart(LocalDate.parse(first.date), LocalDate.parse(second.date), limit, first.holidays + second.holidays) <= limit
+    return first.dates.any { a ->
+        second.dates.any { b ->
+            businessDaysApart(LocalDate.parse(a), LocalDate.parse(b), limit, first.holidays + second.holidays) <= limit
+        }
+    }
 }
 
 private data class AccountKey(
@@ -92,17 +96,30 @@ internal fun matchAll(records: List<Record>): Matched {
         groups[first] = combined.sorted()
         combined.forEach { memberGroup[it] = first }
     }
+
+    fun joinUnlessRefused(
+        firstMember: Int,
+        secondMember: Int,
+    ) {
+        val first = memberGroup[firstMember]
+        val second = memberGroup[secondMember]
+        if (first != second && !refusedBetween(groups.getValue(first).map(ordered::get), groups.getValue(second).map(ordered::get))) {
+            join(minOf(first, second), maxOf(first, second))
+        }
+    }
+    for (index in ordered.indices) {
+        for (other in index + 1..ordered.lastIndex) {
+            if (sameEvent(ordered[index], ordered[other]) == true) joinUnlessRefused(index, other)
+        }
+    }
     val byIdentifier =
         ordered.indices.flatMap { index -> ordered[index].identifiers.map { it to index } }.groupBy({ it.first }, { it.second })
     for (identified in byIdentifier.values) {
-        for (index in identified.drop(1)) {
-            val first = memberGroup[identified.first()]
-            val second = memberGroup[index]
-            if (first != second) join(first, second)
-        }
+        for (index in identified.drop(1)) joinUnlessRefused(identified.first(), index)
     }
-    val byOwn = ordered.indices.groupBy { ordered[it].own.movement }
-    val byClaim = ordered.indices.groupBy { ordered[it].claim.landing }
+    val byOwn = ordered.indices.flatMap { index -> ordered[index].own.variants.map { it to index } }.groupBy({ it.first }, { it.second })
+    val byClaim =
+        ordered.indices.flatMap { index -> ordered[index].claim.landingVariants.map { it to index } }.groupBy({ it.first }, { it.second })
     val coverage = coverage(ordered)
     for (step in 2..4) {
         val possible =
@@ -110,14 +127,28 @@ internal fun matchAll(records: List<Record>): Matched {
                 val record = ordered[index]
                 val pool =
                     when (step) {
-                        2 -> byOwn[record.own.movement].orEmpty()
-                        3 -> byOwn[record.claim.landing].orEmpty()
-                        else -> byOwn[record.claim.landing].orEmpty() + byClaim[record.own.movement].orEmpty()
+                        2 -> {
+                            record.own.variants.flatMap { byOwn[it].orEmpty() }
+                        }
+
+                        3 -> {
+                            record.claim.landingVariants.flatMap { byOwn[it].orEmpty() }
+                        }
+
+                        else -> {
+                            record.claim.landingVariants.flatMap { byOwn[it].orEmpty() } +
+                                record.own.variants.flatMap { byClaim[it].orEmpty() }
+                        }
                     }
                 pool
+                    .distinct()
                     .filter {
                         it > index && matchStep(record, ordered[it], coverage) == step
-                    }.map { CandidatePair(index, it, timeDistance(record, ordered[it])) }
+                    }.map { other ->
+                        // A pair that fits by what a person said is preferred to one that fits only by what the source said.
+                        val decided = matchStep(record, ordered[other], coverage, Line::decidedVariants) == step
+                        CandidatePair(index, other, timeDistance(record, ordered[other]) * 2 + if (decided) 0 else 1)
+                    }
             }
         while (true) {
             val candidates =
@@ -143,7 +174,11 @@ internal fun matchAll(records: List<Record>): Matched {
     val existing = groups.values.map { indices -> indices.map(ordered::get) }
     val unmatched = existing.filter { it.size == 1 }.flatten()
     val later = laterSteps(ordered, unmatched)
-    return Matched(existing.filter { it.size > 1 } + later.groups + later.left.map(::listOf), later.suggestions)
+    val [kept, refused] = later.groups.partition { !refusedBetween(it, it) }
+    return Matched(
+        existing.filter { it.size > 1 } + kept + (later.left + refused.flatten()).map(::listOf),
+        later.suggestions,
+    )
 }
 
 internal fun timeDistance(
@@ -172,38 +207,59 @@ private fun conflictingIdentifiers(
     return old.keys.intersect(new.keys).any { old.getValue(it).intersect(new.getValue(it).toSet()).isEmpty() }
 }
 
+/** A person said that some record of one group is not the same event as some record of the other. */
+private fun refusedBetween(
+    first: List<Record>,
+    second: List<Record>,
+): Boolean = first.any { a -> second.any { b -> a != b && sameEvent(a, b) == false } }
+
 private fun groupsFit(
     first: List<Record>,
     second: List<Record>,
     coverage: Map<CoverageKey, Coverage>,
 ): Boolean =
-    first.all { a ->
-        second.all { b ->
-            a.source != b.source && !conflictingIdentifiers(a, b) &&
-                (!sameAccount(a.own.movement, b.own.movement) || matchStep(a, b, coverage) == 2)
+    !refusedBetween(first, second) &&
+        first.all { a ->
+            second.all { b ->
+                a.source != b.source && !conflictingIdentifiers(a, b) &&
+                    (!sameAccount(a.own.movement, b.own.movement) || matchStep(a, b, coverage) == 2)
+            }
         }
-    }
 
 private fun matchStep(
     first: Record,
     second: Record,
     coverage: Map<CoverageKey, Coverage>,
+    values: (Line) -> List<Movement> = Line::variants,
 ): Int? {
     if (first.source == second.source || !recordsFitWindow(first, second) || conflictingIdentifiers(first, second)) return null
+    if (sameEvent(first, second) == false) return null
     val own = first.own.movement
     val otherOwn = second.own.movement
     val bothCoverDates =
         coverage[CoverageKey(first.source.value, own.accountKey())]?.contains(second.date) == true &&
             coverage[CoverageKey(second.source.value, otherOwn.accountKey())]?.contains(first.date) == true
-    if (own.sameAmountAs(otherOwn) && (first.date == second.date || bothCoverDates)) return 2
-    val firstNamesSecond = first.claim.landing.sameAmountAs(otherOwn)
-    val secondNamesFirst = second.claim.landing.sameAmountAs(own)
+    val sameDate = first.dates.any { it in second.dates }
+    if (fits(values(first.own), values(second.own)) && (sameDate || bothCoverDates)) return 2
+    val firstNamesSecond = fits(landings(first.claim, values), values(second.own))
+    val secondNamesFirst = fits(landings(second.claim, values), values(first.own))
     if (firstNamesSecond && secondNamesFirst) return 3
     val firstCompletesSecond = firstNamesSecond && second.claim.movement.account == UNIDENTIFIED
     val secondCompletesFirst = secondNamesFirst && first.claim.movement.account == UNIDENTIFIED
     if (firstCompletesSecond || secondCompletesFirst) return 4
     return null
 }
+
+private fun fits(
+    first: List<Movement>,
+    second: List<Movement>,
+): Boolean = first.any { a -> second.any { b -> a.sameAmountAs(b) } }
+
+private fun landings(
+    claim: Line,
+    values: (Line) -> List<Movement>,
+): List<Movement> =
+    values(claim).map { value -> claim.through.firstOrNull()?.let { value.copy(account = it.account, accountId = it.accountId) } ?: value }
 
 internal const val UNIDENTIFIED = "Unidentified"
 

@@ -214,7 +214,7 @@ Each item brings its tables, queries and rules, on every platform.
 - [x] **E6. Matching, steps 5 to 7:** sums, amount and time alone, exchanges in two files. And suggestions.
 - [x] **E7. [Working out the legs](../design/database/records.md#2-work-out-the-legs):** which claims count, records that
   disagree, fees that nobody states, sub-legs, Unidentified.
-- [ ] **E8. Decisions:** [corrections](../design/database/history.md#correcting-a-value), choosing a record, joining and
+- [x] **E8. Decisions:** [corrections](../design/database/history.md#correcting-a-value), choosing a record, joining and
   taking apart, voiding. And what happens to ids, and to a decision whose source is removed.
   Insert a fee before a corrected line and verify the decision stays with the payment or waits for review.
 - [ ] **E9. Edits:** accounts, people, assets, merges and their undoing. And the suggestion that two accounts could be one.

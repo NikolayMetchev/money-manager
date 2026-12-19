@@ -6,6 +6,7 @@ import com.moneymanager.core.model.AssetRecord
 import com.moneymanager.core.model.EventTime
 import com.moneymanager.core.model.ImportBatch
 import com.moneymanager.core.model.LineAccount
+import com.moneymanager.core.model.Outcome
 import com.moneymanager.core.model.Place
 import com.moneymanager.core.model.SourceKey
 import com.moneymanager.core.model.SourceRow
@@ -100,7 +101,25 @@ internal data class Line(
     val subLines: List<SubLine> = emptyList(),
     /** The accounts a claim says the money passed through on its way, in order. */
     val through: List<Via> = emptyList(),
+    /** The amount a person typed for this line, if that decision is in force. */
+    val correction: Decided<BigDecimal>? = null,
+    /** The facts a person chose to believe this line for, and the decision for each. */
+    val chosen: Map<ChosenFact, Long> = emptyMap(),
 ) {
+    /** What the source said, and what the person said, when they differ. */
+    val variants: List<Movement>
+        get() = listOfNotNull(movement, correction?.let { movement.copy(amount = it.value) }).distinct()
+
+    val landingVariants: List<Movement>
+        get() =
+            variants.map { variant ->
+                through.firstOrNull()?.let { variant.copy(account = it.account, accountId = it.accountId) } ?: variant
+            }
+
+    /** What a person said, else what the source said. */
+    val decidedVariants: List<Movement>
+        get() = listOf(correction?.let { movement.copy(amount = it.value) } ?: movement)
+
     /** Where a claim first arrives: the first account it passes through, else its own account. */
     val landing: Movement
         get() = through.firstOrNull()?.let { movement.copy(account = it.account, accountId = it.accountId) } ?: movement
@@ -129,7 +148,13 @@ internal data class Record(
     val attributes: Map<String, String> = emptyMap(),
     val holidays: Set<LocalDate> = emptySet(),
     val institution: String? = null,
+    val decided: RecordDecisions = RecordDecisions(),
+    /** Why the source says the event did not happen. */
+    val voidReason: String? = null,
 ) {
+    /** The date the source gave, and the one a person typed. Either can match. */
+    val dates: List<String> get() = listOfNotNull(date, decided.date?.value).distinct()
+
     val own: Line get() = lines.single { it.standing == Standing.Own }
     val claim: Line get() = lines.single { it.standing == Standing.Claimed }
 
@@ -184,6 +209,7 @@ internal fun recognise(file: FileBatch): List<Record> =
             instant = (record.time as? EventTime.Exact)?.instant,
             producedAt = file.batch.producedAt,
             attributes = record.attributes.toMap(),
+            voidReason = (record.outcome as? Outcome.Declined)?.reason,
         )
     }
 
@@ -191,3 +217,27 @@ internal fun Movement.sameAmountAs(other: Movement): Boolean =
     (if (accountId != null && other.accountId != null) accountId == other.accountId else account == other.account) &&
         (if (assetId != null && other.assetId != null) assetId == other.assetId else asset == other.asset) &&
         amount.compareTo(other.amount) == 0
+
+/** A value a person decided, and the decision, so the latest one wins. */
+internal data class Decided<T>(
+    val value: T,
+    val decision: Long,
+)
+
+/** What a person decided about one record. */
+internal data class RecordDecisions(
+    val date: Decided<String>? = null,
+    val description: Decided<String>? = null,
+    /** Other records this one is the same event as (true) or not (false). */
+    val sameEvent: Map<Long, Decided<Boolean>> = emptyMap(),
+    val void: Decided<String>? = null,
+)
+
+/** The latest of two decisions about whether two records are one event, or null if nobody decided. */
+internal fun sameEvent(
+    first: Record,
+    second: Record,
+): Boolean? =
+    listOfNotNull(first.decided.sameEvent[second.id], second.decided.sameEvent[first.id])
+        .maxByOrNull { it.decision }
+        ?.value

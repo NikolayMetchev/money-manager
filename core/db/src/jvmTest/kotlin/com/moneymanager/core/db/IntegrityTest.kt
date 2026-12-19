@@ -27,7 +27,7 @@ class IntegrityTest {
                 ledger.insertSource("2026-12-01T00:00:00Z")
                 val source = ledger.lastId().awaitAsOne()
                 ledger.insertFile(source, "broken.csv", "broken")
-                ledger.insertTransaction("2026-12-01")
+                ledger.insertTransaction("2026-12-01", "")
                 val transaction = ledger.lastId().awaitAsOne()
                 ledger.insertLeg(transaction, "Bank", "GBP", "-10")
                 ledger.insertLeg(transaction, "Shop", "GBP", "9")
