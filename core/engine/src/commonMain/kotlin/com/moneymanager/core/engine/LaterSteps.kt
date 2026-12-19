@@ -1,0 +1,268 @@
+package com.moneymanager.core.engine
+
+import com.moneymanager.bigdecimal.BigDecimal
+import kotlin.math.abs
+
+private const val FEWEST_PARTS = 2
+private const val MOST_PARTS = 4
+private const val MOST_CANDIDATES_PER_SOURCE = 12
+private const val EXCHANGE_SECONDS = 5L
+private const val MILLIS_PER_SECOND = 1000L
+private const val CLOSE_PERCENT = 5
+
+/** What steps 5 to 7 join, and what they leave for a person. */
+internal class LaterSteps(
+    val groups: List<List<Record>>,
+    val left: List<Record>,
+    val suggestions: List<Suggestion>,
+)
+
+internal data class Suggestion(
+    val kind: SuggestionKind,
+    val records: List<Record>,
+    val difference: BigDecimal? = null,
+)
+
+/** Questions for a person. Worked out when needed, and never stored. */
+enum class SuggestionKind {
+    /** Step 6 found more than one account that fits. */
+    ONE_EVENT,
+
+    /** One names the other, and the amounts are close. */
+    ONE_EVENT_WITH_FEE,
+
+    /** One names the other, and the amounts are in different assets. */
+    TWO_CURRENCIES,
+
+    /** Step 7 found several halves that fit. */
+    EXCHANGE_HALVES,
+
+    /** More than one set of lines adds up to it. */
+    LINES_ADD_UP,
+}
+
+internal fun laterSteps(
+    all: List<Record>,
+    unmatched: List<Record>,
+): LaterSteps {
+    val suggestions = mutableListOf<Suggestion>()
+    val [summed, afterSums] = sums(unmatched, suggestions)
+    val [alone, afterAlone] = amountAndTimeAlone(all, afterSums, suggestions)
+    val [exchanges, left] = exchangeHalves(afterAlone, suggestions)
+    suggestions += namedButDifferent(left)
+    return LaterSteps(summed + alone + exchanges, left, suggestions)
+}
+
+private fun sameAccount(
+    first: Movement,
+    second: Movement,
+): Boolean =
+    if (first.accountId != null && second.accountId != null) first.accountId == second.accountId else first.account == second.account
+
+private fun sameAsset(
+    first: Movement,
+    second: Movement,
+): Boolean = if (first.assetId != null && second.assetId != null) first.assetId == second.assetId else first.asset == second.asset
+
+private fun BigDecimal.positive() = this > BigDecimal.ZERO
+
+private fun total(values: List<BigDecimal>) = values.fold(BigDecimal.ZERO) { sum, value -> sum + value }
+
+private fun <T> subsets(
+    items: List<T>,
+    size: Int,
+): Sequence<List<T>> =
+    sequence {
+        if (size == 0) {
+            yield(emptyList())
+            return@sequence
+        }
+        for (index in items.indices) {
+            for (rest in subsets(items.drop(index + 1), size - 1)) yield(listOf(items[index]) + rest)
+        }
+    }
+
+/** Step 5: two to four claims, or own lines, of one source add up to another's own line, and no other set does. */
+private fun sums(
+    records: List<Record>,
+    suggestions: MutableList<Suggestion>,
+): Pair<List<List<Record>>, List<Record>> {
+    val used = mutableSetOf<Record>()
+    val groups = mutableListOf<List<Record>>()
+    for (target in records) {
+        if (target in used) continue
+        val own = target.own.movement
+        val found = mutableListOf<List<Record>>()
+        val others = records.filter { it !in used && it != target && it.source != target.source && recordsFitWindow(it, target) }
+        for ([_, fromSource] in others.groupBy { it.source }) {
+            val claims =
+                fromSource
+                    .filter {
+                        val claim = it.claim.movement
+                        sameAccount(claim, own) && sameAsset(claim, own) && claim.amount.positive() == own.amount.positive() &&
+                            (target.claim.movement.account == UNIDENTIFIED || sameAccount(target.claim.movement, it.own.movement))
+                    }.take(MOST_CANDIDATES_PER_SOURCE)
+            val owns =
+                fromSource
+                    .filter {
+                        val line = it.own.movement
+                        sameAccount(line, own) && sameAsset(line, own) && line.amount.positive() == own.amount.positive()
+                    }.take(MOST_CANDIDATES_PER_SOURCE)
+            for (size in FEWEST_PARTS..MOST_PARTS) {
+                subsets(claims, size)
+                    .filter { parts -> total(parts.map { it.claim.movement.amount }).compareTo(own.amount) == 0 }
+                    .forEach(found::add)
+                subsets(owns, size)
+                    .filter { parts -> agreeAtCommonDecimals(total(parts.map { it.own.movement.amount }), own.amount) }
+                    .forEach(found::add)
+            }
+        }
+        val distinct = found.map { it.toSet() }.distinct()
+        when {
+            distinct.size == 1 -> {
+                val parts = found.first()
+                used += parts + target
+                groups += listOf(target) + parts
+            }
+
+            distinct.size > 1 -> {
+                suggestions += distinct.map { Suggestion(SuggestionKind.LINES_ADD_UP, listOf(target) + it) }
+            }
+        }
+    }
+    return groups to records.filter { it !in used }
+}
+
+/** A claim that says nothing, or names an account whose own statement we don't have. */
+private fun Record.claimIsOpen(statements: Set<Pair<Long?, String>>): Boolean {
+    val claim = claim.movement
+    return claim.account == UNIDENTIFIED || (claim.accountId to (if (claim.accountId == null) claim.account else "")) !in statements
+}
+
+private fun Movement.statementKey() = accountId to (if (accountId == null) account else "")
+
+private fun aloneFits(
+    first: Record,
+    second: Record,
+    statements: Set<Pair<Long?, String>>,
+): Boolean {
+    if (first.source == second.source || !recordsFitWindow(first, second)) return false
+    val own = first.own.movement
+    val other = second.own.movement
+    if (sameAccount(own, other) || !sameAsset(own, other) || (own.amount + other.amount).compareTo(BigDecimal.ZERO) != 0) return false
+    val firstOpen = first.claimIsOpen(statements)
+    val secondOpen = second.claimIsOpen(statements)
+    return (firstOpen || secondOpen) &&
+        (firstOpen || sameAccount(first.claim.movement, other)) &&
+        (secondOpen || sameAccount(second.claim.movement, own))
+}
+
+/** Step 6: opposite amounts, one saying nothing about the other side, and only one account fits. */
+private fun amountAndTimeAlone(
+    all: List<Record>,
+    records: List<Record>,
+    suggestions: MutableList<Suggestion>,
+): Pair<List<List<Record>>, List<Record>> {
+    val statements = all.map { it.own.movement.statementKey() }.toSet()
+    val candidates = records.associateWith { record -> records.filter { aloneFits(record, it, statements) } }
+    val clear =
+        records.filter { record ->
+            candidates
+                .getValue(record)
+                .map { it.own.movement.statementKey() }
+                .distinct()
+                .size == 1
+        }
+    records
+        .filter { it !in clear }
+        .flatMap { record -> candidates.getValue(record).map { other -> listOf(record, other).sortedBy(records::indexOf) } }
+        .distinct()
+        .forEach { suggestions += Suggestion(SuggestionKind.ONE_EVENT, it) }
+    val clearSet = clear.toSet()
+    val edges =
+        records.indices.flatMap { first ->
+            records.indices
+                .filter { second ->
+                    second > first && records[first] in clearSet && records[second] in clearSet &&
+                        records[second] in candidates.getValue(records[first])
+                }.map { second -> CandidatePair(first, second, timeDistance(records[first], records[second])) }
+        }
+    val pairs = selectPairs(edges).map { listOf(records[it.first], records[it.second]) }
+    val paired = pairs.flatten().toSet()
+    return pairs to records.filter { it !in paired }
+}
+
+private fun halvesFit(
+    first: Record,
+    second: Record,
+): Boolean {
+    if (!first.exchangeHalf || !second.exchangeHalf || first.source == second.source) return false
+    val institution = first.institution ?: return false
+    if (!institution.equals(second.institution, ignoreCase = true)) return false
+    val own = first.own.movement
+    val other = second.own.movement
+    if (sameAsset(own, other) || own.amount.positive() == other.amount.positive()) return false
+    val [a, b] = listOf(first.instant ?: return false, second.instant ?: return false)
+    return abs((a - b).inWholeMilliseconds) <= EXCHANGE_SECONDS * MILLIS_PER_SECOND
+}
+
+/** Step 7: two halves of one exchange in two files of one institution, seconds apart, and no other half fits. */
+private fun exchangeHalves(
+    records: List<Record>,
+    suggestions: MutableList<Suggestion>,
+): Pair<List<List<Record>>, List<Record>> {
+    val halves = records.filter { it.exchangeHalf }
+    val candidates = halves.associateWith { half -> halves.filter { halvesFit(half, it) } }
+    val groups = mutableListOf<List<Record>>()
+    for (half in halves) {
+        val fits = candidates.getValue(half)
+        val other = fits.singleOrNull()
+        if (other != null && candidates.getValue(other).singleOrNull() == half) {
+            if (halves.indexOf(half) < halves.indexOf(other)) groups += listOf(half, other)
+        } else {
+            for (candidate in fits) {
+                if (halves.indexOf(half) < halves.indexOf(candidate)) {
+                    suggestions += Suggestion(SuggestionKind.EXCHANGE_HALVES, listOf(half, candidate))
+                }
+            }
+        }
+    }
+    val joined = groups.flatten().toSet()
+    return groups to records.filter { it !in joined }
+}
+
+/** Records that name each other but don't add up, which only a person can join. */
+private fun namedButDifferent(records: List<Record>): List<Suggestion> =
+    records.withIndex().flatMap { [index, first] ->
+        records
+            .drop(index + 1)
+            .filter { first.source != it.source && recordsFitWindow(first, it) }
+            .mapNotNull { second ->
+                listOf(first to second, second to first)
+                    .firstOrNull { [namer, named] -> names(namer, named) }
+                    ?.let { [namer, named] -> differenceBetween(namer, named) }
+            }
+    }
+
+/** The namer's claim is about the named record's account, and the named record doesn't name somebody else. */
+private fun names(
+    namer: Record,
+    named: Record,
+): Boolean {
+    val other = named.claim.movement
+    return sameAccount(namer.claim.movement, named.own.movement) &&
+        (other.account == UNIDENTIFIED || sameAccount(other, namer.own.movement))
+}
+
+private fun differenceBetween(
+    namer: Record,
+    named: Record,
+): Suggestion? {
+    val claim = namer.claim.movement
+    val own = named.own.movement
+    if (!sameAsset(claim, own)) return Suggestion(SuggestionKind.TWO_CURRENCIES, listOf(namer, named))
+    if (claim.amount.compareTo(own.amount) == 0 || claim.amount.positive() != own.amount.positive()) return null
+    val difference = (claim.amount - own.amount).abs()
+    val close = difference * BigDecimal("100") <= own.amount.abs() * BigDecimal(CLOSE_PERCENT.toString())
+    return if (close) Suggestion(SuggestionKind.ONE_EVENT_WITH_FEE, listOf(namer, named), difference) else null
+}

@@ -1,6 +1,7 @@
 package com.moneymanager.core.engine
 
 import com.moneymanager.bigdecimal.BigDecimal
+import com.moneymanager.core.model.ImportRecord
 import com.moneymanager.core.model.LineAccount
 import com.moneymanager.core.model.Outcome
 import com.moneymanager.core.model.Place
@@ -72,7 +73,6 @@ internal fun checkBatches(request: ImportRequest): List<FileBatch> {
                     .size == record.attributes.size,
             )
             require(record.outcome == Outcome.Happened) { "Unsupported record outcome" }
-            require(record.lines.size == 2 && record.lines.count { it.standing == Standing.Own } == 1) { "Invalid transfer lines" }
             val assets =
                 record.lines.map { line ->
                     val account = (line.account as? LineAccount.Reported)?.record
@@ -95,12 +95,33 @@ internal fun checkBatches(request: ImportRequest): List<FileBatch> {
                     require(!asset.isNullOrBlank()) { "Missing asset code" }
                     asset
                 }
-            require(
-                assets.distinct().size == 1 &&
-                    record.lines.fold(BigDecimal.ZERO) { sum, line -> sum + line.amount }.compareTo(BigDecimal.ZERO) == 0,
-            ) {
-                "A transfer must balance in one currency"
-            }
+            checkLineShape(record, assets)
+        }
+    }
+}
+
+/** A transfer of one asset that adds up to zero, an exchange of two assets, or half of an exchange. */
+private fun checkLineShape(
+    record: ImportRecord,
+    assets: List<String?>,
+) {
+    val half = record.lines.singleOrNull()?.takeIf { it.exchanged && it.standing == Standing.Own }
+    require(half != null || (record.lines.size == 2 && record.lines.count { it.standing == Standing.Own } == 1)) {
+        "Invalid transfer lines"
+    }
+    val exchange = record.lines.all { it.exchanged }
+    require(exchange || record.lines.none { it.exchanged }) { "Both sides of an exchange must be marked exchanged" }
+    if (exchange) {
+        val gives = record.lines.map { it.amount > BigDecimal.ZERO }
+        require(half != null || (assets.distinct().size == 2 && gives.distinct().size == 2)) {
+            "An exchange gives one asset and receives another"
+        }
+    } else {
+        require(
+            assets.distinct().size == 1 &&
+                record.lines.fold(BigDecimal.ZERO) { sum, line -> sum + line.amount }.compareTo(BigDecimal.ZERO) == 0,
+        ) {
+            "A transfer must balance in one currency"
         }
     }
 }

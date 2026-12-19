@@ -65,7 +65,14 @@ private fun coverage(records: List<Record>): Map<CoverageKey, Coverage> =
             CoverageKey(it.source.value, it.own.movement.accountKey())
         }.mapValues { [_, values] -> Coverage(values.minOf { it.date }, values.maxOf { it.date }) }
 
-internal fun match(records: List<Record>): List<List<Record>> {
+internal fun match(records: List<Record>): List<List<Record>> = matchAll(records).groups
+
+internal class Matched(
+    val groups: List<List<Record>>,
+    val suggestions: List<Suggestion>,
+)
+
+internal fun matchAll(records: List<Record>): Matched {
     val ordered =
         records.sortedWith(
             compareByDescending<Record> { it.producedAt }
@@ -135,12 +142,11 @@ internal fun match(records: List<Record>): List<List<Record>> {
     }
     val existing = groups.values.map { indices -> indices.map(ordered::get) }
     val unmatched = existing.filter { it.size == 1 }.flatten()
-    val residual = residualPairs(unmatched)
-    val paired = residual.flatten().toSet()
-    return existing.filter { it.size > 1 } + residual + (unmatched - paired).map(::listOf)
+    val later = laterSteps(ordered, unmatched)
+    return Matched(existing.filter { it.size > 1 } + later.groups + later.left.map(::listOf), later.suggestions)
 }
 
-private fun timeDistance(
+internal fun timeDistance(
     first: Record,
     second: Record,
 ): Long =

@@ -1,0 +1,51 @@
+package com.moneymanager.core.engine
+
+import com.moneymanager.bigdecimal.BigDecimal
+
+/** The value without an exponent, as sources write it. */
+internal fun BigDecimal.plain(): String {
+    val text = toString()
+    val exponentAt = text.indexOfFirst { it == 'E' || it == 'e' }
+    if (exponentAt < 0) return text
+    val negative = text.startsWith('-')
+    val mantissa = text.substring(if (negative) 1 else 0, exponentAt)
+    val exponent = text.substring(exponentAt + 1).toInt()
+    val point = mantissa.indexOf('.').let { if (it < 0) mantissa.length else it }
+    val digits = mantissa.replace(".", "")
+    val newPoint = point + exponent
+    val body =
+        when {
+            newPoint <= 0 -> "0." + "0".repeat(-newPoint) + digits
+            newPoint >= digits.length -> digits + "0".repeat(newPoint - digits.length)
+            else -> digits.substring(0, newPoint) + "." + digits.substring(newPoint)
+        }
+    return if (negative) "-$body" else body
+}
+
+internal fun BigDecimal.decimals(): Int = plain().substringAfter('.', "").length
+
+private fun BigDecimal.truncated(decimals: Int): BigDecimal {
+    val text = plain()
+    val point = text.indexOf('.')
+    if (point < 0 || text.length - point - 1 <= decimals) return this
+    return BigDecimal(text.substring(0, if (decimals == 0) point else point + 1 + decimals))
+}
+
+private fun BigDecimal.rounded(decimals: Int): BigDecimal {
+    if (decimals() <= decimals) return this
+    val cut = truncated(decimals)
+    val dropped = plain().substringAfter('.')[decimals]
+    if (dropped < '5') return cut
+    val step = BigDecimal(if (decimals == 0) "1" else "0." + "0".repeat(decimals - 1) + "1")
+    return if (this < BigDecimal.ZERO) cut - step else cut + step
+}
+
+/** Sources round differently, so two amounts agree if they do at the decimals both give, cut or rounded. */
+internal fun agreeAtCommonDecimals(
+    first: BigDecimal,
+    second: BigDecimal,
+): Boolean {
+    val decimals = minOf(first.decimals(), second.decimals())
+    return first.truncated(decimals).compareTo(second.truncated(decimals)) == 0 ||
+        first.rounded(decimals).compareTo(second.rounded(decimals)) == 0
+}
