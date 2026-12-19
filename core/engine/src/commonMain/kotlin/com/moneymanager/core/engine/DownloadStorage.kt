@@ -61,7 +61,7 @@ internal suspend fun MoneyManagerDatabase.storeDownload(
         val item = download.items.getValue(unread.row)
         downloadsQueries.recordItemError(responses.getValue(item.response), item.path, unread.reason)
     }
-    val writer = ReportedEntityWriter(this, source)
+    val writer = ReportedEntityWriter(this, source, responses)
     storeEntities(batch.entities, writer, false)
     for (order in batch.orders) storeOrder(source, order, writer, responses)
     for (record in recognise(batch)) storeRecord(source, record, writer, batch.reading.holder, null, responses, download.items)
