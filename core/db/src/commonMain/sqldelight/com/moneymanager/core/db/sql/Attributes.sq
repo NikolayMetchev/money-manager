@@ -186,3 +186,6 @@ DELETE FROM record_sub_line WHERE record_line_id = ?;
 
 allSubLines:
 SELECT record_line_id, description, amount FROM record_sub_line ORDER BY record_line_id, position;
+
+clearLineFigure:
+DELETE FROM record_line_figure WHERE record_line_id = ?;

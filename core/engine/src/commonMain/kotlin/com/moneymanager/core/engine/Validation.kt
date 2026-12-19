@@ -8,6 +8,7 @@ import com.moneymanager.core.model.Outcome
 import com.moneymanager.core.model.Place
 import com.moneymanager.core.model.SourceRow
 import com.moneymanager.core.model.Standing
+import com.moneymanager.core.model.StatedFigure
 
 /** Checks the file transport and the transfer shapes the engine currently accepts. */
 internal fun checkBatches(request: ImportRequest): List<FileBatch> {
@@ -73,7 +74,7 @@ internal fun checkBatches(request: ImportRequest): List<FileBatch> {
         require(named.all { [type, value] -> type.isNotBlank() && value.isNotBlank() }) { "Invalid transaction identifier" }
         require(
             batch.records.none { record ->
-                record.fillOf != null && !record.lines.all { it.exchanged }
+                record.fillOf != null && !record.lines.filter { it.standing !is Standing.Stated }.all { it.exchanged }
             },
         ) { "Only a trade fills an order" }
         require(batch.records.all { record -> record.gaps.all { it.name.isNotBlank() } }) { "A gap needs a name" }
@@ -116,7 +117,11 @@ internal fun checkBatches(request: ImportRequest): List<FileBatch> {
                     require(!asset.isNullOrBlank()) { "Missing asset code" }
                     asset
                 }
-            checkLineShape(record, assets)
+            val movements = record.lines.indices.filter { record.lines[it].standing !is Standing.Stated }
+            checkStatedLines(record, batch.comparison != null)
+            if (movements.isNotEmpty() || record.lines.isEmpty()) {
+                checkLineShape(record.copy(lines = movements.map(record.lines::get)), movements.map(assets::get))
+            }
         }
     }
 }
@@ -155,6 +160,31 @@ private fun checkLineShape(
                 record.lines.fold(BigDecimal.ZERO) { sum, line -> sum + line.amount }.compareTo(BigDecimal.ZERO) == 0,
         ) {
             "A transfer must balance in one currency"
+        }
+    }
+}
+
+/**
+ * A stated figure moves nothing, so it has no parts, no figure of its own and no other side. A line and its own part never
+ * count towards one figure, or it would count twice.
+ */
+private fun checkStatedLines(
+    record: ImportRecord,
+    comparison: Boolean,
+) {
+    val stated = record.lines.map { it.standing }.filterIsInstance<Standing.Stated>()
+    require(!comparison || stated.isEmpty()) { "A comparison source only describes events" }
+    require(!record.allBalances || stated.any { it.figure is StatedFigure.Balance }) { "Only balances can be all an account holds" }
+    for (line in record.lines) {
+        for (figure in listOfNotNull(line.figure) + line.subLines.mapNotNull { it.figure }) {
+            require(figure.subject.isNotBlank() && figure.figure.isNotBlank()) { "A figure needs a subject and a name" }
+        }
+        require(line.figure == null || line.subLines.none { it.figure == line.figure }) { "A line and its part count towards one figure" }
+        val figure = (line.standing as? Standing.Stated)?.figure ?: continue
+        require(!line.exchanged && line.subLines.isEmpty() && line.figure == null) { "A stated figure moves nothing" }
+        if (figure is StatedFigure.Total) {
+            require(figure.figure.subject.isNotBlank() && figure.figure.figure.isNotBlank()) { "A figure needs a subject and a name" }
+            require(figure.from <= figure.to) { "A total's period ends before it starts" }
         }
     }
 }

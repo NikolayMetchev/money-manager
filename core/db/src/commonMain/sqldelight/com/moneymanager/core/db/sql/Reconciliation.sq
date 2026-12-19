@@ -376,3 +376,93 @@ ORDER BY decision_account.decision_id;
 
 comparisonOfSource:
 SELECT comparison_id FROM source_comparison WHERE source_id = ?;
+
+clearStatedBalance:
+DELETE FROM stated_balance WHERE record_line_id = ?;
+
+clearStatedWorth:
+DELETE FROM stated_worth WHERE record_line_id = ?;
+
+clearStatedTotal:
+DELETE FROM stated_total WHERE record_line_id = ?;
+
+clearAllBalances:
+DELETE FROM record_all_balances WHERE record_id = ?;
+
+-- Which kind of figure each stated line of a record is, for pairing a new reading's lines with the stored ones.
+recordStatedKinds:
+SELECT record_line.id,
+       CASE WHEN stated_balance.record_line_id IS NOT NULL THEN 'BALANCE'
+            WHEN stated_worth.record_line_id IS NOT NULL THEN 'WORTH' ELSE 'TOTAL' END AS kind,
+       stated_total.subject, stated_total.figure
+FROM record_line
+LEFT JOIN stated_balance ON stated_balance.record_line_id = record_line.id
+LEFT JOIN stated_worth ON stated_worth.record_line_id = record_line.id
+LEFT JOIN stated_total ON stated_total.record_line_id = record_line.id
+WHERE record_line.record_id = ? AND record_line.standing = 'STATED'
+ORDER BY record_line.position;
+
+-- Stated balances and worths, under the account and asset they are recognised as, like the legs.
+statedAccountFigures:
+SELECT stated_line.id, stated_line.record_id,
+       CASE WHEN record_line_account_record.record_line_id IS NOT NULL THEN coalesce(entity.name, 'Unidentified')
+          ELSE stated_line.account END AS account,
+       coalesce(asset.symbol, stated_line.asset) AS asset, stated_line.amount,
+       stated_balance.timestamp AS balance_at, stated_worth.timestamp AS worth_at
+FROM stated_line
+LEFT JOIN stated_balance ON stated_balance.record_line_id = stated_line.id
+LEFT JOIN stated_worth ON stated_worth.record_line_id = stated_line.id
+LEFT JOIN record_line_account_record ON record_line_account_record.record_line_id = stated_line.id
+LEFT JOIN record_line_account ON record_line_account.record_line_id = stated_line.id
+LEFT JOIN entity ON entity.id = record_line_account.account_id
+LEFT JOIN record_line_asset ON record_line_asset.record_line_id = stated_line.id
+LEFT JOIN asset ON asset.id = record_line_asset.asset_id
+WHERE stated_balance.record_line_id IS NOT NULL OR stated_worth.record_line_id IS NOT NULL
+ORDER BY stated_line.id;
+
+-- An account's legs that count, with what says when each happened.
+countedLegs:
+SELECT leg.id, leg.transaction_id, leg.asset, leg.amount, ledger_transaction.event_date,
+       (SELECT min(record_instant.instant) FROM transaction_record_match
+        JOIN record_instant ON record_instant.record_id = transaction_record_match.record_id
+        WHERE transaction_record_match.transaction_id = leg.transaction_id) AS instant
+FROM leg JOIN ledger_transaction ON ledger_transaction.id = leg.transaction_id
+WHERE leg.account = ? AND NOT EXISTS (SELECT 1 FROM void_transaction WHERE void_transaction.transaction_id = leg.transaction_id)
+ORDER BY leg.id;
+
+-- The legs whose lines count towards a figure, once each, with the sub-lines of each supporting line.
+figureLegs:
+SELECT leg.id, leg.amount, ledger_transaction.event_date,
+       (SELECT min(record_instant.instant) FROM transaction_record_match
+        JOIN record_instant ON record_instant.record_id = transaction_record_match.record_id
+        WHERE transaction_record_match.transaction_id = leg.transaction_id) AS instant
+FROM leg JOIN ledger_transaction ON ledger_transaction.id = leg.transaction_id
+WHERE EXISTS (
+    SELECT 1 FROM record_line_match JOIN record_line_figure ON record_line_figure.record_line_id = record_line_match.line_id
+    WHERE record_line_match.leg_id = leg.id AND record_line_figure.subject = :subject AND record_line_figure.figure = :figure
+) AND NOT EXISTS (SELECT 1 FROM void_transaction WHERE void_transaction.transaction_id = leg.transaction_id)
+ORDER BY leg.id;
+
+figureSubLines:
+SELECT record_line_match.leg_id, record_sub_line.record_line_id, record_sub_line.amount, ledger_transaction.event_date,
+       (SELECT min(record_instant.instant) FROM transaction_record_match
+        JOIN record_instant ON record_instant.record_id = transaction_record_match.record_id
+        WHERE transaction_record_match.transaction_id = leg.transaction_id) AS instant
+FROM record_sub_line_figure
+JOIN record_sub_line ON record_sub_line.id = record_sub_line_figure.record_sub_line_id
+JOIN record_line_match ON record_line_match.line_id = record_sub_line.record_line_id
+JOIN leg ON leg.id = record_line_match.leg_id
+JOIN ledger_transaction ON ledger_transaction.id = leg.transaction_id
+WHERE record_sub_line_figure.subject = :subject AND record_sub_line_figure.figure = :figure
+AND NOT EXISTS (SELECT 1 FROM void_transaction WHERE void_transaction.transaction_id = leg.transaction_id)
+ORDER BY record_line_match.leg_id, record_sub_line.record_line_id, record_sub_line.position;
+
+-- Whether any line or part of a line counts towards a figure. Figures on none are added up from the totals stated for shorter periods.
+figureHasLines:
+SELECT EXISTS (SELECT 1 FROM record_line_figure WHERE subject = :subject AND figure = :figure)
+    OR EXISTS (SELECT 1 FROM record_sub_line_figure WHERE subject = :subject AND figure = :figure);
+
+statedTotals:
+SELECT stated_total.record_line_id, stated_line.record_id, stated_total.from_timestamp, stated_total.to_timestamp, stated_line.amount
+FROM stated_total JOIN stated_line ON stated_line.id = stated_total.record_line_id
+WHERE subject = ? AND figure = ? ORDER BY from_timestamp, to_timestamp, stated_line.id;
