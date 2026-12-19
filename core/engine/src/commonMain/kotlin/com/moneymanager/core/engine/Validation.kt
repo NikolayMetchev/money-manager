@@ -171,26 +171,33 @@ private fun checkLineShape(
     record: ImportRecord,
     assets: List<String?>,
 ) {
-    val half = record.lines.singleOrNull()?.takeIf { it.exchanged && it.standing == Standing.Own }
-    val owns = record.lines.count { it.standing == Standing.Own }
-    val trade = record.lines.size == 2 && owns == 2 && record.lines.all { it.exchanged }
+    val principal = record.lines.indices.filter { record.lines[it].account !is LineAccount.FeeOf }
+    // A standalone fee is itself the other side of a payment.
+    val movements = if (principal.size == 1 && record.lines.size == 2) record.lines.indices.toList() else principal
+    val lines = movements.map(record.lines::get)
+    val movementAssets = movements.map(assets::get)
+    val half = lines.singleOrNull()?.takeIf { it.exchanged && it.standing == Standing.Own }
+    val owns = lines.count { it.standing == Standing.Own }
+    val trade = lines.size == 2 && owns == 2 && lines.all { it.exchanged }
     val partial =
-        record.lines.singleOrNull()?.takeIf { !it.exchanged && it.standing == Standing.Own } != null &&
+        lines.singleOrNull()?.takeIf { !it.exchanged && it.standing == Standing.Own } != null &&
             record.gaps.any { it.kind == GapKind.PART }
-    require(half != null || trade || partial || (record.lines.size == 2 && owns == 1)) {
+    require(half != null || trade || partial || (lines.size == 2 && owns == 1)) {
         "Invalid transfer lines"
     }
     if (trade) {
-        val accounts = record.lines.map { (it.account as LineAccount.Reported).record.displayName() }
+        val accounts = lines.map { (it.account as LineAccount.Reported).record.displayName() }
         require(accounts.distinct().size == 1) { "A trade gives and receives in one account" }
     }
-    val exchange = record.lines.all { it.exchanged }
-    require(exchange || record.lines.none { it.exchanged }) { "Both sides of an exchange must be marked exchanged" }
+    val exchange = lines.all { it.exchanged }
+    require(exchange || lines.none { it.exchanged }) { "Both sides of an exchange must be marked exchanged" }
+    require(record.lines.filter { it.account is LineAccount.FeeOf }.none { it.exchanged }) { "A fee is not a side of an exchange" }
     if (exchange) {
-        val gives = record.lines.map { it.amount > BigDecimal.ZERO }
-        require(half != null || (assets.distinct().size == 2 && gives.distinct().size == 2)) {
+        val gives = lines.map { it.amount > BigDecimal.ZERO }
+        require(half != null || (movementAssets.distinct().size == 2 && gives.distinct().size == 2)) {
             "An exchange gives one asset and receives another"
         }
+        require(assets.all { it in movementAssets }) { "A fee in another asset needs its own movement" }
     } else if (!partial) {
         require(
             assets.distinct().size == 1 &&
