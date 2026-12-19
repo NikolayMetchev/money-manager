@@ -48,14 +48,42 @@ class CredentialVaultImplTest {
     fun `merging vaults keeps named logins and applies deletions independently`() {
         val alice = monzo.copy(connectionName = "Alice", secrets = mapOf("token" to "alice"))
         val bob = monzo.copy(connectionName = "Bob", secrets = mapOf("token" to "bob"))
-        val older = CredentialBundle().withApiCredential(alice).withApiCredential(bob).withApiCredential(monzo)
+        val legacy = CredentialBundle(version = 1).withApiCredential(monzo)
+        assertEquals(1, legacy.version)
+        val older = legacy.withApiCredential(alice).withApiCredential(bob)
+        assertEquals(CredentialBundle.CURRENT_VERSION, older.version)
+        assertEquals(CredentialBundle.CURRENT_VERSION, legacy.mergedWith(older).version)
+        assertEquals(alice, older.apiCredential("MONZO", "alice"))
         val newer = older.withoutApiCredential("monzo", 2, "alice")
         val merged = older.mergedWith(newer)
         assertNull(merged.apiCredential("Monzo", "Alice"))
         assertEquals(bob, merged.apiCredential("Monzo", "BOB"))
         assertEquals(monzo, merged.apiCredential("Monzo"))
         assertFalse(merged.toString().contains("bob"))
+        val signedInAgain = merged.withApiCredential(alice.copy(createdAtEpochMillis = 3))
+        assertEquals(alice.copy(createdAtEpochMillis = 3), signedInAgain.mergedWith(newer).apiCredential("Monzo", "Alice"))
     }
+
+    @Test
+    fun `a named secret survives encrypted migration from the legacy file`() =
+        runTest {
+            val vault = inMemoryCredentialVault()
+            vault.create(vault.defaultPath()!!, TEST_VAULT_PASSWORD)
+            vault.update("legacy") { CredentialBundle(version = 1).withApiCredential(monzo) }
+            val named = monzo.copy(token = "", connectionName = "Alice", secrets = mapOf("custom" to "private-value"))
+            vault.update("connect") { it.withApiCredential(named) }
+            vault.lock()
+            vault.unlock(TEST_VAULT_PASSWORD)
+            val bundle = checkNotNull(vault.bundleOrNull())
+            assertEquals(CredentialBundle.CURRENT_VERSION, bundle.version)
+            assertEquals(monzo, bundle.apiCredential("Monzo"))
+            assertEquals(named, bundle.apiCredential("MONZO", "alice"))
+            assertFalse(bundle.toString().contains("private-value"))
+            assertNull(bundle.apiCredential("Monzo", "Älice"))
+            val deleted = CredentialBundle(version = 1).withoutApiCredential("Monzo", 2, "Alice")
+            assertEquals(CredentialBundle.CURRENT_VERSION, deleted.version)
+            assertNull(bundle.mergedWith(deleted).apiCredential("Monzo", "Alice"))
+        }
 
     @Test
     fun `a wrong password fails and leaves the vault locked`() =
