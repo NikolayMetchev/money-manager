@@ -1,10 +1,10 @@
 package com.moneymanager.tools.strategycatalog
 
-import com.moneymanager.core.model.AssetCatalogue
 import com.moneymanager.core.model.AssetIdentifier
 import com.moneymanager.core.model.CatalogueIndex
 import com.moneymanager.core.model.CatalogueKind
 import com.moneymanager.core.model.CatalogueLocation
+import com.moneymanager.core.model.EntityCatalogue
 import com.moneymanager.core.model.catalogueJson
 import com.moneymanager.core.strategy.StrategyJson
 import com.moneymanager.database.json.HolidayCalendarExportCodec
@@ -77,7 +77,7 @@ class StrategyCatalogToolTest {
                 }
 
                 CatalogueKind.ASSETS -> {
-                    val catalogue = catalogueJson.decodeFromString<AssetCatalogue>(text)
+                    val catalogue = catalogueJson.decodeFromString<EntityCatalogue>(text)
                     assertEquals(entry.name, catalogue.name)
                     assertEquals(
                         2,

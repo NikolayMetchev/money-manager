@@ -10,8 +10,11 @@ import com.moneymanager.regex.firstMatch
 import kotlin.time.Instant
 
 internal suspend fun MoneyManagerDatabase.refreshAccountRecognition(change: Long) {
-    val people = resolveEntityKind("PERSON", change)
+    materialiseCatalogueRecords("ACCOUNT")
+    materialiseCatalogueRecords("PERSON")
+    var people = resolveEntityKind("PERSON", change)
     val accounts = resolveEntityKind("ACCOUNT", change, people.entities)
+    if (entitiesQueries.catalogueOwnersInUse().awaitAsList().isNotEmpty()) people = resolveEntityKind("PERSON", change)
     val merges = entitiesQueries.activeMerges().awaitAsList().associate { it.entity_id to it.into_entity_id }
 
     val throughByReport = accounts.reports.associate { it.id to it.through }
@@ -95,6 +98,7 @@ private suspend fun MoneyManagerDatabase.loadIdentityReports(
     val names = queries.identityReportNames(kind).awaitAsList().groupBy { it.entity_record_id }
     val identifiers = queries.identityReportIdentifiers(kind).awaitAsList().groupBy { it.entity_record_id }
     val reports = queries.identityReports(kind).awaitAsList()
+    val catalogueOwners = if (kind == "PERSON") queries.catalogueOwnersInUse().awaitAsList().toSet() else emptySet()
     val kinds =
         if (kind ==
             "ASSET"
@@ -186,7 +190,7 @@ private suspend fun MoneyManagerDatabase.loadIdentityReports(
             report.typed_entity_id != null,
             ambiguous || route.ambiguous,
             reportedNames,
-            report.catalog,
+            report.catalog && report.id !in catalogueOwners,
             kinds[report.id],
             decimals[report.id],
         )
@@ -336,7 +340,7 @@ private suspend fun MoneyManagerDatabase.updateAssetSymbol(
 }
 
 internal suspend fun MoneyManagerDatabase.refreshAssetRecognition(change: Long) {
-    materialiseCatalogueAssets()
+    materialiseCatalogueRecords("ASSET")
     val resolved = this.resolveEntityKind("ASSET", change)
     val merges = entitiesQueries.activeMerges().awaitAsList().associate { it.entity_id to it.into_entity_id }
     for (line in assetsQueries.lineAssetReports().awaitAsList()) {

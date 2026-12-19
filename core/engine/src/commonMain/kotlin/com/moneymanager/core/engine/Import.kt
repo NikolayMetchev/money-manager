@@ -225,7 +225,7 @@ private suspend fun MoneyManagerDatabase.write(
         }
         filesQueries.saveReadingIdentity(source, identity.layout, identity.content)
         if (file.batch.catalogue) assetsQueries.insertCatalog(source)
-        file.catalogueName?.let { assetsQueries.saveCatalogueDocument(source, it) }
+        file.catalogueName?.let { cataloguesQueries.saveCatalogueDocument(source, it) }
         val rowsBySheet = file.rows.entries.groupBy { it.key.sheet }
         if (!coordinatesValid) {
             for (sheet in rowsBySheet.keys + file.sheets.keys) {

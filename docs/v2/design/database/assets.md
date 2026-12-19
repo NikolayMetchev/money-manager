@@ -235,8 +235,9 @@ the code for both, or says what each provider means. This is a matter for whoeve
 for which asset is better known.
 
 The published v2 catalogue has a checksum index and separate strategy, asset and location JSON files. The asset file is kept
-whole, and each materialised entry is linked to its position in that file. The catalogue source can be replaced by a newer
-file of the same name in one import preview.
+whole, and each materialised entry is linked to its position in that file. The same file can list people and accounts,
+which is how [names go to another database](entities.md#taking-names-to-another-database). The catalogue source can be
+replaced by a newer file of the same name in one import preview.
 
 Without a catalogue everything still works. Assets are then called by the codes that the sources use, and a person has to say
 that `XBT` and `BTC` are one.

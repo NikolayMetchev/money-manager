@@ -6,13 +6,13 @@ import com.moneymanager.core.db.withInMemoryLedger
 import com.moneymanager.core.engine.ImportRequest
 import com.moneymanager.core.engine.RequestStatus
 import com.moneymanager.core.engine.applyRequest
-import com.moneymanager.core.model.AssetCatalogue
 import com.moneymanager.core.model.AssetIdentifier
 import com.moneymanager.core.model.AssetRecord
 import com.moneymanager.core.model.CatalogueEntry
 import com.moneymanager.core.model.CatalogueIndex
 import com.moneymanager.core.model.CatalogueKind
 import com.moneymanager.core.model.CatalogueLocation
+import com.moneymanager.core.model.EntityCatalogue
 import com.moneymanager.core.model.Fact
 import com.moneymanager.core.model.catalogueJson
 import kotlinx.coroutines.test.runTest
@@ -35,11 +35,11 @@ class CatalogueTest {
                         listOf(Fact(AssetIdentifier.Ticker("BTC")), Fact(AssetIdentifier.Ticker("XBT"))),
                     )
                 val assets = listOf(bitcoin) + (1..100).map { AssetRecord(listOf(Fact("Unused $it"))) }
-                val catalogue = catalogueJson.encodeToString(AssetCatalogue("Assets", assets))
-                val saved = installer.previewAssets(catalogue).confirm()
+                val catalogue = catalogueJson.encodeToString(EntityCatalogue("Assets", assets))
+                val saved = installer.previewEntities(catalogue).confirm()
                 assertEquals(RequestStatus.SAVED, saved.status)
                 val source =
-                    database.assetsQueries
+                    database.cataloguesQueries
                         .activeCatalogueDocuments()
                         .awaitAsOne()
                         .source_id
@@ -51,7 +51,7 @@ class CatalogueTest {
                         .decodeToString(),
                 )
                 assertTrue(
-                    database.assetsQueries
+                    database.cataloguesQueries
                         .catalogueEntries(source)
                         .awaitAsList()
                         .isEmpty(),
@@ -67,7 +67,7 @@ class CatalogueTest {
                 val reading = readFile(SourceFile("trade.csv", "Date,Amount\n2026-05-01,1\n".encodeToByteArray()), at, listOf(strategy))
                 val file = (reading as FileReading.Read).file
                 assertEquals(RequestStatus.SAVED, database.applyRequest(ImportRequest(listOf(file), at)).status)
-                assertEquals(listOf(0L), database.assetsQueries.catalogueEntries(source).awaitAsList())
+                assertEquals(listOf(0L), database.cataloguesQueries.catalogueEntries(source).awaitAsList())
                 assertEquals(
                     listOf("Bitcoin"),
                     database.entitiesQueries
@@ -75,7 +75,7 @@ class CatalogueTest {
                         .awaitAsList()
                         .map { it.name },
                 )
-                assertTrue(!installer.previewAssets(catalogue).report.changed)
+                assertTrue(!installer.previewEntities(catalogue).report.changed)
             }
         }
 
