@@ -299,11 +299,6 @@ INSERT INTO decision_void (decision_id, reason) VALUES (?, ?);
 recordSource:
 SELECT source_id FROM transaction_record WHERE id = ?;
 
-voidedRecords:
-SELECT decision_transaction_record.record_id FROM decision_in_force
-JOIN decision_void ON decision_void.decision_id = decision_in_force.decision_id
-JOIN decision_transaction_record ON decision_transaction_record.decision_id = decision_in_force.decision_id;
-
 insertAppVersionChange:
 INSERT INTO change_app_version (change_id, version) VALUES (?, ?);
 
@@ -474,3 +469,65 @@ DELETE FROM decision_refund WHERE decision_id = ?;
 
 clearGapAnswerTarget:
 DELETE FROM decision_gap_answer WHERE decision_id = ?;
+
+correctTimestamp:
+INSERT INTO decision_timestamp (decision_id, timestamp) VALUES (?, ?);
+
+correctDescription:
+INSERT INTO decision_description (decision_id, description) VALUES (?, ?);
+
+useLine:
+INSERT INTO decision_use_line (decision_id, record_line_id, fact) VALUES (?, ?, ?);
+
+decideSameEvent:
+INSERT INTO decision_same_event (decision_id, other_record_id, same) VALUES (?, ?, ?);
+
+decisionChange:
+SELECT change_id FROM decision WHERE id = ?;
+
+decisionInForce:
+SELECT EXISTS (SELECT 1 FROM decision_in_force WHERE decision_id = ?);
+
+lineRecord:
+SELECT record_id FROM record_line WHERE id = ?;
+
+amountsInForce:
+SELECT decision_amount.decision_id, decision_amount.record_line_id, decision_amount.amount
+FROM decision_amount JOIN decision_in_force ON decision_in_force.decision_id = decision_amount.decision_id
+ORDER BY decision_amount.decision_id;
+
+timestampsInForce:
+SELECT decision_timestamp.decision_id, decision_transaction_record.record_id, decision_timestamp.timestamp
+FROM decision_timestamp JOIN decision_in_force ON decision_in_force.decision_id = decision_timestamp.decision_id
+JOIN decision_transaction_record ON decision_transaction_record.decision_id = decision_timestamp.decision_id
+ORDER BY decision_timestamp.decision_id;
+
+descriptionsInForce:
+SELECT decision_description.decision_id, decision_transaction_record.record_id, decision_description.description
+FROM decision_description JOIN decision_in_force ON decision_in_force.decision_id = decision_description.decision_id
+JOIN decision_transaction_record ON decision_transaction_record.decision_id = decision_description.decision_id
+ORDER BY decision_description.decision_id;
+
+useLinesInForce:
+SELECT decision_use_line.decision_id, decision_use_line.record_line_id, decision_use_line.fact
+FROM decision_use_line JOIN decision_in_force ON decision_in_force.decision_id = decision_use_line.decision_id
+ORDER BY decision_use_line.decision_id;
+
+sameEventsInForce:
+SELECT decision_same_event.decision_id, decision_transaction_record.record_id, decision_same_event.other_record_id,
+       decision_same_event.same
+FROM decision_same_event JOIN decision_in_force ON decision_in_force.decision_id = decision_same_event.decision_id
+JOIN decision_transaction_record ON decision_transaction_record.decision_id = decision_same_event.decision_id
+ORDER BY decision_same_event.decision_id;
+
+voidsInForce:
+SELECT decision_void.decision_id, decision_transaction_record.record_id, decision_void.reason
+FROM decision_void JOIN decision_in_force ON decision_in_force.decision_id = decision_void.decision_id
+JOIN decision_transaction_record ON decision_transaction_record.decision_id = decision_void.decision_id
+ORDER BY decision_void.decision_id;
+
+recordDecisionsInForce:
+SELECT decision_transaction_record.decision_id FROM decision_transaction_record
+JOIN decision_in_force ON decision_in_force.decision_id = decision_transaction_record.decision_id
+WHERE decision_transaction_record.record_id = ?
+ORDER BY decision_transaction_record.decision_id;

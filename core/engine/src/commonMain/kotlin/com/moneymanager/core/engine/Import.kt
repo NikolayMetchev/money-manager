@@ -115,7 +115,7 @@ private data class MatchingCalendar(
 
 internal suspend fun MoneyManagerDatabase.recordsForMatching(): List<Record> {
     val identifiers = matchingEvidenceQueries.allIdentifiers().awaitAsList().groupBy { it.record_id }
-    val voided = decisionsQueries.voidedRecords().awaitAsList().toSet()
+    val decisions = this.decisionsInForce()
     val rowPlaces = ledgerQueries.matchingLineRows().awaitAsList().groupBy { it.line_id }
     val exchanged = ledgerQueries.exchangedLines().awaitAsList().toSet()
     val institutions = ledgerQueries.sourceInstitutions().awaitAsList().associate { it.checksum to it.institution }
@@ -128,7 +128,8 @@ internal suspend fun MoneyManagerDatabase.recordsForMatching(): List<Record> {
     val calendars = mutableMapOf<Long, MatchingCalendar>()
     val accountCalendars = mutableMapOf<Long, Long?>()
     val default = settingsQueries.defaultLocation().awaitAsOneOrNull()
-    return ledgerQueries.recordsForMatching().awaitAsList().filterNot { it.id in voided }.groupBy { it.id }.map { [id, lines] ->
+    val voids = ledgerQueries.voidRecords().awaitAsList().associate { it.record_id to it.reason }
+    return ledgerQueries.recordsForMatching().awaitAsList().groupBy { it.id }.map { [id, lines] ->
         val first = lines.first()
         val own = lines.firstOrNull { it.standing == "OWN" }
         val calendarId = own?.account_id?.let { accountCalendars.getOrPut(it) { this.calendarForAccount(it) } } ?: default
@@ -147,6 +148,11 @@ internal suspend fun MoneyManagerDatabase.recordsForMatching(): List<Record> {
                 }
             }
         val instant = first.instant?.let(Instant::parse)
+        // A record is chosen as a whole, so its choice holds for every line.
+        val chosen =
+            lines.flatMap { decisions.chosen[it.line_id].orEmpty().entries }.groupBy({ it.key }, { it.value }).mapValues { [_, ids] ->
+                ids.max()
+            }
         Record(
             SourceKey(first.checksum),
             if (instant != null && calendar != null) instant.toLocalDateTime(calendar.zone).date.toString() else first.event_date,
@@ -164,6 +170,8 @@ internal suspend fun MoneyManagerDatabase.recordsForMatching(): List<Record> {
                     exchanged = it.line_id in exchanged,
                     subLines = subLines[it.line_id].orEmpty(),
                     through = through[it.line_id].orEmpty(),
+                    correction = decisions.amounts[it.line_id],
+                    chosen = chosen,
                 )
             },
             id = id,
@@ -171,8 +179,10 @@ internal suspend fun MoneyManagerDatabase.recordsForMatching(): List<Record> {
             window = first.business_days?.toInt(),
             instant = instant,
             producedAt = Instant.parse(first.produced_at),
+            voidReason = voids[id],
             holidays = calendar?.holidays.orEmpty(),
             institution = institutions[first.checksum],
+            decided = decisions.records[id] ?: RecordDecisions(),
         )
     }
 }
@@ -304,69 +314,6 @@ private suspend fun MoneyManagerDatabase.write(
     return ImportReport(files.size, files.sumOf { it.batch.unread.size }, conclusions.size)
 }
 
-private suspend fun MoneyManagerDatabase.matchedRecordSets(): Map<Set<Long>, Long> =
-    ledgerQueries
-        .matchedRecords()
-        .awaitAsList()
-        .groupBy { it.transaction_id }
-        .map { [transaction, matched] -> matched.map { it.record_id }.toSet() to transaction }
-        .toMap()
-
-internal suspend fun MoneyManagerDatabase.replaceConclusions(
-    conclusions: List<Conclusion>,
-    change: Long,
-    previousSets: Map<Set<Long>, Long>? = null,
-    changedTransactions: Set<Long> = emptySet(),
-) {
-    val queries = this.ledgerQueries
-    val existing = previousSets ?: this.matchedRecordSets()
-    val unchanged = conclusions.map { conclusion -> conclusion.records.map { it.id }.toSet() }.toSet()
-    for (transaction in existing.filterKeys { it !in unchanged }.values) {
-        if (transaction !in changedTransactions) this.preserveTransactionVersion(transaction, change)
-        queries.deleteTransaction(transaction)
-    }
-
-    for (conclusion in conclusions) {
-        val saved = conclusion.records
-        val previous = existing[saved.map { it.id }.toSet()]
-        val transaction =
-            if (previous != null) {
-                val old =
-                    queries
-                        .transactionLegsWithAccounts(previous)
-                        .awaitAsList()
-                        .map { Movement(it.account, it.asset, BigDecimal(it.amount), accountId = it.account_id, assetId = it.asset_id) }
-                if (previous !in changedTransactions &&
-                    old.groupingBy { it }.eachCount() == conclusion.movements.groupingBy { it }.eachCount()
-                ) {
-                    continue
-                }
-                if (previous !in changedTransactions) this.preserveTransactionVersion(previous, change)
-                queries.deleteTransactionLegs(previous)
-                queries.updateTransactionDate(saved.minOf { it.date }, previous)
-                previous
-            } else {
-                queries.insertTransaction(saved.minOf { it.date })
-                val id = queries.lastId().awaitAsOne()
-                saved.forEach { queries.matchRecord(it.id, id) }
-                id
-            }
-        val matched = mutableSetOf<Long>()
-        for (leg in conclusion.legs) {
-            val movement = leg.movement
-            queries.insertLeg(transaction, movement.account, movement.asset, movement.amount.toString())
-            val legId = queries.lastId().awaitAsOne()
-            movement.accountId?.let { entitiesQueries.saveLegAccount(legId, it) }
-            movement.assetId?.let { assetsQueries.saveLegAsset(legId, it) }
-            leg.lines.filter { matched.add(it.id) }.forEach { queries.matchLine(it.id, legId) }
-            leg.subLines.forEachIndexed { position, sub ->
-                queries.insertSubLeg(legId, position.toLong(), sub.description, sub.amount.toLedgerUnits())
-            }
-            leg.workedOut?.let { queries.saveWorkedOut(legId, it) }
-        }
-    }
-}
-
 private suspend fun MoneyManagerDatabase.storeRecord(
     source: Long,
     record: Record,
@@ -390,6 +337,8 @@ private suspend fun MoneyManagerDatabase.storeRecord(
     }
     record.window?.let { evidence.saveWindow(id, it.toLong()) }
     record.instant?.let { evidence.saveInstant(id, it.toString()) }
+    queries.clearVoidRecord(id)
+    record.voidReason?.let { queries.saveVoidRecord(id, it) }
     for (identifier in record.identifiers) {
         evidence.insertIdentifierType(identifier.type)
         evidence.saveIdentifier(id, identifier.value, identifier.type)

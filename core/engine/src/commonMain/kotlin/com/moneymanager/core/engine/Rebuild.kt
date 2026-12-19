@@ -1,0 +1,113 @@
+package com.moneymanager.core.engine
+
+import app.cash.sqldelight.async.coroutines.awaitAsList
+import app.cash.sqldelight.async.coroutines.awaitAsOne
+import com.moneymanager.bigdecimal.BigDecimal
+import com.moneymanager.core.db.preserveTransactionVersion
+import com.moneymanager.core.db.sql.MoneyManagerDatabase
+
+internal suspend fun MoneyManagerDatabase.matchedRecordSets(): Map<Set<Long>, Long> =
+    ledgerQueries
+        .matchedRecords()
+        .awaitAsList()
+        .groupBy { it.transaction_id }
+        .map { [transaction, matched] -> matched.map { it.record_id }.toSet() to transaction }
+        .toMap()
+
+/**
+ * Which stored transaction each conclusion keeps, as history.md, "What happens to ids", describes: a transaction stays with
+ * the conclusion holding its oldest surviving record, and of two that turn out to be one, the older stays.
+ */
+internal fun keptIds(
+    conclusions: List<Conclusion>,
+    existing: Map<Set<Long>, Long>,
+): Map<Int, Long> {
+    val conclusionOf = conclusions.flatMapIndexed { index, conclusion -> conclusion.records.map { it.id to index } }.toMap()
+    return existing
+        .mapNotNull { [records, transaction] -> records.sorted().firstNotNullOfOrNull(conclusionOf::get)?.let { it to transaction } }
+        .groupBy({ it.first }, { it.second })
+        .mapValues { [_, transactions] -> transactions.min() }
+}
+
+internal suspend fun MoneyManagerDatabase.replaceConclusions(
+    conclusions: List<Conclusion>,
+    change: Long,
+    previousSets: Map<Set<Long>, Long>? = null,
+    changedTransactions: Set<Long> = emptySet(),
+) {
+    val queries = this.ledgerQueries
+    val existing = previousSets ?: this.matchedRecordSets()
+    val kept = keptIds(conclusions, existing)
+    val recordsOf = existing.entries.associate { [records, transaction] -> transaction to records }
+    val rewritten = mutableListOf<Int>()
+    for ([index, conclusion] in conclusions.withIndex()) {
+        val transaction = kept[index] ?: continue
+        if (transaction in changedTransactions || !this.unchanged(transaction, recordsOf.getValue(transaction), conclusion)) {
+            if (transaction !in changedTransactions) this.preserveTransactionVersion(transaction, change)
+            rewritten += index
+        }
+    }
+    for (transaction in existing.values - kept.values.toSet()) {
+        if (transaction !in changedTransactions) this.preserveTransactionVersion(transaction, change)
+        queries.deleteTransaction(transaction)
+    }
+    for (index in rewritten) {
+        val transaction = kept.getValue(index)
+        queries.deleteTransactionLegs(transaction)
+        queries.unmatchTransaction(transaction)
+        queries.clearVoidTransaction(transaction)
+    }
+    for ([index, conclusion] in conclusions.withIndex()) {
+        val keptId = kept[index]
+        if (keptId != null && index !in rewritten) continue
+        val transaction =
+            if (keptId != null) {
+                queries.updateTransaction(conclusion.date, conclusion.description, keptId)
+                keptId
+            } else {
+                queries.insertTransaction(conclusion.date, conclusion.description)
+                queries.lastId().awaitAsOne()
+            }
+        this.writeConclusion(transaction, conclusion)
+    }
+}
+
+private suspend fun MoneyManagerDatabase.unchanged(
+    transaction: Long,
+    records: Set<Long>,
+    conclusion: Conclusion,
+): Boolean {
+    if (records != conclusion.records.map { it.id }.toSet()) return false
+    val stored = this.ledgerQueries.transaction(transaction).awaitAsOne()
+    if (stored.event_date != conclusion.date || stored.description != conclusion.description || stored.void_reason != conclusion.void) {
+        return false
+    }
+    val old =
+        this.ledgerQueries
+            .transactionLegsWithAccounts(transaction)
+            .awaitAsList()
+            .map { Movement(it.account, it.asset, BigDecimal(it.amount), accountId = it.account_id, assetId = it.asset_id) }
+    return old.groupingBy { it }.eachCount() == conclusion.movements.groupingBy { it }.eachCount()
+}
+
+private suspend fun MoneyManagerDatabase.writeConclusion(
+    transaction: Long,
+    conclusion: Conclusion,
+) {
+    val queries = this.ledgerQueries
+    conclusion.records.forEach { queries.matchRecord(it.id, transaction) }
+    conclusion.void?.let { queries.voidTransaction(transaction, it) }
+    val matched = mutableSetOf<Long>()
+    for (leg in conclusion.legs) {
+        val movement = leg.movement
+        queries.insertLeg(transaction, movement.account, movement.asset, movement.amount.toString())
+        val legId = queries.lastId().awaitAsOne()
+        movement.accountId?.let { entitiesQueries.saveLegAccount(legId, it) }
+        movement.assetId?.let { assetsQueries.saveLegAsset(legId, it) }
+        leg.lines.filter { matched.add(it.id) }.forEach { queries.matchLine(it.id, legId) }
+        leg.subLines.forEachIndexed { position, sub ->
+            queries.insertSubLeg(legId, position.toLong(), sub.description, sub.amount.toLedgerUnits())
+        }
+        leg.workedOut?.let { queries.saveWorkedOut(legId, it) }
+    }
+}

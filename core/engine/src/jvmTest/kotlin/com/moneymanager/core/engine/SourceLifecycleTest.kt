@@ -2,6 +2,7 @@ package com.moneymanager.core.engine
 
 import app.cash.sqldelight.async.coroutines.awaitAsList
 import app.cash.sqldelight.async.coroutines.awaitAsOne
+import com.moneymanager.bigdecimal.BigDecimal
 import com.moneymanager.core.db.integrityProblems
 import com.moneymanager.core.db.withInMemoryLedger
 import com.moneymanager.core.model.Place
@@ -22,17 +23,9 @@ class SourceLifecycleTest {
                 assertTrue(database.importFiles(ImportRequest(listOf(original), TIME)))
                 val ledger = database.ledgerQueries
                 val match = ledger.matchedRecords().awaitAsOne()
-                val line =
-                    ledger
-                        .recordLines(match.record_id)
-                        .awaitAsList()
-                        .first()
-                        .id
-                ledger.insertChange(TIME.toString())
-                val change = ledger.lastId().awaitAsOne()
-                database.decisionsQueries.insertDecision(change)
-                val decision = ledger.lastId().awaitAsOne()
-                database.decisionsQueries.correctAmount(decision, line, "-26")
+                val lines = ledger.recordLines(match.record_id).awaitAsList().map { it.id }
+                val line = lines.first()
+                val decision = database.correctAmounts(mapOf(line to BigDecimal("-26"), lines.last() to BigDecimal("26")), TIME).first()
                 val updated =
                     FileBatch(
                         original.fileName,
@@ -59,9 +52,8 @@ class SourceLifecycleTest {
                 assertTrue(
                     database.decisionsQueries
                         .transactionVersions(match.transaction_id)
-                        .awaitAsOne()
-                        .content
-                        .contains("Transfer"),
+                        .awaitAsList()
+                        .any { it.content.contains("Transfer") },
                 )
                 assertFalse(database.importFiles(ImportRequest(listOf(updated), TIME)))
                 assertTrue(database.integrityProblems().isEmpty())
@@ -103,24 +95,18 @@ class SourceLifecycleTest {
 
                 fun identifiers() = database.matchingEvidenceQueries.allIdentifiers()
                 val before = identifiers().awaitAsList().associate { it.identifier_value to it.record_id }
-                val line =
-                    ledger
-                        .recordLines(before.getValue("A"))
-                        .awaitAsList()
-                        .first()
-                        .id
-                ledger.insertChange(TIME.toString())
-                database.decisionsQueries.insertDecision(ledger.lastId().awaitAsOne())
-                val decision = ledger.lastId().awaitAsOne()
-                database.decisionsQueries.correctAmount(decision, line, "-26")
+                val lines = ledger.recordLines(before.getValue("A")).awaitAsList().map { it.id }
+                val decisions =
+                    database.correctAmounts(mapOf(lines.first() to BigDecimal("-26"), lines.last() to BigDecimal("26")), TIME)
                 assertTrue(database.importFiles(ImportRequest(listOf(reading(2, true)), TIME)))
                 assertEquals(before, identifiers().awaitAsList().associate { it.identifier_value to it.record_id })
                 assertEquals(
-                    decision,
+                    decisions.toSet(),
                     database.decisionsQueries
                         .decisionsForReview()
-                        .awaitAsOne()
-                        .decision_id,
+                        .awaitAsList()
+                        .map { it.decision_id }
+                        .toSet(),
                 )
                 assertTrue(database.integrityProblems().isEmpty())
             }

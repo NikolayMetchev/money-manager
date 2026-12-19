@@ -7,29 +7,36 @@ import com.moneymanager.core.db.withInMemoryLedger
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 class VoidDecisionTest {
     @Test
-    fun `voiding a record withdraws its legs and keeps the source evidence`() =
+    fun `voiding a record keeps its transaction but counts nothing and withdrawing it counts again`() =
         runTest {
             withInMemoryLedger { database ->
                 val file = file("Monzo", "Marcus", "-25")
                 assertTrue(database.importFiles(ImportRequest(listOf(file), TIME)))
-                val record =
-                    database.ledgerQueries
-                        .matchedRecords()
-                        .awaitAsOne()
-                        .record_id
-                database.voidRecord(record, "Declined", TIME)
-                assertEquals(listOf(record), database.decisionsQueries.voidedRecords().awaitAsList())
-                assertTrue(
+                val match = database.ledgerQueries.matchedRecords().awaitAsOne()
+                val decision = database.voidRecord(match.record_id, "Declined", TIME)
+                val voided = database.ledgerQueries.transaction(match.transaction_id).awaitAsOne()
+                assertEquals("Declined", voided.void_reason)
+                assertEquals(
+                    2,
                     database.ledgerQueries
                         .allLegs()
                         .awaitAsList()
-                        .isEmpty(),
+                        .size,
                 )
                 assertEquals(listOf("Monzo"), database.ledgerQueries.knownFiles().awaitAsList())
+                assertTrue(database.integrityProblems().isEmpty())
+                database.withdrawDecision(decision, TIME)
+                assertNull(
+                    database.ledgerQueries
+                        .transaction(match.transaction_id)
+                        .awaitAsOne()
+                        .void_reason,
+                )
                 assertTrue(database.integrityProblems().isEmpty())
             }
         }

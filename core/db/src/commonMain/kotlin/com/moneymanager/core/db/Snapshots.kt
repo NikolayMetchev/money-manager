@@ -60,6 +60,8 @@ internal data class CellSnapshot(
 @Serializable
 internal data class TransactionVersion(
     val date: String,
+    val description: String,
+    val void: String?,
     val category: List<String>?,
     val refundOf: Long?,
     val refunds: List<Long>,

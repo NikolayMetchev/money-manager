@@ -36,6 +36,7 @@ suspend fun MoneyManagerDatabase.changeFileSource(
         when (action) {
             SourceChange.REMOVE -> {
                 lifecycle.removeSource(source, change)
+                this@changeFileSource.keepDecisionsOf(source, change)
                 ledgerQueries.linkChange(change, source)
             }
 
@@ -45,7 +46,10 @@ suspend fun MoneyManagerDatabase.changeFileSource(
             }
 
             SourceChange.ERASE -> {
-                if (!removed) lifecycle.removeSource(source, change)
+                if (!removed) {
+                    lifecycle.removeSource(source, change)
+                    this@changeFileSource.keepDecisionsOf(source, change)
+                }
             }
         }
         this@changeFileSource.refreshAccountRecognition(change)

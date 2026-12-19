@@ -19,7 +19,7 @@ class AttributesTest {
                 attributes.insertAttributeName("Bank's category")
                 attributes.insertAttributeName("BANK'S CATEGORY")
                 val name = attributes.attributeNameId("Bank's category").awaitAsOne()
-                ledger.insertTransaction("2026-12-01")
+                ledger.insertTransaction("2026-12-01", "")
                 val transaction = ledger.lastId().awaitAsOne()
                 ledger.insertLeg(transaction, "Bank", "GBP", "-10")
                 ledger.insertLeg(transaction, "Shop", "GBP", "10")
