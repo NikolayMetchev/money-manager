@@ -46,9 +46,11 @@ enum class FileKind {
     @SerialName("excel")
     EXCEL,
 
+    @Suppress("unused") // The serialised format accepts QIF.
     @SerialName("qif")
     QIF,
 
+    @Suppress("unused") // The serialised format accepts OFX.
     @SerialName("ofx")
     OFX,
 
@@ -228,6 +230,7 @@ enum class GapKindPart {
     @SerialName("part")
     PART,
 
+    @Suppress("unused") // The serialised format accepts event gaps.
     @SerialName("event")
     EVENT,
 }
@@ -280,6 +283,7 @@ data class Condition(
 
 @Serializable
 enum class Sign {
+    @Suppress("unused") // The serialised format accepts a positive sign.
     @SerialName("+")
     POSITIVE,
 

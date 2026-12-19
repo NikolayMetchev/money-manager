@@ -59,6 +59,7 @@ class MadeRow(
  * An item of an API's response, at [path] within [response]. A column is a path: `{merchant.name}`, `{owners[0].name}`, and
  * `{labels[*]}` for all of a list.
  */
+@Suppress("unused") // The API reader uses this row in S5.
 class ItemRow(
     private val item: JsonElement,
     private val response: Int,
