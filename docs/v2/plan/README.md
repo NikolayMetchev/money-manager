@@ -182,7 +182,7 @@ Each item brings its tables, queries and rules, on every platform.
 - [x] **D5. [Decisions](../design/database/history.md#decisions) and earlier versions.** With foreign keys on,
   lose one corrected line, reopen the database and recover the decision for review. Erase its source and
   check that the decision is neither in force nor waiting for review, including if already withdrawn.
-- [ ] **D6. [Attributes and figures](../design/database/attributes.md).** With a name for each attribute that the built-in
+- [x] **D6. [Attributes and figures](../design/database/attributes.md).** With a name for each attribute that the built-in
   strategies write, leaving out those that nobody would read.
 - [ ] **D7. [Categories](../design/database/categories.md) and [refunds](../design/database/transactions.md#refunds).**
 - [ ] **D8. [Exchange orders](../design/database/orders.md).**

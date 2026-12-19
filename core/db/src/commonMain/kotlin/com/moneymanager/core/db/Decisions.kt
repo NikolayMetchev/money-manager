@@ -68,11 +68,13 @@ suspend fun MoneyManagerDatabase.preserveTransactionVersion(
     val records = ledger.transactionRecords(transaction).awaitAsList()
     val legs = ledger.transactionLegs(transaction).awaitAsList()
     val lines = ledger.transactionRecordLines(transaction).awaitAsList()
+    val shownAttributes = attributesQueries.transactionAttributes(transaction).awaitAsList()
     val attributes = records.associate { it.id to attributesQueries.attributesForRecord(it.id).awaitAsList() }
     val evidence = lines.associate { it.id to ledger.lineMatchLeg(it.id).awaitAsOneOrNull() }
     val content =
         TransactionVersion(
             date = ledger.transactionDate(transaction).awaitAsOne(),
+            attributes = shownAttributes.map { AttributeSnapshot(it.name, it.attribute_value) },
             records =
                 records.map { record ->
                     RecordSnapshot(

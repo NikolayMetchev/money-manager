@@ -227,3 +227,53 @@ or be tidied up on the way, and searching would have to go through the source co
 forty details hides the two worth reading.
 
 **Types for attributes: text, number, date.** Nothing is calculated from them, so there is nothing for a type to protect.
+
+## Built-in strategy attribute inventory
+
+The v1 strategies currently give the following keys to transactions or entities. Strategies for v2 use the
+names in the middle column for details an individual might look up. The last column records how the other
+keys are represented, so they do not influence the engine through its attribute interface.
+
+| Strategy and v1 key | Attribute name | Structured fact or omission |
+|---|---|---|
+| Monzo: `Monzo Category` | Bank's category | |
+| Monzo: `Notes and #tags`, `Address`, `Receipt`, `Type` | Notes and tags; Merchant address; Receipt; Transaction type | |
+| Monzo: `Monzo Transaction ID`, `Emoji` | | Transaction identifier; decorative emoji omitted |
+| Marcus: `marcus-row-id`, `account-account-number` | | Transaction identifier; account identifier |
+| PayPal: `paypal-type`, `paypal-item-title`, `paypal-event-code`, `paypal-payer-email` | Transaction type; Item title; Event code; Payer email | |
+| PayPal: `paypal-status`, `paypal-transaction-id`, `paypal-fee` | | Outcome; transaction identifier; fee leg |
+| Wise: `wise-category`, `wise-type`, `wise-exchange-rate`, `note`, `wise-created-by` | Bank's category; Transaction type; Quoted exchange rate; Note; Created by | |
+| Wise: `wise-id`, `wise-status`, `wise-direction`, `wise-card-last4` | | Transaction identifier; outcome; direction of legs; card identifier |
+| Revolut: `revolut-type`, `revolut-row-id` | Transaction type | Row identifier |
+| Amex: `amex-process-date`, `amex-merchant-type`, `amex-exchange-rate` | Process date; Merchant type; Quoted exchange rate | |
+| Amex: `amex-reference`, `amex-statement-line`, `amex-foreign-amount`, `amex-foreign-fee` | | Transaction identifiers; exchange and fee legs |
+| Barclaycard: `barclaycard-subcategory`, `barclaycard-memo` | Bank's category; Memo | |
+| Barclaycard: `barclaycard-fitid`, `barclaycard-card-number` | | Transaction identifier; card identifier |
+| Santander: `santander-transaction-type`, `santander-reference`, `santander-mandate`, `santander-posted-date` | Transaction type; Payment reference; Mandate; Posted date | |
+| Curve: `curve-mcc`, `curve-category`, `curve-notes` | Merchant category code; Bank's category; Note | |
+| Curve: `curve-funding-card`, `curve-card-name`, `curve-fee`, `curve-foreign-amount`, `curve-foreign-currency`, `card-last4` | | Card identifiers and names; fee and exchange legs |
+| Celsius: `celsius-type`, `celsius-original-reward-coin`, `celsius-original-reward-amount` | Transaction type; Original reward asset; Original reward amount | |
+| Celsius: `celsius-id`, `celsius-usd-value` | | Transaction identifier; stated worth |
+| Koinly: `koinly-type`, `koinly-tag`, `koinly-method` | Transaction type; Classification; Import method | |
+| Koinly: `koinly-id`, `koinly-tx-hash`, `koinly-parent-id` | | Transaction identifiers and the grouping of related records |
+| Accointing: `accointing-type`, `accointing-classification` | Transaction type; Classification | |
+| Accointing: `accointing-id`, `accointing-tx-hash` | | Transaction identifiers |
+| Binance: `binance-operation`, `binance-remark` | Transaction type; Remark | |
+| Binance: `binance-user-id` | | Account identifier |
+| Crypto.com: `cryptocom-kind` | Transaction type | |
+| Crypto.com: `cryptocom-txn-currency`, `cryptocom-txn-amount`, `cryptocom-to-currency`, `cryptocom-to-amount` | | Legs and exchanged assets |
+| Crypto.com: `cryptocom-native-currency`, `cryptocom-native-amount`, `cryptocom-usd-amount`, `cryptocom-hash` | | Stated worth; transaction identifier |
+| Freetrade: `freetrade-type`, `freetrade-venue` | Transaction type; Trading venue | |
+| Freetrade: `freetrade-order-id`, `freetrade-ticker`, `freetrade-isin`, `freetrade-stamp-duty`, `freetrade-fx-fee`, `freetrade-withheld-tax` | | Order link; asset identifiers; fee and tax legs |
+| Bybit: `bybit-type`, `bybit-description`, `bybit-contract` | Transaction type; Note; Contract | |
+| Bybit: `bybit-uid` | | Account identifier |
+| GnuCash and Money Manager: `gnucash_id`, `mm_id` | | Transaction identifiers and SQLite row provenance |
+| Starling: `starling-transaction-id` | | Transaction identifier |
+| Monzo, Wise and Starling: `monzo-external-id`, `wise-external-id`, `starling-external-id` | | Person identifiers |
+| Payslip: `payslip-period` | Pay period | |
+| Payslip: `payslip-line-id`, `payslip`, `payslip-line` | | Transaction identifier; figure subject and figure |
+| P60: `p60-tax-code`, `p60-ni-letter`, `p60-ni-bands` | Tax code; National Insurance category; National Insurance bands | |
+| P60: `p60-line-id`, `p60`, `p60-line` | | Transaction identifier; figure subject and figure |
+
+For other built-in strategies, no record attributes are emitted by their v1 rules. The raw cells and response
+paths remain available, including the excluded display details.

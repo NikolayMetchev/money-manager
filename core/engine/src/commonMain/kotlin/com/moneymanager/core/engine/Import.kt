@@ -4,6 +4,7 @@ import app.cash.sqldelight.async.coroutines.awaitAsList
 import app.cash.sqldelight.async.coroutines.awaitAsOne
 import com.moneymanager.bigdecimal.BigDecimal
 import com.moneymanager.core.db.preserveTransactionVersion
+import com.moneymanager.core.db.sql.AttributesQueries
 import com.moneymanager.core.db.sql.LedgerQueries
 import com.moneymanager.core.db.sql.MatchingEvidenceQueries
 import com.moneymanager.core.db.sql.MoneyManagerDatabase
@@ -149,7 +150,7 @@ private suspend fun MoneyManagerDatabase.write(
             filesQueries.recordRowError(source, unread.row.sheet.toLong(), unread.row.row.toLong(), unread.reason)
         }
         for (record in pending.filter { it.source == file.batch.source }) {
-            records[record] = storeRecord(queries, matchingEvidenceQueries, source, record)
+            records[record] = storeRecord(queries, attributesQueries, matchingEvidenceQueries, source, record)
         }
     }
 
@@ -192,12 +193,17 @@ internal suspend fun MoneyManagerDatabase.replaceConclusions(
 
 private suspend fun storeRecord(
     queries: LedgerQueries,
+    attributes: AttributesQueries,
     evidence: MatchingEvidenceQueries,
     source: Long,
     record: Record,
 ): Record {
     queries.insertRecord(source, record.date, record.description)
     val id = queries.lastId().awaitAsOne()
+    for ([name, value] in record.attributes) {
+        attributes.insertAttributeName(name)
+        attributes.saveRecordAttribute(id, attributes.attributeNameId(name).awaitAsOne(), value)
+    }
     record.window?.let { evidence.saveWindow(id, it.toLong()) }
     record.instant?.let { evidence.saveInstant(id, it.toString()) }
     for (identifier in record.identifiers) {

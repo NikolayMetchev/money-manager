@@ -35,6 +35,39 @@ import kotlin.time.Instant
 
 class ImportTest {
     @Test
+    fun `source attributes reach the transaction without affecting its balance`() =
+        runTest {
+            JdbcSqliteDriver(JdbcSqliteDriver.IN_MEMORY).use { driver ->
+                driver.execute(null, "PRAGMA foreign_keys = ON", 0)
+                MoneyManagerDatabase.Schema.create(driver).await()
+                val database = MoneyManagerDatabase(driver)
+                val input = file("Monzo", "Marcus", "-25")
+                val batch =
+                    input.batch.copy(
+                        records = input.batch.records.map { it.copy(attributes = mapOf("Bank's category" to "Shopping")) },
+                    )
+                val attributed = FileBatch(input.fileName, input.rows, batch, input.original)
+                assertTrue(database.importFiles(ImportRequest(listOf(attributed), TIME)))
+                val transaction =
+                    database.ledgerQueries
+                        .matchedRecords()
+                        .awaitAsOne()
+                        .transaction_id
+                val attribute = database.attributesQueries.transactionAttributes(transaction).awaitAsOne()
+                assertEquals("Bank's category", attribute.name)
+                assertEquals("Shopping", attribute.attribute_value)
+                assertEquals(
+                    2,
+                    database.ledgerQueries
+                        .transactionLegs(transaction)
+                        .awaitAsList()
+                        .size,
+                )
+                assertTrue(database.integrityProblems().isEmpty())
+            }
+        }
+
+    @Test
     fun `PDF cells and SQLite rows keep original content and provenance`() =
         runTest {
             JdbcSqliteDriver(JdbcSqliteDriver.IN_MEMORY).use { driver ->

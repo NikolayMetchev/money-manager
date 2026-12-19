@@ -93,6 +93,7 @@ internal data class Record(
     val window: Int? = null,
     val instant: Instant? = null,
     val producedAt: Instant? = null,
+    val attributes: Map<String, String> = emptyMap(),
 ) {
     val own: Line get() = lines.single { it.standing == Standing.Own }
     val claim: Line get() = lines.single { it.standing == Standing.Claimed }
@@ -124,6 +125,7 @@ internal fun recognise(file: FileBatch): List<Record> =
             window = file.batch.matchingWindow?.businessDays,
             instant = (record.time as? EventTime.Exact)?.instant,
             producedAt = file.batch.producedAt,
+            attributes = record.attributes.toMap(),
         )
     }
 
