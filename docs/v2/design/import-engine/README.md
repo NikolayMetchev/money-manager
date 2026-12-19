@@ -214,6 +214,34 @@ respectively. All 5,842 account and asset totals from the observation input agre
 This measures the growth of a full rescan. The full matcher still needs a repeat of this experiment because
 the candidate scan does not measure the more expensive steps or durable writes.
 
+### Full-pass baseline
+
+`MatchingSpeedTest` (E17) imports generated statements: four accounts with a file a month each over two years, 50,000
+events between them and 200 outsiders, 69,787 records in all. Every import matches all records again. One run on
+BuildBuddy's JVM:
+
+| Step | Time |
+|---|---:|
+| Import every file but the last, as one request | 12.4 s |
+| Load the records for matching | 0.8 s |
+| Match and conclude them all | 2.0 s |
+| Import one file again, unchanged | 3.6 s |
+| Import the last month's file | 5.8 s |
+
+Matching is at the two seconds the trial found, so the engine matches everything and keeps the closure above for when
+phones show it is needed. Importing one file costs a load and a match, writing what differs and the report. The first
+measurement, before these were in place, was quadratic: 14,000 records did not finish in five minutes. What it took:
+
+- **Indexes for the later steps.** Sums, amount and time alone, and two names that differ look only at records sharing an
+  account or an amount, within the furthest window a step allows (`Neighbours`). Pairs of decided records are found by
+  their decision, not by comparing every two.
+- **Kept statements.** SQLDelight's JDBC driver prepares every statement each time it runs, which was most of the time
+  spent writing. `LedgerDriver` keeps a compiled statement per query and connection.
+- **One pass a request.** The report's suggestions read the matching that the request's last change did, rather than
+  matching again twice.
+- **Smaller sums.** Adding up parts stops at sets that already pass the total, and amounts two or more apart are never
+  compared at their common decimals.
+
 ## Alternatives rejected
 
 **Let a strategy say how its records match.** It knows its source best. But matching is about two sources, and neither

@@ -76,7 +76,9 @@ data class AccountSuggestion(
  * yes ([mergeEntity]) or no ([refuseSameEntity]), so the same question isn't asked again. Two that met in one
  * transaction are never suggested, as they can't be merged.
  */
-suspend fun MoneyManagerDatabase.accountSuggestions(): List<AccountSuggestion> {
+suspend fun MoneyManagerDatabase.accountSuggestions(): List<AccountSuggestion> = accountSuggestions(workOut())
+
+internal suspend fun MoneyManagerDatabase.accountSuggestions(worked: WorkedOut): List<AccountSuggestion> {
     val merges = activeMerges()
     val refused =
         this.decisionsQueries
@@ -85,7 +87,7 @@ suspend fun MoneyManagerDatabase.accountSuggestions(): List<AccountSuggestion> {
             .map { pair(it.entity_id, it.other_entity_id, merges) }
             .toSet()
     val suggestions = mutableMapOf<Pair<Long, Long>, AccountSuggestion>()
-    for ([pair, records] in keptMatching(merges)) {
+    for ([pair, records] in keptMatching(worked, merges)) {
         suggestions[pair] = AccountSuggestion(pair.first, pair.second, SameAccountReason.KEEP_MATCHING, records)
     }
     val names =
@@ -202,9 +204,12 @@ private suspend fun MoneyManagerDatabase.transactionsBetween(
  * Pairs of accounts that kept matching as one: records were matched as one event, and set aside because one claims
  * account X where another's own line is Y, for the same amount. Merging X into Y would make them agree.
  */
-private suspend fun MoneyManagerDatabase.keptMatching(merges: Map<Long, Long>): Map<Pair<Long, Long>, List<Long>> {
+private fun keptMatching(
+    worked: WorkedOut,
+    merges: Map<Long, Long>,
+): Map<Pair<Long, Long>, List<Long>> {
     val met = mutableMapOf<Pair<Long, Long>, MutableList<List<Long>>>()
-    for (conclusion in workOutAll().filter { it.setAside == SIDES_DISAGREE }) {
+    for (conclusion in worked.conclusions.filter { it.setAside == SIDES_DISAGREE }) {
         val lines = conclusion.records.flatMap { record -> record.lines.map { record.id to it } }
         val own = lines.filter { it.second.standing == Standing.Own }
         val owned = own.mapNotNull { it.second.movement.accountId }.map { followEntityMerge(it, merges) }.toSet()

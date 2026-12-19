@@ -5,7 +5,7 @@ import kotlinx.datetime.DayOfWeek
 import kotlinx.datetime.LocalDate
 import kotlin.math.abs
 
-private const val DEFAULT_WINDOW = 3
+internal const val DEFAULT_WINDOW = 3
 private const val MILLIS_PER_DAY = 86_400_000L
 
 internal fun matchingWindow(
@@ -153,10 +153,8 @@ private fun matchSpeaking(records: List<Record>): Matched {
             join(minOf(first, second), maxOf(first, second))
         }
     }
-    for (index in ordered.indices) {
-        for (other in index + 1..ordered.lastIndex) {
-            if (sameEvent(ordered[index], ordered[other]) == true) joinUnlessRefused(index, other)
-        }
+    for ([index, other] in decidedPairs(ordered)) {
+        if (sameEvent(ordered[index], ordered[other]) == true) joinUnlessRefused(index, other)
     }
     val byIdentifier =
         ordered.indices.flatMap { index -> ordered[index].identifiers.map { it to index } }.groupBy({ it.first }, { it.second })
@@ -320,3 +318,17 @@ private fun landings(
 internal const val UNIDENTIFIED = "Unidentified"
 
 private fun Record.firstRow() = lines.flatMap { it.rows }.minWithOrNull(compareBy(SourceRow::sheet, SourceRow::row))
+
+/** Every pair of positions a person said something about, in order. */
+private fun decidedPairs(ordered: List<Record>): List<Pair<Int, Int>> {
+    val byId = ordered.indices.groupBy { ordered[it].id }
+    return ordered.indices
+        .flatMap { index ->
+            ordered[index]
+                .decided.sameEvent.keys
+                .flatMap { id -> byId[id].orEmpty() }
+                .map { minOf(index, it) to maxOf(index, it) }
+        }.filter { [first, second] -> first != second }
+        .distinct()
+        .sortedWith(compareBy({ it.first }, { it.second }))
+}
