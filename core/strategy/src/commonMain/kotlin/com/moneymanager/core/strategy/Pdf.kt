@@ -139,6 +139,7 @@ internal fun Strategy.pdfSheet(
 
 /** Whether a PDF is one of this strategy's: its text rules captured all of `columns`, and each of `if` holds for a row. */
 internal fun Strategy.fits(sheet: PdfSheet): Boolean {
+    val recognise = recognise ?: return false
     if (recognise.kind != FileKind.PDF || !sheet.columns.containsAll(recognise.columns)) return false
     return fits(sheet.rowsForRecognising())
 }

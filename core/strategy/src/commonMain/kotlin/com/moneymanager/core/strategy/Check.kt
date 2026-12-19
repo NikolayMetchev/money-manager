@@ -13,23 +13,37 @@ private class StrategyChecker(
     val strategy: Strategy,
 ) {
     private val problems = mutableListOf<String>()
-    private val recognise = strategy.recognise
+    private val recognise = strategy.recognise ?: Recognise(FileKind.CSV)
 
-    /** What a rule may read: the file's columns, what rules set, what text rules capture, and the reader's own names. */
+    /**
+     * What a rule may read: the file's columns, what rules set, what text rules capture, and the reader's own names. Anything
+     * for an API, a SQLite file, or a PDF whose columns its text rules make.
+     */
     private val readable: Set<String>? =
-        if (recognise.kind == FileKind.SQLITE || (recognise.columns.isEmpty() && strategy.text.isNotEmpty())) {
+        if (strategy.recognise == null || recognise.kind == FileKind.SQLITE || columnsFromText()) {
             null
         } else {
             recognise.columns.toSet() + recognise.optional + strategy.textNames()
         }
-    private val sets = (strategy.rules + strategy.text).flatMap { it.then.set.keys }.toSet()
+
+    /** A PDF whose text rules make its columns. */
+    private fun columnsFromText() = recognise.columns.isEmpty() && strategy.text.isNotEmpty()
+
+    private val sets = (strategy.rules + strategy.text + strategy.requests.flatMap { it.rules }).flatMap { it.then.set.keys }.toSet()
 
     fun check(): List<String> {
         if (strategy.name.isBlank()) problems += "The strategy has no name"
-        checkRecognise()
+        if (strategy.recognise == null) ApiChecker(strategy, problems, ::checkCondition, ::checkValue).check() else checkRecognise()
+        if (strategy.recognise != null && (strategy.api != null || strategy.requests.isNotEmpty())) {
+            problems += "recognise: a strategy is for files or for an API, not both"
+        }
         strategy.text.forEachIndexed { index, rule -> checkRule("text", index, rule, text = true) }
         strategy.rules.forEachIndexed { index, rule -> checkRule("rules", index, rule, text = false) }
-        checkLines()
+        checkLines("", strategy.rules)
+        strategy.requests.forEachIndexed { index, request ->
+            request.rules.forEachIndexed { i, rule -> checkRule("requests[$index].rules", i, rule, text = false) }
+            checkLines("requests[$index].", request.rules)
+        }
         strategy.settings.matchingWindow?.let { if (it < 0) problems += "settings.matchingWindow: a number of days can't be below zero" }
         return problems
     }
@@ -157,20 +171,25 @@ private class StrategyChecker(
     }
 
     /** Every line is given its standing by some rule, and names only lines that exist. */
-    private fun checkLines() {
-        val all = strategy.rules.flatMap { rule -> rule.then.lines.entries }.groupBy({ it.key }, { it.value })
+    private fun checkLines(
+        at: String,
+        rules: List<Rule>,
+    ) {
+        val all = rules.flatMap { rule -> rule.then.lines.entries }.groupBy({ it.key }, { it.value })
         for ([name, parts] in all) {
             if (parts.all { it.standing == null } &&
                 parts.none { it.partOf != null }
             ) {
-                problems += "lines.$name: no rule says what the line is"
+                problems += "${at}lines.$name: no rule says what the line is"
             }
-            parts.mapNotNull { it.feeOf }.filter { it !in all }.forEach { problems += "lines.$name.feeOf: there is no line called \"$it\"" }
+            parts.mapNotNull { it.feeOf }.filter { it !in all }.forEach {
+                problems += "${at}lines.$name.feeOf: there is no line called \"$it\""
+            }
             parts.mapNotNull { it.partOf }.filter { it !in all }.forEach {
-                problems += "lines.$name.partOf: there is no line called \"$it\""
+                problems += "${at}lines.$name.partOf: there is no line called \"$it\""
             }
         }
-        strategy.order.filter { it !in all }.forEach { problems += "order: there is no line called \"$it\"" }
+        if (at.isEmpty()) strategy.order.filter { it !in all }.forEach { problems += "order: there is no line called \"$it\"" }
     }
 
     private fun checkAccount(
@@ -221,7 +240,7 @@ private class StrategyChecker(
         listOfNotNull(order.quantity, order.quantityAgainst, order.limit).forEach { checkAmount(where, it) }
     }
 
-    private fun checkCondition(
+    fun checkCondition(
         where: String,
         condition: Condition,
     ) {
@@ -261,7 +280,7 @@ private class StrategyChecker(
         checkValue(where, value)
     }
 
-    private fun checkValue(
+    fun checkValue(
         where: String,
         value: Value,
     ) {

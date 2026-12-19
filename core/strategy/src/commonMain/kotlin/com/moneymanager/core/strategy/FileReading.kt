@@ -96,7 +96,7 @@ private suspend fun readPdf(
     strategies: List<Strategy>,
     reader: PdfReader,
 ): FileReading {
-    val candidates = strategies.filter { it.recognise.kind == FileKind.PDF }
+    val candidates = strategies.filter { it.recognise?.kind == FileKind.PDF }
     val pages =
         try {
             // A scan read badly is read again, if no strategy fits what was read.
@@ -133,13 +133,13 @@ private suspend fun readSqlite(
     sqlite: SqliteFiles?,
 ): FileReading {
     sqlite ?: return FileReading.CannotRead("SQLite files can't be read here")
-    val candidates = strategies.filter { it.recognise.kind == FileKind.SQLITE }
+    val candidates = strategies.filter { it.recognise?.kind == FileKind.SQLITE }
     val sheets =
         try {
             sqlite.open(file.bytes) { database ->
                 val tables = database.tables().toSet()
                 candidates
-                    .filter { tables.containsAll(it.recognise.tables) }
+                    .filter { tables.containsAll(it.recognise?.tables.orEmpty()) }
                     .mapNotNull { strategy ->
                         // A query the file's tables can't answer means the file isn't one of this strategy's.
                         val result = runCatching { database.query(checkNotNull(strategy.query)) }.getOrNull() ?: return@mapNotNull null
@@ -168,7 +168,7 @@ private suspend fun readSqlite(
 /** Whether each of the strategy's `if` holds for one of [rows]. */
 internal fun Strategy.fits(rows: List<Row>): Boolean {
     val compiled = Compiled()
-    return recognise.conditions.all { condition -> rows.any { Evaluation(it, emptyMap(), compiled).holds(condition) } }
+    return recognise?.conditions.orEmpty().all { condition -> rows.any { Evaluation(it, emptyMap(), compiled).holds(condition) } }
 }
 
 /** The one strategy that fits, or else what to say: none fits, or a person chooses among several. */

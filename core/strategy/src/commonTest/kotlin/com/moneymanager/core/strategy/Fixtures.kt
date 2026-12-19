@@ -17,7 +17,7 @@ internal fun csvStrategy(
 
 /** Reads [rows] of values in the order of the strategy's columns, the first as row 1. */
 internal fun Strategy.readRows(vararg rows: List<String>): StrategyOutput =
-    read(rows.mapIndexed { index, values -> TableRow(recognise.columns, values, SourceRow(0, index + 1)) })
+    read(rows.mapIndexed { index, values -> TableRow(requireNotNull(recognise).columns, values, SourceRow(0, index + 1)) })
 
 internal fun ImportLine.accountName(): String? =
     (account as? LineAccount.Reported)

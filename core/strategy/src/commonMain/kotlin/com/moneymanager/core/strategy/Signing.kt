@@ -1,0 +1,330 @@
+package com.moneymanager.core.strategy
+
+import dev.whyoleg.cryptography.CryptographyAlgorithmId
+import dev.whyoleg.cryptography.CryptographyProvider
+import dev.whyoleg.cryptography.algorithms.Digest
+import dev.whyoleg.cryptography.algorithms.EC
+import dev.whyoleg.cryptography.algorithms.ECDSA
+import dev.whyoleg.cryptography.algorithms.EdDSA
+import dev.whyoleg.cryptography.algorithms.HMAC
+import dev.whyoleg.cryptography.algorithms.RSA
+import dev.whyoleg.cryptography.algorithms.SHA256
+import dev.whyoleg.cryptography.algorithms.SHA512
+import dev.whyoleg.cryptography.random.CryptographyRandom
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlin.io.encoding.Base64
+import kotlin.time.Duration.Companion.seconds
+import kotlin.time.Instant
+
+/** A request before it is signed: the parts a signature can cover, in the order they are sent. */
+internal class Unsigned(
+    val method: String,
+    val server: String,
+    val path: String,
+    val query: List<Pair<String, String>>,
+    val form: List<Pair<String, String>>,
+    val headers: Map<String, String>,
+) {
+    /** Where it goes, with its query, as it is kept: without anything signing adds. */
+    val url: String get() = withQuery(server + path, query)
+}
+
+/** Proves who each request is from, with the person's [secrets], which never leave it. */
+internal class Signer(
+    private val auth: Auth,
+    private val secrets: Map<String, String>,
+    private val http: HttpTransport,
+    private val server: String,
+    private val clock: () -> Instant,
+) {
+    private var lastNonce = 0L
+    private var token: String? = null
+    private var tokenUntil: Instant = Instant.DISTANT_PAST
+
+    private fun secret(name: String): String = secrets[name]?.takeIf { it.isNotBlank() } ?: throw MissingSecretException(name)
+
+    suspend fun sign(request: Unsigned): HttpCall {
+        val headers = request.headers.toMutableMap()
+        val query = request.query.toMutableList()
+        val form = request.form.toMutableList()
+        auth.token?.let { headers[it.header] = it.prefix + secret(it.secret) }
+        auth.exchange?.let { headers["Authorization"] = "Bearer " + exchangedToken(it) }
+        auth.sign?.let { sign(it, request, headers, query, form) }
+        auth.jwt?.let { headers["Authorization"] = "Bearer " + jwt(it, request) }
+        val body = form.takeIf { request.form.isNotEmpty() || it.isNotEmpty() }?.let { encode(it) }
+        return HttpCall(
+            request.method,
+            withQuery(request.server + request.path, query),
+            headers,
+            body,
+            body?.let { FORM },
+        )
+    }
+
+    /** The call again, with the server's challenge signed, if it asked for that. */
+    suspend fun answer(
+        call: HttpCall,
+        reply: HttpReply,
+    ): HttpCall? {
+        val challenge = auth.token?.challenge ?: return null
+        val asked = reply.headers[challenge.header.lowercase()]?.takeIf { it.isNotBlank() } ?: return null
+        val key =
+            CryptographyProvider.Default
+                .get(RSA.PKCS1)
+                .privateKeyDecoder(SHA256)
+                .decodeFromByteArray(RSA.PrivateKey.Format.PEM.Generic, normalizePem(secret(challenge.key)).encodeToByteArray())
+        val signature = Base64.encode(key.signatureGenerator().generateSignature(asked.encodeToByteArray()))
+        return HttpCall(
+            call.method,
+            call.url,
+            call.headers + (challenge.header to asked) + (challenge.signature to signature),
+            call.body,
+            call.contentType,
+        )
+    }
+
+    private fun nonce(): Long {
+        lastNonce = nextNonce(lastNonce, clock().toEpochMilliseconds())
+        return lastNonce
+    }
+
+    private suspend fun exchangedToken(exchange: ExchangeAuth): String {
+        val now = clock()
+        token?.takeIf { now < tokenUntil }?.let { return it }
+        val basic = Base64.encode((secret(exchange.id) + ":" + secret(exchange.secret)).encodeToByteArray())
+        val url = if (exchange.url.startsWith("http")) exchange.url else server + exchange.url
+        val reply = http.send(HttpCall("POST", url, mapOf("Authorization" to "Basic $basic"), encode(exchange.form.toList()), FORM))
+        val json = runCatching { Json.parseToJsonElement(reply.body) }.getOrNull()
+        require(reply.status in OK && json != null) { "The server refused the id and secret (${reply.status})" }
+        val read = { template: String -> Evaluation(ItemRow(Item(json)), emptyMap(), Compiled()).text(Value.Text(template))?.value }
+        val got = requireNotNull(read(exchange.token)) { "The server gave no token" }
+        val lasts = read(exchange.expires)?.toLongOrNull() ?: DEFAULT_TOKEN_SECONDS
+        token = got
+        tokenUntil = now + (lasts - TOKEN_MARGIN_SECONDS).coerceAtLeast(0).seconds
+        return got
+    }
+
+    private suspend fun sign(
+        sign: SignAuth,
+        request: Unsigned,
+        headers: MutableMap<String, String>,
+        query: MutableList<Pair<String, String>>,
+        form: MutableList<Pair<String, String>>,
+    ) {
+        val now = clock()
+        val values =
+            mutableMapOf(
+                "@key" to secret(sign.key),
+                "@nonce" to nonce().toString(),
+                "@millis" to now.toEpochMilliseconds().toString(),
+                "@seconds" to now.epochSeconds.toString(),
+                "@method" to request.method.uppercase(),
+                "@path" to request.path,
+            )
+        for (placed in sign.put) place(placed.placement, fill(placed.value, values), headers, query, form)
+        values["@query"] = encode(query)
+        values["@body"] = encode(form)
+        val message = sign.message.flatMap { part(it, values).asIterable() }.toByteArray()
+        val signature = signature(sign, message)
+        place(sign.signature, if (sign.encoding == Encoding.BASE64) Base64.encode(signature) else signature.toHex(), headers, query, form)
+    }
+
+    private suspend fun part(
+        part: SignPart,
+        values: Map<String, String>,
+    ): ByteArray =
+        when (part) {
+            is SignPart.Text -> fill(part.template, values).encodeToByteArray()
+            is SignPart.Sha256 -> hash(SHA256, part.parts.flatMap { part(it, values).asIterable() }.toByteArray())
+        }
+
+    private suspend fun signature(
+        sign: SignAuth,
+        message: ByteArray,
+    ): ByteArray {
+        val secret = secret(sign.secret)
+        val bytes = if (sign.secretIs == Encoding.BASE64) Base64.decode(secret.trim()) else secret.encodeToByteArray()
+        return when (sign.algorithm) {
+            SignAlgorithm.HMAC_SHA256 -> hmac(SHA256, bytes, message)
+            SignAlgorithm.HMAC_SHA512 -> hmac(SHA512, bytes, message)
+            SignAlgorithm.ED25519 -> ed25519Key(secret).signatureGenerator().generateSignature(message)
+        }
+    }
+
+    private suspend fun jwt(
+        jwt: JwtAuth,
+        request: Unsigned,
+    ): String {
+        val now = clock()
+        val values =
+            mapOf(
+                "@key" to secret(jwt.key),
+                "@nonce" to CryptographyRandom.nextBytes(NONCE_BYTES).toHex(),
+                "@seconds" to now.epochSeconds.toString(),
+                "@expires" to (now.epochSeconds + JWT_SECONDS).toString(),
+                "@method" to request.method.uppercase(),
+                "@path" to request.path,
+                "@host" to request.server.substringAfter("://").substringBefore('/'),
+            )
+        val algorithm = if (jwt.algorithm == JwtAlgorithm.ES256) "ES256" else "EdDSA"
+        val header = document(mapOf("alg" to algorithm, "typ" to "JWT") + jwt.header.mapValues { fill(it.value, values) })
+        val claims = document(jwt.claims.mapValues { fill(it.value, values) })
+        val signed = base64Url(header) + "." + base64Url(claims)
+        val signature =
+            when (jwt.algorithm) {
+                JwtAlgorithm.ES256 -> {
+                    p256Key(secret(jwt.secret))
+                        .signatureGenerator(SHA256, ECDSA.SignatureFormat.RAW)
+                        .generateSignature(signed.encodeToByteArray())
+                }
+
+                JwtAlgorithm.ED25519 -> {
+                    ed25519Key(secret(jwt.secret)).signatureGenerator().generateSignature(signed.encodeToByteArray())
+                }
+            }
+        return signed + "." + URL_BASE64.encode(signature)
+    }
+
+    /** A claim that reads as a whole number is written as one. */
+    private fun document(values: Map<String, String>): String =
+        JsonObject(values.mapValues { [_, value] -> value.toLongOrNull()?.let { JsonPrimitive(it) } ?: JsonPrimitive(value) })
+            .toString()
+}
+
+/** The current time in milliseconds, but always more than [last], however the clock moves. */
+internal fun nextNonce(
+    last: Long,
+    now: Long,
+): Long = maxOf(now, last + 1)
+
+/** The person hasn't supplied the secret called [name]. */
+class MissingSecretException(
+    val name: String,
+) : IllegalStateException("The secret \"$name\" is missing")
+
+private fun place(
+    placement: Placement,
+    value: String,
+    headers: MutableMap<String, String>,
+    query: MutableList<Pair<String, String>>,
+    form: MutableList<Pair<String, String>>,
+) {
+    placement.header?.let { headers[it] = value }
+    placement.query?.let { query += it to value }
+    placement.form?.let { form += it to value }
+}
+
+/** `{@name}` in [template] replaced by its value. */
+private fun fill(
+    template: String,
+    values: Map<String, String>,
+): String =
+    segments(template).joinToString("") { segment ->
+        when (segment) {
+            is Segment.Literal -> segment.text
+            is Segment.Column -> values[segment.name] ?: throw IllegalArgumentException("Signing knows no {${segment.name}}")
+        }
+    }
+
+private suspend fun hmac(
+    digest: CryptographyAlgorithmId<Digest>,
+    secret: ByteArray,
+    message: ByteArray,
+): ByteArray =
+    CryptographyProvider.Default
+        .get(HMAC)
+        .keyDecoder(digest)
+        .decodeFromByteArray(HMAC.Key.Format.RAW, secret)
+        .signatureGenerator()
+        .generateSignature(message)
+
+private suspend fun hash(
+    digest: CryptographyAlgorithmId<Digest>,
+    bytes: ByteArray,
+): ByteArray =
+    CryptographyProvider.Default
+        .get(digest)
+        .hasher()
+        .hash(bytes)
+
+/** A P-256 key as a SEC1 or PKCS#8 PEM block, however its lines were pasted. */
+private suspend fun p256Key(secret: String): ECDSA.PrivateKey {
+    val pem = normalizePem(secret)
+    val format = if ("BEGIN EC PRIVATE KEY" in pem) EC.PrivateKey.Format.PEM.SEC1 else EC.PrivateKey.Format.PEM.Generic
+    return CryptographyProvider.Default
+        .get(ECDSA)
+        .privateKeyDecoder(EC.Curve.P256)
+        .decodeFromByteArray(format, pem.encodeToByteArray())
+}
+
+/** An Ed25519 key as a PEM block, or the base64 of its 32-byte seed, alone or followed by its public key. */
+private suspend fun ed25519Key(secret: String): EdDSA.PrivateKey {
+    val decoder = CryptographyProvider.Default.get(EdDSA).privateKeyDecoder(EdDSA.Curve.Ed25519)
+    if ("-----BEGIN" in secret) return decoder.decodeFromByteArray(EdDSA.PrivateKey.Format.PEM, normalizePem(secret).encodeToByteArray())
+    val bytes = Base64.decode(secret.filterNot { it.isWhitespace() })
+    return decoder.decodeFromByteArray(EdDSA.PrivateKey.Format.RAW, bytes.copyOf(ED25519_SEED_BYTES))
+}
+
+/** A PEM block with its lines put back, from a key pasted on one line or with `\n` written out. */
+internal fun normalizePem(pem: String): String {
+    val text = pem.replace("\\n", "\n").trim()
+    val match = PEM_BLOCK.find(text) ?: return text
+    val label = match.groupValues[1]
+    val body = match.groupValues[2].filterNot { it.isWhitespace() }
+    return buildString {
+        append("-----BEGIN ").append(label).append("-----\n")
+        body.chunked(PEM_LINE).forEach { append(it).append('\n') }
+        append("-----END ").append(label).append("-----\n")
+    }
+}
+
+/** RFC 3986's unreserved characters are sent as they are; everything else percent-encoded, the same when signing and sending. */
+internal fun percentEncode(value: String): String =
+    buildString {
+        for (byte in value.encodeToByteArray()) {
+            val c = byte.toInt() and BYTE
+            val ch = c.toChar()
+            if (ch in UNRESERVED) {
+                append(ch)
+            } else {
+                append('%').append(UPPER_HEX[c shr NIBBLE]).append(UPPER_HEX[c and LOW_NIBBLE])
+            }
+        }
+    }
+
+internal fun encode(pairs: List<Pair<String, String>>): String =
+    pairs.joinToString("&") { [name, value] -> percentEncode(name) + "=" + percentEncode(value) }
+
+internal fun withQuery(
+    url: String,
+    query: List<Pair<String, String>>,
+): String = if (query.isEmpty()) url else url + (if ('?' in url) "&" else "?") + encode(query)
+
+private fun base64Url(text: String): String = URL_BASE64.encode(text.encodeToByteArray())
+
+private fun ByteArray.toHex(): String =
+    buildString {
+        for (byte in this@toHex) {
+            val c = byte.toInt() and BYTE
+            append(LOWER_HEX[c shr NIBBLE]).append(LOWER_HEX[c and LOW_NIBBLE])
+        }
+    }
+
+private val URL_BASE64 = Base64.UrlSafe.withPadding(Base64.PaddingOption.ABSENT)
+private val PEM_BLOCK = Regex("""-----BEGIN ([A-Z ]+)-----([\s\S]*?)-----END \1-----""")
+private val OK = 200..299
+private val UNRESERVED = (('A'..'Z') + ('a'..'z') + ('0'..'9') + "-._~".toList()).toSet()
+private const val FORM = "application/x-www-form-urlencoded"
+private const val PEM_LINE = 64
+private const val ED25519_SEED_BYTES = 32
+private const val NONCE_BYTES = 16
+private const val JWT_SECONDS = 120
+private const val DEFAULT_TOKEN_SECONDS = 3600L
+private const val TOKEN_MARGIN_SECONDS = 60L
+private const val BYTE = 0xFF
+private const val NIBBLE = 4
+private const val LOW_NIBBLE = 0x0F
+private const val LOWER_HEX = "0123456789abcdef"
+private const val UPPER_HEX = "0123456789ABCDEF"
