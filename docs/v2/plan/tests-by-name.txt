@@ -1103,13 +1103,13 @@ app/importdirectory/src/commonTest/kotlin/com/moneymanager/importdirectory/Direc
 
 == Files of one bank, card or exchange, from the file to the balances
 app/csvimporter/src/commonTest/kotlin/com/moneymanager/csvimporter/AmexPdfMapperTest.kt
-  a purchase goes from the card to the merchant dated in the statement year or the one before
-  the strategy names the card account itself whatever folder the file came from
-  the 2008 layout has one date with the month in full
-  a payment to the card comes in from an unidentified payer
-  a foreign refund is a credit marked after its currency with its rate and fee
-  a section total ends the row before it so a credit total does not mark it
-  the same purchase twice on one statement is two rows told apart by position
+  a purchase goes from the card to the merchant dated in the statement year or the one before -> core/strategy/src/commonTest/kotlin/com/moneymanager/core/strategy/AmericanExpressTest.kt: a PDF purchase goes from the card to the merchant dated in the statement year or the one before
+  the strategy names the card account itself whatever folder the file came from -> core/strategy/src/commonTest/kotlin/com/moneymanager/core/strategy/AmericanExpressTest.kt: the PDF strategy names the card account itself whatever folder the file came from
+  the 2008 layout has one date with the month in full -> core/strategy/src/commonTest/kotlin/com/moneymanager/core/strategy/AmericanExpressTest.kt: the 2008 layout has one date with the month in full
+  a payment to the card comes in from an unidentified payer -> core/strategy/src/commonTest/kotlin/com/moneymanager/core/strategy/AmericanExpressTest.kt: a PDF payment to the card names no payer
+  a foreign refund is a credit marked after its currency with its rate and fee -> core/strategy/src/commonTest/kotlin/com/moneymanager/core/strategy/AmericanExpressTest.kt: a foreign refund is a credit marked after its currency with its rate and fee
+  a section total ends the row before it so a credit total does not mark it -> core/strategy/src/commonTest/kotlin/com/moneymanager/core/strategy/AmericanExpressTest.kt: a section total ends the row before it so a credit total does not mark it
+  the same purchase twice on one statement is two rows told apart by position -> core/strategy/src/commonTest/kotlin/com/moneymanager/core/strategy/AmericanExpressTest.kt: the same purchase twice on one statement is two records
 app/csvimporter/src/commonTest/kotlin/com/moneymanager/csvimporter/BarclaycardCsvMapperTest.kt
   positivePurchaseDebitsTheCardAndKeepsTheOriginalMemo
   negativePaymentCreditsTheCardFromAnUnidentifiedPayer
@@ -1211,11 +1211,11 @@ app/csvimporter/src/commonTest/kotlin/com/moneymanager/csvimporter/UkPayslipProc
   the year to date figures are the running totals
   figures beside the year to date and a split label still book the payslip
 app/csvimporter/src/commonTest/kotlin/com/moneymanager/database/csv/AmexQifMapperTest.kt
-  a purchase goes from the card to the merchant and is tagged with its reference and dates
-  the strategy names the card account itself whatever folder the file came from
-  a payment to the card comes in from an unidentified payer
-  a refund names its merchant and is not a placeholder
-  content auto-detect picks American Express for amex rows and nothing for another bank
+  a purchase goes from the card to the merchant and is tagged with its reference and dates -> core/strategy/src/commonTest/kotlin/com/moneymanager/core/strategy/AmericanExpressTest.kt: a QIF purchase goes from the card to the merchant and keeps its reference and dates
+  the strategy names the card account itself whatever folder the file came from -> core/strategy/src/commonTest/kotlin/com/moneymanager/core/strategy/AmericanExpressTest.kt: the QIF strategy names the card account itself whatever folder the file came from
+  a payment to the card comes in from an unidentified payer -> core/strategy/src/commonTest/kotlin/com/moneymanager/core/strategy/AmericanExpressTest.kt: a QIF payment to the card names no payer
+  a refund names its merchant and is not a placeholder -> core/strategy/src/commonTest/kotlin/com/moneymanager/core/strategy/AmericanExpressTest.kt: a QIF refund names its merchant
+  content auto-detect picks American Express for amex rows and nothing for another bank -> core/strategy/src/commonTest/kotlin/com/moneymanager/core/strategy/AmericanExpressTest.kt: a QIF statement is recognised by the process date and one of another bank is not
 app/csvimporter/src/commonTest/kotlin/com/moneymanager/database/csv/BarclaycardOfxMapperTest.kt
   aPurchaseGoesFromTheCardToTheMerchantIdentifiedByItsFitid
   aForeignSpendMovesItsOriginalAmountInTheCurrencyItsMemoNames
@@ -1487,15 +1487,15 @@ app/db/core/src/commonTest/kotlin/com/moneymanager/database/qif/AmexQifPassThrou
   payPalCharge_isAChainThroughPayPal
   reimport_rebuildsTheChain
 app/db/core/src/commonTest/kotlin/com/moneymanager/database/qif/AmexSantanderQifReconcileE2ETest.kt
-  bankFirst_thenCard_excludesTheCardsPlaceholderRecords
-  cardFirst_thenBank_excludesTheCardsPlaceholderRecords
-  equalPurchasesOnTwoStatements_bothCounted
-  reimportingTheFirstCardStatement_reconcilesTheSecondsPlaceholdersAgain
-  reimportingTheSecondCardStatement_reconcilesItsPlaceholdersAgain
-  reimportingTheFirstCardStatement_keepsHandEditsOfTheSecondsPlaceholders
-  bankFirst_reconcilesAPaymentAcrossTheEasterWeekend
-  cardFirst_reconcilesAPaymentAcrossTheEasterWeekend
-  theSameAmountAWeekApart_isNotReconciled
+  bankFirst_thenCard_excludesTheCardsPlaceholderRecords -> core/strategy/src/jvmTest/kotlin/com/moneymanager/core/strategy/AmericanExpressSantanderTest.kt: the bank and then the card counts each payment once from the bank
+  cardFirst_thenBank_excludesTheCardsPlaceholderRecords -> core/strategy/src/jvmTest/kotlin/com/moneymanager/core/strategy/AmericanExpressSantanderTest.kt: the card and then the bank counts each payment once from the bank
+  equalPurchasesOnTwoStatements_bothCounted -> core/strategy/src/jvmTest/kotlin/com/moneymanager/core/strategy/AmericanExpressSantanderTest.kt: equal purchases on two statements are both counted
+  reimportingTheFirstCardStatement_reconcilesTheSecondsPlaceholdersAgain -> core/strategy/src/jvmTest/kotlin/com/moneymanager/core/strategy/AmericanExpressSantanderTest.kt: removing and restoring the first card statement matches the second again
+  reimportingTheSecondCardStatement_reconcilesItsPlaceholdersAgain -> core/strategy/src/jvmTest/kotlin/com/moneymanager/core/strategy/AmericanExpressSantanderTest.kt: removing and restoring the second card statement matches it again
+  reimportingTheFirstCardStatement_keepsHandEditsOfTheSecondsPlaceholders -> core/strategy/src/jvmTest/kotlin/com/moneymanager/core/strategy/AmericanExpressSantanderTest.kt: removing and restoring the first card statement keeps what a person corrected on the second
+  bankFirst_reconcilesAPaymentAcrossTheEasterWeekend -> core/strategy/src/jvmTest/kotlin/com/moneymanager/core/strategy/AmericanExpressSantanderTest.kt: the bank and then the card matches a payment across the Easter weekend
+  cardFirst_reconcilesAPaymentAcrossTheEasterWeekend -> core/strategy/src/jvmTest/kotlin/com/moneymanager/core/strategy/AmericanExpressSantanderTest.kt: the card and then the bank matches a payment across the Easter weekend
+  theSameAmountAWeekApart_isNotReconciled -> core/strategy/src/jvmTest/kotlin/com/moneymanager/core/strategy/AmericanExpressSantanderTest.kt: the same amount a week apart is two payments
 app/db/core/src/commonTest/kotlin/com/moneymanager/database/qif/SantanderQifE2ETest.kt
   santanderImport_consolidatesCounterparties_andModelsPeople -> core/strategy/src/jvmTest/kotlin/com/moneymanager/core/strategy/SantanderImportTest.kt: each counterparty is one account and a person who was paid owns theirs
   reimportingSameFile_producesOnlyDuplicates -> core/strategy/src/jvmTest/kotlin/com/moneymanager/core/strategy/SantanderImportTest.kt: the same statement again changes nothing

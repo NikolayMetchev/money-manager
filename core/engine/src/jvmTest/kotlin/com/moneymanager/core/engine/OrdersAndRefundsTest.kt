@@ -235,7 +235,7 @@ class OrdersAndRefundsTest {
             ImportBatch(
                 SourceKey(source),
                 producedAt = producedAt,
-                reading = Reading("Binance", institution = "Binance"),
+                reading = Reading("Binance $source", institution = "Binance"),
                 records = records,
                 orders = orders,
             )

@@ -34,15 +34,32 @@ data class Difference(
     override fun toString(): String = "$holding: was $old, is $new"
 }
 
-/** Every balance of [old] that [new] doesn't have the same, by account and asset. */
+/**
+ * Every balance of [old] that [new] doesn't have the same, by account and asset. An account is the same one in both apps when
+ * its names differ only in case and spacing, as names are matched in v2: a person named the account in `main`, and v2's strategy
+ * names it itself.
+ */
 fun differences(
     old: Balances,
     new: Balances,
-): List<Difference> =
-    (old.holdings + new.holdings)
-        .filter { old[it].compareTo(new[it]) != 0 }
-        .map { Difference(it, old[it].plain(), new[it].plain()) }
+): List<Difference> {
+    val newHoldings = new.holdings.associateBy { it.sameAccountKey() }
+    val renamed = Balances(old.holdings.map { (newHoldings[it.sameAccountKey()] ?: it) to old[it] })
+    return (renamed.holdings + new.holdings)
+        .filter { renamed[it].compareTo(new[it]) != 0 }
+        .map { Difference(it, renamed[it].plain(), new[it].plain()) }
         .sortedBy { it.holding.toString() }
+}
+
+private fun Holding.sameAccountKey(): Holding =
+    Holding(
+        account
+            .split(Regex("\\s+"))
+            .filter { it.isNotEmpty() }
+            .joinToString(" ")
+            .lowercase(),
+        asset,
+    )
 
 /** The amount without the trailing zeros of the 18 places every asset is stored at. */
 fun BigDecimal.plain(): String {

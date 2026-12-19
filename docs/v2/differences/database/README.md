@@ -26,6 +26,8 @@ and asset**, except:
 - Accounts that only held money in transit between a trade and a transfer. Their final balance is the same, but not the
   steps on the way.
 - Accounts touched by a payslip that was misread, which v2 refuses until it is corrected.
+- A payment reported by overlapping statements that the old database counted twice. v2 matches the reports and counts the
+  payment once, including when one export uses different spacing in the description.
 - The destination of a withdrawal whose included fee a person entered by hand, which is
   [corrected](transactions.md#manual-entries-settled).
 

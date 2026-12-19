@@ -297,7 +297,12 @@ private fun matchStep(
         coverage[CoverageKey(first.source.value, own.accountKey())]?.contains(second.date) == true &&
             coverage[CoverageKey(second.source.value, otherOwn.accountKey())]?.contains(first.date) == true
     val sameDate = first.dates.any { it in second.dates }
-    if (fits(values(first.own), values(second.own)) && (sameDate || bothCoverDates)) return 2
+    // A strategy reads a record the same way in every file it reads, so its records on two days, or naming two other sides,
+    // are two events.
+    val oneStrategy = first.strategy != null && first.strategy == second.strategy
+    val datesFit =
+        if (oneStrategy) sameDate && sameAccount(first.claim.movement, second.claim.movement) else sameDate || bothCoverDates
+    if (fits(values(first.own), values(second.own)) && datesFit) return 2
     val firstNamesSecond = fits(landings(first.claim, values), values(second.own))
     val secondNamesFirst = fits(landings(second.claim, values), values(first.own))
     if (firstNamesSecond && secondNamesFirst) return 3
@@ -380,7 +385,7 @@ private class Copies(
 }
 
 private fun copies(ordered: List<Record>): Copies {
-    val keys = ordered.map { record -> CopyKey(record.date, record.description, record.lines.map { it.movement }) }
+    val keys = ordered.map { record -> CopyKey(record.date, nameKey(record.description), record.lines.map { it.movement }) }
     val seen = mutableMapOf<Pair<SourceKey, CopyKey>, Int>()
     val ranks =
         ordered.indices.map { index ->
