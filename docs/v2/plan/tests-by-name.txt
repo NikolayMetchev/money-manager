@@ -1111,9 +1111,9 @@ app/csvimporter/src/commonTest/kotlin/com/moneymanager/csvimporter/AmexPdfMapper
   a section total ends the row before it so a credit total does not mark it -> core/strategy/src/commonTest/kotlin/com/moneymanager/core/strategy/AmericanExpressTest.kt: a section total ends the row before it so a credit total does not mark it
   the same purchase twice on one statement is two rows told apart by position -> core/strategy/src/commonTest/kotlin/com/moneymanager/core/strategy/AmericanExpressTest.kt: the same purchase twice on one statement is two records
 app/csvimporter/src/commonTest/kotlin/com/moneymanager/csvimporter/BarclaycardCsvMapperTest.kt
-  positivePurchaseDebitsTheCardAndKeepsTheOriginalMemo
-  negativePaymentCreditsTheCardFromAnUnidentifiedPayer
-  negativePurchaseCreditsTheCardFromTheNamedMerchant
+  positivePurchaseDebitsTheCardAndKeepsTheOriginalMemo -> core/strategy/src/commonTest/kotlin/com/moneymanager/core/strategy/BarclaycardTest.kt: CSV purchases and refunds use the opposite sign to the amount column
+  negativePaymentCreditsTheCardFromAnUnidentifiedPayer -> core/strategy/src/commonTest/kotlin/com/moneymanager/core/strategy/BarclaycardTest.kt: CSV payments leave the paying account unnamed
+  negativePurchaseCreditsTheCardFromTheNamedMerchant -> core/strategy/src/commonTest/kotlin/com/moneymanager/core/strategy/BarclaycardTest.kt: CSV purchases and refunds use the opposite sign to the amount column
 app/csvimporter/src/commonTest/kotlin/com/moneymanager/csvimporter/BinanceCsvMapperTest.kt
   negativeChange_leavesTheBinanceAccount
   positiveChange_flipsSoBinanceReceives
@@ -1217,12 +1217,12 @@ app/csvimporter/src/commonTest/kotlin/com/moneymanager/database/csv/AmexQifMappe
   a refund names its merchant and is not a placeholder -> core/strategy/src/commonTest/kotlin/com/moneymanager/core/strategy/AmericanExpressTest.kt: a QIF refund names its merchant
   content auto-detect picks American Express for amex rows and nothing for another bank -> core/strategy/src/commonTest/kotlin/com/moneymanager/core/strategy/AmericanExpressTest.kt: a QIF statement is recognised by the process date and one of another bank is not
 app/csvimporter/src/commonTest/kotlin/com/moneymanager/database/csv/BarclaycardOfxMapperTest.kt
-  aPurchaseGoesFromTheCardToTheMerchantIdentifiedByItsFitid
-  aForeignSpendMovesItsOriginalAmountInTheCurrencyItsMemoNames
-  aForeignSpendsTransactionFeeIsCarvedOutOfTheSterlingItSettledAt
-  aPaymentToTheCardComesInFromAnUnidentifiedPayer
-  contentAutoDetectPicksBarclaycardForItsFitidsOnly
-  theStrategyIsAnOfxStrategy
+  aPurchaseGoesFromTheCardToTheMerchantIdentifiedByItsFitid -> core/strategy/src/commonTest/kotlin/com/moneymanager/core/strategy/BarclaycardTest.kt: OFX purchases are identified by FITID and payments leave the payer unnamed
+  aForeignSpendMovesItsOriginalAmountInTheCurrencyItsMemoNames -> core/strategy/src/commonTest/kotlin/com/moneymanager/core/strategy/BarclaycardTest.kt: OFX keeps the foreign purchase and the included fee in their currencies
+  aForeignSpendsTransactionFeeIsCarvedOutOfTheSterlingItSettledAt -> core/strategy/src/commonTest/kotlin/com/moneymanager/core/strategy/BarclaycardTest.kt: OFX keeps the foreign purchase and the included fee in their currencies
+  aPaymentToTheCardComesInFromAnUnidentifiedPayer -> core/strategy/src/commonTest/kotlin/com/moneymanager/core/strategy/BarclaycardTest.kt: OFX purchases are identified by FITID and payments leave the payer unnamed
+  contentAutoDetectPicksBarclaycardForItsFitidsOnly -> core/strategy/src/commonTest/kotlin/com/moneymanager/core/strategy/BarclaycardTest.kt: a different institution's FITID does not recognise as Barclaycard
+  theStrategyIsAnOfxStrategy -> core/strategy/src/commonTest/kotlin/com/moneymanager/core/strategy/BarclaycardTest.kt: OFX purchases are identified by FITID and payments leave the payer unnamed
 app/csvimporter/src/commonTest/kotlin/com/moneymanager/database/csv/RevolutOwnHolderTest.kt
   a payment to the account's own holder is a placeholder counterparty
   a payment to someone else is not
