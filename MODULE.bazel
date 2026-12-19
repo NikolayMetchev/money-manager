@@ -734,8 +734,8 @@ maven.install(
     artifacts = [
         "io.github.ktlint.core:ktlint-cli:2.0.0",
         # Transitive versions held at the newest (see version_conflict_policy).
-        "ch.qos.logback:logback-classic:1.6.8",
-        "ch.qos.logback:logback-core:1.6.8",
+        "ch.qos.logback:logback-classic:1.6.10",
+        "ch.qos.logback:logback-core:1.6.10",
         "com.google.code.findbugs:jsr305:" + JSR305,
         "com.google.errorprone:error_prone_annotations:" + ERRORPRONE,
         "com.google.guava:failureaccess:" + FAILUREACCESS,
@@ -802,8 +802,8 @@ maven.install(
         "org.schemaspy:schemaspy:7.0.2",
         "org.xerial:sqlite-jdbc:" + SQLITE_JDBC,
         # Transitive versions held at the newest (see version_conflict_policy).
-        "ch.qos.logback:logback-classic:1.6.8",
-        "ch.qos.logback:logback-core:1.6.8",
+        "ch.qos.logback:logback-classic:1.6.10",
+        "ch.qos.logback:logback-core:1.6.10",
         "commons-io:commons-io:" + COMMONS_IO,
         "org.ow2.asm:asm-analysis:9.11.1",
         "org.ow2.asm:asm-commons:9.11.1",
