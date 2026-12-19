@@ -4,18 +4,12 @@ import app.cash.sqldelight.async.coroutines.awaitAsList
 import app.cash.sqldelight.async.coroutines.awaitAsOne
 import app.cash.sqldelight.async.coroutines.awaitAsOneOrNull
 import com.moneymanager.core.db.sql.MoneyManagerDatabase
-import kotlinx.serialization.json.Json
-import kotlinx.serialization.json.JsonPrimitive
-import kotlinx.serialization.json.addJsonObject
-import kotlinx.serialization.json.buildJsonObject
-import kotlinx.serialization.json.put
-import kotlinx.serialization.json.putJsonArray
 
 /** Preserves each affected decision before a new reading drops its line. */
 suspend fun MoneyManagerDatabase.dropCorrectedLine(
     lineId: Long,
     changeId: Long,
-    snapshot: String,
+    context: RecordContext,
 ) {
     this.transaction {
         val ledger = ledgerQueries
@@ -27,42 +21,20 @@ suspend fun MoneyManagerDatabase.dropCorrectedLine(
             decisions.linkDecisionSource(decisionId, line.source_id)
             val sources = decisions.decisionSources(decisionId).awaitAsList()
             val content =
-                buildJsonObject {
-                    put("lineId", lineId)
-                    put("recordId", line.record_id)
-                    put("account", line.account)
-                    put("asset", line.asset)
-                    put("originalAmount", line.amount)
-                    put("standing", line.standing)
-                    put("context", Json.parseToJsonElement(snapshot))
-                    putJsonArray("sources") { sources.forEach { add(JsonPrimitive(it)) } }
-                    putJsonArray("details") {
-                        details.forEach { detail ->
-                            addJsonObject {
-                                put("kind", detail.kind)
-                                put("value", detail.detail)
-                            }
-                        }
-                    }
-                    putJsonArray("rows") {
-                        rows.forEach { row ->
-                            addJsonObject {
-                                put("sheet", row.sheet)
-                                put("row", row.row_number)
-                            }
-                        }
-                    }
-                    putJsonArray("cells") {
-                        cells.forEach { cell ->
-                            addJsonObject {
-                                put("sheet", cell.sheet)
-                                put("row", cell.row_number)
-                                put("column", cell.column_number)
-                            }
-                        }
-                    }
-                }
-            decisions.saveUnpairedDecision(decisionId, changeId, content.toString())
+                DroppedLine(
+                    lineId = lineId,
+                    recordId = line.record_id,
+                    account = line.account,
+                    asset = line.asset,
+                    originalAmount = line.amount,
+                    standing = line.standing,
+                    context = context,
+                    sources = sources,
+                    details = details.map { DetailSnapshot(it.kind, it.detail) },
+                    rows = rows.map { RowSnapshot(it.sheet, it.row_number) },
+                    cells = cells.map { CellSnapshot(it.sheet, it.row_number, it.column_number) },
+                )
+            decisions.saveUnpairedDecision(decisionId, changeId, snapshotJson.encodeToString(content))
             decisions.clearAmountTarget(decisionId)
             decisions.clearAccountTarget(decisionId)
             decisions.clearAssetTarget(decisionId)
@@ -99,51 +71,22 @@ suspend fun MoneyManagerDatabase.preserveTransactionVersion(
     val attributes = records.associate { it.id to attributesQueries.attributesForRecord(it.id).awaitAsList() }
     val evidence = lines.associate { it.id to ledger.lineMatchLeg(it.id).awaitAsOneOrNull() }
     val content =
-        buildJsonObject {
-            put("date", ledger.transactionDate(transaction).awaitAsOne())
-            putJsonArray("records") {
-                records.forEach { record ->
-                    addJsonObject {
-                        put("id", record.id)
-                        put("sourceId", record.source_id)
-                        put("date", record.event_date)
-                        put("description", record.description)
-                        putJsonArray("attributes") {
-                            attributes.getValue(record.id).forEach { attribute ->
-                                addJsonObject {
-                                    put("name", attribute.name)
-                                    put("value", attribute.value_)
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-            putJsonArray("legs") {
-                legs.forEach { leg ->
-                    addJsonObject {
-                        put("id", leg.id)
-                        put("account", leg.account)
-                        put("asset", leg.asset)
-                        put("amount", leg.amount)
-                    }
-                }
-            }
-            putJsonArray("lines") {
-                lines.forEach { line ->
-                    addJsonObject {
-                        put("id", line.id)
-                        put("recordId", line.record_id)
-                        put("standing", line.standing)
-                        put("account", line.account)
-                        put("asset", line.asset)
-                        put("amount", line.amount)
-                        evidence[line.id]?.let { put("legId", it) }
-                    }
-                }
-            }
-        }
-    decisionsQueries.saveTransactionVersion(transaction, change, content.toString())
+        TransactionVersion(
+            date = ledger.transactionDate(transaction).awaitAsOne(),
+            records =
+                records.map { record ->
+                    RecordSnapshot(
+                        record.id,
+                        record.source_id,
+                        record.event_date,
+                        record.description,
+                        attributes.getValue(record.id).map { AttributeSnapshot(it.name, it.value_) },
+                    )
+                },
+            legs = legs.map { LegSnapshot(it.id, it.account, it.asset, it.amount) },
+            lines = lines.map { LineSnapshot(it.id, it.record_id, it.standing, it.account, it.asset, it.amount, evidence[it.id]) },
+        )
+    decisionsQueries.saveTransactionVersion(transaction, change, snapshotJson.encodeToString(content))
     for (source in records.map { it.source_id }.distinct()) {
         decisionsQueries.linkTransactionVersionSource(transaction, change, source)
     }

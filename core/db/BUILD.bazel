@@ -34,6 +34,7 @@ kmp_library(
         "macosArm64",
         "mingwX64",
     ],
+    plugins = ["serialization"],
     sqldelight = ":sqldelight",
     visibility = ["//visibility:public"],
     web_targets = [
@@ -41,6 +42,7 @@ kmp_library(
         "js",
     ],
     deps = [
+        "@maven_kmp//:kotlinx_serialization_core",
         "@maven_kmp//:kotlinx_serialization_json",
         "@maven_kmp//:sqldelight_async_extensions",
     ],
@@ -59,4 +61,5 @@ kmp_test(
     ],
     jvm_srcs = glob(["src/jvmTest/kotlin/**/*.kt"]),
     keep_deps = ["@maven_kmp//:sqldelight_sqlite_driver"],
+    plugins = ["serialization"],
 )

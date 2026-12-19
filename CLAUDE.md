@@ -895,6 +895,7 @@ set of writes.
 - **No Python in the repo** (#1264): write a script as a subcommand of `tools/repo-scripts` (Kotlin), Starlark or small shell. Don't commit `.py` files or call `python`; `bazel test //bazel/checks:no_python_test` fails on it. The test reads the working tree, so it runs locally even with `--config=rbe`, and only when the build targets the machine running Bazel (`HOST_CONSTRAINTS`): `--config=rbe` from Windows or macOS skips it
 - Run `bazel run //:format` before committing
 - **Destructure with square brackets, never parentheses**: `val [a, b] = pair`, `.map { [a, b] -> … }`. Qodana's "Position-based destructuring should use positional syntax" fails the PR on every `val (a, b) = …`, and ktlint and the compiler accept both, so only Qodana catches it. Check what you write (and what you generate in tests) before pushing: `git diff origin/main -U0 | grep -E '^\+.*val \('`
+- **JSON is `@Serializable` classes, never built by hand**: declare a `@Serializable` class for every JSON shape the code writes or reads (a stored snapshot, history content, a config) and use `Json.encodeToString`/`decodeFromString`. Never assemble or pick apart JSON with `buildJsonObject`, `putJsonArray`, `JsonPrimitive` or `jsonObject["…"]`: a class names every field once, documents the shape and is checked by the compiler
 - Import types explicitly, never use fully qualified names in code
 - Comments should explain "why", not "what" - prefer self-documenting code
 - Never skip the dependency checks (strict deps, `:<name>_unused_deps`)

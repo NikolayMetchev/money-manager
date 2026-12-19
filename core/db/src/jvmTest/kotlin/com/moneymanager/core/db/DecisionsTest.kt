@@ -36,7 +36,7 @@ class DecisionsTest {
                                 decisions.correctAmount(decision, line, "-2400")
                                 assertEquals(listOf(source), decisions.decisionSources(decision).awaitAsList())
                                 assertEquals(listOf(decision), decisions.activeDecisions().awaitAsList())
-                                database.dropCorrectedLine(line, change, """{"amount":"-2400"}""")
+                                database.dropCorrectedLine(line, change, RecordContext(record, "2026-12-01", "Coffee", emptyList()))
                                 assertTrue(database.integrityProblems().isEmpty())
                                 Triple(source, change, decision)
                             }
