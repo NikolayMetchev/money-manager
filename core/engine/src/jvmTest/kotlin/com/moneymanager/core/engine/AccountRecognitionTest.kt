@@ -81,7 +81,7 @@ class AccountRecognitionTest {
                 }
                 val claim =
                     database.ledgerQueries
-                        .recordsForMatching(WORKED_OUT_SET_ASIDE)
+                        .recordsForMatching(WORKED_OUT_SET_ASIDE, emptyList())
                         .awaitAsList()
                         .single { it.checksum == outgoing.batch.source.value && it.standing == "CLAIMED" }
                 assertEquals(savings[0], entities.lineAccount(claim.line_id).awaitAsOne())
@@ -114,7 +114,7 @@ class AccountRecognitionTest {
                 val bankId = entities.findEntityNames("ACCOUNT", "bank").awaitAsOne()
                 val personId = entities.findEntityNames("PERSON", "jo bloggs").awaitAsOne()
                 assertEquals(personId, entities.ownersOf(bankId).awaitAsOne().person_id)
-                val record = ledger.recordsForMatching(WORKED_OUT_SET_ASIDE).awaitAsList().single { it.standing == "CLAIMED" }
+                val record = ledger.recordsForMatching(WORKED_OUT_SET_ASIDE, emptyList()).awaitAsList().single { it.standing == "CLAIMED" }
                 assertEquals(
                     listOf(
                         entities.findEntityNames("ACCOUNT", "curve").awaitAsOne(),
@@ -148,7 +148,7 @@ class AccountRecognitionTest {
                 val second = FileBatch(input.fileName, input.rows, input.batch.copy(entities = listOf(paypal)), input.original)
                 assertTrue(database.applyRequest(ImportRequest(listOf(second), TIME)).changed)
                 val line =
-                    database.ledgerQueries.recordsForMatching(WORKED_OUT_SET_ASIDE).awaitAsList().single {
+                    database.ledgerQueries.recordsForMatching(WORKED_OUT_SET_ASIDE, emptyList()).awaitAsList().single {
                         it.checksum == second.batch.source.value && it.standing == "CLAIMED"
                     }
                 assertEquals(taxiId, entities.lineAccount(line.line_id).awaitAsOne())

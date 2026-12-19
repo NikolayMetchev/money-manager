@@ -222,7 +222,7 @@ Each item brings its tables, queries and rules, on every platform.
   An intervening edit invalidates the preview and saves nothing. Test a form mixing an edit and a decision.
 - [x] **E11. [Refunds and orders](../design/database/transactions.md#refunds).** With trades, whose fills add up in both assets in step 5.
 - [x] **E12. [Gaps](../design/database/reconciliation.md#gaps):** finding them, answering them, suggested answers.
-- [ ] **E13. [Comparison sources](../design/database/reconciliation.md#comparison-sources):** the newest wins, comparing,
+- [x] **E13. [Comparison sources](../design/database/reconciliation.md#comparison-sources):** the newest wins, comparing,
   adopting. The same files give the same pairs, and the same rows left over, as on `main`.
 - [ ] **E14. [Stated figures](../design/database/reconciliation.md#stated-figures):** balances, payslip totals, P60s.
 - [ ] **E15. [When the app improves](../design/database/history.md#when-the-app-improves).**
