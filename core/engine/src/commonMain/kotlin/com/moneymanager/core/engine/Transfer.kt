@@ -94,6 +94,7 @@ data class ImportRequest(
     val sourceChanges: Map<SourceKey, SourceChange> = emptyMap(),
     val edits: List<Edit> = emptyList(),
     val decisions: List<RequestDecision> = emptyList(),
+    val downloads: List<DownloadBatch> = emptyList(),
 )
 
 internal data class Movement(
@@ -122,6 +123,7 @@ internal data class Line(
     val chosen: Map<ChosenFact, Long> = emptyMap(),
     /** The figure it counts towards. */
     val figure: LineFigure? = null,
+    val jsonPaths: List<Place.JsonPath> = emptyList(),
 ) {
     /** What the source said, and what the person said, when they differ. */
     val variants: List<Movement>
@@ -201,8 +203,10 @@ internal data class Record(
     val exchangeHalf: Boolean get() = own.exchanged && claim.movement.account == UNIDENTIFIED
 }
 
-internal fun recognise(file: FileBatch): List<Record> =
-    file.batch.records.map { record ->
+internal fun recognise(file: FileBatch): List<Record> = recognise(file.batch)
+
+internal fun recognise(batch: ImportBatch): List<Record> =
+    batch.records.map { record ->
         val date =
             when (val time = record.time) {
                 is EventTime.DateOnly -> time.date
@@ -213,9 +217,9 @@ internal fun recognise(file: FileBatch): List<Record> =
                 .map { line ->
                     val reported = (line.account as LineAccount.Reported).record
                     val account =
-                        runCatching { (recogniseAccount(reported, listOfNotNull(file.batch.reading.account)) ?: reported).displayName() }
+                        runCatching { (recogniseAccount(reported, listOfNotNull(batch.reading.account)) ?: reported).displayName() }
                             .getOrDefault(UNIDENTIFIED)
-                    val knownAssets = file.batch.entities.filterIsInstance<AssetRecord>()
+                    val knownAssets = batch.entities.filterIsInstance<AssetRecord>()
                     val asset = checkNotNull((recogniseAsset(line.asset, knownAssets) ?: line.asset).displayCode())
                     Line(
                         line.standing,
@@ -227,6 +231,7 @@ internal fun recognise(file: FileBatch): List<Record> =
                         exchanged = line.exchanged,
                         subLines = line.subLines.map { SubLine(it.description, it.amount, it.figure) },
                         figure = line.figure,
+                        jsonPaths = line.places.filterIsInstance<Place.JsonPath>(),
                     )
                 }.partition { it.standing is Standing.Stated }
         val completed =
@@ -240,15 +245,15 @@ internal fun recognise(file: FileBatch): List<Record> =
                     )
             } ?: lines
         Record(
-            file.batch.source,
+            batch.source,
             date.toString(),
             record.description,
             completed,
             identifiers = record.identifiers,
-            institution = file.batch.reading.institution,
-            window = file.batch.matchingWindow?.businessDays,
+            institution = batch.reading.institution,
+            window = batch.matchingWindow?.businessDays,
             instant = (record.time as? EventTime.Exact)?.instant,
-            producedAt = file.batch.producedAt,
+            producedAt = batch.producedAt,
             attributes = record.attributes.toMap(),
             voidReason = (record.outcome as? Outcome.Declined)?.reason,
             fillOf = record.fillOf,

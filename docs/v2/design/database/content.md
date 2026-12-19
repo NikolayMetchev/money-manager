@@ -312,6 +312,10 @@ CREATE TABLE api_download_coverage (
 ) WITHOUT ROWID;
 ```
 
+An imported download has a stable key in `api_download_identity`. The name of the strategy request and the JSON items of
+earlier requests it was asked about are recorded in `api_request_reading`, so the saved response can be read in its original context.
+Only explicitly public request headers are stored.
+
 The JSON is kept whole rather than split into cells. It is nested, its shape differs from one provider to the next, and
 strategies already address it by path.
 

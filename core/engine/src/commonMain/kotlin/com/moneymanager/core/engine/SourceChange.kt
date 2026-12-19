@@ -21,7 +21,7 @@ suspend fun MoneyManagerDatabase.changeFileSource(
                 .filesQueries
                 .fileByChecksum(key.value)
                 .awaitAsList()
-                .singleOrNull()
+                .singleOrNull() ?: downloadsQueries.downloadByKey(key.value).awaitAsList().singleOrNull()
         if (source == null) return@transactionWithResult false
         val lifecycle = sourceLifecycleQueries
         val removed = lifecycle.isSourceRemoved(source).awaitAsOne()

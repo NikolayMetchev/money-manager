@@ -30,6 +30,7 @@ internal suspend fun MoneyManagerDatabase.applyImport(
     files: List<FileBatch>,
     time: Instant,
     identities: Map<FileBatch, ReadingIdentity>,
+    downloads: List<DownloadBatch> = emptyList(),
 ) {
     val newFiles =
         files.filter { file ->
@@ -46,7 +47,8 @@ internal suspend fun MoneyManagerDatabase.applyImport(
                     sourceLifecycleQueries.isSourceRemoved(source).awaitAsOne()
             }
         }
-    if (newFiles.isNotEmpty()) this.write(time, newFiles, identities)
+    val newDownloads = downloads.filter { downloadsQueries.downloadByKey(it.batch.source.value).awaitAsOneOrNull() == null }
+    if (newFiles.isNotEmpty() || newDownloads.isNotEmpty()) this.write(time, newFiles, identities, newDownloads)
 }
 
 private data class MatchingCalendar(
@@ -172,6 +174,7 @@ private suspend fun MoneyManagerDatabase.write(
     time: Instant,
     files: List<FileBatch>,
     identities: Map<FileBatch, ReadingIdentity>,
+    downloads: List<DownloadBatch>,
 ) {
     val queries = ledgerQueries
     val change = newChange(time)
@@ -268,6 +271,7 @@ private suspend fun MoneyManagerDatabase.write(
         for (order in file.batch.orders) storeOrder(source, order, writer)
         for (record in records) storeRecord(source, record, writer, file.batch.reading.holder, comparison)
     }
+    for (download in downloads) storeDownload(change, download)
     ordersQueries.removeEmptyOrders()
 
     this.refreshAccountRecognition(change)
@@ -287,12 +291,14 @@ private suspend fun MoneyManagerDatabase.write(
     queries.renewMark()
 }
 
-private suspend fun MoneyManagerDatabase.storeRecord(
+internal suspend fun MoneyManagerDatabase.storeRecord(
     source: Long,
     record: Record,
     writer: ReportedEntityWriter,
     holder: String?,
     comparison: Long?,
+    responses: Map<Int, Long>? = null,
+    items: Map<SourceRow, Place.JsonPath> = emptyMap(),
 ) {
     val queries = this.ledgerQueries
     val attributes = this.attributesQueries
@@ -356,7 +362,12 @@ private suspend fun MoneyManagerDatabase.storeRecord(
         attributesQueries.clearLineFigure(lineId)
         line.figure?.let { attributesQueries.saveLineFigure(lineId, it.subject.trim(), it.figure.trim()) }
         this.storeStatedFigure(lineId, line.standing, record)
-        for (row in line.rows) queries.linkRow(lineId, source, row.sheet.toLong(), row.row.toLong())
+        if (responses == null) {
+            for (row in line.rows) queries.linkRow(lineId, source, row.sheet.toLong(), row.row.toLong())
+        } else {
+            val paths = (line.jsonPaths + line.rows.mapNotNull(items::get)).distinct()
+            for (path in paths) downloadsQueries.linkJsonPath(lineId, source, responses.getValue(path.response), path.path)
+        }
         for (cell in line.cells.distinct()) {
             queries
                 .linkCell(lineId, source, cell.sheet.toLong(), cell.row.toLong(), cell.column.toLong())
@@ -456,10 +467,11 @@ private suspend fun MoneyManagerDatabase.orderId(number: OrderNumber): Long {
 }
 
 /** What one source says about an order. The order itself is its number, so there is nothing to match. */
-private suspend fun MoneyManagerDatabase.storeOrder(
+internal suspend fun MoneyManagerDatabase.storeOrder(
     source: Long,
     order: OrderRecord,
     writer: ReportedEntityWriter,
+    responses: Map<Int, Long> = emptyMap(),
 ) {
     val orders = this.ordersQueries
     val account = requireNotNull(writer.storeAccount(order.account)) { "An order needs an account" }
@@ -479,6 +491,9 @@ private suspend fun MoneyManagerDatabase.storeOrder(
     for ([name, value] in order.attributes) {
         this.attributesQueries.insertAttributeName(name)
         orders.insertOrderAttribute(id, this.attributesQueries.attributeNameId(name).awaitAsOne(), value)
+    }
+    for (path in order.places.filterIsInstance<Place.JsonPath>().distinct()) {
+        orders.linkOrderJson(id, responses.getValue(path.response), path.path)
     }
     for (cell in order.places.filterIsInstance<Place.Cell>().distinct()) {
         orders.linkOrderCell(id, source, cell.sheet.toLong(), cell.row.toLong(), cell.column.toLong())
@@ -500,7 +515,7 @@ private suspend fun MoneyManagerDatabase.requireSameComparison(
     require(stored == comparison?.trim()) { "A file is a comparison source or one of ours, not both" }
 }
 
-private suspend fun storeEntities(
+internal suspend fun storeEntities(
     entities: List<EntityRecord>,
     writer: ReportedEntityWriter,
     comparison: Boolean,
