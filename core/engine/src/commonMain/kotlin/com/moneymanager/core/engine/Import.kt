@@ -165,8 +165,7 @@ private suspend fun MoneyManagerDatabase.write(
     identities: Map<FileBatch, ReadingIdentity>,
 ) {
     val queries = ledgerQueries
-    queries.insertChange(time.toString())
-    val change = queries.lastId().awaitAsOne()
+    val change = newChange(time)
     val readingAccounts = mutableMapOf<Long, Long>()
     val existing = this.matchedRecordSets()
     val changedTransactions = mutableSetOf<Long>()

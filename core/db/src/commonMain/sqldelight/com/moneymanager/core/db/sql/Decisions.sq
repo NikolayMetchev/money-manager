@@ -318,8 +318,25 @@ SELECT source_id FROM transaction_record WHERE id = ?;
 insertAppVersionChange:
 INSERT INTO change_app_version (change_id, version) VALUES (?, ?);
 
-latestAppVersionChange:
-SELECT version FROM change_app_version ORDER BY change_id DESC LIMIT 1;
+changeAppVersion:
+SELECT version FROM change_app_version WHERE change_id = ?;
+
+-- The matching rules that the database was last worked out with. A newer version of the app works it out again once.
+CREATE TABLE change_rules (
+    change_id INTEGER PRIMARY KEY NOT NULL,
+    rules INTEGER NOT NULL CHECK (rules >= 0),
+    FOREIGN KEY (change_id) REFERENCES change(id) ON DELETE RESTRICT
+);
+
+saveChangeRules:
+INSERT INTO change_rules (change_id, rules) VALUES (?, ?);
+
+latestRules:
+SELECT rules FROM change_rules ORDER BY change_id DESC LIMIT 1;
+
+anyChange:
+SELECT EXISTS (SELECT 1 FROM change);
+-- The version of the app that worked the database out again, for history to say so.
 CREATE TABLE change_app_version (
     change_id INTEGER PRIMARY KEY NOT NULL,
     version TEXT NOT NULL CHECK (length(trim(version)) > 0),

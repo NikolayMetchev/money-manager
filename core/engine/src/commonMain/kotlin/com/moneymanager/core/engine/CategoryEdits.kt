@@ -15,7 +15,7 @@ suspend fun MoneyManagerDatabase.createCategory(
 ): Long =
     this.transactionWithResult {
         checkCategoryName(name, parent, null)
-        ledgerQueries.insertChange(at.toString())
+        newChange(at)
         categoriesQueries.insertCategory(name.trim())
         val category = ledgerQueries.lastId().awaitAsOne()
         if (parent != null) categoriesQueries.setCategoryParent(category, parent)
@@ -34,8 +34,7 @@ suspend fun MoneyManagerDatabase.editCategory(
         val old = queries.categoryById(category).awaitAsOne()
         if (old.name == name.trim() && queries.categoryParent(category).awaitAsOneOrNull() == parent) return@transactionWithResult false
         checkCategoryName(name, parent, category)
-        ledgerQueries.insertChange(at.toString())
-        val change = ledgerQueries.lastId().awaitAsOne()
+        val change = newChange(at)
         for (descendant in queries.categoryDescendants(category).awaitAsList()) {
             preserveCategory(descendant, change)
         }
@@ -54,8 +53,7 @@ suspend fun MoneyManagerDatabase.assignCategories(
     if (transactions.isEmpty()) return
     this.transaction {
         category?.let { categoriesQueries.categoryById(it).awaitAsOne() }
-        ledgerQueries.insertChange(at.toString())
-        val change = ledgerQueries.lastId().awaitAsOne()
+        val change = newChange(at)
         for (transaction in transactions.sorted()) {
             decideCategory(transaction, category, change)
         }
@@ -75,8 +73,7 @@ suspend fun MoneyManagerDatabase.removeCategory(
         require(replacement != category)
         replacement?.let { queries.categoryById(it).awaitAsOne() }
         require(queries.childrenOfCategory(category).awaitAsList().isEmpty()) { "Move the child categories before removing their parent" }
-        ledgerQueries.insertChange(at.toString())
-        val change = ledgerQueries.lastId().awaitAsOne()
+        val change = newChange(at)
         preserveCategory(category, change)
         for (transaction in queries.transactionsExplicitlyCategorised(category).awaitAsList()) {
             decideCategory(transaction, replacement, change)
@@ -143,8 +140,7 @@ suspend fun MoneyManagerDatabase.undoCategoryRemoval(
         val removed = queries.removedCategory(category).awaitAsOne()
         val removalChange = requireNotNull(queries.categoryRemovalChange(category).awaitAsOne().MAX)
         checkCategoryName(removed.name, queries.categoryParent(category).awaitAsOneOrNull(), category)
-        ledgerQueries.insertChange(at.toString())
-        val change = ledgerQueries.lastId().awaitAsOne()
+        val change = newChange(at)
         for (transaction in queries.categoryTransactionsInChange(removalChange).awaitAsList()) {
             this@undoCategoryRemoval.preserveTransactionVersion(transaction, change)
             for (refund in queries.refundTransactions(transaction).awaitAsList()) {
