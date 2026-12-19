@@ -5,7 +5,14 @@ SELECT source_file.source_id, source_file.checksum, source_file.name,
     (SELECT count(*) FROM sheet_row_error WHERE sheet_row_error.source_id = source_file.source_id) AS unread
 FROM source_file
 WHERE NOT EXISTS (SELECT 1 FROM source_removed WHERE source_removed.source_id = source_file.source_id)
-ORDER BY source_file.source_id;
+UNION ALL
+SELECT api_download_identity.source_id, api_download_identity.download_key, api_connection.name,
+    (SELECT count(*) FROM api_item_error JOIN api_request ON api_request.id = api_item_error.request_id
+     WHERE api_request.source_id = api_download_identity.source_id) AS unread
+FROM api_download_identity JOIN download_connection USING (source_id)
+JOIN api_connection ON api_connection.id = download_connection.connection_id
+WHERE NOT EXISTS (SELECT 1 FROM source_removed WHERE source_removed.source_id = api_download_identity.source_id)
+ORDER BY source_id;
 
 reportRecords:
 SELECT transaction_record.id, transaction_record.source_id, transaction_record.event_date, transaction_record.description

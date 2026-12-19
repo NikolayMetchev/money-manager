@@ -106,3 +106,35 @@ INSERT INTO api_item_error (request_id, path, reason) VALUES (?, ?, ?);
 
 itemErrors:
 SELECT path, reason FROM api_item_error WHERE request_id = ? ORDER BY path;
+
+CREATE TABLE api_download_identity (
+    source_id INTEGER PRIMARY KEY NOT NULL REFERENCES source_api_download(source_id) ON DELETE CASCADE,
+    download_key TEXT NOT NULL UNIQUE
+);
+
+CREATE TABLE api_request_reading (
+    request_id INTEGER PRIMARY KEY NOT NULL REFERENCES api_request(id) ON DELETE CASCADE,
+    request_name TEXT NOT NULL,
+    scopes TEXT NOT NULL
+);
+
+saveDownloadKey:
+INSERT INTO api_download_identity (source_id, download_key) VALUES (?, ?);
+
+downloadByKey:
+SELECT source_id FROM api_download_identity WHERE download_key = ?;
+
+saveRequestReading:
+INSERT INTO api_request_reading (request_id, request_name, scopes) VALUES (?, ?, ?);
+
+storedDownloadRequests:
+SELECT api_request.id, api_request.method, api_request.url, api_request.requested_at,
+    api_request_reading.request_name, api_request_reading.scopes, api_response.responded_at, api_response.json
+FROM api_request JOIN api_request_reading ON api_request_reading.request_id = api_request.id
+LEFT JOIN api_response ON api_response.request_id = api_request.id
+WHERE api_request.source_id = ? ORDER BY api_request.id;
+
+coverageForConnection:
+SELECT endpoint_key, max(covers_until) AS covers_until
+FROM api_download_coverage JOIN download_connection USING (source_id)
+WHERE connection_id = ? GROUP BY endpoint_key;
