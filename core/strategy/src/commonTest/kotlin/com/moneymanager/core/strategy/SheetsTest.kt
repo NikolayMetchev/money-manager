@@ -116,9 +116,9 @@ class SheetsTest {
                 |MWhole
                 |SGroceries
                 |EFood
-                |${'$'}-60.00
+                |$-60.00
                 |S[Cash]
-                |${'$'}-30.00
+                |$-30.00
                 |^
                 |
                 """.trimMargin(),
