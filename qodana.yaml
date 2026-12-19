@@ -111,6 +111,8 @@ exclude:
   # [3] — `?: error(...)` inside runMoneyManagerComposeUiTest/use{} lambdas.
   - name: KotlinUnreachableCode
     paths:
+      # [5] — restore reads SQLDelight connection rows; ConnectionsTest exercises this path.
+      - core/strategy/src/commonMain/kotlin/com/moneymanager/core/strategy/Connections.kt
       # [5] — `awaitAsOneOrNull() ?: return false` in addsUpWithoutUnidentified, as for DecisionsKept.kt below. GapsTest's
       # gap tests run what follows.
       - core/engine/src/commonMain/kotlin/com/moneymanager/core/engine/Gaps.kt
@@ -270,6 +272,8 @@ exclude:
   # receiver's type lives in another module, so its members resolve to nothing here.
   - name: UnusedReceiverParameter
     paths:
+      # [5] — registerConnection uses the database transaction receiver and generated queries.
+      - core/db/src/commonMain/kotlin/com/moneymanager/core/db/StrategyStorage.kt
       # [5] — these MoneyManagerDatabase extensions read its generated queries (`ledgerQueries`, `reportQueries`, …), which the
       # linter doesn't resolve.
       - core/engine/src/jvmTest/kotlin/com/moneymanager/core/engine/GapsTest.kt

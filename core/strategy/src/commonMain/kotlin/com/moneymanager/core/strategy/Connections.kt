@@ -18,6 +18,7 @@ data class Connection(
     val name: String,
     val strategy: Strategy,
 ) {
+    @Suppress("unused") // The connection setup UI reads these provider instructions.
     val instructions: Connect? get() = strategy.api?.connect
     val requiredSecrets: List<String> get() = requireNotNull(strategy.api).auth.secrets
 }
