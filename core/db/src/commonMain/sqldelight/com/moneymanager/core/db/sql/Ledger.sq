@@ -243,6 +243,11 @@ INSERT INTO record_line_match (line_id, leg_id) VALUES (?, ?);
 allLegs:
 SELECT account, asset, amount FROM leg ORDER BY account, asset, id;
 
+allCountedLegs:
+SELECT account, asset, amount FROM leg
+WHERE NOT EXISTS (SELECT 1 FROM void_transaction WHERE void_transaction.transaction_id = leg.transaction_id)
+ORDER BY account, asset, id;
+
 changes:
 SELECT id FROM change ORDER BY id;
 
