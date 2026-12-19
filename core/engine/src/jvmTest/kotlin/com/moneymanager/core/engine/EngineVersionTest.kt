@@ -40,7 +40,7 @@ class EngineVersionTest {
     fun `if nothing comes out differently nobody is asked`() =
         ledger { database ->
             database.applyRequest(ImportRequest(listOf(bank(), card()), TIME)).requireSaved()
-            database.stampRules(MATCHING_RULES - 1)
+            database.stampOlderRules()
             assertEquals(Opening.Ready, database.openForWriting(APP, TIME))
             assertEquals(MATCHING_RULES.toLong(), database.decisionsQueries.latestRules().awaitAsOne())
             database.applyRequest(ImportRequest(listOf(savings()), TIME)).requireSaved()
@@ -53,7 +53,7 @@ class EngineVersionTest {
             val [transaction] = database.transactionIds()
             // What older rules worked out: the two records were never put together.
             database.ledgerQueries.deleteTransaction(transaction)
-            database.stampRules(MATCHING_RULES - 1)
+            database.stampOlderRules()
 
             val opening = assertIs<Opening.Improved>(database.openForWriting(APP, TIME))
             assertEquals(RequestStatus.READY, opening.report.status)
@@ -81,7 +81,7 @@ class EngineVersionTest {
         ledger { database ->
             database.applyRequest(ImportRequest(listOf(bank(), card()), TIME)).requireSaved()
             database.ledgerQueries.deleteTransaction(database.transactionIds().single())
-            database.stampRules(MATCHING_RULES - 1)
+            database.stampOlderRules()
             val first = assertIs<Opening.Improved>(database.openForWriting(APP, TIME))
             assertIs<Opening.Improved>(database.openForWriting(APP, TIME)).accept().requireSaved()
             assertEquals(RequestStatus.STALE, first.accept().status)
@@ -112,7 +112,7 @@ class EngineVersionTest {
             val void = RequestDecision.Void(record, "Never happened")
             database.applyRequest(ImportRequest(time = TIME, decisions = listOf(void))).requireSaved()
             database.ledgerQueries.deleteTransaction(database.transactionIds().single())
-            database.stampRules(MATCHING_RULES - 1)
+            database.stampOlderRules()
             assertIs<Opening.Improved>(database.openForWriting(APP, TIME)).accept().requireSaved()
             assertEquals(
                 listOf("Never happened"),
@@ -125,9 +125,10 @@ class EngineVersionTest {
             )
         }
 
-    private suspend fun MoneyManagerDatabase.stampRules(rules: Int) {
+    // As an app with the rules before these left the database.
+    private suspend fun MoneyManagerDatabase.stampOlderRules() {
         ledgerQueries.insertChange(TIME.toString())
-        decisionsQueries.saveChangeRules(ledgerQueries.lastId().awaitAsOne(), rules.toLong())
+        decisionsQueries.saveChangeRules(ledgerQueries.lastId().awaitAsOne(), (MATCHING_RULES - 1).toLong())
     }
 
     private suspend fun MoneyManagerDatabase.transactionIds(): List<Long> =
