@@ -301,3 +301,9 @@ WHEN (SELECT standing FROM record_line WHERE id = new.record_line_id) <> 'STATED
 BEGIN
     SELECT RAISE(ABORT, 'Only a stated line can have one stated figure');
 END;
+
+clearRecordGaps:
+DELETE FROM record_gap WHERE record_id = ?;
+
+allGaps:
+SELECT * FROM record_gap ORDER BY record_id, name;

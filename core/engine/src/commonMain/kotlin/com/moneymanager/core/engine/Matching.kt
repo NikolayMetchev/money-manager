@@ -76,7 +76,53 @@ internal class Matched(
     val suggestions: List<Suggestion>,
 )
 
+/**
+ * Records that speak for an account are matched by the steps. What a person typed as an answer only claims: it joins the
+ * event a person said it is part of, else the one whose own line is what it claims, and then a record left on its own whose
+ * own line is what it claims joins too.
+ */
 internal fun matchAll(records: List<Record>): Matched {
+    val [speaking, typed] = records.partition { it.speaks }
+    val matched = matchSpeaking(speaking)
+    if (typed.isEmpty()) return matched
+    val groups = matched.groups.map { it.toMutableList() }.toMutableList()
+    for (answer in typed.sortedBy { it.id }) {
+        val group =
+            groups.firstOrNull { group -> group.none { sameEvent(answer, it) == false } && group.any { sameEvent(answer, it) == true } }
+                ?: groups.firstOrNull { group -> group.none { sameEvent(answer, it) == false } && group.any { claimedBy(answer, it) } }
+        if (group == null) {
+            groups += mutableListOf(answer)
+            continue
+        }
+        group += answer
+        val alone = groups.filter { it.size == 1 && it !== group && claimedBy(answer, it.single()) && !refusedBetween(it, group) }
+        alone.firstOrNull()?.let { other ->
+            group += other
+            groups.remove(other)
+        }
+    }
+    return Matched(groups, matched.suggestions)
+}
+
+/**
+ * The record speaks for an account, at about the time the answer was given for, and its own line is what the answer claims,
+ * or what it claims arrived somewhere nobody knows.
+ */
+private fun claimedBy(
+    answer: Record,
+    record: Record,
+): Boolean =
+    record.speaks && record.source != answer.source && recordsFitWindow(answer, record) &&
+        answer.lines.any { claim ->
+            claim.landingVariants.any { it in record.own.variants } ||
+                (claim.movement.account == UNIDENTIFIED && record.own.variants.any { it.sameAssetAndAmount(claim.movement) })
+        }
+
+private fun Movement.sameAssetAndAmount(other: Movement): Boolean =
+    (if (assetId != null && other.assetId != null) assetId == other.assetId else asset == other.asset) &&
+        amount.compareTo(other.amount) == 0
+
+private fun matchSpeaking(records: List<Record>): Matched {
     val ordered =
         records.sortedWith(
             compareByDescending<Record> { it.producedAt }

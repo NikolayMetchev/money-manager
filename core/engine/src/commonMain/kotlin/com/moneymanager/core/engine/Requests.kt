@@ -95,6 +95,19 @@ sealed interface RequestDecision {
         val purchase: Long,
         val refunds: Boolean = true,
     ) : RequestDecision
+
+    /** Answers the [gap] of [record] with lines a person typed, or a suggestion's. */
+    data class AnswerGap(
+        val record: Long,
+        val gap: String,
+        val lines: List<AnswerLine>,
+    ) : RequestDecision
+
+    /** Nothing is missing from the [gap] of [record]. */
+    data class NothingMissing(
+        val record: Long,
+        val gap: String,
+    ) : RequestDecision
 }
 
 /**
@@ -232,6 +245,8 @@ private suspend fun MoneyManagerDatabase.decide(
         is RequestDecision.Void -> this.voidRecord(decision.record, decision.reason, at)
         is RequestDecision.Withdraw -> this.withdrawDecision(decision.decision, at)
         is RequestDecision.Refund -> this.decideRefund(decision.refund, decision.purchase, decision.refunds, at)
+        is RequestDecision.AnswerGap -> this.answerGap(decision.record, decision.gap, decision.lines, at)
+        is RequestDecision.NothingMissing -> this.nothingMissing(decision.record, decision.gap, at)
     }
 }
 

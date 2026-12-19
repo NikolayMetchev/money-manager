@@ -111,6 +111,9 @@ exclude:
   # [3] — `?: error(...)` inside runMoneyManagerComposeUiTest/use{} lambdas.
   - name: KotlinUnreachableCode
     paths:
+      # [5] — `awaitAsOneOrNull() ?: return false` in addsUpWithoutUnidentified, as for DecisionsKept.kt below. GapsTest's
+      # gap tests run what follows.
+      - core/engine/src/commonMain/kotlin/com/moneymanager/core/engine/Gaps.kt
       - app/ui/core/src/commonTest/kotlin/com/moneymanager/ui/screens/CsvAccountSourceAuditE2ETest.kt
       - app/ui/core/src/commonTest/kotlin/com/moneymanager/ui/screens/MonzoImportAuditE2ETest.kt
       - app/ui/core/src/commonTest/kotlin/com/moneymanager/ui/screens/CsvReimportE2ETest.kt
@@ -267,6 +270,9 @@ exclude:
   # receiver's type lives in another module, so its members resolve to nothing here.
   - name: UnusedReceiverParameter
     paths:
+      # [5] — the MoneyManagerDatabase helpers read its generated queries (`ledgerQueries`, `reportQueries`, …), which the
+      # linter doesn't resolve.
+      - core/engine/src/jvmTest/kotlin/com/moneymanager/core/engine/GapsTest.kt
       # [5] — pendingTradeItems calls LazyListScope's item and items, which the linter doesn't resolve.
       - app/ui/transactions/src/commonMain/kotlin/com/moneymanager/ui/screens/transactions/ManualEntriesScreen.kt
       # [5] — the helpers call setContent on their ComposeUiTest receiver, which the linter doesn't resolve.

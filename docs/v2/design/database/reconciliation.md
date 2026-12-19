@@ -78,6 +78,10 @@ its lines are claims, because a person is not the account's statement.
 **A strategy never claims what it doesn't know.** For "withdrew 100, fee included" it gives the line of −100 and the gap. It
 doesn't claim that 100 arrived somewhere, because it didn't.
 
+**A part joins its event by a "same event" decision,** stored with the answer. An answer only claims, so matching doesn't
+pair it by its own line: it joins the event that speaks for what it claims, and a record left on its own whose line is what
+it claims, or what it says went somewhere nobody knows, joins too.
+
 **A real record that turns up later takes over.** If a statement then lists the interest, it is
 [matched](../import-engine/matching.md) with the person's record like any other, and the statement's own line wins. The
 interest is never counted twice.
@@ -91,6 +95,13 @@ interest is never counted twice.
 | `EVENT`: another source lists the account line by line for that day, and has no such gap | Worked out: the statement would show it |
 
 While it is open, the event stays as the source reports it, with the rest on Unidentified.
+
+### Suggested answers
+
+For a part of an event still missing, a record of another source left on its own can explain it: what it says arrived, in
+the same asset, less than was sent and at about the same time. The suggestion is its line, and the rest as a fee in the
+sending account's fee account (or a new "<account> Fees"). Taking one is answering with those lines, so the record that
+suggested it joins the event. A comparison source's records suggest answers in the same way.
 
 ### Unknown accounts are not gaps
 

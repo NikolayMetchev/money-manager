@@ -146,11 +146,15 @@ FROM record_line_cell JOIN sheet_cell USING (source_id, sheet, row_number, colum
 WHERE line_id = ?
 ORDER BY sheet, row_number, column_number;
 
+-- A line a person typed is its own evidence: its source is neither a file nor a download.
 linesWithoutEvidence:
 SELECT id FROM record_line WHERE NOT EXISTS (
     SELECT 1 FROM record_line_row WHERE line_id = record_line.id
 ) AND NOT EXISTS (
     SELECT 1 FROM record_line_json_path WHERE line_id = record_line.id
+) AND (
+    EXISTS (SELECT 1 FROM source_file WHERE source_file.source_id = record_line.source_id)
+    OR EXISTS (SELECT 1 FROM source_api_download WHERE source_api_download.source_id = record_line.source_id)
 );
 
 importedRows:
@@ -187,12 +191,12 @@ knownFiles:
 SELECT checksum FROM source_file ORDER BY checksum;
 
 recordsForMatching:
-SELECT transaction_record.id, source_file.checksum, event_date, transaction_record.description, record_line.id AS line_id, position,
+SELECT transaction_record.id, coalesce(source_file.checksum, 'typed:' || source.id) AS checksum, event_date, transaction_record.description, record_line.id AS line_id, position,
        record_line.standing, CASE WHEN record_line_account_record.record_line_id IS NOT NULL THEN coalesce(entity.name, 'Unidentified')
           ELSE record_line.account END AS account, record_line_account.account_id, coalesce(asset.symbol, record_line.asset) AS asset,
        record_line_asset.asset_id, record_line.amount,
        business_days, instant, source.produced_at
-FROM transaction_record JOIN source_file ON transaction_record.source_id = source_file.source_id
+FROM transaction_record LEFT JOIN source_file ON transaction_record.source_id = source_file.source_id
 JOIN source ON source.id = transaction_record.source_id
 JOIN record_line ON transaction_record.id = record_line.record_id
 LEFT JOIN record_line_account_record ON record_line_account_record.record_line_id = record_line.id
