@@ -493,8 +493,11 @@ identityReports:
 SELECT active_entity_record.id, active_entity_record.source_id, active_entity_record.kind, source.produced_at,
     entity_record_entity.entity_id AS previous_entity_id, typed_entity_record.entity_id AS typed_entity_id,
     source_institution.institution,
-    EXISTS (SELECT 1 FROM record_line_account_record JOIN record_line ON record_line.id = record_line_account_record.record_line_id
-        WHERE record_line_account_record.account_record_id = active_entity_record.id AND record_line.standing = 'OWN') AS from_own_line
+    EXISTS (SELECT 1 FROM source_catalog WHERE source_catalog.source_id = active_entity_record.source_id) AS catalog,
+    (EXISTS (SELECT 1 FROM record_line_account_record JOIN record_line ON record_line.id = record_line_account_record.record_line_id
+        WHERE record_line_account_record.account_record_id = active_entity_record.id AND record_line.standing = 'OWN')
+    OR EXISTS (SELECT 1 FROM record_line_asset_record JOIN record_line ON record_line.id = record_line_asset_record.record_line_id
+        WHERE record_line_asset_record.asset_record_id = active_entity_record.id AND record_line.standing = 'OWN')) AS from_own_line
 FROM active_entity_record JOIN source ON source.id = active_entity_record.source_id
 LEFT JOIN entity_record_entity ON entity_record_entity.entity_record_id = active_entity_record.id
 LEFT JOIN typed_entity_record ON typed_entity_record.entity_record_id = active_entity_record.id
@@ -511,7 +514,8 @@ WHERE active_entity_record.kind = ? ORDER BY entity_record_fact.id;
 
 identityReportIdentifiers:
 SELECT entity_record_fact.entity_record_id, entity_identifier_type.id AS type_id,
-    entity_identifier_type.name AS identifier_type, entity_identifier_type.shareable, entity_record_identifier.value AS identifier_value
+    entity_identifier_type.name AS identifier_type, entity_identifier_type.shareable, entity_record_identifier.value AS identifier_value,
+    EXISTS (SELECT 1 FROM asset_provider_code_type WHERE asset_provider_code_type.type_id = entity_identifier_type.id) AS provider_code
 FROM entity_record_fact JOIN entity_record_identifier ON entity_record_identifier.fact_id = entity_record_fact.id
 JOIN entity_identifier_type ON entity_identifier_type.id = entity_record_identifier.type_id
 JOIN active_entity_record ON active_entity_record.id = entity_record_fact.entity_record_id

@@ -5,6 +5,8 @@ import app.cash.sqldelight.async.coroutines.awaitAsOneOrNull
 import com.moneymanager.core.db.sql.MoneyManagerDatabase
 import com.moneymanager.core.model.AccountIdentifier
 import com.moneymanager.core.model.AccountRecord
+import com.moneymanager.core.model.AssetIdentifier
+import com.moneymanager.core.model.AssetRecord
 import com.moneymanager.core.model.EntityRecord
 import com.moneymanager.core.model.Fact
 import com.moneymanager.core.model.PersonIdentifier
@@ -15,6 +17,7 @@ internal data class ReportedIdentifier(
     val type: String,
     val value: String,
     val shareable: Boolean,
+    val providerCode: Boolean = false,
 )
 
 internal fun AccountIdentifier.reportedIdentifier(): ReportedIdentifier =
@@ -40,6 +43,14 @@ internal fun AccountIdentifier.reportedIdentifier(): ReportedIdentifier =
         }
     }
 
+internal fun AssetIdentifier.reportedIdentifier(): ReportedIdentifier =
+    when (this) {
+        is AssetIdentifier.CurrencyCode -> ReportedIdentifier("Currency code", code.trim().uppercase(), false)
+        is AssetIdentifier.Ticker -> ReportedIdentifier("Ticker", value.trim().uppercase(), true)
+        is AssetIdentifier.ProviderCode -> ReportedIdentifier(nameKey(type), code.trim(), shareable, providerCode = true)
+        is AssetIdentifier.Other -> ReportedIdentifier(nameKey(type), value.trim(), false)
+    }
+
 private fun PersonIdentifier.reportedIdentifier(): ReportedIdentifier = ReportedIdentifier(nameKey(type), value.trim(), false)
 
 /** Raw reports belong to their source. Their inferred entity can be changed without changing the facts. */
@@ -48,6 +59,7 @@ internal class ReportedEntityWriter(
     private val source: Long,
 ) {
     private val queries = database.entitiesQueries
+    private val assets = database.assetsQueries
     private val ledger = database.ledgerQueries
     private val records = mutableMapOf<EntityRecord, Long>()
 
@@ -86,6 +98,20 @@ internal class ReportedEntityWriter(
         return id
     }
 
+    suspend fun storeAsset(record: AssetRecord): Long {
+        require(record.names.isNotEmpty() || record.identifiers.isNotEmpty()) { "An asset needs a name or an identifier" }
+        val key = record.withoutPlaces()
+        records[key]?.let { return it }
+        queries.insertEntityRecord(source, "ASSET")
+        val id = ledger.lastId().awaitAsOne()
+        records[key] = id
+        storeNames(id, record.names)
+        storeIdentifiers(id, "ASSET", record.identifiers.map { Fact(it.value.reportedIdentifier(), it.places) })
+        record.kind?.let { assets.insertAssetKind(newFact(id, it.places), it.value.name) }
+        record.decimals?.let { assets.insertAssetDecimals(newFact(id, it.places), it.value.toLong()) }
+        return id
+    }
+
     private suspend fun storeNames(
         id: Long,
         names: List<Fact<String>>,
@@ -104,15 +130,20 @@ internal class ReportedEntityWriter(
         identifiers: List<Fact<ReportedIdentifier>>,
     ) {
         for (identifier in identifiers.distinctBy { it.value }) {
-            val [type, value, shareable] = identifier.value
+            val [type, value, shareable, providerCode] = identifier.value
             require(type.isNotBlank() && value.isNotBlank())
             val existing = queries.identifierType(kind, type).awaitAsOneOrNull()
             val typeId =
                 if (existing == null) {
                     queries.insertIdentifierType(kind, type, if (shareable) 1 else 0)
-                    queries.identifierType(kind, type).awaitAsOne().id
+                    val created = queries.identifierType(kind, type).awaitAsOne().id
+                    if (providerCode) assets.markProviderCodeType(created)
+                    created
                 } else {
                     require((existing.shareable == 1L) == shareable) { "Identifier type '$type' has inconsistent sharing rules" }
+                    require(assets.isProviderCodeType(existing.id).awaitAsOne() == providerCode) {
+                        "Identifier type '$type' has inconsistent code roles"
+                    }
                     existing.id
                 }
             val fact = newFact(id, identifier.places)
@@ -143,4 +174,12 @@ private fun AccountRecord.withoutPlaces(): AccountRecord =
         identifiers = identifiers.map { Fact(it.value) },
         owners = owners.map { Fact(it.value.withoutPlaces()) },
         through = through.map { Fact(it.value) },
+    )
+
+private fun AssetRecord.withoutPlaces(): AssetRecord =
+    copy(
+        names = names.map { Fact(it.value) },
+        identifiers = identifiers.map { Fact(it.value) },
+        kind = kind?.let { Fact(it.value) },
+        decimals = decimals?.let { Fact(it.value) },
     )

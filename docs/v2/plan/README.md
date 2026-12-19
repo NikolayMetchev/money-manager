@@ -204,7 +204,7 @@ Each item brings its tables, queries and rules, on every platform.
   actions on one source and invalid batches before any changes. A reported unread row is a separate case.
 - [x] **E2. [Recognising accounts and people](../design/import-engine/accounts.md):** identifiers, names, patterns, one name
   at two institutions, and accounts that money passes through.
-- [ ] **E3. [Recognising assets](../design/import-engine/accounts.md#assets).**
+- [x] **E3. [Recognising assets](../design/import-engine/accounts.md#assets).**
 - [ ] **E4. [The same file again](../design/import-engine/batch.md#importing-the-same-file-again):** reading again, replacing,
   removing, restoring and erasing. Remove and restore without parsing. Contrast an empty reading. Exercise
   [pairing](../design/import-engine/batch.md#importing-the-same-file-again) with shifted PDF rows and repeated amounts.

@@ -182,7 +182,8 @@ SELECT checksum FROM source_file ORDER BY checksum;
 recordsForMatching:
 SELECT transaction_record.id, source_file.checksum, event_date, transaction_record.description, record_line.id AS line_id, position,
        record_line.standing, CASE WHEN record_line_account_record.record_line_id IS NOT NULL THEN coalesce(entity.name, 'Unidentified')
-          ELSE record_line.account END AS account, record_line_account.account_id, record_line.asset, record_line.amount,
+          ELSE record_line.account END AS account, record_line_account.account_id, coalesce(asset.symbol, record_line.asset) AS asset,
+       record_line_asset.asset_id, record_line.amount,
        business_days, instant, source.produced_at
 FROM transaction_record JOIN source_file ON transaction_record.source_id = source_file.source_id
 JOIN source ON source.id = transaction_record.source_id
@@ -190,9 +191,12 @@ JOIN record_line ON transaction_record.id = record_line.record_id
 LEFT JOIN record_line_account_record ON record_line_account_record.record_line_id = record_line.id
 LEFT JOIN record_line_account ON record_line_account.record_line_id = record_line.id
 LEFT JOIN entity ON entity.id = record_line_account.account_id
+LEFT JOIN record_line_asset ON record_line_asset.record_line_id = record_line.id
+LEFT JOIN asset ON asset.id = record_line_asset.asset_id
 LEFT JOIN record_matching_window ON record_matching_window.record_id = transaction_record.id
 LEFT JOIN record_instant ON record_instant.record_id = transaction_record.id
 WHERE record_line.standing <> 'STATED'
+AND NOT EXISTS (SELECT 1 FROM record_set_aside WHERE record_set_aside.record_id = transaction_record.id)
 AND NOT EXISTS (SELECT 1 FROM source_removed WHERE source_removed.source_id = transaction_record.source_id)
 ORDER BY checksum, transaction_record.id, position;
 
@@ -290,9 +294,32 @@ END;
 
 
 transactionLegsWithAccounts:
-SELECT leg.id, leg.account, leg.asset, leg.amount, leg_account.account_id
+SELECT leg.id, leg.account, leg.asset, leg.amount, leg_account.account_id, leg_asset.asset_id
 FROM leg LEFT JOIN leg_account ON leg_account.leg_id = leg.id
+LEFT JOIN leg_asset ON leg_asset.leg_id = leg.id
 WHERE leg.transaction_id = ? ORDER BY leg.id;
 
 deleteTransactionLegs:
 DELETE FROM leg WHERE transaction_id = ?;
+
+
+CREATE TABLE record_set_aside (
+    record_id INTEGER PRIMARY KEY NOT NULL REFERENCES transaction_record(id) ON DELETE CASCADE,
+    reason TEXT NOT NULL CHECK (length(trim(reason)) > 0)
+);
+
+clearAssetSetAside:
+DELETE FROM record_set_aside WHERE reason = 'Unresolved asset';
+
+setAsideUnresolvedAssets:
+INSERT OR IGNORE INTO record_set_aside (record_id, reason)
+SELECT DISTINCT transaction_record.id, 'Unresolved asset' FROM transaction_record
+JOIN record_line ON record_line.record_id = transaction_record.id
+JOIN record_line_asset_record ON record_line_asset_record.record_line_id = record_line.id
+WHERE record_line.standing <> 'STATED' AND NOT EXISTS (
+    SELECT 1 FROM record_line_asset WHERE record_line_asset.record_line_id = record_line.id
+)
+AND NOT EXISTS (SELECT 1 FROM source_removed WHERE source_removed.source_id = transaction_record.source_id);
+
+setAsideRecords:
+SELECT * FROM record_set_aside ORDER BY record_id;
