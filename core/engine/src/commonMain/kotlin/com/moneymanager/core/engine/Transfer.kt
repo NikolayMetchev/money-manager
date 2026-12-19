@@ -4,6 +4,7 @@ import com.moneymanager.bigdecimal.BigDecimal
 import com.moneymanager.core.model.AccountRecord
 import com.moneymanager.core.model.AssetRecord
 import com.moneymanager.core.model.EventTime
+import com.moneymanager.core.model.Gap
 import com.moneymanager.core.model.ImportBatch
 import com.moneymanager.core.model.LineAccount
 import com.moneymanager.core.model.OrderNumber
@@ -163,7 +164,12 @@ internal data class Record(
     /** The order this trade fills. Fills of one order may add up to one trade in another source. */
     val fillOf: OrderNumber? = null,
     val refundOf: Set<TransactionIdentifier> = emptySet(),
+    /** What the source says it leaves out. */
+    val gaps: List<Gap> = emptyList(),
 ) {
+    /** It speaks for an account. What a person typed as an answer only claims. */
+    val speaks: Boolean get() = lines.any { it.standing == Standing.Own }
+
     /** The date the source gave, and the one a person typed. Either can match. */
     val dates: List<String> get() = listOfNotNull(date, decided.date?.value).distinct()
 
@@ -207,7 +213,7 @@ internal fun recognise(file: FileBatch): List<Record> =
                 )
             }
         val completed =
-            lines.singleOrNull()?.takeIf { it.exchanged }?.let { half ->
+            lines.singleOrNull()?.takeIf { it.exchanged || record.gaps.isNotEmpty() }?.let { half ->
                 lines +
                     half.copy(
                         standing = Standing.Claimed,
@@ -230,6 +236,7 @@ internal fun recognise(file: FileBatch): List<Record> =
             voidReason = (record.outcome as? Outcome.Declined)?.reason,
             fillOf = record.fillOf,
             refundOf = record.refundOf,
+            gaps = record.gaps,
         )
     }
 

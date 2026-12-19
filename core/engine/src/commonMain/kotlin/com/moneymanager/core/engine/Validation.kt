@@ -1,6 +1,7 @@
 package com.moneymanager.core.engine
 
 import com.moneymanager.bigdecimal.BigDecimal
+import com.moneymanager.core.model.GapKind
 import com.moneymanager.core.model.ImportRecord
 import com.moneymanager.core.model.LineAccount
 import com.moneymanager.core.model.Outcome
@@ -74,6 +75,10 @@ internal fun checkBatches(request: ImportRequest): List<FileBatch> {
                 record.fillOf != null && !record.lines.all { it.exchanged }
             },
         ) { "Only a trade fills an order" }
+        require(batch.records.all { record -> record.gaps.all { it.name.isNotBlank() } }) { "A gap needs a name" }
+        require(batch.records.all { record -> record.gaps.distinctBy { it.name.trim() }.size == record.gaps.size }) {
+            "A record names a gap twice"
+        }
         checkOrders(file)
 
         for (record in batch.records) {
@@ -116,8 +121,8 @@ internal fun checkBatches(request: ImportRequest): List<FileBatch> {
 }
 
 /**
- * A transfer of one asset that adds up to zero, an exchange of two assets, half of an exchange, or a trade: what one account
- * gave and what it received, both its own lines.
+ * A transfer of one asset that adds up to zero, an exchange of two assets, half of an exchange, a trade (what one account
+ * gave and what it received, both its own lines), or the one own line of a record with a gap in its event.
  */
 private fun checkLineShape(
     record: ImportRecord,
@@ -126,7 +131,10 @@ private fun checkLineShape(
     val half = record.lines.singleOrNull()?.takeIf { it.exchanged && it.standing == Standing.Own }
     val owns = record.lines.count { it.standing == Standing.Own }
     val trade = record.lines.size == 2 && owns == 2 && record.lines.all { it.exchanged }
-    require(half != null || trade || (record.lines.size == 2 && owns == 1)) {
+    val partial =
+        record.lines.singleOrNull()?.takeIf { !it.exchanged && it.standing == Standing.Own } != null &&
+            record.gaps.any { it.kind == GapKind.PART }
+    require(half != null || trade || partial || (record.lines.size == 2 && owns == 1)) {
         "Invalid transfer lines"
     }
     if (trade) {
@@ -140,7 +148,7 @@ private fun checkLineShape(
         require(half != null || (assets.distinct().size == 2 && gives.distinct().size == 2)) {
             "An exchange gives one asset and receives another"
         }
-    } else {
+    } else if (!partial) {
         require(
             assets.distinct().size == 1 &&
                 record.lines.fold(BigDecimal.ZERO) { sum, line -> sum + line.amount }.compareTo(BigDecimal.ZERO) == 0,

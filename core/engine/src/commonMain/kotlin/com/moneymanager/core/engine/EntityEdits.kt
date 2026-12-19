@@ -354,13 +354,23 @@ private suspend fun MoneyManagerDatabase.typedPersonRecord(
     person: Long,
 ): Long {
     require(kindOf(person) == EntityKind.PERSON) { "An owner must be a person" }
+    return typedRecord(source, person, EntityKind.PERSON)
+}
+
+/** An entity record of the source that a person typed as being the entity, by its name. */
+internal suspend fun MoneyManagerDatabase.typedRecord(
+    source: Long,
+    entity: Long,
+    kind: EntityKind,
+): Long {
+    require(kindOf(entity) == kind) { "Not a ${kind.name.lowercase()}: $entity" }
     val queries = this.entitiesQueries
-    queries.insertEntityRecord(source, EntityKind.PERSON.name)
+    queries.insertEntityRecord(source, kind.name)
     val record = this.ledgerQueries.lastId().awaitAsOne()
-    queries.insertTypedRecord(record, person)
+    queries.insertTypedRecord(record, entity)
     queries.insertEntityFact(record)
     val fact = this.ledgerQueries.lastId().awaitAsOne()
-    val name = queries.entityName(person).awaitAsOne()
+    val name = queries.entityName(entity).awaitAsOne()
     queries.insertReportedName(fact, nameKey(name), name)
     return record
 }

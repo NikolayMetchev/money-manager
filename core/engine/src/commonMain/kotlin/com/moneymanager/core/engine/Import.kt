@@ -291,6 +291,8 @@ private suspend fun MoneyManagerDatabase.storeRecord(
         evidence.insertIdentifierType(identifier.type)
         evidence.saveIdentifier(id, identifier.value, identifier.type)
     }
+    this.reconciliationQueries.clearRecordGaps(id)
+    for (gap in record.gaps) this.reconciliationQueries.insertGap(id, gap.name.trim(), gap.kind.name)
     categoriesQueries.clearRecordRefunds(id)
     for (refund in record.refundOf) {
         evidence.insertIdentifierType(refund.type)

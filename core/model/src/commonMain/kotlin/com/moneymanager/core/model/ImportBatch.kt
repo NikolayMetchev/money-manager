@@ -76,6 +76,20 @@ data class ImportBatch(
     val orders: List<OrderRecord> = emptyList(),
 )
 
+/**
+ * Something the source says it leaves out, which only a person may know: "Withdrawal fee". A record with a gap that is
+ * [GapKind.PART] of its event may give a single line: what it says moved, and no claim about where the rest went.
+ */
+@Serializable
+data class Gap(
+    val name: String,
+    val kind: GapKind,
+)
+
+/** Whether the answer belongs to the record's own event, or is an event of its own. */
+@Serializable
+enum class GapKind { PART, EVENT }
+
 @Serializable
 data class ImportRecord(
     val time: EventTime,
@@ -84,6 +98,8 @@ data class ImportRecord(
     val outcome: Outcome = Outcome.Happened,
     val attributes: Map<String, String> = emptyMap(),
     val lines: List<ImportLine>,
+    /** What the source says is missing, for a person to supply. */
+    val gaps: List<Gap> = emptyList(),
     /** The order that this trade filled, or part of it. An order's number is not an identifier of the trade. */
     val fillOf: OrderNumber? = null,
     /** An identifier of the purchase that this refunds. */
