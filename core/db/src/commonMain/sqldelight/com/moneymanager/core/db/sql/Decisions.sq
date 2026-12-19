@@ -261,7 +261,7 @@ SELECT decision_amount.* FROM decision_amount
 WHERE record_line_id = ? ORDER BY decision_id;
 
 saveUnpairedDecision:
-INSERT INTO decision_unpaired (decision_id, change_id, content) VALUES (?, ?, ?);
+INSERT OR IGNORE INTO decision_unpaired (decision_id, change_id, content) VALUES (?, ?, ?);
 
 clearAmountTarget:
 DELETE FROM decision_amount WHERE decision_id = ?;
@@ -459,3 +459,18 @@ BEGIN
     INSERT OR IGNORE INTO decision_source (decision_id, source_id)
     SELECT new.decision_id, source_id FROM record_line WHERE id = new.record_line_id;
 END;
+
+recordDecisions:
+SELECT decision_id FROM decision_transaction_record WHERE record_id = :record
+UNION SELECT decision_id FROM decision_same_event WHERE other_record_id = :record
+UNION SELECT decision_id FROM decision_refund WHERE purchase_record_id = :record
+UNION SELECT decision_id FROM decision_gap_answer WHERE answer_record_id = :record;
+
+clearSameEventTarget:
+DELETE FROM decision_same_event WHERE decision_id = ?;
+
+clearRefundTarget:
+DELETE FROM decision_refund WHERE decision_id = ?;
+
+clearGapAnswerTarget:
+DELETE FROM decision_gap_answer WHERE decision_id = ?;

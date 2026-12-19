@@ -1,6 +1,8 @@
 load("//bazel/kmp:defs.bzl", "kmp_library", "kmp_test")
 
 # gazelle:kmp_generate true
+# gazelle:kmp_plugins serialization
+# gazelle:kmp_export @maven_kmp//:kotlinx_serialization_core
 # gazelle:kmp_targets android linuxArm64 linuxX64 macosArm64 mingwX64 web
 # gazelle:kmp_export //utils/bigdecimal
 # gazelle:kmp_export @maven_kmp//:kotlinx_datetime
@@ -15,6 +17,7 @@ kmp_library(
         "macosArm64",
         "mingwX64",
     ],
+    plugins = ["serialization"],
     visibility = ["//visibility:public"],
     web_targets = [
         "wasmJs",
@@ -23,6 +26,7 @@ kmp_library(
     exports = [
         "//utils/bigdecimal",
         "@maven_kmp//:kotlinx_datetime",
+        "@maven_kmp//:kotlinx_serialization_core",
     ],
 )
 
@@ -37,6 +41,7 @@ kmp_test(
         "macosArm64",
         "mingwX64",
     ],
+    plugins = ["serialization"],
     web_targets = [
         "wasmJs",
         "js",

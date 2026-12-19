@@ -108,3 +108,12 @@ suspend fun MoneyManagerDatabase.preserveTransactionVersion(
         decisionsQueries.linkTransactionVersionSource(transaction, change, source)
     }
 }
+
+/** Keeps a decision about a record a new reading no longer has, with what the record was. */
+suspend fun MoneyManagerDatabase.saveUnpairedRecordDecision(
+    decision: Long,
+    change: Long,
+    record: RecordContext,
+) {
+    this.decisionsQueries.saveUnpairedDecision(decision, change, snapshotJson.encodeToString(record))
+}

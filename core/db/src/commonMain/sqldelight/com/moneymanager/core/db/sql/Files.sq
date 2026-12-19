@@ -209,3 +209,22 @@ ON CONFLICT (source_id, sheet) DO UPDATE SET reading_id = excluded.reading_id;
 
 pdfSheetReading:
 SELECT reading_id FROM pdf_sheet WHERE source_id = ? AND sheet = ?;
+
+CREATE TABLE file_reading_identity (
+    source_id INTEGER PRIMARY KEY NOT NULL REFERENCES source_file(source_id) ON DELETE CASCADE,
+    layout TEXT NOT NULL CHECK (length(layout) = 64),
+    content TEXT NOT NULL CHECK (length(content) = 64)
+);
+
+readingIdentity:
+SELECT layout, content FROM file_reading_identity WHERE source_id = ?;
+
+saveReadingIdentity:
+INSERT INTO file_reading_identity (source_id, layout, content) VALUES (?, ?, ?)
+ON CONFLICT (source_id) DO UPDATE SET layout = excluded.layout, content = excluded.content;
+
+clearRowErrors:
+DELETE FROM sheet_row_error WHERE source_id = ?;
+
+clearSheets:
+DELETE FROM sheet WHERE source_id = ?;
