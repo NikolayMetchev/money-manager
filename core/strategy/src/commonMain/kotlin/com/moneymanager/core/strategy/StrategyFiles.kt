@@ -101,17 +101,18 @@ private fun compare(
     found: MutableList<String>,
 ) {
     if (old == new) return
-    when {
-        old is JsonObject && new is JsonObject -> {
+    when (old) {
+        is JsonObject -> if (new is JsonObject) {
             for (key in (old.keys + new.keys).distinct()) compare(if (path.isEmpty()) key else "$path.$key", old[key], new[key], found)
+            return
         }
 
-        old is JsonArray && new is JsonArray && old.size == new.size -> {
+        is JsonArray -> if (new is JsonArray && old.size == new.size) {
             for (index in old.indices) compare("$path[$index]", old[index], new[index], found)
+            return
         }
 
-        else -> {
-            found += path.ifEmpty { "the strategy" }
-        }
+        else -> Unit
     }
+    found += path.ifEmpty { "the strategy" }
 }
