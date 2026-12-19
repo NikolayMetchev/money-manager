@@ -176,7 +176,7 @@ Each item brings its tables, queries and rules, on every platform.
 - [x] **D1. [Files](../design/database/content.md):** kept whole, PDF text with its place on the page, spreadsheets, SQLite,
   and what became of each row.
 - [x] **D2. [API downloads](../design/database/content.md#api-downloads).**
-- [ ] **D3. [Accounts and people](../design/database/accounts.md):** names, identifiers, owners, merges, accounts that money
+- [x] **D3. [Accounts and people](../design/database/accounts.md):** names, identifiers, owners, merges, accounts that money
   passes through, and the [history](../design/database/entities.md#history) of each fact.
 - [ ] **D4. [Assets](../design/database/assets.md):** kinds, codes, identifiers.
 - [ ] **D5. [Decisions](../design/database/history.md#decisions) and earlier versions.** With foreign keys on,
