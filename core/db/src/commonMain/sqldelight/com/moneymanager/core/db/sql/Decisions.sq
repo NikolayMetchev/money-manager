@@ -284,3 +284,43 @@ CREATE TABLE change_app_version (
     version TEXT NOT NULL CHECK (length(trim(version)) > 0),
     FOREIGN KEY (change_id) REFERENCES change(id) ON DELETE RESTRICT
 );
+
+mergeEntity:
+INSERT INTO decision_entity_merge (decision_id, entity_id, into_entity_id) VALUES (?, ?, ?);
+
+refuseEntityName:
+INSERT INTO decision_entity_not_name (decision_id, entity_id, name_key) VALUES (?, ?, ?);
+
+refuseEntityIdentifier:
+INSERT INTO decision_entity_not_identifier (decision_id, entity_id, type_id, value) VALUES (?, ?, ?, ?);
+
+refuseAccountOwner:
+INSERT INTO decision_account_not_owner (decision_id, account_id, person_id) VALUES (?, ?, ?);
+
+setEntityPattern:
+INSERT INTO decision_entity_pattern (decision_id, entity_id, pattern) VALUES (?, ?, ?);
+
+setInstitutionName:
+INSERT INTO decision_entity_institution_name (decision_id, entity_id, institution, name_key) VALUES (?, ?, ?, ?);
+
+chooseEntityName:
+INSERT INTO decision_entity_name (decision_id, entity_id, name_key) VALUES (?, ?, ?);
+
+CREATE TRIGGER merge_entity_kind_insert BEFORE INSERT ON decision_entity_merge
+WHEN (SELECT kind FROM entity WHERE id = new.entity_id) <> (SELECT kind FROM entity WHERE id = new.into_entity_id)
+BEGIN
+    SELECT RAISE(ABORT, 'Merged entities must have the same kind');
+END;
+
+CREATE TRIGGER merge_entity_cycle_insert BEFORE INSERT ON decision_entity_merge
+BEGIN
+    SELECT RAISE(ABORT, 'Entity merge would form a cycle')
+    WHERE EXISTS (
+        WITH RECURSIVE chain(id) AS (
+            SELECT new.into_entity_id
+            UNION
+            SELECT entity_merge.into_entity_id FROM entity_merge JOIN chain ON entity_merge.entity_id = chain.id
+        )
+        SELECT 1 FROM chain WHERE chain.id = new.entity_id
+    );
+END;
