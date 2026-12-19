@@ -1,0 +1,219 @@
+package com.moneymanager.core.engine
+
+import app.cash.sqldelight.async.coroutines.awaitAsList
+import com.moneymanager.bigdecimal.BigDecimal
+import com.moneymanager.core.db.withInMemoryLedger
+import com.moneymanager.core.model.AccountRecord
+import com.moneymanager.core.model.AssetIdentifier
+import com.moneymanager.core.model.AssetRecord
+import com.moneymanager.core.model.EventTime
+import com.moneymanager.core.model.Fact
+import com.moneymanager.core.model.ImportBatch
+import com.moneymanager.core.model.ImportLine
+import com.moneymanager.core.model.ImportRecord
+import com.moneymanager.core.model.LineAccount
+import com.moneymanager.core.model.Place
+import com.moneymanager.core.model.Reading
+import com.moneymanager.core.model.SourceKey
+import com.moneymanager.core.model.SourceRow
+import com.moneymanager.core.model.Standing
+import kotlinx.coroutines.test.runTest
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertTrue
+import kotlin.time.Instant
+
+class LaterStepsTest {
+    @Test
+    fun `two claims of one source that add up to the other own line are one payment`() {
+        val trip = record("card", 1, own = "Card" to "-21.58", claim = "Uber" to "21.58")
+        val topUp = record("card", 2, own = "Card" to "-0.27", claim = "Uber" to "0.27")
+        val uber = record("uber", 3, own = "Uber" to "21.85", claim = UNIDENTIFIED to "-21.85")
+        for (input in listOf(listOf(trip, topUp, uber), listOf(uber, topUp, trip))) {
+            assertEquals(setOf(setOf(1L, 2L, 3L)), ids(match(input)))
+        }
+    }
+
+    @Test
+    fun `more than one set that adds up is a suggestion`() {
+        val first = record("card", 1, own = "Card" to "-5", claim = "Shop" to "5")
+        val second = record("card", 2, own = "Card" to "-5", claim = "Shop" to "5")
+        val third = record("card", 3, own = "Card" to "-5", claim = "Shop" to "5")
+        val shop = record("shop", 4, own = "Shop" to "10", claim = UNIDENTIFIED to "-10")
+        val matched = matchAll(listOf(first, second, third, shop))
+        assertEquals(4, matched.groups.size)
+        assertEquals(3, matched.suggestions.count { it.kind == SuggestionKind.LINES_ADD_UP })
+    }
+
+    @Test
+    fun `fills add up to one trade at the decimals both give`() {
+        val fill1 = record("api", 1, own = "Exchange" to "0.123456", claim = "Market" to "-0.123456")
+        val fill2 = record("api", 2, own = "Exchange" to "0.2", claim = "Market" to "-0.2")
+        val trade = record("csv", 3, own = "Exchange" to "0.3235", claim = "Market" to "-0.3235")
+        assertEquals(setOf(setOf(1L, 2L, 3L)), ids(match(listOf(trade, fill2, fill1))))
+    }
+
+    @Test
+    fun `amount and time alone join when only one account fits`() {
+        val bank = record("bank", 1, own = "Current" to "-1000", claim = "Jo Bloggs" to "1000")
+        val savings = record("savings", 2, own = "Savings" to "1000", claim = UNIDENTIFIED to "-1000")
+        assertEquals(setOf(setOf(1L, 2L)), ids(match(listOf(savings, bank))))
+        val isa = record("isa", 3, own = "ISA" to "1000", claim = UNIDENTIFIED to "-1000")
+        val matched = matchAll(listOf(bank, savings, isa))
+        assertEquals(setOf(setOf(1L), setOf(2L), setOf(3L)), ids(matched.groups))
+        assertEquals(
+            setOf(setOf(1L, 2L), setOf(1L, 3L)),
+            matched.suggestions
+                .filter { it.kind == SuggestionKind.ONE_EVENT }
+                .map { suggestion -> suggestion.records.map { it.id }.toSet() }
+                .toSet(),
+        )
+    }
+
+    @Test
+    fun `a claim naming another account with a statement refuses amount and time alone`() {
+        val bank = record("bank", 1, own = "Current" to "-1000", claim = UNIDENTIFIED to "1000")
+        val savings = record("savings", 2, own = "Savings" to "1000", claim = "Other bank" to "-1000")
+        val other = record("other", 3, own = "Other bank" to "-7", claim = "Shop" to "7")
+        assertEquals(3, match(listOf(bank, savings, other)).size)
+    }
+
+    @Test
+    fun `two halves of an exchange in two files are joined`() {
+        val pounds = half("gbp", 1, "GBP", "-10", "2026-12-07T10:00:00Z")
+        val euros = half("eur", 2, "EUR", "11.50", "2026-12-07T10:00:02Z")
+        val groups = match(listOf(euros, pounds))
+        assertEquals(setOf(setOf(1L, 2L)), ids(groups))
+        val conclusion = checkTransactions(groups.map(::conclude)).single()
+        assertEquals(
+            setOf("GBP" to BigDecimal("-10"), "EUR" to BigDecimal("11.50")),
+            conclusion.legs.map { it.asset to it.amount }.toSet(),
+        )
+    }
+
+    @Test
+    fun `halves that are too far apart or from another institution stay on Unidentified`() {
+        val pounds = half("gbp", 1, "GBP", "-10", "2026-12-07T10:00:00Z")
+        assertEquals(2, match(listOf(pounds, half("eur", 2, "EUR", "11.50", "2026-12-07T10:00:06Z"))).size)
+        assertEquals(2, match(listOf(pounds, half("eur", 2, "EUR", "11.50", "2026-12-07T10:00:01Z", "Wise"))).size)
+    }
+
+    @Test
+    fun `several halves that fit are a suggestion`() {
+        val pounds = half("gbp", 1, "GBP", "-10", "2026-12-07T10:00:00Z")
+        val euros = half("eur", 2, "EUR", "11.50", "2026-12-07T10:00:01Z")
+        val dollars = half("usd", 3, "USD", "12.40", "2026-12-07T10:00:02Z")
+        val matched = matchAll(listOf(pounds, euros, dollars))
+        assertEquals(3, matched.groups.size)
+        assertEquals(2, matched.suggestions.count { it.kind == SuggestionKind.EXCHANGE_HALVES })
+    }
+
+    @Test
+    fun `close amounts and different currencies are suggestions`() {
+        val bank = record("bank", 1, own = "Current" to "-101", claim = "Savings" to "101")
+        val savings = record("savings", 2, own = "Savings" to "100", claim = UNIDENTIFIED to "-100")
+        val fee = matchAll(listOf(bank, savings)).suggestions.single()
+        assertEquals(SuggestionKind.ONE_EVENT_WITH_FEE, fee.kind)
+        assertEquals(0, BigDecimal("1").compareTo(fee.difference!!))
+        val card = record("card", 3, own = "Card" to "-80", claim = "Shop" to "80")
+        val shop = record("shop", 4, own = "Shop" to "100", claim = UNIDENTIFIED to "-100", asset = "USD")
+        assertEquals(SuggestionKind.TWO_CURRENCIES, matchAll(listOf(card, shop)).suggestions.single().kind)
+    }
+
+    @Test
+    fun `importing two halves of an exchange gives one transaction`() =
+        runTest {
+            withInMemoryLedger { database ->
+                database.importFiles(
+                    ImportRequest(
+                        listOf(halfFile("GBP", "-10", "2026-12-07T10:00:00Z"), halfFile("EUR", "11.50", "2026-12-07T10:00:03Z")),
+                        TIME,
+                    ),
+                )
+                assertEquals(
+                    1,
+                    database.ledgerQueries
+                        .matchedRecords()
+                        .awaitAsList()
+                        .map { it.transaction_id }
+                        .distinct()
+                        .size,
+                )
+                val legs = database.ledgerQueries.allLegs().awaitAsList()
+                assertEquals(setOf("GBP" to "-10", "EUR" to "11.5"), legs.map { it.asset to it.amount }.toSet())
+                assertTrue(database.matchSuggestions().isEmpty())
+            }
+        }
+
+    private fun ids(groups: List<List<Record>>) = groups.map { group -> group.map { it.id }.toSet() }.toSet()
+
+    private fun record(
+        source: String,
+        id: Long,
+        own: Pair<String, String>,
+        claim: Pair<String, String>,
+        asset: String = "GBP",
+        date: String = "2026-12-07",
+    ): Record =
+        Record(
+            SourceKey(source),
+            date,
+            "Payment",
+            listOf(
+                Line(Standing.Own, Movement(own.first, asset, BigDecimal(own.second))),
+                Line(Standing.Claimed, Movement(claim.first, asset, BigDecimal(claim.second))),
+            ),
+            id = id,
+        )
+
+    private fun half(
+        source: String,
+        id: Long,
+        asset: String,
+        amount: String,
+        at: String,
+        institution: String = "Revolut",
+    ): Record =
+        Record(
+            SourceKey(source),
+            "2026-12-07",
+            "Exchanged",
+            listOf(
+                Line(Standing.Own, Movement("Current", asset, BigDecimal(amount)), exchanged = true),
+                Line(Standing.Claimed, Movement(UNIDENTIFIED, asset, -BigDecimal(amount)), exchanged = true),
+            ),
+            id = id,
+            instant = Instant.parse(at),
+            institution = institution,
+        )
+
+    private fun halfFile(
+        currency: String,
+        amount: String,
+        at: String,
+    ): FileBatch {
+        val row = SourceRow(0, 1)
+        val line =
+            ImportLine(
+                Standing.Own,
+                LineAccount.Reported(AccountRecord(listOf(Fact("Current")), emptyList())),
+                AssetRecord(identifiers = listOf(Fact(AssetIdentifier.CurrencyCode(currency)))),
+                BigDecimal(amount),
+                setOf(row),
+                listOf(Place.Cell(0, 1, 0)),
+                exchanged = true,
+            )
+        val record = ImportRecord(EventTime.Exact(Instant.parse(at)), "Exchanged", lines = listOf(line))
+        return FileBatch(
+            "$currency.csv",
+            mapOf(row to listOf(amount)),
+            ImportBatch(
+                SourceKey(currency),
+                producedAt = TIME,
+                reading = Reading("Revolut", institution = "Revolut"),
+                records = listOf(record),
+            ),
+            amount.encodeToByteArray(),
+        )
+    }
+}
