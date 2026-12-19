@@ -101,7 +101,7 @@ class PromisesTest {
                         // What the account holds is everything its statements so far list, and what the other statements say about it.
                         assertEquals(
                             history.balance(CURRENT) { it in imported || it in elsewhere },
-                            database.balance(CURRENT).toLedgerUnits(),
+                            database.currentBalance().toLedgerUnits(),
                             "seed $seed",
                         )
                     }
@@ -191,11 +191,11 @@ class PromisesTest {
     private suspend fun MoneyManagerDatabase.voidedCount(): Int =
         transactionIds().count { ledgerQueries.transaction(it).awaitAsOne().void_reason != null }
 
-    private suspend fun MoneyManagerDatabase.balance(account: String): BigDecimal =
+    private suspend fun MoneyManagerDatabase.currentBalance(): BigDecimal =
         ledgerQueries
             .allLegs()
             .awaitAsList()
-            .filter { it.account == account }
+            .filter { it.account == CURRENT }
             .fold(BigDecimal.ZERO) { sum, leg -> sum + BigDecimal(leg.amount) }
 
     private fun oneLine() =
