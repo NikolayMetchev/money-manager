@@ -4,7 +4,6 @@ import app.cash.sqldelight.async.coroutines.awaitAsList
 import app.cash.sqldelight.async.coroutines.awaitAsOne
 import app.cash.sqldelight.async.coroutines.awaitAsOneOrNull
 import com.moneymanager.core.db.saveHolidayCalendar
-import com.moneymanager.core.db.saveImportStrategy
 import com.moneymanager.core.db.sql.MoneyManagerDatabase
 import com.moneymanager.core.engine.FileBatch
 import com.moneymanager.core.engine.ImportPreview
@@ -12,20 +11,17 @@ import com.moneymanager.core.engine.ImportRequest
 import com.moneymanager.core.engine.SheetContent
 import com.moneymanager.core.engine.SourceChange
 import com.moneymanager.core.engine.previewRequest
-import com.moneymanager.core.model.AssetCatalogue
 import com.moneymanager.core.model.CatalogueEntry
 import com.moneymanager.core.model.CatalogueIndex
 import com.moneymanager.core.model.CatalogueKind
 import com.moneymanager.core.model.CatalogueLocation
+import com.moneymanager.core.model.EntityCatalogue
 import com.moneymanager.core.model.ImportBatch
 import com.moneymanager.core.model.Reading
 import com.moneymanager.core.model.SourceKey
 import com.moneymanager.core.model.catalogueJson
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.TimeZone
-import kotlinx.serialization.json.Json
-import kotlinx.serialization.json.JsonObject
-import kotlinx.serialization.json.jsonObject
 import kotlin.time.Clock
 import kotlin.time.Instant
 
@@ -42,7 +38,7 @@ class Catalogue(
         require(fileChecksum(text.encodeToByteArray()) == entry.checksum) { "The catalogue entry changed; fetch the index again" }
         when (entry.kind) {
             CatalogueKind.STRATEGY -> require(StrategyJson.read(text).name == entry.name)
-            CatalogueKind.ASSETS -> require(catalogueJson.decodeFromString<AssetCatalogue>(text).name == entry.name)
+            CatalogueKind.ASSETS -> require(catalogueJson.decodeFromString<EntityCatalogue>(text).name == entry.name)
             CatalogueKind.LOCATION -> require(catalogueJson.decodeFromString<CatalogueLocation>(text).name == entry.name)
         }
         return text
@@ -60,26 +56,23 @@ class CatalogueInstaller(
     private val database: MoneyManagerDatabase,
     private val clock: () -> Instant = { Clock.System.now() },
 ) {
-    suspend fun installStrategy(json: String): Long {
-        val strategy = StrategyJson.read(json)
-        val definition = Json.parseToJsonElement(StrategyJson.write(strategy)).jsonObject
-        return database.saveImportStrategy(strategy.name, JsonObject(definition - "name").toString())
-    }
+    suspend fun installStrategy(json: String): Long = StrategyFiles(database).add(json)
 
     suspend fun installLocation(json: String): Long {
         val location = catalogueJson.decodeFromString<CatalogueLocation>(json)
         return database.saveHolidayCalendar(location.name, TimeZone.of(location.timeZone), location.holidays.map(LocalDate::parse).toSet())
     }
 
-    suspend fun previewAssets(json: String): ImportPreview {
-        val catalogue = catalogueJson.decodeFromString<AssetCatalogue>(json)
+    /** A catalogue of assets, or a names file from another database: the same list of entities, kept whole. */
+    suspend fun previewEntities(json: String): ImportPreview {
+        val catalogue = catalogueJson.decodeFromString<EntityCatalogue>(json)
         require(catalogue.name.isNotBlank())
         val bytes = json.encodeToByteArray()
         val key = SourceKey(fileChecksum(bytes))
         val time = clock()
         val known = database.filesQueries.fileByChecksum(key.value).awaitAsOneOrNull()
         val old =
-            database.assetsQueries
+            database.cataloguesQueries
                 .activeCatalogueDocuments()
                 .awaitAsList()
                 .filter { it.name == catalogue.name && it.source_id != known }
@@ -91,9 +84,9 @@ class CatalogueInstaller(
                     FileBatch(
                         "${catalogue.name}.json",
                         emptyMap(),
-                        ImportBatch(key, producedAt = time, reading = Reading("Asset catalogue"), records = emptyList(), catalogue = true),
+                        ImportBatch(key, producedAt = time, reading = Reading("Entity catalogue"), records = emptyList(), catalogue = true),
                         bytes,
-                        sheets = mapOf(0 to SheetContent(catalogue.name, listOf("Asset"))),
+                        sheets = mapOf(0 to SheetContent(catalogue.name, listOf("Entity"))),
                         catalogueName = catalogue.name,
                     ),
                 )

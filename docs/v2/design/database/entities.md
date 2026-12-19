@@ -533,6 +533,11 @@ source**:
 - **Every fact from it says so,** "from names.json, row 12", and goes if the file is removed.
 - **It holds no payments, decisions, categories or secrets.** But it has account numbers and the names of people, and says so
   before it is saved.
+- **It is kept like a catalogue.** The file is stored whole, as `catalogue_document`, and an entry becomes records only once
+  something mentions it, linked to its position by `catalogue_entry`. The two tables serve [the asset
+  catalogue](assets.md#the-catalogue) and a names file alike, as one list of assets, people and accounts. An owner it names
+  is known as soon as the account is.
+- **What it holds is what sources and people said,** never the name an entity is shown by, which is worked out from those.
 
 ## Another kind later
 

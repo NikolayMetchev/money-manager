@@ -253,7 +253,7 @@ Each item brings its tables, queries and rules, on every platform.
   and verify the old link, version and transactions survive and the next scan retries.
 - [x] **S8. [The catalogue](../design/database/assets.md#the-catalogue):** strategies, assets and locations, its website, and
   which coin a ticker means.
-- [ ] **S9. Sharing:** strategies through Google Drive and as files, and [names for another
+- [x] **S9. Sharing:** strategies through Google Drive and as files, and [names for another
   database](../design/database/entities.md#taking-names-to-another-database).
 
 **Then the built-in strategies, one pull request for each line.** Each is done when its tests from `main` pass and its

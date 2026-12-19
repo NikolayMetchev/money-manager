@@ -705,3 +705,17 @@ WHERE entity.kind = ? GROUP BY entity_name.entity_id, entity_name.name_key ORDER
 
 entityIdentifierTypes:
 SELECT id, name FROM entity_identifier_type WHERE kind = ? ORDER BY id;
+
+catalogueOwnersInUse:
+SELECT DISTINCT account_record_owner.person_record_id
+FROM account_record_owner
+JOIN entity_record_fact ON entity_record_fact.id = account_record_owner.fact_id
+JOIN active_entity_record ON active_entity_record.id = entity_record_fact.entity_record_id
+JOIN source_catalog ON source_catalog.source_id = active_entity_record.source_id
+JOIN entity_record_entity ON entity_record_entity.entity_record_id = active_entity_record.id
+WHERE EXISTS (
+    SELECT 1 FROM active_entity_record AS used
+    JOIN entity_record_entity AS used_entity ON used_entity.entity_record_id = used.id
+    WHERE used_entity.entity_id = entity_record_entity.entity_id
+    AND NOT EXISTS (SELECT 1 FROM source_catalog WHERE source_catalog.source_id = used.source_id)
+);
