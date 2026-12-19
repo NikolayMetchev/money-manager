@@ -336,6 +336,10 @@ GnuCash, or another Money Manager database, is a file of tables. The strategy ha
   mappings for a joined result. So "why?" leads to [the original rows](../database/content.md#sqlite-files).
 - **`decimal_ratio` divides exactly,** as some programs store an amount as two whole numbers.
 - **The ordinary rules run over the result,** and can't tell that it came from a database.
+- **A file is the strategy's if it has the tables, the query runs on it, and each of `if` holds for a row of the result.** A
+  query the file's tables can't answer means it is some other program's file.
+- **A database written in WAL mode is read too,** as the bytes stored are what was checkpointed.
+
 
 ## Institution
 

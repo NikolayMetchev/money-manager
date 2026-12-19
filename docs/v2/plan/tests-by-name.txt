@@ -1771,8 +1771,8 @@ app/db/core/src/commonTest/kotlin/com/moneymanager/database/qif/QifApplyIntegrat
   dateBeyondTolerance_isNotAFuzzyDuplicate
   differentPayee_isNotAFuzzyDuplicate
 app/db/core/src/jvmTest/kotlin/com/moneymanager/database/csv/SqliteReconciliationTest.kt
-  aGnuCashTransferLinksBackToTheOriginalTransactionAndBothPostings
-  anUnknownSchemaIsBrowsableWithoutAnyStrategy
+  aGnuCashTransferLinksBackToTheOriginalTransactionAndBothPostings -> core/strategy/src/jvmTest/kotlin/com/moneymanager/core/strategy/SqliteTest.kt: a GnuCash transfer links back to the original transaction and both postings
+  anUnknownSchemaIsBrowsableWithoutAnyStrategy -> core/strategy/src/jvmTest/kotlin/com/moneymanager/core/strategy/SqliteTest.kt: an unknown schema is browsable without any strategy
 app/db/core/src/jvmTest/kotlin/com/moneymanager/database/csv/StagePdfImportTest.kt
   aPickedPdfIsStagedWithItsLinesAsRawRows -> core/strategy/src/commonTest/kotlin/com/moneymanager/core/strategy/PdfTest.kt: a PDF is read through its text rules into one sheet whose cells know their lines
   pdfRestagingCommitsTheRowsFromItsReadOnlyPlan

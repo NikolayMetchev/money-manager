@@ -238,7 +238,9 @@ Each item brings its tables, queries and rules, on every platform.
 - [x] **S3. [PDFs](../design/import-engine/strategies.md#pdfs),** also scanned ones, and typing in what can't be read.
 - [ ] **S3a. The version of the program that read a page,** as [`pdf_page_tool`](../design/database/content.md#pdf-text) says
   ("Tesseract 5.5.1"): S3 records only the program's name, as pdfium and Tesseract don't say their versions at run time.
-- [ ] **S4. [SQLite files](../design/import-engine/strategies.md#sqlite-files).**
+- [x] **S4. [SQLite files](../design/import-engine/strategies.md#sqlite-files).**
+- [ ] **S4a. SQLite files on Android, native and in the browser.** S4 reads them on the JVM only, where the v2 app runs
+  (`platformSqliteFiles` is `null` elsewhere). Brings `SqliteReadingTest.readsAnOriginalDatabaseAndRunsProjectionFunctions`.
 - [ ] **S5. [Downloads](../design/import-engine/downloads.md):** requests, pages, dates, signatures, limits, and only what is
   new.
 - [ ] **S6. Connections and the password-protected file,** including signing in with the provider.
