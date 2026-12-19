@@ -170,19 +170,35 @@ class MonzoTest {
              "counterparty":{"name":"Alex Example","account_number":"GB29NWBK60161331926819","id":"counterparty_2","user_id":"anonuser_test","beneficiary_account_type":"Personal"}}
             ]}
             """.trimIndent()
-        val replay = strategy.replay(
-            listOf("https://api.monzo.com/accounts" to ACCOUNTS, "https://api.monzo.com/transactions?account_id=personal" to response),
-            NOW,
-        )
+        val replay =
+            strategy.replay(
+                listOf("https://api.monzo.com/accounts" to ACCOUNTS, "https://api.monzo.com/transactions?account_id=personal" to response),
+                NOW,
+            )
         val records = strategy.readDownload(replay.exchanges).records
+
         fun account(index: Int) =
             assertIs<LineAccount.Reported>(records[index].lines.single { it.standing == Standing.Claimed }.account).record
         assertTrue(account(0).identifiers.any { it.value == AccountIdentifier.Iban("GB82WEST12345698765432") })
         assertTrue(account(1).identifiers.any { it.value == AccountIdentifier.Iban("GB29NWBK60161331926819") })
         assertTrue(account(0).identifiers.any { it.value == AccountIdentifier.Other("Monzo counterparty id", "counterparty_1") })
         assertTrue(account(1).identifiers.none { it.value is AccountIdentifier.Other })
-        assertEquals("user_alex", account(0).owners.single().value.identifiers.single().value.value)
-        assertTrue(account(1).owners.single().value.identifiers.isEmpty())
+        assertEquals(
+            "user_alex",
+            account(0)
+                .owners
+                .single()
+                .value.identifiers
+                .single()
+                .value.value,
+        )
+        assertTrue(
+            account(1)
+                .owners
+                .single()
+                .value.identifiers
+                .isEmpty(),
+        )
     }
 
     private companion object {
