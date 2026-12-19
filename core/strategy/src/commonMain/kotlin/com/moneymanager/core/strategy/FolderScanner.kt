@@ -44,6 +44,7 @@ class FolderScanner(
     private val drive: suspend (String) -> ImportFileSource,
     private val clock: () -> Instant = { Clock.System.now() },
 ) {
+    @Suppress("unused") // Production folder scanning uses the concrete local and Drive providers.
     constructor(
         driveToken: GoogleAccessTokenSource,
         database: MoneyManagerDatabase,
