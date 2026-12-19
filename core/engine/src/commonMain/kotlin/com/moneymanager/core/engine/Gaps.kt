@@ -236,7 +236,7 @@ suspend fun MoneyManagerDatabase.suggestedAnswers(): List<GapSuggestion> {
                     listOf(
                         AnswerLine(AnswerAccount.Known(checkNotNull(arrived.accountId)), asset, arrived.amount),
                         AnswerLine(
-                            fee?.let { AnswerAccount.Known(it) } ?: AnswerAccount.New("${sent.account} Fees"),
+                            fee?.let { AnswerAccount.Known(it) } ?: AnswerAccount.New(feeAccountName(sent.account)),
                             asset,
                             -(sent.amount + arrived.amount),
                         ),

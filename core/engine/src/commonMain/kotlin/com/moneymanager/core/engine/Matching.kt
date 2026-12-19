@@ -1,5 +1,6 @@
 package com.moneymanager.core.engine
 
+import com.moneymanager.core.model.SourceKey
 import com.moneymanager.core.model.SourceRow
 import kotlinx.datetime.DayOfWeek
 import kotlinx.datetime.LocalDate
@@ -7,6 +8,9 @@ import kotlin.math.abs
 
 internal const val DEFAULT_WINDOW = 3
 private const val MILLIS_PER_DAY = 86_400_000L
+
+/** How many ways a pair at one distance in time can be preferred to another: its other sides agree, a person said so. */
+private const val PAIR_PREFERENCES = 4
 
 internal fun matchingWindow(
     first: Int?,
@@ -164,6 +168,7 @@ private fun matchSpeaking(records: List<Record>): Matched {
     val byOwn = ordered.indices.flatMap { index -> ordered[index].own.variants.map { it to index } }.groupBy({ it.first }, { it.second })
     val byClaim =
         ordered.indices.flatMap { index -> ordered[index].claim.landingVariants.map { it to index } }.groupBy({ it.first }, { it.second })
+    val copies = copies(ordered)
     val coverage = coverage(ordered)
     for (step in 2..4) {
         val possible =
@@ -187,11 +192,18 @@ private fun matchSpeaking(records: List<Record>): Matched {
                 pool
                     .distinct()
                     .filter {
-                        it > index && matchStep(record, ordered[it], coverage) == step
+                        it > index && copies.mayPair(index, it) && matchStep(record, ordered[it], coverage) == step
                     }.map { other ->
-                        // A pair that fits by what a person said is preferred to one that fits only by what the source said.
+                        // Nearer in time first. At the same time, a pair whose other sides agree is preferred, so two statements
+                        // listing several payments of one amount pair each payer with itself; then a pair that fits by what a
+                        // person said is preferred to one that fits only by what the source said.
                         val decided = matchStep(record, ordered[other], coverage, Line::decidedVariants) == step
-                        CandidatePair(index, other, timeDistance(record, ordered[other]) * 2 + if (decided) 0 else 1)
+                        val agree = sameAccount(record.claim.movement, ordered[other].claim.movement)
+                        CandidatePair(
+                            index,
+                            other,
+                            timeDistance(record, ordered[other]) * PAIR_PREFERENCES + (if (agree) 0 else 2) + if (decided) 0 else 1,
+                        )
                     }
             }
         while (true) {
@@ -331,4 +343,48 @@ private fun decidedPairs(ordered: List<Record>): List<Pair<Int, Int>> {
         }.filter { [first, second] -> first != second }
         .distinct()
         .sortedWith(compareBy({ it.first }, { it.second }))
+}
+
+/** What makes records of one source copies of each other: nothing a match reads tells them apart. */
+private data class CopyKey(
+    val date: String,
+    val description: String,
+    val lines: List<Movement>,
+)
+
+/** Each record's place among the copies its source has of it, and how many copies each source has. */
+private class Copies(
+    private val keys: List<CopyKey>,
+    private val ranks: List<Int>,
+    private val counts: Map<Pair<SourceKey, CopyKey>, Int>,
+    private val sources: List<SourceKey>,
+) {
+    /**
+     * A record that the other source lists exactly as well pairs only with that, and two statements that each list as many
+     * copies pair them in order. Matching pairs as many records as it can first, so otherwise three overlapping statements
+     * could pair them crosswise, first with second, second with third and third with first, and no group could take the third.
+     */
+    fun mayPair(
+        first: Int,
+        second: Int,
+    ): Boolean {
+        val [firstKey, secondKey] = keys[first] to keys[second]
+        if (firstKey != secondKey) return count(sources[second], firstKey) == 0 && count(sources[first], secondKey) == 0
+        return count(sources[first], firstKey) != count(sources[second], secondKey) || ranks[first] == ranks[second]
+    }
+
+    private fun count(
+        source: SourceKey,
+        key: CopyKey,
+    ): Int = counts[source to key] ?: 0
+}
+
+private fun copies(ordered: List<Record>): Copies {
+    val keys = ordered.map { record -> CopyKey(record.date, record.description, record.lines.map { it.movement }) }
+    val seen = mutableMapOf<Pair<SourceKey, CopyKey>, Int>()
+    val ranks =
+        ordered.indices.map { index ->
+            (ordered[index].source to keys[index]).let { key -> (seen.getOrElse(key) { 0 } + 1).also { seen[key] = it } }
+        }
+    return Copies(keys, ranks, seen, ordered.map { it.source })
 }

@@ -1227,20 +1227,20 @@ app/csvimporter/src/commonTest/kotlin/com/moneymanager/database/csv/RevolutOwnHo
   a payment to the account's own holder is a placeholder counterparty
   a payment to someone else is not
 app/csvimporter/src/commonTest/kotlin/com/moneymanager/database/csv/SantanderQifMapperTest.kt
-  card payment extracts merchant as target account and tags type
-  direct debit extracts payee - reference and mandate
-  faster payment receipt flags the sender as a person
-  faster payment receipt without reference still parses sender
-  bill payment via faster payment flags recipient as a person with reference
-  bank giro credit extracts reference as counterparty - not a person
-  monthly account fee goes to the account's fee account
-  a pended payment to someone goes to them - not to the fee account
-  any other pended narrative is an account fee
-  description is cleaned of the trailing amount
-  unmatched payee falls back to the raw payee as the counterparty
-  persisted account mapping suppresses person detection
-  an exact-name mapping applies to the counterparty the payee is extracted to
-  content auto-detect picks Santander for santander rows and nothing for another bank
+  card payment extracts merchant as target account and tags type -> core/strategy/src/commonTest/kotlin/com/moneymanager/core/strategy/SantanderTest.kt: a card payment is to the merchant and says when it was posted
+  direct debit extracts payee - reference and mandate -> core/strategy/src/commonTest/kotlin/com/moneymanager/core/strategy/SantanderTest.kt: a direct debit is to the payee with its reference and mandate
+  faster payment receipt flags the sender as a person -> core/strategy/src/commonTest/kotlin/com/moneymanager/core/strategy/SantanderTest.kt: a faster payment received is from a person
+  faster payment receipt without reference still parses sender -> core/strategy/src/commonTest/kotlin/com/moneymanager/core/strategy/SantanderTest.kt: a faster payment received without a reference still names the sender
+  bill payment via faster payment flags recipient as a person with reference -> core/strategy/src/commonTest/kotlin/com/moneymanager/core/strategy/SantanderTest.kt: a bill payment by faster payment is to a person with its reference
+  bank giro credit extracts reference as counterparty - not a person -> core/strategy/src/commonTest/kotlin/com/moneymanager/core/strategy/SantanderTest.kt: a bank giro credit is from the name in its reference and not from a person
+  monthly account fee goes to the account's fee account -> core/strategy/src/commonTest/kotlin/com/moneymanager/core/strategy/SantanderTest.kt: the monthly account fee is a fee of the account
+  a pended payment to someone goes to them - not to the fee account -> core/strategy/src/commonTest/kotlin/com/moneymanager/core/strategy/SantanderTest.kt: a pended payment to someone is to them and not a fee
+  any other pended narrative is an account fee -> core/strategy/src/commonTest/kotlin/com/moneymanager/core/strategy/SantanderTest.kt: any other pended text is a fee of the account
+  description is cleaned of the trailing amount -> core/strategy/src/commonTest/kotlin/com/moneymanager/core/strategy/SantanderTest.kt: the description leaves out the amount at its end
+  unmatched payee falls back to the raw payee as the counterparty -> core/strategy/src/commonTest/kotlin/com/moneymanager/core/strategy/SantanderTest.kt: a payee no pattern knows is the other account as it is written
+  persisted account mapping suppresses person detection -> core/strategy/src/jvmTest/kotlin/com/moneymanager/core/strategy/SantanderImportTest.kt: a name a person gave an account takes the payment the payee is read as
+  an exact-name mapping applies to the counterparty the payee is extracted to -> core/strategy/src/jvmTest/kotlin/com/moneymanager/core/strategy/SantanderImportTest.kt: a name a person gave an account takes the payment the payee is read as
+  content auto-detect picks Santander for santander rows and nothing for another bank -> core/strategy/src/commonTest/kotlin/com/moneymanager/core/strategy/SantanderTest.kt: a statement is recognised by the words of Santander and one of another bank is not
 app/csvimporter/src/commonTest/kotlin/com/moneymanager/database/csv/WiseCsvMapperTest.kt
   OUT card payment routes from the Wise account to the counterparty
   IN transfer swaps sides so money flows from the counterparty into the Wise account
@@ -1497,8 +1497,8 @@ app/db/core/src/commonTest/kotlin/com/moneymanager/database/qif/AmexSantanderQif
   cardFirst_reconcilesAPaymentAcrossTheEasterWeekend
   theSameAmountAWeekApart_isNotReconciled
 app/db/core/src/commonTest/kotlin/com/moneymanager/database/qif/SantanderQifE2ETest.kt
-  santanderImport_consolidatesCounterparties_andModelsPeople
-  reimportingSameFile_producesOnlyDuplicates
+  santanderImport_consolidatesCounterparties_andModelsPeople -> core/strategy/src/jvmTest/kotlin/com/moneymanager/core/strategy/SantanderImportTest.kt: each counterparty is one account and a person who was paid owns theirs
+  reimportingSameFile_producesOnlyDuplicates -> core/strategy/src/jvmTest/kotlin/com/moneymanager/core/strategy/SantanderImportTest.kt: the same statement again changes nothing
 
 == Reading rows, PDFs, spreadsheets and SQLite files
 app/csvimporter/src/androidDeviceTest/kotlin/com/moneymanager/csvimporter/SqliteReadingTest.kt

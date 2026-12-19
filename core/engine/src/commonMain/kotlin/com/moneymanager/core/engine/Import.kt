@@ -76,6 +76,8 @@ internal suspend fun MoneyManagerDatabase.recordsForMatching(): List<Record> {
     val voids = ledgerQueries.voidRecords().awaitAsList().associate { it.record_id to it.reason }
     val adoptions = this.adoptions()
     val accountNames = entitiesQueries.entitiesOfKind("ACCOUNT").awaitAsList().associate { it.id to it.name }
+    val fees = ledgerQueries.feeLines().awaitAsList().associate { it.record_line_id to it.charged_line_id }
+    val feeAccounts = entitiesQueries.feeAccounts().awaitAsList().associate { it.account_id to FeeAccount(it.fee_account_id, it.name) }
     return ledgerQueries.recordsForMatching(WORKED_OUT_SET_ASIDE, adoptions.records).awaitAsList().groupBy { it.id }.map { [id, lines] ->
         val first = lines.first()
         val own = lines.firstOrNull { it.standing == "OWN" }
@@ -104,31 +106,32 @@ internal suspend fun MoneyManagerDatabase.recordsForMatching(): List<Record> {
             SourceKey(first.checksum),
             if (instant != null && calendar != null) instant.toLocalDateTime(calendar.zone).date.toString() else first.event_date,
             first.description,
-            lines.map {
-                val adopted = it.line_id.takeIf { id in adoptions.records }?.let { line -> adoptions.accounts[line] }
-                val account = if (id in adoptions.records) adopted?.let(accountNames::get) ?: UNIDENTIFIED else it.account
-                Line(
-                    if (it.standing == "OWN") Standing.Own else Standing.Claimed,
-                    Movement(
-                        account,
-                        it.asset,
-                        BigDecimal(it.amount),
-                        accountId = if (id in adoptions.records) adopted else it.account_id,
-                        assetId = it.asset_id,
-                    ),
-                    rows =
-                        rowPlaces[it.line_id]
-                            .orEmpty()
-                            .map { place -> SourceRow(place.sheet.toInt(), place.row_number.toInt()) }
-                            .toSet(),
-                    id = it.line_id,
-                    exchanged = it.line_id in exchanged,
-                    subLines = subLines[it.line_id].orEmpty(),
-                    through = through[it.line_id].orEmpty(),
-                    correction = decisions.amounts[it.line_id],
-                    chosen = chosen,
-                )
-            },
+            lines
+                .map {
+                    val adopted = it.line_id.takeIf { id in adoptions.records }?.let { line -> adoptions.accounts[line] }
+                    val account = if (id in adoptions.records) adopted?.let(accountNames::get) ?: UNIDENTIFIED else it.account
+                    Line(
+                        if (it.standing == "OWN") Standing.Own else Standing.Claimed,
+                        Movement(
+                            account,
+                            it.asset,
+                            BigDecimal(it.amount),
+                            accountId = if (id in adoptions.records) adopted else it.account_id,
+                            assetId = it.asset_id,
+                        ),
+                        rows =
+                            rowPlaces[it.line_id]
+                                .orEmpty()
+                                .map { place -> SourceRow(place.sheet.toInt(), place.row_number.toInt()) }
+                                .toSet(),
+                        id = it.line_id,
+                        exchanged = it.line_id in exchanged,
+                        subLines = subLines[it.line_id].orEmpty(),
+                        through = through[it.line_id].orEmpty(),
+                        correction = decisions.amounts[it.line_id],
+                        chosen = chosen,
+                    )
+                }.chargingFees(fees, feeAccounts),
             id = id,
             identifiers = identifiers[id].orEmpty().map { TransactionIdentifier(it.name, it.identifier_value) }.toSet(),
             window = first.business_days?.toInt(),
@@ -338,6 +341,7 @@ internal suspend fun MoneyManagerDatabase.storeRecord(
     if (record.allBalances) reconciliationQueries.saveAllBalances(id)
     ordersQueries.clearRecordOrder(id)
     record.fillOf?.let { ordersQueries.saveOrderFill(id, this.orderId(it)) }
+    val lineIds = mutableListOf<Long>()
     (record.lines + record.stated).forEachIndexed { position, line ->
         // A comparison source is the statement of no account of ours, so all it says is claimed.
         val standing =
@@ -355,6 +359,7 @@ internal suspend fun MoneyManagerDatabase.storeRecord(
                 queries.updateLine(position.toLong(), standing, account, asset, amount.toString(), line.id)
                 line.id
             }
+        lineIds += lineId
         assetsQueries.saveLineAssetRecord(lineId, writer.storeAsset(checkNotNull(line.reportedAsset)))
         queries.clearLineExchanged(lineId)
         attributesQueries.clearSubLines(lineId)
@@ -395,6 +400,10 @@ internal suspend fun MoneyManagerDatabase.storeRecord(
                 }
             writer.storeAccount(account)?.let { entitiesQueries.saveLineAccountRecord(lineId, it) }
         }
+    }
+    for ([position, line] in record.lines.withIndex()) {
+        queries.clearLineFee(lineIds[position])
+        line.feeOf?.let { queries.saveLineFee(lineIds[position], lineIds[it]) }
     }
 }
 
@@ -532,3 +541,18 @@ internal suspend fun storeEntities(
         }
     }
 }
+
+/** A fee goes to the fee account of the account its charged line is about, as that account is now. */
+private fun List<Line>.chargingFees(
+    fees: Map<Long, Long>,
+    feeAccounts: Map<Long, FeeAccount>,
+): List<Line> =
+    map { line ->
+        val charged = fees[line.id]?.let { id -> indexOfFirst { it.id == id } }?.takeIf { it >= 0 } ?: return@map line
+        val chargedTo = this[charged].movement
+        val fee = chargedTo.accountId?.let(feeAccounts::get)
+        line.copy(
+            movement = line.movement.copy(account = fee?.name ?: feeAccountName(chargedTo.account), accountId = fee?.accountId),
+            feeOf = charged,
+        )
+    }

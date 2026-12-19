@@ -18,6 +18,7 @@ import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
+import kotlin.test.assertTrue
 import kotlin.time.Duration.Companion.minutes
 
 /** The report on real files, with the files of a scenario in place of real ones. */
@@ -72,6 +73,28 @@ class RealFilesTest {
         }
 
     @Test
+    fun naming_a_strategy_and_an_account_gives_v2_only_its_files_and_compares_only_that_account() {
+        var gift: Gift? = null
+        report(
+            files = listOf(csv),
+            newApp = {
+                gift = it
+                Balances(emptyList())
+            },
+            only = Only(setOf(PAYPAL_CSV), setOf(PAYPAL)),
+        ) { [lines, old] ->
+            assertEquals(listOf(csv), requireNotNull(gift).sources.map { it.name })
+            val paypal = old.holdings.filter { it.account == PAYPAL }
+            assertTrue(paypal.isNotEmpty())
+            assertTrue(paypal.size < old.holdings.size)
+            assertEquals(
+                listOf("Downloads: 0", "Balances: ${paypal.size} in the old app", "${paypal.size} balances differ in v2, which has 0"),
+                lines.drop(1).take(3),
+            )
+        }
+    }
+
+    @Test
     fun a_database_that_is_not_there_is_not_made() =
         runTest {
             val missing = createTempDirectory("comparison-test").resolve("typo.db")
@@ -83,6 +106,7 @@ class RealFilesTest {
     private fun report(
         files: List<String>,
         newApp: NewApp,
+        only: Only = Only(),
         check: (Pair<List<String>, Balances>) -> Unit,
     ) = runTest(timeout = 10.minutes) {
         val folder = createTempDirectory("comparison-test")
@@ -94,10 +118,15 @@ class RealFilesTest {
             val database = Path(location.path)
             val before = database.readBytes()
             // The oracle gives its files a made-up checksum.
-            val lines = realFilesReport(folder, database, newApp) { file: Path -> "checksum-${file.name}" }
+            val lines = realFilesReport(folder, database, newApp, { file: Path -> "checksum-${file.name}" }, only)
             assertContentEquals(before, database.readBytes())
             check(lines to old)
         }
+    }
+
+    private companion object {
+        const val PAYPAL = "PayPal"
+        const val PAYPAL_CSV = "PayPal CSV"
     }
 
     private fun OracleScenario.download() = gift().sources.filterIsInstance<Given.Download>().single()

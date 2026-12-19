@@ -93,6 +93,14 @@ best, but then the 11th and the 13th are too far apart, and one payment counts a
 **A match uses up both sides.** When the bank's claim is met by Savings, then Savings' claim "from somewhere" is met by the
 bank too. It can't go on to meet another payment of the same amount.
 
+**A record that the other source lists exactly as well pairs only with that.** Exactly means the same day, description and
+lines. If both list several such copies, as many each, they pair in order: the first with the first. Otherwise three statements
+covering the same days, each listing two £350 cash deposits, could pair them crosswise (first with second, second with third,
+third with first), and no group could take the third pair, so one deposit would count twice.
+
+**At the same time, a pair whose other sides agree is preferred.** Two statements each list £7 from Ann, from Bob and from Cat
+on one day: each payer pairs with itself, not with whoever is listed in the same place.
+
 **When the times are equal too**, the order is the newest source first, then the source's own key (a file's checksum), then
 the place in it. The choice doesn't change any balance, but it has to be the same every time.
 

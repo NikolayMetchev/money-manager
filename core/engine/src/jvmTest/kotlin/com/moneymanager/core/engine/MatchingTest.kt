@@ -8,6 +8,7 @@ import com.moneymanager.core.db.withInMemoryLedger
 import com.moneymanager.core.model.EventTime
 import com.moneymanager.core.model.MatchingWindow
 import com.moneymanager.core.model.SourceKey
+import com.moneymanager.core.model.SourceRow
 import com.moneymanager.core.model.Standing
 import com.moneymanager.core.model.TransactionIdentifier
 import kotlinx.coroutines.test.runTest
@@ -164,6 +165,58 @@ class MatchingTest {
         val overlap = debit.copy(source = SourceKey("yearly"))
         val credit = payment("savings", "Savings", "Current", "2026-12-04", "25")
         assertEquals(setOf(debit, overlap, credit), match(listOf(credit, debit, overlap)).single().toSet())
+    }
+
+    @Test
+    fun `three overlapping statements that each list the same two payments give two events`() {
+        val statements =
+            listOf("first", "second", "third").flatMap { source ->
+                (1..2).map { row ->
+                    payment(source, "Current", "Shop", "2026-12-04", "-25").let { record ->
+                        record.copy(lines = record.lines.map { it.copy(rows = setOf(SourceRow(0, row))) })
+                    }
+                }
+            }
+        for (input in listOf(statements, statements.reversed())) {
+            val groups = match(input)
+            assertEquals(listOf(3, 3), groups.map { it.size })
+            assertTrue(groups.all { group -> group.map { it.source }.distinct().size == 3 })
+        }
+    }
+
+    @Test
+    fun `three overlapping statements that each list two payments of one amount to one account pair each with itself`() {
+        val statements =
+            listOf("first", "second", "third").flatMap { source ->
+                listOf("Cash in", "Cash in at a machine").mapIndexed { row, description ->
+                    payment(source, "Current", "Cash", "2026-12-04", "350").let { record ->
+                        record.copy(description = description, lines = record.lines.map { it.copy(rows = setOf(SourceRow(0, row))) })
+                    }
+                }
+            }
+        for (input in listOf(statements, statements.reversed())) {
+            val groups = match(input)
+            assertEquals(
+                setOf(setOf("Cash in"), setOf("Cash in at a machine")),
+                groups.map { group -> group.map { it.description }.toSet() }.toSet(),
+            )
+            assertEquals(listOf(3, 3), groups.map { it.size })
+        }
+    }
+
+    @Test
+    fun `two overlapping statements pair each of several payments of one amount with the same payer`() {
+        val payers = listOf("Ann", "Bob", "Cat")
+        val statements =
+            listOf("first" to payers, "second" to payers.reversed()).flatMap { [source, order] ->
+                order.mapIndexed { row, payer ->
+                    payment(source, "Current", payer, "2026-12-04", "7").let { record ->
+                        record.copy(lines = record.lines.map { it.copy(rows = setOf(SourceRow(0, row))) })
+                    }
+                }
+            }
+        val groups = match(statements)
+        assertEquals(payers.map { setOf(it) }.toSet(), groups.map { group -> group.map { it.claim.movement.account }.toSet() }.toSet())
     }
 
     @Test
