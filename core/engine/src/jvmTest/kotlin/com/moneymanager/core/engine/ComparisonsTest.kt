@@ -33,7 +33,7 @@ class ComparisonsTest {
         ledger { database ->
             database.applyRequest(ImportRequest(listOf(bank(), koinly("old", PRODUCED, CARD, CAFE)), TIME)).requireSaved()
             assertEquals(2, database.transactionCount())
-            assertEquals(BigDecimal("-107"), database.balanceOf("Monzo"))
+            assertEquals(BigDecimal("-107"), database.monzoBalance())
 
             val report = database.compare(KOINLY)
             assertEquals(listOf("External"), report.unlinked)
@@ -56,7 +56,7 @@ class ComparisonsTest {
                     .map { it.amount },
             )
 
-            val spam = database.comparisonRecord("old", SPAM)
+            val spam = database.oldRecord(SPAM)
             val report = database.applyRequest(ImportRequest(listOf(koinly("new", PRODUCED + 1.hours, CARD, CAFE)), TIME)).requireSaved()
             assertEquals(listOf(spam), report.comparisonRecordsHidden)
             assertEquals(
@@ -81,10 +81,10 @@ class ComparisonsTest {
     fun `an adopted event counts as claims and a newer export of it keeps the adoption`() =
         ledger { database ->
             database.applyRequest(ImportRequest(listOf(bank(), koinly("old", PRODUCED, CARD, CAFE)), TIME)).requireSaved()
-            val cafe = database.comparisonRecord("old", CAFE)
+            val cafe = database.oldRecord(CAFE)
             database.applyRequest(ImportRequest(time = TIME, decisions = listOf(RequestDecision.Adopt(cafe)))).requireSaved()
             assertEquals(3, database.transactionCount())
-            assertEquals(BigDecimal("-147"), database.balanceOf("Monzo"))
+            assertEquals(BigDecimal("-147"), database.monzoBalance())
             assertTrue(
                 database
                     .compare(KOINLY)
@@ -94,19 +94,19 @@ class ComparisonsTest {
 
             database.applyRequest(ImportRequest(listOf(koinly("new", PRODUCED + 1.hours, CARD, CAFE)), TIME)).requireSaved()
             assertEquals(3, database.transactionCount())
-            assertEquals(BigDecimal("-147"), database.balanceOf("Monzo"))
+            assertEquals(BigDecimal("-147"), database.monzoBalance())
 
             // A newer export without it takes it away.
             database.applyRequest(ImportRequest(listOf(koinly("newest", PRODUCED + 2.hours, CARD, LATE)), TIME)).requireSaved()
             assertEquals(2, database.transactionCount())
-            assertEquals(BigDecimal("-107"), database.balanceOf("Monzo"))
+            assertEquals(BigDecimal("-107"), database.monzoBalance())
         }
 
     @Test
     fun `a person links accounts or says they are none of ours`() =
         ledger { database ->
             database.applyRequest(ImportRequest(listOf(bank(), koinly("old", PRODUCED, CARD, CAFE)), TIME)).requireSaved()
-            val shop = database.accountNamed("Shop")
+            val shop = database.shop()
             val link = RequestDecision.LinkComparisonAccount(KOINLY, "External", shop)
             database.applyRequest(ImportRequest(time = TIME, decisions = listOf(link))).requireSaved()
             val linked = database.compare(KOINLY)
@@ -125,7 +125,7 @@ class ComparisonsTest {
     fun `a person ignores one of theirs or says it agrees with one of ours`() =
         ledger { database ->
             database.applyRequest(ImportRequest(listOf(bank(), koinly("old", PRODUCED, CARD, CAFE)), TIME)).requireSaved()
-            val cafe = database.comparisonRecord("old", CAFE)
+            val cafe = database.oldRecord(CAFE)
             val agree = RequestDecision.SameEvent(cafe, database.bankRecord(SNACK), same = true)
             database.applyRequest(ImportRequest(time = TIME, decisions = listOf(agree))).requireSaved()
             assertEquals(2, database.transactionCount())
@@ -164,7 +164,7 @@ class ComparisonsTest {
         val other: String,
     )
 
-    private fun bank() = file("bank", null, PRODUCED, listOf(CARD.copyFor("Shop"), SNACK))
+    private fun bank() = file("bank", null, PRODUCED, listOf(CARD.paidToShop(), SNACK))
 
     private fun koinly(
         name: String,
@@ -172,7 +172,7 @@ class ComparisonsTest {
         vararg events: Event,
     ) = file(name, KOINLY, producedAt, events.toList())
 
-    private fun Event.copyFor(other: String) = Event(time, description, account, amount, other)
+    private fun Event.paidToShop() = Event(time, description, account, amount, "Shop")
 
     private fun file(
         name: String,
@@ -240,25 +240,22 @@ class ComparisonsTest {
             .id
     }
 
-    private suspend fun MoneyManagerDatabase.comparisonRecord(
-        file: String,
-        event: Event,
-    ) = this.recordOf(file, event.description)
+    private suspend fun MoneyManagerDatabase.oldRecord(event: Event) = this.recordOf("old", event.description)
 
     private suspend fun MoneyManagerDatabase.bankRecord(event: Event) = this.recordOf("bank", event.description)
 
-    private suspend fun MoneyManagerDatabase.accountNamed(name: String): Long =
+    private suspend fun MoneyManagerDatabase.shop(): Long =
         this.entitiesQueries
             .entitiesOfKind("ACCOUNT")
             .awaitAsList()
-            .single { it.name == name }
+            .single { it.name == "Shop" }
             .id
 
-    private suspend fun MoneyManagerDatabase.balanceOf(account: String): BigDecimal =
+    private suspend fun MoneyManagerDatabase.monzoBalance(): BigDecimal =
         this.ledgerQueries
             .allLegs()
             .awaitAsList()
-            .filter { it.account == account }
+            .filter { it.account == "Monzo" }
             .fold(BigDecimal.ZERO) { sum, leg -> sum + BigDecimal(leg.amount) }
 
     private suspend fun MoneyManagerDatabase.transactionCount(): Int =
