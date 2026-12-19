@@ -15,10 +15,10 @@ import com.moneymanager.importdirectory.folderDownloadTaskKey
 import com.moneymanager.importdirectory.subfolderSearchTaskKey
 import com.moneymanager.importengineapi.createAccount
 import com.moneymanager.importengineapi.createImportDirectory
-import com.moneymanager.importfilesource.ImportFileEntry
-import com.moneymanager.importfilesource.ImportFileSource
 import com.moneymanager.importfilesource.ImportFileSourceFactory
-import com.moneymanager.importfilesource.ImportSubfolder
+import com.moneymanager.importfilesource.source.ImportFileEntry
+import com.moneymanager.importfilesource.source.ImportFileSource
+import com.moneymanager.importfilesource.source.ImportSubfolder
 import com.moneymanager.tasks.TaskManager
 import com.moneymanager.tasks.TaskScope
 import com.moneymanager.tasks.TaskState

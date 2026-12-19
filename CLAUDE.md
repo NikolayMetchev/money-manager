@@ -216,10 +216,11 @@ workflow because label events start it: any other label's run skips, without can
 | `app/strategies/` | Built-in strategy/pass-through definitions in Kotlin — rendered to the `webpage/strategy-library` catalog site by `tools/strategy-catalog` on Pages deploys (DB-free, nothing checked in or seeded). The catalog also publishes the asset list: the ISO 4217 currencies and crypto coins with their aliases (see **Money and Currency Handling**) |
 | `app/strategycatalog/` (+ `di/`) | Browse/install the published strategy catalog (`StrategyCatalogController`) |
 | `app/sampledata/` | The sample data behind Settings' "Generate sample data": `generateSampleData` writes it all through the `ImportEngine` (DB-free). Visible to `app/ui/settings` only |
-| `app/importfilesource/{core,localfolder}/` | `ImportFileSource` abstraction for import directories; local-folder / Android SAF implementations |
+| `utils/importfilesource/{core,localfolder}/` | Shared `ImportFileSource` abstraction and local-folder / Android SAF implementations |
+| `app/importfilesource/core/` | The old app's directory-specific factory and Drive folder picker interfaces |
 | `app/remotestorage/core/` | Generic `RemoteStorageProvider` interface + factory (DB-free, backend-agnostic) |
-| `app/remotestorage/googledrive/` | Google Drive backend — Drive REST v3 over Ktor (every platform) |
-| `app/remotestorage/googledrive/loopback/` | The installed-app loopback sign-in (desktop and CLI): `LoopbackRedirectReceiver` on raw `ktor-network` sockets, which the browser has none of, and the vault-backed `googleDriveProvider`/`googleDriveTokenSource` built on it |
+| `utils/googledrive/` | Google Drive backend — Drive REST v3 over Ktor (every platform) |
+| `utils/googledrive/loopback/` | The installed-app loopback sign-in (desktop and CLI): `LoopbackRedirectReceiver` on raw `ktor-network` sockets, which the browser has none of, and the vault-backed `googleDriveProvider`/`googleDriveTokenSource` built on it |
 | `app/remotestorage/sync/` | Hydrate/push orchestration (`RemoteDatabaseSyncService`/`RemoteDatabaseController`) |
 | `app/di/scope/`, `app/di/params/` | The `AppScope`/`DatabaseScope` markers, and `AppComponentParams`. Leaf modules, so contributing a DI module costs nothing else |
 | `app/di/core/` | The `AppComponent` graph only. Metro merges contributors off its compile classpath (see **Dependency Injection**) |
@@ -395,10 +396,10 @@ re-hydrates it (decrypt → inflate → write local `.db` → rebuild materializ
 - `app/remotestorage/core` — generic `RemoteStorageProvider` (a *dumb* file store:
   `upload`/`download`/`list`/`delete`) + `RemoteStorageProviderFactory`. **DB-free and crypto-free** on
   purpose, so backends stay reusable and testable. Don't add DB/encryption methods here.
-- `app/remotestorage/googledrive` — Drive REST v3 over the shared **Ktor** client, all in `commonMain`
+- `utils/googledrive` — Drive REST v3 over the shared **Ktor** client, all in `commonMain`
   (runs on JVM, Android, native **and** the browser; the Google Java SDK is JVM-only and not used). Sign-in is a
   `GoogleAccessTokenSource`: on desktop and in the CLI the installed-app loopback flow
-  (`app/remotestorage/googledrive/loopback`), with the redirect received on raw `ktor-network` sockets; on Android
+  (`utils/googledrive/loopback`), with the redirect received on raw `ktor-network` sockets; on Android
   Google Identity Services; in the browser GIS's token model (`BrowserGoogleAccessTokenSource`, `webMain`): a popup
   grants an access token for the build's "Web application" client (`GOOGLE_OAUTH_WEB_CLIENT_ID`), held in memory
   only, with no refresh token, so the vault keeps nothing and a build without the client offers no Drive. The only platform-specific piece of the loopback flow is `BrowserLauncher`: `SystemBrowserLauncher` (`utils/browser`: JVM and native)
@@ -936,12 +937,12 @@ set of writes.
   tests then run in Node as `:test_wasmJs` and `:test_js`. Code the browser shares with native goes in `nonJvmMain`,
   code both browser targets share in `webMain`. So far: `utils/{bigdecimal,currency,humanreadable,files,httpclient}`, `utils/parsers/{csv,qif}`, `app/di/scope`,
   `app/model/*`, `app/importengineapi`, `app/tasks`, `app/cryptodata`, `utils/{regex,coroutines,rest}`,
-  `utils/parsers/xlsx` (unsupported there, as on native), `app/importfilesource/{core,localfolder}` (local folders build but
+  `utils/parsers/xlsx` (unsupported there, as on native), `utils/importfilesource/{core,localfolder}` (local folders build but
   can't be read: the browser has no file times), the importers
   (`app/{csvimporter,apiimporter,importer}`), `app/{reconciliation,strategies,query}`,
   `app/presenter/*`, the database (`app/db/{schema,seed,read,write,repository,core,di}`,
   `app/di/params`, `test/app/db`), `utils/{archive,localsettings,credentialvault}` (+ their `di`), `app/{importdirectory,apiimport,session}`
-  `app/remotestorage/{core,sync,googledrive}`, `app/strategycatalog` (+ `di`), and the Compose UI: `app/ui/*`,
+  `app/remotestorage/{core,sync}`, `utils/googledrive`, `app/strategycatalog` (+ `di`), and the Compose UI: `app/ui/*`,
   `app/ui/imports/*` and `utils/compose/*`, whose web tests stay off (`kmp_web_tests false`: Compose's tests need a
   browser canvas). In the browser the database picker lists the databases in the worker's store
   (`LocalBrowserDatabases`, which the entry point supplies from `WebDatabaseManager.listDatabases`) and asks for a name,

@@ -95,6 +95,9 @@ data class ImportRequest(
     val edits: List<Edit> = emptyList(),
     val decisions: List<RequestDecision> = emptyList(),
     val downloads: List<DownloadBatch> = emptyList(),
+    val folderLinks: List<FolderLink> = emptyList(),
+    val keepReplacedSources: Set<SourceKey> = emptySet(),
+    val device: Long? = null,
 )
 
 internal data class Movement(

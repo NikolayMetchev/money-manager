@@ -1,7 +1,7 @@
 package com.moneymanager.csvimporter
 
 import com.moneymanager.coroutines.ioDispatcher
-import com.moneymanager.importfilesource.ImportFileSource
+import com.moneymanager.importfilesource.source.ImportFileSource
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope

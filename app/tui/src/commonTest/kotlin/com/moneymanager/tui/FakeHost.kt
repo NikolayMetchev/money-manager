@@ -10,9 +10,9 @@ import com.moneymanager.credentialvault.testing.inMemoryCredentialVault
 import com.moneymanager.domain.model.AppVersion
 import com.moneymanager.domain.model.DbLocation
 import com.moneymanager.domain.model.importdirectory.ImportDirectory
-import com.moneymanager.importfilesource.ImportFileSource
 import com.moneymanager.importfilesource.ImportFileSourceFactory
 import com.moneymanager.importfilesource.localfolder.LocalFolderImportFileSource
+import com.moneymanager.importfilesource.source.ImportFileSource
 import com.moneymanager.remotestorage.sync.RemoteDatabaseController
 import com.moneymanager.session.DatabaseSession
 import com.moneymanager.session.DatabaseSessions

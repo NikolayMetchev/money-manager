@@ -22,8 +22,8 @@ import com.moneymanager.importengineapi.CsvImportMutation
 import com.moneymanager.importengineapi.ImportBatch
 import com.moneymanager.importengineapi.ImportEngine
 import com.moneymanager.importengineapi.recordDirectoryFileImported
-import com.moneymanager.importfilesource.ImportFileEntry
-import com.moneymanager.importfilesource.ImportFileSource
+import com.moneymanager.importfilesource.source.ImportFileEntry
+import com.moneymanager.importfilesource.source.ImportFileSource
 import com.moneymanager.xlsx.createXlsxParser
 import kotlinx.coroutines.flow.first
 import kotlin.coroutines.cancellation.CancellationException

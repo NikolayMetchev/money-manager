@@ -31,6 +31,7 @@ internal suspend fun MoneyManagerDatabase.applyImport(
     time: Instant,
     identities: Map<FileBatch, ReadingIdentity>,
     downloads: List<DownloadBatch> = emptyList(),
+    device: Long? = null,
 ) {
     val newFiles =
         files.filter { file ->
@@ -48,7 +49,7 @@ internal suspend fun MoneyManagerDatabase.applyImport(
             }
         }
     val newDownloads = downloads.filter { downloadsQueries.downloadByKey(it.batch.source.value).awaitAsOneOrNull() == null }
-    if (newFiles.isNotEmpty() || newDownloads.isNotEmpty()) this.write(time, newFiles, identities, newDownloads)
+    if (newFiles.isNotEmpty() || newDownloads.isNotEmpty()) this.write(time, newFiles, identities, newDownloads, device)
 }
 
 private data class MatchingCalendar(
@@ -175,9 +176,11 @@ private suspend fun MoneyManagerDatabase.write(
     files: List<FileBatch>,
     identities: Map<FileBatch, ReadingIdentity>,
     downloads: List<DownloadBatch>,
+    device: Long?,
 ) {
     val queries = ledgerQueries
     val change = newChange(time)
+    device?.let { importFoldersQueries.linkChangeDevice(change, it) }
     val readingAccounts = mutableMapOf<Long, Long>()
     val existing = this.matchedRecordSets()
     val changedTransactions = mutableSetOf<Long>()

@@ -10,7 +10,6 @@
 == Kept as they are
 app/importfilesource/
 app/model/calendar/
-app/remotestorage/googledrive/
 app/tasks/
 app/terminal/
 tools/android-device-test/
@@ -1095,7 +1094,7 @@ app/db/core/src/commonTest/kotlin/com/moneymanager/database/csv/ImportDirectoryS
   a subfolder still inherits the account set on its top-level folder
   import all limited to some folders leaves the others alone
   import all can stop after downloading
-  a re-download that would need an unimport is left for a person
+  a re-download that would need an unimport is left for a person -> core/strategy/src/jvmTest/kotlin/com/moneymanager/core/strategy/FolderScannerTest.kt: replacement by already known content removes only a source with no other place and can be refused
   import all lists card references no account owns
 app/importdirectory/src/commonTest/kotlin/com/moneymanager/importdirectory/DirectoryDownloadResultsTest.kt
   download all summary counts files and folders and prefixes issues with the folder
