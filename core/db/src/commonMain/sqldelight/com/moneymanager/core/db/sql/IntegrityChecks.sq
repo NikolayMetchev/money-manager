@@ -214,6 +214,7 @@ SELECT decision_id FROM decision_in_force WHERE (
     CASE WHEN EXISTS (SELECT 1 FROM decision_entity_name WHERE decision_entity_name.decision_id = decision_in_force.decision_id) THEN 1 ELSE 0 END +
     CASE WHEN EXISTS (SELECT 1 FROM decision_entity_not_identifier WHERE decision_entity_not_identifier.decision_id = decision_in_force.decision_id) THEN 1 ELSE 0 END +
     CASE WHEN EXISTS (SELECT 1 FROM decision_entity_not_name WHERE decision_entity_not_name.decision_id = decision_in_force.decision_id) THEN 1 ELSE 0 END +
+    CASE WHEN EXISTS (SELECT 1 FROM decision_entity_not_same WHERE decision_entity_not_same.decision_id = decision_in_force.decision_id) THEN 1 ELSE 0 END +
     CASE WHEN EXISTS (SELECT 1 FROM decision_entity_pattern WHERE decision_entity_pattern.decision_id = decision_in_force.decision_id) THEN 1 ELSE 0 END +
     CASE WHEN EXISTS (SELECT 1 FROM decision_gap_answer WHERE decision_gap_answer.decision_id = decision_in_force.decision_id) THEN 1 ELSE 0 END +
     CASE WHEN EXISTS (SELECT 1 FROM decision_gap_nothing WHERE decision_gap_nothing.decision_id = decision_in_force.decision_id) THEN 1 ELSE 0 END +

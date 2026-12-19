@@ -190,12 +190,17 @@ internal suspend fun MoneyManagerDatabase.recordsForMatching(): List<Record> {
 /** Works out every transaction again. Events whose records disagree are set aside instead. */
 internal suspend fun MoneyManagerDatabase.concludeAll(): List<Conclusion> {
     ledgerQueries.clearWorkedOutSetAside(WORKED_OUT_SET_ASIDE)
-    val feeAccounts = entitiesQueries.feeAccounts().awaitAsList().associate { it.account_id to FeeAccount(it.fee_account_id, it.name) }
-    val conclusions = match(recordsForMatching()).map { conclude(it, feeAccounts) }
+    val conclusions = workOutAll()
     for (conclusion in conclusions) {
         conclusion.setAside?.let { reason -> conclusion.records.forEach { ledgerQueries.setAside(it.id, reason) } }
     }
     return checkTransactions(conclusions.filter { it.setAside == null })
+}
+
+/** Every event worked out from the records not already set aside, without writing anything. */
+internal suspend fun MoneyManagerDatabase.workOutAll(): List<Conclusion> {
+    val feeAccounts = entitiesQueries.feeAccounts().awaitAsList().associate { it.account_id to FeeAccount(it.fee_account_id, it.name) }
+    return match(recordsForMatching()).map { conclude(it, feeAccounts) }
 }
 
 private suspend fun MoneyManagerDatabase.write(

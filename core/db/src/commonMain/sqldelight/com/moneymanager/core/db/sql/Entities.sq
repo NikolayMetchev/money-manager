@@ -580,6 +580,7 @@ AND NOT EXISTS (SELECT 1 FROM decision_entity_not_identifier WHERE entity_id = e
 AND NOT EXISTS (SELECT 1 FROM decision_entity_pattern WHERE entity_id = entity.id)
 AND NOT EXISTS (SELECT 1 FROM decision_entity_institution_name WHERE entity_id = entity.id)
 AND NOT EXISTS (SELECT 1 FROM decision_entity_merge WHERE entity_id = entity.id OR into_entity_id = entity.id)
+AND NOT EXISTS (SELECT 1 FROM decision_entity_not_same WHERE entity_id = entity.id OR other_entity_id = entity.id)
 AND NOT EXISTS (SELECT 1 FROM account_fee_account WHERE account_id = entity.id OR fee_account_id = entity.id)
 AND NOT EXISTS (SELECT 1 FROM account_location WHERE account_id = entity.id)
 AND NOT EXISTS (SELECT 1 FROM person_favourite WHERE person_id = entity.id)
@@ -613,3 +614,93 @@ feeAccounts:
 SELECT account_fee_account.account_id, account_fee_account.fee_account_id, entity.name FROM account_fee_account
 JOIN entity ON entity.id = account_fee_account.fee_account_id
 ORDER BY account_fee_account.account_id;
+
+accountTransactions:
+SELECT DISTINCT leg.transaction_id FROM leg_account JOIN leg ON leg.id = leg_account.leg_id
+WHERE leg_account.account_id IN ? ORDER BY leg.transaction_id;
+
+assetTransactions:
+SELECT DISTINCT leg.transaction_id FROM leg_asset JOIN leg ON leg.id = leg_asset.leg_id
+WHERE leg_asset.asset_id IN ? ORDER BY leg.transaction_id;
+
+-- How many records from sources other than a person's typing are about the entity.
+sourceRecordsAbout:
+SELECT COUNT(*) FROM entity_record_entity
+JOIN active_entity_record ON active_entity_record.id = entity_record_entity.entity_record_id
+WHERE entity_record_entity.entity_id = ?
+AND NOT EXISTS (SELECT 1 FROM typed_entity_record WHERE typed_entity_record.entity_record_id = entity_record_entity.entity_record_id);
+
+typedRecordsOf:
+SELECT entity_record_id FROM typed_entity_record WHERE entity_id = ? ORDER BY entity_record_id;
+
+-- Whatever else still needs the entity, so that deleting it is refused.
+entityUses:
+SELECT
+    (SELECT COUNT(*) FROM record_line_account WHERE account_id = :entity) +
+    (SELECT COUNT(*) FROM leg_account WHERE account_id = :entity) +
+    (SELECT COUNT(*) FROM record_line_through WHERE account_id = :entity) +
+    (SELECT COUNT(*) FROM record_line_asset WHERE asset_id = :entity) +
+    (SELECT COUNT(*) FROM leg_asset WHERE asset_id = :entity) +
+    (SELECT COUNT(*) FROM decision_account WHERE account_id = :entity) +
+    (SELECT COUNT(*) FROM decision_asset WHERE asset_id = :entity) +
+    (SELECT COUNT(*) FROM decision_comparison_account WHERE account_id = :entity) +
+    (SELECT COUNT(*) FROM import_folder_account WHERE account_id = :entity) +
+    (SELECT COUNT(*) FROM source_reading_account WHERE account_id = :entity) +
+    (SELECT COUNT(*) FROM default_currency WHERE asset_id = :entity) +
+    (SELECT COUNT(*) FROM account_owner WHERE person_id = :entity) +
+    (SELECT COUNT(*) FROM entity_merge WHERE entity_id = :entity OR into_entity_id = :entity);
+
+typedNameFacts:
+SELECT entity_record_name.fact_id FROM typed_entity_record
+JOIN entity_record_fact ON entity_record_fact.entity_record_id = typed_entity_record.entity_record_id
+JOIN entity_record_name ON entity_record_name.fact_id = entity_record_fact.id
+WHERE typed_entity_record.entity_id = ? AND entity_record_name.name_key = ?;
+
+typedIdentifierFacts:
+SELECT entity_record_identifier.fact_id FROM typed_entity_record
+JOIN entity_record_fact ON entity_record_fact.entity_record_id = typed_entity_record.entity_record_id
+JOIN entity_record_identifier ON entity_record_identifier.fact_id = entity_record_fact.id
+WHERE typed_entity_record.entity_id = ? AND entity_record_identifier.type_id = ? AND entity_record_identifier.value = ?;
+
+typedOwnerFacts:
+SELECT account_record_owner.fact_id FROM typed_entity_record
+JOIN entity_record_fact ON entity_record_fact.entity_record_id = typed_entity_record.entity_record_id
+JOIN account_record_owner ON account_record_owner.fact_id = entity_record_fact.id
+JOIN entity_record_entity AS owner ON owner.entity_record_id = account_record_owner.person_record_id
+WHERE typed_entity_record.entity_id = ? AND owner.entity_id = ?;
+
+-- Whether a source other than a person's typing says the name, identifier or owner.
+nameSaidBySources:
+SELECT COUNT(*) FROM entity_record_name
+JOIN entity_record_fact ON entity_record_fact.id = entity_record_name.fact_id
+JOIN active_entity_record ON active_entity_record.id = entity_record_fact.entity_record_id
+JOIN entity_record_entity ON entity_record_entity.entity_record_id = active_entity_record.id
+WHERE entity_record_entity.entity_id = ? AND entity_record_name.name_key = ?
+AND NOT EXISTS (SELECT 1 FROM typed_entity_record WHERE typed_entity_record.entity_record_id = active_entity_record.id);
+
+identifierSaidBySources:
+SELECT COUNT(*) FROM entity_record_identifier
+JOIN entity_record_fact ON entity_record_fact.id = entity_record_identifier.fact_id
+JOIN active_entity_record ON active_entity_record.id = entity_record_fact.entity_record_id
+JOIN entity_record_entity ON entity_record_entity.entity_record_id = active_entity_record.id
+WHERE entity_record_entity.entity_id = ? AND entity_record_identifier.type_id = ? AND entity_record_identifier.value = ?
+AND NOT EXISTS (SELECT 1 FROM typed_entity_record WHERE typed_entity_record.entity_record_id = active_entity_record.id);
+
+ownerSaidBySources:
+SELECT COUNT(*) FROM account_record_owner
+JOIN entity_record_fact ON entity_record_fact.id = account_record_owner.fact_id
+JOIN active_entity_record ON active_entity_record.id = entity_record_fact.entity_record_id
+JOIN entity_record_entity AS owned ON owned.entity_record_id = active_entity_record.id
+JOIN entity_record_entity AS owner ON owner.entity_record_id = account_record_owner.person_record_id
+WHERE owned.entity_id = ? AND owner.entity_id = ?
+AND NOT EXISTS (SELECT 1 FROM typed_entity_record WHERE typed_entity_record.entity_record_id = active_entity_record.id);
+
+deleteEntityFact:
+DELETE FROM entity_record_fact WHERE id = ?;
+
+entityNameKeys:
+SELECT entity_name.entity_id, entity_name.name_key FROM entity_name JOIN entity ON entity.id = entity_name.entity_id
+WHERE entity.kind = ? GROUP BY entity_name.entity_id, entity_name.name_key ORDER BY entity_name.entity_id, entity_name.name_key;
+
+entityIdentifierTypes:
+SELECT id, name FROM entity_identifier_type WHERE kind = ? ORDER BY id;

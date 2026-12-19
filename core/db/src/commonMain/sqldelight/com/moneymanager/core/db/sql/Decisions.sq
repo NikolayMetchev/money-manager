@@ -159,6 +159,21 @@ CREATE INDEX idx_decision_entity_merge ON decision_entity_merge(entity_id);
 
 CREATE INDEX idx_decision_entity_merge_into ON decision_entity_merge(into_entity_id);
 
+-- A person answered that two entities are not one, so the app stops suggesting it. The lower id comes first.
+CREATE TABLE decision_entity_not_same (
+    decision_id INTEGER PRIMARY KEY NOT NULL,
+    entity_id INTEGER NOT NULL,
+    other_entity_id INTEGER NOT NULL,
+    CHECK (entity_id < other_entity_id),
+    FOREIGN KEY (decision_id) REFERENCES decision(id) ON DELETE CASCADE,
+    FOREIGN KEY (entity_id) REFERENCES entity(id) ON DELETE RESTRICT,
+    FOREIGN KEY (other_entity_id) REFERENCES entity(id) ON DELETE RESTRICT
+);
+
+CREATE INDEX idx_decision_entity_not_same ON decision_entity_not_same(entity_id, other_entity_id);
+
+CREATE INDEX idx_decision_entity_not_same_other ON decision_entity_not_same(other_entity_id);
+
 CREATE TABLE decision_account_not_owner (
     decision_id INTEGER PRIMARY KEY NOT NULL,
     account_id INTEGER NOT NULL,
@@ -236,6 +251,7 @@ BEGIN
     DELETE FROM decision_entity_pattern WHERE decision_id IN (SELECT decision_id FROM decision_source WHERE source_id = old.id);
     DELETE FROM decision_entity_institution_name WHERE decision_id IN (SELECT decision_id FROM decision_source WHERE source_id = old.id);
     DELETE FROM decision_entity_merge WHERE decision_id IN (SELECT decision_id FROM decision_source WHERE source_id = old.id);
+    DELETE FROM decision_entity_not_same WHERE decision_id IN (SELECT decision_id FROM decision_source WHERE source_id = old.id);
     DELETE FROM decision_account_not_owner WHERE decision_id IN (SELECT decision_id FROM decision_source WHERE source_id = old.id);
     DELETE FROM decision_transaction_record WHERE decision_id IN (SELECT decision_id FROM decision_source WHERE source_id = old.id);
     DELETE FROM transaction_version WHERE (transaction_id, change_id) IN (
@@ -531,3 +547,57 @@ SELECT decision_transaction_record.decision_id FROM decision_transaction_record
 JOIN decision_in_force ON decision_in_force.decision_id = decision_transaction_record.decision_id
 WHERE decision_transaction_record.record_id = ?
 ORDER BY decision_transaction_record.decision_id;
+
+refuseSameEntity:
+INSERT INTO decision_entity_not_same (decision_id, entity_id, other_entity_id) VALUES (?, ?, ?);
+
+notSameEntities:
+SELECT decision_entity_not_same.entity_id, decision_entity_not_same.other_entity_id FROM decision_entity_not_same
+JOIN decision_in_force ON decision_in_force.decision_id = decision_entity_not_same.decision_id
+ORDER BY decision_entity_not_same.entity_id, decision_entity_not_same.other_entity_id;
+
+-- What a decision says about an entity, as its history shows it. A chosen name shows as the name it brings.
+entityDecisionFacts:
+SELECT entity_id, 'NOT_NAME' AS fact, 'Name' AS label, name_key AS value FROM decision_entity_not_name WHERE decision_id = :decision
+UNION ALL
+SELECT entity_id, 'PATTERN', 'Pattern', pattern FROM decision_entity_pattern WHERE decision_id = :decision
+UNION ALL
+SELECT entity_id, 'INSTITUTION_NAME', institution, name_key FROM decision_entity_institution_name WHERE decision_id = :decision
+UNION ALL
+SELECT decision_entity_not_identifier.entity_id, 'NOT_IDENTIFIER', entity_identifier_type.name, decision_entity_not_identifier.value
+FROM decision_entity_not_identifier JOIN entity_identifier_type ON entity_identifier_type.id = decision_entity_not_identifier.type_id
+WHERE decision_entity_not_identifier.decision_id = :decision
+UNION ALL
+SELECT entity_id, 'MERGED_INTO', 'Merged into', CAST(into_entity_id AS TEXT) FROM decision_entity_merge WHERE decision_id = :decision
+UNION ALL
+SELECT account_id, 'NOT_OWNER', 'Owner', CAST(person_id AS TEXT) FROM decision_account_not_owner WHERE decision_id = :decision;
+
+-- Every decision that names the entity, in force or not.
+decisionsAboutEntity:
+SELECT decision_id FROM decision_entity_name WHERE entity_id = :entity
+UNION SELECT decision_id FROM decision_entity_not_name WHERE entity_id = :entity
+UNION SELECT decision_id FROM decision_entity_not_identifier WHERE entity_id = :entity
+UNION SELECT decision_id FROM decision_entity_pattern WHERE entity_id = :entity
+UNION SELECT decision_id FROM decision_entity_institution_name WHERE entity_id = :entity
+UNION SELECT decision_id FROM decision_entity_merge WHERE entity_id = :entity OR into_entity_id = :entity
+UNION SELECT decision_id FROM decision_entity_not_same WHERE entity_id = :entity OR other_entity_id = :entity
+UNION SELECT decision_id FROM decision_account_not_owner WHERE account_id = :entity OR person_id = :entity
+UNION SELECT decision_id FROM decision_asset_symbol WHERE asset_id = :entity;
+
+deleteDecision:
+DELETE FROM decision WHERE id = ?;
+
+refusedNames:
+SELECT decision_entity_not_name.decision_id FROM decision_entity_not_name
+JOIN decision_in_force ON decision_in_force.decision_id = decision_entity_not_name.decision_id
+WHERE decision_entity_not_name.entity_id = ? AND decision_entity_not_name.name_key = ?;
+
+refusedIdentifiers:
+SELECT decision_entity_not_identifier.decision_id FROM decision_entity_not_identifier
+JOIN decision_in_force ON decision_in_force.decision_id = decision_entity_not_identifier.decision_id
+WHERE decision_entity_not_identifier.entity_id = ? AND decision_entity_not_identifier.type_id = ? AND decision_entity_not_identifier.value = ?;
+
+refusedOwners:
+SELECT decision_account_not_owner.decision_id FROM decision_account_not_owner
+JOIN decision_in_force ON decision_in_force.decision_id = decision_account_not_owner.decision_id
+WHERE decision_account_not_owner.account_id = ? AND decision_account_not_owner.person_id = ?;

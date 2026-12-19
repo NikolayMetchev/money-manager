@@ -210,6 +210,7 @@ AND NOT EXISTS (SELECT 1 FROM decision_entity_not_identifier WHERE entity_id = a
 AND NOT EXISTS (SELECT 1 FROM decision_entity_pattern WHERE entity_id = asset.id)
 AND NOT EXISTS (SELECT 1 FROM decision_entity_institution_name WHERE entity_id = asset.id)
 AND NOT EXISTS (SELECT 1 FROM decision_entity_merge WHERE entity_id = asset.id OR into_entity_id = asset.id)
+AND NOT EXISTS (SELECT 1 FROM decision_entity_not_same WHERE entity_id = asset.id OR other_entity_id = asset.id)
 AND NOT EXISTS (SELECT 1 FROM default_currency WHERE asset_id = asset.id)
 AND NOT EXISTS (SELECT 1 FROM entity_attribute WHERE entity_id = asset.id)
 ORDER BY asset.id;
