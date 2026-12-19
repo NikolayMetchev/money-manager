@@ -9,6 +9,7 @@ import com.moneymanager.core.db.preserveTransactionVersion
 import com.moneymanager.core.db.sql.MoneyManagerDatabase
 import com.moneymanager.core.model.AccountRecord
 import com.moneymanager.core.model.AssetRecord
+import com.moneymanager.core.model.EntityRecord
 import com.moneymanager.core.model.Fact
 import com.moneymanager.core.model.OrderNumber
 import com.moneymanager.core.model.OrderRecord
@@ -69,7 +70,9 @@ internal suspend fun MoneyManagerDatabase.recordsForMatching(): List<Record> {
     val accountCalendars = mutableMapOf<Long, Long?>()
     val default = settingsQueries.defaultLocation().awaitAsOneOrNull()
     val voids = ledgerQueries.voidRecords().awaitAsList().associate { it.record_id to it.reason }
-    return ledgerQueries.recordsForMatching(WORKED_OUT_SET_ASIDE).awaitAsList().groupBy { it.id }.map { [id, lines] ->
+    val adoptions = this.adoptions()
+    val accountNames = entitiesQueries.entitiesOfKind("ACCOUNT").awaitAsList().associate { it.id to it.name }
+    return ledgerQueries.recordsForMatching(WORKED_OUT_SET_ASIDE, adoptions.records).awaitAsList().groupBy { it.id }.map { [id, lines] ->
         val first = lines.first()
         val own = lines.firstOrNull { it.standing == "OWN" }
         val calendarId = own?.account_id?.let { accountCalendars.getOrPut(it) { this.calendarForAccount(it) } } ?: default
@@ -98,9 +101,17 @@ internal suspend fun MoneyManagerDatabase.recordsForMatching(): List<Record> {
             if (instant != null && calendar != null) instant.toLocalDateTime(calendar.zone).date.toString() else first.event_date,
             first.description,
             lines.map {
+                val adopted = it.line_id.takeIf { id in adoptions.records }?.let { line -> adoptions.accounts[line] }
+                val account = if (id in adoptions.records) adopted?.let(accountNames::get) ?: UNIDENTIFIED else it.account
                 Line(
                     if (it.standing == "OWN") Standing.Own else Standing.Claimed,
-                    Movement(it.account, it.asset, BigDecimal(it.amount), accountId = it.account_id, assetId = it.asset_id),
+                    Movement(
+                        account,
+                        it.asset,
+                        BigDecimal(it.amount),
+                        accountId = if (id in adoptions.records) adopted else it.account_id,
+                        assetId = it.asset_id,
+                    ),
                     rows =
                         rowPlaces[it.line_id]
                             .orEmpty()
@@ -123,7 +134,10 @@ internal suspend fun MoneyManagerDatabase.recordsForMatching(): List<Record> {
             fillOf = orders[id],
             holidays = calendar?.holidays.orEmpty(),
             institution = institutions[first.checksum],
-            decided = decisions.records[id] ?: RecordDecisions(),
+            decided =
+                decisions.records[id]
+                    ?: adoptions.carried[id].orEmpty().firstNotNullOfOrNull { decisions.records[it] }
+                    ?: RecordDecisions(),
         )
     }
 }
@@ -167,10 +181,15 @@ private suspend fun MoneyManagerDatabase.write(
             source = queries.lastId().awaitAsOne()
             queries.insertFile(source, file.fileName, file.batch.source.value)
             filesQueries.insertBlob(source, file.original)
+            file.batch.comparison?.let { name ->
+                reconciliationQueries.insertComparison(name.trim())
+                reconciliationQueries.linkComparisonSource(source, reconciliationQueries.comparisonId(name.trim()).awaitAsOne())
+            }
             coordinatesValid = false
             records = recognise(file)
         } else {
             source = previousSource
+            this.requireSameComparison(source, file.batch.comparison)
             val stored = this.storedRecords(source, file.batch.source)
             val storedIds = stored.map { it.id }.toSet()
             for ([ids, transaction] in existing) {
@@ -228,20 +247,17 @@ private suspend fun MoneyManagerDatabase.write(
             filesQueries.recordRowError(source, unread.row.sheet.toLong(), unread.row.row.toLong(), unread.reason)
         }
         val writer = ReportedEntityWriter(this, source)
+        // A comparison keeps its own names for accounts and people, so it names none of ours.
+        val comparison = reconciliationQueries.comparisonOfSource(source).awaitAsOneOrNull()
         val readingAccount =
             file.batch.reading.account
+                ?.takeIf { comparison == null }
                 ?.let { writer.storeAccount(it) }
         if (readingAccount != null && storedStrategy != null) readingAccounts[source] = readingAccount
-        for (entity in file.batch.entities) {
-            when (entity) {
-                is AccountRecord -> writer.storeAccount(entity)
-                is PersonRecord -> writer.storePerson(entity)
-                is AssetRecord -> writer.storeAsset(entity)
-            }
-        }
+        storeEntities(file.batch.entities, writer, comparison != null)
         ordersQueries.clearSourceOrders(source)
         for (order in file.batch.orders) storeOrder(source, order, writer)
-        for (record in records) storeRecord(source, record, writer, file.batch.reading.holder)
+        for (record in records) storeRecord(source, record, writer, file.batch.reading.holder, comparison)
     }
     ordersQueries.removeEmptyOrders()
 
@@ -267,6 +283,7 @@ private suspend fun MoneyManagerDatabase.storeRecord(
     record: Record,
     writer: ReportedEntityWriter,
     holder: String?,
+    comparison: Long?,
 ) {
     val queries = this.ledgerQueries
     val attributes = this.attributesQueries
@@ -301,7 +318,8 @@ private suspend fun MoneyManagerDatabase.storeRecord(
     ordersQueries.clearRecordOrder(id)
     record.fillOf?.let { ordersQueries.saveOrderFill(id, this.orderId(it)) }
     record.lines.forEachIndexed { position, line ->
-        val standing = if (line.standing == Standing.Own) "OWN" else "CLAIMED"
+        // A comparison source is the statement of no account of ours, so all it says is claimed.
+        val standing = if (line.standing == Standing.Own && comparison == null) "OWN" else "CLAIMED"
         val [account, asset, amount] = line.movement
         val lineId =
             if (line.id == 0L) {
@@ -322,6 +340,16 @@ private suspend fun MoneyManagerDatabase.storeRecord(
         for (cell in line.cells.distinct()) {
             queries
                 .linkCell(lineId, source, cell.sheet.toLong(), cell.row.toLong(), cell.column.toLong())
+        }
+        if (comparison != null) {
+            val name = line.reportedAccount?.let { runCatching { it.displayName() }.getOrNull() }
+            if (name == null) {
+                reconciliationQueries.clearComparisonLine(lineId)
+            } else {
+                reconciliationQueries.addComparisonAccount(comparison, name)
+                reconciliationQueries.linkComparisonLine(lineId, reconciliationQueries.comparisonAccountId(comparison, name).awaitAsOne())
+            }
+            return@forEachIndexed
         }
         line.reportedAccount?.let { reported ->
             val account =
@@ -402,5 +430,34 @@ private suspend fun MoneyManagerDatabase.storeOrder(
     }
     for (cell in order.places.filterIsInstance<Place.Cell>().distinct()) {
         orders.linkOrderCell(id, source, cell.sheet.toLong(), cell.row.toLong(), cell.column.toLong())
+    }
+}
+
+private suspend fun MoneyManagerDatabase.requireSameComparison(
+    source: Long,
+    comparison: String?,
+) {
+    val stored =
+        this.reconciliationQueries.comparisonOfSource(source).awaitAsOneOrNull()?.let { id ->
+            reconciliationQueries
+                .allComparisons()
+                .awaitAsList()
+                .single { it.id == id }
+                .name
+        }
+    require(stored == comparison?.trim()) { "A file is a comparison source or one of ours, not both" }
+}
+
+private suspend fun storeEntities(
+    entities: List<EntityRecord>,
+    writer: ReportedEntityWriter,
+    comparison: Boolean,
+) {
+    for (entity in entities) {
+        when (entity) {
+            is AccountRecord -> if (!comparison) writer.storeAccount(entity)
+            is PersonRecord -> if (!comparison) writer.storePerson(entity)
+            is AssetRecord -> writer.storeAsset(entity)
+        }
     }
 }
