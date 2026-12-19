@@ -12,7 +12,7 @@ class AttributesTest {
     @Test
     fun `attributes follow newest records and latest decisions with withdrawal`() =
         runTest {
-            withInMemoryLedger { database ->
+            withCheckedInMemoryLedger { database ->
                 val ledger = database.ledgerQueries
                 val attributes = database.attributesQueries
                 val decisions = database.decisionsQueries
@@ -21,6 +21,8 @@ class AttributesTest {
                 val name = attributes.attributeNameId("Bank's category").awaitAsOne()
                 ledger.insertTransaction("2026-12-01")
                 val transaction = ledger.lastId().awaitAsOne()
+                ledger.insertLeg(transaction, "Bank", "GBP", "-10")
+                ledger.insertLeg(transaction, "Shop", "GBP", "10")
 
                 suspend fun report(
                     date: String,
@@ -60,14 +62,14 @@ class AttributesTest {
                 decisions.withdrawDecision(first, change)
                 assertEquals("Shopping", attributes.transactionAttributes(transaction).awaitAsOne().attribute_value)
                 assertEquals("Groceries", attributes.attributesForRecord(old).awaitAsOne().value_)
-                assertTrue(database.integrityProblems().isEmpty())
+                assertNoProblems(database.integrityProblems())
             }
         }
 
     @Test
     fun `a line and its own part cannot count toward the same figure`() =
         runTest {
-            withInMemoryLedger { database ->
+            withCheckedInMemoryLedger { database ->
                 val ledger = database.ledgerQueries
                 val attributes = database.attributesQueries
                 ledger.insertSource("2026-12-01T00:00:00Z")
@@ -91,7 +93,7 @@ class AttributesTest {
                 attributes.saveSubLineFigure(insurance, "Acme #42", "National Insurance")
                 assertEquals(line, attributes.linesForFigure("Acme #42", "Deductions").awaitAsOne().id)
                 assertEquals(tax, attributes.subLinesForFigure("Acme #42", "Income tax").awaitAsOne().id)
-                assertTrue(database.integrityProblems().isEmpty())
+                assertNoProblems(database.integrityProblems())
             }
         }
 }

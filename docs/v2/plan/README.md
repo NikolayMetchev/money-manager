@@ -194,7 +194,7 @@ Each item brings its tables, queries and rules, on every platform.
   foreign keys with the assembled schema.
 - [x] **D12. Shrinking for the cloud and backups.** Check that copying preserves F2's
   [mark](../design/database/history.md#knowing-that-something-changed) and a settings write renews it.
-- [ ] **D13. Complete the integrity check** started in F2. Each table brings its own checks for rules SQL can't
+- [x] **D13. Complete the integrity check** started in F2. Each table brings its own checks for rules SQL can't
   enforce. Run them together at the end of every database test.
 - [ ] **D14. An old database is recognised.** The app says what it is and leaves it alone.
 

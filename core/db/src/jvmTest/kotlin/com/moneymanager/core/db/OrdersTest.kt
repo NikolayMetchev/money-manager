@@ -14,7 +14,7 @@ class OrdersTest {
     @Test
     fun `unfilled orders persist and newer reports win until their source is removed`() =
         runTest {
-            withInMemoryLedger { database ->
+            withCheckedInMemoryLedger { database ->
                 val ledger = database.ledgerQueries
                 val orders = database.ordersQueries
                 val entities = database.entitiesQueries
@@ -68,7 +68,7 @@ class OrdersTest {
                 database.eraseSourceWithHistory(newest, change)
                 database.eraseSourceWithHistory(oldest, change)
                 assertNull(orders.orderByNumber("Exchange order", "8841").awaitAsOneOrNull())
-                assertTrue(database.integrityProblems().isEmpty())
+                assertNoProblems(database.integrityProblems())
             }
         }
 }

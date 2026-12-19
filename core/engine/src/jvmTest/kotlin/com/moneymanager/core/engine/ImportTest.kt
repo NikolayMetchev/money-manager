@@ -4,6 +4,7 @@ import app.cash.sqldelight.async.coroutines.awaitAsList
 import app.cash.sqldelight.async.coroutines.awaitAsOne
 import app.cash.sqldelight.driver.jdbc.sqlite.JdbcSqliteDriver
 import com.moneymanager.bigdecimal.BigDecimal
+import com.moneymanager.core.db.foreignKeyProblems
 import com.moneymanager.core.db.integrityProblems
 import com.moneymanager.core.db.sql.MoneyManagerDatabase
 import com.moneymanager.core.model.AccountRecord
@@ -63,7 +64,7 @@ class ImportTest {
                         .awaitAsList()
                         .size,
                 )
-                assertTrue(database.integrityProblems().isEmpty())
+                assertTrue((database.integrityProblems() + foreignKeyProblems(driver)).isEmpty())
             }
         }
 
@@ -138,7 +139,7 @@ class ImportTest {
                         .map { DatabaseRow(it.table_name, it.row_key) }
                         .toSet(),
                 )
-                assertTrue(database.integrityProblems().isEmpty())
+                assertTrue((database.integrityProblems() + foreignKeyProblems(driver)).isEmpty())
             }
         }
 
@@ -146,6 +147,7 @@ class ImportTest {
     fun `an intervening import makes a preview stale`() =
         runTest {
             JdbcSqliteDriver(JdbcSqliteDriver.IN_MEMORY).use { driver ->
+                driver.execute(null, "PRAGMA foreign_keys = ON", 0)
                 MoneyManagerDatabase.Schema.create(driver).await()
                 val database = MoneyManagerDatabase(driver)
                 val preview = database.previewImport(ImportRequest(listOf(file("Monzo", "Marcus", "-25")), TIME))
@@ -161,6 +163,7 @@ class ImportTest {
                 assertFailsWith<IllegalStateException> { preview.confirm() }
                 assertEquals(mark, database.ledgerQueries.mark().awaitAsOne())
                 assertEquals(listOf("Savings"), database.ledgerQueries.knownFiles().awaitAsList())
+                assertTrue((database.integrityProblems() + foreignKeyProblems(driver)).isEmpty())
             }
         }
 
@@ -168,6 +171,7 @@ class ImportTest {
     fun `conflicting and invalid batches fail before writes but unread rows are saved`() =
         runTest {
             JdbcSqliteDriver(JdbcSqliteDriver.IN_MEMORY).use { driver ->
+                driver.execute(null, "PRAGMA foreign_keys = ON", 0)
                 MoneyManagerDatabase.Schema.create(driver).await()
                 val database = MoneyManagerDatabase(driver)
                 val initial = database.ledgerQueries.mark().awaitAsOne()
@@ -202,6 +206,7 @@ class ImportTest {
                         .awaitAsList()
                         .size,
                 )
+                assertTrue((database.integrityProblems() + foreignKeyProblems(driver)).isEmpty())
             }
         }
 
@@ -247,7 +252,7 @@ class ImportTest {
                 assertEquals(mark, queries.mark().awaitAsOne())
                 assertEquals(changes, queries.changes().awaitAsList())
                 assertEquals(legs, queries.allLegs().awaitAsList())
-                assertTrue(database.integrityProblems().isEmpty())
+                assertTrue((database.integrityProblems() + foreignKeyProblems(driver)).isEmpty())
             }
         }
 }

@@ -24,7 +24,7 @@ class SnapshotTest {
             val content = byteArrayOf(11, 22, 33)
             try {
                 val saved =
-                    withFileLedger(live) { database ->
+                    withCheckedFileLedger(live) { database ->
                         database.transaction {
                             val ledger = database.ledgerQueries
                             ledger.insertSource("2026-12-01T00:00:00Z")
@@ -48,7 +48,7 @@ class SnapshotTest {
                         snapshotLedger(live, backup)
                         assertFails { snapshotLedger(live, backup) }
                         assertEquals(after, database.ledgerQueries.mark().awaitAsOne())
-                        assertTrue(database.integrityProblems().isEmpty())
+                        assertNoProblems(database.integrityProblems())
                         after
                     }
                 assertTrue(
@@ -58,17 +58,17 @@ class SnapshotTest {
                 JdbcSqliteDriver("jdbc:sqlite:$live").use { driver ->
                     compactLedger(driver)
                 }
-                withFileLedger(live) { database ->
+                withCheckedFileLedger(live) { database ->
                     assertEquals(saved, database.ledgerQueries.mark().awaitAsOne())
                     val source = database.filesQueries.fileByChecksum("retained").awaitAsOne()
                     assertContentEquals(content, database.filesQueries.originalFile(source).awaitAsOne())
                 }
-                withFileLedger(backup) { database ->
+                withCheckedFileLedger(backup) { database ->
                     assertTrue(database.settingsQueries.setupWizardCompleted().awaitAsOne())
                     assertEquals(saved, database.ledgerQueries.mark().awaitAsOne())
                     val source = database.filesQueries.fileByChecksum("retained").awaitAsOne()
                     assertContentEquals(content, database.filesQueries.originalFile(source).awaitAsOne())
-                    assertTrue(database.integrityProblems().isEmpty())
+                    assertNoProblems(database.integrityProblems())
                 }
             } finally {
                 SystemFileSystem.delete(backup, mustExist = false)
