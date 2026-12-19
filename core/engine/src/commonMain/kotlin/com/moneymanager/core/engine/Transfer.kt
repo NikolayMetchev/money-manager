@@ -6,6 +6,7 @@ import com.moneymanager.core.model.AssetRecord
 import com.moneymanager.core.model.EventTime
 import com.moneymanager.core.model.ImportBatch
 import com.moneymanager.core.model.LineAccount
+import com.moneymanager.core.model.OrderNumber
 import com.moneymanager.core.model.Outcome
 import com.moneymanager.core.model.Place
 import com.moneymanager.core.model.SourceKey
@@ -159,12 +160,21 @@ internal data class Record(
     val decided: RecordDecisions = RecordDecisions(),
     /** Why the source says the event did not happen. */
     val voidReason: String? = null,
+    /** The order this trade fills. Fills of one order may add up to one trade in another source. */
+    val fillOf: OrderNumber? = null,
+    val refundOf: Set<TransactionIdentifier> = emptySet(),
 ) {
     /** The date the source gave, and the one a person typed. Either can match. */
     val dates: List<String> get() = listOfNotNull(date, decided.date?.value).distinct()
 
-    val own: Line get() = lines.single { it.standing == Standing.Own }
-    val claim: Line get() = lines.single { it.standing == Standing.Claimed }
+    /** A trade: what one account gave and what it received, both its own lines. */
+    val trade: Boolean get() = lines.size == 2 && lines.all { it.standing == Standing.Own && it.exchanged }
+
+    /** The account the source speaks for. Of a trade, what it gave. */
+    val own: Line get() = if (trade) lines.minBy { it.movement.amount } else lines.single { it.standing == Standing.Own }
+
+    /** What it says about the other side. Of a trade, what its account received. */
+    val claim: Line get() = if (trade) lines.maxBy { it.movement.amount } else lines.single { it.standing == Standing.Claimed }
 
     /** Half of an exchange whose other half is in another file. */
     val exchangeHalf: Boolean get() = own.exchanged && claim.movement.account == UNIDENTIFIED
@@ -218,6 +228,8 @@ internal fun recognise(file: FileBatch): List<Record> =
             producedAt = file.batch.producedAt,
             attributes = record.attributes.toMap(),
             voidReason = (record.outcome as? Outcome.Declined)?.reason,
+            fillOf = record.fillOf,
+            refundOf = record.refundOf,
         )
     }
 

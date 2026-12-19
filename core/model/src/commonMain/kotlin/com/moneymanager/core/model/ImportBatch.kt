@@ -72,6 +72,8 @@ data class ImportBatch(
     val entities: List<EntityRecord> = emptyList(),
     val unread: List<Unread> = emptyList(),
     val catalogue: Boolean = false,
+    /** Orders the source reports, filled or not. A trade names the order it fills with [ImportRecord.fillOf]. */
+    val orders: List<OrderRecord> = emptyList(),
 )
 
 @Serializable
@@ -82,7 +84,54 @@ data class ImportRecord(
     val outcome: Outcome = Outcome.Happened,
     val attributes: Map<String, String> = emptyMap(),
     val lines: List<ImportLine>,
+    /** The order that this trade filled, or part of it. An order's number is not an identifier of the trade. */
+    val fillOf: OrderNumber? = null,
+    /** An identifier of the purchase that this refunds. */
+    val refundOf: Set<TransactionIdentifier> = emptySet(),
 )
+
+/** What a source says about an order: what to buy or sell, and at which price. It moves no money. */
+@Serializable
+data class OrderRecord(
+    val number: OrderNumber,
+    val account: AccountRecord,
+    val placedAt: Instant,
+    val side: OrderSide,
+    val asset: AssetRecord,
+    /** What it is paid in. */
+    val against: AssetRecord,
+    val state: OrderState,
+    val quantity: OrderQuantity? = null,
+    /** The worst price accepted for one unit of [asset], in [against]. An order at any price has none. */
+    @Serializable(with = LedgerDecimalSerializer::class)
+    val limit: BigDecimal? = null,
+    val attributes: Map<String, String> = emptyMap(),
+    val places: List<Place> = emptyList(),
+)
+
+/** "Binance order number" and its value. */
+@Serializable
+data class OrderNumber(
+    val type: String,
+    val value: String,
+)
+
+@Serializable
+enum class OrderSide { BUY, SELL }
+
+@Serializable
+enum class OrderState { OPEN, FILLED, PARTLY_FILLED, CANCELLED, REJECTED }
+
+/** How much was asked for: of what is bought or sold, or of what it is paid in. */
+@Serializable
+data class OrderQuantity(
+    val measuredIn: OrderMeasure,
+    @Serializable(with = LedgerDecimalSerializer::class)
+    val amount: BigDecimal,
+)
+
+@Serializable
+enum class OrderMeasure { ASSET, AGAINST }
 
 @Serializable
 sealed interface Standing {

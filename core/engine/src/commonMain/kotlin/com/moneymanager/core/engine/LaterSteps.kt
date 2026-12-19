@@ -82,7 +82,10 @@ private fun <T> subsets(
         }
     }
 
-/** Step 5: two to four claims, or own lines, of one source add up to another's own line, and no other set does. */
+/**
+ * Step 5: two to four claims, or own lines, of one source add up to another's own line, and no other set does. A trade's fills
+ * add up in both assets, and when they and the trade name one order, any number of them can.
+ */
 private fun sums(
     records: List<Record>,
     suggestions: MutableList<Suggestion>,
@@ -98,23 +101,24 @@ private fun sums(
             val claims =
                 fromSource
                     .filter {
-                        val claim = it.claim.landing
-                        sameAccount(claim, own) && sameAsset(claim, own) && claim.amount.positive() == own.amount.positive() &&
+                        !target.trade && !it.trade &&
+                            it.claim.landing.let { claim -> sameAccount(claim, own) && sameAsset(claim, own) } &&
+                            it.claim.landing.amount
+                                .positive() == own.amount.positive() &&
                             (target.claim.movement.account == UNIDENTIFIED || sameAccount(target.claim.movement, it.own.movement))
                     }.take(MOST_CANDIDATES_PER_SOURCE)
-            val owns =
-                fromSource
-                    .filter {
-                        val line = it.own.movement
-                        sameAccount(line, own) && sameAsset(line, own) && line.amount.positive() == own.amount.positive()
-                    }.take(MOST_CANDIDATES_PER_SOURCE)
+            val owns = fromSource.filter { ownFits(it, target) }.take(MOST_CANDIDATES_PER_SOURCE)
             for (size in FEWEST_PARTS..MOST_PARTS) {
                 subsets(claims, size)
                     .filter { parts -> total(parts.map { it.claim.movement.amount }).compareTo(own.amount) == 0 }
                     .forEach(found::add)
                 subsets(owns, size)
-                    .filter { parts -> agreeAtCommonDecimals(total(parts.map { it.own.movement.amount }), own.amount) }
+                    .filter { parts -> ownsAddUp(parts, target) }
                     .forEach(found::add)
+            }
+            if (target.fillOf != null) {
+                val fills = fromSource.filter { it.fillOf == target.fillOf && ownFits(it, target) }
+                if (fills.size > MOST_PARTS && ownsAddUp(fills, target)) found += fills
             }
         }
         val distinct = found.map { it.toSet() }.distinct()
@@ -133,6 +137,28 @@ private fun sums(
     return groups to records.filter { it !in used }
 }
 
+/** Its own line is about the target's account and asset, the same way round, and a trade's other side is too. */
+private fun ownFits(
+    part: Record,
+    target: Record,
+): Boolean {
+    if (part.trade != target.trade || !sameDirection(part.own.movement, target.own.movement)) return false
+    return !target.trade || sameDirection(part.claim.movement, target.claim.movement)
+}
+
+private fun sameDirection(
+    first: Movement,
+    second: Movement,
+): Boolean = sameAccount(first, second) && sameAsset(first, second) && first.amount.positive() == second.amount.positive()
+
+/** Sources round differently, so the sums are compared at the decimals both give: of what was given, and what was received. */
+private fun ownsAddUp(
+    parts: List<Record>,
+    target: Record,
+): Boolean =
+    agreeAtCommonDecimals(total(parts.map { it.own.movement.amount }), target.own.movement.amount) &&
+        (!target.trade || agreeAtCommonDecimals(total(parts.map { it.claim.movement.amount }), target.claim.movement.amount))
+
 /** A claim that says nothing, or names an account whose own statement we don't have. */
 private fun Record.claimIsOpen(statements: Set<Pair<Long?, String>>): Boolean {
     val claim = claim.movement
@@ -146,6 +172,7 @@ private fun aloneFits(
     second: Record,
     statements: Set<Pair<Long?, String>>,
 ): Boolean {
+    if (first.trade || second.trade) return false
     if (first.source == second.source || !recordsFitWindow(first, second)) return false
     val own = first.own.movement
     val other = second.own.movement
@@ -236,7 +263,7 @@ private fun namedButDifferent(records: List<Record>): List<Suggestion> =
     records.withIndex().flatMap { [index, first] ->
         records
             .drop(index + 1)
-            .filter { first.source != it.source && recordsFitWindow(first, it) }
+            .filter { first.source != it.source && recordsFitWindow(first, it) && !first.trade && !it.trade }
             .mapNotNull { second ->
                 listOf(first to second, second to first)
                     .firstOrNull { [namer, named] -> names(namer, named) }

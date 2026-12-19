@@ -195,3 +195,15 @@ WHEN (SELECT source_id FROM order_record WHERE id = new.order_record_id) <> (SEL
 BEGIN
     SELECT RAISE(ABORT, 'Order path must belong to the source of the order record');
 END;
+
+clearRecordOrder:
+DELETE FROM record_order WHERE record_id = ?;
+
+clearSourceOrders:
+DELETE FROM order_record WHERE source_id = ?;
+
+recordOrders:
+SELECT record_order.record_id, transaction_identifier_type.name, exchange_order.number
+FROM record_order
+JOIN exchange_order ON exchange_order.id = record_order.order_id
+JOIN transaction_identifier_type ON transaction_identifier_type.id = exchange_order.type_id;
