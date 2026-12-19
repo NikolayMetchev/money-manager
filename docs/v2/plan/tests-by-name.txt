@@ -898,24 +898,24 @@ app/db/core/src/commonTest/kotlin/com/moneymanager/database/BuiltInCsvStrategyIn
   installing the built-in Monzo CSV strategy round-trips through the database
   installing the built-in Binance CSV strategy round-trips through the database
 app/db/core/src/commonTest/kotlin/com/moneymanager/database/service/CsvStrategyExportReferencesTest.kt
-  parsing reports every account category and currency the database lacks
-  parsing leaves out what already exists and the uncategorized category
-  creating from an export makes each entity the person asked to create and maps to it
-  creating from an export maps a reference to the existing entity the person picked
+  parsing reports every account category and currency the database lacks -> differs
+  parsing leaves out what already exists and the uncategorized category -> differs
+  creating from an export makes each entity the person asked to create and maps to it -> differs
+  creating from an export maps a reference to the existing entity the person picked -> differs
 app/db/core/src/commonTest/kotlin/com/moneymanager/database/service/CsvStrategyExportRoundTripTest.kt
   every seeded csv strategy survives an export-import round trip unchanged
 app/db/core/src/commonTest/kotlin/com/moneymanager/database/service/StrategyLibraryGlobalMappingsTest.kt
-  global mappings are listed as one file once there is one
-  a global mappings file names the accounts it lacks
-  applying global mappings creates the missing account and never duplicates a mapping
-  applying global mappings uses the account the person picked
-  a pass-through definition and the asset list name no account to resolve
+  global mappings are listed as one file once there is one -> differs
+  a global mappings file names the accounts it lacks -> differs
+  applying global mappings creates the missing account and never duplicates a mapping -> differs
+  applying global mappings uses the account the person picked -> differs
+  a pass-through definition and the asset list name no account to resolve -> differs
 app/db/core/src/commonTest/kotlin/com/moneymanager/database/service/StrategyLibraryServiceTest.kt
-  csv strategy round-trips with its per-strategy account mapping - keyed by name - no duplicates
-  a QIF strategy is classified as QIF - a plain one as CSV
-  a PDF strategy is classified as PDF and round-trips its line rules in order
-  api strategy round-trips and re-applies by name without duplicating
-  pass-through definition round-trips and re-applies by name without duplicating
+  csv strategy round-trips with its per-strategy account mapping - keyed by name - no duplicates -> differs
+  a QIF strategy is classified as QIF - a plain one as CSV -> differs
+  a PDF strategy is classified as PDF and round-trips its line rules in order -> differs
+  api strategy round-trips and re-applies by name without duplicating -> core/strategy/src/jvmTest/kotlin/com/moneymanager/core/strategy/StrategySharingTest.kt: adding a strategy whose name exists shows what differs and replaces it
+  pass-through definition round-trips and re-applies by name without duplicating -> core/strategy/src/jvmTest/kotlin/com/moneymanager/core/strategy/NamesFileTest.kt: a names file holds names identifiers owners and patterns and a merged pair is one entry
   the asset list lists seeded currencies - skips user-created ones - and installs only missing codes
   a database holding the published list hashes as it
   a published location replaces the database's copy and round-trips
@@ -959,14 +959,14 @@ app/db/read/src/commonTest/kotlin/com/moneymanager/database/json/CsvStrategyJson
   encode and decode DateTimeParsingMapping with combined date-time format
   decoding a config without optional sections defaults them
 app/db/read/src/commonTest/kotlin/com/moneymanager/database/json/StrategyArtifactCodecTest.kt
-  unordered collections serialize to identical bytes regardless of construction order
-  csv hash ignores the version stamp
-  legacy account currency mapping drops out of exports and their canonical hashes
-  csv hash still distinguishes regex rule order because rules are first-match-wins
-  global mappings hash ignores mapping order and version
-  decoding returns collections in canonical order
+  unordered collections serialize to identical bytes regardless of construction order -> core/strategy/src/jvmTest/kotlin/com/moneymanager/core/strategy/StrategySharingTest.kt: a strategy is written the same way every time with its name in front
+  csv hash ignores the version stamp -> differs
+  legacy account currency mapping drops out of exports and their canonical hashes -> differs
+  csv hash still distinguishes regex rule order because rules are first-match-wins -> core/strategy/src/jvmTest/kotlin/com/moneymanager/core/strategy/StrategySharingTest.kt: rules in another order are another strategy
+  global mappings hash ignores mapping order and version -> differs
+  decoding returns collections in canonical order -> core/strategy/src/jvmTest/kotlin/com/moneymanager/core/strategy/StrategySharingTest.kt: a strategy is written the same way every time with its name in front
 app/db/read/src/jvmTest/kotlin/com/moneymanager/database/json/StrategyExportUnsortedCollectionGuardTest.kt
-  every List Set or Map field reachable from a strategy export root is sorted or explicitly ordered
+  every List Set or Map field reachable from a strategy export root is sorted or explicitly ordered -> core/strategy/src/jvmTest/kotlin/com/moneymanager/core/strategy/StrategySharingTest.kt: a strategy is written the same way every time with its name in front
 app/strategycatalog/src/commonTest/kotlin/com/moneymanager/strategycatalog/StrategyCatalogControllerTest.kt
   refreshClassifiesInstalledUpdateAvailableAndNotInstalled
   fetchFailureSurfacesErrorAndKeepsLastGoodItems
@@ -2112,21 +2112,21 @@ app/remotestorage/sync/src/commonTest/kotlin/com/moneymanager/remotestorage/sync
   a field that cannot round-trip is not persisted at all
   a never-synced key has no baseline
 app/remotestorage/sync/src/commonTest/kotlin/com/moneymanager/remotestorage/sync/StrategySyncControllerTest.kt
-  local-only strategy is NEW_LOCAL then uploaded and IN_SYNC
-  remote-only strategy is AVAILABLE and only imported when selected
-  local edit after sync is LOCAL_AHEAD and re-uploads
-  external remote change is REMOTE_AHEAD
-  both sides changed is CONFLICT and not auto-uploaded
-  remote revision drift without content change stays LOCAL_AHEAD and auto-uploads
-  remote revision drift with no changes at all stays IN_SYNC
-  busy flag is cleared when a sync operation fails
-  reconnect forces a fresh sign-in even when already signed in
-  reconnect fails when the library is not connected
-  identical content on both sides with no baseline is IN_SYNC not conflict
-  an unreadable remote file is flagged on its row and the rest of the pull carries on
-  an unreadable remote copy of a local strategy is neither compared nor overwritten by a sync
-  an unreadable remote copy is replaced by the local one when the person chooses to
-  a fixed remote file is readable again
+  local-only strategy is NEW_LOCAL then uploaded and IN_SYNC -> core/strategy/src/jvmTest/kotlin/com/moneymanager/core/strategy/StrategySharingTest.kt: two databases share their strategies through the library
+  remote-only strategy is AVAILABLE and only imported when selected -> differs
+  local edit after sync is LOCAL_AHEAD and re-uploads -> core/strategy/src/jvmTest/kotlin/com/moneymanager/core/strategy/StrategySharingTest.kt: the side that changed wins and a change on both is a conflict until a person keeps one
+  external remote change is REMOTE_AHEAD -> core/strategy/src/jvmTest/kotlin/com/moneymanager/core/strategy/StrategySharingTest.kt: the side that changed wins and a change on both is a conflict until a person keeps one
+  both sides changed is CONFLICT and not auto-uploaded -> core/strategy/src/jvmTest/kotlin/com/moneymanager/core/strategy/StrategySharingTest.kt: the side that changed wins and a change on both is a conflict until a person keeps one
+  remote revision drift without content change stays LOCAL_AHEAD and auto-uploads -> core/strategy/src/jvmTest/kotlin/com/moneymanager/core/strategy/StrategySharingTest.kt: the same strategy on both sides is the same whatever the file was last written by
+  remote revision drift with no changes at all stays IN_SYNC -> core/strategy/src/jvmTest/kotlin/com/moneymanager/core/strategy/StrategySharingTest.kt: the same strategy on both sides is the same whatever the file was last written by
+  busy flag is cleared when a sync operation fails -> differs
+  reconnect forces a fresh sign-in even when already signed in -> differs
+  reconnect fails when the library is not connected -> differs
+  identical content on both sides with no baseline is IN_SYNC not conflict -> core/strategy/src/jvmTest/kotlin/com/moneymanager/core/strategy/StrategySharingTest.kt: the same strategy on both sides is the same whatever the file was last written by
+  an unreadable remote file is flagged on its row and the rest of the pull carries on -> core/strategy/src/jvmTest/kotlin/com/moneymanager/core/strategy/StrategySharingTest.kt: a library file from a newer version is left alone until a person keeps this copy
+  an unreadable remote copy of a local strategy is neither compared nor overwritten by a sync -> core/strategy/src/jvmTest/kotlin/com/moneymanager/core/strategy/StrategySharingTest.kt: a library file from a newer version is left alone until a person keeps this copy
+  an unreadable remote copy is replaced by the local one when the person chooses to -> core/strategy/src/jvmTest/kotlin/com/moneymanager/core/strategy/StrategySharingTest.kt: a library file from a newer version is left alone until a person keeps this copy
+  a fixed remote file is readable again -> core/strategy/src/jvmTest/kotlin/com/moneymanager/core/strategy/StrategySharingTest.kt: a library file from a newer version is left alone until a person keeps this copy
 app/session/src/commonTest/kotlin/com/moneymanager/session/AttributeGroupMoveTest.kt
   moving the group re-imports the files so their rows land on the new account
   an account with no such group is refused and nothing moves

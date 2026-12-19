@@ -1,0 +1,117 @@
+package com.moneymanager.core.strategy
+
+import app.cash.sqldelight.async.coroutines.awaitAsList
+import com.moneymanager.core.db.saveImportStrategy
+import com.moneymanager.core.db.sql.MoneyManagerDatabase
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.jsonObject
+
+/** A strategy kept in this database, or the reason it can no longer be read and needs to be replaced. */
+sealed interface StoredStrategy {
+    val name: String
+
+    data class Readable(
+        val strategy: Strategy,
+    ) : StoredStrategy {
+        override val name: String get() = strategy.name
+
+        /** Always the same text for the same strategy, so two equal strategies are equal files. */
+        val file: String get() = StrategyJson.write(strategy)
+    }
+
+    data class Unreadable(
+        override val name: String,
+        val problems: List<String>,
+    ) : StoredStrategy
+}
+
+/** What adding a strategy file would do, shown before it is done. */
+data class StrategyAddition(
+    val strategy: Strategy,
+    /** Null when no strategy of this name is stored, or the stored one can't be read. */
+    val replaces: Strategy?,
+    /** Where the file differs from the stored strategy of its name: `recognise.columns`, `rules[2]`. */
+    val differences: List<String>,
+) {
+    val unchanged: Boolean get() = replaces != null && differences.isEmpty()
+}
+
+/** Strategies as files: written the same way every time, and added by name. */
+class StrategyFiles(
+    private val database: MoneyManagerDatabase,
+) {
+    /** Every strategy that is offered, by name. Removed ones aren't. */
+    suspend fun stored(): List<StoredStrategy> =
+        database.strategiesQueries
+            .availableStrategies()
+            .awaitAsList()
+            .map { stored(it.name, it.definition) }
+
+    /** The file to give to someone, or null if no strategy of that name is offered. */
+    suspend fun export(name: String): String? =
+        (stored().firstOrNull { it.name.equals(name.trim(), ignoreCase = true) } as? StoredStrategy.Readable)?.file
+
+    /** Reads [text], refusing a field this version doesn't know, and says what it would replace. */
+    suspend fun preview(text: String): StrategyAddition {
+        val strategy = StrategyJson.read(text)
+        val old = stored().firstOrNull { it.name.equals(strategy.name, ignoreCase = true) } as? StoredStrategy.Readable
+        // Names are kept as first written, so one that differs only in case replaces the strategy without renaming it.
+        return StrategyAddition(strategy, old?.strategy, old?.let { differences(it.strategy, strategy.copy(name = it.name)) }.orEmpty())
+    }
+
+    /** Adds [text], replacing the strategy of its name and bringing back a removed one. */
+    suspend fun add(text: String): Long = save(StrategyJson.read(text))
+
+    internal suspend fun save(strategy: Strategy): Long {
+        val definition = Json.parseToJsonElement(StrategyJson.write(strategy)).jsonObject
+        return database.saveImportStrategy(strategy.name, JsonObject(definition - "name").toString())
+    }
+}
+
+internal fun stored(
+    name: String,
+    definition: String,
+): StoredStrategy =
+    try {
+        val withoutName = Json.parseToJsonElement(definition) as JsonObject
+        val named = JsonObject(mapOf("name" to JsonPrimitive(name)) + withoutName)
+        StoredStrategy.Readable(StrategyJson.read(named.toString()))
+    } catch (e: StrategyException) {
+        StoredStrategy.Unreadable(name, e.problems)
+    }
+
+/** The paths at which two strategies differ, read from their canonical JSON. A rule's position is part of its path. */
+fun differences(
+    old: Strategy,
+    new: Strategy,
+): List<String> {
+    val found = mutableListOf<String>()
+    compare("", Json.parseToJsonElement(StrategyJson.write(old)), Json.parseToJsonElement(StrategyJson.write(new)), found)
+    return found
+}
+
+private fun compare(
+    path: String,
+    old: JsonElement?,
+    new: JsonElement?,
+    found: MutableList<String>,
+) {
+    if (old == new) return
+    when {
+        old is JsonObject && new is JsonObject -> {
+            for (key in (old.keys + new.keys).distinct()) compare(if (path.isEmpty()) key else "$path.$key", old[key], new[key], found)
+        }
+
+        old is JsonArray && new is JsonArray && old.size == new.size -> {
+            for (index in old.indices) compare("$path[$index]", old[index], new[index], found)
+        }
+
+        else -> {
+            found += path.ifEmpty { "the strategy" }
+        }
+    }
+}

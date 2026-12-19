@@ -67,6 +67,35 @@ meaning](../import-engine/strategies.md#rules).
 says which. One that is already stored, and can no longer be read, is listed as needing to be replaced, and its sources keep
 their records.
 
+**Adding a file shows what it would change first:** that the strategy is new, the same as the one stored, or where it differs
+from it (`rules[2].then.lines.own.account.name`). A name that differs only in case is the same strategy, and keeps the name it
+was first given.
+
+### The library in the cloud
+
+One person's databases keep the same strategies through a folder on Google Drive, `Money Manager/Strategies`, that holds each
+as its file, named for it. Syncing compares each strategy here with its file there, and with what the two held when they last
+agreed, which each database keeps:
+
+```sql
+-- What the library held when this database last agreed with it, by name.
+CREATE TABLE strategy_library_baseline (
+    name TEXT PRIMARY KEY NOT NULL COLLATE NOCASE CHECK (length(trim(name)) > 0),
+    -- The checksum of the strategy's file, written as every file is.
+    checksum TEXT NOT NULL CHECK (length(checksum) > 0)
+);
+```
+
+- **The side that changed wins:** a strategy added, changed or deleted on one side is added, changed or deleted on the other.
+  A deleted strategy that sources were read with is [only marked as removed](#deleting-one).
+- **Equal strategies are equal files,** so a file that was written again, or a strategy added on both sides alike, is no
+  change. Nothing depends on Drive's revisions.
+- **A strategy that both sides changed since they agreed is a conflict.** It is shown with where the two differ, and stays as
+  it is on both sides until a person keeps one of them.
+- **A file this version can't read is left alone,** whether a newer version wrote it or it is broken, and the rest of the sync
+  goes on. A person can replace it with this database's copy.
+- **To give a strategy to somebody else,** they are given its file. The library is for one person's databases.
+
 ## Connections
 
 ```sql

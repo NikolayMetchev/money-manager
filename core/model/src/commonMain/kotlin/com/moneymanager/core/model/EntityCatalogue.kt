@@ -3,12 +3,16 @@ package com.moneymanager.core.model
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 
-/** A portable list of assets and their names and codes, with no transactions or database ids. */
+/** A portable list of entities and their names and identifiers, with no transactions or database ids. */
 @Serializable
-data class AssetCatalogue(
+data class EntityCatalogue(
     val name: String,
-    val assets: List<AssetRecord>,
-)
+    val assets: List<AssetRecord> = emptyList(),
+    val people: List<PersonRecord> = emptyList(),
+    val accounts: List<AccountRecord> = emptyList(),
+) {
+    val entities: List<EntityRecord> get() = assets + people + accounts
+}
 
 @Serializable
 data class CatalogueLocation(

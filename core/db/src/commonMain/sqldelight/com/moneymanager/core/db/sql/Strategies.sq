@@ -137,3 +137,19 @@ SELECT id FROM import_strategy WHERE name = ?;
 
 connectionStrategy:
 SELECT strategy_id FROM api_connection WHERE id = ?;
+
+-- What the strategy library in the cloud held when this database last agreed with it, by name: the side that changed since wins.
+CREATE TABLE strategy_library_baseline (
+    name TEXT PRIMARY KEY NOT NULL COLLATE NOCASE CHECK (length(trim(name)) > 0),
+    checksum TEXT NOT NULL CHECK (length(checksum) > 0)
+);
+
+libraryBaselines:
+SELECT name, checksum FROM strategy_library_baseline ORDER BY name;
+
+saveLibraryBaseline:
+INSERT INTO strategy_library_baseline (name, checksum) VALUES (?, ?)
+ON CONFLICT (name) DO UPDATE SET checksum = excluded.checksum;
+
+forgetLibraryBaseline:
+DELETE FROM strategy_library_baseline WHERE name = ?;
