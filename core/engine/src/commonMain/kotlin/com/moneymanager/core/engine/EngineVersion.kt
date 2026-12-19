@@ -69,6 +69,7 @@ internal suspend fun MoneyManagerDatabase.newChange(
     at: Instant,
     rules: Int = MATCHING_RULES,
 ): Long {
+    forgetWorkedOut()
     val recorded = recordedRules()
     val first = recorded == null && !decisionsQueries.anyChange().awaitAsOne()
     require(first || recorded == null || recorded <= rules) {
