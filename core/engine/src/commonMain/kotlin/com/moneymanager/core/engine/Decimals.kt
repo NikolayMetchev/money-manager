@@ -45,12 +45,15 @@ internal fun agreeAtCommonDecimals(
     first: BigDecimal,
     second: BigDecimal,
 ): Boolean {
+    // Cutting or rounding moves each by less than one, so amounts two or more apart never agree. Most sums tried are.
+    if ((first - second).abs() >= TWO) return false
     val decimals = minOf(first.decimals(), second.decimals())
     return first.truncated(decimals).compareTo(second.truncated(decimals)) == 0 ||
         first.rounded(decimals).compareTo(second.rounded(decimals)) == 0
 }
 
 private const val LEDGER_DECIMALS = 18
+private val TWO = BigDecimal("2")
 
 /** The amount × 10^18 as a whole number, the form sub-lines and sub-legs are stored in. */
 internal fun BigDecimal.toLedgerUnits(): String {

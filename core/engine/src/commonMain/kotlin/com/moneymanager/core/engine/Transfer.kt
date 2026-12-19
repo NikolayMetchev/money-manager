@@ -183,16 +183,16 @@ internal data class Record(
     val speaks: Boolean get() = lines.any { it.standing == Standing.Own }
 
     /** The date the source gave, and the one a person typed. Either can match. */
-    val dates: List<String> get() = listOfNotNull(date, decided.date?.value).distinct()
+    val dates: List<String> by lazy { listOfNotNull(date, decided.date?.value).distinct() }
 
     /** A trade: what one account gave and what it received, both its own lines. */
-    val trade: Boolean get() = lines.size == 2 && lines.all { it.standing == Standing.Own && it.exchanged }
+    val trade: Boolean by lazy { lines.size == 2 && lines.all { it.standing == Standing.Own && it.exchanged } }
 
     /** The account the source speaks for. Of a trade, what it gave. */
-    val own: Line get() = if (trade) lines.minBy { it.movement.amount } else lines.single { it.standing == Standing.Own }
+    val own: Line by lazy { if (trade) lines.minBy { it.movement.amount } else lines.single { it.standing == Standing.Own } }
 
     /** What it says about the other side. Of a trade, what its account received. */
-    val claim: Line get() = if (trade) lines.maxBy { it.movement.amount } else lines.single { it.standing == Standing.Claimed }
+    val claim: Line by lazy { if (trade) lines.maxBy { it.movement.amount } else lines.single { it.standing == Standing.Claimed } }
 
     /** When it happened: its time, else the end of its day, by when everything a date-only statement lists has happened. */
     val moment: Instant get() = instant ?: endOfDay(date)

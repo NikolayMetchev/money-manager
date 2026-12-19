@@ -229,7 +229,7 @@ Each item brings its tables, queries and rules, on every platform.
 - [x] **E16. [The promises](../design/import-engine/README.md#what-it-promises), tested:** files in every order, everything
   twice, thousands of made-up histories where the right answer is known, and the history of an account replayed. *The first
   version comes with E5, and this completes it.*
-- [ ] **E17. Fast enough,** by T2's measure. If it isn't, only what a change can reach is matched.
+- [x] **E17. Fast enough,** by T2's measure. If it isn't, only what a change can reach is matched.
 
 ## S. Sources and strategies
 

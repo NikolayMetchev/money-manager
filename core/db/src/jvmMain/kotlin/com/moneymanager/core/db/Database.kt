@@ -12,7 +12,7 @@ internal suspend fun <T> withLedger(
     create: Boolean,
     block: suspend (MoneyManagerDatabase) -> T,
 ): T =
-    JdbcSqliteDriver(url, Properties().apply { setProperty("foreign_keys", "true") }).use { driver ->
+    LedgerDriver(url, Properties().apply { setProperty("foreign_keys", "true") }).use { driver ->
         if (create) MoneyManagerDatabase.Schema.create(driver).await()
         block(MoneyManagerDatabase(driver))
     }

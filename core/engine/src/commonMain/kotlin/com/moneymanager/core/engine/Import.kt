@@ -146,17 +146,26 @@ internal suspend fun MoneyManagerDatabase.recordsForMatching(): List<Record> {
 /** Works out every transaction again. Events whose records disagree are set aside instead. */
 internal suspend fun MoneyManagerDatabase.concludeAll(): List<Conclusion> {
     ledgerQueries.clearWorkedOutSetAside(WORKED_OUT_SET_ASIDE)
-    val conclusions = workOutAll()
+    val worked = workOut()
+    keepWorkedOut(worked)
+    val conclusions = worked.conclusions
     for (conclusion in conclusions) {
         conclusion.setAside?.let { reason -> conclusion.records.forEach { ledgerQueries.setAside(it.id, reason) } }
     }
     return checkTransactions(conclusions.filter { it.setAside == null })
 }
 
+/** What matching makes of the records: its suggestions too, so a report reads both from one pass. */
+internal class WorkedOut(
+    val matched: Matched,
+    val conclusions: List<Conclusion>,
+)
+
 /** Every event worked out from the records, without writing anything. Only a person sets a record aside for good. */
-internal suspend fun MoneyManagerDatabase.workOutAll(): List<Conclusion> {
+internal suspend fun MoneyManagerDatabase.workOut(): WorkedOut {
     val feeAccounts = entitiesQueries.feeAccounts().awaitAsList().associate { it.account_id to FeeAccount(it.fee_account_id, it.name) }
-    return match(recordsForMatching()).map { conclude(it, feeAccounts) }
+    val matched = matchAll(recordsForMatching())
+    return WorkedOut(matched, matched.groups.map { conclude(it, feeAccounts) })
 }
 
 private suspend fun MoneyManagerDatabase.write(

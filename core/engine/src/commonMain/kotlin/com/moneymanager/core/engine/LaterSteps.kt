@@ -10,6 +10,9 @@ private const val EXCHANGE_SECONDS = 5L
 private const val MILLIS_PER_SECOND = 1000L
 private const val CLOSE_PERCENT = 5
 
+/** Sources round, so own lines can add up to a little more than the target and still agree with it. */
+private val PART_SLACK = BigDecimal("2")
+
 /** What steps 5 to 7 join, and what they leave for a person. */
 internal class LaterSteps(
     val groups: List<List<Record>>,
@@ -68,18 +71,29 @@ private fun BigDecimal.positive() = this > BigDecimal.ZERO
 
 private fun total(values: List<BigDecimal>) = values.fold(BigDecimal.ZERO) { sum, value -> sum + value }
 
-private fun <T> subsets(
+/** The subsets of [items] of [size], each in the order of [items] and the sets in that order too, leaving out those whose sizes add up past [most]. */
+private fun <T> subsetsWithin(
     items: List<T>,
     size: Int,
+    most: BigDecimal,
+    amount: (T) -> BigDecimal,
 ): Sequence<List<T>> =
     sequence {
-        if (size == 0) {
-            yield(emptyList())
-            return@sequence
+        suspend fun SequenceScope<List<T>>.from(
+            start: Int,
+            chosen: List<T>,
+            sum: BigDecimal,
+        ) {
+            if (chosen.size == size) {
+                yield(chosen)
+                return
+            }
+            for (index in start until items.size) {
+                val next = sum + amount(items[index]).abs()
+                if (next <= most) from(index + 1, chosen + items[index], next)
+            }
         }
-        for (index in items.indices) {
-            for (rest in subsets(items.drop(index + 1), size - 1)) yield(listOf(items[index]) + rest)
-        }
+        from(0, emptyList(), BigDecimal.ZERO)
     }
 
 /**
@@ -92,11 +106,16 @@ private fun sums(
 ): Pair<List<List<Record>>, List<Record>> {
     val used = mutableSetOf<Record>()
     val groups = mutableListOf<List<Record>>()
+    // Claims and own lines add up to a target only if they are about its account.
+    val neighbours = Neighbours(records) { it.own.movement.accountKeys() + it.claim.landing.accountKeys() }
     for (target in records) {
         if (target in used) continue
         val own = target.own.movement
         val found = mutableListOf<List<Record>>()
-        val others = records.filter { it !in used && it != target && it.source != target.source && recordsFitWindow(it, target) }
+        val others =
+            neighbours.of(target, own.accountKeys()).map(records::get).filter {
+                it !in used && it != target && it.source != target.source && recordsFitWindow(it, target)
+            }
         for ([_, fromSource] in others.groupBy { it.source }) {
             val claims =
                 fromSource
@@ -108,11 +127,14 @@ private fun sums(
                             (target.claim.movement.account == UNIDENTIFIED || sameAccount(target.claim.movement, it.own.movement))
                     }.take(MOST_CANDIDATES_PER_SOURCE)
             val owns = fromSource.filter { ownFits(it, target) }.take(MOST_CANDIDATES_PER_SOURCE)
+            // Every part has the target's sign, so a set whose parts already pass it can't add up to it. Leaving those out
+            // only saves work: what is tried and found is the same.
+            val most = own.amount.abs() + PART_SLACK
             for (size in FEWEST_PARTS..MOST_PARTS) {
-                subsets(claims, size)
+                subsetsWithin(claims, size, most) { it.claim.movement.amount }
                     .filter { parts -> total(parts.map { it.claim.movement.amount }).compareTo(own.amount) == 0 }
                     .forEach(found::add)
-                subsets(owns, size)
+                subsetsWithin(owns, size, most) { it.own.movement.amount }
                     .filter { parts -> ownsAddUp(parts, target) }
                     .forEach(found::add)
             }
@@ -195,7 +217,26 @@ private fun amountAndTimeAlone(
     suggestions: MutableList<Suggestion>,
 ): Pair<List<List<Record>>, List<Record>> {
     val statements = all.map { it.own.movement.statementKey() }.toSet()
-    val candidates = records.associateWith { record -> records.filter { aloneFits(record, it, statements) } }
+    // Only opposite amounts of one size can fit.
+    val neighbours =
+        Neighbours(records) {
+            listOf(
+                it.own.movement.amount
+                    .sizeKey(),
+            )
+        }
+    val candidates =
+        records.associateWith { record ->
+            neighbours
+                .of(
+                    record,
+                    listOf(
+                        record.own.movement.amount
+                            .sizeKey(),
+                    ),
+                ).map(records::get)
+                .filter { aloneFits(record, it, statements) }
+        }
     val clear =
         records.filter { record ->
             candidates
@@ -210,13 +251,18 @@ private fun amountAndTimeAlone(
         .distinct()
         .forEach { suggestions += Suggestion(SuggestionKind.ONE_EVENT, it) }
     val clearSet = clear.toSet()
+    val positions = records.indices.groupBy { records[it] }
     val edges =
-        records.indices.flatMap { first ->
-            records.indices
-                .filter { second ->
-                    second > first && records[first] in clearSet && records[second] in clearSet &&
-                        records[second] in candidates.getValue(records[first])
-                }.map { second -> CandidatePair(first, second, timeDistance(records[first], records[second])) }
+        records.indices.filter { records[it] in clearSet }.flatMap { first ->
+            candidates
+                .getValue(records[first])
+                .asSequence()
+                .flatMap { positions.getValue(it) }
+                .filter { second -> second > first && records[second] in clearSet }
+                .distinct()
+                .sorted()
+                .map { second -> CandidatePair(first, second, timeDistance(records[first], records[second])) }
+                .toList()
         }
     val pairs = selectPairs(edges).map { listOf(records[it.first], records[it.second]) }
     val paired = pairs.flatten().toSet()
@@ -263,10 +309,14 @@ private fun exchangeHalves(
 }
 
 /** Records that name each other but don't add up, which only a person can join. */
-private fun namedButDifferent(records: List<Record>): List<Suggestion> =
-    records.withIndex().flatMap { [index, first] ->
-        records
-            .drop(index + 1)
+private fun namedButDifferent(records: List<Record>): List<Suggestion> {
+    // One names the other only if one's claim is about the other's account.
+    val neighbours = Neighbours(records) { it.own.movement.accountKeys() + it.claim.landing.accountKeys() }
+    return records.withIndex().flatMap { [index, first] ->
+        neighbours
+            .of(first, first.own.movement.accountKeys() + first.claim.landing.accountKeys())
+            .filter { it > index }
+            .map(records::get)
             .filter { first.source != it.source && recordsFitWindow(first, it) && !first.trade && !it.trade }
             .mapNotNull { second ->
                 listOf(first to second, second to first)
@@ -274,6 +324,7 @@ private fun namedButDifferent(records: List<Record>): List<Suggestion> =
                     ?.let { [namer, named] -> differenceBetween(namer, named) }
             }
     }
+}
 
 /** The namer's claim is about the named record's account, and the named record doesn't name somebody else. */
 private fun names(

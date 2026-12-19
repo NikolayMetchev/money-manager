@@ -23,6 +23,7 @@ kmp_library(
     jvm_deps = [
         "@maven_kmp//:sqldelight_sqlite_driver",
         "//utils/files",
+        "@maven_kmp//:sqldelight_jdbc_driver",
     ],
     jvm_exports = ["@maven_kmp//:kotlinx_io_core"],
     jvm_srcs = glob(["src/jvmMain/kotlin/**/*.kt"]),

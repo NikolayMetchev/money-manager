@@ -13,7 +13,9 @@ data class MatchSuggestion(
 )
 
 /** Worked out from the records as they are now, and not stored. */
-suspend fun MoneyManagerDatabase.matchSuggestions(): List<MatchSuggestion> =
-    matchAll(recordsForMatching()).suggestions.map { suggestion ->
+suspend fun MoneyManagerDatabase.matchSuggestions(): List<MatchSuggestion> = matchSuggestions(workOut())
+
+internal fun matchSuggestions(worked: WorkedOut): List<MatchSuggestion> =
+    worked.matched.suggestions.map { suggestion ->
         MatchSuggestion(suggestion.kind, suggestion.records.map { it.id }, suggestion.difference)
     }

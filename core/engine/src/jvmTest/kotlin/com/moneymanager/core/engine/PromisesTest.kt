@@ -127,6 +127,9 @@ class PromisesTest {
             assertEquals(others, recordsBySource().filterKeys { it != file.batch.source.value })
             // 7. Nothing is silent: every record counts, or the report says why not.
             assertEquals(emptyList(), report.setAside)
+            // The report reads what the import worked out, which is what working it out again gives.
+            assertEquals(matchSuggestions(), report.matchSuggestions)
+            assertEquals(accountSuggestions(), report.accountSuggestions)
             if (!decided && file.batch.records.any { it.description == voided.description }) {
                 val record =
                     reportQueries
