@@ -1,0 +1,195 @@
+package com.moneymanager.core.engine
+
+import app.cash.sqldelight.async.coroutines.awaitAsList
+import app.cash.sqldelight.async.coroutines.awaitAsOne
+import com.moneymanager.bigdecimal.BigDecimal
+import com.moneymanager.core.db.integrityProblems
+import com.moneymanager.core.db.sql.MoneyManagerDatabase
+import com.moneymanager.core.db.withInMemoryLedger
+import com.moneymanager.core.model.AccountRecord
+import com.moneymanager.core.model.AssetIdentifier
+import com.moneymanager.core.model.AssetRecord
+import com.moneymanager.core.model.EventTime
+import com.moneymanager.core.model.Fact
+import com.moneymanager.core.model.ImportBatch
+import com.moneymanager.core.model.ImportLine
+import com.moneymanager.core.model.ImportRecord
+import com.moneymanager.core.model.LineAccount
+import com.moneymanager.core.model.Place
+import com.moneymanager.core.model.Reading
+import com.moneymanager.core.model.SourceKey
+import com.moneymanager.core.model.SourceRow
+import com.moneymanager.core.model.Standing
+import kotlinx.coroutines.test.runTest
+import kotlinx.datetime.LocalDate
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertIs
+
+class EngineVersionTest {
+    @Test
+    fun `a new database is ready and its first change records the rules`() =
+        ledger { database ->
+            assertEquals(Opening.Ready, database.openForWriting(APP, TIME))
+            database.applyRequest(ImportRequest(listOf(bank()), TIME)).requireSaved()
+            assertEquals(MATCHING_RULES.toLong(), database.decisionsQueries.latestRules().awaitAsOne())
+            assertEquals(Opening.Ready, database.openForWriting(APP, TIME))
+        }
+
+    @Test
+    fun `if nothing comes out differently nobody is asked`() =
+        ledger { database ->
+            database.applyRequest(ImportRequest(listOf(bank(), card()), TIME)).requireSaved()
+            database.stampOlderRules()
+            assertEquals(Opening.Ready, database.openForWriting(APP, TIME))
+            assertEquals(MATCHING_RULES.toLong(), database.decisionsQueries.latestRules().awaitAsOne())
+            database.applyRequest(ImportRequest(listOf(savings()), TIME)).requireSaved()
+        }
+
+    @Test
+    fun `newer rules show their report first and the database is only read until it is accepted`() =
+        ledger { database ->
+            database.applyRequest(ImportRequest(listOf(bank(), card()), TIME)).requireSaved()
+            val [transaction] = database.transactionIds()
+            // What older rules worked out: the two records were never put together.
+            database.ledgerQueries.deleteTransaction(transaction)
+            database.stampOlderRules()
+
+            val opening = assertIs<Opening.Improved>(database.openForWriting(APP, TIME))
+            assertEquals(RequestStatus.READY, opening.report.status)
+            assertEquals(1, opening.report.transactionsMade.size)
+            assertEquals(emptyList(), database.transactionIds())
+            assertEquals(
+                listOf("Money Manager works some transactions out differently now. Accept its report first"),
+                database.applyRequest(ImportRequest(listOf(savings()), TIME)).problems,
+            )
+
+            assertEquals(RequestStatus.SAVED, opening.accept().status)
+            val change =
+                database.ledgerQueries
+                    .changes()
+                    .awaitAsList()
+                    .last()
+            assertEquals(APP, database.workedOutAgainBy(change))
+            assertEquals(1, database.transactionIds().size)
+            database.applyRequest(ImportRequest(listOf(savings()), TIME)).requireSaved()
+            assertEquals(Opening.Ready, database.openForWriting(APP, TIME))
+        }
+
+    @Test
+    fun `a report accepted after something else was saved saves nothing`() =
+        ledger { database ->
+            database.applyRequest(ImportRequest(listOf(bank(), card()), TIME)).requireSaved()
+            database.ledgerQueries.deleteTransaction(database.transactionIds().single())
+            database.stampOlderRules()
+            val first = assertIs<Opening.Improved>(database.openForWriting(APP, TIME))
+            assertIs<Opening.Improved>(database.openForWriting(APP, TIME)).accept().requireSaved()
+            assertEquals(RequestStatus.STALE, first.accept().status)
+        }
+
+    @Test
+    fun `never backwards`() =
+        ledger { database ->
+            database.applyRequest(ImportRequest(listOf(bank()), TIME)).requireSaved()
+            assertEquals(Opening.Ready, database.openForWriting("9.0.0", TIME, rules = MATCHING_RULES + 1))
+            assertEquals(Opening.TooOld(MATCHING_RULES + 1), database.openForWriting(APP, TIME))
+            assertEquals(
+                listOf("A newer version of Money Manager changed this database. Update the app to change it"),
+                database.applyRequest(ImportRequest(listOf(card()), TIME)).problems,
+            )
+        }
+
+    @Test
+    fun `decisions still hold`() =
+        ledger { database ->
+            database.applyRequest(ImportRequest(listOf(bank(), card()), TIME)).requireSaved()
+            val record =
+                database.ledgerQueries
+                    .matchedRecords()
+                    .awaitAsList()
+                    .first()
+                    .record_id
+            val void = RequestDecision.Void(record, "Never happened")
+            database.applyRequest(ImportRequest(time = TIME, decisions = listOf(void))).requireSaved()
+            database.ledgerQueries.deleteTransaction(database.transactionIds().single())
+            database.stampOlderRules()
+            assertIs<Opening.Improved>(database.openForWriting(APP, TIME)).accept().requireSaved()
+            assertEquals(
+                listOf("Never happened"),
+                database.transactionIds().map {
+                    database.ledgerQueries
+                        .transaction(it)
+                        .awaitAsOne()
+                        .void_reason
+                },
+            )
+        }
+
+    // As an app with the rules before these left the database.
+    private suspend fun MoneyManagerDatabase.stampOlderRules() {
+        ledgerQueries.insertChange(TIME.toString())
+        decisionsQueries.saveChangeRules(ledgerQueries.lastId().awaitAsOne(), (MATCHING_RULES - 1).toLong())
+    }
+
+    private suspend fun MoneyManagerDatabase.transactionIds(): List<Long> =
+        ledgerQueries
+            .matchedRecords()
+            .awaitAsList()
+            .map { it.transaction_id }
+            .distinct()
+
+    private fun bank() = file("Bank", Standing.Own to "Current", Standing.Claimed to "Card")
+
+    private fun card() = file("Card", Standing.Claimed to "Current", Standing.Own to "Card")
+
+    private fun savings() = file("Savings", Standing.Own to "Savings", Standing.Claimed to "Pay", day = 2)
+
+    private fun file(
+        source: String,
+        from: Pair<Standing, String>,
+        to: Pair<Standing, String>,
+        day: Int = 1,
+    ) = FileBatch(
+        "$source.csv",
+        mapOf(SourceRow(0, 1) to listOf(source)),
+        ImportBatch(
+            SourceKey(source),
+            producedAt = TIME,
+            reading = Reading(source),
+            records =
+                listOf(
+                    ImportRecord(
+                        EventTime.DateOnly(LocalDate(2026, 12, day)),
+                        "Card payment",
+                        lines = listOf(line(from, "-50"), line(to, "50")),
+                    ),
+                ),
+        ),
+        source.encodeToByteArray(),
+    )
+
+    private fun line(
+        side: Pair<Standing, String>,
+        amount: String,
+    ) = ImportLine(
+        side.first,
+        LineAccount.Reported(AccountRecord(listOf(Fact(side.second)), emptyList())),
+        GBP,
+        BigDecimal(amount),
+        setOf(SourceRow(0, 1)),
+        listOf(Place.Cell(0, 1, 0)),
+    )
+
+    private fun ledger(test: suspend (MoneyManagerDatabase) -> Unit) =
+        runTest {
+            withInMemoryLedger { database ->
+                test(database)
+                assertEquals(emptyList(), database.integrityProblems())
+            }
+        }
+
+    private companion object {
+        const val APP = "2.3.0"
+        val GBP = AssetRecord(identifiers = listOf(Fact(AssetIdentifier.CurrencyCode("GBP"))))
+    }
+}

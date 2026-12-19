@@ -31,8 +31,7 @@ suspend fun MoneyManagerDatabase.changeFileSource(
             return@transactionWithResult false
         }
 
-        ledgerQueries.insertChange(at.toString())
-        val change = ledgerQueries.lastId().awaitAsOne()
+        val change = newChange(at)
         when (action) {
             SourceChange.REMOVE -> {
                 lifecycle.removeSource(source, change)
