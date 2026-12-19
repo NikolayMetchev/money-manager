@@ -62,7 +62,6 @@ internal fun checkBatches(request: ImportRequest): List<FileBatch> {
         val unread = batch.unread.map { it.row }.toSet()
         val identifiers = batch.records.flatMap { it.identifiers }
         require(identifiers.all { it.type.isNotBlank() && it.value.isNotBlank() }) { "Invalid transaction identifier" }
-        require(identifiers.toSet().size == identifiers.size) { "A transaction identifier occurs on multiple records" }
 
         for (record in batch.records) {
             require(record.attributes.all { [name, value] -> name.isNotBlank() && value.isNotBlank() })
