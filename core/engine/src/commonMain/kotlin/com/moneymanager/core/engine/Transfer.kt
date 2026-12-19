@@ -7,6 +7,7 @@ import com.moneymanager.core.model.EventTime
 import com.moneymanager.core.model.Gap
 import com.moneymanager.core.model.ImportBatch
 import com.moneymanager.core.model.LineAccount
+import com.moneymanager.core.model.LineFigure
 import com.moneymanager.core.model.OrderNumber
 import com.moneymanager.core.model.Outcome
 import com.moneymanager.core.model.Place
@@ -14,10 +15,14 @@ import com.moneymanager.core.model.SourceKey
 import com.moneymanager.core.model.SourceRow
 import com.moneymanager.core.model.Standing
 import com.moneymanager.core.model.TransactionIdentifier
+import kotlinx.datetime.DateTimeUnit
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.TimeZone
+import kotlinx.datetime.atStartOfDayIn
+import kotlinx.datetime.plus
 import kotlinx.datetime.toLocalDateTime
 import kotlinx.serialization.Serializable
+import kotlin.time.Duration.Companion.seconds
 import kotlin.time.Instant
 
 class FileBatch(
@@ -115,6 +120,8 @@ internal data class Line(
     val correction: Decided<BigDecimal>? = null,
     /** The facts a person chose to believe this line for, and the decision for each. */
     val chosen: Map<ChosenFact, Long> = emptyMap(),
+    /** The figure it counts towards. */
+    val figure: LineFigure? = null,
 ) {
     /** What the source said, and what the person said, when they differ. */
     val variants: List<Movement>
@@ -138,6 +145,7 @@ internal data class Line(
 internal data class SubLine(
     val description: String,
     val amount: BigDecimal,
+    val figure: LineFigure? = null,
 )
 
 internal data class Via(
@@ -166,6 +174,10 @@ internal data class Record(
     val refundOf: Set<TransactionIdentifier> = emptySet(),
     /** What the source says it leaves out. */
     val gaps: List<Gap> = emptyList(),
+    /** Figures the source worked out by itself, which move nothing (reconciliation.md, "Stated figures"). */
+    val stated: List<Line> = emptyList(),
+    /** Its stated balances are all its account holds. */
+    val allBalances: Boolean = false,
 ) {
     /** It speaks for an account. What a person typed as an answer only claims. */
     val speaks: Boolean get() = lines.any { it.standing == Standing.Own }
@@ -182,6 +194,9 @@ internal data class Record(
     /** What it says about the other side. Of a trade, what its account received. */
     val claim: Line get() = if (trade) lines.maxBy { it.movement.amount } else lines.single { it.standing == Standing.Claimed }
 
+    /** When it happened: its time, else the end of its day, by when everything a date-only statement lists has happened. */
+    val moment: Instant get() = instant ?: endOfDay(date)
+
     /** Half of an exchange whose other half is in another file. */
     val exchangeHalf: Boolean get() = own.exchanged && claim.movement.account == UNIDENTIFIED
 }
@@ -193,25 +208,27 @@ internal fun recognise(file: FileBatch): List<Record> =
                 is EventTime.DateOnly -> time.date
                 is EventTime.Exact -> time.instant.toLocalDateTime(TimeZone.UTC).date
             }
-        val lines =
-            record.lines.map { line ->
-                val reported = (line.account as LineAccount.Reported).record
-                val account =
-                    runCatching { (recogniseAccount(reported, listOfNotNull(file.batch.reading.account)) ?: reported).displayName() }
-                        .getOrDefault(UNIDENTIFIED)
-                val knownAssets = file.batch.entities.filterIsInstance<AssetRecord>()
-                val asset = checkNotNull((recogniseAsset(line.asset, knownAssets) ?: line.asset).displayCode())
-                Line(
-                    line.standing,
-                    Movement(account, asset, line.amount),
-                    line.rows,
-                    line.places.filterIsInstance<Place.Cell>(),
-                    reportedAccount = reported,
-                    reportedAsset = line.asset,
-                    exchanged = line.exchanged,
-                    subLines = line.subLines.map { SubLine(it.description, it.amount) },
-                )
-            }
+        val [statedLines, lines] =
+            record.lines
+                .map { line ->
+                    val reported = (line.account as LineAccount.Reported).record
+                    val account =
+                        runCatching { (recogniseAccount(reported, listOfNotNull(file.batch.reading.account)) ?: reported).displayName() }
+                            .getOrDefault(UNIDENTIFIED)
+                    val knownAssets = file.batch.entities.filterIsInstance<AssetRecord>()
+                    val asset = checkNotNull((recogniseAsset(line.asset, knownAssets) ?: line.asset).displayCode())
+                    Line(
+                        line.standing,
+                        Movement(account, asset, line.amount),
+                        line.rows,
+                        line.places.filterIsInstance<Place.Cell>(),
+                        reportedAccount = reported,
+                        reportedAsset = line.asset,
+                        exchanged = line.exchanged,
+                        subLines = line.subLines.map { SubLine(it.description, it.amount, it.figure) },
+                        figure = line.figure,
+                    )
+                }.partition { it.standing is Standing.Stated }
         val completed =
             lines.singleOrNull()?.takeIf { it.exchanged || record.gaps.isNotEmpty() }?.let { half ->
                 lines +
@@ -237,6 +254,8 @@ internal fun recognise(file: FileBatch): List<Record> =
             fillOf = record.fillOf,
             refundOf = record.refundOf,
             gaps = record.gaps,
+            stated = statedLines,
+            allBalances = record.allBalances,
         )
     }
 
@@ -268,3 +287,6 @@ internal fun sameEvent(
     listOfNotNull(first.decided.sameEvent[second.id], second.decided.sameEvent[first.id])
         .maxByOrNull { it.decision }
         ?.value
+
+/** The last second of [date], in UTC. */
+internal fun endOfDay(date: String): Instant = LocalDate.parse(date).plus(1, DateTimeUnit.DAY).atStartOfDayIn(TimeZone.UTC) - 1.seconds
