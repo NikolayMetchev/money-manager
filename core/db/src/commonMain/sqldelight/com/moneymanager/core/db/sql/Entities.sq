@@ -591,3 +591,15 @@ ORDER BY entity.id;
 
 deleteEntity:
 DELETE FROM entity WHERE id = ?;
+
+clearSourceInstitution:
+DELETE FROM source_institution WHERE source_id = ?;
+
+sourceEntityRecords:
+SELECT id FROM entity_record WHERE source_id = ? ORDER BY id;
+
+removeEntityRecord:
+DELETE FROM entity_record WHERE id = ?;
+
+clearLineAccountReport:
+DELETE FROM record_line_account_record WHERE record_line_id = ?;
