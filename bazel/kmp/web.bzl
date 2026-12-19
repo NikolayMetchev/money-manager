@@ -101,7 +101,7 @@ def _compile_klib(ctx, out, chain, deps, friends, module_name, mnemonic):
     args.add_all(["-Werror", "-Xexpect-actual-classes"])
     if ctx.attr.target == "js":
         # The link's ES modules, so the frontend checks `@JsModule` declarations as ES imports, not UMD ones.
-        args.add_all(["-target", "es2015"])
+        args.add_all(["-target", "es2020"])
     plugin_jars = native_plugin_args(args, ctx.attr.plugins)
     srcs = fragment_args(args, chain)
     args.add_joined("-libraries", transitive, join_with = exec_path_separator(kotlin_native_toolchain_info(ctx)))
@@ -183,7 +183,7 @@ def link_web(ctx, out, base_name, include, libraries, production, mnemonic):
     args.add("-Xir-produce-js")
     if ctx.attr.target == "js":
         # ES modules (`.mjs`), as the wasm glue is.
-        args.add_all(["-target", "es2015"])
+        args.add_all(["-target", "es2020"])
     args.add_all(["-ir-output-dir", out.path, "-ir-output-name", base_name])
     args.add("-Xir-module-name=" + base_name)
     args.add_all(["-Werror", "-Xpartial-linkage-loglevel=ERROR"])
