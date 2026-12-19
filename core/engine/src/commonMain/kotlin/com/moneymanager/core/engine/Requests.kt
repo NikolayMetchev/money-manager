@@ -88,6 +88,13 @@ sealed interface RequestDecision {
     data class Withdraw(
         val decision: Long,
     ) : RequestDecision
+
+    /** The event of [refund] refunds (or doesn't) the event of [purchase]. */
+    data class Refund(
+        val refund: Long,
+        val purchase: Long,
+        val refunds: Boolean = true,
+    ) : RequestDecision
 }
 
 /**
@@ -224,6 +231,7 @@ private suspend fun MoneyManagerDatabase.decide(
         is RequestDecision.SameEvent -> this.decideSameEvent(decision.record, decision.other, decision.same, at)
         is RequestDecision.Void -> this.voidRecord(decision.record, decision.reason, at)
         is RequestDecision.Withdraw -> this.withdrawDecision(decision.decision, at)
+        is RequestDecision.Refund -> this.decideRefund(decision.refund, decision.purchase, decision.refunds, at)
     }
 }
 

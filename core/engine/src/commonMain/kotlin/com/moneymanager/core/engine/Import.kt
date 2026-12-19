@@ -10,7 +10,10 @@ import com.moneymanager.core.db.sql.MoneyManagerDatabase
 import com.moneymanager.core.model.AccountRecord
 import com.moneymanager.core.model.AssetRecord
 import com.moneymanager.core.model.Fact
+import com.moneymanager.core.model.OrderNumber
+import com.moneymanager.core.model.OrderRecord
 import com.moneymanager.core.model.PersonRecord
+import com.moneymanager.core.model.Place
 import com.moneymanager.core.model.SourceKey
 import com.moneymanager.core.model.SourceRow
 import com.moneymanager.core.model.Standing
@@ -51,6 +54,7 @@ private data class MatchingCalendar(
 
 internal suspend fun MoneyManagerDatabase.recordsForMatching(): List<Record> {
     val identifiers = matchingEvidenceQueries.allIdentifiers().awaitAsList().groupBy { it.record_id }
+    val orders = ordersQueries.recordOrders().awaitAsList().associate { it.record_id to OrderNumber(it.name, it.number) }
     val decisions = this.decisionsInForce()
     val rowPlaces = ledgerQueries.matchingLineRows().awaitAsList().groupBy { it.line_id }
     val exchanged = ledgerQueries.exchangedLines().awaitAsList().toSet()
@@ -116,6 +120,7 @@ internal suspend fun MoneyManagerDatabase.recordsForMatching(): List<Record> {
             instant = instant,
             producedAt = Instant.parse(first.produced_at),
             voidReason = voids[id],
+            fillOf = orders[id],
             holidays = calendar?.holidays.orEmpty(),
             institution = institutions[first.checksum],
             decided = decisions.records[id] ?: RecordDecisions(),
@@ -234,8 +239,11 @@ private suspend fun MoneyManagerDatabase.write(
                 is AssetRecord -> writer.storeAsset(entity)
             }
         }
+        ordersQueries.clearSourceOrders(source)
+        for (order in file.batch.orders) storeOrder(source, order, writer)
         for (record in records) storeRecord(source, record, writer, file.batch.reading.holder)
     }
+    ordersQueries.removeEmptyOrders()
 
     this.refreshAccountRecognition(change)
     this.refreshAssetRecognition(change)
@@ -283,6 +291,13 @@ private suspend fun MoneyManagerDatabase.storeRecord(
         evidence.insertIdentifierType(identifier.type)
         evidence.saveIdentifier(id, identifier.value, identifier.type)
     }
+    categoriesQueries.clearRecordRefunds(id)
+    for (refund in record.refundOf) {
+        evidence.insertIdentifierType(refund.type)
+        categoriesQueries.saveRefundIdentifierByName(id, refund.value, refund.type)
+    }
+    ordersQueries.clearRecordOrder(id)
+    record.fillOf?.let { ordersQueries.saveOrderFill(id, this.orderId(it)) }
     record.lines.forEachIndexed { position, line ->
         val standing = if (line.standing == Standing.Own) "OWN" else "CLAIMED"
         val [account, asset, amount] = line.movement
@@ -349,5 +364,41 @@ private suspend fun MoneyManagerDatabase.storePdf(
                 address.page.toLong(),
                 address.line.toLong(),
             )
+    }
+}
+
+private suspend fun MoneyManagerDatabase.orderId(number: OrderNumber): Long {
+    this.matchingEvidenceQueries.insertIdentifierType(number.type)
+    this.ordersQueries.insertOrderByNumber(number.value, number.type)
+    return this.ordersQueries.orderByNumber(number.type, number.value).awaitAsOne()
+}
+
+/** What one source says about an order. The order itself is its number, so there is nothing to match. */
+private suspend fun MoneyManagerDatabase.storeOrder(
+    source: Long,
+    order: OrderRecord,
+    writer: ReportedEntityWriter,
+) {
+    val orders = this.ordersQueries
+    val account = requireNotNull(writer.storeAccount(order.account)) { "An order needs an account" }
+    orders.insertOrderRecord(
+        source,
+        this.orderId(order.number),
+        account,
+        order.placedAt.toEpochMilliseconds(),
+        order.side.name,
+        writer.storeAsset(order.asset),
+        writer.storeAsset(order.against),
+        order.state.name,
+    )
+    val id = this.ledgerQueries.lastId().awaitAsOne()
+    order.quantity?.let { orders.insertQuantity(id, it.measuredIn.name, it.amount.toLedgerUnits()) }
+    order.limit?.let { orders.insertLimit(id, it.toLedgerUnits()) }
+    for ([name, value] in order.attributes) {
+        this.attributesQueries.insertAttributeName(name)
+        orders.insertOrderAttribute(id, this.attributesQueries.attributeNameId(name).awaitAsOne(), value)
+    }
+    for (cell in order.places.filterIsInstance<Place.Cell>().distinct()) {
+        orders.linkOrderCell(id, source, cell.sheet.toLong(), cell.row.toLong(), cell.column.toLong())
     }
 }
