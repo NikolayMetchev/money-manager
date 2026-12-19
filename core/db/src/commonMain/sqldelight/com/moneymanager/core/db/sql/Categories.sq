@@ -101,3 +101,218 @@ JOIN decision_refund ON decision_refund.decision_id = decision_in_force.decision
 JOIN decision_transaction_record ON decision_transaction_record.decision_id = decision_in_force.decision_id
 WHERE decision_transaction_record.record_id = ?
 ORDER BY decision_in_force.decision_id DESC LIMIT 1;
+
+
+CREATE VIEW active_category AS
+SELECT category.* FROM category
+WHERE NOT EXISTS (SELECT 1 FROM category_removed WHERE category_removed.category_id = category.id);
+
+CREATE VIEW transaction_category_choice AS
+SELECT transaction_id, category_id, has_category FROM (
+    SELECT transaction_id, category_id, has_category,
+        ROW_NUMBER() OVER (PARTITION BY transaction_id ORDER BY decision_id DESC) AS position
+    FROM (
+        SELECT transaction_record_match.transaction_id, decision_category.category_id, 1 AS has_category, decision_category.decision_id
+        FROM decision_category JOIN decision_in_force ON decision_in_force.decision_id = decision_category.decision_id
+        JOIN decision_transaction_record ON decision_transaction_record.decision_id = decision_category.decision_id
+        JOIN transaction_record_match ON transaction_record_match.record_id = decision_transaction_record.record_id
+        UNION ALL
+        SELECT transaction_record_match.transaction_id, 0, 0, decision_category_none.decision_id
+        FROM decision_category_none JOIN decision_in_force ON decision_in_force.decision_id = decision_category_none.decision_id
+        JOIN decision_transaction_record ON decision_transaction_record.decision_id = decision_category_none.decision_id
+        JOIN transaction_record_match ON transaction_record_match.record_id = decision_transaction_record.record_id
+    )
+) WHERE position = 1;
+
+CREATE VIEW refund_decision AS
+SELECT refund_id, purchase_id, refund, decision_id FROM (
+    SELECT refund_match.transaction_id AS refund_id, purchase_match.transaction_id AS purchase_id,
+        decision_refund.refund, decision_refund.decision_id,
+        ROW_NUMBER() OVER (
+            PARTITION BY refund_match.transaction_id, purchase_match.transaction_id ORDER BY decision_refund.decision_id DESC
+        ) AS position
+    FROM decision_refund
+    JOIN decision_in_force ON decision_in_force.decision_id = decision_refund.decision_id
+    JOIN decision_transaction_record ON decision_transaction_record.decision_id = decision_refund.decision_id
+    JOIN transaction_record_match AS refund_match ON refund_match.record_id = decision_transaction_record.record_id
+    JOIN transaction_record_match AS purchase_match ON purchase_match.record_id = decision_refund.purchase_record_id
+    WHERE refund_match.transaction_id <> purchase_match.transaction_id
+) WHERE position = 1;
+
+CREATE VIEW identified_refund AS
+SELECT DISTINCT refund_match.transaction_id AS refund_id, purchase_match.transaction_id AS purchase_id
+FROM record_refund
+JOIN transaction_record_identifier ON transaction_record_identifier.type_id = record_refund.type_id
+    AND transaction_record_identifier.value = record_refund.value
+JOIN transaction_record_match AS refund_match ON refund_match.record_id = record_refund.record_id
+JOIN transaction_record_match AS purchase_match ON purchase_match.record_id = transaction_record_identifier.record_id
+WHERE refund_match.transaction_id <> purchase_match.transaction_id
+AND NOT EXISTS (
+    SELECT 1 FROM refund_decision WHERE refund_decision.refund_id = refund_match.transaction_id
+        AND refund_decision.purchase_id = purchase_match.transaction_id AND refund_decision.refund = 0
+);
+
+CREATE VIEW resolved_refund AS
+SELECT refund_id, purchase_id FROM (
+    SELECT refund_id, purchase_id,
+        ROW_NUMBER() OVER (PARTITION BY refund_id ORDER BY decision_id DESC) AS position
+    FROM refund_decision WHERE refund = 1
+) WHERE position = 1
+UNION ALL
+SELECT identified_refund.refund_id, MIN(identified_refund.purchase_id) AS purchase_id
+FROM identified_refund
+WHERE NOT EXISTS (
+    SELECT 1 FROM refund_decision WHERE refund_decision.refund_id = identified_refund.refund_id AND refund_decision.refund = 1
+)
+GROUP BY identified_refund.refund_id HAVING COUNT(*) = 1;
+
+CREATE VIEW transaction_category AS
+SELECT transaction_category_choice.transaction_id, transaction_category_choice.category_id
+FROM transaction_category_choice JOIN active_category ON active_category.id = transaction_category_choice.category_id
+WHERE transaction_category_choice.has_category = 1
+UNION ALL
+SELECT resolved_refund.refund_id, transaction_category_choice.category_id
+FROM resolved_refund JOIN transaction_category_choice ON transaction_category_choice.transaction_id = resolved_refund.purchase_id
+JOIN active_category ON active_category.id = transaction_category_choice.category_id
+WHERE transaction_category_choice.has_category = 1
+AND NOT EXISTS (SELECT 1 FROM transaction_category_choice AS chosen WHERE chosen.transaction_id = resolved_refund.refund_id);
+
+insertCategory:
+INSERT INTO category (name) VALUES (?);
+
+categoryById:
+SELECT * FROM active_category WHERE id = ?;
+
+categoryParent:
+SELECT parent_id FROM category_parent WHERE category_id = ?;
+
+activeCategories:
+SELECT * FROM active_category ORDER BY name, id;
+
+setCategoryParent:
+INSERT INTO category_parent (category_id, parent_id) VALUES (?, ?)
+ON CONFLICT (category_id) DO UPDATE SET parent_id = excluded.parent_id;
+
+clearCategoryParent:
+DELETE FROM category_parent WHERE category_id = ?;
+
+renameCategory:
+UPDATE category SET name = ? WHERE id = ?;
+
+markCategoryRemoved:
+INSERT INTO category_removed (category_id) VALUES (?);
+
+restoreCategory:
+DELETE FROM category_removed WHERE category_id = ?;
+
+saveCategoryVersion:
+INSERT OR IGNORE INTO category_version (category_id, change_id, content) VALUES (?, ?, ?);
+
+categoryVersions:
+SELECT * FROM category_version WHERE category_id = ? ORDER BY change_id;
+
+categoryAncestors:
+WITH RECURSIVE ancestors(id, depth) AS (
+    SELECT category.id, 0 FROM category WHERE category.id = :category_id
+    UNION ALL
+    SELECT category_parent.parent_id, ancestors.depth + 1
+    FROM category_parent JOIN ancestors ON category_parent.category_id = ancestors.id
+)
+SELECT category.id, category.name FROM ancestors JOIN category ON category.id = ancestors.id ORDER BY ancestors.depth;
+
+categoryDecision:
+INSERT INTO decision_category (decision_id, category_id) VALUES (?, ?);
+
+categoryNoneDecision:
+INSERT INTO decision_category_none (decision_id) VALUES (?);
+
+categoryOfTransaction:
+SELECT category_id FROM transaction_category WHERE transaction_id = ?;
+
+explicitCategoryOfTransaction:
+SELECT category_id FROM transaction_category_choice WHERE transaction_id = ? AND has_category = 1;
+
+transactionsExplicitlyCategorised:
+SELECT transaction_id FROM transaction_category_choice WHERE category_id = ? AND has_category = 1 ORDER BY transaction_id;
+
+purchaseTransaction:
+SELECT purchase_id FROM resolved_refund WHERE refund_id = ?;
+
+refundTransactions:
+SELECT refund_id FROM resolved_refund WHERE purchase_id = ? ORDER BY refund_id;
+
+saveRefundIdentifier:
+INSERT INTO record_refund (record_id, type_id, value) VALUES (?, ?, ?);
+
+saveRefundDecision:
+INSERT INTO decision_refund (decision_id, purchase_record_id, refund) VALUES (?, ?, ?);
+
+CREATE TRIGGER category_parent_cycle_insert BEFORE INSERT ON category_parent
+BEGIN
+    SELECT RAISE(ABORT, 'Category parent would form a cycle')
+    WHERE EXISTS (
+        WITH RECURSIVE ancestors(id) AS (
+            SELECT new.parent_id
+            UNION
+            SELECT category_parent.parent_id FROM category_parent JOIN ancestors ON ancestors.id = category_parent.category_id
+        )
+        SELECT 1 FROM ancestors WHERE ancestors.id = new.category_id
+    );
+END;
+
+CREATE TRIGGER category_parent_cycle_update BEFORE UPDATE ON category_parent
+BEGIN
+    SELECT RAISE(ABORT, 'Category parent would form a cycle')
+    WHERE EXISTS (
+        WITH RECURSIVE ancestors(id) AS (
+            SELECT new.parent_id
+            UNION
+            SELECT category_parent.parent_id FROM category_parent JOIN ancestors ON ancestors.id = category_parent.category_id
+        )
+        SELECT 1 FROM ancestors WHERE ancestors.id = new.category_id
+    );
+END;
+
+
+categoryDescendants:
+WITH RECURSIVE descendants(id) AS (
+    SELECT category.id FROM category WHERE category.id = :category_id
+    UNION ALL
+    SELECT category_parent.category_id FROM category_parent JOIN descendants ON category_parent.parent_id = descendants.id
+)
+SELECT id FROM descendants;
+
+siblingCategories:
+SELECT active_category.id, active_category.name FROM active_category
+LEFT JOIN category_parent ON category_parent.category_id = active_category.id
+WHERE category_parent.parent_id IS :parent_id ORDER BY active_category.name, active_category.id;
+
+categoryDecisionsInChange:
+SELECT decision.id FROM decision
+WHERE change_id = ? AND (
+    EXISTS (SELECT 1 FROM decision_category WHERE decision_category.decision_id = decision.id)
+    OR EXISTS (SELECT 1 FROM decision_category_none WHERE decision_category_none.decision_id = decision.id)
+) AND NOT EXISTS (SELECT 1 FROM decision_withdrawal WHERE decision_withdrawal.decision_id = decision.id)
+ORDER BY decision.id;
+
+categoryRemovalChange:
+SELECT MAX(change_id) FROM category_version WHERE category_id = ?;
+
+
+removedCategory:
+SELECT category.* FROM category JOIN category_removed ON category_removed.category_id = category.id WHERE category.id = ?;
+
+categoryTransactionsInChange:
+SELECT DISTINCT transaction_record_match.transaction_id FROM decision
+JOIN decision_transaction_record ON decision_transaction_record.decision_id = decision.id
+JOIN transaction_record_match ON transaction_record_match.record_id = decision_transaction_record.record_id
+WHERE decision.change_id = ? AND (
+    EXISTS (SELECT 1 FROM decision_category WHERE decision_category.decision_id = decision.id)
+    OR EXISTS (SELECT 1 FROM decision_category_none WHERE decision_category_none.decision_id = decision.id)
+)
+ORDER BY transaction_record_match.transaction_id;
+
+
+saveRefundIdentifierByName:
+INSERT INTO record_refund (record_id, type_id, value)
+SELECT :record_id, id, :identifier_value FROM transaction_identifier_type WHERE name = :identifier_type;

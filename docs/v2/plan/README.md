@@ -184,7 +184,7 @@ Each item brings its tables, queries and rules, on every platform.
   check that the decision is neither in force nor waiting for review, including if already withdrawn.
 - [x] **D6. [Attributes and figures](../design/database/attributes.md).** With a name for each attribute that the built-in
   strategies write, leaving out those that nobody would read.
-- [ ] **D7. [Categories](../design/database/categories.md) and [refunds](../design/database/transactions.md#refunds).**
+- [x] **D7. [Categories](../design/database/categories.md) and [refunds](../design/database/transactions.md#refunds).**
 - [ ] **D8. [Exchange orders](../design/database/orders.md).**
 - [ ] **D9. [Gaps, comparison sources and stated figures](../design/database/reconciliation.md).**
 - [ ] **D10. [Folders and devices](../design/database/folders.md), [strategies and
