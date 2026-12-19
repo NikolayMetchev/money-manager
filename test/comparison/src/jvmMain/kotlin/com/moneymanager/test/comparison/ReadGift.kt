@@ -7,8 +7,11 @@ import com.moneymanager.core.engine.FileBatch
 import com.moneymanager.core.engine.ImportRequest
 import com.moneymanager.core.engine.applyRequest
 import com.moneymanager.core.engine.requireSaved
-import com.moneymanager.core.strategy.CsvFile
-import com.moneymanager.core.strategy.readCsvFile
+import com.moneymanager.core.model.AccountRecord
+import com.moneymanager.core.model.Fact
+import com.moneymanager.core.strategy.FileReading
+import com.moneymanager.core.strategy.SourceFile
+import com.moneymanager.core.strategy.readFile
 import kotlin.time.Instant
 
 internal val FILE_TIME = Instant.parse("2026-12-01T00:00:00Z")
@@ -17,7 +20,10 @@ internal suspend fun Gift.readFiles(): List<FileBatch>? =
     sources
         .map { source ->
             if (source !is Given.File) return null
-            readCsvFile(CsvFile(source.name, source.content, source.account), FILE_TIME) ?: return null
+            val account = source.account?.let { AccountRecord(listOf(Fact(it)), emptyList()) }
+            val reading = readFile(SourceFile(source.name, source.content, account), FILE_TIME) as? FileReading.Read ?: return null
+            // v2 reads a scenario only once it reads every row of every file.
+            reading.file.takeIf { it.batch.unread.isEmpty() } ?: return null
         }.distinctBy { it.batch.source }
 
 val newApp =
