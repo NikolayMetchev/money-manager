@@ -266,7 +266,7 @@ balances are the same, on the files of the tests and on [real ones](#g-groundwor
   the signed CSV amounts plus the OFX amounts counted once per FITID. The old database also has payments from
   other sources, reassigned card transactions and foreign purchases left in their original currency. The combined-source
   comparison is in S29.
-- [ ] **S13. Monzo** (CSV, API)
+- [x] **S13. Monzo** (CSV, API). The recorded downloads replay locally without credentials, including paging and declined payments. All of the card and bank account balances in the Monzo comparison agree.
 - [ ] **S13a. Marcus** (CSV). Finish the F4 strategy and cover the remaining Marcus cases, including a receipt from someone else.
 - [ ] **S14. Starling** (API)
 - [ ] **S15. Wise** (both CSVs, API)

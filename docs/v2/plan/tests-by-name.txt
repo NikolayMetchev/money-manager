@@ -1422,11 +1422,11 @@ app/db/core/src/commonTest/kotlin/com/moneymanager/database/csv/MarcusCsvE2ETest
   a Marcus withdrawal is the other side of a later receipt from the account holder
   a receipt from someone else is not a Marcus withdrawal
 app/db/core/src/commonTest/kotlin/com/moneymanager/database/csv/MonzoCsvOwnerE2ETest.kt
-  monzoToMonzoTransfer_createsMonzoPrefixedAccountOwnedByThatPerson
-  ordinaryFasterPayment_toSomeoneNamedLikeAPerson_isNotTreatedAsAnOwnedAccount
+  monzoToMonzoTransfer_createsMonzoPrefixedAccountOwnedByThatPerson -> core/strategy/src/commonTest/kotlin/com/moneymanager/core/strategy/MonzoTest.kt: CSV distinguishes a Monzo customer from a faster payment and keeps the identifier
+  ordinaryFasterPayment_toSomeoneNamedLikeAPerson_isNotTreatedAsAnOwnedAccount -> core/strategy/src/commonTest/kotlin/com/moneymanager/core/strategy/MonzoTest.kt: CSV distinguishes a Monzo customer from a faster payment and keeps the identifier
 app/db/core/src/commonTest/kotlin/com/moneymanager/database/csv/MonzoCsvReconcileE2ETest.kt
-  personalAndJointExports_reconcileTheSharedTransfer_insteadOfDoubleCounting
-  sameTransactionIdReimported_staysAnOrdinaryDuplicate_notReconciled
+  personalAndJointExports_reconcileTheSharedTransfer_insteadOfDoubleCounting -> core/strategy/src/jvmTest/kotlin/com/moneymanager/core/strategy/MonzoLedgerTest.kt: personal and joint CSV exports count a shared transfer once even when reimported
+  sameTransactionIdReimported_staysAnOrdinaryDuplicate_notReconciled -> core/strategy/src/jvmTest/kotlin/com/moneymanager/core/strategy/MonzoLedgerTest.kt: personal and joint CSV exports count a shared transfer once even when reimported
 app/db/core/src/commonTest/kotlin/com/moneymanager/database/csv/PayPalCsvE2ETest.kt
   cardStatementFirst_thenPayPalExport_countsEachPaymentOnce
   payPalExportFirst_thenCardStatement_countsEachPaymentOnce
@@ -1844,35 +1844,35 @@ app/db/core/src/commonTest/kotlin/com/moneymanager/database/api/PayPalImportE2ET
 app/db/core/src/commonTest/kotlin/com/moneymanager/database/api/RevolutXExchangeApiE2ETest.kt
   everyMovementLandsOnTheRightAccountAndOnlyCompletedOnesCount
 app/db/core/src/commonTest/kotlin/com/moneymanager/database/api/monzo/IncrementalCursorDownloadE2ETest.kt
-  a second cursor download stops paging once it reaches the watermark
+  a second cursor download stops paging once it reaches the watermark -> core/strategy/src/commonTest/kotlin/com/moneymanager/core/strategy/DownloadTest.kt: paging by the time of the last item stops at what was fetched before
 app/db/core/src/commonTest/kotlin/com/moneymanager/database/api/monzo/MonzoAtmImportE2ETest.kt
   atm withdrawals with counterparty ids consolidate into one account and are excluded from discovery
-  ordinary payments with a null atm_fees_detailed field are not routed to the ATM account
+  ordinary payments with a null atm_fees_detailed field are not routed to the ATM account -> core/strategy/src/commonTest/kotlin/com/moneymanager/core/strategy/MonzoTest.kt: API replay keeps account scope, minor units, bank details, foreign fees and declines
   atm withdrawals reuse one built-in ATM counterparty account even after rename
-  a foreign currency spend is booked in the local currency with the conversion as a trade
-  atm withdrawal fee imports as its own transfer linked to the withdrawal
+  a foreign currency spend is booked in the local currency with the conversion as a trade -> core/strategy/src/commonTest/kotlin/com/moneymanager/core/strategy/MonzoTest.kt: API replay keeps account scope, minor units, bank details, foreign fees and declines
+  atm withdrawal fee imports as its own transfer linked to the withdrawal -> core/strategy/src/commonTest/kotlin/com/moneymanager/core/strategy/MonzoTest.kt: API replay keeps account scope, minor units, bank details, foreign fees and declines
 app/db/core/src/commonTest/kotlin/com/moneymanager/database/api/monzo/MonzoCounterpartyIdentityE2ETest.kt
-  counterparty id creates one account attribute and prevents duplicate counterparty accounts
-  account owners with same external user id create one person with monzo-external-id attribute
-  counterparty bank details are used when configured counterparty id is absent
-  personal counterparties create one owner person keyed by external id
-  personal counterparty import matches existing person ignoring middle names
+  counterparty id creates one account attribute and prevents duplicate counterparty accounts -> core/strategy/src/commonTest/kotlin/com/moneymanager/core/strategy/MonzoTest.kt: API distinguishes stable IDs IBANs and ephemeral counterparties
+  account owners with same external user id create one person with monzo-external-id attribute -> core/strategy/src/commonTest/kotlin/com/moneymanager/core/strategy/MonzoTest.kt: API replay keeps account scope, minor units, bank details, foreign fees and declines
+  counterparty bank details are used when configured counterparty id is absent -> core/strategy/src/jvmTest/kotlin/com/moneymanager/core/strategy/MonzoLedgerTest.kt: API own and named counterparties share their bank identity across downloads
+  personal counterparties create one owner person keyed by external id -> core/strategy/src/commonTest/kotlin/com/moneymanager/core/strategy/MonzoTest.kt: API distinguishes stable IDs IBANs and ephemeral counterparties
+  personal counterparty import matches existing person ignoring middle names -> core/engine/src/jvmTest/kotlin/com/moneymanager/core/engine/EntityEditsTest.kt: nearly the same names are suggested until a person answers
 app/db/core/src/commonTest/kotlin/com/moneymanager/database/api/monzo/MonzoCurrencyConversionE2ETest.kt
-  a conversion between own accounts is booked once with the euro account first
-  a conversion between own accounts is booked once with the personal account first
+  a conversion between own accounts is booked once with the euro account first -> core/strategy/src/commonTest/kotlin/com/moneymanager/core/strategy/MonzoTest.kt: API replay only reads the sending side of an own currency exchange
+  a conversion between own accounts is booked once with the personal account first -> core/strategy/src/commonTest/kotlin/com/moneymanager/core/strategy/MonzoTest.kt: API replay only reads the sending side of an own currency exchange
 app/db/core/src/commonTest/kotlin/com/moneymanager/database/api/monzo/MonzoEphemeralCounterpartyE2ETest.kt
-  ephemeral anonuser counterparties with the same name collapse into one account
-  ephemeral counterparties reconcile onto one account across separate imports
+  ephemeral anonuser counterparties with the same name collapse into one account -> core/strategy/src/commonTest/kotlin/com/moneymanager/core/strategy/MonzoTest.kt: API distinguishes stable IDs IBANs and ephemeral counterparties
+  ephemeral counterparties reconcile onto one account across separate imports -> core/strategy/src/jvmTest/kotlin/com/moneymanager/core/strategy/MonzoLedgerTest.kt: API own and named counterparties share their bank identity across downloads
 app/db/core/src/commonTest/kotlin/com/moneymanager/database/api/monzo/MonzoIbanCounterpartyE2ETest.kt
-  a payer known by IBAN is the account holding it
+  a payer known by IBAN is the account holding it -> core/strategy/src/commonTest/kotlin/com/moneymanager/core/strategy/MonzoTest.kt: API distinguishes stable IDs IBANs and ephemeral counterparties
   merging each IBAN into its account makes the two records of a deposit one transfer
-  two payers of one name with different IBANs each keep an account holding theirs
-  a merge whose records matching made one can be undone
+  two payers of one name with different IBANs each keep an account holding theirs -> core/strategy/src/commonTest/kotlin/com/moneymanager/core/strategy/MonzoTest.kt: API distinguishes stable IDs IBANs and ephemeral counterparties
+  a merge whose records matching made one can be undone -> core/engine/src/jvmTest/kotlin/com/moneymanager/core/engine/EntityEditsTest.kt: a merge moves the legs and undoing it puts everything back
 app/db/core/src/commonTest/kotlin/com/moneymanager/database/api/monzo/MonzoImportPaginationE2ETest.kt
-  downloaded transactions are imported with correct API audit source on accounts and transfers
-  pagination continues past a page that contains only declined transactions
+  downloaded transactions are imported with correct API audit source on accounts and transfers -> core/strategy/src/jvmTest/kotlin/com/moneymanager/core/strategy/MonzoLedgerTest.kt: API own and named counterparties share their bank identity across downloads
+  pagination continues past a page that contains only declined transactions -> core/strategy/src/commonTest/kotlin/com/moneymanager/core/strategy/MonzoTest.kt: Monzo continues paging past declined transactions
 app/db/core/src/commonTest/kotlin/com/moneymanager/database/api/monzo/MonzoOwnAccountImportE2ETest.kt
-  own accounts with no activity are never created and the personal account gets no id suffix
+  own accounts with no activity are never created and the personal account gets no id suffix -> core/strategy/src/jvmTest/kotlin/com/moneymanager/core/strategy/MonzoLedgerTest.kt: API own and named counterparties share their bank identity across downloads
   a self-transfer to the joint account resolves onto the joint own account not a new counterparty
   a pre-existing bare account of the same name is adopted instead of duplicated
   the rewards account is created and named Monzo Rewards when it does carry activity
