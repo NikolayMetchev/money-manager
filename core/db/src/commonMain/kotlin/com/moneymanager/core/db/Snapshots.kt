@@ -60,6 +60,7 @@ internal data class CellSnapshot(
 @Serializable
 internal data class TransactionVersion(
     val date: String,
+    val attributes: List<AttributeSnapshot>,
     val records: List<RecordSnapshot>,
     val legs: List<LegSnapshot>,
     val lines: List<LineSnapshot>,

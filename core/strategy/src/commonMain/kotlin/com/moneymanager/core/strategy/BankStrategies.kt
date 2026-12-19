@@ -21,6 +21,14 @@ val bankStrategies: List<CsvStrategy> =
             utcTime = Column("Time"),
             description = Column("Description"),
             asset = Column("Currency"),
+            attributes =
+                mapOf(
+                    "Bank's category" to Column("Category"),
+                    "Notes and tags" to Column("Notes and #tags"),
+                    "Merchant address" to Column("Address"),
+                    "Receipt" to Column("Receipt"),
+                    "Transaction type" to Column("Type"),
+                ),
             lines =
                 listOf(
                     LineRule(Standing.Own, SelectedAccount, Column("Amount")),

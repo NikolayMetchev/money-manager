@@ -73,6 +73,7 @@ data class CsvStrategy(
     val description: Value,
     val asset: Value,
     val lines: List<LineRule>,
+    val attributes: Map<String, Value> = emptyMap(),
 )
 
 suspend fun readCsvFile(
@@ -150,7 +151,8 @@ private data class Input(
         val description = read(strategy.description)?.value.orEmpty()
         val asset = read(strategy.asset) ?: return null
         val lines = strategy.lines.map { readLine(it, asset) ?: return null }
-        return ImportRecord(time, description, lines = lines)
+        val attributes = strategy.attributes.mapNotNull { [name, value] -> read(value)?.value?.let { name to it } }.toMap()
+        return ImportRecord(time, description, attributes = attributes, lines = lines)
     }
 
     private fun readLine(
