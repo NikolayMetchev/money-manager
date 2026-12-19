@@ -86,6 +86,7 @@ kmp_test(
         "//utils/importfilesource/core",
         "//app/remotestorage/core",
         "@maven_kmp//:kotlinx_coroutines_core",
+        "//utils/bigdecimal",
     ],
     jvm_srcs = glob(["src/jvmTest/kotlin/**/*.kt"]),
     native_targets = [

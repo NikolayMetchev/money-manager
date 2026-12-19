@@ -230,12 +230,26 @@ private fun matchSpeaking(records: List<Record>): Matched {
             for (edge in selected) join(edge.first, edge.second)
         }
     }
-    val existing = groups.values.map { indices -> indices.map(ordered::get) }
-    val unmatched = existing.filter { it.size == 1 }.flatten()
+    return withLaterSteps(ordered, groups.values.map { indices -> indices.map(ordered::get) })
+}
+
+/** Steps 6 and 7 for what steps 1 to 5 left alone. */
+private fun withLaterSteps(
+    ordered: List<Record>,
+    existing: List<List<Record>>,
+): Matched {
+    // Overlapping exports repeat a half of an exchange, and a person may have typed its other half: step 7 can still pair it.
+    val halves =
+        existing
+            .filter { group -> group.size > 1 && group.any { it.exchangeHalf } && group.all { it.exchangeHalf || !it.speaks } }
+            .associateBy { group -> group.first { it.exchangeHalf } }
+    val unmatched = existing.filter { it.size == 1 }.flatten() + halves.keys
     val later = laterSteps(ordered, unmatched)
+    val whole = { record: Record -> halves[record] ?: listOf(record) }
     val [kept, refused] = later.groups.partition { !refusedBetween(it, it) }
     return Matched(
-        existing.filter { it.size > 1 } + kept + (later.left + refused.flatten()).map(::listOf),
+        existing.filter { group -> group.size > 1 && group !in halves.values } + kept.map { group -> group.flatMap(whole) } +
+            (later.left + refused.flatten()).map(whole),
         later.suggestions,
     )
 }

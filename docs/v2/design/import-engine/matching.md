@@ -262,6 +262,13 @@ exchange: one own line marked as exchanged, and nothing on the other side. Step 
 If several fit, it is a suggestion. Until the other file is added, what was received is on
 [Unidentified](../database/records.md#2-work-out-the-legs), so nothing looks finished that isn't.
 
+A half can carry a fee of its own: the fee is paid to the account's fee account, and the half still waits for its other
+side. Overlapping exports repeat a half; the repeats are one record of it, which step 7 pairs like any other. A half whose
+other file never comes has a gap, "the other half", and a person answers it with where the money went (the half's own account,
+for a bank's exchange), in which currency and how much: that line is the other half until a file states that account in
+that currency, when the file's half takes over. An answer that names no account leaves what was received on
+Unidentified, in the currency it names.
+
 ### A salary
 
 A payslip claims £2,400 was paid, and doesn't say where. The bank received £2,400 from `ACME LTD`. If the payslip's employer

@@ -174,6 +174,9 @@ private suspend fun MoneyManagerDatabase.typedAnswer(
     val source = ledger.lastId().awaitAsOne()
     ledger.insertRecord(source, date, gap)
     val answer = ledger.lastId().awaitAsOne()
+    // The answer for half of an exchange is its other half.
+    val exchanged = ledger.exchangedLines().awaitAsList().toSet()
+    val half = ledger.recordLines(record).awaitAsList().any { it.id in exchanged }
     val writer = ReportedEntityWriter(this, source)
     lines.forEachIndexed { position, line ->
         val symbol = this.assetsQueries.assetSymbol(line.asset).awaitAsOne()
@@ -185,6 +188,7 @@ private suspend fun MoneyManagerDatabase.typedAnswer(
             }
         ledger.insertLine(answer, source, position.toLong(), "CLAIMED", account, symbol, line.amount.toString())
         val lineId = ledger.lastId().awaitAsOne()
+        if (half) ledger.markLineExchanged(lineId)
         this.assetsQueries.saveLineAssetRecord(lineId, this.typedRecord(source, line.asset, EntityKind.ASSET))
         when (val chosen = line.account) {
             is AnswerAccount.Known -> {
