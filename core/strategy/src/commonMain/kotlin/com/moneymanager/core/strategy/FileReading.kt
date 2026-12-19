@@ -14,6 +14,7 @@ import com.moneymanager.core.model.SourceKey
 import com.moneymanager.core.model.SourceRow
 import dev.whyoleg.cryptography.CryptographyProvider
 import dev.whyoleg.cryptography.algorithms.SHA256
+import kotlin.coroutines.cancellation.CancellationException
 import kotlin.time.Instant
 
 /** A file as it was found, and the account a person chose for it, if any. */
@@ -142,7 +143,13 @@ private suspend fun readSqlite(
                     .filter { tables.containsAll(it.recognise.tables) }
                     .mapNotNull { strategy ->
                         // A query the file's tables can't answer means the file isn't one of this strategy's.
-                        val result = runCatching { database.query(checkNotNull(strategy.query)) }.getOrNull() ?: return@mapNotNull null
+                        val result = try {
+                            database.query(checkNotNull(strategy.query))
+                        } catch (problem: CancellationException) {
+                            throw problem
+                        } catch (_: Exception) {
+                            return@mapNotNull null
+                        }
                         strategy to strategy.databaseSheet(result, file.name)
                     }.toMap()
             }

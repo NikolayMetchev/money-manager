@@ -2,7 +2,9 @@ package com.moneymanager.core.strategy
 
 import com.moneymanager.core.engine.DatabaseRow
 import com.moneymanager.core.model.SourceRow
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.withContext
 import org.sqlite.SQLiteConnection
 import java.nio.file.Files
 import java.sql.DriverManager
@@ -115,7 +117,7 @@ class SqliteTest {
     @Test
     fun `a database written in WAL mode is read`() =
         runTest {
-            val directory = Files.createTempDirectory("sqlite-test")
+            val directory = withContext(Dispatchers.IO) { Files.createTempDirectory("sqlite-test") }
             val path = directory.resolve("ledger.db")
             try {
                 DriverManager.getConnection("jdbc:sqlite:$path").use { connection ->
