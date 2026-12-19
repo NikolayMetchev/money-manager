@@ -196,10 +196,10 @@ class ComparisonPairingParityTest {
         )
         assertEquals(old.nearMatches.size, new.pairs.count { !it.agrees })
         return setOfNotNull(
-            "stored".takeIf { new.pairs.any { it.decision != null } },
-            "near".takeIf { new.pairs.any { !it.agrees } },
-            "bundle".takeIf { new.pairs.any { it.theirs.size > 1 } },
-            "split".takeIf { new.pairs.any { it.ours.size > 1 } },
+            "stored".takeIf { new.pairs.any { pair -> pair.decision != null } },
+            "near".takeIf { new.pairs.any { pair -> !pair.agrees } },
+            "bundle".takeIf { new.pairs.any { pair -> pair.theirs.size > 1 } },
+            "split".takeIf { new.pairs.any { pair -> pair.ours.size > 1 } },
             "unknown asset".takeIf { new.unknownAssets.isNotEmpty() },
         )
     }
