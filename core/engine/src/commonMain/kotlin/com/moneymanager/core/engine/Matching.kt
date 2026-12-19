@@ -170,7 +170,9 @@ private fun matchSpeaking(records: List<Record>): Matched {
         ordered.indices.flatMap { index -> ordered[index].claim.landingVariants.map { it to index } }.groupBy({ it.first }, { it.second })
     val copies = copies(ordered)
     val coverage = coverage(ordered)
-    for (step in 2..4) {
+    // Step 2 first joins the records of one strategy: it reads an event the same way in every file, so they are the surest
+    // pairs, and three overlapping statements can't then pair them crosswise through another source's copy.
+    for ([step, oneStrategyOnly] in listOf(2 to true) + (2..4).map { it to false }) {
         val possible =
             ordered.indices.flatMap { index ->
                 val record = ordered[index]
@@ -192,7 +194,8 @@ private fun matchSpeaking(records: List<Record>): Matched {
                 pool
                     .distinct()
                     .filter {
-                        it > index && copies.mayPair(index, it) && matchStep(record, ordered[it], coverage) == step
+                        it > index && copies.mayPair(index, it) && (!oneStrategyOnly || oneStrategy(record, ordered[it])) &&
+                            matchStep(record, ordered[it], coverage) == step
                     }.map { other ->
                         // Nearer in time first. At the same time, a pair whose other sides agree is preferred, so two statements
                         // listing several payments of one amount pair each payer with itself; then a pair that fits by what a
@@ -297,7 +300,11 @@ private fun matchStep(
         coverage[CoverageKey(first.source.value, own.accountKey())]?.contains(second.date) == true &&
             coverage[CoverageKey(second.source.value, otherOwn.accountKey())]?.contains(first.date) == true
     val sameDate = first.dates.any { it in second.dates }
-    if (fits(values(first.own), values(second.own)) && (sameDate || bothCoverDates)) return 2
+    // A strategy reads a record the same way in every file it reads, so its records on two days, or naming two other sides,
+    // are two events.
+    val datesFit =
+        if (oneStrategy(first, second)) sameDate && sameAccount(first.claim.movement, second.claim.movement) else sameDate || bothCoverDates
+    if (fits(values(first.own), values(second.own)) && datesFit) return 2
     val firstNamesSecond = fits(landings(first.claim, values), values(second.own))
     val secondNamesFirst = fits(landings(second.claim, values), values(first.own))
     if (firstNamesSecond && secondNamesFirst) return 3
@@ -380,7 +387,7 @@ private class Copies(
 }
 
 private fun copies(ordered: List<Record>): Copies {
-    val keys = ordered.map { record -> CopyKey(record.date, record.description, record.lines.map { it.movement }) }
+    val keys = ordered.map { record -> CopyKey(record.date, nameKey(record.description), record.lines.map { it.movement }) }
     val seen = mutableMapOf<Pair<SourceKey, CopyKey>, Int>()
     val ranks =
         ordered.indices.map { index ->
@@ -388,3 +395,8 @@ private fun copies(ordered: List<Record>): Copies {
         }
     return Copies(keys, ranks, seen, ordered.map { it.source })
 }
+
+private fun oneStrategy(
+    first: Record,
+    second: Record,
+): Boolean = first.strategy != null && first.strategy == second.strategy

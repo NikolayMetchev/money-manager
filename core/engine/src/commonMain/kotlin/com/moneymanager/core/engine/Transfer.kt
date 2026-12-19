@@ -174,6 +174,8 @@ internal data class Record(
     val attributes: Map<String, String> = emptyMap(),
     val holidays: Set<LocalDate> = emptySet(),
     val institution: String? = null,
+    /** The strategy that read it, which dates a record the same way every time it lists it. */
+    val strategy: String? = null,
     val decided: RecordDecisions = RecordDecisions(),
     /** Why the source says the event did not happen. */
     val voidReason: String? = null,
@@ -260,6 +262,7 @@ internal fun recognise(batch: ImportBatch): List<Record> =
             completed,
             identifiers = record.identifiers,
             institution = batch.reading.institution,
+            strategy = batch.reading.strategy,
             window = batch.matchingWindow?.businessDays,
             instant = (record.time as? EventTime.Exact)?.instant,
             producedAt = batch.producedAt,

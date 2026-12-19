@@ -54,6 +54,16 @@ class LaterStepsTest {
     }
 
     @Test
+    fun `records of one strategy never add up to each other`() {
+        val first = record("october", 1, own = "Card" to "-1.45", claim = UNIDENTIFIED to "1.45", strategy = "Card statement")
+        val second = record("october", 2, own = "Card" to "-0.5", claim = UNIDENTIFIED to "0.5", strategy = "Card statement")
+        val target = record("november", 3, own = "Card" to "-1.95", claim = UNIDENTIFIED to "1.95", strategy = "Card statement")
+        assertEquals(setOf(setOf(1L), setOf(2L), setOf(3L)), ids(match(listOf(first, second, target))))
+        val bank = record("bank", 4, own = "Card" to "-1.95", claim = UNIDENTIFIED to "1.95", strategy = "Bank")
+        assertEquals(setOf(setOf(1L, 2L, 4L)), ids(match(listOf(first, second, bank))))
+    }
+
+    @Test
     fun `amount and time alone join when only one account fits`() {
         val bank = record("bank", 1, own = "Current" to "-1000", claim = "Jo Bloggs" to "1000")
         val savings = record("savings", 2, own = "Savings" to "1000", claim = UNIDENTIFIED to "-1000")
@@ -157,6 +167,7 @@ class LaterStepsTest {
         claim: Pair<String, String>,
         asset: String = "GBP",
         date: String = "2026-12-07",
+        strategy: String? = null,
     ): Record =
         Record(
             SourceKey(source),
@@ -167,6 +178,7 @@ class LaterStepsTest {
                 Line(Standing.Claimed, Movement(claim.first, asset, BigDecimal(claim.second))),
             ),
             id = id,
+            strategy = strategy,
         )
 
     private fun half(

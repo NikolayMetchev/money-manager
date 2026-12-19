@@ -201,9 +201,9 @@ A line has a name, so that several rules can add to it. The name is only used in
 
 `"account": "chosen"` means that the file doesn't say, and the app asks which account it is for.
 
-**A claim about nobody has no account.** "PAYMENT RECEIVED" isn't a name, so the strategy doesn't give it as one. If there is
-nothing else to say, the claim can be left out altogether. The engine [finds the other side](matching.md), or shows that it is
-missing.
+**A claim about nobody has no account.** "PAYMENT RECEIVED" isn't a name, so the strategy doesn't give it as one: the
+line is a claim with no account. The engine [finds the other side](matching.md), or shows that it is missing. Only a
+[gap](../database/reconciliation.md#gaps) lets a record have no line but its own.
 
 ## Rows that are one record
 
