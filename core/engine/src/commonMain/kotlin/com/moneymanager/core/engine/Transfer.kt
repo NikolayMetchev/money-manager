@@ -97,6 +97,23 @@ internal data class Line(
     val reportedAccount: AccountRecord? = null,
     val reportedAsset: AssetRecord? = null,
     val exchanged: Boolean = false,
+    val subLines: List<SubLine> = emptyList(),
+    /** The accounts a claim says the money passed through on its way, in order. */
+    val through: List<Via> = emptyList(),
+) {
+    /** Where a claim first arrives: the first account it passes through, else its own account. */
+    val landing: Movement
+        get() = through.firstOrNull()?.let { movement.copy(account = it.account, accountId = it.accountId) } ?: movement
+}
+
+internal data class SubLine(
+    val description: String,
+    val amount: BigDecimal,
+)
+
+internal data class Via(
+    val accountId: Long?,
+    val account: String,
 )
 
 internal data class Record(
@@ -143,6 +160,7 @@ internal fun recognise(file: FileBatch): List<Record> =
                     reportedAccount = reported,
                     reportedAsset = line.asset,
                     exchanged = line.exchanged,
+                    subLines = line.subLines.map { SubLine(it.description, it.amount) },
                 )
             }
         val completed =
@@ -173,24 +191,3 @@ internal fun Movement.sameAmountAs(other: Movement): Boolean =
     (if (accountId != null && other.accountId != null) accountId == other.accountId else account == other.account) &&
         (if (assetId != null && other.assetId != null) assetId == other.assetId else asset == other.asset) &&
         amount.compareTo(other.amount) == 0
-
-internal data class Conclusion(
-    val records: List<Record>,
-    val legs: List<Movement>,
-)
-
-internal fun checkTransactions(conclusions: List<Conclusion>): List<Conclusion> =
-    conclusions.onEach { conclusion ->
-        val exchanged =
-            conclusion.records
-                .flatMap { it.lines }
-                .filter { it.exchanged }
-                .map { it.movement.assetId to it.movement.asset }
-                .toSet()
-        val totals = conclusion.legs.groupBy { it.assetId to it.asset }.filterKeys { it !in exchanged }
-        require(
-            totals.values.all { legs ->
-                legs.fold(BigDecimal.ZERO) { total, leg -> total + leg.amount }.compareTo(BigDecimal.ZERO) == 0
-            },
-        ) { "A transaction does not balance" }
-    }

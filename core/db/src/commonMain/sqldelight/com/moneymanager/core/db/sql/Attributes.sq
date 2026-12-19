@@ -180,3 +180,9 @@ WHEN EXISTS (
 BEGIN
     SELECT RAISE(ABORT, 'A line and its part cannot count towards the same figure');
 END;
+
+clearSubLines:
+DELETE FROM record_sub_line WHERE record_line_id = ?;
+
+allSubLines:
+SELECT record_line_id, description, amount FROM record_sub_line ORDER BY record_line_id, position;

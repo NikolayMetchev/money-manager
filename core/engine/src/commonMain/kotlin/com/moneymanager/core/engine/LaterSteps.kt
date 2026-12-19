@@ -98,7 +98,7 @@ private fun sums(
             val claims =
                 fromSource
                     .filter {
-                        val claim = it.claim.movement
+                        val claim = it.claim.landing
                         sameAccount(claim, own) && sameAsset(claim, own) && claim.amount.positive() == own.amount.positive() &&
                             (target.claim.movement.account == UNIDENTIFIED || sameAccount(target.claim.movement, it.own.movement))
                     }.take(MOST_CANDIDATES_PER_SOURCE)
@@ -250,7 +250,7 @@ private fun names(
     named: Record,
 ): Boolean {
     val other = named.claim.movement
-    return sameAccount(namer.claim.movement, named.own.movement) &&
+    return sameAccount(namer.claim.landing, named.own.movement) &&
         (other.account == UNIDENTIFIED || sameAccount(other, namer.own.movement))
 }
 
@@ -258,7 +258,7 @@ private fun differenceBetween(
     namer: Record,
     named: Record,
 ): Suggestion? {
-    val claim = namer.claim.movement
+    val claim = namer.claim.landing
     val own = named.own.movement
     if (!sameAsset(claim, own)) return Suggestion(SuggestionKind.TWO_CURRENCIES, listOf(namer, named))
     if (claim.amount.compareTo(own.amount) == 0 || claim.amount.positive() != own.amount.positive()) return null

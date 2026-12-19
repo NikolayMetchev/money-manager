@@ -603,3 +603,13 @@ DELETE FROM entity_record WHERE id = ?;
 
 clearLineAccountReport:
 DELETE FROM record_line_account_record WHERE record_line_id = ?;
+
+allLineThrough:
+SELECT record_line_through.record_line_id, record_line_through.account_id, entity.name FROM record_line_through
+JOIN entity ON entity.id = record_line_through.account_id
+ORDER BY record_line_through.record_line_id, record_line_through.position;
+
+feeAccounts:
+SELECT account_fee_account.account_id, account_fee_account.fee_account_id, entity.name FROM account_fee_account
+JOIN entity ON entity.id = account_fee_account.fee_account_id
+ORDER BY account_fee_account.account_id;
