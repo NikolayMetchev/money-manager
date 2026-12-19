@@ -287,7 +287,7 @@ app/db/core/src/commonTest/kotlin/com/moneymanager/database/service/AssetAliasTe
 
 == Files, downloads and connections as they are stored
 app/db/core/src/commonTest/kotlin/com/moneymanager/database/repository/ApiCredentialConnectionTest.kt
-  ensuring a connection twice returns the same row
+  ensuring a connection twice returns the same row -> core/strategy/src/jvmTest/kotlin/com/moneymanager/core/strategy/ConnectionsTest.kt: two logins with one provider keep their own secrets and find them after rebuilding the database
   different strategies each get their own connection
   the credentials flow reflects a newly connected api
 app/db/core/src/commonTest/kotlin/com/moneymanager/database/repository/ApiSessionRepositoryImplTest.kt
@@ -3027,8 +3027,8 @@ app/ui/core/src/commonTest/kotlin/com/moneymanager/ui/components/DatabaseSchemaE
   databaseSchemaErrorDialog_allowsBackupAndCreateNew
   databaseSchemaErrorDialog_allowsDeleteAndCreateNew
 app/ui/core/src/commonTest/kotlin/com/moneymanager/ui/credentials/ApiConnectionsVaultE2ETest.kt
-  a_fresh_database_reconnects_apis_from_the_vault
-  deleting_a_credential_removes_it_from_the_vault
+  a_fresh_database_reconnects_apis_from_the_vault -> core/strategy/src/jvmTest/kotlin/com/moneymanager/core/strategy/ConnectionsTest.kt: two logins with one provider keep their own secrets and find them after rebuilding the database
+  deleting_a_credential_removes_it_from_the_vault -> core/strategy/src/jvmTest/kotlin/com/moneymanager/core/strategy/ConnectionsTest.kt: two logins with one provider keep their own secrets and find them after rebuilding the database
   saving_a_token_stores_it_in_the_vault_not_the_database
   a_signing_key_is_asked_for_as_a_private_key_that_can_be_loaded_from_a_file
 app/ui/core/src/commonTest/kotlin/com/moneymanager/ui/error/SchemaAwareCoroutineScopeE2ETest.kt

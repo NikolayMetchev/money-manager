@@ -45,6 +45,19 @@ class CredentialVaultImplTest {
         }
 
     @Test
+    fun `merging vaults keeps named logins and applies deletions independently`() {
+        val alice = monzo.copy(connectionName = "Alice", secrets = mapOf("token" to "alice"))
+        val bob = monzo.copy(connectionName = "Bob", secrets = mapOf("token" to "bob"))
+        val older = CredentialBundle().withApiCredential(alice).withApiCredential(bob).withApiCredential(monzo)
+        val newer = older.withoutApiCredential("monzo", 2, "alice")
+        val merged = older.mergedWith(newer)
+        assertNull(merged.apiCredential("Monzo", "Alice"))
+        assertEquals(bob, merged.apiCredential("Monzo", "BOB"))
+        assertEquals(monzo, merged.apiCredential("Monzo"))
+        assertFalse(merged.toString().contains("bob"))
+    }
+
+    @Test
     fun `a wrong password fails and leaves the vault locked`() =
         runTest {
             val vault = inMemoryCredentialVault()

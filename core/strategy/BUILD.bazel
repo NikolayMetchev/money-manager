@@ -44,8 +44,10 @@ kmp_library(
     ],
     exports = ["//core/engine"],
     deps = [
+        "//core/db",
         "//core/model",
         "//utils/bigdecimal",
+        "//utils/credentialvault",
         "//utils/httpclient",
         "//utils/parsers/csv",
         "//utils/parsers/ofx",
@@ -61,6 +63,7 @@ kmp_library(
         "@maven_kmp//:kotlinx_serialization_json",
         "@maven_kmp//:ktor_client_core",
         "@maven_kmp//:ktor_http",
+        "@maven_kmp//:sqldelight_async_extensions",
     ],
 )
 
@@ -72,6 +75,9 @@ kmp_test(
     jvm_deps = [
         "@maven_kmp//:poi_ooxml",
         "@maven_kmp//:org_xerial_sqlite_jdbc",
+        "//core/db",
+        "//test/utils/credentialvault",
+        "//utils/credentialvault",
         "@maven_kmp//:kotlinx_coroutines_core",
     ],
     jvm_srcs = glob(["src/jvmTest/kotlin/**/*.kt"]),
