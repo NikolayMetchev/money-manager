@@ -32,7 +32,8 @@ CREATE TABLE sheet_row (
     source_id INTEGER NOT NULL REFERENCES source(id) ON DELETE CASCADE,
     sheet INTEGER NOT NULL CHECK (sheet >= 0),
     row_number INTEGER NOT NULL CHECK (row_number >= 0),
-    PRIMARY KEY (source_id, sheet, row_number)
+    PRIMARY KEY (source_id, sheet, row_number),
+    FOREIGN KEY (source_id, sheet) REFERENCES sheet(source_id, sheet) ON DELETE CASCADE
 );
 
 CREATE TABLE sheet_cell (
@@ -42,8 +43,11 @@ CREATE TABLE sheet_cell (
     column_number INTEGER NOT NULL CHECK (column_number >= 0),
     value TEXT NOT NULL CHECK (length(value) > 0),
     PRIMARY KEY (source_id, sheet, row_number, column_number),
-    FOREIGN KEY (source_id, sheet, row_number) REFERENCES sheet_row(source_id, sheet, row_number) ON DELETE CASCADE
+    FOREIGN KEY (source_id, sheet, row_number) REFERENCES sheet_row(source_id, sheet, row_number) ON DELETE CASCADE,
+    FOREIGN KEY (source_id, sheet, column_number) REFERENCES sheet_column(source_id, sheet, column_number) ON DELETE CASCADE
 );
+
+CREATE INDEX idx_sheet_cell_column ON sheet_cell(source_id, sheet, column_number);
 
 CREATE TABLE transaction_record (
     id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
