@@ -1,0 +1,116 @@
+package com.moneymanager.core.strategy
+
+import app.cash.sqldelight.async.coroutines.awaitAsList
+import app.cash.sqldelight.async.coroutines.awaitAsOne
+import com.moneymanager.core.db.withInMemoryLedger
+import com.moneymanager.core.engine.ImportRequest
+import com.moneymanager.core.engine.RequestStatus
+import com.moneymanager.core.engine.applyRequest
+import com.moneymanager.core.model.AssetCatalogue
+import com.moneymanager.core.model.AssetIdentifier
+import com.moneymanager.core.model.AssetRecord
+import com.moneymanager.core.model.CatalogueEntry
+import com.moneymanager.core.model.CatalogueIndex
+import com.moneymanager.core.model.CatalogueKind
+import com.moneymanager.core.model.CatalogueLocation
+import com.moneymanager.core.model.Fact
+import com.moneymanager.core.model.catalogueJson
+import kotlinx.coroutines.test.runTest
+import kotlinx.serialization.json.Json
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
+import kotlin.test.assertTrue
+import kotlin.time.Instant
+
+class CatalogueTest {
+    @Test
+    fun `a big catalogue keeps its original file and reads only the assets a source uses`() =
+        runTest {
+            withInMemoryLedger { database ->
+                val installer = CatalogueInstaller(database) { at }
+                val bitcoin =
+                    AssetRecord(
+                        listOf(Fact("Bitcoin")),
+                        listOf(Fact(AssetIdentifier.Ticker("BTC")), Fact(AssetIdentifier.Ticker("XBT"))),
+                    )
+                val assets = listOf(bitcoin) + (1..100).map { AssetRecord(listOf(Fact("Unused $it"))) }
+                val catalogue = catalogueJson.encodeToString(AssetCatalogue("Assets", assets))
+                val saved = installer.previewAssets(catalogue).confirm()
+                assertEquals(RequestStatus.SAVED, saved.status)
+                val source =
+                    database.assetsQueries
+                        .activeCatalogueDocuments()
+                        .awaitAsOne()
+                        .source_id
+                assertEquals(
+                    catalogue,
+                    database.filesQueries
+                        .originalFile(source)
+                        .awaitAsOne()
+                        .decodeToString(),
+                )
+                assertTrue(
+                    database.assetsQueries
+                        .catalogueEntries(source)
+                        .awaitAsList()
+                        .isEmpty(),
+                )
+
+                val strategy =
+                    csvStrategy(
+                        listOf("Date", "Amount"),
+                        """[{"then":{"time":{"read":"{Date}","formats":["yyyy-MM-dd"]},
+                    "lines":{"own":{"is":"own","account":{"name":"Exchange"},"asset":{"ticker":"XBT"},"amount":"{Amount}"},
+                    "other":{"is":"claimed","account":{"name":"Other"}}}}}]""",
+                    )
+                val reading = readFile(SourceFile("trade.csv", "Date,Amount\n2026-05-01,1\n".encodeToByteArray()), at, listOf(strategy))
+                val file = (reading as FileReading.Read).file
+                assertEquals(RequestStatus.SAVED, database.applyRequest(ImportRequest(listOf(file), at)).status)
+                assertEquals(listOf(0L), database.assetsQueries.catalogueEntries(source).awaitAsList())
+                assertEquals(
+                    listOf("Bitcoin"),
+                    database.entitiesQueries
+                        .entitiesOfKind("ASSET")
+                        .awaitAsList()
+                        .map { it.name },
+                )
+                assertTrue(!installer.previewAssets(catalogue).report.changed)
+            }
+        }
+
+    @Test
+    fun `a catalogue verifies a download and installs its strategy and location`() =
+        runTest {
+            val strategy =
+                csvStrategy(listOf("Date", "Amount"), """[{"then":{"time":{"read":"{Date}","formats":["yyyy-MM-dd"]},$PAYMENT}}]""")
+            val text = StrategyJson.write(strategy)
+            val entry = CatalogueEntry(strategy.name, CatalogueKind.STRATEGY, "test.json", fileChecksum(text.encodeToByteArray()))
+            val index = CatalogueIndex(listOf(entry))
+            val server =
+                FakeServer { call, _ ->
+                    ok(if (call.url.endsWith("index.json")) Json.encodeToString(index) else text)
+                }
+            val catalogue = Catalogue(server)
+            assertEquals(index, catalogue.index())
+            val artifact = catalogue.artifact(entry)
+            assertEquals(text, artifact)
+            assertFailsWith<IllegalArgumentException> { catalogue.artifact(entry.copy(checksum = "wrong")) }
+            withInMemoryLedger { database ->
+                val installer = CatalogueInstaller(database) { at }
+                installer.installStrategy(artifact)
+                assertEquals(
+                    strategy.name,
+                    database.strategiesQueries
+                        .availableStrategies()
+                        .awaitAsOne()
+                        .name,
+                )
+                val location = CatalogueLocation("London", "Europe/London", listOf("2026-12-25"))
+                val id = installer.installLocation(Json.encodeToString(location))
+                assertEquals(listOf("2026-12-25"), database.settingsQueries.calendarHolidays(id).awaitAsList())
+            }
+        }
+
+    private val at = Instant.parse("2026-06-01T00:00:00Z")
+}

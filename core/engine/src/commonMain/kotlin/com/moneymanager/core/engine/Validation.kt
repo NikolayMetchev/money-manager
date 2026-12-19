@@ -17,6 +17,7 @@ internal fun checkBatches(request: ImportRequest): List<FileBatch> {
     return request.files.onEach { file ->
         val batch = file.batch
         require(batch.source.value.isNotBlank() && file.fileName.isNotBlank()) { "Missing file identity" }
+        require(file.catalogueName == null || (batch.catalogue && file.catalogueName.isNotBlank())) { "Invalid catalogue name" }
         require(file.rows.keys.all { it.sheet >= 0 && it.row >= 0 }) { "Invalid row address" }
         require(file.sheets.keys.all { it >= 0 })
         require(file.sheets.values.all { it.name.isNotBlank() })

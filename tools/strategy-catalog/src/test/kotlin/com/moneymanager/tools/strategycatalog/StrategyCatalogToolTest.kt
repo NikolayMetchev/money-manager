@@ -1,5 +1,12 @@
 package com.moneymanager.tools.strategycatalog
 
+import com.moneymanager.core.model.AssetCatalogue
+import com.moneymanager.core.model.AssetIdentifier
+import com.moneymanager.core.model.CatalogueIndex
+import com.moneymanager.core.model.CatalogueKind
+import com.moneymanager.core.model.CatalogueLocation
+import com.moneymanager.core.model.catalogueJson
+import com.moneymanager.core.strategy.StrategyJson
 import com.moneymanager.database.json.HolidayCalendarExportCodec
 import com.moneymanager.database.json.StrategyArtifactCodec
 import com.moneymanager.domain.strategy.StrategyFileNaming
@@ -11,6 +18,7 @@ import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import java.io.File
+import java.security.MessageDigest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
@@ -32,6 +40,8 @@ class StrategyCatalogToolTest {
         val webpageDir = createTempDir()
         try {
             generateCatalogSite(webpageDir)
+            generateV2Catalogue(webpageDir)
+            checkV2Catalogue(File(webpageDir, "v2-catalogue"))
             val siteDir = File(webpageDir, "strategy-library")
             val manifest = CatalogManifestCodec.decode(File(siteDir, "index.json").readText())
 
@@ -48,6 +58,33 @@ class StrategyCatalogToolTest {
             }
         } finally {
             webpageDir.deleteRecursively()
+        }
+    }
+
+    private fun checkV2Catalogue(directory: File) {
+        val index = catalogueJson.decodeFromString<CatalogueIndex>(File(directory, "index.json").readText())
+        assertEquals(CatalogueKind.entries.toSet(), index.entries.map { it.kind }.toSet())
+        for (entry in index.entries) {
+            val text = File(directory, entry.file).readText()
+            assertEquals(entry.checksum, MessageDigest.getInstance("SHA-256").digest(text.encodeToByteArray()).toHexString())
+            when (entry.kind) {
+                CatalogueKind.STRATEGY -> {
+                    assertEquals(entry.name, StrategyJson.read(text).name)
+                }
+
+                CatalogueKind.LOCATION -> {
+                    assertEquals(entry.name, catalogueJson.decodeFromString<CatalogueLocation>(text).name)
+                }
+
+                CatalogueKind.ASSETS -> {
+                    val catalogue = catalogueJson.decodeFromString<AssetCatalogue>(text)
+                    assertEquals(entry.name, catalogue.name)
+                    assertEquals(
+                        2,
+                        catalogue.assets.count { asset -> asset.identifiers.any { it.value == AssetIdentifier.Ticker("LUNA") } },
+                    )
+                }
+            }
         }
     }
 
