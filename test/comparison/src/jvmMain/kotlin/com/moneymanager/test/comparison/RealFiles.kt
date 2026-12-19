@@ -24,17 +24,22 @@ import kotlin.system.exitProcess
  * a commit or a pull request. `bazel run` would send the paths to BuildBuddy, so build it and start it yourself:
  * ```
  * bazel build --config=rbe //test/comparison:real_files
- * bazel-bin/test/comparison/real_files <folder> <database>
+ * bazel-bin/test/comparison/real_files <folder> <database> [--strategy <name>]… [--account <name>]…
  * ```
+ * A strategy is checked before v2 reads everything by naming it and the accounts of its own lines: v2 gets only the files that
+ * the old app imported with those strategies, and no downloads, and only the balances of those accounts are compared. The
+ * other ends of their transactions are shared with other sources, so they are left out.
  */
 fun main(args: Array<String>) {
     Logger.setMinSeverity(Severity.Error)
-    if (args.size != 2) {
-        System.err.println("usage: real_files <folder> <database>")
+    val options = args.drop(2).chunked(2)
+    if (args.size < 2 || options.any { it.size != 2 || it.first() !in setOf(STRATEGY, ACCOUNT) }) {
+        System.err.println("usage: real_files <folder> <database> [$STRATEGY <name>]… [$ACCOUNT <name>]…")
         exitProcess(2)
     }
-    val [folder, database] = args.map { Path(it) }
-    runBlocking { realFilesReport(folder, database, newApp) }.forEach(::println)
+    val [folder, database] = args.take(2).map { Path(it) }
+    val named = { option: String -> options.filter { it.first() == option }.map { it.last() }.toSet() }
+    runBlocking { realFilesReport(folder, database, newApp, only = Only(named(STRATEGY), named(ACCOUNT))) }.forEach(::println)
 }
 
 /** What [main] prints, line by line. [checksum] is the old app's, by which it knows a file again. */
@@ -43,10 +48,12 @@ suspend fun realFilesReport(
     database: Path,
     newApp: NewApp,
     checksum: suspend (Path) -> String = ::oldChecksum,
+    only: Only = Only(),
+    unread: suspend (Gift) -> List<String> = { it.unreadFiles() },
 ): List<String> {
     require(folder.isDirectory()) { "There is no folder at $folder" }
     val old = readOldDatabase(database)
-    val imported = old.files.associateBy { it.checksum }
+    val imported = old.files.filter { only.strategies.isEmpty() || it.strategy in only.strategies }.associateBy { it.checksum }
     val inFolder =
         folder
             .walk()
@@ -56,24 +63,28 @@ suspend fun realFilesReport(
             .map { it to checksum(it) }
     val [both, onlyInFolder] = inFolder.distinctBy { it.second }.partition { it.second in imported }
     val inBoth = both.map { it.second }.toSet()
-    val onlyInDatabase = old.files.filter { it.checksum !in inBoth }
+    val onlyInDatabase = imported.values.filter { it.checksum !in inBoth }
 
     val files = both.map { [file, sum] -> Given.File(file.name, file.readBytes(), imported.getValue(sum).account) }
-    val new = newApp.balances(Gift(files + old.downloads, old.cards))
+    val downloads = if (only.strategies.isEmpty()) old.downloads else emptyList()
+    val gift = Gift(files + downloads, old.cards)
+    val new = newApp.balances(gift)?.of(only.accounts)
+    val oldBalances = old.balances.of(only.accounts)
 
     return buildList {
         add("Files: ${both.size} in both, ${onlyInFolder.size} only in the folder, ${onlyInDatabase.size} only in the database")
         onlyInFolder.forEach { add("  only in the folder: ${folder.relativize(it.first)}") }
         onlyInDatabase.map { it.name }.sorted().forEach { add("  only in the database: $it") }
-        add("Downloads: ${old.downloads.size}")
-        old.downloads.groupBy { it.name }.toSortedMap().forEach { [strategy, downloads] ->
+        add("Downloads: ${downloads.size}")
+        downloads.groupBy { it.name }.toSortedMap().forEach { [strategy, downloads] ->
             add("  $strategy: ${downloads.size}, with ${downloads.sumOf { it.answers.size }} answers")
         }
-        add("Balances: ${old.balances.holdings.size} in the old app")
+        add("Balances: ${oldBalances.holdings.size} in the old app")
         if (new == null) {
             add("v2 can't read all of this yet")
+            unread(gift).forEach { add("  $it") }
         } else {
-            val differences = differences(old.balances, new)
+            val differences = differences(oldBalances, new)
             add("${differences.size} balances differ in v2, which has ${new.holdings.size}")
             differences.forEach { add("  $it") }
         }
@@ -81,3 +92,15 @@ suspend fun realFilesReport(
 }
 
 private suspend fun oldChecksum(file: Path): String = importFileChecksum(requireNotNull(importFileKind(file.name)), file.readBytes())
+
+/** Which files v2 gets, by the strategies that imported them, and which accounts are compared. Nothing named is everything. */
+data class Only(
+    val strategies: Set<String> = emptySet(),
+    val accounts: Set<String> = emptySet(),
+)
+
+private const val STRATEGY = "--strategy"
+private const val ACCOUNT = "--account"
+
+private fun Balances.of(accounts: Set<String>): Balances =
+    if (accounts.isEmpty()) this else Balances(holdings.filter { it.account in accounts }.map { it to this[it] })
