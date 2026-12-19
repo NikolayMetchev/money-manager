@@ -315,6 +315,7 @@ private fun FileBatch.copied(): FileBatch =
         sheets.mapValues { [_, content] -> content.copy(columns = content.columns.toList()) },
         pdf?.let { pdf -> pdf.copy(pages = pdf.pages.map { it.copy(lines = it.lines.toList()) }, cellOrigins = pdf.cellOrigins.toMap()) },
         databaseRows.mapValues { [_, origins] -> origins.toSet() },
+        catalogueName,
     )
 
 private fun DownloadBatch.copied(): DownloadBatch =

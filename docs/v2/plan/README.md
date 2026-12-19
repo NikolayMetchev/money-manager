@@ -251,7 +251,7 @@ Each item brings its tables, queries and rules, on every platform.
 - [x] **S7. [Folders](../design/database/folders.md#looking-through-a-folder):** local and on Google Drive.
   Replace A with already known B, with and without another copy of A. Swap filenames. Refuse a replacement
   and verify the old link, version and transactions survive and the next scan retries.
-- [ ] **S8. [The catalogue](../design/database/assets.md#the-catalogue):** strategies, assets and locations, its website, and
+- [x] **S8. [The catalogue](../design/database/assets.md#the-catalogue):** strategies, assets and locations, its website, and
   which coin a ticker means.
 - [ ] **S9. Sharing:** strategies through Google Drive and as files, and [names for another
   database](../design/database/entities.md#taking-names-to-another-database).
