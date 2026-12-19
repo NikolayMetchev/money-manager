@@ -155,15 +155,13 @@ internal suspend fun MoneyManagerDatabase.concludeAll(): List<Conclusion> {
     return checkTransactions(conclusions.filter { it.setAside == null })
 }
 
-/** Every event worked out from the records, without writing anything. Only a person sets a record aside for good. */
-internal suspend fun MoneyManagerDatabase.workOutAll(): List<Conclusion> = workOut().conclusions
-
 /** What matching makes of the records: its suggestions too, so a report reads both from one pass. */
 internal class WorkedOut(
     val matched: Matched,
     val conclusions: List<Conclusion>,
 )
 
+/** Every event worked out from the records, without writing anything. Only a person sets a record aside for good. */
 internal suspend fun MoneyManagerDatabase.workOut(): WorkedOut {
     val feeAccounts = entitiesQueries.feeAccounts().awaitAsList().associate { it.account_id to FeeAccount(it.fee_account_id, it.name) }
     val matched = matchAll(recordsForMatching())

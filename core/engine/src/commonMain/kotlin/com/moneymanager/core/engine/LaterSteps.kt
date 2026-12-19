@@ -256,11 +256,13 @@ private fun amountAndTimeAlone(
         records.indices.filter { records[it] in clearSet }.flatMap { first ->
             candidates
                 .getValue(records[first])
+                .asSequence()
                 .flatMap { positions.getValue(it) }
                 .filter { second -> second > first && records[second] in clearSet }
                 .distinct()
                 .sorted()
                 .map { second -> CandidatePair(first, second, timeDistance(records[first], records[second])) }
+                .toList()
         }
     val pairs = selectPairs(edges).map { listOf(records[it.first], records[it.second]) }
     val paired = pairs.flatten().toSet()

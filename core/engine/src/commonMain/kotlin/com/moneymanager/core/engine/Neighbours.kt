@@ -10,7 +10,7 @@ import kotlinx.datetime.LocalDate
  * so the answer is the one trying every pair would give.
  */
 internal class Neighbours(
-    private val records: List<Record>,
+    records: List<Record>,
     keys: (Record) -> Collection<Any>,
 ) {
     private val limit = records.maxOfOrNull { it.window ?: DEFAULT_WINDOW } ?: DEFAULT_WINDOW

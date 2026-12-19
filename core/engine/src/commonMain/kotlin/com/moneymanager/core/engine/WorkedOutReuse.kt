@@ -1,8 +1,8 @@
 package com.moneymanager.core.engine
 
+import kotlinx.coroutines.currentCoroutineContext
 import kotlin.coroutines.AbstractCoroutineContextElement
 import kotlin.coroutines.CoroutineContext
-import kotlin.coroutines.coroutineContext
 
 /**
  * What the last change of a request worked out, for its report to read rather than work it all out again. Every write starts
@@ -15,11 +15,11 @@ internal class WorkedOutReuse : AbstractCoroutineContextElement(Key) {
 }
 
 internal suspend fun forgetWorkedOut() {
-    coroutineContext[WorkedOutReuse]?.last = null
+    currentCoroutineContext()[WorkedOutReuse]?.last = null
 }
 
 internal suspend fun keepWorkedOut(worked: WorkedOut) {
-    coroutineContext[WorkedOutReuse]?.last = worked
+    currentCoroutineContext()[WorkedOutReuse]?.last = worked
 }
 
-internal suspend fun keptWorkedOut(): WorkedOut? = coroutineContext[WorkedOutReuse]?.last
+internal suspend fun keptWorkedOut(): WorkedOut? = currentCoroutineContext()[WorkedOutReuse]?.last
