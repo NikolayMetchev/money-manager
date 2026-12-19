@@ -18,6 +18,7 @@ import com.moneymanager.core.model.Place
 import com.moneymanager.core.model.SourceKey
 import com.moneymanager.core.model.SourceRow
 import com.moneymanager.core.model.Standing
+import com.moneymanager.core.model.StatedFigure
 import com.moneymanager.core.model.TransactionIdentifier
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.TimeZone
@@ -315,11 +316,18 @@ private suspend fun MoneyManagerDatabase.storeRecord(
         evidence.insertIdentifierType(refund.type)
         categoriesQueries.saveRefundIdentifierByName(id, refund.value, refund.type)
     }
+    reconciliationQueries.clearAllBalances(id)
+    if (record.allBalances) reconciliationQueries.saveAllBalances(id)
     ordersQueries.clearRecordOrder(id)
     record.fillOf?.let { ordersQueries.saveOrderFill(id, this.orderId(it)) }
-    record.lines.forEachIndexed { position, line ->
+    (record.lines + record.stated).forEachIndexed { position, line ->
         // A comparison source is the statement of no account of ours, so all it says is claimed.
-        val standing = if (line.standing == Standing.Own && comparison == null) "OWN" else "CLAIMED"
+        val standing =
+            when {
+                line.standing is Standing.Stated -> "STATED"
+                line.standing == Standing.Own && comparison == null -> "OWN"
+                else -> "CLAIMED"
+            }
         val [account, asset, amount] = line.movement
         val lineId =
             if (line.id == 0L) {
@@ -334,8 +342,12 @@ private suspend fun MoneyManagerDatabase.storeRecord(
         attributesQueries.clearSubLines(lineId)
         line.subLines.forEachIndexed { index, sub ->
             attributesQueries.saveSubLine(lineId, index.toLong(), sub.description, sub.amount.toLedgerUnits())
+            sub.figure?.let { attributesQueries.saveSubLineFigure(queries.lastId().awaitAsOne(), it.subject.trim(), it.figure.trim()) }
         }
         if (line.exchanged) queries.markLineExchanged(lineId)
+        attributesQueries.clearLineFigure(lineId)
+        line.figure?.let { attributesQueries.saveLineFigure(lineId, it.subject.trim(), it.figure.trim()) }
+        this.storeStatedFigure(lineId, line.standing, record)
         for (row in line.rows) queries.linkRow(lineId, source, row.sheet.toLong(), row.row.toLong())
         for (cell in line.cells.distinct()) {
             queries
@@ -359,6 +371,38 @@ private suspend fun MoneyManagerDatabase.storeRecord(
                     reported
                 }
             writer.storeAccount(account)?.let { entitiesQueries.saveLineAccountRecord(lineId, it) }
+        }
+    }
+}
+
+/** Keeps what kind of figure a stated line is, and when it holds. */
+private suspend fun MoneyManagerDatabase.storeStatedFigure(
+    line: Long,
+    standing: Standing,
+    record: Record,
+) {
+    val queries = reconciliationQueries
+    queries.clearStatedBalance(line)
+    queries.clearStatedWorth(line)
+    queries.clearStatedTotal(line)
+    val figure = (standing as? Standing.Stated)?.figure ?: return
+    when (figure) {
+        is StatedFigure.Balance -> {
+            queries.saveStatedBalance(line, (figure.at ?: record.moment).epochSeconds)
+        }
+
+        is StatedFigure.Worth -> {
+            queries.saveStatedWorth(line, (figure.at ?: record.moment).epochSeconds)
+        }
+
+        is StatedFigure.Total -> {
+            queries.saveStatedTotal(
+                line,
+                figure.figure.subject.trim(),
+                figure.figure.figure.trim(),
+                figure.from.epochSeconds,
+                figure.to.epochSeconds,
+            )
         }
     }
 }

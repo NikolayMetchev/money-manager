@@ -104,6 +104,8 @@ data class ImportRecord(
     val fillOf: OrderNumber? = null,
     /** An identifier of the purchase that this refunds. */
     val refundOf: Set<TransactionIdentifier> = emptySet(),
+    /** The balances it states are all that its account holds: any asset it leaves out is stated to be zero. */
+    val allBalances: Boolean = false,
 )
 
 /** What a source says about an order: what to buy or sell, and at which price. It moves no money. */
@@ -156,7 +158,43 @@ sealed interface Standing {
 
     @Serializable
     data object Claimed : Standing
+
+    /** Not a movement but a figure the source worked out by itself: a balance, a worth or a total. It never supports a leg. */
+    @Serializable
+    data class Stated(
+        val figure: StatedFigure,
+    ) : Standing
 }
+
+@Serializable
+sealed interface StatedFigure {
+    /** The line is the balance of its account at [at], else at the record's time. */
+    @Serializable
+    data class Balance(
+        val at: Instant? = null,
+    ) : StatedFigure
+
+    /** The line is what its account is worth at [at], else at the record's time: an opinion, never added to a balance. */
+    @Serializable
+    data class Worth(
+        val at: Instant? = null,
+    ) : StatedFigure
+
+    /** The line is the total of [figure] for [subject] over the period [from] to [to]: the income tax of a tax year so far. */
+    @Serializable
+    data class Total(
+        val figure: LineFigure,
+        val from: Instant,
+        val to: Instant,
+    ) : StatedFigure
+}
+
+/** What a line counts towards, in the words a stated total uses: "Income tax" of "Acme #42". */
+@Serializable
+data class LineFigure(
+    val subject: String,
+    val figure: String,
+)
 
 @Serializable
 sealed interface LineAccount {
@@ -185,6 +223,8 @@ data class ImportLine(
     val exchanged: Boolean = false,
     /** Parts of the line the document explains: a payslip's overtime, an item on a receipt. */
     val subLines: List<ImportSubLine> = emptyList(),
+    /** The figure the line counts towards. */
+    val figure: LineFigure? = null,
 )
 
 /** Part of a line, explained. Its amount has the line's asset and sign. */
@@ -193,6 +233,7 @@ data class ImportSubLine(
     val description: String,
     @Serializable(with = LedgerDecimalSerializer::class)
     val amount: BigDecimal,
+    val figure: LineFigure? = null,
 )
 
 /** A movement worked out from the source records. */

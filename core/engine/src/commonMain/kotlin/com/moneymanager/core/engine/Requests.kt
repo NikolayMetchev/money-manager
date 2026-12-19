@@ -132,6 +132,14 @@ sealed interface RequestDecision {
         val line: Long,
         val account: Long,
     ) : RequestDecision
+
+    /** Our [account] is worth [amount] of [asset] at [worthAt]: a house, say, which no source values. */
+    data class TypeWorth(
+        val account: Long,
+        val asset: Long,
+        val amount: BigDecimal,
+        val worthAt: Instant,
+    ) : RequestDecision
 }
 
 /**
@@ -275,6 +283,7 @@ private suspend fun MoneyManagerDatabase.decide(
         is RequestDecision.NoComparisonAccount -> this.rejectComparisonAccount(decision.comparison, decision.name, at)
         is RequestDecision.Adopt -> this.adopt(decision.record, at)
         is RequestDecision.ChooseAccount -> this.chooseAdoptedAccount(decision.line, decision.account, at)
+        is RequestDecision.TypeWorth -> this.typeWorth(decision.account, decision.asset, decision.amount, decision.worthAt, at)
     }
 }
 

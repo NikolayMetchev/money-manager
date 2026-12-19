@@ -59,6 +59,7 @@ private fun Record.originRows() =
     lines
         .filter { it.standing == Standing.Own }
         .ifEmpty { lines }
+        .ifEmpty { stated }
         .flatMap { it.rows }
         .toSet()
 
@@ -80,11 +81,13 @@ private fun sameDateAndMovements(
         previous.lines
             .filter { it.standing == Standing.Own }
             .ifEmpty { previous.lines }
+            .ifEmpty { previous.stated }
             .map { it.movement }
     val new =
         next.lines
             .filter { it.standing == Standing.Own }
             .ifEmpty { next.lines }
+            .ifEmpty { next.stated }
             .map { it.movement }
     return old.groupingBy { it.copy(accountId = null, assetId = null) }.eachCount() ==
         new.groupingBy { it.copy(accountId = null, assetId = null) }.eachCount()
