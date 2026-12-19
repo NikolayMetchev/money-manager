@@ -159,6 +159,9 @@ private class Assembly(
 
         // Once balanced, every line that is still counted has an amount.
         val known get() = checkNotNull(amount) { "$name has no amount" }
+
+        /** A claim or a fee that leaves out its amount gets what makes its asset add up to zero. */
+        val balances get() = !build.amountGiven && (standing == LineIs.CLAIMED || standing == LineIs.FEE)
         lateinit var asset: AssetRecord
         lateinit var standing: LineIs
     }
@@ -191,7 +194,7 @@ private class Assembly(
         for (line in lines) line.asset = line.build.asset ?: defaultAsset(line, lines)
         val counted =
             lines.filter {
-                it.amount?.let { amount -> amount.signum() != 0 } ?: (it.standing == LineIs.CLAIMED || it.standing == LineIs.FEE)
+                it.amount?.let { amount -> amount.signum() != 0 } ?: it.balances
             }
         balance(counted, gaps.isNotEmpty())
         val present = counted.filter { it.amount != null && it.known.signum() != 0 }

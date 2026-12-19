@@ -84,6 +84,7 @@ already has. No part of the strategy has to join the two.
 | `window` | The names and format of the two dates it takes, the most days it allows at once, and how far back it goes |
 | `ok` | A condition that holds if the request worked, for servers that report errors inside a normal response |
 | `keep: false` | Don't store the response. For long lists that are the same for everybody, such as an exchange's pairs |
+| `earlierPaths` | Paths the provider once answered it at, so that responses kept from before it moved are still its own: Starling's feed was `…/transactions-between` before it was paged |
 
 ### One request for each item
 
@@ -149,6 +150,7 @@ Without `paging`, one response is everything.
 | `send` | The query parameter that asks for a page |
 | `read` | Where the next token, or the last item's id or time, is: `next`, `result.nextPageCursor` |
 | `link` | The token is a link, and its query asks for the next page |
+| `linkQuery` | Which of the link's query parameters to send, when not all: Starling's link also carries a `limit`, which is left out so that every page is as long as the server makes it |
 | `decode` | The token arrives percent-encoded, and is decoded so that it goes back as the server wrote it |
 | `pages` | An offset counts pages, from one, rather than items |
 | `size`, `sizeParameter` | How many items a page holds, and the parameter that asks for that many. A shorter page is the last |

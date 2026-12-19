@@ -268,7 +268,7 @@ balances are the same, on the files of the tests and on [real ones](#g-groundwor
   comparison is in S29.
 - [x] **S13. Monzo** (CSV, API). The recorded downloads replay locally without credentials, including paging and declined payments. All of the card and bank account balances in the Monzo comparison agree.
 - [x] **S13a. Marcus** (CSV). Finish the F4 strategy and cover the remaining Marcus cases, including a receipt from someone else. Marcus names both ends by account number alone, so an account number is an identifier a bank account implies, and a claim naming a person's account says where its money went. Every month of the real exports agrees with the old app.
-- [ ] **S14. Starling** (API)
+- [x] **S14. Starling** (API). The recorded downloads replay without credentials, including a feed kept from the path Starling used before it paged, the retry after a refusal, and a next-page link whose page size is left out. Every month of the real feed agrees with the old app's records of it; the old account also holds other sources' records of the same payments, which S29 compares. A line whose amount reads blank is no longer there, as the design says, rather than balancing the others.
 - [ ] **S15. Wise** (both CSVs, API)
 - [ ] **S16. Revolut** (CSV)
 - [ ] **S17. PayPal** (CSV, API)

@@ -54,6 +54,9 @@ internal class LineBuild {
     var account: LineAccountValue? = null
     var asset: AssetRecord? = null
     var amount: Fact<BigDecimal>? = null
+
+    /** A rule gave an amount, even if it read nothing: such a line isn't there rather than balancing the others. */
+    var amountGiven = false
     var feeOf: String? = null
     var exchanged: Boolean? = null
     var partOf: String? = null
@@ -163,6 +166,7 @@ private fun Evaluation.fillLine(
     if (line.asset == null) line.asset = part.asset?.let { asset(it) }
     if (line.amount == null) {
         part.amount?.let { value ->
+            line.amountGiven = true
             line.amount = amount(value)
             if (line.amount == null && text(value) != null) piece.problems += "\"${text(value)?.value}\" isn't an amount"
         }
