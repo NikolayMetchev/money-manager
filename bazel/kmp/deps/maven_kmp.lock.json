@@ -2,8 +2,8 @@
   "version": 1,
   "inputs": {
     "libraries": {
-      "androidx-activity": "androidx.activity:activity:1.13.0",
-      "androidx-activity-compose": "androidx.activity:activity-compose:1.13.0",
+      "androidx-activity": "androidx.activity:activity:1.13.1",
+      "androidx-activity-compose": "androidx.activity:activity-compose:1.13.1",
       "androidx-compose-animation": "androidx.compose.animation:animation:1.13.1",
       "androidx-compose-animation-core": "androidx.compose.animation:animation-core:1.13.1",
       "androidx-compose-foundation": "androidx.compose.foundation:foundation:1.13.1",
@@ -140,7 +140,7 @@
       "org.xerial:sqlite-jdbc": "3.55.0.0"
     },
     "classpath_forces": {
-      "androidx.activity:activity": "1.13.0",
+      "androidx.activity:activity": "1.13.1",
       "androidx.annotation:annotation": "1.11.0",
       "androidx.annotation:annotation-jvm": "1.11.0",
       "androidx.collection:collection": "1.7.0",
@@ -4441,12 +4441,12 @@
   "artifacts": {
     "androidx.activity:activity": {
       "android": {
-        "version": "1.13.0",
+        "version": "1.13.1",
         "files": [
           {
-            "name": "activity-1.13.0.aar",
-            "url": "https://dl.google.com/dl/android/maven2/androidx/activity/activity/1.13.0/activity-1.13.0.aar",
-            "sha256": "bd4f19a5f00effed0eecad0a310b1f2169b9fc66236a3ba743a222eb77747ee1"
+            "name": "activity-1.13.1.aar",
+            "url": "https://dl.google.com/dl/android/maven2/androidx/activity/activity/1.13.1/activity-1.13.1.aar",
+            "sha256": "b54d282c7e9a8ea2d4af398113f024aa3d21ff56fa6b3ce7dbc51af49126eb4c"
           }
         ],
         "deps": [
@@ -4469,12 +4469,12 @@
     },
     "androidx.activity:activity-compose": {
       "android": {
-        "version": "1.13.0",
+        "version": "1.13.1",
         "files": [
           {
-            "name": "activity-compose-1.13.0.aar",
-            "url": "https://dl.google.com/dl/android/maven2/androidx/activity/activity-compose/1.13.0/activity-compose-1.13.0.aar",
-            "sha256": "2b5da3033d4924e833868e140c3edfc0c03208710b6b9fb2c9d9a47560ba55fa"
+            "name": "activity-compose-1.13.1.aar",
+            "url": "https://dl.google.com/dl/android/maven2/androidx/activity/activity-compose/1.13.1/activity-compose-1.13.1.aar",
+            "sha256": "a1de0b76e75b941a5db5e7dd5308b855c3302c4a8a5aba4210d9aae17e8da883"
           }
         ],
         "deps": [
@@ -4497,12 +4497,12 @@
     },
     "androidx.activity:activity-ktx": {
       "android": {
-        "version": "1.13.0",
+        "version": "1.13.1",
         "files": [
           {
-            "name": "activity-ktx-1.13.0.aar",
-            "url": "https://dl.google.com/dl/android/maven2/androidx/activity/activity-ktx/1.13.0/activity-ktx-1.13.0.aar",
-            "sha256": "b5541dc5f74e35389f1e9fdca8b5770c49d2c1360de16f398ce5c1e07a003244"
+            "name": "activity-ktx-1.13.1.aar",
+            "url": "https://dl.google.com/dl/android/maven2/androidx/activity/activity-ktx/1.13.1/activity-ktx-1.13.1.aar",
+            "sha256": "193a7f28bfb54b8b7b39c241452b136c6c3bdaf68f2953c1176de4a05a2d1783"
           }
         ],
         "deps": [
