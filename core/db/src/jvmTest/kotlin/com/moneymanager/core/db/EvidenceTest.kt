@@ -23,6 +23,7 @@ class EvidenceTest {
                 queries.insertSource("2026-12-01T00:00:00Z")
                 val source = queries.lastId().awaitAsOne()
                 queries.insertFile(source, "transfer.csv", "transfer")
+                database.filesQueries.insertBlob(source, byteArrayOf(1))
                 database.filesQueries.insertSheet(source, 0, "Transfer")
                 database.filesQueries.insertColumn(source, 0, 2, "Debit")
                 database.filesQueries.insertColumn(source, 0, 3, "Credit")
@@ -51,7 +52,7 @@ class EvidenceTest {
                 assertTrue(queries.lineCells(literal).awaitAsList().isEmpty())
                 assertEquals(2L, queries.lineRows(literal).awaitAsOne().row_number)
                 assertEquals(listOf(1L, 2L), queries.importedRows(source).awaitAsList().map { it.row_number })
-                assertTrue(database.integrityProblems().isEmpty())
+                assertNoProblems(database.integrityProblems() + foreignKeyProblems(driver))
                 queries.renewMark()
                 assertNotEquals(mark, queries.mark().awaitAsOne())
             }

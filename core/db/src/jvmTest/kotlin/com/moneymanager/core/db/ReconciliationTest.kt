@@ -12,7 +12,7 @@ class ReconciliationTest {
     @Test
     fun `stated lines remain evidence without making movements and comparison links retain their scope`() =
         runTest {
-            withInMemoryLedger { database ->
+            withCheckedInMemoryLedger { database ->
                 val ledger = database.ledgerQueries
                 val reconciliation = database.reconciliationQueries
                 ledger.insertSource("2026-12-01T00:00:00Z")
@@ -67,14 +67,14 @@ class ReconciliationTest {
                 assertTrue(reconciliation.linkedAccounts(wallet).awaitAsList().isEmpty())
                 decisions.withdrawDecision(rejection, change)
                 assertEquals(bank, reconciliation.linkedAccounts(wallet).awaitAsOne())
-                assertTrue(database.integrityProblems().isEmpty())
+                assertNoProblems(database.integrityProblems())
             }
         }
 
     @Test
     fun `a gap opens again when its answer source is removed`() =
         runTest {
-            withInMemoryLedger { database ->
+            withCheckedInMemoryLedger { database ->
                 val ledger = database.ledgerQueries
                 val reconciliation = database.reconciliationQueries
                 ledger.insertSource("2026-12-01T00:00:00Z")
@@ -98,7 +98,7 @@ class ReconciliationTest {
                 assertEquals(record, reconciliation.openGaps().awaitAsOne().record_id)
                 database.sourceLifecycleQueries.restoreSource(answerSource)
                 assertTrue(reconciliation.openGaps().awaitAsList().isEmpty())
-                assertTrue(database.integrityProblems().isEmpty())
+                assertNoProblems(database.integrityProblems())
             }
         }
 }

@@ -9,7 +9,6 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFails
 import kotlin.test.assertNull
-import kotlin.test.assertTrue
 
 class DownloadsTest {
     @Test
@@ -53,7 +52,7 @@ class DownloadsTest {
                 val otherRequest = ledger.lastId().awaitAsOne()
                 downloads.insertResponse(otherRequest, 13, "{}")
                 assertFails { downloads.linkJsonPath(line, source, otherRequest, "$") }
-                assertTrue(database.integrityProblems().isEmpty())
+                assertNoProblems(database.integrityProblems() + foreignKeyProblems(driver))
             }
         }
 
@@ -82,7 +81,7 @@ class DownloadsTest {
                 assertEquals(12L, succeeded.responded_at)
                 assertEquals("""{"transactions":[]}""", succeeded.response_json)
                 assertEquals(12L, downloads.downloadCoverage(source).awaitAsOne().covers_until)
-                assertTrue(database.integrityProblems().isEmpty())
+                assertNoProblems(database.integrityProblems() + foreignKeyProblems(driver))
             }
         }
 }

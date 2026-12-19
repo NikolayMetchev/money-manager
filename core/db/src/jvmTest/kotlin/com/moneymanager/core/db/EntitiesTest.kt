@@ -112,6 +112,7 @@ class EntitiesTest {
                 decisions.insertDecision(change)
                 val cycle = ledger.lastId().awaitAsOne()
                 assertFails { decisions.mergeEntity(cycle, account, duplicate) }
+                decisions.withdrawDecision(cycle, change)
                 decisions.withdrawDecision(merge, change)
                 assertNull(entities.mergeTarget(duplicate).awaitAsOneOrNull())
                 assertEquals("Bank duplicate", entities.entityName(duplicate).awaitAsOne())
@@ -131,7 +132,7 @@ class EntitiesTest {
                 assertEquals(name, entities.namesOf(account).awaitAsOne().fact_id)
                 // The synthetic line is only here to verify its account links.
                 decisions.deleteCorrectedLine(line)
-                assertTrue(database.integrityProblems().isEmpty())
+                assertNoProblems(database.integrityProblems() + foreignKeyProblems(driver))
             }
         }
 }

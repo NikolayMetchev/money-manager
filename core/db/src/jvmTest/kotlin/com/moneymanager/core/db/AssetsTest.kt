@@ -10,7 +10,6 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFails
 import kotlin.test.assertNull
-import kotlin.test.assertTrue
 
 class AssetsTest {
     @Test
@@ -28,7 +27,9 @@ class AssetsTest {
                 val pound = ledger.lastId().awaitAsOne()
                 assets.insertAsset(pound, "GBP")
                 entities.insertEntity("ACCOUNT", "Bank")
-                assertFails { assets.insertAsset(ledger.lastId().awaitAsOne(), "Bank") }
+                val bank = ledger.lastId().awaitAsOne()
+                assertFails { assets.insertAsset(bank, "Bank") }
+                entities.insertAccount(bank)
                 entities.insertIdentifierType("ASSET", "Currency code", 0)
                 val currency = ledger.lastId().awaitAsOne()
                 entities.insertIdentifierType("ASSET", "Ticker", 1)
@@ -91,7 +92,7 @@ class AssetsTest {
                 database.sourceLifecycleQueries.removeSource(oldest, change)
                 assertNull(assets.kindOf(pound).awaitAsOneOrNull())
                 assertNull(assets.decimalsOf(pound).awaitAsOneOrNull())
-                assertTrue(database.integrityProblems().isEmpty())
+                assertNoProblems(database.integrityProblems() + foreignKeyProblems(driver))
             }
         }
 }

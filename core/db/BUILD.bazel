@@ -41,6 +41,7 @@ kmp_library(
         "js",
     ],
     deps = [
+        "//utils/bigdecimal",
         "@maven_kmp//:kotlinx_datetime",
         "@maven_kmp//:kotlinx_serialization_core",
         "@maven_kmp//:kotlinx_serialization_json",
