@@ -57,7 +57,6 @@ kmp_test(
     deps = [
         "//app/importengineapi",
         "//app/importfilesource/core",
-        "//app/importfilesource/localfolder",
         "//app/model/core",
         "//app/model/importdirectory",
         "//app/session",
@@ -66,6 +65,8 @@ kmp_test(
         "//test/app/db",
         "//test/utils/credentialvault",
         "//utils/files",
+        "//utils/importfilesource/core",
+        "//utils/importfilesource/localfolder",
         "@maven_kmp//:kotlinx_coroutines_core",
         "@maven_kmp//:kotlinx_coroutines_test",
         "@maven_kmp//:kotlinx_io_core",

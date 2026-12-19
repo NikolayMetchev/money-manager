@@ -206,6 +206,7 @@ kmp_test(
         "//utils/bigdecimal",
         "//utils/credentialvault",
         "//utils/files",
+        "//utils/importfilesource/core",
         "//utils/regex",
         "//utils/rest",
         "@maven_kmp//:kotlinx_coroutines_core",

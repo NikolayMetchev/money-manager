@@ -11,9 +11,9 @@ import com.moneymanager.domain.model.importdirectory.ImportDirectory
 import com.moneymanager.domain.model.importdirectory.ImportDirectoryProvider
 import com.moneymanager.files.writeText
 import com.moneymanager.importengineapi.createImportDirectory
-import com.moneymanager.importfilesource.ImportFileSource
 import com.moneymanager.importfilesource.ImportFileSourceFactory
 import com.moneymanager.importfilesource.localfolder.LocalFolderImportFileSource
+import com.moneymanager.importfilesource.source.ImportFileSource
 import com.moneymanager.session.DatabaseSession
 import com.moneymanager.session.DatabaseSessions
 import com.moneymanager.session.SessionImports

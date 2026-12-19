@@ -14,12 +14,12 @@ load("//bazel/kmp:defs.bzl", "kmp_library")
 kmp_library(
     name = "di",
     android = True,
-    android_deps = ["//app/remotestorage/googledrive"],
+    android_deps = ["//utils/googledrive"],
     android_srcs = glob(["src/androidMain/kotlin/**/*.kt"]),
     common_srcs = glob(["src/commonMain/kotlin/**/*.kt"]),
-    jvm_deps = ["//app/remotestorage/googledrive/loopback"],
+    jvm_deps = ["//utils/googledrive/loopback"],
     jvm_srcs = glob(["src/jvmMain/kotlin/**/*.kt"]),
-    native_deps = ["//app/remotestorage/googledrive/loopback"],
+    native_deps = ["//utils/googledrive/loopback"],
     native_srcs = glob(["src/nativeMain/kotlin/**/*.kt"]),
     native_targets = [
         "linuxArm64",
@@ -29,7 +29,7 @@ kmp_library(
     ],
     plugins = ["metro"],
     visibility = ["//visibility:public"],
-    web_deps = ["//app/remotestorage/googledrive"],
+    web_deps = ["//utils/googledrive"],
     web_srcs = glob(["src/webMain/kotlin/**/*.kt"]),
     web_targets = [
         "wasmJs",
