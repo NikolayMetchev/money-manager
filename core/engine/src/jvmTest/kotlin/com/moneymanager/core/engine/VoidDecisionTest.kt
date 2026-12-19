@@ -28,6 +28,12 @@ class VoidDecisionTest {
                         .awaitAsList()
                         .size,
                 )
+                assertTrue(
+                    database.ledgerQueries
+                        .allCountedLegs()
+                        .awaitAsList()
+                        .isEmpty(),
+                )
                 assertEquals(listOf("Monzo"), database.ledgerQueries.knownFiles().awaitAsList())
                 assertTrue(database.integrityProblems().isEmpty())
                 database.withdrawDecision(decision, TIME)
@@ -36,6 +42,13 @@ class VoidDecisionTest {
                         .transaction(match.transaction_id)
                         .awaitAsOne()
                         .void_reason,
+                )
+                assertEquals(
+                    2,
+                    database.ledgerQueries
+                        .allCountedLegs()
+                        .awaitAsList()
+                        .size,
                 )
                 assertTrue(database.integrityProblems().isEmpty())
             }

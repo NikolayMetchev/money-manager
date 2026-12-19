@@ -46,7 +46,7 @@ class LedgerPages(
     private val database: MoneyManagerDatabase,
 ) {
     suspend fun accounts(): List<AccountBalance> =
-        database.ledgerQueries.allLegs().awaitAsList().groupBy { it.account to it.asset }.map { [holding, legs] ->
+        database.ledgerQueries.allCountedLegs().awaitAsList().groupBy { it.account to it.asset }.map { [holding, legs] ->
             val [account, asset] = holding
             val amount = legs.fold(BigDecimal.ZERO) { total, leg -> total + BigDecimal(leg.amount) }
             AccountBalance(account, asset, amount)

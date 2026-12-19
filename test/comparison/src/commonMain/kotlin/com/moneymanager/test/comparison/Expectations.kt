@@ -10,10 +10,9 @@ val NOT_YET: Map<String, String> =
         "Crypto.com card + PayPal CSV (conduit)" to "S17, S21",
         "Crypto.com card + PayPal CSV (split conduit)" to "S17, S21",
         "Crypto.com card + two overlapping Curve exports" to "S18, S21",
-        "Freetrade ISA + Monzo (placeholder other side)" to "S13, S19",
+        "Freetrade ISA + Monzo (placeholder other side)" to "S19",
         "Kraken overlapping API sessions" to "S24",
-        "Monzo + Freetrade ISA with two like top-ups" to "S13, S19",
-        "Monzo CSV + overlapping API sessions" to "S13",
+        "Monzo + Freetrade ISA with two like top-ups" to "S19",
         "PayPal CSV + API session" to "S17",
         "Revolut EUR + USD statements (acrossFiles)" to "S16",
     )

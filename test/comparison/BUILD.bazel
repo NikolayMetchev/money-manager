@@ -18,6 +18,7 @@ kmp_library(
         "//core/strategy",
         "@maven_kmp//:sqldelight_async_extensions",
         "//core/model",
+        "@maven_kmp//:kotlinx_serialization_json",
     ],
     jvm_srcs = glob(["src/jvmMain/kotlin/**/*.kt"]),
     visibility = ["//visibility:public"],
