@@ -99,6 +99,7 @@ internal class Signer(
         val json = runCatching { Json.parseToJsonElement(reply.body) }.getOrNull()
         require(reply.status in OK && json != null) { "The server refused the id and secret (${reply.status})" }
         val read = { template: String -> Evaluation(ItemRow(Item(json)), emptyMap(), Compiled()).text(Value.Text(template))?.value }
+        @Suppress("RedundantRequireNotNullCall") // The token field can be missing.
         val got = requireNotNull(read(exchange.token)) { "The server gave no token" }
         val lasts = read(exchange.expires)?.toLongOrNull() ?: DEFAULT_TOKEN_SECONDS
         token = got
@@ -315,7 +316,7 @@ private fun ByteArray.toHex(): String =
 private val URL_BASE64 = Base64.UrlSafe.withPadding(Base64.PaddingOption.ABSENT)
 private val PEM_BLOCK = Regex("""-----BEGIN ([A-Z ]+)-----([\s\S]*?)-----END \1-----""")
 private val OK = 200..299
-private val UNRESERVED = (('A'..'Z') + ('a'..'z') + ('0'..'9') + "-._~".toList()).toSet()
+private val UNRESERVED = (('A'..'Z').toList() + ('a'..'z').toList() + ('0'..'9').toList() + "-._~".toList()).toSet()
 private const val FORM = "application/x-www-form-urlencoded"
 private const val PEM_LINE = 64
 private const val ED25519_SEED_BYTES = 32

@@ -105,7 +105,7 @@ class ItemRow(
         }
 }
 
-/** What [path] finds within [element], at [at]: an object read with `[*]` gives each value's key. */
+/** What the path finds within [element], at [at]: an object read with `[*]` gives each value's key. */
 internal fun walkJson(
     element: JsonElement,
     at: String,
@@ -139,7 +139,7 @@ internal fun itemsOf(
     path: String?,
     index: Int?,
 ): List<Item> {
-    if (path.isNullOrBlank()) return listOf(Item(response, "$", index))
+    if (path.isNullOrBlank()) return listOf(Item(response, response = index))
     return walkJson(response, "$", steps(path)).flatMap { found ->
         val element = found.element
         if (element is JsonArray && !path.endsWith("[*]")) {

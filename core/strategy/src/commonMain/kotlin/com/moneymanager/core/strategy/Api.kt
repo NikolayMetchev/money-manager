@@ -289,20 +289,22 @@ internal object SignPartSerializer : KSerializer<SignPart> {
         return fromElement(json.decodeJsonElement())
     }
 
-    private fun fromElement(element: JsonElement): SignPart =
-        when {
-            element is JsonPrimitive && element.isString -> {
-                SignPart.Text(element.content)
+    private fun fromElement(element: JsonElement): SignPart {
+        when (element) {
+            is JsonPrimitive -> {
+                if (element.isString) return SignPart.Text(element.content)
             }
 
-            element is JsonObject && element.keys == setOf("sha256") && element["sha256"] is JsonArray -> {
-                SignPart.Sha256((element["sha256"] as JsonArray).map { fromElement(it) })
+            is JsonObject -> {
+                if (element.keys == setOf("sha256") && element["sha256"] is JsonArray) {
+                    return SignPart.Sha256((element["sha256"] as JsonArray).map { fromElement(it) })
+                }
             }
 
-            else -> {
-                throw SerializationException("A part of what is signed is text, or has sha256: $element")
-            }
+            else -> {}
         }
+        throw SerializationException("A part of what is signed is text, or has sha256: $element")
+    }
 
     override fun serialize(
         encoder: Encoder,

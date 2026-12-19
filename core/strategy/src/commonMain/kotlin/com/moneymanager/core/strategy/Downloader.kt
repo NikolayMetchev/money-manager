@@ -6,17 +6,22 @@ import kotlinx.datetime.TimeZone
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonNull
+import kotlin.coroutines.cancellation.CancellationException
 import kotlin.time.Clock
+import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Instant
 
 /** One request and the server's answer, as kept. Its [headers] are those anybody may see: never what proves who asked. */
 class Exchange(
     val request: String,
+    @Suppress("unused") // Stored with downloads in S5a.
     val method: String,
     val url: String,
     val headers: Map<String, String>,
+    @Suppress("unused") // Stored with downloads in S5a.
     val requestedAt: Instant,
     val body: String,
+    @Suppress("unused") // Stored with downloads in S5a.
     val respondedAt: Instant,
     /** The items of earlier requests it was asked about, by their request's name. */
     val scopes: Map<String, JsonElement> = emptyMap(),
@@ -34,7 +39,7 @@ class Download(
 
 /**
  * Downloads what [strategy]'s requests ask for, signed with [secrets]. A request whose [Request.window] or time-ordered
- * paging was fully fetched before starts a week before that [coverage] (unless [full]); [earlier] is what earlier
+ * paging was fully fetched before starts a week before that `coverage` (unless `full`); `earlier` is what earlier
  * downloads' requests returned, for the requests that read all of one (`{@deposits[*].coin}`).
  */
 class Downloader(
@@ -42,7 +47,7 @@ class Downloader(
     secrets: Map<String, String>,
     private val http: HttpTransport = PlatformTransport(),
     private val clock: () -> Instant = { Clock.System.now() },
-    private val sleep: suspend (Long) -> Unit = { delay(it) },
+    private val sleep: suspend (Long) -> Unit = { delay(it.milliseconds) },
 ) {
     private val api = requireNotNull(strategy.api) { "${strategy.name} isn't an API strategy" }
     private val signer = Signer(api.auth, secrets, http, api.url.trimEnd('/'), clock)
