@@ -43,7 +43,10 @@ internal class Neighbours(
         return found.sorted()
     }
 
-    /** The furthest day that is at most [limit] business days from [day]. */
+    /**
+     * The furthest day that is at most [limit] business days from [day]. Like [businessDaysApart], it counts the days after the
+     * earlier of the two up to the later: going forward the day stepped onto, going back the day stepped off.
+     */
     private fun reach(
         day: Long,
         direction: Int,
@@ -52,7 +55,7 @@ internal class Neighbours(
         var current = day
         while (true) {
             val next = current + direction
-            if (!closedOn(next)) count++
+            if (!closedOn(if (direction > 0) next else current)) count++
             if (count > limit) return current
             current = next
         }

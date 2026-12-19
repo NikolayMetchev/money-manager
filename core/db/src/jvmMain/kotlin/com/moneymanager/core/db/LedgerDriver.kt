@@ -11,6 +11,7 @@ import app.cash.sqldelight.driver.jdbc.JdbcPreparedStatement
 import java.sql.Connection
 import java.sql.DriverManager
 import java.sql.PreparedStatement
+import java.sql.SQLException
 import java.util.Properties
 import java.util.concurrent.ConcurrentHashMap
 
@@ -36,6 +37,7 @@ internal class LedgerDriver(
     private val transactions = ThreadLocal<Transaction>()
     private val idle = ArrayDeque<Connection>()
     private var closed = false
+    private val broken: MutableSet<Connection> = ConcurrentHashMap.newKeySet()
     private val statements = ConcurrentHashMap<Connection, MutableMap<Int, Kept>>()
     private val listeners = linkedMapOf<String, MutableSet<Query.Listener>>()
 
@@ -53,6 +55,10 @@ internal class LedgerDriver(
 
     override fun closeConnection(connection: Connection) {
         if (transaction != null || connection === shared) return
+        if (broken.remove(connection)) {
+            discard(connection)
+            return
+        }
         val kept = synchronized(idle) { (!closed).also { if (it) idle.addLast(connection) } }
         if (!kept) discard(connection)
     }
@@ -77,7 +83,18 @@ internal class LedgerDriver(
     }
 
     override fun Connection.endTransaction() {
-        prepareStatement("END TRANSACTION").use(PreparedStatement::execute)
+        try {
+            prepareStatement("END TRANSACTION").use(PreparedStatement::execute)
+        } catch (failed: SQLException) {
+            // SQLite keeps the transaction open when it can't commit (another connection is reading, say), and SQLDelight hands
+            // the connection back regardless. Rolled back, it is as good as new; if even that fails, it is never used again.
+            try {
+                rollbackTransaction()
+            } catch (_: SQLException) {
+                broken += this
+            }
+            throw failed
+        }
     }
 
     override fun Connection.rollbackTransaction() {
