@@ -18,6 +18,8 @@ kmp_library(
         "@maven_kmp//:kotlinx_datetime",
         "@maven_kmp//:strata_basics",
         "//app/cryptodata",
+        "//core/model",
+        "//core/strategy",
     ],
     jvm_srcs = glob(["src/main/kotlin/**/*.kt"]),
     visibility = ["//visibility:public"],
@@ -37,6 +39,8 @@ kmp_test(
         "//app/model/core",
         "//test/app/model/calendar",
         "//app/cryptodata",
+        "//core/model",
+        "//core/strategy",
     ],
     jvm_srcs = glob(["src/test/kotlin/**/*.kt"]),
 )

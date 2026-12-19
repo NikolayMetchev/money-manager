@@ -33,6 +33,7 @@ class FileBatch(
     val sheets: Map<Int, SheetContent> = emptyMap(),
     val pdf: PdfContent? = null,
     val databaseRows: Map<SourceRow, Set<DatabaseRow>> = emptyMap(),
+    val catalogueName: String? = null,
 )
 
 @Serializable
