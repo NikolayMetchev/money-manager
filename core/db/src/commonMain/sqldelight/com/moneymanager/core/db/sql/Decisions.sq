@@ -324,3 +324,9 @@ BEGIN
         SELECT 1 FROM chain WHERE chain.id = new.entity_id
     );
 END;
+
+chooseAssetSymbol:
+INSERT INTO decision_asset_symbol (decision_id, asset_id, type_id, value) VALUES (?, ?, ?, ?);
+
+correctAsset:
+INSERT INTO decision_asset (decision_id, record_line_id, asset_id) VALUES (?, ?, ?);
