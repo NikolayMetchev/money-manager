@@ -157,5 +157,6 @@ class Connections(
 
 class PreparedDownload(
     val batch: DownloadBatch,
+    @Suppress("unused") // The download caller displays provider errors.
     val errors: List<String>,
 )
