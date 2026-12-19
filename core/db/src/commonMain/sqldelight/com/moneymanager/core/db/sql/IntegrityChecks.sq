@@ -179,6 +179,17 @@ CREATE TABLE record_line_exchanged (
     record_line_id INTEGER PRIMARY KEY NOT NULL REFERENCES record_line(id) ON DELETE CASCADE
 );
 
+-- The line is a fee, and goes to the fee account of whichever account the charged line is about.
+CREATE TABLE record_line_fee (
+    record_line_id INTEGER PRIMARY KEY NOT NULL,
+    charged_line_id INTEGER NOT NULL,
+    CHECK (record_line_id <> charged_line_id),
+    FOREIGN KEY (record_line_id) REFERENCES record_line(id) ON DELETE CASCADE,
+    FOREIGN KEY (charged_line_id) REFERENCES record_line(id) ON DELETE CASCADE
+);
+
+CREATE INDEX idx_record_line_fee_charged ON record_line_fee(charged_line_id);
+
 markLineExchanged:
 INSERT INTO record_line_exchanged (record_line_id) VALUES (?);
 

@@ -128,6 +128,8 @@ internal data class Line(
     /** The figure it counts towards. */
     val figure: LineFigure? = null,
     val jsonPaths: List<Place.JsonPath> = emptyList(),
+    /** For a fee, the position among its record's lines of the line it was charged to. */
+    val feeOf: Int? = null,
 ) {
     /** What the source said, and what the person said, when they differ. */
     val variants: List<Movement>
@@ -219,10 +221,12 @@ internal fun recognise(batch: ImportBatch): List<Record> =
         val [statedLines, lines] =
             record.lines
                 .map { line ->
-                    val reported = (line.account as LineAccount.Reported).record
-                    val account =
+                    val charged = (line.account as? LineAccount.FeeOf)?.line
+                    val reported = ((charged?.let { record.lines[it].account } ?: line.account) as LineAccount.Reported).record
+                    val recognised =
                         runCatching { (recogniseAccount(reported, listOfNotNull(batch.reading.account)) ?: reported).displayName() }
                             .getOrDefault(UNIDENTIFIED)
+                    val account = if (charged == null) recognised else feeAccountName(recognised)
                     val knownAssets = batch.entities.filterIsInstance<AssetRecord>()
                     val asset = checkNotNull((recogniseAsset(line.asset, knownAssets) ?: line.asset).displayCode())
                     Line(
@@ -230,8 +234,9 @@ internal fun recognise(batch: ImportBatch): List<Record> =
                         Movement(account, asset, line.amount),
                         line.rows,
                         line.places.filterIsInstance<Place.Cell>(),
-                        reportedAccount = reported,
+                        reportedAccount = reported.takeIf { charged == null },
                         reportedAsset = line.asset,
+                        feeOf = charged?.let { index -> record.lines.take(index).count { it.standing !is Standing.Stated } },
                         exchanged = line.exchanged,
                         subLines = line.subLines.map { SubLine(it.description, it.amount, it.figure) },
                         figure = line.figure,
@@ -299,3 +304,6 @@ internal fun sameEvent(
 
 /** The last second of [date], in UTC. */
 internal fun endOfDay(date: String): Instant = LocalDate.parse(date).plus(1, DateTimeUnit.DAY).atStartOfDayIn(TimeZone.UTC) - 1.seconds
+
+/** Where a fee goes when its account has no fee account yet. */
+internal fun feeAccountName(account: String): String = "$account Fees"

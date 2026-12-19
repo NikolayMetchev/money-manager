@@ -259,7 +259,7 @@ Each item brings its tables, queries and rules, on every platform.
 **Then the built-in strategies, one pull request for each line.** Each is done when its tests from `main` pass and its
 balances are the same, on the files of the tests and on [real ones](#g-groundwork):
 
-- [ ] **S10. Santander** (QIF)
+- [x] **S10. Santander** (QIF)
 - [ ] **S11. American Express** (QIF, PDF)
 - [ ] **S12. Barclaycard** (CSV, OFX)
 - [ ] **S13. Monzo** (CSV, API)

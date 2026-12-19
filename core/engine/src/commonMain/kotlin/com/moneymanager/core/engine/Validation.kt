@@ -126,16 +126,22 @@ private fun checkBatch(
         )
         require((record.outcome as? Outcome.Declined)?.reason?.isBlank() != true) { "A declined record needs a reason" }
         val assets =
-            record.lines.map { line ->
-                val account = (line.account as? LineAccount.Reported)?.record
-                require(
-                    account != null && (
-                        line.standing == Standing.Claimed ||
-                            runCatching {
-                                account.displayName()
-                            }.isSuccess
-                    ),
-                ) { "Missing account name or unique identifier" }
+            record.lines.mapIndexed { index, line ->
+                when (val account = line.account) {
+                    is LineAccount.Reported -> {
+                        require(line.standing == Standing.Claimed || runCatching { account.record.displayName() }.isSuccess) {
+                            "Missing account name or unique identifier"
+                        }
+                    }
+
+                    is LineAccount.FeeOf -> {
+                        val charged = record.lines.getOrNull(account.line)
+                        require(
+                            line.standing == Standing.Claimed && account.line != index && charged != null &&
+                                charged.standing !is Standing.Stated && charged.account is LineAccount.Reported,
+                        ) { "A fee is claimed, and charged to another line of its record that names its account" }
+                    }
+                }
                 require(line.rows.isNotEmpty() && rows.containsAll(line.rows)) { "Missing source row" }
                 require(line.rows.none { it in unread }) { "An unread row also produced a line" }
                 for (place in line.places) {

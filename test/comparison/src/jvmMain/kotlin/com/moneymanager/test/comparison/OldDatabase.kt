@@ -14,11 +14,15 @@ import kotlin.io.path.deleteRecursively
 import kotlin.io.path.exists
 import kotlin.io.path.isRegularFile
 
-/** A file that the old app imported: what it was called, its checksum, and the account it was imported into, if one was chosen. */
+/**
+ * A file that the old app imported: what it was called, its checksum, the account it was imported into, if one was chosen, and
+ * the strategy that imported it.
+ */
 data class KeptFile(
     val name: String,
     val checksum: String,
     val account: String?,
+    val strategy: String?,
 )
 
 /** What is read from a database of the old app. [cards] are the last four digits of the card of an account. */
@@ -62,7 +66,7 @@ private suspend fun DatabaseComponent.read(): OldDatabase {
             .getAllImports()
             .first()
             .filter { it.lastAppliedAt != null && !it.ignored }
-            .map { KeptFile(it.originalFileName, it.fileChecksum, names[it.lastAppliedAccountId]) }
+            .map { KeptFile(it.originalFileName, it.fileChecksum, names[it.lastAppliedAccountId], it.lastAppliedStrategyName) }
     val cards =
         accountAttributeRepository
             .getAll()
