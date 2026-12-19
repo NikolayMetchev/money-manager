@@ -91,7 +91,7 @@ class AmericanExpressTest {
         runTest {
             val record =
                 pdf(
-                    "NIKOLAY I METCHEV                             xxxx-xxxxxx-05678              15/03/08",
+                    "EXAMPLE CARDHOLDER                             xxxx-xxxxxx-05678              15/03/08",
                     "February 28         WM MORRISONS STORES - CAMDEN, LONDON NW1                                29.29",
                 ).single()
             assertEquals(EventTime.DateOnly(LocalDate(2008, 2, 28)), record.time)
@@ -134,7 +134,7 @@ class AmericanExpressTest {
                 pdf(
                     HEADER_2013,
                     "Sep 18 Sep 18 ODEON BFI IMAX BOOKIT  MANCHESTER                                                    62.10",
-                    "Total of new transactions for NIKOLAY I METCHEV                                                      82.77",
+                    "Total of new transactions for EXAMPLE CARDHOLDER                                                      82.77",
                     "CR",
                 ).single()
             assertEquals(listOf("American Express" to "-62.1", "ODEON BFI IMAX BOOKIT  MANCHESTER" to "62.1"), record.amounts())
@@ -205,6 +205,6 @@ class AmericanExpressTest {
         val NOW = Instant.parse("2026-12-19T00:00:00Z")
         val FOLDER = AccountRecord(listOf(Fact("Statements")), emptyList())
         const val WEBSITE = "americanexpress.co.uk"
-        const val HEADER_2013 = "NIKOLAY I METCHEV                           xxxx-xxxxxx-01234            19/01/13"
+        const val HEADER_2013 = "EXAMPLE CARDHOLDER                           xxxx-xxxxxx-01234            19/01/13"
     }
 }

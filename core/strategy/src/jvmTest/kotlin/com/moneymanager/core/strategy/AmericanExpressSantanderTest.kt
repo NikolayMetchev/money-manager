@@ -282,7 +282,7 @@ class AmericanExpressSantanderTest {
     /** The same months in the card's PDF statement. */
     private suspend fun amexPdf(payments: List<Payment>): FileBatch {
         val lines =
-            listOf("americanexpress.co.uk", "NIKOLAY I METCHEV            xxxx-xxxxxx-01234            19/05/20") +
+            listOf("americanexpress.co.uk", "EXAMPLE CARDHOLDER            xxxx-xxxxxx-01234            19/05/20") +
                 payments.flatMap { payment ->
                     val [day, month] =
                         LocalDate
