@@ -263,7 +263,13 @@ how much to spend, and a blank or zero `limit` means any price.
 }
 ```
 
-- **`kind`** is `csv`, `excel`, `qif`, `ofx`, `pdf` or [`sqlite`](#sqlite-files). An Excel file can name its `sheet`.
+- **`kind`** is `csv`, `excel`, `qif`, `ofx`, `pdf` or [`sqlite`](#sqlite-files). An Excel file can name its `sheet`. A
+  strategy reads every sheet it fits, and the file's other sheets are kept as they are.
+- **A QIF or OFX file is a sheet of fixed columns,** so its strategy names columns like any other. QIF: `Date`, `Amount`,
+  `Payee`, `Memo`, `Category`, `Transfer Account`, `Check Number`, `Cleared`, `Account`, a row per transaction or per split.
+  OFX: `Date`, `Time`, `UTC Offset` (its posting time, split), `User Date`, `Amount`, `Type`, `FITID`, `Reference`,
+  `Check Number`, `Name`, `Memo`, `Currency`, `Original Currency`, `Exchange Rate`, `Account ID`, `Bank ID`, `Account Type`,
+  `Institution`, a row per transaction of every statement in the file.
 - **It must have all of `columns`,** and none that is in neither list. A new column in an export may mean something, so it is
   better to notice it than to ignore it.
 - **Each condition in `if` must hold for at least one row.**
