@@ -35,6 +35,7 @@ class CredentialVaultGoldenTest {
     companion object {
         val BUNDLE =
             CredentialBundle(
+                version = 1,
                 apiCredentials =
                     listOf(
                         StoredApiCredential(
