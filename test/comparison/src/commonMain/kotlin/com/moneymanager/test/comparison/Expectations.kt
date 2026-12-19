@@ -3,7 +3,6 @@ package com.moneymanager.test.comparison
 /** The scenarios that v2 can't read yet, with the items of docs/v2/plan that bring what is missing. */
 val NOT_YET: Map<String, String> =
     mapOf(
-        "American Express QIF + Santander QIF" to "S11",
         "Binance CSV + API session" to "S22",
         "Binance CSV + Koinly (reconciliation source)" to "S22, S27",
         "Bybit CSV + overlapping API sessions" to "S23",
@@ -17,7 +16,6 @@ val NOT_YET: Map<String, String> =
         "Monzo CSV + overlapping API sessions" to "S13",
         "PayPal CSV + API session" to "S17",
         "Revolut EUR + USD statements (acrossFiles)" to "S16",
-        "Santander QIF + two American Express statements" to "S11",
     )
 
 /** The balances that v2 gives differently on purpose. What can be in here is in docs/v2/differences/database, "What must not change". */

@@ -98,7 +98,8 @@ private fun <T> subsetsWithin(
 
 /**
  * Step 5: two to four claims, or own lines, of one source add up to another's own line, and no other set does. A trade's fills
- * add up in both assets, and when they and the trade name one order, any number of them can.
+ * add up in both assets, and when they and the trade name one order, any number of them can. Records of one strategy never add
+ * up to each other: it writes an event whole in every file it reads.
  */
 private fun sums(
     records: List<Record>,
@@ -114,7 +115,8 @@ private fun sums(
         val found = mutableListOf<List<Record>>()
         val others =
             neighbours.of(target, own.accountKeys()).map(records::get).filter {
-                it !in used && it != target && it.source != target.source && recordsFitWindow(it, target)
+                it !in used && it != target && it.source != target.source && recordsFitWindow(it, target) &&
+                    (it.strategy == null || it.strategy != target.strategy)
             }
         for ([_, fromSource] in others.groupBy { it.source }) {
             val claims =

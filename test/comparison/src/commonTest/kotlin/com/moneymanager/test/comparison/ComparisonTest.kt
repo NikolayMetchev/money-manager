@@ -18,6 +18,9 @@ class ComparisonTest {
     fun the_same_balances_are_no_problem_however_they_are_written() = check(new = balances("Monzo" to "-12.4", "Tesco" to "12.400"))
 
     @Test
+    fun an_account_named_with_other_case_and_spacing_is_the_same_account() = check(new = balances("MONZO" to "-12.40", "tesco " to "12.40"))
+
+    @Test
     fun an_account_that_holds_nothing_is_no_difference() =
         check(new = balances("Monzo" to "-12.40", "Tesco" to "12.40", "Payroll" to "5", "Payroll" to "-5"))
 

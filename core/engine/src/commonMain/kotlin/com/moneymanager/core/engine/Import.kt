@@ -64,6 +64,7 @@ internal suspend fun MoneyManagerDatabase.recordsForMatching(): List<Record> {
     val rowPlaces = ledgerQueries.matchingLineRows().awaitAsList().groupBy { it.line_id }
     val exchanged = ledgerQueries.exchangedLines().awaitAsList().toSet()
     val institutions = ledgerQueries.sourceInstitutions().awaitAsList().associate { it.checksum to it.institution }
+    val strategies = ledgerQueries.sourceStrategies().awaitAsList().associate { it.checksum to it.strategy }
     val through = entitiesQueries.allLineThrough().awaitAsList().groupBy({ it.record_line_id }, { Via(it.account_id, it.name) })
     val subLines =
         attributesQueries
@@ -141,6 +142,7 @@ internal suspend fun MoneyManagerDatabase.recordsForMatching(): List<Record> {
             fillOf = orders[id],
             holidays = calendar?.holidays.orEmpty(),
             institution = institutions[first.checksum],
+            strategy = strategies[first.checksum],
             decided =
                 decisions.records[id]
                     ?: adoptions.carried[id].orEmpty().firstNotNullOfOrNull { decisions.records[it] }
@@ -241,6 +243,7 @@ private suspend fun MoneyManagerDatabase.write(
         queries.linkChange(change, source)
         file.batch.reading.institution
             ?.let { entitiesQueries.setSourceInstitution(source, it) }
+        entitiesQueries.setSourceStrategy(source, file.batch.reading.strategy)
         val storedStrategy = strategiesQueries.strategyByName(file.batch.reading.strategy).awaitAsOneOrNull()
         storedStrategy?.let { strategy ->
             strategiesQueries.recordReading(change, source, strategy.id)

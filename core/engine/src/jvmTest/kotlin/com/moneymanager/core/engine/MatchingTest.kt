@@ -145,6 +145,26 @@ class MatchingTest {
     }
 
     @Test
+    fun `two files of one strategy read one payment the same way`() {
+        val records =
+            listOf(
+                payment("october", "Card", "Shop", "2008-10-01", "-5"),
+                payment("october", "Card", "Tesco", "2008-10-08", "-2.35"),
+                payment("november", "Card", "Tesco", "2008-10-06", "-2.35"),
+                payment("november", "Card", "Shop", "2008-10-20", "-5"),
+            )
+        assertEquals(3, match(records).size)
+        assertEquals(4, match(records.map { it.copy(strategy = "Card statement") }).size)
+        val sameDay =
+            listOf(
+                payment("october", "Card", "Underground", "2012-08-19", "-20"),
+                payment("november", "Card", "Ticket machine", "2012-08-19", "-20"),
+                payment("november", "Card", "Underground", "2012-08-19", "-20"),
+            )
+        assertEquals(2, match(sameDay.map { it.copy(strategy = "Card statement") }).size)
+    }
+
+    @Test
     fun `two reports with conflicting identifiers stay apart`() {
         val a = payment("first", "Current", "Shop", "2026-12-04", "-3").copy(identifiers = setOf(TransactionIdentifier("Bank", "1")))
         val b = a.copy(source = SourceKey("second"), identifiers = setOf(TransactionIdentifier("Bank", "2")))
@@ -182,6 +202,23 @@ class MatchingTest {
             assertEquals(listOf(3, 3), groups.map { it.size })
             assertTrue(groups.all { group -> group.map { it.source }.distinct().size == 3 })
         }
+    }
+
+    @Test
+    fun `overlapping statements with differently spaced descriptions pair their copies in order`() {
+        val statements =
+            listOf("first", "second", "third").flatMap { source ->
+                (1..2).map { row ->
+                    payment(source, "Current", "Shop", "2026-12-04", "-25").let { record ->
+                        record.copy(
+                            description = if (source == "third") "SHOP  PAYMENT" else "SHOP PAYMENT",
+                            lines = record.lines.map { it.copy(rows = setOf(SourceRow(0, row))) },
+                        )
+                    }
+                }
+            }
+        assertEquals(listOf(3, 3), match(statements).map { it.size })
+        assertEquals(listOf(3, 3), match(statements.reversed()).map { it.size })
     }
 
     @Test
