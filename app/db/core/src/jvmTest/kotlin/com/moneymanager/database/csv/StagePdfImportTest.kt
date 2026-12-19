@@ -16,9 +16,9 @@ import com.moneymanager.domain.model.rules.RuleAction
 import com.moneymanager.domain.model.rules.StrategyRule
 import com.moneymanager.importengineapi.applyCsvImportMutations
 import com.moneymanager.importengineapi.createImportDirectory
-import com.moneymanager.importfilesource.ImportFileEntry
-import com.moneymanager.importfilesource.ImportFileSource
-import com.moneymanager.importfilesource.ImportSubfolder
+import com.moneymanager.importfilesource.source.ImportFileEntry
+import com.moneymanager.importfilesource.source.ImportFileSource
+import com.moneymanager.importfilesource.source.ImportSubfolder
 import com.moneymanager.pdf.testing.STATEMENT_EXCERPT_PDF
 import com.moneymanager.test.database.DbTest
 import kotlinx.coroutines.flow.first

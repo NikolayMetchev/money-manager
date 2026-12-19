@@ -228,3 +228,9 @@ DELETE FROM sheet_row_error WHERE source_id = ?;
 
 clearSheets:
 DELETE FROM sheet WHERE source_id = ?;
+
+sourceChecksum:
+SELECT checksum FROM source_file WHERE source_id = ?;
+
+renameStoredFile:
+UPDATE source_file SET name = :name WHERE source_id = :source_id AND name <> :name;
