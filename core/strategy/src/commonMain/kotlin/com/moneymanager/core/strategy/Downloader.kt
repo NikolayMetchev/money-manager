@@ -266,6 +266,8 @@ class Downloader(
                         signer.answer(call, first)?.let { http.send(it) } ?: first
                     } catch (e: MissingSecretException) {
                         throw e
+                    } catch (e: CancellationException) {
+                        throw e
                     } catch (e: Exception) {
                         errors += "${request.name}: ${e.message}"
                         return null
