@@ -262,7 +262,10 @@ balances are the same, on the files of the tests and on [real ones](#g-groundwor
 - [x] **S10. Santander** (QIF)
 - [x] **S11. American Express** (QIF, PDF). The real-file comparison also exposed overlapping QIF and PDF purchases
   that the old ledger counted twice; v2 counts each payment once. The remaining pass-through cases belong with S17.
-- [ ] **S12. Barclaycard** (CSV, OFX)
+- [x] **S12. Barclaycard** (CSV, OFX). The real-file comparison covers every statement; the card's GBP movements equal
+  the signed CSV amounts plus the OFX amounts counted once per FITID. The old database also has payments from
+  other sources, reassigned card transactions and foreign purchases left in their original currency. The combined-source
+  comparison is in S29.
 - [ ] **S13. Monzo** (CSV, API)
 - [ ] **S13a. Marcus** (CSV). Finish the F4 strategy and cover the remaining Marcus cases, including a receipt from someone else.
 - [ ] **S14. Starling** (API)
