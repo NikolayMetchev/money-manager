@@ -143,13 +143,14 @@ private suspend fun readSqlite(
                     .filter { tables.containsAll(it.recognise.tables) }
                     .mapNotNull { strategy ->
                         // A query the file's tables can't answer means the file isn't one of this strategy's.
-                        val result = try {
-                            database.query(checkNotNull(strategy.query))
-                        } catch (problem: CancellationException) {
-                            throw problem
-                        } catch (_: Exception) {
-                            return@mapNotNull null
-                        }
+                        val result =
+                            try {
+                                database.query(checkNotNull(strategy.query))
+                            } catch (problem: CancellationException) {
+                                throw problem
+                            } catch (_: Exception) {
+                                return@mapNotNull null
+                            }
                         strategy to strategy.databaseSheet(result, file.name)
                     }.toMap()
             }

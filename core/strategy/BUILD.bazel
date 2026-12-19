@@ -67,6 +67,7 @@ kmp_test(
     jvm_deps = [
         "@maven_kmp//:poi_ooxml",
         "@maven_kmp//:org_xerial_sqlite_jdbc",
+        "@maven_kmp//:kotlinx_coroutines_core",
     ],
     jvm_srcs = glob(["src/jvmTest/kotlin/**/*.kt"]),
     native_targets = [
