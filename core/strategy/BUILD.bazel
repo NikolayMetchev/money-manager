@@ -43,6 +43,9 @@ kmp_library(
         "//core/model",
         "//utils/bigdecimal",
         "//utils/parsers/csv",
+        "//utils/parsers/ofx",
+        "//utils/parsers/qif",
+        "//utils/parsers/xlsx",
         "//utils/regex",
         "@maven_kmp//:cryptography_core",
         "@maven_kmp//:kotlinx_datetime",
@@ -56,6 +59,8 @@ kmp_test(
     android = True,
     associate = ":strategy",
     common_srcs = glob(["src/commonTest/kotlin/**/*.kt"]),
+    jvm_deps = ["@maven_kmp//:poi_ooxml"],
+    jvm_srcs = glob(["src/jvmTest/kotlin/**/*.kt"]),
     native_targets = [
         "linuxArm64",
         "linuxX64",

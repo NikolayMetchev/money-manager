@@ -234,7 +234,7 @@ Each item brings its tables, queries and rules, on every platform.
 ## S. Sources and strategies
 
 - [x] **S1. The whole [format](../design/import-engine/strategies.md),** with clear messages for what is wrong in a strategy.
-- [ ] **S2. CSV, Excel, QIF and OFX,** with the readers in `utils/parsers`.
+- [x] **S2. CSV, Excel, QIF and OFX,** with the readers in `utils/parsers`.
 - [ ] **S3. [PDFs](../design/import-engine/strategies.md#pdfs),** also scanned ones, and typing in what can't be read.
 - [ ] **S4. [SQLite files](../design/import-engine/strategies.md#sqlite-files).**
 - [ ] **S5. [Downloads](../design/import-engine/downloads.md):** requests, pages, dates, signatures, limits, and only what is
