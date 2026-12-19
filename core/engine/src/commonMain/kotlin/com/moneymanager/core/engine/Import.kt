@@ -119,6 +119,12 @@ internal suspend fun MoneyManagerDatabase.recordsForMatching(): List<Record> {
     val rowPlaces = ledgerQueries.matchingLineRows().awaitAsList().groupBy { it.line_id }
     val exchanged = ledgerQueries.exchangedLines().awaitAsList().toSet()
     val institutions = ledgerQueries.sourceInstitutions().awaitAsList().associate { it.checksum to it.institution }
+    val through = entitiesQueries.allLineThrough().awaitAsList().groupBy({ it.record_line_id }, { Via(it.account_id, it.name) })
+    val subLines =
+        attributesQueries
+            .allSubLines()
+            .awaitAsList()
+            .groupBy({ it.record_line_id }, { SubLine(it.description, fromLedgerUnits(it.amount)) })
     val calendars = mutableMapOf<Long, MatchingCalendar>()
     val accountCalendars = mutableMapOf<Long, Long?>()
     val default = settingsQueries.defaultLocation().awaitAsOneOrNull()
@@ -156,6 +162,8 @@ internal suspend fun MoneyManagerDatabase.recordsForMatching(): List<Record> {
                             .toSet(),
                     id = it.line_id,
                     exchanged = it.line_id in exchanged,
+                    subLines = subLines[it.line_id].orEmpty(),
+                    through = through[it.line_id].orEmpty(),
                 )
             },
             id = id,
@@ -167,6 +175,17 @@ internal suspend fun MoneyManagerDatabase.recordsForMatching(): List<Record> {
             institution = institutions[first.checksum],
         )
     }
+}
+
+/** Works out every transaction again. Events whose records disagree are set aside instead. */
+internal suspend fun MoneyManagerDatabase.concludeAll(): List<Conclusion> {
+    ledgerQueries.clearWorkedOutSetAside(WORKED_OUT_SET_ASIDE)
+    val feeAccounts = entitiesQueries.feeAccounts().awaitAsList().associate { it.account_id to FeeAccount(it.fee_account_id, it.name) }
+    val conclusions = match(recordsForMatching()).map { conclude(it, feeAccounts) }
+    for (conclusion in conclusions) {
+        conclusion.setAside?.let { reason -> conclusion.records.forEach { ledgerQueries.setAside(it.id, reason) } }
+    }
+    return checkTransactions(conclusions.filter { it.setAside == null })
 }
 
 private suspend fun MoneyManagerDatabase.write(
@@ -277,7 +296,7 @@ private suspend fun MoneyManagerDatabase.write(
     for ([source, record] in readingAccounts) {
         entitiesQueries.recordEntity(record).awaitAsOneOrNull()?.let { strategiesQueries.recordReadingAccount(change, source, it) }
     }
-    val conclusions = checkTransactions(match(this.recordsForMatching()).map(::conclude))
+    val conclusions = this.concludeAll()
     replaceConclusions(conclusions, change, existing, changedTransactions)
     this.cleanupUnusedAccountPeople()
     this.cleanupUnusedAssets()
@@ -318,7 +337,7 @@ internal suspend fun MoneyManagerDatabase.replaceConclusions(
                         .awaitAsList()
                         .map { Movement(it.account, it.asset, BigDecimal(it.amount), accountId = it.account_id, assetId = it.asset_id) }
                 if (previous !in changedTransactions &&
-                    old.groupingBy { it }.eachCount() == conclusion.legs.groupingBy { it }.eachCount()
+                    old.groupingBy { it }.eachCount() == conclusion.movements.groupingBy { it }.eachCount()
                 ) {
                     continue
                 }
@@ -332,12 +351,18 @@ internal suspend fun MoneyManagerDatabase.replaceConclusions(
                 saved.forEach { queries.matchRecord(it.id, id) }
                 id
             }
-        for (movement in conclusion.legs) {
+        val matched = mutableSetOf<Long>()
+        for (leg in conclusion.legs) {
+            val movement = leg.movement
             queries.insertLeg(transaction, movement.account, movement.asset, movement.amount.toString())
-            val leg = queries.lastId().awaitAsOne()
-            movement.accountId?.let { entitiesQueries.saveLegAccount(leg, it) }
-            movement.assetId?.let { assetsQueries.saveLegAsset(leg, it) }
-            saved.flatMap { it.lines }.filter { it.movement.sameAmountAs(movement) }.forEach { queries.matchLine(it.id, leg) }
+            val legId = queries.lastId().awaitAsOne()
+            movement.accountId?.let { entitiesQueries.saveLegAccount(legId, it) }
+            movement.assetId?.let { assetsQueries.saveLegAsset(legId, it) }
+            leg.lines.filter { matched.add(it.id) }.forEach { queries.matchLine(it.id, legId) }
+            leg.subLines.forEachIndexed { position, sub ->
+                queries.insertSubLeg(legId, position.toLong(), sub.description, sub.amount.toLedgerUnits())
+            }
+            leg.workedOut?.let { queries.saveWorkedOut(legId, it) }
         }
     }
 }
@@ -382,6 +407,10 @@ private suspend fun MoneyManagerDatabase.storeRecord(
             }
         assetsQueries.saveLineAssetRecord(lineId, writer.storeAsset(checkNotNull(line.reportedAsset)))
         queries.clearLineExchanged(lineId)
+        attributesQueries.clearSubLines(lineId)
+        line.subLines.forEachIndexed { index, sub ->
+            attributesQueries.saveSubLine(lineId, index.toLong(), sub.description, sub.amount.toLedgerUnits())
+        }
         if (line.exchanged) queries.markLineExchanged(lineId)
         for (row in line.rows) queries.linkRow(lineId, source, row.sheet.toLong(), row.row.toLong())
         for (cell in line.cells.distinct()) {

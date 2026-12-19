@@ -383,3 +383,41 @@ WHERE NOT EXISTS (SELECT 1 FROM source_removed WHERE source_removed.source_id = 
 sourceInstitutions:
 SELECT source_file.checksum, source_institution.institution FROM source_institution
 JOIN source_file ON source_file.source_id = source_institution.source_id;
+
+-- Part of a leg, explained: an item on a receipt, an earning on a payslip. It has no account or asset of its own, so it is
+-- never counted. amount is in ledger units (value × 10^18), with the leg's sign convention.
+CREATE TABLE sub_leg (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    leg_id INTEGER NOT NULL,
+    position INTEGER NOT NULL,
+    description TEXT NOT NULL CHECK (length(trim(description)) > 0),
+    amount TEXT NOT NULL
+        CHECK ((amount GLOB '[0-9]*' OR amount GLOB '-[1-9]*') AND substr(amount, 2) NOT GLOB '*[^0-9]*'),
+    FOREIGN KEY (leg_id) REFERENCES leg(id) ON DELETE CASCADE,
+    UNIQUE (leg_id, position)
+);
+
+-- A leg no record supports, such as a fee nobody states, and how it was worked out.
+CREATE TABLE leg_worked_out (
+    leg_id INTEGER PRIMARY KEY NOT NULL REFERENCES leg(id) ON DELETE CASCADE,
+    explanation TEXT NOT NULL CHECK (length(trim(explanation)) > 0)
+);
+
+insertSubLeg:
+INSERT INTO sub_leg (leg_id, position, description, amount) VALUES (?, ?, ?, ?);
+
+subLegs:
+SELECT sub_leg.* FROM sub_leg JOIN leg ON leg.id = sub_leg.leg_id WHERE leg.transaction_id = ? ORDER BY leg.id, sub_leg.position;
+
+saveWorkedOut:
+INSERT INTO leg_worked_out (leg_id, explanation) VALUES (?, ?);
+
+workedOutLegs:
+SELECT leg_worked_out.leg_id, leg_worked_out.explanation FROM leg_worked_out JOIN leg ON leg.id = leg_worked_out.leg_id
+WHERE leg.transaction_id = ? ORDER BY leg.id;
+
+setAside:
+INSERT OR REPLACE INTO record_set_aside (record_id, reason) VALUES (?, ?);
+
+clearWorkedOutSetAside:
+DELETE FROM record_set_aside WHERE reason IN ?;

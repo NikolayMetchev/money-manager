@@ -107,6 +107,14 @@ CREATE TABLE sub_leg (
     UNIQUE (leg_id, position)
 );
 
+-- A leg no record supports, such as a fee nobody states, and how it was worked out: "worked out: 1 was sent, and 0.9995
+-- arrived".
+CREATE TABLE leg_worked_out (
+    leg_id INTEGER PRIMARY KEY NOT NULL,
+    explanation TEXT NOT NULL CHECK (length(trim(explanation)) > 0),
+    FOREIGN KEY (leg_id) REFERENCES leg(id) ON DELETE CASCADE
+);
+
 -- A transaction that is recorded but did not happen (a declined payment). It is shown and never counted.
 CREATE TABLE void_transaction (
     transaction_id INTEGER PRIMARY KEY NOT NULL,

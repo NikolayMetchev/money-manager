@@ -1,0 +1,233 @@
+package com.moneymanager.core.engine
+
+import com.moneymanager.bigdecimal.BigDecimal
+import com.moneymanager.core.model.Standing
+import kotlin.time.Instant
+
+/** A leg worked out from a group of records, and the lines that support it. */
+internal data class ConcludedLeg(
+    val movement: Movement,
+    val lines: List<Line> = emptyList(),
+    val subLines: List<SubLine> = emptyList(),
+    /** Why the leg is there when no record supports it. */
+    val workedOut: String? = null,
+) {
+    val own: Boolean get() = lines.any { it.standing == Standing.Own }
+}
+
+internal data class Conclusion(
+    val records: List<Record>,
+    val legs: List<ConcludedLeg>,
+    /** Why the event is set aside for a person instead of counted. */
+    val setAside: String? = null,
+) {
+    val movements: List<Movement> get() = legs.map { it.movement }
+}
+
+internal class FeeAccount(
+    val accountId: Long,
+    val name: String,
+)
+
+internal const val RECORDS_DISAGREE = "Records produced at the same moment disagree"
+internal const val SIDES_DISAGREE = "Its records name both sides and they do not agree"
+
+/** The reasons the legs give for setting an event aside, cleared and worked out again with every change. */
+internal val WORKED_OUT_SET_ASIDE = listOf(RECORDS_DISAGREE, SIDES_DISAGREE)
+
+private val age = compareBy<Record, Instant?>(nullsFirst(naturalOrder())) { it.producedAt }.thenBy { it.source.value }.thenBy { it.id }
+
+private fun Movement.accountKey(): String = accountId?.let { "#$it" } ?: "=$account"
+
+private fun Movement.assetKey(): String = assetId?.let { "#$it" } ?: "=$asset"
+
+private fun Movement.legKey(): Pair<String, String> = accountKey() to assetKey()
+
+private fun List<BigDecimal>.total(): BigDecimal = fold(BigDecimal.ZERO) { sum, amount -> sum + amount }
+
+/** What one record says about one account: an own line, or a claim on its way. */
+private class Entry(
+    val record: Record,
+    val movement: Movement,
+    val line: Line?,
+)
+
+/** Works out a group's legs as records.md, "Work out the legs", describes. */
+internal fun conclude(
+    records: List<Record>,
+    feeAccounts: Map<Long, FeeAccount> = emptyMap(),
+): Conclusion {
+    val ordered = records.sortedWith(age)
+    val owned =
+        ordered.flatMap { record -> record.lines.filter { it.standing == Standing.Own }.map { Entry(record, it.movement, it) } }
+    val legs = mutableListOf<ConcludedLeg>()
+    for (entries in owned.groupBy { it.movement.legKey() }.values) {
+        legs += legsFor(entries, setAsideOnTie = true) ?: return Conclusion(records, emptyList(), RECORDS_DISAGREE)
+    }
+    val speaking = owned.map { it.movement.accountKey() }.toSet()
+    val claims =
+        ordered.flatMap { record ->
+            record.lines.filter { it.standing == Standing.Claimed }.flatMap { route(record, it, speaking) }
+        }
+    for (entries in claims.groupBy { it.movement.legKey() }.values) legs += checkNotNull(legsFor(entries, setAsideOnTie = false))
+    val counted = legs.flatMap { it.lines }.map { it.id }.toSet()
+    val met =
+        legs.map { leg ->
+            val meeting =
+                ordered.flatMap { it.lines }.filter {
+                    it.standing == Standing.Claimed && it.id !in counted && it.landing.sameAmountAs(leg.movement)
+                }
+            if (leg.own) leg.copy(lines = leg.lines + meeting) else leg
+        }
+    return balance(ordered, met, feeAccounts)
+}
+
+/**
+ * The legs of one account and asset. One source's lines are each a leg. Sources whose totals agree, at the decimals both
+ * give, are one movement: the line the others add up to, or their sum if it was rounded. Otherwise the newest source
+ * wins, and null means sources produced at the same moment disagree.
+ */
+private fun legsFor(
+    entries: List<Entry>,
+    setAsideOnTie: Boolean,
+): List<ConcludedLeg>? {
+    val bySource = entries.groupBy { it.record.source }
+    if (bySource.size == 1) return entries.map { leg(it, listOf(it)) }
+    val totals = bySource.mapValues { [_, values] -> values.map { it.movement.amount }.total() }
+    val agree = totals.values.all { first -> totals.values.all { agreeAtCommonDecimals(first, it) } }
+    val newestFirst = bySource.values.sortedWith(compareBy(age) { it.last().record }).reversed()
+    if (agree) {
+        val chosen = newestFirst.minBy { it.size }
+        if (chosen.size == 1) {
+            val precise = totals.values.maxBy { it.decimals() }
+            val movement = chosen.single().movement
+            val amount = if (precise.decimals() > movement.amount.decimals()) precise else movement.amount
+            return listOf(leg(Entry(chosen.single().record, movement.copy(amount = amount), chosen.single().line), entries))
+        }
+        return assign(chosen, entries)
+    }
+    val newest = newestFirst.first()
+    val rivals = newestFirst.count { it.last().record.producedAt == newest.last().record.producedAt }
+    if (rivals > 1 && setAsideOnTie) return null
+    return assign(newest, entries)
+}
+
+/** The chosen source's entries become the legs, and every other entry is kept on the leg nearest its amount. */
+private fun assign(
+    chosen: List<Entry>,
+    all: List<Entry>,
+): List<ConcludedLeg> {
+    val members = chosen.associateWith { mutableListOf(it) }
+    for (other in all - chosen.toSet()) {
+        val nearest = chosen.minBy { (it.movement.amount - other.movement.amount).abs() }
+        members.getValue(nearest).add(other)
+    }
+    return chosen.map { leg(it, members.getValue(it)) }
+}
+
+/** Sub-legs come from the record whose document itemises the leg, then the newest. */
+private fun leg(
+    chosen: Entry,
+    supporting: List<Entry>,
+): ConcludedLeg =
+    ConcludedLeg(
+        chosen.movement,
+        supporting.mapNotNull { it.line },
+        supporting
+            .filter { it.line?.subLines?.isNotEmpty() == true }
+            .maxWithOrNull(compareBy(age) { it.record })
+            ?.line
+            ?.subLines
+            .orEmpty(),
+    )
+
+/** A record is believed up to the first account that speaks for itself. */
+private fun route(
+    record: Record,
+    line: Line,
+    speaking: Set<String>,
+): List<Entry> {
+    val amount = line.movement.amount
+    val entries = mutableListOf<Entry>()
+    for (via in line.through) {
+        val arrives = line.movement.copy(account = via.account, accountId = via.accountId)
+        if (arrives.accountKey() in speaking) return entries
+        entries += Entry(record, arrives, line.takeIf { entries.isEmpty() })
+        entries += Entry(record, arrives.copy(amount = -amount), null)
+    }
+    val final = line.movement
+    if (final.accountKey() !in speaking && final.account != UNIDENTIFIED) {
+        entries += Entry(record, final, line.takeIf { entries.isEmpty() })
+    }
+    return entries
+}
+
+/**
+ * Whatever no record names goes to Unidentified, and a difference between records that share an identifier is a fee nobody
+ * stated. Any other difference sets the event aside.
+ */
+private fun balance(
+    ordered: List<Record>,
+    legs: List<ConcludedLeg>,
+    feeAccounts: Map<Long, FeeAccount>,
+): Conclusion {
+    val allLines = ordered.flatMap { it.lines }
+    val exchanged = allLines.filter { it.exchanged }.map { it.movement.assetKey() }.toSet()
+    val result = legs.toMutableList()
+    val unbalanced =
+        legs
+            .groupBy { it.movement.assetKey() }
+            .filterKeys { exchanged.size < 2 || it !in exchanged }
+            .mapValues { [_, assetLegs] -> assetLegs.map { it.movement.amount }.total() }
+            .filterValues { it.compareTo(BigDecimal.ZERO) != 0 }
+    for ([asset, total] in unbalanced) {
+        val assetLegs = legs.filter { it.movement.assetKey() == asset }
+        val unidentified =
+            allLines.filter {
+                it.standing == Standing.Claimed && it.movement.account == UNIDENTIFIED && it.movement.assetKey() == asset
+            }
+        val template = assetLegs.first().movement
+        result +=
+            if (unidentified.isNotEmpty()) {
+                ConcludedLeg(Movement(UNIDENTIFIED, template.asset, -total, assetId = template.assetId), unidentified)
+            } else {
+                unstatedFee(ordered, assetLegs, total, feeAccounts) ?: return Conclusion(ordered, emptyList(), SIDES_DISAGREE)
+            }
+    }
+    return Conclusion(ordered, result)
+}
+
+private fun unstatedFee(
+    ordered: List<Record>,
+    assetLegs: List<ConcludedLeg>,
+    total: BigDecimal,
+    feeAccounts: Map<Long, FeeAccount>,
+): ConcludedLeg? {
+    if (total >= BigDecimal.ZERO) return null
+    val shared = ordered.flatMap { record -> record.identifiers.map { it to record.source } }.groupBy({ it.first }, { it.second })
+    if (shared.values.none { it.distinct().size > 1 }) return null
+    val sender = assetLegs.singleOrNull { it.own && it.movement.amount < BigDecimal.ZERO } ?: return null
+    val arrived = assetLegs.filter { it.own && it.movement.amount > BigDecimal.ZERO }.map { it.movement.amount }
+    if (arrived.isEmpty()) return null
+    val from = sender.movement
+    val account = from.accountId?.let(feeAccounts::get)
+    return ConcludedLeg(
+        Movement(account?.name ?: "${from.account} Fees", from.asset, -total, accountId = account?.accountId, assetId = from.assetId),
+        workedOut = "Worked out: ${(-from.amount).plain()} was sent, and ${arrived.total().plain()} arrived",
+    )
+}
+
+internal fun checkTransactions(conclusions: List<Conclusion>): List<Conclusion> =
+    conclusions.onEach { conclusion ->
+        require(conclusion.setAside == null) { "A set-aside event has no transaction" }
+        val exchanged =
+            conclusion.records
+                .flatMap { it.lines }
+                .filter { it.exchanged }
+                .map { it.movement.assetKey() }
+                .toSet()
+        val totals = conclusion.movements.groupBy { it.assetKey() }.filterKeys { exchanged.size < 2 || it !in exchanged }
+        require(totals.values.all { legs -> legs.map { it.amount }.total().compareTo(BigDecimal.ZERO) == 0 }) {
+            "A transaction does not balance"
+        }
+    }

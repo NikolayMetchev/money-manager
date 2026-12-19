@@ -91,6 +91,9 @@ internal fun checkBatches(request: ImportRequest): List<FileBatch> {
                         val row = SourceRow(place.sheet, place.row)
                         require(row in line.rows && !file.rows[row]?.getOrNull(place.column).isNullOrEmpty()) { "Missing input cell" }
                     }
+                    require(line.subLines.all { it.description.isNotBlank() && runCatching { it.amount.toLedgerUnits() }.isSuccess }) {
+                        "Invalid sub-line"
+                    }
                     val asset = line.asset.displayCode()
                     require(!asset.isNullOrBlank()) { "Missing asset code" }
                     asset

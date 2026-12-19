@@ -13,7 +13,7 @@ suspend fun MoneyManagerDatabase.rebuildForEngineVersion(
     require(version.isNotBlank()) { "An engine version is required" }
     return this.transactionWithResult {
         if (decisionsQueries.latestAppVersionChange().awaitAsOneOrNull() == version) return@transactionWithResult false
-        val conclusions = checkTransactions(match(recordsForMatching()).map(::conclude))
+        val conclusions = concludeAll()
         ledgerQueries.insertChange(at.toString())
         val change = ledgerQueries.lastId().awaitAsOne()
         decisionsQueries.insertAppVersionChange(change, version)
