@@ -49,16 +49,19 @@ sealed interface FileReading {
 
 /**
  * Finds the strategy among [strategies] that fits [file] and reads it: every sheet it fits, so a workbook's sheets are one batch.
- * A PDF's text is read by [pdf], and its text rules make its one sheet. Each row a rule can't read is in the batch's unread.
+ * A PDF's text is read by [pdf], and its text rules make its one sheet; a SQLite file is read by [sqlite], and its strategy's
+ * query makes its one sheet. Each row a rule can't read is in the batch's unread.
  */
 suspend fun readFile(
     file: SourceFile,
     producedAt: Instant,
     strategies: List<Strategy> = builtInStrategies,
     pdf: PdfReader = PdfReader(),
+    sqlite: SqliteFiles? = platformSqliteFiles(),
 ): FileReading {
     val kind = fileKindOf(file.name) ?: return FileReading.CannotRead("""The app doesn't read files called "${file.name}"""")
     if (kind == FileKind.PDF) return readPdf(file, producedAt, strategies, pdf)
+    if (kind == FileKind.SQLITE) return readSqlite(file, producedAt, strategies, sqlite)
     val sheets =
         try {
             sheetsOf(kind, file.name, file.bytes)
@@ -123,7 +126,53 @@ private suspend fun readPdf(
     )
 }
 
+private suspend fun readSqlite(
+    file: SourceFile,
+    producedAt: Instant,
+    strategies: List<Strategy>,
+    sqlite: SqliteFiles?,
+): FileReading {
+    sqlite ?: return FileReading.CannotRead("SQLite files can't be read here")
+    val candidates = strategies.filter { it.recognise.kind == FileKind.SQLITE }
+    val sheets =
+        try {
+            sqlite.open(file.bytes) { database ->
+                val tables = database.tables().toSet()
+                candidates
+                    .filter { tables.containsAll(it.recognise.tables) }
+                    .mapNotNull { strategy ->
+                        // A query the file's tables can't answer means the file isn't one of this strategy's.
+                        val result = runCatching { database.query(checkNotNull(strategy.query)) }.getOrNull() ?: return@mapNotNull null
+                        strategy to strategy.databaseSheet(result, file.name)
+                    }.toMap()
+            }
+        } catch (refusal: IllegalArgumentException) {
+            return FileReading.CannotRead(refusal.message ?: "${file.name} can't be read as a SQLite file")
+        }
+    val strategy = chooseOne(sheets.filter { [strategy, sheet] -> strategy.fits(sheet.rows) }.keys.toList()) { return it }
+    val sheet = sheets.getValue(strategy)
+    val output = strategy.read(sheet.rows, file.account)
+    return FileReading.Read(
+        FileBatch(
+            file.name,
+            sheet.cells.mapIndexed { index, values -> SourceRow(SQLITE_SHEET, index) to values }.toMap(),
+            batchOf(strategy, output, file, producedAt),
+            original = file.bytes,
+            sheets = mapOf(SQLITE_SHEET to SheetContent(file.name, sheet.columns)),
+            databaseRows = sheet.databaseRows,
+        ),
+        output.skipped,
+    )
+}
+
+/** Whether each of the strategy's `if` holds for one of [rows]. */
+internal fun Strategy.fits(rows: List<Row>): Boolean {
+    val compiled = Compiled()
+    return recognise.conditions.all { condition -> rows.any { Evaluation(it, emptyMap(), compiled).holds(condition) } }
+}
+
 /** The one strategy that fits, or else what to say: none fits, or a person chooses among several. */
+
 private inline fun chooseOne(
     fitting: List<Strategy>,
     otherwise: (FileReading) -> Nothing,

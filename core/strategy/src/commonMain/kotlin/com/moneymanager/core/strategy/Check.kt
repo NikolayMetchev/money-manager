@@ -36,6 +36,7 @@ private class StrategyChecker(
 
     private fun checkRecognise() {
         val tabular = recognise.kind != FileKind.SQLITE && recognise.kind != FileKind.PDF
+        val queryProblem = strategy.query?.let { query -> runCatching { oneSelect(query) }.exceptionOrNull()?.message }
         when {
             tabular && recognise.columns.isEmpty() -> {
                 problems +=
@@ -49,6 +50,10 @@ private class StrategyChecker(
 
             recognise.kind == FileKind.SQLITE && strategy.query.isNullOrBlank() -> {
                 problems += "query: a SQLite file is read with a query"
+            }
+
+            recognise.kind == FileKind.SQLITE && queryProblem != null -> {
+                problems += "query: $queryProblem"
             }
 
             recognise.kind == FileKind.PDF && strategy.text.isEmpty() -> {
