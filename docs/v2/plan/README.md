@@ -189,7 +189,7 @@ Each item brings its tables, queries and rules, on every platform.
 - [x] **D9. [Gaps, comparison sources and stated figures](../design/database/reconciliation.md).**
 - [x] **D10. [Folders and devices](../design/database/folders.md), [strategies and
   connections](../design/database/strategies.md).**
-- [ ] **D11. Defaults and locations.** Design and add the tables for the default currency and location, holidays
+- [x] **D11. Defaults and locations.** Design and add the tables for the default currency and location, holidays
   and wizard completion. Add `account_location` here with its missing parent `holiday_calendar`. Check all
   foreign keys with the assembled schema.
 - [ ] **D12. Shrinking for the cloud and backups.** Check that copying preserves F2's
