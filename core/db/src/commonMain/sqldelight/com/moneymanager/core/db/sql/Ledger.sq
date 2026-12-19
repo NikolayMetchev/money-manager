@@ -254,3 +254,23 @@ WHERE NOT EXISTS (
     AND transaction_record_match.transaction_id = leg.transaction_id
 )
 ORDER BY record_line_match.line_id;
+
+
+transactionDate:
+SELECT event_date FROM ledger_transaction WHERE id = ?;
+
+transactionRecords:
+SELECT transaction_record.* FROM transaction_record
+JOIN transaction_record_match ON transaction_record_match.record_id = transaction_record.id
+WHERE transaction_record_match.transaction_id = ? ORDER BY transaction_record.id;
+
+lineById:
+SELECT * FROM record_line WHERE id = ?;
+
+transactionRecordLines:
+SELECT record_line.* FROM record_line
+JOIN transaction_record_match ON transaction_record_match.record_id = record_line.record_id
+WHERE transaction_record_match.transaction_id = ? ORDER BY record_line.record_id, record_line.position;
+
+lineMatchLeg:
+SELECT leg_id FROM record_line_match WHERE line_id = ?;

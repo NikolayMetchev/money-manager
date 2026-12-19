@@ -179,7 +179,7 @@ Each item brings its tables, queries and rules, on every platform.
 - [x] **D3. [Accounts and people](../design/database/accounts.md):** names, identifiers, owners, merges, accounts that money
   passes through, and the [history](../design/database/entities.md#history) of each fact.
 - [x] **D4. [Assets](../design/database/assets.md):** kinds, codes, identifiers.
-- [ ] **D5. [Decisions](../design/database/history.md#decisions) and earlier versions.** With foreign keys on,
+- [x] **D5. [Decisions](../design/database/history.md#decisions) and earlier versions.** With foreign keys on,
   lose one corrected line, reopen the database and recover the decision for review. Erase its source and
   check that the decision is neither in force nor waiting for review, including if already withdrawn.
 - [ ] **D6. [Attributes and figures](../design/database/attributes.md).** With a name for each attribute that the built-in

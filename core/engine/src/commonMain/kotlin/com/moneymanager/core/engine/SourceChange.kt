@@ -1,7 +1,8 @@
 package com.moneymanager.core.engine
 
+import app.cash.sqldelight.async.coroutines.awaitAsList
 import app.cash.sqldelight.async.coroutines.awaitAsOne
-import app.cash.sqldelight.async.coroutines.awaitAsOneOrNull
+import com.moneymanager.core.db.eraseSourceWithHistory
 import com.moneymanager.core.db.sql.MoneyManagerDatabase
 import com.moneymanager.core.model.SourceKey
 import kotlin.time.Instant
@@ -15,7 +16,13 @@ suspend fun MoneyManagerDatabase.changeFileSource(
     at: Instant,
 ): Boolean =
     this.transactionWithResult {
-        val source = filesQueries.fileByChecksum(key.value).awaitAsOneOrNull() ?: return@transactionWithResult false
+        val source: Long? =
+            this@changeFileSource
+                .filesQueries
+                .fileByChecksum(key.value)
+                .awaitAsList()
+                .singleOrNull()
+        if (source == null) return@transactionWithResult false
         val lifecycle = sourceLifecycleQueries
         val removed = lifecycle.isSourceRemoved(source).awaitAsOne()
         val alreadyRemoved = action == SourceChange.REMOVE && removed
@@ -41,11 +48,11 @@ suspend fun MoneyManagerDatabase.changeFileSource(
                 if (!removed) lifecycle.removeSource(source, change)
             }
         }
-        replaceConclusions(checkTransactions(match(recordsForMatching()).map(::conclude)))
+        replaceConclusions(checkTransactions(match(recordsForMatching()).map(::conclude)), change)
         if (action == SourceChange.ERASE) {
-            lifecycle.unlinkSourceHistory(source)
-            lifecycle.eraseSource(source)
+            this@changeFileSource.eraseSourceWithHistory(source, change)
+        } else {
+            ledgerQueries.renewMark()
         }
-        ledgerQueries.renewMark()
         true
     }

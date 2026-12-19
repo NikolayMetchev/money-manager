@@ -15,8 +15,9 @@ suspend fun MoneyManagerDatabase.rebuildForEngineVersion(
         if (decisionsQueries.latestAppVersionChange().awaitAsOneOrNull() == version) return@transactionWithResult false
         val conclusions = checkTransactions(match(recordsForMatching()).map(::conclude))
         ledgerQueries.insertChange(at.toString())
-        decisionsQueries.insertAppVersionChange(ledgerQueries.lastId().awaitAsOne(), version)
-        replaceConclusions(conclusions)
+        val change = ledgerQueries.lastId().awaitAsOne()
+        decisionsQueries.insertAppVersionChange(change, version)
+        replaceConclusions(conclusions, change)
         ledgerQueries.renewMark()
         true
     }
