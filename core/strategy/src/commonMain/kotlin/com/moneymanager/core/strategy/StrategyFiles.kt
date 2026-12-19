@@ -102,17 +102,21 @@ private fun compare(
 ) {
     if (old == new) return
     when (old) {
-        is JsonObject -> if (new is JsonObject) {
-            for (key in (old.keys + new.keys).distinct()) compare(if (path.isEmpty()) key else "$path.$key", old[key], new[key], found)
-            return
+        is JsonObject -> {
+            if (new is JsonObject) {
+                for (key in (old.keys + new.keys).distinct()) compare(if (path.isEmpty()) key else "$path.$key", old[key], new[key], found)
+                return
+            }
         }
 
-        is JsonArray -> if (new is JsonArray && old.size == new.size) {
-            for (index in old.indices) compare("$path[$index]", old[index], new[index], found)
-            return
+        is JsonArray -> {
+            if (new is JsonArray && old.size == new.size) {
+                for (index in old.indices) compare("$path[$index]", old[index], new[index], found)
+                return
+            }
         }
 
-        else -> Unit
+        else -> {}
     }
     found += path.ifEmpty { "the strategy" }
 }
