@@ -132,7 +132,7 @@ class LegsTest {
                 val parts = listOf(ImportSubLine("Gross pay", BigDecimal("-1200")), ImportSubLine("Income tax", BigDecimal("200")))
                 val lines = record.lines.mapIndexed { index, line -> if (index == 0) line.copy(subLines = parts) else line }
                 val batch = payslip.batch.copy(records = listOf(record.copy(lines = lines)))
-                assertTrue(database.importFiles(ImportRequest(listOf(payslip.copyWith(batch)), TIME)))
+                assertTrue(database.applyRequest(ImportRequest(listOf(payslip.copyWith(batch)), TIME)).changed)
                 val transaction =
                     database.ledgerQueries
                         .matchedRecords()
@@ -154,13 +154,13 @@ class LegsTest {
             withInMemoryLedger { database ->
                 val first = download("Card A", "-50.00", TIME)
                 val second = download("Card B", "-47.30", TIME)
-                assertTrue(database.importFiles(ImportRequest(listOf(first, second), TIME)))
+                assertTrue(database.applyRequest(ImportRequest(listOf(first, second), TIME)).changed)
                 val ledger = database.ledgerQueries
                 assertEquals(listOf(RECORDS_DISAGREE, RECORDS_DISAGREE), ledger.setAsideRecords().awaitAsList().map { it.reason })
                 assertTrue(ledger.matchedRecords().awaitAsList().isEmpty())
                 assertTrue(database.integrityProblems().isEmpty())
                 val later = download("Card C", "-47.30", Instant.parse("2026-12-02T00:00:00Z"))
-                assertTrue(database.importFiles(ImportRequest(listOf(later), TIME)))
+                assertTrue(database.applyRequest(ImportRequest(listOf(later), TIME)).changed)
                 assertTrue(ledger.setAsideRecords().awaitAsList().isEmpty())
                 assertEquals(
                     setOf("Card" to "-47.3", "Hotel" to "47.3"),

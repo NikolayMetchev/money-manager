@@ -25,7 +25,9 @@ class CategoryEditsTest {
                 assertFails { database.createCategory("groceries", groceriesRoot, TIME) }
                 assertFails { database.editCategory(groceriesRoot, "Food", groceries, TIME) }
 
-                assertTrue(database.importFiles(ImportRequest(listOf(file("Bank", "Shop", "-25"), file("Shop", "Bank", "25")), TIME)))
+                assertTrue(
+                    database.applyRequest(ImportRequest(listOf(file("Bank", "Shop", "-25"), file("Shop", "Bank", "25")), TIME)).changed,
+                )
                 val purchase =
                     ledger
                         .matchedRecords()
@@ -40,7 +42,7 @@ class CategoryEditsTest {
                 database.assignCategories(setOf(purchase), groceries, TIME)
                 assertEquals(groceries, categories.categoryOfTransaction(purchase).awaitAsOne())
 
-                assertTrue(database.importFiles(ImportRequest(listOf(file("Other bank", "Shop", "10")), TIME)))
+                assertTrue(database.applyRequest(ImportRequest(listOf(file("Other bank", "Shop", "10")), TIME)).changed)
                 val refund =
                     ledger
                         .matchedRecords()

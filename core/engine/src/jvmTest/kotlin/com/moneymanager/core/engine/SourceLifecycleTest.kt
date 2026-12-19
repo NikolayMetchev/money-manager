@@ -20,7 +20,7 @@ class SourceLifecycleTest {
         runTest {
             withInMemoryLedger { database ->
                 val original = file("Monzo", "Marcus", "-25")
-                assertTrue(database.importFiles(ImportRequest(listOf(original), TIME)))
+                assertTrue(database.applyRequest(ImportRequest(listOf(original), TIME)).changed)
                 val ledger = database.ledgerQueries
                 val match = ledger.matchedRecords().awaitAsOne()
                 val lines = ledger.recordLines(match.record_id).awaitAsList().map { it.id }
@@ -33,7 +33,7 @@ class SourceLifecycleTest {
                         original.batch.copy(records = original.batch.records.map { it.copy(description = "New description") }),
                         original.original,
                     )
-                assertTrue(database.importFiles(ImportRequest(listOf(updated), TIME)))
+                assertTrue(database.applyRequest(ImportRequest(listOf(updated), TIME)).changed)
                 assertEquals(match, ledger.matchedRecords().awaitAsOne())
                 assertEquals("New description", ledger.transactionRecords(match.transaction_id).awaitAsOne().description)
                 assertEquals(
@@ -55,7 +55,7 @@ class SourceLifecycleTest {
                         .awaitAsList()
                         .any { it.content.contains("Transfer") },
                 )
-                assertFalse(database.importFiles(ImportRequest(listOf(updated), TIME)))
+                assertFalse(database.applyRequest(ImportRequest(listOf(updated), TIME)).changed)
                 assertTrue(database.integrityProblems().isEmpty())
             }
         }
@@ -90,7 +90,7 @@ class SourceLifecycleTest {
                         )
                     return FileBatch("statement.pdf", rows, original.batch.copy(records = records), original.original, pdf = pdf)
                 }
-                assertTrue(database.importFiles(ImportRequest(listOf(reading(0, false)), TIME)))
+                assertTrue(database.applyRequest(ImportRequest(listOf(reading(0, false)), TIME)).changed)
                 val ledger = database.ledgerQueries
 
                 fun identifiers() = database.matchingEvidenceQueries.allIdentifiers()
@@ -98,7 +98,7 @@ class SourceLifecycleTest {
                 val lines = ledger.recordLines(before.getValue("A")).awaitAsList().map { it.id }
                 val decisions =
                     database.correctAmounts(mapOf(lines.first() to BigDecimal("-26"), lines.last() to BigDecimal("26")), TIME)
-                assertTrue(database.importFiles(ImportRequest(listOf(reading(2, true)), TIME)))
+                assertTrue(database.applyRequest(ImportRequest(listOf(reading(2, true)), TIME)).changed)
                 assertEquals(before, identifiers().awaitAsList().associate { it.identifier_value to it.record_id })
                 assertEquals(
                     decisions.toSet(),
@@ -117,10 +117,10 @@ class SourceLifecycleTest {
         runTest {
             withInMemoryLedger { database ->
                 val original = file("Monzo", "Marcus", "-25")
-                assertTrue(database.importFiles(ImportRequest(listOf(original), TIME)))
+                assertTrue(database.applyRequest(ImportRequest(listOf(original), TIME)).changed)
                 val source = database.filesQueries.fileByChecksum(original.batch.source.value).awaitAsOne()
                 val empty = FileBatch(original.fileName, original.rows, original.batch.copy(records = emptyList()), original.original)
-                assertTrue(database.importFiles(ImportRequest(listOf(empty), TIME)))
+                assertTrue(database.applyRequest(ImportRequest(listOf(empty), TIME)).changed)
                 assertFalse(database.sourceLifecycleQueries.isSourceRemoved(source).awaitAsOne())
                 assertTrue(
                     database.ledgerQueries
@@ -134,7 +134,7 @@ class SourceLifecycleTest {
                         .awaitAsList()
                         .isEmpty(),
                 )
-                assertFalse(database.importFiles(ImportRequest(listOf(empty), TIME)))
+                assertFalse(database.applyRequest(ImportRequest(listOf(empty), TIME)).changed)
                 assertTrue(database.integrityProblems().isEmpty())
             }
         }
@@ -145,7 +145,7 @@ class SourceLifecycleTest {
             withInMemoryLedger { database ->
                 val file = file("Monzo", "Marcus", "-25")
                 val key = file.batch.source
-                assertTrue(database.importFiles(ImportRequest(listOf(file), TIME)))
+                assertTrue(database.applyRequest(ImportRequest(listOf(file), TIME)).changed)
                 val original = database.ledgerQueries.allLegs().awaitAsList()
                 val id =
                     database.ledgerQueries

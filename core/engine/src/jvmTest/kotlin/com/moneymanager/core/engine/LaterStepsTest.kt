@@ -124,11 +124,14 @@ class LaterStepsTest {
     fun `importing two halves of an exchange gives one transaction`() =
         runTest {
             withInMemoryLedger { database ->
-                database.importFiles(
-                    ImportRequest(
-                        listOf(halfFile("GBP", "-10", "2026-12-07T10:00:00Z"), halfFile("EUR", "11.50", "2026-12-07T10:00:03Z")),
-                        TIME,
-                    ),
+                assertTrue(
+                    database
+                        .applyRequest(
+                            ImportRequest(
+                                listOf(halfFile("GBP", "-10", "2026-12-07T10:00:00Z"), halfFile("EUR", "11.50", "2026-12-07T10:00:03Z")),
+                                TIME,
+                            ),
+                        ).changed,
                 )
                 assertEquals(
                     1,

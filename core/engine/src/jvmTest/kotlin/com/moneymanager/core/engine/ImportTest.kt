@@ -28,7 +28,6 @@ import kotlin.test.Test
 import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
 import kotlin.test.assertFails
-import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
 import kotlin.test.assertNotEquals
 import kotlin.test.assertTrue
@@ -48,7 +47,7 @@ class ImportTest {
                         records = input.batch.records.map { it.copy(attributes = mapOf("Bank's category" to "Shopping")) },
                     )
                 val attributed = FileBatch(input.fileName, input.rows, batch, input.original)
-                assertTrue(database.importFiles(ImportRequest(listOf(attributed), TIME)))
+                assertTrue(database.applyRequest(ImportRequest(listOf(attributed), TIME)).changed)
                 val transaction =
                     database.ledgerQueries
                         .matchedRecords()
@@ -106,7 +105,7 @@ class ImportTest {
                         sheets = mapOf(0 to SheetContent("Transactions", listOf("Amount")), 1 to SheetContent("Accounts", emptyList())),
                         databaseRows = mapOf(SourceRow(0, 1) to originalRows),
                     )
-                assertTrue(database.previewImport(ImportRequest(listOf(pdfFile, workbook), TIME)).confirm())
+                assertTrue(database.previewRequest(ImportRequest(listOf(pdfFile, workbook), TIME)).confirm().changed)
                 val files = database.filesQueries
                 val pdfSource = files.fileByChecksum(pdf.batch.source.value).awaitAsOne()
                 assertContentEquals(pdfBytes, files.originalFile(pdfSource).awaitAsOne())
@@ -150,17 +149,18 @@ class ImportTest {
                 driver.execute(null, "PRAGMA foreign_keys = ON", 0)
                 MoneyManagerDatabase.Schema.create(driver).await()
                 val database = MoneyManagerDatabase(driver)
-                val preview = database.previewImport(ImportRequest(listOf(file("Monzo", "Marcus", "-25")), TIME))
-                assertEquals(1, preview.report.addedFiles)
+                val preview = database.previewRequest(ImportRequest(listOf(file("Monzo", "Marcus", "-25")), TIME))
+                assertEquals(RequestStatus.READY, preview.report.status)
+                assertEquals(1, preview.report.transactionsMade.size)
                 assertTrue(
                     database.ledgerQueries
                         .allLegs()
                         .awaitAsList()
                         .isEmpty(),
                 )
-                assertTrue(database.importFiles(ImportRequest(listOf(file("Savings", "Shop", "-10")), TIME)))
+                assertTrue(database.applyRequest(ImportRequest(listOf(file("Savings", "Shop", "-10")), TIME)).changed)
                 val mark = database.ledgerQueries.mark().awaitAsOne()
-                assertFailsWith<IllegalStateException> { preview.confirm() }
+                assertEquals(RequestStatus.STALE, preview.confirm().status)
                 assertEquals(mark, database.ledgerQueries.mark().awaitAsOne())
                 assertEquals(listOf("Savings"), database.ledgerQueries.knownFiles().awaitAsList())
                 assertTrue((database.integrityProblems() + foreignKeyProblems(driver)).isEmpty())
@@ -177,8 +177,10 @@ class ImportTest {
                 val initial = database.ledgerQueries.mark().awaitAsOne()
                 val file = file("Monzo", "Marcus", "-25")
                 val invalid = FileBatch(file.fileName, emptyMap(), file.batch, file.original)
-                assertFailsWith<IllegalArgumentException> { database.importFiles(ImportRequest(listOf(file, file), TIME)) }
-                assertFailsWith<IllegalArgumentException> { database.importFiles(ImportRequest(listOf(invalid), TIME)) }
+                val conflicting = database.applyRequest(ImportRequest(listOf(file, file), TIME))
+                assertEquals(RequestStatus.REFUSED, conflicting.status)
+                assertEquals(listOf("Conflicting actions for one source"), conflicting.problems)
+                assertEquals(RequestStatus.REFUSED, database.applyRequest(ImportRequest(listOf(invalid), TIME)).status)
                 assertEquals(initial, database.ledgerQueries.mark().awaitAsOne())
                 assertTrue(
                     database.ledgerQueries
@@ -195,7 +197,7 @@ class ImportTest {
                         file.batch.copy(unread = listOf(Unread(unreadRow, "Invalid amount"))),
                         file.original,
                     )
-                assertTrue(database.importFiles(ImportRequest(listOf(unread), TIME)))
+                assertTrue(database.applyRequest(ImportRequest(listOf(unread), TIME)).changed)
                 val source = database.filesQueries.fileByChecksum(file.batch.source.value).awaitAsOne()
                 val rows = database.filesQueries.rowResults(source).awaitAsList()
                 assertEquals("Invalid amount", rows.single { it.row_number == 2L }.reason)
@@ -229,14 +231,14 @@ class ImportTest {
                         "BEGIN SELECT RAISE(ABORT, 'test failure'); END",
                     0,
                 )
-                assertFails { database.importFiles(request) }
+                assertFails { database.applyRequest(request).changed }
                 assertEquals(initial, queries.mark().awaitAsOne())
                 assertTrue(queries.knownFiles().awaitAsList().isEmpty())
                 assertTrue(queries.allLegs().awaitAsList().isEmpty())
                 assertTrue(queries.changes().awaitAsList().isEmpty())
 
                 driver.execute(null, "DROP TRIGGER fail_marcus", 0)
-                assertTrue(database.importFiles(request))
+                assertTrue(database.applyRequest(request).changed)
                 val mark = queries.mark().awaitAsOne()
                 val legs = queries.allLegs().awaitAsList()
                 val changes = queries.changes().awaitAsList()
@@ -248,7 +250,7 @@ class ImportTest {
                 for (leg in legs) assertEquals(0, expected.getValue(leg.account).compareTo(BigDecimal(leg.amount)))
                 assertEquals(2, queries.matchedRecords().awaitAsList().size)
 
-                assertFalse(database.importFiles(request))
+                assertFalse(database.applyRequest(request).changed)
                 assertEquals(mark, queries.mark().awaitAsOne())
                 assertEquals(changes, queries.changes().awaitAsList())
                 assertEquals(legs, queries.allLegs().awaitAsList())

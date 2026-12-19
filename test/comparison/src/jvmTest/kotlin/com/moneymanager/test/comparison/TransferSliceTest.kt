@@ -5,7 +5,7 @@ import app.cash.sqldelight.async.coroutines.awaitAsOne
 import com.moneymanager.core.db.integrityProblems
 import com.moneymanager.core.db.withInMemoryLedger
 import com.moneymanager.core.engine.ImportRequest
-import com.moneymanager.core.engine.importFiles
+import com.moneymanager.core.engine.applyRequest
 import com.moneymanager.pages.ledger.LedgerPages
 import com.moneymanager.test.reimportoracle.OracleCorpus
 import kotlinx.coroutines.test.runTest
@@ -25,7 +25,7 @@ class TransferSliceTest {
             val routes = listOf(listOf(files), listOf(listOf(monzo), listOf(marcus)), listOf(listOf(marcus), listOf(monzo)))
             for (route in routes) {
                 withInMemoryLedger { database ->
-                    for (batch in route) assertTrue(database.importFiles(ImportRequest(batch, FILE_TIME)))
+                    for (batch in route) assertTrue(database.applyRequest(ImportRequest(batch, FILE_TIME)).changed)
                     val queries = database.ledgerQueries
                     for (file in files) {
                         val source = database.filesQueries.fileByChecksum(file.batch.source.value).awaitAsOne()
@@ -33,7 +33,7 @@ class TransferSliceTest {
                     }
                     val mark = queries.mark().awaitAsOne()
                     val changes = queries.changes().awaitAsList()
-                    for (batch in route) assertFalse(database.importFiles(ImportRequest(batch, FILE_TIME)))
+                    for (batch in route) assertFalse(database.applyRequest(ImportRequest(batch, FILE_TIME)).changed)
                     assertEquals(mark, queries.mark().awaitAsOne())
                     assertEquals(changes, queries.changes().awaitAsList())
                     val matches = queries.matchedRecords().awaitAsList()

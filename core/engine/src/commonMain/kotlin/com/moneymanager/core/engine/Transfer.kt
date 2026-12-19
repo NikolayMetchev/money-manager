@@ -76,9 +76,17 @@ data class PdfContent(
     val cellOrigins: Map<Place.Cell, PdfLineAddress>,
 )
 
+/**
+ * One save: files to read, sources to remove, restore or erase, and a person's edits and decisions, all applied as one change or
+ * not at all. Files are read first, then sources change, then edits, then decisions, so a form can edit an account and decide
+ * about the records it just read.
+ */
 data class ImportRequest(
-    val files: List<FileBatch>,
+    val files: List<FileBatch> = emptyList(),
     val time: Instant,
+    val sourceChanges: Map<SourceKey, SourceChange> = emptyMap(),
+    val edits: List<Edit> = emptyList(),
+    val decisions: List<RequestDecision> = emptyList(),
 )
 
 internal data class Movement(

@@ -15,6 +15,7 @@ import kotlinx.datetime.LocalDate
 import kotlinx.datetime.TimeZone
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertTrue
 import kotlin.time.Instant
 
 class MatchingTest {
@@ -62,7 +63,7 @@ class MatchingTest {
                     )
                 val debit = dated(file("Current", "Savings", "-25"), "2026-12-07")
                 val credit = dated(file("Savings", "Current", "25"), "2026-12-09")
-                database.importFiles(ImportRequest(listOf(debit, credit), TIME))
+                assertTrue(database.applyRequest(ImportRequest(listOf(debit, credit), TIME)).changed)
                 assertEquals(
                     1,
                     database.ledgerQueries
