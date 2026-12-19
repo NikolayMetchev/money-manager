@@ -210,8 +210,7 @@ internal suspend fun <T> MoneyManagerDatabase.entityEdit(
     write: suspend (Long) -> T,
 ): T =
     this.transactionWithResult {
-        this@entityEdit.ledgerQueries.insertChange(at.toString())
-        val change = this@entityEdit.ledgerQueries.lastId().awaitAsOne()
+        val change = this@entityEdit.newChange(at)
         val result = write(change)
         refreshAccountRecognition(change)
         refreshAssetRecognition(change)

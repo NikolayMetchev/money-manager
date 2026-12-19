@@ -111,11 +111,6 @@ suspend fun MoneyManagerDatabase.withdrawDecision(
 
 private suspend fun MoneyManagerDatabase.lineRecord(line: Long): Long = this.decisionsQueries.lineRecord(line).awaitAsOne()
 
-private suspend fun MoneyManagerDatabase.newChange(at: Instant): Long {
-    this.ledgerQueries.insertChange(at.toString())
-    return this.ledgerQueries.lastId().awaitAsOne()
-}
-
 internal suspend fun MoneyManagerDatabase.newDecision(
     change: Long,
     record: Long,

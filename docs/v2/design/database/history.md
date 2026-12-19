@@ -53,6 +53,14 @@ CREATE TABLE change_app_version (
     FOREIGN KEY (change_id) REFERENCES change(id) ON DELETE RESTRICT
 );
 
+-- The revision of the matching rules that the database was worked out with, from the first change on. The latest row
+-- counts: a version with newer rules works everything out again once, and one with older rules only reads.
+CREATE TABLE change_rules (
+    change_id INTEGER PRIMARY KEY NOT NULL,
+    rules INTEGER NOT NULL CHECK (rules >= 0),
+    FOREIGN KEY (change_id) REFERENCES change(id) ON DELETE RESTRICT
+);
+
 -- Something a person decided. Rows are only ever added. What was decided is in one of the tables below, or on the pages
 -- about accounts, attributes and reconciliation.
 CREATE TABLE decision (
