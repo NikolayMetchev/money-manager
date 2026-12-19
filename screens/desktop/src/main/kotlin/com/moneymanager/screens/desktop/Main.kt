@@ -41,6 +41,7 @@ fun main(args: Array<String>) {
                         when (val reading = readFile(source, Instant.fromEpochMilliseconds(lastModifiedEpochMs(path)))) {
                             is FileReading.Read -> reading.file
                             FileReading.NotRecognised -> error("No strategy reads $name")
+                            is FileReading.CannotRead -> error(reading.reason)
                             is FileReading.Several -> error("$name fits ${reading.strategies.joinToString()}")
                         }
                     }.distinctBy { it.batch.source }

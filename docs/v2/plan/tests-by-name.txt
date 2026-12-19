@@ -1693,9 +1693,9 @@ app/csvimporter/src/commonTest/kotlin/com/moneymanager/csvimporter/FundingRefere
   anUnownedCardMovesAloneOntoItsAccount
   aPickOfTheCurrentOwnerPlansNothing
 app/csvimporter/src/commonTest/kotlin/com/moneymanager/csvimporter/OfxStagingTest.kt
-  aTransactionIsOneRowOverTheOfxColumns
-  everyStatementOfTheFileIsStaged
-  onlyDocumentFormatsParseAsDocuments
+  aTransactionIsOneRowOverTheOfxColumns -> core/strategy/src/commonTest/kotlin/com/moneymanager/core/strategy/SheetsTest.kt: aTransactionIsOneRowOverTheOfxColumns
+  everyStatementOfTheFileIsStaged -> core/strategy/src/commonTest/kotlin/com/moneymanager/core/strategy/SheetsTest.kt: everyStatementOfTheFileIsStaged
+  onlyDocumentFormatsParseAsDocuments -> core/strategy/src/commonTest/kotlin/com/moneymanager/core/strategy/SheetsTest.kt: onlyDocumentFormatsParseAsDocuments
 app/csvimporter/src/commonTest/kotlin/com/moneymanager/csvimporter/PdfRowAssemblerTest.kt
   rows start and continue and carry the document values
   a document value captured after a row still fills it
@@ -1719,9 +1719,9 @@ app/csvimporter/src/commonTest/kotlin/com/moneymanager/csvimporter/PersistedCsvA
   prepareImport uses persisted mappings for multiple rows
   persisted mapping takes precedence over RegexAccountMapping rules
 app/csvimporter/src/commonTest/kotlin/com/moneymanager/csvimporter/QifStagingTest.kt
-  aTransactionIsOneRowOverTheQifColumns
-  aSplitTransactionIsOneRowPerSplit
-  recordsThatAreNotTransactionsAreLeftOut
+  aTransactionIsOneRowOverTheQifColumns -> core/strategy/src/commonTest/kotlin/com/moneymanager/core/strategy/SheetsTest.kt: aTransactionIsOneRowOverTheQifColumns
+  aSplitTransactionIsOneRowPerSplit -> core/strategy/src/commonTest/kotlin/com/moneymanager/core/strategy/SheetsTest.kt: aSplitTransactionIsOneRowPerSplit
+  recordsThatAreNotTransactionsAreLeftOut -> core/strategy/src/commonTest/kotlin/com/moneymanager/core/strategy/SheetsTest.kt: recordsThatAreNotTransactionsAreLeftOut
 app/csvimporter/src/commonTest/kotlin/com/moneymanager/csvimporter/RuleColumnsTest.kt
   the file name follows the row's cells and leaves a rule's column absent
   a short row keeps the file name in its column
@@ -1733,21 +1733,21 @@ app/csvimporter/src/commonTest/kotlin/com/moneymanager/csvimporter/StatementAmou
   splitAmountSubtractsDebitFromCreditAndTreatsBlankCellsAsZero
   balanceUsesItsOwnCurrencyAndPreservesItsSign
 app/csvimporter/src/commonTest/kotlin/com/moneymanager/csvimporter/StrategySelectorTest.kt
-  column mismatch returns null even with matching filename
-  a file missing an optional column still matches by filename when nothing matches exactly
-  an exact column match still wins over a tolerant candidate
-  a file with an unknown extra column is not misrouted by the tolerant fallback
-  filename match beats higher content score
-  filename matching is case-insensitive and partial
-  content ties between filename matches break by score
-  content match above threshold selects strategy when filename does not match
-  content match below half the sample is rejected
-  blank kind content rule matches empty values
-  signal-less strategy is the fallback when no signals match
-  null when only signal-bearing candidates exist and none match
-  empty rows fall through to fallback tier
-  malformed filename regex is ignored rather than failing selection
-  fallback ties break deterministically by name
+  column mismatch returns null even with matching filename -> core/strategy/src/commonTest/kotlin/com/moneymanager/core/strategy/RecognitionTest.kt: column mismatch returns null even with matching filename
+  a file missing an optional column still matches by filename when nothing matches exactly -> core/strategy/src/commonTest/kotlin/com/moneymanager/core/strategy/RecognitionTest.kt: a file missing an optional column still matches by filename when nothing matches exactly
+  an exact column match still wins over a tolerant candidate -> differs
+  a file with an unknown extra column is not misrouted by the tolerant fallback -> core/strategy/src/commonTest/kotlin/com/moneymanager/core/strategy/RecognitionTest.kt: a file with an unknown extra column is not misrouted by the tolerant fallback
+  filename match beats higher content score -> differs
+  filename matching is case-insensitive and partial -> core/strategy/src/commonTest/kotlin/com/moneymanager/core/strategy/RecognitionTest.kt: filename matching is case-insensitive and partial
+  content ties between filename matches break by score -> differs
+  content match above threshold selects strategy when filename does not match -> differs
+  content match below half the sample is rejected -> differs
+  blank kind content rule matches empty values -> core/strategy/src/commonTest/kotlin/com/moneymanager/core/strategy/RecognitionTest.kt: blank kind content rule matches empty values
+  signal-less strategy is the fallback when no signals match -> differs
+  null when only signal-bearing candidates exist and none match -> core/strategy/src/commonTest/kotlin/com/moneymanager/core/strategy/RecognitionTest.kt: null when only signal-bearing candidates exist and none match
+  empty rows fall through to fallback tier -> differs
+  malformed filename regex is ignored rather than failing selection -> differs
+  fallback ties break deterministically by name -> differs
   a Curve export selects the Curve CSV strategy
   the newer Curve export selects the same Curve CSV strategy
   a Wise balance statement matches with and without its investment columns
@@ -1778,8 +1778,8 @@ app/db/core/src/jvmTest/kotlin/com/moneymanager/database/csv/StagePdfImportTest.
   pdfRestagingCommitsTheRowsFromItsReadOnlyPlan
   aPdfInAnImportFolderIsStagedTheSameWay
 app/db/core/src/jvmTest/kotlin/com/moneymanager/database/csv/StageXlsxImportTest.kt
-  aWorkbookIsStagedFromItsFirstSheetAndKeptForRestaging
-  worksheetRestagingCommitsTheRowsFromItsReadOnlyPlan
+  aWorkbookIsStagedFromItsFirstSheetAndKeptForRestaging -> core/strategy/src/jvmTest/kotlin/com/moneymanager/core/strategy/WorkbookTest.kt: every sheet of a workbook is kept and the strategy reads the sheet it fits
+  worksheetRestagingCommitsTheRowsFromItsReadOnlyPlan -> core/strategy/src/jvmTest/kotlin/com/moneymanager/core/strategy/WorkbookTest.kt: a strategy that names a sheet reads that sheet
 
 == Downloads of one bank or exchange, from the answer to the balances
 app/db/core/src/commonTest/kotlin/com/moneymanager/database/api/BinanceCsvThenApiE2ETest.kt
