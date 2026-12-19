@@ -148,7 +148,7 @@ sealed interface RequestDecision {
  * is held while a person looks at it, except the database's mark.
  */
 suspend fun MoneyManagerDatabase.previewRequest(request: ImportRequest): ImportPreview {
-    val prepared = request.copy(files = checkBatches(request).map { it.copied() })
+    val prepared = request.copy(files = checkBatches(request).map { it.copied() }, downloads = checkDownloads(request).map { it.copied() })
     val identities = prepared.files.associateWith { it.readingIdentity() }
     return withContext(WorkedOutReuse()) {
         this@previewRequest.transactionWithResult {
@@ -163,7 +163,7 @@ suspend fun MoneyManagerDatabase.previewRequest(request: ImportRequest): ImportP
 suspend fun MoneyManagerDatabase.applyRequest(request: ImportRequest): ImportReport {
     val checked =
         try {
-            request.copy(files = checkBatches(request))
+            request.copy(files = checkBatches(request), downloads = checkDownloads(request))
         } catch (refused: IllegalArgumentException) {
             return refusedReport(refused)
         }
@@ -211,8 +211,14 @@ private suspend fun MoneyManagerDatabase.run(
 ): ImportReport {
     val before = this.snapshot()
     try {
-        require(request.files.none { it.batch.source in request.sourceChanges }) { "Conflicting actions for one source" }
-        this.applyImport(request.files, request.time, identities)
+        require(
+            (
+                request.files.map {
+                    it.batch
+                } + request.downloads.map { it.batch }
+            ).none { it.source in request.sourceChanges },
+        ) { "Conflicting actions for one source" }
+        this.applyImport(request.files, request.time, identities, request.downloads)
         for ([source, change] in request.sourceChanges) {
             require(this.changeFileSource(source, change, request.time)) { "Nothing to ${change.name.lowercase()} for ${source.value}" }
         }
@@ -302,4 +308,12 @@ private fun FileBatch.copied(): FileBatch =
         sheets.mapValues { [_, content] -> content.copy(columns = content.columns.toList()) },
         pdf?.let { pdf -> pdf.copy(pages = pdf.pages.map { it.copy(lines = it.lines.toList()) }, cellOrigins = pdf.cellOrigins.toMap()) },
         databaseRows.mapValues { [_, origins] -> origins.toSet() },
+    )
+
+private fun DownloadBatch.copied(): DownloadBatch =
+    copy(
+        batch = batch.copy(unread = batch.unread.toList()),
+        exchanges = exchanges.map { it.copy(headers = it.headers.toMap()) },
+        coverage = coverage.toMap(),
+        items = items.toMap(),
     )

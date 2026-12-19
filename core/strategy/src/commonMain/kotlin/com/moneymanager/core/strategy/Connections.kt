@@ -5,11 +5,13 @@ import app.cash.sqldelight.async.coroutines.awaitAsOne
 import app.cash.sqldelight.async.coroutines.awaitAsOneOrNull
 import com.moneymanager.core.db.registerConnection
 import com.moneymanager.core.db.sql.MoneyManagerDatabase
+import com.moneymanager.core.engine.DownloadBatch
 import com.moneymanager.credentialvault.CredentialVault
 import com.moneymanager.credentialvault.StoredApiCredential
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.jsonObject
 import kotlin.time.Clock
 import kotlin.time.Instant
 
@@ -113,6 +115,37 @@ class Connections(
         return Downloader(connection.strategy, secrets, http, clock)
     }
 
+    /** Download against the previous responses and their connection-specific coverage. */
+    suspend fun prepareDownload(
+        connection: Connection,
+        http: HttpTransport = PlatformTransport(),
+        full: Boolean = false,
+    ): PreparedDownload {
+        val previous =
+            database.strategiesQueries.downloadsForConnection(connection.id).awaitAsList().flatMap { source ->
+                database.downloadsQueries.storedDownloadRequests(source).awaitAsList().mapNotNull { row ->
+                    val body = row.json ?: return@mapNotNull null
+                    Exchange(
+                        row.request_name,
+                        row.method,
+                        row.url,
+                        emptyMap(),
+                        Instant.fromEpochMilliseconds(row.requested_at),
+                        body,
+                        Instant.fromEpochMilliseconds(checkNotNull(row.responded_at)),
+                        Json.parseToJsonElement(row.scopes).jsonObject,
+                    )
+                }
+            }
+        val earlier = connection.strategy.itemsByRequest(previous)
+        val coverage =
+            database.downloadsQueries.coverageForConnection(connection.id).awaitAsList().associate { row ->
+                row.endpoint_key to Instant.fromEpochMilliseconds(checkNotNull(row.covers_until))
+            }
+        val downloaded = downloader(connection, http).download(coverage, earlier, full)
+        return PreparedDownload(connection.read(downloaded, clock(), earlier), downloaded.errors)
+    }
+
     private fun readStrategy(
         name: String,
         definition: String,
@@ -121,3 +154,8 @@ class Connections(
         return StrategyJson.read(JsonObject(objectWithoutName + ("name" to JsonPrimitive(name))).toString())
     }
 }
+
+class PreparedDownload(
+    val batch: DownloadBatch,
+    val errors: List<String>,
+)

@@ -2067,7 +2067,7 @@ app/db/core/src/commonTest/kotlin/com/moneymanager/database/api/ApiImportService
   counterparties the listener confirms are imported under its names
   a rejected token comes back as auth failed with the token page and is reported on the run
   a download with no saved secrets creates no session
-  an incremental download only asks for what the last session did not reach
+  an incremental download only asks for what the last session did not reach -> core/strategy/src/jvmTest/kotlin/com/moneymanager/core/strategy/DownloadStorageTest.kt: a saved download advances only the coverage of its own connection
   ensure connections creates rows only once the vault is unlocked
   the statement region gate follows the device country
 app/db/core/src/commonTest/kotlin/com/moneymanager/database/api/ApiSessionsArchiveTest.kt

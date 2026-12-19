@@ -121,7 +121,7 @@ internal suspend fun MoneyManagerDatabase.report(
     after: Snapshot,
     request: ImportRequest,
 ): ImportReport {
-    val named = request.files.map { it.batch.source } + request.sourceChanges.keys
+    val named = request.files.map { it.batch.source } + request.downloads.map { it.batch.source } + request.sourceChanges.keys
     val worked = keptWorkedOut() ?: workOut()
     val sources =
         (before.sources.keys + after.sources.keys + named)

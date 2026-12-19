@@ -38,6 +38,8 @@ class Download(
     val coverage: Map<String, Instant>,
     /** What the server refused, each saying which request. Coverage isn't moved past one. */
     val errors: List<String>,
+    /** Requests which did not produce readable items. Their public metadata is kept without the refusal body. */
+    val failedRequests: List<Exchange> = emptyList(),
 )
 
 /**
@@ -73,7 +75,7 @@ class Downloader(
                 if (request.conditions.all { Evaluation(row, emptyMap(), compiled).holds(it) }) walk.request(request, scopes)
             }
         }
-        return Download(walk.exchanges, walk.covered, walk.errors)
+        return Download(walk.exchanges, walk.covered, walk.errors, walk.failedRequests)
     }
 
     private inner class Walk(
@@ -82,6 +84,7 @@ class Downloader(
         val earlier: Map<String, List<JsonElement>>,
     ) {
         val exchanges = mutableListOf<Exchange>()
+        val failedRequests = mutableListOf<Exchange>()
         val covered = mutableMapOf<String, Instant>()
         val errors = mutableListOf<String>()
 
@@ -173,6 +176,7 @@ class Downloader(
                 whole: ItemRow,
                 window: Window?,
             ): WindowEnd {
+                failedRequests += sent.failedExchange()
                 val skip = window?.skip.orEmpty()
                 if (json != null && skip.isNotEmpty() && skip.all { condition -> holds(whole, condition) }) return WindowEnd.SKIPPED
                 errors += "${request.name}: the server answered ${sent.reply.status}: ${sent.reply.body.take(ERROR_LENGTH)}"
@@ -262,9 +266,11 @@ class Downloader(
             repeat(api.pace.tries) { attempt ->
                 pace()
                 val requestedAt = clock()
+                var sentRequest = false
                 val reply =
                     try {
                         val call = signer.sign(unsigned)
+                        sentRequest = true
                         val first = http.send(call)
                         signer.answer(call, first)?.let { http.send(it) } ?: first
                     } catch (e: MissingSecretException) {
@@ -272,10 +278,12 @@ class Downloader(
                     } catch (e: CancellationException) {
                         throw e
                     } catch (e: Exception) {
+                        if (sentRequest) failedRequests += failedExchange(request, unsigned, requestedAt)
                         errors += "${request.name}: ${e.message}"
                         return null
                     }
                 if (reply.status in api.pace.tooMany && attempt < api.pace.tries - 1) {
+                    failedRequests += failedExchange(request, unsigned, requestedAt)
                     sleep((reply.headers["retry-after"]?.toLongOrNull() ?: api.pace.wait) * MILLIS)
                     return@repeat
                 }
@@ -302,9 +310,17 @@ class Downloader(
         val reply: HttpReply,
         val respondedAt: Instant,
     ) {
+        fun failedExchange() = failedExchange(request, unsigned, requestedAt)
+
         fun exchange(scopes: Map<String, JsonElement>) =
             Exchange(request.name, unsigned.method, unsigned.url, api.headers, requestedAt, reply.body, respondedAt, scopes, request.keep)
     }
+
+    private fun failedExchange(
+        request: Request,
+        unsigned: Unsigned,
+        requestedAt: Instant,
+    ) = Exchange(request.name, unsigned.method, unsigned.url, api.headers, requestedAt, "", clock(), keep = false)
 
     private enum class WindowEnd { DONE, SKIPPED, FAILED }
 }

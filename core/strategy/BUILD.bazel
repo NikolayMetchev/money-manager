@@ -78,6 +78,7 @@ kmp_test(
         "//core/db",
         "//test/utils/credentialvault",
         "//utils/credentialvault",
+        "@maven_kmp//:sqldelight_async_extensions",
         "@maven_kmp//:kotlinx_coroutines_core",
     ],
     jvm_srcs = glob(["src/jvmTest/kotlin/**/*.kt"]),

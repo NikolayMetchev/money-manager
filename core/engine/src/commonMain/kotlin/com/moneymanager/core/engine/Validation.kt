@@ -2,6 +2,7 @@ package com.moneymanager.core.engine
 
 import com.moneymanager.bigdecimal.BigDecimal
 import com.moneymanager.core.model.GapKind
+import com.moneymanager.core.model.ImportBatch
 import com.moneymanager.core.model.ImportRecord
 import com.moneymanager.core.model.LineAccount
 import com.moneymanager.core.model.Outcome
@@ -16,13 +17,6 @@ internal fun checkBatches(request: ImportRequest): List<FileBatch> {
     return request.files.onEach { file ->
         val batch = file.batch
         require(batch.source.value.isNotBlank() && file.fileName.isNotBlank()) { "Missing file identity" }
-        require(batch.reading.strategy.isNotBlank()) { "Missing strategy" }
-        require(batch.reading.institution?.isNotBlank() != false) { "Missing institution name" }
-        require(batch.reading.holder?.isNotBlank() != false) { "Missing holder name" }
-        require(batch.comparison?.isNotBlank() != false) { "A comparison needs a name" }
-        require(batch.comparison == null || (batch.orders.isEmpty() && !batch.catalogue)) { "A comparison source only describes events" }
-        require(!batch.catalogue || batch.records.isEmpty()) { "A catalogue cannot contain movements" }
-        require(batch.matchingWindow?.businessDays?.let { it >= 0 } != false) { "Invalid matching window" }
         require(file.rows.keys.all { it.sheet >= 0 && it.row >= 0 }) { "Invalid row address" }
         require(file.sheets.keys.all { it >= 0 })
         require(file.sheets.values.all { it.name.isNotBlank() })
@@ -61,67 +55,103 @@ internal fun checkBatches(request: ImportRequest): List<FileBatch> {
                 )
             }
         }
-        require(batch.unread.distinctBy { it.row }.size == batch.unread.size) { "Duplicate unread row" }
-        require(batch.unread.all { it.row in file.rows && it.reason.isNotBlank() }) { "Invalid unread row" }
-        val unread = batch.unread.map { it.row }.toSet()
-        val identifiers = batch.records.flatMap { it.identifiers }
-        require(identifiers.all { it.type.isNotBlank() && it.value.isNotBlank() }) { "Invalid transaction identifier" }
-        val named =
-            batch.records.flatMap { record ->
-                record.refundOf.map { it.type to it.value } + listOfNotNull(record.fillOf?.let { it.type to it.value })
-            } +
-                batch.orders.map { it.number.type to it.number.value }
-        require(named.all { [type, value] -> type.isNotBlank() && value.isNotBlank() }) { "Invalid transaction identifier" }
-        require(
-            batch.records.none { record ->
-                record.fillOf != null && !record.lines.filter { it.standing !is Standing.Stated }.all { it.exchanged }
-            },
-        ) { "Only a trade fills an order" }
-        require(batch.records.all { record -> record.gaps.all { it.name.isNotBlank() } }) { "A gap needs a name" }
-        require(batch.records.all { record -> record.gaps.distinctBy { it.name.trim() }.size == record.gaps.size }) {
-            "A record names a gap twice"
+        checkBatch(batch, file.rows.keys) { place ->
+            place is Place.Cell && !file.rows[SourceRow(place.sheet, place.row)]?.getOrNull(place.column).isNullOrEmpty()
         }
-        checkOrders(file)
+    }
+}
 
-        for (record in batch.records) {
-            require(record.attributes.all { [name, value] -> name.isNotBlank() && value.isNotBlank() })
-            require(
-                record.attributes.keys
-                    .map { it.lowercase() }
-                    .distinct()
-                    .size == record.attributes.size,
-            )
-            require((record.outcome as? Outcome.Declined)?.reason?.isBlank() != true) { "A declined record needs a reason" }
-            val assets =
-                record.lines.map { line ->
-                    val account = (line.account as? LineAccount.Reported)?.record
-                    require(
-                        account != null && (
-                            line.standing == Standing.Claimed ||
-                                runCatching {
-                                    account.displayName()
-                                }.isSuccess
-                        ),
-                    ) { "Missing account name or unique identifier" }
-                    require(line.rows.isNotEmpty() && file.rows.keys.containsAll(line.rows)) { "Missing source row" }
-                    require(line.rows.none { it in unread }) { "An unread row also produced a line" }
-                    for (place in line.places) {
-                        require(place is Place.Cell) { "Expected a file cell" }
-                        val row = SourceRow(place.sheet, place.row)
-                        require(row in line.rows && !file.rows[row]?.getOrNull(place.column).isNullOrEmpty()) { "Missing input cell" }
-                    }
-                    require(line.subLines.all { it.description.isNotBlank() && runCatching { it.amount.toLedgerUnits() }.isSuccess }) {
-                        "Invalid sub-line"
-                    }
-                    val asset = line.asset.displayCode()
-                    require(!asset.isNullOrBlank()) { "Missing asset code" }
-                    asset
+internal fun checkDownloads(request: ImportRequest): List<DownloadBatch> {
+    val keys = request.files.map { it.batch.source } + request.downloads.map { it.batch.source }
+    require(keys.distinct().size == keys.size) { "Conflicting actions for one source" }
+    return request.downloads.onEach { download ->
+        require(
+            download.batch.source.value
+                .startsWith("download:"),
+        ) { "Missing download identity" }
+        require(download.batch.comparison == null && !download.batch.catalogue)
+        val responses =
+            download.exchanges.indices
+                .filter { download.exchanges[it].json != null }
+                .toSet()
+        require(download.items.values.all { it.response in responses && it.path.isNotBlank() })
+        checkBatch(download.batch, download.items.keys) { place ->
+            place is Place.JsonPath && place.response in responses && place.path.isNotBlank()
+        }
+    }
+}
+
+private fun checkBatch(
+    batch: ImportBatch,
+    rows: Set<SourceRow>,
+    validPlace: (Place) -> Boolean,
+) {
+    require(batch.reading.strategy.isNotBlank()) { "Missing strategy" }
+    require(batch.reading.institution?.isNotBlank() != false) { "Missing institution name" }
+    require(batch.reading.holder?.isNotBlank() != false) { "Missing holder name" }
+    require(batch.comparison?.isNotBlank() != false) { "A comparison needs a name" }
+    require(batch.comparison == null || (batch.orders.isEmpty() && !batch.catalogue)) { "A comparison source only describes events" }
+    require(!batch.catalogue || batch.records.isEmpty()) { "A catalogue cannot contain movements" }
+    require(batch.matchingWindow?.businessDays?.let { it >= 0 } != false) { "Invalid matching window" }
+    require(batch.unread.distinctBy { it.row }.size == batch.unread.size) { "Duplicate unread row" }
+    require(batch.unread.all { it.row in rows && it.reason.isNotBlank() }) { "Invalid unread row" }
+    val unread = batch.unread.map { it.row }.toSet()
+    val identifiers = batch.records.flatMap { it.identifiers }
+    require(identifiers.all { it.type.isNotBlank() && it.value.isNotBlank() }) { "Invalid transaction identifier" }
+    val named =
+        batch.records.flatMap { record ->
+            record.refundOf.map { it.type to it.value } + listOfNotNull(record.fillOf?.let { it.type to it.value })
+        } +
+            batch.orders.map { it.number.type to it.number.value }
+    require(named.all { [type, value] -> type.isNotBlank() && value.isNotBlank() }) { "Invalid transaction identifier" }
+    require(
+        batch.records.none { record ->
+            record.fillOf != null && !record.lines.filter { it.standing !is Standing.Stated }.all { it.exchanged }
+        },
+    ) { "Only a trade fills an order" }
+    require(batch.records.all { record -> record.gaps.all { it.name.isNotBlank() } }) { "A gap needs a name" }
+    require(batch.records.all { record -> record.gaps.distinctBy { it.name.trim() }.size == record.gaps.size }) {
+        "A record names a gap twice"
+    }
+    checkOrders(batch, validPlace)
+
+    for (record in batch.records) {
+        require(record.attributes.all { [name, value] -> name.isNotBlank() && value.isNotBlank() })
+        require(
+            record.attributes.keys
+                .map { it.lowercase() }
+                .distinct()
+                .size == record.attributes.size,
+        )
+        require((record.outcome as? Outcome.Declined)?.reason?.isBlank() != true) { "A declined record needs a reason" }
+        val assets =
+            record.lines.map { line ->
+                val account = (line.account as? LineAccount.Reported)?.record
+                require(
+                    account != null && (
+                        line.standing == Standing.Claimed ||
+                            runCatching {
+                                account.displayName()
+                            }.isSuccess
+                    ),
+                ) { "Missing account name or unique identifier" }
+                require(line.rows.isNotEmpty() && rows.containsAll(line.rows)) { "Missing source row" }
+                require(line.rows.none { it in unread }) { "An unread row also produced a line" }
+                for (place in line.places) {
+                    require(validPlace(place)) { "Missing input evidence" }
+                    if (place is Place.Cell) require(SourceRow(place.sheet, place.row) in line.rows)
                 }
-            val movements = record.lines.indices.filter { record.lines[it].standing !is Standing.Stated }
-            checkStatedLines(record, batch.comparison != null)
-            if (movements.isNotEmpty() || record.lines.isEmpty()) {
-                checkLineShape(record.copy(lines = movements.map(record.lines::get)), movements.map(assets::get))
+                require(line.subLines.all { it.description.isNotBlank() && runCatching { it.amount.toLedgerUnits() }.isSuccess }) {
+                    "Invalid sub-line"
+                }
+                val asset = line.asset.displayCode()
+                require(!asset.isNullOrBlank()) { "Missing asset code" }
+                asset
             }
+        val movements = record.lines.indices.filter { record.lines[it].standing !is Standing.Stated }
+        checkStatedLines(record, batch.comparison != null)
+        if (movements.isNotEmpty() || record.lines.isEmpty()) {
+            checkLineShape(record.copy(lines = movements.map(record.lines::get)), movements.map(assets::get))
         }
     }
 }
@@ -190,8 +220,11 @@ private fun checkStatedLines(
 }
 
 /** An order is about an account and two assets, once per source, and what it asks for is more than nothing. */
-private fun checkOrders(file: FileBatch) {
-    val orders = file.batch.orders
+private fun checkOrders(
+    batch: ImportBatch,
+    validPlace: (Place) -> Boolean,
+) {
+    val orders = batch.orders
     require(orders.distinctBy { it.number }.size == orders.size) { "An order is reported twice" }
     for (order in orders) {
         require(runCatching { order.account.displayName() }.isSuccess) { "An order needs an account" }
@@ -202,7 +235,7 @@ private fun checkOrders(file: FileBatch) {
         require(order.limit?.let { it > BigDecimal.ZERO } != false) { "An order's price is more than nothing" }
         require(order.attributes.all { [name, value] -> name.isNotBlank() && value.isNotBlank() })
         for (place in order.places) {
-            require(place is Place.Cell && !file.rows[SourceRow(place.sheet, place.row)]?.getOrNull(place.column).isNullOrEmpty()) {
+            require(validPlace(place)) {
                 "Missing input cell"
             }
         }
