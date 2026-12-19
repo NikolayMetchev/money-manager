@@ -17,30 +17,39 @@ data class CredentialBundle(
     @EncodeDefault val version: Int = CURRENT_VERSION,
     val apiCredentials: List<StoredApiCredential> = emptyList(),
     val googleAccounts: List<StoredGoogleAccount> = emptyList(),
-    /** Deletion markers for API credentials, keyed by strategy name. */
+    /** Deletion markers for API credentials, keyed by strategy and connection name. */
     val deletedApiCredentials: List<DeletedCredential> = emptyList(),
     /** Deletion markers for Google accounts, keyed by OAuth client id. */
     val deletedGoogleAccounts: List<DeletedCredential> = emptyList(),
 ) {
-    fun apiCredential(strategyName: String): StoredApiCredential? = apiCredentials.firstOrNull { it.strategyName == strategyName }
+    fun apiCredential(
+        strategyName: String,
+        connectionName: String? = null,
+    ): StoredApiCredential? = apiCredentials.firstOrNull { it.key == apiKey(strategyName, connectionName) }
 
-    /** Replaces (or adds) the credential for [credential]'s strategy, so each strategy holds at most one. */
+    /** Replaces (or adds) the credential for [credential]'s connection. */
     fun withApiCredential(credential: StoredApiCredential): CredentialBundle =
         copy(
-            apiCredentials = apiCredentials.filterNot { it.strategyName == credential.strategyName } + credential,
-            deletedApiCredentials = deletedApiCredentials.filterNot { it.key == credential.strategyName },
+            version = if (credential.connectionName != null) CURRENT_VERSION else version,
+            apiCredentials = apiCredentials.filterNot { it.key == credential.key } + credential,
+            deletedApiCredentials = deletedApiCredentials.filterNot { it.apiKey == credential.key },
         )
 
     /** Removes [strategyName]'s credential, leaving a marker so a merge with an older copy doesn't restore it. */
     fun withoutApiCredential(
         strategyName: String,
         deletedAtEpochMillis: Long,
-    ): CredentialBundle =
-        copy(
-            apiCredentials = apiCredentials.filterNot { it.strategyName == strategyName },
+        connectionName: String? = null,
+    ): CredentialBundle {
+        val key = apiKey(strategyName, connectionName)
+        return copy(
+            version = if (connectionName != null) CURRENT_VERSION else version,
+            apiCredentials = apiCredentials.filterNot { it.key == key },
             deletedApiCredentials =
-                deletedApiCredentials.filterNot { it.key == strategyName } + DeletedCredential(strategyName, deletedAtEpochMillis),
+                deletedApiCredentials.filterNot { it.apiKey == key } +
+                    DeletedCredential(strategyName, deletedAtEpochMillis, connectionName),
         )
+    }
 
     fun googleAccount(clientId: String): StoredGoogleAccount? = googleAccounts.firstOrNull { it.clientId == clientId }
 
@@ -72,19 +81,20 @@ data class CredentialBundle(
     fun mergedWith(other: CredentialBundle): CredentialBundle {
         val apiCandidates =
             (apiCredentials + other.apiCredentials)
-                .groupBy { it.strategyName }
+                .groupBy { it.key }
                 .values
                 .map { candidates -> candidates.maxBy { it.createdAtEpochMillis } }
         val googleCandidates = googleAccounts + other.googleAccounts.filter { googleAccount(it.clientId) == null }
         val [mergedApi, mergedApiDeletions] =
-            resolveDeletions(apiCandidates, deletedApiCredentials + other.deletedApiCredentials, { it.strategyName }) {
+            resolveDeletions(apiCandidates, deletedApiCredentials + other.deletedApiCredentials, { it.key }, { it.apiKey }) {
                 it.createdAtEpochMillis
             }
         val [mergedGoogle, mergedGoogleDeletions] =
-            resolveDeletions(googleCandidates, deletedGoogleAccounts + other.deletedGoogleAccounts, { it.clientId }) {
+            resolveDeletions(googleCandidates, deletedGoogleAccounts + other.deletedGoogleAccounts, { it.clientId }, { it.key }) {
                 it.signedInAtEpochMillis
             }
         return copy(
+            version = maxOf(version, other.version),
             apiCredentials = mergedApi,
             googleAccounts = mergedGoogle,
             deletedApiCredentials = mergedApiDeletions,
@@ -97,12 +107,12 @@ data class CredentialBundle(
             "deletedApiCredentials=$deletedApiCredentials, deletedGoogleAccounts=$deletedGoogleAccounts)"
 
     companion object {
-        const val CURRENT_VERSION: Int = 1
+        const val CURRENT_VERSION: Int = 2
     }
 }
 
 /**
- * The secrets for one API strategy. Keyed by strategy **name**, not id: installing a strategy from the
+ * The secrets for one API connection. Keyed by strategy and connection **names**, not ids: installing a strategy from the
  * catalog gives it a fresh random id in every database, while its name is unique and stable, so a
  * recreated database finds its credentials again once the strategy is reinstalled.
  */
@@ -117,11 +127,15 @@ data class StoredApiCredential(
     /** PEM-encoded RSA key pair for request signing (e.g. Wise SCA); null when not configured. */
     val privateKeyPem: String? = null,
     val publicKeyPem: String? = null,
+    val connectionName: String? = null,
+    val secrets: Map<String, String> = emptyMap(),
 ) {
+    internal val key get() = apiKey(strategyName, connectionName)
+
     override fun toString(): String =
         "StoredApiCredential(strategyName=$strategyName, token=<redacted>, createdAtEpochMillis=$createdAtEpochMillis, " +
             "apiSecret=${redactedOrNull(apiSecret)}, privateKeyPem=${redactedOrNull(privateKeyPem)}, " +
-            "publicKeyPem=${redactedOrNull(publicKeyPem)})"
+            "publicKeyPem=${redactedOrNull(publicKeyPem)}, connectionName=$connectionName, secrets=<redacted>)"
 }
 
 /** The long-lived Google OAuth grant for one OAuth client (one Google account per client). */
@@ -143,21 +157,33 @@ data class StoredGoogleAccount(
 data class DeletedCredential(
     val key: String,
     val deletedAtEpochMillis: Long,
-)
+    val connectionName: String? = null,
+) {
+    internal val apiKey get() = apiKey(key, connectionName)
+}
+
+private fun apiKey(
+    strategy: String,
+    connection: String?,
+): Pair<String, String?> = if (connection == null) strategy to null else strategy.sqliteName() to connection.sqliteName()
+
+// SQLite NOCASE folds only ASCII. Match the ledger's name identity.
+private fun String.sqliteName(): String = map { if (it in 'A'..'Z') it.lowercaseChar() else it }.joinToString("")
 
 /**
  * Settles each key between its surviving [candidates] and [deletions]: the newest deletion of a key wins over a
  * candidate saved at or before it. Returns the kept candidates and the deletions still in force (one per key).
  */
-private fun <T> resolveDeletions(
+private fun <T, K> resolveDeletions(
     candidates: List<T>,
     deletions: List<DeletedCredential>,
-    keyOf: (T) -> String,
+    keyOf: (T) -> K,
+    deletionKey: (DeletedCredential) -> K,
     savedAt: (T) -> Long,
 ): Pair<List<T>, List<DeletedCredential>> {
     val newestDeletion =
         deletions
-            .groupBy { it.key }
+            .groupBy(deletionKey)
             .mapValues { [_, markers] -> markers.maxBy { it.deletedAtEpochMillis } }
     val kept =
         candidates.filter { candidate ->
@@ -165,7 +191,7 @@ private fun <T> resolveDeletions(
                 ?: true
         }
     val keptKeys = kept.map(keyOf).toSet()
-    return kept to newestDeletion.values.filter { it.key !in keptKeys }
+    return kept to newestDeletion.values.filter { deletionKey(it) !in keptKeys }
 }
 
 private fun redactedOrNull(value: String?): String = if (value != null) "<redacted>" else "null"
