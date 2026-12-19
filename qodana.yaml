@@ -270,9 +270,11 @@ exclude:
   # receiver's type lives in another module, so its members resolve to nothing here.
   - name: UnusedReceiverParameter
     paths:
-      # [5] — the MoneyManagerDatabase helpers read its generated queries (`ledgerQueries`, `reportQueries`, …), which the
+      # [5] — these MoneyManagerDatabase extensions read its generated queries (`ledgerQueries`, `reportQueries`, …), which the
       # linter doesn't resolve.
       - core/engine/src/jvmTest/kotlin/com/moneymanager/core/engine/GapsTest.kt
+      - core/engine/src/commonMain/kotlin/com/moneymanager/core/engine/Comparisons.kt
+      - core/engine/src/jvmTest/kotlin/com/moneymanager/core/engine/ComparisonsTest.kt
       # [5] — pendingTradeItems calls LazyListScope's item and items, which the linter doesn't resolve.
       - app/ui/transactions/src/commonMain/kotlin/com/moneymanager/ui/screens/transactions/ManualEntriesScreen.kt
       # [5] — the helpers call setContent on their ComposeUiTest receiver, which the linter doesn't resolve.

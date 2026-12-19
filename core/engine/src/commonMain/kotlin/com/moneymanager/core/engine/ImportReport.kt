@@ -52,6 +52,8 @@ data class ImportReport(
     /** An unexpected one is often a name or a code that wasn't recognised. */
     val newAccounts: List<String> = emptyList(),
     val newAssets: List<String> = emptyList(),
+    /** Records of a comparison that a newer source of it now decides, and that no longer count. */
+    val comparisonRecordsHidden: List<Long> = emptyList(),
     /** Whether anything was, or would be, written. */
     val changed: Boolean = false,
 )
@@ -67,6 +69,7 @@ internal class Snapshot(
     val transactions: Map<Long, String>,
     val accounts: Map<Long, String>,
     val assets: Map<Long, String>,
+    val compared: Set<Long>,
 )
 
 internal class SourceState(
@@ -102,6 +105,13 @@ internal suspend fun MoneyManagerDatabase.snapshot(): Snapshot {
         transactions,
         entities.filter { it.kind == "ACCOUNT" }.associate { it.id to it.name },
         entities.filter { it.kind == "ASSET" }.associate { it.id to it.name },
+        this.reconciliationQueries
+            .allComparisons()
+            .awaitAsList()
+            .flatMap { comparison ->
+                // A record a newer copy carries still counts, through the copy.
+                this.comparisonState(comparison.id).let { state -> state.visible.flatMap { state.lineage(it.id) } }
+            }.toSet(),
     )
 }
 
@@ -140,6 +150,10 @@ internal suspend fun MoneyManagerDatabase.report(
                 .map { it.decision_id },
         newAccounts = (after.accounts - before.accounts.keys).values.sorted(),
         newAssets = (after.assets - before.assets.keys).values.sorted(),
+        comparisonRecordsHidden =
+            (before.compared - after.compared)
+                .filter { record -> after.sources.values.any { record in it.records } }
+                .sorted(),
         changed = after.mark != before.mark,
     )
 }

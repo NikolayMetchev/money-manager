@@ -269,7 +269,8 @@ earlier, and no longer covers it. The old event then stays, until a person ignor
 
 ### Comparing
 
-For each set of linked accounts, their events are paired with our transactions by asset, amount and time. That gives:
+For each set of linked accounts, their events are paired with our transactions by asset, amount and time. Their accounts and people are
+their own, never recognised as ours, but their assets are recognised like any source's, so the two sides name the same ones. That gives:
 
 | Result | Meaning |
 |---|---|
@@ -446,7 +447,7 @@ Comparisons and checked figures are views of their own. Most of what they show n
 | # | Rule | Enforced by |
 |---|---|---|
 | 1 | A line of a comparison source supports a leg only if its event is adopted, and only as a claim. | Writer |
-| 2 | A line has `record_line_account` or `record_line_comparison_account`, never both, unless its event is adopted. | Writer |
+| 2 | A line of a comparison source never has `record_line_account`: an adopted event's accounts are worked out from the links each time. | Writer |
 | 3 | A `STATED` line is exactly one of `stated_balance`, `stated_worth` and `stated_total`, and no other line is any. | Writer |
 | 4 | A `STATED` line never supports a leg. | Writer |
 | 5 | An account of a comparison never has both a link and "none of ours" in force. | Writer |

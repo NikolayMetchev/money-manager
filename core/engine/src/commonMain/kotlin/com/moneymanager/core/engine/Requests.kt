@@ -108,6 +108,30 @@ sealed interface RequestDecision {
         val record: Long,
         val gap: String,
     ) : RequestDecision
+
+    /** The comparison's account [name] is our [account]. */
+    data class LinkComparisonAccount(
+        val comparison: String,
+        val name: String,
+        val account: Long,
+    ) : RequestDecision
+
+    /** The comparison's account [name] is none of ours. */
+    data class NoComparisonAccount(
+        val comparison: String,
+        val name: String,
+    ) : RequestDecision
+
+    /** We lack this event of a comparison, so it counts. */
+    data class Adopt(
+        val record: Long,
+    ) : RequestDecision
+
+    /** The adopted [line] is about our [account]. */
+    data class ChooseAccount(
+        val line: Long,
+        val account: Long,
+    ) : RequestDecision
 }
 
 /**
@@ -247,6 +271,10 @@ private suspend fun MoneyManagerDatabase.decide(
         is RequestDecision.Refund -> this.decideRefund(decision.refund, decision.purchase, decision.refunds, at)
         is RequestDecision.AnswerGap -> this.answerGap(decision.record, decision.gap, decision.lines, at)
         is RequestDecision.NothingMissing -> this.nothingMissing(decision.record, decision.gap, at)
+        is RequestDecision.LinkComparisonAccount -> this.linkComparisonAccount(decision.comparison, decision.name, decision.account, at)
+        is RequestDecision.NoComparisonAccount -> this.rejectComparisonAccount(decision.comparison, decision.name, at)
+        is RequestDecision.Adopt -> this.adopt(decision.record, at)
+        is RequestDecision.ChooseAccount -> this.chooseAdoptedAccount(decision.line, decision.account, at)
     }
 }
 

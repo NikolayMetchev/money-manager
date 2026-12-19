@@ -502,8 +502,9 @@ FROM active_entity_record JOIN source ON source.id = active_entity_record.source
 LEFT JOIN entity_record_entity ON entity_record_entity.entity_record_id = active_entity_record.id
 LEFT JOIN typed_entity_record ON typed_entity_record.entity_record_id = active_entity_record.id
 LEFT JOIN source_institution ON source_institution.source_id = active_entity_record.source_id
-WHERE active_entity_record.kind = ?
-AND NOT EXISTS (SELECT 1 FROM source_comparison WHERE source_comparison.source_id = active_entity_record.source_id)
+WHERE active_entity_record.kind = :kind
+-- A comparison names its own accounts and people, but the assets it names are the ones we know, so it is compared by them.
+AND (:kind = 'ASSET' OR NOT EXISTS (SELECT 1 FROM source_comparison WHERE source_comparison.source_id = active_entity_record.source_id))
 ORDER BY active_entity_record.id;
 
 identityReportNames:

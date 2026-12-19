@@ -106,20 +106,14 @@ UNION ALL
 SELECT 'A stated line supports a leg', record_line.id
 FROM record_line JOIN record_line_match ON record_line_match.line_id = record_line.id WHERE record_line.standing = 'STATED'
 UNION ALL
-SELECT 'A comparison line supports a leg without an adoption', record_line.id
+SELECT 'A comparison line supports a leg but is not a claim', record_line.id
 FROM record_line JOIN source_comparison ON source_comparison.source_id = record_line.source_id
 JOIN record_line_match ON record_line_match.line_id = record_line.id
-WHERE record_line.standing <> 'CLAIMED' OR NOT EXISTS (
-    SELECT 1 FROM decision_transaction_record JOIN decision_adopt ON decision_adopt.decision_id = decision_transaction_record.decision_id
-    JOIN decision_in_force ON decision_in_force.decision_id = decision_adopt.decision_id
-    WHERE decision_transaction_record.record_id = record_line.record_id
-)
+WHERE record_line.standing <> 'CLAIMED'
 UNION ALL
-SELECT 'Comparison line has both accounts without adoption', record_line.id
+SELECT 'A comparison line has an account of ours', record_line.id
 FROM record_line JOIN record_line_account ON record_line_account.record_line_id = record_line.id
-JOIN record_line_comparison_account ON record_line_comparison_account.record_line_id = record_line.id
-WHERE NOT EXISTS (SELECT 1 FROM decision_transaction_record JOIN decision_adopt ON decision_adopt.decision_id = decision_transaction_record.decision_id
-    JOIN decision_in_force ON decision_in_force.decision_id = decision_adopt.decision_id WHERE decision_transaction_record.record_id = record_line.record_id)
+JOIN source_comparison ON source_comparison.source_id = record_line.source_id
 UNION ALL
 SELECT 'Unpaired decision still has a live target', decision_unpaired.decision_id FROM decision_unpaired
 WHERE EXISTS (SELECT 1 FROM decision_transaction_record WHERE decision_transaction_record.decision_id = decision_unpaired.decision_id)
