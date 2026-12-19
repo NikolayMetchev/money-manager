@@ -186,7 +186,7 @@ Each item brings its tables, queries and rules, on every platform.
   strategies write, leaving out those that nobody would read.
 - [x] **D7. [Categories](../design/database/categories.md) and [refunds](../design/database/transactions.md#refunds).**
 - [x] **D8. [Exchange orders](../design/database/orders.md).**
-- [ ] **D9. [Gaps, comparison sources and stated figures](../design/database/reconciliation.md).**
+- [x] **D9. [Gaps, comparison sources and stated figures](../design/database/reconciliation.md).**
 - [ ] **D10. [Folders and devices](../design/database/folders.md), [strategies and
   connections](../design/database/strategies.md).**
 - [ ] **D11. Defaults and locations.** Design and add the tables for the default currency and location, holidays
