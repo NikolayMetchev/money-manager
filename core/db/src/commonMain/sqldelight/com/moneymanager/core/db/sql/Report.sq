@@ -1,0 +1,33 @@
+-- What the import report compares before and after a request. Removed sources are left out, as they no longer count.
+
+reportSources:
+SELECT source_file.source_id, source_file.checksum, source_file.name,
+    (SELECT count(*) FROM sheet_row_error WHERE sheet_row_error.source_id = source_file.source_id) AS unread
+FROM source_file
+WHERE NOT EXISTS (SELECT 1 FROM source_removed WHERE source_removed.source_id = source_file.source_id)
+ORDER BY source_file.source_id;
+
+reportRecords:
+SELECT transaction_record.id, transaction_record.source_id, transaction_record.event_date, transaction_record.description
+FROM transaction_record
+WHERE NOT EXISTS (SELECT 1 FROM source_removed WHERE source_removed.source_id = transaction_record.source_id)
+ORDER BY transaction_record.id;
+
+reportRecordLines:
+SELECT record_line.record_id, record_line.standing, record_line.account, record_line.asset, record_line.amount
+FROM record_line
+JOIN transaction_record ON transaction_record.id = record_line.record_id
+WHERE NOT EXISTS (SELECT 1 FROM source_removed WHERE source_removed.source_id = transaction_record.source_id)
+ORDER BY record_line.record_id, record_line.position;
+
+reportTransactions:
+SELECT ledger_transaction.id, ledger_transaction.event_date, ledger_transaction.description,
+    EXISTS (SELECT 1 FROM void_transaction WHERE void_transaction.transaction_id = ledger_transaction.id) AS voided
+FROM ledger_transaction
+ORDER BY ledger_transaction.id;
+
+reportLegs:
+SELECT leg.transaction_id, leg.account, leg.asset, leg.amount FROM leg ORDER BY leg.transaction_id, leg.account, leg.asset, leg.amount;
+
+reportEntities:
+SELECT entity.id, entity.kind, entity.name FROM entity WHERE entity.kind IN ('ACCOUNT', 'ASSET') ORDER BY entity.id;

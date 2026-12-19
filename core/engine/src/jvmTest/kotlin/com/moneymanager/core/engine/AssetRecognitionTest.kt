@@ -37,7 +37,7 @@ class AssetRecognitionTest {
                         names = listOf(Fact("Ether")),
                         identifiers = listOf(Fact(AssetIdentifier.Ticker("ETH"))),
                     )
-                assertTrue(database.importFiles(ImportRequest(listOf(catalogue(listOf(bitcoin, other))), TIME)))
+                assertTrue(database.applyRequest(ImportRequest(listOf(catalogue(listOf(bitcoin, other))), TIME)).changed)
                 assertTrue(
                     database.entitiesQueries
                         .entitiesOfKind("ASSET")
@@ -51,7 +51,7 @@ class AssetRecognitionTest {
                         "-1",
                         AssetRecord(identifiers = listOf(Fact(AssetIdentifier.ProviderCode("Kraken asset code", "XBT")))),
                     )
-                assertTrue(database.importFiles(ImportRequest(listOf(source), TIME)))
+                assertTrue(database.applyRequest(ImportRequest(listOf(source), TIME)).changed)
                 val asset = database.entitiesQueries.entitiesOfKind("ASSET").awaitAsOne()
                 assertEquals("Bitcoin", asset.name)
                 assertEquals("BTC", database.assetsQueries.assetSymbol(asset.id).awaitAsOne())
@@ -83,7 +83,7 @@ class AssetRecognitionTest {
                         names = listOf(Fact("Terra")),
                         identifiers = listOf(Fact(AssetIdentifier.Ticker("LUNA")), Fact(AssetIdentifier.Other("Chain id", "new"))),
                     )
-                assertTrue(database.importFiles(ImportRequest(listOf(catalogue(listOf(first, second))), TIME)))
+                assertTrue(database.applyRequest(ImportRequest(listOf(catalogue(listOf(first, second))), TIME)).changed)
                 val input =
                     withAsset(
                         "Exchange",
@@ -91,7 +91,7 @@ class AssetRecognitionTest {
                         "-1",
                         AssetRecord(identifiers = listOf(Fact(AssetIdentifier.ProviderCode("Exchange asset code", "LUNA")))),
                     )
-                assertTrue(database.importFiles(ImportRequest(listOf(input), TIME)))
+                assertTrue(database.applyRequest(ImportRequest(listOf(input), TIME)).changed)
                 assertTrue(
                     database.ledgerQueries
                         .allLegs()
@@ -129,7 +129,7 @@ class AssetRecognitionTest {
                             AssetRecord(identifiers = listOf(Fact(AssetIdentifier.ProviderCode("Wallet code", "ABC")))),
                         )
                     for (file in if (reverse) listOf(received, sent) else listOf(sent, received)) {
-                        assertTrue(database.importFiles(ImportRequest(listOf(file), TIME)))
+                        assertTrue(database.applyRequest(ImportRequest(listOf(file), TIME)).changed)
                     }
                     assertEquals(
                         1,
@@ -174,8 +174,8 @@ class AssetRecognitionTest {
                     )
                 val first = withAsset("First", "Wallet", "-2", coin("3960"))
                 val second = withAsset("Second", "Wallet", "-3", coin("6089"))
-                assertTrue(database.importFiles(ImportRequest(listOf(first), TIME)))
-                assertTrue(database.importFiles(ImportRequest(listOf(second), TIME)))
+                assertTrue(database.applyRequest(ImportRequest(listOf(first), TIME)).changed)
+                assertTrue(database.applyRequest(ImportRequest(listOf(second), TIME)).changed)
                 assertEquals(
                     2,
                     database.ledgerQueries

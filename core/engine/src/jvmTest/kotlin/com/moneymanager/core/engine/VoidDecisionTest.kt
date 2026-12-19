@@ -16,7 +16,7 @@ class VoidDecisionTest {
         runTest {
             withInMemoryLedger { database ->
                 val file = file("Monzo", "Marcus", "-25")
-                assertTrue(database.importFiles(ImportRequest(listOf(file), TIME)))
+                assertTrue(database.applyRequest(ImportRequest(listOf(file), TIME)).changed)
                 val match = database.ledgerQueries.matchedRecords().awaitAsOne()
                 val decision = database.voidRecord(match.record_id, "Declined", TIME)
                 val voided = database.ledgerQueries.transaction(match.transaction_id).awaitAsOne()

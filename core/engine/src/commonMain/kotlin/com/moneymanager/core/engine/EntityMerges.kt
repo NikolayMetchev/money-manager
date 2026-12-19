@@ -204,12 +204,7 @@ private suspend fun MoneyManagerDatabase.transactionsBetween(
  */
 private suspend fun MoneyManagerDatabase.keptMatching(merges: Map<Long, Long>): Map<Pair<Long, Long>, List<Long>> {
     val met = mutableMapOf<Pair<Long, Long>, MutableList<List<Long>>>()
-    val setAside =
-        this.ledgerQueries.transactionWithResult {
-            this@keptMatching.ledgerQueries.clearWorkedOutSetAside(WORKED_OUT_SET_ASIDE)
-            rollback(workOutAll().filter { it.setAside == SIDES_DISAGREE })
-        }
-    for (conclusion in setAside) {
+    for (conclusion in workOutAll().filter { it.setAside == SIDES_DISAGREE }) {
         val lines = conclusion.records.flatMap { record -> record.lines.map { record.id to it } }
         val own = lines.filter { it.second.standing == Standing.Own }
         val owned = own.mapNotNull { it.second.movement.accountId }.map { followEntityMerge(it, merges) }.toSet()

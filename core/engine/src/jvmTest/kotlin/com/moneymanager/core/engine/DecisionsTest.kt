@@ -241,7 +241,7 @@ class DecisionsTest {
             }
         }
 
-    private suspend fun MoneyManagerDatabase.import(file: FileBatch) = assertTrue(importFiles(ImportRequest(listOf(file), TIME)))
+    private suspend fun MoneyManagerDatabase.import(file: FileBatch) = assertTrue(applyRequest(ImportRequest(listOf(file), TIME)).changed)
 
     private suspend fun MoneyManagerDatabase.onlyRecord(): Long =
         this.ledgerQueries
