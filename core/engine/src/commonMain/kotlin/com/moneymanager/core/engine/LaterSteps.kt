@@ -177,6 +177,10 @@ private fun aloneFits(
     val own = first.own.movement
     val other = second.own.movement
     if (sameAccount(own, other) || !sameAsset(own, other) || (own.amount + other.amount).compareTo(BigDecimal.ZERO) != 0) return false
+    // Two records that each name where the money went, and neither the other, are about those accounts, whether or not we
+    // have their statements.
+    val named = first.claim.movement.account != UNIDENTIFIED && second.claim.movement.account != UNIDENTIFIED
+    if (named && !sameAccount(first.claim.movement, other) && !sameAccount(second.claim.movement, own)) return false
     val firstOpen = first.claimIsOpen(statements)
     val secondOpen = second.claimIsOpen(statements)
     return (firstOpen || secondOpen) &&

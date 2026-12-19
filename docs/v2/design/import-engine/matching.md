@@ -65,6 +65,9 @@ Two more conditions apply:
   on the 5th, a coffee on each side is two coffees.
 - **Steps 4 and 6, naming somebody else.** If Savings says the money came from another bank, whose statement we also have,
   then it did not come from this one.
+- **Step 6, both naming somebody.** One of the two has to say nothing about where its money went, or name the other. If Card
+  says the money came from Savings, and the bank says it sent the same amount to Shop, they are two movements, even when we have
+  neither statement.
 
 ### Corrected values
 

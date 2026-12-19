@@ -226,7 +226,7 @@ Each item brings its tables, queries and rules, on every platform.
   adopting. The same files give the same pairs, and the same rows left over, as on `main`.
 - [x] **E14. [Stated figures](../design/database/reconciliation.md#stated-figures):** balances, payslip totals, P60s.
 - [x] **E15. [When the app improves](../design/database/history.md#when-the-app-improves).**
-- [ ] **E16. [The promises](../design/import-engine/README.md#what-it-promises), tested:** files in every order, everything
+- [x] **E16. [The promises](../design/import-engine/README.md#what-it-promises), tested:** files in every order, everything
   twice, thousands of made-up histories where the right answer is known, and the history of an account replayed. *The first
   version comes with E5, and this completes it.*
 - [ ] **E17. Fast enough,** by T2's measure. If it isn't, only what a change can reach is matched.
