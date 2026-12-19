@@ -18,7 +18,50 @@ class FileBatch(
     val fileName: String,
     val rows: Map<SourceRow, List<String>>,
     val batch: ImportBatch,
-    val original: ByteArray? = null,
+    val original: ByteArray,
+    val sheets: Map<Int, SheetContent> = emptyMap(),
+    val pdf: PdfContent? = null,
+    val databaseRows: Map<SourceRow, Set<DatabaseRow>> = emptyMap(),
+)
+
+data class SheetContent(
+    val name: String,
+    val columns: List<String>,
+)
+
+data class DatabaseRow(
+    val table: String,
+    val key: String,
+)
+
+enum class PdfMethod { PARSED, OCR, TYPED }
+
+data class PdfLineBox(
+    val left: Long,
+    val top: Long,
+    val right: Long,
+    val bottom: Long,
+)
+
+data class PdfTextLine(
+    val text: String,
+    val box: PdfLineBox? = null,
+)
+
+data class PdfPageContent(
+    val method: PdfMethod,
+    val tool: String?,
+    val lines: List<PdfTextLine>,
+)
+
+data class PdfLineAddress(
+    val page: Int,
+    val line: Int,
+)
+
+data class PdfContent(
+    val pages: List<PdfPageContent>,
+    val cellOrigins: Map<Place.Cell, PdfLineAddress>,
 )
 
 data class ImportRequest(

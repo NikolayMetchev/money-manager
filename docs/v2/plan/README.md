@@ -173,7 +173,7 @@ either account, select the transfer, and select **Why?** on a leg to see the sou
 
 Each item brings its tables, queries and rules, on every platform.
 
-- [ ] **D1. [Files](../design/database/content.md):** kept whole, PDF text with its place on the page, spreadsheets, SQLite,
+- [x] **D1. [Files](../design/database/content.md):** kept whole, PDF text with its place on the page, spreadsheets, SQLite,
   and what became of each row.
 - [ ] **D2. [API downloads](../design/database/content.md#api-downloads).**
 - [ ] **D3. [Accounts and people](../design/database/accounts.md):** names, identifiers, owners, merges, accounts that money
