@@ -33,7 +33,7 @@ suspend fun MoneyManagerDatabase.integrityProblems(): List<String> =
         val legs = integrity.allLegsForIntegrity().awaitAsList().groupBy { it.transaction_id }
         for (id in integrity.transactionIds().awaitAsList()) {
             val movements = legs[id].orEmpty()
-            if (movements.size < 2 || movements.map { it.account to it.asset }.distinct().size < 2) {
+            if (movements.size < 2 || movements.map { Triple(it.account_id, it.account, it.asset) }.distinct().size < 2) {
                 add("Transaction $id has fewer than two distinct account and asset pairs")
             }
             val exchanged = exchanges[id].orEmpty().map { it.asset }.toSet()

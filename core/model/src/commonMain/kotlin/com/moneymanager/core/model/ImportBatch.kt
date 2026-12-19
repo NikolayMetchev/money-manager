@@ -13,6 +13,7 @@ data class Reading(
     val strategy: String,
     val account: AccountRecord? = null,
     val holder: String? = null,
+    val institution: String? = null,
 )
 
 sealed interface EventTime {

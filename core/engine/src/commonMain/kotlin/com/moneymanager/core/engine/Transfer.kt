@@ -1,6 +1,7 @@
 package com.moneymanager.core.engine
 
 import com.moneymanager.bigdecimal.BigDecimal
+import com.moneymanager.core.model.AccountRecord
 import com.moneymanager.core.model.AssetRecord
 import com.moneymanager.core.model.EventTime
 import com.moneymanager.core.model.ImportBatch
@@ -73,6 +74,7 @@ internal data class Movement(
     val account: String,
     val asset: String,
     val amount: BigDecimal,
+    val accountId: Long? = null,
 )
 
 internal data class Line(
@@ -81,6 +83,7 @@ internal data class Line(
     val rows: Set<SourceRow> = emptySet(),
     val cells: List<Place.Cell> = emptyList(),
     val id: Long = 0,
+    val reportedAccount: AccountRecord? = null,
 )
 
 internal data class Record(
@@ -114,7 +117,13 @@ internal fun recognise(file: FileBatch): List<Record> =
                         .getOrDefault(UNIDENTIFIED)
                 val knownAssets = file.batch.entities.filterIsInstance<AssetRecord>()
                 val asset = checkNotNull((recogniseAsset(line.asset, knownAssets) ?: line.asset).displayCode())
-                Line(line.standing, Movement(account, asset, line.amount), line.rows, line.places.filterIsInstance<Place.Cell>())
+                Line(
+                    line.standing,
+                    Movement(account, asset, line.amount),
+                    line.rows,
+                    line.places.filterIsInstance<Place.Cell>(),
+                    reportedAccount = reported,
+                )
             }
         Record(
             file.batch.source,
@@ -135,7 +144,8 @@ internal fun compare(
 ): List<FileBatch> = files.filter { it.batch.source.value !in known }
 
 internal fun Movement.sameAmountAs(other: Movement): Boolean =
-    account == other.account && asset == other.asset && amount.compareTo(other.amount) == 0
+    (if (accountId != null && other.accountId != null) accountId == other.accountId else account == other.account) &&
+        asset == other.asset && amount.compareTo(other.amount) == 0
 
 internal data class Conclusion(
     val records: List<Record>,
