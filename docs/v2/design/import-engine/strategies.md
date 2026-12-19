@@ -307,6 +307,20 @@ with two words of their own:
 
 Text rules also work on lines above the heading of a CSV, where banks put the sort code and the account number.
 
+**How the lines are read.** A page that holds its text is read as it is (`parsed`, by pdfium); a scanned page is read by OCR
+(`ocr`, by Tesseract), and read again with another layout if no strategy fits what it gave. Each line keeps its box on the
+page, in hundredths of a point from the top left. A page a person typed (`typed`, no tool, no box) is read in its place, so a
+page nothing could read, or read wrongly, is still imported, and a PDF nothing can read at all is imported from what was typed.
+What was read, and the cell each value came from, are kept with the file ([PDF text](../database/content.md#pdf-text)).
+
+**The PDF's sheet.** The rows the text rules make are the PDF's one sheet: a column for each name captured or set, in the
+order first seen, those of `every` last, and no heading row. A column nothing captured isn't there.
+
+**Recognising a PDF.** `columns` are names the text rules capture, not a heading: a strategy fits a PDF if its text rules
+capture all of them, and each of `if` holds for some row (for what `every` captured, if they made no row). A PDF strategy
+needs text rules, and `columns` or `if`, or it would fit every PDF.
+
+
 ## SQLite files
 
 GnuCash, or another Money Manager database, is a file of tables. The strategy has a query, and its result is the rows:

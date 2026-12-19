@@ -44,6 +44,7 @@ kmp_library(
         "//utils/bigdecimal",
         "//utils/parsers/csv",
         "//utils/parsers/ofx",
+        "//utils/parsers/pdf",
         "//utils/parsers/qif",
         "//utils/parsers/xlsx",
         "//utils/regex",
@@ -74,7 +75,9 @@ kmp_test(
     ],
     deps = [
         "//bazel/kmp/deps:kotlin_test",
+        "//core/engine",
         "//core/model",
+        "//utils/parsers/pdf",
         "@maven_kmp//:kotlinx_coroutines_test",
         "@maven_kmp//:kotlinx_datetime",
     ],
