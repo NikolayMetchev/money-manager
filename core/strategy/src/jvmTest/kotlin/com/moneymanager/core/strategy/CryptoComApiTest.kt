@@ -71,7 +71,7 @@ class CryptoComApiTest {
                         "CRONOS:cro1senderwallet CRO" to "-1500.25",
                     )
                 assertEquals(expected, database.balances())
-                assertEquals(2, database.exchanges(EXCHANGE))
+                assertEquals(2, database.exchanges())
 
                 database.import(download, NOW + 1.hours).requireSaved()
                 assertEquals(expected, database.balances(), "downloading again changes nothing")
@@ -204,7 +204,7 @@ class CryptoComApiTest {
     ): HttpReply {
         val body = Json.decodeFromString<Body>(checkNotNull(call.body))
         val [from, to] = body.window()
-        if (DATA_TIME < from || DATA_TIME >= to) {
+        if (DATA_TIME !in from..<to) {
             return ok(
                 if ("deposit" in body.method) {
                     EMPTY_DEPOSITS
@@ -262,10 +262,10 @@ class CryptoComApiTest {
             .mapValues { [_, legs] -> legs.sumOf { it.amount.toBigDecimal() }.stripTrailingZeros().toPlainString() }
             .filterValues { it != "0" }
 
-    /** The transactions on [account] with legs in two assets or more. */
-    private suspend fun MoneyManagerDatabase.exchanges(account: String): Int =
+    /** The transactions on the exchange with legs in two assets or more. */
+    private suspend fun MoneyManagerDatabase.exchanges(): Int =
         ledgerQueries
-            .transactionsForAccount(account)
+            .transactionsForAccount(EXCHANGE)
             .awaitAsList()
             .distinctBy { it.id }
             .count { transaction ->
