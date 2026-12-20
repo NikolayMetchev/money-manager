@@ -276,6 +276,7 @@ exclude:
   # receiver's type lives in another module, so its members resolve to nothing here.
   - name: UnusedReceiverParameter
     paths:
+      - core/strategy/src/jvmTest/kotlin/com/moneymanager/core/strategy/RevolutTest.kt
       - core/strategy/src/jvmTest/kotlin/com/moneymanager/core/strategy/WiseApiTest.kt
       - core/strategy/src/jvmTest/kotlin/com/moneymanager/core/strategy/WiseFixtures.kt
       - core/strategy/src/jvmTest/kotlin/com/moneymanager/core/strategy/StarlingTest.kt

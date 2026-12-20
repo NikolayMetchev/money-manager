@@ -232,7 +232,7 @@ class RevolutTest {
     fun `a payment to the holder of the account went to another of their accounts`() =
         runTest {
             withInMemoryLedger { database ->
-                database.revolutHeldBy("Alex Smith")
+                database.revolutHeldBy()
                 database.import(statement(listOf(row("Transfer", "2022-05-12 11:11:23", "To Alex Smith", "-3000.00", "GBP", "10.00"))))
                 assertEquals(mapOf("Revolut GBP" to "-3000", "$UNIDENTIFIED GBP" to "3000"), database.balances())
             }
@@ -242,7 +242,7 @@ class RevolutTest {
     fun `a payment to someone else is to their account`() =
         runTest {
             withInMemoryLedger { database ->
-                database.revolutHeldBy("Alex Smith")
+                database.revolutHeldBy()
                 database.import(statement(listOf(row("Transfer", "2022-05-12 11:11:23", "To Sam Jones", "-3000.00", "GBP", "10.00"))))
                 assertEquals(mapOf("Revolut GBP" to "-3000", "Sam Jones GBP" to "3000"), database.balances())
             }
@@ -383,9 +383,9 @@ class RevolutTest {
         assertEquals(RequestStatus.SAVED, result.status, "$result")
     }
 
-    private suspend fun MoneyManagerDatabase.revolutHeldBy(holder: String) {
+    private suspend fun MoneyManagerDatabase.revolutHeldBy() {
         val revolut = createEntity(EntityKind.ACCOUNT, "Revolut", AT)
-        addEntityFacts(revolut, listOf(TypedFact.Owner(createEntity(EntityKind.PERSON, holder, AT))), AT)
+        addEntityFacts(revolut, listOf(TypedFact.Owner(createEntity(EntityKind.PERSON, "Alex Smith", AT))), AT)
     }
 
     private suspend fun MoneyManagerDatabase.import(file: FileBatch) {
