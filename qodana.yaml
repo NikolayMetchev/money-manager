@@ -402,8 +402,6 @@ exclude:
   # the UI modules (and one Poi-typed test builder the linter can't resolve).
   - name: SameParameterValue
     paths:
-      # The comparison helper is shared by the following source scenarios in the stack.
-      - test/comparison/src/commonMain/kotlin/com/moneymanager/test/comparison/Expectations.kt
       - app/csvimporter/src/commonMain/kotlin/com/moneymanager/csvimporter/CsvImportApplier.kt
       - app/csvimporter/src/commonMain/kotlin/com/moneymanager/csvimporter/CsvReimport.kt
       # Production code builds these audit entries only through Mappie mappers, whose constructor
