@@ -122,15 +122,16 @@ internal fun conclude(
         }
     for (entries in claims.groupBy { it.movement.legKey() }.values) legs += checkNotNull(legsFor(entries, setAsideOnTie = false))
     val counted = legs.flatMap { it.lines }.map { it.id }.toSet()
-    val met =
-        legs.map { leg ->
-            val meeting =
-                ordered.flatMap { it.lines }.filter {
-                    it.standing == Standing.Claimed && it.id !in counted &&
-                        it.landingVariants.any { landing -> landing.sameAmountAs(leg.movement) }
-                }
-            if (leg.own) leg.copy(lines = leg.lines + meeting) else leg
-        }
+    // A claim that met an own line supports the first it meets on its way: a line supports one leg.
+    val meetings = mutableMapOf<Int, MutableList<Line>>()
+    for (line in ordered.flatMap { it.lines }.filter { it.standing == Standing.Claimed && it.id !in counted }) {
+        val leg =
+            line.landingVariants.firstNotNullOfOrNull { landing ->
+                legs.indexOfFirst { it.own && landing.sameAmountAs(it.movement) }.takeIf { it >= 0 }
+            } ?: continue
+        meetings.getOrPut(leg) { mutableListOf() } += line
+    }
+    val met = legs.mapIndexed { index, leg -> meetings[index]?.let { leg.copy(lines = leg.lines + it) } ?: leg }
     return balance(ordered, met.map(::corrected), feeAccounts)
 }
 

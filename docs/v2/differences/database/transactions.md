@@ -116,6 +116,9 @@ counted". Only the first survives.
 - **PayPal's export** lists the money a card paid in and the payment it paid for as two records, in the same second, and
   nothing in it says which paid for which when several share that second. So they are two transactions, the card to PayPal and
   PayPal to the shop, and nothing links them.
+- **Curve's export** records the card, Curve and the merchant in one record, money in and out of Curve. It is [matched as
+  two halves](../../design/import-engine/matching.md#a-payment-through-other-accounts), so the card's statement meets the money
+  in and another conduit's statement the money out, and all of it is one transaction.
 
 ### Breakdowns: settled
 

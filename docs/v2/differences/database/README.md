@@ -31,6 +31,9 @@ and asset**, except:
 - The accounts `main`'s PayPal API kept for each currency (`PayPal GBP`, and its fee account `PayPal GBP Fees`), which are
   the one [PayPal account](../import-engine/strategies.md#paypal-settled) and its fee account in v2, and the fees PayPal's
   activity download states, which `main` left out of the PayPal account.
+- Curve's placeholders for the cards it names (`Curve card 7721`), whose money waits on Unidentified in v2 until the
+  card's statement or a person names the card, and Curve Cash, a balance of [`CPT` rather than
+  `CURVECASH`](../import-engine/strategies.md#curve-settled).
 - The destination of a withdrawal whose included fee a person entered by hand, which is
   [corrected](transactions.md#manual-entries-settled).
 

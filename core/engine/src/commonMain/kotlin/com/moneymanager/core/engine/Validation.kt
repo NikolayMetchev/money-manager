@@ -3,6 +3,7 @@ package com.moneymanager.core.engine
 import com.moneymanager.bigdecimal.BigDecimal
 import com.moneymanager.core.model.GapKind
 import com.moneymanager.core.model.ImportBatch
+import com.moneymanager.core.model.ImportLine
 import com.moneymanager.core.model.ImportRecord
 import com.moneymanager.core.model.LineAccount
 import com.moneymanager.core.model.Outcome
@@ -183,7 +184,7 @@ private fun checkLineShape(
     val partial =
         lines.singleOrNull()?.takeIf { !it.exchanged && it.standing == Standing.Own } != null &&
             record.gaps.any { it.kind == GapKind.PART }
-    require(half != null || trade || partial || (lines.size == 2 && owns == 1)) {
+    require(half != null || trade || partial || passesThrough(lines) || (lines.size == 2 && owns == 1)) {
         "Invalid transfer lines"
     }
     if (trade) {
@@ -207,6 +208,15 @@ private fun checkLineShape(
             "A transfer must balance in one currency"
         }
     }
+}
+
+/** Money in and out of one account, as Curve passes a card payment on: a claim, two own lines adding up to nothing, a claim. */
+private fun passesThrough(lines: List<ImportLine>): Boolean {
+    val owns = lines.filter { it.standing == Standing.Own }
+    if (lines.size != PASSING_LINES || owns.size != 2 || owns.any { it.exchanged }) return false
+    val accounts =
+        owns.map { line -> (line.account as? LineAccount.Reported)?.record?.let { runCatching { it.displayName() }.getOrNull() } }
+    return accounts[0] != null && accounts[0] == accounts[1] && (owns[0].amount + owns[1].amount).compareTo(BigDecimal.ZERO) == 0
 }
 
 /**
@@ -256,3 +266,6 @@ private fun checkOrders(
         }
     }
 }
+
+/** A payment passed on: the card, the account in, the account out, the payee. */
+private const val PASSING_LINES = 4

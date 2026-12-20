@@ -200,10 +200,12 @@ flowchart LR
 ```
 
 Own lines are in bold. There is no step for payments that pass through an account. A claim that names several can be met by
-any of them, and the first that has an own line is taken. So Curve meets the card's claim, and PayPal meets Curve's. If
-Curve's file isn't here, PayPal meets the card's, also when the card paid in two parts that [add up](#steps) to PayPal's
-one (step 5). The card's, Curve's and PayPal's records of the money reaching PayPal become one transaction, and PayPal's payment
-to Uber is another: PayPal's statement names the shop and the currency it was paid in.
+any of them, and the first that has an own line is taken. So Curve meets the card's claim, and PayPal meets Curve's. Curve's
+record passes the money on, so it is matched as two halves: the card and Curve's money in, and Curve's money out and where
+it went. Each half meets the others' records on its own, and what the two halves meet is one transaction. If Curve's file
+isn't here, PayPal meets the card's, also when the card paid in two parts that [add up](#steps) to PayPal's one (step 5).
+The card's, Curve's and PayPal's records of the money reaching PayPal become one transaction, and PayPal's payment to Uber
+is another: PayPal's statement names the shop and the currency it was paid in.
 
 ### An amount that includes a fee
 

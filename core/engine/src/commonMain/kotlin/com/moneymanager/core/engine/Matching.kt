@@ -87,7 +87,7 @@ internal class Matched(
  */
 internal fun matchAll(records: List<Record>): Matched {
     val [speaking, typed] = records.partition { it.speaks }
-    val matched = matchSpeaking(speaking)
+    val matched = matchSpeaking(speaking.flatMap { it.halves() }).joiningHalves(speaking.filter { it.passesThrough })
     if (typed.isEmpty()) return matched
     val groups = matched.groups.map { it.toMutableList() }.toMutableList()
     for (answer in typed.sortedBy { it.id }) {
@@ -413,3 +413,35 @@ private fun oneStrategy(
     first: Record,
     second: Record,
 ): Boolean = first.strategy != null && first.strategy == second.strategy
+
+/** Money that passed through an account was matched as two halves: they are one record again, and their groups one event. */
+private fun Matched.joiningHalves(passing: List<Record>): Matched {
+    if (passing.isEmpty()) return this
+    val whole = passing.flatMap { record -> record.halves().map { it to record } }.toMap()
+    val wholeGroups = groups.map { group -> group.map { whole[it] ?: it }.distinct() }
+    // A record passing through is in two groups at most, so following them joins every group it is in.
+    val groupsOf = mutableMapOf<Record, MutableList<Int>>()
+    wholeGroups.forEachIndexed { index, group ->
+        for (record in group.filter { it.passesThrough }) groupsOf.getOrPut(record) { mutableListOf() } += index
+    }
+    val seen = BooleanArray(wholeGroups.size)
+    val joined = mutableListOf<List<Record>>()
+    for (start in wholeGroups.indices) {
+        if (seen[start]) continue
+        val pending = ArrayDeque(listOf(start))
+        seen[start] = true
+        val members = mutableListOf<Record>()
+        while (pending.isNotEmpty()) {
+            val next = pending.removeFirst()
+            for (record in wholeGroups[next]) {
+                members += record
+                for (other in groupsOf[record].orEmpty().filterNot { seen[it] }) {
+                    seen[other] = true
+                    pending += other
+                }
+            }
+        }
+        joined += members.distinct()
+    }
+    return Matched(joined, suggestions.map { it.copy(records = it.records.map { record -> whole[record] ?: record }.distinct()) })
+}

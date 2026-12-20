@@ -410,7 +410,7 @@ app/db/core/src/commonTest/kotlin/com/moneymanager/database/repository/Transacti
 
 == What an import writes, and what is kept of it
 app/db/core/src/commonTest/kotlin/com/moneymanager/database/importer/CsvStrategyImportSettingsDbTest.kt
-  aStrategyCanNotStopSettingItsSourceAccountOrCurrency
+  aStrategyCanNotStopSettingItsSourceAccountOrCurrency -> differs
 app/db/core/src/commonTest/kotlin/com/moneymanager/database/importer/ImportEngineCounterpartyIdentityTest.kt
   counterpartiesWithDifferentExternalIdsButOneName_collapseToOneAccount
   uniqueIdMatch_holdsFarOutsideTheBatchDates
@@ -620,7 +620,7 @@ app/observationmatcher/src/commonTest/kotlin/com/moneymanager/observationmatcher
   a closure larger than its limit gives up
 app/observationmatcher/src/commonTest/kotlin/com/moneymanager/observationmatcher/ShapeMatcherTest.kt
   a conduit statement excludes its placeholder and supersedes the card chain past the conduit
-  a curve row naming only its card supersedes the card chain and keeps its own payee
+  a curve row naming only its card supersedes the card chain and keeps its own payee -> core/strategy/src/jvmTest/kotlin/com/moneymanager/core/strategy/CurveTest.kt: a Curve row passes through Curve and names the merchant the card guessed and a foreign row stands alone
   a chain funded by a placeholder is never the route of a card through the conduit
   a refund through the conduit matches the placeholder leaving it
   the outer conduit matches when the chain runs through two
@@ -1336,17 +1336,17 @@ app/db/core/src/commonTest/kotlin/com/moneymanager/database/csv/CryptoTradeCsvE2
   conversionRow_getsImportedStatus_notLeftAsError
   conversionTrade_reimportIsIdempotent
 app/db/core/src/commonTest/kotlin/com/moneymanager/database/csv/CurveFundingReconciliationE2ETest.kt
-  curveCsvRow_isAChainThroughCurve_supersedingTheCardsGuessedMerchant_andForeignRowStandsAlone
-  curveCsvRow_reconcilesAgainstFundingLegByCardNumber_evenWhenMerchantDiffers
-  curveCsvImportedFirst_thenTheCard_reachesTheSameResult
-  curveTransactionsExport_reconcilesByCard_tracksCurveCash_andSkipsOverlap
+  curveCsvRow_isAChainThroughCurve_supersedingTheCardsGuessedMerchant_andForeignRowStandsAlone -> differs
+  curveCsvRow_reconcilesAgainstFundingLegByCardNumber_evenWhenMerchantDiffers -> differs
+  curveCsvImportedFirst_thenTheCard_reachesTheSameResult -> differs
+  curveTransactionsExport_reconcilesByCard_tracksCurveCash_andSkipsOverlap -> differs
 app/db/core/src/commonTest/kotlin/com/moneymanager/database/csv/CurveReimportE2ETest.kt
-  assigningUnmatchedCard_addsItToTheAccountSet_andReconcilesTheCurveSpend
-  reimport_afterCardRegistered_isANoOp
-  aStrategyCanNotStopSettingItsSourceAccountOrCurrency
-  reimport_rewritesARowImportedAsAPlainSpend_intoAChain
-  curveCsvRow_withIdenticalMerchant_countsTheSpendOnce
-  reimportingTheCurveFile_producesOnlyDuplicates
+  assigningUnmatchedCard_addsItToTheAccountSet_andReconcilesTheCurveSpend -> differs
+  reimport_afterCardRegistered_isANoOp -> core/strategy/src/jvmTest/kotlin/com/moneymanager/core/strategy/CurveTest.kt: importing the Curve export again after the card is known changes nothing
+  aStrategyCanNotStopSettingItsSourceAccountOrCurrency -> differs
+  reimport_rewritesARowImportedAsAPlainSpend_intoAChain -> differs
+  curveCsvRow_withIdenticalMerchant_countsTheSpendOnce -> core/strategy/src/jvmTest/kotlin/com/moneymanager/core/strategy/CurveTest.kt: a Curve row naming the merchant as the card does counts the payment once
+  reimportingTheCurveFile_producesOnlyDuplicates -> core/strategy/src/jvmTest/kotlin/com/moneymanager/core/strategy/CurveTest.kt: the same Curve rows in an export of another name repeat nothing
 app/db/core/src/commonTest/kotlin/com/moneymanager/database/csv/CurveSyncE2ETest.kt
   a sync re-links each onward leg to the movement its records are on
 app/db/core/src/commonTest/kotlin/com/moneymanager/database/csv/FreetradeCsvE2ETest.kt
@@ -1747,10 +1747,10 @@ app/csvimporter/src/commonTest/kotlin/com/moneymanager/csvimporter/StrategySelec
   empty rows fall through to fallback tier -> differs
   malformed filename regex is ignored rather than failing selection -> differs
   fallback ties break deterministically by name -> differs
-  a Curve export selects the Curve CSV strategy
-  the newer Curve export selects the same Curve CSV strategy
+  a Curve export selects the Curve CSV strategy -> differs
+  the newer Curve export selects the same Curve CSV strategy -> core/strategy/src/jvmTest/kotlin/com/moneymanager/core/strategy/CurveTest.kt: each Curve export selects its Curve strategy by its columns
   a Wise balance statement matches with and without its investment columns -> core/strategy/src/jvmTest/kotlin/com/moneymanager/core/strategy/WiseStatementTest.kt: a statement with or without the investment columns selects the statement strategy
-  a Wise export still selects the Wise CSV strategy alongside Curve
+  a Wise export still selects the Wise CSV strategy alongside Curve -> core/strategy/src/jvmTest/kotlin/com/moneymanager/core/strategy/CurveTest.kt: a Wise export still selects the Wise CSV strategy beside Curve
   a modern Binance export selects the Binance CSV strategy
   a legacy Binance export without User_ID selects no strategy
   each Bybit wallet ledger selects its own strategy

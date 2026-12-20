@@ -131,6 +131,17 @@ The models on `main` are 4,417 lines of Kotlin, and the built-in strategies 9,03
   money. A card or bank movement names nobody, and waits on Unidentified until the card's or bank's statement says where it
   came from. A conversion is one trade. Both share the transaction id, so the download and the API count each item once.
 
+### Curve: settled
+
+- **`main`:** one strategy, `Curve CSV`, read both exports. Each row was a chain of transfers from a placeholder for the card
+  (`Curve card 7721`) through Curve to the merchant, and the card's placeholder was swapped for the card's account once a
+  person gave the account the card's funding reference on the Card Last-4 tab. Curve Cash was booked as the asset `CURVECASH`.
+- **v2:** the two exports share no column, and a CSV strategy is recognised by its columns, so each has its own:
+  `Curve CSV` for the newer and `Curve Transaction History CSV` for the older. A row is one record of four lines, the card,
+  Curve in, Curve out and the merchant, and its card side waits on Unidentified until the card's statement meets it or a
+  person gives an account [the card's last four digits](#card-numbers-settled). Curve Cash is a balance of `CPT`, Curve's own
+  code for its points. A row of nothing, a card checked for £0, moves nothing.
+
 ### Card numbers: settled
 
 - **`main`:** a funding reference in an attribute, matched with a pattern on the account.
