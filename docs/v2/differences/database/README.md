@@ -30,7 +30,8 @@ and asset**, except:
   payment once, including when one export uses different spacing in the description.
 - The accounts `main`'s PayPal API kept for each currency (`PayPal GBP`, and its fee account `PayPal GBP Fees`), which are
   the one [PayPal account](../import-engine/strategies.md#paypal-settled) and its fee account in v2, and the fees PayPal's
-  activity download states, which `main` left out of the PayPal account.
+  activity download states, which `main` left out of the PayPal account, and `PayPal Bank Transfers`, the placeholder a withdrawal
+  that no bank record met was booked against, which waits on Unidentified in v2.
 - Curve's placeholders for the cards it names (`Curve card 7721`), whose money waits on Unidentified in v2 until the
   card's statement or a person names the card, and Curve Cash, a balance of [`CPT` rather than
   `CURVECASH`](../import-engine/strategies.md#curve-settled).
@@ -38,6 +39,8 @@ and asset**, except:
   which [wait on Unidentified](../import-engine/strategies.md#celsius-settled) in v2.
 - The placeholders `main` booked a Freetrade top-up or withdrawal against (`Freetrade Top Ups`, `Freetrade Withdrawals`)
   when no bank record met it, which [wait on Unidentified](../import-engine/strategies.md#freetrade-settled) in v2.
+- The placeholders `main` booked a Crypto.com top-up, deposit or withdrawal against when nothing met it, which
+  [wait on Unidentified](../import-engine/strategies.md#cryptocom-settled) in v2.
 - The destination of a withdrawal whose included fee a person entered by hand, which is
   [corrected](transactions.md#manual-entries-settled).
 

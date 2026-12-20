@@ -5,6 +5,8 @@ import dev.whyoleg.cryptography.algorithms.EC
 import dev.whyoleg.cryptography.algorithms.ECDSA
 import dev.whyoleg.cryptography.algorithms.SHA256
 import kotlinx.coroutines.test.runTest
+import kotlinx.serialization.SerialName
+import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
@@ -57,6 +59,52 @@ class SigningTest {
             assertTrue("signature" !in kept.url && "timestamp" !in kept.url, "what signing adds isn't kept: ${kept.url}")
             assertTrue(kept.headers.isEmpty())
         }
+
+    @Test
+    fun `a JSON body carries the parameters and the signature of them sorted`() =
+        runTest {
+            // The example main's signer was checked against for Crypto.com's exchange.
+            val strategy =
+                apiStrategy(
+                    """[{ "name": "private/get-trades", "path": "/private/get-trades", "method": "POST", "rules": $FETCH_ONLY,
+                         "query": { "instrument_name": "BTC_USD" } }]""",
+                    """{ "url": "https://api.crypto.example/exchange/v1", "json": { "params": "params" }, "auth": { "sign": {
+                         "algorithm": "hmac-sha256", "message": ["{@name}1{@key}{@params}{@nonce}"],
+                         "put": [{ "form": "id", "value": "1" }, { "form": "method", "value": "{@name}" },
+                                 { "form": "api_key", "value": "{@key}" }, { "form": "nonce", "value": "{@nonce}" }],
+                         "signature": { "form": "sig" } } } }""",
+                )
+            val server = FakeServer { _, _ -> ok("{}") }
+            val at = Instant.fromEpochMilliseconds(1_600_000_000_000L)
+
+            downloader(strategy, server, at, mapOf("api key" to "testkey", "api secret" to "testsecret")).download()
+
+            val call = server.calls.single()
+            assertEquals("https://api.crypto.example/exchange/v1/private/get-trades", call.url)
+            assertEquals("application/json", call.contentType)
+            assertEquals(
+                Envelope(
+                    id = "1",
+                    method = "private/get-trades",
+                    apiKey = "testkey",
+                    nonce = "1600000000000",
+                    sig = "319e600c3e701862bbb8671c3102f4f42ef466b6ccd335faa44091fd6069d005",
+                    params = mapOf("instrument_name" to "BTC_USD"),
+                ),
+                Json.decodeFromString<Envelope>(checkNotNull(call.body)),
+            )
+        }
+
+    @Serializable
+    private data class Envelope(
+        val id: String,
+        val method: String,
+        @SerialName("api_key")
+        val apiKey: String,
+        val nonce: String,
+        val sig: String,
+        val params: Map<String, String>,
+    )
 
     @Test
     fun `a token goes in a header and a missing one says which`() =

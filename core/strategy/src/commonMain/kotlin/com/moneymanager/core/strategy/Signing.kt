@@ -26,6 +26,8 @@ internal class Unsigned(
     val query: List<Pair<String, String>>,
     val form: List<Pair<String, String>>,
     val headers: Map<String, String>,
+    val name: String = "",
+    val json: JsonBody? = null,
 ) {
     /** Where it goes, with its query, as it is kept: without anything signing adds. */
     val url: String get() = withQuery(server + path, query)
@@ -47,19 +49,25 @@ internal class Signer(
 
     suspend fun sign(request: Unsigned): HttpCall {
         val headers = request.headers.toMutableMap()
-        val query = request.query.toMutableList()
+        val query = if (request.json == null) request.query.toMutableList() else mutableListOf()
         val form = request.form.toMutableList()
         auth.token?.let { headers[it.header] = it.prefix + secret(it.secret) }
         auth.exchange?.let { headers["Authorization"] = "Bearer " + exchangedToken(it) }
         auth.sign?.let { sign(it, request, headers, query, form) }
         auth.jwt?.let { headers["Authorization"] = "Bearer " + jwt(it, request) }
-        val body = form.takeIf { request.form.isNotEmpty() || it.isNotEmpty() }?.let { encode(it) }
+        val json = request.json
+        val body =
+            if (json != null) {
+                jsonBody(json, request.query, form)
+            } else {
+                form.takeIf { request.form.isNotEmpty() || it.isNotEmpty() }?.let { encode(it) }
+            }
         return HttpCall(
             request.method,
             withQuery(request.server + request.path, query),
             headers,
             body,
-            body?.let { FORM },
+            body?.let { if (json != null) JSON else FORM },
         )
     }
 
@@ -129,10 +137,13 @@ internal class Signer(
                 "@seconds" to now.epochSeconds.toString(),
                 "@method" to request.method.uppercase(),
                 "@path" to request.path,
+                "@name" to request.name,
             )
         for (placed in sign.put) place(placed.placement, fill(placed.value, values), headers, query, form)
+        val params = if (request.json == null) query else request.query
         values["@query"] = encode(query)
-        values["@body"] = encode(form)
+        values["@body"] = request.json?.let { jsonBody(it, request.query, form) } ?: encode(form)
+        values["@params"] = params.sortedBy { it.first }.joinToString("") { [name, value] -> name + value }
         val message = sign.message.flatMap { part(it, values).asIterable() }.toByteArray()
         val signature = signature(sign, message)
         place(sign.signature, if (sign.encoding == Encoding.BASE64) Base64.encode(signature) else signature.toHex(), headers, query, form)
@@ -304,6 +315,17 @@ internal fun percentEncode(value: String): String =
 internal fun encode(pairs: List<Pair<String, String>>): String =
     pairs.joinToString("&") { [name, value] -> percentEncode(name) + "=" + percentEncode(value) }
 
+/** The top-level [fields] and the request's [params], as text, nested under [JsonBody.params] when it names a field. */
+private fun jsonBody(
+    json: JsonBody,
+    params: List<Pair<String, String>>,
+    fields: List<Pair<String, String>>,
+): String {
+    val asText = { pairs: List<Pair<String, String>> -> pairs.associate { [name, value] -> name to JsonPrimitive(value) } }
+    val nested = json.params?.let { name -> mapOf(name to JsonObject(asText(params))) } ?: asText(params)
+    return JsonObject(asText(fields) + nested).toString()
+}
+
 internal fun withQuery(
     url: String,
     query: List<Pair<String, String>>,
@@ -324,6 +346,7 @@ private val PEM_BLOCK = Regex("""-----BEGIN ([A-Z ]+)-----([\s\S]*?)-----END \1-
 private val OK = 200..299
 private val UNRESERVED = (('A'..'Z').toList() + ('a'..'z').toList() + ('0'..'9').toList() + "-._~".toList()).toSet()
 private const val FORM = "application/x-www-form-urlencoded"
+private const val JSON = "application/json"
 private const val PEM_LINE = 64
 private const val ED25519_SEED_BYTES = 32
 private const val NONCE_BYTES = 16

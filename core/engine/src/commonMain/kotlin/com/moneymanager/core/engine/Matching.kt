@@ -328,13 +328,13 @@ private fun matchStep(
     return null
 }
 
-/** Two trades of one account, at about the same time, that gave and received the same. */
+/** Two trades of one account, at about the same time, of as many lines, that gave and received the same. */
 private fun tradesAgree(
     first: Record,
     second: Record,
     values: (Line) -> List<Movement>,
 ): Boolean =
-    first.trade && second.trade && first.dates.any { it in second.dates } &&
+    first.trade && second.trade && first.lines.size == second.lines.size && first.dates.any { it in second.dates } &&
         fits(values(first.own), values(second.own)) && fits(values(first.claim), values(second.claim))
 
 private fun fits(

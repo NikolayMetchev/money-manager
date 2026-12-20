@@ -108,6 +108,7 @@ kmp_test(
         "@maven_kmp//:cryptography_core",
         "@maven_kmp//:kotlinx_coroutines_test",
         "@maven_kmp//:kotlinx_datetime",
+        "@maven_kmp//:kotlinx_serialization_core",
         "@maven_kmp//:kotlinx_serialization_json",
     ],
 )

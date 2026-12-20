@@ -26,6 +26,17 @@ data class Api(
     /** Headers that are the same for every request. */
     val headers: Map<String, String> = emptyMap(),
     val connect: Connect? = null,
+    /** Requests carry a JSON body rather than a query or a form. */
+    val json: JsonBody? = null,
+)
+
+/**
+ * A JSON body. A request's query parameters go in it as text, under [params] when it names a field, rather than in its
+ * address, and what signing puts in a form field goes at its top level.
+ */
+@Serializable
+data class JsonBody(
+    val params: String? = null,
 )
 
 /** For the person: where to get a key, and what to do there. */
@@ -95,8 +106,9 @@ data class ExchangeAuth(
 /**
  * Each request is signed: [message] is what is signed, in order, and [signature] where the signature goes. [put] places the
  * key, a nonce or a time before signing, so the message can include them. Templates read the request: `{@key}`,
- * `{@nonce}` (milliseconds, always more than the last), `{@millis}`, `{@seconds}`, `{@method}`, `{@path}`, `{@query}` and
- * `{@body}`.
+ * `{@nonce}` (milliseconds, always more than the last), `{@millis}`, `{@seconds}`, `{@method}`, `{@path}`, `{@query}`,
+ * `{@body}`, `{@name}` (the request's name) and `{@params}` (its query parameters sorted by name, each name followed by its
+ * value).
  */
 @Serializable
 data class SignAuth(

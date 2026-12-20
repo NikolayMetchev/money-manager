@@ -299,6 +299,10 @@ private class StrategyChecker(
                 if (value.sum.isEmpty()) problems += "$where.sum: there is nothing to add up"
             }
 
+            is Value.Product -> {
+                if (value.product.isEmpty()) problems += "$where.product: there is nothing to multiply"
+            }
+
             is Value.FirstOf -> {
                 if (value.values.isEmpty()) problems += "$where: an empty list is always blank"
             }

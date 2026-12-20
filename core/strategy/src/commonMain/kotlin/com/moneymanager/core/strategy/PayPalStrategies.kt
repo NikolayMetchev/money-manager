@@ -95,7 +95,7 @@ internal const val PAYPAL_CSV =
                 "is": "own",
                 "account": {
                   "name": "PayPal",
-                  "through": ["(?i)^(?:Refund: |Refund reversal: |Cancellation: )?PAYPAL\\s*\\*\\s*(.+?)(?:\\s{2,}.*)?$"]
+                  "through": ["(?i)^(?:Refund: |Refund reversal: |Cancellation: )?(?:[A-Z]{2,4}\\*)?PAYPAL\\s*\\*\\s*(.+?)(?:\\s{2,}.*)?$"]
                 },
                 "asset": { "currency": "{Currency}" },
                 "amount": ["{Total}", "{Amount}"]

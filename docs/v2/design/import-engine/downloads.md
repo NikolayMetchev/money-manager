@@ -202,6 +202,7 @@ This is the part that differs most between providers, and none of it is about mo
 | `pace` | The least time between requests, how to recognise that there were too many, and how long to wait then |
 | `headers` | Headers that are the same for every request |
 | `connect` | For the person: where to get a key, and the steps |
+| `json` | Every request's body is JSON, as Crypto.com's exchange wants: what `put` adds is at its top, and the request's parameters are under `params`, or beside them when that isn't named |
 
 `auth` is one of four:
 
@@ -228,7 +229,8 @@ A signed request, as Binance's are:
 `put` adds what is signed with the request, then `message` is signed: text, or `{ "sha256": [...] }` for a hash of parts.
 Kraken signs `["{@path}", { "sha256": ["{@nonce}", "{@body}"] }]` with a secret that `secretIs` base64. A part may read
 `{@key}`, `{@nonce}` (the time in milliseconds, always more than the last), `{@millis}`, `{@seconds}`, `{@method}`,
-`{@path}`, `{@query}` and `{@body}`; a JWT's fields also `{@expires}` and `{@host}`. The algorithms are HMAC with SHA-256 or
+`{@path}`, `{@name}` (the request's name), `{@query}`, `{@params}` (the parameters sorted by name, each name then its value) and
+`{@body}`; a JWT's fields also `{@expires}` and `{@host}`. The algorithms are HMAC with SHA-256 or
 SHA-512 and Ed25519, and for a JWT ES256 and EdDSA. What signing adds is not kept with the download: a kept request is what
 was asked, with no key, signature or time in it.
 

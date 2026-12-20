@@ -290,7 +290,12 @@ balances are the same, on the files of the tests and on [real ones](#g-groundwor
 - [x] **S20. Celsius** (CSV). One wallet, `Celsius Network`, with signed amounts in UTC. A reward comes from `Celsius
   Rewards`, a transfer in or a withdrawal waits on Unidentified for the other wallet's record, and a withdrawal Celsius never
   confirmed is void. Every balance of the real export agrees with the old app but `LUNC`, which `main`'s asset list made `LUNA`.
-- [ ] **S21. Crypto.com** (CSV, Excel), and its exchange (API)
+- [x] **S21. Crypto.com** (CSV, Excel), and its exchange (API). Five strategies: the card statement and its
+  older workbook, the cash export, the crypto export and the exchange. A purchase with cash is one event in both the cash and
+  crypto exports, a conversion between coins or a sweep of small balances one trade, and money that names nobody waits on
+  Unidentified. The exchange signs JSON requests, keeps every record of an order, and a transfer it says is with the app is
+  with `Crypto.com`. On the real files the cash and exchange balances agree with the old app; the card and the app's CRO
+  differ where `main` counted a record twice, and are [explained](../differences/import-engine/strategies.md#cryptocom-settled).
 - [ ] **S22. Binance** (CSV, API)
 - [ ] **S23. Bybit** (CSV, API)
 - [ ] **S24. Kraken, Coinbase and Revolut X** (APIs)

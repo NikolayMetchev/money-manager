@@ -159,6 +159,34 @@ The models on `main` are 4,417 lines of Kotlin, and the built-in strategies 9,03
   Celsius never confirmed is void, as on `main`. The old coin `LUNC` stays `LUNC`, as [one code for two
   coins](../database/assets.md#one-code-for-two-coins-settled) says.
 
+### Crypto.com: settled
+
+- **`main`:** three CSV mappers, card, fiat and crypto, an Excel one for the card, and the exchange's API. A top-up, deposit or
+  withdrawal that named nobody was booked against a placeholder. A purchase of a coin with cash was a trade in the one
+  `Crypto.com` account, and a conversion between coins, or a sweep of small balances, went through `Crypto.com Conversions`.
+  A card payment through Curve (`CRV*`) was a chain through Curve's pass-through account. The exchange's orders were updated
+  in place with a revision, and an amount with more than 18 decimals failed the import.
+- **v2:** five strategies: `Crypto.com Card CSV`, `Crypto.com Card Excel`, `Crypto.com Cash CSV` (the fiat and the newer cash
+  exports), `Crypto.com Crypto CSV` and `Crypto.com Exchange`. A purchase or sale with cash is the cash account's own line
+  and a claim on `Crypto.com`, and the crypto export's record of it shares the identifier `Crypto.com conversion`, so the
+  two exports are one event. A conversion between coins is one trade, and a sweep of small balances one trade with a line
+  for each coin. Money that names nobody waits on Unidentified. A `CRV*` name is passed on whole, and Curve's or PayPal's
+  pattern sees through it; PayPal's takes one provider's prefix before `PAYPAL *`, so a card's `Crv*Paypal *Uber` meets
+  PayPal's record also when Curve's file isn't there. The exchange's requests are signed JSON, its fee comes off the side of
+  the trade in the fee's asset and goes to the exchange account's fee account, an order keeps every record and is what the
+  newest says, and an amount is kept to every decimal given. A deposit from the app, or a withdrawal to it, is with
+  `Crypto.com`, by what the exchange calls it, not by amount and time as `main` did; one from a blockchain address is from
+  that address, so it never meets the app's record of a transfer to the exchange, which `main` matched.
+- **Why the real balances differ:** the workbook and the CSVs overlap, and `main` booked a top-up the workbook gives, whose
+  card acceptor is only a country, against an account named for the country beside the cash export's record of the same top-up,
+  and kept many of the workbook's payments beside the CSV's, so the card held more than it did. It booked a payment in another
+  currency as the card owing that currency; v2 has the card exchange its pounds for it. A row of nothing, a card checked for
+  £0, moves nothing. The crypto export gives a lockup of CRO, a lock in a Supercharger and a staking reward twice,
+  under two names (`CRO Lockup` and `CRO Stake`), in the same second and for the same amount: `main` counted both, so the
+  app's CRO went far below nothing, and v2 skips the `Stake` row. The exchange's early transfers to and from the app name no
+  network, and are with `Crypto.com` too, where `main` named an account for the address; so a withdrawal of bitcoin to the app,
+  in a month no export of the app covers, is bitcoin the app holds.
+
 ### Card numbers: settled
 
 - **`main`:** a funding reference in an attribute, matched with a pattern on the account.

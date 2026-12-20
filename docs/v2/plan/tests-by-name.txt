@@ -1132,37 +1132,37 @@ app/csvimporter/src/commonTest/kotlin/com/moneymanager/csvimporter/BinanceCsvMap
   attributesCarryTheExportsOwnColumns
   anUnknownOperationLandsInTheSuspenseAccountRatherThanOneNamedAfterIt
 app/csvimporter/src/commonTest/kotlin/com/moneymanager/csvimporter/CryptoComCardXlsxMapperTest.kt
-  identification columns match the real workbook headers - including the trailing space
-  a negative purchase debits the card and credits a merchant account
-  a CRV_ card acceptor name is routed through the Curve pass-through - not a raw junk account
-  a blank card acceptor name routes to the top-up placeholder - not a blank account
-  a positive card load credits the card from the top-up placeholder - not a merchant lookup
-  timestamp combines the date and time columns
+  identification columns match the real workbook headers - including the trailing space -> core/strategy/src/jvmTest/kotlin/com/moneymanager/core/strategy/CryptoComWorkbookTest.kt: the workbook selects its strategy by its name and columns with the trailing space of its heading
+  a negative purchase debits the card and credits a merchant account -> core/strategy/src/jvmTest/kotlin/com/moneymanager/core/strategy/CryptoComWorkbookTest.kt: a purchase is paid by the card to the merchant without the city and country after it
+  a CRV_ card acceptor name is routed through the Curve pass-through - not a raw junk account -> differs
+  a blank card acceptor name routes to the top-up placeholder - not a blank account -> differs
+  a positive card load credits the card from the top-up placeholder - not a merchant lookup -> differs
+  timestamp combines the date and time columns -> core/strategy/src/jvmTest/kotlin/com/moneymanager/core/strategy/CryptoComWorkbookTest.kt: the time joins the date and time columns in UTC
 app/csvimporter/src/commonTest/kotlin/com/moneymanager/csvimporter/CryptoComCsvMapperTest.kt
-  viban_deposit is external counterparty into Cash
-  viban_withdrawal is Cash to external counterparty
-  viban_card_top_up is Cash to Card despite the positive amount
-  viban_purchase is a trade - Cash GBP into the single Crypto_com account as TGBP
-  crypto_viban is a trade - TGBP out of the Crypto_com account into Cash as GBP
-  fiat rows tag the transaction kind attribute
-  card spend is Card to merchant
-  card cross-currency spend pays the merchant in its currency and converts the Native amount
-  card cross-currency refund converts what the card received
-  card spend in the card's own currency has no conversion
-  card spend in an unknown foreign currency is an error - not a silently mispriced row
-  card top-up row credits the card from the unidentified top-up placeholder
-  old-format card top-up described as GBP - GBP also uses the top-up placeholder
-  cross-currency card arrow row keeps the description counterparty
-  crypto_exchange is a same-account trade inside the Crypto_com wallet
-  crypto file viban_purchase mirrors the fiat trade - Cash GBP into Crypto_com as TGBP
-  crypto file crypto_viban_exchange mirrors the fiat trade - Crypto_com TGBP into Cash as GBP
-  a conversion whose two codes an alias joined is an error - not a transfer that loses the credited amount
-  two codes an alias joined for one amount stay a plain transfer between the accounts
-  crypto_payment with matching To Currency stays a plain transfer
-  reward row with blank To Currency keeps the description counterparty
-  App wallet transfer still routes to the Exchange account
-  selection routes card and fiat files by filename and skips crypto files
-  older 10-column exports without Transaction Hash still route by filename
+  viban_deposit is external counterparty into Cash -> differs
+  viban_withdrawal is Cash to external counterparty -> differs
+  viban_card_top_up is Cash to Card despite the positive amount -> core/strategy/src/jvmTest/kotlin/com/moneymanager/core/strategy/CryptoComTest.kt: a top-up of the card leaves the cash though its amount is positive
+  viban_purchase is a trade - Cash GBP into the single Crypto_com account as TGBP -> core/strategy/src/jvmTest/kotlin/com/moneymanager/core/strategy/CryptoComTest.kt: a purchase exchanges cash for a coin in the Crypto_com account
+  crypto_viban is a trade - TGBP out of the Crypto_com account into Cash as GBP -> core/strategy/src/jvmTest/kotlin/com/moneymanager/core/strategy/CryptoComTest.kt: a sale exchanges a coin in the Crypto_com account for cash
+  fiat rows tag the transaction kind attribute -> core/strategy/src/jvmTest/kotlin/com/moneymanager/core/strategy/CryptoComTest.kt: a cash row keeps its kind
+  card spend is Card to merchant -> core/strategy/src/jvmTest/kotlin/com/moneymanager/core/strategy/CryptoComTest.kt: a card payment is to the merchant the description names
+  card cross-currency spend pays the merchant in its currency and converts the Native amount -> core/strategy/src/jvmTest/kotlin/com/moneymanager/core/strategy/CryptoComTest.kt: a card payment in another currency pays the merchant in it and the card exchanges its own
+  card cross-currency refund converts what the card received -> core/strategy/src/jvmTest/kotlin/com/moneymanager/core/strategy/CryptoComTest.kt: a refund in another currency is exchanged into what the card received
+  card spend in the card's own currency has no conversion -> core/strategy/src/jvmTest/kotlin/com/moneymanager/core/strategy/CryptoComTest.kt: a card payment in the currency of the card is no exchange
+  card spend in an unknown foreign currency is an error - not a silently mispriced row -> differs
+  card top-up row credits the card from the unidentified top-up placeholder -> differs
+  old-format card top-up described as GBP - GBP also uses the top-up placeholder -> differs
+  cross-currency card arrow row keeps the description counterparty -> core/strategy/src/jvmTest/kotlin/com/moneymanager/core/strategy/CryptoComTest.kt: a top-up paid from another coin names the conversion that paid it
+  crypto_exchange is a same-account trade inside the Crypto_com wallet -> core/strategy/src/jvmTest/kotlin/com/moneymanager/core/strategy/CryptoComTest.kt: an exchange of one coin for another stays in the Crypto_com account
+  crypto file viban_purchase mirrors the fiat trade - Cash GBP into Crypto_com as TGBP -> core/strategy/src/jvmTest/kotlin/com/moneymanager/core/strategy/CryptoComTest.kt: the purchase and sale with cash in the crypto export are the same exchanges as in the cash export
+  crypto file crypto_viban_exchange mirrors the fiat trade - Crypto_com TGBP into Cash as GBP -> core/strategy/src/jvmTest/kotlin/com/moneymanager/core/strategy/CryptoComTest.kt: the purchase and sale with cash in the crypto export are the same exchanges as in the cash export
+  a conversion whose two codes an alias joined is an error - not a transfer that loses the credited amount -> differs
+  two codes an alias joined for one amount stay a plain transfer between the accounts -> differs
+  crypto_payment with matching To Currency stays a plain transfer -> core/strategy/src/jvmTest/kotlin/com/moneymanager/core/strategy/CryptoComTest.kt: a payment in its own coin is to whoever the description names
+  reward row with blank To Currency keeps the description counterparty -> core/strategy/src/jvmTest/kotlin/com/moneymanager/core/strategy/CryptoComTest.kt: cashback comes from whoever the description names
+  App wallet transfer still routes to the Exchange account -> core/strategy/src/jvmTest/kotlin/com/moneymanager/core/strategy/CryptoComTest.kt: money between the app and the exchange is with Crypto_com Exchange
+  selection routes card and fiat files by filename and skips crypto files -> core/strategy/src/jvmTest/kotlin/com/moneymanager/core/strategy/CryptoComTest.kt: each export selects its strategy by its file name and a renamed card or cash file by its kinds
+  older 10-column exports without Transaction Hash still route by filename -> core/strategy/src/jvmTest/kotlin/com/moneymanager/core/strategy/CryptoComTest.kt: an older export without the transaction hash is read the same
 app/csvimporter/src/commonTest/kotlin/com/moneymanager/csvimporter/UkP60MapperTest.kt
   a P60 books its pay in and its tax and National Insurance out of the payroll account
   every figure is excluded and carries the employment and tax year
@@ -1313,28 +1313,28 @@ app/db/core/src/commonTest/kotlin/com/moneymanager/database/csv/CelsiusCsvE2ETes
   a withdrawal Celsius never confirmed stays on record out of the balance -> core/strategy/src/jvmTest/kotlin/com/moneymanager/core/strategy/CelsiusTest.kt: a withdrawal Celsius never confirmed stays on record out of the balance
   re-importing changes nothing -> core/strategy/src/jvmTest/kotlin/com/moneymanager/core/strategy/CelsiusTest.kt: re-importing changes nothing
 app/db/core/src/commonTest/kotlin/com/moneymanager/database/csv/CryptoComCryptoE2ETest.kt
-  cryptoExport_reimportAll_resolvesCryptoAndKeepsBalance
-  cryptoExport_importsCashbackAsRealCryptoBalance
-  cryptoExchange_importsAsSameAccountTrade
-  vibanRows_dedupeAgainstFiatTrades_eitherImportOrder
-  vibanRows_dedupeAgainstFiatTrades_cryptoFileFirst
-  reimport_convertsOldSingleLegTransferToTrade
-  dustConversion_manyDebitsOneCredit_linkedThroughConversionsAccount
-  walletSwap_oneToOne_linkedThroughConversionsAccount
+  cryptoExport_reimportAll_resolvesCryptoAndKeepsBalance -> core/strategy/src/jvmTest/kotlin/com/moneymanager/core/strategy/CryptoComTest.kt: the same rows in exports of other names repeat nothing
+  cryptoExport_importsCashbackAsRealCryptoBalance -> core/strategy/src/jvmTest/kotlin/com/moneymanager/core/strategy/CryptoComTest.kt: cashback comes from whoever the description names
+  cryptoExchange_importsAsSameAccountTrade -> core/strategy/src/jvmTest/kotlin/com/moneymanager/core/strategy/CryptoComTest.kt: an exchange of one coin for another stays in the Crypto_com account
+  vibanRows_dedupeAgainstFiatTrades_eitherImportOrder -> core/strategy/src/jvmTest/kotlin/com/moneymanager/core/strategy/CryptoComTest.kt: the purchase and sale with cash in the crypto export are the same exchanges as in the cash export
+  vibanRows_dedupeAgainstFiatTrades_cryptoFileFirst -> core/strategy/src/jvmTest/kotlin/com/moneymanager/core/strategy/CryptoComTest.kt: the purchase and sale with cash in the crypto export are the same exchanges as in the cash export
+  reimport_convertsOldSingleLegTransferToTrade -> differs
+  dustConversion_manyDebitsOneCredit_linkedThroughConversionsAccount -> differs
+  walletSwap_oneToOne_linkedThroughConversionsAccount -> differs
 app/db/core/src/commonTest/kotlin/com/moneymanager/database/csv/CryptoComCsvE2ETest.kt
-  importAll_routesFilesByName_mapsKinds_andReconcilesTheSharedTopUp
-  sameConversionWordedDifferentlyByTwoExports_isBookedOnce
-  bankLegImportedLater_isReconciledRetroactivelyOnReimport
-  bankLegAlreadyImported_reconcilesTheWalletsOwnDepositRecord
-  separatingTheReconciledDepositRecords_dropsTheLink_andBothCount
-  rerunningAnotherFile_leavesTheSeparatedRecordOfAStoppedRerunStanding
-  reimportingBothFiles_producesOnlyDuplicates
-  importAll_marksHeaderOnlyFileAsImported
-  fiatExport_cryptoBuy_importsAsTrade
+  importAll_routesFilesByName_mapsKinds_andReconcilesTheSharedTopUp -> core/strategy/src/jvmTest/kotlin/com/moneymanager/core/strategy/CryptoComTest.kt: all three exports together count the card top-up once from the cash
+  sameConversionWordedDifferentlyByTwoExports_isBookedOnce -> core/strategy/src/jvmTest/kotlin/com/moneymanager/core/strategy/CryptoComTest.kt: one purchase worded differently by two exports is booked once
+  bankLegImportedLater_isReconciledRetroactivelyOnReimport -> core/strategy/src/jvmTest/kotlin/com/moneymanager/core/strategy/CryptoComTest.kt: the record of a deposit by the bank names where the one by the cash export came from in either order
+  bankLegAlreadyImported_reconcilesTheWalletsOwnDepositRecord -> core/strategy/src/jvmTest/kotlin/com/moneymanager/core/strategy/CryptoComTest.kt: the record of a deposit by the bank names where the one by the cash export came from in either order
+  separatingTheReconciledDepositRecords_dropsTheLink_andBothCount -> core/strategy/src/jvmTest/kotlin/com/moneymanager/core/strategy/CryptoComTest.kt: a person saying the two records of the deposit are different makes both count
+  rerunningAnotherFile_leavesTheSeparatedRecordOfAStoppedRerunStanding -> differs
+  reimportingBothFiles_producesOnlyDuplicates -> core/strategy/src/jvmTest/kotlin/com/moneymanager/core/strategy/CryptoComTest.kt: the same rows in exports of other names repeat nothing
+  importAll_marksHeaderOnlyFileAsImported -> differs
+  fiatExport_cryptoBuy_importsAsTrade -> core/strategy/src/jvmTest/kotlin/com/moneymanager/core/strategy/CryptoComTest.kt: a purchase of bitcoin with cash is an exchange
 app/db/core/src/commonTest/kotlin/com/moneymanager/database/csv/CryptoTradeCsvE2ETest.kt
-  conversionRow_importsAsTrade_withRealCryptoBalance
-  conversionRow_getsImportedStatus_notLeftAsError
-  conversionTrade_reimportIsIdempotent
+  conversionRow_importsAsTrade_withRealCryptoBalance -> core/strategy/src/jvmTest/kotlin/com/moneymanager/core/strategy/CryptoComTest.kt: an exchange of one coin for another stays in the Crypto_com account
+  conversionRow_getsImportedStatus_notLeftAsError -> differs
+  conversionTrade_reimportIsIdempotent -> core/strategy/src/jvmTest/kotlin/com/moneymanager/core/strategy/CryptoComTest.kt: the same rows in exports of other names repeat nothing
 app/db/core/src/commonTest/kotlin/com/moneymanager/database/csv/CurveFundingReconciliationE2ETest.kt
   curveCsvRow_isAChainThroughCurve_supersedingTheCardsGuessedMerchant_andForeignRowStandsAlone -> differs
   curveCsvRow_reconcilesAgainstFundingLegByCardNumber_evenWhenMerchantDiffers -> differs
@@ -1811,11 +1811,11 @@ app/db/core/src/commonTest/kotlin/com/moneymanager/database/api/CoinbaseExchange
   a repeat download stops walking a wallet ledger once it reaches the previous download
   a wallet ledger that echoes back the cursor it was sent stops paging
 app/db/core/src/commonTest/kotlin/com/moneymanager/database/api/CryptoComExchangeApiE2ETest.kt
-  imports a cross-asset trade - a deposit and auto-creates crypto assets - idempotently
-  re-importing an order whose status changed updates it in place and bumps the revision
-  a value with more precision than the asset's scale fails the import instead of rounding
-  an internal deposit aliases to the App account and reconciles with the CSV leg regardless of order
-  reconciles an App to Exchange transfer into one internal transfer
+  imports a cross-asset trade - a deposit and auto-creates crypto assets - idempotently -> core/strategy/src/jvmTest/kotlin/com/moneymanager/core/strategy/CryptoComApiTest.kt: a purchase and a sale with their fees and a deposit from a wallet import into the exchange account once
+  re-importing an order whose status changed updates it in place and bumps the revision -> differs
+  a value with more precision than the asset's scale fails the import instead of rounding -> differs
+  an internal deposit aliases to the App account and reconciles with the CSV leg regardless of order -> core/strategy/src/jvmTest/kotlin/com/moneymanager/core/strategy/CryptoComApiTest.kt: a deposit from the app meets the app export of the transfer to the exchange in either order
+  reconciles an App to Exchange transfer into one internal transfer -> differs
 app/db/core/src/commonTest/kotlin/com/moneymanager/database/api/KrakenExchangeApiE2ETest.kt
   imports keyed-object trades and ledger transfers with asset-alias normalization and enrichment - idempotently
   a fiat withdrawal's WithdrawStatus enrichment books against the funding account - not a bogus wallet account
