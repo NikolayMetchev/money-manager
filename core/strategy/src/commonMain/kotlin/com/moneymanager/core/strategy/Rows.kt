@@ -79,13 +79,25 @@ class ItemRow(
         context.values[name]?.let { return listOfNotNull(it.takeIf { fact -> fact.value.isNotBlank() }) }
         if (!name.startsWith("@")) return facts(item, steps(name))
         if (name == "@key") return listOfNotNull(item.key?.takeIf { it.isNotBlank() }?.let { Fact(it) })
+        matchedList(name)?.let { return it }
         listName(name)?.let { list ->
             val rest = steps(name.substringAfter("[*]").removePrefix("."))
             return lists[list].orEmpty().flatMap { facts(it, rest) }
         }
         val scope = name.substring(1).substringBefore('.').substringBefore('[')
-        val within = scopes[scope] ?: return emptyList()
-        return facts(within, steps(name.substring(1 + scope.length).removePrefix(".")))
+        return scopes[scope]?.let { facts(it, steps(name.substring(1 + scope.length).removePrefix("."))) }.orEmpty()
+    }
+
+    /** Read a field of earlier items whose key field equals a field of this item. */
+    private fun matchedList(name: String): List<Fact<String>>? {
+        val match = MATCHED_LIST.matchEntire(name) ?: return null
+        val (list, field, column, read) = match.destructured
+        val keys = facts(item, steps(column)).map { it.value }.toSet()
+        return lists[list]
+            .orEmpty()
+            .filter { candidate -> facts(candidate, steps(field)).any { it.value in keys } }
+            .flatMap { facts(it, steps(read)) }
+            .distinctBy { it.value }
     }
 
     private fun facts(
@@ -172,6 +184,8 @@ internal fun steps(path: String): List<Step> =
             }
         listOfNotNull(name.takeIf { it.isNotEmpty() }?.let { Step.Field(it) }) + indexes
     }
+
+internal val MATCHED_LIST = Regex("""@([^\[]+)\[([^=]+)=([^]]+)]\.(.+)""")
 
 private val BRACKETS = Regex("""\[(\*|\d+)]""")
 

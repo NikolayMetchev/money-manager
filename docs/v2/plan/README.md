@@ -305,7 +305,13 @@ balances are the same, on the files of the tests and on [real ones](#g-groundwor
   include their fee, and internal wallet transfers move nothing on the combined account. All four real exports and
   777 recorded API answers were read. USDT agrees with the old ledger and BTC closes at zero, as the exports do.
   The old BTC difference equals its extra funding withdrawal.
-- [ ] **S24. Kraken, Coinbase and Revolut X** (APIs)
+- [x] **S24. Kraken, Coinbase and Revolut X** (APIs). Kraken's signed form requests, ledger trades with settled fees,
+  and status lookups replay all stored answers. Earn suffixes and legacy aliases refer to one asset. Coinbase reads
+  its wallets and ledger, grouping trades by their order and using the supplied native amount for a card-funded trade.
+  Revolut X reads the settled legs, including sends into the exchange. The six real downloads contain 297 answers.
+  Kraken's balances and Coinbase's non-GBP balances agree. Coinbase's GBP difference is the old ledger's duplicate
+  deposit. Revolut X's API movements agree with the amounts in its responses; the old ledger also holds a CSV trade
+  and its fee, which the combined-source comparison in S29 covers.
 - [ ] **S25. UK payslips** (PDF)
 - [ ] **S26. UK P60s** (PDF)
 - [ ] **S27. Koinly and Accointing,** as comparison sources

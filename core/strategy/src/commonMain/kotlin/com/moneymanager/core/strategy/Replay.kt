@@ -34,11 +34,18 @@ fun Strategy.replay(
             val paths = (listOf(request.path) + request.earlierPaths).mapNotNull { evaluation.text(Value.Text(it))?.value }
             if (paths.isEmpty()) continue
             val query = request.query.filterKeys { it != request.paging?.send }.mapValues { [_, value] -> evaluation.text(value)?.value }
+            val fanOutColumn = segments(request.path).filterIsInstance<Segment.Column>().singleOrNull()
+            val fanOutValue = fanOutColumn?.let { evaluation.text(Value.Text("{${it.name}}"))?.value }
+            val legacyPath = fanOutColumn?.let { request.path.replace("{${it.name}}", "{fanOut}") }
             val matching =
                 pending.filter { [url, _] ->
-                    url.substringBefore('?').removePrefix(base) in paths &&
+                    val actualPath = url.substringBefore('?').removePrefix(base)
+                    val recorded = requestedQuery(url)
+                    val pathMatches =
+                        actualPath in paths ||
+                            (fanOutValue != null && actualPath == legacyPath && recorded["fv"] == fanOutValue)
+                    pathMatches &&
                         query.all { [name, value] ->
-                            val recorded = requestedQuery(url)
                             val scoped = (request.query[name] as? Value.Text)?.template?.startsWith("{@") == true
                             value != null && (recorded[name] == value || (scoped && recorded["fv"] == value))
                         }

@@ -265,7 +265,18 @@ class Downloader(
                 }
             val relative = if (absolute) "/" + path.substringAfter("://").substringAfter('/', "") else path
             val unsigned =
-                Unsigned(request.method.uppercase(), server, relative, query, form, api.headers, request.name, api.json, request.signed)
+                Unsigned(
+                    request.method.uppercase(),
+                    server,
+                    relative,
+                    query,
+                    form,
+                    api.headers,
+                    request.name,
+                    api.json,
+                    request.signed,
+                    api.formParameters,
+                )
             repeat(api.pace.tries) { attempt ->
                 pace()
                 val requestedAt = clock()
