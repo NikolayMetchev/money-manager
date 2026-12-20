@@ -192,12 +192,13 @@ private class Assembly(
             line.standing = line.build.standing ?: refuse("The line \"${line.name}\" doesn't say what it is")
         }
         for (line in lines) line.asset = line.build.asset ?: defaultAsset(line, lines)
+        // A balance of nothing is still a balance the statement states; any other line of nothing moves nothing.
         val counted =
             lines.filter {
-                it.amount?.let { amount -> amount.signum() != 0 } ?: it.balances
+                (it.standing == LineIs.BALANCE && it.amount != null) || it.amount?.let { amount -> amount.signum() != 0 } ?: it.balances
             }
         balance(counted, gaps.isNotEmpty())
-        val present = counted.filter { it.amount != null && it.known.signum() != 0 }
+        val present = counted.filter { it.amount != null && (it.standing == LineIs.BALANCE || it.known.signum() != 0) }
         val ordered = order(present)
         val importLines =
             ordered.map { line ->

@@ -97,8 +97,13 @@ internal class Signer(
         val url = if (exchange.url.startsWith("http")) exchange.url else server + exchange.url
         val reply = http.send(HttpCall("POST", url, mapOf("Authorization" to "Basic $basic"), encode(exchange.form.toList()), FORM))
         val json = runCatching { Json.parseToJsonElement(reply.body) }.getOrNull()
-        require(reply.status in OK && json != null) { "The server refused the id and secret (${reply.status})" }
-        val read = { template: String -> Evaluation(ItemRow(Item(json)), emptyMap(), Compiled()).text(Value.Text(template))?.value }
+        val read = { template: String ->
+            json?.let { Evaluation(ItemRow(Item(it)), emptyMap(), Compiled()).text(Value.Text(template))?.value }
+        }
+        // OAuth says why in error_description. Any other body could be a whole web page, so it stays out of the message.
+        require(reply.status in OK && json != null) {
+            "The server refused the id and secret (HTTP ${reply.status})" + read("{error_description}")?.let { ": $it" }.orEmpty()
+        }
 
         @Suppress("RedundantRequireNotNullCall") // The token field can be missing.
         val got = requireNotNull(read(exchange.token)) { "The server gave no token" }

@@ -120,6 +120,17 @@ The models on `main` are 4,417 lines of Kotlin, and the built-in strategies 9,03
 - **Changes:** payments show in PayPal's account only if PayPal's own file has them. Its balance doesn't change, as the two
   legs add up to zero.
 
+### PayPal: settled
+
+- **`main`:** the activity download booked each row's gross `Amount` and kept the fee only as an attribute. Card and bank
+  movements went to the placeholders `PayPal Card Funding` and `PayPal Bank Transfers`, and a conversion through `PayPal
+  Conversions`. The API booked to an account for each currency, `PayPal GBP`, with its fee account `PayPal GBP Fees`, apart
+  from the activity download's `PayPal`, so the same items counted twice.
+- **v2:** both book to the one account `PayPal`, holding each currency, with PayPal's fee paid to its fee account and the
+  account moving by the `Total` the download states, which is usually the `Amount`: the fee came out of the other side's
+  money. A card or bank movement names nobody, and waits on Unidentified until the card's or bank's statement says where it
+  came from. A conversion is one trade. Both share the transaction id, so the download and the API count each item once.
+
 ### Card numbers: settled
 
 - **`main`:** a funding reference in an attribute, matched with a pattern on the account.

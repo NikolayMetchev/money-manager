@@ -345,8 +345,7 @@ private fun fits(
 private fun landings(
     claim: Line,
     values: (Line) -> List<Movement>,
-): List<Movement> =
-    values(claim).map { value -> claim.through.firstOrNull()?.let { value.copy(account = it.account, accountId = it.accountId) } ?: value }
+): List<Movement> = values(claim).flatMap(claim::landingsOf)
 
 internal const val UNIDENTIFIED = "Unidentified"
 

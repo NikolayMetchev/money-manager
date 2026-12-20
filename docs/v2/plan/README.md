@@ -271,7 +271,11 @@ balances are the same, on the files of the tests and on [real ones](#g-groundwor
 - [x] **S14. Starling** (API). The recorded downloads replay without credentials, including a feed kept from the path Starling used before it paged, the retry after a refusal, and a next-page link whose page size is left out. Every month of the real feed agrees with the old app's records of it; the old account also holds other sources' records of the same payments, which S29 compares. A line whose amount reads blank is no longer there, as the design says, rather than balancing the others.
 - [x] **S15. Wise** (both CSVs, API). Both exports of one account book each payment once in either order, and every balance of the real exports agrees with the old app. The newer record's claims count unless the older itemises them (a cash withdrawal's fee), an item that two download windows both return is one item, and an API request read only through another's condition is no longer reported as never needed. The real-file comparison gives each file its own production moment.
 - [x] **S16. Revolut** (CSV). Each currency's statement books to the one Revolut account, and the two halves of an exchange in two files are one trade in either order. A half can carry its own fee, repeats from overlapping exports are one half for step 7, and a typed other half counts until a statement in that currency takes over; an answer naming no account leaves it on Unidentified. Every currency of the real statements ends where they say; the old app also holds other sources' records on the account, which S29 compares.
-- [ ] **S17. PayPal** (CSV, API)
+- [x] **S17. PayPal** (CSV, API). The activity download and the API book to one PayPal account and count each item once,
+  and the account moves by the `Total`, as the download's balance column does. On the real files PayPal ends every year at
+  nothing in each currency, as that column says; the old ledger's PayPal also held legs other sources put there, for card
+  chains PayPal's file never met and years before its files. A card's claim through several accounts lands at the first
+  whose statement is here, and step 5 adds a refund among the parts against the rest. The remaining Curve cases are in S18.
 - [ ] **S18. Curve** (CSV), and the payments that go through it
 - [ ] **S19. Freetrade** (CSV)
 - [ ] **S20. Celsius** (CSV)

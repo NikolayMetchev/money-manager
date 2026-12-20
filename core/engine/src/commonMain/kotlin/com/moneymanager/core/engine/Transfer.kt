@@ -137,11 +137,17 @@ internal data class Line(
     val variants: List<Movement>
         get() = listOfNotNull(movement, correction?.let { movement.copy(amount = it.value) }).distinct()
 
+    /** Where a claim can arrive: any account it passes through, as the first of them whose statement we have meets it. */
     val landingVariants: List<Movement>
-        get() =
-            variants.map { variant ->
-                through.firstOrNull()?.let { variant.copy(account = it.account, accountId = it.accountId) } ?: variant
-            }
+        get() = variants.flatMap(::landingsOf)
+
+    /** [movement] arriving at each account it passes through, else at its own account. */
+    fun landingsOf(movement: Movement): List<Movement> =
+        through.map { movement.copy(account = it.account, accountId = it.accountId) }.ifEmpty { listOf(movement) }
+
+    /** Every account a claim can first arrive at. */
+    val landings: List<Movement>
+        get() = landingsOf(movement)
 
     /** What a person said, else what the source said. */
     val decidedVariants: List<Movement>

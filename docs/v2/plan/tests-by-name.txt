@@ -1428,22 +1428,22 @@ app/db/core/src/commonTest/kotlin/com/moneymanager/database/csv/MonzoCsvReconcil
   personalAndJointExports_reconcileTheSharedTransfer_insteadOfDoubleCounting -> core/strategy/src/jvmTest/kotlin/com/moneymanager/core/strategy/MonzoLedgerTest.kt: personal and joint CSV exports count a shared transfer once even when reimported
   sameTransactionIdReimported_staysAnOrdinaryDuplicate_notReconciled -> core/strategy/src/jvmTest/kotlin/com/moneymanager/core/strategy/MonzoLedgerTest.kt: personal and joint CSV exports count a shared transfer once even when reimported
 app/db/core/src/commonTest/kotlin/com/moneymanager/database/csv/PayPalCsvE2ETest.kt
-  cardStatementFirst_thenPayPalExport_countsEachPaymentOnce
-  payPalExportFirst_thenCardStatement_countsEachPaymentOnce
-  payPalExportAlone_keepsTheUnidentifiedCardFundingVisible
-  eachCardDeposit_isLinkedToThePaymentItFunded_asOneChainThroughPayPal
-  cardStatementFirst_thenPayPalExport_stillLinksEachDepositToItsPayment
-  payPalTimes_areReadInTheZoneTheirAbbreviationNames
-  foreignCurrencyCardCharge_thenPayPalExport_countsThePaymentOnce
-  payPalExport_thenForeignCurrencyCardCharge_countsThePaymentOnce
-  payPalExportFirst_thenAChainThroughCurveAlone_reconcilesWithPayPalBehindCurve
-  monzoCsvChargeImportedAfterThePayPalExport_reconciles
-  splitCardCharges_thenPayPalExport_countEachPaymentOnce
-  payPalExport_thenSplitCardCharges_countEachPaymentOnce
-  reimportingTheCardFile_afterThePayPalExport_keepsPayPalsDeposits
-  reimportingSplitCardCharges_afterThePayPalExport_countsEachPaymentOnce
-  legacyExport_excludesNonMovementsAndTheWithdrawalEcho
-  the export's balance column reconciles per currency on the PayPal account
+  cardStatementFirst_thenPayPalExport_countsEachPaymentOnce -> core/strategy/src/jvmTest/kotlin/com/moneymanager/core/strategy/PayPalTest.kt: the card statement and then the PayPal export count each payment once
+  payPalExportFirst_thenCardStatement_countsEachPaymentOnce -> core/strategy/src/jvmTest/kotlin/com/moneymanager/core/strategy/PayPalTest.kt: the PayPal export and then the card statement count each payment once
+  payPalExportAlone_keepsTheUnidentifiedCardFundingVisible -> differs
+  eachCardDeposit_isLinkedToThePaymentItFunded_asOneChainThroughPayPal -> differs
+  cardStatementFirst_thenPayPalExport_stillLinksEachDepositToItsPayment -> differs
+  payPalTimes_areReadInTheZoneTheirAbbreviationNames -> core/strategy/src/jvmTest/kotlin/com/moneymanager/core/strategy/PayPalTest.kt: times are read in the zone their abbreviation names
+  foreignCurrencyCardCharge_thenPayPalExport_countsThePaymentOnce -> core/strategy/src/jvmTest/kotlin/com/moneymanager/core/strategy/PayPalTest.kt: a foreign card charge and the PayPal export count the payment once in either order
+  payPalExport_thenForeignCurrencyCardCharge_countsThePaymentOnce -> core/strategy/src/jvmTest/kotlin/com/moneymanager/core/strategy/PayPalTest.kt: a foreign card charge and the PayPal export count the payment once in either order
+  payPalExportFirst_thenAChainThroughCurveAlone_reconcilesWithPayPalBehindCurve -> core/strategy/src/jvmTest/kotlin/com/moneymanager/core/strategy/PayPalTest.kt: the PayPal export and then a charge through Curve alone meet behind Curve
+  monzoCsvChargeImportedAfterThePayPalExport_reconciles -> core/strategy/src/jvmTest/kotlin/com/moneymanager/core/strategy/PayPalTest.kt: a Monzo charge after the PayPal export meets its deposit
+  splitCardCharges_thenPayPalExport_countEachPaymentOnce -> core/strategy/src/jvmTest/kotlin/com/moneymanager/core/strategy/PayPalTest.kt: card charges split in two meet one PayPal deposit in either order
+  payPalExport_thenSplitCardCharges_countEachPaymentOnce -> core/strategy/src/jvmTest/kotlin/com/moneymanager/core/strategy/PayPalTest.kt: card charges split in two meet one PayPal deposit in either order
+  reimportingTheCardFile_afterThePayPalExport_keepsPayPalsDeposits -> core/strategy/src/jvmTest/kotlin/com/moneymanager/core/strategy/PayPalTest.kt: reading the card statement again after the PayPal export keeps the deposits of PayPal
+  reimportingSplitCardCharges_afterThePayPalExport_countsEachPaymentOnce -> core/strategy/src/jvmTest/kotlin/com/moneymanager/core/strategy/PayPalTest.kt: reading split card charges again after the PayPal export counts each payment once
+  legacyExport_excludesNonMovementsAndTheWithdrawalEcho -> differs
+  the export's balance column reconciles per currency on the PayPal account -> core/strategy/src/jvmTest/kotlin/com/moneymanager/core/strategy/PayPalTest.kt: the balance column checks out per currency on the PayPal account
 app/db/core/src/commonTest/kotlin/com/moneymanager/database/csv/RevolutCsvE2ETest.kt
   an exchange waits for its other currency then books one trade on the Revolut account -> core/strategy/src/jvmTest/kotlin/com/moneymanager/core/strategy/RevolutTest.kt: an exchange waits for its other currency then books one trade on the Revolut account
   applying the second statement first and then the first still books exactly one trade -> core/strategy/src/jvmTest/kotlin/com/moneymanager/core/strategy/RevolutTest.kt: applying the second statement first and then the first still books exactly one trade
@@ -1484,8 +1484,8 @@ app/db/core/src/commonTest/kotlin/com/moneymanager/database/csv/WiseExportsE2ETe
   payees whose account numbers share a group each get an account holding theirs -> core/strategy/src/jvmTest/kotlin/com/moneymanager/core/strategy/WiseExportsTest.kt: payees whose account numbers share a group each get an account holding theirs
   a payee named first without an account number and then with one is one account holding it -> core/strategy/src/jvmTest/kotlin/com/moneymanager/core/strategy/WiseExportsTest.kt: a payee named first without an account number and then with one is one account holding it
 app/db/core/src/commonTest/kotlin/com/moneymanager/database/qif/AmexQifPassThroughE2ETest.kt
-  payPalCharge_isAChainThroughPayPal
-  reimport_rebuildsTheChain
+  payPalCharge_isAChainThroughPayPal -> differs
+  reimport_rebuildsTheChain -> differs
 app/db/core/src/commonTest/kotlin/com/moneymanager/database/qif/AmexSantanderQifReconcileE2ETest.kt
   bankFirst_thenCard_excludesTheCardsPlaceholderRecords -> core/strategy/src/jvmTest/kotlin/com/moneymanager/core/strategy/AmericanExpressSantanderTest.kt: the bank and then the card counts each payment once from the bank
   cardFirst_thenBank_excludesTheCardsPlaceholderRecords -> core/strategy/src/jvmTest/kotlin/com/moneymanager/core/strategy/AmericanExpressSantanderTest.kt: the card and then the bank counts each payment once from the bank
@@ -1837,10 +1837,10 @@ app/db/core/src/commonTest/kotlin/com/moneymanager/database/api/KrakenReimportE2
   re-import replays a hand edit of a transaction the session created
   re-importing every session of a connection rewrites each onto a bridge configured after the fact
 app/db/core/src/commonTest/kotlin/com/moneymanager/database/api/PayPalImportE2ETest.kt
-  paypal exchanges its client credentials for a bearer token and imports per-currency accounts
-  a rejected token exchange stops the download before any data request
-  an account id rewrite that merges two accounts fails the import instead of merging them
-  an unrecognised token error body stays out of the failure message
+  paypal exchanges its client credentials for a bearer token and imports per-currency accounts -> differs
+  a rejected token exchange stops the download before any data request -> core/strategy/src/jvmTest/kotlin/com/moneymanager/core/strategy/PayPalApiTest.kt: a rejected token exchange stops the download before any data request
+  an account id rewrite that merges two accounts fails the import instead of merging them -> differs
+  an unrecognised token error body stays out of the failure message -> core/strategy/src/jvmTest/kotlin/com/moneymanager/core/strategy/PayPalApiTest.kt: an unrecognised token error body stays out of the failure message
 app/db/core/src/commonTest/kotlin/com/moneymanager/database/api/RevolutXExchangeApiE2ETest.kt
   everyMovementLandsOnTheRightAccountAndOnlyCompletedOnesCount
 app/db/core/src/commonTest/kotlin/com/moneymanager/database/api/monzo/IncrementalCursorDownloadE2ETest.kt

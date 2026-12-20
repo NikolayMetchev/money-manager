@@ -112,7 +112,10 @@ counted". Only the first survives.
 - **How:** each account's own records give that account's legs, with their own dates. Removing one source rebuilds the
   transaction from the rest.
 - **Payments that one source splits** and another doesn't are added up in [step 5 of
-  matching](../../design/import-engine/matching.md#steps).
+  matching](../../design/import-engine/matching.md#steps). A refund among the parts counts against the rest.
+- **PayPal's export** lists the money a card paid in and the payment it paid for as two records, in the same second, and
+  nothing in it says which paid for which when several share that second. So they are two transactions, the card to PayPal and
+  PayPal to the shop, and nothing links them.
 
 ### Breakdowns: settled
 
