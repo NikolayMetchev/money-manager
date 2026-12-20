@@ -287,7 +287,9 @@ balances are the same, on the files of the tests and on [real ones](#g-groundwor
   top-up or withdrawal names no bank: the bank's payment to `Freetrade Limited` meets it by amount and time alone, in either
   order, and a claim about an account with no statement is then about the record that names nobody, so the money goes from
   the bank to the ISA. Until then it waits on Unidentified. The real exports give the old balances.
-- [ ] **S20. Celsius** (CSV)
+- [x] **S20. Celsius** (CSV). One wallet, `Celsius Network`, with signed amounts in UTC. A reward comes from `Celsius
+  Rewards`, a transfer in or a withdrawal waits on Unidentified for the other wallet's record, and a withdrawal Celsius never
+  confirmed is void. Every balance of the real export agrees with the old app but `LUNC`, which `main`'s asset list made `LUNA`.
 - [ ] **S21. Crypto.com** (CSV, Excel), and its exchange (API)
 - [ ] **S22. Binance** (CSV, API)
 - [ ] **S23. Bybit** (CSV, API)

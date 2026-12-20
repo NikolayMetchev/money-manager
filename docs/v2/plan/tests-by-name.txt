@@ -1308,10 +1308,10 @@ app/db/core/src/commonTest/kotlin/com/moneymanager/database/csv/BinanceKoinlyFee
   the fee of a Binance withdrawal is read off the Koinly record and stored as a match
   no fee is suggested when the source's net and fee do not add up to the withdrawal
 app/db/core/src/commonTest/kotlin/com/moneymanager/database/csv/CelsiusCsvE2ETest.kt
-  money in and out moves on the Celsius account in UTC
-  a reward keeps every decimal place of its coin
-  a withdrawal Celsius never confirmed stays on record out of the balance
-  re-importing changes nothing
+  money in and out moves on the Celsius account in UTC -> differs
+  a reward keeps every decimal place of its coin -> core/strategy/src/jvmTest/kotlin/com/moneymanager/core/strategy/CelsiusTest.kt: a reward keeps every decimal place of its coin
+  a withdrawal Celsius never confirmed stays on record out of the balance -> core/strategy/src/jvmTest/kotlin/com/moneymanager/core/strategy/CelsiusTest.kt: a withdrawal Celsius never confirmed stays on record out of the balance
+  re-importing changes nothing -> core/strategy/src/jvmTest/kotlin/com/moneymanager/core/strategy/CelsiusTest.kt: re-importing changes nothing
 app/db/core/src/commonTest/kotlin/com/moneymanager/database/csv/CryptoComCryptoE2ETest.kt
   cryptoExport_reimportAll_resolvesCryptoAndKeepsBalance
   cryptoExport_importsCashbackAsRealCryptoBalance
@@ -1760,7 +1760,7 @@ app/csvimporter/src/commonTest/kotlin/com/moneymanager/csvimporter/StrategySelec
   a Freetrade export selects the Freetrade strategy when its file name says the account type -> core/strategy/src/jvmTest/kotlin/com/moneymanager/core/strategy/FreetradeTest.kt: the file name picks the account
   a Marcus export selects the Marcus strategy by its columns -> core/strategy/src/jvmTest/kotlin/com/moneymanager/core/strategy/MarcusTest.kt: a Marcus export selects the Marcus strategy by its columns
   a Revolut statement selects the Revolut strategy by its columns -> core/strategy/src/jvmTest/kotlin/com/moneymanager/core/strategy/RevolutTest.kt: a Revolut statement selects the Revolut strategy by its columns
-  a Celsius export selects the Celsius strategy by its spaced headers
+  a Celsius export selects the Celsius strategy by its spaced headers -> core/strategy/src/jvmTest/kotlin/com/moneymanager/core/strategy/CelsiusTest.kt: money in and out moves on the Celsius account in UTC
   a Monzo export still selects the Monzo CSV strategy alongside Binance
 app/db/core/src/commonTest/kotlin/com/moneymanager/database/qif/QifApplyIntegrationTest.kt
   qifRecordsMapThroughCsvEngine_splitsExpandToMultipleTransfers
