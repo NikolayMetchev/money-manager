@@ -72,10 +72,11 @@ class MatchingTest {
                 source = SourceKey("api"),
                 date = "2026-01-01",
                 strategy = "API",
-                attributes = mapOf(
-                    "Event time range start" to "1767225600000",
-                    "Event time range end" to "1769817600000",
-                ),
+                attributes =
+                    mapOf(
+                        "Event time range start" to "1767225600000",
+                        "Event time range end" to "1769817600000",
+                    ),
             )
         val group = match(listOf(statement, api)).single()
         assertEquals("2026-01-20", Conclusion(group, emptyList()).date)
