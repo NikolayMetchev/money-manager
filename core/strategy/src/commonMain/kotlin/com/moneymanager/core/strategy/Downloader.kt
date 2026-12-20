@@ -14,17 +14,11 @@ import kotlin.time.Instant
 /** One request and the server's answer, as kept. Its [headers] are those anybody may see: never what proves who asked. */
 class Exchange(
     val request: String,
-    // Stored with downloads in S5a.
-    @Suppress("unused")
     val method: String,
     val url: String,
     val headers: Map<String, String>,
-    // Stored with downloads in S5a.
-    @Suppress("unused")
     val requestedAt: Instant,
     val body: String,
-    // Stored with downloads in S5a.
-    @Suppress("unused")
     val respondedAt: Instant,
     /** The items of earlier requests it was asked about, by their request's name. */
     val scopes: Map<String, JsonElement> = emptyMap(),
