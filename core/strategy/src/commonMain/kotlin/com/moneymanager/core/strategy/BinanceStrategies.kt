@@ -106,7 +106,7 @@ private fun binanceAsset(field: String) = """{ "ids": { "Binance asset code": "{
 /** A time Binance gives in milliseconds. */
 private fun binanceTime(field: String) = """{ "read": "{$field}", "formats": ["milliseconds"] }"""
 
-/** What every Binance request whose items are history asks for: the window, and pages of [size] in [send]. */
+/** What every Binance request whose items are history asks for: the window, page size and offset. */
 private const val BINANCE_CRYPTO_HISTORY =
     """
     "items": "[*]",

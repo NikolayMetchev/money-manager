@@ -138,7 +138,7 @@ private fun Given.Download.recordedAnswers(strategy: Strategy): List<Pair<String
             .sortedByDescending { it.length }
     val pairs =
         answers
-            .mapNotNull { (url, _) ->
+            .mapNotNull { [url, _] ->
                 if ("/api/v3/myTrades?" !in url) return@mapNotNull null
                 val symbol = url.substringAfter("fv=", "").substringBefore('&').takeIf { it.isNotEmpty() } ?: return@mapNotNull null
                 val quote = quotes.firstOrNull { symbol.endsWith(it) && symbol.length > it.length } ?: return@mapNotNull null

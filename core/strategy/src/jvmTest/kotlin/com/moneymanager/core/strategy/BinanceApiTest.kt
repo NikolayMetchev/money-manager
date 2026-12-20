@@ -92,7 +92,7 @@ class BinanceApiTest {
                 FakeServer { call, _ ->
                     if ("/api/v3/myTrades" in call.url && call.parameter("symbol") == "BTCUSDT") {
                         pages += checkNotNull(call.parameter("fromId"))
-                        ok(if (call.parameter("fromId") == "0") pageOf(1000) else "[]")
+                        ok(if (call.parameter("fromId") == "0") pageOf() else "[]")
                     } else {
                         answer(call)
                     }
@@ -356,9 +356,9 @@ class BinanceApiTest {
             }
         }
 
-    /** A full page of fills of BTCUSDT, ids 1 to [count], buying nothing. */
-    private fun pageOf(count: Int) =
-        (1..count).joinToString(",", "[", "]") { id ->
+    /** A full page of fills of BTCUSDT, ids 1 to 1000, buying nothing. */
+    private fun pageOf() =
+        (1..1000).joinToString(",", "[", "]") { id ->
             """{"symbol":"BTCUSDT","id":$id,"orderId":$id,"price":"1","qty":"0","quoteQty":"0","commission":"0","commissionAsset":"USDT",
                "time":1700000005000,"isBuyer":true}"""
         }
