@@ -279,7 +279,7 @@ class WiseHistoryTest {
         runTest {
             withInMemoryLedger { database ->
                 database
-                    .import(history(listOf(historyRow(), historyRow(id = "TRANSFER-2", targetName = "Sam Jones", targetCurrency = "EUR"))))
+                    .import(history(listOf(historyRow(), historyRow(id = "TRANSFER-2", targetName = "Sam Jones"))))
                 assertEquals(setOf("Wise", "Harbour Cafe", "Sam Jones"), database.accounts().toSet())
             }
         }

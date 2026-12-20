@@ -63,7 +63,7 @@ class WiseApiTest {
                         .entitiesOfKind("PERSON")
                         .awaitAsList()
                         .single { it.name == "Ada Lovelace" }
-                val owners = database.entitiesQueries.ownersOf(database.account("Wise")).awaitAsList()
+                val owners = database.entitiesQueries.ownersOf(database.account()).awaitAsList()
                 assertEquals(listOf(ada.id), owners.map { it.person_id })
             }
         }
@@ -148,11 +148,11 @@ class WiseApiTest {
             .mapValues { [_, legs] -> legs.sumOf { it.amount.toBigDecimal() }.stripTrailingZeros().toPlainString() }
             .filterValues { it != "0" }
 
-    private suspend fun MoneyManagerDatabase.account(name: String): Long =
+    private suspend fun MoneyManagerDatabase.account(): Long =
         entitiesQueries
             .entitiesOfKind("ACCOUNT")
             .awaitAsList()
-            .single { it.name == name }
+            .single { it.name == "Wise" }
             .id
 
     private companion object {

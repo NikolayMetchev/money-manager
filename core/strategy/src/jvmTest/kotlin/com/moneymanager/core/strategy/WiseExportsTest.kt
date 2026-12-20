@@ -35,7 +35,7 @@ class WiseExportsTest {
     // 22.10 on a card, a 100.00 cash withdrawal with 5.95 of fees, and the monthly assets fee.
     private val historyRows =
         listOf(
-            historyRow("CARD_TRANSACTION-3695047474", createdOn = "2026-04-20 11:39:52", targetName = "Harbour Cafe"),
+            historyRow("CARD_TRANSACTION-3695047474"),
             historyRow(
                 "CARD_TRANSACTION-3657285501",
                 createdOn = "2026-04-10 16:47:18",
