@@ -25,7 +25,6 @@ fun Strategy.heading(table: Table): Int? {
 }
 
 /** The rows below the heading, as the rules see them. Each knows the file's name as `{@file}`. */
-@Suppress("UnusedReceiverParameter") // Part of the strategy table-reading API.
 fun Strategy.tableRows(
     table: Table,
     heading: Int,
