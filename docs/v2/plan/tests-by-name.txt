@@ -1350,31 +1350,31 @@ app/db/core/src/commonTest/kotlin/com/moneymanager/database/csv/CurveReimportE2E
 app/db/core/src/commonTest/kotlin/com/moneymanager/database/csv/CurveSyncE2ETest.kt
   a sync re-links each onward leg to the movement its records are on
 app/db/core/src/commonTest/kotlin/com/moneymanager/database/csv/FreetradeCsvE2ETest.kt
-  an ISA export books cash and shares on the ISA account
-  a purchase is a trade within the account in UTC
-  a sale gives up the shares for the total
-  stamp duty in the total is not charged again
-  a dividend and a withdrawal stay cash whatever ticker and quantity they name
-  a free share costs the account no cash
-  the file name picks the account
-  a file naming neither account type imports nothing rather than guessing
-  the one strategy keeps each export on its own account
-  a purchase on a GIA export is a trade within the GIA account
-  the strategy applied by hand to a file naming no account type errors rather than guessing
-  an export of nothing but statements imports without error
-  equal top-ups days apart are both kept
-  a row of an unknown type is an error rather than dropped
-  a later export overlapping an earlier one adds only what is new
-  re-importing changes nothing
-  a top-up the bank statement already records counts once
-  a top-up the bank paid to the broker is one transfer into the ISA with the bank imported first
-  a top-up the bank paid to the broker is one transfer into the ISA with the export imported first
-  a top-up pairs with the bank payment nearest it rather than an earlier one
-  a top-up with no bank payment of its amount near it stays on its placeholder
-  re-importing the export keeps a top-up one transfer into the ISA
-  a top-up never pairs with a payment both its ends record
-  re-importing the bank statement keeps a top-up one transfer into the ISA
-  re-importing the bank statement keeps both of two like top-ups
+  an ISA export books cash and shares on the ISA account -> differs
+  a purchase is a trade within the account in UTC -> core/strategy/src/jvmTest/kotlin/com/moneymanager/core/strategy/FreetradeTest.kt: a purchase is a trade within the account in UTC
+  a sale gives up the shares for the total -> core/strategy/src/jvmTest/kotlin/com/moneymanager/core/strategy/FreetradeTest.kt: a sale gives up the shares for the total
+  stamp duty in the total is not charged again -> core/strategy/src/jvmTest/kotlin/com/moneymanager/core/strategy/FreetradeTest.kt: stamp duty in the total is not charged again
+  a dividend and a withdrawal stay cash whatever ticker and quantity they name -> differs
+  a free share costs the account no cash -> core/strategy/src/jvmTest/kotlin/com/moneymanager/core/strategy/FreetradeTest.kt: a free share costs the account no cash
+  the file name picks the account -> core/strategy/src/jvmTest/kotlin/com/moneymanager/core/strategy/FreetradeTest.kt: the file name picks the account
+  a file naming neither account type imports nothing rather than guessing -> core/strategy/src/jvmTest/kotlin/com/moneymanager/core/strategy/FreetradeTest.kt: a file naming neither account type imports nothing rather than guessing
+  the one strategy keeps each export on its own account -> core/strategy/src/jvmTest/kotlin/com/moneymanager/core/strategy/FreetradeTest.kt: the one strategy keeps each export on its own account
+  a purchase on a GIA export is a trade within the GIA account -> core/strategy/src/jvmTest/kotlin/com/moneymanager/core/strategy/FreetradeTest.kt: a purchase on a GIA export is a trade within the GIA account
+  the strategy applied by hand to a file naming no account type errors rather than guessing -> differs
+  an export of nothing but statements imports without error -> core/strategy/src/jvmTest/kotlin/com/moneymanager/core/strategy/FreetradeTest.kt: an export of nothing but statements imports without error
+  equal top-ups days apart are both kept -> core/strategy/src/jvmTest/kotlin/com/moneymanager/core/strategy/FreetradeTest.kt: equal top-ups days apart are both kept
+  a row of an unknown type is an error rather than dropped -> differs
+  a later export overlapping an earlier one adds only what is new -> core/strategy/src/jvmTest/kotlin/com/moneymanager/core/strategy/FreetradeTest.kt: a later export overlapping an earlier one adds only what is new
+  re-importing changes nothing -> core/strategy/src/jvmTest/kotlin/com/moneymanager/core/strategy/FreetradeTest.kt: re-importing changes nothing
+  a top-up the bank statement already records counts once -> core/strategy/src/jvmTest/kotlin/com/moneymanager/core/strategy/FreetradeTest.kt: a top-up the bank statement already records counts once
+  a top-up the bank paid to the broker is one transfer into the ISA with the bank imported first -> core/strategy/src/jvmTest/kotlin/com/moneymanager/core/strategy/FreetradeTest.kt: a top-up the bank paid to the broker is one transfer into the ISA with the bank imported first
+  a top-up the bank paid to the broker is one transfer into the ISA with the export imported first -> core/strategy/src/jvmTest/kotlin/com/moneymanager/core/strategy/FreetradeTest.kt: a top-up the bank paid to the broker is one transfer into the ISA with the export imported first
+  a top-up pairs with the bank payment nearest it rather than an earlier one -> core/strategy/src/jvmTest/kotlin/com/moneymanager/core/strategy/FreetradeTest.kt: a top-up pairs with the bank payment nearest it rather than an earlier one
+  a top-up with no bank payment of its amount near it stays on its placeholder -> differs
+  re-importing the export keeps a top-up one transfer into the ISA -> core/strategy/src/jvmTest/kotlin/com/moneymanager/core/strategy/FreetradeTest.kt: re-importing the export keeps a top-up one transfer into the ISA
+  a top-up never pairs with a payment both its ends record -> core/strategy/src/jvmTest/kotlin/com/moneymanager/core/strategy/FreetradeTest.kt: a top-up never pairs with a payment both its ends record
+  re-importing the bank statement keeps a top-up one transfer into the ISA -> core/strategy/src/jvmTest/kotlin/com/moneymanager/core/strategy/FreetradeTest.kt: re-importing the bank statement keeps a top-up one transfer into the ISA
+  re-importing the bank statement keeps both of two like top-ups -> core/strategy/src/jvmTest/kotlin/com/moneymanager/core/strategy/FreetradeTest.kt: re-importing the bank statement keeps both of two like top-ups
 app/db/core/src/commonTest/kotlin/com/moneymanager/database/csv/KoinlyCopyToUnlinkedAccountE2ETest.kt
   theAccountChosenForKoinlysExternalSideIsWhereTheCopyLandsAndStays
   theChosenAccountStaysWhenTheWalletIsLinkedToAnotherAccount
@@ -1757,7 +1757,7 @@ app/csvimporter/src/commonTest/kotlin/com/moneymanager/csvimporter/StrategySelec
   an older Bybit export without Uid selects no strategy
   one Koinly strategy selects both export formats
   one Accointing strategy selects both export formats
-  a Freetrade export selects the Freetrade strategy when its file name says the account type
+  a Freetrade export selects the Freetrade strategy when its file name says the account type -> core/strategy/src/jvmTest/kotlin/com/moneymanager/core/strategy/FreetradeTest.kt: the file name picks the account
   a Marcus export selects the Marcus strategy by its columns -> core/strategy/src/jvmTest/kotlin/com/moneymanager/core/strategy/MarcusTest.kt: a Marcus export selects the Marcus strategy by its columns
   a Revolut statement selects the Revolut strategy by its columns -> core/strategy/src/jvmTest/kotlin/com/moneymanager/core/strategy/RevolutTest.kt: a Revolut statement selects the Revolut strategy by its columns
   a Celsius export selects the Celsius strategy by its spaced headers

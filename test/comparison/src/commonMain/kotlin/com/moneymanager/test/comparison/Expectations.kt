@@ -6,13 +6,11 @@ val NOT_YET: Map<String, String> =
         "Binance CSV + API session" to "S22",
         "Binance CSV + Koinly (reconciliation source)" to "S22, S27",
         "Bybit CSV + overlapping API sessions" to "S23",
-        "Crypto.com card + Curve export" to "S18, S21",
+        "Crypto.com card + Curve export" to "S21",
         "Crypto.com card + PayPal CSV (conduit)" to "S21",
         "Crypto.com card + PayPal CSV (split conduit)" to "S21",
-        "Crypto.com card + two overlapping Curve exports" to "S18, S21",
-        "Freetrade ISA + Monzo (placeholder other side)" to "S19",
+        "Crypto.com card + two overlapping Curve exports" to "S21",
         "Kraken overlapping API sessions" to "S24",
-        "Monzo + Freetrade ISA with two like top-ups" to "S19",
     )
 
 private const val PAYPAL = "PayPal CSV + API session"
@@ -20,6 +18,7 @@ private const val TWICE = "main counted each item twice, from the activity downl
 private const val PER_CURRENCY = "main's API booked to an account for each currency, which in v2 is the one PayPal account"
 private const val FEE_ACCOUNT = "PayPal's fee goes to the fee account of the one PayPal account, not one for each currency"
 private const val CONVERSION = "a conversion is one trade on the PayPal account, with no conversion intermediary"
+private const val TOP_UPS = "a top-up the bank's record doesn't meet waits on Unidentified, not on a placeholder account of its own"
 
 /** The balances that v2 gives differently on purpose. What can be in here is in docs/v2/differences/database, "What must not change". */
 val INTENDED: List<IntendedDifference> =
@@ -33,6 +32,8 @@ val INTENDED: List<IntendedDifference> =
         differs(PAYPAL, "PayPal Fees", "GBP", "0", "1.59", FEE_ACCOUNT),
         differs(PAYPAL, "PayPal Currency Conversion", "GBP", "10", "0", CONVERSION),
         differs(PAYPAL, "PayPal Currency Conversion", "USD", "-12.5", "0", CONVERSION),
+        differs("Monzo + Freetrade ISA with two like top-ups", "Freetrade Top Ups", "GBP", "-1000", "0", TOP_UPS),
+        differs("Monzo + Freetrade ISA with two like top-ups", "Unidentified", "GBP", "0", "-1000", TOP_UPS),
     )
 
 @Suppress("LongParameterList")

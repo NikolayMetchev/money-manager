@@ -282,7 +282,11 @@ balances are the same, on the files of the tests and on [real ones](#g-groundwor
   Curve names only by its last four digits waits on Unidentified until a person gives an account those digits, and Curve
   Cash is a balance of `CPT`. On the real exports Curve Cash agrees with every row; the old ledger booked some points on
   merchants by a person's mappings, and its Curve also held legs of the card statements, which S29 compares.
-- [ ] **S19. Freetrade** (CSV)
+- [x] **S19. Freetrade** (CSV). The file's name says whether it is the ISA or the GIA, and a name saying neither isn't
+  recognised. An order trades cash for shares in the account, a free share is paid for by `Freetrade Free Shares`, and a
+  top-up or withdrawal names no bank: the bank's payment to `Freetrade Limited` meets it by amount and time alone, in either
+  order, and a claim about an account with no statement is then about the record that names nobody, so the money goes from
+  the bank to the ISA. Until then it waits on Unidentified. The real exports give the old balances.
 - [ ] **S20. Celsius** (CSV)
 - [ ] **S21. Crypto.com** (CSV, Excel), and its exchange (API)
 - [ ] **S22. Binance** (CSV, API)

@@ -15,6 +15,7 @@ val builtInStrategies: List<Strategy> by lazy {
         PAYPAL_API,
         CURVE_CSV,
         CURVE_HISTORY_CSV,
+        FREETRADE_CSV,
         SANTANDER_QIF,
         AMERICAN_EXPRESS_QIF,
         AMERICAN_EXPRESS_PDF,
