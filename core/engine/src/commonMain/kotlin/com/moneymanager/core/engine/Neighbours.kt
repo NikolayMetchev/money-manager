@@ -87,7 +87,10 @@ internal class Neighbours(
     }
 }
 
-private fun Record.epochDays(): List<Long> = dates.map { LocalDate.parse(it).toEpochDays() }
+private fun Record.epochDays(): List<Long> =
+    timeRange?.let {
+        (LocalDate.parse(it.start).toEpochDays()..LocalDate.parse(it.endInclusive).toEpochDays()).toList()
+    } ?: dates.map { LocalDate.parse(it).toEpochDays() }
 
 /** The keys a movement's account is found by: two movements are about one account only if they share one. */
 internal fun Movement.accountKeys(): List<Any> = listOfNotNull(accountId?.let { AccountKeyPart.Id(it) }, AccountKeyPart.Name(account))

@@ -22,8 +22,11 @@ import kotlinx.datetime.atStartOfDayIn
 import kotlinx.datetime.plus
 import kotlinx.datetime.toLocalDateTime
 import kotlinx.serialization.Serializable
+import kotlin.time.Duration.Companion.days
 import kotlin.time.Duration.Companion.seconds
 import kotlin.time.Instant
+
+private val MAX_EVENT_TIME_RANGE = 366.days
 
 class FileBatch(
     val fileName: String,
@@ -202,6 +205,23 @@ internal data class Record(
 
     /** The date the source gave, and the one a person typed. Either can match. */
     val dates: List<String> by lazy { listOfNotNull(date, decided.date?.value).distinct() }
+
+    /** A server may identify the request interval but give no precise event timestamp. */
+    val timeRange: ClosedRange<String>? by lazy {
+        val start = attributes["Event time range start"]?.toLongOrNull() ?: return@lazy null
+        val end = attributes["Event time range end"]?.toLongOrNull() ?: return@lazy null
+        val from = Instant.fromEpochMilliseconds(start)
+        val to = Instant.fromEpochMilliseconds(end)
+        if (to < from || to - from > MAX_EVENT_TIME_RANGE) {
+            null
+        } else {
+            from.toLocalDateTime(TimeZone.UTC).date.toString()..to.toLocalDateTime(TimeZone.UTC).date.toString()
+        }
+    }
+
+    fun sharesDate(other: Record): Boolean =
+        dates.any { it in other.dates || other.timeRange?.contains(it) == true } ||
+            other.dates.any { timeRange?.contains(it) == true }
 
     /** A trade: what one account gave and what it received, all its own lines: two, or a line for each coin of a sweep. */
     val trade: Boolean by lazy {
