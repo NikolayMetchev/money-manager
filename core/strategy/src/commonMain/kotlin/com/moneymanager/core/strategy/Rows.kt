@@ -68,7 +68,6 @@ class Item(
  * list. `{@accounts.id}` reads the item of `accounts` it was asked about, `{@deposits[*].coin}` every item `deposits` returned,
  * and `{@key}` the item's key.
  */
-@Suppress("unused") // The API reader uses this row in S5.
 class ItemRow(
     private val item: Item,
     override val rows: Set<SourceRow> = emptySet(),
