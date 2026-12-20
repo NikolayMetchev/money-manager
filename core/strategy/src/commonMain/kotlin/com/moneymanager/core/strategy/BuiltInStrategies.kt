@@ -22,6 +22,8 @@ val builtInStrategies: List<Strategy> by lazy {
         CRYPTO_COM_CASH_CSV,
         CRYPTO_COM_CRYPTO_CSV,
         CRYPTO_COM_EXCHANGE_API,
+        BINANCE_CSV,
+        BINANCE_API,
         SANTANDER_QIF,
         AMERICAN_EXPRESS_QIF,
         AMERICAN_EXPRESS_PDF,

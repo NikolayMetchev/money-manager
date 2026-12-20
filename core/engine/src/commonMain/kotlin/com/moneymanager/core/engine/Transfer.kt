@@ -232,10 +232,25 @@ internal data class Record(
         return listOf(copy(lines = first.map { it.value }), copy(lines = second.map { it.value }))
     }
 
+    /**
+     * Of a trade, the lines of what was given and received: not one that only pays a fee in a third coin, which is no part of
+     * the exchange.
+     */
+    private val exchangedLines: List<Line> by lazy {
+        val owns = lines.filter { it.standing == Standing.Own }
+        val exchanged =
+            owns.filterNot { line ->
+                val fees = lines.filter { fee -> fee.feeOf?.let(lines::getOrNull) === line }
+                val totalFees = fees.fold(BigDecimal.ZERO) { sum, fee -> sum + fee.movement.amount }
+                fees.isNotEmpty() && (line.movement.amount + totalFees).compareTo(BigDecimal.ZERO) == 0
+            }
+        exchanged.takeIf { it.size >= 2 } ?: owns
+    }
+
     /** The account the source speaks for. Of a trade, what it gave. Of money passing through, where the money arrived. */
     val own: Line by lazy {
         if (trade) {
-            lines.filter { it.standing == Standing.Own }.minBy { it.movement.amount }
+            exchangedLines.minBy { it.movement.amount }
         } else if (passesThrough) {
             lines.first { it.standing == Standing.Own && it.feeOf == null }
         } else {
@@ -250,12 +265,7 @@ internal data class Record(
         if (passesThrough) {
             lines.last { it.standing == Standing.Claimed && it.feeOf == null }
         } else if (trade) {
-            lines
-                .filter {
-                    it.standing == Standing.Own
-                }.maxBy {
-                    it.movement.amount
-                }
+            exchangedLines.maxBy { it.movement.amount }
         } else {
             (lines.singleOrNull { it.standing == Standing.Claimed && it.feeOf == null } ?: lines.single { it.standing == Standing.Claimed })
         }

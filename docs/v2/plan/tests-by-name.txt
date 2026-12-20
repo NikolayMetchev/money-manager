@@ -1115,19 +1115,19 @@ app/csvimporter/src/commonTest/kotlin/com/moneymanager/csvimporter/BarclaycardCs
   negativePaymentCreditsTheCardFromAnUnidentifiedPayer -> core/strategy/src/commonTest/kotlin/com/moneymanager/core/strategy/BarclaycardTest.kt: CSV payments leave the paying account unnamed
   negativePurchaseCreditsTheCardFromTheNamedMerchant -> core/strategy/src/commonTest/kotlin/com/moneymanager/core/strategy/BarclaycardTest.kt: CSV purchases and refunds use the opposite sign to the amount column
 app/csvimporter/src/commonTest/kotlin/com/moneymanager/csvimporter/BinanceCsvMapperTest.kt
-  negativeChange_leavesTheBinanceAccount
-  positiveChange_flipsSoBinanceReceives
-  operationRouting_sendsEachProductToItsOwnAccount
-  feeRows_goToTheBinanceAccountsFeeAccount
-  depositAndWithdrawal_bookAgainstAPlaceholderCounterparty
-  depositAndWithdrawalCounterpartiesAreMarkedUnidentified
+  negativeChange_leavesTheBinanceAccount -> core/strategy/src/commonTest/kotlin/com/moneymanager/core/strategy/BinanceCsvTest.kt: a signed deposit withdrawal reward and standalone fee use their own accounts
+  positiveChange_flipsSoBinanceReceives -> core/strategy/src/commonTest/kotlin/com/moneymanager/core/strategy/BinanceCsvTest.kt: a signed deposit withdrawal reward and standalone fee use their own accounts
+  operationRouting_sendsEachProductToItsOwnAccount -> core/strategy/src/commonTest/kotlin/com/moneymanager/core/strategy/BinanceCsvTest.kt: a signed deposit withdrawal reward and standalone fee use their own accounts
+  feeRows_goToTheBinanceAccountsFeeAccount -> core/strategy/src/commonTest/kotlin/com/moneymanager/core/strategy/BinanceCsvTest.kt: a signed deposit withdrawal reward and standalone fee use their own accounts
+  depositAndWithdrawal_bookAgainstAPlaceholderCounterparty -> core/strategy/src/commonTest/kotlin/com/moneymanager/core/strategy/BinanceCsvTest.kt: a signed deposit withdrawal reward and standalone fee use their own accounts
+  depositAndWithdrawalCounterpartiesAreMarkedUnidentified -> core/strategy/src/commonTest/kotlin/com/moneymanager/core/strategy/BinanceCsvTest.kt: a signed deposit withdrawal reward and standalone fee use their own accounts
   patternsAreAnchored_soNoOperationSwallowsAnother
-  tradeLegs_areClassifiedBySignForTheAmbiguousOperation
+  tradeLegs_areClassifiedBySignForTheAmbiguousOperation -> core/strategy/src/commonTest/kotlin/com/moneymanager/core/strategy/BinanceCsvTest.kt: multiple fills in the same second form one trade with its fee
   feeRows_areNotTradeLegs
   nonTradeRows_haveNoTradeLeg
   dustLegs_areClassifiedBySignBecauseBothShareOneOperation
   dustLegs_areNotAlsoTradeLegs
-  scientificNotationChangeParses
+  scientificNotationChangeParses -> core/strategy/src/commonTest/kotlin/com/moneymanager/core/strategy/BinanceCsvTest.kt: a signed deposit withdrawal reward and standalone fee use their own accounts
   timestampIsParsedAsUtc
   attributesCarryTheExportsOwnColumns
   anUnknownOperationLandsInTheSuspenseAccountRatherThanOneNamedAfterIt
@@ -1290,11 +1290,11 @@ app/db/core/src/commonTest/kotlin/com/moneymanager/database/csv/AccointingReconc
   the two rows of an internal transfer are linked
   its legs match the linked real account to the second
 app/db/core/src/commonTest/kotlin/com/moneymanager/database/csv/BinanceCsvE2ETest.kt
-  rewardOperations_landInTheirOwnAccountsAndCreateCryptoOnDemand
-  depositAndWithdrawal_bookAgainstThePlaceholderTheApiAlsoFallsBackTo
+  rewardOperations_landInTheirOwnAccountsAndCreateCryptoOnDemand -> core/strategy/src/commonTest/kotlin/com/moneymanager/core/strategy/BinanceCsvTest.kt: a signed deposit withdrawal reward and standalone fee use their own accounts
+  depositAndWithdrawal_bookAgainstThePlaceholderTheApiAlsoFallsBackTo -> core/strategy/src/commonTest/kotlin/com/moneymanager/core/strategy/BinanceCsvTest.kt: a signed deposit withdrawal reward and standalone fee use their own accounts
   theExplicitlyFiatOperationsUseTheBankPlaceholder
   aDepositTheApiAlreadyRecordedAgainstAWalletIsNotCountedTwice
-  aMultiFillOrder_becomesOneTradeAndOneFeeTransfer
+  aMultiFillOrder_becomesOneTradeAndOneFeeTransfer -> core/strategy/src/commonTest/kotlin/com/moneymanager/core/strategy/BinanceCsvTest.kt: multiple fills in the same second form one trade with its fee
   aFeeRowGoesToTheBinanceAccountsFeeAccountFoundByItsTag
   aDustSweep_becomesLinkedConversionLegsRatherThanFabricatedTrades
   aTradeTheApiImportDoesNotHaveIsStillBooked
@@ -1303,7 +1303,7 @@ app/db/core/src/commonTest/kotlin/com/moneymanager/database/csv/BinanceCsvE2ETes
   aDustSweepTheCsvImportDoesNotHaveIsStillBookedByTheApi
   aDustSweepTheApiImportDoesNotHaveIsStillImported
   reimportingTheSameFileCreatesNothingNew
-  aLegacySixColumnExportIsSkippedRatherThanImported
+  aLegacySixColumnExportIsSkippedRatherThanImported -> core/strategy/src/commonTest/kotlin/com/moneymanager/core/strategy/BinanceCsvTest.kt: a legacy six column Binance export is not recognised
 app/db/core/src/commonTest/kotlin/com/moneymanager/database/csv/BinanceKoinlyFeeSuggestionE2ETest.kt
   the fee of a Binance withdrawal is read off the Koinly record and stored as a match
   no fee is suggested when the source's net and fee do not add up to the withdrawal
@@ -1789,14 +1789,14 @@ app/db/core/src/commonTest/kotlin/com/moneymanager/database/api/BinanceCsvThenAp
   aWithdrawalTheApiReportsNetOfItsFeeReconcilesAgainstTheExportsGrossRow
   reconciledMovementsAreKeptAndLinkedRatherThanDropped
 app/db/core/src/commonTest/kotlin/com/moneymanager/database/api/BinanceExchangeApiE2ETest.kt
-  reportsSpotSnapshotAndZeroForOmittedLedgerAssets
-  malformedSnapshotDoesNotImplyZeroForLedgerAssets
-  imports status-filtered transfers - both fiat_orders endpoints - fixed-side trades and fan-out spot trades - idempotently
-  imports Simple Earn principal and rewards - dust conversions - distributions and wallet transfers
+  reportsSpotSnapshotAndZeroForOmittedLedgerAssets -> core/strategy/src/jvmTest/kotlin/com/moneymanager/core/strategy/BinanceApiTest.kt: what the spot wallet holds is all it holds and a coin it leaves out is none
+  malformedSnapshotDoesNotImplyZeroForLedgerAssets -> core/strategy/src/jvmTest/kotlin/com/moneymanager/core/strategy/BinanceApiTest.kt: a holding that can't be read states nothing
+  imports status-filtered transfers - both fiat_orders endpoints - fixed-side trades and fan-out spot trades - idempotently -> core/strategy/src/jvmTest/kotlin/com/moneymanager/core/strategy/BinanceApiTest.kt: everything imports into the Binance account once
+  imports Simple Earn principal and rewards - dust conversions - distributions and wallet transfers -> core/strategy/src/jvmTest/kotlin/com/moneymanager/core/strategy/BinanceApiTest.kt: everything imports into the Binance account once
 app/db/core/src/commonTest/kotlin/com/moneymanager/database/api/BinanceFanOutDownloadE2ETest.kt
-  spot-trade fan-out queries only the symbol that survives the exchangeInfo intersection
-  a second download re-sweeps spot trades but shortens every date-windowed endpoint
-  an out-of-range date window is skipped without dropping the rest of the endpoint
+  spot-trade fan-out queries only the symbol that survives the exchangeInfo intersection -> core/strategy/src/jvmTest/kotlin/com/moneymanager/core/strategy/BinanceApiTest.kt: trades are asked about for the pairs of coins the person has had against the usual quotes
+  a second download re-sweeps spot trades but shortens every date-windowed endpoint -> core/strategy/src/jvmTest/kotlin/com/moneymanager/core/strategy/BinanceApiTest.kt: trades are walked by id and a second download asks for less history
+  an out-of-range date window is skipped without dropping the rest of the endpoint -> core/strategy/src/jvmTest/kotlin/com/moneymanager/core/strategy/BinanceApiTest.kt: a window too old for the wallet transfers is passed over and the newer ones are still asked
 app/db/core/src/commonTest/kotlin/com/moneymanager/database/api/BybitCsvApiE2ETest.kt
   theExportsAloneBalanceTheAccount
   theApiAfterTheExportsRebooksNothing

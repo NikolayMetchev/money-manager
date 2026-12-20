@@ -143,7 +143,9 @@ class Downloader(
                 val size = paging?.sizeParameter?.let { name -> listOf(name to paging.size.toString()) }.orEmpty()
                 var asked = paging?.takeIf { p -> p.kind == PagingKind.OFFSET }?.let { p -> listOf(p.send to offset.toString()) }.orEmpty()
                 repeat(MAX_PAGES) {
-                    val sent = send(request, path, query + size + asked, form) ?: return WindowEnd.FAILED
+                    // What a page asks for replaces where the request starts: `fromId=0`, then after the last one.
+                    val first = query.filter { [name, _] -> asked.none { it.first == name } }
+                    val sent = send(request, path, first + size + asked, form) ?: return WindowEnd.FAILED
                     val json = runCatching { Json.parseToJsonElement(sent.reply.body) }.getOrNull()
                     val whole = row(Item(json ?: JsonNull), scopes)
                     if (json == null || sent.reply.status !in OK || !request.ok.all { condition -> holds(whole, condition) }) {
@@ -262,7 +264,8 @@ class Downloader(
                         .trimEnd('/')
                 }
             val relative = if (absolute) "/" + path.substringAfter("://").substringAfter('/', "") else path
-            val unsigned = Unsigned(request.method.uppercase(), server, relative, query, form, api.headers, request.name, api.json)
+            val unsigned =
+                Unsigned(request.method.uppercase(), server, relative, query, form, api.headers, request.name, api.json, request.signed)
             repeat(api.pace.tries) { attempt ->
                 pace()
                 val requestedAt = clock()

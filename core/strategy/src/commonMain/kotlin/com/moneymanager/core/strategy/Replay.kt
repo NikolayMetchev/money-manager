@@ -33,11 +33,15 @@ fun Strategy.replay(
             val evaluation = Evaluation(row, emptyMap(), compiled)
             val paths = (listOf(request.path) + request.earlierPaths).mapNotNull { evaluation.text(Value.Text(it))?.value }
             if (paths.isEmpty()) continue
-            val query = request.query.mapValues { [_, value] -> evaluation.text(value)?.value }
+            val query = request.query.filterKeys { it != request.paging?.send }.mapValues { [_, value] -> evaluation.text(value)?.value }
             val matching =
                 pending.filter { [url, _] ->
                     url.substringBefore('?').removePrefix(base) in paths &&
-                        query.all { [name, value] -> value != null && requestedQuery(url)[name] == value }
+                        query.all { [name, value] ->
+                            val recorded = requestedQuery(url)
+                            val scoped = (request.query[name] as? Value.Text)?.template?.startsWith("{@") == true
+                            value != null && (recorded[name] == value || (scoped && recorded["fv"] == value))
+                        }
                 }
             pending.removeAll(matching.toSet())
             for ([url, body] in matching) {
@@ -54,7 +58,13 @@ fun Strategy.replay(
     return Download(exchanges, emptyMap(), pending.map { "No matching request: ${it.first.substringBefore('?')}" })
 }
 
-private fun requestedQuery(url: String): Map<String, String> =
-    url.substringAfter('?', "").split('&').filter { it.isNotEmpty() }.associate {
+private fun requestedQuery(url: String): Map<String, String> {
+    val query = parseQuery(url.substringAfter('?', ""))
+    val endpoint = query["ep"] ?: return query
+    return query + parseQuery(endpoint.substringAfter('?', ""))
+}
+
+private fun parseQuery(query: String): Map<String, String> =
+    query.split('&').filter { it.isNotEmpty() }.associate {
         percentDecode(it.substringBefore('=')) to percentDecode(it.substringAfter('=', ""))
     }

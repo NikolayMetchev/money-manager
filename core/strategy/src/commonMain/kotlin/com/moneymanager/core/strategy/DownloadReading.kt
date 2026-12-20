@@ -1,5 +1,6 @@
 package com.moneymanager.core.strategy
 
+import com.moneymanager.core.model.Fact
 import com.moneymanager.core.model.SourceRow
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonElement
@@ -7,7 +8,8 @@ import kotlinx.serialization.json.JsonElement
 /**
  * What a strategy makes of a download: each request's items are rows for its own rules. An item's row is
  * `SourceRow(exchange, item)`, numbered as [exchanges] is, and its values are at `Place.JsonPath(exchange, path)` when its
- * response is kept. [earlier] is what earlier downloads returned, for `{@deposits[*].coin}`.
+ * response is kept. [earlier] is what earlier downloads returned, for `{@deposits[*].coin}`. `{@responded}` is when the
+ * server answered, for what an item says of that moment: a balance.
  */
 fun Strategy.readDownload(
     exchanges: List<Exchange>,
@@ -40,7 +42,13 @@ fun Strategy.readDownload(
             val rows =
                 found.groupBy { it.key }.values.map { same ->
                     val first = same.first()
-                    ItemRow(first.item, same.map { it.row }.toSet(), exchanges[first.index].scopes.mapValues { Item(it.value) }, lists)
+                    ItemRow(
+                        first.item,
+                        same.map { it.row }.toSet(),
+                        exchanges[first.index].scopes.mapValues { Item(it.value) },
+                        lists,
+                        Context(mapOf(RESPONDED to Fact(exchanges[first.index].respondedAt.toString()))),
+                    )
                 }
             copy(rules = request.rules).read(rows)
         }
@@ -77,3 +85,6 @@ private class Found(
     val row: SourceRow,
     val key: Triple<JsonElement, Map<String, JsonElement>, Int>,
 )
+
+/** When the server answered the request an item came in. */
+const val RESPONDED = "@responded"

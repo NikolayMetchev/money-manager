@@ -277,12 +277,12 @@ internal fun parseAmount(text: String): BigDecimal? {
         body = body.substring(1)
     }
     if (!AMOUNT.matches(body)) return null
-    val amount = BigDecimal(body)
+    val amount = runCatching { BigDecimal(body) }.getOrNull() ?: return null
     return if (negative) -amount else amount
 }
 
 private const val CURRENCY_SIGNS = "£$€¥"
-private val AMOUNT = Regex("""\d+(\.\d+)?|\.\d+""")
+private val AMOUNT = Regex("""(?:\d+(\.\d+)?|\.\d+)(?:[eE][+-]?\d+)?""")
 
 /** How many decimals an amount of [currency] has in ISO 4217: two, except for these. */
 internal fun minorUnitDecimals(currency: String): Int =

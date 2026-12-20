@@ -296,7 +296,10 @@ balances are the same, on the files of the tests and on [real ones](#g-groundwor
   Unidentified. The exchange signs JSON requests, keeps every record of an order, and a transfer it says is with the app is
   with `Crypto.com`. On the real files the cash and exchange balances agree with the old app; the card and the app's CRO
   differ where `main` counted a record twice, and are [explained](../differences/import-engine/strategies.md#cryptocom-settled).
-- [ ] **S22. Binance** (CSV, API)
+- [ ] **S22. Binance** (CSV, API). The CSV and API strategies now read the six real exports and both recorded API sessions,
+  including scientific-notation amounts, fees, spot snapshots, historical request keys, and repeated fills of a single order.
+  The synthetic comparison passes. The real comparison still has residual discrepancies against the recorded spot snapshot,
+  including API-only Earn movements and small-balance sweeps. Those need to be reconciled before this section is complete.
 - [ ] **S23. Bybit** (CSV, API)
 - [ ] **S24. Kraken, Coinbase and Revolut X** (APIs)
 - [ ] **S25. UK payslips** (PDF)

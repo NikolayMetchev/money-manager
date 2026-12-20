@@ -1,13 +1,16 @@
 package com.moneymanager.core.engine
 
+import com.moneymanager.bigdecimal.BigDecimal
 import com.moneymanager.core.model.SourceKey
 import com.moneymanager.core.model.SourceRow
+import com.moneymanager.core.model.Standing
 import kotlinx.datetime.DayOfWeek
 import kotlinx.datetime.LocalDate
 import kotlin.math.abs
 
 internal const val DEFAULT_WINDOW = 3
 private const val MILLIS_PER_DAY = 86_400_000L
+private const val SWEEP_TIME_MILLIS = 2_000L
 
 /** How many ways a pair at one distance in time can be preferred to another: its other sides agree, a person said so. */
 private const val PAIR_PREFERENCES = 4
@@ -239,16 +242,19 @@ private fun withLaterSteps(
     existing: List<List<Record>>,
 ): Matched {
     // Overlapping exports repeat a half of an exchange, and a person may have typed its other half: step 7 can still pair it.
-    val halves =
+    val repeatable =
         existing
-            .filter { group -> group.size > 1 && group.any { it.exchangeHalf } && group.all { it.exchangeHalf || !it.speaks } }
-            .associateBy { group -> group.first { it.exchangeHalf } }
-    val unmatched = existing.filter { it.size == 1 }.flatten() + halves.keys
+            .filter { group ->
+                val half = group.any { it.exchangeHalf } && group.all { it.exchangeHalf || !it.speaks }
+                val fill = group.all { it.trade && it.fillOf != null && it.fillOf == group.first().fillOf }
+                group.size > 1 && (half || fill)
+            }.associateBy { group -> group.first { it.speaks } }
+    val unmatched = existing.filter { it.size == 1 }.flatten() + repeatable.keys
     val later = laterSteps(ordered, unmatched)
-    val whole = { record: Record -> halves[record] ?: listOf(record) }
+    val whole = { record: Record -> repeatable[record] ?: listOf(record) }
     val [kept, refused] = later.groups.partition { !refusedBetween(it, it) }
     return Matched(
-        existing.filter { group -> group.size > 1 && group !in halves.values } + kept.map { group -> group.flatMap(whole) } +
+        existing.filter { group -> group.size > 1 && group !in repeatable.values } + kept.map { group -> group.flatMap(whole) } +
             (later.left + refused.flatten()).map(whole),
         later.suggestions,
     )
@@ -328,14 +334,37 @@ private fun matchStep(
     return null
 }
 
-/** Two trades of one account, at about the same time, of as many lines, that gave and received the same. */
+/** Two trades of one account that exchange the same assets. Fees may be split into separate lines by one source. */
 private fun tradesAgree(
     first: Record,
     second: Record,
     values: (Line) -> List<Movement>,
-): Boolean =
-    first.trade && second.trade && first.lines.size == second.lines.size && first.dates.any { it in second.dates } &&
-        fits(values(first.own), values(second.own)) && fits(values(first.claim), values(second.claim))
+): Boolean {
+    if (!first.trade || !second.trade || first.dates.none { it in second.dates }) return false
+    val a = first.lines.filter { it.standing == Standing.Own }
+    val b = second.lines.filter { it.standing == Standing.Own }
+    if (a.size == b.size && a.all { line -> b.any { fits(values(line), values(it)) } }) return true
+    // A sweep of small balances lists each amount it gave. The receiving amount may have been rounded separately
+    // on each of those rows, so compare the sum within one unit of its displayed precision per row.
+    if (oneStrategy(first, second) || first.instant == null || second.instant == null) return false
+    if (timeDistance(first, second) > SWEEP_TIME_MILLIS) return false
+    val aOut = a.filter { it.movement.amount < BigDecimal.ZERO }
+    val bOut = b.filter { it.movement.amount < BigDecimal.ZERO }
+    val aIn = a.singleOrNull { it.movement.amount > BigDecimal.ZERO } ?: return false
+    val bIn = b.singleOrNull { it.movement.amount > BigDecimal.ZERO } ?: return false
+    if (aOut.size != bOut.size || aOut.any { line -> bOut.none { fits(values(line), values(it)) } }) return false
+    val received = aIn.movement
+    val other = bIn.movement
+    if (!received.copy(amount = other.amount).sameAmountAs(other)) return false
+    val feeOnCredit =
+        first.lines.any { it.feeOf?.let(first.lines::getOrNull) === aIn } ||
+            second.lines.any { it.feeOf?.let(second.lines::getOrNull) === bIn }
+    if (!feeOnCredit) return false
+    val decimals = maxOf(received.amount.decimals(), other.amount.decimals())
+    // The credit and its fee can each be rounded at the displayed precision before the amounts are added.
+    val rounding = BigDecimal((aOut.size * 3).toString()).movePointLeft(decimals)
+    return (received.amount - other.amount).abs() <= rounding
+}
 
 private fun fits(
     first: List<Movement>,
