@@ -43,6 +43,19 @@ class PdfLineBuilderTest {
     }
 
     @Test
+    fun `a tilted OCR row can be straightened while its evidence box stays where it was read`() {
+        val glyphs = listOf(10.0, 60.0, 110.0, 160.0, 210.0, 260.0).flatMap { x ->
+            listOf(200.0, 170.0).map { y -> PdfGlyph("X", x, x + 5, y + x * 0.025, 10.0) }
+        }
+        val slope = estimatedSlope(glyphs)
+        val page = PdfPage(1, glyphs, readByOcr = true, rowSlope = slope)
+        val rows = PdfLineBuilder.buildPlaced(listOf(page))
+        assertEquals(2, rows.size)
+        assertEquals(glyphs.maxOf { it.baseline + it.size }, rows.first().top)
+        assertEquals(glyphs.minOf { it.baseline }, rows.last().bottom)
+    }
+
+    @Test
     fun `kerned glyphs closer than a space stay one word`() {
         val result = lines(word("AB", 0.0, 700.0), word("C", 10.5, 700.0))
         assertEquals(listOf("ABC"), result)

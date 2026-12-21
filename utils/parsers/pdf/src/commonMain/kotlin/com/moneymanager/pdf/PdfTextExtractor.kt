@@ -23,6 +23,7 @@ data class PdfPage(
     val tool: String? = null,
     val readByOcr: Boolean = false,
     internal val widerRows: Boolean = false,
+    internal val rowSlope: Double = 0.0,
 )
 
 /**
