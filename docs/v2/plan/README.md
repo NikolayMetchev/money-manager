@@ -318,9 +318,9 @@ balances are the same, on the files of the tests and on [real ones](#g-groundwor
   latest layout fixes. The remaining OCR layouts and the full real-file comparison still need to be finished.
 - [ ] **S26. UK P60s** (PDF). The strategy reads annual pay, tax and National Insurance figures as
   stated totals, without posting movements. The real-file replay recognises 22 of 24 documents; two still need OCR work.
-- [ ] **S27. Koinly and Accointing,** as comparison sources. Both export layouts are read as comparison records,
-  including distinct fee currencies and reciprocal wallet transfers. The synthetic cross-app scenario passes; the
-  complete real-export replay and per-account reconciliation still need checking.
+- [x] **S27. Koinly and Accointing,** as comparison sources. All six original exports were read and saved as
+  comparison records, with no counted balance movements. The cross-app scenario is enabled, and explicitly records
+  the difference in the account the old app used for an otherwise unidentified Binance funding leg.
 - [ ] **S28. GnuCash and Money Manager databases,** as comparison sources
 - [ ] **S29. All of them together,** in one database, against `main`. This is where sources meet that were never tested
   together.
