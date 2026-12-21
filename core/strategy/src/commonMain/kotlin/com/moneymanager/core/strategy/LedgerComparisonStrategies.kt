@@ -1,6 +1,6 @@
 package com.moneymanager.core.strategy
 
-private val sqliteLedgerRules =
+private const val SQLITE_LEDGER_RULES =
     """[
       { "then": { "time": { "read": "{posted}", "formats": ["yyyy-MM-dd HH:mm:ss.SSS", "yyyy-MM-dd HH:mm:ss", "iso"] },
                    "description": ["{description}", "{event}"], "identifiers": { "Ledger event": "{event}" },
@@ -19,12 +19,12 @@ internal val GNUCASH_SQLITE get() =
     """{
       "name": "GnuCash", "comparison": "GnuCash",
       "recognise": { "kind": "sqlite", "tables": ["accounts", "commodities", "splits", "transactions"] },
-      "query": "${gnucashQuery.replace('\n', ' ')}",
+      "query": "${GNUCASH_QUERY.replace('\n', ' ')}",
       "rowsFrom": { "splits": [{ "guid": "{split}" }, { "guid": "{other}" }], "transactions": { "guid": "{tx}" } },
-      "rules": $sqliteLedgerRules
+      "rules": $SQLITE_LEDGER_RULES
     }"""
 
-private val gnucashQuery =
+private const val GNUCASH_QUERY =
     """
     WITH RECURSIVE paths(guid, path) AS (
         SELECT guid, '' FROM accounts WHERE parent_guid IS NULL
@@ -56,18 +56,18 @@ private val gnucashQuery =
     )
     SELECT m.*, strftime('%Y-%m-%d %H:%M:%f', t.post_date) AS posted, t.description, 0 AS excluded
     FROM movements m JOIN transactions t ON t.guid = m.tx ORDER BY posted, event
-    """.trimIndent()
+    """
 
 internal val MONEY_MANAGER_SQLITE get() =
     """{
       "name": "Money Manager", "comparison": "Money Manager",
       "recognise": { "kind": "sqlite", "tables": ["account", "transfer", "trade", "transfer_attribute", "trade_attribute"] },
-      "query": "${moneyManagerQuery.replace('\n', ' ')}",
+      "query": "${MONEY_MANAGER_QUERY.replace('\n', ' ')}",
       "rowsFrom": { "transfer": { "id": "{transfer_id}" }, "trade": { "id": "{trade_id}" } },
-      "rules": $sqliteLedgerRules
+      "rules": $SQLITE_LEDGER_RULES
     }"""
 
-private val moneyManagerQuery =
+private const val MONEY_MANAGER_QUERY =
     """
     WITH movements AS (
         SELECT 'transfer ' || id AS event, id AS transfer_id, NULL AS trade_id, timestamp, description,
@@ -88,4 +88,4 @@ private val moneyManagerQuery =
     FROM movements m JOIN account s ON s.id = m.source_account_id JOIN account t ON t.id = m.target_account_id
     JOIN asset_details a ON a.id = m.asset_id LEFT JOIN asset_details b ON b.id = m.to_asset_id
     ORDER BY m.timestamp, m.event
-    """.trimIndent()
+    """

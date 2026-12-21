@@ -60,9 +60,7 @@ internal class ComparisonState(
     fun lineage(record: Long): List<Long> = listOf(record) + carried[record].orEmpty()
 
     /** The adoption in force for a record that counts, its own or an older copy's. */
-    fun adoption(record: Long): Long? = lineage(record).firstNotNullOfOrNull { adoptions[it] }
-
-    val adopted: Set<Long> get() = visible.filter { adoption(it.id) != null }.mapTo(mutableSetOf()) { it.id }
+    fun adoption(record: Long): Long? = adoptions[record] ?: carried[record].orEmpty().firstNotNullOfOrNull { adoptions[it] }
 }
 
 private fun timeOf(
@@ -354,7 +352,7 @@ internal suspend fun MoneyManagerDatabase.adoptions(): Adoptions {
             .associate { it.record_line_id to followEntityMerge(it.account_id, merges) }
     for (comparison in reconciliationQueries.allComparisons().awaitAsList()) {
         val state = this.comparisonState(comparison.id)
-        for (record in state.visible.filter { it.id in state.adopted }) {
+        for (record in state.visible.filter { state.adoption(it.id) != null }) {
             records += record.id
             carried[record.id] = state.carried[record.id].orEmpty()
             for (line in record.lines) {
