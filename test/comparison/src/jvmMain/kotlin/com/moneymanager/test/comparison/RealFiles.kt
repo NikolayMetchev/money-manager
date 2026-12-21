@@ -63,9 +63,14 @@ suspend fun realFilesReport(
             .map { it to checksum(it) }
     val [both, onlyInFolder] = inFolder.distinctBy { it.second }.partition { it.second in imported }
     val inBoth = both.map { it.second }.toSet()
-    val onlyInDatabase = imported.values.filter { it.checksum !in inBoth }
+    val typed = imported.values.filter { it.withoutOriginal && it.checksum !in inBoth }
+    val onlyInDatabase = imported.values.filter { it.checksum !in inBoth && !it.withoutOriginal }
 
-    val files = both.map { [file, sum] -> Given.File(file.name, file.readBytes(), imported.getValue(sum).account) }
+    val files =
+        both.map { [file, sum] ->
+            val kept = imported.getValue(sum)
+            Given.File(file.name, file.readBytes(), kept.account, kept.typed)
+        } + typed.map { Given.File(it.name, ByteArray(0), it.account, it.typed) }
     val downloads = old.downloads.filter { only.strategies.isEmpty() || it.name in only.strategies }
     val gift = Gift(files + downloads, old.cards)
     val new = newApp.balances(gift)?.of(only.accounts)
@@ -73,6 +78,7 @@ suspend fun realFilesReport(
 
     return buildList {
         add("Files: ${both.size} in both, ${onlyInFolder.size} only in the folder, ${onlyInDatabase.size} only in the database")
+        if (typed.isNotEmpty()) add("Typed documents without an original file: ${typed.size}")
         onlyInFolder.forEach { add("  only in the folder: ${folder.relativize(it.first)}") }
         onlyInDatabase.map { it.name }.sorted().forEach { add("  only in the database: $it") }
         add("Downloads: ${downloads.size}")

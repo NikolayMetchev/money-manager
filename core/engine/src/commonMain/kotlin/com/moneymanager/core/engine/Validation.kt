@@ -182,10 +182,11 @@ private fun checkLineShape(
     val half = lines.singleOrNull()?.takeIf { it.exchanged && it.standing == Standing.Own }
     val owns = lines.count { it.standing == Standing.Own }
     val trade = lines.size >= 2 && owns == lines.size && lines.all { it.exchanged }
+    val claims = lines.size >= 2 && owns == 0 && lines.none { it.exchanged }
     val partial =
         lines.singleOrNull()?.takeIf { !it.exchanged && it.standing == Standing.Own } != null &&
             record.gaps.any { it.kind == GapKind.PART }
-    require(half != null || trade || partial || passesThrough(lines) || (lines.size == 2 && owns == 1)) {
+    require(half != null || trade || partial || claims || passesThrough(lines) || (lines.size == 2 && owns == 1)) {
         "Invalid transfer lines"
     }
     if (trade) {

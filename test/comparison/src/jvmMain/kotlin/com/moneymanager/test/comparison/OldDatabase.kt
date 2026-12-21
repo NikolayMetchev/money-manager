@@ -23,6 +23,8 @@ data class KeptFile(
     val checksum: String,
     val account: String?,
     val strategy: String?,
+    val typed: Map<Int, List<String>> = emptyMap(),
+    val withoutOriginal: Boolean = false,
 )
 
 /** What is read from a database of the old app. [cards] are the last four digits of the card of an account. */
@@ -66,7 +68,22 @@ private suspend fun DatabaseComponent.read(): OldDatabase {
             .getAllImports()
             .first()
             .filter { it.lastAppliedAt != null && !it.ignored }
-            .map { KeptFile(it.originalFileName, it.fileChecksum, names[it.lastAppliedAccountId], it.lastAppliedStrategyName) }
+            .map { imported ->
+                val typed =
+                    if (csvImportRepository.isPdfTypedByHand(imported.id)) {
+                        csvImportRepository.getPdfLines(imported.id).orEmpty().groupBy({ it.page - 1 }, { it.text })
+                    } else {
+                        emptyMap()
+                    }
+                KeptFile(
+                    imported.originalFileName,
+                    imported.fileChecksum,
+                    names[imported.lastAppliedAccountId],
+                    imported.lastAppliedStrategyName,
+                    typed,
+                    typed.isNotEmpty() && csvImportRepository.getPdfFile(imported.id)?.isEmpty() == true,
+                )
+            }
     val cards =
         accountAttributeRepository
             .getAll()

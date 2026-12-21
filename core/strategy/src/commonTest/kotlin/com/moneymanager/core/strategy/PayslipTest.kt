@@ -1,0 +1,48 @@
+package com.moneymanager.core.strategy
+
+import com.moneymanager.core.model.LineAccount
+import com.moneymanager.core.model.Standing
+import kotlinx.coroutines.test.runTest
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertIs
+import kotlin.test.assertTrue
+import kotlin.time.Instant
+
+class PayslipTest {
+    @Test
+    fun `one payslip claims gross pay tax pension and net pay and itemises its earnings`() =
+        runTest {
+            val text =
+                listOf(
+                    "Employee No. 1234",
+                    "Pay Day 31/01/2026",
+                    "Example Limited  Tax Month 10",
+                    "Earnings   Rate   Amount   Deductions   Amount",
+                    "Salary   2700.00   Tax   420.00",
+                    "Overtime   300.00   NI (Category A)   180.00",
+                    "Employees Pension   100.00",
+                    "Total Earnings   3000.00   Total Deductions   700.00",
+                    "Net Pay   2300.00",
+                )
+            val file = SourceFile("payslip.pdf", ByteArray(0), typed = mapOf(0 to text))
+            val batch = assertIs<FileReading.Read>(readFile(file, NOW)).file.batch
+            assertTrue(batch.unread.isEmpty(), batch.unread.toString())
+            val record = batch.records.single()
+            val claimed = record.lines.filter { it.standing == Standing.Claimed }
+            assertEquals(4, claimed.size)
+            val amounts =
+                claimed.associate {
+                    (it.account as LineAccount.Reported)
+                        .record.names
+                        .firstOrNull()
+                        ?.value to it.amount.toString()
+                }
+            assertEquals(mapOf("Example Limited" to "-3000", "HMRC" to "600", "Pension" to "100", null to "2300"), amounts)
+            assertEquals(listOf("Salary", "Overtime"), claimed.first().subLines.map { it.description })
+        }
+
+    private companion object {
+        val NOW = Instant.parse("2026-02-01T00:00:00Z")
+    }
+}

@@ -159,6 +159,7 @@ private class Assembly(
 
         // The rows of the lines it took in: other rows' lines of the same coin of a trade.
         val rows = piece.row.rows.toMutableSet()
+        val itemisation = mutableListOf<ImportSubLine>()
 
         // Once balanced, every line that is still counted has an amount.
         val known get() = checkNotNull(amount) { "$name has no amount" }
@@ -199,7 +200,7 @@ private class Assembly(
         if (allBalances && lines.any { it.standing == LineIs.BALANCE && it.amount == null }) {
             refuse("A complete list of balances has an unread amount")
         }
-        val merged = mergeTradeLines(lines)
+        val merged = mergeTradeLines(lines) + mergeClaimedLines(lines)
         // A balance of nothing is still a balance the statement states; any other line of nothing moves nothing.
         val counted =
             lines.filter {
@@ -211,6 +212,15 @@ private class Assembly(
             }
         balance(counted, gaps.isNotEmpty())
         val present = counted.filter { it.amount != null && (it.standing == LineIs.BALANCE || it.known.signum() != 0) }
+        if (present.none { it.standing == LineIs.OWN }) {
+            val claims = present.filter { it.standing == LineIs.CLAIMED }
+            if (claims.groupBy { it.asset.key() }.values.any { each ->
+                    each.fold(BigDecimal.ZERO) { sum, line -> sum + line.known }.signum() != 0
+                }
+            ) {
+                refuse("The document's claimed amounts do not add up")
+            }
+        }
         val ordered = order(present)
         val importLines =
             ordered.map { line ->
@@ -222,8 +232,8 @@ private class Assembly(
                     rows = line.rows,
                     places = line.places,
                     exchanged = line.build.exchanged == true,
-                    subLines = parts.filter { part -> parentOf(part, ordered) === line }.map { subLine(it, line) },
-                    figure = line.build.figure,
+                    subLines = line.itemisation + parts.filter { part -> parentOf(part, ordered) === line }.map { subLine(it, line) },
+                    figure = line.build.figure.takeIf { line.itemisation.isEmpty() && line.standing != LineIs.TOTAL },
                 )
             }
         for (part in parts) {
@@ -262,6 +272,33 @@ private class Assembly(
         for ([_, same] in trade.groupBy { it.build.account to it.asset.key() }) {
             val first = same.first()
             for (line in same.drop(1).filter { other -> other.piece !== first.piece }) {
+                first.amount = first.known + line.known
+                first.places = (first.places + line.places).distinct()
+                first.rows += line.rows
+                merged[line] = first
+            }
+        }
+        return merged
+    }
+
+    /** A document with no own lines can itemise the claimed destination of its money over several rows. */
+    private fun mergeClaimedLines(lines: List<Named>): Map<Named, Named> {
+        if (lines.any { it.standing == LineIs.OWN }) return emptyMap()
+        val merged = mutableMapOf<Named, Named>()
+        val claims = lines.filter { it.standing == LineIs.CLAIMED && it.build.description != null && it.amount != null }
+        for (same in claims
+            .groupBy {
+                Triple(
+                    it.name,
+                    (it.build.account as? LineAccountValue.Reported)?.record?.let { account ->
+                        account.names.map { name -> name.value } to account.identifiers.map { identifier -> identifier.value }
+                    },
+                    it.asset.key(),
+                )
+            }.values) {
+            val first = same.first()
+            first.itemisation += same.map { ImportSubLine(checkNotNull(it.build.description).value, it.known, it.build.figure) }
+            for (line in same.drop(1)) {
                 first.amount = first.known + line.known
                 first.places = (first.places + line.places).distinct()
                 first.rows += line.rows

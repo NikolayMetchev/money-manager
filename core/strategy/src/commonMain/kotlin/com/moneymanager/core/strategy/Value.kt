@@ -68,6 +68,8 @@ sealed interface Value {
         val formats: List<String>,
         val zone: Value? = null,
         val yearFrom: Value? = null,
+        /** Month and day of an annual period start (MM-dd). */
+        val yearStart: String? = null,
     ) : Value
 }
 

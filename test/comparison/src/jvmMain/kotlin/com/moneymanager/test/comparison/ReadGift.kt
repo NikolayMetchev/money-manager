@@ -41,7 +41,8 @@ internal suspend fun Gift.readFiles(): List<FileBatch>? =
         // same moment that disagree are set aside.
         .map { [source, producedAt] ->
             val account = source.account?.let { AccountRecord(listOf(Fact(it)), emptyList()) }
-            val reading = readFile(SourceFile(source.name, source.content, account), producedAt) as? FileReading.Read ?: return null
+            val reading =
+                readFile(SourceFile(source.name, source.content, account, source.typed), producedAt) as? FileReading.Read ?: return null
             // v2 reads a scenario only once it reads every row of every file.
             reading.file.takeIf { it.batch.unread.isEmpty() } ?: return null
         }.distinctBy { it.batch.source }
@@ -87,7 +88,7 @@ val newApp =
 internal suspend fun Gift.unreadFiles(): List<String> =
     sources.filterIsInstance<Given.File>().mapNotNull { source ->
         val account = source.account?.let { AccountRecord(listOf(Fact(it)), emptyList()) }
-        when (val reading = readFile(SourceFile(source.name, source.content, account), FILE_TIME)) {
+        when (val reading = readFile(SourceFile(source.name, source.content, account, source.typed), FILE_TIME)) {
             is FileReading.Read -> {
                 reading.file.batch.unread
                     .takeIf { it.isNotEmpty() }
