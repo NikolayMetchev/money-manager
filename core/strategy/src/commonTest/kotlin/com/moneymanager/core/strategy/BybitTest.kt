@@ -45,7 +45,7 @@ class BybitTest {
             val [clock, history] = server.calls
             assertTrue(clock.headers.isEmpty())
             assertEquals("1767225601000", history.headers["timestamp"])
-            assertTrue(history.headers.getValue("signature").length == 64)
+            assertEquals(64, history.headers.getValue("signature").length)
         }
 
     private companion object {
