@@ -26,25 +26,34 @@ import kotlin.time.toKotlinInstant
  * a commit or a pull request. `bazel run` would send the paths to BuildBuddy, so build it and start it yourself:
  * ```
  * bazel build --config=rbe //test/comparison:real_files
- * bazel-bin/test/comparison/real_files <folder> <database> [--strategy <name>]… [--account <name>]… [--include-old-ledger]
+ * bazel-bin/test/comparison/real_files <folder> <database> [--strategy <name>]… [--account <name>]… [--include-old-ledger] [--compare-readable]
  * ```
  * A strategy is checked before v2 reads everything by naming it and the accounts of its own lines: v2 gets only the files that
  * the old app imported with those strategies, or downloads they made, and only the balances of those accounts are compared. The
  * other ends of their transactions are shared with other sources, so they are left out. `--include-old-ledger` also reads
- * the old database itself as Money Manager comparison evidence.
+ * the old database itself as Money Manager comparison evidence. `--compare-readable` prints a partial comparison if
+ * files are unread, listing any omitted files. The full comparison remains strict.
  */
 fun main(args: Array<String>) {
     Logger.setMinSeverity(Severity.Error)
     val flags = args.drop(2)
-    val options = flags.filterNot { it == INCLUDE_LEDGER }.chunked(2)
+    val options = flags.filterNot { it in setOf(INCLUDE_LEDGER, COMPARE_READABLE) }.chunked(2)
     if (args.size < 2 || options.any { it.size != 2 || it.first() !in setOf(STRATEGY, ACCOUNT) }) {
-        System.err.println("usage: real_files <folder> <database> [$STRATEGY <name>]… [$ACCOUNT <name>]… [$INCLUDE_LEDGER]")
+        System.err
+            .println("usage: real_files <folder> <database> [$STRATEGY <name>]… [$ACCOUNT <name>]… [$INCLUDE_LEDGER] [$COMPARE_READABLE]")
         exitProcess(2)
     }
     val [folder, database] = args.take(2).map { Path(it) }
     val named = { option: String -> options.filter { it.first() == option }.map { it.last() }.toSet() }
     runBlocking {
-        realFilesReport(folder, database, newApp, only = Only(named(STRATEGY), named(ACCOUNT)), includeOldLedger = INCLUDE_LEDGER in flags)
+        realFilesReport(
+            folder,
+            database,
+            newApp,
+            only = Only(named(STRATEGY), named(ACCOUNT)),
+            includeOldLedger = INCLUDE_LEDGER in flags,
+            compareReadable = COMPARE_READABLE in flags,
+        )
     }.forEach(::println)
 }
 
@@ -57,6 +66,7 @@ suspend fun realFilesReport(
     only: Only = Only(),
     unread: suspend (Gift) -> List<String> = { it.unreadFiles() + it.unreadDownloads() },
     includeOldLedger: Boolean = false,
+    compareReadable: Boolean = false,
 ): List<String> {
     require(folder.isDirectory()) { "There is no folder at $folder" }
     val old = readOldDatabase(database)
@@ -93,7 +103,8 @@ suspend fun realFilesReport(
             }
     val downloads = old.downloads.filter { only.strategies.isEmpty() || it.name in only.strategies }
     val gift = Gift(files.sortedBy { it.producedAt } + downloads, old.cards)
-    val new = newApp.balances(gift)?.of(only.accounts)
+    val partial = if (compareReadable) replayReadable(gift) else null
+    val new = (if (partial == null) newApp.balances(gift) else partial.balances)?.of(only.accounts)
     val oldBalances = old.balances.of(only.accounts)
 
     return buildList {
@@ -109,8 +120,12 @@ suspend fun realFilesReport(
         add("Balances: ${oldBalances.holdings.size} in the old app")
         if (new == null) {
             add("v2 can't read all of this yet")
-            unread(gift).forEach { add("  $it") }
+            (partial?.unread ?: unread(gift)).forEach { add("  $it") }
         } else {
+            if (partial != null && partial.unread.isNotEmpty()) {
+                add("Partial comparison: ${partial.unread.size} unread files omitted")
+                partial.unread.forEach { add("  $it") }
+            }
             val differences = differences(oldBalances, new)
             add("${differences.size} balances differ in v2, which has ${new.holdings.size}")
             differences.forEach { add("  $it") }
@@ -129,6 +144,7 @@ data class Only(
 private const val STRATEGY = "--strategy"
 private const val ACCOUNT = "--account"
 private const val INCLUDE_LEDGER = "--include-old-ledger"
+private const val COMPARE_READABLE = "--compare-readable"
 
 private fun Balances.of(accounts: Set<String>): Balances =
     if (accounts.isEmpty()) this else Balances(holdings.filter { it.account in accounts }.map { it to this[it] })

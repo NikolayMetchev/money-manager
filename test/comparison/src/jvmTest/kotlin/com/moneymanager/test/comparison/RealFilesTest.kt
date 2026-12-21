@@ -95,6 +95,19 @@ class RealFilesTest {
     }
 
     @Test
+    fun an_explicit_partial_comparison_reports_each_omitted_file() =
+        report(
+            files = listOf(csv),
+            newApp = { error("The partial comparison uses the readable sources") },
+            only = Only(setOf(PAYPAL_CSV), setOf(PAYPAL)),
+            compareReadable = true,
+        ) { [lines, _] ->
+            assertTrue("Partial comparison: 1 unread files omitted" in lines)
+            assertTrue(lines.any { it.startsWith("  $csv: ") })
+            assertTrue(lines.any { "balances differ in v2, which has 0" in it })
+        }
+
+    @Test
     fun the_old_database_can_also_be_given_as_a_comparison_file() {
         var gift: Gift? = null
         report(
@@ -154,30 +167,33 @@ class RealFilesTest {
         newApp: NewApp,
         only: Only = Only(),
         includeOldLedger: Boolean = false,
+        compareReadable: Boolean = false,
         check: (Pair<List<String>, Balances>) -> Unit,
-    ): Unit = runTest(timeout = 10.minutes) {
-        val folder = createTempDirectory("comparison-test")
-        files.forEach { folder.resolve(it).writeText(it) }
-        val location: DbLocation = createTestDatabaseLocation()
-        OracleDatabase.with(scenario, location) {
-            import()
-            val old = db.balances()
-            val database = Path(location.path)
-            val before = database.readBytes()
-            // The oracle gives its files a made-up checksum.
-            val lines =
-                realFilesReport(
-                    folder,
-                    database,
-                    newApp,
-                    { file: Path -> "checksum-${file.name}" },
-                    only,
-                    includeOldLedger = includeOldLedger,
-                )
-            assertContentEquals(before, database.readBytes())
-            check(lines to old)
+    ): Unit =
+        runTest(timeout = 10.minutes) {
+            val folder = createTempDirectory("comparison-test")
+            files.forEach { folder.resolve(it).writeText(it) }
+            val location: DbLocation = createTestDatabaseLocation()
+            OracleDatabase.with(scenario, location) {
+                import()
+                val old = db.balances()
+                val database = Path(location.path)
+                val before = database.readBytes()
+                // The oracle gives its files a made-up checksum.
+                val lines =
+                    realFilesReport(
+                        folder,
+                        database,
+                        newApp,
+                        { file: Path -> "checksum-${file.name}" },
+                        only,
+                        includeOldLedger = includeOldLedger,
+                        compareReadable = compareReadable,
+                    )
+                assertContentEquals(before, database.readBytes())
+                check(lines to old)
+            }
         }
-    }
 
     private companion object {
         const val PAYPAL = "PayPal"

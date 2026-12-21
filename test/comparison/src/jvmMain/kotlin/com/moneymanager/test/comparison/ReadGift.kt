@@ -34,53 +34,78 @@ import kotlin.time.Instant
 
 internal val FILE_TIME = Instant.parse("2026-12-01T00:00:00Z")
 
-internal suspend fun Gift.readFiles(): List<FileBatch>? =
+internal suspend fun Gift.readFiles(unread: MutableList<String>? = null): List<FileBatch>? =
     sources
         .filterIsInstance<Given.File>()
         .let { files -> files.mapIndexed { index, file -> file to (file.producedAt ?: (FILE_TIME - (files.size - index).seconds)) } }
         // Each file is produced a moment after the one before, as files a person downloads one by one are: two produced at the
         // same moment that disagree are set aside.
-        .map { [source, producedAt] ->
-            val reading = source.read(producedAt) as? FileReading.Read ?: return null
-            // v2 reads a scenario only once it reads every row of every file.
-            reading.file.takeIf { it.batch.unread.isEmpty() } ?: return null
+        .mapNotNull { [source, producedAt] ->
+            val reading = source.read(producedAt)
+            val failure = source.unreadReason(reading)
+            if (failure != null) {
+                if (unread == null) return null
+                unread += failure
+                null
+            } else {
+                (reading as FileReading.Read).file
+            }
         }.distinctBy { it.batch.source }
 
 val newApp =
     NewApp { gift ->
         val files = gift.readFiles() ?: return@NewApp null
-        withInMemoryLedger { database ->
-            val downloads = mutableListOf<DownloadBatch>()
-            val connections = mutableMapOf<String, Connection>()
-            val earlier = mutableMapOf<String, Map<String, List<JsonElement>>>()
-            for ([index, source] in gift.sources.filterIsInstance<Given.Download>().withIndex()) {
-                val producedAt = source.producedAt ?: (FILE_TIME + index.seconds)
-                val strategy = builtInStrategies.singleOrNull { it.name == source.name && it.api != null } ?: return@withInMemoryLedger null
-                val connection =
-                    connections.getOrPut(source.name) {
-                        val strategyId = database.saveImportStrategy(strategy.name, StrategyJson.write(strategy))
-                        Connection(database.registerConnection(strategy.name, strategyId), strategy.name, strategy)
-                    }
-                val previous = earlier[source.name].orEmpty()
-                val download = strategy.replay(source.recordedAnswers(strategy), producedAt, previous)
-                if (download.errors.isNotEmpty()) return@withInMemoryLedger null
-                val batch = connection.read(download, producedAt, previous)
-                if (batch.batch.unread.isNotEmpty()) return@withInMemoryLedger null
-                downloads += batch
-                val current = strategy.itemsByRequest(download.exchanges)
-                earlier[source.name] =
-                    (previous.keys + current.keys).associateWith { name ->
-                        (previous[name].orEmpty() + current[name].orEmpty()).distinct()
-                    }
-            }
-            database.applyRequest(ImportRequest(files, FILE_TIME, downloads = downloads)).requireSaved()
-            Balances(
-                database.ledgerQueries
-                    .allCountedLegs()
-                    .awaitAsList()
-                    .map { Holding(it.account, it.asset) to BigDecimal(it.amount) },
-            )
+        replayFiles(gift, files)
+    }
+
+internal data class PartialReplay(
+    val balances: Balances?,
+    val unread: List<String>,
+)
+
+/** A diagnostic replay that omits whole unread files and identifies each omission. */
+internal suspend fun replayReadable(gift: Gift): PartialReplay {
+    val unread = mutableListOf<String>()
+    val files = checkNotNull(gift.readFiles(unread))
+    val balances = replayFiles(gift, files)
+    return PartialReplay(balances, unread + if (balances == null) gift.unreadDownloads() else emptyList())
+}
+
+private suspend fun replayFiles(
+    gift: Gift,
+    files: List<FileBatch>,
+): Balances? =
+    withInMemoryLedger { database ->
+        val downloads = mutableListOf<DownloadBatch>()
+        val connections = mutableMapOf<String, Connection>()
+        val earlier = mutableMapOf<String, Map<String, List<JsonElement>>>()
+        for ([index, source] in gift.sources.filterIsInstance<Given.Download>().withIndex()) {
+            val producedAt = source.producedAt ?: (FILE_TIME + index.seconds)
+            val strategy = builtInStrategies.singleOrNull { it.name == source.name && it.api != null } ?: return@withInMemoryLedger null
+            val connection =
+                connections.getOrPut(source.name) {
+                    val strategyId = database.saveImportStrategy(strategy.name, StrategyJson.write(strategy))
+                    Connection(database.registerConnection(strategy.name, strategyId), strategy.name, strategy)
+                }
+            val previous = earlier[source.name].orEmpty()
+            val download = strategy.replay(source.recordedAnswers(strategy), producedAt, previous)
+            if (download.errors.isNotEmpty()) return@withInMemoryLedger null
+            val batch = connection.read(download, producedAt, previous)
+            if (batch.batch.unread.isNotEmpty()) return@withInMemoryLedger null
+            downloads += batch
+            val current = strategy.itemsByRequest(download.exchanges)
+            earlier[source.name] =
+                (previous.keys + current.keys).associateWith { name ->
+                    (previous[name].orEmpty() + current[name].orEmpty()).distinct()
+                }
         }
+        database.applyRequest(ImportRequest(files, FILE_TIME, downloads = downloads)).requireSaved()
+        Balances(
+            database.ledgerQueries
+                .allCountedLegs()
+                .awaitAsList()
+                .map { Holding(it.account, it.asset) to BigDecimal(it.amount) },
+        )
     }
 
 private suspend fun Given.File.read(producedAt: Instant): FileReading {
@@ -97,16 +122,19 @@ private suspend fun Given.File.read(producedAt: Instant): FileReading {
 /** Why v2 doesn't read each file of the gift that it doesn't read yet, one line each. */
 internal suspend fun Gift.unreadFiles(): List<String> =
     sources.filterIsInstance<Given.File>().mapNotNull { source ->
-        when (val reading = source.read(source.producedAt ?: FILE_TIME)) {
-            is FileReading.Read -> {
-                reading.file.batch.unread
-                    .takeIf { it.isNotEmpty() }
-                    ?.let { "${source.name}: ${it.size} rows unread, the first ${it.first()}" }
-            }
+        source.unreadReason(source.read(source.producedAt ?: FILE_TIME))
+    }
 
-            else -> {
-                "${source.name}: $reading"
-            }
+private fun Given.File.unreadReason(reading: FileReading): String? =
+    when (reading) {
+        is FileReading.Read -> {
+            reading.file.batch.unread
+                .takeIf { it.isNotEmpty() }
+                ?.let { "$name: ${it.size} rows unread, the first ${it.first()}" }
+        }
+
+        else -> {
+            "$name: $reading"
         }
     }
 
