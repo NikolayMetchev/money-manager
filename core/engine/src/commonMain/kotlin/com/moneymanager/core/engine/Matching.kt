@@ -216,8 +216,8 @@ private fun matchSpeaking(records: List<Record>): Matched {
         val timeAmbiguities =
             possible
                 .flatMap { listOf(it.first to it.second, it.second to it.first) }
-                .filter { (index, _) -> ordered[index].timeRange != null }
-                .groupBy { (index, other) -> index to ordered[other].source }
+                .filter { [index, _] -> ordered[index].timeRange != null }
+                .groupBy { [index, other] -> index to ordered[other].source }
                 .values
                 .filter { it.size > 1 }
                 .flatten()

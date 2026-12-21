@@ -42,7 +42,7 @@ class BybitTest {
             val server = FakeServer { call, _ -> if (call.url.endsWith("/clock")) ok("""{"time":1767225601000}""") else ok("{}") }
             val download = downloader(strategy, server, NOW, mapOf("api key" to "key", "api secret" to "secret")).download()
             assertTrue(download.errors.isEmpty())
-            val (clock, history) = server.calls
+            val [clock, history] = server.calls
             assertTrue(clock.headers.isEmpty())
             assertEquals("1767225601000", history.headers["timestamp"])
             assertTrue(history.headers.getValue("signature").length == 64)
