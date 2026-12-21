@@ -93,12 +93,13 @@ class ItemRow(
     private fun matchedList(name: String): List<Fact<String>>? {
         val match = MATCHED_LIST.matchEntire(name) ?: return null
         val [list, comparisons, read] = match.destructured
-        val keys = comparisons.split(',').map { comparison ->
-            val [earlier, current] = comparison.split('=', limit = 2)
-            val field = steps(earlier.substringBefore('~'))
-            val tolerance = earlier.substringAfter('~', "").takeIf { it.isNotEmpty() }?.let(::BigDecimal)
-            ListKey(field, facts(item, steps(current)).map { it.value }.toSet(), tolerance)
-        }
+        val keys =
+            comparisons.split(',').map { comparison ->
+                val [earlier, current] = comparison.split('=', limit = 2)
+                val field = steps(earlier.substringBefore('~'))
+                val tolerance = earlier.substringAfter('~', "").takeIf { it.isNotEmpty() }?.let(::BigDecimal)
+                ListKey(field, facts(item, steps(current)).map { it.value }.toSet(), tolerance)
+            }
         return lists[list]
             .orEmpty()
             .filter { candidate -> keys.all { key -> facts(candidate, key.field).any { key.matches(it.value) } } }
@@ -106,7 +107,11 @@ class ItemRow(
             .distinctBy { it.value }
     }
 
-    private class ListKey(val field: List<Step>, val values: Set<String>, val tolerance: BigDecimal?) {
+    private class ListKey(
+        val field: List<Step>,
+        val values: Set<String>,
+        val tolerance: BigDecimal?,
+    ) {
         fun matches(value: String): Boolean {
             if (tolerance == null) return value in values
             val amount = parseAmount(value) ?: return false
