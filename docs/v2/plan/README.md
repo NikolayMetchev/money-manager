@@ -296,11 +296,11 @@ balances are the same, on the files of the tests and on [real ones](#g-groundwor
   Unidentified. The exchange signs JSON requests, keeps every record of an order, and a transfer it says is with the app is
   with `Crypto.com`. On the real files the cash and exchange balances agree with the old app; the card and the app's CRO
   differ where `main` counted a record twice, and are [explained](../differences/import-engine/strategies.md#cryptocom-settled).
-- [ ] **S22. Binance** (CSV, API). The CSV and API strategies now read the six real exports and both recorded API sessions,
+- [x] **S22. Binance** (CSV, API). The CSV and API strategies read the six real exports and both recorded API sessions,
   including scientific-notation amounts, fees, spot snapshots, historical request keys, and repeated fills of a single order.
-  The synthetic comparison passes. The real comparison still has residual discrepancies against the recorded spot snapshot,
-  including Earn movements. S29 now matches a partial small-balance sweep to its complete statement and retains the
-  full credited amount. The remaining discrepancies need to be reconciled before this section is complete.
+  Partial small-balance sweeps match their complete statements, while real-time interest stays in Earn and distributions
+  already reported as flexible bonus rewards count once. The replay agrees with the recorded spot snapshot except for one
+  asset's sub-0.00001-unit residual, also present when summing the original CSV alone.
 - [x] **S23. Bybit** (CSV, API). The three wallet exports and the API book to one Bybit account. A deposit returned
   without a timestamp matches the uniquely dated statement movement within its request window; funding withdrawals
   include their fee, and internal wallet transfers move nothing on the combined account. All four real exports and
