@@ -240,6 +240,7 @@ class BinanceApiTest {
             }
         }
 
+    @Suppress("CyclomaticComplexMethod") // One fixture for each endpoint of the exchange.
     private fun answer(
         call: HttpCall,
         trades: String = BTC_USDT_FILL,
