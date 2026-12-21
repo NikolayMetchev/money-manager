@@ -387,6 +387,8 @@ exclude:
       # platform.* and the native-only libraries don't resolve: SQLiter's NO_VERSION_CHECK.
       - app/db/core/src/nativeMain/kotlin/com/moneymanager/database/NativeDatabaseManager.kt
       - app/db/write/src/commonMain/kotlin/com/moneymanager/database/write/MoneyManagerDatabaseWrapper.kt
+      # [5] — PdfLineBuilder is a same-module common source class.
+      - utils/parsers/pdf/src/commonMain/kotlin/com/moneymanager/pdf/PdfTextExtractor.kt
 
   # The Starlark plugin reports rules and module extensions other files load (`aar_import = rule(...)`)
   # and locals that are reassigned and then read (`line = line.strip()`, `quoted = not quoted`) as
@@ -859,6 +861,12 @@ exclude:
       - core/strategy/src/commonMain/kotlin/com/moneymanager/core/strategy/Sqlite.kt
       - core/strategy/src/jvmMain/kotlin/com/moneymanager/core/strategy/PlatformSqlite.kt
       - core/strategy/src/nativeMain/kotlin/com/moneymanager/core/strategy/PlatformSqlite.kt
+      # [2][5] — matching and PDF helpers, strategy catalogue definitions and JVM test fixtures are referenced by the import pipeline and its tests.
+      - core/engine/src/commonMain/kotlin/com/moneymanager/core/engine/Matching.kt
+      - core/strategy/src/commonMain/kotlin/com/moneymanager/core/strategy/P60Strategies.kt
+      - core/strategy/src/jvmTest/kotlin/com/moneymanager/core/strategy/CryptoComTest.kt
+      - test/comparison/src/jvmTest/kotlin/com/moneymanager/test/comparison/RealFilesTest.kt
+      - utils/parsers/pdf/src/commonMain/kotlin/com/moneymanager/pdf/PdfLineBuilder.kt
 
   # Bazel's output trees (generated SQLDelight sources, kotlin_constants output) are not hand-written code, and
   # user.bazelrc carries the CI's BuildBuddy key. Only literal paths are honoured by the linter (wildcard globs
