@@ -262,6 +262,8 @@ exclude:
       - app/model/core/src/commonMain/kotlin/com/moneymanager/domain/model/ImportFileKind.kt
       # [3] — keptMatching's pairs look always empty for the reason given under KotlinUnreachableCode.
       - core/engine/src/commonMain/kotlin/com/moneymanager/core/engine/EntityMerges.kt
+      # [5] — account and person IDs are nullable map lookups in refreshAccountRecognition.
+      - core/engine/src/commonMain/kotlin/com/moneymanager/core/engine/IdentityRecognition.kt
 
   # `assertEquals(emptyList(), decodeRowRules(...))` already has the expected value first.
   - name: KotlinMisorderedAssertEqualsArguments
@@ -812,6 +814,10 @@ exclude:
       - app/importer/src/commonMain/kotlin/com/moneymanager/importer/SourceObservations.kt
       # [2][5] — ImportDirectoryService and the directory integration tests call the scanner.
       - app/csvimporter/src/commonMain/kotlin/com/moneymanager/csvimporter/ImportDirectoryScanner.kt
+      # [2][5] — import and source-change paths refresh identity; catalogue tool tests call their helpers.
+      - core/engine/src/commonMain/kotlin/com/moneymanager/core/engine/CatalogueRecords.kt
+      - core/engine/src/commonMain/kotlin/com/moneymanager/core/engine/IdentityRecognition.kt
+      - tools/strategy-catalog/src/test/kotlin/com/moneymanager/tools/strategycatalog/StrategyCatalogToolTest.kt
 
   # Bazel's output trees (generated SQLDelight sources, kotlin_constants output) are not hand-written code, and
   # user.bazelrc carries the CI's BuildBuddy key. Only literal paths are honoured by the linter (wildcard globs

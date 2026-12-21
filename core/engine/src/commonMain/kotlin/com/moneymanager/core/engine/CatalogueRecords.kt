@@ -1,5 +1,3 @@
-@file:Suppress("UnusedSymbol") // Kotlin Multiplatform usages are outside the inspection module.
-
 package com.moneymanager.core.engine
 
 import app.cash.sqldelight.async.coroutines.awaitAsList
