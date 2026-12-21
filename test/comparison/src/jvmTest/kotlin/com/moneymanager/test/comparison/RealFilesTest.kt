@@ -95,7 +95,7 @@ class RealFilesTest {
     }
 
     @Test
-    fun an_explicit_partial_comparison_reports_each_omitted_file() =
+    fun an_explicit_partial_comparison_reports_each_omitted_file(): Unit =
         report(
             files = listOf(csv),
             newApp = { error("The partial comparison uses the readable sources") },

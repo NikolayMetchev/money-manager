@@ -16,7 +16,7 @@ internal fun estimatedSlope(glyphs: List<PdfGlyph>): Double {
     val heights = glyphs.map { it.size }.filter { it > 0 }.sorted()
     val height = heights.getOrNull(heights.size / 2) ?: return 0.0
     val slopes = mutableMapOf<Int, MutableList<Double>>()
-    for ((index, word) in ordered.withIndex()) {
+    for ([index, word] in ordered.withIndex()) {
         for (other in ordered.subList(index + 1, ordered.size)) {
             val distance = (other.left + other.right - word.left - word.right) / 2
             if (other.left - word.left > height * MAX_WORD_SEPARATION) break

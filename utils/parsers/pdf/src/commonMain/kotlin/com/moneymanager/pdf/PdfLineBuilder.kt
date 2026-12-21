@@ -55,7 +55,7 @@ object PdfLineBuilder {
 
         fun baseline(glyph: PdfGlyph) = glyph.baseline - page.rowSlope * (glyph.left + glyph.right) / 2
         var rowBaseline = 0.0
-        for (glyph in glyphs.sortedWith(compareByDescending<PdfGlyph>(::baseline).thenBy { it.left })) {
+        for (glyph in glyphs.sortedWith(compareByDescending(::baseline).thenBy { it.left })) {
             val row = rows.lastOrNull()
             if (row != null && abs(rowBaseline - baseline(glyph)) <= max(glyph.size, 1.0) * tolerance) {
                 row += glyph
