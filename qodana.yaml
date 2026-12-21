@@ -832,6 +832,11 @@ exclude:
       - tools/strategy-catalog/src/test/kotlin/com/moneymanager/tools/strategycatalog/StrategyCatalogToolTest.kt
       # [2][5] — comparison test fixtures and helpers are called by Kotlin test methods.
       - test/comparison/src/commonTest/kotlin/com/moneymanager/test/comparison/ComparisonTest.kt
+      # [2][5] — strategy definitions and validation helpers exercised by the strategy test suites.
+      - core/strategy/src/commonMain/kotlin/com/moneymanager/core/strategy/BuiltInStrategies.kt
+      - core/strategy/src/commonMain/kotlin/com/moneymanager/core/strategy/Check.kt
+      - core/strategy/src/commonMain/kotlin/com/moneymanager/core/strategy/CryptoComStrategies.kt
+      - core/strategy/src/commonMain/kotlin/com/moneymanager/core/strategy/PayPalStrategies.kt
 
   # Bazel's output trees (generated SQLDelight sources, kotlin_constants output) are not hand-written code, and
   # user.bazelrc carries the CI's BuildBuddy key. Only literal paths are honoured by the linter (wildcard globs
