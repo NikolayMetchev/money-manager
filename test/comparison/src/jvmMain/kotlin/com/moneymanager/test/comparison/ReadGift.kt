@@ -45,7 +45,7 @@ val newApp =
             val downloads = mutableListOf<DownloadBatch>()
             val connections = mutableMapOf<String, Connection>()
             val earlier = mutableMapOf<String, Map<String, List<JsonElement>>>()
-            for ((index, source) in gift.sources.filterIsInstance<Given.Download>().withIndex()) {
+            for ([index, source] in gift.sources.filterIsInstance<Given.Download>().withIndex()) {
                 val producedAt = FILE_TIME + index.seconds
                 val strategy = builtInStrategies.singleOrNull { it.name == source.name && it.api != null } ?: return@withInMemoryLedger null
                 val connection =
