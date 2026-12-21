@@ -1,5 +1,3 @@
-@file:Suppress("UnusedSymbol", "HasPlatformType", "JUnitMalformedDeclaration") // Cross-platform usages.
-
 package com.moneymanager.test.comparison
 
 import com.moneymanager.bigdecimal.BigDecimal
