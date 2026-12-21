@@ -1,3 +1,5 @@
+@file:Suppress("UnusedSymbol", "HasPlatformType", "JUnitMalformedDeclaration") // Kotlin Multiplatform usages are outside the inspection module.
+
 package com.moneymanager.test.comparison
 
 import com.moneymanager.bigdecimal.BigDecimal
