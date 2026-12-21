@@ -16,6 +16,7 @@ sealed interface Given {
         val account: String?,
         val typed: Map<Int, List<String>> = emptyMap(),
         val producedAt: Instant? = null,
+        val chosenStrategy: String? = null,
     ) : Given
 
     /** What a provider answered when it was asked over its API, by request. [name] is the strategy that asked. */

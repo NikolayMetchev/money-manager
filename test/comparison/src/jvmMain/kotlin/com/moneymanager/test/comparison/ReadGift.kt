@@ -13,6 +13,7 @@ import com.moneymanager.core.engine.requireSaved
 import com.moneymanager.core.model.AccountRecord
 import com.moneymanager.core.model.Fact
 import com.moneymanager.core.strategy.Connection
+import com.moneymanager.core.strategy.FileKind
 import com.moneymanager.core.strategy.FileReading
 import com.moneymanager.core.strategy.SourceFile
 import com.moneymanager.core.strategy.Strategy
@@ -40,9 +41,7 @@ internal suspend fun Gift.readFiles(): List<FileBatch>? =
         // Each file is produced a moment after the one before, as files a person downloads one by one are: two produced at the
         // same moment that disagree are set aside.
         .map { [source, producedAt] ->
-            val account = source.account?.let { AccountRecord(listOf(Fact(it)), emptyList()) }
-            val reading =
-                readFile(SourceFile(source.name, source.content, account, source.typed), producedAt) as? FileReading.Read ?: return null
+            val reading = source.read(producedAt) as? FileReading.Read ?: return null
             // v2 reads a scenario only once it reads every row of every file.
             reading.file.takeIf { it.batch.unread.isEmpty() } ?: return null
         }.distinctBy { it.batch.source }
@@ -84,11 +83,21 @@ val newApp =
         }
     }
 
+private suspend fun Given.File.read(producedAt: Instant): FileReading {
+    val account = account?.let { AccountRecord(listOf(Fact(it)), emptyList()) }
+    val file = SourceFile(name, content, account, typed)
+    val reading = readFile(file, producedAt)
+    if (reading != FileReading.NotRecognised || chosenStrategy == null) return reading
+    val chosen = builtInStrategies.singleOrNull { it.name == chosenStrategy } ?: return reading
+    val recognise = chosen.recognise?.takeIf { it.kind == FileKind.QIF } ?: return reading
+    // The person's earlier choice identifies the bank. SQLite/PDF evidence still needs its own recognition.
+    return readFile(file, producedAt, listOf(chosen.copy(recognise = recognise.copy(conditions = emptyList()))))
+}
+
 /** Why v2 doesn't read each file of the gift that it doesn't read yet, one line each. */
 internal suspend fun Gift.unreadFiles(): List<String> =
     sources.filterIsInstance<Given.File>().mapNotNull { source ->
-        val account = source.account?.let { AccountRecord(listOf(Fact(it)), emptyList()) }
-        when (val reading = readFile(SourceFile(source.name, source.content, account, source.typed), source.producedAt ?: FILE_TIME)) {
+        when (val reading = source.read(source.producedAt ?: FILE_TIME)) {
             is FileReading.Read -> {
                 reading.file.batch.unread
                     .takeIf { it.isNotEmpty() }

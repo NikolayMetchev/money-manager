@@ -32,6 +32,21 @@ class ScanTextExtractorTest {
         }
 
     @Test
+    fun `a scan can align slightly tilted columns without another OCR call`() =
+        runTest {
+            val embedded = PdfiumSession { JvmPdfium(PdfiumLibrary.load()) }
+            var attempts = 0
+            val extractor =
+                ScanTextExtractor(embedded, embedded) {
+                    attempts++
+                    listOf(OcrWord("Amount", 10, 10, 100, 30), OcrWord("20.00", 150, 21, 210, 41))
+                }
+            val lines = extractor.extractLines(minimalPdf()) { candidate -> candidate.singleOrNull()?.text?.contains("20.00") == true }
+            assertEquals(1, lines.size)
+            assertEquals(1, attempts)
+        }
+
+    @Test
     fun `recognizes a page with an invisible text layer`() =
         runTest {
             val embedded = PdfiumSession { JvmPdfium(PdfiumLibrary.load()) }

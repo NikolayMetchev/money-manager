@@ -103,7 +103,10 @@ private suspend fun readPdf(
             // A scan read badly is read again, if no strategy fits what was read.
             reader.read(file.bytes, file.typed) { lines ->
                 val text = listOf(PdfPageContent(PdfMethod.TYPED, null, lines.map { PdfTextLine(it) }))
-                candidates.any { it.fits(it.pdfSheet(text, file.name)) }
+                candidates.any { candidate ->
+                    val sheet = candidate.pdfSheet(text, file.name)
+                    candidate.fits(sheet) && candidate.read(sheet.rows, file.account).unread.isEmpty()
+                }
             }
         } catch (refusal: IllegalArgumentException) {
             return FileReading.CannotRead(refusal.message ?: "${file.name} can't be read as a PDF")

@@ -90,7 +90,7 @@ internal const val CRYPTO_COM_CASH_CSV =
         $CRYPTO_COM_COLUMNS,
         "if": [
           { "value": "{@file}", "matches": "^(?:card|crypto)_transactions_record_", "not": true },
-          { "value": "{Transaction Kind}", "matches": "^(?:viban_|crypto_viban$)" }
+          { "value": ["{Transaction Kind}", "{@file}"], "matches": "^(?:viban_|crypto_viban$|(?:fiat|cash)_transactions_record_)" }
         ]
       },
       "rules": [

@@ -299,7 +299,8 @@ balances are the same, on the files of the tests and on [real ones](#g-groundwor
 - [ ] **S22. Binance** (CSV, API). The CSV and API strategies now read the six real exports and both recorded API sessions,
   including scientific-notation amounts, fees, spot snapshots, historical request keys, and repeated fills of a single order.
   The synthetic comparison passes. The real comparison still has residual discrepancies against the recorded spot snapshot,
-  including API-only Earn movements and small-balance sweeps. Those need to be reconciled before this section is complete.
+  including Earn movements. S29 now matches a partial small-balance sweep to its complete statement and retains the
+  full credited amount. The remaining discrepancies need to be reconciled before this section is complete.
 - [x] **S23. Bybit** (CSV, API). The three wallet exports and the API book to one Bybit account. A deposit returned
   without a timestamp matches the uniquely dated statement movement within its request window; funding withdrawals
   include their fee, and internal wallet transfers move nothing on the combined account. All four real exports and
@@ -324,8 +325,9 @@ balances are the same, on the files of the tests and on [real ones](#g-groundwor
 - [ ] **S28. GnuCash and Money Manager databases,** as comparison sources. Both strategies retain original table
   keys and exact decimal amounts. The real GnuCash database saved without counted balances, and the Money Manager
   database projected over 108,000 movements without an unread row. Its complete engine replay is still running.
-- [ ] **S29. All of them together,** in one database, against `main`. This is where sources meet that were never tested
-  together.
+- [ ] **S29. All of them together,** in one database, against `main`. The real-file comparison keeps actual file and
+  download production times, can include the old database as a comparison source, and handles partial overlapping sweeps.
+  All of the original imports available in the old database or its tracked folders have been recovered for the full replay.
 
 ## A. Around the app
 

@@ -46,6 +46,30 @@ class P60Test {
             assertEquals(mapOf("Taxable pay" to "-90000", "Income tax" to "28000.5", "National Insurance" to "4500.25"), totals)
         }
 
+    @Test
+    fun `an older certificate prints its year in the footer and uses a clearly separated decimal comma`() =
+        runTest {
+            val lines =
+                listOf(
+                    "P60 End of Year Certificate",
+                    "PayAsYouEarn",
+                    "Example Widgets Limited",
+                    "QQ 12 34 56 C  4711/A0K1",
+                    "Total for year  90000,00  28000,50",
+                    "P60 (substitute) (1999 to 2000)",
+                )
+            val result = assertIs<FileReading.Read>(readFile(SourceFile("p60.pdf", ByteArray(0), typed = mapOf(0 to lines)), NOW))
+            assertTrue(
+                result.file.batch.unread
+                    .isEmpty(),
+            )
+            val totals =
+                result.file.batch.records
+                    .single()
+                    .lines
+            assertEquals(listOf("-90000", "28000.5"), totals.map { it.amount.toString() })
+        }
+
     private companion object {
         val NOW = Instant.parse("2025-05-01T00:00:00Z")
     }

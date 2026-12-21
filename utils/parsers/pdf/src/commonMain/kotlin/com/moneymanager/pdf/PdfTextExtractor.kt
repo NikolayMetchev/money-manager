@@ -22,6 +22,7 @@ data class PdfPage(
     /** Name and version of the tool that supplied the glyphs. */
     val tool: String? = null,
     val readByOcr: Boolean = false,
+    internal val widerRows: Boolean = false,
 )
 
 /**

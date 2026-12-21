@@ -34,6 +34,14 @@ class CryptoComTest {
         }
 
     @Test
+    fun `an empty cash export is recognized by its original filename and header`() =
+        runTest {
+            val file = export(CASH_NAME)
+            assertEquals("Crypto.com Cash CSV", file.batch.reading.strategy)
+            assertEquals(emptyList(), file.batch.records)
+        }
+
+    @Test
     fun `an older export without the transaction hash is read the same`() =
         runTest {
             val columns = COLUMNS.dropLast(1)
@@ -398,7 +406,7 @@ class CryptoComTest {
     @Test
     fun `an export with no rows imports nothing`() =
         runTest {
-            val read = readFile(SourceFile(CASH_NAME, COLUMNS.joinToString(",").encodeToByteArray()), AT)
+            val read = readFile(SourceFile("renamed.csv", COLUMNS.joinToString(",").encodeToByteArray()), AT)
             assertIs<FileReading.NotRecognised>(read, "a heading alone can't say whose export it is: $read")
         }
 

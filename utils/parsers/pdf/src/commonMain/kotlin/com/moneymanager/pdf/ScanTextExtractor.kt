@@ -29,15 +29,28 @@ internal class ScanTextExtractor(
             }
 
         val first = recognizePages(OcrLayout.SPARSE)
-        if (matches == null || matches(PdfLineBuilder.build(first))) return first
+        if (matches == null) return first
+        matchingRows(first, matches)?.let { return it }
 
-        val retry =
-            try {
-                recognizePages(OcrLayout.SINGLE_BLOCK)
-            } catch (_: PdfParseException) {
-                return first
-            }
-        return if (matches(PdfLineBuilder.build(retry))) retry else first
+        for (layout in listOf(OcrLayout.SINGLE_BLOCK, OcrLayout.AUTOMATIC)) {
+            val retry =
+                try {
+                    recognizePages(layout)
+                } catch (_: PdfParseException) {
+                    continue
+                }
+            matchingRows(retry, matches)?.let { return it }
+        }
+        return first
+    }
+
+    private fun matchingRows(
+        pages: List<PdfPage>,
+        matches: (List<PdfLine>) -> Boolean,
+    ): List<PdfPage>? {
+        if (matches(PdfLineBuilder.build(pages))) return pages
+        val wider = pages.map { if (it.readByOcr) it.copy(widerRows = true) else it }
+        return wider.takeIf { matches(PdfLineBuilder.build(it)) }
     }
 
     private suspend fun recognize(

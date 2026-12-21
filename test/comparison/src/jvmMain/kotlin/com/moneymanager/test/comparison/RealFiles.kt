@@ -76,8 +76,8 @@ suspend fun realFilesReport(
     val files =
         both.map { [file, sum] ->
             val kept = imported.getValue(sum)
-            Given.File(kept.name, file.readBytes(), kept.account, kept.typed, kept.producedAt)
-        } + typed.map { Given.File(it.name, ByteArray(0), it.account, it.typed, it.producedAt) } +
+            Given.File(kept.name, file.readBytes(), kept.account, kept.typed, kept.producedAt, kept.chosenStrategy())
+        } + typed.map { Given.File(it.name, ByteArray(0), it.account, it.typed, it.producedAt, it.chosenStrategy()) } +
             if (includeOldLedger) {
                 listOf(
                     Given
@@ -132,3 +132,6 @@ private const val INCLUDE_LEDGER = "--include-old-ledger"
 
 private fun Balances.of(accounts: Set<String>): Balances =
     if (accounts.isEmpty()) this else Balances(holdings.filter { it.account in accounts }.map { it to this[it] })
+
+// The old ledger records the choice for the generic one-row card receipt, whose QIF format alone cannot identify the bank.
+private fun KeptFile.chosenStrategy(): String? = if (strategy == "Santander (QIF)") "Santander QIF" else null

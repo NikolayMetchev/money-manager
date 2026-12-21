@@ -120,6 +120,27 @@ class RealFilesTest {
     }
 
     @Test
+    fun an_explicit_previous_bank_choice_identifies_a_generic_qif_receipt() =
+        runTest {
+            val file =
+                Given.File(
+                    "statement.qif",
+                    """
+                    !Type:CCard
+                    D01/01/2026
+                    T10.00
+                    PPAYMENT RECEIVED - THANK YOU
+                    ^
+                    """.trimIndent().encodeToByteArray(),
+                    "Example Card",
+                    chosenStrategy = "Santander QIF",
+                )
+            val batch = checkNotNull(Gift(listOf(file)).readFiles()).single().batch
+            assertEquals("Santander QIF", batch.reading.strategy)
+            assertEquals(1, batch.records.size)
+        }
+
+    @Test
     fun a_database_that_is_not_there_is_not_made() =
         runTest {
             val missing = createTempDirectory("comparison-test").resolve("typo.db")

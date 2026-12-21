@@ -42,6 +42,33 @@ class PayslipTest {
             assertEquals(listOf("Salary", "Overtime"), claimed.first().subLines.map { it.description })
         }
 
+    @Test
+    fun `a payroll with its net heading above the deduction total reads the printed period`() =
+        runTest {
+            val text =
+                listOf(
+                    "Example Limited  Tax Period:  10  Name:  Employee",
+                    "Date:  31JAN26  Number:  0001234",
+                    "Payments   Amount   Deductions   Amount",
+                    "SALARY   3000.00   TAX   420.00",
+                    "NIAEE   180.00",
+                    "NET PAY",
+                    "2400.00   Total Deductions   600.00",
+                    "Total Payments   3000.00",
+                )
+            val batch =
+                assertIs<FileReading.Read>(readFile(SourceFile("payslip.pdf", ByteArray(0), typed = mapOf(0 to text)), NOW)).file.batch
+            assertTrue(batch.unread.isEmpty())
+            assertEquals(
+                listOf("-3000", "600", "2400"),
+                batch.records
+                    .single()
+                    .lines
+                    .filter { it.standing == Standing.Claimed }
+                    .map { it.amount.toString() },
+            )
+        }
+
     private companion object {
         val NOW = Instant.parse("2026-02-01T00:00:00Z")
     }
