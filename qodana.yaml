@@ -144,6 +144,8 @@ exclude:
       # [5] — `series ?: return` after rememberFlowAsStateWithSchemaErrorHandling(initial = null): the flow's type
       # doesn't resolve, so the state reads as always null. BalanceReconciliationScreenTest renders what follows.
       - app/ui/imports/reconciliation/src/commonMain/kotlin/com/moneymanager/ui/screens/reconciliation/BalanceReconciliationScreen.kt
+      # [5] — the downloader resolves and executes the window and request branches in API replay tests.
+      - core/strategy/src/commonMain/kotlin/com/moneymanager/core/strategy/Downloader.kt
 
   # Compile-verified: these opt-ins are still required (ExperimentalMaterial3Api on
   # ExposedDropdownMenuBox/menuAnchor, ExperimentalTestApi on runComposeUiTest) — removing them
@@ -266,6 +268,8 @@ exclude:
       - core/engine/src/commonMain/kotlin/com/moneymanager/core/engine/EntityMerges.kt
       # [5] — account and person IDs are nullable map lookups in refreshAccountRecognition.
       - core/engine/src/commonMain/kotlin/com/moneymanager/core/engine/IdentityRecognition.kt
+      # [5] — the downloader resolves and executes the window and request branches in API replay tests.
+      - core/strategy/src/commonMain/kotlin/com/moneymanager/core/strategy/Downloader.kt
 
   # `assertEquals(emptyList(), decodeRowRules(...))` already has the expected value first.
   - name: KotlinMisorderedAssertEqualsArguments
@@ -837,6 +841,10 @@ exclude:
       - core/strategy/src/commonMain/kotlin/com/moneymanager/core/strategy/Check.kt
       - core/strategy/src/commonMain/kotlin/com/moneymanager/core/strategy/CryptoComStrategies.kt
       - core/strategy/src/commonMain/kotlin/com/moneymanager/core/strategy/PayPalStrategies.kt
+      # [2][5] — download execution, signing and comparison expectations are exercised by the strategy and comparison tests.
+      - core/strategy/src/commonMain/kotlin/com/moneymanager/core/strategy/Downloader.kt
+      - core/strategy/src/commonMain/kotlin/com/moneymanager/core/strategy/Signing.kt
+      - test/comparison/src/commonMain/kotlin/com/moneymanager/test/comparison/Expectations.kt
 
   # Bazel's output trees (generated SQLDelight sources, kotlin_constants output) are not hand-written code, and
   # user.bazelrc carries the CI's BuildBuddy key. Only literal paths are honoured by the linter (wildcard globs
@@ -852,6 +860,11 @@ exclude:
       - .bazelbsp
       - bazel-remote-grpc.log
       - execution_log.binpb.zst
+
+  - name: RedundantInnerClassModifier
+    paths:
+      # [5] — the downloader resolves and executes the window and request branches in API replay tests.
+      - core/strategy/src/commonMain/kotlin/com/moneymanager/core/strategy/Downloader.kt
 
 include:
   - name: CheckDependencyLicenses

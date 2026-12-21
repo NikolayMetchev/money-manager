@@ -310,9 +310,9 @@ class Downloader(
         val reply: HttpReply,
         val respondedAt: Instant,
     ) {
-        fun failedExchange() = failedExchange(request, unsigned, requestedAt)
+        fun failedExchange(): Exchange = failedExchange(request, unsigned, requestedAt)
 
-        fun exchange(scopes: Map<String, JsonElement>) =
+        fun exchange(scopes: Map<String, JsonElement>): Exchange =
             Exchange(request.name, unsigned.method, unsigned.url, api.headers, requestedAt, reply.body, respondedAt, scopes, request.keep)
     }
 
