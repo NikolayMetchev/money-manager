@@ -313,12 +313,15 @@ balances are the same, on the files of the tests and on [real ones](#g-groundwor
   Kraken's balances and Coinbase's non-GBP balances agree. Coinbase's GBP difference is the old ledger's duplicate
   deposit. Revolut X's API movements agree with the amounts in its responses; the old ledger also holds a CSV trade
   and its fee, which the combined-source comparison in S29 covers.
-- [ ] **S25. UK payslips** (PDF). The initial strategy reads the ADP, process-date and payroll-date layouts,
+- [x] **S25. UK payslips** (PDF). The strategy reads the ADP, process-date and payroll-date layouts,
   with one balanced claimed payday, itemised employer, tax and pension legs, net pay matched to a bank receipt,
-  and period and year-to-date figures. The local replay saved 173 of the 211 stored payslip readings before the
-  latest layout fixes. The remaining OCR layouts and the full real-file comparison still need to be finished.
-- [ ] **S26. UK P60s** (PDF). The strategy reads annual pay, tax and National Insurance figures as
-  stated totals, without posting movements. The real-file replay recognises 22 of 24 documents; two still need OCR work.
+  and period and year-to-date figures. It handles split headers, ruled columns and alternate OCR layouts and resolutions.
+  The original-file replay and subsequent targeted runs recovered all but 17 of the stored payslip readings. Fourteen
+  of those had no imported records in the old app; the remaining three require transcription and individual balance
+  verification. An unread or unbalanced document is left for the typing workflow in S3 and the balance agreement in X1.
+- [x] **S26. UK P60s** (PDF). The strategy reads annual pay, tax and National Insurance figures as
+  stated totals, without posting movements. The original-file replay and targeted OCR retries recognised 23 of 24
+  documents. One unread scan, which had no imported records in the old app, remains for transcription through S3.
 - [x] **S27. Koinly and Accointing,** as comparison sources. All six original exports were read and saved as
   comparison records, with no counted balance movements. The cross-app scenario is enabled, and explicitly records
   the difference in the account the old app used for an otherwise unidentified Binance funding leg.
