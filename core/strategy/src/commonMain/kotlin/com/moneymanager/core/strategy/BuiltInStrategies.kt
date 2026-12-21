@@ -32,6 +32,7 @@ val builtInStrategies: List<Strategy> by lazy {
         COINBASE_API,
         REVOLUT_X_API,
         UK_PAYSLIP_PDF,
+        UK_P60_PDF,
         SANTANDER_QIF,
         AMERICAN_EXPRESS_QIF,
         AMERICAN_EXPRESS_PDF,
