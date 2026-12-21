@@ -1,3 +1,5 @@
+@file:Suppress("UnusedSymbol") // Kotlin Multiplatform usages are outside the inspection module.
+
 package com.moneymanager.tools.strategycatalog
 
 import com.moneymanager.core.model.AssetIdentifier
