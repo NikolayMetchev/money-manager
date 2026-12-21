@@ -143,7 +143,7 @@ class BinanceApiTest {
                         "$BINANCE BNB" to "0.06175936",
                         "$BINANCE GBP" to "250",
                         "$BINANCE XMR" to "-5.81",
-                        "$BINANCE BUSD" to "1373.16019816",
+                        "$BINANCE BUSD" to "1373.16013408",
                         "$BINANCE XRP" to "-0.17015309",
                         "$BINANCE ADA" to "-1.5",
                         "$BINANCE BHFT" to "10",
@@ -154,7 +154,7 @@ class BinanceApiTest {
                         "ETH:0xwithdrawaddr USDT" to "100",
                         "$UNIDENTIFIED GBP" to "-451",
                         "Binance Earn XMR" to "5.81",
-                        "Binance Earn BUSD" to "-1373.16",
+                        "Binance Earn BUSD" to "-1373.15993592",
                         "Binance Earn Rewards BUSD" to "-0.00019816",
                         "Binance Distribution BHFT" to "-10",
                         "$FUNDING_WALLET USDT" to "25",
@@ -349,7 +349,7 @@ class BinanceApiTest {
             }
 
             "REALTIME" -> {
-                """{"asset":"BUSD","rewards":"0.00006408","projectId":"BUSD001","type":"REALTIME","time":1700000008000}"""
+                """{"asset":"BUSD","rewards":"0.00006408","productId":"BUSD001","type":"REALTIME","time":1700000008000}"""
             }
 
             else -> {
