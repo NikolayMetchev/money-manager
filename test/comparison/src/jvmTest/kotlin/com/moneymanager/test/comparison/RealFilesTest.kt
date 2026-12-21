@@ -30,7 +30,7 @@ class RealFilesTest {
             .file.fileName
 
     @Test
-    fun it_says_which_files_are_missing_and_what_the_database_kept() =
+    fun it_says_which_files_are_missing_and_what_the_database_kept(): Unit =
         report(files = listOf("new.csv", "notes.txt"), newApp = { null }) { [lines, old] ->
             assertEquals(
                 listOf(
@@ -63,7 +63,7 @@ class RealFilesTest {
     }
 
     @Test
-    fun balances_that_differ_are_listed() =
+    fun balances_that_differ_are_listed(): Unit =
         report(files = listOf(csv), newApp = { Balances(emptyList()) }) { [lines, old] ->
             assertEquals(
                 listOf("${old.holdings.size} balances differ in v2, which has 0") +
@@ -155,7 +155,7 @@ class RealFilesTest {
         only: Only = Only(),
         includeOldLedger: Boolean = false,
         check: (Pair<List<String>, Balances>) -> Unit,
-    ) = runTest(timeout = 10.minutes) {
+    ): Unit = runTest(timeout = 10.minutes) {
         val folder = createTempDirectory("comparison-test")
         files.forEach { folder.resolve(it).writeText(it) }
         val location: DbLocation = createTestDatabaseLocation()

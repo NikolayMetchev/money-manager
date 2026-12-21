@@ -37,7 +37,7 @@ internal val FILE_TIME = Instant.parse("2026-12-01T00:00:00Z")
 internal suspend fun Gift.readFiles(): List<FileBatch>? =
     sources
         .filterIsInstance<Given.File>()
-        .let { files -> files.mapIndexed { index, file -> file to (file.producedAt ?: FILE_TIME - (files.size - index).seconds) } }
+        .let { files -> files.mapIndexed { index, file -> file to (file.producedAt ?: (FILE_TIME - (files.size - index).seconds)) } }
         // Each file is produced a moment after the one before, as files a person downloads one by one are: two produced at the
         // same moment that disagree are set aside.
         .map { [source, producedAt] ->
@@ -54,7 +54,7 @@ val newApp =
             val connections = mutableMapOf<String, Connection>()
             val earlier = mutableMapOf<String, Map<String, List<JsonElement>>>()
             for ([index, source] in gift.sources.filterIsInstance<Given.Download>().withIndex()) {
-                val producedAt = source.producedAt ?: FILE_TIME + index.seconds
+                val producedAt = source.producedAt ?: (FILE_TIME + index.seconds)
                 val strategy = builtInStrategies.singleOrNull { it.name == source.name && it.api != null } ?: return@withInMemoryLedger null
                 val connection =
                     connections.getOrPut(source.name) {

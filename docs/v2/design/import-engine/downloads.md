@@ -248,7 +248,8 @@ The kept address still identifies the request and its paging bounds, so a replay
 A value such as `{@deposit status[refid=refid].txid}` reads the matching items of another request: its `refid` equals the
 current item's `refid`. This can add the address and transaction identifier to a ledger movement from a funding-status
 answer, which itself moves nothing.
- Several comparisons, separated by commas, must hold on the same earlier item. A comparison `value~0=amount`
+
+Several comparisons, separated by commas, must hold on the same earlier item. A comparison `value~0=amount`
 compares numbers exactly, while `time~7200000=divTime` accepts a difference of up to that many milliseconds. For example,
 `{@rewards[asset=asset,value~0=amount,time~7200000=divTime].asset}` finds a reward that a distribution reports again.
 
