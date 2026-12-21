@@ -91,7 +91,7 @@ class ItemRow(
     /** Read a field of earlier items whose key field equals a field of this item. */
     private fun matchedList(name: String): List<Fact<String>>? {
         val match = MATCHED_LIST.matchEntire(name) ?: return null
-        val (list, field, column, read) = match.destructured
+        val [list, field, column, read] = match.destructured
         val keys = facts(item, steps(column)).map { it.value }.toSet()
         return lists[list]
             .orEmpty()
