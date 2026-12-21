@@ -52,6 +52,7 @@ object PdfLineBuilder {
         val unit = characterWidth(glyphs)
         val tolerance = if (page.widerRows) SCAN_BASELINE_TOLERANCE else BASELINE_TOLERANCE
         val rows = mutableListOf<MutableList<PdfGlyph>>()
+
         fun baseline(glyph: PdfGlyph) = glyph.baseline - page.rowSlope * (glyph.left + glyph.right) / 2
         var rowBaseline = 0.0
         for (glyph in glyphs.sortedWith(compareByDescending<PdfGlyph>(::baseline).thenBy { it.left })) {

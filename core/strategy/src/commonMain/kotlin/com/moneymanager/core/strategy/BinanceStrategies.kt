@@ -427,6 +427,9 @@ internal val BINANCE_API =
           "items": "rows",
           "window": { "from": "startTime", "to": "endTime", "days": 180, "goBack": 2190, "format": "milliseconds" },
           "rules": [
+            { "if": [{ "value": "{enInfo}", "is": "Flexible" },
+                       { "value": "{@earnRewardsBONUS[asset=asset,rewards~0=amount,time~7200000=divTime].asset}", "blank": false }],
+              "then": { "skip": "The same flexible reward is in the Earn history" } },
             {
               "then": {
                 "time": ${binanceTime("divTime")},

@@ -49,9 +49,10 @@ internal class ScanTextExtractor(
         matches: (List<PdfLine>) -> Boolean,
     ): List<PdfPage>? {
         if (matches(PdfLineBuilder.build(pages))) return pages
-        val straightened = pages.map { page ->
-            if (page.readByOcr) page.copy(rowSlope = estimatedSlope(page.glyphs)) else page
-        }
+        val straightened =
+            pages.map { page ->
+                if (page.readByOcr) page.copy(rowSlope = estimatedSlope(page.glyphs)) else page
+            }
         if (straightened != pages && matches(PdfLineBuilder.build(straightened))) return straightened
         for (candidate in listOf(straightened, pages).distinct()) {
             val wider = candidate.map { if (it.readByOcr) it.copy(widerRows = true) else it }

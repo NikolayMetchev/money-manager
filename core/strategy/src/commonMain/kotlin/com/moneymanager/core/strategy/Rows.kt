@@ -1,5 +1,6 @@
 package com.moneymanager.core.strategy
 
+import com.moneymanager.bigdecimal.BigDecimal
 import com.moneymanager.core.model.Fact
 import com.moneymanager.core.model.Place
 import com.moneymanager.core.model.SourceRow
@@ -88,16 +89,29 @@ class ItemRow(
         return scopes[scope]?.let { facts(it, steps(name.substring(1 + scope.length).removePrefix("."))) }.orEmpty()
     }
 
-    /** Read a field of earlier items whose key field equals a field of this item. */
+    /** Read a field of earlier items that satisfy every key comparison with this item. */
     private fun matchedList(name: String): List<Fact<String>>? {
         val match = MATCHED_LIST.matchEntire(name) ?: return null
-        val [list, field, column, read] = match.destructured
-        val keys = facts(item, steps(column)).map { it.value }.toSet()
+        val [list, comparisons, read] = match.destructured
+        val keys = comparisons.split(',').map { comparison ->
+            val [earlier, current] = comparison.split('=', limit = 2)
+            val field = steps(earlier.substringBefore('~'))
+            val tolerance = earlier.substringAfter('~', "").takeIf { it.isNotEmpty() }?.let(::BigDecimal)
+            ListKey(field, facts(item, steps(current)).map { it.value }.toSet(), tolerance)
+        }
         return lists[list]
             .orEmpty()
-            .filter { candidate -> facts(candidate, steps(field)).any { it.value in keys } }
+            .filter { candidate -> keys.all { key -> facts(candidate, key.field).any { key.matches(it.value) } } }
             .flatMap { facts(it, steps(read)) }
             .distinctBy { it.value }
+    }
+
+    private class ListKey(val field: List<Step>, val values: Set<String>, val tolerance: BigDecimal?) {
+        fun matches(value: String): Boolean {
+            if (tolerance == null) return value in values
+            val amount = parseAmount(value) ?: return false
+            return values.any { text -> parseAmount(text)?.let { (amount - it).abs() <= tolerance } == true }
+        }
     }
 
     private fun facts(
@@ -185,7 +199,8 @@ internal fun steps(path: String): List<Step> =
         listOfNotNull(name.takeIf { it.isNotEmpty() }?.let { Step.Field(it) }) + indexes
     }
 
-internal val MATCHED_LIST = Regex("""@([^\[]+)\[([^=]+)=([^\]]+)\]\.(.+)""")
+private const val LIST_COMPARISON = """[^=,~\]]+(?:~\d+(?:\.\d+)?)?=[^=,\]]+"""
+internal val MATCHED_LIST = Regex("""@([^\[]+)\[($LIST_COMPARISON(?:,$LIST_COMPARISON)*)\]\.(.+)""")
 
 private val BRACKETS = Regex("""\[(\*|\d+)\]""")
 

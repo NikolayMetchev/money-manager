@@ -448,7 +448,9 @@ class BinanceApiTest {
                  "operateTime":1700000009000}]}]}"""
         const val DISTRIBUTION =
             """{"id":1637366104,"amount":"10.00000000","asset":"BHFT","divTime":1700000010000,
-                "enInfo":"BHFT distribution","tranId":2968885920}"""
+                "enInfo":"BHFT distribution","tranId":2968885920},
+                {"id":1637366105,"amount":"0.0000640800","asset":"BUSD","divTime":1700003608000,
+                "enInfo":"Flexible","tranId":2968885921}"""
         const val TO_FUNDING =
             """{"asset":"USDT","amount":"25.00000000","type":"MAIN_FUNDING","status":"CONFIRMED",
                 "tranId":11945860693,"timestamp":1700000011000},
