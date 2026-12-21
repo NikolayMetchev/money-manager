@@ -32,6 +32,23 @@ class ScanTextExtractorTest {
         }
 
     @Test
+    fun `a scan can retry its resolution when the standard layouts fail`() =
+        runTest {
+            val embedded = PdfiumSession { JvmPdfium(PdfiumLibrary.load()) }
+            val attempts = mutableListOf<Int>()
+            val extractor =
+                ScanTextExtractor(embedded, embedded) { image ->
+                    attempts += image.resolution
+                    val word = if (image.resolution > 300) "Readable" else "Unreadable"
+                    listOf(OcrWord(word, 10, 10, 110, 30))
+                }
+            val lines = extractor.extractLines(minimalPdf()) { it.single().text == "Readable" }
+            assertEquals("Readable", lines.single().text)
+            assertEquals(listOf(300, 300, 300, 300), attempts.dropLast(1))
+            assertTrue(attempts.last() > 300)
+        }
+
+    @Test
     fun `a scan can align slightly tilted columns without another OCR call`() =
         runTest {
             val embedded = PdfiumSession { JvmPdfium(PdfiumLibrary.load()) }

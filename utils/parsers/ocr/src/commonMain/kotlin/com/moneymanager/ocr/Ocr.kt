@@ -33,6 +33,7 @@ enum class OcrLayout(
     SPARSE(11),
     SINGLE_BLOCK(6),
     AUTOMATIC(3),
+    SINGLE_COLUMN(4),
 }
 
 data class OcrWord(
