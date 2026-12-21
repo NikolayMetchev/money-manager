@@ -1,4 +1,4 @@
-@file:JsModule("@moneymanager/sqlite-worker/snapshot")
+@file:JsModule("@moneymanager/sqlite-snapshot")
 @file:OptIn(ExperimentalWasmJsInterop::class)
 
 package com.moneymanager.core.strategy

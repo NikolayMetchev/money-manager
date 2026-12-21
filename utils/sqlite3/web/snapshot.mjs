@@ -1,5 +1,20 @@
 import sqlite3InitModule from "@sqlite.org/sqlite-wasm";
-import { deserialize } from "./handler.mjs";
+
+
+// A new in-memory database holding `bytes` (a whole database file).
+export function deserialize(sqlite3, bytes) {
+  const { capi, wasm } = sqlite3;
+  const db = new sqlite3.oo1.DB(":memory:");
+  try {
+    const pointer = wasm.allocFromTypedArray(bytes);
+    const flags = capi.SQLITE_DESERIALIZE_FREEONCLOSE | capi.SQLITE_DESERIALIZE_RESIZEABLE;
+    db.checkRc(capi.sqlite3_deserialize(db.pointer, "main", pointer, bytes.byteLength, bytes.byteLength, flags));
+    return db;
+  } catch (e) {
+    db.close();
+    throw e;
+  }
+}
 
 let module;
 

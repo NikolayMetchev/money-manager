@@ -1,3 +1,6 @@
+import { deserialize } from "@moneymanager/sqlite-snapshot";
+export { deserialize };
+
 // The browser's database: SQLite (sqlite-wasm) behind one message per request, which the Kotlin driver
 // (`WebSqliteDriver`, app/db/core) sends. The worker (worker.mjs) runs it over OPFS; tests run it in-process over
 // memory (memory.mjs), so both share every line here.
@@ -141,21 +144,6 @@ export function createHandler(sqlite3, store) {
 }
 
 const toInt8 = (bytes) => new Int8Array(bytes.buffer, bytes.byteOffset, bytes.byteLength);
-
-// A new in-memory database holding `bytes` (a whole database file).
-export function deserialize(sqlite3, bytes) {
-  const { capi, wasm } = sqlite3;
-  const db = new sqlite3.oo1.DB(":memory:");
-  try {
-    const pointer = wasm.allocFromTypedArray(bytes);
-    const flags = capi.SQLITE_DESERIALIZE_FREEONCLOSE | capi.SQLITE_DESERIALIZE_RESIZEABLE;
-    db.checkRc(capi.sqlite3_deserialize(db.pointer, "main", pointer, bytes.byteLength, bytes.byteLength, flags));
-    return db;
-  } catch (e) {
-    db.close();
-    throw e;
-  }
-}
 
 // Databases as files in the opfs-sahpool VFS's pool (`pool` is its utility object). A database open in one tab
 // holds the pool's access handles, so the worker takes a Web Lock before installing it.

@@ -29,7 +29,7 @@ private object AndroidSqliteFiles : SqliteFiles {
                             ratio
                                 .substringBefore('/')
                                 .toBigDecimal()
-                                .divide(ratio.substringAfter('/').toBigDecimal(), 18, RoundingMode.HALF_EVEN)
+                                .divide(ratio.substringAfter('/').toBigDecimal(), RATIO_SCALE, RoundingMode.HALF_EVEN)
                                 .stripTrailingZeros()
                                 .toPlainString()
                         }

@@ -82,7 +82,7 @@ private class NativeSqliteFile(
 
 private fun error(database: COpaquePointer): String = sqlite3_errmsg(database)?.toKString() ?: "SQLite refused the query"
 
-@Suppress("UnusedParameter") // The SQLite callback signature includes the argument count.
+@Suppress("UnusedParameter", "TooGenericExceptionCaught") // A Kotlin exception must never escape the SQLite callback.
 private fun ratio(context: COpaquePointer?, count: Int, arguments: CPointer<COpaquePointerVar>?) {
     try {
         val numerator = mm_sqlite_value_text(arguments?.get(0))?.toKString()

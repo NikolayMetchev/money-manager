@@ -6,7 +6,7 @@ import com.moneymanager.bigdecimal.BigInteger
 private val TEN = BigInteger(10)
 private val ONE = BigInteger(1)
 private val TWO = BigInteger(2)
-private const val RATIO_SCALE = 18
+internal const val RATIO_SCALE = 18
 
 /** Exact integer division with half-even rounding, for database quantities expressed as rational numbers. */
 internal fun decimalRatio(

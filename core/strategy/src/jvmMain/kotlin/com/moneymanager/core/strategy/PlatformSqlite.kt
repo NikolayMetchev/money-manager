@@ -51,8 +51,6 @@ private class JdbcSqliteFile(
     }
 }
 
-private const val RATIO_SCALE = 18
-
 /** `decimal_ratio(numerator, denominator)`: exactly, to 18 places, as GnuCash keeps an amount as two whole numbers. */
 private class DecimalRatio : Function() {
     override fun xFunc() {

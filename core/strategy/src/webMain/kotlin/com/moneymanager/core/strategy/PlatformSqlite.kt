@@ -10,6 +10,7 @@ import kotlin.js.ExperimentalWasmJsInterop
 actual fun platformSqliteFiles(): SqliteFiles? = WebSqliteFiles
 
 private object WebSqliteFiles : SqliteFiles {
+    @Suppress("TooGenericExceptionCaught") // JS and Wasm expose SQLite errors as different Throwable types.
     override suspend fun <T> open(
         bytes: ByteArray,
         read: suspend (SqliteFile) -> T,
@@ -32,7 +33,7 @@ private object WebSqliteFiles : SqliteFiles {
 private class WebSqliteFile(
     private val snapshot: Snapshot,
 ) : SqliteFile {
-    @Suppress("REDUNDANT_CALL_OF_CONVERSION_METHOD") // JsString conversion is needed on Wasm.
+    @Suppress("REDUNDANT_CALL_OF_CONVERSION_METHOD", "TooGenericExceptionCaught") // JS and Wasm interop differs.
     override suspend fun query(sql: String): QueryResult =
         try {
             val result = snapshot.query(oneSelect(sql))
