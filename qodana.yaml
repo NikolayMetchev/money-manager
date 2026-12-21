@@ -146,6 +146,8 @@ exclude:
       - app/ui/imports/reconciliation/src/commonMain/kotlin/com/moneymanager/ui/screens/reconciliation/BalanceReconciliationScreen.kt
       # [5] — the downloader resolves and executes the window and request branches in API replay tests.
       - core/strategy/src/commonMain/kotlin/com/moneymanager/core/strategy/Downloader.kt
+      # [5] — the common Value variants resolve in Kotlin compiles and strategy tests execute the branches.
+      - core/strategy/src/commonMain/kotlin/com/moneymanager/core/strategy/Evaluation.kt
 
   # Compile-verified: these opt-ins are still required (ExperimentalMaterial3Api on
   # ExposedDropdownMenuBox/menuAnchor, ExperimentalTestApi on runComposeUiTest) — removing them
@@ -167,6 +169,9 @@ exclude:
       - app/ui
       # [5] — native-only sources belong to no module, so cinterop's opt-ins look unneeded.
       - utils/parsers/pdf/src/nativeMain
+      # [5] — the native SQLite cinterop requires ExperimentalForeignApi in native compiles.
+      - core/strategy/src/nativeMain/kotlin/com/moneymanager/core/strategy/PlatformSqlite.kt
+      - utils/sqlite3/src/nativeMain/kotlin/com/moneymanager/sqlite3/Snapshot.kt
 
   # [2] — the project compiles (so every expect has its actuals); the linter's KMP model doesn't
   # see the platform source sets that hold them.
@@ -255,6 +260,8 @@ exclude:
       - app/ui/transactions/src/commonMain/kotlin/com/moneymanager/ui/screens/transactions/ManualEntriesScreen.kt
       # [5] — native-only sources belong to no module, so the kotlinx.cinterop imports don't resolve.
       - utils/parsers/pdf/src/nativeMain
+      # [5] — the native SQLite callback indexes CPointer with the kotlinx.cinterop.get extension.
+      - core/strategy/src/nativeMain/kotlin/com/moneymanager/core/strategy/PlatformSqlite.kt
 
   # Mokkery `calls { (code) -> ... it.code == code }` — the lambda parameter comes from the mock
   # invocation at runtime; the condition is not constant.
@@ -846,6 +853,12 @@ exclude:
       - core/strategy/src/commonMain/kotlin/com/moneymanager/core/strategy/Downloader.kt
       - core/strategy/src/commonMain/kotlin/com/moneymanager/core/strategy/Signing.kt
       - test/comparison/src/commonMain/kotlin/com/moneymanager/test/comparison/Expectations.kt
+      # [5] — strategy readers and their platform implementations are exercised by JVM, native, JS and Wasm tests.
+      - core/strategy/src/commonMain/kotlin/com/moneymanager/core/strategy/Rows.kt
+      - core/strategy/src/commonMain/kotlin/com/moneymanager/core/strategy/Evaluation.kt
+      - core/strategy/src/commonMain/kotlin/com/moneymanager/core/strategy/Sqlite.kt
+      - core/strategy/src/jvmMain/kotlin/com/moneymanager/core/strategy/PlatformSqlite.kt
+      - core/strategy/src/nativeMain/kotlin/com/moneymanager/core/strategy/PlatformSqlite.kt
 
   # Bazel's output trees (generated SQLDelight sources, kotlin_constants output) are not hand-written code, and
   # user.bazelrc carries the CI's BuildBuddy key. Only literal paths are honoured by the linter (wildcard globs
@@ -866,6 +879,16 @@ exclude:
     paths:
       # [5] — the downloader resolves and executes the window and request branches in API replay tests.
       - core/strategy/src/commonMain/kotlin/com/moneymanager/core/strategy/Downloader.kt
+  - name: RegExpRedundantEscape
+    paths:
+      # JavaScript Unicode-mode regexes require the escaped closing bracket and brace; the JS strategy tests exercise them.
+      - core/strategy/src/commonMain/kotlin/com/moneymanager/core/strategy/Rows.kt
+      - core/strategy/src/commonMain/kotlin/com/moneymanager/core/strategy/Evaluation.kt
+
+  - name: KotlinDeprecation
+    paths:
+      # [5] — JsonRow.key is nullable, so the safe call for @key is needed.
+      - core/strategy/src/commonMain/kotlin/com/moneymanager/core/strategy/Rows.kt
 
 include:
   - name: CheckDependencyLicenses

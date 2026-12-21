@@ -25,7 +25,7 @@ interface Row {
 class Context(
     val values: Map<String, Fact<String>> = emptyMap(),
 ) {
-    operator fun plus(other: Map<String, Fact<String>>) = Context(values + other)
+    operator fun plus(other: Map<String, Fact<String>>): Context = Context(values + other)
 }
 
 /** A row of a table: a CSV, a sheet of a spreadsheet, a query's result. */
