@@ -111,6 +111,6 @@ internal fun Gift.unreadDownloads(): List<String> {
             output.unread
                 .groupingBy { it.reason }
                 .eachCount()
-                .map { (reason, count) -> "${source.name}: $count unread items: $reason" }
+                .map { [reason, count] -> "${source.name}: $count unread items: $reason" }
     }
 }
