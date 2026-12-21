@@ -148,7 +148,11 @@ private fun checkBatch(
                 require(line.rows.none { it in unread }) { "An unread row also produced a line" }
                 for (place in line.places) {
                     require(validPlace(place)) { "Missing input evidence" }
-                    if (place is Place.Cell) require(SourceRow(place.sheet, place.row) in line.rows)
+                    if (place is Place.Cell) {
+                        require(SourceRow(place.sheet, place.row) in line.rows) {
+                            "Input evidence belongs to an unlinked row"
+                        }
+                    }
                 }
                 require(line.subLines.all { it.description.isNotBlank() && runCatching { it.amount.toLedgerUnits() }.isSuccess }) {
                     "Invalid sub-line"
@@ -159,10 +163,33 @@ private fun checkBatch(
             }
         val movements = record.lines.indices.filter { record.lines[it].standing !is Standing.Stated }
         checkStatedLines(record, batch.comparison != null)
-        if (movements.isNotEmpty() || record.lines.isEmpty()) {
+        if (batch.comparison != null) {
+            checkComparisonShape(record.lines, assets)
+        } else if (movements.isNotEmpty() || record.lines.isEmpty()) {
             checkLineShape(record.copy(lines = movements.map(record.lines::get)), movements.map(assets::get))
         }
     }
+}
+
+/** A comparison can report multiple accounts and fee currencies in the same event. */
+private fun checkComparisonShape(
+    lines: List<ImportLine>,
+    assets: List<String?>,
+) {
+    require(lines.isNotEmpty()) { "A comparison event needs movements" }
+    val byAsset = lines.indices.filter { !lines[it].exchanged }.groupBy { assets[it] }
+    require(
+        byAsset.values.all { entries ->
+            entries.fold(BigDecimal.ZERO) { sum, index -> sum + lines[index].amount }.compareTo(BigDecimal.ZERO) == 0
+        },
+    ) { "Comparison transfers must balance in each asset" }
+    val exchange = lines.indices.filter { lines[it].exchanged }
+    require(
+        exchange.isEmpty() || (
+            exchange.map { assets[it] }.distinct().size >= 2 &&
+                exchange.map { lines[it].amount > BigDecimal.ZERO }.distinct().size == 2
+        ),
+    ) { "A comparison exchange needs both legs" }
 }
 
 /**

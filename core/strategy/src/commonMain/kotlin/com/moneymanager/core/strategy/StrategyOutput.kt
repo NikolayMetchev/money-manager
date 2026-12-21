@@ -342,6 +342,7 @@ private class Assembly(
                 }
             line.amount = -others.fold(BigDecimal.ZERO) { sum, other -> sum + other.known }
             line.places = others.flatMap { it.places }.distinct()
+            line.rows += others.flatMap { it.rows }
         }
     }
 
