@@ -1,5 +1,3 @@
-@file:Suppress("UnusedSymbol") // Kotlin Multiplatform usages are outside the inspection module.
-
 package com.moneymanager.csvimporter
 
 import co.touchlab.kermit.Logger
