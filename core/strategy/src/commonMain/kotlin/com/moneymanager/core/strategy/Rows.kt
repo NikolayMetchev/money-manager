@@ -185,9 +185,9 @@ internal fun steps(path: String): List<Step> =
         listOfNotNull(name.takeIf { it.isNotEmpty() }?.let { Step.Field(it) }) + indexes
     }
 
-internal val MATCHED_LIST = Regex("""@([^\[]+)\[([^=]+)=([^]]+)]\.(.+)""")
+internal val MATCHED_LIST = Regex("""@([^\[]+)\[([^=]+)=([^\]]+)\]\.(.+)""")
 
-private val BRACKETS = Regex("""\[(\*|\d+)]""")
+private val BRACKETS = Regex("""\[(\*|\d+)\]""")
 
 /** Whether [name] is a path through an item rather than a column's name. */
 internal fun isPath(name: String): Boolean = '.' in name || BRACKETS.containsMatchIn(name)

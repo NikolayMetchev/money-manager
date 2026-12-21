@@ -16,7 +16,10 @@ TARGETS = [
 # named "file:...?mode=memory". Nothing loads extensions, and allowing it would pull in libdl.
 kmp_static_library(
     name = "libsqlite3",
-    srcs = ["@sqlite_amalgamation//:sqlite3.c"],
+    srcs = [
+        "src/nativeInterop/c/sqlite_import.c",
+        "@sqlite_amalgamation//:sqlite3.c",
+    ],
     hdrs = ["@sqlite_amalgamation//:sqlite3.h"],
     defines = [
         "SQLITE_THREADSAFE=1",
@@ -57,6 +60,7 @@ kmp_test(
 kmp_library(
     name = "sqlite3",
     cinterops = [":sqlite3_interop"],
+    native_srcs = glob(["src/nativeMain/kotlin/**/*.kt"]),
     native_targets = [
         "linuxArm64",
         "linuxX64",

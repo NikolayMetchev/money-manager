@@ -17,7 +17,10 @@ interface SqliteFiles {
 /** A SQLite file, read only. */
 interface SqliteFile {
     /** The file's own tables, by name. */
-    suspend fun tables(): List<String>
+    suspend fun tables(): List<String> =
+        query("SELECT name FROM sqlite_schema WHERE type = 'table' AND name NOT LIKE 'sqlite\\_%' ESCAPE '\\' ORDER BY name")
+            .rows
+            .map { checkNotNull(it.single()) }
 
     /**
      * The result of [sql], one `SELECT`. `decimal_ratio(numerator, denominator)` divides exactly.
@@ -48,6 +51,27 @@ class QueryResult(
 
 /** What reads SQLite files here, or `null` where none can be. */
 expect fun platformSqliteFiles(): SqliteFiles?
+
+private val SQLITE_HEADER = "SQLite format 3\u0000".encodeToByteArray()
+private const val WRITE_VERSION = 18
+private const val READ_VERSION = 19
+private const val WAL: Byte = 2
+private const val LEGACY: Byte = 1
+
+// A checkpointed WAL database has the same bytes as a rollback-journal database. In-memory readers need the latter header.
+internal fun sqliteSnapshot(bytes: ByteArray): ByteArray {
+    require(bytes.size > READ_VERSION && bytes.copyOf(SQLITE_HEADER.size).contentEquals(SQLITE_HEADER)) {
+        "This isn't a SQLite database"
+    }
+    return if (bytes[WRITE_VERSION] == WAL || bytes[READ_VERSION] == WAL) {
+        bytes.copyOf().also {
+            it[WRITE_VERSION] = LEGACY
+            it[READ_VERSION] = LEGACY
+        }
+    } else {
+        bytes
+    }
+}
 
 /**
  * [sql] without its trailing `;`, if it is one statement that starts with `SELECT` or `WITH`.

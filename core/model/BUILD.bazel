@@ -7,11 +7,13 @@ load("//bazel/kmp:defs.bzl", "kmp_library", "kmp_test")
 # gazelle:kmp_targets android linuxArm64 linuxX64 macosArm64 mingwX64 web
 # gazelle:kmp_export //utils/bigdecimal
 # gazelle:kmp_export @maven_kmp//:kotlinx_datetime
+# gazelle:kmp_keep_dep @maven_kmp//:js_joda_timezone webMain
 
 kmp_library(
     name = "model",
     android = True,
     common_srcs = glob(["src/commonMain/kotlin/**/*.kt"]),
+    keep_deps = ["@maven_kmp//:js_joda_timezone"],
     native_targets = [
         "linuxArm64",
         "linuxX64",
@@ -20,6 +22,8 @@ kmp_library(
     ],
     plugins = ["serialization"],
     visibility = ["//visibility:public"],
+    web_deps = ["@maven_kmp//:js_joda_timezone"],
+    web_srcs = glob(["src/webMain/kotlin/**/*.kt"]),
     web_targets = [
         "wasmJs",
         "js",

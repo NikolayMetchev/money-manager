@@ -5,6 +5,7 @@
   "exports": {
     ".": "./handler.mjs",
     "./memory": "./memory.mjs",
+    "./snapshot": "./snapshot.mjs",
     "./worker": "./worker.mjs"
   }
 }

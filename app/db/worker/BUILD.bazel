@@ -11,6 +11,7 @@ npm_package(
         "handler.mjs",
         "memory.mjs",
         "package.json",
+        "snapshot.mjs",
         "worker.mjs",
     ],
     target_compatible_with = WEB_ONLY,

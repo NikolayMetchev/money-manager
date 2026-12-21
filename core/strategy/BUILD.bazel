@@ -8,6 +8,8 @@ load("//bazel/kmp:defs.bzl", "kmp_library", "kmp_test")
 # gazelle:kmp_keep_dep @maven_kmp//:cryptography_provider_jdk androidMain
 # gazelle:kmp_keep_dep @maven_kmp//:cryptography_provider_openssl3_prebuilt nativeMain
 # gazelle:kmp_keep_dep @maven_kmp//:cryptography_provider_webcrypto webMain
+# gazelle:kmp_keep_dep //app/db/worker webMain
+# gazelle:kmp_keep_dep @maven_kmp//:androidx_test_runner androidDeviceTest
 
 kmp_library(
     name = "strategy",
@@ -26,18 +28,27 @@ kmp_library(
         "@maven_kmp//:cryptography_provider_jdk",
         "@maven_kmp//:cryptography_provider_openssl3_prebuilt",
         "@maven_kmp//:cryptography_provider_webcrypto",
+        "//app/db/worker",
     ],
-    native_deps = ["@maven_kmp//:cryptography_provider_openssl3_prebuilt"],
+    native_deps = [
+        "@maven_kmp//:cryptography_provider_openssl3_prebuilt",
+        "//utils/sqlite3",
+    ],
+    native_srcs = glob(["src/nativeMain/kotlin/**/*.kt"]),
     native_targets = [
         "linuxArm64",
         "linuxX64",
         "macosArm64",
         "mingwX64",
     ],
-    non_jvm_srcs = glob(["src/nonJvmMain/kotlin/**/*.kt"]),
     plugins = ["serialization"],
     visibility = ["//visibility:public"],
-    web_deps = ["@maven_kmp//:cryptography_provider_webcrypto"],
+    web_deps = [
+        "//app/db/worker",
+        "@maven_kmp//:cryptography_provider_webcrypto",
+        "@maven_kmp//:kotlinx_browser",
+    ],
+    web_srcs = glob(["src/webMain/kotlin/**/*.kt"]),
     web_targets = [
         "wasmJs",
         "js",
@@ -76,6 +87,12 @@ kmp_test(
     android = True,
     associate = ":strategy",
     common_srcs = glob(["src/commonTest/kotlin/**/*.kt"]),
+    device_deps = [
+        "//bazel/kmp/deps:kotlin_test",
+        "@maven_kmp//:kotlinx_coroutines_test",
+        "@maven_kmp//:androidx_test_runner",
+    ],
+    device_srcs = glob(["src/androidDeviceTest/kotlin/**/*.kt"]),
     jvm_deps = [
         "@maven_kmp//:poi_ooxml",
         "@maven_kmp//:org_xerial_sqlite_jdbc",
@@ -89,6 +106,8 @@ kmp_test(
         "//utils/bigdecimal",
     ],
     jvm_srcs = glob(["src/jvmTest/kotlin/**/*.kt"]),
+    keep_deps = ["@maven_kmp//:androidx_test_runner"],
+    native_srcs = glob(["src/nativeTest/kotlin/**/*.kt"]),
     native_targets = [
         "linuxArm64",
         "linuxX64",
@@ -96,6 +115,7 @@ kmp_test(
         "mingwX64",
     ],
     plugins = ["serialization"],
+    web_srcs = glob(["src/webTest/kotlin/**/*.kt"]),
     web_targets = [
         "wasmJs",
         "js",

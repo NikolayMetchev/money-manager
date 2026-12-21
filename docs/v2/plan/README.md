@@ -239,8 +239,8 @@ Each item brings its tables, queries and rules, on every platform.
 - [x] **S3a. The version of the program that read a page,** as [`pdf_page_tool`](../design/database/content.md#pdf-text) says.
   The reader stamps the PDFium, EmbedPDF or Tesseract version from the pinned binary dependencies.
 - [x] **S4. [SQLite files](../design/import-engine/strategies.md#sqlite-files).**
-- [ ] **S4a. SQLite files on Android, native and in the browser.** S4 reads them on the JVM only, where the v2 app runs
-  (`platformSqliteFiles` is `null` elsewhere). Brings `SqliteReadingTest.readsAnOriginalDatabaseAndRunsProjectionFunctions`.
+- [x] **S4a. SQLite files on Android, native and in the browser.** Each opens a read-only snapshot, browses tables and
+  runs the exact decimal projection. The JVM, Linux native, JS, Wasm and Android device tests read real SQLite bytes.
 - [x] **S5. [Downloads](../design/import-engine/downloads.md):** requests, pages, dates, signatures, limits, and only what is
   new.
 - [x] **S5a. A download stored and read by the engine:** its requests, the responses it keeps and how far each request got

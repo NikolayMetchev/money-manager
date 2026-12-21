@@ -1,7 +1,21 @@
-# Links the bundled SQLite (built by //bazel/kmp/sqlite) into this klib, so every native binary that
-# depends on :utils:sqlite3 carries SQLite statically. SQLDelight's native driver (SQLiter) only binds the
-# sqlite3 C API and leaves linking it to the app, and the Kotlin/Native sysroots have no libsqlite3.
-#
-# No headers: SQLiter already binds the API, so this klib declares nothing in Kotlin. The library itself is
-# passed per target by kmp_cinterop (-staticLibrary), and only where the host can build it.
+# Links the bundled SQLite into this klib. SQLiter binds its own C API; these declarations are for read-only imports.
 package = com.moneymanager.sqlite3
+---
+#include <stddef.h>
+
+
+void* mm_sqlite_snapshot(const void* bytes, long long size);
+int mm_sqlite_ratio_function(void* db, void (*ratio)(void*, int, void**));
+void mm_sqlite_result_text(void* context, const char* text);
+const char* mm_sqlite_value_text(void* value);
+const char* mm_sqlite_column_text(void* stmt, int column);
+int sqlite3_close(void* db);
+const char* sqlite3_errmsg(void* db);
+int sqlite3_prepare_v2(void* db, const char* sql, int bytes, void** stmt, const char** tail);
+int sqlite3_stmt_readonly(void* stmt);
+int sqlite3_step(void* stmt);
+int sqlite3_finalize(void* stmt);
+int sqlite3_column_count(void* stmt);
+const char* sqlite3_column_name(void* stmt, int column);
+void sqlite3_result_null(void* context);
+void sqlite3_result_error(void* context, const char* text, int length);
