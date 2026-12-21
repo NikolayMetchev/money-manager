@@ -1,4 +1,4 @@
-@file:Suppress("UnusedSymbol", "HasPlatformType", "JUnitMalformedDeclaration") // Kotlin Multiplatform usages are outside the inspection module.
+@file:Suppress("UnusedSymbol", "HasPlatformType", "JUnitMalformedDeclaration") // Cross-platform usages.
 
 package com.moneymanager.test.comparison
 
