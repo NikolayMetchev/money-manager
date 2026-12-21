@@ -20,13 +20,14 @@ internal fun estimatedSlope(glyphs: List<PdfGlyph>): Double {
         for (other in ordered.subList(index + 1, ordered.size)) {
             val distance = (other.left + other.right - word.left - word.right) / 2
             if (other.left - word.left > height * MAX_WORD_SEPARATION) break
-            if (distance < height * MIN_WORD_SEPARATION || other.left < word.right) continue
-            if (abs(other.size - word.size) > height) continue
-            val slope = (other.baseline - word.baseline) / distance
-            if (abs(slope) <= MAX_SLOPE) slopes.getOrPut((slope / SLOPE_STEP).roundToInt()) { mutableListOf() } += slope
+            if (distance >= height * MIN_WORD_SEPARATION && other.left >= word.right && abs(other.size - word.size) <= height) {
+                val slope = (other.baseline - word.baseline) / distance
+                if (abs(slope) <= MAX_SLOPE) slopes.getOrPut((slope / SLOPE_STEP).roundToInt()) { mutableListOf() } += slope
+            }
         }
     }
     val dominant = slopes.maxWithOrNull(compareBy<Map.Entry<Int, MutableList<Double>>> { it.value.size }.thenBy { -abs(it.key) })
-    if (dominant == null || dominant.key == 0 || dominant.value.size < MIN_AGREEMENT) return 0.0
+    if (dominant == null) return 0.0
+    if (dominant.key == 0 || dominant.value.size < MIN_AGREEMENT) return 0.0
     return dominant.value.average()
 }
