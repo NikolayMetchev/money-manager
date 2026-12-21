@@ -17,6 +17,7 @@ import kotlinx.datetime.TimeZone
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
+import kotlin.time.Duration.Companion.seconds
 import kotlin.time.Instant
 
 class MatchingTest {
@@ -88,6 +89,50 @@ class MatchingTest {
                     },
             )
         assertEquals(2, match(listOf(source, another)).size)
+    }
+
+    @Test
+    fun `a partial sweep with its fee matches the complete statement and retains the complete credit`() {
+        val time = Instant.parse("2026-12-01T10:00:00Z")
+        val complete =
+            Record(
+                SourceKey("csv"),
+                "2026-12-01",
+                "Sweep",
+                listOf(
+                    Line(Standing.Own, Movement("Exchange", "ABC", BigDecimal("-10")), exchanged = true, id = 1),
+                    Line(Standing.Own, Movement("Exchange", "XYZ", BigDecimal("-2")), exchanged = true, id = 2),
+                    Line(Standing.Own, Movement("Exchange", "BTC", BigDecimal("0.003")), exchanged = true, id = 3),
+                ),
+                id = 1,
+                instant = time,
+                producedAt = time,
+                strategy = "CSV",
+            )
+        val partial =
+            complete.copy(
+                source = SourceKey("api"),
+                id = 2,
+                strategy = "API",
+                producedAt = time + 1.seconds,
+                lines =
+                    listOf(
+                        complete.lines[1].copy(id = 4),
+                        complete.lines[2].copy(id = 5, movement = Movement("Exchange", "BTC", BigDecimal("0.001"))),
+                        Line(Standing.Claimed, Movement("Exchange Fees", "BTC", BigDecimal("0.0001")), feeOf = 1, id = 6),
+                    ),
+            )
+        val conclusion = conclude(match(listOf(complete, partial)).single())
+        assertEquals(null, conclusion.setAside)
+        assertEquals(
+            "0.003",
+            conclusion.movements
+                .single { it.account == "Exchange" && it.asset == "BTC" }
+                .amount
+                .toString(),
+        )
+        assertEquals(2, match(listOf(complete, partial.copy(instant = time + 3.seconds))).size)
+        assertEquals(2, match(listOf(complete, partial.copy(lines = partial.lines.dropLast(1)))).size)
     }
 
     @Test

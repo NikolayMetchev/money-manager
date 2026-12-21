@@ -265,6 +265,13 @@ private fun legsFor(
         }
         return assign(chosen, entries)
     }
+    // The larger credit of a complete sweep remains authoritative when the API kept only a subset of its debits.
+    val complete =
+        newestFirst.firstOrNull { candidate ->
+            newestFirst.any { other -> partialSweepOf(other.first().record, candidate.first().record) } &&
+                newestFirst.none { other -> partialSweepOf(candidate.first().record, other.first().record) }
+        }
+    if (complete != null) return assign(complete, entries)
     val newest = newestFirst.first()
     val rivals = newestFirst.count { it.last().record.producedAt == newest.last().record.producedAt }
     if (rivals > 1 && setAsideOnTie) return null

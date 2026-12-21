@@ -3,6 +3,7 @@ package com.moneymanager.test.comparison
 import com.moneymanager.test.reimportoracle.OracleFile
 import com.moneymanager.test.reimportoracle.OracleScenario
 import com.moneymanager.test.reimportoracle.OracleSource
+import kotlin.time.Instant
 
 /** Something a person gives the app, as it is before any app has read it. */
 sealed interface Given {
@@ -14,12 +15,14 @@ sealed interface Given {
         val content: ByteArray,
         val account: String?,
         val typed: Map<Int, List<String>> = emptyMap(),
+        val producedAt: Instant? = null,
     ) : Given
 
     /** What a provider answered when it was asked over its API, by request. [name] is the strategy that asked. */
     class Download(
         override val name: String,
         val answers: List<Pair<String, String>>,
+        val producedAt: Instant? = null,
     ) : Given
 }
 

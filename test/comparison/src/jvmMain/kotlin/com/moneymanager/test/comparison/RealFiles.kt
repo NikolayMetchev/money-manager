@@ -7,12 +7,14 @@ import com.moneymanager.domain.model.importFileKind
 import kotlinx.coroutines.runBlocking
 import java.nio.file.Path
 import kotlin.io.path.Path
+import kotlin.io.path.getLastModifiedTime
 import kotlin.io.path.isDirectory
 import kotlin.io.path.isRegularFile
 import kotlin.io.path.name
 import kotlin.io.path.readBytes
 import kotlin.io.path.walk
 import kotlin.system.exitProcess
+import kotlin.time.toKotlinInstant
 
 /**
  * Compares both apps on a person's own data: the files in a folder, and a database that the old app imported them into.
@@ -24,22 +26,26 @@ import kotlin.system.exitProcess
  * a commit or a pull request. `bazel run` would send the paths to BuildBuddy, so build it and start it yourself:
  * ```
  * bazel build --config=rbe //test/comparison:real_files
- * bazel-bin/test/comparison/real_files <folder> <database> [--strategy <name>]… [--account <name>]…
+ * bazel-bin/test/comparison/real_files <folder> <database> [--strategy <name>]… [--account <name>]… [--include-old-ledger]
  * ```
  * A strategy is checked before v2 reads everything by naming it and the accounts of its own lines: v2 gets only the files that
  * the old app imported with those strategies, or downloads they made, and only the balances of those accounts are compared. The
- * other ends of their transactions are shared with other sources, so they are left out.
+ * other ends of their transactions are shared with other sources, so they are left out. `--include-old-ledger` also reads
+ * the old database itself as Money Manager comparison evidence.
  */
 fun main(args: Array<String>) {
     Logger.setMinSeverity(Severity.Error)
-    val options = args.drop(2).chunked(2)
+    val flags = args.drop(2)
+    val options = flags.filterNot { it == INCLUDE_LEDGER }.chunked(2)
     if (args.size < 2 || options.any { it.size != 2 || it.first() !in setOf(STRATEGY, ACCOUNT) }) {
-        System.err.println("usage: real_files <folder> <database> [$STRATEGY <name>]… [$ACCOUNT <name>]…")
+        System.err.println("usage: real_files <folder> <database> [$STRATEGY <name>]… [$ACCOUNT <name>]… [$INCLUDE_LEDGER]")
         exitProcess(2)
     }
     val [folder, database] = args.take(2).map { Path(it) }
     val named = { option: String -> options.filter { it.first() == option }.map { it.last() }.toSet() }
-    runBlocking { realFilesReport(folder, database, newApp, only = Only(named(STRATEGY), named(ACCOUNT))) }.forEach(::println)
+    runBlocking {
+        realFilesReport(folder, database, newApp, only = Only(named(STRATEGY), named(ACCOUNT)), includeOldLedger = INCLUDE_LEDGER in flags)
+    }.forEach(::println)
 }
 
 /** What [main] prints, line by line. [checksum] is the old app's, by which it knows a file again. */
@@ -50,6 +56,7 @@ suspend fun realFilesReport(
     checksum: suspend (Path) -> String = ::oldChecksum,
     only: Only = Only(),
     unread: suspend (Gift) -> List<String> = { it.unreadFiles() + it.unreadDownloads() },
+    includeOldLedger: Boolean = false,
 ): List<String> {
     require(folder.isDirectory()) { "There is no folder at $folder" }
     val old = readOldDatabase(database)
@@ -69,10 +76,23 @@ suspend fun realFilesReport(
     val files =
         both.map { [file, sum] ->
             val kept = imported.getValue(sum)
-            Given.File(file.name, file.readBytes(), kept.account, kept.typed)
-        } + typed.map { Given.File(it.name, ByteArray(0), it.account, it.typed) }
+            Given.File(kept.name, file.readBytes(), kept.account, kept.typed, kept.producedAt)
+        } + typed.map { Given.File(it.name, ByteArray(0), it.account, it.typed, it.producedAt) } +
+            if (includeOldLedger) {
+                listOf(
+                    Given
+                        .File(
+                            database.name,
+                            database.readBytes(),
+                            null,
+                            producedAt = database.getLastModifiedTime().toInstant().toKotlinInstant(),
+                        ),
+                )
+            } else {
+                emptyList()
+            }
     val downloads = old.downloads.filter { only.strategies.isEmpty() || it.name in only.strategies }
-    val gift = Gift(files + downloads, old.cards)
+    val gift = Gift(files.sortedBy { it.producedAt } + downloads, old.cards)
     val new = newApp.balances(gift)?.of(only.accounts)
     val oldBalances = old.balances.of(only.accounts)
 
@@ -81,6 +101,7 @@ suspend fun realFilesReport(
         if (typed.isNotEmpty()) add("Typed documents without an original file: ${typed.size}")
         onlyInFolder.forEach { add("  only in the folder: ${folder.relativize(it.first)}") }
         onlyInDatabase.map { it.name }.sorted().forEach { add("  only in the database: $it") }
+        if (includeOldLedger) add("The old database is included as Money Manager comparison evidence")
         add("Downloads: ${downloads.size}")
         downloads.groupBy { it.name }.toSortedMap().forEach { [strategy, downloads] ->
             add("  $strategy: ${downloads.size}, with ${downloads.sumOf { it.answers.size }} answers")
@@ -107,6 +128,7 @@ data class Only(
 
 private const val STRATEGY = "--strategy"
 private const val ACCOUNT = "--account"
+private const val INCLUDE_LEDGER = "--include-old-ledger"
 
 private fun Balances.of(accounts: Set<String>): Balances =
     if (accounts.isEmpty()) this else Balances(holdings.filter { it.account in accounts }.map { it to this[it] })

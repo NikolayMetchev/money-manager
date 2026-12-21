@@ -13,6 +13,7 @@ import kotlin.io.path.createTempDirectory
 import kotlin.io.path.deleteRecursively
 import kotlin.io.path.exists
 import kotlin.io.path.isRegularFile
+import kotlin.time.Instant
 
 /**
  * A file that the old app imported: what it was called, its checksum, the account it was imported into, if one was chosen, and
@@ -25,6 +26,7 @@ data class KeptFile(
     val strategy: String?,
     val typed: Map<Int, List<String>> = emptyMap(),
     val withoutOriginal: Boolean = false,
+    val producedAt: Instant? = null,
 )
 
 /** What is read from a database of the old app. [cards] are the last four digits of the card of an account. */
@@ -82,6 +84,7 @@ private suspend fun DatabaseComponent.read(): OldDatabase {
                     imported.lastAppliedStrategyName,
                     typed,
                     typed.isNotEmpty() && csvImportRepository.getPdfFile(imported.id)?.isEmpty() == true,
+                    imported.fileLastModified,
                 )
             }
     val cards =
@@ -105,6 +108,6 @@ private suspend fun DatabaseComponent.downloads(): List<Given.Download> {
         .map { [session, strategy] ->
             val requests = apiSessionRepository.getRequestsBySession(session.id).associate { it.id to it.url }
             val responses = apiSessionRepository.getResponsesBySession(session.id).sortedBy { it.id.id }
-            Given.Download(strategy, responses.map { requests.getValue(it.requestId) to it.json })
+            Given.Download(strategy, responses.map { requests.getValue(it.requestId) to it.json }, session.createdAt)
         }
 }

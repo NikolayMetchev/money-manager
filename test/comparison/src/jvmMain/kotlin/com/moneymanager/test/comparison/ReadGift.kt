@@ -36,7 +36,7 @@ internal val FILE_TIME = Instant.parse("2026-12-01T00:00:00Z")
 internal suspend fun Gift.readFiles(): List<FileBatch>? =
     sources
         .filterIsInstance<Given.File>()
-        .let { files -> files.mapIndexed { index, file -> file to FILE_TIME - (files.size - index).seconds } }
+        .let { files -> files.mapIndexed { index, file -> file to (file.producedAt ?: FILE_TIME - (files.size - index).seconds) } }
         // Each file is produced a moment after the one before, as files a person downloads one by one are: two produced at the
         // same moment that disagree are set aside.
         .map { [source, producedAt] ->
@@ -55,7 +55,7 @@ val newApp =
             val connections = mutableMapOf<String, Connection>()
             val earlier = mutableMapOf<String, Map<String, List<JsonElement>>>()
             for ([index, source] in gift.sources.filterIsInstance<Given.Download>().withIndex()) {
-                val producedAt = FILE_TIME + index.seconds
+                val producedAt = source.producedAt ?: FILE_TIME + index.seconds
                 val strategy = builtInStrategies.singleOrNull { it.name == source.name && it.api != null } ?: return@withInMemoryLedger null
                 val connection =
                     connections.getOrPut(source.name) {
@@ -88,7 +88,7 @@ val newApp =
 internal suspend fun Gift.unreadFiles(): List<String> =
     sources.filterIsInstance<Given.File>().mapNotNull { source ->
         val account = source.account?.let { AccountRecord(listOf(Fact(it)), emptyList()) }
-        when (val reading = readFile(SourceFile(source.name, source.content, account, source.typed), FILE_TIME)) {
+        when (val reading = readFile(SourceFile(source.name, source.content, account, source.typed), source.producedAt ?: FILE_TIME)) {
             is FileReading.Read -> {
                 reading.file.batch.unread
                     .takeIf { it.isNotEmpty() }
@@ -109,7 +109,7 @@ internal fun Gift.unreadDownloads(): List<String> {
             builtInStrategies.singleOrNull { it.name == source.name && it.api != null }
                 ?: return@flatMap listOf("${source.name}: no API strategy")
         val previous = earlier[source.name].orEmpty()
-        val download = strategy.replay(source.recordedAnswers(strategy), FILE_TIME, previous)
+        val download = strategy.replay(source.recordedAnswers(strategy), source.producedAt ?: FILE_TIME, previous)
         val output = strategy.readDownload(download.exchanges, previous)
         val current = strategy.itemsByRequest(download.exchanges)
         earlier[source.name] =

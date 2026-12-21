@@ -95,6 +95,24 @@ class RealFilesTest {
     }
 
     @Test
+    fun the_old_database_can_also_be_given_as_a_comparison_file() {
+        var gift: Gift? = null
+        report(
+            files = listOf(csv),
+            newApp = {
+                gift = it
+                Balances(emptyList())
+            },
+            includeOldLedger = true,
+        ) { [lines, _] ->
+            val files = checkNotNull(gift).sources.filterIsInstance<Given.File>()
+            assertEquals(2, files.size)
+            assertTrue(files.any { it.content.take(16).toByteArray().decodeToString() == "SQLite format 3\u0000" })
+            assertTrue(lines.any { it == "The old database is included as Money Manager comparison evidence" })
+        }
+    }
+
+    @Test
     fun a_database_that_is_not_there_is_not_made() =
         runTest {
             val missing = createTempDirectory("comparison-test").resolve("typo.db")
@@ -107,6 +125,7 @@ class RealFilesTest {
         files: List<String>,
         newApp: NewApp,
         only: Only = Only(),
+        includeOldLedger: Boolean = false,
         check: (Pair<List<String>, Balances>) -> Unit,
     ) = runTest(timeout = 10.minutes) {
         val folder = createTempDirectory("comparison-test")
@@ -118,7 +137,7 @@ class RealFilesTest {
             val database = Path(location.path)
             val before = database.readBytes()
             // The oracle gives its files a made-up checksum.
-            val lines = realFilesReport(folder, database, newApp, { file: Path -> "checksum-${file.name}" }, only)
+            val lines = realFilesReport(folder, database, newApp, { file: Path -> "checksum-${file.name}" }, only, includeOldLedger = includeOldLedger)
             assertContentEquals(before, database.readBytes())
             check(lines to old)
         }
