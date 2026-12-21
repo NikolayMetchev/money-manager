@@ -202,7 +202,7 @@ private suspend fun batchOf(
             // A document typed by hand has its own content even though it has no original file.
             file.typed.entries
                 .sortedBy { it.key }
-                .joinToString("\u001c") { (page, lines) -> "$page:" + lines.joinToString("\u001e") }
+                .joinToString("\u001c") { [page, lines] -> "$page:" + lines.joinToString("\u001e") }
                 .encodeToByteArray()
         } else {
             file.bytes
