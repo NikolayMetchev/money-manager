@@ -77,7 +77,7 @@
       "kotlinx-coroutines-core": "org.jetbrains.kotlinx:kotlinx-coroutines-core:1.11.0",
       "kotlinx-coroutines-swing": "org.jetbrains.kotlinx:kotlinx-coroutines-swing:1.11.0",
       "kotlinx-coroutines-test": "org.jetbrains.kotlinx:kotlinx-coroutines-test:1.11.0",
-      "kotlinx-datetime": "org.jetbrains.kotlinx:kotlinx-datetime:0.8.0",
+      "kotlinx-datetime": "org.jetbrains.kotlinx:kotlinx-datetime:0.9.0",
       "kotlinx-io-core": "org.jetbrains.kotlinx:kotlinx-io-core:0.9.3",
       "kotlinx-serialization-core": "org.jetbrains.kotlinx:kotlinx-serialization-core:1.13.0",
       "kotlinx-serialization-json": "org.jetbrains.kotlinx:kotlinx-serialization-json:1.13.0",
@@ -21326,22 +21326,22 @@
     },
     "org.jetbrains.kotlinx:kotlinx-datetime": {
       "android": {
-        "version": "0.8.0",
+        "version": "0.9.0",
         "files": [
           {
-            "name": "kotlinx-datetime-jvm-0.8.0.jar",
-            "url": "https://repo1.maven.org/maven2/org/jetbrains/kotlinx/kotlinx-datetime-jvm/0.8.0/kotlinx-datetime-jvm-0.8.0.jar",
-            "sha256": "ee44b51f8977c2f51d575299a4fc6782ab3700eba4cfc7fad548cced1543936a"
+            "name": "kotlinx-datetime-jvm-0.9.0.jar",
+            "url": "https://repo1.maven.org/maven2/org/jetbrains/kotlinx/kotlinx-datetime-jvm/0.9.0/kotlinx-datetime-jvm-0.9.0.jar",
+            "sha256": "9b59fad51c905cb9f82734c506b371b2104c966a44117860ee8eb8db339f0724"
           }
         ]
       },
       "js": {
-        "version": "0.8.0",
+        "version": "0.9.0",
         "files": [
           {
-            "name": "kotlinx-datetime-js-0.8.0.klib",
-            "url": "https://repo1.maven.org/maven2/org/jetbrains/kotlinx/kotlinx-datetime-js/0.8.0/kotlinx-datetime-js-0.8.0.klib",
-            "sha256": "81231fbbaec87b618790606f706395334830a5a7f6481ba4caab91678645bf73"
+            "name": "kotlinx-datetime-js-0.9.0.klib",
+            "url": "https://repo1.maven.org/maven2/org/jetbrains/kotlinx/kotlinx-datetime-js/0.9.0/kotlinx-datetime-js-0.9.0.klib",
+            "sha256": "2a156d466de6f7c6b535e630d301e4be668ede9b6df97088aa4c7cd824bd6ae8"
           }
         ],
         "deps": [
@@ -21353,22 +21353,22 @@
         }
       },
       "jvm": {
-        "version": "0.8.0",
+        "version": "0.9.0",
         "files": [
           {
-            "name": "kotlinx-datetime-jvm-0.8.0.jar",
-            "url": "https://repo1.maven.org/maven2/org/jetbrains/kotlinx/kotlinx-datetime-jvm/0.8.0/kotlinx-datetime-jvm-0.8.0.jar",
-            "sha256": "ee44b51f8977c2f51d575299a4fc6782ab3700eba4cfc7fad548cced1543936a"
+            "name": "kotlinx-datetime-jvm-0.9.0.jar",
+            "url": "https://repo1.maven.org/maven2/org/jetbrains/kotlinx/kotlinx-datetime-jvm/0.9.0/kotlinx-datetime-jvm-0.9.0.jar",
+            "sha256": "9b59fad51c905cb9f82734c506b371b2104c966a44117860ee8eb8db339f0724"
           }
         ]
       },
       "linuxArm64": {
-        "version": "0.8.0",
+        "version": "0.9.0",
         "files": [
           {
-            "name": "kotlinx-datetime-linuxArm64Main-0.8.0.klib",
-            "url": "https://repo1.maven.org/maven2/org/jetbrains/kotlinx/kotlinx-datetime-linuxarm64/0.8.0/kotlinx-datetime-linuxarm64-0.8.0.klib",
-            "sha256": "9364f5a56ef06710ca44804260bb9b767c71ff29cd6cfcdf99d466669300debd"
+            "name": "kotlinx-datetime-linuxArm64Main-0.9.0.klib",
+            "url": "https://repo1.maven.org/maven2/org/jetbrains/kotlinx/kotlinx-datetime-linuxarm64/0.9.0/kotlinx-datetime-linuxarm64-0.9.0.klib",
+            "sha256": "6a021f49880d29475426ee88d763e23ea8fb72582d2b68ddef8e61640c719cf7"
           }
         ],
         "deps": [
@@ -21376,12 +21376,12 @@
         ]
       },
       "linuxX64": {
-        "version": "0.8.0",
+        "version": "0.9.0",
         "files": [
           {
-            "name": "kotlinx-datetime-linuxX64Main-0.8.0.klib",
-            "url": "https://repo1.maven.org/maven2/org/jetbrains/kotlinx/kotlinx-datetime-linuxx64/0.8.0/kotlinx-datetime-linuxx64-0.8.0.klib",
-            "sha256": "90dfd71cf7e193103731f6094d75db8b93674d48b0ee037872177ebbdc994d65"
+            "name": "kotlinx-datetime-linuxX64Main-0.9.0.klib",
+            "url": "https://repo1.maven.org/maven2/org/jetbrains/kotlinx/kotlinx-datetime-linuxx64/0.9.0/kotlinx-datetime-linuxx64-0.9.0.klib",
+            "sha256": "775218de2479998a0ecb2a5879ec260346a34cf689a278ff83ca7f17348b4615"
           }
         ],
         "deps": [
@@ -21389,12 +21389,12 @@
         ]
       },
       "macosArm64": {
-        "version": "0.8.0",
+        "version": "0.9.0",
         "files": [
           {
-            "name": "kotlinx-datetime-macosArm64Main-0.8.0.klib",
-            "url": "https://repo1.maven.org/maven2/org/jetbrains/kotlinx/kotlinx-datetime-macosarm64/0.8.0/kotlinx-datetime-macosarm64-0.8.0.klib",
-            "sha256": "175a07fd9150e167722ddd371e9eedd07411f9d40d884ddf12291d9477a23938"
+            "name": "kotlinx-datetime-macosArm64Main-0.9.0.klib",
+            "url": "https://repo1.maven.org/maven2/org/jetbrains/kotlinx/kotlinx-datetime-macosarm64/0.9.0/kotlinx-datetime-macosarm64-0.9.0.klib",
+            "sha256": "5cff35f7c5e4bd1cb162ab60e4aa07bb5fcd653b0d3b6f0d47bd30fc74240afe"
           }
         ],
         "deps": [
@@ -21402,12 +21402,12 @@
         ]
       },
       "metadata": {
-        "version": "0.8.0",
+        "version": "0.9.0",
         "files": [
           {
-            "name": "kotlinx-datetime-metadata-0.8.0.jar",
-            "url": "https://repo1.maven.org/maven2/org/jetbrains/kotlinx/kotlinx-datetime/0.8.0/kotlinx-datetime-0.8.0.jar",
-            "sha256": "18b77f04ea476926749707e1ecbba3436a0c50983478062655374f1f119177a3"
+            "name": "kotlinx-datetime-metadata-0.9.0.jar",
+            "url": "https://repo1.maven.org/maven2/org/jetbrains/kotlinx/kotlinx-datetime/0.9.0/kotlinx-datetime-0.9.0.jar",
+            "sha256": "43e6ef0d2d9e0f964774aa79d56dfee4c84ae15549132035a2a5ebd753efd19e"
           }
         ],
         "deps": [
@@ -21418,12 +21418,12 @@
         ]
       },
       "metadataWeb": {
-        "version": "0.8.0",
+        "version": "0.9.0",
         "files": [
           {
-            "name": "kotlinx-datetime-metadata-0.8.0.jar",
-            "url": "https://repo1.maven.org/maven2/org/jetbrains/kotlinx/kotlinx-datetime/0.8.0/kotlinx-datetime-0.8.0.jar",
-            "sha256": "18b77f04ea476926749707e1ecbba3436a0c50983478062655374f1f119177a3"
+            "name": "kotlinx-datetime-metadata-0.9.0.jar",
+            "url": "https://repo1.maven.org/maven2/org/jetbrains/kotlinx/kotlinx-datetime/0.9.0/kotlinx-datetime-0.9.0.jar",
+            "sha256": "43e6ef0d2d9e0f964774aa79d56dfee4c84ae15549132035a2a5ebd753efd19e"
           }
         ],
         "deps": [
@@ -21434,12 +21434,12 @@
         ]
       },
       "mingwX64": {
-        "version": "0.8.0",
+        "version": "0.9.0",
         "files": [
           {
-            "name": "kotlinx-datetime-mingwX64Main-0.8.0.klib",
-            "url": "https://repo1.maven.org/maven2/org/jetbrains/kotlinx/kotlinx-datetime-mingwx64/0.8.0/kotlinx-datetime-mingwx64-0.8.0.klib",
-            "sha256": "fe4dd80745cefac967f7e4e62ebd7bb7be1939d80d401c652b21da18d10d2f2d"
+            "name": "kotlinx-datetime-mingwX64Main-0.9.0.klib",
+            "url": "https://repo1.maven.org/maven2/org/jetbrains/kotlinx/kotlinx-datetime-mingwx64/0.9.0/kotlinx-datetime-mingwx64-0.9.0.klib",
+            "sha256": "0c3f69ef589e581aeee26b0c3bb8773eeb9ec3513f1852045bf9d12445474b88"
           }
         ],
         "deps": [
@@ -21447,12 +21447,12 @@
         ]
       },
       "wasmJs": {
-        "version": "0.8.0",
+        "version": "0.9.0",
         "files": [
           {
-            "name": "kotlinx-datetime-wasm-js-0.8.0.klib",
-            "url": "https://repo1.maven.org/maven2/org/jetbrains/kotlinx/kotlinx-datetime-wasm-js/0.8.0/kotlinx-datetime-wasm-js-0.8.0.klib",
-            "sha256": "5d84e1a3fb30f15337bf78259ca76ca4bba67a7690d9ae07da9bdbc75b88b5ed"
+            "name": "kotlinx-datetime-wasm-js-0.9.0.klib",
+            "url": "https://repo1.maven.org/maven2/org/jetbrains/kotlinx/kotlinx-datetime-wasm-js/0.9.0/kotlinx-datetime-wasm-js-0.9.0.klib",
+            "sha256": "9b9912133c76d4cef6abaf491d8b4fd45d01fba8ba4b1eed08784620e98a0fd5"
           }
         ],
         "deps": [
