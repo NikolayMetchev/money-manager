@@ -58,9 +58,10 @@ class PdfReader(
 
                 else -> {
                     val height = heights.getOrNull(index)
+                    val ocr = page.readByOcr || (page.tool == null && !page.hasVisibleText)
                     PdfPageContent(
-                        if (page.hasVisibleText) PdfMethod.PARSED else PdfMethod.OCR,
-                        if (page.hasVisibleText) PARSER else OCR,
+                        if (ocr) PdfMethod.OCR else PdfMethod.PARSED,
+                        page.tool ?: if (ocr) OCR else PARSER,
                         placed[page.number].orEmpty().map { line ->
                             val box =
                                 height?.let {

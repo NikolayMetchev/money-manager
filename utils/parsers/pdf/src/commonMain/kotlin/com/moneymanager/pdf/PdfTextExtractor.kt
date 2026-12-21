@@ -19,6 +19,9 @@ data class PdfPage(
     val number: Int,
     val glyphs: List<PdfGlyph>,
     val hasVisibleText: Boolean = glyphs.isNotEmpty(),
+    /** Name and version of the tool that supplied the glyphs. */
+    val tool: String? = null,
+    val readByOcr: Boolean = false,
 )
 
 /**

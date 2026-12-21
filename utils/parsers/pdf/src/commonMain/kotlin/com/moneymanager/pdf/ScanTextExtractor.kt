@@ -62,6 +62,8 @@ internal class ScanTextExtractor(
         val xScale = size.width.toDouble() / width
         val yScale = size.height.toDouble() / height
         return page.copy(
+            tool = TESSERACT_TOOL,
+            readByOcr = true,
             glyphs =
                 words.map { word ->
                     PdfGlyph(

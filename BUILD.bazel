@@ -6,7 +6,10 @@ load("//bazel/kmp:module_info.bzl", "kmp_modules")
 # gazelle:exclude bazel/gazelle/kmp/testdata
 
 # The app version, compiled into app/di/core (#1011).
-exports_files(["VERSION"])
+exports_files([
+    "VERSION",
+    "MODULE.bazel",
+])
 
 # detekt's configuration, over its defaults (//bazel/kmp/lint, #1015).
 exports_files(["detekt.yml"])
