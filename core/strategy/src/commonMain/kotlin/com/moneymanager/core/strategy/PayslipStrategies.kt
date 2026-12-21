@@ -76,6 +76,17 @@ internal val UK_PAYSLIP_PDF =
         condition = """"if": [{ "value": "{payDateFollows}", "blank": false }, { "value": "{payDate}", "blank": true }],""",
     )},
         ${capturePay("""(?i)(?<payDateFollows>\bPay(?:ment)? +(?:Day|Date)|Payroll +Date) *:?\s*$""", row = "every")},
+        ${capturePay("""(?i)\b(?<payDaySplit>Pay)\s*$""", row = "every")},
+        ${capturePay(
+        """(?i)\bDay +(?<payDate>$DATE)\b""",
+        row = "every",
+        condition = """"if": [{ "value": "{payDaySplit}", "blank": false }, { "value": "{items}", "blank": true }],""",
+    )},
+        ${capturePay(
+        """^\W*0*(?<employee>\d{3,10})(?: {2,}[^\d]*)?\s*$""",
+        row = "every",
+        condition = """"if": [{ "value": "{employee}", "blank": true }, { "value": "{items}", "blank": true }],""",
+    )},
         ${capturePay("""\b(?<processLayout>Process +Date)\b.*\bN\.?I\.? +Number\b""", row = "every")},
         ${capturePay(
         """^\W*0*(?<employee>\d+) {2,}\S.*? {2,}(?<payDate>$DATE)\b""",
@@ -95,6 +106,11 @@ internal val UK_PAYSLIP_PDF =
     )},
         ${capturePay("""^\W*(?<employer>[A-Za-z][\w&'.-]*(?: {1,4}[\w&'.()-]+)*? (?i:Limited|Ltd\.?|LLP|PLC))(?: {2,}|$)""", row = "every")},
         ${capturePay("""^\s*(?<employer>\S.*?) {2,}Tax +(?<periodKind>Week|Month) +(?<period>\d+)\b""", row = "every")},
+        ${capturePay(
+        """ {2,}(?<employer>[A-Za-z][\w&'.-]*(?: {1,4}[\w&'.()-]+)*? (?i:Limited|Ltd\.?|LLP|PLC))\s*[|)]?\s*$""",
+        row = "every",
+        condition = """"if": [{ "value": "{employer}", "blank": true }, { "value": "{items}", "blank": true }],""",
+    )},
         ${capturePay("""\b(?:Tax +Period|(?:Month|Week) No) *:? +0*(?<period>\d+)\b""", row = "every")},
         ${capturePay("""\b(?<items>(?:Earnings|Payments?|Rate|Amount))\b.*\bDeductions\b""", row = "every")},
         ${capturePay("""(?i)^\W*(?<items>Payments?|Salary)\b""", row = "every", condition = OLDER_PAYROLL)},
@@ -102,9 +118,14 @@ internal val UK_PAYSLIP_PDF =
         """^(?<ended>(?i:Total +(?:Earnings|Payments)|Payments? +Total|This Period|Running +Totals?|Tax Year to Date))\b""",
         row = "every",
     )},
-        ${capturePay("""^(?<item>$DEDUCTION(?:(?! {2}).)*?) {2,}(?<amount>$MONEY)$""", "deduction", IN_ITEMS)},
         ${capturePay(
-        """^\s*(?<item>(?!$DEDUCTION|$EMPLOYER_CONTRIBUTION|$BENEFIT|Gross Taxable|Taxable Pay|Total )$LABEL) {2,}(?:(?:[\d,]+\.\d{2,4}) {2,}){0,2}(?<amount>$MONEY)(?: {2,}(?:$LABEL) {2,}$MONEY)?$""",
+        """(?i)\b(?<ended>Total +Deductions|Tax Year to Date)\b""",
+        row = "every",
+        condition = """"if": [{ "value": "{items}", "blank": false }],""",
+    )},
+        ${capturePay("""^(?<item>$DEDUCTION(?:(?! {2}).)*?) {2,}(?<amount>$MONEY)\s*[|)]?\s*$""", "deduction", IN_ITEMS)},
+        ${capturePay(
+        """^\s*(?<item>(?!$DEDUCTION|$EMPLOYER_CONTRIBUTION|$BENEFIT|Gross Taxable|Taxable Pay|Total )$LABEL) {2,}(?:(?:['‘]?[\d,]+\.\d{2,4}) {2,}){0,2}(?<amount>$MONEY)(?: {2,}(?:$LABEL) {2,}$MONEY)?\s*[|)]?\s*$""",
         "earning",
         IN_ITEMS,
     )},
@@ -120,7 +141,7 @@ internal val UK_PAYSLIP_PDF =
           "then": { "capture": ${JsonPrimitive("""^(?<amount>$MONEY)$""")}, "row": "new", "set": { "kind": "employer contribution", "item": "{pendingEarning}" } } },
         ${capturePay("""^(?<item>$BENEFIT) {2,}(?<amount>$MONEY)(?: {2,}.*)?$""", "employer contribution", IN_ITEMS)},
         ${capturePay("""^.*?$MONEY {2,}(?<item>$EMPLOYER_CONTRIBUTION) {2,}(?<amount>$MONEY)$""", "employer contribution", IN_ITEMS)},
-        ${capturePay("""^\S.*? {2,}(?<item>$DEDUCTION(?:(?! {2}).)*?) {2,}(?<amount>$MONEY)$""", "deduction", IN_ITEMS)},
+        ${capturePay("""^\S.*? {2,}(?<item>$DEDUCTION(?:(?! {2}).)*?) {2,}(?<amount>$MONEY)\s*[|)]?\s*$""", "deduction", IN_ITEMS)},
         ${capturePay("""^0[.,]00 {2,}(?<item>(?!$DEDUCTION)$LABEL) {2,}(?<amount>$MONEY)$""", "other deduction", IN_ITEMS)},
         ${capturePay("""^(?:Gross Taxable|Taxable Pay) {2,}(?<amount>$MONEY)$""", "taxable", IN_ITEMS)},
         ${capturePay(

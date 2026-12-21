@@ -69,6 +69,34 @@ class PayslipTest {
             )
         }
 
+    @Test
+    fun `a scanned payroll reads split header fields and ruled columns`() =
+        runTest {
+            val text =
+                listOf(
+                    "(1234",
+                    "Employee Name   Pay",
+                    "Day 31/01/2026",
+                    "Tax Week 43                 Example Limited |",
+                    "Earnings   Rate   Amount   Deductions   Amount",
+                    "Salary   '150.0000   3000.00   Tax   420.00 |",
+                    "NI (Category A)   180.00 |",
+                    "Total    Earnings 3000.00    Total Deductions 600.00",
+                    "Amount Paid   2400.00 |",
+                )
+            val file = SourceFile("payslip.pdf", ByteArray(0), typed = mapOf(0 to text))
+            val batch = assertIs<FileReading.Read>(readFile(file, NOW)).file.batch
+            assertTrue(batch.unread.isEmpty(), batch.unread.toString())
+            assertEquals(
+                listOf("-3000", "600", "2400"),
+                batch.records
+                    .single()
+                    .lines
+                    .filter { it.standing == Standing.Claimed }
+                    .map { it.amount.toString() },
+            )
+        }
+
     private companion object {
         val NOW = Instant.parse("2026-02-01T00:00:00Z")
     }
