@@ -106,6 +106,10 @@ suspend fun CloudDatabases.close(
     if (inCloud == null) return CloseResult(uploaded, keptLocal = true, problem = problem ?: CloseProblem.CLOUD_UNAVAILABLE)
     val safe = inCloud == listOf(mark) || (choice.discardChanges && inCloud.isNotEmpty())
     if (!safe) return CloseResult(uploaded, keptLocal = true, problem = problem ?: CloseProblem.NOT_IN_CLOUD)
+    // Another program may have saved to it since, which this one's lock doesn't stop.
+    if (hasChangedSince(ledger.location, mark)) {
+        return CloseResult(uploaded, keptLocal = true, problem = problem ?: CloseProblem.NOT_IN_CLOUD)
+    }
     deleteLocal(ledger.location)
     return CloseResult(uploaded, keptLocal = false, problem = problem)
 }

@@ -212,6 +212,46 @@ class CloudDatabasesTest {
         }
 
     @Test
+    fun what_another_program_saved_during_a_download_is_not_lost() =
+        runTest {
+            withDevices { cloud, first, second ->
+                first.create()
+                first.connect()
+                second.openFromCloud()
+                second.add("Travel")
+                second.clouds.upload(second.ledger)
+                cloud.folder(CLOUD_FOLDER).beforeDownload = { first.addFromAnotherProgram("Food") }
+
+                assertFailsWith<ChangesNotInCloud> { first.clouds.download(first.databases) }
+
+                assertEquals(listOf("Food"), first.categories())
+            }
+        }
+
+    @Test
+    fun a_database_that_is_not_here_is_restored_from_the_copy_that_is_chosen() =
+        runTest {
+            withDevices { cloud, first, second ->
+                first.create()
+                first.connect()
+                second.openFromCloud()
+                first.add("Food")
+                second.add("Travel")
+                cloud.folder(CLOUD_FOLDER).beforeUpload = { second.clouds.upload(second.ledger) }
+                first.clouds.upload(first.ledger)
+                val theirs = second.ledger.mark()
+                first.databases.close()
+                first.store.delete(first.location)
+                assertFailsWith<SeveralCloudCopies> { first.databases.open(first.location) }
+
+                first.clouds.restore(first.location) { copies -> copies.single { it.mark == theirs } }
+                first.databases.open(first.location)
+
+                assertEquals(listOf("Travel"), first.categories())
+            }
+        }
+
+    @Test
     fun a_replaced_copy_that_could_not_be_deleted_is_not_counted() =
         runTest {
             withDevices { cloud, first, _ ->

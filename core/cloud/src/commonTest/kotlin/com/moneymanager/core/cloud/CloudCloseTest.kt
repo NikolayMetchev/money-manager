@@ -83,6 +83,26 @@ class CloudCloseTest {
         }
 
     @Test
+    fun what_another_program_saved_while_closing_is_not_deleted() =
+        runTest {
+            withDevices { cloud, first, _ ->
+                first.create()
+                first.connect()
+                val folder = cloud.folder(CLOUD_FOLDER)
+                folder.beforeList = {
+                    folder.beforeList = null
+                    first.addFromAnotherProgram("Food")
+                }
+
+                val result = first.clouds.close(first.databases, DROP)
+
+                assertEquals(CloseResult(uploaded = false, keptLocal = true, problem = CloseProblem.NOT_IN_CLOUD), result)
+                first.databases.open(first.location)
+                assertEquals(listOf("Food"), first.categories())
+            }
+        }
+
+    @Test
     fun a_wrong_password_keeps_the_database_here() =
         runTest {
             withDevices { _, first, _ ->

@@ -48,6 +48,9 @@ class InMemoryFolder(
     /** Run once before the next upload is stored, for what another device does in the meantime. */
     var beforeUpload: (suspend () -> Unit)? = null
 
+    /** Run once before the next download, for what another program does in the meantime. */
+    var beforeDownload: (suspend () -> Unit)? = null
+
     var failDeletes = false
 
     /** Run before every listing, while set. */
@@ -74,6 +77,10 @@ class InMemoryFolder(
 
     override suspend fun download(fileId: String): ByteArray {
         reach()
+        beforeDownload?.let {
+            beforeDownload = null
+            it()
+        }
         return files[fileId]?.bytes?.copyOf() ?: throw RemoteStorageException("No such file")
     }
 

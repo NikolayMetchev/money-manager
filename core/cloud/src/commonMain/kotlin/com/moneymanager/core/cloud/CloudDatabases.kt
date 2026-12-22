@@ -98,10 +98,32 @@ class CloudDatabases(
     ) {
         val binding = bindings.of(location) ?: return
         if (store.exists(location)) return
-        val password = passwords[location] ?: throw CloudPasswordNeeded(location)
+        bring(binding, ::only, onProgress)
+    }
+
+    /**
+     * Downloads the database that is bound to [location] and isn't there, taking what [choose] picks from the current copies.
+     * Opening it does this too, but fails when there are several.
+     */
+    suspend fun restore(
+        location: String,
+        onProgress: (Progress) -> Unit = {},
+        choose: (List<CloudCopy>) -> CloudCopy,
+    ) {
+        val binding = requireNotNull(binding(location)) { "The database has no copy in the cloud" }
+        require(!store.exists(binding.location)) { "There is already a database at ${binding.location}." }
+        bring(binding, choose, onProgress)
+    }
+
+    private suspend fun bring(
+        binding: CloudBinding,
+        choose: (List<CloudCopy>) -> CloudCopy,
+        onProgress: (Progress) -> Unit,
+    ) {
+        val password = passwords[binding.location] ?: throw CloudPasswordNeeded(binding.location)
         val copies = copies(binding.account)
-        val copy = only(copies.files(binding.name).current())
-        fetch(copies, copy, location, password, onProgress)
+        val copy = choose(copies.files(binding.name).current())
+        fetch(copies, copy, binding.location, password, onProgress)
         bindings.save(binding.copy(syncedMark = copy.mark, behind = false))
     }
 
@@ -257,6 +279,8 @@ class CloudDatabases(
             val image = unpack(copies, wanted, password, onProgress)
             val opened =
                 databases.replaceOpen {
+                    // Another program may have saved to it during the download, which this one's lock doesn't stop.
+                    if (!discardChanges) requireUnchanged(ledger.location, here)
                     onProgress(Progress("Writing the database", WRITE_AT))
                     store.replace(ledger.location, image)
                     bindings.save(binding.copy(syncedMark = wanted.mark, behind = false))
@@ -274,6 +298,19 @@ class CloudDatabases(
 
     internal suspend fun marksInCloud(binding: CloudBinding): List<String> =
         copies(binding.account).files(binding.name).current().map { it.mark }
+
+    /** Whether the database at [location], which isn't open here, was saved to since it had [mark]. */
+    internal suspend fun hasChangedSince(
+        location: String,
+        mark: String,
+    ): Boolean = store.exists(location) && store.open(location).use { it.mark() } != mark
+
+    private suspend fun requireUnchanged(
+        location: String,
+        mark: String,
+    ) {
+        if (hasChangedSince(location, mark)) throw ChangesNotInCloud()
+    }
 
     internal suspend fun deleteLocal(location: String) = store.delete(location)
 

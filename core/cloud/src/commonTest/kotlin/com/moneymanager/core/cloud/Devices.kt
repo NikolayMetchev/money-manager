@@ -76,6 +76,11 @@ internal class Device(
         ledger.database.createCategory(category, null, Clock.System.now())
     }
 
+    /** Another program on this device adds [category] to the same file. */
+    suspend fun addFromAnotherProgram(category: String) {
+        store.open(location).use { it.database.createCategory(category, null, Clock.System.now()) }
+    }
+
     suspend fun categories(): List<String> =
         ledger.database.categoriesQueries
             .activeCategories()
