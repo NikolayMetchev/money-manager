@@ -363,7 +363,7 @@ The Server section lists the connections that use the strategy, with the last do
 
 **Secrets are only sent to the servers that they were given for.** If a change, or a strategy from someone else, makes a
 connection ask another server, the next download says so and asks first. (This is [question
-Q-U23-1](../../decisions.md#undecided).)
+47](../../decisions.md#undecided).)
 
 ### About
 
