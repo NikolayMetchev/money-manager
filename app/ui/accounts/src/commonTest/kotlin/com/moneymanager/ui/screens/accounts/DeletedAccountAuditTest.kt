@@ -25,7 +25,7 @@ class DeletedAccountAuditTest {
     fun aDeletedAccountShowsItsOpeningDate() {
         var location: DbLocation? = null
         try {
-            val (repositories, accountId) =
+            val [repositories, accountId] =
                 runBlocking {
                     val dbLocation = createTestDatabaseLocation().also { location = it }
                     val repositories = openDatabaseComponent(createTestDatabaseManager().openDatabase(dbLocation))
