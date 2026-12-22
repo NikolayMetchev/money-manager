@@ -434,7 +434,11 @@ balances are the same, on the files of the tests and on [real ones](#g-groundwor
 - [ ] **U20. Build:** History
 - [ ] **U21. Design:** [Set-up](../design/ui/setup.md), with people and assets
 - [ ] **U22. Build:** Set-up, with people and assets
-- [ ] **U23. Design:** [The strategy editor](../design/ui/setup.md#the-strategy-editor)
+- [x] **U23. Design:** [The strategy editor](../design/ui/strategy-editor.md). One editor for files and APIs, on a real file,
+  with the row, the rules and the record in view, and what each change does to the whole file.
+- [ ] **U23a. What the strategy editor needs of the readers.** Which rule gave each part, where a problem is, reading a file
+  step by step, a try of a provider's server, secrets that only go to their own servers, and renaming. The list is in [the
+  design](../design/ui/strategy-editor.md#what-has-to-be-added). Done before U24.
 - [ ] **U24. Build:** The strategy editor
 - [x] **U25. Design:** [Spending](../design/ui/spending.md), with charts. A month or a year by category and currency, payments
   without a category given by who was paid, and bars and columns drawn by the app.

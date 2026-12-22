@@ -87,6 +87,8 @@ One editor, for [files and APIs](../import-engine/strategies.md). It works on a 
 the rules, and the record that they make of it. Changing a rule shows at once which records become different, over the whole
 file. Every part of a record says which rule gave it.
 
+It has a page of its own: [the strategy editor](strategy-editor.md).
+
 ## To fill in
 
 - The strategy editor, which is the largest page of all.

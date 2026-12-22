@@ -26,6 +26,7 @@ The design is written with the recommendation.
 | 44 | Is a refund taken off what was spent in the month it arrived, or in that of its purchase? | The month it arrived. A month that is over doesn't change later, and agrees with what the accounts did in it | [Spending](design/ui/spending.md#how-it-works) |
 | 45 | Does the bank's own category suggest one of ours? | It is shown as the bank's words, and offered as a suggestion only if a category of ours has that name. It is never given by itself | [Spending](design/ui/spending.md#no-category-yet) |
 | 46 | Does a new database come with categories? | No. They are made in the picker while payments are given one, so the tree has only what a person uses | [Spending](design/ui/spending.md#no-category-yet) |
+| Q-U23-1 | A strategy says where a connection's secrets are sent. What if it changes, by an edit or by a strategy from someone else? | They are only sent to servers that they were given for. Anything else asks first, naming the server. A file from someone else could otherwise collect a bank's token | [The strategy editor](design/ui/strategy-editor.md#connections) |
 
 ## Needs checking, not deciding
 
