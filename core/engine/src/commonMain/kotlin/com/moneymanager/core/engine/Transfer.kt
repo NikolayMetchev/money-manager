@@ -397,6 +397,3 @@ internal fun sameEvent(
 
 /** The last second of [date], in UTC. */
 internal fun endOfDay(date: String): Instant = LocalDate.parse(date).plus(1, DateTimeUnit.DAY).atStartOfDayIn(TimeZone.UTC) - 1.seconds
-
-/** Where a fee goes when its account has no fee account yet. */
-internal fun feeAccountName(account: String): String = "$account Fees"

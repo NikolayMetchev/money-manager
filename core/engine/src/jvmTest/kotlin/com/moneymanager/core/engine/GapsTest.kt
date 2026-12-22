@@ -3,6 +3,7 @@ package com.moneymanager.core.engine
 import app.cash.sqldelight.async.coroutines.awaitAsList
 import app.cash.sqldelight.async.coroutines.awaitAsOne
 import com.moneymanager.bigdecimal.BigDecimal
+import com.moneymanager.core.db.feeAccountsInForce
 import com.moneymanager.core.db.integrityProblems
 import com.moneymanager.core.db.sql.MoneyManagerDatabase
 import com.moneymanager.core.db.withInMemoryLedger
@@ -78,12 +79,14 @@ class GapsTest {
             val suggestion = database.suggestedAnswers().single()
             assertEquals(database.recordIn("Wallet"), suggestion.from)
             assertEquals(listOf(BigDecimal("99"), BigDecimal("1")), suggestion.lines.map { it.amount })
-            assertEquals(AnswerAccount.New("Exchange Fees"), suggestion.lines.last().account)
+            assertEquals(AnswerAccount.Fees(database.accountOf(record)), suggestion.lines.last().account)
 
             val take = RequestDecision.AnswerGap(record, FEE, suggestion.lines)
             database.applyRequest(ImportRequest(time = TIME, decisions = listOf(take))).requireSaved()
             assertEquals(mapOf("Exchange" to "-100", "Exchange Fees" to "1", "Wallet" to "99"), database.legsOf(record))
             assertEquals(emptyList(), database.suggestedAnswers())
+            val exchange = database.accountOf(record)
+            assertEquals("Exchange Fees", database.entityDetails(database.feeAccountsInForce().getValue(exchange)).name)
         }
 
     @Test

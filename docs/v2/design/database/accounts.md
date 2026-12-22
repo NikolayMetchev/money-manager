@@ -162,6 +162,19 @@ A source says that it charged a fee, not who received it. The fee goes to the fe
 there is none yet, the app makes one, called after it: `Binance Fees`. A person can choose another, and several accounts can
 share one.
 
+- **An account has at most one.** It is found by that link, never by its name. An account that a file calls `Binance Fees` is
+  another account.
+- **The link is what makes it a fee account.** Any leg on one is a fee, whether a source stated it, the app worked it out, or a
+  person answered with it.
+- **Its name follows its account's** as long as no source or person has given it one. If Binance is renamed to Binance UK,
+  its fees go to `Binance UK Fees`, which is the same account. Once a person renames or edits it, it keeps its name.
+- **After a merge, fees go to the fee account of the one that stays.** If that has none, to the other's, which is then called
+  after the one that stays. Neither link changes, so undoing the merge puts both back. Until then lists leave out a fee account that
+  the merge left unused.
+- **It goes by itself** once no fee needs it and no person has touched it, like any account that nothing describes, unless its
+  account is part of a merge. A fee that isn't counted, as its event is set aside, opens none.
+- **Opening one, and its going, are in the history of the account that was charged.**
+
 ## Accounts that money passes through
 
 PayPal and Curve pass money on. A card's statement then names both them and the shop: `PAYPAL *UBER`. How it writes this is

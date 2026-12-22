@@ -593,7 +593,12 @@ AND NOT EXISTS (SELECT 1 FROM decision_entity_pattern WHERE entity_id = entity.i
 AND NOT EXISTS (SELECT 1 FROM decision_entity_institution_name WHERE entity_id = entity.id)
 AND NOT EXISTS (SELECT 1 FROM decision_entity_merge WHERE entity_id = entity.id OR into_entity_id = entity.id)
 AND NOT EXISTS (SELECT 1 FROM decision_entity_not_same WHERE entity_id = entity.id OR other_entity_id = entity.id)
-AND NOT EXISTS (SELECT 1 FROM account_fee_account WHERE account_id = entity.id OR fee_account_id = entity.id)
+-- A fee account goes once no fee needs it. Those on both sides of a merge wait, so that undoing the merge finds them.
+AND NOT EXISTS (
+    SELECT 1 FROM account_fee_account JOIN entity_merge
+    ON account_fee_account.account_id IN (entity_merge.entity_id, entity_merge.into_entity_id)
+    WHERE account_fee_account.fee_account_id = entity.id
+)
 AND NOT EXISTS (SELECT 1 FROM account_location WHERE account_id = entity.id)
 AND NOT EXISTS (SELECT 1 FROM person_favourite WHERE person_id = entity.id)
 AND NOT EXISTS (SELECT 1 FROM entity_attribute WHERE entity_id = entity.id)
@@ -622,10 +627,38 @@ SELECT record_line_through.record_line_id, record_line_through.account_id, entit
 JOIN entity ON entity.id = record_line_through.account_id
 ORDER BY record_line_through.record_line_id, record_line_through.position;
 
-feeAccounts:
-SELECT account_fee_account.account_id, account_fee_account.fee_account_id, entity.name FROM account_fee_account
-JOIN entity ON entity.id = account_fee_account.fee_account_id
-ORDER BY account_fee_account.account_id;
+-- As they were set, whatever was merged since. feeAccountsInForce() follows merges.
+feeAccountLinks:
+SELECT account_id, fee_account_id FROM account_fee_account ORDER BY account_id;
+
+-- Those the account is on either side of.
+feeAccountLinksOf:
+SELECT account_id, fee_account_id FROM account_fee_account
+WHERE account_id = :account OR fee_account_id = :account ORDER BY account_id;
+
+insertFeeAccountLink:
+INSERT INTO account_fee_account (account_id, fee_account_id) VALUES (?, ?);
+
+deleteFeeAccountLink:
+DELETE FROM account_fee_account WHERE account_id = ?;
+
+-- Fee accounts that no source describes and no person has touched, so the app names them.
+unnamedFeeAccounts:
+SELECT account_id, fee_account_id FROM account_fee_account
+WHERE NOT EXISTS (SELECT 1 FROM entity_record_entity WHERE entity_record_entity.entity_id = account_fee_account.fee_account_id)
+ORDER BY account_id;
+
+givenFeeAccountName:
+SELECT entity.name FROM entity
+WHERE entity.id = ? AND EXISTS (SELECT 1 FROM account_fee_account WHERE account_fee_account.fee_account_id = entity.id)
+AND NOT EXISTS (SELECT 1 FROM entity_record_entity WHERE entity_record_entity.entity_id = entity.id);
+
+-- Fee accounts the app opened that hold nothing now, as the account they are for was merged into one with its own.
+idleFeeAccounts:
+SELECT DISTINCT fee_account_id FROM account_fee_account
+WHERE NOT EXISTS (SELECT 1 FROM entity_record_entity WHERE entity_record_entity.entity_id = account_fee_account.fee_account_id)
+AND NOT EXISTS (SELECT 1 FROM leg_account WHERE leg_account.account_id = account_fee_account.fee_account_id)
+AND NOT EXISTS (SELECT 1 FROM entity_merge WHERE entity_merge.into_entity_id = account_fee_account.fee_account_id);
 
 accountTransactions:
 SELECT DISTINCT leg.transaction_id FROM leg_account JOIN leg ON leg.id = leg_account.leg_id

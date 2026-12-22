@@ -2,14 +2,19 @@ package com.moneymanager.core.queries
 
 import app.cash.sqldelight.async.coroutines.awaitAsList
 import com.moneymanager.core.db.sql.MoneyManagerDatabase
+import com.moneymanager.core.engine.EntityKind
+import com.moneymanager.core.engine.MergeOutcome
 import com.moneymanager.core.engine.assignCategories
 import com.moneymanager.core.engine.createCategory
+import com.moneymanager.core.engine.createEntity
+import com.moneymanager.core.engine.mergeEntity
 import com.moneymanager.core.model.ImportRecord
 import com.moneymanager.core.model.LineAccount
 import com.moneymanager.core.model.TransactionIdentifier
 import kotlinx.datetime.LocalDate
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertIs
 
 private val MARCH = LocalDate(2026, 3, 1) to LocalDate(2026, 3, 31)
 private val APRIL = LocalDate(2026, 4, 1) to LocalDate(2026, 4, 30)
@@ -90,6 +95,35 @@ class SpendingQueriesTest {
                 own("Current", "0.05", "ETH").copy(exchanged = true),
                 fee,
             )
-        spending(exchange) { database -> assertEquals(listOf("none GBP in 0 out 1"), database.spending(MARCH)) }
+        spending(exchange) { database ->
+            assertEquals(listOf("none GBP in 0 out 1"), database.spending(MARCH))
+            // Wherever the fee goes, it was spent.
+            val current = database.ownAccount("Current")
+            val fees = checkNotNull(current.feeAccount)
+            assertEquals("Current Fees", fees.name)
+            val costs = database.createEntity(EntityKind.ACCOUNT, "Costs", NOW)
+            assertIs<MergeOutcome.Merged>(database.mergeEntity((fees.key as AccountKey.Linked).id, costs, NOW))
+            assertEquals("Costs", database.ownAccount("Current").feeAccount?.name)
+            assertEquals(listOf("none GBP in 0 out 1"), database.spending(MARCH))
+        }
     }
+
+    @Test
+    fun `accounts merged into one show one fee account`() {
+        val fee = line("", "1").copy(account = LineAccount.FeeOf(0))
+        engineLedger { database ->
+            for ([name, date] in listOf("Current" to "2026-03-05", "Savings" to "2026-04-05")) {
+                val bought = record(date, "Bought at $name", own(name, "-11"), line("$name shop", "10"), fee)
+                database.import(statement(name, listOf(bought)))
+            }
+            val [current, savings] = listOf("Current", "Savings").map { (database.ownAccount(it).account.key as AccountKey.Linked).id }
+            assertIs<MergeOutcome.Merged>(database.mergeEntity(savings, current, NOW))
+            assertEquals("Current Fees", database.ownAccount("Current").feeAccount?.name)
+            val shown = AccountQueries(database).snapshot().accounts.map { it.account.name }
+            assertEquals(listOf("Current", "Current Fees", "Current shop", "Savings shop"), shown)
+        }
+    }
+
+    private suspend fun MoneyManagerDatabase.ownAccount(name: String) =
+        AccountQueries(this).snapshot().accounts.single { it.account.name == name }
 }

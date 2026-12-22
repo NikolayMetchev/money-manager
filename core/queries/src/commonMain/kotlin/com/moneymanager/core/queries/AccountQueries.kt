@@ -2,6 +2,7 @@ package com.moneymanager.core.queries
 
 import app.cash.sqldelight.async.coroutines.awaitAsList
 import com.moneymanager.bigdecimal.BigDecimal
+import com.moneymanager.core.db.feeAccountsInForce
 import com.moneymanager.core.db.sql.MoneyManagerDatabase
 
 /** The Accounts place: what do I have, and where? */
@@ -36,7 +37,12 @@ class AccountQueries(
             val owners =
                 queries.everyOwner().awaitAsList().groupBy({ survivor(it.account_id) }, { survivor(it.person_id) })
             val ownAccounts = ownAccounts(database)
-            val fees = queries.everyFeeAccount().awaitAsList().associate { it.account_id to it.fee_account_id }
+            val fees = database.feeAccountsInForce()
+            val idle =
+                database.entitiesQueries
+                    .idleFeeAccounts()
+                    .awaitAsList()
+                    .toSet()
             val locations = queries.everyAccountLocation().awaitAsList().associate { it.account_id to it.location }
             val balances = balances()
             val withLegs = queries.legAccounts().awaitAsList().mapTo(mutableSetOf()) { accountKey(it.account_id, it.account) }
@@ -65,11 +71,11 @@ class AccountQueries(
                     balances = held,
                     own = id in ownAccounts,
                     onlyUncounted = held.isEmpty() && account.key in withLegs,
-                    feeAccount = fees[id]?.let(::survivor)?.takeIf { it in linked }?.let(::name),
+                    feeAccount = fees[id]?.let(::name),
                     location = locations[id],
                 )
             }
-            val ours = linked.keys.filter { it !in merges }.map { entry(name(it)) }
+            val ours = linked.keys.filter { it !in merges && it !in idle }.map { entry(name(it)) }
             val unlinked = withLegs.filterIsInstance<AccountKey.Named>().map { entry(AccountName(it, it.name)) }
             val comparisons =
                 queries.everyComparisonAccount().awaitAsList().map {
