@@ -158,7 +158,7 @@ On a phone, the same parts in the same order:
 ```
 
 **It is a place, called "Overview",** first in the list, and remembered like any other. (This is
-[question Q-U27-1](../../decisions.md#undecided).) It has no figures of its own. Each part is a short form of another place, and
+[question 48](../../decisions.md#undecided).) It has no figures of its own. Each part is a short form of another place, and
 leads there:
 
 | Part | Shows | From |
@@ -191,7 +191,7 @@ database, which also says how large it is.
 
 **It looks when the database is opened,** and when the app comes back to the front after an hour. It doesn't look every few
 minutes. Looking needs the sign-in, which on a computer is in the credentials file. So opening such a database asks for that
-file's password, and "Not now" leaves it "Not checked". (This is [question Q-U27-2](../../decisions.md#undecided).)
+file's password, and "Not now" leaves it "Not checked". (This is [question 49](../../decisions.md#undecided).)
 
 **Looking never opens a browser or a password box by itself,** other than that one. A sign-in that has run out says so.
 
@@ -263,7 +263,7 @@ page, in the same way:
   since the two last agreed. What is in the cloud's copy can't be listed without downloading it.
 - **The one that loses is kept as a file** beside the database, named for it and the day: "Home, set aside 4 July". It has no
   copy in the cloud, and can be opened like any database, to see what was in it and do it again. (This is
-  [question Q-U27-3](../../decisions.md#undecided).)
+  [question 50](../../decisions.md#undecided).)
 - **When two devices uploaded,** there is a line for each upload, and one for this device if it is neither. After the choice
   there is one copy in the cloud again.
 - **When only the cloud changed,** "Download" loses nothing and asks nothing but the password. Writing over the newer copy
@@ -272,7 +272,7 @@ page, in the same way:
 ### Closing
 
 Closing means quitting the app, or opening another database. **A question is asked only if the cloud doesn't have the changes
-made here.** (This is [question Q-U27-4](../../decisions.md#undecided).)
+made here.** (This is [question 51](../../decisions.md#undecided).)
 
 ```
 ┌─ Close Home ───────────────────────────────────┐
