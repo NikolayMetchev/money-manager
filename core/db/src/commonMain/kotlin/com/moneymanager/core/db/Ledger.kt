@@ -34,7 +34,13 @@ class Ledger(
     /** A compacted copy of the whole database, as the bytes of a database file. It is taken under a write lock too. */
     suspend fun image(): ByteArray = takeImage()
 
-    override fun close() = gate.driver.close()
+    var isClosed: Boolean = false
+        private set
+
+    override fun close() {
+        isClosed = true
+        gate.driver.close()
+    }
 }
 
 /**

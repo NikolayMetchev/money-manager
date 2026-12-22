@@ -1,6 +1,8 @@
 package com.moneymanager.screens.cli
 
 import app.cash.sqldelight.async.coroutines.awaitAsOne
+import com.moneymanager.core.db.Ledger
+import com.moneymanager.core.db.LedgerStore
 import com.moneymanager.core.db.removeImportStrategy
 import com.moneymanager.core.db.saveImportStrategy
 import com.moneymanager.core.db.sql.MoneyManagerDatabase
@@ -9,14 +11,19 @@ import com.moneymanager.core.strategy.HttpReply
 import com.moneymanager.core.strategy.HttpTransport
 import com.moneymanager.credentialvault.testing.TEST_VAULT_PASSWORD
 import com.moneymanager.credentialvault.testing.inMemoryCredentialVault
+import com.moneymanager.files.readText
 import com.moneymanager.files.writeText
+import com.moneymanager.terminal.Interrupts
+import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.test.TestResult
 import kotlinx.coroutines.test.runTest
 import kotlinx.io.files.Path
+import kotlinx.io.files.SystemFileSystem
 import kotlin.test.Test
 import kotlin.test.assertContains
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertTrue
 import kotlin.time.Duration.Companion.minutes
 
 private const val INSTALLATION = "11111111111111111111111111111111"
@@ -51,6 +58,24 @@ private val SECRET_STRATEGY =
         """"https://bank.example"""",
         """"https://bank.example","auth":{"token":{"secret":"token"}}""",
     )
+
+private const val SECRET = "s3cr3t-token-value"
+
+// A strategy that takes both amounts from the file, so that a file can say a transfer that doesn't add up: the strategy
+// reads it, and the engine refuses it.
+private val BOTH_SIDES =
+    """
+    {"name":"Both sides","recognise":{"kind":"csv","columns":["Day","Paid","Got"]},"rules":[{"then":{
+      "time":{"read":"{Day}","formats":["yyyy-MM-dd"]},
+      "description":"Both",
+      "lines":{"own":{"is":"own","account":{"name":"Current"},"asset":{"currency":"GBP"},"amount":"{Paid}"},
+               "other":{"is":"claimed","account":{"name":"Shop"},"amount":"{Got}"}}
+    }}]}
+    """.trimIndent()
+
+private const val UNBALANCED = "Day,Paid,Got\n2026-05-04,-1,-2\n"
+
+private const val NEWER = "Date,Amount\n2026-05-03,-9\n"
 
 private const val PAYMENTS = """{"payments":[{"id":"p1","date":"2026-05-02","amount":"-7"}]}"""
 
@@ -176,6 +201,61 @@ class ImportCommandsTest {
             assertEquals(1, removed.summary().transactions.removed, removed.stdout)
         }
 
+    /** The first statement is added, then replaced by a newer one beside a file that gets the whole folder refused. */
+    private suspend fun Fixture.replaceBesideARefusedFile(
+        files: TestFolder,
+        vararg options: String,
+    ): MmRun {
+        fileLedgerStore().open(location).use { there -> there.database.saveImportStrategy("Both sides", BOTH_SIDES) }
+        mm("import", "dirs")
+        writeText(files.file("statement.csv"), NEWER)
+        writeText(files.file("unbalanced.csv"), UNBALANCED)
+        return mm("import", "dirs", *options)
+    }
+
+    @Test
+    fun aRefusedFileDoesNotLetAReplacementThroughUnasked() =
+        withImports { files ->
+            val run = replaceBesideARefusedFile(files)
+
+            assertEquals(ExitCodes.NEEDS_ATTENTION, run.exitCode, run.stderr)
+            assertEquals(
+                listOf("statement.csv"),
+                run
+                    .summary()
+                    .files
+                    .filter { it.status == "held" }
+                    .map { it.file },
+            )
+            assertEquals(
+                listOf("unbalanced.csv"),
+                run
+                    .summary()
+                    .files
+                    .filter { it.status == "failed" }
+                    .map { it.file },
+            )
+            assertContains(balances(), "\"-5\"")
+        }
+
+    @Test
+    fun aRefusedFileDoesNotStopBothBeingKept() =
+        withImports { files ->
+            val run = replaceBesideARefusedFile(files, "--replaced", "keep")
+
+            assertEquals(0, run.summary().transactions.removed, run.stdout)
+            assertContains(balances(), "\"-14\"")
+        }
+
+    @Test
+    fun aRefusedFileDoesNotStopTheOldOneBeingRemoved() =
+        withImports { files ->
+            val run = replaceBesideARefusedFile(files, "--replaced", "remove")
+
+            assertEquals(1, run.summary().transactions.removed, run.stdout)
+            assertContains(balances(), "\"-9\"")
+        }
+
     @Test
     fun importWithAnUnknownFolderIsAUsageError() =
         withImports {
@@ -225,6 +305,92 @@ class ImportCommandsTest {
             assertEquals(listOf("held"), run.summary().downloads.map { it.status })
             assertContains(run.stderr, Console.VAULT_PASSWORD_ENV)
             assertFalse(TEST_VAULT_PASSWORD in run.stderr + run.stdout)
+        }
+
+    @Test
+    fun aSecretThatAProviderQuotesIsShownAndLoggedNowhere() =
+        runTest(timeout = 3.minutes) {
+            val folder = TestFolder()
+            try {
+                val ledger = fileLedgerStore().open(folder.file("test.db").toString())
+                ledger.use {
+                    it.database.saveImportStrategy("Bank", SECRET_STRATEGY)
+                    val vault = fileVault(it.location)
+                    vault.create(checkNotNull(vault.defaultPath()), TEST_VAULT_PASSWORD)
+                    val connections = Connections(it.database, vault)
+                    connections.saveSecrets(connections.register("Alice", "Bank"), mapOf("token" to SECRET))
+                }
+                val providers =
+                    listOf(
+                        HttpTransport { error("Refused the header Bearer ") },
+                        HttpTransport { HttpReply(401, """{"error":"bad token "}""") },
+                    )
+                for (provider in providers) {
+                    val log = folder.file("mm.log")
+                    val run =
+                        TestCli(http = provider, logFile = log).run(
+                            "--db",
+                            ledger.location,
+                            "--verbose",
+                            "import",
+                            "apis",
+                            env = mapOf(Console.VAULT_PASSWORD_ENV to TEST_VAULT_PASSWORD),
+                        )
+
+                    assertEquals(ExitCodes.NEEDS_ATTENTION, run.exitCode, run.stderr)
+                    assertFalse(SECRET in run.stdout, run.stdout)
+                    assertFalse(SECRET in run.stderr, run.stderr)
+                    if (SystemFileSystem.exists(log)) assertFalse(SECRET in readText(log), readText(log))
+                    // The provider's words did arrive.
+                    assertContains(run.stderr, "Alice: payments")
+                }
+            } finally {
+                folder.delete()
+            }
+        }
+
+    @Test
+    fun ctrlCDuringAnImportExitsWith130AndLeavesTheDatabaseClosedAndKept() =
+        runTest(timeout = 3.minutes) {
+            val folder = TestFolder()
+            try {
+                val ledger = fileLedgerStore().open(folder.file("test.db").toString())
+                ledger.use {
+                    it.database.saveImportStrategy("Bank", API_STRATEGY)
+                    Connections(it.database, inMemoryCredentialVault()).register("Alice", "Bank")
+                }
+                var interrupt: () -> Unit = {}
+                val opened = mutableListOf<Ledger>()
+                val files = fileLedgerStore()
+                val store =
+                    object : LedgerStore by files {
+                        override suspend fun open(location: String): Ledger = files.open(location).also { opened += it }
+                    }
+                val cli =
+                    TestCli(
+                        http =
+                            HttpTransport {
+                                interrupt()
+                                awaitCancellation()
+                            },
+                        store = store,
+                        interrupts =
+                            Interrupts { _, onInterrupt ->
+                                interrupt = onInterrupt
+                                AutoCloseable {}
+                            },
+                    )
+
+                val run = cli.run("--db", ledger.location, "import", "apis")
+
+                assertEquals(ExitCodes.INTERRUPTED, run.exitCode, run.stderr)
+                assertEquals("", run.stdout)
+                assertTrue(opened.single().isClosed)
+                assertTrue(files.exists(ledger.location))
+                files.open(ledger.location).use { assertTrue(it.mark().isNotEmpty()) }
+            } finally {
+                folder.delete()
+            }
         }
 
     @Test

@@ -141,6 +141,7 @@ kmp_test(
         "//utils/credentialvault",
         "//utils/files",
         "@maven_kmp//:clikt",
+        "@maven_kmp//:kotlinx_coroutines_core",
         "@maven_kmp//:kotlinx_coroutines_test",
         "@maven_kmp//:kotlinx_datetime",
         "@maven_kmp//:kotlinx_io_core",

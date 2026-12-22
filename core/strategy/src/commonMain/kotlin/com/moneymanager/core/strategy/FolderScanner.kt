@@ -34,6 +34,9 @@ class FolderScan internal constructor(
     private val request: ImportRequest,
     val problems: List<ScanProblem>,
 ) {
+    /** Where in the folder the files are that this would save. */
+    val paths: List<String> get() = request.folderLinks.map { it.path }
+
     /** The files that are new or changed since the last scan. */
     val found: Set<SourceKey> get() = (request.files.map { it.batch.source } + request.folderLinks.map { it.source }).toSet()
 

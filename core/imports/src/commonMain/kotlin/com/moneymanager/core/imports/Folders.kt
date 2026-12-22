@@ -10,6 +10,8 @@ import com.moneymanager.core.strategy.FolderScanner
 import com.moneymanager.coroutines.runCatchingCancellable
 import com.moneymanager.tasks.TaskScope
 
+private val SAVED_STATUSES = setOf(RunStatus.ADDED, RunStatus.CHANGED, RunStatus.REMOVED)
+
 /**
  * Looks through [folders] and adds what is new. [device] is this device in the database, if it has one: only its own
  * folders on a disk can be looked in. One folder or file that fails never stops the rest.
@@ -46,7 +48,7 @@ suspend fun ImportRun.addFolders(
                 save(folder.name, scan, replaced)
                 "Done"
             }
-            val changed = files.any { it.folder == folder.name && it.status != RunStatus.UNCHANGED && it.status != RunStatus.HELD }
+            val changed = files.any { it.folder == folder.name && it.status in SAVED_STATUSES }
             this.folders += FolderOutcome(folder.name, if (changed) RunStatus.CHANGED else RunStatus.UNCHANGED)
         }.onFailure { failed ->
             this.folders += FolderOutcome(folder.name, RunStatus.FAILED)
@@ -62,42 +64,66 @@ private suspend fun ImportRun.save(
 ) {
     scan.problems.forEach { needs(AttentionKind.FILE, "$folder/${it.path}", it.reason) }
     if (scan.found.isEmpty()) return
-    var chosen = scan
-    var preview = scan.preview()
-    if (preview.report.status == RequestStatus.READY && preview.report.transactionsRemoved.isNotEmpty()) {
-        val leaving =
-            preview.report.sources
-                .filter { it.gone > 0 && it.source !in scan.found }
-                .associate { it.source to it.name }
-        when (replaced) {
-            Replaced.REMOVE_OLD -> {}
-
-            Replaced.KEEP_BOTH -> {
-                preview = scan.preview(leaving.keys)
-            }
-
-            Replaced.ASK -> {
-                hold(folder, leaving)
-                chosen = scan.without(leaving.keys)
-                preview = chosen.preview()
-            }
-        }
-    }
-    val report = preview.confirm()
-    if (report.status == RequestStatus.SAVED) {
-        record(folder, report)
+    val whole = attempt(folder, scan, replaced)
+    if (whole.report.status == RequestStatus.SAVED) {
+        record(folder, whole.report)
         return
     }
     // One file that is refused would hold back all of them, so each is tried by itself.
-    for (one in chosen.fileByFile()) {
-        val alone = one.preview().confirm()
-        if (alone.status == RequestStatus.SAVED) {
-            record(folder, alone)
+    for (one in whole.scan.fileByFile()) {
+        val alone = attempt(folder, one, replaced)
+        if (alone.report.status == RequestStatus.SAVED) {
+            record(folder, alone.report)
         } else {
-            val name = alone.sources.firstOrNull()?.name ?: folder
+            val name = one.paths.joinToString()
             files += FileOutcome(folder, name, RunStatus.FAILED)
-            needs(AttentionKind.FAILED, "$folder: $name", problemsOf(alone) ?: "It was refused")
+            needs(AttentionKind.FAILED, "$folder: $name", problemsOf(alone.report) ?: "It was refused")
         }
+    }
+}
+
+/** What saving [scan] came to, and the part of it that was to be saved. */
+private class Attempt(
+    val report: ImportReport,
+    val scan: FolderScan,
+)
+
+/**
+ * The one way a scan is saved, whole or a file at a time: nothing is confirmed before what would disappear with a
+ * replaced file has been kept, held back or given up as [replaced] says.
+ */
+private suspend fun ImportRun.attempt(
+    folder: String,
+    scan: FolderScan,
+    replaced: Replaced,
+): Attempt {
+    var chosen = scan
+    return runCatchingCancellable {
+        var preview = scan.preview()
+        if (preview.report.status == RequestStatus.READY && preview.report.transactionsRemoved.isNotEmpty()) {
+            val leaving =
+                preview.report.sources
+                    .filter { it.gone > 0 && it.source !in scan.found }
+                    .associate { it.source to it.name }
+            when (replaced) {
+                Replaced.REMOVE_OLD -> {}
+
+                Replaced.KEEP_BOTH -> {
+                    preview = scan.preview(leaving.keys)
+                }
+
+                Replaced.ASK -> {
+                    hold(folder, leaving)
+                    chosen = scan.without(leaving.keys)
+                    preview = chosen.preview()
+                }
+            }
+        }
+        Attempt(preview.confirm(), chosen)
+    }.getOrElse {
+        // A preview throws for what a request is refused for, where saving it would report it.
+        if (it !is IllegalArgumentException) throw it
+        Attempt(ImportReport(RequestStatus.REFUSED, problems = listOf(it.message ?: "The request is not valid")), chosen)
     }
 }
 

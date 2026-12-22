@@ -8,6 +8,7 @@ import com.github.ajalt.mordant.terminal.TerminalRecorder
 import com.moneymanager.browser.BrowserLauncher
 import com.moneymanager.core.cloud.CloudAccount
 import com.moneymanager.core.cloud.CloudDatabases
+import com.moneymanager.core.db.LedgerStore
 import com.moneymanager.core.db.saveImportStrategy
 import com.moneymanager.core.strategy.HttpTransport
 import com.moneymanager.credentialvault.CredentialVault
@@ -15,6 +16,7 @@ import com.moneymanager.credentialvault.CredentialVaultImpl
 import com.moneymanager.credentialvault.FileVaultStorage
 import com.moneymanager.credentialvault.testing.InMemoryLocalSettings
 import com.moneymanager.credentialvault.vaultPathBesideDatabaseFile
+import com.moneymanager.terminal.Interrupts
 import com.moneymanager.test.core.cloud.InMemoryCloud
 import kotlinx.io.files.Path
 import kotlinx.io.files.SystemFileSystem
@@ -32,15 +34,19 @@ internal class TestCli(
     val settings: InMemoryLocalSettings = InMemoryLocalSettings(),
     val cloud: InMemoryCloud = InMemoryCloud(),
     http: HttpTransport = HttpTransport { error("No server in this test") },
+    store: LedgerStore = fileLedgerStore(),
+    logFile: Path? = null,
+    interrupts: Interrupts = Interrupts { _, _ -> AutoCloseable {} },
 ) {
     private val platform =
         CliPlatform(
-            fileLedgerStore(),
+            store,
             { settings },
-            { null },
+            { logFile },
             version = "9.9.9",
             cloud = { _, _ -> cloud },
             http = { http },
+            interrupts = interrupts,
             stderrIsTerminal = { false },
             systemBrowser = { BrowserLauncher { error("No browser in this test") } },
         )
