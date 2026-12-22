@@ -25,7 +25,7 @@ fun Strategy.readDownload(
             earlier[name].orEmpty().map { Item(it) } + exchanges.indices.filter { exchanges[it].request == name }.flatMap { items[it] }
         }
     val outputs =
-        requests.map { request ->
+        requests.filter { it.rules.isNotEmpty() }.map { request ->
             val rows =
                 exchanges.indices.filter { exchanges[it].request == request.name }.flatMap { index ->
                     items[index].mapIndexed { at, item ->

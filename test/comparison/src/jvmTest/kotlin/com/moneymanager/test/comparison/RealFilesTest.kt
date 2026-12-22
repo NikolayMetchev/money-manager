@@ -41,6 +41,7 @@ class RealFilesTest {
                     "  PayPal API: 1, with ${scenario.download().answers.size} answers",
                     "Balances: ${old.holdings.size} in the old app",
                     "v2 can't read all of this yet",
+                    "  PayPal API: no API strategy",
                 ),
                 lines,
             )

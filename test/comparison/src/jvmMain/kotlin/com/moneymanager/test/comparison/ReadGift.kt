@@ -2,24 +2,36 @@ package com.moneymanager.test.comparison
 
 import app.cash.sqldelight.async.coroutines.awaitAsList
 import com.moneymanager.bigdecimal.BigDecimal
+import com.moneymanager.core.db.registerConnection
+import com.moneymanager.core.db.saveImportStrategy
 import com.moneymanager.core.db.withInMemoryLedger
+import com.moneymanager.core.engine.DownloadBatch
 import com.moneymanager.core.engine.FileBatch
 import com.moneymanager.core.engine.ImportRequest
 import com.moneymanager.core.engine.applyRequest
 import com.moneymanager.core.engine.requireSaved
 import com.moneymanager.core.model.AccountRecord
 import com.moneymanager.core.model.Fact
+import com.moneymanager.core.strategy.Connection
 import com.moneymanager.core.strategy.FileReading
 import com.moneymanager.core.strategy.SourceFile
+import com.moneymanager.core.strategy.StrategyJson
+import com.moneymanager.core.strategy.builtInStrategies
+import com.moneymanager.core.strategy.itemsByRequest
+import com.moneymanager.core.strategy.read
+import com.moneymanager.core.strategy.readDownload
 import com.moneymanager.core.strategy.readFile
+import com.moneymanager.core.strategy.replay
+import kotlinx.serialization.json.JsonElement
+import kotlin.time.Duration.Companion.seconds
 import kotlin.time.Instant
 
 internal val FILE_TIME = Instant.parse("2026-12-01T00:00:00Z")
 
 internal suspend fun Gift.readFiles(): List<FileBatch>? =
     sources
+        .filterIsInstance<Given.File>()
         .map { source ->
-            if (source !is Given.File) return null
             val account = source.account?.let { AccountRecord(listOf(Fact(it)), emptyList()) }
             val reading = readFile(SourceFile(source.name, source.content, account), FILE_TIME) as? FileReading.Read ?: return null
             // v2 reads a scenario only once it reads every row of every file.
@@ -30,10 +42,33 @@ val newApp =
     NewApp { gift ->
         val files = gift.readFiles() ?: return@NewApp null
         withInMemoryLedger { database ->
-            database.applyRequest(ImportRequest(files, FILE_TIME)).requireSaved()
+            val downloads = mutableListOf<DownloadBatch>()
+            val connections = mutableMapOf<String, Connection>()
+            val earlier = mutableMapOf<String, Map<String, List<JsonElement>>>()
+            for ([index, source] in gift.sources.filterIsInstance<Given.Download>().withIndex()) {
+                val producedAt = FILE_TIME + index.seconds
+                val strategy = builtInStrategies.singleOrNull { it.name == source.name && it.api != null } ?: return@withInMemoryLedger null
+                val connection =
+                    connections.getOrPut(source.name) {
+                        val strategyId = database.saveImportStrategy(strategy.name, StrategyJson.write(strategy))
+                        Connection(database.registerConnection(strategy.name, strategyId), strategy.name, strategy)
+                    }
+                val previous = earlier[source.name].orEmpty()
+                val download = strategy.replay(source.answers, producedAt, previous)
+                if (download.errors.isNotEmpty()) return@withInMemoryLedger null
+                val batch = connection.read(download, producedAt, previous)
+                if (batch.batch.unread.isNotEmpty()) return@withInMemoryLedger null
+                downloads += batch
+                val current = strategy.itemsByRequest(download.exchanges)
+                earlier[source.name] =
+                    (previous.keys + current.keys).associateWith { name ->
+                        (previous[name].orEmpty() + current[name].orEmpty()).distinct()
+                    }
+            }
+            database.applyRequest(ImportRequest(files, FILE_TIME, downloads = downloads)).requireSaved()
             Balances(
                 database.ledgerQueries
-                    .allLegs()
+                    .allCountedLegs()
                     .awaitAsList()
                     .map { Holding(it.account, it.asset) to BigDecimal(it.amount) },
             )
@@ -56,3 +91,26 @@ internal suspend fun Gift.unreadFiles(): List<String> =
             }
         }
     }
+
+/** Lists unread recordings on the local comparison report, without contacting a provider. */
+internal fun Gift.unreadDownloads(): List<String> {
+    val earlier = mutableMapOf<String, Map<String, List<JsonElement>>>()
+    return sources.filterIsInstance<Given.Download>().flatMap { source ->
+        val strategy =
+            builtInStrategies.singleOrNull { it.name == source.name && it.api != null }
+                ?: return@flatMap listOf("${source.name}: no API strategy")
+        val previous = earlier[source.name].orEmpty()
+        val download = strategy.replay(source.answers, FILE_TIME, previous)
+        val output = strategy.readDownload(download.exchanges, previous)
+        val current = strategy.itemsByRequest(download.exchanges)
+        earlier[source.name] =
+            (previous.keys + current.keys).associateWith { name ->
+                (previous[name].orEmpty() + current[name].orEmpty()).distinct()
+            }
+        download.errors.map { "${source.name}: $it" } +
+            output.unread
+                .groupingBy { it.reason }
+                .eachCount()
+                .map { [reason, count] -> "${source.name}: $count unread items: $reason" }
+    }
+}

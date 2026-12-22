@@ -27,7 +27,7 @@ import kotlin.system.exitProcess
  * bazel-bin/test/comparison/real_files <folder> <database> [--strategy <name>]… [--account <name>]…
  * ```
  * A strategy is checked before v2 reads everything by naming it and the accounts of its own lines: v2 gets only the files that
- * the old app imported with those strategies, and no downloads, and only the balances of those accounts are compared. The
+ * the old app imported with those strategies, or downloads they made, and only the balances of those accounts are compared. The
  * other ends of their transactions are shared with other sources, so they are left out.
  */
 fun main(args: Array<String>) {
@@ -49,7 +49,7 @@ suspend fun realFilesReport(
     newApp: NewApp,
     checksum: suspend (Path) -> String = ::oldChecksum,
     only: Only = Only(),
-    unread: suspend (Gift) -> List<String> = { it.unreadFiles() },
+    unread: suspend (Gift) -> List<String> = { it.unreadFiles() + it.unreadDownloads() },
 ): List<String> {
     require(folder.isDirectory()) { "There is no folder at $folder" }
     val old = readOldDatabase(database)
@@ -66,7 +66,7 @@ suspend fun realFilesReport(
     val onlyInDatabase = imported.values.filter { it.checksum !in inBoth }
 
     val files = both.map { [file, sum] -> Given.File(file.name, file.readBytes(), imported.getValue(sum).account) }
-    val downloads = if (only.strategies.isEmpty()) old.downloads else emptyList()
+    val downloads = old.downloads.filter { only.strategies.isEmpty() || it.name in only.strategies }
     val gift = Gift(files + downloads, old.cards)
     val new = newApp.balances(gift)?.of(only.accounts)
     val oldBalances = old.balances.of(only.accounts)
