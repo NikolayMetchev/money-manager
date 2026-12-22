@@ -27,7 +27,7 @@ import com.moneymanager.domain.model.ExchangeOrder
 import com.moneymanager.domain.model.ExchangeOrderId
 import com.moneymanager.domain.repository.ExchangeOrderReadRepository
 import com.moneymanager.presenter.error.rememberFlowAsStateWithSchemaErrorHandling
-import kotlinx.datetime.TimeZone
+import kotlinx.datetime.TimeZoneContext
 import kotlinx.datetime.toLocalDateTime
 
 /**
@@ -91,7 +91,7 @@ private fun OrderCard(
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            val date = order.createdAt.toLocalDateTime(TimeZone.currentSystemDefault()).date
+            val date = order.createdAt.toLocalDateTime(TimeZoneContext.System.currentTimeZone()).date
             Text(
                 text = "$date",
                 style = MaterialTheme.typography.bodyMedium,

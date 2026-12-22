@@ -16,7 +16,8 @@ import com.moneymanager.core.strategy.WiseFixtures.statement
 import com.moneymanager.core.strategy.WiseFixtures.statementRow
 import kotlinx.coroutines.test.runTest
 import kotlinx.datetime.LocalDateTime
-import kotlinx.datetime.TimeZone
+import kotlinx.datetime.TimeZoneContext
+import kotlinx.datetime.TransitionHandler
 import kotlinx.datetime.toInstant
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -27,7 +28,7 @@ class WiseStatementTest {
     @Test
     fun `times are UK time with or without milliseconds and a leading hour zero`() =
         runTest {
-            val london = TimeZone.of("Europe/London")
+            val london = TimeZoneContext.System.get("Europe/London")
             val expected =
                 mapOf(
                     "20-04-2026 12:39:52.429" to LocalDateTime(2026, 4, 20, 12, 39, 52, 429_000_000),
@@ -36,7 +37,7 @@ class WiseStatementTest {
                 )
             for ([text, local] in expected) {
                 val record = statement(listOf(statementRow("Date Time" to text))).batch.records.single()
-                assertEquals(EventTime.Exact(local.toInstant(london)), record.time, text)
+                assertEquals(EventTime.Exact(local.toInstant(london, TransitionHandler.USE_OFFSET_BEFORE)), record.time, text)
             }
         }
 

@@ -17,6 +17,7 @@ import com.moneymanager.query.TransactionQuery
 import com.moneymanager.query.namesById
 import com.moneymanager.query.toJson
 import kotlinx.datetime.TimeZone
+import kotlinx.datetime.TimeZoneContext
 import kotlinx.serialization.builtins.ListSerializer
 
 private const val AMOUNT_COLUMN_INDEX = 3
@@ -24,7 +25,7 @@ private const val BALANCE_COLUMN_INDEX = 4
 
 /** `mm transactions`: one account's transactions with running balances, newest first, a page at a time. */
 internal class TransactionsCommand(
-    private val zone: () -> TimeZone = TimeZone::currentSystemDefault,
+    private val zone: () -> TimeZone = { TimeZoneContext.System.currentTimeZone() },
 ) : SuspendingCliktCommand(name = "transactions") {
     private val runtime by requireObject<CliRuntime>()
     private val account by accountRefOption().required()

@@ -11,7 +11,7 @@ import com.moneymanager.domain.model.PayslipTransfer
 import com.moneymanager.domain.model.TransferId
 import com.moneymanager.reconciliation.planPayslips
 import kotlinx.datetime.LocalDate
-import kotlinx.datetime.TimeZone
+import kotlinx.datetime.TimeZoneContext
 import kotlinx.datetime.atStartOfDayIn
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -34,7 +34,7 @@ class ManualEntryPrefillTest {
         amount: String,
     ) = PayslipTransfer(
         transferId = TransferId(nextId++),
-        timestamp = date.atStartOfDayIn(TimeZone.of("Europe/London")),
+        timestamp = date.atStartOfDayIn(TimeZoneContext.System.get("Europe/London")),
         description = description,
         sourceAccountId = if (line == PayslipLine.EARNING || line == PayslipLine.GROSS) employer else payroll,
         sourceAccountName = "",

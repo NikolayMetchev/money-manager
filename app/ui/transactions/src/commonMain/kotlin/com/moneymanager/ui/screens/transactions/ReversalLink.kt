@@ -43,7 +43,7 @@ import com.moneymanager.ui.foundation.LocalImportEngine
 import com.moneymanager.ui.util.formatAmount
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
-import kotlinx.datetime.TimeZone
+import kotlinx.datetime.TimeZoneContext
 import kotlinx.datetime.toLocalDateTime
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.days
@@ -263,7 +263,7 @@ private fun describe(
     transfer: Transfer,
     accounts: List<Account>,
 ): String {
-    val at = transfer.timestamp.toLocalDateTime(TimeZone.currentSystemDefault())
+    val at = transfer.timestamp.toLocalDateTime(TimeZoneContext.System.currentTimeZone())
     val time = "${at.hour.toString().padStart(2, '0')}:${at.minute.toString().padStart(2, '0')}"
     val from = accounts.find { it.id == transfer.sourceAccountId }?.name ?: "?"
     val to = accounts.find { it.id == transfer.targetAccountId }?.name ?: "?"

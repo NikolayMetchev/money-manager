@@ -57,7 +57,7 @@ import com.moneymanager.domain.model.Transfer
 import com.moneymanager.domain.model.TransferId
 import com.moneymanager.ui.util.ScreenSizeClass
 import com.moneymanager.ui.util.formatAmount
-import kotlinx.datetime.TimeZone
+import kotlinx.datetime.TimeZoneContext
 import kotlinx.datetime.toLocalDateTime
 
 /** Reconciled tick color; the Material color scheme has no "success" green, so a fixed one. */
@@ -149,7 +149,7 @@ fun AccountTransactionCard(
             TransactionStatusIcons(runningBalance = runningBalance, mutedAlpha = mutedAlpha)
 
             // Date column
-            val dateTime = runningBalance.timestamp.toLocalDateTime(TimeZone.currentSystemDefault())
+            val dateTime = runningBalance.timestamp.toLocalDateTime(TimeZoneContext.System.currentTimeZone())
             Text(
                 text = "${dateTime.date}",
                 style = cellStyle,

@@ -8,6 +8,7 @@ import com.moneymanager.regex.compileRegex
 import com.moneymanager.regex.firstMatch
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.TimeZone
+import kotlinx.datetime.TimeZoneContext
 import kotlinx.datetime.atStartOfDayIn
 import kotlinx.datetime.toLocalDateTime
 import kotlin.time.Instant
@@ -25,7 +26,7 @@ internal class Compiled {
 
     fun format(spec: String): TimeFormat = formats.getOrPut(spec) { TimeFormat.of(spec) }
 
-    fun zone(id: String): TimeZone? = zones.getOrPut(id) { runCatching { TimeZone.of(id) }.getOrNull() }
+    fun zone(id: String): TimeZone? = zones.getOrPut(id) { runCatching { TimeZoneContext.System.get(id) }.getOrNull() }
 }
 
 internal sealed interface Segment {

@@ -1,13 +1,13 @@
 package com.moneymanager.query
 
-import kotlinx.datetime.TimeZone
+import kotlinx.datetime.TimeZoneContext
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.time.Instant
 
 class DateBoundTest {
-    private val london = TimeZone.of("Europe/London")
+    private val london = TimeZoneContext.System.get("Europe/London")
 
     @Test
     fun aDateStartsAtLocalMidnightAndAToDateIncludesItsDay() {

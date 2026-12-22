@@ -43,7 +43,7 @@ import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.datetime.LocalDate
-import kotlinx.datetime.TimeZone
+import kotlinx.datetime.TimeZoneContext
 import kotlinx.datetime.atStartOfDayIn
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -66,7 +66,7 @@ class PayslipsScreenTest {
         amount: String,
     ) = PayslipTransfer(
         transferId = TransferId(nextId++),
-        timestamp = date.atStartOfDayIn(TimeZone.of("Europe/London")),
+        timestamp = date.atStartOfDayIn(TimeZoneContext.System.get("Europe/London")),
         description = description,
         sourceAccountId = if (line == PayslipLine.GROSS || line == PayslipLine.EARNING) employer else payroll,
         sourceAccountName = "",
@@ -331,7 +331,7 @@ class PayslipsScreenTest {
             val payment =
                 Transfer(
                     id = TransferId(999),
-                    timestamp = LocalDate(2024, 7, 12).atStartOfDayIn(TimeZone.of("Europe/London")),
+                    timestamp = LocalDate(2024, 7, 12).atStartOfDayIn(TimeZoneContext.System.get("Europe/London")),
                     description = "ACME WIDGETS",
                     sourceAccountId = employer,
                     targetAccountId = bank,
@@ -374,7 +374,7 @@ class PayslipsScreenTest {
             val payment =
                 Transfer(
                     id = TransferId(999),
-                    timestamp = LocalDate(2024, 6, 28).atStartOfDayIn(TimeZone.of("Europe/London")),
+                    timestamp = LocalDate(2024, 6, 28).atStartOfDayIn(TimeZoneContext.System.get("Europe/London")),
                     description = "ACME WIDGETS",
                     sourceAccountId = employer,
                     targetAccountId = bank,
@@ -405,7 +405,7 @@ class PayslipsScreenTest {
             val payment =
                 Transfer(
                     id = TransferId(999),
-                    timestamp = LocalDate(2024, 6, 28).atStartOfDayIn(TimeZone.of("Europe/London")),
+                    timestamp = LocalDate(2024, 6, 28).atStartOfDayIn(TimeZoneContext.System.get("Europe/London")),
                     description = "ACME WIDGETS",
                     sourceAccountId = employer,
                     targetAccountId = bank,
@@ -448,7 +448,7 @@ class PayslipsScreenTest {
             val payment =
                 Transfer(
                     id = TransferId(999),
-                    timestamp = LocalDate(2024, 6, 28).atStartOfDayIn(TimeZone.of("Europe/London")),
+                    timestamp = LocalDate(2024, 6, 28).atStartOfDayIn(TimeZoneContext.System.get("Europe/London")),
                     description = "ACME WIDGETS",
                     sourceAccountId = employer,
                     targetAccountId = bank,

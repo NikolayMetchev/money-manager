@@ -15,7 +15,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.moneymanager.domain.model.AuditType
-import kotlinx.datetime.TimeZone
+import kotlinx.datetime.TimeZoneContext
 import kotlinx.datetime.toLocalDateTime
 import kotlin.time.Instant
 
@@ -26,7 +26,7 @@ fun AuditDiffCard(
     revisionId: Long,
     content: @Composable ColumnScope.() -> Unit,
 ) {
-    val auditDateTime = auditTimestamp.toLocalDateTime(TimeZone.currentSystemDefault())
+    val auditDateTime = auditTimestamp.toLocalDateTime(TimeZoneContext.System.currentTimeZone())
 
     val [headerColor, headerText, containerColor] =
         when (auditType) {

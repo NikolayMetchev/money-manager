@@ -16,7 +16,7 @@ import com.moneymanager.core.model.Fact
 import com.moneymanager.core.model.SourceKey
 import kotlinx.coroutines.test.runTest
 import kotlinx.datetime.LocalDate
-import kotlinx.datetime.TimeZone
+import kotlinx.datetime.TimeZoneContext
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.time.Instant
@@ -195,7 +195,7 @@ class AmericanExpressSantanderTest {
 
     private suspend fun MoneyManagerDatabase.atLondon() {
         val holidays = listOf("2021-04-02", "2021-04-05").map(LocalDate::parse).toSet()
-        setLedgerDefaultLocation(saveHolidayCalendar("London", TimeZone.of("Europe/London"), holidays))
+        setLedgerDefaultLocation(saveHolidayCalendar("London", TimeZoneContext.System.get("Europe/London"), holidays))
     }
 
     /** The card's account: Santander calls it "AMERICAN EXPRESS", and its own statements "American Express". */

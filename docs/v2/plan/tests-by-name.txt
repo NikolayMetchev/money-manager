@@ -2596,6 +2596,11 @@ app/ui/currencies/src/jvmTest/kotlin/com/moneymanager/ui/screens/currencies/Asse
   exportingWithoutADialogReportsTheFailure
 
 == Audit screens
+app/ui/accounts/src/commonTest/kotlin/com/moneymanager/ui/screens/accounts/DeletedAccountAuditTest.kt
+  aDeletedAccountShowsItsOpeningDate
+app/ui/transactions/src/commonTest/kotlin/com/moneymanager/ui/screens/transactions/TransactionAuditDatesTest.kt
+  aMovedTradeShowsItsDates
+  aMovedThenDeletedTransferShowsItsDates
 app/ui/audit/src/commonTest/kotlin/com/moneymanager/ui/audit/AuditScreenTest.kt
   showsAnErrorWhenHistoryCannotBeLoaded
 app/ui/audit/src/commonTest/kotlin/com/moneymanager/ui/audit/SourceInfoSectionTest.kt

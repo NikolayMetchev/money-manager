@@ -48,7 +48,8 @@ import com.moneymanager.ui.foundation.LocalImportEngine
 import com.moneymanager.ui.util.formatAmount
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
-import kotlinx.datetime.TimeZone
+import kotlinx.datetime.TimeZoneContext
+import kotlinx.datetime.TransitionHandler
 import kotlinx.datetime.toInstant
 import kotlinx.datetime.toLocalDateTime
 import kotlin.time.Clock
@@ -75,7 +76,7 @@ fun TradeEntryDialog(
     onDismiss: () -> Unit,
     onSaved: () -> Unit = {},
 ) {
-    val timeZone = TimeZone.currentSystemDefault()
+    val timeZone = TimeZoneContext.System.currentTimeZone()
     var fromAccountId by remember(trade?.id) { mutableStateOf(trade?.fromAccountId) }
     var toAccountId by remember(trade?.id) { mutableStateOf(trade?.toAccountId) }
     var fromAsset by remember(trade?.id) { mutableStateOf(trade?.from?.asset) }
@@ -123,7 +124,7 @@ fun TradeEntryDialog(
             parse(fromAmount) != trade.from.toDisplayValue() ||
             parse(toAmount) != trade.to.toDisplayValue() ||
             description.trim() != trade.description ||
-            dateTime.toInstant(timeZone) != trade.timestamp ||
+            dateTime.toInstant(timeZone, TransitionHandler.USE_OFFSET_BEFORE) != trade.timestamp ||
             isExcluded != (originalExclusion != null) ||
             (isExcluded && exclusionReason.trim() != originalExclusion?.value)
 
@@ -163,7 +164,7 @@ fun TradeEntryDialog(
                     try {
                         importEngine.saveTrade(
                             trade = trade,
-                            timestamp = dateTime.toInstant(timeZone),
+                            timestamp = dateTime.toInstant(timeZone, TransitionHandler.USE_OFFSET_BEFORE),
                             description = description.trim(),
                             fromAccountId = from,
                             fromAmount = Money.fromDisplayValue(fromValue, fromA),

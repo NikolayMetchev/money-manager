@@ -4,6 +4,7 @@ import com.moneymanager.core.model.EventTime
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.LocalDateTime
 import kotlinx.datetime.TimeZone
+import kotlinx.datetime.TransitionHandler
 import kotlinx.datetime.UtcOffset
 import kotlinx.datetime.toInstant
 import kotlin.time.Instant
@@ -28,7 +29,9 @@ internal sealed interface TimeFormat {
         ): EventTime? {
             val trimmed = text.trim()
             return runCatching { EventTime.Exact(Instant.parse(trimmed)) }.getOrNull()
-                ?: runCatching { EventTime.Exact(LocalDateTime.parse(trimmed).toInstant(zone)) }.getOrNull()
+                ?: runCatching {
+                    EventTime.Exact(LocalDateTime.parse(trimmed).toInstant(zone, TransitionHandler.USE_OFFSET_BEFORE))
+                }.getOrNull()
                 ?: runCatching { EventTime.DateOnly(LocalDate.parse(trimmed)) }.getOrNull()
         }
     }
@@ -79,7 +82,7 @@ internal sealed interface TimeFormat {
                 runCatching {
                     LocalDateTime(date.year, date.month, date.day, hour, fields.minute, fields.second, fields.nanosecond)
                 }.getOrNull() ?: return null
-            return EventTime.Exact(fields.offset?.let { local.toInstant(it) } ?: local.toInstant(zone))
+            return EventTime.Exact(fields.offset?.let { local.toInstant(it) } ?: local.toInstant(zone, TransitionHandler.USE_OFFSET_BEFORE))
         }
 
         private fun read(text: String): Fields? {

@@ -24,7 +24,7 @@ import com.moneymanager.domain.model.TransferId
 import com.moneymanager.reconciliation.planPayslips
 import com.moneymanager.ui.test.runMoneyManagerComposeUiTest
 import kotlinx.datetime.LocalDate
-import kotlinx.datetime.TimeZone
+import kotlinx.datetime.TimeZoneContext
 import kotlinx.datetime.atStartOfDayIn
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -227,7 +227,7 @@ class ManualEntryDialogTest {
         id: Long,
     ) = PayslipTransfer(
         transferId = TransferId(id),
-        timestamp = date.atStartOfDayIn(TimeZone.of("Europe/London")),
+        timestamp = date.atStartOfDayIn(TimeZoneContext.System.get("Europe/London")),
         description = description,
         sourceAccountId = AccountId(1),
         sourceAccountName = "",

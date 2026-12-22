@@ -61,7 +61,7 @@ import com.moneymanager.ui.components.MultiSelectFilterDropdown
 import com.moneymanager.ui.foundation.rememberPersistedState
 import com.moneymanager.ui.util.displayDate
 import kotlinx.datetime.LocalDate
-import kotlinx.datetime.TimeZone
+import kotlinx.datetime.TimeZoneContext
 import kotlinx.datetime.toLocalDateTime
 import kotlinx.serialization.builtins.SetSerializer
 import kotlinx.serialization.builtins.serializer
@@ -119,7 +119,7 @@ fun ImportTimelineScreen(
             ownerships.groupBy({ it.accountId }, { it.personId.id }).mapValues { it.value.toSet() }
         }
 
-    val timeZone = remember { TimeZone.currentSystemDefault() }
+    val timeZone = remember { TimeZoneContext.System.currentTimeZone() }
     val matrix =
         remember(groupMode, strategyRanges, accountRanges, accountNameById, accountNameFilter, selectedOwnerIds, ownerIdsByAccount) {
             val todayDay =

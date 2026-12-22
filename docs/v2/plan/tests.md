@@ -88,7 +88,7 @@ A check compares the list with the code and with this page. It fails when
 - [ ] Shared parts: pickers, dialogs, going back, passwords: **46**. U2, U3
 - [ ] Transactions: the list, the form, links and orders: **62**. U8, U10, U14
 - [ ] Accounts, categories, assets: **82**. U10, U22, U26
-- [ ] Audit screens: **5**. U6, U20
+- [ ] Audit screens: **8**. U6, U20
 - [ ] Editors of strategies and rules: **92**. U24
 - [ ] Files, downloads and the timeline: **111**. U12
 - [ ] Payslips and P60s: **65**. U16, S3

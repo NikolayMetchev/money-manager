@@ -13,7 +13,7 @@ import com.moneymanager.core.model.Standing
 import com.moneymanager.core.model.TransactionIdentifier
 import kotlinx.coroutines.test.runTest
 import kotlinx.datetime.LocalDate
-import kotlinx.datetime.TimeZone
+import kotlinx.datetime.TimeZoneContext
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
@@ -200,7 +200,9 @@ class MatchingTest {
     fun `import uses the saved default holiday calendar`() =
         runTest {
             withInMemoryLedger { database ->
-                val calendar = database.saveHolidayCalendar("London", TimeZone.of("Europe/London"), setOf(LocalDate.parse("2026-12-08")))
+                val calendar =
+                    database
+                        .saveHolidayCalendar("London", TimeZoneContext.System.get("Europe/London"), setOf(LocalDate.parse("2026-12-08")))
                 database.setLedgerDefaultLocation(calendar)
 
                 fun dated(
