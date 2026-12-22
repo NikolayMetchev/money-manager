@@ -1,0 +1,147 @@
+package com.moneymanager.core.strategy
+
+import com.moneymanager.core.engine.PdfPageContent
+import com.moneymanager.core.model.AccountRecord
+import com.moneymanager.core.model.SourceRow
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
+
+/** The rows of one sheet as a strategy saw them. A PDF's and a SQLite file's rows are one sheet. */
+class SampleSheet(
+    val name: String,
+    val columns: List<String>,
+    /** The cells of each row below the heading. */
+    val cells: Map<SourceRow, List<String>>,
+)
+
+/** What one strategy makes of a file, whether or not the file is one of its kind. */
+class Sample(
+    /** Whether the file is one that the strategy recognises. */
+    val fits: Boolean,
+    val sheets: List<SampleSheet>,
+    /** With its trace: which rule gave what. */
+    val output: StrategyOutput,
+)
+
+/**
+ * A file, opened once, so that trying a changed strategy doesn't read again what the change can't touch: a table's rows, a
+ * PDF's pages, and a SQLite file's result while its query is the same.
+ *
+ * Every read throws [IllegalArgumentException] for a file that can't be read as its name says, or a query that SQLite
+ * refuses, and [UnsupportedOperationException] where this platform can't read the kind.
+ */
+class OpenedFile(
+    val file: SourceFile,
+    private val pdf: PdfReader = PdfReader(),
+    private val sqlite: SqliteFiles? = platformSqliteFiles(),
+) {
+    val kind: FileKind =
+        requireNotNull(fileKindOf(file.name)) { """The app doesn't read files called "${file.name}"""" }
+
+    private var tables: List<Table>? = null
+    private var pages: List<PdfPageContent>? = null
+    private var result: Pair<String, QueryResult>? = null
+
+    /** The sheets of a CSV, Excel, QIF or OFX file. */
+    fun sheets(): List<Table> = tables ?: sheetsOf(kind, file.name, file.bytes).also { tables = it }
+
+    /** A PDF's lines, before anything recognises it. A scan is read again with another layout if [matches] isn't satisfied. */
+    suspend fun pages(matches: (List<String>) -> Boolean = { true }): List<PdfPageContent> =
+        pages ?: pdf.read(file.bytes, file.typed, matches).also { pages = it }
+
+    private suspend fun query(sql: String): QueryResult =
+        result?.takeIf { it.first == sql }?.second ?: run {
+            val files = sqlite ?: throw UnsupportedOperationException("SQLite files can't be read here")
+            files.open(file.bytes) { it.query(sql) }.also { result = sql to it }
+        }
+
+    /**
+     * Reads the file with [strategy] alone. [onRow] is told how many rows are done. The reading stops when the coroutine is
+     * cancelled, so a newer draft can take its place.
+     */
+    suspend fun sample(
+        strategy: Strategy,
+        chosen: AccountRecord? = file.account,
+        onRow: (done: Int) -> Unit = {},
+    ): Sample {
+        val job = currentCoroutineContext()
+        val step = { done: Int ->
+            job.ensureActive()
+            onRow(done)
+        }
+        return when (kind) {
+            FileKind.PDF -> pdfSample(strategy, chosen, step)
+            FileKind.SQLITE -> databaseSample(strategy, chosen, step)
+            else -> tableSample(strategy, chosen, step)
+        }
+    }
+
+    private fun tableSample(
+        strategy: Strategy,
+        chosen: AccountRecord?,
+        onRow: (Int) -> Unit,
+    ): Sample {
+        val all = sheets()
+        val fitting = all.filter { strategy.fits(it) }
+        val lines = mutableListOf<LineTrace>()
+        val read =
+            fitting.ifEmpty { all }.mapNotNull { table ->
+                val heading = strategy.heading(table) ?: strategy.nearestHeading(table) ?: return@mapNotNull null
+                table to heading
+            }
+        val rows = read.flatMap { [table, heading] -> strategy.tableRows(table, heading, traced = lines) }
+        val output = strategy.read(rows, chosen, traced = true, onRow = onRow)
+        val sheets =
+            read.map { [table, heading] ->
+                SampleSheet(
+                    table.sheetName ?: file.name,
+                    table.rows[heading].map { it.trim() },
+                    table.rows.indices
+                        .drop(heading + 1)
+                        .filter { index -> table.rows[index].any { it.isNotBlank() } }
+                        .associate { SourceRow(table.sheet, it) to table.rows[it] },
+                )
+            }
+        return Sample(fitting.isNotEmpty(), sheets, output.withLines(lines))
+    }
+
+    private suspend fun pdfSample(
+        strategy: Strategy,
+        chosen: AccountRecord?,
+        onRow: (Int) -> Unit,
+    ): Sample {
+        val pages =
+            pages { found ->
+                strategy.rowsFromText(found.mapIndexed { index, text -> TextLine(text, 1, index + 1, SourceRow(0, index)) }).isNotEmpty()
+            }
+        val lines = mutableListOf<LineTrace>()
+        val sheet = strategy.pdfSheet(pages, file.name, lines)
+        val output = strategy.read(sheet.rows, chosen, traced = true, onRow = onRow)
+        val cells = sheet.cells.mapIndexed { index, values -> SourceRow(PDF_SHEET, index) to values }.toMap()
+        return Sample(strategy.fits(sheet), listOf(SampleSheet(file.name, sheet.columns, cells)), output.withLines(lines))
+    }
+
+    private suspend fun databaseSample(
+        strategy: Strategy,
+        chosen: AccountRecord?,
+        onRow: (Int) -> Unit,
+    ): Sample {
+        val query = strategy.query ?: return Sample(false, emptyList(), strategy.read(emptyList(), chosen, traced = true))
+        val sheet = strategy.databaseSheet(query(query), file.name)
+        val output = strategy.read(sheet.rows, chosen, traced = true, onRow = onRow)
+        val fits = strategy.recognise?.kind == FileKind.SQLITE && strategy.fits(sheet.rows)
+        val cells = sheet.cells.mapIndexed { index, values -> SourceRow(SQLITE_SHEET, index) to values }.toMap()
+        return Sample(fits, listOf(SampleSheet(file.name, sheet.columns, cells)), output)
+    }
+}
+
+/** The row that has most of the strategy's columns, for a file that lacks some or has others; else the first that says anything. */
+private fun Strategy.nearestHeading(table: Table): Int? {
+    val named = recognise?.let { (it.columns + it.optional).toSet() }.orEmpty()
+    val best = table.rows.indices.maxByOrNull { index -> table.rows[index].count { it.trim() in named } } ?: return null
+    return best.takeIf { table.rows[it].any { cell -> cell.trim() in named } }
+        ?: table.rows.indexOfFirst { row -> row.any { it.isNotBlank() } }.takeIf { it >= 0 }
+}
+
+private fun StrategyOutput.withLines(lines: List<LineTrace>) =
+    StrategyOutput(records, entities, orders, unread, skipped, problems, trace?.plus(Trace(lines = lines)))

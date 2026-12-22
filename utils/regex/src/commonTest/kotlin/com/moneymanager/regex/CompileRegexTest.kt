@@ -9,6 +9,15 @@ import kotlin.test.assertTrue
 
 class CompileRegexTest {
     @Test
+    fun `a named group says where it matched`() {
+        val match = checkNotNull(compileRegex("^(?<date>[0-9]+) +(?<sum>[0-9]+)?(?<more> x)?").firstMatch("12  34"))
+
+        assertEquals(0..1, match.groupRange("date"))
+        assertEquals(4..5, match.groupRange("sum"))
+        assertNull(match.groupRange("more"))
+    }
+
+    @Test
     fun `inline flags apply`() {
         val regex = compileRegex("(?i)^CRV\\*\\s*(.+)$")
 

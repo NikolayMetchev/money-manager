@@ -21,6 +21,25 @@ suspend fun MoneyManagerDatabase.saveImportStrategy(
         strategy
     }
 
+/**
+ * Gives the stored strategy [name] the name [newName], with everything that was read with it and its connections. False if
+ * none is stored under [name]. A name that another stored strategy has, even a removed one, is refused.
+ */
+suspend fun MoneyManagerDatabase.renameImportStrategy(
+    name: String,
+    newName: String,
+): Boolean =
+    this.transactionWithResult {
+        require(newName.isNotBlank()) { "A strategy has a name" }
+        val strategy = strategiesQueries.strategyByName(name).awaitAsList().singleOrNull() ?: return@transactionWithResult false
+        val taken = strategiesQueries.strategyIdByName(newName.trim()).awaitAsList().singleOrNull()
+        require(taken == null || taken == strategy.id) { "There is a strategy called ${newName.trim()} already" }
+        strategiesQueries.renameStrategy(newName.trim(), strategy.id)
+        strategiesQueries.renameReadings(newName.trim(), strategy.name)
+        ledgerQueries.renewMark()
+        true
+    }
+
 suspend fun MoneyManagerDatabase.removeImportStrategy(name: String): Boolean =
     this.transactionWithResult {
         val strategy: Long? =
