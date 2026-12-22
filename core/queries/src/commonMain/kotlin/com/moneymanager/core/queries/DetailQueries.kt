@@ -1,0 +1,158 @@
+package com.moneymanager.core.queries
+
+import app.cash.sqldelight.async.coroutines.awaitAsList
+import app.cash.sqldelight.async.coroutines.awaitAsOneOrNull
+import com.moneymanager.bigdecimal.BigDecimal
+import com.moneymanager.core.db.sql.MoneyManagerDatabase
+import com.moneymanager.core.engine.fromLedgerUnits
+
+/** Part of an amount, as an item on a receipt. It never counts by itself. */
+data class Part(
+    val description: String,
+    val amount: BigDecimal,
+)
+
+data class LegDetail(
+    val leg: LegLine,
+    /** How an amount no record states was worked out. */
+    val workedOut: String?,
+    val parts: List<Part>,
+)
+
+data class RecordLineDetail(
+    val id: Long,
+    val standing: String,
+    /** As the source wrote them. */
+    val account: String,
+    val asset: String,
+    val amount: BigDecimal,
+    /** The amount of the transaction that this line supports. */
+    val leg: Long?,
+)
+
+data class RecordDetail(
+    val id: Long,
+    val date: String,
+    val description: String,
+    val source: SourceSummary,
+    val lines: List<RecordLineDetail>,
+)
+
+data class CategoryName(
+    val id: Long,
+    val name: String,
+)
+
+data class TransactionDetail(
+    val id: Long,
+    val date: String,
+    val description: String,
+    val voidReason: String?,
+    val category: CategoryName?,
+    val attributes: List<Identifier>,
+    val legs: List<LegDetail>,
+    val records: List<RecordDetail>,
+)
+
+data class EvidenceCell(
+    val column: Long,
+    val value: String,
+    val marked: Boolean,
+)
+
+data class EvidenceRow(
+    val sheet: Long,
+    val row: Long,
+    val cells: List<EvidenceCell>,
+)
+
+/** An item of a download that a line was read from. */
+data class EvidenceItem(
+    val url: String,
+    val path: String,
+    val json: String,
+)
+
+/** Where one line that supports an amount was read: rows of a file, items of a download, or neither when typed. */
+data class LineEvidence(
+    val line: Long,
+    val source: SourceSummary,
+    val description: String,
+    val standing: String,
+    val rows: List<EvidenceRow>,
+    val items: List<EvidenceItem>,
+)
+
+/** The page of one transaction, with Why. */
+class DetailQueries(
+    private val database: MoneyManagerDatabase,
+) {
+    private val sources = SourceQueries(database)
+
+    /** Null if there is no such transaction. */
+    suspend fun transaction(id: Long): TransactionDetail? =
+        database.transactionWithResult {
+            val queries = database.queriesQueries
+            val ledger = database.ledgerQueries
+            val stored = ledger.transaction(id).awaitAsOneOrNull() ?: return@transactionWithResult null
+            val workedOut = queries.legDetails(id).awaitAsList().associate { it.id to it.worked_out }
+            val parts = ledger.subLegs(id).awaitAsList().groupBy({ it.leg_id }, { Part(it.description, fromLedgerUnits(it.amount)) })
+            val legs =
+                legLines(database, listOf(id))[id].orEmpty().map {
+                    LegDetail(it, workedOut[it.id]?.ifEmpty { null }, parts[it.id].orEmpty())
+                }
+            val supports = queries.lineLegsOfTransaction(id).awaitAsList().associate { it.line_id to it.leg_id }
+            val lines = ledger.transactionRecordLines(id).awaitAsList().groupBy { it.record_id }
+            val records =
+                ledger.transactionRecords(id).awaitAsList().map { record ->
+                    RecordDetail(
+                        record.id,
+                        record.event_date,
+                        record.description,
+                        sources.require(record.source_id),
+                        lines[record.id].orEmpty().map {
+                            RecordLineDetail(it.id, it.standing, it.account, it.asset, BigDecimal(it.amount), supports[it.id])
+                        },
+                    )
+                }
+            TransactionDetail(
+                stored.id,
+                stored.event_date,
+                stored.description,
+                stored.void_reason,
+                queries.categoryOfTransaction(id).awaitAsOneOrNull()?.let { CategoryName(it.id, it.name) },
+                database.attributesQueries
+                    .transactionAttributes(id)
+                    .awaitAsList()
+                    .map { Identifier(it.name, it.attribute_value) },
+                legs,
+                records,
+            )
+        }
+
+    /** Every line that supports [leg], down to the cells it was read from. */
+    suspend fun evidence(leg: Long): List<LineEvidence> =
+        database.transactionWithResult {
+            val ledger = database.ledgerQueries
+            val queries = database.queriesQueries
+            queries.evidenceForLeg(leg).awaitAsList().map { line ->
+                val marked =
+                    ledger
+                        .lineCells(line.id)
+                        .awaitAsList()
+                        .groupBy { it.sheet to it.row_number }
+                        .mapValues { [_, cells] -> cells.map { it.column_number }.toSet() }
+                val rows =
+                    ledger.lineRows(line.id).awaitAsList().map { row ->
+                        val inputs = marked[row.sheet to row.row_number].orEmpty()
+                        val cells =
+                            queries.rowCellsForLine(line.source_id, row.sheet, row.row_number).awaitAsList().map {
+                                EvidenceCell(it.column_number, it.cell_text, it.column_number in inputs)
+                            }
+                        EvidenceRow(row.sheet, row.row_number, cells)
+                    }
+                val items = queries.itemsForLine(line.id).awaitAsList().map { EvidenceItem(it.url, it.path, it.json) }
+                LineEvidence(line.id, sources.require(line.source_id), line.description, line.standing, rows, items)
+            }
+        }
+}

@@ -20,6 +20,7 @@ kmp_library(
         "//core/model",
         "@maven_kmp//:kotlinx_serialization_json",
         "@maven_kmp//:kotlinx_io_core",
+        "//core/queries",
     ],
     jvm_srcs = glob(["src/jvmMain/kotlin/**/*.kt"]),
     visibility = ["//visibility:public"],

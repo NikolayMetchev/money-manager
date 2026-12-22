@@ -24,5 +24,8 @@ kmp_library(
         "//core/db",
         "//utils/bigdecimal",
     ],
-    deps = ["@maven_kmp//:sqldelight_async_extensions"],
+    deps = [
+        "//core/queries",
+        "@maven_kmp//:sqldelight_async_extensions",
+    ],
 )

@@ -1,0 +1,71 @@
+load("//bazel/kmp:defs.bzl", "kmp_library", "kmp_test")
+
+# gazelle:kmp_generate true
+# gazelle:kmp_targets android linuxArm64 linuxX64 macosArm64 mingwX64 web
+# gazelle:kmp_export //core/db
+# gazelle:kmp_export //core/engine
+# gazelle:kmp_export //utils/bigdecimal
+# gazelle:kmp_keep_dep @maven_kmp//:sqldelight_sqlite_driver jvmTest
+# The speed test makes a ledger of a hundred thousand transactions.
+# gazelle:kmp_test_size medium
+
+kmp_library(
+    name = "queries",
+    android = True,
+    common_srcs = glob(["src/commonMain/kotlin/**/*.kt"]),
+    native_targets = [
+        "linuxArm64",
+        "linuxX64",
+        "macosArm64",
+        "mingwX64",
+    ],
+    visibility = ["//visibility:public"],
+    web_targets = [
+        "wasmJs",
+        "js",
+    ],
+    exports = [
+        "//core/db",
+        "//core/engine",
+        "//utils/bigdecimal",
+    ],
+    deps = [
+        "//utils/regex",
+        "@maven_kmp//:kotlinx_datetime",
+        "@maven_kmp//:sqldelight_async_extensions",
+    ],
+)
+
+kmp_test(
+    name = "test",
+    size = "medium",
+    android = True,
+    associate = ":queries",
+    common_srcs = glob(["src/commonTest/kotlin/**/*.kt"]),
+    jvm_deps = [
+        "//core/db",
+        "//core/engine",
+        "//core/model",
+        "@maven_kmp//:kotlinx_coroutines_test",
+        "@maven_kmp//:kotlinx_datetime",
+        "@maven_kmp//:sqldelight_async_extensions",
+        "@maven_kmp//:sqldelight_runtime",
+        "@maven_kmp//:sqldelight_sqlite_driver",
+    ],
+    jvm_srcs = glob(["src/jvmTest/kotlin/**/*.kt"]),
+    keep_deps = ["@maven_kmp//:sqldelight_sqlite_driver"],
+    native_targets = [
+        "linuxArm64",
+        "linuxX64",
+        "macosArm64",
+        "mingwX64",
+    ],
+    web_targets = [
+        "wasmJs",
+        "js",
+    ],
+    deps = [
+        "//bazel/kmp/deps:kotlin_test",
+        "//utils/bigdecimal",
+    ],
+)

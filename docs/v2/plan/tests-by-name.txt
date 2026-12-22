@@ -116,19 +116,19 @@ app/db/core/src/jvmTest/kotlin/com/moneymanager/database/FailedDatabaseCreationT
 
 == Balances that are worked out ahead
 app/db/core/src/commonTest/kotlin/com/moneymanager/database/IncrementalMaterializedViewRefreshTest.kt
-  INSERT with timestamp after all existing transactions should trigger incremental refresh
-  INSERT with timestamp in middle of existing transactions should trigger incremental refresh
-  INSERT with timestamp before all existing transactions should trigger incremental refresh
-  UPDATE changing timestamp to after all transactions should trigger incremental refresh
-  UPDATE changing accounts should track all 4 account-currency pairs
-  DELETE should trigger incremental refresh
-  DELETE removing all transfers for account-currency pair should remove from materialized view
-  INSERT for new account should be handled correctly
-  INSERT for new currency should be handled correctly
-  Multiple changes between refreshes should be batched correctly
-  Incremental refresh should produce same results as full refresh
+  INSERT with timestamp after all existing transactions should trigger incremental refresh -> core/queries/src/jvmTest/kotlin/com/moneymanager/core/queries/BalancesTest.kt: a payment after all others
+  INSERT with timestamp in middle of existing transactions should trigger incremental refresh -> core/queries/src/jvmTest/kotlin/com/moneymanager/core/queries/BalancesTest.kt: a payment between others
+  INSERT with timestamp before all existing transactions should trigger incremental refresh -> core/queries/src/jvmTest/kotlin/com/moneymanager/core/queries/BalancesTest.kt: a payment before all others
+  UPDATE changing timestamp to after all transactions should trigger incremental refresh -> core/queries/src/jvmTest/kotlin/com/moneymanager/core/queries/BalancesTest.kt: a payment moved after all others
+  UPDATE changing accounts should track all 4 account-currency pairs -> core/queries/src/jvmTest/kotlin/com/moneymanager/core/queries/BalancesTest.kt: a payment whose accounts change
+  DELETE should trigger incremental refresh -> core/queries/src/jvmTest/kotlin/com/moneymanager/core/queries/BalancesTest.kt: a deleted payment
+  DELETE removing all transfers for account-currency pair should remove from materialized view -> core/queries/src/jvmTest/kotlin/com/moneymanager/core/queries/BalancesTest.kt: an account with every payment deleted holds nothing
+  INSERT for new account should be handled correctly -> core/queries/src/jvmTest/kotlin/com/moneymanager/core/queries/BalancesTest.kt: a new account
+  INSERT for new currency should be handled correctly -> core/queries/src/jvmTest/kotlin/com/moneymanager/core/queries/BalancesTest.kt: a new asset
+  Multiple changes between refreshes should be batched correctly -> core/queries/src/jvmTest/kotlin/com/moneymanager/core/queries/BalancesTest.kt: several changes at once
+  Incremental refresh should produce same results as full refresh -> core/queries/src/jvmTest/kotlin/com/moneymanager/core/queries/BalancesTest.kt: the newest running balance is the account balance
 app/db/core/src/commonTest/kotlin/com/moneymanager/database/MaterializedViewWritesTest.kt
-  a refresh writes only the rows that changed
+  a refresh writes only the rows that changed -> differs
 
 == Names of tables and files, and indexes for lookups
 app/db/core/src/commonTest/kotlin/com/moneymanager/database/schema/AccountRowSourcePlanTest.kt
@@ -2218,33 +2218,33 @@ app/main/cli/src/commonTest/kotlin/com/moneymanager/cli/VaultUnlockerTest.kt
 app/query/src/commonTest/kotlin/com/moneymanager/query/AccountJsonTest.kt
   accountsSerializeWithDecimalStringAmounts
 app/query/src/commonTest/kotlin/com/moneymanager/query/AccountQueryTest.kt
-  snapshotJoinsAccountsOwnersBalancesAndFlags
-  accountsWithBalancesAppliesTheCriteria
+  snapshotJoinsAccountsOwnersBalancesAndFlags -> core/queries/src/jvmTest/kotlin/com/moneymanager/core/queries/PlacesTest.kt: accounts carry their balances, owners and older names
+  accountsWithBalancesAppliesTheCriteria -> core/queries/src/jvmTest/kotlin/com/moneymanager/core/queries/PlacesTest.kt: accounts carry their balances, owners and older names
 app/query/src/commonTest/kotlin/com/moneymanager/query/AccountSnapshotFilterTest.kt
-  noCriteriaKeepsEverythingButShadowAccounts
-  includeShadowKeepsShadowAccounts
-  shadowCountAndAvailableAssetsCoverEveryAccount
-  substringIgnoresCaseAndTreatsRegexCharactersLiterally
-  patternIsARegexMatchedAnywhereIgnoringCase
-  invalidPatternFailsWhenBuilt
-  ownersByIdKeepAccountsWithAnySelectedOwner
-  ownersByNameMatchFullNameIgnoringCase
-  unknownOwnerNameFails
-  ambiguousOwnerNameFailsListingTheCandidates
-  assetFilterKeepsHoldersAndListsOnlyTheSelectedAssets
-  assetCodesMatchIgnoringCase
-  unknownAssetCodeMatchesNothing
-  nonZeroOnlyDropsZeroBalancesAndAccountsLeftWithout
-  criteriaCombineWithAnd
+  noCriteriaKeepsEverythingButShadowAccounts -> core/queries/src/commonTest/kotlin/com/moneymanager/core/queries/AccountSnapshotTest.kt: no criteria keeps everything but comparison accounts
+  includeShadowKeepsShadowAccounts -> core/queries/src/commonTest/kotlin/com/moneymanager/core/queries/AccountSnapshotTest.kt: including comparisons keeps their accounts
+  shadowCountAndAvailableAssetsCoverEveryAccount -> core/queries/src/commonTest/kotlin/com/moneymanager/core/queries/AccountSnapshotTest.kt: comparison count and available assets cover every account
+  substringIgnoresCaseAndTreatsRegexCharactersLiterally -> core/queries/src/commonTest/kotlin/com/moneymanager/core/queries/AccountSnapshotTest.kt: text ignores case and takes pattern characters literally
+  patternIsARegexMatchedAnywhereIgnoringCase -> core/queries/src/commonTest/kotlin/com/moneymanager/core/queries/AccountSnapshotTest.kt: a pattern matches anywhere ignoring case
+  invalidPatternFailsWhenBuilt -> core/queries/src/commonTest/kotlin/com/moneymanager/core/queries/AccountSnapshotTest.kt: a bad pattern fails when built
+  ownersByIdKeepAccountsWithAnySelectedOwner -> core/queries/src/commonTest/kotlin/com/moneymanager/core/queries/AccountSnapshotTest.kt: owners by id keep the accounts of any of them
+  ownersByNameMatchFullNameIgnoringCase -> core/queries/src/commonTest/kotlin/com/moneymanager/core/queries/AccountSnapshotTest.kt: owners by name match the full name ignoring case
+  unknownOwnerNameFails -> core/queries/src/commonTest/kotlin/com/moneymanager/core/queries/AccountSnapshotTest.kt: an unknown owner name fails
+  ambiguousOwnerNameFailsListingTheCandidates -> core/queries/src/commonTest/kotlin/com/moneymanager/core/queries/AccountSnapshotTest.kt: an ambiguous owner name lists the candidates
+  assetFilterKeepsHoldersAndListsOnlyTheSelectedAssets -> core/queries/src/commonTest/kotlin/com/moneymanager/core/queries/AccountSnapshotTest.kt: an asset filter keeps holders and lists only those assets
+  assetCodesMatchIgnoringCase -> core/queries/src/commonTest/kotlin/com/moneymanager/core/queries/AccountSnapshotTest.kt: asset symbols match ignoring case
+  unknownAssetCodeMatchesNothing -> core/queries/src/commonTest/kotlin/com/moneymanager/core/queries/AccountSnapshotTest.kt: an unknown asset symbol matches nothing
+  nonZeroOnlyDropsZeroBalancesAndAccountsLeftWithout -> core/queries/src/commonTest/kotlin/com/moneymanager/core/queries/AccountSnapshotTest.kt: non zero only drops zero balances and accounts left without
+  criteriaCombineWithAnd -> core/queries/src/commonTest/kotlin/com/moneymanager/core/queries/AccountSnapshotTest.kt: criteria combine with and
 app/query/src/commonTest/kotlin/com/moneymanager/query/DateBoundTest.kt
   aDateStartsAtLocalMidnightAndAToDateIncludesItsDay
   anInstantIsTakenAsIs
-  anythingElseIsRejected
+  anythingElseIsRejected -> core/queries/src/commonTest/kotlin/com/moneymanager/core/queries/AccountSnapshotTest.kt: cursors round trip and anything else is refused
 app/query/src/commonTest/kotlin/com/moneymanager/query/ResolveAccountTest.kt
-  resolvesAnIdOrAPatternMatchingOneAccount
-  anExactNameWinsOverTheLongerNamesItIsPartOf
-  severalMatchesListTheCandidates
-  shadowAccountsNeedIncludeShadowByNameButNotById
+  resolvesAnIdOrAPatternMatchingOneAccount -> core/queries/src/commonTest/kotlin/com/moneymanager/core/queries/AccountSnapshotTest.kt: a key or a pattern that matches one account finds it
+  anExactNameWinsOverTheLongerNamesItIsPartOf -> core/queries/src/commonTest/kotlin/com/moneymanager/core/queries/AccountSnapshotTest.kt: an exact name wins over the longer names it is part of
+  severalMatchesListTheCandidates -> core/queries/src/commonTest/kotlin/com/moneymanager/core/queries/AccountSnapshotTest.kt: several matches list the candidates
+  shadowAccountsNeedIncludeShadowByNameButNotById -> core/queries/src/commonTest/kotlin/com/moneymanager/core/queries/AccountSnapshotTest.kt: comparison accounts need including by name but not by key
 app/query/src/commonTest/kotlin/com/moneymanager/query/SingleStatementTest.kt
   trailingSemicolonsAndBlanksAreDropped
   semicolonsInsideQuotesAndCommentsAreText
@@ -2254,15 +2254,15 @@ app/query/src/commonTest/kotlin/com/moneymanager/query/TransactionDetailQueryTes
   linksEveryOtherTransferMember_outgoingOnlyFromThePrimaryEnd
   observationsNameTheirOwners_withPinsSplitsAndOverrides
 app/query/src/commonTest/kotlin/com/moneymanager/query/TransactionQueryTest.kt
-  pagesFollowTheCursorToTheEnd
-  toPlacesTheFirstPageAndFromEndsTheLast
-  aPageEndingAtFromOffersNoEmptyNextPage
-  theNewestPageHasNoPreviousAndAnOlderOneDoes
-  pageBeforeWalksBackToTheNewestRow
-  pageBeforeStopsAtTo
-  aPageStartingAtToOnlyOffersNewerRowsInsideIt
-  pageContainingCentresTheTransferAndOffersBothWays
-  cursorsRoundTripAndRejectAnythingElse
+  pagesFollowTheCursorToTheEnd -> core/queries/src/jvmTest/kotlin/com/moneymanager/core/queries/TransactionQueriesTest.kt: pages follow the cursor to the end
+  toPlacesTheFirstPageAndFromEndsTheLast -> core/queries/src/jvmTest/kotlin/com/moneymanager/core/queries/TransactionQueriesTest.kt: the date range keeps both ends and places the first page
+  aPageEndingAtFromOffersNoEmptyNextPage -> core/queries/src/jvmTest/kotlin/com/moneymanager/core/queries/TransactionQueriesTest.kt: a page ending at the first date offers no empty older page
+  theNewestPageHasNoPreviousAndAnOlderOneDoes -> core/queries/src/jvmTest/kotlin/com/moneymanager/core/queries/TransactionQueriesTest.kt: the newest page has nothing newer and an older one does
+  pageBeforeWalksBackToTheNewestRow -> core/queries/src/jvmTest/kotlin/com/moneymanager/core/queries/TransactionQueriesTest.kt: reading newer pages walks back to the newest row
+  pageBeforeStopsAtTo -> core/queries/src/jvmTest/kotlin/com/moneymanager/core/queries/TransactionQueriesTest.kt: reading newer pages stops at the last date
+  aPageStartingAtToOnlyOffersNewerRowsInsideIt -> core/queries/src/jvmTest/kotlin/com/moneymanager/core/queries/TransactionQueriesTest.kt: a page from a later cursor than the last date only offers rows inside it
+  pageContainingCentresTheTransferAndOffersBothWays -> core/queries/src/jvmTest/kotlin/com/moneymanager/core/queries/TransactionQueriesTest.kt: opening at a transaction centres it and offers both ways
+  cursorsRoundTripAndRejectAnythingElse -> core/queries/src/commonTest/kotlin/com/moneymanager/core/queries/AccountSnapshotTest.kt: cursors round trip and anything else is refused
 
 == Sample data, the database for speed tests, the coin list
 app/sampledata/src/commonTest/kotlin/com/moneymanager/sampledata/GeneratorTest.kt

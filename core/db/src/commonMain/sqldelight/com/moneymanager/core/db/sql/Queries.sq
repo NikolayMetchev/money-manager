@@ -1,0 +1,402 @@
+-- What the pages read (core/queries). Amounts are decimal text, so SQL never adds them up.
+
+-- The transaction list is read in date order, a part at a time.
+CREATE INDEX idx_ledger_transaction_date ON ledger_transaction(event_date, id);
+
+-- Position (date, id) is exclusive. An asset key is 'i' and the asset's id, or 'n' and its text; '' is every asset.
+pageOlder:
+SELECT t.id FROM ledger_transaction AS t
+WHERE t.event_date >= :fromDate AND t.event_date <= :date AND (t.event_date < :date OR t.id < :id)
+AND (:asset = '' OR EXISTS (
+    SELECT 1 FROM leg LEFT JOIN leg_asset ON leg_asset.leg_id = leg.id
+    WHERE leg.transaction_id = t.id AND coalesce('i' || leg_asset.asset_id, 'n' || leg.asset) = :asset
+))
+ORDER BY t.event_date DESC, t.id DESC LIMIT :size;
+
+pageNewer:
+SELECT t.id FROM ledger_transaction AS t
+WHERE t.event_date <= :toDate AND t.event_date >= :date AND (t.event_date > :date OR t.id > :id)
+AND (:asset = '' OR EXISTS (
+    SELECT 1 FROM leg LEFT JOIN leg_asset ON leg_asset.leg_id = leg.id
+    WHERE leg.transaction_id = t.id AND coalesce('i' || leg_asset.asset_id, 'n' || leg.asset) = :asset
+))
+ORDER BY t.event_date, t.id LIMIT :size;
+
+accountPageOlder:
+SELECT DISTINCT t.id, t.event_date FROM leg_account
+JOIN leg ON leg.id = leg_account.leg_id
+JOIN ledger_transaction AS t ON t.id = leg.transaction_id
+LEFT JOIN leg_asset ON leg_asset.leg_id = leg.id
+WHERE leg_account.account_id = :account
+AND t.event_date >= :fromDate AND t.event_date <= :date AND (t.event_date < :date OR t.id < :id)
+AND (:asset = '' OR coalesce('i' || leg_asset.asset_id, 'n' || leg.asset) = :asset)
+ORDER BY t.event_date DESC, t.id DESC LIMIT :size;
+
+accountPageNewer:
+SELECT DISTINCT t.id, t.event_date FROM leg_account
+JOIN leg ON leg.id = leg_account.leg_id
+JOIN ledger_transaction AS t ON t.id = leg.transaction_id
+LEFT JOIN leg_asset ON leg_asset.leg_id = leg.id
+WHERE leg_account.account_id = :account
+AND t.event_date <= :toDate AND t.event_date >= :date AND (t.event_date > :date OR t.id > :id)
+AND (:asset = '' OR coalesce('i' || leg_asset.asset_id, 'n' || leg.asset) = :asset)
+ORDER BY t.event_date, t.id LIMIT :size;
+
+-- The same for an account that legs only name, such as Unidentified.
+unlinkedPageOlder:
+SELECT DISTINCT t.id, t.event_date FROM leg
+JOIN ledger_transaction AS t ON t.id = leg.transaction_id
+LEFT JOIN leg_asset ON leg_asset.leg_id = leg.id
+WHERE leg.account = :account AND NOT EXISTS (SELECT 1 FROM leg_account WHERE leg_account.leg_id = leg.id)
+AND t.event_date >= :fromDate AND t.event_date <= :date AND (t.event_date < :date OR t.id < :id)
+AND (:asset = '' OR coalesce('i' || leg_asset.asset_id, 'n' || leg.asset) = :asset)
+ORDER BY t.event_date DESC, t.id DESC LIMIT :size;
+
+unlinkedPageNewer:
+SELECT DISTINCT t.id, t.event_date FROM leg
+JOIN ledger_transaction AS t ON t.id = leg.transaction_id
+LEFT JOIN leg_asset ON leg_asset.leg_id = leg.id
+WHERE leg.account = :account AND NOT EXISTS (SELECT 1 FROM leg_account WHERE leg_account.leg_id = leg.id)
+AND t.event_date <= :toDate AND t.event_date >= :date AND (t.event_date > :date OR t.id > :id)
+AND (:asset = '' OR coalesce('i' || leg_asset.asset_id, 'n' || leg.asset) = :asset)
+ORDER BY t.event_date, t.id LIMIT :size;
+
+-- What an account's counted legs up to and including a position add up from.
+accountLegsThrough:
+SELECT leg.asset, leg_asset.asset_id, leg.amount FROM leg_account
+JOIN leg ON leg.id = leg_account.leg_id
+JOIN ledger_transaction AS t ON t.id = leg.transaction_id
+LEFT JOIN leg_asset ON leg_asset.leg_id = leg.id
+WHERE leg_account.account_id = :account AND t.event_date <= :date AND (t.event_date < :date OR t.id <= :id)
+AND NOT EXISTS (SELECT 1 FROM void_transaction WHERE void_transaction.transaction_id = t.id);
+
+unlinkedLegsThrough:
+SELECT leg.asset, leg_asset.asset_id, leg.amount FROM leg
+JOIN ledger_transaction AS t ON t.id = leg.transaction_id
+LEFT JOIN leg_asset ON leg_asset.leg_id = leg.id
+WHERE leg.account = :account AND NOT EXISTS (SELECT 1 FROM leg_account WHERE leg_account.leg_id = leg.id)
+AND t.event_date <= :date AND (t.event_date < :date OR t.id <= :id)
+AND NOT EXISTS (SELECT 1 FROM void_transaction WHERE void_transaction.transaction_id = t.id);
+
+transactionsByIds:
+SELECT t.id, t.event_date, t.description, coalesce(void_transaction.reason, '') AS void_reason
+FROM ledger_transaction AS t LEFT JOIN void_transaction ON void_transaction.transaction_id = t.id
+WHERE t.id IN ?;
+
+legsByTransactions:
+SELECT leg.id, leg.transaction_id, leg.account, leg.asset, leg.amount, leg_account.account_id, leg_asset.asset_id,
+    entity.name AS account_name, asset.symbol
+FROM leg LEFT JOIN leg_account ON leg_account.leg_id = leg.id
+LEFT JOIN entity ON entity.id = leg_account.account_id
+LEFT JOIN leg_asset ON leg_asset.leg_id = leg.id
+LEFT JOIN asset ON asset.id = leg_asset.asset_id
+WHERE leg.transaction_id IN ? ORDER BY leg.transaction_id, leg.id;
+
+recordDescriptions:
+SELECT DISTINCT transaction_record_match.transaction_id, transaction_record.description
+FROM transaction_record_match JOIN transaction_record ON transaction_record.id = transaction_record_match.record_id
+WHERE transaction_record_match.transaction_id IN ?
+ORDER BY transaction_record_match.transaction_id, transaction_record.description;
+
+transactionDate:
+SELECT event_date FROM ledger_transaction WHERE id = ?;
+
+allAccountNames:
+SELECT account.id, entity.name FROM account JOIN entity ON entity.id = account.id;
+
+everyName:
+SELECT entity_id, name FROM entity_name ORDER BY entity_id, name;
+
+everyIdentifier:
+SELECT entity_identifier.entity_id, entity_identifier_type.name, entity_identifier.value AS identifier_value
+FROM entity_identifier JOIN entity_identifier_type ON entity_identifier_type.id = entity_identifier.type_id
+ORDER BY entity_identifier.entity_id, entity_identifier_type.name, entity_identifier.value;
+
+everyOwner:
+SELECT account_id, person_id FROM account_owner ORDER BY account_id, person_id;
+
+-- Accounts that a statement of their own lists, rather than only being named by another's.
+accountsWithStatements:
+SELECT DISTINCT record_line_account.account_id FROM record_line
+JOIN record_line_account ON record_line_account.record_line_id = record_line.id
+WHERE record_line.standing = 'OWN';
+
+everyFeeAccount:
+SELECT account_id, fee_account_id FROM account_fee_account;
+
+everyAccountLocation:
+SELECT account_location.account_id, holiday_calendar.name AS location FROM account_location
+JOIN holiday_calendar ON holiday_calendar.id = account_location.holiday_calendar_id;
+
+everyComparisonAccount:
+SELECT comparison_account.id, comparison_account.name, comparison.name AS comparison
+FROM comparison_account JOIN comparison ON comparison.id = comparison_account.comparison_id
+ORDER BY comparison.name, comparison_account.name;
+
+countedHoldings:
+SELECT leg_account.account_id, leg.account, leg_asset.asset_id, leg.asset, leg.amount FROM leg
+LEFT JOIN leg_account ON leg_account.leg_id = leg.id
+LEFT JOIN leg_asset ON leg_asset.leg_id = leg.id
+WHERE NOT EXISTS (SELECT 1 FROM void_transaction WHERE void_transaction.transaction_id = leg.transaction_id);
+
+-- Accounts that legs name, whether or not those count.
+legAccounts:
+SELECT DISTINCT leg_account.account_id, leg.account FROM leg LEFT JOIN leg_account ON leg_account.leg_id = leg.id;
+
+everyAsset:
+SELECT asset.id, asset.symbol, entity.name, coalesce(asset_kind.asset_kind, '') AS kind, coalesce(asset_decimals.decimals, -1) AS decimals
+FROM asset JOIN entity ON entity.id = asset.id
+LEFT JOIN asset_kind ON asset_kind.asset_id = asset.id
+LEFT JOIN asset_decimals ON asset_decimals.asset_id = asset.id
+ORDER BY asset.symbol, asset.id;
+
+-- One transaction and why.
+evidenceForLeg:
+SELECT record_line.id, record_line.standing, record_line.source_id, transaction_record.description
+FROM record_line_match JOIN record_line ON record_line_match.line_id = record_line.id
+JOIN transaction_record ON record_line.record_id = transaction_record.id
+WHERE record_line_match.leg_id = ?
+ORDER BY record_line.standing DESC, record_line.id;
+
+rowCellsForLine:
+SELECT column_number, value AS cell_text FROM sheet_cell
+WHERE source_id = ? AND sheet = ? AND row_number = ?
+ORDER BY column_number;
+
+itemsForLine:
+SELECT api_request.url, record_line_json_path.path, api_response.json
+FROM record_line_json_path
+JOIN api_request ON api_request.id = record_line_json_path.request_id
+JOIN api_response ON api_response.request_id = record_line_json_path.request_id
+WHERE record_line_json_path.line_id = ?
+ORDER BY api_request.id, record_line_json_path.path;
+
+legDetails:
+SELECT leg.id, coalesce(leg_worked_out.explanation, '') AS worked_out
+FROM leg LEFT JOIN leg_worked_out ON leg_worked_out.leg_id = leg.id
+WHERE leg.transaction_id = ?;
+
+categoryOfTransaction:
+SELECT category.id, category.name FROM transaction_category
+JOIN category ON category.id = transaction_category.category_id
+WHERE transaction_category.transaction_id = ?;
+
+lineLegsOfTransaction:
+SELECT record_line_match.line_id, record_line_match.leg_id FROM record_line_match
+JOIN leg ON leg.id = record_line_match.leg_id WHERE leg.transaction_id = ?;
+
+-- Sources: every kind in one list.
+sourceList:
+SELECT source.id, source.produced_at,
+    coalesce(source_file.name, api_connection.name, '') AS name,
+    source_file.source_id IS NOT NULL AS is_file,
+    source_api_download.source_id IS NOT NULL AS is_download,
+    EXISTS (SELECT 1 FROM source_catalog WHERE source_catalog.source_id = source.id) AS is_catalogue,
+    coalesce(source_strategy.strategy, '') AS strategy,
+    coalesce(source_institution.institution, '') AS institution,
+    coalesce(comparison.name, '') AS comparison,
+    EXISTS (SELECT 1 FROM source_removed WHERE source_removed.source_id = source.id) AS removed,
+    (SELECT count(*) FROM transaction_record WHERE transaction_record.source_id = source.id) AS records,
+    (SELECT count(*) FROM sheet_row_error WHERE sheet_row_error.source_id = source.id)
+        + (SELECT count(*) FROM api_item_error JOIN api_request ON api_request.id = api_item_error.request_id
+           WHERE api_request.source_id = source.id) AS unread,
+    coalesce((SELECT min(event_date) FROM transaction_record WHERE transaction_record.source_id = source.id), '') AS first_date,
+    coalesce((SELECT max(event_date) FROM transaction_record WHERE transaction_record.source_id = source.id), '') AS last_date
+FROM source
+LEFT JOIN source_file ON source_file.source_id = source.id
+LEFT JOIN source_api_download ON source_api_download.source_id = source.id
+LEFT JOIN download_connection ON download_connection.source_id = source.id
+LEFT JOIN api_connection ON api_connection.id = download_connection.connection_id
+LEFT JOIN source_strategy ON source_strategy.source_id = source.id
+LEFT JOIN source_institution ON source_institution.source_id = source.id
+LEFT JOIN source_comparison ON source_comparison.source_id = source.id
+LEFT JOIN comparison ON comparison.id = source_comparison.comparison_id
+WHERE source.id < :before AND (:only = 0 OR source.id = :only)
+ORDER BY source.id DESC LIMIT :size;
+
+sourceRows:
+SELECT sheet_row.sheet, sheet_row.row_number, coalesce(sheet_row_error.reason, '') AS error
+FROM sheet_row LEFT JOIN sheet_row_error USING (source_id, sheet, row_number)
+WHERE sheet_row.source_id = :source
+AND (sheet_row.sheet > :sheet OR (sheet_row.sheet = :sheet AND sheet_row.row_number > :row))
+ORDER BY sheet_row.sheet, sheet_row.row_number LIMIT :size;
+
+rowOutcomes:
+SELECT record_line_row.line_id, transaction_record.id AS record_id,
+    coalesce(transaction_record_match.transaction_id, 0) AS transaction_id, coalesce(record_set_aside.reason, '') AS set_aside
+FROM record_line_row
+JOIN record_line ON record_line.id = record_line_row.line_id
+JOIN transaction_record ON transaction_record.id = record_line.record_id
+LEFT JOIN transaction_record_match ON transaction_record_match.record_id = transaction_record.id
+LEFT JOIN record_set_aside ON record_set_aside.record_id = transaction_record.id
+WHERE record_line_row.source_id = ? AND record_line_row.sheet = ? AND record_line_row.row_number = ?;
+
+unreadRows:
+SELECT sheet_row_error.source_id, source_file.name, sheet_row_error.sheet, sheet_row_error.row_number, sheet_row_error.reason
+FROM sheet_row_error JOIN source_file ON source_file.source_id = sheet_row_error.source_id
+WHERE NOT EXISTS (SELECT 1 FROM source_removed WHERE source_removed.source_id = sheet_row_error.source_id)
+ORDER BY sheet_row_error.source_id, sheet_row_error.sheet, sheet_row_error.row_number LIMIT :size;
+
+unreadItems:
+SELECT api_request.source_id, api_request.url, api_item_error.path, api_item_error.reason
+FROM api_item_error JOIN api_request ON api_request.id = api_item_error.request_id
+WHERE NOT EXISTS (SELECT 1 FROM source_removed WHERE source_removed.source_id = api_request.source_id)
+ORDER BY api_request.source_id, api_item_error.path LIMIT :size;
+
+setAsideList:
+SELECT record_set_aside.record_id, record_set_aside.reason, transaction_record.event_date, transaction_record.description,
+    transaction_record.source_id
+FROM record_set_aside JOIN transaction_record ON transaction_record.id = record_set_aside.record_id
+WHERE NOT EXISTS (SELECT 1 FROM source_removed WHERE source_removed.source_id = transaction_record.source_id)
+ORDER BY record_set_aside.reason, record_set_aside.record_id LIMIT :size;
+
+-- History.
+changeList:
+SELECT change.id, change.happened_at, coalesce(device.name, '') AS device,
+    (SELECT count(*) FROM decision WHERE decision.change_id = change.id) AS decisions,
+    (SELECT count(*) FROM change_source WHERE change_source.change_id = change.id) AS sources
+FROM change
+LEFT JOIN change_device ON change_device.change_id = change.id
+LEFT JOIN device ON device.id = change_device.device_id
+WHERE change.id < :before ORDER BY change.id DESC LIMIT :size;
+
+changeSourceNames:
+SELECT change_source.change_id, coalesce(source_file.name, api_connection.name, '') AS name
+FROM change_source
+LEFT JOIN source_file ON source_file.source_id = change_source.source_id
+LEFT JOIN download_connection ON download_connection.source_id = change_source.source_id
+LEFT JOIN api_connection ON api_connection.id = download_connection.connection_id
+WHERE change_source.change_id IN ?;
+
+changeTransactions:
+SELECT transaction_id FROM transaction_version WHERE change_id = ? ORDER BY transaction_id;
+
+changeEntities:
+SELECT entity_history.entity_id, entity.name AS entity_name, entity_history.action, entity_history.label, entity_history.value
+FROM entity_history LEFT JOIN entity ON entity.id = entity_history.entity_id
+WHERE entity_history.change_id = ? ORDER BY entity_history.id;
+
+transactionChanges:
+SELECT change.id, change.happened_at, transaction_version.content FROM transaction_version
+JOIN change ON change.id = transaction_version.change_id
+WHERE transaction_version.transaction_id = ? ORDER BY change.id DESC;
+
+-- Pay: legs and sub-lines that count towards a figure.
+figureLegList:
+SELECT record_line_figure.subject, record_line_figure.figure, leg.id AS leg_id, leg.transaction_id, t.event_date, leg.amount,
+    leg_asset.asset_id, leg.asset
+FROM record_line_figure
+JOIN record_line_match ON record_line_match.line_id = record_line_figure.record_line_id
+JOIN leg ON leg.id = record_line_match.leg_id
+JOIN ledger_transaction AS t ON t.id = leg.transaction_id
+LEFT JOIN leg_asset ON leg_asset.leg_id = leg.id
+WHERE NOT EXISTS (SELECT 1 FROM void_transaction WHERE void_transaction.transaction_id = leg.transaction_id)
+ORDER BY record_line_figure.subject, t.event_date, leg.transaction_id, leg.id;
+
+figureSubLineList:
+SELECT record_sub_line_figure.subject, record_sub_line_figure.figure, record_sub_line.description, record_sub_line.amount,
+    leg.id AS leg_id, leg.transaction_id, t.event_date, leg_asset.asset_id, leg.asset
+FROM record_sub_line_figure
+JOIN record_sub_line ON record_sub_line.id = record_sub_line_figure.record_sub_line_id
+JOIN record_line_match ON record_line_match.line_id = record_sub_line.record_line_id
+JOIN leg ON leg.id = record_line_match.leg_id
+JOIN ledger_transaction AS t ON t.id = leg.transaction_id
+LEFT JOIN leg_asset ON leg_asset.leg_id = leg.id
+WHERE NOT EXISTS (SELECT 1 FROM void_transaction WHERE void_transaction.transaction_id = leg.transaction_id)
+ORDER BY record_sub_line_figure.subject, t.event_date, leg.transaction_id, record_sub_line.id;
+
+everyStatedTotal:
+SELECT stated_total.subject, stated_total.figure, stated_total.from_timestamp, stated_total.to_timestamp, stated_line.amount,
+    stated_line.asset
+FROM stated_total JOIN stated_line ON stated_line.id = stated_total.record_line_id
+ORDER BY stated_total.subject, stated_total.figure, stated_total.to_timestamp, stated_line.id;
+
+-- Spending.
+periodLegs:
+SELECT leg.transaction_id, leg_account.account_id, leg.asset, leg_asset.asset_id, leg.amount
+FROM ledger_transaction AS t
+JOIN leg ON leg.transaction_id = t.id
+LEFT JOIN leg_account ON leg_account.leg_id = leg.id
+LEFT JOIN leg_asset ON leg_asset.leg_id = leg.id
+WHERE t.event_date >= :fromDate AND t.event_date <= :toDate
+AND NOT EXISTS (SELECT 1 FROM void_transaction WHERE void_transaction.transaction_id = t.id)
+ORDER BY t.event_date, t.id;
+
+everyTransactionCategory:
+SELECT transaction_id, category_id FROM transaction_category;
+
+everyRefund:
+SELECT refund_id FROM resolved_refund;
+
+categoryTree:
+SELECT active_category.id, active_category.name, coalesce(category_parent.parent_id, 0) AS parent_id
+FROM active_category LEFT JOIN category_parent ON category_parent.category_id = active_category.id
+ORDER BY active_category.name, active_category.id;
+
+-- Set-up.
+everyPerson:
+SELECT person.id, entity.name, person_favourite.person_id IS NOT NULL AS favourite
+FROM person JOIN entity ON entity.id = person.id
+LEFT JOIN person_favourite ON person_favourite.person_id = person.id
+ORDER BY entity.name, person.id;
+
+strategyList:
+SELECT import_strategy.id, import_strategy.name,
+    EXISTS (SELECT 1 FROM import_strategy_removed WHERE import_strategy_removed.strategy_id = import_strategy.id) AS removed
+FROM import_strategy ORDER BY import_strategy.name;
+
+connectionList:
+SELECT api_connection.id, api_connection.name, import_strategy.name AS strategy,
+    coalesce((SELECT max(source.produced_at) FROM download_connection JOIN source ON source.id = download_connection.source_id
+              WHERE download_connection.connection_id = api_connection.id), '') AS last_download
+FROM api_connection JOIN import_strategy ON import_strategy.id = api_connection.strategy_id
+ORDER BY api_connection.name;
+
+folderList:
+SELECT import_folder.id, import_folder.name,
+    coalesce(import_folder_local.path, '') AS local_path,
+    coalesce(device.name, '') AS device,
+    coalesce(import_folder_drive.drive_id, '') AS drive_id,
+    import_folder_unasked.folder_id IS NOT NULL AS unasked,
+    (SELECT count(*) FROM import_folder_file WHERE import_folder_file.folder_id = import_folder.id) AS files,
+    (SELECT count(*) FROM import_folder_file JOIN import_folder_file_source ON import_folder_file_source.file_id = import_folder_file.id
+     WHERE import_folder_file.folder_id = import_folder.id) AS added
+FROM import_folder
+LEFT JOIN import_folder_local ON import_folder_local.folder_id = import_folder.id
+LEFT JOIN device ON device.id = import_folder_local.device_id
+LEFT JOIN import_folder_drive ON import_folder_drive.folder_id = import_folder.id
+LEFT JOIN import_folder_unasked ON import_folder_unasked.folder_id = import_folder.id
+ORDER BY import_folder.name, import_folder.id;
+
+orderList:
+SELECT exchange_order.id, exchange_order.number, transaction_identifier_type.name AS type,
+    current_order_record.placed_at, current_order_record.side, current_order_record.state,
+    coalesce(account.name, '') AS account, coalesce(wanted.symbol, '') AS asset, coalesce(against.symbol, '') AS against_asset,
+    coalesce(order_record_quantity.measured_in, '') AS measured_in,
+    coalesce(order_record_quantity.amount, '') AS quantity, coalesce(order_record_limit.price, '') AS price_limit
+FROM current_order_record
+JOIN exchange_order ON exchange_order.id = current_order_record.order_id
+JOIN transaction_identifier_type ON transaction_identifier_type.id = exchange_order.type_id
+LEFT JOIN entity_record_entity AS account_link ON account_link.entity_record_id = current_order_record.account_record_id
+LEFT JOIN entity AS account ON account.id = account_link.entity_id
+LEFT JOIN entity_record_entity AS wanted_link ON wanted_link.entity_record_id = current_order_record.asset_record_id
+LEFT JOIN asset AS wanted ON wanted.id = wanted_link.entity_id
+LEFT JOIN entity_record_entity AS against_link ON against_link.entity_record_id = current_order_record.against_asset_record_id
+LEFT JOIN asset AS against ON against.id = against_link.entity_id
+LEFT JOIN order_record_quantity ON order_record_quantity.order_record_id = current_order_record.id
+LEFT JOIN order_record_limit ON order_record_limit.order_record_id = current_order_record.id
+ORDER BY current_order_record.placed_at DESC, exchange_order.id DESC;
+
+orderTransactions:
+SELECT DISTINCT record_order.order_id, transaction_record_match.transaction_id FROM record_order
+JOIN transaction_record_match ON transaction_record_match.record_id = record_order.record_id
+ORDER BY 1, 2;
+
+locationList:
+SELECT name FROM holiday_calendar ORDER BY name;
+
+defaultSettings:
+SELECT
+    coalesce((SELECT asset.symbol FROM default_currency JOIN asset ON asset.id = default_currency.asset_id LIMIT 1), '') AS currency,
+    coalesce((SELECT holiday_calendar.name FROM default_location
+        JOIN holiday_calendar ON holiday_calendar.id = default_location.calendar_id LIMIT 1), '') AS location;

@@ -47,7 +47,7 @@ A check compares the list with the code and with this page. It fails when
 
 - [ ] Assets, amounts, devices and other basic types: **61**. F1, D4, D10
 - [ ] Creating, opening, backing up and shrinking a database, and its drivers: **17**. F2, D12
-- [ ] Balances that are worked out ahead: **12**. A3: the same balances, however they are read
+- [x] Balances that are worked out ahead: **12**. A3: the same balances, however they are read
 - [ ] Names of tables and files, and indexes for lookups: **7**. F2
 - [ ] Where things came from, and their history: **25**. D3, D5, E16
 - [ ] Accounts and their merges, people, fee accounts, mappings: **62**. D3, E2, E9
@@ -120,6 +120,7 @@ differently](../differences/import-engine/README.md#what-will-behave-differently
 |---|---|---|---|
 | Database shrinking: truncateEmptiesMaterializedViewsAndFullRefreshRebuilds; truncateDropsTransferAttributeIndexesAndFullRefreshRestoresThemAsInTheSchema | An upload empties the balance views and drops indexes, and both are rebuilt afterwards | A copy is compacted and nothing is emptied or rebuilt | v2 stores no views that a balance is read from, so a copy has nothing derived to take out |
 | Rules: identical actions in one strategy or several are one definition; actions under one name that differ conflict whichever strategy holds them; the same name under another relationship type is another key | A manual entry is defined by every rule that asks for its name, and rules that disagree are a conflict | A gap is a name and a kind on the record that has it | Nothing defines a gap across rules, so there is nothing to agree on or conflict |
+| a refresh writes only the rows that changed | A refresh of the stored balances writes the rows that changed | Nothing is worked out ahead: balances are added up from the legs when they are read | There is no stored balance to refresh |
 | Rules: two flips cancel | A flip swaps source and target, twice is none | There is no flip | A line gives or receives by the sign of its amount, so nothing is swapped |
 | Rules: structural ops never hold for a flat row | `EXISTS` and `MISSING` test the shape of an item | A condition tests a value: blank or not | A path that isn't there is blank, in a row or an item alike |
 | Rules: a blank suffix never hides a real one | A strategy's suffix list strips an asset code | A case's pattern rewrites the code | There is no suffix setting, so there is no blank suffix |

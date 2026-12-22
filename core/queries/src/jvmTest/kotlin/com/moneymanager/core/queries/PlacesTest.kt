@@ -1,0 +1,212 @@
+package com.moneymanager.core.queries
+
+import app.cash.sqldelight.async.coroutines.awaitAsList
+import com.moneymanager.bigdecimal.BigDecimal
+import com.moneymanager.core.db.sql.MoneyManagerDatabase
+import com.moneymanager.core.db.withInMemoryLedger
+import com.moneymanager.core.engine.EntityKind
+import com.moneymanager.core.engine.FileBatch
+import com.moneymanager.core.engine.ImportRequest
+import com.moneymanager.core.engine.TypedFact
+import com.moneymanager.core.engine.addEntityFacts
+import com.moneymanager.core.engine.applyRequest
+import com.moneymanager.core.engine.assignCategories
+import com.moneymanager.core.engine.createCategory
+import com.moneymanager.core.engine.createEntity
+import com.moneymanager.core.engine.renameEntity
+import com.moneymanager.core.engine.requireSaved
+import com.moneymanager.core.model.AccountRecord
+import com.moneymanager.core.model.AssetIdentifier
+import com.moneymanager.core.model.AssetRecord
+import com.moneymanager.core.model.EventTime
+import com.moneymanager.core.model.Fact
+import com.moneymanager.core.model.ImportBatch
+import com.moneymanager.core.model.ImportLine
+import com.moneymanager.core.model.ImportRecord
+import com.moneymanager.core.model.LineAccount
+import com.moneymanager.core.model.Place
+import com.moneymanager.core.model.Reading
+import com.moneymanager.core.model.SourceKey
+import com.moneymanager.core.model.SourceRow
+import com.moneymanager.core.model.Standing
+import kotlinx.coroutines.test.runTest
+import kotlinx.datetime.LocalDate
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertNotNull
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
+import kotlin.time.Instant
+
+private val AT = Instant.parse("2026-12-01T00:00:00Z")
+
+/** What each place shows of a ledger that the engine made from one statement. */
+class PlacesTest {
+    private fun imported(block: suspend (MoneyManagerDatabase) -> Unit) =
+        runTest {
+            withInMemoryLedger { database ->
+                database.applyRequest(ImportRequest(listOf(statement()), AT)).requireSaved()
+                block(database)
+            }
+        }
+
+    /** The statement of Current: a payment to a shop, and pay received. */
+    private fun statement(): FileBatch {
+        val pounds = AssetRecord(identifiers = listOf(Fact(AssetIdentifier.CurrencyCode("GBP"))))
+
+        fun line(
+            standing: Standing,
+            account: String,
+            amount: String,
+            row: Int,
+        ) = ImportLine(
+            standing,
+            LineAccount.Reported(AccountRecord(listOf(Fact(account)), emptyList())),
+            pounds,
+            BigDecimal(amount),
+            setOf(SourceRow(0, row)),
+            listOf(Place.Cell(0, row, 1)),
+        )
+        val records =
+            listOf("Shop" to "-12.50", "Employer" to "100").mapIndexed { index, [other, amount] ->
+                ImportRecord(
+                    EventTime.DateOnly(LocalDate(2026, 3, index + 1)),
+                    "To do with $other",
+                    lines =
+                        listOf(
+                            line(Standing.Own, "Current", amount, index + 1),
+                            line(Standing.Claimed, other, (BigDecimal.ZERO - BigDecimal(amount)).toString(), index + 1),
+                        ),
+                )
+            }
+        return FileBatch(
+            "current.csv",
+            records.indices.associate { SourceRow(0, it + 1) to listOf("Current", "${it + 1}") },
+            ImportBatch(SourceKey("current"), producedAt = AT, reading = Reading("Bank"), records = records),
+            "current".encodeToByteArray(),
+        )
+    }
+
+    private suspend fun MoneyManagerDatabase.account(name: String) =
+        AccountQueries(this).snapshot().resolveAccount(AccountRef.Name(NameMatch.Substring(name)))
+
+    @Test
+    fun `accounts carry their balances, owners and older names`() =
+        imported { database ->
+            val current = database.account("Current")
+            assertEquals(listOf("GBP" to "87.5"), current.balances.map { it.asset.symbol to it.value.toString() })
+            assertTrue(current.own)
+            assertEquals(false, database.account("Shop").own)
+            val id = (current.account.key as AccountKey.Linked).id
+            val jo = database.createEntity(EntityKind.PERSON, "Jo Bloggs", AT)
+            database.addEntityFacts(id, listOf(TypedFact.Owner(jo)), AT)
+            database.renameEntity(id, "Main", AT)
+            val renamed = database.account("Main")
+            assertEquals(listOf("Jo Bloggs"), renamed.owners.map { it.name })
+            assertEquals(listOf("Current"), renamed.otherNames)
+            val snapshot = AccountQueries(database).snapshot()
+            assertEquals(listOf(renamed), snapshot.filter(AccountCriteria(owners = setOf(OwnerRef.Name("jo bloggs")))))
+            assertEquals(
+                listOf("Main"),
+                SetupQueries(database)
+                    .people()
+                    .single()
+                    .accounts
+                    .map { it.name },
+            )
+        }
+
+    @Test
+    fun `a comparison source keeps accounts apart from ours`() =
+        imported { database ->
+            database.reconciliationQueries.insertComparison("Koinly")
+            val comparison =
+                database.reconciliationQueries
+                    .allComparisons()
+                    .awaitAsList()
+                    .single()
+            database.reconciliationQueries.addComparisonAccount(comparison.id, "Current")
+            val snapshot = AccountQueries(database).snapshot()
+            val current = snapshot.filter(AccountCriteria()).single { it.account.name == "Current" }
+            assertNull(current.comparison)
+            val theirs = snapshot.filter(AccountCriteria(includeComparison = true)).single { it.comparison != null }
+            assertEquals("Current" to "Koinly", theirs.account.name to theirs.comparison)
+            assertEquals(listOf("Koinly"), CheckQueries(database).comparisons())
+        }
+
+    @Test
+    fun `a transaction shows its records and leads to the marked cells`() =
+        imported { database ->
+            val row = TransactionQueries(database).page(limit = 10).rows.last()
+            val detail = assertNotNull(DetailQueries(database).transaction(row.id))
+            assertEquals("2026-03-01", detail.date)
+            val record = detail.records.single()
+            assertEquals("current.csv" to SourceKind.FILE, record.source.name to record.source.kind)
+            assertEquals(detail.legs.map { it.leg.id }.toSet(), record.lines.mapNotNull { it.leg }.toSet())
+            val own = detail.legs.single { it.leg.account.name == "Current" }.leg
+            val evidence = DetailQueries(database).evidence(own.id).single()
+            val cells =
+                evidence.rows
+                    .single()
+                    .cells
+            assertEquals(listOf("Current" to false, "1" to true), cells.map { it.value to it.marked })
+            assertNull(DetailQueries(database).transaction(999))
+        }
+
+    @Test
+    fun `sources list their rows and what became of them`() =
+        imported { database ->
+            val sources = SourceQueries(database)
+            val file = sources.list(10).single { it.kind == SourceKind.FILE }
+            assertEquals(2L to "2026-03-02", file.records to file.lastDate)
+            assertEquals("Bank", file.strategy)
+            val first = sources.rows(file.id, 1).single()
+            assertEquals(listOf("Current", "1"), first.cells)
+            assertTrue(first.outcomes.all { it.transaction != null })
+            assertEquals(2L, sources.rows(file.id, 5, RowPosition(first.sheet, first.row)).single().row)
+        }
+
+    @Test
+    fun `history lists what each change altered`() =
+        imported { database ->
+            val history = HistoryQueries(database)
+            val change = history.changes(10).last()
+            assertEquals(listOf("current.csv"), change.sourceNames)
+            assertTrue(history.change(change.id).entities.any { it.name == "Shop" })
+            val before = history.changes(10, before = change.id)
+            assertEquals(emptyList(), before)
+        }
+
+    @Test
+    fun `spending leaves out what only moved and splits by category`() =
+        imported { database ->
+            val food = database.createCategory("Food", null, AT)
+            val shop = TransactionQueries(database).page(limit = 10).rows.last()
+            database.assignCategories(setOf(shop.id), food, AT)
+            val spending = SpendingQueries(database)
+            val lines = spending.period(LocalDate(2026, 3, 1), LocalDate(2026, 3, 31))
+            assertEquals(
+                listOf(Triple(food, "0", "12.5"), Triple(null, "100", "0")),
+                lines.map { Triple(it.category, it.cameIn.toString(), it.wentOut.toString()) },
+            )
+            assertEquals(listOf("Food"), spending.categories().map { it.name })
+            assertEquals("Food", DetailQueries(database).transaction(shop.id)?.category?.name)
+        }
+
+    @Test
+    fun `the other places are empty when there is nothing to show`() =
+        imported { database ->
+            val toDo = ToDoQueries(database).open(10)
+            assertEquals(ToDo(emptyList(), emptyList(), emptyList()), toDo)
+            assertEquals(PayOverview(emptyList(), emptyList()), PayQueries(database).overview())
+            assertEquals(emptyList(), CheckQueries(database).statementBalances())
+            assertEquals(emptyList(), CheckQueries(database).comparisons())
+            val setup = SetupQueries(database)
+            assertEquals(listOf("GBP"), setup.assets().map { it.symbol })
+            assertEquals(emptyList(), setup.strategies())
+            assertEquals(emptyList(), setup.connections())
+            assertEquals(emptyList(), setup.folders())
+            assertEquals(emptyList(), setup.orders())
+            assertNull(setup.defaults().currency)
+        }
+}

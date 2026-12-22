@@ -344,7 +344,9 @@ balances are the same, on the files of the tests and on [real ones](#g-groundwor
 - [x] **A2. A database in the cloud,** encrypted, with its sign-in and the choices when closing. `CloudDatabases` (`core/cloud`)
   uploads, downloads, compares by the [mark](../design/database/history.md#the-copy-in-the-cloud), locks writes while a newer
   copy exists and decides what closing may delete. Asking the person is U28's.
-- [ ] **A3. Queries,** one for each page, with a limit on how long each may take on a large database.
+- [x] **A3. Queries,** one for each page, with a limit on how long each may take on a large database. `core/queries` reads
+  every place and the page of one transaction with Why; `pages/ledger` and the comparison now use it. The
+  [limits](../design/ui/README.md#how-fast) are checked on a made-up ledger of 100,000 transactions.
 - [ ] **A4. Commands that show something,** as text and [JSON](../design/ui/README.md#front-ends), with their documentation.
 - [ ] **A5. Commands that do something:** import, download, unlock, upload.
 - [ ] **A6. Sample data,** which shows every feature. And the database for the speed tests.

@@ -76,4 +76,5 @@ internal fun BigDecimal.toLedgerUnits(): String {
     return if (negative && units != "0") "-$units" else units
 }
 
-internal fun fromLedgerUnits(units: String): BigDecimal = BigDecimal(units).movePointLeft(LEDGER_DECIMALS)
+/** What a sub-leg or an order stores as text, as the amount it stands for. */
+fun fromLedgerUnits(units: String): BigDecimal = BigDecimal(units).movePointLeft(LEDGER_DECIMALS)

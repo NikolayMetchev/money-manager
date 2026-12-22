@@ -137,7 +137,7 @@ Auto-format PR runs `//:format` on every PR and pushes the fixes, so a stale BUI
 **The v2 redesign** lives on the protected branch `v2.0.0` ([`docs/v2`](docs/v2/README.md)): work on it through PRs with
 `v2.0.0` as their base, never by pushing. Those PRs run CI and Qodana as PRs into main do. A push to `v2.0.0` runs neither.
 The work, in order, is in [`docs/v2/plan`](docs/v2/plan/README.md). The new app is built beside the old one, in `core/` (model, database, engine:
-nothing that draws), `pages/` (what each page shows) and `screens/` (how it looks; `bazel run //screens/desktop:app`), with test support in
+nothing that draws; `core/queries` is the one place pages and commands read the ledger), `pages/` (what each page shows) and `screens/` (how it looks; `bazel run //screens/desktop:app`), with test support in
 `test/core/`. Neither app may use the other's code (`//bazel/checks:old_and_new_apart_test`).
 Which v2 database is open is decided by `Databases` (`core/session`) over a `LedgerStore` (`core/db`), for every front end. Its copy in the
 cloud is `CloudDatabases` (`core/cloud`), which `Databases` takes as its hooks.
