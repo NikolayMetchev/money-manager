@@ -42,7 +42,7 @@ private fun fileStrategy(description: String) =
     }}]}
     """.trimIndent()
 
-private val API_STRATEGY =
+private const val API_STRATEGY =
     """
     {"name":"Bank","api":{"url":"https://bank.example"},"requests":[{"name":"payments","path":"/payments",
       "items":"payments","rules":[{"then":{
@@ -63,7 +63,7 @@ private const val SECRET = "s3cr3t-token-value"
 
 // A strategy that takes both amounts from the file, so that a file can say a transfer that doesn't add up: the strategy
 // reads it, and the engine refuses it.
-private val BOTH_SIDES =
+private const val BOTH_SIDES =
     """
     {"name":"Both sides","recognise":{"kind":"csv","columns":["Day","Paid","Got"]},"rules":[{"then":{
       "time":{"read":"{Day}","formats":["yyyy-MM-dd"]},
@@ -448,7 +448,7 @@ class ImportCommandsTest {
         }
 }
 
-private val IMPORT_GOLDEN =
+private const val IMPORT_GOLDEN =
     """
     {
         "schemaVersion": 2,

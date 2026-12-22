@@ -36,7 +36,7 @@ suspend fun ImportRun.readAgain(
     folders: List<FolderEntry>?,
     clock: () -> Instant = { Clock.System.now() },
 ) {
-    val wanted = folders?.let { rows -> rows.flatMap { sourcesIn(it.id) }.toSet() }
+    val wanted = folders?.flatMap { sourcesIn(it.id) }?.toSet()
     val stored =
         database.filesQueries
             .filesToReadAgain()

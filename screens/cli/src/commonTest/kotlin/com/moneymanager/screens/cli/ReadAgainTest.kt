@@ -26,7 +26,7 @@ import kotlin.time.Instant
 private const val DEVICE = "22222222222222222222222222222222"
 
 /** A file of the built-in Santander strategy, which doesn't say whose account it is. */
-private val QIF =
+private const val QIF =
     """
     !Type:Bank
     D27/03/2021
@@ -64,7 +64,7 @@ private fun other(description: String) =
     }}]}
     """.trimIndent()
 
-private val TWO_ROWS =
+private const val TWO_ROWS =
     """
     Date,Amount
     2026-05-01,-5
