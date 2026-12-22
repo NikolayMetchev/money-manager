@@ -113,7 +113,7 @@ Looks aside, these are the reasons, and each became a rule of the [design](../..
   and shows the effect of downloads and of re-importing only afterwards.
 - **Changes:** a changed strategy offers its files to be read again. A hole in the time covered is only called missing if the
   balances say so. A file can be erased.
-- **Changes:** a file that no strategy fits stays in its folder ([Q-U11-1](../../decisions.md#undecided)). `main` stores it.
+- **Changes:** a file that no strategy fits stays in its folder ([41](../../decisions.md#undecided)). `main` stores it.
 
 ### Pay: settled
 

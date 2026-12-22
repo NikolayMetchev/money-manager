@@ -268,7 +268,7 @@ Its page opens like any other, with its rows or its text, and says how near it w
 - **A strategy that is new or changed looks at what is waiting.** "Santander (CSV) now reads 3 files that nothing recognised"
   leads to their report.
 - **A dropped file that nothing recognises is kept,** and is under "Added by hand". One that was found in a folder stays there
-  and is only listed. (This is [question Q-U11-1](../../decisions.md#undecided).)
+  and is only listed. (This is [question 41](../../decisions.md#undecided).)
 
 **When it is the PDF that can't be read,** such as a poor scan, a person types what it says:
 
