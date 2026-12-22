@@ -33,7 +33,13 @@ private class StrategyChecker(
 
     fun check(): List<String> {
         if (strategy.name.isBlank()) problems += "The strategy has no name"
-        if (strategy.recognise == null) ApiChecker(strategy, problems, ::checkCondition, ::checkValue).check() else checkRecognise()
+        if (strategy.recognise ==
+            null
+        ) {
+            ApiChecker(strategy, problems, ::checkCondition, ::checkValue, ::checkTime).check()
+        } else {
+            checkRecognise()
+        }
         if (strategy.recognise != null && (strategy.api != null || strategy.requests.isNotEmpty())) {
             problems += "recognise: a strategy is for files or for an API, not both"
         }

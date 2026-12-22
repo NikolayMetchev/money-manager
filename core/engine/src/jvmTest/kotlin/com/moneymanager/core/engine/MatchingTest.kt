@@ -65,6 +65,26 @@ class MatchingTest {
     }
 
     @Test
+    fun `a deposit with only request bounds joins the uniquely dated statement record`() {
+        val statement = payment("statement", "Exchange", "Unidentified", "2026-01-20", "25").copy(strategy = "CSV")
+        val api =
+            statement.copy(
+                source = SourceKey("api"),
+                date = "2026-01-01",
+                strategy = "API",
+                attributes =
+                    mapOf(
+                        "Event time range start" to "1767225600000",
+                        "Event time range end" to "1769817600000",
+                    ),
+            )
+        val group = match(listOf(statement, api)).single()
+        assertEquals("2026-01-20", Conclusion(group, emptyList()).date)
+        assertEquals(2, match(listOf(statement.copy(date = "2026-02-01"), api)).size)
+        assertEquals(3, match(listOf(statement, statement.copy(date = "2026-01-21", id = 3), api)).size)
+    }
+
+    @Test
     fun `explicit windows override defaults and combine in either direction`() {
         assertEquals(1, matchingWindow(null, 1))
         assertEquals(1, matchingWindow(1, null))

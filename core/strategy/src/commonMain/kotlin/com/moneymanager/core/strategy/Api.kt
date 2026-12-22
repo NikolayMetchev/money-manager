@@ -121,6 +121,14 @@ data class SignAuth(
     val encoding: Encoding = Encoding.HEX,
     val put: List<Placed> = emptyList(),
     val signature: Placement,
+    val serverTime: ServerTime? = null,
+)
+
+/** A public clock endpoint whose response supplies the instant used for request signatures. */
+@Serializable
+data class ServerTime(
+    val path: String,
+    val read: Value,
 )
 
 @Serializable

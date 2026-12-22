@@ -6,6 +6,7 @@ internal class ApiChecker(
     private val problems: MutableList<String>,
     private val checkCondition: (String, Condition) -> Unit,
     private val checkValue: (String, Value) -> Unit,
+    private val checkTime: (String, Value) -> Unit,
 ) {
     fun check() {
         val api = strategy.api
@@ -42,6 +43,10 @@ internal class ApiChecker(
             sign.put.forEachIndexed { index, placed -> checkPlacement("api.auth.sign.put[$index]", placed.placement) }
             if (sign.encoding == Encoding.TEXT) problems += "api.auth.sign.encoding: a signature is written as hex or base64"
             if (sign.secretIs == Encoding.HEX) problems += "api.auth.sign.secretIs: a secret is text or base64"
+            sign.serverTime?.let { serverTime ->
+                if (!serverTime.path.startsWith('/')) problems += "api.auth.sign.serverTime.path: use a path on the server"
+                checkTime("api.auth.sign.serverTime.read", serverTime.read)
+            }
         }
         auth.jwt?.let { if (it.claims.isEmpty()) problems += "api.auth.jwt.claims: a JWT says something" }
         auth.secrets.filter { it.isBlank() }.forEach { _ -> problems += "api.auth: a secret has a name" }

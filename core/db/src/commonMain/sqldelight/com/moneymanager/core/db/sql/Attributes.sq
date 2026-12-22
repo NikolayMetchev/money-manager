@@ -78,6 +78,11 @@ SELECT attribute_name.name, record_attribute.value
 FROM record_attribute JOIN attribute_name ON attribute_name.id = record_attribute.attribute_name_id
 WHERE record_attribute.record_id = ? ORDER BY attribute_name.name;
 
+eventTimeRanges:
+SELECT record_attribute.record_id, attribute_name.name, record_attribute.value AS time_bound
+FROM record_attribute JOIN attribute_name ON attribute_name.id = record_attribute.attribute_name_id
+WHERE attribute_name.name IN ('Event time range start', 'Event time range end');
+
 linesForFigure:
 SELECT record_line.* FROM record_line_figure
 JOIN record_line ON record_line.id = record_line_figure.record_line_id

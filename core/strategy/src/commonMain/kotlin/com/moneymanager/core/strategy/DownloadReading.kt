@@ -47,7 +47,7 @@ fun Strategy.readDownload(
                         same.map { it.row }.toSet(),
                         exchanges[first.index].scopes.mapValues { Item(it.value) },
                         lists,
-                        Context(mapOf(RESPONDED to Fact(exchanges[first.index].respondedAt.toString()))),
+                        requestContext(request, exchanges[first.index]),
                     )
                 }
             copy(rules = request.rules).read(rows)
@@ -88,3 +88,17 @@ private class Found(
 
 /** When the server answered the request an item came in. */
 const val RESPONDED = "@responded"
+
+/** The request bounds are evidence for records whose precise event time the server did not supply. */
+private fun requestContext(
+    request: Request,
+    exchange: Exchange,
+): Context {
+    val facts = mutableMapOf(RESPONDED to Fact(exchange.respondedAt.toString()))
+    request.window?.let { window ->
+        val query = requestedQuery(exchange.url)
+        (query[window.from] ?: query["ws"])?.let { facts["@windowFrom"] = Fact(it) }
+        (query[window.to] ?: query["we"])?.let { facts["@windowTo"] = Fact(it) }
+    }
+    return Context(facts)
+}

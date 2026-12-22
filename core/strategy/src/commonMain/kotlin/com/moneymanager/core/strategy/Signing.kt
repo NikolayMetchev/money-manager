@@ -1,5 +1,6 @@
 package com.moneymanager.core.strategy
 
+import com.moneymanager.core.model.EventTime
 import dev.whyoleg.cryptography.CryptographyAlgorithmId
 import dev.whyoleg.cryptography.CryptographyProvider
 import dev.whyoleg.cryptography.algorithms.Digest
@@ -15,6 +16,7 @@ import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlin.io.encoding.Base64
+import kotlin.time.Duration
 import kotlin.time.Duration.Companion.seconds
 import kotlin.time.Instant
 
@@ -43,6 +45,7 @@ internal class Signer(
     private val clock: () -> Instant,
 ) {
     private var lastNonce = 0L
+    private var timeOffset: Duration? = null
     private var token: String? = null
     private var tokenUntil: Instant = Instant.DISTANT_PAST
 
@@ -131,7 +134,7 @@ internal class Signer(
         query: MutableList<Pair<String, String>>,
         form: MutableList<Pair<String, String>>,
     ) {
-        val now = clock()
+        val now = signingTime(sign)
         val values =
             mutableMapOf(
                 "@key" to secret(sign.key),
@@ -150,6 +153,22 @@ internal class Signer(
         val message = sign.message.flatMap { part(it, values).asIterable() }.toByteArray()
         val signature = signature(sign, message)
         place(sign.signature, if (sign.encoding == Encoding.BASE64) Base64.encode(signature) else signature.toHex(), headers, query, form)
+    }
+
+    private suspend fun signingTime(sign: SignAuth): Instant {
+        val endpoint = sign.serverTime ?: return clock()
+        val offset =
+            timeOffset ?: run {
+                val before = clock()
+                val reply = http.send(HttpCall("GET", server + endpoint.path))
+                val after = clock()
+                require(reply.status in OK) { "The server's clock could not be read" }
+                val json = Json.parseToJsonElement(reply.body)
+                val time = Evaluation(ItemRow(Item(json)), emptyMap(), Compiled()).time(endpoint.read)?.value as? EventTime.Exact
+                requireNotNull(time) { "The server's clock did not give a time" }
+                (time.instant - (before + (after - before) / 2)).also { timeOffset = it }
+            }
+        return clock() + offset
     }
 
     private suspend fun part(

@@ -180,6 +180,11 @@ to one path, one for deposits and one for withdrawals, each start from where the
 earlier one did, and their responses can be compared. Each spans a millisecond less than `days`, as servers count the limit
 inclusively. A window that fails stops the request: how far it got is where the next download starts.
 
+A rule can read the actual bounds as `{@windowFrom}` and `{@windowTo}` in the request's format. If the response lacks an
+event timestamp, a rule can supply the request's start as its provisional date and the attributes `Event time range start`
+and `Event time range end` as epoch milliseconds. Overlapping evidence from the same account can then supply the date
+of a uniquely matching movement within that interval (up to one year).
+
 A request without a window, paged by the time of its items, stops at the week before the last download, and then counts as
 fetched up to now.
 
@@ -233,6 +238,9 @@ Kraken signs `["{@path}", { "sha256": ["{@nonce}", "{@body}"] }]` with a secret 
 `{@body}`; a JWT's fields also `{@expires}` and `{@host}`. The algorithms are HMAC with SHA-256 or
 SHA-512 and Ed25519, and for a JWT ES256 and EdDSA. What signing adds is not kept with the download: a kept request is what
 was asked, with no key, signature or time in it.
+
+A signature may read the server's clock first using `serverTime`, with a public `path` and a time expression `read`. Its
+offset from the local clock is used for `{@millis}` and `{@seconds}` during the download. The public request is unsigned.
 
 When a server says there were too many requests, the download waits for as long as its `Retry-After` says, or `pace.wait`
 seconds, and tries again, at most `pace.tries` times. A request that still fails is an error of that download, and the others

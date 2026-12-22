@@ -300,7 +300,11 @@ balances are the same, on the files of the tests and on [real ones](#g-groundwor
   including scientific-notation amounts, fees, spot snapshots, historical request keys, and repeated fills of a single order.
   The synthetic comparison passes. The real comparison still has residual discrepancies against the recorded spot snapshot,
   including API-only Earn movements and small-balance sweeps. Those need to be reconciled before this section is complete.
-- [ ] **S23. Bybit** (CSV, API)
+- [x] **S23. Bybit** (CSV, API). The three wallet exports and the API book to one Bybit account. A deposit returned
+  without a timestamp matches the uniquely dated statement movement within its request window; funding withdrawals
+  include their fee, and internal wallet transfers move nothing on the combined account. All four real exports and
+  777 recorded API answers were read. USDT agrees with the old ledger and BTC closes at zero, as the exports do.
+  The old BTC difference equals its extra funding withdrawal.
 - [ ] **S24. Kraken, Coinbase and Revolut X** (APIs)
 - [ ] **S25. UK payslips** (PDF)
 - [ ] **S26. UK P60s** (PDF)

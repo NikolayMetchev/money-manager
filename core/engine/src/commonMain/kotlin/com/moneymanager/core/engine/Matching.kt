@@ -43,6 +43,7 @@ internal fun recordsFitWindow(
     first: Record,
     second: Record,
 ): Boolean {
+    if (first.timeRange != null || second.timeRange != null) return first.sharesDate(second)
     val limit = matchingWindow(first.window, second.window)
     return first.dates.any { a ->
         second.dates.any { b ->
@@ -212,9 +213,19 @@ private fun matchSpeaking(records: List<Record>): Matched {
                         )
                     }
             }
+        val timeAmbiguities =
+            possible
+                .flatMap { listOf(it.first to it.second, it.second to it.first) }
+                .filter { [index, _] -> ordered[index].timeRange != null }
+                .groupBy { [index, other] -> index to ordered[other].source }
+                .values
+                .filter { it.size > 1 }
+                .flatten()
+                .toSet()
         while (true) {
             val candidates =
                 possible
+                    .filter { (first, second) -> (first to second) !in timeAmbiguities && (second to first) !in timeAmbiguities }
                     .mapNotNull { edge ->
                         val first = memberGroup[edge.first]
                         val second = memberGroup[edge.second]
@@ -264,7 +275,9 @@ internal fun timeDistance(
     first: Record,
     second: Record,
 ): Long =
-    if (first.instant != null && second.instant != null) {
+    if (first.timeRange != null || second.timeRange != null) {
+        MILLIS_PER_DAY
+    } else if (first.instant != null && second.instant != null) {
         abs((first.instant - second.instant).inWholeMilliseconds)
     } else {
         abs(LocalDate.parse(first.date).toEpochDays() - LocalDate.parse(second.date).toEpochDays()) * MILLIS_PER_DAY
@@ -313,13 +326,18 @@ private fun matchStep(
 ): Int? {
     if (first.source == second.source || !recordsFitWindow(first, second) || conflictingIdentifiers(first, second)) return null
     if (sameEvent(first, second) == false) return null
+    if ((first.timeRange != null || second.timeRange != null) &&
+        !sameAccount(first.own.movement, second.own.movement)
+    ) {
+        return null
+    }
     if (first.trade || second.trade) return if (tradesAgree(first, second, values)) 2 else null
     val own = first.own.movement
     val otherOwn = second.own.movement
     val bothCoverDates =
         coverage[CoverageKey(first.source.value, own.accountKey())]?.contains(second.date) == true &&
             coverage[CoverageKey(second.source.value, otherOwn.accountKey())]?.contains(first.date) == true
-    val sameDate = first.dates.any { it in second.dates }
+    val sameDate = first.sharesDate(second)
     // A strategy reads a record the same way in every file it reads, so its records on two days, or naming two other sides,
     // are two events.
     val datesFit =

@@ -58,7 +58,7 @@ fun Strategy.replay(
     return Download(exchanges, emptyMap(), pending.map { "No matching request: ${it.first.substringBefore('?')}" })
 }
 
-private fun requestedQuery(url: String): Map<String, String> {
+internal fun requestedQuery(url: String): Map<String, String> {
     val query = parseQuery(url.substringAfter('?', ""))
     val endpoint = query["ep"] ?: return query
     return query + parseQuery(endpoint.substringAfter('?', ""))

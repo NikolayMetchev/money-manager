@@ -27,7 +27,7 @@ internal data class Conclusion(
     val date: String
         get() =
             latest(records.flatMap { record -> listOfNotNull(record.decided.date) + record.chosen(ChosenFact.DATE) { it.date } })
-                ?: records.minOf { it.date }
+                ?: (records.filter { it.timeRange == null }.ifEmpty { records }).minOf { it.date }
 
     /** The description a person typed or chose, else the newest record's. */
     val description: String

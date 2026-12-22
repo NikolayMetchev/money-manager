@@ -72,6 +72,7 @@ internal suspend fun MoneyManagerDatabase.recordsForMatching(): List<Record> {
             .allSubLines()
             .awaitAsList()
             .groupBy({ it.record_line_id }, { SubLine(it.description, fromLedgerUnits(it.amount)) })
+    val ranges = attributesQueries.eventTimeRanges().awaitAsList().groupBy({ it.record_id }, { it.name to it.time_bound })
     val calendars = mutableMapOf<Long, MatchingCalendar>()
     val accountCalendars = mutableMapOf<Long, Long?>()
     val default = settingsQueries.defaultLocation().awaitAsOneOrNull()
@@ -139,6 +140,7 @@ internal suspend fun MoneyManagerDatabase.recordsForMatching(): List<Record> {
             identifiers = identifiers[id].orEmpty().map { TransactionIdentifier(it.name, it.identifier_value) }.toSet(),
             window = first.business_days?.toInt(),
             instant = instant,
+            attributes = ranges[id].orEmpty().toMap(),
             producedAt = Instant.parse(first.produced_at),
             voidReason = voids[id],
             fillOf = orders[id],
