@@ -270,7 +270,7 @@ internal fun recognise(batch: ImportBatch): List<Record> =
                     )
                 }.partition { it.standing is Standing.Stated }
         val completed =
-            lines.singleOrNull()?.takeIf { it.exchanged || record.gaps.isNotEmpty() }?.let { half ->
+            lines.singleOrNull { it.feeOf == null }?.takeIf { it.exchanged || record.gaps.isNotEmpty() }?.let { half ->
                 lines +
                     half.copy(
                         standing = Standing.Claimed,

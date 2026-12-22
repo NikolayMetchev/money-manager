@@ -14,7 +14,6 @@ val NOT_YET: Map<String, String> =
         "Kraken overlapping API sessions" to "S24",
         "Monzo + Freetrade ISA with two like top-ups" to "S19",
         "PayPal CSV + API session" to "S17",
-        "Revolut EUR + USD statements (acrossFiles)" to "S16",
     )
 
 /** The balances that v2 gives differently on purpose. What can be in here is in docs/v2/differences/database, "What must not change". */

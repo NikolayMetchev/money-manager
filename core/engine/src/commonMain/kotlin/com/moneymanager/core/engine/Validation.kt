@@ -172,8 +172,9 @@ private fun checkLineShape(
     assets: List<String?>,
 ) {
     val principal = record.lines.indices.filter { record.lines[it].account !is LineAccount.FeeOf }
-    // A standalone fee is itself the other side of a payment.
-    val movements = if (principal.size == 1 && record.lines.size == 2) record.lines.indices.toList() else principal
+    // A standalone fee is itself the other side of a payment, unless the payment is half of an exchange.
+    val alone = principal.singleOrNull()?.let { !record.lines[it].exchanged } == true
+    val movements = if (alone && record.lines.size == 2) record.lines.indices.toList() else principal
     val lines = movements.map(record.lines::get)
     val movementAssets = movements.map(assets::get)
     val half = lines.singleOrNull()?.takeIf { it.exchanged && it.standing == Standing.Own }

@@ -1224,8 +1224,8 @@ app/csvimporter/src/commonTest/kotlin/com/moneymanager/database/csv/BarclaycardO
   contentAutoDetectPicksBarclaycardForItsFitidsOnly -> core/strategy/src/commonTest/kotlin/com/moneymanager/core/strategy/BarclaycardTest.kt: a different institution's FITID does not recognise as Barclaycard
   theStrategyIsAnOfxStrategy -> core/strategy/src/commonTest/kotlin/com/moneymanager/core/strategy/BarclaycardTest.kt: OFX purchases are identified by FITID and payments leave the payer unnamed
 app/csvimporter/src/commonTest/kotlin/com/moneymanager/database/csv/RevolutOwnHolderTest.kt
-  a payment to the account's own holder is a placeholder counterparty
-  a payment to someone else is not
+  a payment to the account's own holder is a placeholder counterparty -> core/strategy/src/jvmTest/kotlin/com/moneymanager/core/strategy/RevolutTest.kt: a payment to the holder of the account went to another of their accounts
+  a payment to someone else is not -> core/strategy/src/jvmTest/kotlin/com/moneymanager/core/strategy/RevolutTest.kt: a payment to someone else is to their account
 app/csvimporter/src/commonTest/kotlin/com/moneymanager/database/csv/SantanderQifMapperTest.kt
   card payment extracts merchant as target account and tags type -> core/strategy/src/commonTest/kotlin/com/moneymanager/core/strategy/SantanderTest.kt: a card payment is to the merchant and says when it was posted
   direct debit extracts payee - reference and mandate -> core/strategy/src/commonTest/kotlin/com/moneymanager/core/strategy/SantanderTest.kt: a direct debit is to the payee with its reference and mandate
@@ -1445,21 +1445,21 @@ app/db/core/src/commonTest/kotlin/com/moneymanager/database/csv/PayPalCsvE2ETest
   legacyExport_excludesNonMovementsAndTheWithdrawalEcho
   the export's balance column reconciles per currency on the PayPal account
 app/db/core/src/commonTest/kotlin/com/moneymanager/database/csv/RevolutCsvE2ETest.kt
-  an exchange waits for its other currency then books one trade on the Revolut account
-  applying the second statement first and then the first still books exactly one trade
-  two exports of the same period are one exchange not two
-  two exchanges a second apart in opposite directions each pair with their own other side
-  an exchange that did not complete is neither a trade nor an error
-  an exchange row that names no currency books against Unknown and waits in Manual Entries
-  the other side of an unnamed exchange replaces the placeholder and leaves Manual Entries
-  a person naming the currency and amount replaces the placeholder
-  a statement leg retires the trade a person entered for its placeholder too
-  a manual entry cannot name the placeholder or the known currency
-  the fee on an unnamed exchange row is still booked
-  every row's balance is kept against the Revolut account with its row as the source
-  a re-import keeps unchanged balances and revises changed ones
-  merging the Revolut account moves its balances and undoing the merge moves them back
-  a balance counts its row when the row completed as Revolut running balance does
+  an exchange waits for its other currency then books one trade on the Revolut account -> core/strategy/src/jvmTest/kotlin/com/moneymanager/core/strategy/RevolutTest.kt: an exchange waits for its other currency then books one trade on the Revolut account
+  applying the second statement first and then the first still books exactly one trade -> core/strategy/src/jvmTest/kotlin/com/moneymanager/core/strategy/RevolutTest.kt: applying the second statement first and then the first still books exactly one trade
+  two exports of the same period are one exchange not two -> core/strategy/src/jvmTest/kotlin/com/moneymanager/core/strategy/RevolutTest.kt: two exports of the same period are one exchange not two
+  two exchanges a second apart in opposite directions each pair with their own other side -> core/strategy/src/jvmTest/kotlin/com/moneymanager/core/strategy/RevolutTest.kt: two exchanges a second apart in opposite directions each pair with their own other side
+  an exchange that did not complete is neither a trade nor an error -> core/strategy/src/jvmTest/kotlin/com/moneymanager/core/strategy/RevolutTest.kt: an exchange that did not complete is neither a trade nor an error
+  an exchange row that names no currency books against Unknown and waits in Manual Entries -> core/strategy/src/jvmTest/kotlin/com/moneymanager/core/strategy/RevolutTest.kt: an exchange row that names no currency waits on Unidentified for its other half
+  the other side of an unnamed exchange replaces the placeholder and leaves Manual Entries -> core/strategy/src/jvmTest/kotlin/com/moneymanager/core/strategy/RevolutTest.kt: the other side of an unnamed exchange replaces Unidentified and closes the gap
+  a person naming the currency and amount replaces the placeholder -> core/strategy/src/jvmTest/kotlin/com/moneymanager/core/strategy/RevolutTest.kt: a person naming the currency and amount fills in the other half
+  a statement leg retires the trade a person entered for its placeholder too -> core/strategy/src/jvmTest/kotlin/com/moneymanager/core/strategy/RevolutTest.kt: a statement half takes over from what a person entered
+  a manual entry cannot name the placeholder or the known currency -> differs
+  the fee on an unnamed exchange row is still booked -> core/strategy/src/jvmTest/kotlin/com/moneymanager/core/strategy/RevolutTest.kt: the fee on an unnamed exchange row is still booked
+  every row's balance is kept against the Revolut account with its row as the source -> core/strategy/src/jvmTest/kotlin/com/moneymanager/core/strategy/RevolutTest.kt: the balance of every row is kept against the Revolut account at the time the row completed
+  a re-import keeps unchanged balances and revises changed ones -> core/strategy/src/jvmTest/kotlin/com/moneymanager/core/strategy/RevolutTest.kt: reading a statement again keeps unchanged balances and revises changed ones
+  merging the Revolut account moves its balances and undoing the merge moves them back -> core/strategy/src/jvmTest/kotlin/com/moneymanager/core/strategy/RevolutTest.kt: merging the Revolut account moves its balances and undoing the merge moves them back
+  a balance counts its row when the row completed as Revolut running balance does -> core/strategy/src/jvmTest/kotlin/com/moneymanager/core/strategy/RevolutTest.kt: a payment counts at the time its balance says and leaves no break
 app/db/core/src/commonTest/kotlin/com/moneymanager/database/csv/RevolutKoinlySuggestionE2ETest.kt
   taking the Koinly record of an unnamed exchange books the trade and stores the match
 app/db/core/src/commonTest/kotlin/com/moneymanager/database/csv/UkP60E2ETest.kt
@@ -1759,7 +1759,7 @@ app/csvimporter/src/commonTest/kotlin/com/moneymanager/csvimporter/StrategySelec
   one Accointing strategy selects both export formats
   a Freetrade export selects the Freetrade strategy when its file name says the account type
   a Marcus export selects the Marcus strategy by its columns -> core/strategy/src/jvmTest/kotlin/com/moneymanager/core/strategy/MarcusTest.kt: a Marcus export selects the Marcus strategy by its columns
-  a Revolut statement selects the Revolut strategy by its columns
+  a Revolut statement selects the Revolut strategy by its columns -> core/strategy/src/jvmTest/kotlin/com/moneymanager/core/strategy/RevolutTest.kt: a Revolut statement selects the Revolut strategy by its columns
   a Celsius export selects the Celsius strategy by its spaced headers
   a Monzo export still selects the Monzo CSV strategy alongside Binance
 app/db/core/src/commonTest/kotlin/com/moneymanager/database/qif/QifApplyIntegrationTest.kt

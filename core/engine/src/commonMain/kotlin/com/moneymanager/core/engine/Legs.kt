@@ -114,10 +114,11 @@ internal fun conclude(
         legs += legsFor(entries, setAsideOnTie = true) ?: return Conclusion(records, emptyList(), RECORDS_DISAGREE)
     }
     val speaking = owned.map { it.movement.accountKey() }.toSet()
+    val spoken = owned.map { it.movement.accountKey() to it.movement.assetKey() }.toSet()
     val outdated = outdatedClaimers(owned)
     val claims =
         ordered.filter { it !in outdated }.flatMap { record ->
-            record.lines.filter { it.standing == Standing.Claimed }.flatMap { route(record, it, speaking) }
+            record.lines.filter { it.standing == Standing.Claimed }.flatMap { route(record, it, speaking, spoken) }
         }
     for (entries in claims.groupBy { it.movement.legKey() }.values) legs += checkNotNull(legsFor(entries, setAsideOnTie = false))
     val counted = legs.flatMap { it.lines }.map { it.id }.toSet()
@@ -240,17 +241,24 @@ private fun route(
     record: Record,
     line: Line,
     speaking: Set<String>,
+    spoken: Set<Pair<String, String>>,
 ): List<Entry> {
     val counted = line.decidedVariants.single()
+    // The other half of an exchange is claimed on the account itself, and counts until its statement says it in that asset.
+    val speaks = { movement: Movement ->
+        movement.accountKey() in speaking && (!line.exchanged || movement.accountKey() to movement.assetKey() in spoken)
+    }
     val amount = counted.amount
     val entries = mutableListOf<Entry>()
     for (via in line.through) {
         val arrives = counted.copy(account = via.account, accountId = via.accountId)
-        if (arrives.accountKey() in speaking) return entries
+        if (speaks(arrives)) return entries
         entries += Entry(record, arrives, line.takeIf { entries.isEmpty() })
         entries += Entry(record, arrives.copy(amount = -amount), null)
     }
-    if (counted.accountKey() !in speaking && counted.account != UNIDENTIFIED) {
+    // A typed other half that names no account is still received somewhere: on Unidentified, so the money is not lost.
+    val unknownHalf = line.exchanged && !record.speaks
+    if (!speaks(counted) && (counted.account != UNIDENTIFIED || unknownHalf)) {
         entries += Entry(record, counted, line.takeIf { entries.isEmpty() })
     }
     return entries
