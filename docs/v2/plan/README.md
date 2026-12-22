@@ -399,7 +399,12 @@ balances are the same, on the files of the tests and on [real ones](#g-groundwor
   typed worth and a way through can be removed. The report says which balances change. The list is in [the
   design](../design/ui/accounts.md#what-has-to-be-added). Done before U10.
 - [ ] **U10. Build:** Accounts, with orders and merging
-- [ ] **U11. Design:** [Sources](../design/ui/sources.md), with adding and the report
+- [x] **U11. Design:** [Sources](../design/ui/sources.md), with adding and the report. One report, before and after, for everything
+  that is added together: a normal month is a sentence and the balances, and only what isn't normal is unfolded.
+- [ ] **U11a. What adding needs from the engine.** A report says what its payments are and what caused them, and one report covers
+  files, folders, downloads and reading again before any of it is saved. What can't be read yet is kept, stored downloads can be
+  read again, and an erased file doesn't come back from its folder. The list is in [the
+  design](../design/ui/sources.md#what-has-to-be-added). Done before U12.
 - [ ] **U12. Build:** Sources, with adding and the report
 - [ ] **U13. Design:** [To do](../design/ui/todo.md)
 - [ ] **U13a. "Are these one?" without matching everything again.** It takes about 17 seconds on 100,000 transactions, as
