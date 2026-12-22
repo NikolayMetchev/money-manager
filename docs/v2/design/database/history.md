@@ -161,6 +161,15 @@ CREATE TABLE decision_void (
     FOREIGN KEY (decision_id) REFERENCES decision(id) ON DELETE CASCADE
 );
 
+-- The change that made a transaction. No foreign key to the transaction, which may be gone. Ids are never reused.
+CREATE TABLE transaction_made (
+    transaction_id INTEGER PRIMARY KEY NOT NULL,
+    change_id INTEGER NOT NULL,
+    FOREIGN KEY (change_id) REFERENCES change(id) ON DELETE RESTRICT
+);
+
+CREATE INDEX idx_transaction_made_change ON transaction_made(change_id);
+
 -- How a transaction looked before a change altered or deleted it: its legs, sub-legs, attributes, category, refunds and
 -- records, as JSON. No foreign key to the transaction, which may be gone. Ids are never reused.
 CREATE TABLE transaction_version (
@@ -253,8 +262,8 @@ values too, where any source added since counts.
 
 ## Earlier versions
 
-- **Only a real difference is kept.** Creating a transaction keeps nothing, and neither does reading a source again with the
-  same result.
+- **Only a real difference is kept.** Creating a transaction keeps only which change made it. Reading a source again with the
+  same result keeps nothing.
 - **They are a log, and nothing is ever calculated from them.** If one were wrong, no balance would be.
 - **The account of who and why is the change's.** "19 January, card.pdf added" comes from the change and its source.
 
