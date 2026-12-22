@@ -28,6 +28,9 @@ import kotlin.time.Duration.Companion.minutes
 
 private const val INSTALLATION = "11111111111111111111111111111111"
 
+// Where the desktop app keeps it, so that both are one device.
+internal const val INSTALLATION_KEY = "v2.device.installation"
+
 private const val STATEMENT = "Date,Amount\n2026-05-01,-5\n"
 
 private const val UNKNOWN = "Foo,Bar\n1,2\n"
