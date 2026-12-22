@@ -3,6 +3,8 @@ package com.moneymanager.screens.cli
 import com.github.ajalt.clikt.command.SuspendingCliktCommand
 import com.github.ajalt.clikt.core.Context
 import com.github.ajalt.clikt.core.requireObject
+import com.github.ajalt.clikt.parameters.options.flag
+import com.github.ajalt.clikt.parameters.options.option
 import com.moneymanager.core.queries.StatusQueries
 import com.moneymanager.credentialvault.CredentialVaultImpl
 import com.moneymanager.credentialvault.FileVaultStorage
@@ -21,6 +23,20 @@ internal data class StatusJson(
     val setUp: Boolean,
     val counts: CountsJson,
     val credentials: CredentialsJson,
+    val cloud: CloudStateJson?,
+)
+
+/** What this device knows about the copy in the cloud. */
+@Serializable
+internal data class CloudStateJson(
+    val name: String,
+    val provider: String,
+    /** There are changes here since the last upload or download. */
+    val changed: Boolean,
+    /** A newer copy was seen in the cloud, so nothing can be changed here. */
+    val newerInCloud: Boolean,
+    /** `same`, `upload`, `download` or `bothChanged`; null when the cloud wasn't asked. */
+    val standing: String?,
 )
 
 @Serializable
@@ -47,12 +63,19 @@ internal class StatusCommand(
     private val settings: () -> LocalSettings,
 ) : SuspendingCliktCommand(name = "status") {
     private val runtime by requireObject<CliRuntime>()
+    private val check by option("--check", help = "Compare with the copy in the cloud, which needs no password of it").flag()
 
     override fun help(context: Context): String = "Show the open database, how much it holds and the credentials file"
 
     override suspend fun run() {
         val status =
-            runtime.database.use { ledger ->
+            runtime.database.session { session ->
+                val ledger = session.ledger
+                if (check) {
+                    session.requireBinding()
+                    session.cloud.check(ledger)
+                }
+                val binding = session.cloud.binding(ledger.location)
                 val held = StatusQueries(ledger.database).status()
                 val counts = held.counts
                 StatusJson(
@@ -72,6 +95,20 @@ internal class StatusCommand(
                             counts.folders,
                         ),
                     credentials = credentials(ledger.location),
+                    cloud =
+                        binding?.let {
+                            CloudStateJson(
+                                it.name,
+                                it.account.providerId,
+                                changed = ledger.mark() != it.syncedMark,
+                                newerInCloud = it.behind,
+                                standing =
+                                    session.cloud.status.value
+                                        ?.comparison
+                                        ?.standing
+                                        ?.json,
+                            )
+                        },
                 )
             }
         runtime.output.emit(status, StatusJson.serializer()) { it.toTable() }
@@ -104,5 +141,13 @@ private fun StatusJson.toTable() =
             "Connections" to counts.connections.toString(),
             "Import folders" to counts.folders.toString(),
             "Credentials file" to (if (credentials.state == "none") "none yet" else "locked") + " (${credentials.path})",
-        ),
+        ) + listOfNotNull(cloud?.let { "Cloud copy" to it.toText() }),
     )
+
+private fun CloudStateJson.toText() =
+    listOfNotNull(
+        "$name ($provider)",
+        "changed here".takeIf { changed },
+        "newer in the cloud".takeIf { newerInCloud },
+        standing,
+    ).joinToString(", ")

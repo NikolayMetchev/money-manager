@@ -43,10 +43,12 @@ internal class SqlCommand : SuspendingCliktCommand(name = "sql") {
         """.trimIndent()
 
     override suspend fun run() {
+        // With --vault-password-stdin the first line is the password, not SQL.
+        runtime.console.suppliedVaultPassword()
         val statement = sql?.takeUnless { it == "-" } ?: readStdin()
         val result =
             try {
-                runtime.database.use { ledger -> ledger.runReadOnlySql(statement, limit.takeIf { it > 0 }) }
+                runtime.database.use(dropRestoredCopy = true) { ledger -> ledger.runReadOnlySql(statement, limit.takeIf { it > 0 }) }
             } catch (expectedInvalid: InvalidSqlException) {
                 throw UsageError(expectedInvalid.message)
             }

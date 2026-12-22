@@ -14,6 +14,7 @@ import com.moneymanager.core.engine.previewRequest
 import com.moneymanager.core.model.AccountRecord
 import com.moneymanager.core.model.Fact
 import com.moneymanager.core.model.SourceKey
+import com.moneymanager.coroutines.runCatchingCancellable
 import com.moneymanager.importfilesource.localfolder.LocalFolderImportFileSource
 import com.moneymanager.importfilesource.source.ImportFileEntry
 import com.moneymanager.importfilesource.source.ImportFileSource
@@ -27,14 +28,58 @@ data class ScanProblem(
     val reason: String,
 )
 
+class Replacement(
+    val previousSource: Long,
+    val previous: SourceKey,
+    /** What was read of the new version, or null when it is [stored] already, from another place or time. */
+    val file: FileBatch?,
+    val stored: Long?,
+)
+
 /** A scan is read-only until its preview is confirmed; the caller can keep replaced sources after seeing the report. */
 class FolderScan internal constructor(
     private val database: MoneyManagerDatabase,
     private val request: ImportRequest,
     val problems: List<ScanProblem>,
 ) {
+    /** Where in the folder the files are that this would save. */
+    val paths: List<String> get() = request.folderLinks.map { it.path }
+
+    /** The files that would take the place of a stored one, with the one each replaces. */
+    suspend fun replacements(): List<Replacement> =
+        request.folderLinks.mapNotNull { link ->
+            val previous = link.previousSource ?: return@mapNotNull null
+            val file = request.files.firstOrNull { it.batch.source == link.source }
+            val stored = database.filesQueries.fileByChecksum(link.source.value).awaitAsOneOrNull()
+            // The same content at a new path replaces nothing.
+            if (stored == previous) return@mapNotNull null
+            val checksum = database.filesQueries.sourceChecksum(previous).awaitAsOne()
+            Replacement(previous, SourceKey(checksum), file, stored)
+        }
+
+    /** The files that are new or changed since the last scan. */
+    val found: Set<SourceKey> get() = (request.files.map { it.batch.source } + request.folderLinks.map { it.source }).toSet()
+
     suspend fun preview(keepReplaced: Set<SourceKey> = emptySet()): ImportPreview =
         database.previewRequest(request.copy(keepReplacedSources = keepReplaced))
+
+    /**
+     * This scan without the files that would take the place of one of [replaced], so that the others can be saved while a
+     * person decides about these. The next scan sees them again.
+     */
+    suspend fun without(replaced: Set<SourceKey>): FolderScan {
+        val ids = replaced.mapNotNull { database.filesQueries.fileByChecksum(it.value).awaitAsOneOrNull() }.toSet()
+        return only(request.folderLinks.filterNot { it.previousSource in ids && it.source !in replaced })
+    }
+
+    /** One scan for each file, for saving the others when one of them is refused. */
+    fun fileByFile(): List<FolderScan> = request.folderLinks.map { only(listOf(it)) }
+
+    private fun only(links: List<FolderLink>): FolderScan {
+        val linked = links.map { it.source }.toSet()
+        val files = request.files.filter { it.batch.source in linked }
+        return FolderScan(database, request.copy(files = files, folderLinks = links), problems)
+    }
 }
 
 /** Uses the same file-source backends for local folders, Android document trees and Google Drive. */
@@ -128,10 +173,23 @@ class FolderScanner(
             for (entry in source.list()) {
                 if (fileKindOf(entry.name) == null) continue
                 val path = child(parent, entry.name)
-                if (!database.isSkippedFolderPath(folder, path)) read(source, entry, path)
+                if (!database.isSkippedFolderPath(folder, path)) {
+                    keepingOn(path) { read(source, entry, path) }
+                }
             }
             for (subfolder in source.listSubfolders()) {
-                visit(subfolder.ref, child(parent, subfolder.name))
+                val path = child(parent, subfolder.name)
+                keepingOn(path) { visit(subfolder.ref, path) }
+            }
+        }
+
+        // One file or folder that fails to be fetched or read never stops the rest.
+        private suspend fun keepingOn(
+            path: String,
+            block: suspend () -> Unit,
+        ) {
+            runCatchingCancellable { block() }.onFailure {
+                problems += ScanProblem(path, it.message ?: "It can't be read")
             }
         }
 

@@ -15,6 +15,18 @@ data class MatchSuggestion(
 /** Worked out from the records as they are now, and not stored. */
 suspend fun MoneyManagerDatabase.matchSuggestions(): List<MatchSuggestion> = matchSuggestions(workOut())
 
+/** How many questions wait for a person, of either kind. */
+data class SuggestionCounts(
+    val matches: Int,
+    val accounts: Int,
+)
+
+/** Works everything out once for both counts. */
+suspend fun MoneyManagerDatabase.suggestionCounts(): SuggestionCounts {
+    val worked = workOut()
+    return SuggestionCounts(matchSuggestions(worked).size, accountSuggestions(worked).size)
+}
+
 internal fun matchSuggestions(worked: WorkedOut): List<MatchSuggestion> =
     worked.matched.suggestions.map { suggestion ->
         MatchSuggestion(suggestion.kind, suggestion.records.map { it.id }, suggestion.difference)

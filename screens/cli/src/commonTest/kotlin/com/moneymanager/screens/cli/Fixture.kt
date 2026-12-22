@@ -14,7 +14,8 @@ internal class Fixture(
         vararg argv: String,
         interactive: Boolean = false,
         input: List<String> = emptyList(),
-    ): MmRun = cli.run("--db", location, *argv, interactive = interactive, input = input)
+        env: Map<String, String> = emptyMap(),
+    ): MmRun = cli.run("--db", location, *argv, interactive = interactive, input = input, env = env)
 
     suspend fun json(vararg argv: String): String {
         val run = mm(*argv)
