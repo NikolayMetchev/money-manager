@@ -74,10 +74,10 @@ private fun payTotal(
 ): LinePart =
     LinePart(
         standing = LineIs.TOTAL,
-        account = named("$account"),
+        account = named(account),
         asset = AssetPart(currency = text("GBP")),
-        amount = text("$amount"),
-        figure = FigurePart(subject = text("{employer} #{employee}"), figure = text("$figure")),
+        amount = text(amount),
+        figure = FigurePart(subject = text("{employer} #{employee}"), figure = text(figure)),
         period = PeriodPart(from = payTime(yearToDate), to = payTime()),
     )
 

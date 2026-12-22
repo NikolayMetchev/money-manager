@@ -18,14 +18,14 @@ private fun sqliteLedgerRules(code: String): List<Rule> =
                                 LinePart(
                                     standing = LineIs.OWN,
                                     account = named("{source}"),
-                                    asset = AssetPart(ids = mapOf("$code" to text("{asset}"))),
+                                    asset = AssetPart(ids = mapOf(code to text("{asset}"))),
                                     amount = text("-{amount}"),
                                 ),
                             "target" to
                                 LinePart(
                                     standing = LineIs.OWN,
                                     account = named("{target}"),
-                                    asset = AssetPart(ids = mapOf("$code" to firstOf(text("{to_asset}"), text("{asset}")))),
+                                    asset = AssetPart(ids = mapOf(code to firstOf(text("{to_asset}"), text("{asset}")))),
                                     amount = firstOf(text("{received}"), text("{amount}")),
                                 ),
                         ),
@@ -63,7 +63,7 @@ internal val GNUCASH_SQLITE: Strategy
                     kind = FileKind.SQLITE,
                     tables = listOf("accounts", "commodities", "splits", "transactions"),
                 ),
-            query = "${GNUCASH_QUERY.replace('\n', ' ')}",
+            query = GNUCASH_QUERY.replace('\n', ' '),
             rowsFrom =
                 mapOf(
                     "splits" to listOf(mapOf("guid" to text("{split}")), mapOf("guid" to text("{other}"))),
@@ -116,7 +116,7 @@ internal val MONEY_MANAGER_SQLITE: Strategy
                     kind = FileKind.SQLITE,
                     tables = listOf("account", "transfer", "trade", "transfer_attribute", "trade_attribute"),
                 ),
-            query = "${MONEY_MANAGER_QUERY.replace('\n', ' ')}",
+            query = MONEY_MANAGER_QUERY.replace('\n', ' '),
             rowsFrom =
                 mapOf(
                     "transfer" to listOf(mapOf("id" to text("{transfer_id}"))),

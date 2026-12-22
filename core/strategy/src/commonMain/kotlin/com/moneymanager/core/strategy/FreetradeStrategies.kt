@@ -12,8 +12,8 @@ private val FREETRADE_ACCOUNT =
         read = text("{@file}"),
         cases =
             listOf(
-                Case(matches = "$FREETRADE_ISA", gives = text("Freetrade ISA")),
-                Case(matches = "$FREETRADE_GIA", gives = text("Freetrade GIA")),
+                Case(matches = FREETRADE_ISA, gives = text("Freetrade ISA")),
+                Case(matches = FREETRADE_GIA, gives = text("Freetrade GIA")),
             ),
     )
 

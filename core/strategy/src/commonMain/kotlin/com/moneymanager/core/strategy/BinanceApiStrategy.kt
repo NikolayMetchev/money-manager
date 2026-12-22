@@ -55,7 +55,7 @@ private fun binanceFiatOrder(
     sign: String,
 ): Request =
     Request(
-        name = "${if (type == 0) "fiatDeposits" else "fiatWithdrawals"}",
+        name = if (type == 0) "fiatDeposits" else "fiatWithdrawals",
         path = "/sapi/v1/fiat/orders",
         query = mapOf("transactionType" to text("$type")),
         items = "data",
@@ -107,7 +107,7 @@ private fun binanceFiatOrder(
 /** A purchase of a coin with a card or a bank (0), or its sale (1): a trade, whose fee is in the currency. */
 private fun binanceFiatPayment(type: Int): Request =
     Request(
-        name = "${if (type == 0) "fiatPurchases" else "fiatSales"}",
+        name = if (type == 0) "fiatPurchases" else "fiatSales",
         path = "/sapi/v1/fiat/payments",
         query = mapOf("transactionType" to text("$type")),
         items = "data",
@@ -204,7 +204,7 @@ private fun binanceEarnReward(type: String): Request =
                                     "own" to
                                         LinePart(
                                             standing = LineIs.OWN,
-                                            account = named("${if (type == "REALTIME") "Binance Earn" else "Binance"}"),
+                                            account = named(if (type == "REALTIME") "Binance Earn" else "Binance"),
                                             asset = binanceAsset("asset"),
                                             amount = text("{rewards}"),
                                         ),
@@ -221,7 +221,7 @@ private fun binanceWalletTransfer(
     sign: String,
 ): Request =
     Request(
-        name = "${if (type == "MAIN_FUNDING") "toFunding" else "fromFunding"}",
+        name = if (type == "MAIN_FUNDING") "toFunding" else "fromFunding",
         path = "/sapi/v1/asset/transfer",
         query = mapOf("type" to text(type)),
         items = "rows",
