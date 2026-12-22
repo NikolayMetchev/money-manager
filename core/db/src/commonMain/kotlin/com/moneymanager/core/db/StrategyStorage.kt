@@ -38,3 +38,19 @@ suspend fun MoneyManagerDatabase.removeImportStrategy(name: String): Boolean =
         ledgerQueries.renewMark()
         true
     }
+
+/** Connection names identify a particular provider login for the lifetime of its downloads. */
+suspend fun MoneyManagerDatabase.registerConnection(
+    name: String,
+    strategyId: Long,
+): Long =
+    transactionWithResult {
+        require(name.isNotBlank())
+        val existing = strategiesQueries.connectionByName(name.trim()).awaitAsList().singleOrNull()
+        require(existing == null || existing.strategy_id == strategyId) { "This name is already used by another strategy" }
+        if (existing == null) {
+            strategiesQueries.saveConnection(strategyId, name.trim())
+            ledgerQueries.renewMark()
+        }
+        strategiesQueries.connectionByName(name.trim()).awaitAsOne().id
+    }
