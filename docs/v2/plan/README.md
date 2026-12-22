@@ -321,7 +321,9 @@ balances are the same, on the files of the tests and on [real ones](#g-groundwor
 - [x] **S27. Koinly and Accointing,** as comparison sources. All six original exports were read and saved as
   comparison records, with no counted balance movements. The cross-app scenario is enabled, and explicitly records
   the difference in the account the old app used for an otherwise unidentified Binance funding leg.
-- [ ] **S28. GnuCash and Money Manager databases,** as comparison sources
+- [ ] **S28. GnuCash and Money Manager databases,** as comparison sources. Both strategies retain original table
+  keys and exact decimal amounts. The real GnuCash database saved without counted balances, and the Money Manager
+  database projected over 108,000 movements without an unread row. Its complete engine replay is still running.
 - [ ] **S29. All of them together,** in one database, against `main`. This is where sources meet that were never tested
   together.
 

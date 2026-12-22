@@ -35,6 +35,8 @@ val builtInStrategies: List<Strategy> by lazy {
         UK_P60_PDF,
         KOINLY_CSV,
         ACCOINTING_EXCEL,
+        GNUCASH_SQLITE,
+        MONEY_MANAGER_SQLITE,
         SANTANDER_QIF,
         AMERICAN_EXPRESS_QIF,
         AMERICAN_EXPRESS_PDF,

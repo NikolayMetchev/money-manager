@@ -69,6 +69,46 @@ class SqliteTest {
         }
 
     @Test
+    fun `the GnuCash built-in projects the original posting keys`() =
+        runTest {
+            val file = assertIs<FileReading.Read>(readFile(SourceFile("ledger.gnucash", ledger), NOW)).file
+            assertEquals("GnuCash", file.batch.comparison)
+            assertEquals(
+                listOf("Cash" to "-10.85", "Food" to "10.85"),
+                file.batch.records
+                    .single()
+                    .amounts(),
+            )
+            assertEquals(3, file.databaseRows.getValue(SourceRow(0, 0)).size)
+        }
+
+    @Test
+    fun `the Money Manager built-in distinguishes transfer and trade row keys`() =
+        runTest {
+            val original =
+                database(
+                    "CREATE TABLE account(id INTEGER, name TEXT)",
+                    "CREATE TABLE asset_details(id INTEGER, code TEXT, scale_factor TEXT)",
+                    "CREATE TABLE transfer(id INTEGER, timestamp INTEGER, description TEXT, source_account_id INTEGER, " +
+                        "target_account_id INTEGER, amount TEXT, asset_id INTEGER)",
+                    "CREATE TABLE trade(id INTEGER, timestamp INTEGER, description TEXT, from_account_id INTEGER, " +
+                        "to_account_id INTEGER, from_amount TEXT, from_asset_id INTEGER, to_amount TEXT, to_asset_id INTEGER)",
+                    "CREATE TABLE transfer_attribute(transaction_id INTEGER, attribute_type_id INTEGER)",
+                    "CREATE TABLE trade_attribute(trade_id INTEGER, attribute_type_id INTEGER)",
+                    "INSERT INTO account VALUES (1,'Cash'),(2,'Savings')",
+                    "INSERT INTO asset_details VALUES (1,'GBP','100'),(2,'BTC','1000000000000000000')",
+                    "INSERT INTO transfer VALUES (1,1704196800000,'Payment',1,2,'1085',1)",
+                    "INSERT INTO trade VALUES (1,1704196801000,'Trade',2,2,'100',1,'1234567890123456789',2)",
+                )
+            val file = assertIs<FileReading.Read>(readFile(SourceFile("ledger.db", original), NOW)).file
+            assertEquals("Money Manager", file.batch.comparison)
+            assertEquals(listOf("Cash" to "-10.85", "Savings" to "10.85"), file.batch.records[0].amounts())
+            assertEquals(listOf("Savings" to "-1", "Savings" to "1.234567890123456789"), file.batch.records[1].amounts())
+            assertEquals(setOf(DatabaseRow("transfer", """{"id":"1"}""")), file.databaseRows.getValue(SourceRow(0, 0)))
+            assertEquals(setOf(DatabaseRow("trade", """{"id":"1"}""")), file.databaseRows.getValue(SourceRow(0, 1)))
+        }
+
+    @Test
     fun `an unknown schema is browsable without any strategy`() =
         runTest {
             val bytes = database("CREATE TABLE \"a b\"(code TEXT PRIMARY KEY) WITHOUT ROWID", "INSERT INTO \"a b\" VALUES ('x''y')")
