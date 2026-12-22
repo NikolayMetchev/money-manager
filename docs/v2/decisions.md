@@ -15,6 +15,8 @@ The design is written with the recommendation.
 | 33 | Does every amount say where it comes from, or only one that rests on something else than the rest? | It is said once, at the top, and again only where it differs. Otherwise a payslip repeats one line fifteen times | [Why](design/ui/evidence.md#every-fact-says-what-it-rests-on) |
 | 34 | Which accounts are ours, and so in the list and not counted as spending? | Those with a statement, those a person gave an owner, and those of a favourite or of someone whose statements we have. A friend whom a payment names as an owner isn't enough | [Accounts](design/ui/accounts.md#which-accounts-are-ours) |
 | 35 | An account was opened before its first file begins, so the bank's balance is always the same amount away from ours. Which is shown? | The sum of the payments, with what is missing said above it, and one click to add it as a typed payment. Otherwise the balance isn't the sum of what is under it | [Accounts](design/ui/accounts.md#what-it-held-before) |
+| 36 | Does the form close at once, or stay until the change is worked out? That takes seconds on a large ledger | It closes, the row says "Saving", and it asks only if more than that transaction changes | [Transactions](design/ui/transactions.md#saving) |
+| 37 | Is a payment that isn't counted yet in the list of transactions, or only in To do? | In both. Whoever misses a payment looks in the list | [Transactions](design/ui/transactions.md#all-transactions) |
 
 ## Needs checking, not deciding
 

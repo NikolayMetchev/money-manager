@@ -260,7 +260,7 @@ order. [Why, and what changed](evidence.md) is an example:
 | Order | Page | Because |
 |---|---|---|
 | 1 | [Why, and what changed](evidence.md): **for review** | Every other page leads to it, and it is the most different from what people know |
-| 2 | [Transactions](transactions.md) | Shows whether evidence works in practice |
+| 2 | [Transactions](transactions.md): **for review** | Shows whether evidence works in practice |
 | 3 | [Accounts](accounts.md): **for review** | The page that is opened most |
 | 4 | [Sources](sources.md) and [To do](todo.md) | Together they are what happens when a file is added |
 | 5 | [Pay](pay.md) and [Checks](checks.md) | |
