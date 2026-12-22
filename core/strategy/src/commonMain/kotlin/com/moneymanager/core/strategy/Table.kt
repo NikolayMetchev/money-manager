@@ -25,14 +25,17 @@ fun Strategy.heading(table: Table): Int? {
 }
 
 /** The rows below the heading, as the rules see them. Each knows the file's name as `{@file}`. */
-@Suppress("UnusedReceiverParameter") // Part of the strategy table-reading API.
 fun Strategy.tableRows(
     table: Table,
     heading: Int,
     context: Context = Context(),
 ): List<Row> {
     val columns = table.rows[heading].map { it.trim() }
-    val withFile = context + mapOf(FILE to Fact(table.fileName))
+    val above =
+        table.rows.take(heading).mapIndexed { index, values ->
+            TextLine(values.dropLastWhile { it.isBlank() }.joinToString(","), 1, index + 1, SourceRow(table.sheet, index))
+        }
+    val withFile = context + everyRowFromText(above) + mapOf(FILE to Fact(table.fileName))
     return table.rows
         .withIndex()
         .drop(heading + 1)

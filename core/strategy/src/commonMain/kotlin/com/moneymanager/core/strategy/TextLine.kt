@@ -28,11 +28,23 @@ fun Strategy.rowsFromText(
     return rows.rows()
 }
 
+/**
+ * What the text rules capture for every row from [lines] above a table's heading, where banks put the sort code and the account
+ * number. A line is its cells, joined by commas.
+ */
+internal fun Strategy.everyRowFromText(lines: List<TextLine>): Map<String, Fact<String>> {
+    val rows = TextRows(Compiled(), Context())
+    for (line in lines) {
+        for (rule in text) rows.apply(rule, line)
+    }
+    return rows.every
+}
+
 private class TextRows(
     val compiled: Compiled,
     val context: Context,
 ) {
-    private val every = LinkedHashMap<String, Fact<String>>()
+    val every = LinkedHashMap<String, Fact<String>>()
     private val made = mutableListOf<Pair<LinkedHashMap<String, Fact<String>>, MutableSet<SourceRow>>>()
 
     fun apply(
