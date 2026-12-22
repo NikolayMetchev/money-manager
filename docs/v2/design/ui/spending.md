@@ -23,7 +23,7 @@ There are no budgets.
 - **An exchange isn't spending either.** Buying euros, shares or coins changes what is held. Only its fee was spent.
 - **A refund is taken off what was spent,** in the category of its purchase, **in the month it arrived.** A month that is over
   doesn't change later, and agrees with what the accounts did in it. (This is [question
-  Q-U25-1](../../decisions.md#undecided).)
+  44](../../decisions.md#undecided).)
 - **Each currency has its own totals.** They are side by side and never added up, as the app has [no
   prices](../database/assets.md#what-something-is-worth).
 - **What has no category is shown as that,** with how much it is. It is never left out of a total.
@@ -152,13 +152,13 @@ all 212 payments to a supermarket. It is opened from the "No category" line, for
 - **A suggestion is what the latest earlier payment to the same account was given.** It isn't stored or counted until it is
   accepted.
 - **What a bank calls it is shown beside, as its words.** If there is a category of that name, it is also offered as a
-  suggestion, "according to Monzo". (This is [question Q-U25-2](../../decisions.md#undecided).)
+  suggestion, "according to Monzo". (This is [question 45](../../decisions.md#undecided).)
 - **A group can be unfolded to leave some out,** or to give one payment something else.
 - **"Accept all suggestions" shows the list of them first,** each with its count, and any can be taken out.
 - **What was answered goes,** and the next one moves up. "Undo" is beside it until the next answer, and in History after that.
 - **A category that isn't there yet is typed in the picker,** which offers to make it, and asks what it is part of. It can be
   left at the top. The tree is otherwise arranged in [Set-up](setup.md).
-- **A database starts without categories.** (This is [question Q-U25-3](../../decisions.md#undecided).)
+- **A database starts without categories.** (This is [question 46](../../decisions.md#undecided).)
 - **A payment to several accounts** is under the one that got the most.
 - **Money that came in from an account that was paid before** also offers "Find the purchase", as it may be a
   [refund](transactions.md#the-purchase-of-a-refund). A refund of a payment without a category goes when its purchase is
