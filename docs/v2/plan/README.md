@@ -436,7 +436,14 @@ balances are the same, on the files of the tests and on [real ones](#g-groundwor
   changes in a request, the accounts that a change altered, and what an erased source leaves. The list is in [the
   design](../design/ui/history.md#what-has-to-be-added). Done after U5a and before U20.
 - [ ] **U20. Build:** History
-- [ ] **U21. Design:** [Set-up](../design/ui/setup.md), with people and assets
+- [x] **U21. Design:** [Set-up](../design/ui/setup.md), with people and assets. A list of pages for the database and the device:
+  people, assets and categories, [what comes in](../design/ui/setup-imports.md), and [the database and the
+  device](../design/ui/setup-database.md), with what is done when two copies in the cloud differ.
+- [ ] **U21a. What Set-up needs from the engine.** A favourite, what an asset is shown as, removing a category with those
+  inside it, what the catalogue added, renaming and removing connections, weekend days of a location, and a cloud copy that
+  says when and where it was saved and keeps the one not chosen. The lists are in [Set-up](../design/ui/setup.md#what-has-to-be-added),
+  [what comes in](../design/ui/setup-imports.md#what-has-to-be-added) and [the database
+  page](../design/ui/setup-database.md#what-has-to-be-added). Done before U22.
 - [ ] **U22. Build:** Set-up, with people and assets
 - [x] **U23. Design:** [The strategy editor](../design/ui/strategy-editor.md). One editor for files and APIs, on a real file,
   with the row, the rules and the record in view, and what each change does to the whole file.

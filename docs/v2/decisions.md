@@ -32,6 +32,7 @@ The design is written with the recommendation.
 | 50 | Of two copies that differ, is the one that isn't chosen kept? | Yes, always, as a file on this device that the person can delete. Asking would be one more question at a bad moment, and a wrong answer loses work | [Two copies that differ](design/ui/wizard.md#two-copies-that-differ) |
 | 51 | Is a person asked every time a database with a cloud copy is closed? | Only if there is something to upload. Whether it stays on the device is remembered, not asked each time | [Closing](design/ui/wizard.md#closing) |
 | 52 | What does "Only what I did" in History leave out? | Everything that was added, downloaded or read again, though a person started it, and the app's own changes. What stays is what was typed, decided, edited, removed, restored or undone: what a person may want to take back, and can't find under a file's name | [History](design/ui/history.md#filtering) |
+| 53 | Does a location say which days are its weekend? | Yes, as the published calendars have them, and some places rest on Friday. Without it, their business days are counted wrong | [Set-up](design/ui/setup-imports.md#locations) |
 
 ## Needs checking, not deciding
 
