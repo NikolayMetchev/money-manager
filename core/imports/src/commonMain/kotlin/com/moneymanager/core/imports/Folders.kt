@@ -106,7 +106,14 @@ private suspend fun ImportRun.attempt(
                     .filter { it.gone > 0 && it.source !in scan.found }
                     .associate { it.source to it.name }
             when (replaced) {
-                Replaced.REMOVE_OLD -> {}
+                Replaced.REMOVE_OLD -> {
+                    val unreadable = spoiled(scan, leaving.keys)
+                    if (unreadable.isNotEmpty()) {
+                        holdUnreadable(folder, leaving, unreadable)
+                        chosen = scan.without(unreadable.keys)
+                        preview = chosen.preview()
+                    }
+                }
 
                 Replaced.KEEP_BOTH -> {
                     preview = scan.preview(leaving.keys)
@@ -124,6 +131,30 @@ private suspend fun ImportRun.attempt(
         // A preview throws for what a request is refused for, where saving it would report it.
         if (it !is IllegalArgumentException) throw it
         Attempt(ImportReport(RequestStatus.REFUSED, problems = listOf(it.message ?: "The request is not valid")), chosen)
+    }
+}
+
+/** Those of [leaving] whose new version has rows that can't be read, and why. */
+private suspend fun ImportRun.spoiled(
+    scan: FolderScan,
+    leaving: Set<SourceKey>,
+): Map<SourceKey, String> =
+    scan
+        .replacements()
+        .filter { it.previous in leaving }
+        .mapNotNull { old ->
+            database.lostRows(old.previousSource, old.file, sameFile = false)?.let { old.previous to it }
+        }.toMap()
+
+private fun ImportRun.holdUnreadable(
+    folder: String,
+    names: Map<SourceKey, String>,
+    reasons: Map<SourceKey, String>,
+) {
+    for ([source, reason] in reasons) {
+        val name = names.getValue(source)
+        files += FileOutcome(folder, name, RunStatus.HELD)
+        needs(AttentionKind.UNREAD, "$folder: $name", "$reason. The old one was kept.")
     }
 }
 

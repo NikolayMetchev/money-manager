@@ -10,6 +10,7 @@ import com.moneymanager.core.engine.applyRequest
 import com.moneymanager.core.model.AccountRecord
 import com.moneymanager.core.model.Fact
 import com.moneymanager.core.queries.FolderEntry
+import com.moneymanager.core.strategy.ACCOUNT_NOT_CHOSEN
 import com.moneymanager.core.strategy.FileReading
 import com.moneymanager.core.strategy.SourceFile
 import com.moneymanager.core.strategy.Strategy
@@ -99,18 +100,14 @@ private suspend fun ImportRun.reread(
     val candidates =
         own.map { it.copy(recognise = it.recognise?.copy(conditions = emptyList())) }.ifEmpty { strategies }
     val account =
-        database.strategiesQueries
-            .readingsForSource(file.source)
-            .awaitAsList()
-            .firstOrNull()
-            ?.account_id
+        accountOf(file.source)
             ?.let { AccountRecord(listOf(Fact(database.entitiesQueries.entityName(it).awaitAsOne())), emptyList()) }
     val bytes = database.filesQueries.originalFile(file.source).awaitAsOne()
     val source = SourceFile(file.name, bytes, account, typedPages(file.source))
     val reason =
         when (val reading = readFile(source, file.producedAt, candidates)) {
             is FileReading.Read -> {
-                return reading.file
+                return reading.file.takeUnless { keptBack(file, it) }
             }
 
             is FileReading.CannotRead -> {
@@ -128,6 +125,31 @@ private suspend fun ImportRun.reread(
     files += FileOutcome(null, file.name, RunStatus.FAILED)
     needs(AttentionKind.FILE, file.name, reason)
     return null
+}
+
+/** The account a person chose for the file, else the one that all its own lines are on. */
+private suspend fun ImportRun.accountOf(source: Long): Long? =
+    database.strategiesQueries.chosenAccount(source).awaitAsOneOrNull()
+        ?: database.strategiesQueries
+            .ownLineAccounts(source)
+            .awaitAsList()
+            .singleOrNull()
+
+/** Holds back a reading that would lose what was read before, and says so. */
+private suspend fun ImportRun.keptBack(
+    file: StoredFile,
+    read: FileBatch,
+): Boolean {
+    val lost = database.lostRows(file.source, read, sameFile = true) ?: return false
+    val unknown =
+        if (read.batch.unread.any { it.reason == ACCOUNT_NOT_CHOSEN }) {
+            " The account that was chosen for it isn't recorded."
+        } else {
+            ""
+        }
+    files += FileOutcome(null, file.name, RunStatus.HELD, unread = read.batch.unread.size)
+    needs(AttentionKind.UNREAD, file.name, "$lost. Nothing of it was changed.$unknown")
+    return true
 }
 
 private suspend fun ImportRun.typedPages(source: Long): Map<Int, List<String>> {

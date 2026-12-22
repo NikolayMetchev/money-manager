@@ -280,7 +280,7 @@ private suspend fun MoneyManagerDatabase.write(
             file.batch.reading.account
                 ?.takeIf { comparison == null }
                 ?.let { writer.storeAccount(it) }
-        if (readingAccount != null && storedStrategy != null) readingAccounts[source] = readingAccount
+        if (readingAccount != null) readingAccounts[source] = readingAccount
         storeEntities(file.batch.entities, writer, comparison != null)
         ordersQueries.clearSourceOrders(source)
         for (order in file.batch.orders) storeOrder(source, order, writer)

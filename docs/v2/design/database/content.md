@@ -435,12 +435,13 @@ CREATE TABLE source_reading (
 ) WITHOUT ROWID;
 
 -- The account a person said the file is for, when the file doesn't. Reading it again uses the same one.
+-- It is kept whatever strategy read the file: a built-in strategy may have no source_reading row.
 CREATE TABLE source_reading_account (
     change_id INTEGER NOT NULL,
     source_id INTEGER NOT NULL,
     account_id INTEGER NOT NULL,
     PRIMARY KEY (change_id, source_id),
-    FOREIGN KEY (change_id, source_id) REFERENCES source_reading(change_id, source_id) ON DELETE CASCADE,
+    FOREIGN KEY (change_id, source_id) REFERENCES change_source(change_id, source_id) ON DELETE CASCADE,
     FOREIGN KEY (account_id) REFERENCES account(id) ON DELETE RESTRICT
 ) WITHOUT ROWID;
 

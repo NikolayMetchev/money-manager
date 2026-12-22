@@ -178,6 +178,11 @@ Both of the above.
 Reads the stored files again with the strategies as they are now, each with the strategy and the account it had. Only what
 differs is written. A file whose strategy is gone is `noStrategy` and left as it is.
 
+A file with a row that was read before and can't be read now is `held`: nothing of it is written, it is listed under
+`needsAttention` as `unread` with the reason, and the other files are saved. A row that a rule now skips is read, so what
+it gave is removed. The same holds for a newer version of a file that `--replaced remove` would otherwise put in the place
+of the old one, when more of its rows can't be read than could not be before.
+
 ### What `import` prints
 
 | Field | |

@@ -39,6 +39,9 @@ class StrategyOutput(
     val problems: List<String> = emptyList(),
 )
 
+/** Why a row can't be read when its file needs a chosen account and has none. */
+const val ACCOUNT_NOT_CHOSEN = "The file doesn't say which account it is for, so one has to be chosen"
+
 /** Runs [Strategy.rules] over [rows], then joins the rows that are one record. [chosen] is the account a person chose for the file. */
 fun Strategy.read(
     rows: List<Row>,
@@ -409,7 +412,7 @@ private class Assembly(
         val record =
             when (val account = line.build.account) {
                 LineAccountValue.Chosen -> {
-                    chosen ?: refuse("The file doesn't say which account it is for, so one has to be chosen")
+                    chosen ?: refuse(ACCOUNT_NOT_CHOSEN)
                 }
 
                 is LineAccountValue.Reported -> {

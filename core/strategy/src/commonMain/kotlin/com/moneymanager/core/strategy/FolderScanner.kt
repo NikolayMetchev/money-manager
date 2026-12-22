@@ -28,6 +28,12 @@ data class ScanProblem(
     val reason: String,
 )
 
+class Replacement(
+    val previousSource: Long,
+    val previous: SourceKey,
+    val file: FileBatch,
+)
+
 /** A scan is read-only until its preview is confirmed; the caller can keep replaced sources after seeing the report. */
 class FolderScan internal constructor(
     private val database: MoneyManagerDatabase,
@@ -36,6 +42,15 @@ class FolderScan internal constructor(
 ) {
     /** Where in the folder the files are that this would save. */
     val paths: List<String> get() = request.folderLinks.map { it.path }
+
+    /** The files that would take the place of a stored one, with the one each replaces. */
+    suspend fun replacements(): List<Replacement> =
+        request.folderLinks.mapNotNull { link ->
+            val previous = link.previousSource ?: return@mapNotNull null
+            val file = request.files.firstOrNull { it.batch.source == link.source } ?: return@mapNotNull null
+            val checksum = database.filesQueries.sourceChecksum(previous).awaitAsOne()
+            Replacement(previous, SourceKey(checksum), file)
+        }
 
     /** The files that are new or changed since the last scan. */
     val found: Set<SourceKey> get() = (request.files.map { it.batch.source } + request.folderLinks.map { it.source }).toSet()

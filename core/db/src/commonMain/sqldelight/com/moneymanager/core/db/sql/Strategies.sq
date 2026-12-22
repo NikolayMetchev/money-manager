@@ -28,12 +28,13 @@ CREATE TABLE source_reading (
     FOREIGN KEY (strategy_id) REFERENCES import_strategy(id) ON DELETE RESTRICT
 ) WITHOUT ROWID;
 
+-- The account a person chose for the file. Kept whatever read it: a built-in strategy may have no source_reading row.
 CREATE TABLE source_reading_account (
     change_id INTEGER NOT NULL,
     source_id INTEGER NOT NULL,
     account_id INTEGER NOT NULL,
     PRIMARY KEY (change_id, source_id),
-    FOREIGN KEY (change_id, source_id) REFERENCES source_reading(change_id, source_id) ON DELETE CASCADE,
+    FOREIGN KEY (change_id, source_id) REFERENCES change_source(change_id, source_id) ON DELETE CASCADE,
     FOREIGN KEY (account_id) REFERENCES account(id) ON DELETE RESTRICT
 ) WITHOUT ROWID;
 
@@ -153,3 +154,15 @@ ON CONFLICT (name) DO UPDATE SET checksum = excluded.checksum;
 
 forgetLibraryBaseline:
 DELETE FROM strategy_library_baseline WHERE name = ?;
+
+-- The account a person chose for the file, at the latest reading that had one.
+chosenAccount:
+SELECT account_id FROM source_reading_account WHERE source_id = ? ORDER BY change_id DESC LIMIT 1;
+
+-- The accounts the file's own lines are on, for a reading whose chosen account wasn't recorded.
+ownLineAccounts:
+SELECT DISTINCT entity_record_entity.entity_id
+FROM record_line
+JOIN record_line_account_record ON record_line_account_record.record_line_id = record_line.id
+JOIN entity_record_entity ON entity_record_entity.entity_record_id = record_line_account_record.account_record_id
+WHERE record_line.source_id = ? AND record_line.standing = 'OWN';

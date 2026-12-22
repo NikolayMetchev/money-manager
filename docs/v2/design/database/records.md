@@ -257,6 +257,10 @@ things, and the two kinds of type are kept apart because they are used different
 A strategy reads a source's [content](content.md) into records. The content never changes, but the reading can: when a
 strategy is corrected, its sources are **read again**.
 
+A reading never takes away what a row gave because the row can't be read now: a source with such a row is held back whole,
+and a person is told why. A row that the strategy now skips is read, and what it gave goes. A reading made before the
+chosen account was recorded uses the account all the source's own lines are on, if there is one.
+
 The [pairing rules](../import-engine/batch.md#importing-the-same-file-again) say which records and lines keep
 their ids and what happens to a decision if its target goes. A newer copy with different bytes is another
 source. Both can stay. Only a [replacement](folders.md#when-a-file-is-replaced) can retire the old one
