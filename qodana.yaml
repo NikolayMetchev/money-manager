@@ -160,6 +160,8 @@ exclude:
     paths:
       # [5] — the native SQLite cinterop requires ExperimentalForeignApi in native compiles.
       - utils/sqlite3/src/nativeMain/kotlin/com/moneymanager/sqlite3/TableNames.kt
+      - utils/sqlite3/src/nativeMain/kotlin/com/moneymanager/sqlite3/OpenStatements.kt
+      - utils/sqlite3/driver/src/nativeMain/kotlin/com/moneymanager/sqlite3/driver/NativeSqliteDrivers.kt
       # Native interop requires this in Bazel, while Qodana analyses the JVM model.
       - utils/parsers/ocr/src/nativeMain/kotlin/com/moneymanager/ocr/Ocr.native.kt
       # [5] — native code is analysed against the JVM (each module's `:<name>_ide_native`), where kotlinx.cinterop,
