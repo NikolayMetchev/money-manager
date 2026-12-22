@@ -436,7 +436,11 @@ balances are the same, on the files of the tests and on [real ones](#g-groundwor
 - [ ] **U22. Build:** Set-up, with people and assets
 - [ ] **U23. Design:** [The strategy editor](../design/ui/setup.md#the-strategy-editor)
 - [ ] **U24. Build:** The strategy editor
-- [ ] **U25. Design:** [Spending](../design/ui/spending.md), with charts
+- [x] **U25. Design:** [Spending](../design/ui/spending.md), with charts. A month or a year by category and currency, payments
+  without a category given by who was paid, and bars and columns drawn by the app.
+- [ ] **U25a. What Spending needs from the engine.** A category can be made in the request that gives it, and thousands of
+  payments can be given one quickly. The list is in [the design](../design/ui/spending.md#what-has-to-be-added). It builds on
+  `Categorise` from U7a. Done before U26.
 - [ ] **U26. Build:** Spending, with charts
 - [ ] **U27. Design:** [The wizard](../design/ui/setup.md#the-wizard), the dashboard and locking
 - [ ] **U28. Build:** The wizard, the dashboard and locking
