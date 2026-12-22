@@ -592,6 +592,11 @@ exclude:
       - app/ui/foundation/src/commonMain/kotlin/com/moneymanager/ui/navigation/Screen.kt
   - name: UnusedSymbol
     paths:
+      # [5] — v2's desktop entry point: main() and the functions it calls in the same file, reported in some scans
+      # only.
+      - screens/desktop/src/main/kotlin/com/moneymanager/screens/desktop/Main.kt
+      # [5] — the native database manager, built by the old mm's native platform code, which belongs to no module.
+      - app/db/core/src/nativeMain/kotlin/com/moneymanager/database/NativeDatabaseManager.kt
       # [2][5] — v2's database store: core/session, core/cloud, core/imports and the platforms' stores call it, and
       # the test stores are read by core/db's, core/engine's and core/cloud's tests on every platform.
       - core/db/src/commonMain/kotlin/com/moneymanager/core/db/Ledger.kt
