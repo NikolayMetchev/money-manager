@@ -14,7 +14,7 @@ class PrecisionTest {
     fun `a row with an amount of more than 18 decimals is unread and the others are read`() {
         val strategy = csvStrategy(columns, """[{ "then": { $time, $PAYMENT } }]""")
         val output = strategy.readRows(listOf("2026-01-02", TOO_PRECISE), listOf("2026-01-03", "-5"), listOf("2026-01-04", PRECISE))
-        assertEquals(listOf(tooPrecise(1)), output.unread)
+        assertEquals(listOf(tooPrecise()), output.unread)
         assertEquals(
             listOf(
                 listOf("Bank" to "-5", "Shop" to "5"),
@@ -41,7 +41,7 @@ class PrecisionTest {
                     { "then": { "lines": { "balance": { "is": "balance", "account": { "name": "Bank" }, "amount": "{Balance}" } } } }]""",
             )
         val output = strategy.readRows(listOf("2026-01-02", "-5", TOO_PRECISE), listOf("2026-01-03", "-5", "100"))
-        assertEquals(listOf(tooPrecise(1)), output.unread)
+        assertEquals(listOf(tooPrecise()), output.unread)
         assertEquals(1, output.records.size)
     }
 
@@ -53,7 +53,7 @@ class PrecisionTest {
                 """[{ "then": { $time, $PAYMENT } },
                     { "then": { "lines": { "tax": { "partOf": "own", "amount": "{Balance}" } } } }]""",
             )
-        assertEquals(listOf(tooPrecise(1)), strategy.readRows(listOf("2026-01-02", "-10", TOO_PRECISE)).unread)
+        assertEquals(listOf(tooPrecise()), strategy.readRows(listOf("2026-01-02", "-10", TOO_PRECISE)).unread)
     }
 
     @Test
@@ -62,7 +62,7 @@ class PrecisionTest {
             val output =
                 csvStrategy(columns, """[{ "then": { ${order(part)} } }]""")
                     .readRows(listOf("2026-01-02", TOO_PRECISE.removePrefix("-"), "", "1"), listOf("2026-01-02", "3", "", "2"))
-            assertEquals(listOf(tooPrecise(1, TOO_PRECISE.removePrefix("-"))), output.unread, part)
+            assertEquals(listOf(tooPrecise(TOO_PRECISE.removePrefix("-"))), output.unread, part)
             assertEquals(listOf("2"), output.orders.map { it.number.value }, part)
         }
     }
@@ -72,7 +72,7 @@ class PrecisionTest {
         val strategy = csvStrategy(columns, """[{ "then": { $time, $PAYMENT, ${order("limit")} } }]""")
         val amount = TOO_PRECISE.removePrefix("-")
         val output = strategy.readRows(listOf("2026-01-02", amount, "", "1"))
-        assertEquals(listOf(tooPrecise(1, amount)), output.unread)
+        assertEquals(listOf(tooPrecise(amount)), output.unread)
         assertEquals(emptyList(), output.records)
 
         val orderAlone =
@@ -80,7 +80,7 @@ class PrecisionTest {
                 columns,
                 """[{ "then": { $time, $PAYMENT, ${order("limit").replace("{Amount}", "{Balance}")} } }]""",
             ).readRows(listOf("2026-01-02", "-5", amount, "1"), listOf("2026-01-02", "-6", "7", "2"))
-        assertEquals(listOf(tooPrecise(1, amount)), orderAlone.unread)
+        assertEquals(listOf(tooPrecise(amount)), orderAlone.unread)
         assertEquals(listOf("-6"), orderAlone.records.map { it.amounts().first().second })
     }
 
@@ -100,7 +100,7 @@ class PrecisionTest {
         val output =
             strategy
                 .readDownload(
-                    listOf(Exchange("payments", "GET", "https://api.example/payments", emptyMap(), at, body, at, emptyMap(), true)),
+                    listOf(Exchange("payments", "GET", "https://api.example/payments", emptyMap(), at, body, at, emptyMap())),
                 )
         assertEquals(listOf(SourceRow(0, 1), SourceRow(0, 2)).map { Unread(it, reason(TOO_PRECISE)) }, output.unread)
         assertEquals(listOf("Bank" to "-5", "Shop" to "5"), output.records.single().amounts())
@@ -111,10 +111,7 @@ class PrecisionTest {
                       "placed": { "read": "{Date}", "formats": ["yyyy-MM-dd"] }, "asset": { "ticker": "ETH" },
                       "against": { "currency": "GBP" }, "$measured": "{Amount}" }"""
 
-    private fun tooPrecise(
-        row: Int,
-        amount: String = TOO_PRECISE,
-    ) = Unread(SourceRow(0, row), reason(amount))
+    private fun tooPrecise(amount: String = TOO_PRECISE) = Unread(SourceRow(0, 1), reason(amount))
 
     private fun reason(amount: String) = "The amount $amount has more than 18 decimal places"
 
