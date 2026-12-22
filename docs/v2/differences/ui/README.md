@@ -155,11 +155,14 @@ Looks aside, these are the reasons, and each became a rule of the [design](../..
 - **v2:** the list moves to Set-up, and [a person gets a page](../../design/ui/setup.md#a-persons-page), which any mention of
   them leads to.
 
-### Categories: settled in outline
+### Categories and spending: settled
 
-- **`main`:** a place for the tree of categories. A category belongs to an account.
-- **v2:** [what the money went on](../../design/ui/spending.md) gets the place, and the tree is arranged in Set-up.
+- **`main`:** a place for the tree of categories, with what the accounts in each hold. A category belongs to an account.
+- **v2:** [what the money went on](../../design/ui/spending.md) gets the place: each month and year by category, next to the one
+  before. The tree is arranged in Set-up.
 - **Changes:** a category [belongs to a payment](../database/transactions.md#categories-settled), so every payment needs one.
+  They are given by who was paid, many at once, with suggestions.
+- **Changes:** what a category holds isn't shown, as accounts have none. What was spent and what came in is.
 
 ### Settings: settled in outline
 
@@ -190,12 +193,12 @@ Looks aside, these are the reasons, and each became a rule of the [design](../..
 - **v2:** a row of the list shows [three assets, and counts the others](../../design/ui/accounts.md#all-accounts). The account's
   page has all that it holds, and folds what it no longer holds.
 
-### Charts: open
+### Charts: settled
 
-- **`main`:** has none ([#384](https://github.com/NikolayMetchev/money-manager/issues/384)), other than the bars of the pay
-  screens.
-- **v2:** an account has [its balance over time](../../design/ui/accounts.md#the-chart), and a shop what was paid there each year.
-- **Open:** Spending has its own place now, and can have one too.
+- **`main`:** has none of money over time ([#384](https://github.com/NikolayMetchev/money-manager/issues/384)), other than the
+  bars of the pay screens.
+- **v2:** an account has [its balance over time](../../design/ui/accounts.md#the-chart), a shop what was paid there each year,
+  and Spending has [bars and columns](../../design/ui/spending.md#charts), each with the same numbers as text.
 
 ### The terminal and the command line: open
 

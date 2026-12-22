@@ -265,7 +265,7 @@ order. [Why, and what changed](evidence.md) is an example:
 | 4 | [Sources](sources.md): **for review**, and [To do](todo.md) | Together they are what happens when a file is added |
 | 5 | [Pay](pay.md) and [Checks](checks.md): **for review** | |
 | 6 | [History](history.md) and [Set-up](setup.md), with the page of a [person](setup.md#a-persons-page) | |
-| 7 | [Spending](spending.md) | Nothing has a category at first |
+| 7 | [Spending](spending.md): **for review** | Nothing has a category at first |
 
 ## Still to design
 

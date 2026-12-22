@@ -23,6 +23,9 @@ The design is written with the recommendation.
 | 41 | Is a file that nothing recognises kept in the database? | Only if a person added it by hand. One that is found in a folder is listed with the reason, and stays there. A folder such as Downloads can hold hundreds of private papers, and the database goes to the cloud | [Sources](design/ui/sources.md#when-nothing-recognises-a-file) |
 | 42 | Is a question that was put off, put off on every device, or only on this one? | On every device. It is one list, and whoever put it off doesn't want to see it again on the phone | [To do](design/ui/todo.md#putting-a-question-off) |
 | 43 | What does the number on To do count? | Questions, not payments, and only those that keep something from being added or counted. Two shops with similar names aren't in it, nor is what was put off | [To do](design/ui/todo.md#the-list) |
+| 44 | Is a refund taken off what was spent in the month it arrived, or in that of its purchase? | The month it arrived. A month that is over doesn't change later, and agrees with what the accounts did in it | [Spending](design/ui/spending.md#how-it-works) |
+| 45 | Does the bank's own category suggest one of ours? | It is shown as the bank's words, and offered as a suggestion only if a category of ours has that name. It is never given by itself | [Spending](design/ui/spending.md#no-category-yet) |
+| 46 | Does a new database come with categories? | No. They are made in the picker while payments are given one, so the tree has only what a person uses | [Spending](design/ui/spending.md#no-category-yet) |
 
 ## Needs checking, not deciding
 
