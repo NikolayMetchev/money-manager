@@ -376,6 +376,9 @@ balances are the same, on the files of the tests and on [real ones](#g-groundwor
 - [ ] **U11. Design:** [Sources](../design/ui/sources.md), with adding and the report
 - [ ] **U12. Build:** Sources, with adding and the report
 - [ ] **U13. Design:** [To do](../design/ui/todo.md)
+- [ ] **U13a. "Are these one?" without matching everything again.** It takes about 17 seconds on 100,000 transactions, as
+  every record is paired with those near it each time it is asked. Keep or update the suggestions as changes are made.
+  Done before U14.
 - [ ] **U14. Build:** To do, including [corrections that lost their target](../design/database/history.md#when-a-reading-loses-a-target)
 - [ ] **U15. Design:** [Pay](../design/ui/pay.md)
 - [ ] **U16. Build:** Pay

@@ -59,22 +59,29 @@ class PayQueries(
                         FigureAmount(it.figure, it.leg_id, null, Amount(asset(it.asset_id, it.asset), BigDecimal(it.amount))),
                     )
                 }
+            // Several records can support one amount, each listing its parts: those of one are taken, as the engine does.
             val parts =
-                queries.figureSubLineList().awaitAsList().map {
-                    Found(
-                        it.subject,
-                        it.transaction_id,
-                        it.event_date,
-                        FigureAmount(
-                            it.figure,
-                            it.leg_id,
-                            it.description,
-                            Amount(asset(it.asset_id, it.asset), fromLedgerUnits(it.amount)),
-                        ),
-                    )
-                }
+                queries
+                    .figureSubLineList()
+                    .awaitAsList()
+                    .groupBy { Triple(it.subject, it.figure, it.leg_id) }
+                    .values
+                    .flatMap { rows -> rows.filter { row -> row.record_line_id == rows.minOf { it.record_line_id } } }
+                    .map {
+                        Found(
+                            it.subject,
+                            it.transaction_id,
+                            it.event_date,
+                            FigureAmount(
+                                it.figure,
+                                it.leg_id,
+                                it.description,
+                                Amount(asset(it.asset_id, it.asset), fromLedgerUnits(it.amount)),
+                            ),
+                        )
+                    }
             val entries =
-                (whole.distinct() + parts.distinct())
+                (whole.distinct() + parts)
                     .groupBy { it.subject to it.transaction }
                     .map { [_, found] ->
                         PayEntry(found.first().subject, found.first().transaction, found.first().date, found.map { it.amount })
@@ -86,7 +93,7 @@ class PayQueries(
                         it.figure,
                         Instant.fromEpochSeconds(it.from_timestamp),
                         Instant.fromEpochSeconds(it.to_timestamp),
-                        Amount(AssetName(AssetKey.Named(it.asset), it.asset), BigDecimal(it.amount)),
+                        Amount(asset(it.asset_id, it.asset), BigDecimal(it.amount)),
                     )
                 }
             PayOverview(entries, totals)

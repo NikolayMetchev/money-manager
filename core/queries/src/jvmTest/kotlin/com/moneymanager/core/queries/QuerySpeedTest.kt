@@ -36,7 +36,7 @@ private object Limits {
     val EVERYTHING = 10.seconds
 
     /** Matching everything again, to ask "are these one?". */
-    val MATCHING = 3.minutes
+    val MATCHING = 90.seconds
 }
 
 private const val TRANSACTIONS = 100_000

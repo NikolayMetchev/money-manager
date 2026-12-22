@@ -41,6 +41,7 @@ class SpendingQueries(
             val own = ownAccounts(database)
             val queries = database.queriesQueries
             val fees = queries.everyFeeAccount().awaitAsList().mapTo(mutableSetOf()) { it.fee_account_id }
+            val feeLegs = queries.periodFeeLegs(from.toString(), to.toString()).awaitAsList().toSet()
             val categories = queries.everyTransactionCategory().awaitAsList().associate { it.transaction_id to it.category_id }
             val refunds = queries.everyRefund().awaitAsList().toSet()
             val symbols = queries.everyAsset().awaitAsList().associate { it.id to it.symbol }
@@ -63,7 +64,11 @@ class SpendingQueries(
                 val exchange = changes.values.any { it > BigDecimal.ZERO } && changes.values.any { it < BigDecimal.ZERO }
                 val moved =
                     if (exchange) {
-                        sums(legs.filter { it.account_id in fees }.map { assetKey(it.asset_id, it.asset) to -BigDecimal(it.amount) })
+                        sums(
+                            legs.filter { it.id in feeLegs || it.account_id in fees }.map {
+                                assetKey(it.asset_id, it.asset) to -BigDecimal(it.amount)
+                            },
+                        )
                     } else {
                         changes
                     }

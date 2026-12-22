@@ -222,7 +222,7 @@ Every query has a limit on a ledger of 100,000 transactions, all in one account,
 | A part of a list, one transaction, Why | 1 second |
 | A part of one account's transactions, with the balance after each | 3 seconds |
 | Accounts, Spending, Pay, Checks, To do, Set-up | 10 seconds |
-| "Are these one?", which matches everything again | 3 minutes |
+| "Are these one?", which matches everything again | 90 seconds |
 
 No part of a list reads a large table from end to end. The balance after each row is the exception in cost, not in plan:
 it adds up every older amount of the account, through an index.

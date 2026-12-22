@@ -1,0 +1,71 @@
+package com.moneymanager.core.queries
+
+import com.moneymanager.bigdecimal.BigDecimal
+import com.moneymanager.core.model.AccountRecord
+import com.moneymanager.core.model.EventTime
+import com.moneymanager.core.model.Fact
+import com.moneymanager.core.model.ImportRecord
+import com.moneymanager.core.model.OrderMeasure
+import com.moneymanager.core.model.OrderNumber
+import com.moneymanager.core.model.OrderQuantity
+import com.moneymanager.core.model.OrderRecord
+import com.moneymanager.core.model.OrderSide
+import com.moneymanager.core.model.OrderState
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.time.Duration.Companion.days
+import kotlin.time.Instant
+
+class OrdersQueriesTest {
+    private val number = OrderNumber("Exchange order", "8841")
+
+    private fun order(
+        state: OrderState,
+        quantity: String,
+    ) = OrderRecord(
+        number,
+        AccountRecord(listOf(Fact("Exchange")), emptyList()),
+        Instant.parse("2026-05-03T09:00:00Z"),
+        OrderSide.BUY,
+        asset("ETH"),
+        asset("GBP"),
+        state,
+        OrderQuantity(OrderMeasure.ASSET, BigDecimal(quantity)),
+        BigDecimal("2000"),
+    )
+
+    private fun fill(
+        second: Int,
+        gbp: String,
+        eth: String,
+    ) = ImportRecord(
+        EventTime.Exact(Instant.parse("2026-05-03T10:00:0${second}Z")),
+        "Bought ETH",
+        lines =
+            listOf(
+                own("Exchange", gbp).copy(exchanged = true),
+                own("Exchange", eth, "ETH").copy(exchanged = true),
+            ),
+        fillOf = number,
+    )
+
+    @Test
+    fun `an order is what its newest record says and lists its fills`() =
+        engineLedger { database ->
+            database.import(statement("open", emptyList(), orders = listOf(order(OrderState.OPEN, "3"))))
+            database.import(
+                statement(
+                    "filled",
+                    listOf(fill(1, "-2000", "1"), fill(2, "-4000", "2")),
+                    producedAt = NOW + 1.days,
+                    orders = listOf(order(OrderState.FILLED, "2.5")),
+                ),
+            )
+            val shown = SetupQueries(database).orders().single()
+            assertEquals("8841" to "Exchange order", shown.number to shown.type)
+            assertEquals("FILLED" to "BUY", shown.state to shown.side)
+            assertEquals(Triple("Exchange", "ETH", "GBP"), Triple(shown.account, shown.asset, shown.against))
+            assertEquals("2.5" to "2000", shown.quantity.toString() to shown.limitPrice.toString())
+            assertEquals(2, shown.transactions.size)
+        }
+}

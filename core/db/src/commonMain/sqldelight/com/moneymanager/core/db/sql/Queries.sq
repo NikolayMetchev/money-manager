@@ -295,6 +295,7 @@ ORDER BY record_line_figure.subject, t.event_date, leg.transaction_id, leg.id;
 
 figureSubLineList:
 SELECT record_sub_line_figure.subject, record_sub_line_figure.figure, record_sub_line.description, record_sub_line.amount,
+    record_sub_line.record_line_id,
     leg.id AS leg_id, leg.transaction_id, t.event_date, leg_asset.asset_id, leg.asset
 FROM record_sub_line_figure
 JOIN record_sub_line ON record_sub_line.id = record_sub_line_figure.record_sub_line_id
@@ -307,13 +308,14 @@ ORDER BY record_sub_line_figure.subject, t.event_date, leg.transaction_id, recor
 
 everyStatedTotal:
 SELECT stated_total.subject, stated_total.figure, stated_total.from_timestamp, stated_total.to_timestamp, stated_line.amount,
-    stated_line.asset
+    stated_line.asset, record_line_asset.asset_id
 FROM stated_total JOIN stated_line ON stated_line.id = stated_total.record_line_id
+LEFT JOIN record_line_asset ON record_line_asset.record_line_id = stated_line.id
 ORDER BY stated_total.subject, stated_total.figure, stated_total.to_timestamp, stated_line.id;
 
 -- Spending.
 periodLegs:
-SELECT leg.transaction_id, leg_account.account_id, leg.asset, leg_asset.asset_id, leg.amount
+SELECT leg.id, leg.transaction_id, leg_account.account_id, leg.asset, leg_asset.asset_id, leg.amount
 FROM ledger_transaction AS t
 JOIN leg ON leg.transaction_id = t.id
 LEFT JOIN leg_account ON leg_account.leg_id = leg.id
@@ -321,6 +323,15 @@ LEFT JOIN leg_asset ON leg_asset.leg_id = leg.id
 WHERE t.event_date >= :fromDate AND t.event_date <= :toDate
 AND NOT EXISTS (SELECT 1 FROM void_transaction WHERE void_transaction.transaction_id = t.id)
 ORDER BY t.event_date, t.id;
+
+-- The legs that a line saying it is a fee supports.
+periodFeeLegs:
+SELECT record_line_match.leg_id
+FROM ledger_transaction AS t
+JOIN leg ON leg.transaction_id = t.id
+JOIN record_line_match ON record_line_match.leg_id = leg.id
+JOIN record_line_fee ON record_line_fee.record_line_id = record_line_match.line_id
+WHERE t.event_date >= :fromDate AND t.event_date <= :toDate;
 
 everyTransactionCategory:
 SELECT transaction_id, category_id FROM transaction_category;
