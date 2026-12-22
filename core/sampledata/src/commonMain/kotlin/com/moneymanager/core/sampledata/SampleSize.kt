@@ -11,6 +11,5 @@ data class SampleSize(
     companion object {
         val SMALL = SampleSize(200)
         val MEDIUM = SampleSize(2_000)
-        val LARGE = SampleSize(20_000)
     }
 }

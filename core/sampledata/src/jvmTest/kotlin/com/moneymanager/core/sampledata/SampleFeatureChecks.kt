@@ -19,10 +19,10 @@ internal val FEATURE_CHECKS: List<Pair<String, suspend MoneyManagerDatabase.() -
             val people = entitiesOfKind("PERSON")
             people.size >= 3 && people.count { person -> ownedAccounts(person.id) > 0 } >= 2
         },
-        "an account has several owners" to { owners("Santander") >= 2 },
+        "an account has several owners" to { entitiesQueries.ownersOf(accountId("Santander")).awaitAsList().size >= 2 },
         "an account has bank details and a second identity" to { identifiers("Monzo") >= 2 },
         "an account has an IBAN and a card number" to { identifiers("Santander") >= 2 },
-        "an account has another name" to { names("Monzo") >= 2 },
+        "an account has another name" to { entitiesQueries.namesOf(accountId("Monzo")).awaitAsList().size >= 2 },
         "an account has a pattern" to { entitiesQueries.namePatterns("ACCOUNT").awaitAsList().isNotEmpty() },
         "an institution has its own name for an account" to { entitiesQueries.institutionNames("ACCOUNT").awaitAsList().isNotEmpty() },
         "two accounts are merged" to { entitiesQueries.activeMerges().awaitAsList().isNotEmpty() },
@@ -79,7 +79,7 @@ internal val FEATURE_CHECKS: List<Pair<String, suspend MoneyManagerDatabase.() -
         },
         "a download from a provider" to
             { strategiesQueries.connections().awaitAsList().isNotEmpty() && sourceNames().any { it == "Monzo joint" } },
-        "a PDF with its lines" to { filesQueries.pdfPages(sourceOf("payslip-")).awaitAsList().isNotEmpty() },
+        "a PDF with its lines" to { filesQueries.pdfPages(payslipSource()).awaitAsList().isNotEmpty() },
         "a card statement in OFX" to { sourceNames().any { it == CARD_FILE } },
         "a removed file" to {
             val removed = ledgerQueries.knownFiles().awaitAsList().size
@@ -108,14 +108,10 @@ private suspend fun MoneyManagerDatabase.entitiesOfKind(kind: String) = entities
 
 private suspend fun MoneyManagerDatabase.accountId(name: String) = entitiesOfKind("ACCOUNT").first { it.name == name }.id
 
-private suspend fun MoneyManagerDatabase.owners(account: String) = entitiesQueries.ownersOf(accountId(account)).awaitAsList().size
-
 private suspend fun MoneyManagerDatabase.ownedAccounts(person: Long) =
     entitiesOfKind("ACCOUNT").count { account -> entitiesQueries.ownersOf(account.id).awaitAsList().any { it.person_id == person } }
 
 private suspend fun MoneyManagerDatabase.identifiers(account: String) = entitiesQueries.identifiersOf(accountId(account)).awaitAsList().size
-
-private suspend fun MoneyManagerDatabase.names(account: String) = entitiesQueries.namesOf(accountId(account)).awaitAsList().size
 
 private suspend fun MoneyManagerDatabase.assetSymbols() = entitiesOfKind("ASSET").map { assetsQueries.assetSymbol(it.id).awaitAsOne() }
 
@@ -125,11 +121,11 @@ private suspend fun MoneyManagerDatabase.transactions() = reportQueries.reportTr
 
 private suspend fun MoneyManagerDatabase.sourceNames() = reportQueries.reportSources().awaitAsList().map { it.name }
 
-private suspend fun MoneyManagerDatabase.sourceOf(prefix: String) =
+private suspend fun MoneyManagerDatabase.payslipSource() =
     reportQueries
         .reportSources()
         .awaitAsList()
-        .first { it.name.startsWith(prefix) }
+        .first { it.name.startsWith("payslip-") }
         .source_id
 
 private suspend fun MoneyManagerDatabase.recordsOf(transaction: Long) =

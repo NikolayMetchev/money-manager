@@ -15,7 +15,7 @@ internal suspend fun SampleContext.addFolder() {
     val folder = database.ledgerQueries.lastId().awaitAsOne()
     queries.saveLocalFolder(folder, device, "/sample/Statements")
     queries.setFolderAccount(folder, "Monzo", account("Monzo"))
-    val source = read(MARCUS_FILE, marcusCsv(), null).batch.source
+    val source = read(MARCUS_FILE, marcusCsv()).batch.source
     apply(
         ImportRequest(
             time = now,

@@ -302,6 +302,8 @@ exclude:
   # receiver's type lives in another module, so its members resolve to nothing here.
   - name: UnusedReceiverParameter
     paths:
+      # [5] — each receiver is the database, whose generated queries the check runs.
+      - core/sampledata/src/jvmTest/kotlin/com/moneymanager/core/sampledata/SampleFeatureChecks.kt
       # [5] — the receiver is the database, whose generated queries the helper runs.
       - screens/cli/src/commonTest/kotlin/com/moneymanager/screens/cli/ImportCommandsTest.kt
       # [5] — the receiver is the database, whose generated queries the helper runs.
@@ -610,6 +612,8 @@ exclude:
       - screens/desktop/src/main/kotlin/com/moneymanager/screens/desktop/Main.kt
       # [5] — the native database manager, built by the old mm's native platform code, which belongs to no module.
       - app/db/core/src/nativeMain/kotlin/com/moneymanager/database/NativeDatabaseManager.kt
+      # [2] — the sizes a sample can have: tools/sample-db and SampleDataTest use them.
+      - core/sampledata/src/commonMain/kotlin/com/moneymanager/core/sampledata/SampleSize.kt
       # [5] — clikt builds the option's choices from the enum's entries.
       - screens/cli/src/commonMain/kotlin/com/moneymanager/screens/cli/ImportCommand.kt
       # [2][5] — mm's own: the exit code of a run that needs a person, the choices clikt builds from the enum's

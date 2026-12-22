@@ -41,13 +41,11 @@ internal const val CLOSED_GAP = "Exchange fee"
 private const val EXCHANGE = "Coinvault Exchange"
 private const val WALLET = "Hardware Wallet"
 
-private fun money(code: String) = AssetRecord(identifiers = listOf(Fact(AssetIdentifier.CurrencyCode(code))))
-
 private fun coin(ticker: String) = AssetRecord(identifiers = listOf(Fact(AssetIdentifier.Ticker(ticker))))
 
 private val BTC = coin("BTC")
 private val ETH = coin("ETH")
-private val GBP = money("GBP")
+private val GBP = AssetRecord(identifiers = listOf(Fact(AssetIdentifier.CurrencyCode("GBP"))))
 
 private class Amount(
     val account: String,
@@ -114,17 +112,16 @@ private fun SampleContext.file(
     return FileBatch(name, rows, batch, name.encodeToByteArray())
 }
 
-private fun trade(
+private fun bitcoinTrade(
     daysAgo: Int,
     description: String,
     pounds: String,
     coins: String,
-    asset: AssetRecord,
     order: OrderNumber,
 ) = Event(
     daysAgo,
     description,
-    listOf(Amount(EXCHANGE, pounds, GBP, exchanged = true), Amount(EXCHANGE, coins, asset, exchanged = true)),
+    listOf(Amount(EXCHANGE, pounds, GBP, exchanged = true), Amount(EXCHANGE, coins, BTC, exchanged = true)),
     order = order,
 )
 
@@ -156,8 +153,8 @@ internal suspend fun SampleContext.addBatches() {
     val trades =
         listOf(
             deposit,
-            trade(79, "Bought BTC", "-1200", "0.03", BTC, filled),
-            trade(78, "Bought more BTC", "-800", "0.02", BTC, filled),
+            bitcoinTrade(79, "Bought BTC", "-1200", "0.03", filled),
+            bitcoinTrade(78, "Bought more BTC", "-800", "0.02", filled),
             Event(
                 75,
                 "Bought ETH with a fee",
