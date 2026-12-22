@@ -14,6 +14,7 @@ class Table(
 
 /** The row of [table] with this strategy's columns: all of `columns`, and none in neither `columns` nor `optional`. */
 fun Strategy.heading(table: Table): Int? {
+    val recognise = recognise ?: return null
     val required = recognise.columns.toSet()
     val allowed = required + recognise.optional
     if (required.isEmpty()) return null
@@ -45,6 +46,7 @@ fun Strategy.tableRows(
 
 /** Whether [table] is one of this strategy's files: its kind, its heading, its sheet, and each of `if` for at least one row. */
 fun Strategy.fits(table: Table): Boolean {
+    val recognise = recognise ?: return false
     if (recognise.kind != table.kind) return false
     if (recognise.sheet != null && table.sheetName != null && recognise.sheet != table.sheetName) return false
     val heading = heading(table) ?: return false

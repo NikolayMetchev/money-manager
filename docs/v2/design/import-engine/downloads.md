@@ -144,11 +144,42 @@ when scheduling calls. [Binance Spot REST account trade list](https://developers
 
 Without `paging`, one response is everything.
 
+| Part of `paging` | Says |
+|---|---|
+| `send` | The query parameter that asks for a page |
+| `read` | Where the next token, or the last item's id or time, is: `next`, `result.nextPageCursor` |
+| `link` | The token is a link, and its query asks for the next page |
+| `decode` | The token arrives percent-encoded, and is decoded so that it goes back as the server wrote it |
+| `pages` | An offset counts pages, from one, rather than items |
+| `size`, `sizeParameter` | How many items a page holds, and the parameter that asks for that many. A shorter page is the last |
+| `add` | What is added to the last item's id: 1 asks for the items after it |
+| `formats` | The last item's time is read in these, and the pages stop once they reach what the last download had |
+
+A page ends the walk when it is short, when its token is blank or the one just sent, or when its last item is the one before.
+
 ## Only what is new
 
 The next download starts where the last one ended, with a week's overlap, because payments can change after they first appear.
 How far each request got is [stored](../database/content.md#api-downloads) only once all its pages have arrived. A person can
 ask for everything again.
+
+**How far a request got is kept for what it asks:** its method, path and query, without its dates and pages. So two requests
+to one path, one for deposits and one for withdrawals, each start from where they ended.
+
+| Part of `window` | Says |
+|---|---|
+| `from`, `to` | The query parameters for the first and the last moment asked about. Some servers only take the first |
+| `days` | The most days a request may ask about at once |
+| `format` | How a moment is written: `iso`, `seconds`, `milliseconds` or `date` |
+| `goBack` | How many days back the first download goes |
+| `skip` | A condition on a refusal that means the server has nothing that far back, so the window is passed over |
+
+**Windows start at multiples of `days` since 1970.** So the windows a later download asks about are the same as the ones an
+earlier one did, and their responses can be compared. Each spans a millisecond less than `days`, as servers count the limit
+inclusively. A window that fails stops the request: how far it got is where the next download starts.
+
+A request without a window, paged by the time of its items, stops at the week before the last download, and then counts as
+fetched up to now.
 
 An item in the overlap is downloaded twice, in two sources. Its identifier makes them one event, and [the newer one
 wins](../database/records.md#when-records-disagree).
@@ -176,6 +207,28 @@ This is the part that differs most between providers, and none of it is about mo
 | `jwt` | Each request carries a small signed document, whose fields are listed | Coinbase |
 
 `token` can also have a `challenge`, for a bank that answers "sign this first".
+
+A signed request, as Binance's are:
+
+```json
+"sign": {
+  "algorithm": "hmac-sha256",
+  "message": ["{@query}"],
+  "put": [{ "header": "X-MBX-APIKEY", "value": "{@key}" }, { "query": "timestamp", "value": "{@millis}" }],
+  "signature": { "query": "signature" }
+}
+```
+
+`put` adds what is signed with the request, then `message` is signed: text, or `{ "sha256": [...] }` for a hash of parts.
+Kraken signs `["{@path}", { "sha256": ["{@nonce}", "{@body}"] }]` with a secret that `secretIs` base64. A part may read
+`{@key}`, `{@nonce}` (the time in milliseconds, always more than the last), `{@millis}`, `{@seconds}`, `{@method}`,
+`{@path}`, `{@query}` and `{@body}`; a JWT's fields also `{@expires}` and `{@host}`. The algorithms are HMAC with SHA-256 or
+SHA-512 and Ed25519, and for a JWT ES256 and EdDSA. What signing adds is not kept with the download: a kept request is what
+was asked, with no key, signature or time in it.
+
+When a server says there were too many requests, the download waits for as long as its `Retry-After` says, or `pace.wait`
+seconds, and tries again, at most `pace.tries` times. A request that still fails is an error of that download, and the others
+go on.
 
 **Secrets are never in a strategy,** or in the database. They are in the password-protected credentials file. `auth` says only
 which ones are needed, so that the app can ask for them.

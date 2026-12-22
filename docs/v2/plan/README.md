@@ -241,8 +241,13 @@ Each item brings its tables, queries and rules, on every platform.
 - [x] **S4. [SQLite files](../design/import-engine/strategies.md#sqlite-files).**
 - [ ] **S4a. SQLite files on Android, native and in the browser.** S4 reads them on the JVM only, where the v2 app runs
   (`platformSqliteFiles` is `null` elsewhere). Brings `SqliteReadingTest.readsAnOriginalDatabaseAndRunsProjectionFunctions`.
-- [ ] **S5. [Downloads](../design/import-engine/downloads.md):** requests, pages, dates, signatures, limits, and only what is
+- [x] **S5. [Downloads](../design/import-engine/downloads.md):** requests, pages, dates, signatures, limits, and only what is
   new.
+- [ ] **S5a. A download stored and read by the engine:** its requests, the responses it keeps and how far each request got
+  ([`api_download_coverage`](../design/database/content.md#api-downloads)), for its
+  [connection](../design/database/strategies.md#connections), with each line linked to its items by JSON path and an item no
+  rule reads kept as `api_item_error`. S5 downloads and reads at the strategy (`Downloader`, `readDownload`), where the next
+  download is handed the coverage and the earlier items. Needs S6.
 - [ ] **S6. Connections and the password-protected file,** including signing in with the provider.
 - [ ] **S7. [Folders](../design/database/folders.md#looking-through-a-folder):** local and on Google Drive.
   Replace A with already known B, with and without another copy of A. Swap filenames. Refuse a replacement

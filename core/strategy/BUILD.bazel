@@ -46,6 +46,7 @@ kmp_library(
     deps = [
         "//core/model",
         "//utils/bigdecimal",
+        "//utils/httpclient",
         "//utils/parsers/csv",
         "//utils/parsers/ofx",
         "//utils/parsers/pdf",
@@ -53,9 +54,13 @@ kmp_library(
         "//utils/parsers/xlsx",
         "//utils/regex",
         "@maven_kmp//:cryptography_core",
+        "@maven_kmp//:cryptography_random",
+        "@maven_kmp//:kotlinx_coroutines_core",
         "@maven_kmp//:kotlinx_datetime",
         "@maven_kmp//:kotlinx_serialization_core",
         "@maven_kmp//:kotlinx_serialization_json",
+        "@maven_kmp//:ktor_client_core",
+        "@maven_kmp//:ktor_http",
     ],
 )
 
@@ -86,7 +91,9 @@ kmp_test(
         "//core/engine",
         "//core/model",
         "//utils/parsers/pdf",
+        "@maven_kmp//:cryptography_core",
         "@maven_kmp//:kotlinx_coroutines_test",
         "@maven_kmp//:kotlinx_datetime",
+        "@maven_kmp//:kotlinx_serialization_json",
     ],
 )
