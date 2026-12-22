@@ -454,6 +454,7 @@ One list can hold everything that is waiting, whichever part of the design it co
 | Events [set aside](records.md#3-check) | Own lines of our own sources with no leg |
 | [Suggestions](../import-engine/matching.md#suggestions) from matching | Worked out |
 | A missing payslip, and pay that no payslip explains | Worked out from the [pay periods](attributes.md#pay-periods) |
+| [Suggestions](../import-engine/matching.md#suggestions) from matching | `suggestion`, [kept with every change](../import-engine/matching.md#kept-with-every-change) |
 | A payment that a person typed, which the account's own statement doesn't list for that day | Worked out |
 | Rows and items that can't be read | `sheet_row_error` and `api_item_error` |
 | Files and connections that wait for a choice or a login | [Sources](../ui/sources.md) |

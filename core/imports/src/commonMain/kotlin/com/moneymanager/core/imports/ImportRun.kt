@@ -7,8 +7,7 @@ import com.moneymanager.core.db.sql.MoneyManagerDatabase
 import com.moneymanager.core.engine.ImportReport
 import com.moneymanager.core.engine.RequestStatus
 import com.moneymanager.core.engine.SourceReport
-import com.moneymanager.core.engine.SuggestionCounts
-import com.moneymanager.core.engine.suggestionCounts
+import com.moneymanager.core.engine.suggestions
 import com.moneymanager.core.strategy.StoredStrategy
 import com.moneymanager.core.strategy.Strategy
 import com.moneymanager.core.strategy.StrategyFiles
@@ -30,7 +29,6 @@ class ImportRun private constructor(
     private val made = mutableSetOf<Long>()
     private val changed = mutableSetOf<Long>()
     private val removed = mutableSetOf<Long>()
-    private var suggestions: SuggestionCounts? = null
 
     internal fun needs(
         kind: AttentionKind,
@@ -44,8 +42,6 @@ class ImportRun private constructor(
         made += report.transactionsMade
         changed += report.transactionsChanged
         removed += report.transactionsRemoved
-        // Suggestions are worked out over the whole database, so the latest report has them all.
-        suggestions = SuggestionCounts(report.matchSuggestions.size, report.accountSuggestions.size)
     }
 
     internal fun fileRead(
@@ -86,7 +82,7 @@ class ImportRun private constructor(
         if (decisions.isNotEmpty()) {
             needs(AttentionKind.DECISION, "decisions", "${decisions.size} decision(s) no longer have their record")
         }
-        val waiting = suggestions ?: database.suggestionCounts()
+        val waiting = database.suggestions()
         return ImportOutcome(
             folders.toList(),
             files.toList(),
@@ -94,8 +90,8 @@ class ImportRun private constructor(
             (made - removed).size,
             (changed - made - removed).size,
             (removed - made).size,
-            waiting.matches,
-            waiting.accounts,
+            waiting.matches.size,
+            waiting.accounts.size,
             attention.toList(),
         )
     }

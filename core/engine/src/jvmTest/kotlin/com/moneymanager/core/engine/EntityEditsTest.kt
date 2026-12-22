@@ -199,12 +199,16 @@ class EntityEditsTest {
                 listOf("jo's savings", "jos savings", "santander", "santandr").map { database.accountNamed(it) }
             assertEquals(
                 setOf(pair(jos, josSavings), pair(santander, santandr)),
-                database.accountSuggestions().map { it.first to it.second }.toSet(),
+                database
+                    .suggestions()
+                    .accounts
+                    .map { it.first to it.second }
+                    .toSet(),
             )
-            assertTrue(database.accountSuggestions().all { it.reason == SameAccountReason.NEARLY_SAME_NAME })
+            assertTrue(database.suggestions().accounts.all { it.reason == SameAccountReason.NEARLY_SAME_NAME })
             database.refuseSameEntity(santandr, santander, TIME)
             assertIs<MergeOutcome.Merged>(database.mergeEntity(josSavings, jos, TIME))
-            assertTrue(database.accountSuggestions().isEmpty())
+            assertTrue(database.suggestions().accounts.isEmpty())
         }
 
     @Test
@@ -224,7 +228,7 @@ class EntityEditsTest {
                     payment("Monzo", "Santander", "20", LocalDate(2026, 12, 8), row = 2),
                 ),
             )
-            val suggestion = database.accountSuggestions().single()
+            val suggestion = database.suggestions().accounts.single()
             assertEquals(SameAccountReason.KEEP_MATCHING, suggestion.reason)
             val monzo = database.accountNamed("monzo")
             val monzoBank = database.accountNamed("monzo bank")
@@ -232,7 +236,7 @@ class EntityEditsTest {
             assertEquals(4, suggestion.records.size)
             assertIs<MergeOutcome.Merged>(database.mergeEntity(monzoBank, monzo, TIME))
             assertEquals(2, database.transactions().size)
-            assertTrue(database.accountSuggestions().isEmpty())
+            assertTrue(database.suggestions().accounts.isEmpty())
         }
 
     @Test

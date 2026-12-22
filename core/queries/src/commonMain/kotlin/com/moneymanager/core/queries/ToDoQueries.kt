@@ -2,10 +2,10 @@ package com.moneymanager.core.queries
 
 import app.cash.sqldelight.async.coroutines.awaitAsList
 import com.moneymanager.core.db.sql.MoneyManagerDatabase
-import com.moneymanager.core.engine.MatchSuggestion
 import com.moneymanager.core.engine.OpenGap
-import com.moneymanager.core.engine.matchSuggestions
+import com.moneymanager.core.engine.Suggestions
 import com.moneymanager.core.engine.openGaps
+import com.moneymanager.core.engine.suggestions
 
 /** A row of a file, or an item of a download, that couldn't be read. */
 data class Unread(
@@ -54,6 +54,6 @@ class ToDoQueries(
         }
     }
 
-    /** "Are these one?" It matches everything again to find them, so it is asked apart from [open]. */
-    suspend fun possibleMatches(): List<MatchSuggestion> = database.matchSuggestions()
+    /** "Are these one?", of records and of accounts. */
+    suspend fun areTheseOne(): Suggestions = database.suggestions()
 }

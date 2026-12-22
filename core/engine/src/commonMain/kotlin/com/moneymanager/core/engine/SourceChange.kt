@@ -53,13 +53,14 @@ suspend fun MoneyManagerDatabase.changeFileSource(
         }
         this@changeFileSource.refreshAccountRecognition(change)
         this@changeFileSource.refreshAssetRecognition(change)
-        replaceConclusions(concludeAll(), change)
+        val worked = concludeAll()
+        replaceConclusions(worked.counted, change)
         if (action == SourceChange.ERASE) {
             this@changeFileSource.eraseSourceWithHistory(source, change)
             this@changeFileSource.cleanupUnusedAccountPeople()
             this@changeFileSource.cleanupUnusedAssets()
-        } else {
-            ledgerQueries.renewMark()
         }
+        this@changeFileSource.keepSuggestions(worked)
+        ledgerQueries.renewMark()
         true
     }

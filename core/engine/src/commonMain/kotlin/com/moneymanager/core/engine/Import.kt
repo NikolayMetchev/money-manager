@@ -157,22 +157,24 @@ internal suspend fun MoneyManagerDatabase.recordsForMatching(): List<Record> {
 }
 
 /** Works out every transaction again. Events whose records disagree are set aside instead. */
-internal suspend fun MoneyManagerDatabase.concludeAll(): List<Conclusion> {
+internal suspend fun MoneyManagerDatabase.concludeAll(): WorkedOut {
     ledgerQueries.clearWorkedOutSetAside(WORKED_OUT_SET_ASIDE)
     val worked = workOut()
-    keepWorkedOut(worked)
-    val conclusions = worked.conclusions
-    for (conclusion in conclusions) {
+    for (conclusion in worked.conclusions) {
         conclusion.setAside?.let { reason -> conclusion.records.forEach { ledgerQueries.setAside(it.id, reason) } }
     }
-    return checkTransactions(conclusions.filter { it.setAside == null })
+    checkTransactions(worked.counted)
+    return worked
 }
 
-/** What matching makes of the records: its suggestions too, so a report reads both from one pass. */
+/** What matching makes of the records: its suggestions too, so one pass gives both. */
 internal class WorkedOut(
     val matched: Matched,
     val conclusions: List<Conclusion>,
-)
+) {
+    /** Those that become transactions. */
+    val counted: List<Conclusion> = conclusions.filter { it.setAside == null }
+}
 
 /** Every event worked out from the records, without writing anything. Only a person sets a record aside for good. */
 internal suspend fun MoneyManagerDatabase.workOut(): WorkedOut {
@@ -299,10 +301,11 @@ private suspend fun MoneyManagerDatabase.write(
     for ([source, record] in readingAccounts) {
         entitiesQueries.recordEntity(record).awaitAsOneOrNull()?.let { strategiesQueries.recordReadingAccount(change, source, it) }
     }
-    val conclusions = this.concludeAll()
-    replaceConclusions(conclusions, change, existing, changedTransactions)
+    val worked = this.concludeAll()
+    replaceConclusions(worked.counted, change, existing, changedTransactions)
     this.cleanupUnusedAccountPeople()
     this.cleanupUnusedAssets()
+    this.keepSuggestions(worked)
     queries.renewMark()
 }
 

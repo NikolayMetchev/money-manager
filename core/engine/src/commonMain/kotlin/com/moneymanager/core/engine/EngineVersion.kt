@@ -6,8 +6,9 @@ import com.moneymanager.core.db.sql.MoneyManagerDatabase
 import kotlin.time.Instant
 
 /**
- * The revision of the matching rules. Raise it with any change to the engine that can work records out differently, so that
- * a database is worked out again, once, by the first version that has it (history.md, "When the app improves").
+ * The revision of the matching rules. Raise it with any change to the engine that can work records out differently, or ask
+ * other questions about them, so that a database is worked out again, once, by the first version that has it (history.md,
+ * "When the app improves").
  */
 const val MATCHING_RULES: Int = 1
 
@@ -69,7 +70,6 @@ internal suspend fun MoneyManagerDatabase.newChange(
     at: Instant,
     rules: Int = MATCHING_RULES,
 ): Long {
-    forgetWorkedOut()
     val recorded = recordedRules()
     val first = recorded == null && !decisionsQueries.anyChange().awaitAsOne()
     require(first || recorded == null || recorded <= rules) {
@@ -107,12 +107,13 @@ private suspend fun MoneyManagerDatabase.workOutAgain(
     status: RequestStatus,
 ): ImportReport {
     val before = snapshot()
-    val conclusions = concludeAll()
+    val worked = concludeAll()
     ledgerQueries.insertChange(at.toString())
     val change = ledgerQueries.lastId().awaitAsOne()
     decisionsQueries.saveChangeRules(change, rules.toLong())
-    if (conclusions.isNotEmpty() || before.transactions.isNotEmpty()) decisionsQueries.insertAppVersionChange(change, appVersion)
-    replaceConclusions(conclusions, change)
+    if (worked.counted.isNotEmpty() || before.transactions.isNotEmpty()) decisionsQueries.insertAppVersionChange(change, appVersion)
+    replaceConclusions(worked.counted, change)
+    keepSuggestions(worked)
     ledgerQueries.renewMark()
     return report(status, before, snapshot(), ImportRequest(time = at))
 }

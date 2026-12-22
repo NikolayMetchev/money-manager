@@ -1,0 +1,74 @@
+-- "Are these one?", as the last change that matched the records left it: what matching everything again would ask.
+CREATE TABLE suggestion (
+    id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+    kind TEXT NOT NULL CHECK (kind IN (
+        -- Records that could be one event.
+        'ONE_EVENT', 'ONE_EVENT_WITH_FEE', 'TWO_CURRENCIES', 'EXCHANGE_HALVES', 'LINES_ADD_UP',
+        -- Two accounts that could be one.
+        'KEEP_MATCHING', 'NEARLY_SAME_NAME'
+    ))
+);
+
+-- The records it is about, or that made the app ask.
+CREATE TABLE suggestion_record (
+    suggestion_id INTEGER NOT NULL REFERENCES suggestion(id) ON DELETE CASCADE,
+    position INTEGER NOT NULL CHECK (position >= 0),
+    record_id INTEGER NOT NULL REFERENCES transaction_record(id) ON DELETE CASCADE,
+    PRIMARY KEY (suggestion_id, position),
+    UNIQUE (suggestion_id, record_id)
+) WITHOUT ROWID;
+CREATE INDEX idx_suggestion_record_record ON suggestion_record(record_id);
+
+-- For a fee, the amount that one side has and the other hasn't.
+CREATE TABLE suggestion_difference (
+    suggestion_id INTEGER PRIMARY KEY NOT NULL REFERENCES suggestion(id) ON DELETE CASCADE,
+    amount TEXT NOT NULL CHECK (length(amount) > 0 AND amount NOT GLOB '*[^0-9.]*')
+);
+
+-- The two accounts that could be one. The lower id comes first.
+CREATE TABLE suggestion_accounts (
+    suggestion_id INTEGER PRIMARY KEY NOT NULL REFERENCES suggestion(id) ON DELETE CASCADE,
+    account_id INTEGER NOT NULL REFERENCES account(id) ON DELETE CASCADE,
+    other_account_id INTEGER NOT NULL REFERENCES account(id) ON DELETE CASCADE,
+    CHECK (account_id < other_account_id)
+);
+CREATE INDEX idx_suggestion_accounts_account ON suggestion_accounts(account_id);
+CREATE INDEX idx_suggestion_accounts_other ON suggestion_accounts(other_account_id);
+
+-- Has a row from when a location changed, and business days with it, until the records are matched again.
+CREATE TABLE suggestions_outdated (
+    id INTEGER PRIMARY KEY NOT NULL CHECK (id = 1)
+);
+
+suggestions:
+SELECT suggestion.id, suggestion.kind, suggestion_difference.amount AS difference, suggestion_accounts.account_id, suggestion_accounts.other_account_id
+FROM suggestion LEFT JOIN suggestion_difference ON suggestion_difference.suggestion_id = suggestion.id
+LEFT JOIN suggestion_accounts ON suggestion_accounts.suggestion_id = suggestion.id
+ORDER BY suggestion.id;
+
+suggestionRecords:
+SELECT suggestion_id, record_id FROM suggestion_record ORDER BY suggestion_id, position;
+
+suggestionsAreOutdated:
+SELECT EXISTS (SELECT 1 FROM suggestions_outdated);
+
+insertSuggestion:
+INSERT INTO suggestion (kind) VALUES (?);
+
+insertSuggestionRecord:
+INSERT INTO suggestion_record (suggestion_id, position, record_id) VALUES (?, ?, ?);
+
+insertSuggestionDifference:
+INSERT INTO suggestion_difference (suggestion_id, amount) VALUES (?, ?);
+
+insertSuggestionAccounts:
+INSERT INTO suggestion_accounts (suggestion_id, account_id, other_account_id) VALUES (?, ?, ?);
+
+deleteSuggestion:
+DELETE FROM suggestion WHERE id = ?;
+
+outdateSuggestions:
+INSERT OR IGNORE INTO suggestions_outdated (id) VALUES (1);
+
+suggestionsAreUpToDate:
+DELETE FROM suggestions_outdated;
