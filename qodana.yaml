@@ -96,6 +96,8 @@ exclude:
   # Closeable.close() as blocking, so closing the selector after a failed bind reads as blocking in a suspend function.
   - name: BlockingMethodInNonBlockingContext
     paths:
+      # [5] — SQLDelight's generated Schema.create returns an async result that is awaited; it doesn't block.
+      - core/db/src/commonMain/kotlin/com/moneymanager/core/db/LedgerFormat.kt
       - utils/googledrive/loopback/src/commonMain/kotlin/com/moneymanager/remotestorage/googledrive/loopback/LoopbackRedirectReceiver.kt
 
   # Compose @Composable functions are PascalCase by convention; the community linter has no
@@ -156,6 +158,8 @@ exclude:
   # breaks the build. EAP false positive.
   - name: UnnecessaryOptInAnnotation
     paths:
+      # [5] — the native SQLite cinterop requires ExperimentalForeignApi in native compiles.
+      - utils/sqlite3/src/nativeMain/kotlin/com/moneymanager/sqlite3/TableNames.kt
       # Native interop requires this in Bazel, while Qodana analyses the JVM model.
       - utils/parsers/ocr/src/nativeMain/kotlin/com/moneymanager/ocr/Ocr.native.kt
       # [5] — native code is analysed against the JVM (each module's `:<name>_ide_native`), where kotlinx.cinterop,
@@ -289,6 +293,8 @@ exclude:
   # receiver's type lives in another module, so its members resolve to nothing here.
   - name: UnusedReceiverParameter
     paths:
+      # [5] — the receiver is the database, whose generated queries the helper runs.
+      - core/engine/src/commonTest/kotlin/com/moneymanager/core/engine/ReopenedDatabaseTest.kt
       - core/strategy/src/jvmTest/kotlin/com/moneymanager/core/strategy/BinanceApiTest.kt
       - core/strategy/src/jvmTest/kotlin/com/moneymanager/core/strategy/CryptoComApiTest.kt
       - core/strategy/src/jvmTest/kotlin/com/moneymanager/core/strategy/CryptoComTest.kt
@@ -359,6 +365,8 @@ exclude:
   # and its KDoc links that generated MoneyManagerDatabase.
   - name: HasPlatformType
     paths:
+      # [5] — Kermit's calls in a native-only file: they return Unit, not a platform type.
+      - utils/sqlite3/driver/src/nativeMain/kotlin/com/moneymanager/sqlite3/driver/NativeSqliteDrivers.kt
       - app/ui/core/src/commonTest/kotlin/com/moneymanager/ui/PasswordDialogsTest.kt
       - app/ui/currencies/src/jvmTest/kotlin/com/moneymanager/ui/screens/currencies/AssetsScreenExportTest.kt
       # [5] — the same `= runMoneyManagerComposeUiTest { ... }` bodies: the type is Unit, not a platform type.
@@ -387,6 +395,8 @@ exclude:
 
   - name: KDocUnresolvedReference
     paths:
+      # [5] — SQLiter's NO_VERSION_CHECK, imported by this native-only file.
+      - utils/sqlite3/driver/src/nativeMain/kotlin/com/moneymanager/sqlite3/driver/NativeSqliteDrivers.kt
       # [5] — native code is analysed against the JVM (each module's `:<name>_ide_native`), where kotlinx.cinterop,
       # platform.* and the native-only libraries don't resolve: SQLiter's NO_VERSION_CHECK.
       - app/db/core/src/nativeMain/kotlin/com/moneymanager/database/NativeDatabaseManager.kt
@@ -582,6 +592,12 @@ exclude:
       - app/ui/foundation/src/commonMain/kotlin/com/moneymanager/ui/navigation/Screen.kt
   - name: UnusedSymbol
     paths:
+      # [2][5] — v2's database store: core/session, core/cloud, core/imports and the platforms' stores call it, and
+      # the test stores are read by core/db's, core/engine's and core/cloud's tests on every platform.
+      - core/db/src/commonMain/kotlin/com/moneymanager/core/db/Ledger.kt
+      - core/db/src/commonMain/kotlin/com/moneymanager/core/db/LedgerFormat.kt
+      - test/core/db/src/commonMain/kotlin/com/moneymanager/test/core/db/TestLedgers.kt
+      - test/core/db/src/nativeMain/kotlin/com/moneymanager/test/core/db/TestLedgers.native.kt
       # [2][5] — Import.kt is called by the engine's request path; catalogue installation is exercised by its JVM tests.
       - core/engine/src/commonMain/kotlin/com/moneymanager/core/engine/Import.kt
       - core/strategy/src/commonMain/kotlin/com/moneymanager/core/strategy/Catalogue.kt

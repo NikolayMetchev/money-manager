@@ -41,8 +41,12 @@ internal suspend fun openLedger(
         val connected = connect().also { driver = it }
         val database = MoneyManagerDatabase(connected)
         if (!exists) {
-            MoneyManagerDatabase.Schema.create(connected).await()
-            onCreate(database)
+            // One transaction for the whole creation. On its own each of the schema's few hundred statements would wait for the
+            // disk, which took over ten seconds on Windows.
+            database.transaction {
+                MoneyManagerDatabase.Schema.create(connected).await()
+                onCreate(database)
+            }
         }
         opened = true
         return Ledger(location, database, connected)
