@@ -1,0 +1,138 @@
+package com.moneymanager.screens.parts
+
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.moneymanager.pages.parts.PageAction
+
+/** A page: its parts under each other, apart from each other and from the edges, and scrolled together. */
+@Composable
+fun PageColumn(
+    modifier: Modifier = Modifier,
+    content: @Composable ColumnScope.() -> Unit,
+) {
+    val small = Theme.smallScreen
+    Column(
+        modifier
+            .verticalScroll(rememberScrollState())
+            .padding(horizontal = if (small) 20.dp else 36.dp, vertical = if (small) 8.dp else 12.dp),
+        verticalArrangement = Arrangement.spacedBy(if (small) 16.dp else 14.dp),
+        content = content,
+    )
+}
+
+/** What a page is about: its name, the facts that tell it from others, and what can be done with it. */
+@Composable
+fun PageHeading(
+    title: String,
+    modifier: Modifier = Modifier,
+    facts: List<String> = emptyList(),
+    actions: List<PageAction> = emptyList(),
+) {
+    Row(modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(20.dp)) {
+        Column(Modifier.weight(1f), Arrangement.spacedBy(4.dp)) {
+            Words(title, Modifier.semantics { heading() }, Theme.type.title)
+            if (facts.isNotEmpty()) {
+                Words(facts.joinToString("  ·  "), style = Theme.type.small, color = Theme.colours.quiet)
+            }
+        }
+        Actions(actions)
+    }
+}
+
+/** A part with a heading of its own and a black line under it. [aside] is said at the line's other end. */
+@Composable
+fun Section(
+    title: String,
+    modifier: Modifier = Modifier,
+    aside: String = "",
+    content: @Composable ColumnScope.() -> Unit,
+) {
+    Column(modifier) {
+        Row(Modifier.padding(bottom = 5.dp)) {
+            Words(title, Modifier.weight(1f).alignByBaseline().semantics { heading() }, Theme.type.heading)
+            Words(aside, Modifier.alignByBaseline(), Theme.type.small, Theme.colours.quiet)
+        }
+        Rule(color = Theme.colours.ink)
+        content()
+    }
+}
+
+/**
+ * A line that can be opened in place, such as "Why" or "4 that are empty". It [says] what is inside while it is closed.
+ */
+@Composable
+fun Folded(
+    title: String,
+    open: Boolean,
+    onToggle: (Boolean) -> Unit,
+    modifier: Modifier = Modifier,
+    says: String = "",
+    content: @Composable ColumnScope.() -> Unit,
+) {
+    Column(modifier.fillMaxWidth()) {
+        Row(
+            Modifier
+                .fillMaxWidth()
+                .clickable(role = Role.Button, onClickLabel = if (open) "Close" else "Open") { onToggle(!open) }
+                .touchable(40.dp)
+                .padding(vertical = 6.dp),
+            horizontalArrangement = Arrangement.spacedBy(14.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Words(title, Modifier.width(96.sp.asDp()), Theme.type.heading)
+            Words(says, Modifier.weight(1f), Theme.type.small, Theme.colours.quiet)
+            Symbol(if (open) Icon.DOWN else Icon.RIGHT, Theme.colours.quiet, size = 14.dp)
+        }
+        if (open) content()
+        Rule()
+    }
+}
+
+/** One of a few, all in sight: tabs such as "Transactions" and "About", or the answers to a question. */
+@Composable
+fun <T> Choices(
+    options: List<T>,
+    chosen: T?,
+    onChoose: (T) -> Unit,
+    label: (T) -> String,
+    modifier: Modifier = Modifier,
+    upright: Boolean = false,
+    enabled: Boolean = true,
+) {
+    val one: @Composable (T) -> Unit = { option ->
+        val isChosen = option == chosen
+        Row(
+            Modifier
+                .selectable(selected = isChosen, enabled = enabled, role = Role.RadioButton) { onChoose(option) }
+                .touchable(30.dp),
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            val color = if (isChosen) Theme.colours.accent else Theme.colours.quiet
+            Symbol(if (isChosen) Icon.CHOSEN_CIRCLE else Icon.CIRCLE, color, size = 16.dp)
+            Words(label(option))
+        }
+    }
+    if (upright) {
+        Column(modifier) { options.forEach { one(it) } }
+    } else {
+        Row(modifier, horizontalArrangement = Arrangement.spacedBy(16.dp)) { options.forEach { one(it) } }
+    }
+}

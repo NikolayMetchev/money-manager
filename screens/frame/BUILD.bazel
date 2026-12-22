@@ -26,6 +26,9 @@ kmp_library(
     exports = ["//pages/ledger"],
     deps = [
         "//pages/frame",
+        "//pages/parts",
+        "//screens/parts",
+        "//utils/bigdecimal",
         "@maven_kmp//:androidx_compose_runtime",
         "@maven_kmp//:androidx_compose_runtime_runtime_saveable",
         "@maven_kmp//:compose_foundation",
