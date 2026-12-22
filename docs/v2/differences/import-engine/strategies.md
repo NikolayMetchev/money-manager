@@ -151,6 +151,14 @@ The models on `main` are 4,417 lines of Kotlin, and the built-in strategies 9,03
   `Freetrade Limited`, which has no statement, so once they are one event the money [lands on the
   ISA](../../design/database/records.md#which-claims-count). A file whose name says neither ISA nor GIA isn't recognised.
 
+### Celsius: settled
+
+- **`main`:** a transfer in was booked from `Celsius Deposits` and a withdrawal to `Celsius Withdrawals`, placeholders tagged as
+  unidentified.
+- **v2:** neither names an account, so the coin waits on Unidentified until the other wallet's record meets it. A withdrawal
+  Celsius never confirmed is void, as on `main`. The old coin `LUNC` stays `LUNC`, as [one code for two
+  coins](../database/assets.md#one-code-for-two-coins-settled) says.
+
 ### Card numbers: settled
 
 - **`main`:** a funding reference in an attribute, matched with a pattern on the account.

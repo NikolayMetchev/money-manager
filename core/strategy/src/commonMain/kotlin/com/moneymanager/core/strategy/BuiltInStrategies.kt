@@ -16,6 +16,7 @@ val builtInStrategies: List<Strategy> by lazy {
         CURVE_CSV,
         CURVE_HISTORY_CSV,
         FREETRADE_CSV,
+        CELSIUS_CSV,
         SANTANDER_QIF,
         AMERICAN_EXPRESS_QIF,
         AMERICAN_EXPRESS_PDF,
