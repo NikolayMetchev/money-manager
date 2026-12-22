@@ -97,7 +97,7 @@ An account is ours if one of these holds:
 
 **A payment that names a friend doesn't make the friend's account ours,** although it says [who owns
 it](../database/accounts.md#owners). [Spending](spending.md) uses the same rule: paying a friend isn't moving our own money.
-(This is [question Q-U9-1](../../decisions.md#undecided).)
+(This is [question 34](../../decisions.md#undecided).)
 
 ### An account of ours
 
@@ -193,7 +193,7 @@ isn't a mistake, but the answer at the top is then not what the bank says.
 - **If an older file arrives later,** the typed payment is too much. The balances then no longer agree from their first day,
   and the verdict offers to remove it.
 
-(This is [question Q-U9-2](../../decisions.md#undecided).)
+(This is [question 35](../../decisions.md#undecided).)
 
 #### About the account
 
