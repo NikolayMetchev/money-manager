@@ -312,6 +312,9 @@ Adopting an event doesn't copy it. Its records start to count as evidence, like 
 
 Everything in that event is adopted together, so a trade brings its fee.
 
+**An event that agrees in part adds nothing.** If we have the trade and lack only its fee, the adopted event matches our trade,
+and our own lines say what happened. What is missing is added as a payment instead.
+
 ## Stated figures
 
 Some amounts in a source are not movements. "Balance £640" moves nothing, and neither does "Tax paid this year: £4,120". They

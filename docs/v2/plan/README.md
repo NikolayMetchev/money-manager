@@ -408,7 +408,11 @@ balances are the same, on the files of the tests and on [real ones](#g-groundwor
 - [ ] **U14. Build:** To do, including [corrections that lost their target](../design/database/history.md#when-a-reading-loses-a-target)
 - [ ] **U15. Design:** [Pay](../design/ui/pay.md)
 - [ ] **U16. Build:** Pay
-- [ ] **U17. Design:** [Checks](../design/ui/checks.md)
+- [x] **U17. Design:** [Checks](../design/ui/checks.md). A balance that doesn't agree is shown with what could explain it, and
+  a comparison starts with what doesn't agree and counts the rest.
+- [ ] **U17a. What comparing needs from the engine.** One of their events agrees with several of ours, many decisions are worked
+  out once, what only compares matches nothing again, and the comparison says how it paired. The list is in [the
+  design](../design/ui/checks.md#what-has-to-be-added). Done before U18.
 - [ ] **U18. Build:** Checks
 - [ ] **U19. Design:** [History](../design/ui/history.md)
 - [ ] **U20. Build:** History
