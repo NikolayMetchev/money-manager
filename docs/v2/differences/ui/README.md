@@ -181,11 +181,14 @@ Looks aside, these are the reasons, and each became a rule of the [design](../..
   ([#205](https://github.com/NikolayMetchev/money-manager/issues/205)).
 - **v2:** one search over everything, and a list of all transactions.
 
-### People: settled in outline
+### People: settled
 
 - **`main`:** one of the six places: a list of people, with the accounts of each.
 - **v2:** the list moves to Set-up, and [a person gets a page](../../design/ui/setup.md#a-persons-page), which any mention of
   them leads to.
+- **Stays:** adding, renaming, other names, merging and undoing it, deleting, and taking names to another database.
+- **Changes:** a person has one name, not first, middle and last. A person can be a favourite, and their page says what was
+  paid between them and us.
 
 ### Categories and spending: settled
 
@@ -196,10 +199,41 @@ Looks aside, these are the reasons, and each became a rule of the [design](../..
   They are given by who was paid, many at once, with suggestions.
 - **Changes:** what a category holds isn't shown, as accounts have none. What was spent and what came in is.
 
-### Settings: settled in outline
+### Assets: settled
+
+- **`main`:** a place with a tab for currencies and one for coins.
+- **v2:** one list in Set-up, grouped by kind, and [a page for each asset](../../design/ui/setup.md#an-assets-page) with what
+  is held of it and what each source calls it.
+- **Stays:** finding by any name or code, adding and removing names, and adding and deleting assets.
+- **Changes:** a name or code from a file or the catalogue can be refused. The symbol, kind and decimals can be chosen.
+
+### Strategies, connections and folders: settled
+
+- **`main`:** a screen each for the CSV and the API strategies, the catalogue, the shared ones, the connections, and the import
+  directories.
+- **v2:** [pages in Set-up](../../design/ui/setup-imports.md), with one list of strategies for files and connections.
+- **Stays:** adding from the catalogue one or all, sharing on Drive with a choice for each that differs, giving one as a file,
+  the steps for making a key and the signing key, and folders on a disk and on Drive.
+- **Changes:** what differs is shown before anything replaces a strategy. A strategy that was changed here isn't
+  overwritten by "Update all".
+
+### Categories: settled
+
+- **`main`:** a place for the tree of categories. A category belongs to an account.
+- **v2:** [what the money went on](../../design/ui/spending.md) gets the place, and [the tree](../../design/ui/setup.md#categories)
+  is arranged in Set-up.
+- **Stays:** adding, renaming, dragging one into another or to the top, and removing.
+- **Changes:** a category [belongs to a payment](../database/transactions.md#categories-settled), so every payment needs one.
+  Removing one asks what its payments become, instead of leaving them without one.
+
+### Settings: settled
 
 - **`main`:** one long page. What belongs to the database and what belongs to the device are side by side.
-- **v2:** [two halves](../../design/ui/setup.md).
+- **v2:** [two halves](../../design/ui/setup.md), each a page of its own for one thing.
+- **Stays:** locations with their holidays, the default currency and location, the credentials file and its backup, the
+  copy on Drive, the size of the database and running the wizard again.
+- **Changes:** sample data goes into a new database, never into one in use. There are no materialized views to rebuild.
+  The list of crypto coins is updated as part of the catalogue's list of assets. A copy that isn't chosen is kept.
 
 ### The strategy editor: settled
 
