@@ -166,6 +166,7 @@ private class Assembly(
 
         /** A claim or a fee that leaves out its amount gets what makes its asset add up to zero. */
         val balances get() = !build.amountGiven && (standing == LineIs.CLAIMED || standing == LineIs.FEE)
+        val stated get() = standing in setOf(LineIs.BALANCE, LineIs.WORTH, LineIs.TOTAL)
         lateinit var asset: AssetRecord
         lateinit var standing: LineIs
     }
@@ -201,17 +202,17 @@ private class Assembly(
             refuse("A complete list of balances has an unread amount")
         }
         val merged = mergeTradeLines(lines) + mergeClaimedLines(lines)
-        // A balance of nothing is still a balance the statement states; any other line of nothing moves nothing.
+        // A stated figure of zero is still evidence; a movement of zero moves nothing.
         val counted =
             lines.filter {
                 it !in merged &&
                     (
-                        (it.standing == LineIs.BALANCE && it.amount != null) ||
+                        (it.stated && it.amount != null) ||
                             it.amount?.let { amount -> amount.signum() != 0 } ?: it.balances
                     )
             }
         balance(counted, gaps.isNotEmpty())
-        val present = counted.filter { it.amount != null && (it.standing == LineIs.BALANCE || it.known.signum() != 0) }
+        val present = counted.filter { it.amount != null && (it.stated || it.known.signum() != 0) }
         if (present.none { it.standing == LineIs.OWN }) {
             val claims = present.filter { it.standing == LineIs.CLAIMED }
             if (claims.groupBy { it.asset.key() }.values.any { each ->

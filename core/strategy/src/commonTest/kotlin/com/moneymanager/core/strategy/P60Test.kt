@@ -70,6 +70,29 @@ class P60Test {
             assertEquals(listOf("-90000", "28000.5"), totals.map { it.amount.toString() })
         }
 
+    @Test
+    fun `zero tax in an annual certificate is a stated total`() =
+        runTest {
+            val text =
+                listOf(
+                    "P60 End of Year Certificate 2024-25",
+                    "Tax Year to 5 April 2025",
+                    "PayAsYouEarn",
+                    "Example Widgets Limited",
+                    "QQ 12 34 56 C   4711/A0K1",
+                    "Total for year   9000.00   0.00",
+                )
+            val file = SourceFile("p60.pdf", ByteArray(0), typed = mapOf(0 to text))
+            val batch = assertIs<FileReading.Read>(readFile(file, NOW)).file.batch
+            assertTrue(batch.unread.isEmpty())
+            val totals =
+                batch.records.single().lines.associate { line ->
+                    val stated = assertIs<Standing.Stated>(line.standing)
+                    assertIs<StatedFigure.Total>(stated.figure).figure.figure to line.amount.toString()
+                }
+            assertEquals(mapOf("Taxable pay" to "-9000", "Income tax" to "0"), totals)
+        }
+
     private companion object {
         val NOW = Instant.parse("2025-05-01T00:00:00Z")
     }
