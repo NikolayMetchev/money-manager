@@ -26,11 +26,21 @@ fun Strategy.readDownload(
         }
     val outputs =
         requests.filter { it.rules.isNotEmpty() }.map { request ->
-            val rows =
+            // An item that two windows or pages both return, under the same parents, is one item with two rows. Two alike in
+            // one response are two.
+            val found =
                 exchanges.indices.filter { exchanges[it].request == request.name }.flatMap { index ->
+                    val seen = mutableMapOf<JsonElement, Int>()
                     items[index].mapIndexed { at, item ->
-                        ItemRow(item, setOf(SourceRow(index, at)), exchanges[index].scopes.mapValues { Item(it.value) }, lists)
+                        val occurrence = (seen[item.element] ?: 0) + 1
+                        seen[item.element] = occurrence
+                        Found(index, item, SourceRow(index, at), Triple(item.element, exchanges[index].scopes, occurrence))
                     }
+                }
+            val rows =
+                found.groupBy { it.key }.values.map { same ->
+                    val first = same.first()
+                    ItemRow(first.item, same.map { it.row }.toSet(), exchanges[first.index].scopes.mapValues { Item(it.value) }, lists)
                 }
             copy(rules = request.rules).read(rows)
         }
@@ -59,3 +69,11 @@ fun Strategy.itemsByRequest(exchanges: List<Exchange>): Map<String, List<JsonEle
                 }.map { it.element }
         }
 }
+
+/** An item of one response, and what makes it the same item as one another response returned. */
+private class Found(
+    val index: Int,
+    val item: Item,
+    val row: SourceRow,
+    val key: Triple<JsonElement, Map<String, JsonElement>, Int>,
+)

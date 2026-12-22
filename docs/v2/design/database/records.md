@@ -303,7 +303,10 @@ payment went to `CURVE*UBER`. Curve says where it sent the money next.
   claims about what happened after Curve are left unmatched. A record's lines are in the order the money moved, so "after" is
   known. The same goes for one claim that goes [through several
   accounts](accounts.md#accounts-that-money-passes-through).
-- **Of two records of the same line, the newer one's claims count.** If it makes none, the older one's do.
+- **Of two records of the same line, the newer one's claims count.** If it makes none, the older one's do. If the older
+  one's claims split the newer one's into more parts that add up to the same, they count instead: Wise's statement counts a
+  cash withdrawal's fee in the payment, and its transaction history itemises the fee. Records produced at the same moment are
+  neither newer, so both count, and if they disagree the event is set aside.
 
 What is left describes each side once.
 

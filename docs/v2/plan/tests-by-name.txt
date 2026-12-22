@@ -1242,38 +1242,38 @@ app/csvimporter/src/commonTest/kotlin/com/moneymanager/database/csv/SantanderQif
   an exact-name mapping applies to the counterparty the payee is extracted to -> core/strategy/src/jvmTest/kotlin/com/moneymanager/core/strategy/SantanderImportTest.kt: a name a person gave an account takes the payment the payee is read as
   content auto-detect picks Santander for santander rows and nothing for another bank -> core/strategy/src/commonTest/kotlin/com/moneymanager/core/strategy/SantanderTest.kt: a statement is recognised by the words of Santander and one of another bank is not
 app/csvimporter/src/commonTest/kotlin/com/moneymanager/database/csv/WiseCsvMapperTest.kt
-  OUT card payment routes from the Wise account to the counterparty
-  IN transfer swaps sides so money flows from the counterparty into the Wise account
-  balance conversion is a trade inside the Wise account
-  cross-currency payment to someone else is a transfer rather than a trade
-  interest paid by Wise comes from Wise Interest rather than the Wise account
-  an assets fee is booked to the fee account of the Wise account
-  a charge that carries a source fee keeps both amounts
-  a card order paid to TransferWise is a fee too
-  OUT fee is split into its own fee movement and not folded into the amount
-  IN rows never produce a fee movement
-  cross-currency payment records the Wise-side amount and a separate fee
-  refunded row imports as a zero-amount transfer
-  combined date-time column parses in UTC
-  re-mapping the same row is detected as a duplicate by the ID attribute
-  re-mapping the same ID with a changed reference is detected as an update
-  card payment takes the balance statement id and other ids are kept
-  missing Wise account is discovered as a new source account
-  persisted account mapping overrides the templated source account lookup
-  prepareImport collects new accounts from both sides
+  OUT card payment routes from the Wise account to the counterparty -> core/strategy/src/jvmTest/kotlin/com/moneymanager/core/strategy/WiseHistoryTest.kt: money out goes from the Wise account to the payee
+  IN transfer swaps sides so money flows from the counterparty into the Wise account -> core/strategy/src/jvmTest/kotlin/com/moneymanager/core/strategy/WiseHistoryTest.kt: money in comes from the payer into the Wise account
+  balance conversion is a trade inside the Wise account -> core/strategy/src/jvmTest/kotlin/com/moneymanager/core/strategy/WiseHistoryTest.kt: a conversion between two balances is a trade inside the Wise account
+  cross-currency payment to someone else is a transfer rather than a trade -> core/strategy/src/jvmTest/kotlin/com/moneymanager/core/strategy/WiseHistoryTest.kt: money sent abroad to someone else is a transfer in the sending currency
+  interest paid by Wise comes from Wise Interest rather than the Wise account -> core/strategy/src/jvmTest/kotlin/com/moneymanager/core/strategy/WiseHistoryTest.kt: interest paid by Wise comes from Wise Interest
+  an assets fee is booked to the fee account of the Wise account -> core/strategy/src/jvmTest/kotlin/com/moneymanager/core/strategy/WiseHistoryTest.kt: an assets fee is paid to the Wise account's fees and leaves the interest it was charged on for a person
+  a charge that carries a source fee keeps both amounts -> core/strategy/src/jvmTest/kotlin/com/moneymanager/core/strategy/WiseHistoryTest.kt: a charge that carries a fee of its own pays both
+  a card order paid to TransferWise is a fee too -> core/strategy/src/jvmTest/kotlin/com/moneymanager/core/strategy/WiseHistoryTest.kt: a card order paid to TransferWise is a fee too
+  OUT fee is split into its own fee movement and not folded into the amount -> core/strategy/src/jvmTest/kotlin/com/moneymanager/core/strategy/WiseHistoryTest.kt: a fee on money out is a fee of its own and not part of the payment
+  IN rows never produce a fee movement -> core/strategy/src/jvmTest/kotlin/com/moneymanager/core/strategy/WiseHistoryTest.kt: money in never pays a fee
+  cross-currency payment records the Wise-side amount and a separate fee -> core/strategy/src/jvmTest/kotlin/com/moneymanager/core/strategy/WiseHistoryTest.kt: money sent abroad pays its fee in the sending currency and keeps the exchange rate
+  refunded row imports as a zero-amount transfer -> differs
+  combined date-time column parses in UTC -> core/strategy/src/jvmTest/kotlin/com/moneymanager/core/strategy/WiseHistoryTest.kt: the time is read in UTC
+  re-mapping the same row is detected as a duplicate by the ID attribute -> core/strategy/src/jvmTest/kotlin/com/moneymanager/core/strategy/WiseHistoryTest.kt: the same row in a second file is the same payment
+  re-mapping the same ID with a changed reference is detected as an update -> core/strategy/src/jvmTest/kotlin/com/moneymanager/core/strategy/WiseHistoryTest.kt: a row whose reference changed is the same payment told again
+  card payment takes the balance statement id and other ids are kept -> core/strategy/src/jvmTest/kotlin/com/moneymanager/core/strategy/WiseHistoryTest.kt: a card payment takes the balance statement's id and other ids are kept
+  missing Wise account is discovered as a new source account -> core/strategy/src/jvmTest/kotlin/com/moneymanager/core/strategy/WiseHistoryTest.kt: the Wise account is made by the first import
+  persisted account mapping overrides the templated source account lookup -> core/strategy/src/jvmTest/kotlin/com/moneymanager/core/strategy/WiseHistoryTest.kt: the Wise account keeps its rows once a person renames it
+  prepareImport collects new accounts from both sides -> core/strategy/src/jvmTest/kotlin/com/moneymanager/core/strategy/WiseHistoryTest.kt: every account a file names is made
 app/csvimporter/src/commonTest/kotlin/com/moneymanager/database/csv/WiseStatementCsvMapperTest.kt
-  times are UK time with or without milliseconds and a leading hour zero
-  money in comes into the Wise account
-  a payee account number picks the account holding it whatever the payee is called
-  an account number printed in groups is the same number
-  an account number sharing a group with a held one is not held
-  an account number nobody holds creates an account holding it
-  a payee name already in use gets the account number in its name
-  a new account takes a name nothing holds even when the name with the number is taken
-  an account number differing only in case is another number
-  rows with no account number are named by the payee
-  a charge is a fee and interest comes from Wise Interest
-  a conversion is booked once from its debit
+  times are UK time with or without milliseconds and a leading hour zero -> core/strategy/src/jvmTest/kotlin/com/moneymanager/core/strategy/WiseStatementTest.kt: times are UK time with or without milliseconds and a leading hour zero
+  money in comes into the Wise account -> core/strategy/src/jvmTest/kotlin/com/moneymanager/core/strategy/WiseStatementTest.kt: money in comes into the Wise account
+  a payee account number picks the account holding it whatever the payee is called -> core/strategy/src/jvmTest/kotlin/com/moneymanager/core/strategy/WiseStatementTest.kt: a payee account number picks the account holding it whatever the payee is called
+  an account number printed in groups is the same number -> core/strategy/src/jvmTest/kotlin/com/moneymanager/core/strategy/WiseStatementTest.kt: an account number printed in groups is the same number
+  an account number sharing a group with a held one is not held -> core/strategy/src/jvmTest/kotlin/com/moneymanager/core/strategy/WiseStatementTest.kt: an account number that is not the one held is not held
+  an account number nobody holds creates an account holding it -> core/strategy/src/jvmTest/kotlin/com/moneymanager/core/strategy/WiseStatementTest.kt: an account number nobody holds makes an account holding it
+  a payee name already in use gets the account number in its name -> differs
+  a new account takes a name nothing holds even when the name with the number is taken -> differs
+  an account number differing only in case is another number -> differs
+  rows with no account number are named by the payee -> core/strategy/src/jvmTest/kotlin/com/moneymanager/core/strategy/WiseStatementTest.kt: rows with no account number are named by the payee
+  a charge is a fee and interest comes from Wise Interest -> core/strategy/src/jvmTest/kotlin/com/moneymanager/core/strategy/WiseStatementTest.kt: a charge is a fee and interest comes from Wise Interest
+  a conversion is booked once from its debit -> core/strategy/src/jvmTest/kotlin/com/moneymanager/core/strategy/WiseStatementTest.kt: a conversion is booked once from its debit
 app/db/core/src/commonTest/kotlin/com/moneymanager/database/csv/AccointingReconciliationE2ETest.kt
   every account is a shadow of the source
   bulk re-import reuses a shared trade ID only once per batch
@@ -1475,14 +1475,14 @@ app/db/core/src/commonTest/kotlin/com/moneymanager/database/csv/UkPayslipE2ETest
   re-importing a payslip keeps the bank record merged into its net pay
   re-importing a payslip without an employer contribution keeps the bank record merged
 app/db/core/src/commonTest/kotlin/com/moneymanager/database/csv/WiseExportsE2ETest.kt
-  historyAloneSpendsTheTotal
-  statementAloneSpendsTheTotal
-  historyThenStatementBooksEachPaymentOnce
-  statementThenHistoryBooksEachPaymentOnce
-  a row in two history files is recorded by both and either leads to the other
-  an unknown payee account number creates an account that keeps it through a merge
-  payees whose account numbers share a group each get an account holding theirs
-  a payee named first without an account number and then with one is one account holding it
+  historyAloneSpendsTheTotal -> core/strategy/src/jvmTest/kotlin/com/moneymanager/core/strategy/WiseExportsTest.kt: the history alone spends the total
+  statementAloneSpendsTheTotal -> core/strategy/src/jvmTest/kotlin/com/moneymanager/core/strategy/WiseExportsTest.kt: the statement alone spends the total
+  historyThenStatementBooksEachPaymentOnce -> core/strategy/src/jvmTest/kotlin/com/moneymanager/core/strategy/WiseExportsTest.kt: the history then the statement books each payment once
+  statementThenHistoryBooksEachPaymentOnce -> core/strategy/src/jvmTest/kotlin/com/moneymanager/core/strategy/WiseExportsTest.kt: the statement then the history books each payment once
+  a row in two history files is recorded by both and either leads to the other -> core/strategy/src/jvmTest/kotlin/com/moneymanager/core/strategy/WiseExportsTest.kt: a row in two history files is recorded by both
+  an unknown payee account number creates an account that keeps it through a merge -> core/strategy/src/jvmTest/kotlin/com/moneymanager/core/strategy/WiseExportsTest.kt: an unknown payee account number makes an account that keeps it through a merge
+  payees whose account numbers share a group each get an account holding theirs -> core/strategy/src/jvmTest/kotlin/com/moneymanager/core/strategy/WiseExportsTest.kt: payees whose account numbers share a group each get an account holding theirs
+  a payee named first without an account number and then with one is one account holding it -> core/strategy/src/jvmTest/kotlin/com/moneymanager/core/strategy/WiseExportsTest.kt: a payee named first without an account number and then with one is one account holding it
 app/db/core/src/commonTest/kotlin/com/moneymanager/database/qif/AmexQifPassThroughE2ETest.kt
   payPalCharge_isAChainThroughPayPal
   reimport_rebuildsTheChain
@@ -1749,7 +1749,7 @@ app/csvimporter/src/commonTest/kotlin/com/moneymanager/csvimporter/StrategySelec
   fallback ties break deterministically by name -> differs
   a Curve export selects the Curve CSV strategy
   the newer Curve export selects the same Curve CSV strategy
-  a Wise balance statement matches with and without its investment columns
+  a Wise balance statement matches with and without its investment columns -> core/strategy/src/jvmTest/kotlin/com/moneymanager/core/strategy/WiseStatementTest.kt: a statement with or without the investment columns selects the statement strategy
   a Wise export still selects the Wise CSV strategy alongside Curve
   a modern Binance export selects the Binance CSV strategy
   a legacy Binance export without User_ID selects no strategy
@@ -1903,14 +1903,14 @@ app/db/core/src/commonTest/kotlin/com/moneymanager/database/api/starling/Starlin
   transactions download and import against accounts held in an earlier session -> core/strategy/src/jvmTest/kotlin/com/moneymanager/core/strategy/StarlingTest.kt: a feed reads the accounts an earlier download listed
   repeating a download in the same session reuses what is stored and identifiers read accounts from another -> core/strategy/src/jvmTest/kotlin/com/moneymanager/core/strategy/StarlingTest.kt: a later download asks only for what the last did not cover and identifiers read accounts from an earlier one
 app/db/core/src/commonTest/kotlin/com/moneymanager/database/api/wise/IncrementalApiDownloadE2ETest.kt
-  a second download fetches only the windows the first did not cover
-  forcing a full download ignores the watermark
-  a failed download does not advance the watermark
+  a second download fetches only the windows the first did not cover -> core/strategy/src/jvmTest/kotlin/com/moneymanager/core/strategy/WiseApiTest.kt: a second download asks only for the window the first did not cover
+  forcing a full download ignores the watermark -> core/strategy/src/jvmTest/kotlin/com/moneymanager/core/strategy/WiseApiTest.kt: a full download ignores what earlier downloads covered
+  a failed download does not advance the watermark -> core/strategy/src/jvmTest/kotlin/com/moneymanager/core/strategy/WiseApiTest.kt: a statement the server refuses moves no coverage
 app/db/core/src/commonTest/kotlin/com/moneymanager/database/api/wise/WiseImportE2ETest.kt
-  wise profiles balances and statements import into accounts and transactions
-  importing an accounts-only session creates no accounts
-  download and import people creates the profile holder and links them to their accounts
-  wise people import matches an existing person by name and adds the wise external id
+  wise profiles balances and statements import into accounts and transactions -> differs
+  importing an accounts-only session creates no accounts -> core/strategy/src/jvmTest/kotlin/com/moneymanager/core/strategy/WiseApiTest.kt: a profile outside the countries Wise gives statements to downloads no statements and makes no accounts
+  download and import people creates the profile holder and links them to their accounts -> core/strategy/src/jvmTest/kotlin/com/moneymanager/core/strategy/WiseApiTest.kt: the profile holder is a person who owns the Wise account
+  wise people import matches an existing person by name and adds the wise external id -> core/strategy/src/jvmTest/kotlin/com/moneymanager/core/strategy/WiseApiTest.kt: the profile holder is the person of that name a person made and gains the Wise profile id
 app/db/core/src/commonTest/kotlin/com/moneymanager/database/api/wise/WisePassThroughMappingE2ETest.kt
   a global mapping routes the pass-through merchant onto its account
   without a mapping the pass-through merchant is created from the stripped text

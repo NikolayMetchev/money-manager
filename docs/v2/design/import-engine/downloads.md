@@ -186,6 +186,10 @@ fetched up to now.
 An item in the overlap is downloaded twice, in two sources. Its identifier makes them one event, and [the newer one
 wins](../database/records.md#when-records-disagree).
 
+Within one download, an item that two windows or pages both return, under the same parent items, is one item with a row in
+each response: Wise's statement windows meet at a moment, and an item at that moment is in both. Two items alike in one
+response are still two.
+
 ## Talking to the server
 
 This is the part that differs most between providers, and none of it is about money. It is kept apart from the rules, under

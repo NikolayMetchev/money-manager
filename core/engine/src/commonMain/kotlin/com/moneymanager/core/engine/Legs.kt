@@ -114,8 +114,9 @@ internal fun conclude(
         legs += legsFor(entries, setAsideOnTie = true) ?: return Conclusion(records, emptyList(), RECORDS_DISAGREE)
     }
     val speaking = owned.map { it.movement.accountKey() }.toSet()
+    val outdated = outdatedClaimers(owned)
     val claims =
-        ordered.flatMap { record ->
+        ordered.filter { it !in outdated }.flatMap { record ->
             record.lines.filter { it.standing == Standing.Claimed }.flatMap { route(record, it, speaking) }
         }
     for (entries in claims.groupBy { it.movement.legKey() }.values) legs += checkNotNull(legsFor(entries, setAsideOnTie = false))
@@ -131,6 +132,40 @@ internal fun conclude(
         }
     return balance(ordered, met.map(::corrected), feeAccounts)
 }
+
+/**
+ * Of two records of the same line, the newer one's claims count; if it makes none, the older one's do. Two records produced
+ * at the same moment are neither newer, so both claims count and a disagreement between them sets the event aside.
+ */
+private fun outdatedClaimers(owned: List<Entry>): Set<Record> {
+    val claiming = owned.map { it.record }.filter { record -> record.lines.any { it.standing == Standing.Claimed } }.toSet()
+    return owned
+        .groupBy { it.movement.legKey() }
+        .values
+        .flatMap { entries ->
+            val records = entries.map { it.record }.filter { it in claiming }.distinct()
+            val believed =
+                entries.mapNotNull { entry ->
+                    entry.line
+                        ?.chosen
+                        ?.get(ChosenFact.AMOUNT)
+                        ?.let { it to entry.record.source }
+                }
+            believed.maxByOrNull { it.first }?.let { [_, source] -> return@flatMap records.filter { it.source != source } }
+            val newest = records.mapNotNull { it.producedAt }.maxOrNull() ?: return@flatMap emptyList()
+            val older = records.filter { record -> record.producedAt.let { it == null || it < newest } }
+            val itemising = (records - older.toSet()).singleOrNull()?.let { latest -> older.lastOrNull { it.itemises(latest) } }
+            if (itemising != null) records - itemising else older
+        }.toSet()
+}
+
+/** This record's claims split [other]'s into more parts that add up to the same: a fee [other] counted in its payment. */
+private fun Record.itemises(other: Record): Boolean = claims().size > other.claims().size && claimed().sameAs(other.claimed())
+
+private fun Record.claims(): List<Line> = lines.filter { it.standing == Standing.Claimed }
+
+private fun Record.claimed(): Map<String, BigDecimal> =
+    claims().groupBy { it.movement.assetKey() }.mapValues { [_, lines] -> lines.map { it.movement.amount }.total() }
 
 /**
  * The legs of one account and asset. One source's lines are each a leg. Sources whose totals agree, at the decimals both
@@ -298,3 +333,6 @@ private fun corrected(leg: ConcludedLeg): ConcludedLeg {
     if (choice != null && choice > correction.decision) return leg
     return leg.copy(movement = leg.movement.copy(amount = correction.value))
 }
+
+private fun Map<String, BigDecimal>.sameAs(other: Map<String, BigDecimal>): Boolean =
+    keys == other.keys && all { [asset, amount] -> amount.compareTo(other.getValue(asset)) == 0 }
