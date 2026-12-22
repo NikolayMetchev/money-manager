@@ -64,9 +64,9 @@ private const val LEDGER_DIGITS = 18
  * then one line that our legs a moment apart add up to, then the fees of trades already paired, and last what agrees at the
  * decimals both sides keep. Each leg is used once. This is looser than matching on purpose: a wrong pair changes no balance.
  *
- * [theirs] and [ours] hold only what is compared: lines and legs on linked accounts, not void, and not between two accounts
- * of one group. [allOurs] says which assets our accounts have at all. [refused] holds the movements a person said don't
- * agree, as (their movement, our movement).
+ * [theirs] and [ours] hold only what is compared: lines and legs on linked accounts, not void, and not the ends of
+ * a transfer within one group. [allOurs] says which assets our accounts have at all. [refused] holds the movements a person
+ * said don't agree, as (their movement, our movement).
  */
 fun pairComparison(
     theirs: List<ComparedLeg>,
