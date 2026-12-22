@@ -201,6 +201,25 @@ data class ComparisonReport(
     val ignored: List<Long>,
 )
 
+/** One line of their record, or one leg of our transaction, for telling whether the money stayed in its link group. */
+private class MovementSide(
+    val group: Long?,
+    val asset: Long?,
+    val amount: BigDecimal,
+    val exchanged: Boolean,
+) {
+    /**
+     * Whether it is one end of a transfer with both ends in one group (Binance to Binance Earn), which only one of the two
+     * programs may tell apart. A side of an exchange never is. So a fee isn't either, when the sign it is opposite to is only
+     * that of the exchange it was charged on.
+     */
+    fun staysWithin(movement: List<MovementSide>): Boolean =
+        !exchanged && movement.any { !it.exchanged && it.group == group && it.asset == asset && it.oppositeOf(this) }
+
+    private fun oppositeOf(other: MovementSide): Boolean =
+        if (amount < BigDecimal.ZERO) other.amount > BigDecimal.ZERO else amount > BigDecimal.ZERO && other.amount < BigDecimal.ZERO
+}
+
 /** Compares a comparison's records that count with our transactions on the linked accounts. */
 suspend fun MoneyManagerDatabase.compare(comparison: String): ComparisonReport {
     val id = requireNotNull(reconciliationQueries.comparisonId(comparison).awaitAsOneOrNull()) { "No comparison $comparison" }
@@ -238,21 +257,28 @@ suspend fun MoneyManagerDatabase.compare(comparison: String): ComparisonReport {
     val counted = state.visible.filter { !voided(it.id) }
     val theirs =
         counted.flatMap { record ->
-            val groups = record.lines.map { line -> line.comparisonAccount?.let(groupOfTheirs::get) }
+            val sides =
+                record.lines.map { line ->
+                    MovementSide(line.comparisonAccount?.let(groupOfTheirs::get), line.asset, line.amount, line.exchanged)
+                }
             val trade =
                 record.lines.all { it.exchanged } || record.lines
                     .mapNotNull { it.asset }
                     .distinct()
                     .size > 1
             record.lines.mapIndexedNotNull { index, line ->
-                val group = groups[index] ?: return@mapIndexedNotNull null
+                val group = sides[index].group ?: return@mapIndexedNotNull null
                 val asset = line.asset ?: return@mapIndexedNotNull null
-                if (groups.withIndex().any { it.index != index && it.value == group }) return@mapIndexedNotNull null
+                if (sides[index].staysWithin(sides)) return@mapIndexedNotNull null
                 ComparedLeg(line.id, record.id, group, asset, line.amount, record.time, trade, agreements[record.id].orEmpty())
             }
         }
     val legs = reconciliationQueries.comparedLegs().awaitAsList().filter { it.account_id in groupOfOurs }
-    val legGroups = legs.groupBy { it.transaction_id }.mapValues { [_, all] -> all.map { groupOfOurs.getValue(it.account_id) } }
+    val sideOf =
+        legs.associate {
+            it.id to MovementSide(groupOfOurs.getValue(it.account_id), it.asset_id, BigDecimal(it.amount), it.exchanged == 1L)
+        }
+    val sidesOf = legs.groupBy({ it.transaction_id }, { sideOf.getValue(it.id) })
     val linked =
         legs.map { leg ->
             ComparedLeg(
@@ -266,7 +292,7 @@ suspend fun MoneyManagerDatabase.compare(comparison: String): ComparisonReport {
                 ourAgreements[leg.transaction_id].orEmpty(),
             )
         }
-    val ours = linked.filter { leg -> legGroups.getValue(leg.movement).count { it == leg.group } == 1 }
+    val ours = linked.filterNot { sideOf.getValue(it.id).staysWithin(sidesOf.getValue(it.movement)) }
     val times = counted.map { it.time }
     val compared = pairComparison(theirs, ours, times.minOrNull()?.let { it..times.max() }, linked, refused)
     val named =

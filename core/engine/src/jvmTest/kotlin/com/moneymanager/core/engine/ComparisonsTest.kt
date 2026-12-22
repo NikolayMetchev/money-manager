@@ -120,6 +120,99 @@ class ComparisonsTest {
     }
 
     @Test
+    fun `a trade inside one account is compared on every line`() =
+        ledger { database ->
+            val ours = trades("binance", null, trade(START, "Both"), trade(START + 2.days, "Ours", bought = "300"))
+            val theirs =
+                trades("old", KOINLY, trade(START, "Both"), trade(START + 1.days, "Theirs", sold = "-3"), trade(START + 4.days, "Last"))
+            database.applyRequest(ImportRequest(listOf(ours, theirs), TIME)).requireSaved()
+
+            val compared = database.compare(KOINLY).compared
+            assertEquals(listOf(listOf("-2"), listOf("100")), compared.pairs.map { pair -> pair.theirs.amounts() })
+            assertTrue(compared.pairs.all { it.agrees })
+            assertEquals(listOf("-3", "100", "-2", "100"), compared.onlyTheirs.amounts())
+            assertEquals(listOf("-2", "300"), compared.onlyOurs.amounts())
+        }
+
+    @Test
+    fun `a trade keeps its lines when its fee is in an asset it gives or receives`() =
+        ledger { database ->
+            // Ours states what left and arrived after the fee, and theirs the fee by itself: against the credit it has the other sign.
+            val ours =
+                trades(
+                    "binance",
+                    null,
+                    trade(START, "Fee in the asset given", sold = "-2.01"),
+                    trade(START + 2.days, "Fee in the asset received", bought = "299"),
+                )
+            val theirs =
+                trades(
+                    "old",
+                    KOINLY,
+                    trade(START, "Fee in the asset given") + fee(BTC, "0.01"),
+                    trade(START + 2.days, "Fee in the asset received", bought = "300") + fee(GBP, "1"),
+                    trade(START + 4.days, "Only theirs", bought = "50") + fee(GBP, "3"),
+                )
+            database.applyRequest(ImportRequest(listOf(ours, theirs), TIME)).requireSaved()
+
+            val compared = database.compare(KOINLY).compared
+            assertEquals(
+                setOf(
+                    listOf("-2", "-0.01") to listOf("-2.01"),
+                    listOf("100") to listOf("100"),
+                    listOf("-2") to listOf("-2"),
+                    listOf("300", "-1") to listOf("299"),
+                ),
+                compared.pairs.mapTo(mutableSetOf()) { it.theirs.amounts() to it.ours.amounts() },
+            )
+            assertEquals(listOf("-2", "50", "-3"), compared.onlyTheirs.amounts())
+            assertEquals(emptyList(), compared.onlyOurs)
+        }
+
+    @Test
+    fun `a transfer within one group is left out and its fee in another asset is not`() =
+        ledger { database ->
+            val moved = Movements(START + 1.days, "To Earn", listOf(Side("Binance", BTC, "-1"), Side("Binance Earn", BTC, "1")))
+            val ours = trades("binance", null, trade(START, "First"), moved, trade(START + 2.days, "Last"))
+            val theirs = trades("old", KOINLY, trade(START, "First"), moved + fee(GBP, "4"), trade(START + 2.days, "Last"))
+            database.applyRequest(ImportRequest(listOf(ours, theirs), TIME)).requireSaved()
+            val links =
+                listOf("Binance", "Binance Earn").map { RequestDecision.LinkComparisonAccount(KOINLY, "Binance", database.account(it)) }
+            database.applyRequest(ImportRequest(time = TIME, decisions = links)).requireSaved()
+
+            val compared = database.compare(KOINLY).compared
+            assertEquals(4, compared.pairs.size)
+            assertEquals(listOf("-4"), compared.onlyTheirs.amounts())
+            assertEquals(emptyList(), compared.onlyOurs)
+        }
+
+    @Test
+    fun `an adopted trade counts with its fee and then agrees with itself`() =
+        ledger { database ->
+            val missing = trade(START + 1.days, "Theirs", sold = "-3") + fee(BTC, "0.01")
+            val ours = trades("binance", null, trade(START, "Both"))
+            val theirs = trades("old", KOINLY, trade(START, "Both"), missing)
+            database.applyRequest(ImportRequest(listOf(ours, theirs), TIME)).requireSaved()
+            assertEquals(
+                listOf("-3", "100", "-0.01"),
+                database
+                    .compare(KOINLY)
+                    .compared.onlyTheirs
+                    .amounts(),
+            )
+
+            val adopt = RequestDecision.Adopt(database.recordOf("old", "Theirs"))
+            database.applyRequest(ImportRequest(time = TIME, decisions = listOf(adopt))).requireSaved()
+            assertEquals(2, database.transactionCount())
+            assertEquals(BigDecimal("-5.01"), database.balance("Binance", "BTC"))
+            assertEquals(BigDecimal("200"), database.balance("Binance", "GBP"))
+            val compared = database.compare(KOINLY).compared
+            assertEquals(emptyList(), compared.onlyTheirs)
+            assertEquals(emptyList(), compared.onlyOurs)
+            assertTrue(compared.pairs.all { it.agrees })
+        }
+
+    @Test
     fun `a person links accounts or says they are none of ours`() =
         ledger { database ->
             database.applyRequest(ImportRequest(listOf(bank(), koinly("old", PRODUCED, CARD, CAFE)), TIME)).requireSaved()
@@ -180,6 +273,62 @@ class ComparisonsTest {
         val amount: String,
         val other: String,
     )
+
+    private class Side(
+        val account: String,
+        val asset: AssetRecord,
+        val amount: String,
+        val exchanged: Boolean = false,
+    )
+
+    private class Movements(
+        val time: Instant,
+        val description: String,
+        val sides: List<Side>,
+    ) {
+        operator fun plus(more: List<Side>) = Movements(time, description, sides + more)
+    }
+
+    private fun trade(
+        time: Instant,
+        description: String,
+        sold: String = "-2",
+        bought: String = "100",
+    ) = Movements(time, description, listOf(Side("Binance", BTC, sold, exchanged = true), Side("Binance", GBP, bought, exchanged = true)))
+
+    private fun fee(
+        asset: AssetRecord,
+        amount: String,
+    ) = listOf(Side("Binance", asset, "-$amount"), Side("Fees", asset, amount))
+
+    private fun trades(
+        name: String,
+        comparison: String?,
+        vararg movements: Movements,
+    ): FileBatch {
+        val records =
+            movements.mapIndexed { index, movement ->
+                ImportRecord(
+                    EventTime.Exact(movement.time),
+                    movement.description,
+                    lines =
+                        movement.sides.mapIndexed { position, side ->
+                            // A trade's sides are both its own account's, and a transfer's other end is only claimed.
+                            val standing = if (comparison == null && (side.exchanged || position == 0)) Standing.Own else Standing.Claimed
+                            line(standing, side.account, BigDecimal(side.amount), index + 1)
+                                .copy(asset = side.asset, exchanged = side.exchanged)
+                        },
+                )
+            }
+        return FileBatch(
+            "$name.csv",
+            records.indices.associate { SourceRow(0, it + 1) to listOf(movements[it].description) },
+            ImportBatch(SourceKey(name), comparison, PRODUCED, Reading(name), records = records),
+            name.encodeToByteArray(),
+        )
+    }
+
+    private fun List<ComparedLeg>.amounts() = map { it.amount.plain() }
 
     private fun bank() = file("bank", null, PRODUCED, listOf(CARD.paidToShop(), SNACK))
 
@@ -261,18 +410,25 @@ class ComparisonsTest {
 
     private suspend fun MoneyManagerDatabase.bankRecord(event: Event) = this.recordOf("bank", event.description)
 
-    private suspend fun MoneyManagerDatabase.shop(): Long =
+    private suspend fun MoneyManagerDatabase.shop(): Long = this.account("Shop")
+
+    private suspend fun MoneyManagerDatabase.account(name: String): Long =
         this.entitiesQueries
             .entitiesOfKind("ACCOUNT")
             .awaitAsList()
-            .single { it.name == "Shop" }
+            .single { it.name == name }
             .id
 
-    private suspend fun MoneyManagerDatabase.monzoBalance(): BigDecimal =
+    private suspend fun MoneyManagerDatabase.monzoBalance(): BigDecimal = this.balance("Monzo", "GBP")
+
+    private suspend fun MoneyManagerDatabase.balance(
+        account: String,
+        asset: String,
+    ): BigDecimal =
         this.ledgerQueries
             .allLegs()
             .awaitAsList()
-            .filter { it.account == "Monzo" }
+            .filter { it.account == account && it.asset == asset }
             .fold(BigDecimal.ZERO) { sum, leg -> sum + BigDecimal(leg.amount) }
 
     private suspend fun MoneyManagerDatabase.transactionCount(): Int =
@@ -294,5 +450,6 @@ class ComparisonsTest {
         val CAFE = Event(START + 1.days, "Cafe", "Monzo", "-40", "External")
         val LATE = Event(START + 2.days, "Late", "Monzo", "-1", "External")
         val GBP = AssetRecord(identifiers = listOf(Fact(AssetIdentifier.CurrencyCode("GBP"))))
+        val BTC = AssetRecord(identifiers = listOf(Fact(AssetIdentifier.Ticker("BTC"))))
     }
 }

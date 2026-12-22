@@ -355,7 +355,12 @@ SELECT leg.id, leg.transaction_id, leg_account.account_id, leg_asset.asset_id, l
        (SELECT min(record_instant.instant) FROM transaction_record_match
         JOIN record_instant ON record_instant.record_id = transaction_record_match.record_id
         WHERE transaction_record_match.transaction_id = leg.transaction_id) AS instant,
-       (SELECT count(DISTINCT other.asset) FROM leg AS other WHERE other.transaction_id = leg.transaction_id) AS assets
+       (SELECT count(DISTINCT other.asset) FROM leg AS other WHERE other.transaction_id = leg.transaction_id) AS assets,
+       CASE WHEN EXISTS (
+           SELECT 1 FROM record_line_match
+           JOIN record_line_exchanged ON record_line_exchanged.record_line_id = record_line_match.line_id
+           WHERE record_line_match.leg_id = leg.id
+       ) THEN 1 ELSE 0 END AS exchanged
 FROM leg
 JOIN leg_account ON leg_account.leg_id = leg.id
 JOIN leg_asset ON leg_asset.leg_id = leg.id

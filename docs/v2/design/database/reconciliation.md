@@ -270,7 +270,13 @@ earlier, and no longer covers it. The old event then stays, until a person ignor
 ### Comparing
 
 For each set of linked accounts, their events are paired with our transactions by asset, amount and time. Their accounts and people are
-their own, never recognised as ours, but their assets are recognised like any source's, so the two sides name the same ones. That gives:
+their own, never recognised as ours, but their assets are recognised like any source's, so the two sides name the same ones.
+
+**A transfer within one set of linked accounts is left out**, such as Binance to Binance Earn, as the other side may keep both
+as one account. Its two ends are lines in one asset with opposite signs, neither of them exchanged. A trade inside one account
+is compared on every line, and so is its fee, even in an asset that it exchanges.
+
+That gives:
 
 | Result | Meaning |
 |---|---|
