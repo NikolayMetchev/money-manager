@@ -4,7 +4,9 @@ import app.cash.sqldelight.SuspendingTransacter
 import app.cash.sqldelight.db.QueryResult
 import app.cash.sqldelight.db.SqlDriver
 import app.cash.sqldelight.db.SqlPreparedStatement
-import kotlin.concurrent.Volatile
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 
 class LedgerLockedException(
     message: String,
@@ -17,8 +19,15 @@ class LedgerLockedException(
 internal class WriteGate(
     real: SqlDriver,
 ) {
-    @Volatile
-    var locked: String? = null
+    private val lock = MutableStateFlow<String?>(null)
+
+    val locks: StateFlow<String?> = lock.asStateFlow()
+
+    var locked: String?
+        get() = lock.value
+        set(value) {
+            lock.value = value
+        }
 
     val driver: SqlDriver =
         // The browser's driver also hands out turns to transactions, which SQLDelight asks the driver it was given for.

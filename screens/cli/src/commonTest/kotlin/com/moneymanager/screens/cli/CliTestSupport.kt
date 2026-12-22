@@ -98,7 +98,7 @@ internal fun fileVault(location: String): CredentialVault =
         bindToDatabase(location)
     }
 
-private fun TestCli.cloudDatabases(): CloudDatabases = CloudDatabases(fileLedgerStore(), settings, cloud)
+private fun TestCli.cloudDatabases(): CloudDatabases = CloudDatabases(fileLedgerStore(), settings, cloud, { "another computer" })
 
 /** Puts a copy of this database into the cloud, as the app's screens do. */
 internal suspend fun Fixture.connectToCloud() {
@@ -113,7 +113,7 @@ internal suspend fun Fixture.uploadFromAnotherDevice() {
     try {
         val settings = InMemoryLocalSettings()
         val store = fileLedgerStore()
-        val cloud = CloudDatabases(store, settings, cli.cloud)
+        val cloud = CloudDatabases(store, settings, cli.cloud, { "another computer" })
         val copy =
             cloud
                 .browse(CloudAccount(InMemoryCloud.ID))

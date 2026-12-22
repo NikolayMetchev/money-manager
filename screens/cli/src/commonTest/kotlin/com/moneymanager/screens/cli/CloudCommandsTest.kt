@@ -114,8 +114,11 @@ class CloudCommandsTest {
             assertEquals(ExitCodes.NEEDS_ATTENTION, declined.exitCode, declined.stderr)
             assertContains(mm("strategies").stdout, "Here")
 
-            assertEquals(ExitCodes.OK, mm("download", "--discard-changes", env = PASSWORD).exitCode)
+            val discarded = mm("download", "--discard-changes", env = PASSWORD)
+            assertEquals(ExitCodes.OK, discarded.exitCode)
             assertFalse("Here" in mm("strategies").stdout)
+            val kept = discarded.read<CloudResultJson>().setAside.single()
+            assertContains(mm("--db", kept, "strategies").stdout, "Here")
         }
 
     @Test

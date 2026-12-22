@@ -4,8 +4,10 @@ import com.moneymanager.browser.BrowserLaunchException
 import com.moneymanager.browser.BrowserLauncher
 import com.moneymanager.credentialvault.testing.inMemoryCredentialVault
 import com.moneymanager.credentialvault.testing.unlockedCredentialVault
+import com.moneymanager.remotestorage.NeedsPerson
 import com.moneymanager.remotestorage.RemoteAuthException
 import com.moneymanager.remotestorage.googledrive.GoogleDriveCredentials
+import com.moneymanager.remotestorage.unattended
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -44,5 +46,15 @@ class LoopbackDriveClientsTest {
                 }
 
             assertEquals("open https://consent.example.test yourself", failure.message)
+        }
+
+    @Test
+    fun `an unattended sign-in opens no browser`() =
+        runTest {
+            val source = googleDriveTokenSource(config, unlockedCredentialVault(), browser)
+
+            val needed = assertFailsWith<NeedsPerson> { unattended { source.signIn() } }
+
+            assertEquals(NeedsPerson.What.SIGN_IN, needed.what)
         }
 }

@@ -18,6 +18,8 @@ import com.moneymanager.credentialvault.CredentialVault
 import com.moneymanager.credentialvault.CredentialVaultImpl
 import com.moneymanager.credentialvault.vaultPathBesideDatabaseFile
 import com.moneymanager.files.expandTilde
+import com.moneymanager.pages.frame.DeviceMemory
+import com.moneymanager.pages.frame.deviceName
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
@@ -120,7 +122,8 @@ internal class CliDatabase(
             val settings = platform.settings()
             val vault = CredentialVaultImpl(platform.vaultStorage, ::vaultPathBesideDatabaseFile, settings)
             val browser = platform.browser(options.noBrowser, console.interactive, console::error)
-            val cloud = CloudDatabases(platform.store, settings, platform.cloud(vault, browser))
+            val deviceName = { DeviceMemory(settings).deviceName(console.computersName()) }
+            val cloud = CloudDatabases(platform.store, settings, platform.cloud(vault, browser), deviceName)
             val databases = Databases(platform.store, settings, cloud)
             val location = locate(databases)
             vault.bindToDatabase(location)
