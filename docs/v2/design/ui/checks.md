@@ -183,7 +183,7 @@ Everything that was paired counts as agreeing, whether anyone looked at it or no
 | A person | "You said that these are the same", with what differs |
 
 **Nobody has to go through those that nearly agree.** A wrong pair changes no balance. A person can say "it's right" to one,
-and it stays paired whatever is added later. (This is [question Q-U17-1](../../decisions.md#undecided).)
+and it stays paired whatever is added later. (This is [question 38](../../decisions.md#undecided).)
 
 #### Finding ours
 
@@ -226,7 +226,7 @@ make that right or wrong, so **it is only seen when it finds something:**
 - **What it found is at the top of this place,** and nowhere else. Whatever names a transaction leads to it.
 - **The report has kinds of problem and numbers of rows,** and no names, amounts or dates. So it can be sent to whoever can
   mend it.
-- **It mends nothing,** and stops nobody from working. (This is [question Q-U17-2](../../decisions.md#undecided).)
+- **It mends nothing,** and stops nobody from working. (This is [question 39](../../decisions.md#undecided).)
 
 ## What can be done
 

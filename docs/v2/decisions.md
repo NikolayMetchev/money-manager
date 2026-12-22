@@ -17,8 +17,8 @@ The design is written with the recommendation.
 | 35 | An account was opened before its first file begins, so the bank's balance is always the same amount away from ours. Which is shown? | The sum of the payments, with what is missing said above it, and one click to add it as a typed payment. Otherwise the balance isn't the sum of what is under it | [Accounts](design/ui/accounts.md#what-it-held-before) |
 | 36 | Does the form close at once, or stay until the change is worked out? That takes seconds on a large ledger | It closes, the row says "Saving", and it asks only if more than that transaction changes | [Transactions](design/ui/transactions.md#saving) |
 | 37 | Is a payment that isn't counted yet in the list of transactions, or only in To do? | In both. Whoever misses a payment looks in the list | [Transactions](design/ui/transactions.md#all-transactions) |
-| Q-U17-1 | Does a person have to confirm pairs that agree only nearly, in a comparison with another program? | No. They count as agreeing, and say how sure it is. One can be confirmed, but there is no "accept all" | [Checks](design/ui/checks.md#how-sure-it-is) |
-| Q-U17-2 | Does a person ever see the app's own integrity check? | Only when it finds something, at the top of Checks. It runs in the background when a database is opened, and by hand in Set-up | [Checks](design/ui/checks.md#the-apps-own-check) |
+| 38 | Does a person have to confirm pairs that agree only nearly, in a comparison with another program? | No. They count as agreeing, and say how sure it is. One can be confirmed, but there is no "accept all" | [Checks](design/ui/checks.md#how-sure-it-is) |
+| 39 | Does a person ever see the app's own integrity check? | Only when it finds something, at the top of Checks. It runs in the background when a database is opened, and by hand in Set-up | [Checks](design/ui/checks.md#the-apps-own-check) |
 
 ## Needs checking, not deciding
 
