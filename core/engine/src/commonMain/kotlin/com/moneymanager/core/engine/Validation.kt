@@ -108,7 +108,8 @@ private fun checkBatch(
     require(named.all { [type, value] -> type.isNotBlank() && value.isNotBlank() }) { "Invalid transaction identifier" }
     require(
         batch.records.none { record ->
-            record.fillOf != null && !record.lines.filter { it.standing !is Standing.Stated }.all { it.exchanged }
+            record.fillOf != null &&
+                !record.lines.filter { it.standing !is Standing.Stated && it.account !is LineAccount.FeeOf }.all { it.exchanged }
         },
     ) { "Only a trade fills an order" }
     require(batch.records.all { record -> record.gaps.all { it.name.isNotBlank() } }) { "A gap needs a name" }
@@ -166,7 +167,7 @@ private fun checkBatch(
 
 /**
  * A transfer of one asset that adds up to zero, an exchange of two assets, half of an exchange, a trade (what one account
- * gave and what it received, both its own lines), or the one own line of a record with a gap in its event.
+ * gave and what it received, all its own lines, one for each asset), or the one own line of a record with a gap in its event.
  */
 private fun checkLineShape(
     record: ImportRecord,
@@ -180,7 +181,7 @@ private fun checkLineShape(
     val movementAssets = movements.map(assets::get)
     val half = lines.singleOrNull()?.takeIf { it.exchanged && it.standing == Standing.Own }
     val owns = lines.count { it.standing == Standing.Own }
-    val trade = lines.size == 2 && owns == 2 && lines.all { it.exchanged }
+    val trade = lines.size >= 2 && owns == lines.size && lines.all { it.exchanged }
     val partial =
         lines.singleOrNull()?.takeIf { !it.exchanged && it.standing == Standing.Own } != null &&
             record.gaps.any { it.kind == GapKind.PART }
@@ -196,8 +197,10 @@ private fun checkLineShape(
     require(record.lines.filter { it.account is LineAccount.FeeOf }.none { it.exchanged }) { "A fee is not a side of an exchange" }
     if (exchange) {
         val gives = lines.map { it.amount > BigDecimal.ZERO }
-        require(half != null || (movementAssets.distinct().size == 2 && gives.distinct().size == 2)) {
-            "An exchange gives one asset and receives another"
+        // A sweep of small balances is one trade with a line for each coin.
+        val assetCount = if (trade) lines.size else 2
+        require(half != null || (movementAssets.distinct().size == assetCount && gives.distinct().size == 2)) {
+            "An exchange gives one asset and receives another, and a trade has a line for each asset"
         }
         require(assets.all { it in movementAssets }) { "A fee in another asset needs its own movement" }
     } else if (!partial) {

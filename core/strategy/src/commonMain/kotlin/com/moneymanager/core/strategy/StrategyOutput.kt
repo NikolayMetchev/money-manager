@@ -80,7 +80,7 @@ fun Strategy.read(
     for (piece in kept) {
         val number = piece.order.number ?: continue
         try {
-            orders += piece.order.record(number)
+            orders += piece.order.record(number, piece.attributes)
         } catch (refusal: Refusal) {
             refuse(listOf(piece), refusal.reason)
         }
@@ -380,7 +380,10 @@ private fun AssetRecord.key() = names.map { it.value } to identifiers.map { it.v
 
 private fun BigDecimal.signum(): Int = compareTo(BigDecimal.ZERO)
 
-private fun OrderBuild.record(number: OrderNumber): OrderRecord {
+private fun OrderBuild.record(
+    number: OrderNumber,
+    attributes: Map<String, String>,
+): OrderRecord {
     fun missing(part: String): Nothing = throw Refusal("The order ${number.value} has no $part")
     val side =
         when (side?.lowercase()) {
@@ -411,6 +414,7 @@ private fun OrderBuild.record(number: OrderNumber): OrderRecord {
             quantity?.let { OrderQuantity(OrderMeasure.ASSET, it) }
                 ?: quantityAgainst?.let { OrderQuantity(OrderMeasure.AGAINST, it) },
         limit = limit?.value?.takeIf { it.signum() != 0 },
+        attributes = attributes,
         places = numberPlaces + limit?.places.orEmpty(),
     )
 }

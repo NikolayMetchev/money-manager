@@ -62,6 +62,7 @@ internal fun Value.columns(): List<String> =
         is Value.FirstOf -> values.flatMap { it.columns() }
         is Value.Cases -> read.columns() + cases.flatMap { it.gives.columns() }
         is Value.Sum -> sum.flatMap { it.columns() }
+        is Value.Product -> product.flatMap { it.columns() }
         is Value.Minor -> minor.columns() + of.columns()
         is Value.Time -> read.columns() + zone?.columns().orEmpty() + yearFrom?.columns().orEmpty()
     }
@@ -93,7 +94,7 @@ internal class Evaluation(
                 all(value.read).mapNotNull { case(it, value.cases) }
             }
 
-            is Value.Sum -> {
+            is Value.Sum, is Value.Product -> {
                 listOfNotNull(amount(value)?.let { Fact(it.value.toString(), it.places) })
             }
 
@@ -167,6 +168,18 @@ internal class Evaluation(
                     .takeIf {
                         it.isNotEmpty()
                     }?.let { Fact(it.fold(BigDecimal.ZERO) { sum, part -> sum + part.value }, it.flatMap { part -> part.places }) }
+            }
+
+            is Value.Product -> {
+                val parts = value.product.map { amount(it) ?: return null }
+                parts
+                    .takeIf { it.isNotEmpty() }
+                    ?.let {
+                        Fact(
+                            it.drop(1).fold(it.first().value) { product, part -> product * part.value },
+                            it.flatMap { part -> part.places },
+                        )
+                    }
             }
 
             is Value.Minor -> {

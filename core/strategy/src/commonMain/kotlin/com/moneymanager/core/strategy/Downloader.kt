@@ -262,7 +262,7 @@ class Downloader(
                         .trimEnd('/')
                 }
             val relative = if (absolute) "/" + path.substringAfter("://").substringAfter('/', "") else path
-            val unsigned = Unsigned(request.method.uppercase(), server, relative, query, form, api.headers)
+            val unsigned = Unsigned(request.method.uppercase(), server, relative, query, form, api.headers, request.name, api.json)
             repeat(api.pace.tries) { attempt ->
                 pace()
                 val requestedAt = clock()
@@ -310,9 +310,9 @@ class Downloader(
         val reply: HttpReply,
         val respondedAt: Instant,
     ) {
-        fun failedExchange() = failedExchange(request, unsigned, requestedAt)
+        fun failedExchange(): Exchange = failedExchange(request, unsigned, requestedAt)
 
-        fun exchange(scopes: Map<String, JsonElement>) =
+        fun exchange(scopes: Map<String, JsonElement>): Exchange =
             Exchange(request.name, unsigned.method, unsigned.url, api.headers, requestedAt, reply.body, respondedAt, scopes, request.keep)
     }
 

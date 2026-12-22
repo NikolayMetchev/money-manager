@@ -203,10 +203,10 @@ internal data class Record(
     /** The date the source gave, and the one a person typed. Either can match. */
     val dates: List<String> by lazy { listOfNotNull(date, decided.date?.value).distinct() }
 
-    /** A trade: what one account gave and what it received, both its own lines. */
+    /** A trade: what one account gave and what it received, all its own lines: two, or a line for each coin of a sweep. */
     val trade: Boolean by lazy {
         val movements = lines.filter { it.feeOf == null }
-        movements.size == 2 && movements.all { it.standing == Standing.Own && it.exchanged }
+        movements.size >= 2 && movements.all { it.standing == Standing.Own && it.exchanged }
     }
 
     /**

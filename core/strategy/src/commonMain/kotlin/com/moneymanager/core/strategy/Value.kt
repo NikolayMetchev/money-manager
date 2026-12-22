@@ -44,6 +44,12 @@ sealed interface Value {
         val sum: List<Value>,
     ) : Value
 
+    /** What they multiply to, such as a quantity and a price; blank if any is. */
+    @Serializable
+    data class Product(
+        val product: List<Value>,
+    ) : Value
+
     /** An amount in the smallest unit of a currency, such as pence. */
     @Serializable
     data class Minor(
@@ -71,7 +77,7 @@ data class Case(
     val gives: Value,
 )
 
-/** A value is text, a list, or an object with `sum`, `minor`, `cases` or `formats`. */
+/** A value is text, a list, or an object with `sum`, `product`, `minor`, `cases` or `formats`. */
 internal object ValueSerializer : KSerializer<Value> {
     override val descriptor: SerialDescriptor =
         SerialDescriptor("com.moneymanager.core.strategy.Value", JsonElement.serializer().descriptor)
@@ -102,6 +108,10 @@ internal object ValueSerializer : KSerializer<Value> {
                             serializer<Value.Sum>()
                         }
 
+                        "product" in element -> {
+                            serializer<Value.Product>()
+                        }
+
                         "minor" in element -> {
                             serializer<Value.Minor>()
                         }
@@ -116,7 +126,7 @@ internal object ValueSerializer : KSerializer<Value> {
 
                         else -> {
                             throw SerializationException(
-                                "A value is text, a list, or has sum, minor, cases or formats, not ${element.keys.joinToString()}",
+                                "A value is text, a list, or has sum, product, minor, cases or formats, not ${element.keys.joinToString()}",
                             )
                         }
                     }
@@ -134,6 +144,7 @@ internal object ValueSerializer : KSerializer<Value> {
             is Value.FirstOf -> json.encodeSerializableValue(ListSerializer(this), value.values)
             is Value.Cases -> json.encodeSerializableValue(serializer<Value.Cases>(), value)
             is Value.Sum -> json.encodeSerializableValue(serializer<Value.Sum>(), value)
+            is Value.Product -> json.encodeSerializableValue(serializer<Value.Product>(), value)
             is Value.Minor -> json.encodeSerializableValue(serializer<Value.Minor>(), value)
             is Value.Time -> json.encodeSerializableValue(serializer<Value.Time>(), value)
         }

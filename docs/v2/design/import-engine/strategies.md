@@ -117,6 +117,7 @@ Wherever a value is expected, it is one of these:
 | The first that isn't blank | `["{Merchant}", "{Name}"]` | The merchant, or else the name |
 | Patterns | `{ "read": "{Payee}", "cases": [{ "matches": "^CARD PAYMENT TO (.+?) ON\\b", "gives": "$1" }] }` | What the first matching case gives. Blank if none matches |
 | A sum | `{ "sum": ["{Paid in}", "-{Paid out}"] }` | The total of those that aren't blank |
+| A product | `{ "product": ["{traded_quantity}", "{traded_price}"] }` | Each multiplied by the others, blank if any is blank |
 
 They can be put inside one another. In an API, a column is a path: `{merchant.name}`, `{owners[0].name}`, and `{labels[*]}`
 for all of a list.
@@ -250,7 +251,8 @@ Where an API lists [orders](../database/orders.md), an item gives an `order` ins
 ```
 
 `state` is one of `open`, `filled`, `partly filled`, `cancelled` and `rejected`. `quantityAgainst` is for an order that says
-how much to spend, and a blank or zero `limit` means any price.
+how much to spend, and a blank or zero `limit` means any price. The item's `attributes`, such as the order's type or the price it was
+filled at on average, are kept with the order.
 
 ## Recognising a file
 

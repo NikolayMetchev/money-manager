@@ -302,7 +302,8 @@ The engine trusts these. Each can be checked for a strategy alone, with its own 
   came from another account of Jo's, but not which. The engine [treats it so](accounts.md#people), as it knows who owns what.
 - **Lines follow the money.** For Curve's own record of a payment: card, Curve in, Curve out, shop. The engine uses the order
   to see [whom to believe](../database/records.md#which-claims-count).
-- **Both sides of a trade say that they are exchanged.** Otherwise a trade with a fee left out would look like any other.
+- **Both sides of a trade say that they are exchanged.** Otherwise a trade with a fee left out would look like any other. A
+  sweep of small balances into one coin is one trade, with a line for each coin.
 - **A name that mentions two accounts is passed on whole.** `PAYPAL *UBER` is what the card's statement says. The engine
   [takes it apart](accounts.md#accounts-that-money-passes-through).
 
