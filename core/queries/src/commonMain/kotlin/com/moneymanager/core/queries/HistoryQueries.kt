@@ -39,15 +39,19 @@ data class TransactionChange(
 class HistoryQueries(
     private val database: MoneyManagerDatabase,
 ) {
-    /** Newest first, up to [limit] changes before the one with id [before]. */
+    /**
+     * Newest first, up to [limit] changes before the one with id [before]. Only those later than the one with id [after]:
+     * what was done here since the copy in the cloud agreed.
+     */
     suspend fun changes(
         limit: Int,
         before: Long = Long.MAX_VALUE,
+        after: Long = 0,
     ): List<ChangeSummary> {
         require(limit in 1..IN_LIMIT) { "A page holds between 1 and $IN_LIMIT changes, not $limit" }
         return database.transactionWithResult {
             val queries = database.queriesQueries
-            val changes = queries.changeList(before, limit.toLong()).awaitAsList()
+            val changes = queries.changeList(before, after, limit.toLong()).awaitAsList()
             val names =
                 queries
                     .changeSourceNames(changes.map { it.id })

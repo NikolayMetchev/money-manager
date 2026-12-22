@@ -75,3 +75,9 @@ internal suspend fun replaceLedgerFile(
         SystemFileSystem.delete(incoming, mustExist = false)
     }
 }
+
+/** The file of a database called [name] in the folder of the one at [location]. */
+internal fun besideFile(
+    location: String,
+    name: String,
+): String = Path(Path(location).parent ?: Path("."), "$name.db").toString()

@@ -26,6 +26,8 @@ internal data class CloudResultJson(
     val standing: String,
     /** False when there was nothing to do. */
     val moved: Boolean,
+    /** The databases on this device that now hold what was given up. */
+    val setAside: List<String> = emptyList(),
 )
 
 @Serializable
@@ -44,9 +46,16 @@ internal val Standing.json: String
             Standing.BOTH_CHANGED -> "bothChanged"
         }
 
+private fun cloudRows(
+    result: CloudResultJson,
+    did: String,
+): List<Pair<String, String>> =
+    listOf("Database" to result.database, "Cloud copy" to result.name, did to if (result.moved) "yes" else "no") +
+        result.setAside.map { "Set aside as" to it }
+
 internal class DownloadCommand : SuspendingCliktCommand(name = "download") {
     private val runtime by requireObject<CliRuntime>()
-    private val discard by option("--discard-changes", help = "Lose the changes here that are not in the cloud").flag()
+    private val discard by option("--discard-changes", help = "Set aside the changes here that are not in the cloud").flag()
     private val copy by option("--copy", metavar = "MARK", help = "Which copy, when the cloud holds several")
 
     override fun help(context: Context): String = "Replace the database here by its copy in the cloud"
@@ -57,6 +66,7 @@ internal class DownloadCommand : SuspendingCliktCommand(name = "download") {
                 val binding = session.requireBinding()
                 session.unlockCloud()
                 val before = session.ledger.mark()
+                var setAside: String? = null
                 // Opening it has fetched it already when it wasn't here.
                 if (!session.restored) {
                     val wanted =
@@ -66,15 +76,15 @@ internal class DownloadCommand : SuspendingCliktCommand(name = "download") {
                                 .copies
                                 .marked(mark)
                         }
-                    runtime.download(session, wanted, discard)
+                    setAside = runtime.download(session, wanted, discard)
                 }
                 // The other copies are still there after one was chosen.
                 val standing = if (copy == null) Standing.SAME else session.cloud.check(session.ledger).standing
                 val moved = session.restored || session.ledger.mark() != before
-                CloudResultJson(session.ledger.location, binding.name, standing.json, moved)
+                CloudResultJson(session.ledger.location, binding.name, standing.json, moved, listOfNotNull(setAside))
             }
         runtime.output.emit(result, CloudResultJson.serializer()) {
-            keyValueTable(listOf("Database" to it.database, "Cloud copy" to it.name, "Downloaded" to if (it.moved) "yes" else "no"))
+            keyValueTable(cloudRows(it, "Downloaded"))
         }
         if (result.standing != Standing.SAME.json) {
             needsAttention("The cloud still has the other copy: `mm upload --replace-cloud` keeps only this one.")
@@ -85,18 +95,17 @@ internal class DownloadCommand : SuspendingCliktCommand(name = "download") {
         session: CliSession,
         wanted: CloudCopy?,
         discard: Boolean,
-    ) {
-        val first = runCatchingCancellable { session.cloud.download(session.databases, wanted, discard) }.exceptionOrNull()
-        val failure =
-            if (first is ChangesNotInCloud && loseChanges()) {
+    ): String? {
+        val first = runCatchingCancellable { session.cloud.download(session.databases, wanted, discard) }
+        val result =
+            if (first.exceptionOrNull() is ChangesNotInCloud && loseChanges()) {
                 runCatchingCancellable { session.cloud.download(session.databases, wanted, discardChanges = true) }
-                    .exceptionOrNull()
             } else {
                 first
             }
-        when (failure) {
+        when (val failure = result.exceptionOrNull()) {
             null -> {
-                return
+                return result.getOrThrow().setAside
             }
 
             is ChangesNotInCloud -> {
@@ -117,7 +126,7 @@ internal class DownloadCommand : SuspendingCliktCommand(name = "download") {
     }
 
     private suspend fun CliRuntime.loseChanges(): Boolean =
-        console.interactive && console.confirm("Lose the changes here that are not in the cloud", default = false)
+        console.interactive && console.confirm("Set aside the changes here that are not in the cloud", default = false)
 }
 
 internal class UploadCommand : SuspendingCliktCommand(name = "upload") {
@@ -150,7 +159,13 @@ internal class UploadCommand : SuspendingCliktCommand(name = "upload") {
                     }
 
                     is UploadResult.Uploaded -> {
-                        CloudResultJson(session.ledger.location, binding.name, uploaded.after.standing.json, moved = true)
+                        CloudResultJson(
+                            session.ledger.location,
+                            binding.name,
+                            uploaded.after.standing.json,
+                            moved = true,
+                            uploaded.setAside,
+                        )
                     }
 
                     UploadResult.AlreadyThere -> {
@@ -159,7 +174,7 @@ internal class UploadCommand : SuspendingCliktCommand(name = "upload") {
                 }
             }
         runtime.output.emit(result, CloudResultJson.serializer()) {
-            keyValueTable(listOf("Database" to it.database, "Cloud copy" to it.name, "Uploaded" to if (it.moved) "yes" else "no"))
+            keyValueTable(cloudRows(it, "Uploaded"))
         }
         if (result.standing != Standing.SAME.json) {
             needsAttention("Another device uploaded at the same time: run `mm download` and choose.")

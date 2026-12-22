@@ -137,7 +137,7 @@ class Databases(
 
     /** The databases that can be opened, the one opened last first. */
     suspend fun known(): List<String> {
-        val remembered = remembered().filter { isThere(it) }
+        val remembered = rememberedIn(settings).filter { isThere(it) }
         return (remembered + store.stored()).distinct()
     }
 
@@ -169,19 +169,25 @@ class Databases(
 
     private fun remember(location: String) {
         settings.putString(KEY_LAST_DATABASE, location)
-        settings.putString(KEY_DATABASES, Json.encodeToString(locations, listOf(location) + (remembered() - location)))
+        settings.putString(KEY_DATABASES, Json.encodeToString(locations, listOf(location) + (rememberedIn(settings) - location)))
     }
+}
 
-    private fun remembered(): List<String> {
-        val json = settings.getString(KEY_DATABASES) ?: return emptyList()
-        return try {
-            Json.decodeFromString(locations, json)
-        } catch (_: IllegalArgumentException) {
-            emptyList()
-        }
-    }
+private val locations = ListSerializer(String.serializer())
 
-    private companion object {
-        val locations = ListSerializer(String.serializer())
+private fun rememberedIn(settings: LocalSettings): List<String> {
+    val json = settings.getString(KEY_DATABASES) ?: return emptyList()
+    return try {
+        Json.decodeFromString(locations, json)
+    } catch (_: IllegalArgumentException) {
+        emptyList()
     }
+}
+
+/** Lists a database that was written but not opened with the ones that this device knows, after those there already. */
+fun rememberDatabase(
+    settings: LocalSettings,
+    location: String,
+) {
+    settings.putString(KEY_DATABASES, Json.encodeToString(locations, rememberedIn(settings) - location + location))
 }

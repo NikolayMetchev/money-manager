@@ -2,9 +2,12 @@ package com.moneymanager.remotestorage.googledrive
 
 import com.moneymanager.credentialvault.testing.TEST_VAULT_PASSWORD
 import com.moneymanager.credentialvault.testing.unlockedCredentialVault
+import com.moneymanager.remotestorage.NeedsPerson
+import com.moneymanager.remotestorage.unattended
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 import kotlin.test.assertNull
 
 class GoogleDriveAccountStoreTest {
@@ -49,5 +52,20 @@ class GoogleDriveAccountStoreTest {
             vault.bindToDatabase("/elsewhere/other.db")
 
             assertNull(store.accessToken(clientId))
+        }
+
+    @Test
+    fun `an unattended read asks no password`() =
+        runTest {
+            val vault = unlockedCredentialVault()
+            val store = GoogleDriveAccountStore(vault)
+            store.saveSignIn(clientId, "refresh-1", setOf(DRIVE_FILE_SCOPE))
+            assertEquals("refresh-1", unattended { store.refreshToken(clientId) })
+
+            vault.lock()
+            val needed = assertFailsWith<NeedsPerson> { unattended { store.refreshToken(clientId) } }
+
+            assertEquals(NeedsPerson.What.CREDENTIALS_PASSWORD, needed.what)
+            assertNull(vault.unlockRequest.value)
         }
 }

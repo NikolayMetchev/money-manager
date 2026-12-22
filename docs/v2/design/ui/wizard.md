@@ -98,7 +98,7 @@ On a phone:
 - **Defaults are filled in from the device's country,** if what that names has been added. Without currencies, the step says so
   and leads back to step 2.
 - **The copy comes last,** when there is something to copy. A name that is taken offers to open that database instead, to use
-  another name, or to write over it.
+  another name, or to write over it. What is written over is [set aside](#two-copies-that-differ), if the password opens it.
 - **Any step can be skipped,** and so can all that are left. Either way the database is set up, and the wizard doesn't come
   back by itself. "Run the wizard again" is in Set-up.
 - **What was started goes on,** such as a first download. Finishing doesn't stop it.
@@ -194,6 +194,7 @@ minutes. Looking needs the sign-in, which on a computer is in the credentials fi
 file's password, and "Not now" leaves it "Not checked". (This is [question 49](../../decisions.md#undecided).)
 
 **Looking never opens a browser or a password box by itself,** other than that one. A sign-in that has run out says so.
+The page asks for the credentials file's password, and only then looks.
 
 ### Locking
 
@@ -261,9 +262,10 @@ page, in the same way:
 - **Nothing is chosen beforehand.** "Decide later" leaves it locked.
 - **What is said of each is what tells them apart:** when and from which device the cloud's was uploaded, and what was done here
   since the two last agreed. What is in the cloud's copy can't be listed without downloading it.
-- **The one that loses is kept as a file** beside the database, named for it and the day: "Home, set aside 4 July". It has no
-  copy in the cloud, and can be opened like any database, to see what was in it and do it again. (This is
-  [question 50](../../decisions.md#undecided).)
+- **The one that loses is kept as a file** beside the database, named for it and the day: "Home, set aside 2026-07-04". It
+  has no copy in the cloud, and can be opened like any database, to see what was in it and do it again. (This is
+  [question 50](../../decisions.md#undecided).) It is written when the copy is about to be gone: this device's before it
+  is replaced, and one in the cloud before an upload deletes it.
 - **When two devices uploaded,** there is a line for each upload, and one for this device if it is neither. After the choice
   there is one copy in the cloud again.
 - **When only the cloud changed,** "Download" loses nothing and asks nothing but the password. Writing over the newer copy
@@ -362,23 +364,15 @@ a page that was reached from the overview goes back to it.
 | The newest payment | `TransactionQueries.page`, of one row | 1 second |
 | To do | The counts of `ToDoQueries.questions`, which [U14 adds](todo.md#what-has-to-be-added) | 10 seconds |
 | What doesn't agree | What [Checks](checks.md) counts, from `CheckQueries.statementBalances` | 10 seconds |
-| What changed here since the copies agreed | `HistoryQueries.changes` | 1 second |
-| How it stands with the cloud | `CloudDatabases.status`, `check` | As fast as the cloud |
+| What changed here since the copies agreed | `HistoryQueries.changes`, after the change that the state says they agreed at | 1 second |
+| How it stands with the cloud | `CloudDatabases.status`, which is watched and asks nothing | At once |
+| Looking at the cloud | `CloudDatabases.look`, which asks nobody anything, and `check`, which signs in if need be | As fast as the cloud |
 
 ### What has to be added
 
-**Around the database, before the page can be built** (U27a):
-
-- **The state of the cloud copy, complete and watched.** `CloudDatabases.status` is empty after opening, when the database may
-  already be locked because it was `behind`, and doesn't say that there are changes to upload. It has to say both, and change
-  when a save is made. Pages also have to hear when `Ledger.writeLock` changes, which is a plain value now. They say it in the
-  words above, from the `Standing`, not from the lock's message.
-- **A check that asks nothing.** `check` signs in if it isn't signed in, which opens a browser, and reading the sign-in can ask
-  for the credentials file's password. Looking has to fail quietly instead.
-- **What tells two copies apart.** `CloudCopy` needs the name of the device that uploaded it and when. A binding needs the last
-  change that there was when the two agreed, to list what was done here since.
-- **Setting one copy aside.** `download` and `upload` have to write the copy that loses to a file of its own, before it is
-  replaced or deleted.
+**Around the database** is there: `status` gives a `CloudState` with the word, the lock and why a look told nothing, `look`
+asks nothing, a `CloudCopy` says when and by which device, and `download` and `upload` say where they set a copy aside.
+Pages say it from the `CloudState`, not from the lock's message.
 
 **With the page** (U28):
 
