@@ -20,6 +20,13 @@ sealed interface AccountIdentifier : EntityIdentifier {
         val value: String,
     ) : AccountIdentifier
 
+    /** An account number without its bank code, as a statement writes the account it paid. Several banks could use it. */
+    @Serializable
+    data class AccountNumber(
+        val country: String,
+        val number: String,
+    ) : AccountIdentifier
+
     @Serializable
     data class CardLastFour(
         val digits: String,

@@ -195,9 +195,11 @@ internal fun Evaluation.account(part: AccountPart): AccountRecord? {
     val identifiers = mutableListOf<Fact<AccountIdentifier>>()
     part.bank?.let { bank ->
         val country = text(bank.country)
-        val code = text(bank.code)
         val number = text(bank.number)
-        if (country != null && code != null && number != null) {
+        val code = bank.code?.let { text(it) }
+        if (country != null && number != null && bank.code == null) {
+            identifiers += Fact(AccountIdentifier.AccountNumber(country.value.trim(), number.value.trim()), country.places + number.places)
+        } else if (country != null && number != null && code != null) {
             identifiers +=
                 Fact(
                     AccountIdentifier.BankAccount(country.value.trim(), code.value.trim(), number.value.trim()),

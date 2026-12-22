@@ -199,7 +199,7 @@ private class StrategyChecker(
         account.name?.let { checkValue("$where.name", it) }
         account.bank?.let { bank ->
             checkValue("$where.bank.country", bank.country)
-            checkValue("$where.bank.code", bank.code)
+            bank.code?.let { checkValue("$where.bank.code", it) }
             checkValue("$where.bank.number", bank.number)
         }
         account.iban?.let { checkValue("$where.iban", it) }

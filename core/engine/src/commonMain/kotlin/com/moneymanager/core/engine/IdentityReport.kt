@@ -18,10 +18,14 @@ internal data class IdentityReport(
     val catalog: Boolean = false,
     val assetKind: String? = null,
     val decimals: Long? = null,
+    /** The people the source says own it. */
+    val owners: Set<Long> = emptySet(),
 ) {
     val keys get() = names.map(::nameKey).toSet()
     val unique get() = identifiers.filterNot { it.shareable }
-    val shared get() = identifiers.filter { it.shareable }
+
+    /** A bank account also says its account number, which a statement that has no bank code writes alone. */
+    val shared get() = identifiers.filter { it.shareable } + identifiers.mapNotNull { it.accountNumber() }
 }
 
 internal class IdentityGroup(
@@ -193,4 +197,37 @@ internal fun ambiguousProviderReports(reports: List<IdentityReport>): Set<Long> 
                 unresolved.flatMap { it.unique }.groupBy { it.type }.any { [_, ids] -> ids.map { it.value }.distinct().size > 1 }
             if (competing) unresolved.map { it.id } else emptyList()
         }.toSet()
+}
+
+private fun ReportedIdentifier.accountNumber(): ReportedIdentifier? {
+    if (type != "Bank account") return null
+    val parts = value.split(' ')
+    return ReportedIdentifier(ACCOUNT_NUMBER, "${parts.first()} ${parts.last()}", true)
+}
+
+/**
+ * A payment that names the holder of the statement's account, and no identifier, went to or came from another of their
+ * accounts, and the source doesn't say which: a claim with no account. Who holds the account is known once its reports are
+ * grouped, from any of them (another source's, or what a person typed), so the claims are found then and the reports grouped
+ * again without them. Null if there are none.
+ */
+internal fun regroupHoldersOwnAccounts(
+    reports: List<IdentityReport>,
+    groups: List<IdentityGroup>,
+): List<IdentityGroup>? {
+    val holders = mutableMapOf<Long, MutableSet<Long>>()
+    for (group in groups) {
+        val people = group.reports.flatMap { it.owners }.toSet()
+        if (people.isEmpty()) continue
+        for (report in group.reports.filter { it.own }) holders.getOrPut(report.source) { mutableSetOf() }.addAll(people)
+    }
+    val holdersOwn =
+        reports
+            .filter { report ->
+                !report.own && !report.ambiguous && report.forced == null && report.unique.isEmpty() &&
+                    report.owners.any { it in holders[report.source].orEmpty() }
+            }.map { it.id }
+            .toSet()
+    if (holdersOwn.isEmpty()) return null
+    return groupIdentities(reports.map { if (it.id in holdersOwn) it.copy(ambiguous = true) else it }, "ACCOUNT")
 }

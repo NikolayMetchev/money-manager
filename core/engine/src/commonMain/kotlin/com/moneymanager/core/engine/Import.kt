@@ -63,6 +63,7 @@ internal suspend fun MoneyManagerDatabase.recordsForMatching(): List<Record> {
     val decisions = this.decisionsInForce()
     val rowPlaces = ledgerQueries.matchingLineRows().awaitAsList().groupBy { it.line_id }
     val exchanged = ledgerQueries.exchangedLines().awaitAsList().toSet()
+    val namingOwner = ledgerQueries.linesNamingOwner().awaitAsList().toSet()
     val institutions = ledgerQueries.sourceInstitutions().awaitAsList().associate { it.checksum to it.institution }
     val strategies = ledgerQueries.sourceStrategies().awaitAsList().associate { it.checksum to it.strategy }
     val through = entitiesQueries.allLineThrough().awaitAsList().groupBy({ it.record_line_id }, { Via(it.account_id, it.name) })
@@ -127,6 +128,7 @@ internal suspend fun MoneyManagerDatabase.recordsForMatching(): List<Record> {
                                 .toSet(),
                         id = it.line_id,
                         exchanged = it.line_id in exchanged,
+                        namesOwner = it.line_id in namingOwner,
                         subLines = subLines[it.line_id].orEmpty(),
                         through = through[it.line_id].orEmpty(),
                         correction = decisions.amounts[it.line_id],

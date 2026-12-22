@@ -71,7 +71,8 @@ Two more conditions apply:
   then it did not come from this one.
 - **Step 6, both naming somebody.** One of the two has to say nothing about where its money went, or name the other. If Card
   says the money came from Savings, and the bank says it sent the same amount to Shop, they are two movements, even when we have
-  neither statement.
+  neither statement. A claim about a person's account says where the money went even without their statement: if the bank
+  received money from Jane Doe, it is not the money Savings sent to the bank.
 
 ### Corrected values
 
