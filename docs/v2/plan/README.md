@@ -316,7 +316,8 @@ balances are the same, on the files of the tests and on [real ones](#g-groundwor
   with one balanced claimed payday, itemised employer, tax and pension legs, net pay matched to a bank receipt,
   and period and year-to-date figures. The local replay saved 173 of the 211 stored payslip readings before the
   latest layout fixes. The remaining OCR layouts and the full real-file comparison still need to be finished.
-- [ ] **S26. UK P60s** (PDF)
+- [ ] **S26. UK P60s** (PDF). The strategy reads annual pay, tax and National Insurance figures as
+  stated totals, without posting movements. The real-file replay recognises 22 of 24 documents; two still need OCR work.
 - [ ] **S27. Koinly and Accointing,** as comparison sources
 - [ ] **S28. GnuCash and Money Manager databases,** as comparison sources
 - [ ] **S29. All of them together,** in one database, against `main`. This is where sources meet that were never tested
