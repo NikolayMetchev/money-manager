@@ -214,7 +214,7 @@ Usually each row is a record. Rows with the same `record` key are one:
 | A trade with a row for each coin and its fee | `"{Order number}"` |
 | A payslip, with a row for each thing on it | `"{employer} {employee number} {pay date}"` |
 | A ledger, and the list of deposits that has the blockchain's id for each | `"{refid}"`, in both |
-| A card deposit, and the payment it was for, in the same second | `"{Date} {Time} {Currency} {size}"` |
+| A currency conversion, a row for each currency in the same second | `"{Date} {Time} {Time zone} conversion"`, on the conversion rows only |
 | A staking reward, and the gas paid to claim it, whose row names the reward's as its parent | `["{Parent ID}", "{ID}"]` |
 | A list of balances, with an item for each coin | `"balances"` |
 | Rows a few seconds apart | `{ "key": "{Type}", "within": 5 }`, in seconds |

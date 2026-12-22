@@ -97,9 +97,9 @@ private fun <T> subsetsWithin(
     }
 
 /**
- * Step 5: two to four claims, or own lines, of one source add up to another's own line, and no other set does. A trade's fills
- * add up in both assets, and when they and the trade name one order, any number of them can. Records of one strategy never add
- * up to each other: it writes an event whole in every file it reads.
+ * Step 5: two to four claims, or own lines, of one source add up to another's own line, and no other set does. A refund among
+ * the claims counts against the rest. A trade's fills add up in both assets, and when they and the trade name one order, any
+ * number of them can. Records of one strategy never add up to each other: it writes an event whole in every file it reads.
  */
 private fun sums(
     records: List<Record>,
@@ -108,7 +108,7 @@ private fun sums(
     val used = mutableSetOf<Record>()
     val groups = mutableListOf<List<Record>>()
     // Claims and own lines add up to a target only if they are about its account.
-    val neighbours = Neighbours(records) { it.own.movement.accountKeys() + it.claim.landing.accountKeys() }
+    val neighbours = Neighbours(records) { it.own.movement.accountKeys() + it.claim.landings.flatMap { landing -> landing.accountKeys() } }
     for (target in records) {
         if (target in used) continue
         val own = target.own.movement
@@ -123,14 +123,12 @@ private fun sums(
                 fromSource
                     .filter {
                         !target.trade && !it.trade &&
-                            it.claim.landing.let { claim -> sameAccount(claim, own) && sameAsset(claim, own) } &&
-                            it.claim.landing.amount
-                                .positive() == own.amount.positive() &&
+                            it.claim.landings.any { claim -> sameAccount(claim, own) && sameAsset(claim, own) } &&
                             (target.claim.movement.account == UNIDENTIFIED || sameAccount(target.claim.movement, it.own.movement))
                     }.take(MOST_CANDIDATES_PER_SOURCE)
             val owns = fromSource.filter { ownFits(it, target) }.take(MOST_CANDIDATES_PER_SOURCE)
-            // Every part has the target's sign, so a set whose parts already pass it can't add up to it. Leaving those out
-            // only saves work: what is tried and found is the same.
+            // A claim the other way, a refund of part of it, counts against the rest. Sets whose parts together are well past the
+            // target aren.t tried: a refund that large is no part of one payment.
             val most = own.amount.abs() + PART_SLACK
             for (size in FEWEST_PARTS..MOST_PARTS) {
                 subsetsWithin(claims, size, most) { it.claim.movement.amount }

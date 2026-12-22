@@ -11,6 +11,8 @@ val builtInStrategies: List<Strategy> by lazy {
         WISE_STATEMENT_CSV,
         WISE_API,
         REVOLUT_CSV,
+        PAYPAL_CSV,
+        PAYPAL_API,
         SANTANDER_QIF,
         AMERICAN_EXPRESS_QIF,
         AMERICAN_EXPRESS_PDF,

@@ -276,6 +276,7 @@ exclude:
   # receiver's type lives in another module, so its members resolve to nothing here.
   - name: UnusedReceiverParameter
     paths:
+      - core/strategy/src/jvmTest/kotlin/com/moneymanager/core/strategy/PayPalTest.kt
       - core/strategy/src/jvmTest/kotlin/com/moneymanager/core/strategy/RevolutTest.kt
       - core/strategy/src/jvmTest/kotlin/com/moneymanager/core/strategy/WiseApiTest.kt
       - core/strategy/src/jvmTest/kotlin/com/moneymanager/core/strategy/WiseFixtures.kt
@@ -401,6 +402,8 @@ exclude:
   # the UI modules (and one Poi-typed test builder the linter can't resolve).
   - name: SameParameterValue
     paths:
+      # The comparison helper is shared by the following source scenarios in the stack.
+      - test/comparison/src/commonMain/kotlin/com/moneymanager/test/comparison/Expectations.kt
       - app/csvimporter/src/commonMain/kotlin/com/moneymanager/csvimporter/CsvImportApplier.kt
       - app/csvimporter/src/commonMain/kotlin/com/moneymanager/csvimporter/CsvReimport.kt
       # Production code builds these audit entries only through Mappie mappers, whose constructor

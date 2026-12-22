@@ -51,7 +51,7 @@ flowchart TD
 | **2** | They are from different sources, and their own lines have the same account, asset and amount. | Two bank files whose dates overlap |
 | **3** | Each claims what the other's own line says. | Bank: "640 to Card". Card: "640 from Bank". |
 | **4** | One claims what the other's own line says, and the other doesn't name somebody else. | Bank: "640 to Card". Card: "640 received". |
-| **5** | Two to four claims of one source add up to the other's own line exactly, and no other set of them does. [Trades](#one-trade-or-several-fills) add up too. | Card: £21.58 and £0.27 to Uber. Uber: £21.85. |
+| **5** | Two to four claims of one source add up to the other's own line exactly, and no other set of them does. A refund among them counts against the rest. [Trades](#one-trade-or-several-fills) add up too. | Card: £21.58 and £0.27 to Uber. Uber: £21.85. Or card: £107.84 to Uber, and £0.03 back. Uber: £107.81. |
 | **6** | The amounts are opposite, at least one doesn't say where its money went or came from, and only one account fits. | Bank: "1,000 to Jo Bloggs". Savings: "1,000 received". |
 | **7** | Each is [one half of an exchange](#an-exchange-in-two-files), from the same institution, at most five seconds apart, and no other half fits. | One file: "Exchanged to EUR, −10 GBP". Another: "Exchanged to EUR, +11.50 EUR". |
 
@@ -180,7 +180,8 @@ If a strategy's config changes, the new values apply when its sources are read a
 ### A payment through other accounts
 
 A card pays Uber, through Curve and then PayPal. Its statement calls that `CRV*PAYPAL *UBER`, which is [taken
-apart](accounts.md#accounts-that-money-passes-through). Three sources each see a part:
+apart](accounts.md#accounts-that-money-passes-through). Three sources each see a part, and PayPal's export lists the money
+from the card and the payment to Uber as two records:
 
 ```mermaid
 flowchart LR
@@ -190,8 +191,9 @@ flowchart LR
     subgraph v["Curve's record"]
         v1["? −21"] --> v2["<b>Curve +21, −21</b>"] --> v4["+21 through PayPal,<br/>to Uber Trip"]
     end
-    subgraph p["PayPal's record"]
-        p1["? −21"] --> p2["<b>PayPal +21, −21</b>"] --> p3["Uber +21"]
+    subgraph p["PayPal's records"]
+        p1["? −21"] --> p2["<b>PayPal +21</b>"]
+        p4["<b>PayPal −21</b>"] --> p3["Uber +21"]
     end
     c4 -. "step 4" .-> v2
     v4 -. "step 4" .-> p2
@@ -199,8 +201,9 @@ flowchart LR
 
 Own lines are in bold. There is no step for payments that pass through an account. A claim that names several can be met by
 any of them, and the first that has an own line is taken. So Curve meets the card's claim, and PayPal meets Curve's. If
-Curve's file isn't here, PayPal meets the card's. All of them become one transaction. The shop's name comes from PayPal,
-because it was [the last to handle the money](../database/records.md#which-claims-count).
+Curve's file isn't here, PayPal meets the card's, also when the card paid in two parts that [add up](#steps) to PayPal's
+one (step 5). The card's, Curve's and PayPal's records of the money reaching PayPal become one transaction, and PayPal's payment
+to Uber is another: PayPal's statement names the shop and the currency it was paid in.
 
 ### An amount that includes a fee
 
