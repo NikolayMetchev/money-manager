@@ -1,4 +1,4 @@
-load("//bazel/kmp:defs.bzl", "kmp_library")
+load("//bazel/kmp:defs.bzl", "kmp_library", "kmp_test")
 
 # gazelle:kmp_generate true
 # gazelle:kmp_targets linuxArm64 linuxX64 macosArm64 mingwX64 web
@@ -11,6 +11,7 @@ kmp_library(
         "@maven_kmp//:kotlinx_io_core",
         "@maven_kmp//:sqldelight_native_driver",
         "@maven_kmp//:sqldelight_runtime",
+        "//utils/sqlite3",
     ],
     native_srcs = glob(["src/nativeMain/kotlin/**/*.kt"]),
     native_targets = [
@@ -29,5 +30,22 @@ kmp_library(
     web_targets = [
         "wasmJs",
         "js",
+    ],
+)
+
+kmp_test(
+    name = "test",
+    associate = ":driver",
+    linux_deps = [
+        "//bazel/kmp/deps:kotlin_test",
+        "@maven_kmp//:kotlinx_io_core",
+        "@maven_kmp//:sqldelight_runtime",
+    ],
+    linux_srcs = glob(["src/linuxTest/kotlin/**/*.kt"]),
+    native_targets = [
+        "linuxArm64",
+        "linuxX64",
+        "macosArm64",
+        "mingwX64",
     ],
 )
