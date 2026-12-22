@@ -171,13 +171,21 @@ private fun matchingOrderFills(
     return fills.groupBy { it.fillOf }.values.filter { it.size > MOST_PARTS && ownsAddUp(it, target) }
 }
 
-/** Its own line is about the target's account and asset, the same way round, and a trade's other side is too. */
+/**
+ * Its own line is about the target's account and asset, the same way round, and a trade's other side is too. Of a payment,
+ * the other side can't be two accounts: what went to savings on three days is no part of a payment to somebody else.
+ */
 private fun ownFits(
     part: Record,
     target: Record,
 ): Boolean {
     if (part.trade != target.trade || !sameDirection(part.own.movement, target.own.movement)) return false
-    return !target.trade || sameDirection(part.claim.movement, target.claim.movement)
+    val claims = listOf(part.claim.movement, target.claim.movement)
+    return if (target.trade) {
+        sameDirection(claims.first(), claims.last())
+    } else {
+        claims.any { it.account == UNIDENTIFIED } || sameAccount(claims.first(), claims.last())
+    }
 }
 
 private fun sameDirection(
@@ -193,28 +201,42 @@ private fun ownsAddUp(
     agreeAtCommonDecimals(total(parts.map { it.own.movement.amount }), target.own.movement.amount) &&
         (!target.trade || agreeAtCommonDecimals(total(parts.map { it.claim.movement.amount }), target.claim.movement.amount))
 
+/** The account and the asset a line is about. */
+private data class StatementKey(
+    val accountId: Long?,
+    val account: String,
+    val asset: Any,
+)
+
 /**
- * A claim that says nothing, or names an account whose own statement we don't have. A claim that says whose account it is,
- * a person's, says where the money went even without that person's statement.
+ * A claim that says nothing, or names an account of which we have no statement in that asset: a wallet's list of its coins
+ * can't say whether pounds reached it. A claim that says whose account it is, a person's, says where the money went even
+ * without that person's statement, unless we have one of the account in another asset: then it is ours, whatever a bank
+ * calls its holder.
  */
-private fun Record.claimIsOpen(statements: Set<Pair<Long?, String>>): Boolean {
-    val claim = claim.movement
-    return claim.account == UNIDENTIFIED ||
-        (!this.claim.namesOwner && claim.statementKey() !in statements)
+private fun Record.claimIsOpen(statements: Set<StatementKey>): Boolean {
+    val key = claim.movement.statementKey()
+    return claim.movement.account == UNIDENTIFIED ||
+        (key !in statements && (!claim.namesOwner || statements.any { it.accountId == key.accountId && it.account == key.account }))
 }
 
-private fun Movement.statementKey() = accountId to (if (accountId == null) account else "")
+private fun Movement.statementKey() = StatementKey(accountId, if (accountId == null) account else "", assetId ?: asset)
+
+/** What the claim says arrived is what [own] says: a fee may have come off on the way. */
+private fun Record.claimSays(own: Movement): Boolean = claim.movement.let { sameAsset(it, own) && it.amount.compareTo(own.amount) == 0 }
 
 private fun aloneFits(
     first: Record,
     second: Record,
-    statements: Set<Pair<Long?, String>>,
+    statements: Set<StatementKey>,
 ): Boolean {
     if (first.trade || second.trade) return false
     if (first.source == second.source || !recordsFitWindow(first, second)) return false
     val own = first.own.movement
     val other = second.own.movement
-    if (sameAccount(own, other) || !sameAsset(own, other) || (own.amount + other.amount).compareTo(BigDecimal.ZERO) != 0) return false
+    if (sameAccount(own, other)) return false
+    val opposite = sameAsset(own, other) && (own.amount + other.amount).compareTo(BigDecimal.ZERO) == 0
+    if (!opposite && !first.claimSays(other) && !second.claimSays(own)) return false
     // Two records that each name where the money went, and neither the other, are about those accounts, whether or not we
     // have their statements.
     val named = first.claim.movement.account != UNIDENTIFIED && second.claim.movement.account != UNIDENTIFIED
@@ -233,24 +255,16 @@ private fun amountAndTimeAlone(
     suggestions: MutableList<Suggestion>,
 ): Pair<List<List<Record>>, List<Record>> {
     val statements = all.map { it.own.movement.statementKey() }.toSet()
-    // Only opposite amounts of one size can fit.
-    val neighbours =
-        Neighbours(records) {
-            listOf(
-                it.own.movement.amount
-                    .sizeKey(),
-            )
-        }
+    // Only amounts of one size can fit: each one's own, or what it says arrived.
+    val sizes = { record: Record ->
+        listOf(record.own, record.claim).map { it.movement.amount.sizeKey() }.distinct()
+    }
+    val neighbours = Neighbours(records, sizes)
     val candidates =
         records.associateWith { record ->
             neighbours
-                .of(
-                    record,
-                    listOf(
-                        record.own.movement.amount
-                            .sizeKey(),
-                    ),
-                ).map(records::get)
+                .of(record, sizes(record))
+                .map(records::get)
                 .filter { aloneFits(record, it, statements) }
         }
     val clear =

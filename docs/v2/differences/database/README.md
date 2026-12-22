@@ -49,6 +49,24 @@ The number of transactions will differ. Comparing balances gives a test that can
 The *steps* to a balance can differ where an account's own statement dates a payment differently from the other account's. On
 `main` both use one date.
 
+### All sources together
+
+With every file and download in one database, balances also differ for these reasons:
+
+- **A person had merged or mapped accounts on `main`.** A new database hasn't been told that two names are one account, such
+  as a bank's name and its savings account, or one shop under two names. v2 keeps them apart until a person merges them. The
+  same goes for a payee whose name two accounts with different details have: a record that gives only the name waits on
+  Unidentified.
+- **More than one account fits.** A bank pays a wallet whose statement names nobody, and another account received the same
+  amount in the same days. `main` took the nearest. v2 [asks](../../design/import-engine/matching.md#suggestions), and until
+  then the payment and the receipt are two events: the bank's statement and the wallet's are right, and the account that
+  the bank named holds the difference.
+- **`main` counted a payment twice,** when overlapping statements or a card's two exports list it under other words or on
+  another day, or booked it to an account other than the one its text names.
+- **A foreign purchase on a card** is one event in v2. `main` kept an exchange, a fee and a purchase, in the other
+  currency, on the card.
+- **Payslips.** v2 books the deductions of some that `main` left out or misread, and leaves out those it can't read.
+
 ## Existing databases
 
 **Nothing is converted.** A person starts a new database and adds their files again. What that means:

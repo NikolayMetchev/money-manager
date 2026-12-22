@@ -19,7 +19,13 @@ import com.moneymanager.core.engine.requireSaved
 import com.moneymanager.core.engine.setEntityPattern
 import com.moneymanager.core.model.AccountIdentifier
 import com.moneymanager.core.model.AccountRecord
+import com.moneymanager.core.model.AssetIdentifier
+import com.moneymanager.core.model.AssetKind
+import com.moneymanager.core.model.AssetRecord
+import com.moneymanager.core.model.EntityCatalogue
 import com.moneymanager.core.model.Fact
+import com.moneymanager.core.model.catalogueJson
+import com.moneymanager.core.strategy.CatalogueInstaller
 import com.moneymanager.core.strategy.Connection
 import com.moneymanager.core.strategy.FileKind
 import com.moneymanager.core.strategy.FileReading
@@ -74,6 +80,8 @@ val newApp =
 internal data class PartialReplay(
     val balances: Balances?,
     val unread: List<String>,
+    /** How many records wait for a person, and so aren't in the balances, by the strategy that read them and the reason. */
+    val setAside: List<String> = emptyList(),
 )
 
 /** A diagnostic replay that omits whole unread files and identifies each omission. */
@@ -86,8 +94,9 @@ internal suspend fun replayReadable(
     val unread = mutableListOf<String>()
     val files = checkNotNull(gift.readFiles(unread, progress))
     if (requireComplete && unread.isNotEmpty()) return PartialReplay(null, unread)
-    val balances = replayFiles(gift, files, progress, output)
-    return PartialReplay(balances, unread + if (balances == null) gift.unreadDownloads() else emptyList())
+    val setAside = mutableListOf<String>()
+    val balances = replayFiles(gift, files, progress, output, setAside)
+    return PartialReplay(balances, unread + if (balances == null) gift.unreadDownloads() else emptyList(), setAside)
 }
 
 private suspend fun replayFiles(
@@ -95,8 +104,12 @@ private suspend fun replayFiles(
     files: List<FileBatch>,
     progress: (String) -> Unit = {},
     output: Path? = null,
+    setAside: MutableList<String> = mutableListOf(),
 ): Balances? {
     val replay: suspend (MoneyManagerDatabase) -> Balances? = replay@{ database ->
+        if (gift.assets.isNotEmpty()) {
+            CatalogueInstaller(database) { FILE_TIME }.previewEntities(gift.assetCatalogue()).confirm().requireSaved()
+        }
         for (name in gift.cards.keys + gift.accountPatterns.keys) {
             val account = database.createEntity(EntityKind.ACCOUNT, name, FILE_TIME)
             gift.cards[name]?.let { digits ->
@@ -132,6 +145,11 @@ private suspend fun replayFiles(
         }
         progress("Saving ${files.size} readable files and ${downloads.size} downloads in one database")
         database.applyRequest(ImportRequest(files, FILE_TIME, downloads = downloads)).requireSaved()
+        setAside +=
+            database.ledgerQueries
+                .setAsideByStrategy()
+                .awaitAsList()
+                .map { "${it.records} of ${it.strategy}: ${it.reason}" }
         progress("Comparing balances")
         Balances(
             database.ledgerQueries
@@ -142,6 +160,24 @@ private suspend fun replayFiles(
     }
     return if (output == null) withInMemoryLedger(replay) else withFileLedger(output, replay)
 }
+
+/** The person's list of assets as v2's own catalogue gives one: a coin's code is a ticker, and so is any other code it has. */
+private fun Gift.assetCatalogue(): String =
+    catalogueJson.encodeToString(
+        EntityCatalogue(
+            "Assets",
+            assets.map { asset ->
+                val codes = (listOf(asset.code) + asset.aliases.filter { it.matches(ASSET_CODE) }).map { Fact(AssetIdentifier.Ticker(it)) }
+                AssetRecord(
+                    names = (listOf(asset.name) + asset.aliases).map { Fact(it) },
+                    identifiers = if (asset.isCurrency) listOf(Fact(AssetIdentifier.CurrencyCode(asset.code))) + codes.drop(1) else codes,
+                    kind = Fact(if (asset.isCurrency) AssetKind.CURRENCY else AssetKind.CRYPTO),
+                )
+            },
+        ),
+    )
+
+private val ASSET_CODE = Regex("[A-Z0-9.]+")
 
 private suspend fun Given.File.read(producedAt: Instant): FileReading {
     val account = account?.let { AccountRecord(listOf(Fact(it)), emptyList()) }

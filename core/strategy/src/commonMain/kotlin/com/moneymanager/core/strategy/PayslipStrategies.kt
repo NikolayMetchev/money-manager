@@ -61,6 +61,11 @@ private fun payTotal(
         "figure": { "subject": "{employer} #{employee}", "figure": "$figure" },
         "period": { "from": ${payTime(yearToDate)}, "to": ${payTime()} } }"""
 
+/**
+ * UK payslips, in the layouts that payrolls print. What an employer pays on top follows its "Employer's Contributions"
+ * heading, or starts with "Employer NI" where there is none. The "Employer's NI" beside that heading, printed under the
+ * employee's, is the year's so far: it isn't part of this payday.
+ */
 internal val UK_PAYSLIP_PDF =
     """
     {
@@ -208,7 +213,12 @@ internal val UK_PAYSLIP_PDF =
     )},
         ${capturePay("""\b(?<contributions>Employer(?:'s|s)? +Contributions)\b""", row = "every")},
         ${capturePay(
-        """^(?<item>$EMPLOYER_CONTRIBUTION|(?i:NI \(Category [A-Z]\))) {2,}(?<amount>$MONEY)$""",
+        """^(?<contributions>Employer NI)(?: ?\((?i:category) [A-Z]\))? {2,}$MONEY$""",
+        row = "every",
+        condition = """"if": [{ "value": "{processLayout}", "blank": true }, { "value": "{ended}", "blank": false }],""",
+    )},
+        ${capturePay(
+        """^(?<item>(?!Employer's NI {2,})$EMPLOYER_CONTRIBUTION|(?i:I?NI \(Category [A-Z]\))) {2,}(?<amount>$MONEY)$""",
         "employer contribution",
         """"if": [{ "value": "{contributions}", "blank": false }],""",
     )}

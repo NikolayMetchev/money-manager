@@ -39,6 +39,16 @@ class BothAppsTest {
         }
 
     @Test
+    fun the_persons_list_of_assets_says_what_another_code_means() =
+        runTest(timeout = 10.minutes) {
+            val gift = OracleCorpus.BINANCE_KOINLY.gift()
+            val coin = ListedAsset("QQQ", "Test coin", isCurrency = false, aliases = listOf("BTC"))
+            val replay = replayReadable(Gift(gift.sources, gift.cards, assets = listOf(coin)))
+            assertTrue(replay.setAside.isEmpty(), "${replay.setAside}")
+            assertEquals("0.22013392", requireNotNull(replay.balances)[Holding("Binance", "QQQ")].plain())
+        }
+
+    @Test
     fun the_replayed_ledger_can_be_kept_for_inspection() =
         runTest(timeout = 10.minutes) {
             val folder = createTempDirectory("replayed-ledger")

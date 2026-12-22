@@ -98,6 +98,36 @@ class PayslipTest {
         }
 
     @Test
+    fun `the running total of an employer is not what it paid this period`() =
+        runTest {
+            assertEquals(CONTRIBUTED, claimedFrom(TWO_COLUMNS))
+        }
+
+    @Test
+    fun `employer contributions with no heading start at its national insurance`() =
+        runTest {
+            for (label in listOf("Employer NI (category A)", "Employer NI(Category A)", "Employer NI")) {
+                assertEquals(CONTRIBUTED, claimedFrom(TWO_COLUMNS.take(9) + "$label   105.00" + "Employers Pension   260.00"), label)
+            }
+        }
+
+    private suspend fun claimedFrom(text: List<String>): Map<String?, String> {
+        val file = SourceFile("payslip.pdf", ByteArray(0), typed = mapOf(0 to text))
+        val batch = assertIs<FileReading.Read>(readFile(file, NOW)).file.batch
+        assertTrue(batch.unread.isEmpty(), batch.unread.toString())
+        return batch.records
+            .single()
+            .lines
+            .filter { it.standing == Standing.Claimed }
+            .associate { line ->
+                (line.account as LineAccount.Reported)
+                    .record.names
+                    .firstOrNull()
+                    ?.value to line.amount.toString()
+            }
+    }
+
+    @Test
     fun `employer contributions with a lowercase category are separate from employee deductions`() =
         runTest {
             val text =
@@ -137,5 +167,23 @@ class PayslipTest {
 
     private companion object {
         val NOW = Instant.parse("2026-02-01T00:00:00Z")
+        val CONTRIBUTED = mapOf("Example Limited" to "-3365", "HMRC" to "705", "Pension" to "360", null to "2300")
+        val TWO_COLUMNS =
+            listOf(
+                "Employee No. 1234",
+                "Pay Day 31/01/2026",
+                "Example Limited  Tax Month 10",
+                "Earnings   Rate   Amount   Deductions   Amount",
+                "Salary   3000.00   Tax   420.00",
+                "NI (Category A)   180.00",
+                "Employees Pension   100.00",
+                "Total Earnings   3000.00   Total Deductions   700.00",
+                "Net Pay   2300.00",
+                "Running Totals   Amount Paid",
+                "Employee's NI   1,800.00   Employer's Contributions",
+                "Employer's NI   1,050.00",
+                "NI (Category A)   105.00",
+                "Employers Pension   260.00",
+            )
     }
 }

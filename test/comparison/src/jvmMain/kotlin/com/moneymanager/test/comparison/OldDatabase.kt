@@ -36,6 +36,7 @@ class OldDatabase(
     val cards: Map<String, String>,
     val balances: Balances,
     val accountPatterns: Map<String, List<String>>,
+    val assets: List<ListedAsset>,
 )
 
 /**
@@ -101,7 +102,13 @@ private suspend fun DatabaseComponent.read(): OldDatabase {
             .first()
             .filter { it.strategyId == null }
             .groupBy({ names.getValue(it.accountId) }, { "(?i:${it.valuePattern.pattern})" })
-    return OldDatabase(files, downloads(), cards, balances(), accountPatterns)
+    return OldDatabase(files, downloads(), cards, balances(), accountPatterns, assets())
+}
+
+private suspend fun DatabaseComponent.assets(): List<ListedAsset> {
+    val aliases = cryptoRepository.getAssetAliases().first().groupBy({ it.assetCode }, { it.alias })
+    return currencyRepository.getAllCurrencies().first().map { ListedAsset(it.code, it.name, true, aliases[it.code].orEmpty()) } +
+        cryptoRepository.getAllCryptoAssets().first().map { ListedAsset(it.code, it.name, false, aliases[it.code].orEmpty()) }
 }
 
 /** Every download that was kept, the oldest first. The provider may not give out payments this old any more. */

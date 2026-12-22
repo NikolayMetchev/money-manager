@@ -77,6 +77,28 @@ class LegsTest {
     }
 
     @Test
+    fun `a payer named in other words is the account whose record names the receiver`() {
+        val sent = record("exchange", 1, "Exchange" to "-1010", "Current" to "1000")
+        val fee = Line(Standing.Claimed, Movement("Exchange Fees", "GBP", BigDecimal("10")), feeOf = 0, id = 12)
+        val bank = record("bank", 2, "Current" to "1000", "Payments Ltd" to "-1000")
+        for (exchange in listOf(sent.copy(lines = sent.lines + fee), record("exchange", 1, "Exchange" to "-1000", "Current" to "1000"))) {
+            for (input in listOf(listOf(exchange, bank), listOf(bank, exchange))) {
+                val conclusion = conclude(input)
+                assertEquals(null, conclusion.setAside)
+                val left =
+                    exchange.own.movement.amount
+                        .toString()
+                assertEquals(
+                    setOf("Current" to "1000", "Exchange" to left, "Exchange Fees" to "10")
+                        .filter { left == "-1010" || it.second != "10" }
+                        .toSet(),
+                    amounts(conclusion),
+                )
+            }
+        }
+    }
+
+    @Test
     fun `a claim through other accounts is believed until one speaks for itself`() {
         val card = record("card", 1, "Card" to "-10", "Uber" to "10").throughPayPal()
         assertEquals(

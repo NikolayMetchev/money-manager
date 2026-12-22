@@ -65,7 +65,7 @@ internal val KRAKEN_API =
             { "if": [{ "value": "{type}", "is": "trade", "not": true }], "then": { "lines": {
                 "other": { "is": "claimed", "account": { "name": ["{@deposit status[refid=refid].info}", "{@withdrawal status[refid=refid].info}"] } }
             } } },
-            { "if": [{ "value": "{fee}", "sign": "+" }], "then": { "lines": {
+            { "name": "A fee, or one given back with a withdrawal that failed", "if": [{ "value": "{fee}", "matches": "[1-9]" }], "then": { "lines": {
                 "fee": { "is": "fee", "feeOf": "own", "amount": "{fee}" }
             } } },
             { "if": [{ "value": "{asset}", "matches": "^[^.]+$" }, { "value": "{balance}", "blank": false }],

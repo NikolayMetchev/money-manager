@@ -273,14 +273,18 @@ private fun withLaterSteps(
     ordered: List<Record>,
     existing: List<List<Record>>,
 ): Matched {
-    // Overlapping exports repeat a half of an exchange, and a person may have typed its other half: step 7 can still pair it.
+    // Overlapping exports repeat a payment or a half of an exchange, and a person may have typed its other half: the repeats
+    // are one record of it, which the later steps can still pair.
     val repeatable =
         existing
             .filter { group ->
                 val half = group.any { it.exchangeHalf } && group.all { it.exchangeHalf || !it.speaks }
                 val fill = group.all { it.trade && it.fillOf != null && it.fillOf == group.first().fillOf }
-                group.size > 1 && (half || fill)
-            }.associateBy { group -> group.first { it.speaks } }
+                group.size > 1 && (half || fill || repeats(group))
+            }.groupBy { group ->
+                group.firstOrNull { it.speaks && it.claim.movement.account != UNIDENTIFIED } ?: group.first { it.speaks }
+            }.filterValues { it.size == 1 }
+            .mapValues { it.value.single() }
     val unmatched = existing.filter { it.size == 1 }.flatten() + repeatable.keys
     val later = laterSteps(ordered, unmatched)
     val whole = { record: Record -> repeatable[record] ?: listOf(record) }
@@ -291,6 +295,10 @@ private fun withLaterSteps(
         later.suggestions,
     )
 }
+
+/** Every record speaks for the same account, and none for the account the money came from or went to. */
+private fun repeats(group: List<Record>): Boolean =
+    group.none { it.trade } && group.all { it.speaks && sameAccount(it.own.movement, group.first().own.movement) }
 
 internal fun timeDistance(
     first: Record,
@@ -360,9 +368,10 @@ private fun matchStep(
             coverage[CoverageKey(second.source.value, otherOwn.accountKey())]?.contains(first.date) == true
     val sameDate = first.sharesDate(second)
     // A strategy reads a record the same way in every file it reads, so its records on two days, or naming two other sides,
-    // are two events.
-    val datesFit =
-        if (oneStrategy(first, second)) sameDate && sameAccount(first.claim.movement, second.claim.movement) else sameDate || bothCoverDates
+    // are two events. Unless it set a window itself: then its dates move, as from when a card was used to when it was charged.
+    val datesMove = !oneStrategy(first, second) || (first.window != null && second.window != null)
+    val sidesFit = !oneStrategy(first, second) || sameAccount(first.claim.movement, second.claim.movement)
+    val datesFit = sidesFit && (sameDate || (datesMove && bothCoverDates))
     if (fits(values(first.own), values(second.own)) && datesFit) return 2
     val firstNamesSecond = fits(landings(first.claim, values), values(second.own))
     val secondNamesFirst = fits(landings(second.claim, values), values(first.own))
@@ -479,13 +488,18 @@ private class Copies(
      * A record that the other source lists exactly as well pairs only with that, and two statements that each list as many
      * copies pair them in order. Matching pairs as many records as it can first, so otherwise three overlapping statements
      * could pair them crosswise, first with second, second with third and third with first, and no group could take the third.
+     * Copies beyond what the other source lists have no such pair, and may be listed there in other words.
      */
     fun mayPair(
         first: Int,
         second: Int,
     ): Boolean {
         val [firstKey, secondKey] = keys[first] to keys[second]
-        if (firstKey != secondKey) return count(sources[second], firstKey) == 0 && count(sources[first], secondKey) == 0
+        if (firstKey !=
+            secondKey
+        ) {
+            return ranks[first] > count(sources[second], firstKey) && ranks[second] > count(sources[first], secondKey)
+        }
         return count(sources[first], firstKey) != count(sources[second], secondKey) || ranks[first] == ranks[second]
     }
 

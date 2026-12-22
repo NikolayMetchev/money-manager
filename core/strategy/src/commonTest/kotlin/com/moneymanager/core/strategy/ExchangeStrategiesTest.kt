@@ -73,6 +73,28 @@ class ExchangeStrategiesTest {
         assertTrue(record.lines.all { it.exchanged })
     }
 
+    @Test
+    fun `a Kraken withdrawal that failed gives back its fee`() {
+        val strategy = builtInStrategies.single { it.name == "Kraken" }
+        val body =
+            """{"error":[],"result":{"ledger":{
+                "L1":{"refid":"W1","time":1767225600,"type":"withdrawal","asset":"ZGBP","amount":"-50.0000","fee":"2.0000","balance":"0.0000"},
+                "L2":{"refid":"W1","time":1767225700,"type":"withdrawal","asset":"ZGBP","amount":"50.0000","fee":"-2.0000","balance":"52.0000"},
+                "L3":{"refid":"D1","time":1767225800,"type":"deposit","asset":"ZGBP","amount":"10.0000","fee":"0.0000","balance":"62.0000"}}}}"""
+        val exchange = Exchange("ledger", "POST", "https://api.kraken.com/0/private/Ledgers", emptyMap(), NOW, body, NOW)
+        val result = strategy.readDownload(listOf(exchange))
+        assertTrue(result.unread.isEmpty())
+        assertEquals(
+            listOf(setOf("-52", "50", "2"), setOf("52", "-50", "-2"), setOf("10", "-10")),
+            result.records.map { record ->
+                record.lines
+                    .filter { it.standing == Standing.Own || it.standing == Standing.Claimed }
+                    .map { it.amount.toString() }
+                    .toSet()
+            },
+        )
+    }
+
     private companion object {
         val NOW = Instant.parse("2026-01-01T00:00:00Z")
     }

@@ -328,9 +328,13 @@ balances are the same, on the files of the tests and on [real ones](#g-groundwor
 - [x] **S28. GnuCash and Money Manager databases,** as comparison sources. Both strategies retain original table
   keys and exact decimal amounts. The real GnuCash database and the full Money Manager database with over 108,000
   movements saved successfully without unread rows or counted balances.
-- [ ] **S29. All of them together,** in one database, against `main`. The real-file comparison keeps actual file and
-  download production times, can include the old database as a comparison source, and handles partial overlapping sweeps.
-  All of the original imports available in the old database or its tracked folders have been recovered for the full replay.
+- [x] **S29. All of them together,** in one database, against `main`. The replay reads all 638 files and 27 downloads the old
+  database holds, in the order and at the times they were made, with the old database itself as a comparison source. It
+  found what no single source could show, and the engine now handles it: overlapping files whose dates or wording differ, sums
+  that joined unrelated payments, payments net of a fee, an account a bank names in its own words, a payment through
+  several accounts, and companies a statement writes like people. The banks' own statements end where they did on `main`, and
+  Curve ends at nothing. The [differences left](../differences/database/README.md#all-sources-together) are payments
+  `main` counted twice or booked elsewhere, accounts a person had merged there, and matches v2 leaves for a person.
 
 ## A. Around the app
 

@@ -1,12 +1,12 @@
 package com.moneymanager.core.strategy
 
-private const val SQLITE_LEDGER_RULES =
+private fun sqliteLedgerRules(code: String) =
     """[
       { "then": { "time": { "read": "{posted}", "formats": ["yyyy-MM-dd HH:mm:ss.SSS", "yyyy-MM-dd HH:mm:ss", "iso"] },
                    "description": ["{description}", "{event}"], "identifiers": { "Ledger event": "{event}" },
                    "lines": {
-                     "source": { "is": "own", "account": { "name": "{source}" }, "asset": { "ticker": "{asset}" }, "amount": "-{amount}" },
-                     "target": { "is": "own", "account": { "name": "{target}" }, "asset": { "ticker": ["{to_asset}", "{asset}"] }, "amount": ["{received}", "{amount}"] }
+                     "source": { "is": "own", "account": { "name": "{source}" }, "asset": { "ids": { "$code": "{asset}" } }, "amount": "-{amount}" },
+                     "target": { "is": "own", "account": { "name": "{target}" }, "asset": { "ids": { "$code": ["{to_asset}", "{asset}"] } }, "amount": ["{received}", "{amount}"] }
                    } } },
       { "if": [{ "value": "{to_asset}", "blank": false }, { "value": "{to_asset}", "is": "{asset}", "not": true }],
         "then": { "lines": { "source": { "exchanged": true }, "target": { "exchanged": true } } } },
@@ -21,7 +21,7 @@ internal val GNUCASH_SQLITE get() =
       "recognise": { "kind": "sqlite", "tables": ["accounts", "commodities", "splits", "transactions"] },
       "query": "${GNUCASH_QUERY.replace('\n', ' ')}",
       "rowsFrom": { "splits": [{ "guid": "{split}" }, { "guid": "{other}" }], "transactions": { "guid": "{tx}" } },
-      "rules": $SQLITE_LEDGER_RULES
+      "rules": ${sqliteLedgerRules("GnuCash asset code")}
     }"""
 
 private const val GNUCASH_QUERY =
@@ -64,7 +64,7 @@ internal val MONEY_MANAGER_SQLITE get() =
       "recognise": { "kind": "sqlite", "tables": ["account", "transfer", "trade", "transfer_attribute", "trade_attribute"] },
       "query": "${MONEY_MANAGER_QUERY.replace('\n', ' ')}",
       "rowsFrom": { "transfer": { "id": "{transfer_id}" }, "trade": { "id": "{trade_id}" } },
-      "rules": $SQLITE_LEDGER_RULES
+      "rules": ${sqliteLedgerRules("Money Manager asset code")}
     }"""
 
 private const val MONEY_MANAGER_QUERY =

@@ -27,11 +27,23 @@ sealed interface Given {
     ) : Given
 }
 
-/** All that is given to an app: [sources], in this order, and the person’s card identifiers and account name patterns. */
+/** A currency or a coin on the person's list, and the other codes and names it goes by. */
+data class ListedAsset(
+    val code: String,
+    val name: String,
+    val isCurrency: Boolean,
+    val aliases: List<String> = emptyList(),
+)
+
+/**
+ * All that is given to an app: [sources], in this order, and the person’s card identifiers, account name patterns and list of
+ * assets.
+ */
 class Gift(
     val sources: List<Given>,
     val cards: Map<String, String> = emptyMap(),
     val accountPatterns: Map<String, List<String>> = emptyMap(),
+    val assets: List<ListedAsset> = emptyList(),
 )
 
 fun OracleScenario.gift(): Gift = Gift(sources.map { it.given() }, cardLast4)

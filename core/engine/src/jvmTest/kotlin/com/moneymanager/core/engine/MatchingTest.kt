@@ -300,6 +300,49 @@ class MatchingTest {
     }
 
     @Test
+    fun `two files of a strategy that set a window list one payment on different days`() {
+        val records =
+            listOf(
+                payment("soon", "Card", "Hotel", "2024-02-23", "-120.00"),
+                payment("soon", "Card", "Shop", "2024-03-04", "-5"),
+                payment("later", "Card", "Shop", "2024-02-21", "-5"),
+                payment("later", "Card", "Hotel", "2024-02-26", "-120.00"),
+                payment("later", "Card", "Cafe", "2024-03-05", "-5"),
+            ).map { it.copy(strategy = "Card statement", window = 3) }
+        assertEquals(4, match(records).size, "only the hotel is one payment, dated again when it was charged")
+        assertEquals(5, match(records.map { it.copy(window = null) }).size)
+    }
+
+    @Test
+    fun `one days repeated authorisations pair between two exports that word them differently`() {
+        fun row(
+            source: String,
+            id: Long,
+            time: String,
+            amount: String,
+            key: String? = null,
+        ) = payment(source, "Card", "Shop", "2026-03-02", amount).copy(
+            id = id,
+            strategy = source,
+            description = if (source == "csv" && id in 20L..22L) "Refund reversal" else "Shop",
+            instant = Instant.parse("2026-03-02T${time}Z"),
+            identifiers = setOfNotNull(key?.let { TransactionIdentifier("Row", it) }),
+        )
+        val workbook =
+            listOf("10:00:00", "10:05:00", "10:10:00").flatMapIndexed { index, time ->
+                listOf(
+                    row("workbook", index * 2L + 1, time, "40.00", "$time +"),
+                    row("workbook", index * 2L + 2, time, "-40.00", "$time -"),
+                )
+            } + (7L..10L).map { row("workbook", it, "18:00:00", "-40.00", "a") } +
+                listOf(row("workbook", 11, "18:00:01", "-40.00", "b"), row("workbook", 12, "18:00:01", "-40.00", "c"))
+        val csv =
+            (20L..22L).map { row("csv", it, "18:00:01", "-40.00") } + (23L..25L).map { row("csv", it, "18:00:00", "-40.00") } +
+                listOf("10:00:00", "10:05:00", "10:10:00").mapIndexed { index, time -> row("csv", 30L + index, time, "40.00") }
+        assertEquals(9, match(workbook + csv).size)
+    }
+
+    @Test
     fun `two files of one strategy pair before a third source joins them`() {
         fun statement(
             source: String,

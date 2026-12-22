@@ -140,7 +140,7 @@ suspend fun realFilesReport(
                 emptyList()
             }
     val downloads = old.downloads.filter { only.strategies.isEmpty() || it.name in only.strategies }
-    val gift = Gift(files.sortedBy { it.producedAt } + downloads, old.cards, old.accountPatterns)
+    val gift = Gift(files.sortedBy { it.producedAt } + downloads, old.cards, old.accountPatterns, old.assets)
     val partial =
         if (compareReadable || ledgerOutput != null) {
             replayReadable(gift, progress, ledgerOutput?.let { kotlinx.io.files.Path(it.toString()) }, requireComplete = !compareReadable)
@@ -170,6 +170,7 @@ suspend fun realFilesReport(
                 add("Partial comparison: ${partial.unread.size} unread files omitted")
                 partial.unread.forEach { add("  $it") }
             }
+            partial?.setAside.orEmpty().forEach { add("Set aside: $it") }
             val differences = differences(oldBalances, new)
             add("${differences.size} balances differ in v2, which has ${new.holdings.size}")
             differences.forEach { add("  $it") }

@@ -181,6 +181,21 @@ class CryptoComTest {
         }
 
     @Test
+    fun `a later card export that dates a purchase when it was charged lists it once`() =
+        runTest {
+            withInMemoryLedger { database ->
+                val bus = card("2024-02-20 08:00:00", "Bus", "GBP", "-1.75", "-1.75")
+                val train = card("2024-03-10 08:00:00", "Train", "GBP", "-9.5", "-9.5")
+                val used = card("2024-02-23 20:00:00", "Hotel", "GBP", "-120.5", "-120.5")
+                val charged = card("2024-02-26 09:00:00", "Hotel", "GBP", "-120.5", "-120.5")
+                val soon = export(CARD_NAME, train, used, bus)
+                val later = export("card_transactions_record_20240701_120000.csv", train, charged, bus)
+                assertEquals(RequestStatus.SAVED, database.applyRequest(ImportRequest(listOf(soon, later), AT)).status)
+                assertEquals("-131.75", database.balances()["$CARD GBP"])
+            }
+        }
+
+    @Test
     fun `an exchange of one coin for another stays in the Crypto_com account`() =
         runTest {
             withInMemoryLedger { database ->
