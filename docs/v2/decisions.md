@@ -21,8 +21,8 @@ The design is written with the recommendation.
 | 39 | Does a person ever see the app's own integrity check? | Only when it finds something, at the top of Checks. It runs in the background when a database is opened, and by hand in Set-up | [Checks](design/ui/checks.md#the-apps-own-check) |
 | 40 | Are a year's P60 and its running totals one page, or a page each? | One page for the year. Both ask whether the same payslips add up, and one list then shows what a year still lacks | [Pay](design/ui/pay.md#a-year) |
 | 41 | Is a file that nothing recognises kept in the database? | Only if a person added it by hand. One that is found in a folder is listed with the reason, and stays there. A folder such as Downloads can hold hundreds of private papers, and the database goes to the cloud | [Sources](design/ui/sources.md#when-nothing-recognises-a-file) |
-| Q-U13-1 | Is a question that was put off, put off on every device, or only on this one? | On every device. It is one list, and whoever put it off doesn't want to see it again on the phone | [To do](design/ui/todo.md#putting-a-question-off) |
-| Q-U13-2 | What does the number on To do count? | Questions, not payments, and only those that keep something from being added or counted. Two shops with similar names aren't in it, nor is what was put off | [To do](design/ui/todo.md#the-list) |
+| 42 | Is a question that was put off, put off on every device, or only on this one? | On every device. It is one list, and whoever put it off doesn't want to see it again on the phone | [To do](design/ui/todo.md#putting-a-question-off) |
+| 43 | What does the number on To do count? | Questions, not payments, and only those that keep something from being added or counted. Two shops with similar names aren't in it, nor is what was put off | [To do](design/ui/todo.md#the-list) |
 
 ## Needs checking, not deciding
 

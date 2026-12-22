@@ -78,7 +78,7 @@ It has three parts, and one that has nothing isn't shown:
 
 - **Within a part, those that settle the most payments come first.** The rest are in the order of their dates, newest first.
 - **The number on the icon counts questions,** not payments, and only those of the first two parts. A person can get it to
-  nothing. What was [put off](#putting-a-question-off) isn't in it. (This is [question Q-U13-2](../../decisions.md#undecided).)
+  nothing. What was [put off](#putting-a-question-off) isn't in it. (This is [question 43](../../decisions.md#undecided).)
 - **It follows the [filter by person](README.md#finding-things),** as the list does. The list says what is left out: "3 more
   are about other people's accounts". A question that has no known account, as of a file, is always there.
 
@@ -338,7 +338,7 @@ only if something else is asked: another candidate that fits, or rows that can't
 - **Nothing is lost.** What it is about stays as uncounted, or on Unidentified, as it was.
 - **It is still shown on the transaction and the account,** as it is still true there.
 - **It is the question that is put off.** Another payment with the card 7721 doesn't bring it back.
-- **It is the same on every device.** (This is [question Q-U13-1](../../decisions.md#undecided).)
+- **It is the same on every device.** (This is [question 42](../../decisions.md#undecided).)
 - **A question goes by itself** if another file answers it, put off or not.
 
 ## Where it leads
