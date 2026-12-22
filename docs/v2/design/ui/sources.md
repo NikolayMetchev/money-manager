@@ -262,7 +262,7 @@ Its page opens like any other, with its rows or its text, and says how near it w
 ```
 
 - **"Read it as"** tries a strategy a person chooses, and shows the report. It can only read what its columns allow.
-- **"Make a strategy from this file"** opens the [editor](setup.md#the-strategy-editor) with this file as its example. It
+- **"Make a strategy from this file"** opens the [editor](strategy-editor.md#making-one-from-a-file) with this file as its example. It
   starts with the columns, guesses the date, the amount and the description, and starts from the nearest strategy if one is
   near. Saving comes back here, with the report.
 - **A strategy that is new or changed looks at what is waiting.** "Santander (CSV) now reads 3 files that nothing recognised"
@@ -360,7 +360,7 @@ Each is one [`ImportRequest`](../import-engine/README.md#ways-in), shown as a re
 | A payment in a report, or what became of a row | Its [transaction](transactions.md) |
 | An account | Its [page](accounts.md) |
 | What a payment rests on | [Why](evidence.md#why) |
-| A strategy, or the rule that left a row out | The [editor](setup.md#the-strategy-editor) |
+| A strategy, or the rule that left a row out | The [editor](strategy-editor.md) |
 | A connection that needs a login | Its page in [Set-up](setup.md) |
 | A balance that doesn't agree | [Checks](checks.md) |
 | What is left for a person | [To do](todo.md) |

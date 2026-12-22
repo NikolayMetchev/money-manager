@@ -45,7 +45,7 @@ Looks aside, these are the reasons, and each became a rule of the [design](../..
 | Imports → Reconciliation: Manual Entries, Card Last-4 | [To do](../../design/ui/todo.md) |
 | Imports → Reconciliation: External Account Reconciliation, Statement Balances | [Checks](../../design/ui/checks.md) |
 | Imports → Misc: pass-through accounts, account mappings | Facts on an account's page |
-| The strategy lists, two editors, the catalogue | [Set-up](../../design/ui/setup.md#the-strategy-editor), with one editor |
+| The strategy lists, two editors, the catalogue | [Set-up](../../design/ui/setup.md), with [one editor](../../design/ui/strategy-editor.md) |
 | Nine audit screens: transactions, accounts, people, currencies, categories, both kinds of strategy, folders and orders | [Why and History](../../design/ui/evidence.md) on every page, and [History](../../design/ui/history.md) |
 | Orders | The page of the exchange's [account](../../design/ui/accounts.md) |
 | Settings: cloud, credentials, locations, maintenance, size | [Set-up](../../design/ui/setup.md) |
@@ -168,6 +168,20 @@ Looks aside, these are the reasons, and each became a rule of the [design](../..
 
 - **`main`:** one long page. What belongs to the database and what belongs to the device are side by side.
 - **v2:** [two halves](../../design/ui/setup.md).
+
+### The strategy editor: settled
+
+- **`main`:** two editors, one for files and one for APIs, with forms in tabs for columns, accounts, amounts and dates, and
+  rules beside them. A sample file is optional, and shows a value under a field. A change is seen by importing.
+- **v2:** [one editor](../../design/ui/strategy-editor.md), with the rows, the rules and the resulting record side by side.
+- **Stays:** making a strategy from a file, one that covers old and new exports, rules that can be moved, copied and named,
+  date formats that are suggested, a PDF's lines beside its rules, a query's columns, choosing a field from a response, request
+  signing and paging, and names that are offered while typing.
+- **Changes:** there are no field forms. Which column is the date, or the amount, is what a rule says.
+- **Changes:** every record says which rule gave each part, and every change shows which records become different.
+- **Changes:** an API can be tried before anything is stored.
+- **Changes:** what a wording means isn't part of a strategy, but of the [account](../../design/ui/accounts.md). Cards,
+  duplicate windows and groups of rows need no settings of their own.
 
 ### Comparing and statement balances: settled
 
