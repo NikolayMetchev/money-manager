@@ -28,6 +28,7 @@ import kotlinx.datetime.LocalDate
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
+import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Instant
 
@@ -69,7 +70,7 @@ class ReopenedDatabaseTest {
                             while (imports.isActive) {
                                 database.ledgerQueries.allLegs().awaitAsList()
                                 // In a test on web the database answers without a turn of the event loop, which the writer needs.
-                                delay(1)
+                                delay(1.milliseconds)
                             }
                         }
                     imports.await()
