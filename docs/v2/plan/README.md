@@ -406,10 +406,14 @@ balances are the same, on the files of the tests and on [real ones](#g-groundwor
   read again, and an erased file doesn't come back from its folder. The list is in [the
   design](../design/ui/sources.md#what-has-to-be-added). Done before U12.
 - [ ] **U12. Build:** Sources, with adding and the report
-- [ ] **U13. Design:** [To do](../design/ui/todo.md)
+- [x] **U13. Design:** [To do](../design/ui/todo.md). One list in three parts, one answer for all that share a question, the
+  form of each kind, refusing and putting off, and the same question on the transaction and the account.
 - [ ] **U13a. "Are these one?" without matching everything again.** It takes about 17 seconds on 100,000 transactions, as
   every record is paired with those near it each time it is asked. Keep or update the suggestions as changes are made.
   Done before U14.
+- [ ] **U13b. What To do needs from the engine.** A "no" ends a question. A decision that lost its target is kept whole, and
+  can get a new one. Questions can be closed and put off. Suggested answers don't match everything again. The list is in [the
+  design](../design/ui/todo.md#what-has-to-be-added). Done before U14.
 - [ ] **U14. Build:** To do, including [corrections that lost their target](../design/database/history.md#when-a-reading-loses-a-target)
 - [x] **U15. Design:** [Pay](../design/ui/pay.md): all pay, a payslip, a year with its P60, and a pension, also without P60s.
 - [ ] **U15a. What pay needs from the engine.** Totals count their own payday, a year that starts half way and a missing payslip
