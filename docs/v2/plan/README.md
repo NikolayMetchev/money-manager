@@ -446,8 +446,12 @@ balances are the same, on the files of the tests and on [real ones](#g-groundwor
   payments can be given one quickly. The list is in [the design](../design/ui/spending.md#what-has-to-be-added). It builds on
   `Categorise` from U7a. Done before U26.
 - [ ] **U26. Build:** Spending, with charts
-- [ ] **U27. Design:** [The wizard](../design/ui/setup.md#the-wizard), the dashboard and locking
-- [ ] **U28. Build:** The wizard, the dashboard and locking
+- [x] **U27. Design:** [The wizard, the overview and locking](../design/ui/wizard.md). The dashboard is a place called
+  Overview, a locked database says so on every page in the same way, and of two copies that differ one is set aside as a file.
+- [ ] **U27a. What the cloud copy needs.** Its state is complete and watched, looking at the cloud asks nothing, two copies
+  can be told apart, and the one that isn't chosen is kept as a file. The list is in [the
+  design](../design/ui/wizard.md#what-has-to-be-added). Done before U28.
+- [ ] **U28. Build:** The wizard, the overview and locking
 
 **Then what goes across all of them:**
 

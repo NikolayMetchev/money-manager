@@ -20,6 +20,7 @@ flowchart LR
 |---|---|
 | This one | Places, what pages have in common, and the plan |
 | [Why, and what changed](evidence.md) | Records, sources and history, which every page leads to |
+| [The wizard, the overview and locking](wizard.md) | How a database begins, and its copy in the cloud |
 
 ## Places
 
@@ -27,6 +28,7 @@ A place answers one question. If a screen doesn't help to answer it, it belongs 
 
 | Place | Answers |
 |---|---|
+| [Overview](wizard.md#the-overview) | How do things stand, and is anything waiting? |
 | [Accounts](accounts.md) | What do I have, and where? |
 | [Transactions](transactions.md) | What happened? |
 | [Pay](pay.md) | What did I earn, what was taken off, and is it right? |
@@ -63,14 +65,13 @@ flowchart TD
     D -- no --> N["<b>Choose one,</b><br/>or where to keep a new one"] --> W
     D -- yes --> W{"Is it set up?"}
     W -- no --> Z["<b>The wizard</b>"]
-    Z -- "finished or skipped" --> A["<b>Accounts</b>"]
+    Z -- "finished or skipped" --> A["<b>Overview</b>"]
     W -- yes --> L{"Is a place<br/>remembered?"}
     L -- no --> A
     L -- yes --> P["<b>That place</b>"]
 ```
 
-- **The [wizard](setup.md#the-wizard) always ends in Accounts,** whatever was open before. Later it will end in the
-  [dashboard](#still-to-design).
+- **The [wizard](wizard.md#the-wizard) always ends on the [overview](wizard.md#the-overview),** whatever was open before.
 - **Only a place is remembered, such as Sources,** and not the page of one account or transaction. That may be gone, or
   another database may be open. Someone who leaves the app on an account's page returns to the last place they were at.
 - **The place is remembered by the device,** outside the database. Looking something up on the phone doesn't move the
@@ -162,9 +163,9 @@ thing:
 
 - **One search, over everything:** accounts, people, transactions, files. It also finds old names, identifiers and amounts.
   It is reachable from every page.
-- **One filter by person, for the whole app.** It starts with the [favourites](../database/accounts.md#owners), and applies to
-  Accounts, Transactions, Pay, Spending, Checks and To do. Each says what it is leaving out, such as "3 accounts have no
-  owner". Search and links ignore it.
+- **One filter by person, for the whole app.** It starts with the [favourites](../database/accounts.md#owners), and applies to the
+  overview, Accounts, Transactions, Pay, Spending, Checks and To do. Each says what it is leaving out, such as "3 accounts have
+  no owner". Search and links ignore it.
 - **Other filters belong to a list,** such as dates, an asset or an amount. They are part of where a person is, so going back
   brings them back.
 
@@ -274,6 +275,8 @@ order. [Why, and what changed](evidence.md) is an example:
   currencies, as there are [no prices](../database/assets.md#what-something-is-worth).
 - **Locking,** when a newer copy of the database is in the cloud. Everything can then be read and nothing changed, and every
   page has to say so in the same way.
+| 7 | [Spending](spending.md) | Nothing has a category at first |
+| 8 | [The wizard, the overview and locking](wizard.md): **for review** | They are made of the other pages |
 
 ## Alternatives rejected
 

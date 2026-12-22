@@ -47,20 +47,9 @@ is kept for that database on this device.
 
 ## The wizard
 
-**It leads through some of these pages in order,** when a database is new:
-
-| Step | Arranges |
-|---|---|
-| 1. Database | Where it is kept. This comes before there is one |
-| 2. Strategies | Those for the person's banks, with the currencies and locations they need |
-| 3. Defaults | The currency and the location |
-| 4. Folders | Where statements are found |
-| 5. Connections | Logins, if a strategy that needs one was installed |
-
-- **Each step is the same page as here,** with a sentence about why it matters. The wizard has no pages or forms of its own.
-- **Any step can be skipped,** and so can all that are left. It then doesn't come back by itself, but can be started again
-  from here.
-- **A step that can't be done on this device** isn't shown.
+It leads a new database through some of these pages in order: strategies, defaults, folders, connections and a copy in the
+cloud. It has no pages or forms of its own, any step can be skipped, and it can be run again from here. The steps, and
+choosing a database before them, are in [the wizard's design](wizard.md#the-wizard).
 
 ## A person's page
 

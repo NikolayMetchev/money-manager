@@ -27,6 +27,10 @@ The design is written with the recommendation.
 | 45 | Does the bank's own category suggest one of ours? | It is shown as the bank's words, and offered as a suggestion only if a category of ours has that name. It is never given by itself | [Spending](design/ui/spending.md#no-category-yet) |
 | 46 | Does a new database come with categories? | No. They are made in the picker while payments are given one, so the tree has only what a person uses | [Spending](design/ui/spending.md#no-category-yet) |
 | 47 | A strategy says where a connection's secrets are sent. What if it changes, by an edit or by a strategy from someone else? | They are only sent to servers that they were given for. Anything else asks first, naming the server. A file from someone else could otherwise collect a bank's token | [The strategy editor](design/ui/strategy-editor.md#connections) |
+| Q-U27-1 | Is the overview a place of its own, or only what is shown when no place is remembered? | A place, first in the list. A page that is seen once can't be returned to. On a phone it is under "More" | [The overview](design/ui/wizard.md#the-overview) |
+| Q-U27-2 | Does opening a database with a cloud copy ask for the credentials file's password, to see whether the copy is newer? | Yes, once, with "Not now". Changing an old copy ends with two that can't be put together | [A copy in the cloud](design/ui/wizard.md#a-copy-in-the-cloud) |
+| Q-U27-3 | Of two copies that differ, is the one that isn't chosen kept? | Yes, always, as a file on this device that the person can delete. Asking would be one more question at a bad moment, and a wrong answer loses work | [Two copies that differ](design/ui/wizard.md#two-copies-that-differ) |
+| Q-U27-4 | Is a person asked every time a database with a cloud copy is closed? | Only if there is something to upload. Whether it stays on the device is remembered, not asked each time | [Closing](design/ui/wizard.md#closing) |
 
 ## Needs checking, not deciding
 
@@ -48,8 +52,8 @@ These have an answer, and only a trial can say whether it is right.
 ## Waits for its screen
 
 What each page of the app shows is decided when that page is designed. The questions are under "To fill in" on
-[its page](design/ui/README.md#places), and the order is [here](design/ui/README.md#filling-it-in). Two belong to no page
-yet: the [dashboard, and locking](design/ui/README.md#still-to-design).
+[its page](design/ui/README.md#places), and the order is [here](design/ui/README.md#filling-it-in). The wizard, the overview and locking have
+[a page of their own](design/ui/wizard.md).
 
 ## Decided
 
