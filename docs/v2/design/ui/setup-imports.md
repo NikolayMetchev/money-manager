@@ -214,7 +214,7 @@ an import that a strategy left rows out of.
 - **Removing a built-in strategy is remembered,** so that it isn't used again.
 - **Connections can be renamed and removed.** A removed one with downloads is marked, not deleted.
 - **A location has weekend days.** `holiday_calendar` has only holidays, and matching takes Saturday and Sunday everywhere
-  (question [Q-U21-2](../../decisions.md#undecided)). The catalogue publishes them.
+  (question [53](../../decisions.md#undecided)). The catalogue publishes them.
 - **A location can be removed,** refused while an account or the default uses it.
 - **A key for signing can be made,** and its public half read.
 
