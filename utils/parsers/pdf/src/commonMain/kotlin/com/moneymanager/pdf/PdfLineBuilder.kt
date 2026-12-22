@@ -12,6 +12,18 @@ data class PdfLine(
 )
 
 /**
+ * A [line] and the box around its glyphs, in points: [left] and [right] from the page's left edge, [bottom] and [top] from its
+ * bottom (the lowest baseline, and the highest baseline plus its font size).
+ */
+data class PlacedPdfLine(
+    val line: PdfLine,
+    val left: Double,
+    val right: Double,
+    val bottom: Double,
+    val top: Double,
+)
+
+/**
  * Rebuilds a PDF's text as lines from its glyphs' positions, as `pdftotext -layout` does: glyphs sharing a baseline
  * form a line, read left to right, and the gap between two glyphs becomes as many spaces as character widths fit in
  * it. A word gap is one space and a column gap several, so a pattern can split a statement's columns on `\s{2,}`.
@@ -26,9 +38,12 @@ object PdfLineBuilder {
     /** Two copies of one glyph closer than this fraction of a character width are a faked bold, drawn twice. */
     private const val DUPLICATE_THRESHOLD = 0.1
 
-    fun build(pages: List<PdfPage>): List<PdfLine> = pages.flatMap(::pageLines)
+    fun build(pages: List<PdfPage>): List<PdfLine> = buildPlaced(pages).map { it.line }
 
-    private fun pageLines(page: PdfPage): List<PdfLine> {
+    /** Each line with where its glyphs are on the page, so a line can be marked on the page. */
+    fun buildPlaced(pages: List<PdfPage>): List<PlacedPdfLine> = pages.flatMap(::pageLines)
+
+    private fun pageLines(page: PdfPage): List<PlacedPdfLine> {
         val glyphs = page.glyphs.filter { it.text.isNotBlank() }
         if (glyphs.isEmpty()) return emptyList()
         val unit = characterWidth(glyphs)
@@ -43,7 +58,15 @@ object PdfLineBuilder {
                 rowBaseline = glyph.baseline
             }
         }
-        return rows.mapIndexed { index, row -> PdfLine(page.number, index + 1, rowText(row, unit)) }
+        return rows.mapIndexed { index, row ->
+            PlacedPdfLine(
+                PdfLine(page.number, index + 1, rowText(row, unit)),
+                left = row.minOf { it.left },
+                right = row.maxOf { it.right },
+                bottom = row.minOf { it.baseline },
+                top = row.maxOf { it.baseline + it.size },
+            )
+        }
     }
 
     private fun rowText(

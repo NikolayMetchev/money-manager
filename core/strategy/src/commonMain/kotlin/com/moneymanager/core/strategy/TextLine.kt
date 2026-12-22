@@ -20,32 +20,42 @@ class TextLine(
 fun Strategy.rowsFromText(
     lines: List<TextLine>,
     context: Context = Context(),
-): List<Row> {
+): List<Row> = madeFromText(lines, context).let { made -> made.rows.map { MadeRow(made.every + it.values, it.rows, context) } }
+
+/** What the text rules captured from [lines]: what every row has, and each row's own values. */
+internal class MadeText(
+    val every: Map<String, Fact<String>>,
+    val rows: List<MadeValues>,
+)
+
+internal class MadeValues(
+    val values: Map<String, Fact<String>>,
+    val rows: Set<SourceRow>,
+)
+
+internal fun Strategy.madeFromText(
+    lines: List<TextLine>,
+    context: Context = Context(),
+): MadeText {
     val rows = TextRows(Compiled(), context)
     for (line in lines) {
         for (rule in text) rows.apply(rule, line)
     }
-    return rows.rows()
+    return MadeText(rows.every, rows.made.map { [values, sourceRows] -> MadeValues(values, sourceRows) })
 }
 
 /**
  * What the text rules capture for every row from [lines] above a table's heading, where banks put the sort code and the account
  * number. A line is its cells, joined by commas.
  */
-internal fun Strategy.everyRowFromText(lines: List<TextLine>): Map<String, Fact<String>> {
-    val rows = TextRows(Compiled(), Context())
-    for (line in lines) {
-        for (rule in text) rows.apply(rule, line)
-    }
-    return rows.every
-}
+internal fun Strategy.everyRowFromText(lines: List<TextLine>): Map<String, Fact<String>> = madeFromText(lines).every
 
 private class TextRows(
     val compiled: Compiled,
     val context: Context,
 ) {
     val every = LinkedHashMap<String, Fact<String>>()
-    private val made = mutableListOf<Pair<LinkedHashMap<String, Fact<String>>, MutableSet<SourceRow>>>()
+    val made = mutableListOf<Pair<LinkedHashMap<String, Fact<String>>, MutableSet<SourceRow>>>()
 
     fun apply(
         rule: Rule,
@@ -98,8 +108,6 @@ private class TextRows(
         }
         return captured
     }
-
-    fun rows(): List<Row> = made.map { [values, sourceRows] -> MadeRow(every + values, sourceRows, context) }
 }
 
 /** The names of a pattern's groups, in order and once each. */
