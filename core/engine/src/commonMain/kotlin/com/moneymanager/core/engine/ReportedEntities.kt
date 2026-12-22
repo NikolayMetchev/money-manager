@@ -57,6 +57,7 @@ internal fun PersonIdentifier.reportedIdentifier(): ReportedIdentifier = Reporte
 internal class ReportedEntityWriter(
     database: MoneyManagerDatabase,
     private val source: Long,
+    private val responses: Map<Int, Long> = emptyMap(),
 ) {
     private val queries = database.entitiesQueries
     private val assets = database.assetsQueries
@@ -158,8 +159,10 @@ internal class ReportedEntityWriter(
         queries.insertEntityFact(record)
         val id = ledger.lastId().awaitAsOne()
         for (place in places.distinct()) {
-            require(place is Place.Cell) { "File entity facts must point at file cells" }
-            queries.factCell(id, source, place.sheet.toLong(), place.row.toLong(), place.column.toLong())
+            when (place) {
+                is Place.Cell -> queries.factCell(id, source, place.sheet.toLong(), place.row.toLong(), place.column.toLong())
+                is Place.JsonPath -> queries.factJsonPath(id, requireNotNull(responses[place.response]), place.path)
+            }
         }
         return id
     }

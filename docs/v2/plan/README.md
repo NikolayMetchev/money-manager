@@ -243,11 +243,10 @@ Each item brings its tables, queries and rules, on every platform.
   (`platformSqliteFiles` is `null` elsewhere). Brings `SqliteReadingTest.readsAnOriginalDatabaseAndRunsProjectionFunctions`.
 - [x] **S5. [Downloads](../design/import-engine/downloads.md):** requests, pages, dates, signatures, limits, and only what is
   new.
-- [ ] **S5a. A download stored and read by the engine:** its requests, the responses it keeps and how far each request got
+- [x] **S5a. A download stored and read by the engine:** its requests, the responses it keeps and how far each request got
   ([`api_download_coverage`](../design/database/content.md#api-downloads)), for its
   [connection](../design/database/strategies.md#connections), with each line linked to its items by JSON path and an item no
-  rule reads kept as `api_item_error`. S5 downloads and reads at the strategy (`Downloader`, `readDownload`), where the next
-  download is handed the coverage and the earlier items. Needs S6.
+  rule reads kept as `api_item_error`. The next download reads its connection's stored coverage and earlier items.
 - [x] **S6. Connections and the password-protected file,** including signing in with the provider using the strategy's instructions and named secrets.
 - [ ] **S7. [Folders](../design/database/folders.md#looking-through-a-folder):** local and on Google Drive.
   Replace A with already known B, with and without another copy of A. Swap filenames. Refuse a replacement

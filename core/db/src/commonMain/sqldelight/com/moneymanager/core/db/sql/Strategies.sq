@@ -134,3 +134,6 @@ SELECT source_id FROM download_connection WHERE connection_id = ? ORDER BY sourc
 
 strategyIdByName:
 SELECT id FROM import_strategy WHERE name = ?;
+
+connectionStrategy:
+SELECT strategy_id FROM api_connection WHERE id = ?;
