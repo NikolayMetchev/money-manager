@@ -13,10 +13,15 @@ kmp_library(
         "macosArm64",
         "mingwX64",
     ],
+    plugins = ["serialization"],
     visibility = ["//visibility:public"],
     web_targets = [
         "wasmJs",
         "js",
+    ],
+    deps = [
+        "//utils/localsettings",
+        "@maven_kmp//:kotlinx_serialization_core",
     ],
 )
 
@@ -31,9 +36,14 @@ kmp_test(
         "macosArm64",
         "mingwX64",
     ],
+    plugins = ["serialization"],
     web_targets = [
         "wasmJs",
         "js",
     ],
-    deps = ["//bazel/kmp/deps:kotlin_test"],
+    deps = [
+        "//bazel/kmp/deps:kotlin_test",
+        "//utils/localsettings",
+        "@maven_kmp//:kotlinx_serialization_core",
+    ],
 )

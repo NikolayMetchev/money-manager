@@ -6,17 +6,18 @@ import kotlinx.serialization.json.Json
 
 /**
  * Remembers view state (filters, selected tabs) across navigation and restarts, as JSON under
- * `ui.<name>` keys of a [LocalSettings]. A value that no longer decodes (an older shape, a removed
+ * `<prefix><name>` keys of a [LocalSettings]. A value that no longer decodes (an older shape, a removed
  * enum entry) reads as absent, so the view falls back to its default.
  */
 class UiStateStore(
     private val settings: LocalSettings,
+    private val prefix: String = "ui.",
 ) {
     fun <T> get(
         key: String,
         serializer: KSerializer<T>,
     ): T? {
-        val text = settings.getString(PREFIX + key) ?: return null
+        val text = settings.getString(prefix + key) ?: return null
         return try {
             json.decodeFromString(serializer, text)
         } catch (_: SerializationException) {
@@ -31,11 +32,10 @@ class UiStateStore(
         serializer: KSerializer<T>,
         value: T,
     ) {
-        settings.putString(PREFIX + key, json.encodeToString(serializer, value))
+        settings.putString(prefix + key, json.encodeToString(serializer, value))
     }
 
     private companion object {
-        const val PREFIX = "ui."
         val json = Json { ignoreUnknownKeys = true }
     }
 }

@@ -359,8 +359,9 @@ balances are the same, on the files of the tests and on [real ones](#g-groundwor
   example of each feature into an empty database, by the built-in strategies and the engine's requests, with a test that
   names each one. `bazel build //tools/sample-db:sample_db` writes a database with 20,000 everyday payments besides.
   Excel and SQLite files have no example.
-- [ ] **A7. What a device remembers,** such as filters and the [place that was open
-  last](../design/ui/README.md#what-the-app-opens-with).
+- [x] **A7. What a device remembers,** such as filters and the [place that was open
+  last](../design/ui/README.md#what-the-app-opens-with). `pages/frame` has `DeviceMemory`, which keeps typed values for the
+  device or for one database on it, and `opening`, which says what the app opens with. The desktop app returns to the last place.
 - [ ] **A8. The credentials file in the cloud:** its encrypted bytes backed up, and merged when two devices changed it.
 
 ## U. Pages

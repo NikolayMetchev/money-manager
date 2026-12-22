@@ -47,6 +47,7 @@ kmp_library(
         "//core/queries",
         "//core/session",
         "//core/strategy",
+        "//pages/frame",
         "//utils/archive",
         "//utils/browser",
         "//utils/coroutines",

@@ -126,7 +126,8 @@ settings. So:
 
 - **The app and the `mm` command on one computer are one device,** as they share their settings. What one adds, the other can
   use.
-- **Renaming the computer changes nothing.** The name is only for people, and follows the computer's.
+- **Renaming the computer changes nothing.** The name is only for people, and follows the computer's, unless a person
+  [gave the device another](../ui/setup.md#what-a-device-remembers).
 - **Two laptops with the same name are two devices.**
 - **A new computer that was set up from a copy of the old one is the same device.** Its folders are where they were, so that
   is what a person expects.

@@ -23,12 +23,12 @@ import com.moneymanager.core.strategy.FolderScanner
 import com.moneymanager.core.strategy.StoredStrategy
 import com.moneymanager.core.strategy.StrategyFiles
 import com.moneymanager.coroutines.runCatchingCancellable
+import com.moneymanager.pages.frame.DeviceMemory
+import com.moneymanager.pages.frame.installation
 import com.moneymanager.tasks.TaskManager
 import com.moneymanager.tasks.TaskScope
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.coroutineScope
-import kotlinx.serialization.builtins.serializer
-import kotlinx.serialization.json.Json
 
 /** `mm import`: add what the folders hold, download from connections, and read files again. */
 internal class ImportCommand : SuspendingCliktCommand(name = "import") {
@@ -151,19 +151,14 @@ private class Importing(
         run.readAgain(scope, folders.takeIf { onlyThose })
     }
 
-    // The desktop app gives an installation its value and its place in the database, when it first adds a folder on its
-    // disk: without them no folder on a disk is this device's.
-    private suspend fun device(): Long? {
-        val kept = runtime.platform.settings().getString(INSTALLATION_KEY) ?: return null
-        val installation = runCatching { Json.decodeFromString(String.serializer(), kept) }.getOrNull() ?: return null
-        return ledger.database.importFoldersQueries
-            .deviceByInstallation(installation)
+    // An installation gets its place in the database when a folder on its disk is first added: until then no folder on a
+    // disk is this device's.
+    private suspend fun device(): Long? =
+        ledger.database.importFoldersQueries
+            .deviceByInstallation(DeviceMemory(runtime.platform.settings()).installation())
             .awaitAsOneOrNull()
             ?.id
-    }
 }
-
-internal const val INSTALLATION_KEY = "v2.device.installation"
 
 /** The ones [names] pick from [all], ignoring case, or all of them when [names] is empty. */
 internal fun <T> resolve(

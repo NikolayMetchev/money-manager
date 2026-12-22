@@ -1,10 +1,13 @@
 package com.moneymanager.pages.frame
 
+import kotlinx.serialization.Serializable
+
 /**
  * A place in the app, which answers one question (docs/v2/design/ui/README.md, "Places"), in the order they are shown.
  *
  * A small screen has no room for all of them: those that aren't [onSmallScreens] are behind "More" there.
  */
+@Serializable
 enum class Place(
     val title: String,
     val question: String,
