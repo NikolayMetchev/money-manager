@@ -17,131 +17,272 @@ package com.moneymanager.core.strategy
  * description, amount and balance are its id. A pending row has no balance yet and is left for a later export, as is a row that moves
  * nothing (closing a currency); a reverted, declined or failed one didn't happen.
  */
-internal const val REVOLUT_CSV =
-    """
-    {
-      "name": "Revolut CSV",
-      "institution": "Revolut",
-      "recognise": {
-        "kind": "csv",
-        "columns": ["Type", "Product", "Started Date", "Completed Date", "Description", "Amount", "Fee", "Currency", "State", "Balance"]
-      },
-      "rules": [
-        {
-          "name": "Pending",
-          "if": [{ "value": "{State}", "is": "PENDING" }],
-          "then": { "skip": "Has no balance yet: a later export holds it settled" }
-        },
-        {
-          "name": "Moves nothing",
-          "if": [{ "value": "{Amount}", "matches": "^-?0+(?:\\.0+)?$" }, { "value": "{Fee}", "matches": "^-?0+(?:\\.0+)?$" }],
-          "then": { "skip": "Nothing moved: a closing row says only that the currency is empty" }
-        },
-        {
-          "name": "An exchange that didn't complete",
-          "if": [{ "value": "{Type}", "is": "Exchange" }, { "value": "{State}", "is": "COMPLETED", "not": true }],
-          "then": { "skip": "No exchange happened, and half of one would never pair" }
-        },
-        {
-          "then": {
-            "time": { "read": "{Started Date}", "formats": ["yyyy-MM-dd HH:mm:ss", "yyyy-MM-dd"], "zone": "UTC" },
-            "description": ["{Description}", "{Type}"],
-            "identifiers": { "Revolut row": "{Product} {Started Date} {Type} {Description} {Currency} {Amount} {Balance}" },
-            "attributes": { "Revolut type": "{Type}", "Product": "{Product}" },
-            "lines": {
-              "balance": {
-                "is": "balance",
-                "account": { "name": "Revolut" },
-                "asset": { "currency": "{Currency}" },
-                "amount": "{Balance}",
-                "at": { "read": "{Completed Date}", "formats": ["yyyy-MM-dd HH:mm:ss", "yyyy-MM-dd"], "zone": "UTC" }
-              }
-            }
-          }
-        },
-        {
-          "name": "Didn't happen",
-          "if": [{ "value": "{State}", "is": "COMPLETED", "not": true }],
-          "then": { "void": "Revolut state {State}" }
-        },
-        {
-          "name": "Half of an exchange",
-          "if": [{ "value": "{Type}", "is": "Exchange" }],
-          "then": { "lines": { "own": { "exchanged": true } }, "gaps": [{ "name": "The other half of the exchange", "kind": "part" }] }
-        },
-        {
-          "name": "Charged by Revolut",
-          "if": [{ "value": "{Type}", "is": "Fee" }],
-          "then": { "lines": { "other": { "is": "fee", "feeOf": "own", "amount": "-{Amount}" } } }
-        },
-        {
-          "name": "Fee beside the amount",
-          "if": [{ "value": "{Fee}", "sign": "+" }],
-          "then": { "lines": { "fee": { "is": "fee", "feeOf": "own", "amount": "{Fee}" } } }
-        },
-        {
-          "name": "Cash machine",
-          "if": [{ "value": "{Type}", "is": "ATM" }],
-          "then": { "lines": { "other": { "account": { "name": "ATM" } } } }
-        },
-        {
-          "name": "To Revolut's exchange",
-          "if": [{ "value": "{Type}", "is": "REVX_TRANSFER" }],
-          "then": { "lines": { "other": { "account": { "name": "Revolut X" } } } }
-        },
-        {
-          "name": "A top-up says nothing of the payer",
-          "if": [{ "value": "{Description}", "matches": "(?i)\\btop-up\\b" }],
-          "then": { "lines": { "other": { "is": "claimed" } } }
-        },
-        {
-          "name": "A transfer to or from a company",
-          "if": [{ "value": "{Type}", "is": "Exchange", "not": true },
-                 { "value": "{Description}", "matches": "^(?:(?:International |SWIFT )?Transfer (?:to|from) |To |From |Payment from )\\S" },
-                 { "value": "{Description}", "matches": $COMPANY_NAME }],
-          "then": {
-            "lines": {
-              "other": {
-                "account": {
-                  "name": { "read": "{Description}", "cases": [{ "matches": "^(?:(?:International |SWIFT )?Transfer (?:to|from) |To |From |Payment from )\\s*(.+?)\\s*$", "gives": "$1" }] }
-                }
-              }
-            }
-          }
-        },
-        {
-          "name": "A transfer to or from a person",
-          "if": [{ "value": "{Type}", "is": "Exchange", "not": true },
-                 { "value": "{Description}", "matches": "^(?:(?:International |SWIFT )?Transfer (?:to|from) |To |From |Payment from )\\S" },
-                 { "value": "{Description}", "matches": $COMPANY_NAME, "not": true }],
-          "then": {
-            "lines": {
-              "other": {
-                "account": {
-                  "name": { "read": "{Description}", "cases": [{ "matches": "^(?:(?:International |SWIFT )?Transfer (?:to|from) |To |From |Payment from )\\s*(.+?)\\s*$", "gives": "$1" }] },
-                  "owner": { "name": { "read": "{Description}", "cases": [{ "matches": "^(?:(?:International |SWIFT )?Transfer (?:to|from) |To |From |Payment from )\\s*(.+?)\\s*$", "gives": "$1" }] } }
-                }
-              }
-            }
-          }
-        },
-        {
-          "then": {
-            "lines": {
-              "own": {
-                "is": "own",
-                "account": { "name": "Revolut" },
-                "asset": { "currency": "{Currency}" },
-                "amount": { "sum": ["{Amount}", "-{Fee}"] }
-              }
-            }
-          }
-        },
-        {
-          "name": "Anyone else",
-          "if": [{ "value": "{Type}", "is": "Exchange", "not": true }, { "value": "{Description}", "matches": "(?i)\\btop-up\\b", "not": true }],
-          "then": { "lines": { "other": { "is": "claimed", "account": { "name": ["{Description}", "{Type}"] } } } }
-        }
-      ]
-    }
-    """
+internal val REVOLUT_CSV: Strategy
+    get() =
+        Strategy(
+            name = "Revolut CSV",
+            institution = "Revolut",
+            recognise =
+                Recognise(
+                    kind = FileKind.CSV,
+                    columns =
+                        listOf(
+                            "Type",
+                            "Product",
+                            "Started Date",
+                            "Completed Date",
+                            "Description",
+                            "Amount",
+                            "Fee",
+                            "Currency",
+                            "State",
+                            "Balance",
+                        ),
+                ),
+            rules =
+                listOf(
+                    Rule(
+                        name = "Pending",
+                        conditions = listOf(Condition(value = text("{State}"), isAny = listOf(text("PENDING")))),
+                        then = Then(skip = text("Has no balance yet: a later export holds it settled")),
+                    ),
+                    Rule(
+                        name = "Moves nothing",
+                        conditions =
+                            listOf(
+                                Condition(value = text("{Amount}"), matches = """^-?0+(?:\.0+)?$"""),
+                                Condition(value = text("{Fee}"), matches = """^-?0+(?:\.0+)?$"""),
+                            ),
+                        then = Then(skip = text("Nothing moved: a closing row says only that the currency is empty")),
+                    ),
+                    Rule(
+                        name = "An exchange that didn't complete",
+                        conditions =
+                            listOf(
+                                Condition(value = text("{Type}"), isAny = listOf(text("Exchange"))),
+                                Condition(value = text("{State}"), isAny = listOf(text("COMPLETED")), not = true),
+                            ),
+                        then = Then(skip = text("No exchange happened, and half of one would never pair")),
+                    ),
+                    Rule(
+                        then =
+                            Then(
+                                time =
+                                    Value.Time(
+                                        read = text("{Started Date}"),
+                                        formats = listOf("yyyy-MM-dd HH:mm:ss", "yyyy-MM-dd"),
+                                        zone = text("UTC"),
+                                    ),
+                                description = firstOf(text("{Description}"), text("{Type}")),
+                                identifiers =
+                                    mapOf(
+                                        "Revolut row" to
+                                            text(
+                                                "{Product} {Started Date} {Type} {Description} {Currency} " +
+                                                    "{Amount} {Balance}",
+                                            ),
+                                    ),
+                                attributes = mapOf("Revolut type" to text("{Type}"), "Product" to text("{Product}")),
+                                lines =
+                                    mapOf(
+                                        "balance" to
+                                            LinePart(
+                                                standing = LineIs.BALANCE,
+                                                account = named("Revolut"),
+                                                asset = AssetPart(currency = text("{Currency}")),
+                                                amount = text("{Balance}"),
+                                                at =
+                                                    Value.Time(
+                                                        read = text("{Completed Date}"),
+                                                        formats = listOf("yyyy-MM-dd HH:mm:ss", "yyyy-MM-dd"),
+                                                        zone = text("UTC"),
+                                                    ),
+                                            ),
+                                    ),
+                            ),
+                    ),
+                    Rule(
+                        name = "Didn't happen",
+                        conditions =
+                            listOf(
+                                Condition(value = text("{State}"), isAny = listOf(text("COMPLETED")), not = true),
+                            ),
+                        then = Then(void = text("Revolut state {State}")),
+                    ),
+                    Rule(
+                        name = "Half of an exchange",
+                        conditions = listOf(Condition(value = text("{Type}"), isAny = listOf(text("Exchange")))),
+                        then =
+                            Then(
+                                lines = mapOf("own" to LinePart(exchanged = true)),
+                                gaps = listOf(GapPart(name = "The other half of the exchange", kind = GapKindPart.PART)),
+                            ),
+                    ),
+                    Rule(
+                        name = "Charged by Revolut",
+                        conditions = listOf(Condition(value = text("{Type}"), isAny = listOf(text("Fee")))),
+                        then =
+                            Then(
+                                lines = mapOf("other" to LinePart(standing = LineIs.FEE, feeOf = "own", amount = text("-{Amount}"))),
+                            ),
+                    ),
+                    Rule(
+                        name = "Fee beside the amount",
+                        conditions = listOf(Condition(value = text("{Fee}"), sign = Sign.POSITIVE)),
+                        then =
+                            Then(
+                                lines = mapOf("fee" to LinePart(standing = LineIs.FEE, feeOf = "own", amount = text("{Fee}"))),
+                            ),
+                    ),
+                    Rule(
+                        name = "Cash machine",
+                        conditions = listOf(Condition(value = text("{Type}"), isAny = listOf(text("ATM")))),
+                        then = Then(lines = mapOf("other" to LinePart(account = named("ATM")))),
+                    ),
+                    Rule(
+                        name = "To Revolut's exchange",
+                        conditions = listOf(Condition(value = text("{Type}"), isAny = listOf(text("REVX_TRANSFER")))),
+                        then = Then(lines = mapOf("other" to LinePart(account = named("Revolut X")))),
+                    ),
+                    Rule(
+                        name = "A top-up says nothing of the payer",
+                        conditions = listOf(Condition(value = text("{Description}"), matches = """(?i)\btop-up\b""")),
+                        then = Then(lines = mapOf("other" to LinePart(standing = LineIs.CLAIMED))),
+                    ),
+                    Rule(
+                        name = "A transfer to or from a company",
+                        conditions =
+                            listOf(
+                                Condition(value = text("{Type}"), isAny = listOf(text("Exchange")), not = true),
+                                Condition(
+                                    value = text("{Description}"),
+                                    matches =
+                                        "^(?:(?:International |SWIFT )?Transfer (?:to|from) |To |From |" +
+                                            """Payment from )\S""",
+                                ),
+                                Condition(value = text("{Description}"), matches = COMPANY_NAME),
+                            ),
+                        then =
+                            Then(
+                                lines =
+                                    mapOf(
+                                        "other" to
+                                            LinePart(
+                                                account =
+                                                    described(
+                                                        AccountPart(
+                                                            name =
+                                                                Value.Cases(
+                                                                    read = text("{Description}"),
+                                                                    cases =
+                                                                        listOf(
+                                                                            Case(
+                                                                                matches =
+                                                                                    "^(?:(?:International |SWIFT " +
+                                                                                        ")?Transfer (?:to|from) |To |From |" +
+                                                                                        """Payment from )\s*(.+?)\s*$""",
+                                                                                gives = text("$1"),
+                                                                            ),
+                                                                        ),
+                                                                ),
+                                                        ),
+                                                    ),
+                                            ),
+                                    ),
+                            ),
+                    ),
+                    Rule(
+                        name = "A transfer to or from a person",
+                        conditions =
+                            listOf(
+                                Condition(value = text("{Type}"), isAny = listOf(text("Exchange")), not = true),
+                                Condition(
+                                    value = text("{Description}"),
+                                    matches =
+                                        "^(?:(?:International |SWIFT )?Transfer (?:to|from) |To |From |" +
+                                            """Payment from )\S""",
+                                ),
+                                Condition(value = text("{Description}"), matches = COMPANY_NAME, not = true),
+                            ),
+                        then =
+                            Then(
+                                lines =
+                                    mapOf(
+                                        "other" to
+                                            LinePart(
+                                                account =
+                                                    described(
+                                                        AccountPart(
+                                                            name =
+                                                                Value.Cases(
+                                                                    read = text("{Description}"),
+                                                                    cases =
+                                                                        listOf(
+                                                                            Case(
+                                                                                matches =
+                                                                                    "^(?:(?:International |SWIFT " +
+                                                                                        ")?Transfer (?:to|from) |To |From |" +
+                                                                                        """Payment from )\s*(.+?)\s*$""",
+                                                                                gives = text("$1"),
+                                                                            ),
+                                                                        ),
+                                                                ),
+                                                            owner =
+                                                                PersonPart(
+                                                                    name =
+                                                                        Value.Cases(
+                                                                            read = text("{Description}"),
+                                                                            cases =
+                                                                                listOf(
+                                                                                    Case(
+                                                                                        matches =
+                                                                                            "^(?:(?:International |SWIFT " +
+                                                                                                ")?Transfer (?:to|from) |To |From |" +
+                                                                                                """Payment from )\s*(.+?)\s*$""",
+                                                                                        gives = text("$1"),
+                                                                                    ),
+                                                                                ),
+                                                                        ),
+                                                                ),
+                                                        ),
+                                                    ),
+                                            ),
+                                    ),
+                            ),
+                    ),
+                    Rule(
+                        then =
+                            Then(
+                                lines =
+                                    mapOf(
+                                        "own" to
+                                            LinePart(
+                                                standing = LineIs.OWN,
+                                                account = named("Revolut"),
+                                                asset = AssetPart(currency = text("{Currency}")),
+                                                amount = sum(text("{Amount}"), text("-{Fee}")),
+                                            ),
+                                    ),
+                            ),
+                    ),
+                    Rule(
+                        name = "Anyone else",
+                        conditions =
+                            listOf(
+                                Condition(value = text("{Type}"), isAny = listOf(text("Exchange")), not = true),
+                                Condition(value = text("{Description}"), matches = """(?i)\btop-up\b""", not = true),
+                            ),
+                        then =
+                            Then(
+                                lines =
+                                    mapOf(
+                                        "other" to
+                                            LinePart(
+                                                standing = LineIs.CLAIMED,
+                                                account = described(AccountPart(name = firstOf(text("{Description}"), text("{Type}")))),
+                                            ),
+                                    ),
+                            ),
+                    ),
+                ),
+        )

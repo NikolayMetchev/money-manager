@@ -294,7 +294,8 @@ class RevolutTest {
                 database.import(statement(EUR_FILE))
                 assertEquals(before, database.reconciliationQueries.statedBalances("Revolut").awaitAsList())
                 // A strategy whose balance reads another column changes every balance the file states.
-                val readsAmount = StrategyJson.read(REVOLUT_CSV.replace(""""amount": "{Balance}"""", """"amount": "{Amount}""""))
+                val readsAmount =
+                    StrategyJson.read(StrategyJson.write(REVOLUT_CSV).replace(""""amount": "{Balance}"""", """"amount": "{Amount}""""))
                 val csv = (listOf(COLUMNS) + EUR_FILE).joinToString("\n") { row -> row.joinToString(",") }
                 val reread =
                     assertIs<FileReading.Read>(readFile(SourceFile(EUR_NAME, csv.encodeToByteArray()), AT, listOf(readsAmount))).file

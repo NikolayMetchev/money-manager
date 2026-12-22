@@ -1,7 +1,9 @@
 package com.moneymanager.core.strategy
 
 /** How card statements write a payment through Curve: `CRV*Sainsburys`, `Refund: CRV*NATIONAL LOTTERY   London   GBR`. */
-private const val CURVE_THROUGH = """"(?i)^(?:Refund: |Refund reversal: |Cancellation: )?CRV\\*\\s*(.+?)(?:\\s{2,}.*)?$""""
+private const val CURVE_THROUGH =
+    "(?i)^(?:Refund: |Refund reversal: |Cancellation: " +
+""")?CRV\*\s*(.+?)(?:\s{2,}.*)?$"""
 
 /**
  * Curve's transaction export (`Transactions <dates>.csv`). Curve is a card that passes each payment on to another card, so a
@@ -19,113 +21,260 @@ private const val CURVE_THROUGH = """"(?i)^(?:Refund: |Refund reversal: |Cancell
  * Curve Cash spent and given back in the same second differ only by type. A row of nothing, a card checked for £0, moves
  * nothing.
  */
-internal const val CURVE_CSV =
-    """
-    {
-      "name": "Curve CSV",
-      "institution": "Curve",
-      "recognise": {
-        "kind": "csv",
-        "columns": ["Export Format", "Date (YYYY-MM-DD as UTC)", "Time (HH:MM:SS as UTC)", "Merchant", "Txn Amount (Funding Card)",
-                    "Txn Currency (Funding Card)", "Txn Amount (Foreign Spend)", "Txn Currency (Foreign Spend)", "Card Name",
-                    "Card Last 4 Digits", "Type", "Category", "Notes", "Fees"]
-      },
-      "rules": [
-        {
-          "name": "Nothing moved",
-          "if": [{ "value": "{Txn Amount (Funding Card)}", "sign": "+", "not": true }, { "value": "{Txn Amount (Funding Card)}", "sign": "-", "not": true }],
-          "then": { "skip": "Moves nothing" }
-        },
-        {
-          "then": {
-            "time": { "read": "{Date (YYYY-MM-DD as UTC)} {Time (HH:MM:SS as UTC)}", "formats": ["yyyy-MM-dd HH:mm:ss"], "zone": "UTC" },
-            "description": "{Merchant}",
-            "identifiers": { "Curve row": "{Date (YYYY-MM-DD as UTC)} {Time (HH:MM:SS as UTC)} {Card Last 4 Digits} {Txn Amount (Funding Card)} {Merchant} {Type}" },
-            "attributes": {
-              "Curve card": "{Card Name}",
-              "Category": "{Category}",
-              "Notes": "{Notes}",
-              "Curve fee": "{Fees}",
-              "Foreign amount": "{Txn Amount (Foreign Spend)}",
-              "Foreign currency": "{Txn Currency (Foreign Spend)}"
-            }
-          }
-        },
-        {
-          "name": "Curve Cash earned",
-          "if": [{ "value": "{Card Name}", "is": "Curve Cash" }, { "value": "{Type}", "blank": true }],
-          "then": { "lines": {
-            "own": { "is": "own", "account": { "name": "Curve Cash" }, "asset": { "name": "Curve Cash", "ids": { "Curve asset code": "CPT" } },
-                     "amount": "{Txn Amount (Funding Card)}" },
-            "other": { "is": "claimed", "account": { "name": "Curve Cashback" }, "amount": "-{Txn Amount (Funding Card)}" }
-          } }
-        },
-        {
-          "name": "Curve Cash spent",
-          "if": [{ "value": "{Card Name}", "is": "Curve Cash" }, { "value": "{Type}", "blank": false }],
-          "then": { "lines": {
-            "own": { "is": "own", "account": { "name": "Curve Cash" }, "asset": { "name": "Curve Cash", "ids": { "Curve asset code": "CPT" } },
-                     "amount": "-{Txn Amount (Funding Card)}" },
-            "other": { "is": "claimed", "account": { "name": "{Merchant}" }, "amount": "{Txn Amount (Funding Card)}" }
-          } }
-        },
-        {
-          "name": "A card payment through Curve",
-          "if": [{ "value": "{Card Name}", "is": "Curve Cash", "not": true }],
-          "then": { "lines": {
-            "card": { "is": "claimed", "account": { "cardLastFour": "{Card Last 4 Digits}" }, "asset": { "currency": "{Txn Currency (Funding Card)}" },
-                      "amount": "-{Txn Amount (Funding Card)}" },
-            "in": { "is": "own", "account": { "name": "Curve", "through": [$CURVE_THROUGH] }, "asset": { "currency": "{Txn Currency (Funding Card)}" },
-                    "amount": "{Txn Amount (Funding Card)}" },
-            "out": { "is": "own", "account": { "name": "Curve" }, "asset": { "currency": "{Txn Currency (Funding Card)}" },
-                     "amount": "-{Txn Amount (Funding Card)}" },
-            "shop": { "is": "claimed", "account": { "name": "{Merchant}" }, "asset": { "currency": "{Txn Currency (Funding Card)}" },
-                      "amount": "{Txn Amount (Funding Card)}" }
-          } }
-        }
-      ],
-      "order": ["card", "in", "out", "shop"]
-    }
-    """
+internal val CURVE_CSV: Strategy
+    get() =
+        Strategy(
+            name = "Curve CSV",
+            institution = "Curve",
+            recognise =
+                Recognise(
+                    kind = FileKind.CSV,
+                    columns =
+                        listOf(
+                            "Export Format",
+                            "Date (YYYY-MM-DD as UTC)",
+                            "Time (HH:MM:SS as UTC)",
+                            "Merchant",
+                            "Txn Amount (Funding Card)",
+                            "Txn Currency (Funding Card)",
+                            "Txn Amount (Foreign Spend)",
+                            "Txn Currency (Foreign Spend)",
+                            "Card Name",
+                            "Card Last 4 Digits",
+                            "Type",
+                            "Category",
+                            "Notes",
+                            "Fees",
+                        ),
+                ),
+            rules =
+                listOf(
+                    Rule(
+                        name = "Nothing moved",
+                        conditions =
+                            listOf(
+                                Condition(value = text("{Txn Amount (Funding Card)}"), sign = Sign.POSITIVE, not = true),
+                                Condition(value = text("{Txn Amount (Funding Card)}"), sign = Sign.NEGATIVE, not = true),
+                            ),
+                        then = Then(skip = text("Moves nothing")),
+                    ),
+                    Rule(
+                        then =
+                            Then(
+                                time =
+                                    Value.Time(
+                                        read = text("{Date (YYYY-MM-DD as UTC)} {Time (HH:MM:SS as UTC)}"),
+                                        formats = listOf("yyyy-MM-dd HH:mm:ss"),
+                                        zone = text("UTC"),
+                                    ),
+                                description = text("{Merchant}"),
+                                identifiers =
+                                    mapOf(
+                                        "Curve row" to
+                                            text(
+                                                "{Date (YYYY-MM-DD as UTC)} {Time (HH:MM:SS as UTC)} {Card Last " +
+                                                    "4 Digits} {Txn Amount (Funding Card)} {Merchant} {Type}",
+                                            ),
+                                    ),
+                                attributes =
+                                    mapOf(
+                                        "Curve card" to text("{Card Name}"),
+                                        "Category" to text("{Category}"),
+                                        "Notes" to text("{Notes}"),
+                                        "Curve fee" to text("{Fees}"),
+                                        "Foreign amount" to text("{Txn Amount (Foreign Spend)}"),
+                                        "Foreign currency" to text("{Txn Currency (Foreign Spend)}"),
+                                    ),
+                            ),
+                    ),
+                    Rule(
+                        name = "Curve Cash earned",
+                        conditions =
+                            listOf(
+                                Condition(value = text("{Card Name}"), isAny = listOf(text("Curve Cash"))),
+                                Condition(value = text("{Type}"), blank = true),
+                            ),
+                        then =
+                            Then(
+                                lines =
+                                    mapOf(
+                                        "own" to
+                                            LinePart(
+                                                standing = LineIs.OWN,
+                                                account = named("Curve Cash"),
+                                                asset =
+                                                    AssetPart(
+                                                        name = text("Curve Cash"),
+                                                        ids = mapOf("Curve asset code" to text("CPT")),
+                                                    ),
+                                                amount = text("{Txn Amount (Funding Card)}"),
+                                            ),
+                                        "other" to
+                                            LinePart(
+                                                standing = LineIs.CLAIMED,
+                                                account = named("Curve Cashback"),
+                                                amount = text("-{Txn Amount (Funding Card)}"),
+                                            ),
+                                    ),
+                            ),
+                    ),
+                    Rule(
+                        name = "Curve Cash spent",
+                        conditions =
+                            listOf(
+                                Condition(value = text("{Card Name}"), isAny = listOf(text("Curve Cash"))),
+                                Condition(value = text("{Type}"), blank = false),
+                            ),
+                        then =
+                            Then(
+                                lines =
+                                    mapOf(
+                                        "own" to
+                                            LinePart(
+                                                standing = LineIs.OWN,
+                                                account = named("Curve Cash"),
+                                                asset =
+                                                    AssetPart(
+                                                        name = text("Curve Cash"),
+                                                        ids = mapOf("Curve asset code" to text("CPT")),
+                                                    ),
+                                                amount = text("-{Txn Amount (Funding Card)}"),
+                                            ),
+                                        "other" to
+                                            LinePart(
+                                                standing = LineIs.CLAIMED,
+                                                account = named("{Merchant}"),
+                                                amount = text("{Txn Amount (Funding Card)}"),
+                                            ),
+                                    ),
+                            ),
+                    ),
+                    Rule(
+                        name = "A card payment through Curve",
+                        conditions =
+                            listOf(
+                                Condition(value = text("{Card Name}"), isAny = listOf(text("Curve Cash")), not = true),
+                            ),
+                        then =
+                            Then(
+                                lines =
+                                    mapOf(
+                                        "card" to
+                                            LinePart(
+                                                standing = LineIs.CLAIMED,
+                                                account = described(AccountPart(cardLastFour = text("{Card Last 4 Digits}"))),
+                                                asset = AssetPart(currency = text("{Txn Currency (Funding Card)}")),
+                                                amount = text("-{Txn Amount (Funding Card)}"),
+                                            ),
+                                        "in" to
+                                            LinePart(
+                                                standing = LineIs.OWN,
+                                                account = described(AccountPart(name = text("Curve"), through = listOf(CURVE_THROUGH))),
+                                                asset = AssetPart(currency = text("{Txn Currency (Funding Card)}")),
+                                                amount = text("{Txn Amount (Funding Card)}"),
+                                            ),
+                                        "out" to
+                                            LinePart(
+                                                standing = LineIs.OWN,
+                                                account = named("Curve"),
+                                                asset = AssetPart(currency = text("{Txn Currency (Funding Card)}")),
+                                                amount = text("-{Txn Amount (Funding Card)}"),
+                                            ),
+                                        "shop" to
+                                            LinePart(
+                                                standing = LineIs.CLAIMED,
+                                                account = named("{Merchant}"),
+                                                asset = AssetPart(currency = text("{Txn Currency (Funding Card)}")),
+                                                amount = text("{Txn Amount (Funding Card)}"),
+                                            ),
+                                    ),
+                            ),
+                    ),
+                ),
+            order = listOf("card", "in", "out", "shop"),
+        )
 
 /**
  * Curve's older export (`Transaction History <date>.csv`), which the newer one replaced: dated without a time, in the
  * merchant's amount and currency, and with no Curve Cash. Each row passes through the account "Curve" as in [CURVE_CSV]. Its
  * first column, a running row number with no heading, changes between exports, so the rest of the row identifies it.
  */
-internal const val CURVE_HISTORY_CSV =
-    """
-    {
-      "name": "Curve Transaction History CSV",
-      "institution": "Curve",
-      "recognise": {
-        "kind": "csv",
-        "columns": ["Created Date", "Merchant Name", "Funding Card Last 4 Digits", "Merchant MCC Code", "Txn Currency", "Txn Amount"]
-      },
-      "rules": [
-        {
-          "name": "Nothing moved",
-          "if": [{ "value": "{Txn Amount}", "sign": "+", "not": true }, { "value": "{Txn Amount}", "sign": "-", "not": true }],
-          "then": { "skip": "Moves nothing" }
-        },
-        {
-          "then": {
-            "time": { "read": "{Created Date}", "formats": ["yyyy-MM-dd"] },
-            "description": "{Merchant Name}",
-            "identifiers": { "Curve history row": "{Created Date} {Funding Card Last 4 Digits} {Txn Currency} {Txn Amount} {Merchant Name}" },
-            "attributes": { "Merchant category code": "{Merchant MCC Code}" },
-            "lines": {
-              "card": { "is": "claimed", "account": { "cardLastFour": "{Funding Card Last 4 Digits}" }, "asset": { "currency": "{Txn Currency}" },
-                        "amount": "-{Txn Amount}" },
-              "in": { "is": "own", "account": { "name": "Curve", "through": [$CURVE_THROUGH] }, "asset": { "currency": "{Txn Currency}" },
-                      "amount": "{Txn Amount}" },
-              "out": { "is": "own", "account": { "name": "Curve" }, "asset": { "currency": "{Txn Currency}" }, "amount": "-{Txn Amount}" },
-              "shop": { "is": "claimed", "account": { "name": "{Merchant Name}" }, "asset": { "currency": "{Txn Currency}" },
-                        "amount": "{Txn Amount}" }
-            }
-          }
-        }
-      ],
-      "order": ["card", "in", "out", "shop"]
-    }
-    """
+internal val CURVE_HISTORY_CSV: Strategy
+    get() =
+        Strategy(
+            name = "Curve Transaction History CSV",
+            institution = "Curve",
+            recognise =
+                Recognise(
+                    kind = FileKind.CSV,
+                    columns =
+                        listOf(
+                            "Created Date",
+                            "Merchant Name",
+                            "Funding Card Last 4 Digits",
+                            "Merchant MCC Code",
+                            "Txn Currency",
+                            "Txn Amount",
+                        ),
+                ),
+            rules =
+                listOf(
+                    Rule(
+                        name = "Nothing moved",
+                        conditions =
+                            listOf(
+                                Condition(value = text("{Txn Amount}"), sign = Sign.POSITIVE, not = true),
+                                Condition(value = text("{Txn Amount}"), sign = Sign.NEGATIVE, not = true),
+                            ),
+                        then = Then(skip = text("Moves nothing")),
+                    ),
+                    Rule(
+                        then =
+                            Then(
+                                time = Value.Time(read = text("{Created Date}"), formats = listOf("yyyy-MM-dd")),
+                                description = text("{Merchant Name}"),
+                                identifiers =
+                                    mapOf(
+                                        "Curve history row" to
+                                            text(
+                                                "{Created Date} {Funding Card Last 4 Digits} {Txn Currency} {Txn " +
+                                                    "Amount} {Merchant Name}",
+                                            ),
+                                    ),
+                                attributes = mapOf("Merchant category code" to text("{Merchant MCC Code}")),
+                                lines =
+                                    mapOf(
+                                        "card" to
+                                            LinePart(
+                                                standing = LineIs.CLAIMED,
+                                                account = described(AccountPart(cardLastFour = text("{Funding Card Last 4 Digits}"))),
+                                                asset = AssetPart(currency = text("{Txn Currency}")),
+                                                amount = text("-{Txn Amount}"),
+                                            ),
+                                        "in" to
+                                            LinePart(
+                                                standing = LineIs.OWN,
+                                                account = described(AccountPart(name = text("Curve"), through = listOf(CURVE_THROUGH))),
+                                                asset = AssetPart(currency = text("{Txn Currency}")),
+                                                amount = text("{Txn Amount}"),
+                                            ),
+                                        "out" to
+                                            LinePart(
+                                                standing = LineIs.OWN,
+                                                account = named("Curve"),
+                                                asset = AssetPart(currency = text("{Txn Currency}")),
+                                                amount = text("-{Txn Amount}"),
+                                            ),
+                                        "shop" to
+                                            LinePart(
+                                                standing = LineIs.CLAIMED,
+                                                account = named("{Merchant Name}"),
+                                                asset = AssetPart(currency = text("{Txn Currency}")),
+                                                amount = text("{Txn Amount}"),
+                                            ),
+                                    ),
+                            ),
+                    ),
+                ),
+            order = listOf("card", "in", "out", "shop"),
+        )

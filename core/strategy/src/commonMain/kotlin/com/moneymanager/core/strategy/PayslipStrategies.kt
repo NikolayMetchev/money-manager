@@ -1,7 +1,5 @@
 package com.moneymanager.core.strategy
 
-import kotlinx.serialization.json.JsonPrimitive
-
 private const val MONEY = """-?[\d,]+ ?\. ?\d\d-?"""
 private const val DATE = """(?:\d{1,2}/\d{1,2}/\d{2,4}|\d{1,2} ?[A-Za-z]{3,9} ?\d{2,4})"""
 private const val LABEL = """[A-Za-z](?:(?! {2}).)*?"""
@@ -15,272 +13,558 @@ private const val BENEFIT = """(?i:$LABEL Benefit)"""
 private fun capturePay(
     pattern: String,
     kind: String? = null,
-    condition: String = "",
-    row: String = "new",
-): String {
-    val readKind = kind?.let { """, "set": { "kind": "$it" }""" }.orEmpty()
-    return """{ $condition "then": { "capture": ${JsonPrimitive(pattern)}, "row": "$row"$readKind } }"""
-}
+    condition: List<Condition> = emptyList(),
+    row: TextRow = TextRow.NEW,
+): Rule =
+    Rule(
+        conditions = condition,
+        then = Then(capture = pattern, row = row, set = kind?.let { mapOf("kind" to text(it)) }.orEmpty()),
+    )
 
-private const val OLDER_PAYROLL =
-    """"if": [{ "value": "{olderPayroll}", "blank": false }],"""
+private val PAY_DATE_FORMATS =
+    listOf("dd/MM/yyyy", "dd/MM/yy", "d/M/yyyy", "d/M/yy", "ddMMMyy", "d MMM yyyy", "d MMM yy")
 
-private const val AFTER_OLDER_NET =
-    """"if": [{ "value": "{olderPayroll}", "blank": false }, { "value": "{netHeading}", "blank": false },
-      { "value": "{netFound}", "blank": true }],"""
+private val OLDER_PAYROLL = listOf(Condition(value = text("{olderPayroll}"), blank = false))
 
-private const val AFTER_ITEMS =
-    """"if": [{ "value": "{ended}", "blank": false }, { "value": "{netFound}", "blank": true }],"""
+private val AFTER_OLDER_NET =
+    listOf(
+        Condition(value = text("{olderPayroll}"), blank = false),
+        Condition(value = text("{netHeading}"), blank = false),
+        Condition(value = text("{netFound}"), blank = true),
+    )
 
-private const val IN_ITEMS =
-    """"if": [{ "value": "{items}", "blank": false }, { "value": "{ended}", "blank": true }],"""
+private val AFTER_ITEMS =
+    listOf(
+        Condition(value = text("{ended}"), blank = false),
+        Condition(value = text("{netFound}"), blank = true),
+    )
+
+private val IN_ITEMS =
+    listOf(
+        Condition(value = text("{items}"), blank = false),
+        Condition(value = text("{ended}"), blank = true),
+    )
 
 private fun payLine(
     name: String,
     value: String,
     figure: String? = null,
-): String {
-    val detail =
-        figure?.let { """, "figure": { "subject": "{employer} #{employee}", "figure": "$it" }""" }.orEmpty()
-    return """{ "is": "claimed", "account": { "name": "$name" }, "asset": { "currency": "GBP" },
-                 "amount": "$value", "description": "{item}" $detail }"""
-}
+): LinePart =
+    LinePart(
+        standing = LineIs.CLAIMED,
+        account = named(name),
+        asset = AssetPart(currency = text("GBP")),
+        amount = text(value),
+        description = text("{item}"),
+        figure = figure?.let { FigurePart(subject = text("{employer} #{employee}"), figure = text(it)) },
+    )
 
-private fun payTime(yearToDate: Boolean = false): String {
-    val start = if (yearToDate) """, "yearStart": "04-06"""" else ""
-    return """{ "read": "{payDate}", "formats": ["dd/MM/yyyy","dd/MM/yy","d/M/yyyy","d/M/yy","ddMMMyy","d MMM yyyy","d MMM yy"]$start }"""
-}
+private fun payTime(yearToDate: Boolean = false) =
+    Value.Time(
+        read = text("{payDate}"),
+        formats = PAY_DATE_FORMATS,
+        yearStart = if (yearToDate) "04-06" else null,
+    )
 
 private fun payTotal(
     figure: String,
     account: String,
     amount: String,
     yearToDate: Boolean = false,
-): String =
-    """{ "is": "total", "account": { "name": "$account" }, "asset": { "currency": "GBP" }, "amount": "$amount",
-        "figure": { "subject": "{employer} #{employee}", "figure": "$figure" },
-        "period": { "from": ${payTime(yearToDate)}, "to": ${payTime()} } }"""
+): LinePart =
+    LinePart(
+        standing = LineIs.TOTAL,
+        account = named(account),
+        asset = AssetPart(currency = text("GBP")),
+        amount = text(amount),
+        figure = FigurePart(subject = text("{employer} #{employee}"), figure = text(figure)),
+        period = PeriodPart(from = payTime(yearToDate), to = payTime()),
+    )
 
 /**
  * UK payslips, in the layouts that payrolls print. What an employer pays on top follows its "Employer's Contributions"
  * heading, or starts with "Employer NI" where there is none. The "Employer's NI" beside that heading, printed under the
  * employee's, is the year's so far: it isn't part of this payday.
  */
-internal val UK_PAYSLIP_PDF =
-    """
-    {
-      "name": "UK Payslips",
-      "recognise": { "kind": "pdf", "columns": ["employer", "employee", "payDate"],
-        "if": [{ "value": "{kind}", "is": "net" }, { "value": "{kind}", "is": "earning" }] },
-      "text": [
-        ${capturePay("""(?i)(?<olderPayroll>\bTax +Period) *:? *\d*.*\bName:""", row = "every")},
-        ${capturePay("""(?i)(?<olderPayroll>\bDate *:?).*\bNumber *:""", row = "every")},
-        ${capturePay(
-        """^(?<payDate>$DATE)\b""",
-        row = "every",
-        condition = """"if": [{ "value": "{payDateFollows}", "blank": false }, { "value": "{payDate}", "blank": true }],""",
-    )},
-        ${capturePay("""(?i)(?<payDateFollows>\bPay(?:ment)? +(?:Day|Date)|Payroll +Date) *:?\s*$""", row = "every")},
-        ${capturePay("""(?i)\b(?<payDaySplit>Pay)\s*$""", row = "every")},
-        ${capturePay(
-        """(?i)\bDay +(?<payDate>$DATE)\b""",
-        row = "every",
-        condition = """"if": [{ "value": "{payDaySplit}", "blank": false }, { "value": "{items}", "blank": true }],""",
-    )},
-        ${capturePay(
-        """^\W*0*(?<employee>\d{3,10})(?: {2,}[^\d]*)?\s*$""",
-        row = "every",
-        condition = """"if": [{ "value": "{employee}", "blank": true }, { "value": "{items}", "blank": true }],""",
-    )},
-        ${capturePay("""\b(?<processLayout>Process +Date)\b.*\bN\.?I\.? +Number\b""", row = "every")},
-        ${capturePay(
-        """^\W*0*(?<employee>\d+) {2,}\S.*? {2,}(?<payDate>$DATE)\b""",
-        row = "every",
-        condition = """"if": [{ "value": "{processLayout}", "blank": false }],""",
-    )},
-        ${capturePay(
-        """(?:\b(?i:Pay(?:ment)? +(?:Day|Date)|Payroll +Date|Payment +Advice)|(?:^| {2})Date) *:? +(?<payDate>$DATE)\b""",
-        row = "every",
-    )},
-        ${capturePay("""^\W*0*(?<employee>\d+) {2,}.*?\b(?:Pay +Day|Payroll +Date *:?) +$DATE\b""", row = "every")},
-        ${capturePay("""^\W*0*(?<employee>\d+) {2,}.*? {2,}(?<payDate>$DATE)(?: {2,}[A-Z]{2}\d{6}[A-Z])?\s*$""", row = "every")},
-        ${capturePay("""^\W*0*(?<employee>\d+) {2,}(?:Mr|Mrs|Ms|Miss|Dr)\.? +.*? {2,}(?<payDate>$DATE)\s*$""", row = "every")},
-        ${capturePay(
-        """(?:\b(?i:Emp(?:loyee)?\.? *(?:No|Number|Ref)|Payroll +(?:No|Number))\.?|(?:^| {2})Number *:) *:? *0*(?<employee>\d+)\b""",
-        row = "every",
-    )},
-        ${capturePay("""^\W*(?<employer>[A-Za-z][\w&'.-]*(?: {1,4}[\w&'.()-]+)*? (?i:Limited|Ltd\.?|LLP|PLC))(?: {2,}|$)""", row = "every")},
-        ${capturePay("""^\s*(?<employer>\S.*?) {2,}Tax +(?<periodKind>Week|Month) +(?<period>\d+)\b""", row = "every")},
-        ${capturePay(
-        """ {2,}(?<employer>[A-Za-z][\w&'.-]*(?: {1,4}[\w&'.()-]+)*? (?i:Limited|Ltd\.?|LLP|PLC))\s*[|)]?\s*$""",
-        row = "every",
-        condition = """"if": [{ "value": "{employer}", "blank": true }, { "value": "{items}", "blank": true }],""",
-    )},
-        ${capturePay("""\b(?:Tax +Period|(?:Month|Week) No) *:? +0*(?<period>\d+)\b""", row = "every")},
-        ${capturePay("""\b(?<items>(?:Earnings|Payments?|Rate|Amount))\b.*\bDeductions\b""", row = "every")},
-        ${capturePay("""(?i)^\W*(?<items>Payments?|Salary)\b""", row = "every", condition = OLDER_PAYROLL)},
-        ${capturePay(
-        """^(?<ended>(?i:Total +(?:Earnings|Payments)|Payments? +Total|This Period|Running +Totals?|Tax Year to Date))\b""",
-        row = "every",
-    )},
-        ${capturePay(
-        """(?i)\b(?<ended>Total +Deductions|Tax Year to Date)\b""",
-        row = "every",
-        condition = """"if": [{ "value": "{items}", "blank": false }],""",
-    )},
-        ${capturePay("""^(?<item>$DEDUCTION(?:(?! {2}).)*?) {2,}(?<amount>$MONEY)\s*[|)]?\s*$""", "deduction", IN_ITEMS)},
-        ${capturePay(
-        """^\s*(?<item>(?!$DEDUCTION|$EMPLOYER_CONTRIBUTION|$BENEFIT|Gross Taxable|Taxable Pay|Total )$LABEL) {2,}(?:(?:['‘]?[\d,]+\.\d{2,4}) {2,}){0,2}(?<amount>$MONEY)(?: {2,}(?:$LABEL) {2,}$MONEY)?\s*[|)]?\s*$""",
-        "earning",
-        IN_ITEMS,
-    )},
-        ${capturePay(
-        """^(?<pendingEarning>(?!$DEDUCTION)$LABEL) {2,}$DEDUCTION(?:(?! {2}).)*? {2,}$MONEY$""",
-        condition = IN_ITEMS,
-        row = "every",
-    )},
-        { "if": [{ "value": "{items}", "blank": false }, { "value": "{ended}", "blank": true }, { "value": "{pendingEarning}", "blank": false },
-                 { "value": "{pendingEarning}", "matches": "(?i)benefit", "not": true }],
-          "then": { "capture": ${JsonPrimitive("""^(?<amount>$MONEY)$""")}, "row": "new", "set": { "kind": "earning", "item": "{pendingEarning}" } } },
-        { "if": [{ "value": "{items}", "blank": false }, { "value": "{ended}", "blank": true }, { "value": "{pendingEarning}", "matches": "(?i)benefit" }],
-          "then": { "capture": ${JsonPrimitive("""^(?<amount>$MONEY)$""")}, "row": "new", "set": { "kind": "employer contribution", "item": "{pendingEarning}" } } },
-        ${capturePay("""^(?<item>$BENEFIT) {2,}(?<amount>$MONEY)(?: {2,}.*)?$""", "employer contribution", IN_ITEMS)},
-        ${capturePay("""^.*?$MONEY {2,}(?<item>$EMPLOYER_CONTRIBUTION) {2,}(?<amount>$MONEY)$""", "employer contribution", IN_ITEMS)},
-        ${capturePay("""^\S.*? {2,}(?<item>$DEDUCTION(?:(?! {2}).)*?) {2,}(?<amount>$MONEY)\s*[|)]?\s*$""", "deduction", IN_ITEMS)},
-        ${capturePay("""^0[.,]00 {2,}(?<item>(?!$DEDUCTION)$LABEL) {2,}(?<amount>$MONEY)$""", "other deduction", IN_ITEMS)},
-        ${capturePay("""^(?:Gross Taxable|Taxable Pay) {2,}(?<amount>$MONEY)$""", "taxable", IN_ITEMS)},
-        ${capturePay(
-        """^Gross for Tax {2,}(?<amount>$MONEY)(?: {2,}.*)?$""",
-        "taxable",
-        """"if": [{ "value": "{processLayout}", "blank": false }, { "value": "{ended}", "blank": false }],""",
-    )},
-        ${capturePay("""^(?:Total +(?:Earnings|Payments)|Payments? +Total) +(?<amount>$MONEY)(?: {2,}.*)?$""", "gross")},
-        ${capturePay("""^(?:Total +Deductions|Deduction +Total) +(?<amount>$MONEY)$""", "total deductions")},
-        ${capturePay(
-        """(?i)(?:^| {2,}|[|] *)(?:Amount Paid|Net Pay) {2,}(?<amount>$MONEY)\s*[|)]?\s*$""",
-        "net",
-        """"if": [{ "value": "{netFound}", "blank": true }, { "value": "{ended}", "blank": false }],""",
-    )},
-        ${capturePay(
-        """(?i)(?:^| {2,}|[|] *)(?:Amount Paid|Net Pay) {2,}(?<netFound>$MONEY)\s*[|)]?\s*$""",
-        row = "every",
-        condition = """"if": [{ "value": "{ended}", "blank": false }],""",
-    )},
-        ${capturePay(
-        """^(?<amount>$MONEY)$""",
-        condition = """"if": [{ "value": "{processLayout}", "blank": false }, { "value": "{ended}", "blank": false }],""",
-    )},
-        ${capturePay("""^Net Pay$""", "net", """"if": [{ "value": "{processLayout}", "blank": false }],""", row = "same")},
-        ${capturePay("""^(?<netHeading>(?i:Net Pay|Amount Paid))$""", row = "every", condition = AFTER_ITEMS)},
-        ${capturePay("""^(?<netHeading>(?i:Net Pay))$""", row = "every", condition = OLDER_PAYROLL)},
-        ${capturePay(
-        """^(?<amount>$MONEY)(?: {2,}(?i:Total Deductions) {2,}$MONEY)\s*$""",
-        "net",
-        AFTER_OLDER_NET,
-    )},
-        ${capturePay(
-        """^(?<netFound>$MONEY)(?: {2,}(?i:Total Deductions) {2,}$MONEY)\s*$""",
-        row = "every",
-        condition = AFTER_OLDER_NET,
-    )},
-        ${capturePay(
-        """^(?<amount>$MONEY)$""",
-        "net",
-        """"if": [{ "value": "{netHeading}", "blank": false }, { "value": "{netFound}", "blank": true }],""",
-    )},
-        ${capturePay("""^(?<netFound>$MONEY)$""", row = "every", condition = """"if": [{ "value": "{netHeading}", "blank": false }],""")},
-        ${capturePay(
-        """^(?<item>Employer NI|Er Pension) {2,}(?<amount>$MONEY)(?: {2,}.*)?$""",
-        "employer contribution",
-        """"if": [{ "value": "{processLayout}", "blank": false }, { "value": "{ended}", "blank": false }],""",
-    )},
-        ${capturePay("""^(?<running>Running +Totals?|Tax Year to Date|Summary To-date)\b""", row = "every")},
-        ${capturePay("""^(?<runningEnd>B/forward|This Employment|Previous Employment)\b""", row = "every")},
-        ${capturePay(
-        """^(?:Gross Pay|Total Gross Pay TD) {2,}(?<amount>$MONEY)(?: {2,}.*)?$""",
-        "gross ytd",
-        """"if": [{ "value": "{running}", "blank": false }, { "value": "{runningEnd}", "blank": true }],""",
-    )},
-        ${capturePay(
-        """^(?:Gross Taxable|Taxable Pay|Gross for Tax TD) {2,}(?<amount>$MONEY)(?: {2,}.*)?$""",
-        "taxable ytd",
-        """"if": [{ "value": "{running}", "blank": false }, { "value": "{runningEnd}", "blank": true }],""",
-    )},
-        ${capturePay(
-        """^(?:Tax|Tax Paid TD|PAYE Tax) {2,}(?<amount>$MONEY)(?: {2,}.*)?$""",
-        "tax ytd",
-        """"if": [{ "value": "{running}", "blank": false }, { "value": "{runningEnd}", "blank": true }],""",
-    )},
-        ${capturePay("""\b(?<contributions>Employer(?:'s|s)? +Contributions)\b""", row = "every")},
-        ${capturePay(
-        """^(?<contributions>Employer NI)(?: ?\((?i:category) [A-Z]\))? {2,}$MONEY$""",
-        row = "every",
-        condition = """"if": [{ "value": "{processLayout}", "blank": true }, { "value": "{ended}", "blank": false }],""",
-    )},
-        ${capturePay(
-        """^(?<item>(?!Employer's NI {2,})$EMPLOYER_CONTRIBUTION|(?i:I?NI \(Category [A-Z]\))) {2,}(?<amount>$MONEY)$""",
-        "employer contribution",
-        """"if": [{ "value": "{contributions}", "blank": false }],""",
-    )}
-      ],
-      "rules": [
-        { "then": {
-            "record": "{employer} #{employee} {payDate}",
-            "time": ${payTime()},
-            "description": "Payslip {employer}",
-            "identifiers": { "Payslip": "{employer} #{employee} {payDate}" },
-            "attributes": { "Employment": "{employer} #{employee}", "Pay period": ["{periodKind} {period}","{period}"] },
-            "set": { "signed": { "read": "{amount}", "cases": [{ "matches": "^([\\d,]+) ?\\. ?(\\d\\d)-$", "gives": "-$1.$2" }, { "matches": "^(-?[\\d,]+) ?\\. ?(\\d\\d)$", "gives": "$1.$2" }, { "matches": "^(.*)$", "gives": "$1" }] } }
-        } },
-        { "if": [{ "value": "{kind}", "blank": true }], "then": { "skip": "No printed item label" } },
-        { "if": [{ "value": "{signed}", "matches": "^[-+]?0+(?:\\.0+)?$" }], "then": { "skip": "Moves nothing" } },
-        { "if": [{ "value": "{kind}", "is": "earning" }, { "value": "{signed}", "sign": "+" }],
-          "then": { "lines": { "employer": ${payLine("{employer}", "-{signed}", "Gross pay")} } } },
-        { "if": [{ "value": "{kind}", "is": "earning" }, { "value": "{signed}", "sign": "-" },
-                 { "value": "{item}", "matches": "(?i)^SS-|salary (?:sacrifice|exchange)" }],
-          "then": { "set": { "refund": { "read": "{signed}", "cases": [{ "matches": "^-(.+)$", "gives": "$1" }] } },
-            "lines": { "pension": ${payLine("Pension", "{refund}", "Gross pay")} } } },
-        { "if": [{ "value": "{kind}", "is": "earning" }, { "value": "{signed}", "sign": "-" },
-                 { "value": "{item}", "matches": "(?i)^SS-|salary (?:sacrifice|exchange)", "not": true }],
-          "then": { "set": { "refund": { "read": "{signed}", "cases": [{ "matches": "^-(.+)$", "gives": "$1" }] } },
-            "lines": { "employer": ${payLine("{employer}", "{refund}", "Gross pay")} } } },
-        { "if": [{ "value": "{kind}", "is": "deduction" }, { "value": "{item}", "matches": "(?i)tax|PAYE" }],
-          "then": { "lines": { "hmrc": ${payLine("HMRC", "{signed}", "Income tax")} } } },
-        { "if": [{ "value": "{kind}", "is": "deduction" }, { "value": "{item}", "matches": "(?i)^N\\.?I\\.?C?\\b|^NI[A-Z]?EE\\b|National Insurance" }],
-          "then": { "lines": { "hmrc": ${payLine("HMRC", "{signed}", "National Insurance")} } } },
-        { "if": [{ "value": "{kind}", "is": "deduction" }, { "value": "{item}", "matches": "(?i)^Student Loan" }],
-          "then": { "lines": { "hmrc": ${payLine("HMRC", "{signed}", "Student loan")} } } },
-        { "if": [{ "value": "{kind}", "is": "deduction" }, { "value": "{item}", "matches": "(?i)^Postgraduate Loan" }],
-          "then": { "lines": { "hmrc": ${payLine("HMRC", "{signed}", "Postgraduate loan")} } } },
-        { "if": [{ "value": "{kind}", "is": "deduction" },
-                 { "value": "{item}", "matches": "(?i)tax|PAYE|^N\\.?I\\.?C?\\b|^NI[A-Z]?EE\\b|National Insurance|Student Loan|Postgraduate Loan" }],
-          "then": { "lines": { "hmrc": ${payLine("HMRC", "{signed}")} } } },
-        { "if": [{ "value": "{kind}", "is": "deduction" },
-                 { "value": "{item}", "matches": "(?i)pension|pens|AVC|ret(?:irement)? plan" }],
-          "then": { "lines": { "pension": ${payLine("Pension", "{signed}")} } } },
-        { "if": [{ "value": "{kind}", "is": "other deduction" }],
-          "then": { "lines": { "other deduction": ${payLine("{item}", "{signed}")} } } },
-        { "if": [{ "value": "{kind}", "is": "net" }],
-          "then": { "lines": { "net": { "is": "claimed", "asset": { "currency": "GBP" }, "amount": "{signed}" } } } },
-        { "if": [{ "value": "{kind}", "is": "gross" }],
-          "then": { "lines": { "gross": ${payTotal("Gross pay", "{employer}", "-{signed}")} } } },
-        { "if": [{ "value": "{kind}", "is": "taxable" }],
-          "then": { "lines": { "taxable": ${payTotal("Taxable pay", "{employer}", "-{signed}")} } } },
-        { "if": [{ "value": "{kind}", "is": "taxable ytd" }],
-          "then": { "lines": { "taxable ytd": ${payTotal("Taxable pay", "{employer}", "-{signed}", true)} } } },
-        { "if": [{ "value": "{kind}", "is": "gross ytd" }],
-          "then": { "lines": { "gross ytd": ${payTotal("Gross pay", "{employer}", "-{signed}", true)} } } },
-        { "if": [{ "value": "{kind}", "is": "tax ytd" }],
-          "then": { "lines": { "tax ytd": ${payTotal("Income tax", "HMRC", "{signed}", true)} } } },
-        { "if": [{ "value": "{kind}", "is": "total deductions" }], "then": { "skip": "Printed subtotal" } },
-        { "if": [{ "value": "{kind}", "is": "employer contribution" }],
-          "then": { "lines": { "employer": ${payLine("{employer}", "-{signed}")} } } },
-        { "if": [{ "value": "{kind}", "is": "employer contribution" }, { "value": "{item}", "matches": "(?i)NI\\b|National Insurance|NIC" }],
-          "then": { "lines": { "hmrc": ${payLine("HMRC", "{signed}", "Employer NI")} } } },
-        { "if": [{ "value": "{kind}", "is": "employer contribution" }, { "value": "{item}", "matches": "(?i)pension|pens|AVC|retirement" }],
-          "then": { "lines": { "pension": ${payLine("Pension", "{signed}", "Employer pension")} } } },
-        { "if": [{ "value": "{kind}", "is": "employer contribution" }, { "value": "{item}", "matches": "(?i)benefit" }],
-          "then": { "lines": { "benefit": ${payLine("{item}", "{signed}")} } } }
-      ]
-    }
-    """
+internal val UK_PAYSLIP_PDF: Strategy
+    get() =
+        Strategy(
+            name = "UK Payslips",
+            recognise =
+                Recognise(
+                    kind = FileKind.PDF,
+                    columns = listOf("employer", "employee", "payDate"),
+                    conditions =
+                        listOf(
+                            Condition(value = text("{kind}"), isAny = listOf(text("net"))),
+                            Condition(value = text("{kind}"), isAny = listOf(text("earning"))),
+                        ),
+                ),
+            text =
+                listOf(
+                    capturePay("""(?i)(?<olderPayroll>\bTax +Period) *:? *\d*.*\bName:""", row = TextRow.EVERY),
+                    capturePay("""(?i)(?<olderPayroll>\bDate *:?).*\bNumber *:""", row = TextRow.EVERY),
+                    capturePay(
+                        """^(?<payDate>$DATE)\b""",
+                        row = TextRow.EVERY,
+                        condition =
+                            listOf(
+                                Condition(value = text("{payDateFollows}"), blank = false),
+                                Condition(value = text("{payDate}"), blank = true),
+                            ),
+                    ),
+                    capturePay("""(?i)(?<payDateFollows>\bPay(?:ment)? +(?:Day|Date)|Payroll +Date) *:?\s*$""", row = TextRow.EVERY),
+                    capturePay("""(?i)\b(?<payDaySplit>Pay)\s*$""", row = TextRow.EVERY),
+                    capturePay(
+                        """(?i)\bDay +(?<payDate>$DATE)\b""",
+                        row = TextRow.EVERY,
+                        condition =
+                            listOf(
+                                Condition(value = text("{payDaySplit}"), blank = false),
+                                Condition(value = text("{items}"), blank = true),
+                            ),
+                    ),
+                    capturePay(
+                        """^\W*0*(?<employee>\d{3,10})(?: {2,}[^\d]*)?\s*$""",
+                        row = TextRow.EVERY,
+                        condition =
+                            listOf(
+                                Condition(value = text("{employee}"), blank = true),
+                                Condition(value = text("{items}"), blank = true),
+                            ),
+                    ),
+                    capturePay("""\b(?<processLayout>Process +Date)\b.*\bN\.?I\.? +Number\b""", row = TextRow.EVERY),
+                    capturePay(
+                        """^\W*0*(?<employee>\d+) {2,}\S.*? {2,}(?<payDate>$DATE)\b""",
+                        row = TextRow.EVERY,
+                        condition = listOf(Condition(value = text("{processLayout}"), blank = false)),
+                    ),
+                    capturePay(
+                        """(?:\b(?i:Pay(?:ment)? +(?:Day|Date)|Payroll +Date|Payment +Advice)|(?:^| {2})Date) *:? +(?<payDate>$DATE)\b""",
+                        row = TextRow.EVERY,
+                    ),
+                    capturePay("""^\W*0*(?<employee>\d+) {2,}.*?\b(?:Pay +Day|Payroll +Date *:?) +$DATE\b""", row = TextRow.EVERY),
+                    capturePay(
+                        """^\W*0*(?<employee>\d+) {2,}.*? {2,}(?<payDate>$DATE)(?: {2,}[A-Z]{2}\d{6}[A-Z])?\s*$""",
+                        row = TextRow.EVERY,
+                    ),
+                    capturePay(
+                        """^\W*0*(?<employee>\d+) {2,}(?:Mr|Mrs|Ms|Miss|Dr)\.? +.*? {2,}(?<payDate>$DATE)\s*$""",
+                        row = TextRow.EVERY,
+                    ),
+                    capturePay(
+                        """(?:\b(?i:Emp(?:loyee)?\.? *(?:No|Number|Ref)|Payroll +(?:No|""" +
+"""Number))\.?|(?:^| {2})Number *:) *:? *0*(?<employee>\d+)\b""",
+                        row = TextRow.EVERY,
+                    ),
+                    capturePay(
+                        """^\W*(?<employer>[A-Za-z][\w&'.-]*(?: {1,4}[\w&'.()-]+)*? (?i:Limited|Ltd\.?|LLP|PLC))(?: {2,}|$)""",
+                        row = TextRow.EVERY,
+                    ),
+                    capturePay("""^\s*(?<employer>\S.*?) {2,}Tax +(?<periodKind>Week|Month) +(?<period>\d+)\b""", row = TextRow.EVERY),
+                    capturePay(
+                        """ {2,}(?<employer>[A-Za-z][\w&'.-]*(?: {1,4}[\w&'.()-]+)*? (?i:Limited|Ltd\.?|LLP|PLC))\s*[|)]?\s*$""",
+                        row = TextRow.EVERY,
+                        condition =
+                            listOf(
+                                Condition(value = text("{employer}"), blank = true),
+                                Condition(value = text("{items}"), blank = true),
+                            ),
+                    ),
+                    capturePay("""\b(?:Tax +Period|(?:Month|Week) No) *:? +0*(?<period>\d+)\b""", row = TextRow.EVERY),
+                    capturePay("""\b(?<items>(?:Earnings|Payments?|Rate|Amount))\b.*\bDeductions\b""", row = TextRow.EVERY),
+                    capturePay("""(?i)^\W*(?<items>Payments?|Salary)\b""", row = TextRow.EVERY, condition = OLDER_PAYROLL),
+                    capturePay(
+                        """^(?<ended>(?i:Total +(?:Earnings|Payments)|Payments? +Total|This Period|Running +Totals?|Tax Year to Date))\b""",
+                        row = TextRow.EVERY,
+                    ),
+                    capturePay(
+                        """(?i)\b(?<ended>Total +Deductions|Tax Year to Date)\b""",
+                        row = TextRow.EVERY,
+                        condition = listOf(Condition(value = text("{items}"), blank = false)),
+                    ),
+                    capturePay("""^(?<item>$DEDUCTION(?:(?! {2}).)*?) {2,}(?<amount>$MONEY)\s*[|)]?\s*$""", "deduction", IN_ITEMS),
+                    capturePay(
+                        """^\s*(?<item>(?!$DEDUCTION|$EMPLOYER_CONTRIBUTION|$BENEFIT|Gross Taxable|Taxable Pay|Total )$LABEL) """ +
+"""{2,}(?:(?:['‘]?[\d,]+\.\d{2,4}) {2,}){0,2}(?<amount>$MONEY)(?: {2,}(?:$LABEL) {2,}$MONEY)?\s*[|)]?\s*$""",
+                        "earning",
+                        IN_ITEMS,
+                    ),
+                    capturePay(
+                        """^(?<pendingEarning>(?!$DEDUCTION)$LABEL) {2,}$DEDUCTION(?:(?! {2}).)*? {2,}$MONEY$""",
+                        condition = IN_ITEMS,
+                        row = TextRow.EVERY,
+                    ),
+                    Rule(
+                        conditions =
+                            listOf(
+                                Condition(value = text("{items}"), blank = false),
+                                Condition(value = text("{ended}"), blank = true),
+                                Condition(value = text("{pendingEarning}"), blank = false),
+                                Condition(value = text("{pendingEarning}"), matches = "(?i)benefit", not = true),
+                            ),
+                        then =
+                            Then(
+                                capture = """^(?<amount>$MONEY)$""",
+                                row = TextRow.NEW,
+                                set = mapOf("kind" to text("earning"), "item" to text("{pendingEarning}")),
+                            ),
+                    ),
+                    Rule(
+                        conditions =
+                            listOf(
+                                Condition(value = text("{items}"), blank = false),
+                                Condition(value = text("{ended}"), blank = true),
+                                Condition(value = text("{pendingEarning}"), matches = "(?i)benefit"),
+                            ),
+                        then =
+                            Then(
+                                capture = """^(?<amount>$MONEY)$""",
+                                row = TextRow.NEW,
+                                set = mapOf("kind" to text("employer contribution"), "item" to text("{pendingEarning}")),
+                            ),
+                    ),
+                    capturePay("""^(?<item>$BENEFIT) {2,}(?<amount>$MONEY)(?: {2,}.*)?$""", "employer contribution", IN_ITEMS),
+                    capturePay(
+                        """^.*?$MONEY {2,}(?<item>$EMPLOYER_CONTRIBUTION) {2,}(?<amount>$MONEY)$""",
+                        "employer contribution",
+                        IN_ITEMS,
+                    ),
+                    capturePay(
+                        """^\S.*? {2,}(?<item>$DEDUCTION(?:(?! """ +
+"""{2}).)*?) {2,}(?<amount>$MONEY)\s*[|)]?\s*$""",
+                        "deduction",
+                        IN_ITEMS,
+                    ),
+                    capturePay("""^0[.,]00 {2,}(?<item>(?!$DEDUCTION)$LABEL) {2,}(?<amount>$MONEY)$""", "other deduction", IN_ITEMS),
+                    capturePay("""^(?:Gross Taxable|Taxable Pay) {2,}(?<amount>$MONEY)$""", "taxable", IN_ITEMS),
+                    capturePay(
+                        """^Gross for Tax {2,}(?<amount>$MONEY)(?: {2,}.*)?$""",
+                        "taxable",
+                        listOf(
+                            Condition(value = text("{processLayout}"), blank = false),
+                            Condition(value = text("{ended}"), blank = false),
+                        ),
+                    ),
+                    capturePay("""^(?:Total +(?:Earnings|Payments)|Payments? +Total) +(?<amount>$MONEY)(?: {2,}.*)?$""", "gross"),
+                    capturePay("""^(?:Total +Deductions|Deduction +Total) +(?<amount>$MONEY)$""", "total deductions"),
+                    capturePay(
+                        """(?i)(?:^| {2,}|[|] *)(?:Amount Paid|Net Pay) {2,}(?<amount>$MONEY)\s*[|)]?\s*$""",
+                        "net",
+                        listOf(
+                            Condition(value = text("{netFound}"), blank = true),
+                            Condition(value = text("{ended}"), blank = false),
+                        ),
+                    ),
+                    capturePay(
+                        """(?i)(?:^| {2,}|[|] *)(?:Amount Paid|Net Pay) {2,}(?<netFound>$MONEY)\s*[|)]?\s*$""",
+                        row = TextRow.EVERY,
+                        condition = listOf(Condition(value = text("{ended}"), blank = false)),
+                    ),
+                    capturePay(
+                        """^(?<amount>$MONEY)$""",
+                        condition =
+                            listOf(
+                                Condition(value = text("{processLayout}"), blank = false),
+                                Condition(value = text("{ended}"), blank = false),
+                            ),
+                    ),
+                    capturePay(
+                        """^Net Pay$""",
+                        "net",
+                        listOf(Condition(value = text("{processLayout}"), blank = false)),
+                        row = TextRow.SAME,
+                    ),
+                    capturePay("""^(?<netHeading>(?i:Net Pay|Amount Paid))$""", row = TextRow.EVERY, condition = AFTER_ITEMS),
+                    capturePay("""^(?<netHeading>(?i:Net Pay))$""", row = TextRow.EVERY, condition = OLDER_PAYROLL),
+                    capturePay(
+                        """^(?<amount>$MONEY)(?: {2,}(?i:Total Deductions) {2,}$MONEY)\s*$""",
+                        "net",
+                        AFTER_OLDER_NET,
+                    ),
+                    capturePay(
+                        """^(?<netFound>$MONEY)(?: {2,}(?i:Total Deductions) {2,}$MONEY)\s*$""",
+                        row = TextRow.EVERY,
+                        condition = AFTER_OLDER_NET,
+                    ),
+                    capturePay(
+                        """^(?<amount>$MONEY)$""",
+                        "net",
+                        listOf(
+                            Condition(value = text("{netHeading}"), blank = false),
+                            Condition(value = text("{netFound}"), blank = true),
+                        ),
+                    ),
+                    capturePay(
+                        """^(?<netFound>$MONEY)$""",
+                        row = TextRow.EVERY,
+                        condition = listOf(Condition(value = text("{netHeading}"), blank = false)),
+                    ),
+                    capturePay(
+                        """^(?<item>Employer NI|Er Pension) {2,}(?<amount>$MONEY)(?: {2,}.*)?$""",
+                        "employer contribution",
+                        listOf(
+                            Condition(value = text("{processLayout}"), blank = false),
+                            Condition(value = text("{ended}"), blank = false),
+                        ),
+                    ),
+                    capturePay("""^(?<running>Running +Totals?|Tax Year to Date|Summary To-date)\b""", row = TextRow.EVERY),
+                    capturePay("""^(?<runningEnd>B/forward|This Employment|Previous Employment)\b""", row = TextRow.EVERY),
+                    capturePay(
+                        """^(?:Gross Pay|Total Gross Pay TD) {2,}(?<amount>$MONEY)(?: {2,}.*)?$""",
+                        "gross ytd",
+                        listOf(
+                            Condition(value = text("{running}"), blank = false),
+                            Condition(value = text("{runningEnd}"), blank = true),
+                        ),
+                    ),
+                    capturePay(
+                        """^(?:Gross Taxable|Taxable Pay|Gross for Tax TD) {2,}(?<amount>$MONEY)(?: {2,}.*)?$""",
+                        "taxable ytd",
+                        listOf(
+                            Condition(value = text("{running}"), blank = false),
+                            Condition(value = text("{runningEnd}"), blank = true),
+                        ),
+                    ),
+                    capturePay(
+                        """^(?:Tax|Tax Paid TD|PAYE Tax) {2,}(?<amount>$MONEY)(?: {2,}.*)?$""",
+                        "tax ytd",
+                        listOf(
+                            Condition(value = text("{running}"), blank = false),
+                            Condition(value = text("{runningEnd}"), blank = true),
+                        ),
+                    ),
+                    capturePay("""\b(?<contributions>Employer(?:'s|s)? +Contributions)\b""", row = TextRow.EVERY),
+                    capturePay(
+                        """^(?<contributions>Employer NI)(?: ?\((?i:category) [A-Z]\))? {2,}$MONEY$""",
+                        row = TextRow.EVERY,
+                        condition =
+                            listOf(
+                                Condition(value = text("{processLayout}"), blank = true),
+                                Condition(value = text("{ended}"), blank = false),
+                            ),
+                    ),
+                    capturePay(
+                        """^(?<item>(?!Employer's NI {2,})$EMPLOYER_CONTRIBUTION|(?i:I?NI \(Category [A-Z]\))) {2,}(?<amount>$MONEY)$""",
+                        "employer contribution",
+                        listOf(Condition(value = text("{contributions}"), blank = false)),
+                    ),
+                ),
+            rules =
+                listOf(
+                    Rule(
+                        then =
+                            Then(
+                                record = RecordKey(text("{employer} #{employee} {payDate}")),
+                                time = payTime(),
+                                description = text("Payslip {employer}"),
+                                identifiers = mapOf("Payslip" to text("{employer} #{employee} {payDate}")),
+                                attributes =
+                                    mapOf(
+                                        "Employment" to text("{employer} #{employee}"),
+                                        "Pay period" to firstOf(text("{periodKind} {period}"), text("{period}")),
+                                    ),
+                                set =
+                                    mapOf(
+                                        "signed" to
+                                            Value.Cases(
+                                                read = text("{amount}"),
+                                                cases =
+                                                    listOf(
+                                                        Case(matches = """^([\d,]+) ?\. ?(\d\d)-$""", gives = text("-$1.$2")),
+                                                        Case(matches = """^(-?[\d,]+) ?\. ?(\d\d)$""", gives = text("$1.$2")),
+                                                        Case(matches = "^(.*)$", gives = text("$1")),
+                                                    ),
+                                            ),
+                                    ),
+                            ),
+                    ),
+                    Rule(
+                        conditions = listOf(Condition(value = text("{kind}"), blank = true)),
+                        then = Then(skip = text("No printed item label")),
+                    ),
+                    Rule(
+                        conditions = listOf(Condition(value = text("{signed}"), matches = """^[-+]?0+(?:\.0+)?$""")),
+                        then = Then(skip = text("Moves nothing")),
+                    ),
+                    Rule(
+                        conditions =
+                            listOf(
+                                Condition(value = text("{kind}"), isAny = listOf(text("earning"))),
+                                Condition(value = text("{signed}"), sign = Sign.POSITIVE),
+                            ),
+                        then = Then(lines = mapOf("employer" to payLine("{employer}", "-{signed}", "Gross pay"))),
+                    ),
+                    Rule(
+                        conditions =
+                            listOf(
+                                Condition(value = text("{kind}"), isAny = listOf(text("earning"))),
+                                Condition(value = text("{signed}"), sign = Sign.NEGATIVE),
+                                Condition(value = text("{item}"), matches = "(?i)^SS-|salary (?:sacrifice|exchange)"),
+                            ),
+                        then =
+                            Then(
+                                set =
+                                    mapOf(
+                                        "refund" to
+                                            Value.Cases(
+                                                read = text("{signed}"),
+                                                cases = listOf(Case(matches = "^-(.+)$", gives = text("$1"))),
+                                            ),
+                                    ),
+                                lines = mapOf("pension" to payLine("Pension", "{refund}", "Gross pay")),
+                            ),
+                    ),
+                    Rule(
+                        conditions =
+                            listOf(
+                                Condition(value = text("{kind}"), isAny = listOf(text("earning"))),
+                                Condition(value = text("{signed}"), sign = Sign.NEGATIVE),
+                                Condition(
+                                    value = text("{item}"),
+                                    matches = "(?i)^SS-|salary (?:sacrifice|exchange)",
+                                    not = true,
+                                ),
+                            ),
+                        then =
+                            Then(
+                                set =
+                                    mapOf(
+                                        "refund" to
+                                            Value.Cases(
+                                                read = text("{signed}"),
+                                                cases = listOf(Case(matches = "^-(.+)$", gives = text("$1"))),
+                                            ),
+                                    ),
+                                lines = mapOf("employer" to payLine("{employer}", "{refund}", "Gross pay")),
+                            ),
+                    ),
+                    Rule(
+                        conditions =
+                            listOf(
+                                Condition(value = text("{kind}"), isAny = listOf(text("deduction"))),
+                                Condition(value = text("{item}"), matches = "(?i)tax|PAYE"),
+                            ),
+                        then = Then(lines = mapOf("hmrc" to payLine("HMRC", "{signed}", "Income tax"))),
+                    ),
+                    Rule(
+                        conditions =
+                            listOf(
+                                Condition(value = text("{kind}"), isAny = listOf(text("deduction"))),
+                                Condition(
+                                    value = text("{item}"),
+                                    matches = """(?i)^N\.?I\.?C?\b|^NI[A-Z]?EE\b|National Insurance""",
+                                ),
+                            ),
+                        then = Then(lines = mapOf("hmrc" to payLine("HMRC", "{signed}", "National Insurance"))),
+                    ),
+                    Rule(
+                        conditions =
+                            listOf(
+                                Condition(value = text("{kind}"), isAny = listOf(text("deduction"))),
+                                Condition(value = text("{item}"), matches = "(?i)^Student Loan"),
+                            ),
+                        then = Then(lines = mapOf("hmrc" to payLine("HMRC", "{signed}", "Student loan"))),
+                    ),
+                    Rule(
+                        conditions =
+                            listOf(
+                                Condition(value = text("{kind}"), isAny = listOf(text("deduction"))),
+                                Condition(value = text("{item}"), matches = "(?i)^Postgraduate Loan"),
+                            ),
+                        then = Then(lines = mapOf("hmrc" to payLine("HMRC", "{signed}", "Postgraduate loan"))),
+                    ),
+                    Rule(
+                        conditions =
+                            listOf(
+                                Condition(value = text("{kind}"), isAny = listOf(text("deduction"))),
+                                Condition(
+                                    value = text("{item}"),
+                                    matches =
+                                        """(?i)tax|PAYE|^N\.?I\.?C?\b|^NI[A-Z]?EE\b|National Insurance|""" +
+                                            "Student Loan|Postgraduate Loan",
+                                ),
+                            ),
+                        then = Then(lines = mapOf("hmrc" to payLine("HMRC", "{signed}"))),
+                    ),
+                    Rule(
+                        conditions =
+                            listOf(
+                                Condition(value = text("{kind}"), isAny = listOf(text("deduction"))),
+                                Condition(value = text("{item}"), matches = "(?i)pension|pens|AVC|ret(?:irement)? plan"),
+                            ),
+                        then = Then(lines = mapOf("pension" to payLine("Pension", "{signed}"))),
+                    ),
+                    Rule(
+                        conditions = listOf(Condition(value = text("{kind}"), isAny = listOf(text("other deduction")))),
+                        then = Then(lines = mapOf("other deduction" to payLine("{item}", "{signed}"))),
+                    ),
+                    Rule(
+                        conditions = listOf(Condition(value = text("{kind}"), isAny = listOf(text("net")))),
+                        then =
+                            Then(
+                                lines =
+                                    mapOf(
+                                        "net" to
+                                            LinePart(
+                                                standing = LineIs.CLAIMED,
+                                                asset = AssetPart(currency = text("GBP")),
+                                                amount = text("{signed}"),
+                                            ),
+                                    ),
+                            ),
+                    ),
+                    Rule(
+                        conditions = listOf(Condition(value = text("{kind}"), isAny = listOf(text("gross")))),
+                        then = Then(lines = mapOf("gross" to payTotal("Gross pay", "{employer}", "-{signed}"))),
+                    ),
+                    Rule(
+                        conditions = listOf(Condition(value = text("{kind}"), isAny = listOf(text("taxable")))),
+                        then = Then(lines = mapOf("taxable" to payTotal("Taxable pay", "{employer}", "-{signed}"))),
+                    ),
+                    Rule(
+                        conditions = listOf(Condition(value = text("{kind}"), isAny = listOf(text("taxable ytd")))),
+                        then = Then(lines = mapOf("taxable ytd" to payTotal("Taxable pay", "{employer}", "-{signed}", true))),
+                    ),
+                    Rule(
+                        conditions = listOf(Condition(value = text("{kind}"), isAny = listOf(text("gross ytd")))),
+                        then = Then(lines = mapOf("gross ytd" to payTotal("Gross pay", "{employer}", "-{signed}", true))),
+                    ),
+                    Rule(
+                        conditions = listOf(Condition(value = text("{kind}"), isAny = listOf(text("tax ytd")))),
+                        then = Then(lines = mapOf("tax ytd" to payTotal("Income tax", "HMRC", "{signed}", true))),
+                    ),
+                    Rule(
+                        conditions = listOf(Condition(value = text("{kind}"), isAny = listOf(text("total deductions")))),
+                        then = Then(skip = text("Printed subtotal")),
+                    ),
+                    Rule(
+                        conditions = listOf(Condition(value = text("{kind}"), isAny = listOf(text("employer contribution")))),
+                        then = Then(lines = mapOf("employer" to payLine("{employer}", "-{signed}"))),
+                    ),
+                    Rule(
+                        conditions =
+                            listOf(
+                                Condition(value = text("{kind}"), isAny = listOf(text("employer contribution"))),
+                                Condition(value = text("{item}"), matches = """(?i)NI\b|National Insurance|NIC"""),
+                            ),
+                        then = Then(lines = mapOf("hmrc" to payLine("HMRC", "{signed}", "Employer NI"))),
+                    ),
+                    Rule(
+                        conditions =
+                            listOf(
+                                Condition(value = text("{kind}"), isAny = listOf(text("employer contribution"))),
+                                Condition(value = text("{item}"), matches = "(?i)pension|pens|AVC|retirement"),
+                            ),
+                        then = Then(lines = mapOf("pension" to payLine("Pension", "{signed}", "Employer pension"))),
+                    ),
+                    Rule(
+                        conditions =
+                            listOf(
+                                Condition(value = text("{kind}"), isAny = listOf(text("employer contribution"))),
+                                Condition(value = text("{item}"), matches = "(?i)benefit"),
+                            ),
+                        then = Then(lines = mapOf("benefit" to payLine("{item}", "{signed}"))),
+                    ),
+                ),
+        )
