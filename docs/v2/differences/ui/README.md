@@ -128,6 +128,19 @@ Looks aside, these are the reasons, and each became a rule of the [design](../..
 - **`main`:** one long page. What belongs to the database and what belongs to the device are side by side.
 - **v2:** [two halves](../../design/ui/setup.md).
 
+### Comparing and statement balances: settled
+
+- **`main`:** two tabs of Imports → Reconciliation. A comparison has tabs for what is matched and unmatched, and trees in them,
+  by account and month. A balance that doesn't agree lists the transactions since the one before.
+- **v2:** [Checks](../../design/ui/checks.md), which also counts what [Pay](../../design/ui/pay.md) checks.
+- **Stays:** by account and month, linking and making accounts, one at a time or all, ignoring, counting as ours, and choosing
+  which of ours it is, with the fee that is missing.
+- **Changes:** a match needn't be accepted, so there is no "Accept all". It counts as agreeing, and says how it was found.
+- **Changes:** what `main` calls "Copy to Money Manager" is "Count it". It isn't offered for an event that agrees in part.
+- **Changes:** "Hide assets Money Manager has never seen" is a part of its own, with its number.
+- **Changes:** a balance that doesn't agree says what could explain it, and which accounts have nothing to be checked with.
+- **Changes:** the app's own integrity check is new. `main` has none.
+
 ### Filtering by owner: settled in outline
 
 - **`main`:** a filter on the Accounts screen.
