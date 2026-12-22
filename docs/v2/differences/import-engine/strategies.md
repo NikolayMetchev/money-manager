@@ -174,7 +174,8 @@ The models on `main` are 4,417 lines of Kotlin, and the built-in strategies 9,03
   pattern sees through it; PayPal's takes one provider's prefix before `PAYPAL *`, so a card's `Crv*Paypal *Uber` meets
   PayPal's record also when Curve's file isn't there. The exchange's requests are signed JSON, its fee comes off the side of
   the trade in the fee's asset and goes to the exchange account's fee account, an order keeps every record and is what the
-  newest says, and an amount is kept to every decimal given. A deposit from the app, or a withdrawal to it, is with
+  newest says, and [an amount with more than 18 decimals](../../design/database/assets.md#amounts) leaves only its own item
+  unread. A deposit from the app, or a withdrawal to it, is with
   `Crypto.com`, by what the exchange calls it, not by amount and time as `main` did; one from a blockchain address is from
   that address, so it never meets the app's record of a transfer to the exchange, which `main` matched.
 - **Why the real balances differ:** the workbook and the CSVs overlap, and `main` booked a top-up the workbook gives, whose

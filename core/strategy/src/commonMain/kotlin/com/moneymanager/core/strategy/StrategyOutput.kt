@@ -1,6 +1,8 @@
 package com.moneymanager.core.strategy
 
 import com.moneymanager.bigdecimal.BigDecimal
+import com.moneymanager.core.engine.LEDGER_DECIMALS
+import com.moneymanager.core.engine.fitsLedger
 import com.moneymanager.core.model.AccountRecord
 import com.moneymanager.core.model.AssetRecord
 import com.moneymanager.core.model.EntityRecord
@@ -58,6 +60,16 @@ fun Strategy.read(
         if (sourceRows.isEmpty()) problems += reason
         sourceRows.forEach { unread += Unread(it, reason) }
     }
+    val orders = mutableListOf<OrderRecord>()
+    // Before the records: a row whose order can't be read is unread, so it can't be part of a record either.
+    for (piece in kept) {
+        val number = piece.order.number ?: continue
+        try {
+            orders += piece.order.record(number, piece.attributes)
+        } catch (refusal: Refusal) {
+            piece.problems += refusal.reason
+        }
+    }
     for (group in groups(kept)) {
         group.firstNotNullOfOrNull { it.problems.firstOrNull() }?.let {
             refuse(group, it)
@@ -74,15 +86,6 @@ fun Strategy.read(
             group.none { it.entities.isNotEmpty() || it.order.anything } -> {
                 refuse(group, "No rule gave it any lines")
             }
-        }
-    }
-    val orders = mutableListOf<OrderRecord>()
-    for (piece in kept) {
-        val number = piece.order.number ?: continue
-        try {
-            orders += piece.order.record(number, piece.attributes)
-        } catch (refusal: Refusal) {
-            refuse(listOf(piece), refusal.reason)
         }
     }
     return StrategyOutput(records, kept.flatMap { it.entities }, orders, unread, skipped, problems)
@@ -141,6 +144,11 @@ private class Refusal(
     val reason: String,
 ) : Exception(reason)
 
+/** The ledger keeps no more decimals than that, and an amount is never rounded, so its row is one that couldn't be read. */
+private fun checkPrecision(amount: BigDecimal) {
+    if (!amount.fitsLedger()) throw Refusal("The amount $amount has more than $LEDGER_DECIMALS decimal places")
+}
+
 /** One record of rows that share a key. The first row to say something wins; lines, identifiers and gaps are all kept. */
 private class Assembly(
     val strategy: Strategy,
@@ -192,6 +200,7 @@ private class Assembly(
         }
         val gaps = group.flatMap { it.gaps }
         val named = group.flatMap { piece -> piece.lines.map { [name, build] -> Named(piece, name, build) } }
+        named.forEach { line -> line.amount?.let(::checkPrecision) }
         val [parts, lines] = named.partition { it.build.partOf != null }
         for (line in lines) {
             line.standing = line.build.standing ?: refuse("The line \"${line.name}\" doesn't say what it is")
@@ -474,6 +483,7 @@ private fun OrderBuild.record(
             null -> missing("state")
             else -> throw Refusal("An order is open, filled, partly filled, cancelled or rejected, not \"$state\"")
         }
+    listOfNotNull(quantity, quantityAgainst, limit?.value).forEach(::checkPrecision)
     return OrderRecord(
         number = number,
         account = account ?: missing("account"),

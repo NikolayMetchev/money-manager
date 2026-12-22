@@ -154,9 +154,9 @@ private fun checkBatch(
                         }
                     }
                 }
-                require(line.subLines.all { it.description.isNotBlank() && runCatching { it.amount.toLedgerUnits() }.isSuccess }) {
-                    "Invalid sub-line"
-                }
+                requireFitsLedger(line.amount)
+                line.subLines.forEach { requireFitsLedger(it.amount) }
+                require(line.subLines.all { it.description.isNotBlank() }) { "Invalid sub-line" }
                 val asset = line.asset.displayCode()
                 require(!asset.isNullOrBlank()) { "Missing asset code" }
                 asset
@@ -287,6 +287,7 @@ private fun checkOrders(
         val asset = order.asset.displayCode()
         val against = order.against.displayCode()
         require(!asset.isNullOrBlank() && !against.isNullOrBlank() && asset != against) { "An order needs two assets" }
+        listOfNotNull(order.quantity?.amount, order.limit).forEach(::requireFitsLedger)
         require(order.quantity?.amount?.let { it > BigDecimal.ZERO } != false) { "An order asks for more than nothing" }
         require(order.limit?.let { it > BigDecimal.ZERO } != false) { "An order's price is more than nothing" }
         require(order.attributes.all { [name, value] -> name.isNotBlank() && value.isNotBlank() })
