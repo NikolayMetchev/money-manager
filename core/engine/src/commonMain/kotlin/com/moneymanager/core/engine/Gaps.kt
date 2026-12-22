@@ -101,7 +101,7 @@ private fun listedWithoutGap(
         }
 }
 
-private fun Movement.sameAccountAs(other: Movement): Boolean =
+internal fun Movement.sameAccountAs(other: Movement): Boolean =
     if (accountId != null && other.accountId != null) accountId == other.accountId else account == other.account
 
 /**

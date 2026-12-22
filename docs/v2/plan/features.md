@@ -29,7 +29,7 @@ one works in the new design is in the [differences](../differences/).
 - [ ] What a payment was made of, such as a payslip: E7, U8
 - [ ] Say that two records are one payment, or aren't: E8, U8
 - [ ] Orders on an exchange, and the trades that filled them: E11, U10
-- [ ] Payments through other accounts, such as Curve and PayPal: E7, S17, S18
+- [x] Payments through other accounts, such as Curve and PayPal: E7, S17, S18
 - [ ] Amounts in another currency on a card statement: E5, U8
 
 ## Files

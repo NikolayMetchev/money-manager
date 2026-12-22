@@ -276,7 +276,12 @@ balances are the same, on the files of the tests and on [real ones](#g-groundwor
   nothing in each currency, as that column says; the old ledger's PayPal also held legs other sources put there, for card
   chains PayPal's file never met and years before its files. A card's claim through several accounts lands at the first
   whose statement is here, and step 5 adds a refund among the parts against the rest. The remaining Curve cases are in S18.
-- [ ] **S18. Curve** (CSV), and the payments that go through it
+- [x] **S18. Curve** (CSV), and the payments that go through it. Each export has its own strategy, as they share no column,
+  and a row is one record of four lines: the card, Curve in, Curve out and the merchant. It is matched as two halves, so the
+  card's statement meets the money in, in either order, and Curve nets to nothing. A card
+  Curve names only by its last four digits waits on Unidentified until a person gives an account those digits, and Curve
+  Cash is a balance of `CPT`. On the real exports Curve Cash agrees with every row; the old ledger booked some points on
+  merchants by a person's mappings, and its Curve also held legs of the card statements, which S29 compares.
 - [ ] **S19. Freetrade** (CSV)
 - [ ] **S20. Celsius** (CSV)
 - [ ] **S21. Crypto.com** (CSV, Excel), and its exchange (API)

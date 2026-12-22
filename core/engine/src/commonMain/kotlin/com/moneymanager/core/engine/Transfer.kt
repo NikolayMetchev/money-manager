@@ -209,10 +209,35 @@ internal data class Record(
         movements.size == 2 && movements.all { it.standing == Standing.Own && it.exchanged }
     }
 
-    /** The account the source speaks for. Of a trade, what it gave. */
+    /**
+     * Money passing through the account it speaks for: in and out again, as two own lines of one account and asset that add up
+     * to nothing, between what it says about where the money came from and where it went. Curve's record of a payment.
+     */
+    val passesThrough: Boolean by lazy {
+        val owns = lines.filter { it.standing == Standing.Own && it.feeOf == null }
+        owns.size == 2 && owns.none { it.exchanged } && owns[0].movement.sameAccountAs(owns[1].movement) &&
+            owns[0].movement.asset == owns[1].movement.asset &&
+            (owns[0].movement.amount + owns[1].movement.amount).compareTo(BigDecimal.ZERO) == 0
+    }
+
+    /**
+     * Of money passing through, the money arriving and the money leaving, each a record of its own for matching: the card's
+     * claim meets the first and the shop's record the second. The first is every line up to the first own line: the card's side,
+     * whichever way the money went.
+     */
+    fun halves(): List<Record> {
+        if (!passesThrough) return listOf(this)
+        val arriving = lines.indexOfFirst { it.standing == Standing.Own && it.feeOf == null }
+        val [first, second] = lines.withIndex().partition { [index, line] -> index <= arriving && line.feeOf == null }
+        return listOf(copy(lines = first.map { it.value }), copy(lines = second.map { it.value }))
+    }
+
+    /** The account the source speaks for. Of a trade, what it gave. Of money passing through, where the money arrived. */
     val own: Line by lazy {
         if (trade) {
             lines.filter { it.standing == Standing.Own }.minBy { it.movement.amount }
+        } else if (passesThrough) {
+            lines.first { it.standing == Standing.Own && it.feeOf == null }
         } else {
             lines.single {
                 it.standing == Standing.Own
@@ -220,9 +245,11 @@ internal data class Record(
         }
     }
 
-    /** What it says about the other side. Of a trade, what its account received. */
+    /** What it says about the other side. Of a trade, what its account received. Of money passing through, where it went. */
     val claim: Line by lazy {
-        if (trade) {
+        if (passesThrough) {
+            lines.last { it.standing == Standing.Claimed && it.feeOf == null }
+        } else if (trade) {
             lines
                 .filter {
                     it.standing == Standing.Own
