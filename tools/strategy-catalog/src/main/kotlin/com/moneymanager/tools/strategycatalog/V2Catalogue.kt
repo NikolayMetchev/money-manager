@@ -1,6 +1,5 @@
 package com.moneymanager.tools.strategycatalog
 
-import com.moneymanager.core.model.AssetCatalogue
 import com.moneymanager.core.model.AssetIdentifier
 import com.moneymanager.core.model.AssetKind
 import com.moneymanager.core.model.AssetRecord
@@ -8,6 +7,7 @@ import com.moneymanager.core.model.CatalogueEntry
 import com.moneymanager.core.model.CatalogueIndex
 import com.moneymanager.core.model.CatalogueKind
 import com.moneymanager.core.model.CatalogueLocation
+import com.moneymanager.core.model.EntityCatalogue
 import com.moneymanager.core.model.Fact
 import com.moneymanager.core.model.catalogueJson
 import com.moneymanager.core.strategy.StrategyJson
@@ -58,7 +58,7 @@ internal fun generateV2Catalogue(webpageDir: File) {
                 ),
             kind = Fact(AssetKind.CRYPTO),
         )
-    val catalogue = AssetCatalogue("Assets", assets + classic)
+    val catalogue = EntityCatalogue("Assets", assets + classic)
     write(catalogue.name, CatalogueKind.ASSETS, catalogueJson.encodeToString(catalogue))
     for (calendar in strataHolidayCalendars()) {
         val location = CatalogueLocation(calendar.name, calendar.timeZone, calendar.holidays.map { it.toString() })
