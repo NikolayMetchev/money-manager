@@ -148,6 +148,8 @@ exclude:
       - core/strategy/src/commonMain/kotlin/com/moneymanager/core/strategy/Downloader.kt
       # [5] — the common Value variants resolve in Kotlin compiles and strategy tests execute the branches.
       - core/strategy/src/commonMain/kotlin/com/moneymanager/core/strategy/Evaluation.kt
+      # [3][5] — the PDF row alignment tests exercise the scan slope estimator and its return values.
+      - utils/parsers/pdf/src/commonMain/kotlin/com/moneymanager/pdf/ScanSlope.kt
 
   # Compile-verified: these opt-ins are still required (ExperimentalMaterial3Api on
   # ExposedDropdownMenuBox/menuAnchor, ExperimentalTestApi on runComposeUiTest) — removing them
@@ -338,6 +340,8 @@ exclude:
       - app/db/core/src/commonTest/kotlin/com/moneymanager/database/csv/RevolutCsvE2ETest.kt
       - app/ui/core/src/commonTest/kotlin/com/moneymanager/ui/credentials/ApiConnectionsVaultE2ETest.kt
       - app/ui/foundation/src/commonTest/kotlin/com/moneymanager/ui/foundation/NamedDatabaseDialogTest.kt
+      # [5] — extractPages tests and invokes its receiver, including the scan extractor implementation.
+      - utils/parsers/pdf/src/commonMain/kotlin/com/moneymanager/pdf/PdfTextExtractor.kt
 
   # KonanLauncher loads the Kotlin/Native compiler reflectively: the KotlinMetadataCompiler it passes IS a
   # CLICompiler, but only at run time, so the linter sees an Object.
@@ -387,6 +391,8 @@ exclude:
       # platform.* and the native-only libraries don't resolve: SQLiter's NO_VERSION_CHECK.
       - app/db/core/src/nativeMain/kotlin/com/moneymanager/database/NativeDatabaseManager.kt
       - app/db/write/src/commonMain/kotlin/com/moneymanager/database/write/MoneyManagerDatabaseWrapper.kt
+      # [5] — PdfLineBuilder is a same-module common source class.
+      - utils/parsers/pdf/src/commonMain/kotlin/com/moneymanager/pdf/PdfTextExtractor.kt
 
   # The Starlark plugin reports rules and module extensions other files load (`aar_import = rule(...)`)
   # and locals that are reassigned and then read (`line = line.strip()`, `quoted = not quoted`) as
@@ -859,6 +865,18 @@ exclude:
       - core/strategy/src/commonMain/kotlin/com/moneymanager/core/strategy/Sqlite.kt
       - core/strategy/src/jvmMain/kotlin/com/moneymanager/core/strategy/PlatformSqlite.kt
       - core/strategy/src/nativeMain/kotlin/com/moneymanager/core/strategy/PlatformSqlite.kt
+      # [2][5] — matching and PDF helpers, strategy catalogue definitions and JVM test fixtures are referenced by the import pipeline and its tests.
+      - core/engine/src/commonMain/kotlin/com/moneymanager/core/engine/Matching.kt
+      - core/strategy/src/commonMain/kotlin/com/moneymanager/core/strategy/P60Strategies.kt
+      - core/strategy/src/jvmTest/kotlin/com/moneymanager/core/strategy/CryptoComTest.kt
+      - test/comparison/src/jvmTest/kotlin/com/moneymanager/test/comparison/RealFilesTest.kt
+      - utils/parsers/pdf/src/commonMain/kotlin/com/moneymanager/pdf/PdfLineBuilder.kt
+      # [2][5] — the table reader, scan alignment and extraction are invoked by the import pipeline; the test fixtures run in the strategy and PDF suites.
+      - core/strategy/src/commonMain/kotlin/com/moneymanager/core/strategy/Table.kt
+      - core/strategy/src/jvmTest/kotlin/com/moneymanager/core/strategy/BinanceApiTest.kt
+      - utils/parsers/pdf/src/commonMain/kotlin/com/moneymanager/pdf/ScanSlope.kt
+      - utils/parsers/pdf/src/commonMain/kotlin/com/moneymanager/pdf/ScanTextExtractor.kt
+      - utils/parsers/pdf/src/commonTest/kotlin/com/moneymanager/pdf/PdfLineBuilderTest.kt
 
   # Bazel's output trees (generated SQLDelight sources, kotlin_constants output) are not hand-written code, and
   # user.bazelrc carries the CI's BuildBuddy key. Only literal paths are honoured by the linter (wildcard globs

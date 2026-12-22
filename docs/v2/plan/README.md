@@ -296,10 +296,11 @@ balances are the same, on the files of the tests and on [real ones](#g-groundwor
   Unidentified. The exchange signs JSON requests, keeps every record of an order, and a transfer it says is with the app is
   with `Crypto.com`. On the real files the cash and exchange balances agree with the old app; the card and the app's CRO
   differ where `main` counted a record twice, and are [explained](../differences/import-engine/strategies.md#cryptocom-settled).
-- [ ] **S22. Binance** (CSV, API). The CSV and API strategies now read the six real exports and both recorded API sessions,
+- [x] **S22. Binance** (CSV, API). The CSV and API strategies read the six real exports and both recorded API sessions,
   including scientific-notation amounts, fees, spot snapshots, historical request keys, and repeated fills of a single order.
-  The synthetic comparison passes. The real comparison still has residual discrepancies against the recorded spot snapshot,
-  including API-only Earn movements and small-balance sweeps. Those need to be reconciled before this section is complete.
+  Partial small-balance sweeps match their complete statements, while real-time interest stays in Earn and distributions
+  already reported as flexible bonus rewards count once. The replay agrees with the recorded spot snapshot except for one
+  asset's sub-0.00001-unit residual, also present when summing the original CSV alone.
 - [x] **S23. Bybit** (CSV, API). The three wallet exports and the API book to one Bybit account. A deposit returned
   without a timestamp matches the uniquely dated statement movement within its request window; funding withdrawals
   include their fee, and internal wallet transfers move nothing on the combined account. All four real exports and
@@ -312,20 +313,28 @@ balances are the same, on the files of the tests and on [real ones](#g-groundwor
   Kraken's balances and Coinbase's non-GBP balances agree. Coinbase's GBP difference is the old ledger's duplicate
   deposit. Revolut X's API movements agree with the amounts in its responses; the old ledger also holds a CSV trade
   and its fee, which the combined-source comparison in S29 covers.
-- [ ] **S25. UK payslips** (PDF). The initial strategy reads the ADP, process-date and payroll-date layouts,
+- [x] **S25. UK payslips** (PDF). The strategy reads the ADP, process-date and payroll-date layouts,
   with one balanced claimed payday, itemised employer, tax and pension legs, net pay matched to a bank receipt,
-  and period and year-to-date figures. The local replay saved 173 of the 211 stored payslip readings before the
-  latest layout fixes. The remaining OCR layouts and the full real-file comparison still need to be finished.
-- [ ] **S26. UK P60s** (PDF). The strategy reads annual pay, tax and National Insurance figures as
-  stated totals, without posting movements. The real-file replay recognises 22 of 24 documents; two still need OCR work.
+  and period and year-to-date figures. It handles split headers, ruled columns and alternate OCR layouts and resolutions.
+  The original-file replay and subsequent targeted runs recovered all but 17 of the stored payslip readings. Fourteen
+  of those had no imported records in the old app; the remaining three require transcription and individual balance
+  verification. An unread or unbalanced document is left for the typing workflow in S3 and the balance agreement in X1.
+- [x] **S26. UK P60s** (PDF). The strategy reads annual pay, tax and National Insurance figures as
+  stated totals, without posting movements. The original-file replay and targeted OCR retries recognised 23 of 24
+  documents. One unread scan, which had no imported records in the old app, remains for transcription through S3.
 - [x] **S27. Koinly and Accointing,** as comparison sources. All six original exports were read and saved as
   comparison records, with no counted balance movements. The cross-app scenario is enabled, and explicitly records
   the difference in the account the old app used for an otherwise unidentified Binance funding leg.
-- [ ] **S28. GnuCash and Money Manager databases,** as comparison sources. Both strategies retain original table
-  keys and exact decimal amounts. The real GnuCash database saved without counted balances, and the Money Manager
-  database projected over 108,000 movements without an unread row. Its complete engine replay is still running.
-- [ ] **S29. All of them together,** in one database, against `main`. This is where sources meet that were never tested
-  together.
+- [x] **S28. GnuCash and Money Manager databases,** as comparison sources. Both strategies retain original table
+  keys and exact decimal amounts. The real GnuCash database and the full Money Manager database with over 108,000
+  movements saved successfully without unread rows or counted balances.
+- [x] **S29. All of them together,** in one database, against `main`. The replay reads all 638 files and 27 downloads the old
+  database holds, in the order and at the times they were made, with the old database itself as a comparison source. It
+  found what no single source could show, and the engine now handles it: overlapping files whose dates or wording differ, sums
+  that joined unrelated payments, payments net of a fee, an account a bank names in its own words, a payment through
+  several accounts, and companies a statement writes like people. The banks' own statements end where they did on `main`, and
+  Curve ends at nothing. The [differences left](../differences/database/README.md#all-sources-together) are payments
+  `main` counted twice or booked elsewhere, accounts a person had merged there, and matches v2 leaves for a person.
 
 ## A. Around the app
 

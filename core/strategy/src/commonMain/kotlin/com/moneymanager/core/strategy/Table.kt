@@ -53,6 +53,15 @@ fun Strategy.fits(table: Table): Boolean {
     if (recognise.conditions.isEmpty()) return true
     val compiled = Compiled()
     val rows = tableRows(table, heading)
+    if (rows.isEmpty()) {
+        // An empty export needs positive identifying evidence from the file context, not just a failing exclusion or blank column.
+        val context = Context(mapOf(FILE to Fact(table.fileName)))
+        val evaluation = Evaluation(TableRow(emptyList(), emptyList(), SourceRow(table.sheet, heading), context), emptyMap(), compiled)
+        return recognise.conditions.all(evaluation::holds) &&
+            recognise.conditions.any {
+                !it.not && it.blank != true && evaluation.text(it.value)?.value?.isNotBlank() == true
+            }
+    }
     return recognise.conditions.all { condition -> rows.any { Evaluation(it, emptyMap(), compiled).holds(condition) } }
 }
 

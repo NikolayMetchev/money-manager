@@ -125,6 +125,61 @@ class LaterStepsTest {
     }
 
     @Test
+    fun `a payment two statements repeat can still be met by amount and time alone`() {
+        val bank = record("bank", 1, own = "Current" to "-1000", claim = "Savings Ltd" to "1000")
+        val again = record("later bank", 2, own = "Current" to "-1000", claim = "Savings Ltd" to "1000")
+        val savings = record("savings", 3, own = "Savings" to "1000", claim = UNIDENTIFIED to "-1000")
+        val savingsAgain = record("later savings", 4, own = "Savings" to "1000", claim = UNIDENTIFIED to "-1000")
+        val all = listOf(bank, again, savings, savingsAgain)
+        for (input in listOf(all, all.reversed())) assertEquals(setOf(setOf(1L, 2L, 3L, 4L)), ids(match(input)))
+    }
+
+    @Test
+    fun `a fee that came off on the way does not keep amount and time alone from joining`() {
+        val sent = record("exchange", 1, own = "Exchange" to "-700", claim = "Current" to "697.50")
+        val fee = Line(Standing.Claimed, Movement("Exchange Fees", "GBP", BigDecimal("2.50")), feeOf = 0)
+        val withFee = sent.copy(lines = sent.lines + fee)
+        val bank = record("bank", 2, own = "Current" to "697.50", claim = "Payments Ltd" to "-697.50")
+        assertEquals(setOf(setOf(1L, 2L)), ids(match(listOf(withFee, bank))))
+        val nameless =
+            withFee
+                .copy(
+                    lines =
+                        withFee.lines.map {
+                            if (it.movement.account == "Current") it.copy(movement = it.movement.copy(account = UNIDENTIFIED)) else it
+                        },
+                )
+        assertEquals(setOf(setOf(1L, 2L)), ids(match(listOf(bank, nameless))))
+    }
+
+    @Test
+    fun `payments to one account do not add up to a payment to another`() {
+        for ([account, events] in listOf("Staking" to 3, UNIDENTIFIED to 1)) {
+            val parts =
+                listOf(
+                    record("api", 1, own = "Exchange" to "-10", claim = "Savings" to "10"),
+                    record("api", 2, own = "Exchange" to "-20", claim = "Savings" to "20"),
+                )
+            val sum = record("export", 3, own = "Exchange" to "-30", claim = account to "30")
+            assertEquals(events, match(parts + sum).size, account)
+        }
+    }
+
+    @Test
+    fun `an account whose statement never lists an asset says nothing about it`() {
+        val bank = record("bank", 1, own = "Current" to "-200", claim = "Wallet" to "200")
+        val cash = record("cash", 2, own = "Wallet Cash" to "200", claim = UNIDENTIFIED to "-200")
+        val coin = record("wallet", 3, own = "Wallet" to "5", claim = "Rewards" to "-5")
+        val coins = coin.copy(lines = coin.lines.map { it.copy(movement = it.movement.copy(asset = "BTC")) })
+        assertEquals(setOf(setOf(1L, 2L), setOf(3L)), ids(match(listOf(bank, cash, coins))))
+        assertEquals(setOf(setOf(1L), setOf(2L), setOf(3L)), ids(match(listOf(bank, cash, coin))))
+        // A bank that calls the wallet's company a person says no more than one that doesn't, as the wallet is ours.
+        val named = bank.copy(lines = bank.lines.map { it.copy(namesOwner = it.standing == Standing.Claimed) })
+        assertEquals(setOf(setOf(1L, 2L), setOf(3L)), ids(match(listOf(named, cash, coins))))
+        assertEquals(setOf(setOf(1L), setOf(2L)), ids(match(listOf(named, cash))))
+    }
+
+    @Test
     fun `two halves of an exchange in two files are joined`() {
         val pounds = half("gbp", 1, "GBP", "-10", "2026-12-07T10:00:00Z")
         val euros = half("eur", 2, "EUR", "11.50", "2026-12-07T10:00:02Z")

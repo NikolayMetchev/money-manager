@@ -57,7 +57,7 @@ one works in the new design is in the [differences](../differences/).
 
 ## Strategies
 
-- [ ] All 28 for files and 10 for APIs: S10 to S28
+- [x] All 28 for files and 10 for APIs: S10 to S28
 - [ ] Make and change one, and see what it does to a real file: U24
 - [ ] The published catalogue, with updates: S8, U22
 - [ ] Share them through Google Drive, and resolve what conflicts: S9, U22

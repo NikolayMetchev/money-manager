@@ -90,13 +90,34 @@ class AccountRecognitionTest {
         }
 
     @Test
+    fun `a statement has an account of its own when only payees share its name`() =
+        runTest {
+            fun payee(id: String) = AccountRecord(listOf(Fact("Card")), listOf(Fact(AccountIdentifier.Other("Payee id", id))))
+            val bank = AccountRecord(listOf(Fact("Bank")), emptyList())
+            val shop = AccountRecord(listOf(Fact("Shop")), emptyList())
+            val card = namedFile("Card file", AccountRecord(listOf(Fact("Card")), emptyList()), shop, "-10")
+            val files = listOf(card, namedFile("Bank A", bank, payee("A"), "-25"), namedFile("Bank B", bank, payee("B"), "-30"))
+            for (order in listOf(files, files.reversed())) {
+                withInMemoryLedger { database ->
+                    for (file in order) assertTrue(database.applyRequest(ImportRequest(listOf(file), TIME)).changed)
+                    val lines = database.ledgerQueries.recordsForMatching(WORKED_OUT_SET_ASIDE, emptyList()).awaitAsList()
+                    val own = lines.single { it.checksum == card.batch.source.value && it.standing == "OWN" }
+                    val claimed = lines.filter { it.checksum != card.batch.source.value && it.standing == "CLAIMED" }
+                    val accounts = (claimed + own).map { database.entitiesQueries.lineAccount(it.line_id).awaitAsOne() }
+                    assertEquals(3, accounts.distinct().size)
+                    assertTrue(database.integrityProblems().isEmpty())
+                }
+            }
+        }
+
+    @Test
     fun `owners and nested pass through accounts retain their source facts`() =
         runTest {
             withInMemoryLedger { database ->
                 val owner = PersonRecord(listOf(Fact("Jo Bloggs")), listOf(Fact(PersonIdentifier("Bank user", "42"))))
                 val bank = AccountRecord(listOf(Fact("Bank")), emptyList(), owners = listOf(Fact(owner)))
                 val curve = AccountRecord(listOf(Fact("Curve")), emptyList(), through = listOf(Fact("CRV\\*(.+)")))
-                val paypal = AccountRecord(listOf(Fact("PayPal")), emptyList(), through = listOf(Fact("PAYPAL \\*(.+)")))
+                val paypal = AccountRecord(listOf(Fact("PayPal")), emptyList(), through = listOf(Fact("(?:[A-Z]{3}\\*)?PAYPAL \\*(.+)")))
                 val claim = AccountRecord(listOf(Fact("CRV*PAYPAL *Uber")), emptyList())
                 val file = namedFile("Bank statement", bank, claim, "-20")
                 val withPatterns = FileBatch(file.fileName, file.rows, file.batch.copy(entities = listOf(curve, paypal)), file.original)

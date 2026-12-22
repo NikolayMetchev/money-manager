@@ -23,21 +23,55 @@ internal class ScanTextExtractor(
 
         val sizes = renderer.pageSizes(bytes)
 
-        suspend fun recognizePages(layout: OcrLayout): List<PdfPage> =
+        suspend fun recognizePages(
+            layout: OcrLayout,
+            dpi: Double = OCR_DPI,
+        ): List<PdfPage> =
             pages.map { page ->
-                if (!page.hasVisibleText) recognize(bytes, page, sizes[page.number - 1], ocr, layout) else page
+                if (!page.hasVisibleText) recognize(bytes, page, sizes[page.number - 1], ocr, layout, dpi) else page
             }
 
         val first = recognizePages(OcrLayout.SPARSE)
-        if (matches == null || matches(PdfLineBuilder.build(first))) return first
+        if (matches == null) return first
+        matchingRows(first, matches)?.let { return it }
 
-        val retry =
-            try {
-                recognizePages(OcrLayout.SINGLE_BLOCK)
-            } catch (_: PdfParseException) {
-                return first
+        // Ruled and faint scans sometimes read better as a single column or at another resolution.
+        val retries =
+            listOf(
+                OcrLayout.SINGLE_BLOCK to OCR_DPI,
+                OcrLayout.AUTOMATIC to OCR_DPI,
+                OcrLayout.SINGLE_COLUMN to OCR_DPI,
+                OcrLayout.SPARSE to HIGH_OCR_DPI,
+                OcrLayout.SINGLE_BLOCK to LOW_OCR_DPI,
+                OcrLayout.AUTOMATIC to LOW_OCR_DPI,
+            )
+        for ([layout, dpi] in retries) {
+            val retry =
+                try {
+                    recognizePages(layout, dpi)
+                } catch (_: PdfParseException) {
+                    continue
+                }
+            matchingRows(retry, matches)?.let { return it }
+        }
+        return first
+    }
+
+    private fun matchingRows(
+        pages: List<PdfPage>,
+        matches: (List<PdfLine>) -> Boolean,
+    ): List<PdfPage>? {
+        if (matches(PdfLineBuilder.build(pages))) return pages
+        val straightened =
+            pages.map { page ->
+                if (page.readByOcr) page.copy(rowSlope = estimatedSlope(page.glyphs)) else page
             }
-        return if (matches(PdfLineBuilder.build(retry))) retry else first
+        if (straightened != pages && matches(PdfLineBuilder.build(straightened))) return straightened
+        for (candidate in listOf(straightened, pages).distinct()) {
+            val wider = candidate.map { if (it.readByOcr) it.copy(widerRows = true) else it }
+            if (matches(PdfLineBuilder.build(wider))) return wider
+        }
+        return null
     }
 
     private suspend fun recognize(
@@ -46,8 +80,9 @@ internal class ScanTextExtractor(
         size: PdfPageSize,
         ocr: Ocr,
         layout: OcrLayout,
+        dpi: Double,
     ): PdfPage {
-        val scale = minOf(OCR_DPI / POINTS_PER_INCH, MAX_OCR_SIDE / maxOf(size.width, size.height).toDouble())
+        val scale = minOf(dpi / POINTS_PER_INCH, MAX_OCR_SIDE / maxOf(size.width, size.height).toDouble())
         val width = (size.width * scale).roundToInt().coerceAtLeast(1)
         val height = (size.height * scale).roundToInt().coerceAtLeast(1)
         val resolution = (scale * POINTS_PER_INCH).roundToInt().coerceAtLeast(1)
@@ -81,5 +116,7 @@ internal class ScanTextExtractor(
 }
 
 private const val OCR_DPI = 300.0
+private const val HIGH_OCR_DPI = 400.0
+private const val LOW_OCR_DPI = 225.0
 private const val POINTS_PER_INCH = 72.0
 private const val MAX_OCR_SIDE = 4096

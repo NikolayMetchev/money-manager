@@ -3,7 +3,7 @@ package com.moneymanager.core.strategy
 private fun koinlyName(column: String) = """{ "read": "{$column}", "cases": [{ "matches": "^([^;]+)", "gives": "$1" }] }"""
 
 private fun koinlyAsset(column: String) =
-    """{ "ticker": ${koinlyName(column)}, "ids": { "Koinly asset id": { "read": "{$column}", "cases": [{ "matches": "^[^;]+;(.+)$", "gives": "$1" }] } } }"""
+    """{ "sharedIds": { "Koinly asset code": ${koinlyName(column)} }, "ids": { "Koinly asset id": { "read": "{$column}", "cases": [{ "matches": "^[^;]+;(.+)$", "gives": "$1" }] } } }"""
 
 internal val KOINLY_CSV =
     """
@@ -65,7 +65,7 @@ internal val KOINLY_CSV =
 private fun accointingAsset(
     column: String,
     name: String = "temporaryCurrencyName",
-) = """{ "ticker": { "read": "{$column}", "cases": [{ "matches": "^(?!\\?\\?\\?$)(.+)$", "gives": "$1" }] },
+) = """{ "ids": { "Accointing asset code": { "read": "{$column}", "cases": [{ "matches": "^(?!\\?\\?\\?$)(.+)$", "gives": "$1" }] } },
         "name": { "read": "{$column}", "cases": [{ "matches": "^\\?\\?\\?$", "gives": "{$name}" }] } }"""
 
 internal val ACCOINTING_EXCEL =

@@ -19,6 +19,7 @@ import com.moneymanager.core.model.Reading
 import com.moneymanager.core.model.SourceKey
 import com.moneymanager.core.model.SourceRow
 import com.moneymanager.core.model.Standing
+import com.moneymanager.core.model.TransactionIdentifier
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -101,6 +102,22 @@ class ComparisonsTest {
             assertEquals(2, database.transactionCount())
             assertEquals(BigDecimal("-107"), database.monzoBalance())
         }
+
+    @Test
+    fun `carried decisions use the first eligible visible record whether by identifier or by movement`() {
+        val identifier = TransactionIdentifier("Reference", "one")
+        val older = ComparisonRecord(1, 1, PRODUCED, CARD.time - 1.days, setOf(identifier), emptyList())
+        val hidden = ComparisonRecord(2, 2, PRODUCED + 1.hours, CARD.time, setOf(identifier), emptyList())
+        val sameMovement = ComparisonRecord(3, 3, PRODUCED + 2.hours, CARD.time, emptySet(), emptyList())
+        val sameIdentifier = ComparisonRecord(4, 4, PRODUCED + 3.hours, CARD.time + 1.days, setOf(identifier), emptyList())
+
+        val byMovement = newestWins(listOf(older, hidden, sameMovement, sameIdentifier))
+        assertEquals(listOf(older, sameMovement, sameIdentifier), byMovement.first)
+        assertEquals(mapOf(3L to listOf(2L)), byMovement.second)
+        val byIdentifier = newestWins(listOf(older, hidden, sameIdentifier, sameMovement))
+        assertEquals(listOf(older, sameIdentifier, sameMovement), byIdentifier.first)
+        assertEquals(mapOf(4L to listOf(2L)), byIdentifier.second)
+    }
 
     @Test
     fun `a person links accounts or says they are none of ours`() =

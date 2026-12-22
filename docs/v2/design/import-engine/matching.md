@@ -52,7 +52,7 @@ flowchart TD
 | **3** | Each claims what the other's own line says. | Bank: "640 to Card". Card: "640 from Bank". |
 | **4** | One claims what the other's own line says, and the other doesn't name somebody else. | Bank: "640 to Card". Card: "640 received". |
 | **5** | Two to four claims of one source add up to the other's own line exactly, and no other set of them does. A refund among them counts against the rest. [Trades](#one-trade-or-several-fills) add up too. | Card: £21.58 and £0.27 to Uber. Uber: £21.85. Or card: £107.84 to Uber, and £0.03 back. Uber: £107.81. |
-| **6** | The amounts are opposite, at least one doesn't say where its money went or came from, and only one account fits. | Bank: "1,000 to Jo Bloggs". Savings: "1,000 received". |
+| **6** | The amounts are opposite, or one arrived as the other says, at least one doesn't say where its money went or came from, and only one account fits. | Bank: "1,000 to Jo Bloggs". Savings: "1,000 received". |
 | **7** | Each is [one half of an exchange](#an-exchange-in-two-files), from the same institution, at most five seconds apart, and no other half fits. | One file: "Exchanged to EUR, −10 GBP". Another: "Exchanged to EUR, +11.50 EUR". |
 
 In steps 2 to 6 the two have to be close enough in [time](#time): three business days, unless a strategy [sets another
@@ -66,13 +66,22 @@ Two more conditions apply:
 - **Records of one strategy.** A strategy reads an event the same way in every file it reads. Two of its records are the same
   event in step 2 only on the same day and with the same other side: when two card statements that overlap each list a £2.35
   purchase, on the 6th and the 8th, or one at Tesco and one at Pret, they are two purchases. They never add up to each other
-  in step 5 either: a purchase it wrote whole in one file it wrote whole in the other.
+  in step 5 either: a purchase it wrote whole in one file it wrote whole in the other. A strategy whose dates do move says so
+  by [setting a window](#settings): Crypto.com's card lists a purchase at the time it was made, and in a later file at the time
+  the shop charged it. Its records can then be one event on different days, if each file covers the other's.
 - **Steps 4 and 6, naming somebody else.** If Savings says the money came from another bank, whose statement we also have,
   then it did not come from this one.
 - **Step 6, both naming somebody.** One of the two has to say nothing about where its money went, or name the other. If Card
   says the money came from Savings, and the bank says it sent the same amount to Shop, they are two movements, even when we have
   neither statement. A claim about a person's account says where the money went even without their statement: if the bank
   received money from Jane Doe, it is not the money Savings sent to the bank.
+
+- **Step 6, an account with no statement in that asset.** An account we have a statement of still says nothing about what that
+  statement never lists. If a bank pays 200 pounds to a wallet whose export lists only coins, and the wallet's cash account
+  received 200 pounds from nobody it names, they are one payment. That holds too if the bank calls the wallet's company a
+  person, as the wallet is ours.
+- **Steps 5 to 7, overlapping files.** What step 2 joined is one record of the payment for the later steps, so a payment that
+  two statements list can be met like one that is listed once.
 
 ### Corrected values
 
@@ -101,7 +110,9 @@ bank too. It can't go on to meet another payment of the same amount.
 **A record that the other source lists exactly as well pairs only with that.** Exactly means the same day, description and
 lines. If both list several such copies, as many each, they pair in order: the first with the first. Otherwise three statements
 covering the same days, each listing two £350 cash deposits, could pair them crosswise (first with second, second with third,
-third with first), and no group could take the third pair, so one deposit would count twice.
+third with first), and no group could take the third pair, so one deposit would count twice. Copies beyond what the other
+source lists are free: if a card's workbook lists six charges alike, and its CSV words three of them as reversed refunds, those
+three pairs are made too.
 
 **Records of one strategy pair first.** Step 2 joins them before any other source's: one strategy's copies are the surest
 pairs. Two card QIFs and a PDF statement, each listing two £30 and two £50 payments, would otherwise pair a QIF with the PDF
@@ -156,7 +167,7 @@ nearly every source. A strategy's config may set another value, and the [batch](
 
 | Setting | Default | When a source might need another | If both sources set it |
 |---|---|---|---|
-| `MatchingWindow` | 3 business days | Cheques and foreign transfers take longer. A feed of many small equal payments may be safer with less. | The wider |
+| `MatchingWindow` | 3 business days, and the same day for two files of one strategy | Cheques and foreign transfers take longer. A feed of many small equal payments may be safer with less. A card dates a payment again when it is charged. | The wider |
 
 A match has two sources, so a setting needs a rule for combining them:
 
@@ -252,6 +263,9 @@ two sources about one account:
 - **A trade only ever matches a trade,** what one account gave and received in two own lines. In step 2 both of them have
   to agree, on the same day; in step 5 both sums do.
 
+- **Of payments, the parts and the whole name one other side,** or one of them names nobody. What went to savings on three days
+  can come to the amount of a later payment to somebody else.
+
 They become one transaction. [The sum gives the amount](../database/records.md#2-work-out-the-legs), and each fill is still
 there as a record. If the CSV is removed, there are three trades again.
 
@@ -300,8 +314,9 @@ These are shown to a person, and change nothing until they answer:
 Suggestions are worked out when they are needed, and not stored. An answer is a [decision](../database/history.md#decisions),
 yes or no, so the same question isn't asked again.
 
-Two accounts "keep matching" when records were matched as one event more than once, and each time set aside because one
-claims the first account where the other's own line is the second, for the same amount. A name is "nearly the same" when,
+Two accounts "keep matching" when records were matched as one event more than once, and each time one claims the first account
+where the other's own line is the second, for the same amount, whether the event was set aside or the first was [taken to be
+the second](../database/records.md#which-claims-count). A name is "nearly the same" when,
 with only its letters and digits kept and case ignored, it is at least five long and one letter away from the other. Two
 accounts that met in one transaction are never suggested, as they can't be merged.
 

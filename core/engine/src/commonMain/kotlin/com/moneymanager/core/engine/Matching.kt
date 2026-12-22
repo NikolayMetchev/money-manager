@@ -185,6 +185,11 @@ private fun matchSpeaking(records: List<Record>): Matched {
         for (index in identified.drop(1)) joinUnlessRefused(identified.first(), index)
     }
     val byOwn = ordered.indices.flatMap { index -> ordered[index].own.variants.map { it to index } }.groupBy({ it.first }, { it.second })
+    // A partial sweep may omit the largest debit, which is the trade's normal own line.
+    val byTradeDebit =
+        ordered.indices
+            .flatMap { index -> ordered[index].tradeDebits().flatMap { it.variants }.map { it to index } }
+            .groupBy({ it.first }, { it.second })
     val byClaim =
         ordered.indices.flatMap { index -> ordered[index].claim.landingVariants.map { it to index } }.groupBy({ it.first }, { it.second })
     val copies = copies(ordered)
@@ -198,7 +203,8 @@ private fun matchSpeaking(records: List<Record>): Matched {
                 val pool =
                     when (step) {
                         2 -> {
-                            record.own.variants.flatMap { byOwn[it].orEmpty() }
+                            record.own.variants.flatMap { byOwn[it].orEmpty() } +
+                                record.tradeDebits().flatMap { line -> line.variants.flatMap { byTradeDebit[it].orEmpty() } }
                         }
 
                         3 -> {
@@ -267,14 +273,18 @@ private fun withLaterSteps(
     ordered: List<Record>,
     existing: List<List<Record>>,
 ): Matched {
-    // Overlapping exports repeat a half of an exchange, and a person may have typed its other half: step 7 can still pair it.
+    // Overlapping exports repeat a payment or a half of an exchange, and a person may have typed its other half: the repeats
+    // are one record of it, which the later steps can still pair.
     val repeatable =
         existing
             .filter { group ->
                 val half = group.any { it.exchangeHalf } && group.all { it.exchangeHalf || !it.speaks }
                 val fill = group.all { it.trade && it.fillOf != null && it.fillOf == group.first().fillOf }
-                group.size > 1 && (half || fill)
-            }.associateBy { group -> group.first { it.speaks } }
+                group.size > 1 && (half || fill || repeats(group))
+            }.groupBy { group ->
+                group.firstOrNull { it.speaks && it.claim.movement.account != UNIDENTIFIED } ?: group.first { it.speaks }
+            }.filterValues { it.size == 1 }
+            .mapValues { it.value.single() }
     val unmatched = existing.filter { it.size == 1 }.flatten() + repeatable.keys
     val later = laterSteps(ordered, unmatched)
     val whole = { record: Record -> repeatable[record] ?: listOf(record) }
@@ -285,6 +295,10 @@ private fun withLaterSteps(
         later.suggestions,
     )
 }
+
+/** Every record speaks for the same account, and none for the account the money came from or went to. */
+private fun repeats(group: List<Record>): Boolean =
+    group.none { it.trade } && group.all { it.speaks && sameAccount(it.own.movement, group.first().own.movement) }
 
 internal fun timeDistance(
     first: Record,
@@ -354,9 +368,10 @@ private fun matchStep(
             coverage[CoverageKey(second.source.value, otherOwn.accountKey())]?.contains(first.date) == true
     val sameDate = first.sharesDate(second)
     // A strategy reads a record the same way in every file it reads, so its records on two days, or naming two other sides,
-    // are two events.
-    val datesFit =
-        if (oneStrategy(first, second)) sameDate && sameAccount(first.claim.movement, second.claim.movement) else sameDate || bothCoverDates
+    // are two events. Unless it set a window itself: then its dates move, as from when a card was used to when it was charged.
+    val datesMove = !oneStrategy(first, second) || (first.window != null && second.window != null)
+    val sidesFit = !oneStrategy(first, second) || sameAccount(first.claim.movement, second.claim.movement)
+    val datesFit = sidesFit && (sameDate || (datesMove && bothCoverDates))
     if (fits(values(first.own), values(second.own)) && datesFit) return 2
     val firstNamesSecond = fits(landings(first.claim, values), values(second.own))
     val secondNamesFirst = fits(landings(second.claim, values), values(first.own))
@@ -377,6 +392,7 @@ private fun tradesAgree(
     val a = first.lines.filter { it.standing == Standing.Own }
     val b = second.lines.filter { it.standing == Standing.Own }
     if (a.size == b.size && a.all { line -> b.any { fits(values(line), values(it)) } }) return true
+    if (partialSweepOf(first, second, values) || partialSweepOf(second, first, values)) return true
     // A sweep of small balances lists each amount it gave. The receiving amount may have been rounded separately
     // on each of those rows, so compare the sum within one unit of its displayed precision per row.
     if (oneStrategy(first, second) || first.instant == null || second.instant == null) return false
@@ -398,6 +414,33 @@ private fun tradesAgree(
     val rounding = BigDecimal((aOut.size * 3).toString()).movePointLeft(decimals)
     return (received.amount - other.amount).abs() <= rounding
 }
+
+/** A second source can retain only part of a sweep, including the fee on the credit for that portion. */
+internal fun partialSweepOf(
+    partial: Record,
+    complete: Record,
+    values: (Line) -> List<Movement> = Line::variants,
+): Boolean {
+    if (!partial.trade || !complete.trade || oneStrategy(partial, complete)) return false
+    if (partial.instant == null || complete.instant == null || timeDistance(partial, complete) > SWEEP_TIME_MILLIS) return false
+    val debits = partial.tradeDebits()
+    val allDebits = complete.tradeDebits()
+    if (debits.isEmpty() || debits.size >= allDebits.size) return false
+    val remaining = allDebits.toMutableList()
+    for (line in debits) {
+        val match = remaining.indexOfFirst { fits(values(line), values(it)) }
+        if (match < 0) return false
+        remaining.removeAt(match)
+    }
+    val credit = partial.lines.singleOrNull { it.standing == Standing.Own && it.movement.amount > BigDecimal.ZERO } ?: return false
+    val fullCredit = complete.lines.singleOrNull { it.standing == Standing.Own && it.movement.amount > BigDecimal.ZERO } ?: return false
+    if (credit.movement.amount >= fullCredit.movement.amount) return false
+    return credit.movement.copy(amount = fullCredit.movement.amount).sameAmountAs(fullCredit.movement) &&
+        partial.lines.any { it.feeOf?.let(partial.lines::getOrNull) === credit }
+}
+
+private fun Record.tradeDebits(): List<Line> =
+    if (trade) lines.filter { it.standing == Standing.Own && it.movement.amount < BigDecimal.ZERO } else emptyList()
 
 private fun fits(
     first: List<Movement>,
@@ -445,13 +488,18 @@ private class Copies(
      * A record that the other source lists exactly as well pairs only with that, and two statements that each list as many
      * copies pair them in order. Matching pairs as many records as it can first, so otherwise three overlapping statements
      * could pair them crosswise, first with second, second with third and third with first, and no group could take the third.
+     * Copies beyond what the other source lists have no such pair, and may be listed there in other words.
      */
     fun mayPair(
         first: Int,
         second: Int,
     ): Boolean {
         val [firstKey, secondKey] = keys[first] to keys[second]
-        if (firstKey != secondKey) return count(sources[second], firstKey) == 0 && count(sources[first], secondKey) == 0
+        if (firstKey !=
+            secondKey
+        ) {
+            return ranks[first] > count(sources[second], firstKey) && ranks[second] > count(sources[first], secondKey)
+        }
         return count(sources[first], firstKey) != count(sources[second], secondKey) || ranks[first] == ranks[second]
     }
 

@@ -32,6 +32,38 @@ class ScanTextExtractorTest {
         }
 
     @Test
+    fun `a scan can retry its resolution when the standard layouts fail`() =
+        runTest {
+            val embedded = PdfiumSession { JvmPdfium(PdfiumLibrary.load()) }
+            val attempts = mutableListOf<Int>()
+            val extractor =
+                ScanTextExtractor(embedded, embedded) { image ->
+                    attempts += image.resolution
+                    val word = if (image.resolution > 300) "Readable" else "Unreadable"
+                    listOf(OcrWord(word, 10, 10, 110, 30))
+                }
+            val lines = extractor.extractLines(minimalPdf()) { it.single().text == "Readable" }
+            assertEquals("Readable", lines.single().text)
+            assertEquals(listOf(300, 300, 300, 300), attempts.dropLast(1))
+            assertTrue(attempts.last() > 300)
+        }
+
+    @Test
+    fun `a scan can align slightly tilted columns without another OCR call`() =
+        runTest {
+            val embedded = PdfiumSession { JvmPdfium(PdfiumLibrary.load()) }
+            var attempts = 0
+            val extractor =
+                ScanTextExtractor(embedded, embedded) {
+                    attempts++
+                    listOf(OcrWord("Amount", 10, 10, 100, 30), OcrWord("20.00", 150, 21, 210, 41))
+                }
+            val lines = extractor.extractLines(minimalPdf()) { candidate -> candidate.singleOrNull()?.text?.contains("20.00") == true }
+            assertEquals(1, lines.size)
+            assertEquals(1, attempts)
+        }
+
+    @Test
     fun `recognizes a page with an invisible text layer`() =
         runTest {
             val embedded = PdfiumSession { JvmPdfium(PdfiumLibrary.load()) }

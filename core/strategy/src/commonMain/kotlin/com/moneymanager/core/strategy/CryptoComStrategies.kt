@@ -25,13 +25,16 @@ private const val CRYPTO_COM_FEE_PAID = """{ "read": "{fees}", "cases": [{ "matc
  * the card exchanged its own for it. A top-up says only that money arrived ("GBP Deposit", or "GBP -> GBP" in older exports),
  * never from which wallet, so it is left for the wallet's record to fill in; a top-up from another currency ("TGBP -> GBP")
  * names the conversion that paid it. Anyone else is named by the description. The three exports share their columns: a card
- * file is known by its name, or by rows with no kind. The export has no id, so a row's time, description and amounts are one.
+ * file is known by its name, or by rows with no kind. The export has no id. A
+ * row's time isn't one either: it is when the card was used in an export made that week, and when the shop charged it in a
+ * later one, up to three days after. So it sets a matching window, by which two exports still list one payment.
  */
 internal const val CRYPTO_COM_CARD_CSV =
     """
     {
       "name": "Crypto.com Card CSV",
       "institution": "Crypto.com",
+      "settings": { "matchingWindow": 3 },
       "recognise": {
         "kind": "csv",
         $CRYPTO_COM_COLUMNS,
@@ -45,7 +48,6 @@ internal const val CRYPTO_COM_CARD_CSV =
           "then": {
             "time": $CRYPTO_COM_TIME,
             "description": "{Transaction Description}",
-            "identifiers": { "Crypto.com card row": "{Timestamp (UTC)} {Transaction Description} {Currency} {Amount} {Native Amount}" },
             "attributes": { "Transaction hash": "{Transaction Hash}", "Worth in USD": "{Native Amount (in USD)}" },
             "lines": {
               "own": { "is": "own", "account": { "name": "Crypto.com Card" }, "asset": { "currency": "{Native Currency}" }, "amount": "{Native Amount}" },
@@ -90,7 +92,7 @@ internal const val CRYPTO_COM_CASH_CSV =
         $CRYPTO_COM_COLUMNS,
         "if": [
           { "value": "{@file}", "matches": "^(?:card|crypto)_transactions_record_", "not": true },
-          { "value": "{Transaction Kind}", "matches": "^(?:viban_|crypto_viban$)" }
+          { "value": ["{Transaction Kind}", "{@file}"], "matches": "^(?:viban_|crypto_viban$|(?:fiat|cash)_transactions_record_)" }
         ]
       },
       "rules": [
@@ -268,7 +270,8 @@ internal const val CRYPTO_COM_CRYPTO_CSV =
  * `Amount Requested`) is paid in that, and the card exchanged its own for it. The merchant is the card acceptor name without
  * the city and country padded after it, so a payment through Curve stays `CRV*<merchant>`, as Curve gives it. A row with no
  * card acceptor, or one that is only a country, and a load from outside (`LdExtDbCr`), is a top-up, which never says from where. A row
- * of nothing, a card checked for £0, moves nothing. Times are UTC.
+ * of nothing, a card checked for £0, moves nothing. Times are UTC. A row has no identifier: payments settled together share
+ * their time and the balance after all of them, so two of one amount look alike.
  */
 internal const val CRYPTO_COM_CARD_EXCEL =
     """
@@ -297,7 +300,6 @@ internal const val CRYPTO_COM_CARD_EXCEL =
               { "read": "{Card Acceptor Name}", "cases": [{ "matches": "^\\s*(\\S.*?)(?:\\s{2,}.*)?$", "gives": "$1" }] },
               "{Description}"
             ],
-            "identifiers": { "Crypto.com card workbook row": "{Transaction Date} {Transaction Time} {Amount Processed} {Available Balance}" },
             "attributes": { "Service": "{Service Abbreviation}", "Merchant category code": "{Merchant Category Code}" },
             "lines": {
               "own": { "is": "own", "account": { "name": "Crypto.com Card" }, "asset": { "currency": "GBP" }, "amount": "{Amount Processed}" },

@@ -53,7 +53,15 @@ private data class ThroughPattern(
     val pattern: PortableRegex,
     val names: List<String>,
     val identifiers: List<String>,
-)
+) {
+    /** What it leaves of a name that is written its way, or null. */
+    fun rest(name: String): String? =
+        pattern
+            .firstMatch(name)
+            ?.takeIf { it.value == name }
+            ?.groupValues
+            ?.getOrNull(1)
+}
 
 private data class ThroughRoute(
     val names: List<String>,
@@ -72,17 +80,13 @@ private fun followThrough(
         val name = effective.single()
         val hits: List<Pair<ThroughPattern, String>> =
             patterns
-                .mapNotNull { pattern ->
-                    pattern.pattern
-                        .firstMatch(name)
-                        ?.takeIf { it.value == name }
-                        ?.groupValues
-                        ?.getOrNull(1)
-                        ?.let { pattern to it }
-                }.distinctBy { Triple(it.first.names, it.first.identifiers, it.second) }
-        if (hits.size > 1) return ThroughRoute(effective, accounts, ambiguous = true)
+                .mapNotNull { pattern -> pattern.rest(name)?.let { pattern to it } }
+                .distinctBy { Triple(it.first.names, it.first.identifiers, it.second) }
         if (hits.isEmpty()) return ThroughRoute(effective, accounts)
-        val hit = hits.first()
+        // In CRV*PAYPAL *UBER, PayPal is still to be read in what Curve leaves, with the same end: Curve comes first.
+        val hit =
+            hits.singleOrNull { [pattern, rest] -> hits.all { it.first === pattern || it.first.rest(rest) == it.second } }
+                ?: return ThroughRoute(effective, accounts, ambiguous = true)
         if (hit.first.recordId in accounts || hit.second.isBlank()) break
         accounts.add(hit.first.recordId)
         effective = listOf(hit.second)
@@ -215,7 +219,8 @@ private suspend fun MoneyManagerDatabase.resolveEntityKind(
     val preferredNames = queries.chosenEntityNames(kind).awaitAsList().associate { it.entity_id to it.name_key }
     val mapped = mutableMapOf<Long, Long>()
     val assigned = mutableSetOf<Long>()
-    for (group in groups) {
+    // A statement's account keeps the entity it had, ahead of a payee that it no longer shares it with.
+    for (group in groups.sortedByDescending { it.isSpokenFor }) {
         val entity = this.saveRecognisedEntity(kind, group, existing, preferredNames, assigned, change)
         assigned.add(entity)
         for (report in group.reports) {

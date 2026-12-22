@@ -201,20 +201,22 @@ private suspend fun MoneyManagerDatabase.transactionsBetween(
 }
 
 /**
- * Pairs of accounts that kept matching as one: records were matched as one event, and set aside because one claims
- * account X where another's own line is Y, for the same amount. Merging X into Y would make them agree.
+ * Pairs of accounts that kept matching as one: records were matched as one event, and one claims account X where another's
+ * own line is Y, for the same amount. X got nothing of it: the event was set aside, or X was taken to be Y this once.
+ * Merging X into Y would make them agree.
  */
 private fun keptMatching(
     worked: WorkedOut,
     merges: Map<Long, Long>,
 ): Map<Pair<Long, Long>, List<Long>> {
     val met = mutableMapOf<Pair<Long, Long>, MutableList<List<Long>>>()
-    for (conclusion in worked.conclusions.filter { it.setAside == SIDES_DISAGREE }) {
+    for (conclusion in worked.conclusions.filter { it.setAside == null || it.setAside == SIDES_DISAGREE }) {
         val lines = conclusion.records.flatMap { record -> record.lines.map { record.id to it } }
         val own = lines.filter { it.second.standing == Standing.Own }
-        val owned = own.mapNotNull { it.second.movement.accountId }.map { followEntityMerge(it, merges) }.toSet()
+        val moved = own.map { it.second.movement } + conclusion.movements
+        val owned = moved.mapNotNull { it.accountId }.map { followEntityMerge(it, merges) }.toSet()
         val pairs = mutableSetOf<Pair<Long, Long>>()
-        for ([record, claim] in lines.filter { it.second.standing == Standing.Claimed }) {
+        for ([record, claim] in lines.filter { it.second.standing == Standing.Claimed && it.second.through.isEmpty() }) {
             val claimed =
                 claim.movement.accountId
                     ?.let { followEntityMerge(it, merges) }

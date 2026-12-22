@@ -2,7 +2,7 @@ package com.moneymanager.core.strategy
 
 import kotlinx.serialization.json.JsonPrimitive
 
-private const val P60_MONEY = """-?[\d,]+ ?\.\d\d"""
+private const val P60_MONEY = """-?[\d,]+ ?[.,] ?\d\d"""
 private const val P60_PAIR = """^{pay} {3,}{tax}(?: {3,}\d+)?\s*$"""
 private const val P60_NI_BANDS = """\d+ {2,}\d+ {2,}\d+(?: {2,}\d+)? {2,}(?:$P60_MONEY {2,})?"""
 private const val P60_EMPLOYER =
@@ -70,6 +70,7 @@ internal val UK_P60_PDF =
         { "then": { "capture": ${JsonPrimitive("""(?i)P60.{0,70}\b(?<century>20)\d\d *- *(?<yearSuffix>\d\d)\b""")},
                      "row": "every", "set": { "endYear": "{century}{yearSuffix}" } } },
         ${p60Capture("""(?i)\bTax Year to 5 April +(?<endYear>\d{4})\b""")},
+        ${p60Capture("""(?i)P60.{0,80}\b(?:19|20)\d{2} +to +(?<endYear>(?:19|20)\d{2})\b""", null, absent("endYear"))},
         ${p60Capture(""" {4,}(?<endYear>(?:19|20)\d\d)\s*$""", null, present("yearSeen"), absent("endYear"))},
         ${p60Capture("""(?i)(?<yearSeen>\bTax +Year|\byear +to\b|\bto +5 +April\b)""")},
         ${p60Capture("""^(?!Other details\b)(?<employer>\S.*?)\s*$""", null, present("payeSeen"), absent("employer"))},
@@ -123,7 +124,7 @@ internal val UK_P60_PDF =
           "description": "P60 {employer}",
           "identifiers": { "P60": "{employer} #{employee} {endYear}" },
           "attributes": { "Employment": "{employer} #{employee}", "Tax year end": "{endYear}", "Tax code": ["{taxCode}{taxBasis}","{taxCode}"], "NI category": "{niLetter}" },
-          "set": { "figure amount": { "read": "{amount}", "cases": [{ "matches": "^(-?[\\d,]+) ?\\.(\\d\\d)$", "gives": "$1.$2" }] } }
+          "set": { "figure amount": { "read": "{amount}", "cases": [{ "matches": "^(-?[\\d,]+) ?[.,] ?(\\d\\d)$", "gives": "$1.$2" }] } }
         } },
         { "if": [{ "value": "{endYear}", "blank": false }, { "value": "{kind}", "is": "Taxable pay" }],
           "then": { "lines": { "pay": ${p60Total("Taxable pay", "{employer}", "-{figure amount}")} } } },

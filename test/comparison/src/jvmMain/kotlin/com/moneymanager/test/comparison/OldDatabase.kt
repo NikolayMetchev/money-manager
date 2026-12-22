@@ -13,6 +13,7 @@ import kotlin.io.path.createTempDirectory
 import kotlin.io.path.deleteRecursively
 import kotlin.io.path.exists
 import kotlin.io.path.isRegularFile
+import kotlin.time.Instant
 
 /**
  * A file that the old app imported: what it was called, its checksum, the account it was imported into, if one was chosen, and
@@ -25,6 +26,7 @@ data class KeptFile(
     val strategy: String?,
     val typed: Map<Int, List<String>> = emptyMap(),
     val withoutOriginal: Boolean = false,
+    val producedAt: Instant? = null,
 )
 
 /** What is read from a database of the old app. [cards] are the last four digits of the card of an account. */
@@ -33,6 +35,8 @@ class OldDatabase(
     val downloads: List<Given.Download>,
     val cards: Map<String, String>,
     val balances: Balances,
+    val accountPatterns: Map<String, List<String>>,
+    val assets: List<ListedAsset>,
 )
 
 /**
@@ -82,6 +86,7 @@ private suspend fun DatabaseComponent.read(): OldDatabase {
                     imported.lastAppliedStrategyName,
                     typed,
                     typed.isNotEmpty() && csvImportRepository.getPdfFile(imported.id)?.isEmpty() == true,
+                    imported.fileLastModified,
                 )
             }
     val cards =
@@ -90,7 +95,20 @@ private suspend fun DatabaseComponent.read(): OldDatabase {
             .first()
             .filter { it.attributeType.id.id == WellKnownIds.ACCOUNT_CARD_LAST4_ATTR_TYPE_ID }
             .associate { names.getValue(it.accountId) to it.value }
-    return OldDatabase(files, downloads(), cards, balances())
+    // The old app's global account router matches the whole reported name, ignoring case.
+    val accountPatterns =
+        accountMappingRepository
+            .getAllMappings()
+            .first()
+            .filter { it.strategyId == null }
+            .groupBy({ names.getValue(it.accountId) }, { "(?i:${it.valuePattern.pattern})" })
+    return OldDatabase(files, downloads(), cards, balances(), accountPatterns, assets())
+}
+
+private suspend fun DatabaseComponent.assets(): List<ListedAsset> {
+    val aliases = cryptoRepository.getAssetAliases().first().groupBy({ it.assetCode }, { it.alias })
+    return currencyRepository.getAllCurrencies().first().map { ListedAsset(it.code, it.name, true, aliases[it.code].orEmpty()) } +
+        cryptoRepository.getAllCryptoAssets().first().map { ListedAsset(it.code, it.name, false, aliases[it.code].orEmpty()) }
 }
 
 /** Every download that was kept, the oldest first. The provider may not give out payments this old any more. */
@@ -105,6 +123,6 @@ private suspend fun DatabaseComponent.downloads(): List<Given.Download> {
         .map { [session, strategy] ->
             val requests = apiSessionRepository.getRequestsBySession(session.id).associate { it.id to it.url }
             val responses = apiSessionRepository.getResponsesBySession(session.id).sortedBy { it.id.id }
-            Given.Download(strategy, responses.map { requests.getValue(it.requestId) to it.json })
+            Given.Download(strategy, responses.map { requests.getValue(it.requestId) to it.json }, session.createdAt)
         }
 }

@@ -197,7 +197,11 @@ private fun binanceFiatPayment(type: Int) =
           ]
         }"""
 
-/** A Simple Earn reward of one kind: what Binance Earn paid. Rewards have no id, so what they say is one. */
+/**
+ * A Simple Earn reward of one kind. Binance accumulates real-time APR in the Earn wallet; bonus and historical
+ * distributed rewards go to Spot. Rewards have no transaction id, so their product, type, time and amount identify them.
+ * See Binance's Simple Earn Flexible Products FAQ, "How is APR calculated and distributed for Flexible Products?".
+ */
 private fun binanceEarnReward(type: String) =
     """
         {
@@ -211,9 +215,11 @@ private fun binanceEarnReward(type: String) =
               "then": {
                 "time": ${binanceTime("time")},
                 "description": "Simple Earn reward",
-                "identifiers": { "Binance earn reward": "{asset} {projectId} {type} {time} {rewards}" },
+                "set": { "earn product": ["{productId}", "{projectId}"] },
+                "identifiers": { "Binance earn reward": "{asset} {earn product} {type} {time} {rewards}" },
                 "lines": {
-                  "own": { "is": "own", "account": { "name": "Binance" }, "asset": ${binanceAsset("asset")}, "amount": "{rewards}" },
+                  "own": { "is": "own", "account": { "name": "${if (type == "REALTIME") "Binance Earn" else "Binance"}" },
+                           "asset": ${binanceAsset("asset")}, "amount": "{rewards}" },
                   "other": { "is": "claimed", "account": { "name": "Binance Earn Rewards" } }
                 }
               }
@@ -421,6 +427,9 @@ internal val BINANCE_API =
           "items": "rows",
           "window": { "from": "startTime", "to": "endTime", "days": 180, "goBack": 2190, "format": "milliseconds" },
           "rules": [
+            { "if": [{ "value": "{enInfo}", "is": "Flexible" },
+                       { "value": "{@earnRewardsBONUS[asset=asset,rewards~0=amount,time~7200000=divTime].asset}", "blank": false }],
+              "then": { "skip": "The same flexible reward is in the Earn history" } },
             {
               "then": {
                 "time": ${binanceTime("divTime")},

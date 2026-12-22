@@ -95,9 +95,25 @@ internal const val REVOLUT_CSV =
           "then": { "lines": { "other": { "is": "claimed" } } }
         },
         {
+          "name": "A transfer to or from a company",
+          "if": [{ "value": "{Type}", "is": "Exchange", "not": true },
+                 { "value": "{Description}", "matches": "^(?:(?:International |SWIFT )?Transfer (?:to|from) |To |From |Payment from )\\S" },
+                 { "value": "{Description}", "matches": $COMPANY_NAME }],
+          "then": {
+            "lines": {
+              "other": {
+                "account": {
+                  "name": { "read": "{Description}", "cases": [{ "matches": "^(?:(?:International |SWIFT )?Transfer (?:to|from) |To |From |Payment from )\\s*(.+?)\\s*$", "gives": "$1" }] }
+                }
+              }
+            }
+          }
+        },
+        {
           "name": "A transfer to or from a person",
           "if": [{ "value": "{Type}", "is": "Exchange", "not": true },
-                 { "value": "{Description}", "matches": "^(?:(?:International |SWIFT )?Transfer (?:to|from) |To |From |Payment from )\\S" }],
+                 { "value": "{Description}", "matches": "^(?:(?:International |SWIFT )?Transfer (?:to|from) |To |From |Payment from )\\S" },
+                 { "value": "{Description}", "matches": $COMPANY_NAME, "not": true }],
           "then": {
             "lines": {
               "other": {

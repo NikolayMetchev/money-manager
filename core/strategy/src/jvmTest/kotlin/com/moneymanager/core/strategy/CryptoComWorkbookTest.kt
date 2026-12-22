@@ -123,6 +123,16 @@ class CryptoComWorkbookTest {
             )
         }
 
+    @Test
+    fun `two payments of one amount that settled together are two`() =
+        runTest {
+            withInMemoryLedger { database ->
+                fun payment() = row("02/17/2026", "00:10:00", "POS Signature Purchase", "Bookshop    London         GBR", "-5.0")
+                database.import(workbook(payment(), payment()))
+                assertEquals("-10", database.balances()["$CARD GBP"])
+            }
+        }
+
     private suspend fun MoneyManagerDatabase.import(file: FileBatch) {
         val result = applyRequest(ImportRequest(listOf(file), AT))
         assertEquals(RequestStatus.SAVED, result.status, "$result")

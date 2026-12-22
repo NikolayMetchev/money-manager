@@ -117,6 +117,22 @@ private class IdentityIndex(
         groups.remove(other)
     }
 
+    /**
+     * The account of a statement that gives only a name, which several have. A statement speaks for an account of its own, so
+     * payees that share its name don't leave it with none. Null if one that has the name could be it.
+     */
+    private fun statementAmongPayees(
+        report: IdentityReport,
+        named: Set<IdentityGroup>,
+    ): IdentityGroup? {
+        if (kind != "ACCOUNT" || !report.own || report.identifiers.isNotEmpty()) return null
+        val spokenFor = named.filter { it.isSpokenFor }
+        return when {
+            spokenFor.isEmpty() -> newGroup()
+            else -> spokenFor.singleOrNull()?.takeIf { group -> group.forced == null && group.identifiers.isEmpty() }
+        }
+    }
+
     fun choose(report: IdentityReport): IdentityGroup? {
         report.forced?.let { return forced.getOrPut(it) { newGroup(it) } }
         report.previous?.let { forced[it] }?.let { return it }
@@ -129,13 +145,16 @@ private class IdentityIndex(
         val matches = candidates(report)
         return when {
             matches.size == 1 -> matches.single()
-            matches.isNotEmpty() -> null
+            matches.isNotEmpty() -> statementAmongPayees(report, matches)
             report.keys.isNotEmpty() || report.unique.isNotEmpty() -> newGroup()
             kind == "ASSET" && report.identifiers.isNotEmpty() -> newGroup()
             else -> null
         }
     }
 }
+
+/** Whether a statement speaks for it or a person knows it, so it is more than somebody that money went to. */
+internal val IdentityGroup.isSpokenFor get() = forced != null || reports.any { it.own || it.typed }
 
 /** Resolve stable identifiers before names in a deterministic evidence order. */
 internal fun groupIdentities(

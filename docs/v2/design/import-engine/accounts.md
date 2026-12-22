@@ -38,7 +38,9 @@ flowchart TD
 **Names never overrule identifiers.** Two people called Jo Bloggs have different account numbers, and are two accounts.
 
 **If several accounts have the name, a person is asked.** The app never takes the first one it finds, as that would depend on
-which file came first.
+which file came first. The exception is a statement's own account. If only payees have its name, each with an identifier of its
+own, the statement gets an account of its own: it speaks for one, and nothing says that a payee is it. So Curve's export is
+about "Curve" even when a bank paid two others called Curve.
 
 **Merges are followed last.** If the account found has been [merged](../database/entities.md#merging) into another, the line
 is about that one.
@@ -77,7 +79,8 @@ flowchart LR
 - **What is left is a name like any other.** Uber is recognised in the usual order. Any identifiers that the claim has are
   Uber's.
 - **What a person said about the whole name comes first.** If someone says that `PAYPAL *UBER` is Taxi, it is Taxi.
-- **If patterns of two accounts fit, a person is asked.**
+- **If patterns of two accounts fit, a person is asked,** unless one comes first: what it leaves is still written the other's
+  way, with the same end. PayPal's pattern allows any prefix, so it fits `CRV*PAYPAL *UBER` as Curve's does, and Curve is first.
 - **It is still one claim.** It can be [met](matching.md#a-payment-through-other-accounts) by the own line of any account on
   the way, and the first of them that has one is taken. If none has, the money went to Uber, and the app shows "through
   PayPal". Nothing is made up for PayPal's account, where it would come in and go out again.

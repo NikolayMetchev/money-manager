@@ -46,6 +46,35 @@ class SantanderImportTest {
         }
 
     @Test
+    fun `a payment to a company names no person`() =
+        runTest {
+            withInMemoryLedger { database ->
+                val payees = listOf("ACME WIDGETS LTD", "ACME TRADING UK LIM", "Acme Payments Limited", "ANNA LIM", "SAM PLCY")
+                val rows =
+                    payees.map { Triple("27/03/2021", "-25.00", "BILL PAYMENT VIA FASTER PAYMENT TO $it REFERENCE X , MANDATE NO 1") }
+                val read = readFile(SourceFile("santander.qif", santanderQif(rows), SANTANDER), AT) as FileReading.Read
+                assertEquals(RequestStatus.SAVED, database.applyRequest(ImportRequest(listOf(read.file), AT)).status)
+                val queries = database.entitiesQueries
+                assertEquals(
+                    (payees + "Santander").toSet(),
+                    queries
+                        .entitiesOfKind("ACCOUNT")
+                        .awaitAsList()
+                        .map { it.name }
+                        .toSet(),
+                )
+                assertEquals(
+                    setOf("ANNA LIM", "SAM PLCY"),
+                    queries
+                        .entitiesOfKind("PERSON")
+                        .awaitAsList()
+                        .map { it.name }
+                        .toSet(),
+                )
+            }
+        }
+
+    @Test
     fun `the same statement again changes nothing`() =
         runTest {
             withInMemoryLedger { database ->

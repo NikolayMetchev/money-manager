@@ -2,6 +2,8 @@ package com.moneymanager.test.comparison
 
 import com.moneymanager.test.reimportoracle.OracleCorpus
 import kotlinx.coroutines.test.runTest
+import kotlin.io.path.createTempDirectory
+import kotlin.io.path.exists
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
@@ -25,6 +27,42 @@ class BothAppsTest {
                 balances.holdings.associate { it.account to balances[it].plain() },
             )
             assertEquals(setOf("GBP"), balances.holdings.map { it.asset }.toSet())
+        }
+
+    @Test
+    fun the_persons_account_patterns_are_replayed() =
+        runTest(timeout = 10.minutes) {
+            val gift = OracleCorpus.MONZO_JOINT.gift()
+            val balances = requireNotNull(newApp.balances(Gift(gift.sources, gift.cards, mapOf("Groceries" to listOf("(?i:tesco)")))))
+            assertEquals("12.4", balances[Holding("Groceries", "GBP")].plain())
+            assertEquals("0", balances[Holding("Tesco", "GBP")].plain())
+        }
+
+    @Test
+    fun the_persons_list_of_assets_says_what_another_code_means() =
+        runTest(timeout = 10.minutes) {
+            val gift = OracleCorpus.BINANCE_KOINLY.gift()
+            val coin = ListedAsset("QQQ", "Test coin", isCurrency = false, aliases = listOf("BTC"))
+            val replay = replayReadable(Gift(gift.sources, gift.cards, assets = listOf(coin)))
+            assertTrue(replay.setAside.isEmpty(), "${replay.setAside}")
+            assertEquals("0.22013392", requireNotNull(replay.balances)[Holding("Binance", "QQQ")].plain())
+        }
+
+    @Test
+    fun the_replayed_ledger_can_be_kept_for_inspection() =
+        runTest(timeout = 10.minutes) {
+            val folder = createTempDirectory("replayed-ledger")
+            val output = folder.resolve("replayed.db")
+            try {
+                val gift = OracleCorpus.MONZO_JOINT.gift()
+                val replay = replayReadable(gift, output = kotlinx.io.files.Path(output.toString()), requireComplete = true)
+                assertTrue(output.exists())
+                assertTrue(replay.unread.isEmpty())
+                assertEquals("12.4", requireNotNull(replay.balances)[Holding("Tesco", "GBP")].plain())
+            } finally {
+                output.toFile().delete()
+                folder.toFile().delete()
+            }
         }
 
     @Test

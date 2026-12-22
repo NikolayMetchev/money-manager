@@ -90,8 +90,13 @@ internal const val SANTANDER_QIF =
           "then": { "lines": { "other": { "is": "fee", "feeOf": "own" } } }
         },
         {
+          "name": "A payment to or from a company",
+          "if": [{ "value": "{person}", "matches": $COMPANY_NAME }],
+          "then": { "lines": { "other": { "is": "claimed", "account": { "name": "{person}" } } } }
+        },
+        {
           "name": "A payment to or from a person",
-          "if": [{ "value": "{person}", "blank": false }],
+          "if": [{ "value": "{person}", "blank": false }, { "value": "{person}", "matches": $COMPANY_NAME, "not": true }],
           "then": { "lines": { "other": { "is": "claimed", "account": { "name": "{person}", "owner": { "name": "{person}" } } } } }
         },
         {

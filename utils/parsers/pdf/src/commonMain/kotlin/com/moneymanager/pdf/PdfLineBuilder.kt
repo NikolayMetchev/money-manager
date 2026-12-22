@@ -32,6 +32,9 @@ object PdfLineBuilder {
     /** How far apart two baselines can be, as a fraction of the font size, and still be one line. */
     private const val BASELINE_TOLERANCE = 0.35
 
+    // Scanned forms can be slightly tilted, so their separately recognised columns no longer share an exact baseline.
+    private const val SCAN_BASELINE_TOLERANCE = 0.75
+
     /** A gap narrower than this fraction of a character width is kerning, not a space. */
     private const val SPACE_THRESHOLD = 0.25
 
@@ -47,15 +50,18 @@ object PdfLineBuilder {
         val glyphs = page.glyphs.filter { it.text.isNotBlank() }
         if (glyphs.isEmpty()) return emptyList()
         val unit = characterWidth(glyphs)
+        val tolerance = if (page.widerRows) SCAN_BASELINE_TOLERANCE else BASELINE_TOLERANCE
         val rows = mutableListOf<MutableList<PdfGlyph>>()
+
+        fun baseline(glyph: PdfGlyph) = glyph.baseline - page.rowSlope * (glyph.left + glyph.right) / 2
         var rowBaseline = 0.0
-        for (glyph in glyphs.sortedWith(compareByDescending<PdfGlyph> { it.baseline }.thenBy { it.left })) {
+        for (glyph in glyphs.sortedWith(compareByDescending(::baseline).thenBy { it.left })) {
             val row = rows.lastOrNull()
-            if (row != null && abs(rowBaseline - glyph.baseline) <= max(glyph.size, 1.0) * BASELINE_TOLERANCE) {
+            if (row != null && abs(rowBaseline - baseline(glyph)) <= max(glyph.size, 1.0) * tolerance) {
                 row += glyph
             } else {
                 rows += mutableListOf(glyph)
-                rowBaseline = glyph.baseline
+                rowBaseline = baseline(glyph)
             }
         }
         return rows.mapIndexed { index, row ->

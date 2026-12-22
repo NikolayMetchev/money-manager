@@ -34,6 +34,14 @@ class CryptoComTest {
         }
 
     @Test
+    fun `an empty cash export is recognized by its original filename and header`() =
+        runTest {
+            val file = export(CASH_NAME)
+            assertEquals("Crypto.com Cash CSV", file.batch.reading.strategy)
+            assertEquals(emptyList(), file.batch.records)
+        }
+
+    @Test
     fun `an older export without the transaction hash is read the same`() =
         runTest {
             val columns = COLUMNS.dropLast(1)
@@ -169,6 +177,21 @@ class CryptoComTest {
             withInMemoryLedger { database ->
                 database.import(export(CARD_NAME, card("2021-06-01 10:00:00", "TGBP -> GBP", "GBP", "4000.0", "4000.0", "TGBP", "4000.0")))
                 assertEquals(mapOf("$CARD GBP" to "4000", "TGBP -> GBP GBP" to "-4000"), database.balances())
+            }
+        }
+
+    @Test
+    fun `a later card export that dates a purchase when it was charged lists it once`() =
+        runTest {
+            withInMemoryLedger { database ->
+                val bus = card("2024-02-20 08:00:00", "Bus", "GBP", "-1.75", "-1.75")
+                val train = card("2024-03-10 08:00:00", "Train", "GBP", "-9.5", "-9.5")
+                val used = card("2024-02-23 20:00:00", "Hotel", "GBP", "-120.5", "-120.5")
+                val charged = card("2024-02-26 09:00:00", "Hotel", "GBP", "-120.5", "-120.5")
+                val soon = export(CARD_NAME, train, used, bus)
+                val later = export("card_transactions_record_20240701_120000.csv", train, charged, bus)
+                assertEquals(RequestStatus.SAVED, database.applyRequest(ImportRequest(listOf(soon, later), AT)).status)
+                assertEquals("-131.75", database.balances()["$CARD GBP"])
             }
         }
 
@@ -398,7 +421,7 @@ class CryptoComTest {
     @Test
     fun `an export with no rows imports nothing`() =
         runTest {
-            val read = readFile(SourceFile(CASH_NAME, COLUMNS.joinToString(",").encodeToByteArray()), AT)
+            val read = readFile(SourceFile("renamed.csv", COLUMNS.joinToString(",").encodeToByteArray()), AT)
             assertIs<FileReading.NotRecognised>(read, "a heading alone can't say whose export it is: $read")
         }
 
@@ -532,8 +555,8 @@ class CryptoComTest {
         val PURCHASE = row("2023-11-20 09:00:00", "GBP -> TGBP", "GBP", "5000.0", "TGBP", "5000.0", "viban_purchase")
         val SALE = row("2023-11-21 10:00:00", "TGBP -> GBP", "TGBP", "5009.86", "GBP", "5009.86", "crypto_viban")
         val WITHDRAWAL = row("2023-11-22 11:00:00", "GBP Withdrawal (via FPS)", "GBP", "-5055.89", "GBP", "-5055.89", "viban_withdrawal")
-        val CARD_TOP_UP = card("2023-11-19 20:04:29", "GBP Deposit", "GBP", "400.0", "400.0")
-        val SPOTIFY = card("2023-11-19 21:15:00", "Spotify P3 C6 Ef4945", "GBP", "-12.99", "-12.99")
+        val CARD_TOP_UP: List<String> = card("2023-11-19 20:04:29", "GBP Deposit", "GBP", "400.0", "400.0")
+        val SPOTIFY: List<String> = card("2023-11-19 21:15:00", "Spotify P3 C6 Ef4945", "GBP", "-12.99", "-12.99")
         val CASHBACK = row("2023-11-19 08:00:00", "Card Cashback", "CRO", "0.37", "", "", "referral_card_cashback")
         val PURCHASE_IN_CRYPTO = row("2023-11-20 09:00:00", "GBP -> TGBP", "GBP", "-5000.0", "TGBP", "5000.0", "viban_purchase")
         val SALE_IN_CRYPTO = row("2023-11-21 10:00:00", "TGBP -> GBP", "TGBP", "-46.03", "GBP", "46.03", "crypto_viban_exchange")

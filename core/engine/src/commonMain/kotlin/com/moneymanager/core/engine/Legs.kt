@@ -165,7 +165,9 @@ private fun itemisedClaims(
 /**
  * Claims that amount and time alone (matching's step 6) answered, by line id, with the own line each is about. A claim naming
  * an account that has no statement, such as a bank's payment to "Freetrade Limited", is about the own line of another record
- * that said nothing of where its money came from, when that line receives what the claim sends and no claim names it.
+ * that said nothing of where its money came from, when that line receives what the claim sends and no claim names it. It is
+ * also about the own line of a record that claims this one's: an exchange that says what reached the bank, after its fee, is
+ * the "Payments Ltd" that the bank was paid by.
  */
 private fun answeredAlone(
     ordered: List<Record>,
@@ -187,16 +189,29 @@ private fun answeredAlone(
         }
     for ([record, claim] in named) {
         val counted = claim.decidedVariants.single()
-        val entry =
+        val payer = owned.firstOrNull { it.record != record && it.isOtherEndOf(record, counted) }
+        val silent =
             open.firstOrNull { entry ->
                 entry.record != record && entry.movement.assetKey() == counted.assetKey() &&
                     entry.movement.amount.compareTo(counted.amount) == 0
-            } ?: continue
-        open -= entry
+            }
+        val entry = payer ?: silent ?: continue
+        if (payer == null) open -= entry
         answered[claim.id] = entry.movement
     }
     return answered
 }
+
+/** This own line's record names [record]'s own line, and gives or takes as [claim], the only one of [record], says. */
+private fun Entry.isOtherEndOf(
+    record: Record,
+    claim: Movement,
+): Boolean =
+    record.claims().size == 1 && movement.assetKey() == claim.assetKey() &&
+        (movement.amount > BigDecimal.ZERO) == (claim.amount > BigDecimal.ZERO) &&
+        this.record.claims().any { theirs ->
+            theirs.landingVariants.any { landing -> record.ownLines().any { landing.sameAmountAs(it.movement) } }
+        }
 
 /**
  * Of two records of the same line, the newer one's claims count; if it makes none, the older one's do. Two records produced
@@ -265,6 +280,13 @@ private fun legsFor(
         }
         return assign(chosen, entries)
     }
+    // The larger credit of a complete sweep remains authoritative when the API kept only a subset of its debits.
+    val complete =
+        newestFirst.firstOrNull { candidate ->
+            newestFirst.any { other -> partialSweepOf(other.first().record, candidate.first().record) } &&
+                newestFirst.none { other -> partialSweepOf(candidate.first().record, other.first().record) }
+        }
+    if (complete != null) return assign(complete, entries)
     val newest = newestFirst.first()
     val rivals = newestFirst.count { it.last().record.producedAt == newest.last().record.producedAt }
     if (rivals > 1 && setAsideOnTie) return null

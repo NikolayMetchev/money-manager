@@ -17,6 +17,7 @@ import kotlinx.datetime.TimeZone
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
+import kotlin.time.Duration.Companion.seconds
 import kotlin.time.Instant
 
 class MatchingTest {
@@ -88,6 +89,50 @@ class MatchingTest {
                     },
             )
         assertEquals(2, match(listOf(source, another)).size)
+    }
+
+    @Test
+    fun `a partial sweep with its fee matches the complete statement and retains the complete credit`() {
+        val time = Instant.parse("2026-12-01T10:00:00Z")
+        val complete =
+            Record(
+                SourceKey("csv"),
+                "2026-12-01",
+                "Sweep",
+                listOf(
+                    Line(Standing.Own, Movement("Exchange", "ABC", BigDecimal("-10")), exchanged = true, id = 1),
+                    Line(Standing.Own, Movement("Exchange", "XYZ", BigDecimal("-2")), exchanged = true, id = 2),
+                    Line(Standing.Own, Movement("Exchange", "BTC", BigDecimal("0.003")), exchanged = true, id = 3),
+                ),
+                id = 1,
+                instant = time,
+                producedAt = time,
+                strategy = "CSV",
+            )
+        val partial =
+            complete.copy(
+                source = SourceKey("api"),
+                id = 2,
+                strategy = "API",
+                producedAt = time + 1.seconds,
+                lines =
+                    listOf(
+                        complete.lines[1].copy(id = 4),
+                        complete.lines[2].copy(id = 5, movement = Movement("Exchange", "BTC", BigDecimal("0.001"))),
+                        Line(Standing.Claimed, Movement("Exchange Fees", "BTC", BigDecimal("0.0001")), feeOf = 1, id = 6),
+                    ),
+            )
+        val conclusion = conclude(match(listOf(complete, partial)).single())
+        assertEquals(null, conclusion.setAside)
+        assertEquals(
+            "0.003",
+            conclusion.movements
+                .single { it.account == "Exchange" && it.asset == "BTC" }
+                .amount
+                .toString(),
+        )
+        assertEquals(2, match(listOf(complete, partial.copy(instant = time + 3.seconds))).size)
+        assertEquals(2, match(listOf(complete, partial.copy(lines = partial.lines.dropLast(1)))).size)
     }
 
     @Test
@@ -252,6 +297,49 @@ class MatchingTest {
                 payment("november", "Card", "Underground", "2012-08-19", "-20"),
             )
         assertEquals(2, match(sameDay.map { it.copy(strategy = "Card statement") }).size)
+    }
+
+    @Test
+    fun `two files of a strategy that set a window list one payment on different days`() {
+        val records =
+            listOf(
+                payment("soon", "Card", "Hotel", "2024-02-23", "-120.00"),
+                payment("soon", "Card", "Shop", "2024-03-04", "-5"),
+                payment("later", "Card", "Shop", "2024-02-21", "-5"),
+                payment("later", "Card", "Hotel", "2024-02-26", "-120.00"),
+                payment("later", "Card", "Cafe", "2024-03-05", "-5"),
+            ).map { it.copy(strategy = "Card statement", window = 3) }
+        assertEquals(4, match(records).size, "only the hotel is one payment, dated again when it was charged")
+        assertEquals(5, match(records.map { it.copy(window = null) }).size)
+    }
+
+    @Test
+    fun `one days repeated authorisations pair between two exports that word them differently`() {
+        fun row(
+            source: String,
+            id: Long,
+            time: String,
+            amount: String,
+            key: String? = null,
+        ) = payment(source, "Card", "Shop", "2026-03-02", amount).copy(
+            id = id,
+            strategy = source,
+            description = if (source == "csv" && id in 20L..22L) "Refund reversal" else "Shop",
+            instant = Instant.parse("2026-03-02T${time}Z"),
+            identifiers = setOfNotNull(key?.let { TransactionIdentifier("Row", it) }),
+        )
+        val workbook =
+            listOf("10:00:00", "10:05:00", "10:10:00").flatMapIndexed { index, time ->
+                listOf(
+                    row("workbook", index * 2L + 1, time, "40.00", "$time +"),
+                    row("workbook", index * 2L + 2, time, "-40.00", "$time -"),
+                )
+            } + (7L..10L).map { row("workbook", it, "18:00:00", "-40.00", "a") } +
+                listOf(row("workbook", 11, "18:00:01", "-40.00", "b"), row("workbook", 12, "18:00:01", "-40.00", "c"))
+        val csv =
+            (20L..22L).map { row("csv", it, "18:00:01", "-40.00") } + (23L..25L).map { row("csv", it, "18:00:00", "-40.00") } +
+                listOf("10:00:00", "10:05:00", "10:10:00").mapIndexed { index, time -> row("csv", 30L + index, time, "40.00") }
+        assertEquals(9, match(workbook + csv).size)
     }
 
     @Test
