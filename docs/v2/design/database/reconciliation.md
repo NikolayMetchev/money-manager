@@ -404,7 +404,13 @@ A total is compared with the sum of the same [figure](attributes.md#figures), fo
 period. As with balances, a difference that stays the same is one problem, found where it first appears.
 
 Some figures are on no line, such as taxable pay when part of it is a benefit. Those are added up from the totals that the
-payslips state for their own periods.
+payslips state for their own periods. If it is only printed for the year so far, a payslip's part is what was added since the
+one before it.
+
+- **A period is whole days,** and a payslip's lines count on its pay day, whenever the bank received the money.
+- **What the first payslip that we have already counted before it isn't an error,** as with an opening balance.
+- **A difference that a [missing payslip](attributes.md#pay-periods) explains** is shown with it, and not as a problem of its own.
+- **Rounding agrees:** a penny between payslips, and one unit of the currency with a document for the whole year.
 
 Several documents can state one figure. A P60 and the year's last payslip should also agree with each other, whether or not we
 have the payslips in between.
@@ -447,6 +453,7 @@ One list can hold everything that is waiting, whichever part of the design it co
 | Unclear [assets](assets.md#the-asset-of-a-line) | Lines that have no `record_line_asset` |
 | Events [set aside](records.md#3-check) | Own lines of our own sources with no leg |
 | [Suggestions](../import-engine/matching.md#suggestions) from matching | Worked out |
+| A missing payslip, and pay that no payslip explains | Worked out from the [pay periods](attributes.md#pay-periods) |
 | A payment that a person typed, which the account's own statement doesn't list for that day | Worked out |
 
 Comparisons and checked figures are views of their own. Most of what they show needs nothing done.

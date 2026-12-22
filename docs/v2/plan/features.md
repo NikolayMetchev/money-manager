@@ -74,11 +74,11 @@ one works in the new design is in the [differences](../differences/).
 ## Pay
 
 - [ ] Payslips of each job, with their earnings and deductions: U16
-- [ ] Missing payslips, and filling them in: E12, U16
-- [ ] Pay that no payslip explains, and net pay that never arrived: E12, E14, U16
-- [ ] Year-to-date figures checked against the payslips: E14, U16
-- [ ] P60s, checked against the year's payslips: E14, S26, U16
-- [ ] Correct a payslip or P60 beside its PDF: U16
+- [ ] Missing payslips, and filling them in: E12, U15a, U16
+- [ ] Pay that no payslip explains, and net pay that never arrived: E12, E14, U15a, U16
+- [ ] Year-to-date figures checked against the payslips: E14, U15a, U15b, U16
+- [ ] P60s, checked against the year's payslips: E14, S26, U15a, U16
+- [ ] Correct a payslip or P60 beside its PDF: U15b, U16
 
 ## History
 

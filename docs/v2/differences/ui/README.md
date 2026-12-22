@@ -105,6 +105,21 @@ Looks aside, these are the reasons, and each became a rule of the [design](../..
   their own. [#1397](https://github.com/NikolayMetchev/money-manager/issues/1397) found the folders confusing.
 - **v2:** one way for everything, with one report before and after.
 
+### Pay: settled
+
+- **`main`:** Payslips and P60 are two of the seven tabs of Imports, each with its own list of jobs.
+- **v2:** one [place](../../design/ui/pay.md), with a page for a payslip, a year and a pension.
+- **Stays:** the list with "To check", missing payslips in their place, the bar, the sums, the running totals with their
+  grid, and the forms, also beside the PDF.
+- **Changes:** a year has one page. The P60's three-way comparison and the grid of running totals are both on it.
+- **Changes:** pensions are new, and so is "There was none" for a month without pay.
+- **Changes:** a form fills in what the payslip before had, but only shows what our own sums say. On `main` a P60 or a running
+  total can be saved that was never on paper, and then agrees with itself.
+- **Changes:** a P60 is expected only if the job has had one. On `main` every year without one is a problem, even this one.
+- **Changes:** a correction is a new reading of the same file. The names in the form can be anything, as the strategy for printed
+  payslips no longer has to understand them.
+- **Changes:** a payslip that doesn't add up isn't listed as pay, and waits to be corrected.
+
 ### Search: settled in outline
 
 - **`main`:** filters on some screens, and no search over everything
