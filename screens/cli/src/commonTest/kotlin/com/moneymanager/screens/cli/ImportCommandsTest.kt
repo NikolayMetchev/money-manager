@@ -257,6 +257,23 @@ class ImportCommandsTest {
         }
 
     @Test
+    fun filesThatSwappedNamesBesideARefusedOneAreBothKept() =
+        withImports { files ->
+            fileLedgerStore().open(location).use { there -> there.database.saveImportStrategy("Both sides", BOTH_SIDES) }
+            writeText(files.file("second.csv"), NEWER)
+            mm("import", "dirs")
+            val before = balances()
+            writeText(files.file("statement.csv"), NEWER)
+            writeText(files.file("second.csv"), STATEMENT)
+            writeText(files.file("unbalanced.csv"), UNBALANCED)
+
+            val run = mm("import", "dirs", "--replaced", "remove")
+
+            assertEquals(0, run.summary().transactions.removed, run.stdout)
+            assertEquals(before, balances())
+        }
+
+    @Test
     fun importWithAnUnknownFolderIsAUsageError() =
         withImports {
             val run = mm("import", "dirs", "--dir", "Nope")
@@ -308,7 +325,29 @@ class ImportCommandsTest {
         }
 
     @Test
-    fun aSecretThatAProviderQuotesIsShownAndLoggedNowhere() =
+    fun aLockedCredentialsFileIsSaidBesideAConnectionThatNeedsNoSecret() =
+        withImports {
+            val vault = fileVault(location)
+            vault.create(checkNotNull(vault.defaultPath()), TEST_VAULT_PASSWORD)
+
+            val run = mm("import", "apis")
+
+            assertEquals(ExitCodes.NEEDS_ATTENTION, run.exitCode, run.stderr)
+            assertEquals(listOf("added"), run.summary().downloads.map { it.status })
+            assertEquals(listOf("credentials file"), run.summary().needsAttention.map { it.subject })
+        }
+
+    @Test
+    fun aSecretThatAProviderQuotesIsShownAndLoggedNowhere() = quoted(SECRET, "Alice: payments")
+
+    // Taking only the secret out would show it by what is missing.
+    @Test
+    fun aMessageWithAShortSecretInItIsNotShownAtAll() = quoted("zq7", "why isn't shown")
+
+    private fun quoted(
+        secret: String,
+        shown: String,
+    ): TestResult =
         runTest(timeout = 3.minutes) {
             val folder = TestFolder()
             try {
@@ -318,12 +357,12 @@ class ImportCommandsTest {
                     val vault = fileVault(it.location)
                     vault.create(checkNotNull(vault.defaultPath()), TEST_VAULT_PASSWORD)
                     val connections = Connections(it.database, vault)
-                    connections.saveSecrets(connections.register("Alice", "Bank"), mapOf("token" to SECRET))
+                    connections.saveSecrets(connections.register("Alice", "Bank"), mapOf("token" to secret))
                 }
                 val providers =
                     listOf(
-                        HttpTransport { error("Refused the header Bearer ") },
-                        HttpTransport { HttpReply(401, """{"error":"bad token "}""") },
+                        HttpTransport { error("Refused the header Bearer $secret") },
+                        HttpTransport { HttpReply(401, """{"error":"bad token $secret"}""") },
                     )
                 for (provider in providers) {
                     val log = folder.file("mm.log")
@@ -338,11 +377,10 @@ class ImportCommandsTest {
                         )
 
                     assertEquals(ExitCodes.NEEDS_ATTENTION, run.exitCode, run.stderr)
-                    assertFalse(SECRET in run.stdout, run.stdout)
-                    assertFalse(SECRET in run.stderr, run.stderr)
-                    if (SystemFileSystem.exists(log)) assertFalse(SECRET in readText(log), readText(log))
-                    // The provider's words did arrive.
-                    assertContains(run.stderr, "Alice: payments")
+                    assertFalse(secret in run.stdout, run.stdout)
+                    assertFalse(secret in run.stderr, run.stderr)
+                    if (SystemFileSystem.exists(log)) assertFalse(secret in readText(log), readText(log))
+                    assertContains(run.stderr, shown)
                 }
             } finally {
                 folder.delete()

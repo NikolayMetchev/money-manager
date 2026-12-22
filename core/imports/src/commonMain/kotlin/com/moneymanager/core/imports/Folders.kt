@@ -64,14 +64,15 @@ private suspend fun ImportRun.save(
 ) {
     scan.problems.forEach { needs(AttentionKind.FILE, "$folder/${it.path}", it.reason) }
     if (scan.found.isEmpty()) return
-    val whole = attempt(folder, scan, replaced)
+    val present = scan.found
+    val whole = attempt(folder, scan, replaced, present)
     if (whole.report.status == RequestStatus.SAVED) {
         record(folder, whole.report)
         return
     }
     // One file that is refused would hold back all of them, so each is tried by itself.
     for (one in whole.scan.fileByFile()) {
-        val alone = attempt(folder, one, replaced)
+        val alone = attempt(folder, one, replaced, present)
         if (alone.report.status == RequestStatus.SAVED) {
             record(folder, alone.report)
         } else {
@@ -90,20 +91,22 @@ private class Attempt(
 
 /**
  * The one way a scan is saved, whole or a file at a time: nothing is confirmed before what would disappear with a
- * replaced file has been kept, held back or given up as [replaced] says.
+ * replaced file has been kept, held back or given up as [replaced] says. What is [present] in the folder never goes, even
+ * when [scan] is one file of it: two files may have swapped names.
  */
 private suspend fun ImportRun.attempt(
     folder: String,
     scan: FolderScan,
     replaced: Replaced,
+    present: Set<SourceKey>,
 ): Attempt {
     var chosen = scan
     return runCatchingCancellable {
-        var preview = scan.preview()
+        var preview = scan.preview(present)
         if (preview.report.status == RequestStatus.READY && preview.report.transactionsRemoved.isNotEmpty()) {
             val leaving =
                 preview.report.sources
-                    .filter { it.gone > 0 && it.source !in scan.found }
+                    .filter { it.gone > 0 && it.source !in present }
                     .associate { it.source to it.name }
             when (replaced) {
                 Replaced.REMOVE_OLD -> {
@@ -111,18 +114,18 @@ private suspend fun ImportRun.attempt(
                     if (unreadable.isNotEmpty()) {
                         holdUnreadable(folder, leaving, unreadable)
                         chosen = scan.without(unreadable.keys)
-                        preview = chosen.preview()
+                        preview = chosen.preview(present)
                     }
                 }
 
                 Replaced.KEEP_BOTH -> {
-                    preview = scan.preview(leaving.keys)
+                    preview = scan.preview(present + leaving.keys)
                 }
 
                 Replaced.ASK -> {
                     hold(folder, leaving)
                     chosen = scan.without(leaving.keys)
-                    preview = chosen.preview()
+                    preview = chosen.preview(present)
                 }
             }
         }
@@ -143,7 +146,7 @@ private suspend fun ImportRun.spoiled(
         .replacements()
         .filter { it.previous in leaving }
         .mapNotNull { old ->
-            database.lostRows(old.previousSource, old.file, sameFile = false)?.let { old.previous to it }
+            database.newlyUnread(old)?.let { old.previous to it }
         }.toMap()
 
 private fun ImportRun.holdUnreadable(

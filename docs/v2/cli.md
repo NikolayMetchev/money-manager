@@ -72,7 +72,7 @@ changes its meaning, so ignore fields you don't know. Every field below is alway
 | `setUp` | the wizard was finished or skipped |
 | `counts` | `{ accounts, people, assets, transactions, sources, strategies, connections, folders }`; merged accounts, people and assets aren't counted |
 | `credentials` | `{ state, path }`: the credentials file. `state` is `none` (no file there yet) or `locked`. No password is asked |
-| `cloud` | `null`, or `{ name, provider, changed, newerInCloud, standing }`: the copy in the cloud. `changed` says there are changes here since the last upload or download. `standing` is `same`, `upload`, `download` or `bothChanged`, and `null` without `--check`, which asks the cloud and needs no password of the copy |
+| `cloud` | `null`, or `{ name, provider, changed, newerInCloud, standing }`: the copy in the cloud. `changed` says there are changes here since the last upload or download. `standing` is `same`, `upload`, `download` or `bothChanged`, and `null` when the cloud wasn't asked. `--check` asks it, and needs no password of the copy |
 
 ### `accounts [--owner NAME|ID]… [--account REGEX] [--include-comparison]`
 
@@ -181,14 +181,14 @@ differs is written. A file whose strategy is gone is `noStrategy` and left as it
 A file with a row that was read before and can't be read now is `held`: nothing of it is written, it is listed under
 `needsAttention` as `unread` with the reason, and the other files are saved. A row that a rule now skips is read, so what
 it gave is removed. The same holds for a newer version of a file that `--replaced remove` would otherwise put in the place
-of the old one, when more of its rows can't be read than could not be before.
+of the old one, when a row of it can't be read, unless the old one had that very row and couldn't read it either.
 
 ### What `import` prints
 
 | Field | |
 |---|---|
 | `folders` | `[{ folder, status }]` |
-| `files` | `[{ folder, file, status, new, changed, gone, same, unreadRows }]`: the last five count records; `folder` is `null` for `read-again` |
+| `files` | `[{ folder, file, status, new, changed, gone, same, unreadRows }]`: `new`, `changed`, `gone` and `same` count records, and `unreadRows` rows; `folder` is `null` for `read-again` |
 | `downloads` | `[{ connection, strategy, status, records }]`: `records` are the new ones |
 | `transactions` | `{ made, changed, removed }` |
 | `suggestions` | `{ matches, accounts }`: questions that wait in the app |
@@ -200,7 +200,8 @@ connection that fails never stops the others.
 ### `download [--discard-changes] [--copy MARK]`
 
 Replaces the database here by the cloud copy. `--copy` chooses when two devices uploaded without seeing each other; the
-marks are listed. Prints `{ database, name, standing, moved }`.
+marks are listed. The other copy stays in the cloud, so `standing` is then `bothChanged` and it exits 3, until
+`mm upload --replace-cloud` keeps only this one. Prints `{ database, name, standing, moved }`.
 
 ### `upload [--replace-cloud]`
 

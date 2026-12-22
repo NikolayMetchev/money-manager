@@ -77,6 +77,15 @@ class SqlCommandTest {
         }
 
     @Test
+    fun thePasswordLineOfStdinIsNotPartOfTheStatement() =
+        withFixture {
+            val run = mm("--vault-password-stdin", "sql", "-", input = listOf("the password", "SELECT 1", "AS one"))
+
+            assertEquals(ExitCodes.OK, run.exitCode, run.stderr)
+            assertContains(run.stdout, "one")
+        }
+
+    @Test
     fun anythingButOneSelectIsAUsageErrorAndChangesNothing() =
         withFixture {
             val before = entityCount()

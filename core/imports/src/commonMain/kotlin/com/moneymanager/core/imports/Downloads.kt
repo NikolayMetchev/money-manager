@@ -47,8 +47,9 @@ suspend fun ImportRun.download(
             runCatchingCancellable { connections.restore() }
                 .fold({ false }) { it is CredentialVaultLockedException || throw it }
     val wanted = connections.list().filter { strategies.isEmpty() || it.strategy.name in strategies }
-    if (locked && wanted.isEmpty()) {
-        needs(AttentionKind.CONNECTION, "credentials file", "It is locked, so the connections in it weren't downloaded")
+    // One that needs its secrets says so itself.
+    if (locked && wanted.none { it.requiredSecrets.isNotEmpty() }) {
+        needs(AttentionKind.CONNECTION, "credentials file", "It is locked, so connections that only it knows weren't downloaded")
     }
     for ([index, connection] in wanted.withIndex()) {
         scope.report("Connection ${index + 1} of ${wanted.size}", index.toFloat() / wanted.size)
@@ -79,15 +80,18 @@ private suspend fun ImportRun.downloadOne(
     }
 
     // What a server or a library says may quote the request, so anything secret is taken out.
-    fun clean(text: String): String =
-        vault
-            .bundleOrNull()
-            ?.apiCredential(strategy, name)
-            ?.secrets
-            .orEmpty()
-            .values
-            .filter { it.length >= MINIMUM_SECRET }
-            .fold(text) { result, secret -> result.replace(secret, "***") }
+    fun clean(text: String): String {
+        val secrets =
+            vault
+                .bundleOrNull()
+                ?.apiCredential(strategy, name)
+                ?.secrets
+                .orEmpty()
+                .values
+                .filter { it.isNotEmpty() && it in text }
+        if (secrets.any { it.length < MINIMUM_SECRET }) return "It failed, and why isn't shown as it may have a secret in it"
+        return secrets.sortedByDescending { it.length }.fold(text) { result, secret -> result.replace(secret, "***") }
+    }
     runCatchingCancellable {
         scope.child("connection:${connection.id}", name, "Downloading") {
             // The task logs what it fails with, so the message is cleaned before it leaves.
@@ -149,5 +153,5 @@ private class DownloadFailed(
     message: String,
 ) : Exception(message)
 
-// Shorter ones would blank ordinary words.
+// Taking a shorter one out would blank parts of ordinary words, and show what it is.
 private const val MINIMUM_SECRET = 6

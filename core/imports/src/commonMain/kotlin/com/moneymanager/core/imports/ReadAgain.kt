@@ -140,7 +140,7 @@ private suspend fun ImportRun.keptBack(
     file: StoredFile,
     read: FileBatch,
 ): Boolean {
-    val lost = database.lostRows(file.source, read, sameFile = true) ?: return false
+    val lost = database.lostRows(file.source, read) ?: return false
     val unknown =
         if (read.batch.unread.any { it.reason == ACCOUNT_NOT_CHOSEN }) {
             " The account that was chosen for it isn't recorded."

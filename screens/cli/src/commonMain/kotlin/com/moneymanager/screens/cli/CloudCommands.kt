@@ -3,7 +3,6 @@ package com.moneymanager.screens.cli
 import co.touchlab.kermit.Logger
 import com.github.ajalt.clikt.command.SuspendingCliktCommand
 import com.github.ajalt.clikt.core.Context
-import com.github.ajalt.clikt.core.UsageError
 import com.github.ajalt.clikt.core.requireObject
 import com.github.ajalt.clikt.parameters.options.flag
 import com.github.ajalt.clikt.parameters.options.option
@@ -54,16 +53,31 @@ internal class DownloadCommand : SuspendingCliktCommand(name = "download") {
 
     override suspend fun run() {
         val result =
-            runtime.database.session(replacing = true) { session ->
+            runtime.database.session(replacing = true, copy = copy) { session ->
                 val binding = session.requireBinding()
                 session.unlockCloud()
                 val before = session.ledger.mark()
-                val wanted = copy?.let { session.copyMarked(it) }
-                runtime.download(session, wanted, discard)
-                CloudResultJson(session.ledger.location, binding.name, Standing.SAME.json, session.ledger.mark() != before)
+                // Opening it has fetched it already when it wasn't here.
+                if (!session.restored) {
+                    val wanted =
+                        copy?.let { mark ->
+                            session.cloud
+                                .check(session.ledger)
+                                .copies
+                                .marked(mark)
+                        }
+                    runtime.download(session, wanted, discard)
+                }
+                // The other copies are still there after one was chosen.
+                val standing = if (copy == null) Standing.SAME else session.cloud.check(session.ledger).standing
+                val moved = session.restored || session.ledger.mark() != before
+                CloudResultJson(session.ledger.location, binding.name, standing.json, moved)
             }
         runtime.output.emit(result, CloudResultJson.serializer()) {
             keyValueTable(listOf("Database" to it.database, "Cloud copy" to it.name, "Downloaded" to if (it.moved) "yes" else "no"))
+        }
+        if (result.standing != Standing.SAME.json) {
+            needsAttention("The cloud still has the other copy: `mm upload --replace-cloud` keeps only this one.")
         }
     }
 
@@ -93,10 +107,7 @@ internal class DownloadCommand : SuspendingCliktCommand(name = "download") {
             }
 
             is SeveralCloudCopies -> {
-                needsAttention(
-                    "Two devices uploaded without seeing each other. Choose with --copy: " +
-                        failure.copies.joinToString { it.mark },
-                )
+                chooseCopy(failure.copies)
             }
 
             else -> {
@@ -107,12 +118,6 @@ internal class DownloadCommand : SuspendingCliktCommand(name = "download") {
 
     private suspend fun CliRuntime.loseChanges(): Boolean =
         console.interactive && console.confirm("Lose the changes here that are not in the cloud", default = false)
-
-    private suspend fun CliSession.copyMarked(mark: String): CloudCopy {
-        val copies = cloud.check(ledger).copies
-        return copies.singleOrNull { it.mark.startsWith(mark) }
-            ?: throw UsageError("No one copy has the mark $mark. There are: ${copies.joinToString { it.mark }}")
-    }
 }
 
 internal class UploadCommand : SuspendingCliktCommand(name = "upload") {

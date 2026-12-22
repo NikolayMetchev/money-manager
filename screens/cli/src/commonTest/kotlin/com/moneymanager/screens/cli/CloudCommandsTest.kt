@@ -1,5 +1,6 @@
 package com.moneymanager.screens.cli
 
+import com.moneymanager.core.cloud.CLOUD_FOLDER
 import com.moneymanager.core.db.saveImportStrategy
 import kotlinx.serialization.json.Json
 import kotlin.test.Test
@@ -115,6 +116,50 @@ class CloudCommandsTest {
 
             assertEquals(ExitCodes.OK, mm("download", "--discard-changes", env = PASSWORD).exitCode)
             assertFalse("Here" in mm("strategies").stdout)
+        }
+
+    @Test
+    fun aCopyIsChosenWhenTwoDevicesUploadedAtOnceWhetherTheDatabaseIsHereOrNot() =
+        withFixture {
+            connectToCloud()
+            change()
+            cli.cloud.folder(CLOUD_FOLDER).beforeUpload = { uploadFromAnotherDevice() }
+            mm("upload", env = PASSWORD)
+
+            val unchosen = mm("download", env = PASSWORD)
+            val marks =
+                unchosen.stderr
+                    .substringAfter("--copy`: ")
+                    .trim()
+                    .split(", ")
+            val chosen = mm("download", "--copy", marks.first(), "--discard-changes", env = PASSWORD)
+
+            assertEquals(ExitCodes.NEEDS_ATTENTION, unchosen.exitCode, unchosen.stderr)
+            assertEquals(2, marks.size, unchosen.stderr)
+            assertEquals(ExitCodes.NEEDS_ATTENTION, chosen.exitCode, chosen.stderr)
+            assertEquals("bothChanged", chosen.read<CloudResultJson>().standing)
+            assertContains(chosen.stderr, "--replace-cloud")
+
+            fileLedgerStore().delete(location)
+            val gone = mm("accounts", env = PASSWORD)
+            val fetched = mm("download", "--copy", marks.last(), env = PASSWORD)
+
+            assertEquals(ExitCodes.NEEDS_ATTENTION, gone.exitCode, gone.stderr)
+            assertContains(gone.stderr, marks.last())
+            assertTrue(fetched.read<CloudResultJson>().moved, fetched.stderr)
+            assertTrue(exists())
+        }
+
+    @Test
+    fun aFailedCommandNeverAsksForThePasswordOfTheCloudCopy() =
+        withFixture {
+            connectToCloud()
+            change()
+
+            val run = mm("--push", "sql", "DELETE FROM source", interactive = true)
+
+            assertEquals(ExitCodes.USAGE, run.exitCode, run.stderr)
+            assertFalse("Password" in run.stderr, run.stderr)
         }
 
     @Test

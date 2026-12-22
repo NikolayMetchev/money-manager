@@ -7,6 +7,8 @@ import com.moneymanager.core.db.sql.MoneyManagerDatabase
 import com.moneymanager.core.engine.ImportReport
 import com.moneymanager.core.engine.RequestStatus
 import com.moneymanager.core.engine.SourceReport
+import com.moneymanager.core.engine.SuggestionCounts
+import com.moneymanager.core.engine.suggestionCounts
 import com.moneymanager.core.strategy.StoredStrategy
 import com.moneymanager.core.strategy.Strategy
 import com.moneymanager.core.strategy.StrategyFiles
@@ -28,8 +30,7 @@ class ImportRun private constructor(
     private val made = mutableSetOf<Long>()
     private val changed = mutableSetOf<Long>()
     private val removed = mutableSetOf<Long>()
-    private var matchSuggestions = 0
-    private var accountSuggestions = 0
+    private var suggestions: SuggestionCounts? = null
 
     internal fun needs(
         kind: AttentionKind,
@@ -44,10 +45,7 @@ class ImportRun private constructor(
         changed += report.transactionsChanged
         removed += report.transactionsRemoved
         // Suggestions are worked out over the whole database, so the latest report has them all.
-        if (report.changed) {
-            matchSuggestions = report.matchSuggestions.size
-            accountSuggestions = report.accountSuggestions.size
-        }
+        suggestions = SuggestionCounts(report.matchSuggestions.size, report.accountSuggestions.size)
     }
 
     internal fun fileRead(
@@ -70,12 +68,10 @@ class ImportRun private constructor(
 
     /** The strategies for files: this database's, and the built-in ones that it has none of the same name of. */
     internal suspend fun fileStrategies(): List<Strategy> {
-        val own =
-            StrategyFiles(database)
-                .stored()
-                .filterIsInstance<StoredStrategy.Readable>()
-                .map { it.strategy }
-        val names = own.map { it.name.lowercase() }.toSet()
+        val stored = StrategyFiles(database).stored()
+        val own = stored.filterIsInstance<StoredStrategy.Readable>().map { it.strategy }
+        // One that can't be read keeps its name: the built-in one would read the files differently without a word.
+        val names = stored.map { it.name.lowercase() }.toSet()
         return (own + builtInStrategies.filter { it.name.lowercase() !in names })
             .filter { it.api == null && it.recognise != null }
     }
@@ -90,6 +86,7 @@ class ImportRun private constructor(
         if (decisions.isNotEmpty()) {
             needs(AttentionKind.DECISION, "decisions", "${decisions.size} decision(s) no longer have their record")
         }
+        val waiting = suggestions ?: database.suggestionCounts()
         return ImportOutcome(
             folders.toList(),
             files.toList(),
@@ -97,8 +94,8 @@ class ImportRun private constructor(
             (made - removed).size,
             (changed - made - removed).size,
             (removed - made).size,
-            matchSuggestions,
-            accountSuggestions,
+            waiting.matches,
+            waiting.accounts,
             attention.toList(),
         )
     }

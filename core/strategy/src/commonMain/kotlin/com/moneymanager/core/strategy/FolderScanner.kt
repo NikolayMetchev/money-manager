@@ -31,7 +31,9 @@ data class ScanProblem(
 class Replacement(
     val previousSource: Long,
     val previous: SourceKey,
-    val file: FileBatch,
+    /** What was read of the new version, or null when it is [stored] already, from another place or time. */
+    val file: FileBatch?,
+    val stored: Long?,
 )
 
 /** A scan is read-only until its preview is confirmed; the caller can keep replaced sources after seeing the report. */
@@ -47,9 +49,12 @@ class FolderScan internal constructor(
     suspend fun replacements(): List<Replacement> =
         request.folderLinks.mapNotNull { link ->
             val previous = link.previousSource ?: return@mapNotNull null
-            val file = request.files.firstOrNull { it.batch.source == link.source } ?: return@mapNotNull null
+            val file = request.files.firstOrNull { it.batch.source == link.source }
+            val stored = database.filesQueries.fileByChecksum(link.source.value).awaitAsOneOrNull()
+            // The same content at a new path replaces nothing.
+            if (stored == previous) return@mapNotNull null
             val checksum = database.filesQueries.sourceChecksum(previous).awaitAsOne()
-            Replacement(previous, SourceKey(checksum), file)
+            Replacement(previous, SourceKey(checksum), file, stored)
         }
 
     /** The files that are new or changed since the last scan. */

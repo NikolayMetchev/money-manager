@@ -6,7 +6,9 @@ import com.moneymanager.core.cloud.ChangesNotInCloud
 import com.moneymanager.core.cloud.CloseChoice
 import com.moneymanager.core.cloud.CloseProblem
 import com.moneymanager.core.cloud.CloudBinding
+import com.moneymanager.core.cloud.CloudCopy
 import com.moneymanager.core.cloud.CloudDatabases
+import com.moneymanager.core.cloud.NoCloudCopy
 import com.moneymanager.core.cloud.close
 import com.moneymanager.core.db.Ledger
 import com.moneymanager.core.session.Databases
@@ -38,12 +40,29 @@ internal class CliSession(
     val cloud: CloudDatabases,
     val vault: CredentialVault,
     private val console: Console,
+    /** The database wasn't here and was fetched from the cloud for this command. */
+    val restored: Boolean,
 ) {
     /** A download replaces it, so it is asked for each time. */
     val ledger: Ledger get() = checkNotNull(databases.current.value)
 
     /** The copy in the cloud of the open database, which there has to be one of. */
     fun requireBinding(): CloudBinding = cloud.binding(ledger.location) ?: throw UsageError("This database has no copy in the cloud")
+
+    /** Fetches the database that isn't here: the copy whose mark starts with [mark], or the only one. */
+    suspend fun restore(
+        location: String,
+        mark: String?,
+    ) {
+        unlockCloud(location)
+        cloud.restore(location) { copies ->
+            when {
+                mark != null -> copies.marked(mark)
+                copies.isEmpty() -> throw NoCloudCopy()
+                else -> copies.singleOrNull() ?: chooseCopy(copies)
+            }
+        }
+    }
 
     /** Takes the password of the copy in the cloud, from the environment or the person, until one opens it. */
     suspend fun unlockCloud(location: String = ledger.location) {
@@ -88,11 +107,13 @@ internal class CliDatabase(
 
     /**
      * Opens the database, runs [block] on it and closes it. With [dropRestoredCopy], a copy fetched from the cloud only
-     * for this command is deleted again. [replacing] is for `download`, which does the fetching itself.
+     * for this command is deleted again. [replacing] is for `download`, which does the fetching itself, and [copy] is the
+     * mark of the copy to fetch when the cloud holds several.
      */
     suspend fun <T> session(
         dropRestoredCopy: Boolean = false,
         replacing: Boolean = false,
+        copy: String? = null,
         block: suspend (CliSession) -> T,
     ): T =
         coroutineScope {
@@ -104,10 +125,10 @@ internal class CliDatabase(
             val location = locate(databases)
             vault.bindToDatabase(location)
             val unlocker = launch { VaultUnlocker(vault, console).answerRequests() }
-            val session = CliSession(databases, cloud, vault, console)
+            val restored = cloud.binding(location) != null && !platform.store.exists(location)
+            val session = CliSession(databases, cloud, vault, console, restored)
             try {
-                val restored = cloud.binding(location) != null && !platform.store.exists(location)
-                if (restored) session.unlockCloud(location)
+                if (restored) session.restore(location, copy)
                 databases.open(location)
                 var succeeded = false
                 val drop = restored && dropRestoredCopy
@@ -182,10 +203,11 @@ internal class CliDatabase(
     private suspend fun passwordToUpload(
         session: CliSession,
         binding: CloudBinding,
+        ask: Boolean,
     ): String? {
         if (session.cloud.isUnlocked(binding.location)) return null
         return console.suppliedCloudPassword()
-            ?: console.takeIf { it.interactive }?.secret("Password of the cloud copy ${binding.name}")
+            ?: console.takeIf { ask && it.interactive }?.secret("Password of the cloud copy ${binding.name}")
     }
 
     private suspend fun close(
@@ -207,7 +229,7 @@ internal class CliDatabase(
         val keepLocal =
             options.keepLocal
                 ?: if (dropRestored) false else person?.confirm("Keep the database on this device", default = true) != false
-        val password = if (upload) passwordToUpload(session, binding) else null
+        val password = if (upload) passwordToUpload(session, binding, ask) else null
         val losing = !keepLocal && changed && !upload
         val discard =
             losing && person?.confirm("Delete it here and lose the changes that are not in the cloud", default = false) == true
@@ -218,6 +240,16 @@ internal class CliDatabase(
         }
     }
 }
+
+/** The one copy whose mark starts with [mark]. */
+internal fun List<CloudCopy>.marked(mark: String): CloudCopy =
+    singleOrNull { it.mark.startsWith(mark) }
+        ?: throw UsageError("No one copy has the mark $mark. There are: ${joinToString { it.mark }}")
+
+internal fun chooseCopy(copies: List<CloudCopy>): Nothing =
+    needsAttention(
+        "Two devices uploaded without seeing each other. Choose with `mm download --copy`: ${copies.joinToString { it.mark }}",
+    )
 
 private val CloseProblem.explanation: String
     get() =

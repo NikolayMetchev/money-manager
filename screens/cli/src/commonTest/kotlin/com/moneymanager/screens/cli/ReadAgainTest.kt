@@ -206,6 +206,82 @@ class ReadAgainTest {
         }
 
     @Test
+    fun aNewVersionThatCannotReadAnotherRowThanTheOldOneIsHeld() =
+        withDatabase { files ->
+            writeText(files.file("statement.csv"), TWO_ROWS.replace("2026-05-01", "bad"))
+            database {
+                it.saveImportStrategy("Statements", dated("yyyy-MM-dd"))
+                it.folderFor(files.path)
+            }
+            mm("import", "dirs")
+            val before = ledger()
+            writeText(files.file("statement.csv"), TWO_ROWS.replace("2026-05-02", "bad"))
+
+            val run = mm("import", "dirs", "--replaced", "remove")
+
+            assertEquals(setOf("statement.csv" to "held"), run.statuses(), run.stdout)
+            assertEquals(before, ledger())
+        }
+
+    @Test
+    fun aRowThatNeitherVersionCanReadHoldsNothingBack() =
+        withDatabase { files ->
+            writeText(files.file("statement.csv"), TWO_ROWS.replace("2026-05-01", "bad"))
+            database {
+                it.saveImportStrategy("Statements", dated("yyyy-MM-dd"))
+                it.folderFor(files.path)
+            }
+            mm("import", "dirs")
+            writeText(files.file("statement.csv"), TWO_ROWS.replace("2026-05-01", "bad").replace("-9", "-8"))
+
+            val run = mm("import", "dirs", "--replaced", "remove")
+
+            assertEquals(1, run.summary().transactions.removed, run.stdout)
+        }
+
+    @Test
+    fun aStoredFileWithUnreadRowsDoesNotTakeThePlaceOfAnother() =
+        withDatabase { files ->
+            val spoiled = TWO_ROWS.replace("2026-05-02", "bad")
+            writeText(files.file("statement.csv"), TWO_ROWS)
+            writeText(files.file("other.csv"), spoiled)
+            database {
+                it.saveImportStrategy("Statements", dated("yyyy-MM-dd"))
+                it.folderFor(files.path)
+            }
+            mm("import", "dirs")
+            val before = ledger()
+            writeText(files.file("statement.csv"), spoiled)
+
+            val run = mm("import", "dirs", "--replaced", "remove")
+
+            assertEquals(ExitCodes.NEEDS_ATTENTION, run.exitCode, run.stderr + run.stdout)
+            assertContains(run.statuses(), "statement.csv" to "held")
+            assertEquals(before, ledger())
+        }
+
+    @Test
+    fun theWaitingSuggestionsAreCountedWhenNothingChanged() =
+        withDatabase { files ->
+            // Two accounts whose names are nearly the same are a question.
+            writeText(files.file("statement.csv"), TWO_ROWS)
+            database {
+                it.saveImportStrategy("Statements", dated("yyyy-MM-dd"))
+                it.folderFor(files.path)
+                it.createEntity(EntityKind.ACCOUNT, "Joint Savings Account", Instant.parse("2026-01-01T00:00:00Z"))
+                it.createEntity(EntityKind.ACCOUNT, "Joint Savings Acount", Instant.parse("2026-01-01T00:00:00Z"))
+            }
+
+            val first = mm("import", "dirs").summary().suggestions
+            val nothingNew = mm("import", "dirs").summary().suggestions
+            val again = mm("import", "read-again").summary().suggestions
+
+            assertEquals(1, first.accounts)
+            assertEquals(first, nothingNew)
+            assertEquals(first, again)
+        }
+
+    @Test
     fun aNewVersionWithARowThatCannotBeReadDoesNotRemoveTheOldTransactions() =
         withDatabase { files ->
             writeText(files.file("statement.csv"), TWO_ROWS)
