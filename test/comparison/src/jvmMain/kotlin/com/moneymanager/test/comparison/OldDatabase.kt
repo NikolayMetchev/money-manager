@@ -35,6 +35,7 @@ class OldDatabase(
     val downloads: List<Given.Download>,
     val cards: Map<String, String>,
     val balances: Balances,
+    val accountPatterns: Map<String, List<String>>,
 )
 
 /**
@@ -93,7 +94,14 @@ private suspend fun DatabaseComponent.read(): OldDatabase {
             .first()
             .filter { it.attributeType.id.id == WellKnownIds.ACCOUNT_CARD_LAST4_ATTR_TYPE_ID }
             .associate { names.getValue(it.accountId) to it.value }
-    return OldDatabase(files, downloads(), cards, balances())
+    // The old app's global account router matches the whole reported name, ignoring case.
+    val accountPatterns =
+        accountMappingRepository
+            .getAllMappings()
+            .first()
+            .filter { it.strategyId == null }
+            .groupBy({ names.getValue(it.accountId) }, { "(?i:${it.valuePattern.pattern})" })
+    return OldDatabase(files, downloads(), cards, balances(), accountPatterns)
 }
 
 /** Every download that was kept, the oldest first. The provider may not give out payments this old any more. */

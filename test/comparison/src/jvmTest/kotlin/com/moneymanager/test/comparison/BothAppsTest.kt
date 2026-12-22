@@ -28,6 +28,15 @@ class BothAppsTest {
         }
 
     @Test
+    fun the_persons_account_patterns_are_replayed() =
+        runTest(timeout = 10.minutes) {
+            val gift = OracleCorpus.MONZO_JOINT.gift()
+            val balances = requireNotNull(newApp.balances(Gift(gift.sources, gift.cards, mapOf("Groceries" to listOf("(?i:tesco)")))))
+            assertEquals("12.4", balances[Holding("Groceries", "GBP")].plain())
+            assertEquals("0", balances[Holding("Tesco", "GBP")].plain())
+        }
+
+    @Test
     fun accounts_of_a_program_that_is_only_compared_with_are_left_out() =
         runTest(timeout = 10.minutes) {
             val accounts = oldBalances(OracleCorpus.BINANCE_KOINLY).holdings.map { it.account }

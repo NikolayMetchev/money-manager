@@ -27,10 +27,11 @@ sealed interface Given {
     ) : Given
 }
 
-/** All that is given to an app: [sources], in this order, and the last four digits of the card of an account. */
+/** All that is given to an app: [sources], in this order, and the person’s card identifiers and account name patterns. */
 class Gift(
     val sources: List<Given>,
     val cards: Map<String, String> = emptyMap(),
+    val accountPatterns: Map<String, List<String>> = emptyMap(),
 )
 
 fun OracleScenario.gift(): Gift = Gift(sources.map { it.given() }, cardLast4)

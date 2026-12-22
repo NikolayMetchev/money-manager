@@ -44,8 +44,8 @@ val INTENDED: List<IntendedDifference> =
         differs(CURVE_TWICE, "Curve Cashback", "CPT", "0", "-25", CURVE_CASH),
         differs("Crypto.com card + PayPal CSV (conduit)", "PayPal Bank Transfers", "GBP", "8", "0", PLACEHOLDER),
         differs("Crypto.com card + PayPal CSV (conduit)", "Unidentified", "GBP", "0", "8", PLACEHOLDER),
-        differs("Crypto.com card + Curve export", "Curve card 7721", "EUR", "-50", "0", PLACEHOLDER),
-        differs("Crypto.com card + Curve export", "Unidentified", "EUR", "0", "-50", PLACEHOLDER),
+        differs("Crypto.com card + Curve export", "Curve card 7721", "EUR", "-50", "0", "The saved card number identifies the account"),
+        differs("Crypto.com card + Curve export", "Crypto.com Card", "EUR", "0", "-50", "The saved card number identifies the account"),
     )
 
 @Suppress("LongParameterList")

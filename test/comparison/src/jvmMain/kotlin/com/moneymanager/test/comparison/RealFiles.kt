@@ -3,8 +3,10 @@ package com.moneymanager.test.comparison
 import co.touchlab.kermit.Logger
 import co.touchlab.kermit.Severity
 import com.moneymanager.csvimporter.importFileChecksum
+import com.moneymanager.domain.model.ImportFileKind
 import com.moneymanager.domain.model.importFileKind
 import kotlinx.coroutines.runBlocking
+import kotlinx.serialization.json.Json
 import java.nio.file.Path
 import kotlin.io.path.Path
 import kotlin.io.path.getLastModifiedTime
@@ -12,6 +14,7 @@ import kotlin.io.path.isDirectory
 import kotlin.io.path.isRegularFile
 import kotlin.io.path.name
 import kotlin.io.path.readBytes
+import kotlin.io.path.readText
 import kotlin.io.path.walk
 import kotlin.system.exitProcess
 import kotlin.time.toKotlinInstant
@@ -26,25 +29,32 @@ import kotlin.time.toKotlinInstant
  * a commit or a pull request. `bazel run` would send the paths to BuildBuddy, so build it and start it yourself:
  * ```
  * bazel build --config=rbe //test/comparison:real_files
- * bazel-bin/test/comparison/real_files <folder> <database> [--strategy <name>]… [--account <name>]… [--include-old-ledger] [--compare-readable]
+ * bazel-bin/test/comparison/real_files <folder> <database> [--strategy <name>]… [--account <name>]… [--include-old-ledger] [--compare-readable] [--typed-pages <json>]
  * ```
  * A strategy is checked before v2 reads everything by naming it and the accounts of its own lines: v2 gets only the files that
  * the old app imported with those strategies, or downloads they made, and only the balances of those accounts are compared. The
  * other ends of their transactions are shared with other sources, so they are left out. `--include-old-ledger` also reads
  * the old database itself as Money Manager comparison evidence. `--compare-readable` prints a partial comparison if
- * files are unread, listing any omitted files. The full comparison remains strict.
+ * files are unread, listing any omitted files. The full comparison remains strict. `--typed-pages` supplies a private JSON map
+ * of old file checksums to zero-based page numbers and their transcribed lines. The originals are still retained.
  */
 fun main(args: Array<String>) {
     Logger.setMinSeverity(Severity.Error)
     val flags = args.drop(2)
     val options = flags.filterNot { it in setOf(INCLUDE_LEDGER, COMPARE_READABLE) }.chunked(2)
-    if (args.size < 2 || options.any { it.size != 2 || it.first() !in setOf(STRATEGY, ACCOUNT) }) {
-        System.err
-            .println("usage: real_files <folder> <database> [$STRATEGY <name>]… [$ACCOUNT <name>]… [$INCLUDE_LEDGER] [$COMPARE_READABLE]")
+    if (args.size < 2 || options.any { it.size != 2 || it.first() !in setOf(STRATEGY, ACCOUNT, TYPED_PAGES) }) {
+        System.err.println(
+            "usage: real_files <folder> <database> [$STRATEGY <name>]… [$ACCOUNT <name>]… " +
+                "[$INCLUDE_LEDGER] [$COMPARE_READABLE] [$TYPED_PAGES <json>]",
+        )
         exitProcess(2)
     }
     val [folder, database] = args.take(2).map { Path(it) }
     val named = { option: String -> options.filter { it.first() == option }.map { it.last() }.toSet() }
+    val typedFiles = named(TYPED_PAGES)
+    require(typedFiles.size <= 1) { "Supply at most one transcription file" }
+    val typedPages =
+        typedFiles.singleOrNull()?.let { Json.decodeFromString<Map<String, Map<Int, List<String>>>>(Path(it).readText()) }.orEmpty()
     runBlocking {
         realFilesReport(
             folder,
@@ -53,6 +63,8 @@ fun main(args: Array<String>) {
             only = Only(named(STRATEGY), named(ACCOUNT)),
             includeOldLedger = INCLUDE_LEDGER in flags,
             compareReadable = COMPARE_READABLE in flags,
+            progress = System.err::println,
+            typedPages = typedPages,
         )
     }.forEach(::println)
 }
@@ -67,6 +79,8 @@ suspend fun realFilesReport(
     unread: suspend (Gift) -> List<String> = { it.unreadFiles() + it.unreadDownloads() },
     includeOldLedger: Boolean = false,
     compareReadable: Boolean = false,
+    progress: (String) -> Unit = {},
+    typedPages: Map<String, Map<Int, List<String>>> = emptyMap(),
 ): List<String> {
     require(folder.isDirectory()) { "There is no folder at $folder" }
     val old = readOldDatabase(database)
@@ -83,10 +97,26 @@ suspend fun realFilesReport(
     val typed = imported.values.filter { it.withoutOriginal && it.checksum !in inBoth }
     val onlyInDatabase = imported.values.filter { it.checksum !in inBoth && !it.withoutOriginal }
 
+    require(typedPages.keys.all { it in inBoth }) { "Every transcription must identify an original file in the replay" }
+    require(
+        typedPages.all { [sum, pages] ->
+            importFileKind(imported.getValue(sum).name) == ImportFileKind.PDF &&
+                pages.isNotEmpty() &&
+                pages.keys.all { it >= 0 }
+        },
+    ) { "Transcriptions must identify PDF pages by their non-negative page numbers" }
+
     val files =
         both.map { [file, sum] ->
             val kept = imported.getValue(sum)
-            Given.File(kept.name, file.readBytes(), kept.account, kept.typed, kept.producedAt, kept.chosenStrategy())
+            Given.File(
+                kept.name,
+                file.readBytes(),
+                kept.account,
+                kept.typed + typedPages[sum].orEmpty(),
+                kept.producedAt,
+                kept.chosenStrategy(),
+            )
         } + typed.map { Given.File(it.name, ByteArray(0), it.account, it.typed, it.producedAt, it.chosenStrategy()) } +
             if (includeOldLedger) {
                 listOf(
@@ -102,8 +132,8 @@ suspend fun realFilesReport(
                 emptyList()
             }
     val downloads = old.downloads.filter { only.strategies.isEmpty() || it.name in only.strategies }
-    val gift = Gift(files.sortedBy { it.producedAt } + downloads, old.cards)
-    val partial = if (compareReadable) replayReadable(gift) else null
+    val gift = Gift(files.sortedBy { it.producedAt } + downloads, old.cards, old.accountPatterns)
+    val partial = if (compareReadable) replayReadable(gift, progress) else null
     val new = (if (partial == null) newApp.balances(gift) else partial.balances)?.of(only.accounts)
     val oldBalances = old.balances.of(only.accounts)
 
@@ -145,6 +175,7 @@ private const val STRATEGY = "--strategy"
 private const val ACCOUNT = "--account"
 private const val INCLUDE_LEDGER = "--include-old-ledger"
 private const val COMPARE_READABLE = "--compare-readable"
+private const val TYPED_PAGES = "--typed-pages"
 
 private fun Balances.of(accounts: Set<String>): Balances =
     if (accounts.isEmpty()) this else Balances(holdings.filter { it.account in accounts }.map { it to this[it] })

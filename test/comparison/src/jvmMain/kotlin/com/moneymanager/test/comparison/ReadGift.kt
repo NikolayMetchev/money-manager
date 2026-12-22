@@ -6,10 +6,16 @@ import com.moneymanager.core.db.registerConnection
 import com.moneymanager.core.db.saveImportStrategy
 import com.moneymanager.core.db.withInMemoryLedger
 import com.moneymanager.core.engine.DownloadBatch
+import com.moneymanager.core.engine.EntityKind
 import com.moneymanager.core.engine.FileBatch
 import com.moneymanager.core.engine.ImportRequest
+import com.moneymanager.core.engine.TypedFact
+import com.moneymanager.core.engine.addEntityFacts
 import com.moneymanager.core.engine.applyRequest
+import com.moneymanager.core.engine.createEntity
 import com.moneymanager.core.engine.requireSaved
+import com.moneymanager.core.engine.setEntityPattern
+import com.moneymanager.core.model.AccountIdentifier
 import com.moneymanager.core.model.AccountRecord
 import com.moneymanager.core.model.Fact
 import com.moneymanager.core.strategy.Connection
@@ -34,13 +40,17 @@ import kotlin.time.Instant
 
 internal val FILE_TIME = Instant.parse("2026-12-01T00:00:00Z")
 
-internal suspend fun Gift.readFiles(unread: MutableList<String>? = null): List<FileBatch>? =
+internal suspend fun Gift.readFiles(
+    unread: MutableList<String>? = null,
+    progress: (String) -> Unit = {},
+): List<FileBatch>? =
     sources
         .filterIsInstance<Given.File>()
         .let { files -> files.mapIndexed { index, file -> file to (file.producedAt ?: (FILE_TIME - (files.size - index).seconds)) } }
         // Each file is produced a moment after the one before, as files a person downloads one by one are: two produced at the
         // same moment that disagree are set aside.
-        .mapNotNull { [source, producedAt] ->
+        .mapIndexedNotNull { index, [source, producedAt] ->
+            progress("Reading file ${index + 1} of ${sources.count { it is Given.File }}")
             val reading = source.read(producedAt)
             val failure = source.unreadReason(reading)
             if (failure != null) {
@@ -64,22 +74,36 @@ internal data class PartialReplay(
 )
 
 /** A diagnostic replay that omits whole unread files and identifies each omission. */
-internal suspend fun replayReadable(gift: Gift): PartialReplay {
+internal suspend fun replayReadable(
+    gift: Gift,
+    progress: (String) -> Unit = {},
+): PartialReplay {
     val unread = mutableListOf<String>()
-    val files = checkNotNull(gift.readFiles(unread))
-    val balances = replayFiles(gift, files)
+    val files = checkNotNull(gift.readFiles(unread, progress))
+    val balances = replayFiles(gift, files, progress)
     return PartialReplay(balances, unread + if (balances == null) gift.unreadDownloads() else emptyList())
 }
 
 private suspend fun replayFiles(
     gift: Gift,
     files: List<FileBatch>,
+    progress: (String) -> Unit = {},
 ): Balances? =
     withInMemoryLedger { database ->
+        for (name in gift.cards.keys + gift.accountPatterns.keys) {
+            val account = database.createEntity(EntityKind.ACCOUNT, name, FILE_TIME)
+            gift.cards[name]?.let { digits ->
+                database.addEntityFacts(account, listOf(TypedFact.AccountId(AccountIdentifier.CardLastFour(digits))), FILE_TIME)
+            }
+            for (pattern in gift.accountPatterns[name].orEmpty()) {
+                database.setEntityPattern(account, pattern, FILE_TIME)
+            }
+        }
         val downloads = mutableListOf<DownloadBatch>()
         val connections = mutableMapOf<String, Connection>()
         val earlier = mutableMapOf<String, Map<String, List<JsonElement>>>()
         for ([index, source] in gift.sources.filterIsInstance<Given.Download>().withIndex()) {
+            progress("Reading download ${index + 1} of ${gift.sources.count { it is Given.Download }}")
             val producedAt = source.producedAt ?: (FILE_TIME + index.seconds)
             val strategy = builtInStrategies.singleOrNull { it.name == source.name && it.api != null } ?: return@withInMemoryLedger null
             val connection =
@@ -99,7 +123,9 @@ private suspend fun replayFiles(
                     (previous[name].orEmpty() + current[name].orEmpty()).distinct()
                 }
         }
+        progress("Saving ${files.size} readable files and ${downloads.size} downloads in one database")
         database.applyRequest(ImportRequest(files, FILE_TIME, downloads = downloads)).requireSaved()
+        progress("Comparing balances")
         Balances(
             database.ledgerQueries
                 .allCountedLegs()
