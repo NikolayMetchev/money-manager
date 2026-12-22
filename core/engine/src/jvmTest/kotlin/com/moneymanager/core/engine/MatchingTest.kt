@@ -21,6 +21,32 @@ import kotlin.time.Instant
 
 class MatchingTest {
     @Test
+    fun `a payslip itemises a bank receipt and its deductions are counted once`() {
+        val payslip =
+            Record(
+                SourceKey("payslip"),
+                "2026-01-30",
+                "Pay",
+                listOf(
+                    Line(Standing.Claimed, Movement("Employer", "GBP", BigDecimal("-3000")), id = 1),
+                    Line(Standing.Claimed, Movement("HMRC", "GBP", BigDecimal("500")), id = 2),
+                    Line(Standing.Claimed, Movement(UNIDENTIFIED, "GBP", BigDecimal("2500")), id = 3),
+                ),
+                id = 1,
+            )
+        val bank = payment("statement", "Bank", "Employer", "2026-01-30", "2500").copy(id = 2)
+        val group = match(listOf(payslip, bank)).single()
+        val conclusion = conclude(group)
+        assertEquals(null, conclusion.setAside)
+        assertEquals(
+            mapOf("Employer" to "-3000", "HMRC" to "500", "Bank" to "2500"),
+            conclusion.legs.associate { it.movement.account to it.movement.amount.toString() },
+        )
+        val unrelated = payment("statement", "Bank", "Other", "2026-01-30", "2500").copy(id = 2)
+        assertEquals(2, match(listOf(payslip, unrelated)).size)
+    }
+
+    @Test
     fun `a sweep whose fee and received amount were rounded separately matches its statement`() {
         val time = Instant.parse("2026-12-01T10:00:00Z")
         val source =

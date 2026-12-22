@@ -276,6 +276,11 @@ private class StrategyChecker(
         }
         value.zone?.let { checkValue("$where.zone", it) }
         value.yearFrom?.let { checkTime("$where.yearFrom", it) }
+        value.yearStart?.let { date ->
+            if (runCatching { kotlinx.datetime.LocalDate.parse("2001-$date") }.isFailure) {
+                problems += "$where.yearStart: use a month and day that occur every year (MM-dd)"
+            }
+        }
     }
 
     private fun checkAmount(

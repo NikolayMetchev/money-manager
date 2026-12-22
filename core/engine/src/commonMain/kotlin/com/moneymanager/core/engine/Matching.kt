@@ -97,7 +97,11 @@ internal fun matchAll(records: List<Record>): Matched {
     for (answer in typed.sortedBy { it.id }) {
         val group =
             groups.firstOrNull { group -> group.none { sameEvent(answer, it) == false } && group.any { sameEvent(answer, it) == true } }
-                ?: groups.firstOrNull { group -> group.none { sameEvent(answer, it) == false } && group.any { claimedBy(answer, it) } }
+                ?: groups.firstOrNull { group ->
+                    group.none { sameEvent(answer, it) == false } &&
+                        group.any { !it.speaks && answer.identifiers.intersect(it.identifiers).isNotEmpty() }
+                }
+                ?: groups.singleOrNull { group -> group.none { sameEvent(answer, it) == false } && group.any { claimedBy(answer, it) } }
         if (group == null) {
             groups += mutableListOf(answer)
             continue
@@ -121,10 +125,21 @@ private fun claimedBy(
     record: Record,
 ): Boolean =
     record.speaks && record.source != answer.source && recordsFitWindow(answer, record) &&
+        documentFitsCounterparty(answer, record) &&
         answer.lines.any { claim ->
             claim.landingVariants.any { it in record.own.variants } ||
                 (claim.movement.account == UNIDENTIFIED && record.own.variants.any { it.sameAssetAndAmount(claim.movement) })
         }
+
+/** An itemised document can supply a bank's unnamed receipt, but must agree with any payer the bank names. */
+private fun documentFitsCounterparty(
+    document: Record,
+    record: Record,
+): Boolean {
+    if (document.lines.size <= 2) return true
+    val other = record.claim.movement
+    return other.account == UNIDENTIFIED || document.lines.any { sameAccount(it.movement, other) }
+}
 
 private fun Movement.sameAssetAndAmount(other: Movement): Boolean =
     (if (assetId != null && other.assetId != null) assetId == other.assetId else asset == other.asset) &&

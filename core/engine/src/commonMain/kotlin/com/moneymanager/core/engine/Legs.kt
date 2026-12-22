@@ -115,7 +115,7 @@ internal fun conclude(
     }
     val speaking = owned.map { it.movement.accountKey() }.toSet()
     val spoken = owned.map { it.movement.accountKey() to it.movement.assetKey() }.toSet()
-    val outdated = outdatedClaimers(owned)
+    val outdated = outdatedClaimers(owned) + itemisedClaims(ordered, owned)
     val answered = answeredAlone(ordered, owned, speaking)
     val claims =
         ordered.filter { it !in outdated }.flatMap { record ->
@@ -136,6 +136,30 @@ internal fun conclude(
     }
     val met = legs.mapIndexed { index, leg -> meetings[index]?.let { leg.copy(lines = leg.lines + it) } ?: leg }
     return balance(ordered, met.map(::corrected), feeAccounts)
+}
+
+/** A balanced document can itemise the other side of an account's net receipt, such as an employer's payslip. */
+private fun itemisedClaims(
+    records: List<Record>,
+    owned: List<Entry>,
+): Set<Record> {
+    val documents = records.filter { !it.speaks && it.lines.count { line -> line.standing == Standing.Claimed } > 2 }
+    return owned
+        .filter { entry ->
+            val claims = entry.record.claims()
+            claims.size == 1 &&
+                documents.any { document ->
+                    document.lines.any { line ->
+                        line.movement.sameAmountAs(entry.movement) ||
+                            (
+                                line.movement.account == UNIDENTIFIED && line.movement.asset == entry.movement.asset &&
+                                    line.movement.amount.compareTo(entry.movement.amount) == 0
+                            )
+                    } &&
+                        document.lines.any { line -> line.movement.accountKey() == claims.single().movement.accountKey() }
+                }
+        }.map { it.record }
+        .toSet()
 }
 
 /**

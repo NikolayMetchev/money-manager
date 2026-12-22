@@ -312,7 +312,10 @@ balances are the same, on the files of the tests and on [real ones](#g-groundwor
   Kraken's balances and Coinbase's non-GBP balances agree. Coinbase's GBP difference is the old ledger's duplicate
   deposit. Revolut X's API movements agree with the amounts in its responses; the old ledger also holds a CSV trade
   and its fee, which the combined-source comparison in S29 covers.
-- [ ] **S25. UK payslips** (PDF)
+- [ ] **S25. UK payslips** (PDF). The initial strategy reads the ADP, process-date and payroll-date layouts,
+  with one balanced claimed payday, itemised employer, tax and pension legs, net pay matched to a bank receipt,
+  and period and year-to-date figures. The local replay saved 173 of the 211 stored payslip readings before the
+  latest layout fixes. The remaining OCR layouts and the full real-file comparison still need to be finished.
 - [ ] **S26. UK P60s** (PDF)
 - [ ] **S27. Koinly and Accointing,** as comparison sources
 - [ ] **S28. GnuCash and Money Manager databases,** as comparison sources

@@ -13,6 +13,7 @@ sealed interface Given {
         override val name: String,
         val content: ByteArray,
         val account: String?,
+        val typed: Map<Int, List<String>> = emptyMap(),
     ) : Given
 
     /** What a provider answered when it was asked over its API, by request. [name] is the strategy that asked. */

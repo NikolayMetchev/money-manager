@@ -6,6 +6,7 @@ import com.moneymanager.core.model.Fact
 import com.moneymanager.regex.PortableRegex
 import com.moneymanager.regex.compileRegex
 import com.moneymanager.regex.firstMatch
+import kotlinx.datetime.LocalDate
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.atStartOfDayIn
 import kotlinx.datetime.toLocalDateTime
@@ -208,7 +209,17 @@ internal class Evaluation(
                 }
             }
         val time = value.formats.firstNotNullOfOrNull { compiled.format(it).parse(text.value, zone, yearFrom) } ?: return null
-        return Fact(time, text.places)
+        val start =
+            value.yearStart?.let { start ->
+                val date =
+                    when (time) {
+                        is EventTime.DateOnly -> time.date
+                        is EventTime.Exact -> time.instant.toLocalDateTime(zone).date
+                    }
+                val thisYear = LocalDate.parse("${date.year}-$start")
+                if (thisYear <= date) thisYear else LocalDate.parse("${date.year - 1}-$start")
+            }
+        return Fact(start?.let { EventTime.DateOnly(it) } ?: time, text.places)
     }
 
     /** A time as an instant: a date counts from its start, in UTC. */
