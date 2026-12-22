@@ -336,6 +336,7 @@ private suspend fun MoneyManagerDatabase.updateAssetSymbol(
 }
 
 internal suspend fun MoneyManagerDatabase.refreshAssetRecognition(change: Long) {
+    materialiseCatalogueAssets()
     val resolved = this.resolveEntityKind("ASSET", change)
     val merges = entitiesQueries.activeMerges().awaitAsList().associate { it.entity_id to it.into_entity_id }
     for (line in assetsQueries.lineAssetReports().awaitAsList()) {

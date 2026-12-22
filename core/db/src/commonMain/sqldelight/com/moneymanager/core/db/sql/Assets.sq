@@ -239,3 +239,29 @@ DELETE FROM source_catalog WHERE source_id = ?;
 
 clearLineAssetReport:
 DELETE FROM record_line_asset_record WHERE record_line_id = ?;
+
+CREATE TABLE asset_catalogue_document (
+    source_id INTEGER PRIMARY KEY NOT NULL REFERENCES source_catalog(source_id) ON DELETE CASCADE,
+    name TEXT NOT NULL
+);
+
+CREATE TABLE asset_catalogue_entry (
+    source_id INTEGER NOT NULL REFERENCES asset_catalogue_document(source_id) ON DELETE CASCADE,
+    position INTEGER NOT NULL,
+    record_id INTEGER NOT NULL REFERENCES entity_record(id) ON DELETE CASCADE,
+    PRIMARY KEY (source_id, position)
+);
+
+saveCatalogueDocument:
+INSERT OR REPLACE INTO asset_catalogue_document (source_id, name) VALUES (?, ?);
+
+activeCatalogueDocuments:
+SELECT source_id, name FROM asset_catalogue_document
+WHERE NOT EXISTS (SELECT 1 FROM source_removed WHERE source_removed.source_id = asset_catalogue_document.source_id)
+ORDER BY source_id;
+
+catalogueEntries:
+SELECT position FROM asset_catalogue_entry WHERE source_id = ?;
+
+saveCatalogueEntry:
+INSERT INTO asset_catalogue_entry (source_id, position, record_id) VALUES (?, ?, ?);
