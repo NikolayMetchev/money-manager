@@ -405,6 +405,17 @@ INSERT OR IGNORE INTO record_line_exchanged (record_line_id) VALUES (?);
 clearLineExchanged:
 DELETE FROM record_line_exchanged WHERE record_line_id = ?;
 
+saveLineFee:
+INSERT OR REPLACE INTO record_line_fee (record_line_id, charged_line_id) VALUES (?, ?);
+
+clearLineFee:
+DELETE FROM record_line_fee WHERE record_line_id = ?;
+
+feeLines:
+SELECT record_line_fee.record_line_id, record_line_fee.charged_line_id FROM record_line_fee
+JOIN record_line ON record_line.id = record_line_fee.record_line_id
+WHERE NOT EXISTS (SELECT 1 FROM source_removed WHERE source_removed.source_id = record_line.source_id);
+
 exchangedLines:
 SELECT record_line_exchanged.record_line_id FROM record_line_exchanged
 JOIN record_line ON record_line.id = record_line_exchanged.record_line_id

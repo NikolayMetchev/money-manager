@@ -39,3 +39,20 @@ val newApp =
             )
         }
     }
+
+/** Why v2 doesn't read each file of the gift that it doesn't read yet, one line each. */
+internal suspend fun Gift.unreadFiles(): List<String> =
+    sources.filterIsInstance<Given.File>().mapNotNull { source ->
+        val account = source.account?.let { AccountRecord(listOf(Fact(it)), emptyList()) }
+        when (val reading = readFile(SourceFile(source.name, source.content, account), FILE_TIME)) {
+            is FileReading.Read -> {
+                reading.file.batch.unread
+                    .takeIf { it.isNotEmpty() }
+                    ?.let { "${source.name}: ${it.size} rows unread, the first ${it.first()}" }
+            }
+
+            else -> {
+                "${source.name}: $reading"
+            }
+        }
+    }

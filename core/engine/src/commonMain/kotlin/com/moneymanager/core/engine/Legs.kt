@@ -271,7 +271,7 @@ private fun unstatedFee(
     val from = sender.movement
     val account = from.accountId?.let(feeAccounts::get)
     return ConcludedLeg(
-        Movement(account?.name ?: "${from.account} Fees", from.asset, -total, accountId = account?.accountId, assetId = from.assetId),
+        Movement(account?.name ?: feeAccountName(from.account), from.asset, -total, accountId = account?.accountId, assetId = from.assetId),
         workedOut = "Worked out: ${(-from.amount).plain()} was sent, and ${arrived.total().plain()} arrived",
     )
 }
