@@ -1,21 +1,31 @@
 package com.moneymanager.screens.frame
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import com.moneymanager.bigdecimal.BigDecimal
 import com.moneymanager.pages.ledger.LedgerPages
 import com.moneymanager.pages.ledger.LineEvidence
 import com.moneymanager.pages.ledger.TransactionSummary
+import com.moneymanager.pages.parts.PageAction
+import com.moneymanager.pages.parts.Signs
+import com.moneymanager.pages.parts.figure
+import com.moneymanager.screens.parts.Empty
+import com.moneymanager.screens.parts.ListRow
+import com.moneymanager.screens.parts.PageHeading
+import com.moneymanager.screens.parts.TextAction
+import com.moneymanager.screens.parts.Theme
+import com.moneymanager.screens.parts.Words
 
 @Composable
 internal fun LedgerView(pages: LedgerPages) {
@@ -37,11 +47,11 @@ internal fun LedgerView(pages: LedgerPages) {
         selectedAccount != null -> {
             val rows by produceState(emptyList(), pages, selectedAccount) { value = pages.transactions(selectedAccount) }
             LedgerList {
-                item { TextButton(onClick = { account = null }) { Text("Back to accounts") } }
-                item { PageTitle(selectedAccount) }
+                item { TextAction(PageAction("Back to accounts") { account = null }) }
+                item { PageHeading(selectedAccount) }
                 items(rows.size) { index ->
                     val row = rows[index]
-                    TextButton(onClick = { transaction = row }) { Text((listOf(row.date) + row.descriptions).joinToString(" · ")) }
+                    ListRow((listOf(row.date) + row.descriptions).joinToString(" · "), onClick = { transaction = row })
                 }
             }
         }
@@ -49,13 +59,15 @@ internal fun LedgerView(pages: LedgerPages) {
         else -> {
             val accounts by produceState(emptyList(), pages) { value = pages.accounts() }
             LedgerList {
-                item { PageTitle("Accounts") }
-                if (accounts.isEmpty()) item { Text("No imported transactions") }
+                item { PageHeading("Accounts") }
+                if (accounts.isEmpty()) item { Empty("No imported transactions") }
                 items(accounts.size) { index ->
                     val balance = accounts[index]
-                    TextButton(onClick = { account = balance.account }) {
-                        Text("${balance.account} · ${balance.amount} ${balance.asset}")
-                    }
+                    ListRow(
+                        balance.account,
+                        amounts = listOf(figure(balance.amount, balance.asset, signs = Signs.BALANCE)),
+                        onClick = { account = balance.account },
+                    )
                 }
             }
         }
@@ -71,12 +83,17 @@ private fun TransactionPage(
 ) {
     val legs by produceState(emptyList(), pages, transaction.id) { value = pages.legs(transaction.id) }
     LedgerList {
-        item { TextButton(onClick = back) { Text("Back to transactions") } }
-        item { PageTitle(transaction.date) }
-        items(transaction.descriptions.size) { Text(transaction.descriptions[it]) }
+        item { TextAction(PageAction("Back to transactions", run = back)) }
+        item { PageHeading(transaction.date) }
+        items(transaction.descriptions.size) { Words(transaction.descriptions[it]) }
         items(legs.size) { index ->
             val leg = legs[index]
-            TextButton(onClick = { openWhy(leg.id) }) { Text("${leg.account} · ${leg.amount} ${leg.asset} · Why?") }
+            ListRow(
+                leg.account,
+                about = "Why?",
+                amounts = listOf(figure(BigDecimal(leg.amount), leg.asset)),
+                onClick = { openWhy(leg.id) },
+            )
         }
     }
 }
@@ -89,33 +106,32 @@ private fun WhyPage(
 ) {
     val evidence by produceState(emptyList(), pages, leg) { value = pages.why(leg) }
     LedgerList {
-        item { TextButton(onClick = back) { Text("Back to transaction") } }
-        item { PageTitle("Why") }
+        item { TextAction(PageAction("Back to transaction", run = back)) }
+        item { PageHeading("Why") }
         items(evidence.size) { Evidence(evidence[it]) }
     }
 }
 
 @Composable
 private fun Evidence(line: LineEvidence) {
-    Text("${line.file} · ${line.description}", style = MaterialTheme.typography.titleMedium)
+    Words("${line.file} · ${line.description}", style = Theme.type.heading)
     for (row in line.rows) {
-        Text("Row ${row.row + 1}")
+        Words("Row ${row.row + 1}", style = Theme.type.small, color = Theme.colours.quiet)
         for (cell in row.cells) {
-            Text(
-                text = "Column ${cell.column + 1}: ${cell.value}",
-                color = if (cell.marked) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
-                style = if (cell.marked) MaterialTheme.typography.titleSmall else MaterialTheme.typography.bodyMedium,
+            Words(
+                "Column ${cell.column + 1}: ${cell.value}",
+                color = if (cell.marked) Theme.colours.accent else Theme.colours.ink,
+                style = if (cell.marked) Theme.type.name else Theme.type.body,
             )
         }
     }
 }
 
 @Composable
-private fun PageTitle(title: String) {
-    Text(title, style = MaterialTheme.typography.headlineSmall)
-}
-
-@Composable
 private fun LedgerList(content: LazyListScope.() -> Unit) {
-    LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp), content = content)
+    LazyColumn(
+        Modifier.fillMaxWidth().padding(horizontal = 36.dp, vertical = 12.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+        content = content,
+    )
 }
