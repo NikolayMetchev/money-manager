@@ -1,8 +1,8 @@
 package com.moneymanager.csvimporter
 
-import com.moneymanager.importfilesource.ImportFileEntry
-import com.moneymanager.importfilesource.ImportFileSource
-import com.moneymanager.importfilesource.ImportSubfolder
+import com.moneymanager.importfilesource.source.ImportFileEntry
+import com.moneymanager.importfilesource.source.ImportFileSource
+import com.moneymanager.importfilesource.source.ImportSubfolder
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals

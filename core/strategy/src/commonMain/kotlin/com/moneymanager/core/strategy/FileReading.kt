@@ -197,12 +197,7 @@ private suspend fun batchOf(
     file: SourceFile,
     producedAt: Instant,
 ): ImportBatch {
-    val checksum =
-        CryptographyProvider.Default
-            .get(SHA256)
-            .hasher()
-            .hash(file.bytes)
-            .toHexString()
+    val checksum = fileChecksum(file.bytes)
     return ImportBatch(
         source = SourceKey(checksum),
         comparison = strategy.comparison,
@@ -215,3 +210,10 @@ private suspend fun batchOf(
         orders = output.orders,
     )
 }
+
+internal suspend fun fileChecksum(bytes: ByteArray): String =
+    CryptographyProvider.Default
+        .get(SHA256)
+        .hasher()
+        .hash(bytes)
+        .toHexString()

@@ -248,7 +248,7 @@ Each item brings its tables, queries and rules, on every platform.
   [connection](../design/database/strategies.md#connections), with each line linked to its items by JSON path and an item no
   rule reads kept as `api_item_error`. The next download reads its connection's stored coverage and earlier items.
 - [x] **S6. Connections and the password-protected file,** including signing in with the provider using the strategy's instructions and named secrets.
-- [ ] **S7. [Folders](../design/database/folders.md#looking-through-a-folder):** local and on Google Drive.
+- [x] **S7. [Folders](../design/database/folders.md#looking-through-a-folder):** local and on Google Drive.
   Replace A with already known B, with and without another copy of A. Swap filenames. Refuse a replacement
   and verify the old link, version and transactions survive and the next scan retries.
 - [ ] **S8. [The catalogue](../design/database/assets.md#the-catalogue):** strategies, assets and locations, its website, and

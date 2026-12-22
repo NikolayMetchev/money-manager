@@ -26,10 +26,11 @@ kmp_library(
         "//utils/credentialvault",
     ],
     deps = [
-        "//app/importfilesource/localfolder",
         "//app/model/importdirectory",
-        "//app/remotestorage/googledrive",
-        "//app/remotestorage/googledrive/loopback",
         "//utils/browser",
+        "//utils/googledrive",
+        "//utils/googledrive/loopback",
+        "//utils/importfilesource/core",
+        "//utils/importfilesource/localfolder",
     ],
 )

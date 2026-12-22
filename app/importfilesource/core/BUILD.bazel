@@ -1,6 +1,7 @@
 # gazelle:kmp_generate true
 # gazelle:kmp_targets android linuxArm64 linuxX64 macosArm64 mingwX64 web
 # gazelle:kmp_export //app/model/importdirectory
+# gazelle:kmp_export //utils/importfilesource/core
 
 load("//bazel/kmp:defs.bzl", "kmp_library")
 
@@ -19,5 +20,8 @@ kmp_library(
         "wasmJs",
         "js",
     ],
-    exports = ["//app/model/importdirectory"],
+    exports = [
+        "//app/model/importdirectory",
+        "//utils/importfilesource/core",
+    ],
 )

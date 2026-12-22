@@ -79,6 +79,7 @@ kmp_library(
         "//app/model/rules",
         "//utils/bigdecimal",
         "//utils/coroutines",
+        "//utils/importfilesource/core",
         "//utils/parsers/ofx",
         "//utils/parsers/pdf",
         "//utils/parsers/qif",
@@ -108,7 +109,7 @@ kmp_test(
         "//app/di/core",
         "//app/ui/core",
     ],
-    jvm_deps = ["//app/importfilesource/core"],
+    jvm_deps = ["//utils/importfilesource/core"],
     jvm_srcs = glob(["src/jvmTest/kotlin/**/*.kt"]),
     keep_deps = ["@maven_kmp//:androidx_test_runner"],
     native_targets = [
