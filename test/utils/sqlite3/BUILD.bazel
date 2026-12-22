@@ -1,0 +1,22 @@
+load("//bazel/kmp:defs.bzl", "kmp_library")
+
+# gazelle:kmp_generate true
+# gazelle:kmp_targets web
+# The database worker and sqlite-wasm, which MemorySqliteChannel imports by npm name (@JsModule).
+# gazelle:kmp_keep_dep //utils/sqlite3/worker webMain
+
+kmp_library(
+    name = "sqlite3",
+    keep_deps = ["//utils/sqlite3/worker"],
+    visibility = ["//visibility:public"],
+    web_deps = [
+        "//utils/sqlite3/driver",
+        "//utils/sqlite3/worker",
+        "@maven_kmp//:kotlinx_coroutines_core",
+    ],
+    web_srcs = glob(["src/webMain/kotlin/**/*.kt"]),
+    web_targets = [
+        "wasmJs",
+        "js",
+    ],
+)

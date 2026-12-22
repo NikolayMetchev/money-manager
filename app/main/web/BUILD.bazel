@@ -9,17 +9,16 @@ load("//bazel/kmp:web.bzl", "WEB_TARGETS", "kt_web_dist", "kt_web_executable")
 # gazelle:kmp_main_platform web
 # gazelle:kmp_plugins compose
 # The database worker Main.kt starts by URL, which no import names.
-# gazelle:kmp_keep_dep //app/db/worker webMain
+# gazelle:kmp_keep_dep //utils/sqlite3/worker webMain
 
 kmp_library(
     name = "web",
     jvm = False,
-    keep_deps = ["//app/db/worker"],
+    keep_deps = ["//utils/sqlite3/worker"],
     plugins = ["compose"],
     visibility = ["//visibility:public"],
     web_deps = [
         "//app/cryptodata",
-        "//app/db/core",
         "//app/di/core",
         "//app/di/params",
         "//app/session",
@@ -27,9 +26,10 @@ kmp_library(
         "@maven_kmp//:compose_ui",
         "@maven_kmp//:kermit",
         "@maven_kmp//:kotlinx_browser",
-        "//app/db/worker",
+        "//utils/sqlite3/worker",
         "//app/ui/imports/api",
         "@maven_kmp//:androidx_compose_runtime",
+        "//utils/sqlite3/driver",
     ],
     web_srcs = glob(["src/main/kotlin/**/*.kt"]),
     web_targets = [

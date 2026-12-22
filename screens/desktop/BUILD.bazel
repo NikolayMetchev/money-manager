@@ -28,6 +28,7 @@ kmp_library(
         "@maven_kmp//:kotlinx_coroutines_core",
         "@maven_kmp//:kotlinx_io_core",
         "//core/model",
+        "//utils/localsettings",
     ],
     jvm_srcs = glob(["src/main/kotlin/**/*.kt"]),
     plugins = ["compose"],

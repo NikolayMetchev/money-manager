@@ -6,10 +6,10 @@ import androidx.compose.ui.window.ComposeViewport
 import co.touchlab.kermit.Logger
 import com.moneymanager.cryptodata.HttpCryptoCatalogRefresher
 import com.moneymanager.cryptodata.installCryptoCatalog
-import com.moneymanager.database.WorkerSqliteChannel
 import com.moneymanager.di.AppComponent
 import com.moneymanager.di.params.AppComponentParams
 import com.moneymanager.session.DatabaseSessions
+import com.moneymanager.sqlite3.driver.WorkerSqliteChannel
 import com.moneymanager.ui.AppStartupHost
 import com.moneymanager.ui.LocalBuildLabel
 import com.moneymanager.ui.screens.apistrategy.LocalApiDownloadNotice

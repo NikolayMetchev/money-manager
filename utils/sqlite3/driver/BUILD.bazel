@@ -1,0 +1,33 @@
+load("//bazel/kmp:defs.bzl", "kmp_library")
+
+# gazelle:kmp_generate true
+# gazelle:kmp_targets linuxArm64 linuxX64 macosArm64 mingwX64 web
+
+kmp_library(
+    name = "driver",
+    native_deps = [
+        "@maven_kmp//:co_touchlab_sqliter_driver",
+        "@maven_kmp//:kermit",
+        "@maven_kmp//:kotlinx_io_core",
+        "@maven_kmp//:sqldelight_native_driver",
+        "@maven_kmp//:sqldelight_runtime",
+    ],
+    native_srcs = glob(["src/nativeMain/kotlin/**/*.kt"]),
+    native_targets = [
+        "linuxArm64",
+        "linuxX64",
+        "macosArm64",
+        "mingwX64",
+    ],
+    visibility = ["//visibility:public"],
+    web_deps = [
+        "@maven_kmp//:kotlinx_browser",
+        "@maven_kmp//:kotlinx_coroutines_core",
+        "@maven_kmp//:sqldelight_runtime",
+    ],
+    web_srcs = glob(["src/webMain/kotlin/**/*.kt"]),
+    web_targets = [
+        "wasmJs",
+        "js",
+    ],
+)

@@ -1,0 +1,36 @@
+package com.moneymanager.core.db
+
+import com.moneymanager.core.db.sql.MoneyManagerDatabase
+import com.moneymanager.sqlite3.driver.fileSqliteDriver
+import com.moneymanager.sqlite3.sqliteTableNames
+import kotlinx.io.files.Path
+
+/** Databases in files, in a native program.  `onCreate` fills a new one. */
+class FileLedgerStore(
+    private val onCreate: suspend (MoneyManagerDatabase) -> Unit = {},
+) : LedgerStore {
+    override fun canonical(location: String): String = absoluteLocation(location)
+
+    override suspend fun exists(location: String): Boolean = ledgerFileExists(Path(canonical(location)))
+
+    override suspend fun open(location: String): Ledger {
+        val path = Path(canonical(location))
+        return openLedger(
+            location = path.toString(),
+            exists = ledgerFileExists(path),
+            format = { detectLedgerFormat(path) },
+            connect = {
+                createParentDirectories(path)
+                fileSqliteDriver(path, BUSY_TIMEOUT_MILLIS, writeAheadLog = false)
+            },
+            delete = { deleteLedgerFiles(path) },
+            onCreate = onCreate,
+        )
+    }
+}
+
+private fun detectLedgerFormat(path: Path): LedgerFormat {
+    if (!hasSqliteHeader(path)) return LedgerFormat.UNKNOWN
+    val tables = sqliteTableNames(path.toString()) ?: return LedgerFormat.UNKNOWN
+    return ledgerFormat(tables)
+}
