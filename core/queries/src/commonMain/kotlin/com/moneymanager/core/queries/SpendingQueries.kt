@@ -2,6 +2,7 @@ package com.moneymanager.core.queries
 
 import app.cash.sqldelight.async.coroutines.awaitAsList
 import com.moneymanager.bigdecimal.BigDecimal
+import com.moneymanager.core.db.feeAccountsInForce
 import com.moneymanager.core.db.sql.MoneyManagerDatabase
 import kotlinx.datetime.LocalDate
 
@@ -40,8 +41,7 @@ class SpendingQueries(
         database.transactionWithResult {
             val own = ownAccounts(database)
             val queries = database.queriesQueries
-            val fees = queries.everyFeeAccount().awaitAsList().mapTo(mutableSetOf()) { it.fee_account_id }
-            val feeLegs = queries.periodFeeLegs(from.toString(), to.toString()).awaitAsList().toSet()
+            val fees = database.feeAccountsInForce().values.toSet()
             val categories = queries.everyTransactionCategory().awaitAsList().associate { it.transaction_id to it.category_id }
             val refunds = queries.everyRefund().awaitAsList().toSet()
             val symbols = queries.everyAsset().awaitAsList().associate { it.id to it.symbol }
@@ -65,7 +65,7 @@ class SpendingQueries(
                 val moved =
                     if (exchange) {
                         sums(
-                            legs.filter { it.id in feeLegs || it.account_id in fees }.map {
+                            legs.filter { it.account_id in fees }.map {
                                 assetKey(it.asset_id, it.asset) to -BigDecimal(it.amount)
                             },
                         )

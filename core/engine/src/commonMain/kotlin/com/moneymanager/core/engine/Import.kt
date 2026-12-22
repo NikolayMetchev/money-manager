@@ -81,7 +81,7 @@ internal suspend fun MoneyManagerDatabase.recordsForMatching(): List<Record> {
     val adoptions = this.adoptions()
     val accountNames = entitiesQueries.entitiesOfKind("ACCOUNT").awaitAsList().associate { it.id to it.name }
     val fees = ledgerQueries.feeLines().awaitAsList().associate { it.record_line_id to it.charged_line_id }
-    val feeAccounts = entitiesQueries.feeAccounts().awaitAsList().associate { it.account_id to FeeAccount(it.fee_account_id, it.name) }
+    val feeAccounts = this.feeAccounts()
     return ledgerQueries.recordsForMatching(WORKED_OUT_SET_ASIDE, adoptions.records).awaitAsList().groupBy { it.id }.map { [id, lines] ->
         val first = lines.first()
         val own = lines.firstOrNull { it.standing == "OWN" }
@@ -178,7 +178,7 @@ internal class WorkedOut(
 
 /** Every event worked out from the records, without writing anything. Only a person sets a record aside for good. */
 internal suspend fun MoneyManagerDatabase.workOut(): WorkedOut {
-    val feeAccounts = entitiesQueries.feeAccounts().awaitAsList().associate { it.account_id to FeeAccount(it.fee_account_id, it.name) }
+    val feeAccounts = this.feeAccounts()
     val matched = matchAll(recordsForMatching())
     return WorkedOut(matched, matched.groups.map { conclude(it, feeAccounts) })
 }
@@ -303,7 +303,7 @@ private suspend fun MoneyManagerDatabase.write(
     }
     val worked = this.concludeAll()
     replaceConclusions(worked.counted, change, existing, changedTransactions)
-    this.cleanupUnusedAccountPeople()
+    this.cleanupUnusedAccountPeople(change)
     this.cleanupUnusedAssets()
     this.keepSuggestions(worked)
     queries.renewMark()
@@ -561,9 +561,9 @@ private fun List<Line>.chargingFees(
     map { line ->
         val charged = fees[line.id]?.let { id -> indexOfFirst { it.id == id } }?.takeIf { it >= 0 } ?: return@map line
         val chargedTo = this[charged].movement
-        val fee = chargedTo.accountId?.let(feeAccounts::get)
+        val fee = feeAccounts.feesOf(chargedTo)
         line.copy(
-            movement = line.movement.copy(account = fee?.name ?: feeAccountName(chargedTo.account), accountId = fee?.accountId),
+            movement = line.movement.copy(account = fee.name, accountId = fee.accountId),
             feeOf = charged,
         )
     }

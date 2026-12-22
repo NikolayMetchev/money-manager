@@ -116,13 +116,21 @@ data class EntityDetails(
     val merged: List<Long>,
 )
 
-/** The entities of a kind as lists show them: only the ones that stay after merges. */
+/**
+ * The entities of a kind as lists show them: only the ones that stay after merges, without the fee accounts that wait for
+ * a merge to be undone.
+ */
 suspend fun MoneyManagerDatabase.entities(kind: EntityKind): List<EntityDetails> {
     val merges = activeMerges()
+    val idle =
+        this.entitiesQueries
+            .idleFeeAccounts()
+            .awaitAsList()
+            .toSet()
     return this.entitiesQueries
         .entitiesOfKind(kind.name)
         .awaitAsList()
-        .filter { it.id !in merges }
+        .filter { it.id !in merges && it.id !in idle }
         .map { entityDetails(it.id) }
 }
 
@@ -213,7 +221,7 @@ private fun keptMatching(
         val moved = own.map { it.second.movement } + conclusion.movements
         val owned = moved.mapNotNull { it.accountId }.map { followEntityMerge(it, merges) }.toSet()
         val pairs = mutableSetOf<Pair<Long, Long>>()
-        for ([record, claim] in lines.filter { it.second.standing == Standing.Claimed && it.second.through.isEmpty() }) {
+        for ([record, claim] in lines.filter { it.second.mayNameAnother }) {
             val claimed =
                 claim.movement.accountId
                     ?.let { followEntityMerge(it, merges) }
@@ -232,6 +240,9 @@ private fun keptMatching(
             .sorted()
     }
 }
+
+/** A fee names no account: it goes to the fee account of the one that was charged. */
+private val Line.mayNameAnother: Boolean get() = standing == Standing.Claimed && through.isEmpty() && feeOf == null
 
 /**
  * Pairs of accounts with names that differ only in spacing and punctuation, or by one letter. Names that are the same are

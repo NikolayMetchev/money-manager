@@ -32,7 +32,7 @@ internal suspend fun SampleContext.addDecisions() {
                         gapRecord,
                         ANSWERED_GAP,
                         listOf(
-                            AnswerLine(AnswerAccount.New("Coinvault Exchange Fees"), ether, BigDecimal("0.001")),
+                            AnswerLine(AnswerAccount.Fees(account("Coinvault Exchange")), ether, BigDecimal("0.001")),
                             AnswerLine(AnswerAccount.New("Paper Wallet"), ether, BigDecimal("0.099")),
                         ),
                     ),

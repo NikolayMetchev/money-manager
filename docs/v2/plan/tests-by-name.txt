@@ -225,12 +225,12 @@ app/db/core/src/commonTest/kotlin/com/moneymanager/database/repository/AccountRe
   unmergeAccount should recreate the account then restore owners and move transfers back
   deleteAccount should still work for accounts without transfers
 app/db/core/src/commonTest/kotlin/com/moneymanager/database/repository/FeeAccountMergeTest.kt
-  an account can not have two fee accounts
-  merging two accounts merges their fee accounts
-  the survivor takes over the fee account of the merged account when it has none
-  undoing a merge undoes the fee accounts merge too
-  undoing a merge gives a taken over fee account back
-  merging two fee accounts keeps one fee account per account
+  an account can not have two fee accounts -> core/engine/src/jvmTest/kotlin/com/moneymanager/core/engine/FeeAccountsTest.kt: the first fee opens the fee account and later ones use it again
+  merging two accounts merges their fee accounts -> core/engine/src/jvmTest/kotlin/com/moneymanager/core/engine/FeeAccountsTest.kt: after a merge fees go to the fee account of the one that stays and undoing it puts both back
+  the survivor takes over the fee account of the merged account when it has none -> core/engine/src/jvmTest/kotlin/com/moneymanager/core/engine/FeeAccountsTest.kt: an account without a fee account uses that of the one merged into it until the merge is undone
+  undoing a merge undoes the fee accounts merge too -> core/engine/src/jvmTest/kotlin/com/moneymanager/core/engine/FeeAccountsTest.kt: after a merge fees go to the fee account of the one that stays and undoing it puts both back
+  undoing a merge gives a taken over fee account back -> core/engine/src/jvmTest/kotlin/com/moneymanager/core/engine/FeeAccountsTest.kt: an account without a fee account uses that of the one merged into it until the merge is undone
+  merging two fee accounts keeps one fee account per account -> core/engine/src/jvmTest/kotlin/com/moneymanager/core/engine/FeeAccountsTest.kt: a fee account merged into another account is followed there
 app/db/core/src/commonTest/kotlin/com/moneymanager/database/repository/PassThroughAccountRepositoryImplTest.kt
   an account reads back with its rules in order
   updating an account replaces its rules
@@ -363,9 +363,9 @@ app/db/core/src/commonTest/kotlin/com/moneymanager/database/repository/HandBreak
   an edit replaces the items and removing the breakdown deletes them
 app/db/core/src/commonTest/kotlin/com/moneymanager/database/repository/ManualFeeTest.kt
   books the fee into the accounts own fee account and reuses it
-  an untagged account named after the account is not its fee account
-  finds the fee account by its tag after it is renamed
-  gives each account its own fee account
+  an untagged account named after the account is not its fee account -> core/engine/src/jvmTest/kotlin/com/moneymanager/core/engine/FeeAccountsTest.kt: an account that is only called like a fee account is another one
+  finds the fee account by its tag after it is renamed -> core/engine/src/jvmTest/kotlin/com/moneymanager/core/engine/FeeAccountsTest.kt: a fee account that a person renamed is still used and keeps that name
+  gives each account its own fee account -> core/engine/src/jvmTest/kotlin/com/moneymanager/core/engine/FeeAccountsTest.kt: each account has its own fee account
   the fee account of a shadow account belongs to the same reconciliation source
   refuses a fee that is not positive
 app/db/core/src/commonTest/kotlin/com/moneymanager/database/repository/ObservationRepositoryImplTest.kt
@@ -1295,7 +1295,7 @@ app/db/core/src/commonTest/kotlin/com/moneymanager/database/csv/BinanceCsvE2ETes
   theExplicitlyFiatOperationsUseTheBankPlaceholder
   aDepositTheApiAlreadyRecordedAgainstAWalletIsNotCountedTwice
   aMultiFillOrder_becomesOneTradeAndOneFeeTransfer -> core/strategy/src/commonTest/kotlin/com/moneymanager/core/strategy/BinanceCsvTest.kt: multiple fills in the same second form one trade with its fee
-  aFeeRowGoesToTheBinanceAccountsFeeAccountFoundByItsTag
+  aFeeRowGoesToTheBinanceAccountsFeeAccountFoundByItsTag -> core/engine/src/jvmTest/kotlin/com/moneymanager/core/engine/FeeAccountsTest.kt: a fee account that a person renamed is still used and keeps that name
   aDustSweep_becomesLinkedConversionLegsRatherThanFabricatedTrades
   aTradeTheApiImportDoesNotHaveIsStillBooked
   aDustSweepTheApiImportAlreadyBookedIsNotBookedTwice

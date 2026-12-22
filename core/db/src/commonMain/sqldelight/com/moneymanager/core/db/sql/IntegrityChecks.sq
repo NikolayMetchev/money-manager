@@ -137,6 +137,11 @@ UNION ALL
 SELECT 'Suggestion is about a record of a removed source', suggestion_record.suggestion_id
 FROM suggestion_record JOIN transaction_record ON transaction_record.id = suggestion_record.record_id
 JOIN source_removed ON source_removed.source_id = transaction_record.source_id
+UNION ALL
+SELECT 'Fee is not on a fee account', record_line_fee.record_line_id
+FROM record_line_fee JOIN record_line_account ON record_line_account.record_line_id = record_line_fee.charged_line_id
+JOIN record_line_match ON record_line_match.line_id = record_line_fee.record_line_id
+WHERE NOT EXISTS (SELECT 1 FROM leg_account WHERE leg_account.leg_id = record_line_match.leg_id)
 ORDER BY problem, object_id;
 
 transactionIds:
@@ -177,6 +182,15 @@ AND NOT EXISTS (
     WHERE decision_transaction_record.record_id = record_line.record_id
 )
 ORDER BY record_line.id;
+
+feeAccountHistoryIssues:
+SELECT account.id FROM account
+LEFT JOIN account_fee_account ON account_fee_account.account_id = account.id
+LEFT JOIN entity_history AS latest ON latest.id = (
+    SELECT MAX(history.id) FROM entity_history AS history WHERE history.entity_id = account.id AND history.fact = 'FEE_ACCOUNT'
+)
+WHERE coalesce(CAST(account_fee_account.fee_account_id AS TEXT), '') <> CASE WHEN latest.action = 'ADDED' THEN latest.value ELSE '' END
+ORDER BY account.id;
 
 shownNameHistoryIssues:
 SELECT entity.id FROM entity

@@ -104,7 +104,7 @@ suspend fun MoneyManagerDatabase.withdrawDecision(
         refreshAssetRecognition(change)
         val worked = concludeAll()
         replaceConclusions(worked.counted, change)
-        cleanupUnusedAccountPeople()
+        cleanupUnusedAccountPeople(change)
         cleanupUnusedAssets()
         keepSuggestions(worked)
         ledgerQueries.renewMark()
