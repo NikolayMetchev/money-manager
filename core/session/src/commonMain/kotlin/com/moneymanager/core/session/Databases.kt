@@ -4,6 +4,7 @@ import com.moneymanager.core.db.Ledger
 import com.moneymanager.core.db.LedgerOpenException
 import com.moneymanager.core.db.LedgerStore
 import com.moneymanager.localsettings.LocalSettings
+import com.moneymanager.tasks.Progress
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -42,7 +43,13 @@ interface DatabaseHooks {
     suspend fun canBring(location: String): Boolean = false
 
     /** Runs before the database at [location] is opened. A failure leaves what was open as it was. */
-    suspend fun beforeOpening(location: String) = Unit
+    suspend fun beforeOpening(
+        location: String,
+        onProgress: (Progress) -> Unit,
+    ) = Unit
+
+    /** Runs on a database that was just opened, before anything else sees it. A failure closes it again. */
+    suspend fun afterOpening(ledger: Ledger) = Unit
 
     /** Runs while [ledger] is still open, before it is closed. A failure keeps it open. */
     suspend fun beforeClosing(ledger: Ledger) = Unit
@@ -75,9 +82,12 @@ class Databases(
     }
 
     /** Switches to the database at [location], which has to be there. */
-    suspend fun open(location: String): Ledger =
+    suspend fun open(
+        location: String,
+        onProgress: (Progress) -> Unit = {},
+    ): Ledger =
         switchTo(store.canonical(location)) { target ->
-            hooks.beforeOpening(target)
+            hooks.beforeOpening(target, onProgress)
             if (!store.exists(target)) throw LedgerOpenException("There is no database at $target.")
         }
 
@@ -86,6 +96,35 @@ class Databases(
         switchTo(store.canonical(location)) { target ->
             if (isThere(target)) throw LedgerOpenException("There is already a database at $target.")
         }
+
+    /**
+     * Closes the open database, lets [change] replace its file, and opens what is then there. A [change] that fails has to
+     * leave the file as it was: that is opened again.
+     */
+    suspend fun replaceOpen(change: suspend () -> Unit): Ledger =
+        turn.withLock {
+            val old = checkNotNull(opened.value) { "No database is open" }
+            opened.value = null
+            old.close()
+            try {
+                change()
+            } finally {
+                opened.value = openHooked(old.location)
+            }
+            checkNotNull(opened.value)
+        }
+
+    private suspend fun openHooked(location: String): Ledger {
+        val ledger = store.open(location)
+        var hooked = false
+        try {
+            hooks.afterOpening(ledger)
+            hooked = true
+        } finally {
+            if (!hooked) ledger.close()
+        }
+        return ledger
+    }
 
     suspend fun close() {
         turn.withLock {
@@ -114,7 +153,7 @@ class Databases(
             // Also for the one that is open: creating it again is refused.
             prepare(location)
             if (old?.location == location) return@withLock old
-            val new = store.open(location)
+            val new = openHooked(location)
             var switched = false
             try {
                 old?.let { hooks.beforeClosing(it) }

@@ -35,8 +35,18 @@ class AndroidLedgerStore(
             },
             delete = { deleteLedgerFiles(path) },
             onCreate = onCreate,
+            image = { fileImage(it, path) },
         )
     }
+
+    override suspend fun replace(
+        location: String,
+        image: ByteArray,
+    ) {
+        replaceLedgerFile(Path(canonical(location)), image, ::detectLedgerFormat) { open(location).use { it.mark() } }
+    }
+
+    override suspend fun delete(location: String) = deleteLedgerFiles(Path(canonical(location)))
 }
 
 /**

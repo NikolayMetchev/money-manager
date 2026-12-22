@@ -1,0 +1,102 @@
+package com.moneymanager.core.cloud
+
+import app.cash.sqldelight.async.coroutines.awaitAsList
+import com.moneymanager.core.db.Ledger
+import com.moneymanager.core.db.LedgerStore
+import com.moneymanager.core.engine.createCategory
+import com.moneymanager.core.session.Databases
+import com.moneymanager.localsettings.LocalSettings
+import com.moneymanager.test.core.cloud.InMemoryCloud
+import com.moneymanager.test.core.db.TestLedgers
+import com.moneymanager.test.core.db.testLedgers
+import kotlin.time.Clock
+
+internal const val PASSWORD = "correct horse"
+internal const val NAME = "Household"
+internal val ACCOUNT = CloudAccount(InMemoryCloud.ID)
+
+internal class MapSettings : LocalSettings {
+    private val values = mutableMapOf<String, String>()
+
+    override fun getString(key: String): String? = values[key]
+
+    override fun putString(
+        key: String,
+        value: String,
+    ) {
+        values[key] = value
+    }
+
+    override fun remove(key: String) {
+        values -= key
+    }
+
+    fun everything(): String = values.values.joinToString()
+}
+
+/** One computer or phone: its own database file and settings, and the cloud that all of them share. */
+internal class Device(
+    private val cloud: InMemoryCloud,
+    private val ledgers: TestLedgers = testLedgers(),
+    val settings: MapSettings = MapSettings(),
+) {
+    val store: LedgerStore = ledgers.store
+    val location = ledgers.location
+    var clouds = CloudDatabases(store, settings, cloud)
+        private set
+    var databases = Databases(store, settings, clouds)
+        private set
+
+    val ledger: Ledger get() = checkNotNull(databases.current.value)
+
+    suspend fun create(): Ledger = databases.create(location)
+
+    suspend fun connect() {
+        clouds.connect(ledger, ACCOUNT, NAME, PASSWORD)
+    }
+
+    suspend fun openFromCloud() {
+        val copy =
+            clouds
+                .browse(ACCOUNT)
+                .single { it.name == NAME }
+                .copies
+                .single()
+        databases.open(clouds.openFromCloud(ACCOUNT, copy, location, PASSWORD))
+    }
+
+    /** The app is started again: no password is in memory and nothing is open. */
+    suspend fun restart() {
+        databases.close()
+        clouds = CloudDatabases(store, settings, cloud)
+        databases = Databases(store, settings, clouds)
+    }
+
+    suspend fun add(category: String) {
+        ledger.database.createCategory(category, null, Clock.System.now())
+    }
+
+    suspend fun categories(): List<String> =
+        ledger.database.categoriesQueries
+            .activeCategories()
+            .awaitAsList()
+            .map { it.name }
+            .sorted()
+
+    suspend fun delete() {
+        databases.close()
+        ledgers.delete()
+    }
+}
+
+internal suspend fun withDevices(block: suspend (InMemoryCloud, Device, Device) -> Unit) {
+    val cloud = InMemoryCloud()
+    val first = Device(cloud)
+    val second = Device(cloud)
+    try {
+        block(cloud, first, second)
+    } finally {
+        first.delete()
+        second.delete()
+    }
+}

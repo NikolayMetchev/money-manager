@@ -76,7 +76,7 @@ A check compares the list with the code and with this page. It fails when
 
 ### Around the app
 
-- [ ] Opening databases, the cloud copy: **62**. A1, A2
+- [ ] Opening databases, the cloud copy: **62**. A1, A2, A8
 - [ ] Queries, commands and their JSON: **94**. A3, A4, A5
 - [ ] Sample data, the database for speed tests, the coin list: **7**. A6, S8
 - [ ] The support for tests: **10**. With what it supports
@@ -118,6 +118,7 @@ differently](../differences/import-engine/README.md#what-will-behave-differently
 
 | Test | `main` | v2 | Why |
 |---|---|---|---|
+| Database shrinking: truncateEmptiesMaterializedViewsAndFullRefreshRebuilds; truncateDropsTransferAttributeIndexesAndFullRefreshRestoresThemAsInTheSchema | An upload empties the balance views and drops indexes, and both are rebuilt afterwards | A copy is compacted and nothing is emptied or rebuilt | v2 stores no views that a balance is read from, so a copy has nothing derived to take out |
 | Rules: identical actions in one strategy or several are one definition; actions under one name that differ conflict whichever strategy holds them; the same name under another relationship type is another key | A manual entry is defined by every rule that asks for its name, and rules that disagree are a conflict | A gap is a name and a kind on the record that has it | Nothing defines a gap across rules, so there is nothing to agree on or conflict |
 | Rules: two flips cancel | A flip swaps source and target, twice is none | There is no flip | A line gives or receives by the sign of its amount, so nothing is swapped |
 | Rules: structural ops never hold for a flat row | `EXISTS` and `MISSING` test the shape of an item | A condition tests a value: blank or not | A path that isn't there is blank, in a row or an item alike |
