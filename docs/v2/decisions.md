@@ -19,7 +19,7 @@ The design is written with the recommendation.
 | 37 | Is a payment that isn't counted yet in the list of transactions, or only in To do? | In both. Whoever misses a payment looks in the list | [Transactions](design/ui/transactions.md#all-transactions) |
 | 38 | Does a person have to confirm pairs that agree only nearly, in a comparison with another program? | No. They count as agreeing, and say how sure it is. One can be confirmed, but there is no "accept all" | [Checks](design/ui/checks.md#how-sure-it-is) |
 | 39 | Does a person ever see the app's own integrity check? | Only when it finds something, at the top of Checks. It runs in the background when a database is opened, and by hand in Set-up | [Checks](design/ui/checks.md#the-apps-own-check) |
-| Q-U15-1 | Are a year's P60 and its running totals one page, or a page each? | One page for the year. Both ask whether the same payslips add up, and one list then shows what a year still lacks | [Pay](design/ui/pay.md#a-year) |
+| 40 | Are a year's P60 and its running totals one page, or a page each? | One page for the year. Both ask whether the same payslips add up, and one list then shows what a year still lacks | [Pay](design/ui/pay.md#a-year) |
 
 ## Needs checking, not deciding
 

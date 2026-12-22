@@ -166,7 +166,7 @@ A payment that no payslip explains has the same page, with the payment first.
 ### A year
 
 **The P60, the payslips and their running totals are one page,** because they are three answers to one question: how much was
-it? (This is [question Q-U15-1](../../decisions.md#undecided).) The year is chosen in the list, on the line that has its name.
+it? (This is [question 40](../../decisions.md#undecided).) The year is chosen in the list, on the line that has its name.
 
 ```
 ┌─ ‹  Acme Ltd, employee 7 ─────────────────────────────────────────────────────────────────────────┐
