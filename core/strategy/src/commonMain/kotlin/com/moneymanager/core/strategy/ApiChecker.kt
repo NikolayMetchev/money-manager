@@ -74,7 +74,7 @@ internal class ApiChecker(
         request.form.forEach { [name, value] -> checkValue("$where.form.$name", value) }
         request.conditions.forEachIndexed { index, condition -> checkCondition("$where.if[$index]", condition) }
         request.ok.forEachIndexed { index, condition -> checkCondition("$where.ok[$index]", condition) }
-        val lists = listsRead(request)
+        val lists = listsRead(request, includeRules = false)
         lists.filter { it !in earlier && it != request.name }.forEach { problems += "$where: no request is called \"$it\"" }
         request.paging?.let { checkPaging("$where.paging", it) }
         request.window?.let { checkWindow("$where.window", it) }
@@ -114,8 +114,14 @@ internal class ApiChecker(
     }
 
     /** The requests whose every item [request] reads, to decide whether to ask and what to ask. */
-    private fun listsRead(request: Request): List<String> =
-        (request.conditions + request.ok).flatMap { listsRead(it) } + request.query.values.flatMap { listsRead(it) }
+    private fun listsRead(
+        request: Request,
+        includeRules: Boolean = true,
+    ): List<String> {
+        val rules = request.rules.takeIf { includeRules }.orEmpty()
+        return (request.conditions + request.ok + rules.flatMap { it.conditions }).flatMap { listsRead(it) } +
+            (request.query.values + rules.flatMap { it.then.identifiers.values }).flatMap { listsRead(it) }
+    }
 
     private fun listsRead(condition: Condition): List<String> =
         listsRead(condition.value) + condition.isAny.orEmpty().flatMap { listsRead(it) }
@@ -127,4 +133,5 @@ private val METHODS = listOf("GET", "POST", "PUT", "DELETE")
 internal val WINDOW_FORMATS = listOf("iso", "seconds", "milliseconds", "date")
 
 /** `@deposits[*].coin` reads every item `deposits` ever returned. */
-internal fun listName(column: String): String? = column.takeIf { it.startsWith("@") && "[*]" in it }?.substring(1)?.substringBefore("[*]")
+internal fun listName(column: String): String? =
+    column.takeIf { it.startsWith("@") && ("[*]" in it || MATCHED_LIST.matches(it)) }?.substring(1)?.substringBefore('[')

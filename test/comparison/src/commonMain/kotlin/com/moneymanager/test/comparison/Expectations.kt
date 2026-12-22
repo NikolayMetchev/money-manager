@@ -4,7 +4,6 @@ package com.moneymanager.test.comparison
 val NOT_YET: Map<String, String> =
     mapOf(
         "Binance CSV + Koinly (reconciliation source)" to "S27",
-        "Kraken overlapping API sessions" to "S24",
     )
 
 private const val PAYPAL = "PayPal CSV + API session"
@@ -20,6 +19,8 @@ private const val PLACEHOLDER = "money nobody else's record meets waits on Unide
 /** The balances that v2 gives differently on purpose. What can be in here is in docs/v2/differences/database, "What must not change". */
 val INTENDED: List<IntendedDifference> =
     listOf(
+        differs("Kraken overlapping API sessions", "Kraken Funding", "USD", "100", "0", PLACEHOLDER),
+        differs("Kraken overlapping API sessions", "Unidentified", "USD", "0", "100", PLACEHOLDER),
         differs("Bybit CSV + overlapping API sessions", "Bybit Funding", "USDT", "-1346", "0", PLACEHOLDER),
         differs("Bybit CSV + overlapping API sessions", "Unidentified", "USDT", "0", "-1346", PLACEHOLDER),
         differs("Binance CSV + API session", "Binance Bank", "GBP", "1133.33", "0", PLACEHOLDER),

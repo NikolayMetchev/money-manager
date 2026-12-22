@@ -31,6 +31,7 @@ internal class Unsigned(
     val name: String = "",
     val json: JsonBody? = null,
     val signed: Boolean = true,
+    val formParameters: Boolean = false,
 ) {
     /** Where it goes, with its query, as it is kept: without anything signing adds. */
     val url: String get() = withQuery(server + path, query)
@@ -53,8 +54,8 @@ internal class Signer(
 
     suspend fun sign(request: Unsigned): HttpCall {
         val headers = request.headers.toMutableMap()
-        val query = if (request.json == null) request.query.toMutableList() else mutableListOf()
-        val form = request.form.toMutableList()
+        val query = if (request.json == null && !request.formParameters) request.query.toMutableList() else mutableListOf()
+        val form = (request.form + if (request.formParameters) request.query else emptyList()).toMutableList()
         if (request.signed) {
             auth.token?.let { headers[it.header] = it.prefix + secret(it.secret) }
             auth.exchange?.let { headers["Authorization"] = "Bearer " + exchangedToken(it) }
@@ -208,20 +209,26 @@ internal class Signer(
                 "@path" to request.path,
                 "@host" to request.server.substringAfter("://").substringBefore('/'),
             )
-        val algorithm = if (jwt.algorithm == JwtAlgorithm.ES256) "ES256" else "EdDSA"
+        val key = secret(jwt.secret)
+        val selected = if (jwt.algorithm == JwtAlgorithm.DETECT) jwtAlgorithm(key) else jwt.algorithm
+        val algorithm = if (selected == JwtAlgorithm.ES256) "ES256" else "EdDSA"
         val header = document(mapOf("alg" to algorithm, "typ" to "JWT") + jwt.header.mapValues { fill(it.value, values) })
         val claims = document(jwt.claims.mapValues { fill(it.value, values) })
         val signed = base64Url(header) + "." + base64Url(claims)
         val signature =
-            when (jwt.algorithm) {
+            when (selected) {
                 JwtAlgorithm.ES256 -> {
-                    p256Key(secret(jwt.secret))
+                    p256Key(key)
                         .signatureGenerator(SHA256, ECDSA.SignatureFormat.RAW)
                         .generateSignature(signed.encodeToByteArray())
                 }
 
                 JwtAlgorithm.ED25519 -> {
-                    ed25519Key(secret(jwt.secret)).signatureGenerator().generateSignature(signed.encodeToByteArray())
+                    ed25519Key(key).signatureGenerator().generateSignature(signed.encodeToByteArray())
+                }
+
+                JwtAlgorithm.DETECT -> {
+                    error("Signing algorithm must be selected")
                 }
             }
         return signed + "." + URL_BASE64.encode(signature)
@@ -288,6 +295,15 @@ private suspend fun hash(
         .get(digest)
         .hasher()
         .hash(bytes)
+
+/** Coinbase provides either a raw Ed25519 key or a PEM key with an encoded algorithm identifier. */
+private fun jwtAlgorithm(secret: String): JwtAlgorithm {
+    val pem = normalizePem(secret)
+    if ("BEGIN EC PRIVATE KEY" in pem) return JwtAlgorithm.ES256
+    val block = PEM_BLOCK.find(pem) ?: return JwtAlgorithm.ED25519
+    val der = Base64.decode(block.groupValues[2].filterNot { it.isWhitespace() }).toHex()
+    return if ("06032b6570" in der) JwtAlgorithm.ED25519 else JwtAlgorithm.ES256
+}
 
 /** A P-256 key as a SEC1 or PKCS#8 PEM block, however its lines were pasted. */
 private suspend fun p256Key(secret: String): ECDSA.PrivateKey {

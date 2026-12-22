@@ -28,6 +28,8 @@ data class Api(
     val connect: Connect? = null,
     /** Requests carry a JSON body rather than a query or a form. */
     val json: JsonBody? = null,
+    /** The query parameters are sent in the form body, but kept in the request address as evidence. */
+    val formParameters: Boolean = false,
 )
 
 /**
@@ -201,6 +203,9 @@ data class JwtAuth(
 
 @Serializable
 enum class JwtAlgorithm {
+    @SerialName("detect")
+    DETECT,
+
     @SerialName("es256")
     ES256,
 

@@ -225,7 +225,7 @@ private fun matchSpeaking(records: List<Record>): Matched {
         while (true) {
             val candidates =
                 possible
-                    .filter { (first, second) -> (first to second) !in timeAmbiguities && (second to first) !in timeAmbiguities }
+                    .filter { [first, second] -> (first to second) !in timeAmbiguities && (second to first) !in timeAmbiguities }
                     .mapNotNull { edge ->
                         val first = memberGroup[edge.first]
                         val second = memberGroup[edge.second]

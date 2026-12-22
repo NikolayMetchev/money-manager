@@ -32,11 +32,12 @@ fun Strategy.readDownload(
             // one response are two.
             val found =
                 exchanges.indices.filter { exchanges[it].request == request.name }.flatMap { index ->
-                    val seen = mutableMapOf<JsonElement, Int>()
+                    val seen = mutableMapOf<Pair<JsonElement, String?>, Int>()
                     items[index].mapIndexed { at, item ->
-                        val occurrence = (seen[item.element] ?: 0) + 1
-                        seen[item.element] = occurrence
-                        Found(index, item, SourceRow(index, at), Triple(item.element, exchanges[index].scopes, occurrence))
+                        val itemKey = item.element to item.key
+                        val occurrence = (seen[itemKey] ?: 0) + 1
+                        seen[itemKey] = occurrence
+                        Found(index, item, SourceRow(index, at), Triple(itemKey, exchanges[index].scopes, occurrence))
                     }
                 }
             val rows =
@@ -83,7 +84,7 @@ private class Found(
     val index: Int,
     val item: Item,
     val row: SourceRow,
-    val key: Triple<JsonElement, Map<String, JsonElement>, Int>,
+    val key: Triple<Pair<JsonElement, String?>, Map<String, JsonElement>, Int>,
 )
 
 /** When the server answered the request an item came in. */

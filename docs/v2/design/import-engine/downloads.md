@@ -242,6 +242,13 @@ was asked, with no key, signature or time in it.
 A signature may read the server's clock first using `serverTime`, with a public `path` and a time expression `read`. Its
 offset from the local clock is used for `{@millis}` and `{@seconds}` during the download. The public request is unsigned.
 
+For a provider that takes form parameters, `formParameters: true` sends the request's query parameters in its form body.
+The kept address still identifies the request and its paging bounds, so a replay can reconstruct which response it is.
+
+A value such as `{@deposit status[refid=refid].txid}` reads the matching items of another request: its `refid` equals the
+current item's `refid`. This can add the address and transaction identifier to a ledger movement from a funding-status
+answer, which itself moves nothing.
+
 When a server says there were too many requests, the download waits for as long as its `Retry-After` says, or `pace.wait`
 seconds, and tries again, at most `pace.tries` times. A request that still fails is an error of that download, and the others
 go on.
