@@ -11,6 +11,8 @@ export { deserialize };
 //   size, read                    a database's size and bytes, open or not
 //   snapshot                      an open database's bytes, compacted
 //   restore                       replaces a closed database with `bytes`
+//   inspect                       the rows of `sql` over the database in `bytes`
+//   replace                       as restore, but an existing database is replaced as a whole or not at all
 // Response: {id, error} or {id, rows?, changes?, exists?, bytes?, size?}
 //
 // 64-bit integers never become a JavaScript number, which holds only 53 bits (an amount is stored at 1e18 scale):
@@ -22,6 +24,8 @@ export function createHandler(sqlite3, store) {
   if (!sqlite3.wasm.bigIntEnabled) throw new Error("sqlite-wasm was built without BigInt support");
   const capi = sqlite3.capi;
   const open = new Map();
+
+  const asBytes = (bytes) => new Uint8Array(bytes.buffer, bytes.byteOffset, bytes.byteLength);
 
   const database = (name) => {
     const db = open.get(name);
@@ -123,6 +127,45 @@ export function createHandler(sqlite3, store) {
       return { bytes: toInt8(open.has(db) ? capi.sqlite3_js_db_export(database(db).pointer) : store.read(db)) };
     },
     snapshot: ({ db }) => ({ bytes: toInt8(snapshot(database(db))) }),
+    // The rows of `sql` over the database in `bytes`, which is kept nowhere.
+    inspect: ({ bytes, sql }) => {
+      const db = deserialize(sqlite3, asBytes(bytes));
+      try {
+        return exec(db, sql);
+      } finally {
+        db.close();
+      }
+    },
+    // Puts `bytes` in the place of a closed database, as a whole or not at all: an existing one is overwritten by
+    // SQLite's own backup, which is one transaction of the destination.
+    replace: async ({ db, bytes }) => {
+      if (open.has(db)) throw new Error(`Database ${db} is open`);
+      if (!store.exists(db)) {
+        try {
+          await store.write(db, asBytes(bytes));
+        } catch (e) {
+          store.delete(db);
+          throw e;
+        }
+        return {};
+      }
+      const source = deserialize(sqlite3, asBytes(bytes));
+      try {
+        const target = store.open(db);
+        try {
+          const backup = capi.sqlite3_backup_init(target.pointer, "main", source.pointer, "main");
+          if (!backup) throw new Error(capi.sqlite3_errmsg(target.pointer));
+          const step = capi.sqlite3_backup_step(backup, -1);
+          target.checkRc(capi.sqlite3_backup_finish(backup));
+          if (step !== capi.SQLITE_DONE) throw new Error(`The database could not be replaced (${step})`);
+        } finally {
+          store.close(db, target);
+        }
+      } finally {
+        source.close();
+      }
+      return {};
+    },
     restore: async ({ db, bytes }) => {
       if (open.has(db)) throw new Error(`Database ${db} is open`);
       await store.write(db, new Uint8Array(bytes.buffer, bytes.byteOffset, bytes.byteLength));

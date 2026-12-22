@@ -91,10 +91,10 @@ app/model/core/src/webTest/kotlin/com/moneymanager/domain/DeviceInfoProviderTest
 app/db/core/src/commonTest/kotlin/com/moneymanager/database/DatabaseSizeBreakdownTest.kt
   getDbSizeBreakdownReturnsSortedRowsWhenDbstatIsAvailable
 app/db/core/src/commonTest/kotlin/com/moneymanager/database/DatabaseSnapshotAndShrinkTest.kt
-  truncateEmptiesMaterializedViewsAndFullRefreshRebuilds
-  truncateDropsTransferAttributeIndexesAndFullRefreshRestoresThemAsInTheSchema
-  dataChangeTokenTracksLogicalChangesButNotViewRebuilds
-  snapshotRestoreRoundTripPreservesData
+  truncateEmptiesMaterializedViewsAndFullRefreshRebuilds -> differs
+  truncateDropsTransferAttributeIndexesAndFullRefreshRestoresThemAsInTheSchema -> differs
+  dataChangeTokenTracksLogicalChangesButNotViewRebuilds -> core/cloud/src/commonTest/kotlin/com/moneymanager/core/cloud/CloudDatabasesTest.kt: a_change_here_is_uploaded
+  snapshotRestoreRoundTripPreservesData -> core/cloud/src/commonTest/kotlin/com/moneymanager/core/cloud/CloudDatabasesTest.kt: a_database_is_uploaded_and_opened_on_another_device
 app/db/core/src/commonTest/kotlin/com/moneymanager/database/DesktopCreatedDatabaseOpenTest.kt
   a database created without user_version reopens with its data - imports and refreshes balances -> core/engine/src/commonTest/kotlin/com/moneymanager/core/engine/ReopenedDatabaseTest.kt: a_reopened_database_keeps_its_data_and_takes_more
   reads keep working while an import is writing -> core/engine/src/commonTest/kotlin/com/moneymanager/core/engine/ReopenedDatabaseTest.kt: reads_keep_working_while_an_import_is_writing
@@ -2091,21 +2091,21 @@ app/remotestorage/sync/src/commonTest/kotlin/com/moneymanager/remotestorage/sync
   a backup under another password asks for it and then adopts it
   nothing happens while disconnected or locked
 app/remotestorage/sync/src/commonTest/kotlin/com/moneymanager/remotestorage/sync/RemoteDatabaseControllerTest.kt
-  deleteLocalCacheRemovesWorkingCopy
-  createSyncNowAndRestoreFlow
-  uploadDoesNotReportRemoteChanged
-  checkRemoteDetectsExternalPush
-  localEditMakesLocalAhead
-  localEditPlusExternalPushIsConflict
-  guardedUploadAbortsWhenRemoteMoved
-  revisionBaselineSurvivesRestart
-  syncedTokenPersistsForCrossSessionDirtyDetection
+  deleteLocalCacheRemovesWorkingCopy -> core/cloud/src/commonTest/kotlin/com/moneymanager/core/cloud/CloudCloseTest.kt: uploading_and_then_deleting_it_here
+  createSyncNowAndRestoreFlow -> core/cloud/src/commonTest/kotlin/com/moneymanager/core/cloud/CloudDatabasesTest.kt: a_bound_database_that_is_not_here_is_fetched_when_it_is_opened
+  uploadDoesNotReportRemoteChanged -> core/cloud/src/commonTest/kotlin/com/moneymanager/core/cloud/CloudDatabasesTest.kt: a_change_here_is_uploaded
+  checkRemoteDetectsExternalPush -> core/cloud/src/commonTest/kotlin/com/moneymanager/core/cloud/CloudDatabasesTest.kt: a_newer_copy_locks_every_write_until_it_is_downloaded
+  localEditMakesLocalAhead -> core/cloud/src/commonTest/kotlin/com/moneymanager/core/cloud/CloudDatabasesTest.kt: a_change_here_is_uploaded
+  localEditPlusExternalPushIsConflict -> core/cloud/src/commonTest/kotlin/com/moneymanager/core/cloud/CloudDatabasesTest.kt: when_both_changed_a_person_chooses_which_copy_to_keep
+  guardedUploadAbortsWhenRemoteMoved -> core/cloud/src/commonTest/kotlin/com/moneymanager/core/cloud/CloudDatabasesTest.kt: when_both_changed_a_person_chooses_which_copy_to_keep
+  revisionBaselineSurvivesRestart -> core/cloud/src/commonTest/kotlin/com/moneymanager/core/cloud/CloudDatabasesTest.kt: what_was_last_synced_is_remembered_over_a_restart
+  syncedTokenPersistsForCrossSessionDirtyDetection -> core/cloud/src/commonTest/kotlin/com/moneymanager/core/cloud/CloudDatabasesTest.kt: what_was_last_synced_is_remembered_over_a_restart
 app/remotestorage/sync/src/commonTest/kotlin/com/moneymanager/remotestorage/sync/RemoteDatabaseSyncServiceTest.kt
-  createRemoteThenHydrateRoundTripsTheDatabase
-  hydrateWithWrongPasswordFails
-  compressionLevelDefaultsToTheFastestAndPersistsInTheSettings
-  compressionLevelIsClampedAndAGarbledSettingFallsBackToTheDefault
-  uploadsAreCompressedAtTheChosenLevelAndStillHydrate
+  createRemoteThenHydrateRoundTripsTheDatabase -> core/cloud/src/commonTest/kotlin/com/moneymanager/core/cloud/CloudDatabasesTest.kt: a_database_is_uploaded_and_opened_on_another_device
+  hydrateWithWrongPasswordFails -> core/cloud/src/commonTest/kotlin/com/moneymanager/core/cloud/CloudDatabasesTest.kt: a_wrong_password_opens_nothing_and_changes_nothing
+  compressionLevelDefaultsToTheFastestAndPersistsInTheSettings -> core/cloud/src/commonTest/kotlin/com/moneymanager/core/cloud/CloudDatabasesTest.kt: the_compression_level_is_the_fastest_until_chosen_and_is_kept_within_bounds
+  compressionLevelIsClampedAndAGarbledSettingFallsBackToTheDefault -> core/cloud/src/commonTest/kotlin/com/moneymanager/core/cloud/CloudDatabasesTest.kt: the_compression_level_is_the_fastest_until_chosen_and_is_kept_within_bounds
+  uploadsAreCompressedAtTheChosenLevelAndStillHydrate -> core/cloud/src/commonTest/kotlin/com/moneymanager/core/cloud/CloudDatabasesTest.kt: the_compression_level_is_the_fastest_until_chosen_and_is_kept_within_bounds
 app/remotestorage/sync/src/commonTest/kotlin/com/moneymanager/remotestorage/sync/StrategyRemoteConnectionStoreTest.kt
   baseline round-trips and its persisted encoding is XML-safe
   null revision round-trips as null
@@ -2140,13 +2140,13 @@ app/session/src/commonTest/kotlin/com/moneymanager/session/DatabaseSessionsTest.
   explicitLocationWinsOverEverything -> core/session/src/commonTest/kotlin/com/moneymanager/core/session/DatabasesTest.kt: a_location_that_is_named_wins_over_the_one_opened_last
   opensTheLastDatabaseWhenItExists -> core/session/src/commonTest/kotlin/com/moneymanager/core/session/DatabasesTest.kt: the_database_opened_last_is_opened_again
   asksForADatabaseWhenTheLastOneIsGone -> core/session/src/commonTest/kotlin/com/moneymanager/core/session/DatabasesTest.kt: a_person_chooses_when_the_one_opened_last_is_gone_or_there_is_none
-  opensTheKeptWorkingCopyOfACloudDatabase
-  needsThePasswordWhenACloudDatabaseHasNoLocalCopy
+  opensTheKeptWorkingCopyOfACloudDatabase -> core/cloud/src/commonTest/kotlin/com/moneymanager/core/cloud/CloudDatabasesTest.kt: what_was_last_synced_is_remembered_over_a_restart
+  needsThePasswordWhenACloudDatabaseHasNoLocalCopy -> core/cloud/src/commonTest/kotlin/com/moneymanager/core/cloud/CloudDatabasesTest.kt: a_bound_database_that_is_not_here_is_fetched_when_it_is_opened
   openBuildsTheSessionAndRemembersTheDatabase
-  theEngineRefusesWritesWhileTheCloudCopyIsAhead
-  restoreRemoteOpensTheHydratedCopyInSync
-  reloadFromRemoteReplacesTheOpenWorkingCopy
-  replaceOpenClosesTheDatabaseBeforeReplacingIt
+  theEngineRefusesWritesWhileTheCloudCopyIsAhead -> core/cloud/src/commonTest/kotlin/com/moneymanager/core/cloud/CloudDatabasesTest.kt: a_newer_copy_locks_every_write_until_it_is_downloaded
+  restoreRemoteOpensTheHydratedCopyInSync -> core/cloud/src/commonTest/kotlin/com/moneymanager/core/cloud/CloudDatabasesTest.kt: a_bound_database_that_is_not_here_is_fetched_when_it_is_opened
+  reloadFromRemoteReplacesTheOpenWorkingCopy -> core/cloud/src/commonTest/kotlin/com/moneymanager/core/cloud/CloudDatabasesTest.kt: changes_here_are_thrown_away_only_when_a_person_says_so
+  replaceOpenClosesTheDatabaseBeforeReplacingIt -> core/cloud/src/commonTest/kotlin/com/moneymanager/core/cloud/CloudDatabasesTest.kt: changes_here_are_thrown_away_only_when_a_person_says_so
   recreateKeepsABackupAndOpensAFreshDatabase
   aLocalDatabaseHasNoCloseDecision
   closingUploadsTheChangedCopyAndDropsItWhenAsked

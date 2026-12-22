@@ -9,6 +9,8 @@ import com.moneymanager.sqlite3.driver.SqliteChannel
 import com.moneymanager.sqlite3.driver.SqliteException
 import com.moneymanager.sqlite3.driver.WebSqliteDriver
 import com.moneymanager.sqlite3.driver.sqliteRequest
+import org.khronos.webgl.toByteArray
+import org.khronos.webgl.toInt8Array
 import kotlin.js.ExperimentalWasmJsInterop
 
 /** Databases in the browser's SQLite worker, by name.  `onCreate` fills a new one. */
@@ -28,7 +30,38 @@ class WebLedgerStore(
                 val _ = channel.send(sqliteRequest("delete", location))
             },
             onCreate = onCreate,
+            image = { checkNotNull(channel.send(sqliteRequest("snapshot", location)).bytes).toByteArray() },
         )
+
+    override suspend fun replace(
+        location: String,
+        image: ByteArray,
+    ) {
+        if (formatOf(image) != LedgerFormat.V2) throw LedgerOpenException(NOT_AN_IMAGE)
+        val _ = channel.send(sqliteRequest("replace", location) { bytes = image.toInt8Array() })
+    }
+
+    override suspend fun delete(location: String) {
+        val _ = channel.send(sqliteRequest("delete", location))
+    }
+
+    // Looked at in memory, as the store has no spare place to put a file while it is checked.
+    private suspend fun formatOf(image: ByteArray): LedgerFormat =
+        try {
+            val rows =
+                checkNotNull(
+                    channel
+                        .send(
+                            sqliteRequest("inspect", null) {
+                                bytes = image.toInt8Array()
+                                sql = TABLE_NAMES
+                            },
+                        ).rows,
+                )
+            ledgerFormat((0 until rows.length).mapNotNullTo(mutableSetOf()) { checkNotNull(rows[it])[0]?.toString() })
+        } catch (_: SqliteException) {
+            LedgerFormat.UNKNOWN
+        }
 
     override suspend fun stored(): List<String> {
         val names = checkNotNull(channel.send(sqliteRequest("list", null)).names)

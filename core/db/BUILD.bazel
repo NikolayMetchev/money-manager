@@ -48,7 +48,10 @@ kmp_library(
     plugins = ["serialization"],
     sqldelight = ":sqldelight",
     visibility = ["//visibility:public"],
-    web_deps = ["//utils/sqlite3/driver"],
+    web_deps = [
+        "//utils/sqlite3/driver",
+        "@maven_kmp//:kotlinx_browser",
+    ],
     web_srcs = glob(["src/webMain/kotlin/**/*.kt"]),
     web_targets = [
         "wasmJs",

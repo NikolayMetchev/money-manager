@@ -1,11 +1,14 @@
 package com.moneymanager.core.db
 
+import app.cash.sqldelight.db.SqlDriver
 import com.moneymanager.files.absolutePath
 import com.moneymanager.files.isRegularFile
+import com.moneymanager.files.readBytes
 import kotlinx.io.buffered
 import kotlinx.io.files.Path
 import kotlinx.io.files.SystemFileSystem
 import kotlinx.io.readByteArray
+import kotlin.random.Random
 
 // What the platforms that keep a database in a file share.
 
@@ -33,5 +36,42 @@ internal fun createParentDirectories(path: Path) {
 internal fun deleteLedgerFiles(path: Path) {
     listOf("", "-journal", "-wal", "-shm").forEach {
         SystemFileSystem.delete(Path("$path$it"), mustExist = false)
+    }
+}
+
+/** A compacted copy of the database in the file at [path], through a file beside it that is gone again afterwards. */
+internal suspend fun fileImage(
+    driver: SqlDriver,
+    path: Path,
+): ByteArray {
+    val copy = Path("$path.${Random.nextLong().toULong()}.image")
+    try {
+        compactLedger(driver, copy.toString())
+        return readBytes(copy)
+    } finally {
+        SystemFileSystem.delete(copy, mustExist = false)
+    }
+}
+
+/**
+ * Writes [image] beside the database and renames it over, so a failure at any point leaves the old one. [recover] opens
+ * and reads the old one first: a journal that a crash left is SQLite's to finish, and would spoil the new file.
+ */
+internal suspend fun replaceLedgerFile(
+    path: Path,
+    image: ByteArray,
+    format: (Path) -> LedgerFormat,
+    recover: suspend () -> Unit,
+) {
+    createParentDirectories(path)
+    val incoming = Path("$path.incoming")
+    try {
+        SystemFileSystem.sink(incoming).buffered().use { it.write(image) }
+        if (format(incoming) != LedgerFormat.V2) throw LedgerOpenException(NOT_AN_IMAGE)
+        if (ledgerFileExists(path) && SystemFileSystem.exists(Path("$path-journal"))) recover()
+        listOf("-journal", "-wal", "-shm").forEach { SystemFileSystem.delete(Path("$path$it"), mustExist = false) }
+        SystemFileSystem.atomicMove(incoming, path)
+    } finally {
+        SystemFileSystem.delete(incoming, mustExist = false)
     }
 }

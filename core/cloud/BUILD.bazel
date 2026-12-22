@@ -1,0 +1,83 @@
+load("//bazel/kmp:defs.bzl", "kmp_library", "kmp_test")
+
+# gazelle:kmp_generate true
+# gazelle:kmp_targets android linuxArm64 linuxX64 macosArm64 mingwX64 web
+# gazelle:kmp_android_host_tests false
+# gazelle:kmp_device_test_srcs src/commonTest/kotlin
+# gazelle:kmp_keep_dep @maven_kmp//:androidx_test_runner androidDeviceTest
+
+kmp_library(
+    name = "cloud",
+    android = True,
+    common_srcs = glob(["src/commonMain/kotlin/**/*.kt"]),
+    native_targets = [
+        "linuxArm64",
+        "linuxX64",
+        "macosArm64",
+        "mingwX64",
+    ],
+    plugins = ["serialization"],
+    visibility = ["//visibility:public"],
+    web_targets = [
+        "wasmJs",
+        "js",
+    ],
+    deps = [
+        "//app/remotestorage/core",
+        "//app/tasks",
+        "//core/db",
+        "//core/session",
+        "//utils/archive",
+        "//utils/coroutines",
+        "//utils/localsettings",
+        "@maven_kmp//:kotlinx_coroutines_core",
+        "@maven_kmp//:kotlinx_serialization_core",
+        "@maven_kmp//:kotlinx_serialization_json",
+    ],
+)
+
+kmp_test(
+    name = "test",
+    associate = ":cloud",
+    common_srcs = glob(["src/commonTest/kotlin/**/*.kt"]),
+    device_deps = [
+        "//bazel/kmp/deps:kotlin_test",
+        "//core/db",
+        "//core/engine",
+        "//core/session",
+        "//test/core/cloud",
+        "//test/core/db",
+        "//utils/archive",
+        "//utils/localsettings",
+        "@maven_kmp//:androidx_test_runner",
+        "@maven_kmp//:kotlinx_coroutines_test",
+        "@maven_kmp//:sqldelight_async_extensions",
+        "//app/remotestorage/core",
+    ],
+    device_srcs = glob(["src/commonTest/kotlin/**/*.kt"]),
+    keep_deps = ["@maven_kmp//:androidx_test_runner"],
+    native_targets = [
+        "linuxArm64",
+        "linuxX64",
+        "macosArm64",
+        "mingwX64",
+    ],
+    plugins = ["serialization"],
+    web_targets = [
+        "wasmJs",
+        "js",
+    ],
+    deps = [
+        "//app/remotestorage/core",
+        "//bazel/kmp/deps:kotlin_test",
+        "//core/db",
+        "//core/engine",
+        "//core/session",
+        "//test/core/cloud",
+        "//test/core/db",
+        "//utils/archive",
+        "//utils/localsettings",
+        "@maven_kmp//:kotlinx_coroutines_test",
+        "@maven_kmp//:sqldelight_async_extensions",
+    ],
+)

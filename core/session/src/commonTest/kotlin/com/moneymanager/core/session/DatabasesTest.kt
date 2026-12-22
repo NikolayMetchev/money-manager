@@ -9,8 +9,8 @@ import app.cash.sqldelight.db.SqlPreparedStatement
 import com.moneymanager.core.db.Ledger
 import com.moneymanager.core.db.LedgerOpenException
 import com.moneymanager.core.db.LedgerStore
-import com.moneymanager.core.db.sql.MoneyManagerDatabase
 import com.moneymanager.localsettings.LocalSettings
+import com.moneymanager.tasks.Progress
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -127,7 +127,10 @@ class DatabasesTest {
                 object : DatabaseHooks {
                     override suspend fun canBring(location: String) = location == "cloud"
 
-                    override suspend fun beforeOpening(location: String) {
+                    override suspend fun beforeOpening(
+                        location: String,
+                        onProgress: (Progress) -> Unit,
+                    ) {
                         events += "opening $location"
                         store.present += location
                     }
@@ -175,8 +178,15 @@ private class FakeStore : LedgerStore {
         if (location in broken) throw LedgerOpenException("This file is not a Money Manager database.")
         present += location
         val driver = NoDriver { closed += location }
-        return Ledger(location, MoneyManagerDatabase(driver), driver)
+        return Ledger(location, driver) { ByteArray(0) }
     }
+
+    override suspend fun replace(
+        location: String,
+        image: ByteArray,
+    ) = error("Nothing is replaced here")
+
+    override suspend fun delete(location: String) = error("Nothing is deleted here")
 }
 
 /** These tests run no statement, so nothing but closing does anything. */

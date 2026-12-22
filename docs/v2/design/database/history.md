@@ -324,6 +324,23 @@ Each device remembers the mark that it last uploaded or downloaded, outside the 
 **It is random, and not a counter.** Two copies that were each edited once would have the same count. The engine is the only
 writer, so there is one place that renews it, together with whatever was written.
 
+### The copy in the cloud
+
+The database is compacted, compressed and encrypted, and kept as one file in a folder that version 1 doesn't use.
+**The mark is in the file's name,** so comparing needs no download, and the name can't disagree with the content, as the
+two are written together.
+
+**No file is written over.** A cloud such as Google Drive can't write a file on condition that nobody changed it, so a check
+before an upload would leave a gap in which another device's upload is lost. An upload therefore adds a file, named for
+its mark and for those it replaces, and then deletes those. Two devices that upload at once leave two files, which the next
+look sees: a person chooses. A replaced file that couldn't be deleted is known by its name, and not counted.
+
+- **Equal marks mean nothing to do,** whatever the device remembers.
+- **A newer copy locks the database:** everything can be read and nothing changed. The device remembers that it saw one,
+  so the lock also holds after a restart and without a network.
+- **Downloading replaces the database as a whole,** or leaves it as it was.
+- **The database is only deleted here when the cloud has it as it is,** or a person said to lose what only it has.
+
 ## Alternatives rejected
 
 **Audit every table with triggers.** It needs no thought, but it records every recalculation as if it were news. What a person

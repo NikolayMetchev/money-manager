@@ -273,6 +273,9 @@ kmp_modules(
         "//test/utils/sqlite3:sqlite3_module",
         "//utils/sqlite3/driver:driver_module",
         "//utils/sqlite3/driver:test_module",
+        "//core/cloud:cloud_module",
+        "//core/cloud:test_module",
+        "//test/core/cloud:cloud_module",
     ],
     visibility = ["//visibility:public"],
 )

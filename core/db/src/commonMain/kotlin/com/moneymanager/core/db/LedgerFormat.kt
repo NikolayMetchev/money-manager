@@ -27,6 +27,7 @@ internal suspend fun openLedger(
     connect: suspend () -> SqlDriver,
     delete: suspend () -> Unit,
     onCreate: suspend (MoneyManagerDatabase) -> Unit,
+    image: suspend (SqlDriver) -> ByteArray,
 ): Ledger {
     if (exists) {
         when (format()) {
@@ -49,7 +50,7 @@ internal suspend fun openLedger(
             }
         }
         opened = true
-        return Ledger(location, database, connected)
+        return Ledger(location, connected) { image(connected) }
     } finally {
         if (!opened) {
             driver?.close()
@@ -57,3 +58,5 @@ internal suspend fun openLedger(
         }
     }
 }
+
+internal const val NOT_AN_IMAGE = "This is not a Money Manager 2 database."
