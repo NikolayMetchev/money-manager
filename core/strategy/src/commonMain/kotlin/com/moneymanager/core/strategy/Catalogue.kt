@@ -21,7 +21,7 @@ import com.moneymanager.core.model.Reading
 import com.moneymanager.core.model.SourceKey
 import com.moneymanager.core.model.catalogueJson
 import kotlinx.datetime.LocalDate
-import kotlinx.datetime.TimeZone
+import kotlinx.datetime.TimeZoneContext
 import kotlin.time.Clock
 import kotlin.time.Instant
 
@@ -60,7 +60,12 @@ class CatalogueInstaller(
 
     suspend fun installLocation(json: String): Long {
         val location = catalogueJson.decodeFromString<CatalogueLocation>(json)
-        return database.saveHolidayCalendar(location.name, TimeZone.of(location.timeZone), location.holidays.map(LocalDate::parse).toSet())
+        return database
+            .saveHolidayCalendar(
+                location.name,
+                TimeZoneContext.System.get(location.timeZone),
+                location.holidays.map(LocalDate::parse).toSet(),
+            )
     }
 
     /** A catalogue of assets, or a names file from another database: the same list of entities, kept whole. */

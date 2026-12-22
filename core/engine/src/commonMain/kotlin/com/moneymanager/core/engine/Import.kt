@@ -22,6 +22,7 @@ import com.moneymanager.core.model.StatedFigure
 import com.moneymanager.core.model.TransactionIdentifier
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.TimeZone
+import kotlinx.datetime.TimeZoneContext
 import kotlinx.datetime.toLocalDateTime
 import kotlin.time.Instant
 
@@ -90,7 +91,7 @@ internal suspend fun MoneyManagerDatabase.recordsForMatching(): List<Record> {
                 calendars.getOrPut(calendar) {
                     val info = settingsQueries.calendarById(calendar).awaitAsOne()
                     MatchingCalendar(
-                        TimeZone.of(info.time_zone),
+                        TimeZoneContext.System.get(info.time_zone),
                         settingsQueries
                             .calendarHolidays(calendar)
                             .awaitAsList()

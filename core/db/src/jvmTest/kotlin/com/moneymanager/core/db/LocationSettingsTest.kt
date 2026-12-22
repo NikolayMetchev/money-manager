@@ -7,7 +7,7 @@ import app.cash.sqldelight.driver.jdbc.sqlite.JdbcSqliteDriver
 import com.moneymanager.core.db.sql.MoneyManagerDatabase
 import kotlinx.coroutines.test.runTest
 import kotlinx.datetime.LocalDate
-import kotlinx.datetime.TimeZone
+import kotlinx.datetime.TimeZoneContext
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFails
@@ -26,13 +26,13 @@ class LocationSettingsTest {
                 val ledger = database.ledgerQueries
                 val original = ledger.mark().awaitAsOne()
                 val christmas = LocalDate.parse("2026-12-25")
-                val uk = database.saveHolidayCalendar("UK", TimeZone.of("Europe/London"), setOf(christmas))
+                val uk = database.saveHolidayCalendar("UK", TimeZoneContext.System.get("Europe/London"), setOf(christmas))
                 val afterCalendar = ledger.mark().awaitAsOne()
                 assertNotEquals(original, afterCalendar)
-                assertEquals(uk, database.saveHolidayCalendar("UK", TimeZone.of("Europe/London"), setOf(christmas)))
+                assertEquals(uk, database.saveHolidayCalendar("UK", TimeZoneContext.System.get("Europe/London"), setOf(christmas)))
                 assertEquals(afterCalendar, ledger.mark().awaitAsOne())
                 assertEquals(listOf(christmas.toString()), database.settingsQueries.calendarHolidays(uk).awaitAsList())
-                val us = database.saveHolidayCalendar("US", TimeZone.of("America/New_York"), emptySet())
+                val us = database.saveHolidayCalendar("US", TimeZoneContext.System.get("America/New_York"), emptySet())
                 database.setLedgerDefaultLocation(uk)
                 val entities = database.entitiesQueries
                 entities.insertEntity("ACCOUNT", "Bank")
