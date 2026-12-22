@@ -30,7 +30,7 @@ private const val GROUP = "== "
 private const val COVERED_BY = " -> "
 
 /** What isn't the old app: v2, what compares the two, and the build. */
-private val NOT_THE_OLD_APP = listOf("core/", "pages/", "screens/", "test/core/", "test/comparison/", "bazel/")
+private val NOT_THE_OLD_APP = listOf("core/", "pages/", "screens/", "test/core/", "test/comparison/", "bazel/", "tools/sample-db/")
 
 private val TEST_FILE = Regex("""(^|/)src/\w*[tT]est/.*\.kt$""")
 private val TEST_ANNOTATION = Regex("""^[ \t]*@Test\b""", RegexOption.MULTILINE)

@@ -20,7 +20,7 @@ search() {
   fi
 }
 
-new_build_files=(':(glob)core/**/BUILD.bazel' ':(glob)pages/**/BUILD.bazel' ':(glob)screens/**/BUILD.bazel' ':(glob)test/core/**/BUILD.bazel')
+new_build_files=(':(glob)core/**/BUILD.bazel' ':(glob)pages/**/BUILD.bazel' ':(glob)screens/**/BUILD.bazel' ':(glob)test/core/**/BUILD.bazel' 'tools/sample-db/BUILD.bazel')
 
 # Comments explain, and directives (`# gazelle:`) end up as the deps that this reads anyway.
 found=$(search '"//(test/)?app/' "${new_build_files[@]}")

@@ -281,6 +281,10 @@ kmp_modules(
         "//screens/cli:cli_module",
         "//screens/cli:test_module",
         "//core/imports:imports_module",
+        "//core/sampledata:sampledata_module",
+        "//core/sampledata:test_module",
+        "//tools/sample-db:sample-db_module",
+        "//tools/sample-db:test_module",
     ],
     visibility = ["//visibility:public"],
 )
