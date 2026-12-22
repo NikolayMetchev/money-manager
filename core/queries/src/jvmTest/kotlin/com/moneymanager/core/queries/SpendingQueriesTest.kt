@@ -32,9 +32,9 @@ class SpendingQueriesTest {
             .map { "${it.category?.let(names::get) ?: "none"} ${it.asset.symbol} in ${it.cameIn} out ${it.wentOut}" }
     }
 
-    /** Puts what was paid on 1 March in a category. */
-    private suspend fun MoneyManagerDatabase.categorise(name: String) {
-        val category = createCategory(name, null, NOW)
+    /** Puts what was paid on 1 March in the category Food. */
+    private suspend fun MoneyManagerDatabase.categoriseAsFood() {
+        val category = createCategory("Food", null, NOW)
         val first = ledgerQueries.matchedRecords().awaitAsList().minOf { it.transaction_id }
         assignCategories(setOf(first), category, NOW)
     }
@@ -50,21 +50,21 @@ class SpendingQueriesTest {
     @Test
     fun `a full refund leaves nothing spent in the category of its purchase`() =
         spending(purchase(), refund("2026-03-09", "40")) { database ->
-            database.categorise("Food")
+            database.categoriseAsFood()
             assertEquals(listOf("Food GBP in 0 out 0"), database.spending(MARCH))
         }
 
     @Test
     fun `a partial refund takes its part off`() =
         spending(purchase(), refund("2026-03-09", "15")) { database ->
-            database.categorise("Food")
+            database.categoriseAsFood()
             assertEquals(listOf("Food GBP in 0 out 25"), database.spending(MARCH))
         }
 
     @Test
     fun `a refund in another period is taken off that period`() =
         spending(purchase(), refund("2026-04-09", "15")) { database ->
-            database.categorise("Food")
+            database.categoriseAsFood()
             assertEquals(listOf("Food GBP in 0 out 40"), database.spending(MARCH))
             assertEquals(listOf("Food GBP in 0 out -15"), database.spending(APRIL))
         }
@@ -81,7 +81,7 @@ class SpendingQueriesTest {
 
     @Test
     fun `of an exchange only the fee was spent`() {
-        val fee = line("Current", "1").let { it.copy(account = LineAccount.FeeOf(0)) }
+        val fee = line("Current", "1").copy(account = LineAccount.FeeOf(0))
         val exchange =
             record(
                 "2026-03-05",
