@@ -157,6 +157,9 @@ private class Assembly(
         // Where the amount was read: for a line that balances the others, where theirs were.
         var places = build.amount?.places.orEmpty()
 
+        // The rows of the lines it took in: other rows' lines of the same coin of a trade.
+        val rows = piece.row.rows.toMutableSet()
+
         // Once balanced, every line that is still counted has an amount.
         val known get() = checkNotNull(amount) { "$name has no amount" }
 
@@ -192,10 +195,19 @@ private class Assembly(
             line.standing = line.build.standing ?: refuse("The line \"${line.name}\" doesn't say what it is")
         }
         for (line in lines) line.asset = line.build.asset ?: defaultAsset(line, lines)
+        val allBalances = group.firstNotNullOfOrNull { it.allBalances } ?: false
+        if (allBalances && lines.any { it.standing == LineIs.BALANCE && it.amount == null }) {
+            refuse("A complete list of balances has an unread amount")
+        }
+        val merged = mergeTradeLines(lines)
         // A balance of nothing is still a balance the statement states; any other line of nothing moves nothing.
         val counted =
             lines.filter {
-                (it.standing == LineIs.BALANCE && it.amount != null) || it.amount?.let { amount -> amount.signum() != 0 } ?: it.balances
+                it !in merged &&
+                    (
+                        (it.standing == LineIs.BALANCE && it.amount != null) ||
+                            it.amount?.let { amount -> amount.signum() != 0 } ?: it.balances
+                    )
             }
         balance(counted, gaps.isNotEmpty())
         val present = counted.filter { it.amount != null && (it.standing == LineIs.BALANCE || it.known.signum() != 0) }
@@ -204,10 +216,10 @@ private class Assembly(
             ordered.map { line ->
                 ImportLine(
                     standing = standing(line),
-                    account = account(line, ordered),
+                    account = account(line, ordered, merged),
                     asset = line.asset,
                     amount = line.known,
-                    rows = line.piece.row.rows,
+                    rows = line.rows,
                     places = line.places,
                     exchanged = line.build.exchanged == true,
                     subLines = parts.filter { part -> parentOf(part, ordered) === line }.map { subLine(it, line) },
@@ -236,8 +248,27 @@ private class Assembly(
             gaps = gaps,
             fillOf = group.firstNotNullOfOrNull { it.fillOf },
             refundOf = group.flatMapTo(LinkedHashSet()) { it.refundOf },
-            allBalances = group.firstNotNullOfOrNull { it.allBalances } ?: false,
+            allBalances = allBalances,
         )
+    }
+
+    /**
+     * A trade written a row for each fill, and for its fee, has a line for each coin and fill: the lines of one coin, from
+     * different rows, add up into the first. Gives each line that was added to another, and the line it was added to.
+     */
+    private fun mergeTradeLines(lines: List<Named>): Map<Named, Named> {
+        val merged = mutableMapOf<Named, Named>()
+        val trade = lines.filter { it.standing == LineIs.OWN && it.build.exchanged == true && it.build.partOf == null && it.amount != null }
+        for ([_, same] in trade.groupBy { it.build.account to it.asset.key() }) {
+            val first = same.first()
+            for (line in same.drop(1).filter { other -> other.piece !== first.piece }) {
+                first.amount = first.known + line.known
+                first.places = (first.places + line.places).distinct()
+                first.rows += line.rows
+                merged[line] = first
+            }
+        }
+        return merged
     }
 
     /** That of the row's first own line, else the record's. */
@@ -315,11 +346,13 @@ private class Assembly(
     private fun account(
         line: Named,
         ordered: List<Named>,
+        merged: Map<Named, Named>,
     ): LineAccount {
         if (line.standing == LineIs.FEE) {
             val target =
                 line.build.feeOf?.let { name ->
-                    find(name, line.piece, ordered) ?: refuse("""No line "$name" for the fee "${line.name}"""")
+                    find(name, line.piece, ordered + merged.keys)?.let { merged[it] ?: it }
+                        ?: refuse("""No line "$name" for the fee "${line.name}"""")
                 }
                     ?: ordered.firstOrNull { it.standing == LineIs.OWN }
                     ?: refuse("The fee \"${line.name}\" doesn't say whose it is")

@@ -280,6 +280,7 @@ exclude:
   # receiver's type lives in another module, so its members resolve to nothing here.
   - name: UnusedReceiverParameter
     paths:
+      - core/strategy/src/jvmTest/kotlin/com/moneymanager/core/strategy/BinanceApiTest.kt
       - core/strategy/src/jvmTest/kotlin/com/moneymanager/core/strategy/CryptoComApiTest.kt
       - core/strategy/src/jvmTest/kotlin/com/moneymanager/core/strategy/CryptoComTest.kt
       - core/strategy/src/jvmTest/kotlin/com/moneymanager/core/strategy/PayPalTest.kt

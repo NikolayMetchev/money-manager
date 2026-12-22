@@ -21,6 +21,50 @@ import kotlin.time.Instant
 
 class MatchingTest {
     @Test
+    fun `a sweep whose fee and received amount were rounded separately matches its statement`() {
+        val time = Instant.parse("2026-12-01T10:00:00Z")
+        val source =
+            Record(
+                SourceKey("csv"),
+                "2026-12-01",
+                "Sweep",
+                listOf(
+                    Line(Standing.Own, Movement("Exchange", "ABC", BigDecimal("-1")), exchanged = true),
+                    Line(Standing.Own, Movement("Exchange", "XYZ", BigDecimal("-2")), exchanged = true),
+                    Line(Standing.Own, Movement("Exchange", "BTC", BigDecimal("0.00012345")), exchanged = true),
+                ),
+                id = 1,
+                instant = time,
+                strategy = "CSV",
+            )
+        val api =
+            source.copy(
+                source = SourceKey("api"),
+                id = 2,
+                strategy = "API",
+                lines =
+                    source.lines.take(2) +
+                        listOf(
+                            source.lines.last().copy(movement = Movement("Exchange", "BTC", BigDecimal("0.00012348"))),
+                            Line(Standing.Claimed, Movement("Exchange Fees", "BTC", BigDecimal("0.00000250")), feeOf = 2),
+                        ),
+            )
+        assertEquals(1, match(listOf(source, api)).size)
+        val another =
+            api.copy(
+                lines =
+                    api.lines.map { line ->
+                        if (line.standing == Standing.Own && line.movement.asset == "XYZ") {
+                            line.copy(movement = line.movement.copy(amount = BigDecimal("-3")))
+                        } else {
+                            line
+                        }
+                    },
+            )
+        assertEquals(2, match(listOf(source, another)).size)
+    }
+
+    @Test
     fun `explicit windows override defaults and combine in either direction`() {
         assertEquals(1, matchingWindow(null, 1))
         assertEquals(1, matchingWindow(1, null))

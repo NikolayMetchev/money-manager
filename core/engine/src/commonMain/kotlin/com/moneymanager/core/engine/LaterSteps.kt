@@ -138,10 +138,7 @@ private fun sums(
                     .filter { parts -> ownsAddUp(parts, target) }
                     .forEach(found::add)
             }
-            if (target.fillOf != null) {
-                val fills = fromSource.filter { it.fillOf == target.fillOf && ownFits(it, target) }
-                if (fills.size > MOST_PARTS && ownsAddUp(fills, target)) found += fills
-            }
+            found += matchingOrderFills(fromSource, target)
         }
         val distinct = found.map { it.toSet() }.distinct()
         when {
@@ -157,6 +154,21 @@ private fun sums(
         }
     }
     return groups to records.filter { it !in used }
+}
+
+/** An order without a printed id can still match fills that all name an order and happened in the statement's second. */
+private fun matchingOrderFills(
+    records: List<Record>,
+    target: Record,
+): List<List<Record>> {
+    if (!target.trade) return emptyList()
+    val fills =
+        records.filter {
+            val sameOrder = it.fillOf == target.fillOf
+            val sameSecond = target.instant != null && it.instant != null && timeDistance(it, target) < 1_000
+            it.fillOf != null && ownFits(it, target) && (sameOrder || (target.fillOf == null && sameSecond))
+        }
+    return fills.groupBy { it.fillOf }.values.filter { it.size > MOST_PARTS && ownsAddUp(it, target) }
 }
 
 /** Its own line is about the target's account and asset, the same way round, and a trade's other side is too. */

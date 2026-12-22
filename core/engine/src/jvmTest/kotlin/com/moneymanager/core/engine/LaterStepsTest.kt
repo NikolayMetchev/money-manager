@@ -12,11 +12,13 @@ import com.moneymanager.core.model.ImportBatch
 import com.moneymanager.core.model.ImportLine
 import com.moneymanager.core.model.ImportRecord
 import com.moneymanager.core.model.LineAccount
+import com.moneymanager.core.model.OrderNumber
 import com.moneymanager.core.model.Place
 import com.moneymanager.core.model.Reading
 import com.moneymanager.core.model.SourceKey
 import com.moneymanager.core.model.SourceRow
 import com.moneymanager.core.model.Standing
+import com.moneymanager.core.model.TransactionIdentifier
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -51,6 +53,40 @@ class LaterStepsTest {
         val fill2 = record("api", 2, own = "Exchange" to "0.2", claim = "Market" to "-0.2")
         val trade = record("csv", 3, own = "Exchange" to "0.3235", claim = "Market" to "-0.3235")
         assertEquals(setOf(setOf(1L, 2L, 3L)), ids(match(listOf(trade, fill2, fill1))))
+    }
+
+    @Test
+    fun `repeated fills of an order meet the aggregate in a statement without an order id`() {
+        val instant = Instant.parse("2026-12-07T10:00:00Z")
+
+        fun trade(
+            source: String,
+            id: Long,
+            sent: String,
+            received: String,
+        ) = Record(
+            SourceKey(source),
+            "2026-12-07",
+            "Trade",
+            listOf(
+                Line(Standing.Own, Movement("Exchange", "GBP", BigDecimal(sent)), exchanged = true),
+                Line(Standing.Own, Movement("Exchange", "BTC", BigDecimal(received)), exchanged = true),
+            ),
+            id = id,
+            instant = instant,
+            strategy = if (source == "csv") "CSV" else "API",
+        )
+        val fills =
+            (1L..7L).flatMap { index ->
+                listOf("api-first", "api-second").mapIndexed { copy, source ->
+                    trade(source, index + 7L * copy, "-10", "0.01").copy(
+                        identifiers = setOf(TransactionIdentifier("fill", index.toString())),
+                        fillOf = OrderNumber("order", "one"),
+                    )
+                }
+            }
+        val aggregate = trade("csv", 15L, "-70", "0.07")
+        assertEquals(setOf((1L..15L).toSet()), ids(match(fills + aggregate)))
     }
 
     @Test

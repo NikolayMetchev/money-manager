@@ -241,6 +241,8 @@ data class Request(
     val ok: List<Condition> = emptyList(),
     /** Whether to store its responses. Not for long lists that are the same for everybody. */
     val keep: Boolean = true,
+    /** Whether it is signed: not for a list the server gives everybody, which refuses what it doesn't expect. */
+    val signed: Boolean = true,
 )
 
 /** How to ask for the next page. Without it, one response is everything. */

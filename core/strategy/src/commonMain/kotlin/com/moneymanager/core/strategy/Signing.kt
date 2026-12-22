@@ -28,6 +28,7 @@ internal class Unsigned(
     val headers: Map<String, String>,
     val name: String = "",
     val json: JsonBody? = null,
+    val signed: Boolean = true,
 ) {
     /** Where it goes, with its query, as it is kept: without anything signing adds. */
     val url: String get() = withQuery(server + path, query)
@@ -51,10 +52,12 @@ internal class Signer(
         val headers = request.headers.toMutableMap()
         val query = if (request.json == null) request.query.toMutableList() else mutableListOf()
         val form = request.form.toMutableList()
-        auth.token?.let { headers[it.header] = it.prefix + secret(it.secret) }
-        auth.exchange?.let { headers["Authorization"] = "Bearer " + exchangedToken(it) }
-        auth.sign?.let { sign(it, request, headers, query, form) }
-        auth.jwt?.let { headers["Authorization"] = "Bearer " + jwt(it, request) }
+        if (request.signed) {
+            auth.token?.let { headers[it.header] = it.prefix + secret(it.secret) }
+            auth.exchange?.let { headers["Authorization"] = "Bearer " + exchangedToken(it) }
+            auth.sign?.let { sign(it, request, headers, query, form) }
+            auth.jwt?.let { headers["Authorization"] = "Bearer " + jwt(it, request) }
+        }
         val json = request.json
         val body =
             if (json != null) {

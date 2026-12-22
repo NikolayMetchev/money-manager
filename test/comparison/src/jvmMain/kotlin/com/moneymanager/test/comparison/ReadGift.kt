@@ -15,14 +15,19 @@ import com.moneymanager.core.model.Fact
 import com.moneymanager.core.strategy.Connection
 import com.moneymanager.core.strategy.FileReading
 import com.moneymanager.core.strategy.SourceFile
+import com.moneymanager.core.strategy.Strategy
 import com.moneymanager.core.strategy.StrategyJson
+import com.moneymanager.core.strategy.Value
 import com.moneymanager.core.strategy.builtInStrategies
 import com.moneymanager.core.strategy.itemsByRequest
 import com.moneymanager.core.strategy.read
 import com.moneymanager.core.strategy.readDownload
 import com.moneymanager.core.strategy.readFile
 import com.moneymanager.core.strategy.replay
+import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
 import kotlin.time.Duration.Companion.seconds
 import kotlin.time.Instant
 
@@ -57,7 +62,7 @@ val newApp =
                         Connection(database.registerConnection(strategy.name, strategyId), strategy.name, strategy)
                     }
                 val previous = earlier[source.name].orEmpty()
-                val download = strategy.replay(source.answers, producedAt, previous)
+                val download = strategy.replay(source.recordedAnswers(strategy), producedAt, previous)
                 if (download.errors.isNotEmpty()) return@withInMemoryLedger null
                 val batch = connection.read(download, producedAt, previous)
                 if (batch.batch.unread.isNotEmpty()) return@withInMemoryLedger null
@@ -103,7 +108,7 @@ internal fun Gift.unreadDownloads(): List<String> {
             builtInStrategies.singleOrNull { it.name == source.name && it.api != null }
                 ?: return@flatMap listOf("${source.name}: no API strategy")
         val previous = earlier[source.name].orEmpty()
-        val download = strategy.replay(source.answers, FILE_TIME, previous)
+        val download = strategy.replay(source.recordedAnswers(strategy), FILE_TIME, previous)
         val output = strategy.readDownload(download.exchanges, previous)
         val current = strategy.itemsByRequest(download.exchanges)
         earlier[source.name] =
@@ -116,4 +121,34 @@ internal fun Gift.unreadDownloads(): List<String> {
                 .eachCount()
                 .map { [reason, count] -> "${source.name}: $count unread items: $reason" }
     }
+}
+
+/** The old Binance importer kept the symbol in a fan-out request's URL but did not keep the public pair catalogue. */
+private fun Given.Download.recordedAnswers(strategy: Strategy): List<Pair<String, String>> {
+    if (strategy.name != "Binance" || answers.any { "/api/v3/exchangeInfo" in it.first }) return answers
+    val quotes =
+        strategy.requests
+            .single { it.name == "trades" }
+            .conditions
+            .last()
+            .isAny
+            .orEmpty()
+            .filterIsInstance<Value.Text>()
+            .map { it.template }
+            .sortedByDescending { it.length }
+    val pairs =
+        answers
+            .mapNotNull { [url, _] ->
+                if ("/api/v3/myTrades?" !in url) return@mapNotNull null
+                val symbol = url.substringAfter("fv=", "").substringBefore('&').takeIf { it.isNotEmpty() } ?: return@mapNotNull null
+                val quote = quotes.firstOrNull { symbol.endsWith(it) && symbol.length > it.length } ?: return@mapNotNull null
+                JsonObject(
+                    mapOf(
+                        "symbol" to JsonPrimitive(symbol),
+                        "baseAsset" to JsonPrimitive(symbol.removeSuffix(quote)),
+                        "quoteAsset" to JsonPrimitive(quote),
+                    ),
+                )
+            }.distinct()
+    return listOf("https://api.binance.com/api/v3/exchangeInfo" to JsonObject(mapOf("symbols" to JsonArray(pairs))).toString()) + answers
 }
