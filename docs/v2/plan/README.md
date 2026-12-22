@@ -408,16 +408,12 @@ balances are the same, on the files of the tests and on [real ones](#g-groundwor
 - [ ] **U12. Build:** Sources, with adding and the report
 - [x] **U13. Design:** [To do](../design/ui/todo.md). One list in three parts, one answer for all that share a question, the
   form of each kind, refusing and putting off, and the same question on the transaction and the account.
-- [ ] **U13a. "Are these one?" without matching everything again.** It takes about 17 seconds on 100,000 transactions, as
-  every record is paired with those near it each time it is asked. Keep or update the suggestions as changes are made.
-  Done before U14.
-- [ ] **U13b. What To do needs from the engine.** A "no" ends a question. A decision that lost its target is kept whole, and
-  can get a new one. Questions can be closed and put off. Suggested answers don't match everything again. The list is in [the
-  design](../design/ui/todo.md#what-has-to-be-added). Done before U14.
-- [ ] **U13. Design:** [To do](../design/ui/todo.md)
 - [x] **U13a. "Are these one?" without matching everything again.** Every change matches everything anyway, so it keeps the
   suggestions it finds, of [records and accounts](../design/import-engine/matching.md#kept-with-every-change), and To do only
   reads them. On 100,000 transactions that takes about 0.05 seconds instead of 17.
+- [ ] **U13b. What To do needs from the engine.** A "no" ends a question. A decision that lost its target is kept whole, and
+  can get a new one. Questions can be closed and put off. Suggested answers don't match everything again. The list is in [the
+  design](../design/ui/todo.md#what-has-to-be-added). Done before U14.
 - [ ] **U14. Build:** To do, including [corrections that lost their target](../design/database/history.md#when-a-reading-loses-a-target)
 - [x] **U15. Design:** [Pay](../design/ui/pay.md): all pay, a payslip, a year with its P60, and a pension, also without P60s.
 - [ ] **U15a. What pay needs from the engine.** Totals count their own payday, a year that starts half way and a missing payslip
@@ -448,16 +444,13 @@ balances are the same, on the files of the tests and on [real ones](#g-groundwor
   says when and where it was saved and keeps the one not chosen. The lists are in [Set-up](../design/ui/setup.md#what-has-to-be-added),
   [what comes in](../design/ui/setup-imports.md#what-has-to-be-added) and [the database
   page](../design/ui/setup-database.md#what-has-to-be-added). Done before U22.
-- [ ] **U22. Build:** Set-up, with people and assets
+- [ ] **U22. Build:** Set-up, with people and assets. Changing a location becomes a change of the engine, which matches
+  everything again: today it is saved without, so transactions follow it only at the next change.
 - [x] **U23. Design:** [The strategy editor](../design/ui/strategy-editor.md). One editor for files and APIs, on a real file,
   with the row, the rules and the record in view, and what each change does to the whole file.
 - [ ] **U23a. What the strategy editor needs of the readers.** Which rule gave each part, where a problem is, reading a file
   step by step, a try of a provider's server, secrets that only go to their own servers, and renaming. The list is in [the
   design](../design/ui/strategy-editor.md#what-has-to-be-added). Done before U24.
-- [ ] **U21. Design:** [Set-up](../design/ui/setup.md), with people and assets
-- [ ] **U22. Build:** Set-up, with people and assets. Changing a location becomes a change of the engine, which matches
-  everything again: today it is saved without, so transactions follow it only at the next change.
-- [ ] **U23. Design:** [The strategy editor](../design/ui/setup.md#the-strategy-editor)
 - [ ] **U24. Build:** The strategy editor
 - [x] **U25. Design:** [Spending](../design/ui/spending.md), with charts. A month or a year by category and currency, payments
   without a category given by who was paid, and bars and columns drawn by the app.
