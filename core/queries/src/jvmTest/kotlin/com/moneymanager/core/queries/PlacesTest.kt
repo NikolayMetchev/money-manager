@@ -200,6 +200,8 @@ class PlacesTest {
             assertEquals(ToDo(emptyList(), emptyList(), emptyList()), toDo)
             assertEquals(PayOverview(emptyList(), emptyList()), PayQueries(database).overview())
             assertEquals(emptyList(), CheckQueries(database).statementBalances())
+            assertEquals(emptyList(), CheckQueries(database).statementBalances("Current"))
+            assertEquals(emptyList(), CheckQueries(database).worth("Current"))
             assertEquals(emptyList(), CheckQueries(database).comparisons())
             val setup = SetupQueries(database)
             assertEquals(listOf("GBP"), setup.assets().map { it.symbol })
