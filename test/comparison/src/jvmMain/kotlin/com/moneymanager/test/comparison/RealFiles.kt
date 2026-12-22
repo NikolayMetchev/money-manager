@@ -9,6 +9,7 @@ import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.Json
 import java.nio.file.Path
 import kotlin.io.path.Path
+import kotlin.io.path.exists
 import kotlin.io.path.getLastModifiedTime
 import kotlin.io.path.isDirectory
 import kotlin.io.path.isRegularFile
@@ -25,11 +26,11 @@ import kotlin.time.toKotlinInstant
  * The old balances are read from that database, so they have in them what was done there by hand. v2 gets the files that the
  * database had imported, and the downloads that it kept.
  *
- * It only prints, and neither the folder nor the database is changed. What it prints is private: none of it goes into a test,
+ * Neither the input folder nor its database is changed. What it prints is private: none of it goes into a test,
  * a commit or a pull request. `bazel run` would send the paths to BuildBuddy, so build it and start it yourself:
  * ```
  * bazel build --config=rbe //test/comparison:real_files
- * bazel-bin/test/comparison/real_files <folder> <database> [--strategy <name>]… [--account <name>]… [--include-old-ledger] [--compare-readable] [--typed-pages <json>]
+ * bazel-bin/test/comparison/real_files <folder> <database> [--strategy <name>]… [--account <name>]… [--include-old-ledger] [--compare-readable] [--typed-pages <json>] [--ledger-output <path>]
  * ```
  * A strategy is checked before v2 reads everything by naming it and the accounts of its own lines: v2 gets only the files that
  * the old app imported with those strategies, or downloads they made, and only the balances of those accounts are compared. The
@@ -37,15 +38,16 @@ import kotlin.time.toKotlinInstant
  * the old database itself as Money Manager comparison evidence. `--compare-readable` prints a partial comparison if
  * files are unread, listing any omitted files. The full comparison remains strict. `--typed-pages` supplies a private JSON map
  * of old file checksums to zero-based page numbers and their transcribed lines. The originals are still retained.
+ * `--ledger-output` keeps the newly replayed ledger at a new private path for inspecting its evidence and decisions.
  */
 fun main(args: Array<String>) {
     Logger.setMinSeverity(Severity.Error)
     val flags = args.drop(2)
     val options = flags.filterNot { it in setOf(INCLUDE_LEDGER, COMPARE_READABLE) }.chunked(2)
-    if (args.size < 2 || options.any { it.size != 2 || it.first() !in setOf(STRATEGY, ACCOUNT, TYPED_PAGES) }) {
+    if (args.size < 2 || options.any { it.size != 2 || it.first() !in setOf(STRATEGY, ACCOUNT, TYPED_PAGES, LEDGER_OUTPUT) }) {
         System.err.println(
             "usage: real_files <folder> <database> [$STRATEGY <name>]… [$ACCOUNT <name>]… " +
-                "[$INCLUDE_LEDGER] [$COMPARE_READABLE] [$TYPED_PAGES <json>]",
+                "[$INCLUDE_LEDGER] [$COMPARE_READABLE] [$TYPED_PAGES <json>] [$LEDGER_OUTPUT <path>]",
         )
         exitProcess(2)
     }
@@ -53,6 +55,8 @@ fun main(args: Array<String>) {
     val named = { option: String -> options.filter { it.first() == option }.map { it.last() }.toSet() }
     val typedFiles = named(TYPED_PAGES)
     require(typedFiles.size <= 1) { "Supply at most one transcription file" }
+    val outputs = named(LEDGER_OUTPUT)
+    require(outputs.size <= 1) { "Supply at most one output ledger" }
     val typedPages =
         typedFiles.singleOrNull()?.let { Json.decodeFromString<Map<String, Map<Int, List<String>>>>(Path(it).readText()) }.orEmpty()
     runBlocking {
@@ -65,6 +69,7 @@ fun main(args: Array<String>) {
             compareReadable = COMPARE_READABLE in flags,
             progress = System.err::println,
             typedPages = typedPages,
+            ledgerOutput = outputs.singleOrNull()?.let { Path(it) },
         )
     }.forEach(::println)
 }
@@ -81,8 +86,10 @@ suspend fun realFilesReport(
     compareReadable: Boolean = false,
     progress: (String) -> Unit = {},
     typedPages: Map<String, Map<Int, List<String>>> = emptyMap(),
+    ledgerOutput: Path? = null,
 ): List<String> {
     require(folder.isDirectory()) { "There is no folder at $folder" }
+    require(ledgerOutput == null || !ledgerOutput.exists()) { "The output ledger must be a new file" }
     val old = readOldDatabase(database)
     val imported = old.files.filter { only.strategies.isEmpty() || it.strategy in only.strategies }.associateBy { it.checksum }
     val inFolder =
@@ -133,13 +140,19 @@ suspend fun realFilesReport(
             }
     val downloads = old.downloads.filter { only.strategies.isEmpty() || it.name in only.strategies }
     val gift = Gift(files.sortedBy { it.producedAt } + downloads, old.cards, old.accountPatterns)
-    val partial = if (compareReadable) replayReadable(gift, progress) else null
+    val partial =
+        if (compareReadable || ledgerOutput != null) {
+            replayReadable(gift, progress, ledgerOutput?.let { kotlinx.io.files.Path(it.toString()) }, requireComplete = !compareReadable)
+        } else {
+            null
+        }
     val new = (if (partial == null) newApp.balances(gift) else partial.balances)?.of(only.accounts)
     val oldBalances = old.balances.of(only.accounts)
 
     return buildList {
         add("Files: ${both.size} in both, ${onlyInFolder.size} only in the folder, ${onlyInDatabase.size} only in the database")
         if (typed.isNotEmpty()) add("Typed documents without an original file: ${typed.size}")
+        if (typedPages.isNotEmpty()) add("Documents with supplied transcriptions: ${typedPages.size}")
         onlyInFolder.forEach { add("  only in the folder: ${folder.relativize(it.first)}") }
         onlyInDatabase.map { it.name }.sorted().forEach { add("  only in the database: $it") }
         if (includeOldLedger) add("The old database is included as Money Manager comparison evidence")
@@ -176,6 +189,7 @@ private const val ACCOUNT = "--account"
 private const val INCLUDE_LEDGER = "--include-old-ledger"
 private const val COMPARE_READABLE = "--compare-readable"
 private const val TYPED_PAGES = "--typed-pages"
+private const val LEDGER_OUTPUT = "--ledger-output"
 
 private fun Balances.of(accounts: Set<String>): Balances =
     if (accounts.isEmpty()) this else Balances(holdings.filter { it.account in accounts }.map { it to this[it] })

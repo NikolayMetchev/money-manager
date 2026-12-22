@@ -2,6 +2,8 @@ package com.moneymanager.test.comparison
 
 import com.moneymanager.test.reimportoracle.OracleCorpus
 import kotlinx.coroutines.test.runTest
+import kotlin.io.path.createTempDirectory
+import kotlin.io.path.exists
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
@@ -34,6 +36,23 @@ class BothAppsTest {
             val balances = requireNotNull(newApp.balances(Gift(gift.sources, gift.cards, mapOf("Groceries" to listOf("(?i:tesco)")))))
             assertEquals("12.4", balances[Holding("Groceries", "GBP")].plain())
             assertEquals("0", balances[Holding("Tesco", "GBP")].plain())
+        }
+
+    @Test
+    fun the_replayed_ledger_can_be_kept_for_inspection() =
+        runTest(timeout = 10.minutes) {
+            val folder = createTempDirectory("replayed-ledger")
+            val output = folder.resolve("replayed.db")
+            try {
+                val gift = OracleCorpus.MONZO_JOINT.gift()
+                val replay = replayReadable(gift, output = kotlinx.io.files.Path(output.toString()), requireComplete = true)
+                assertTrue(output.exists())
+                assertTrue(replay.unread.isEmpty())
+                assertEquals("12.4", requireNotNull(replay.balances)[Holding("Tesco", "GBP")].plain())
+            } finally {
+                output.toFile().delete()
+                folder.toFile().delete()
+            }
         }
 
     @Test

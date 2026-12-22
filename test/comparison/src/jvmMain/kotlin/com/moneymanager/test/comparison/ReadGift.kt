@@ -4,6 +4,8 @@ import app.cash.sqldelight.async.coroutines.awaitAsList
 import com.moneymanager.bigdecimal.BigDecimal
 import com.moneymanager.core.db.registerConnection
 import com.moneymanager.core.db.saveImportStrategy
+import com.moneymanager.core.db.sql.MoneyManagerDatabase
+import com.moneymanager.core.db.withFileLedger
 import com.moneymanager.core.db.withInMemoryLedger
 import com.moneymanager.core.engine.DownloadBatch
 import com.moneymanager.core.engine.EntityKind
@@ -31,6 +33,7 @@ import com.moneymanager.core.strategy.read
 import com.moneymanager.core.strategy.readDownload
 import com.moneymanager.core.strategy.readFile
 import com.moneymanager.core.strategy.replay
+import kotlinx.io.files.Path
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
@@ -77,10 +80,13 @@ internal data class PartialReplay(
 internal suspend fun replayReadable(
     gift: Gift,
     progress: (String) -> Unit = {},
+    output: Path? = null,
+    requireComplete: Boolean = false,
 ): PartialReplay {
     val unread = mutableListOf<String>()
     val files = checkNotNull(gift.readFiles(unread, progress))
-    val balances = replayFiles(gift, files, progress)
+    if (requireComplete && unread.isNotEmpty()) return PartialReplay(null, unread)
+    val balances = replayFiles(gift, files, progress, output)
     return PartialReplay(balances, unread + if (balances == null) gift.unreadDownloads() else emptyList())
 }
 
@@ -88,8 +94,9 @@ private suspend fun replayFiles(
     gift: Gift,
     files: List<FileBatch>,
     progress: (String) -> Unit = {},
-): Balances? =
-    withInMemoryLedger { database ->
+    output: Path? = null,
+): Balances? {
+    val replay: suspend (MoneyManagerDatabase) -> Balances? = replay@{ database ->
         for (name in gift.cards.keys + gift.accountPatterns.keys) {
             val account = database.createEntity(EntityKind.ACCOUNT, name, FILE_TIME)
             gift.cards[name]?.let { digits ->
@@ -105,7 +112,7 @@ private suspend fun replayFiles(
         for ([index, source] in gift.sources.filterIsInstance<Given.Download>().withIndex()) {
             progress("Reading download ${index + 1} of ${gift.sources.count { it is Given.Download }}")
             val producedAt = source.producedAt ?: (FILE_TIME + index.seconds)
-            val strategy = builtInStrategies.singleOrNull { it.name == source.name && it.api != null } ?: return@withInMemoryLedger null
+            val strategy = builtInStrategies.singleOrNull { it.name == source.name && it.api != null } ?: return@replay null
             val connection =
                 connections.getOrPut(source.name) {
                     val strategyId = database.saveImportStrategy(strategy.name, StrategyJson.write(strategy))
@@ -113,9 +120,9 @@ private suspend fun replayFiles(
                 }
             val previous = earlier[source.name].orEmpty()
             val download = strategy.replay(source.recordedAnswers(strategy), producedAt, previous)
-            if (download.errors.isNotEmpty()) return@withInMemoryLedger null
+            if (download.errors.isNotEmpty()) return@replay null
             val batch = connection.read(download, producedAt, previous)
-            if (batch.batch.unread.isNotEmpty()) return@withInMemoryLedger null
+            if (batch.batch.unread.isNotEmpty()) return@replay null
             downloads += batch
             val current = strategy.itemsByRequest(download.exchanges)
             earlier[source.name] =
@@ -133,6 +140,8 @@ private suspend fun replayFiles(
                 .map { Holding(it.account, it.asset) to BigDecimal(it.amount) },
         )
     }
+    return if (output == null) withInMemoryLedger(replay) else withFileLedger(output, replay)
+}
 
 private suspend fun Given.File.read(producedAt: Instant): FileReading {
     val account = account?.let { AccountRecord(listOf(Fact(it)), emptyList()) }
