@@ -1,6 +1,7 @@
 package com.moneymanager.regex
 
 import com.moneymanager.regex.engine.EngineRegex
+import com.moneymanager.regex.engine.MatchResultImpl
 
 actual class PortableRegex actual constructor(
     pattern: String,
@@ -23,3 +24,10 @@ actual class PortableRegex actual constructor(
 }
 
 actual fun PortableRegex.firstMatch(input: CharSequence): MatchResult? = regex.find(input)
+
+actual fun MatchResult.groupRange(name: String): IntRange? {
+    // Kotlin/JS's MatchGroup has no range, but the engine that made the match knows where its groups are.
+    val result = this as MatchResultImpl
+    val index = requireNotNull(result.regex.nativePattern.groupNameToIndex[name]) { "There is no group called $name" }
+    return if (result.getStart(index) < 0) null else result.getStart(index) until result.getEnd(index)
+}

@@ -95,18 +95,34 @@ internal fun runRules(
     rules: List<Rule>,
     row: Row,
     compiled: Compiled,
+    tracing: RowTracing? = null,
 ): Piece {
     val piece = Piece(row)
-    for (rule in rules) {
+    for ([index, rule] in rules.withIndex()) {
         val evaluation = Evaluation(row, piece.sets, compiled)
         if (!rule.conditions.all { evaluation.holds(it) }) continue
+        tracing?.applied?.add(index)
         val then = rule.then
         then.skip?.let { skip ->
             piece.skipped = evaluation.text(skip)?.value ?: rule.name ?: "Left out"
+            tracing?.skippedBy = index
             return piece
         }
         for ([name, value] in then.set) {
-            if (name !in piece.sets) evaluation.text(value)?.let { piece.sets[name] = it }
+            if (name !in piece.sets) {
+                evaluation.text(value)?.let {
+                    piece.sets[name] = it
+                    tracing?.said("set.$name", index)
+                }
+            } else if (tracing != null && evaluation.text(value) != null) {
+                tracing.said("set.$name", index)
+            }
+        }
+        if (tracing != null) {
+            // What this rule says by itself, whether or not an earlier one has said it.
+            val own = Piece(row).also { Evaluation(row, piece.sets, compiled).fill(then, it) }
+            own.parts().forEach { tracing.said(it, index) }
+            repeat(own.entities.size) { tracing.entities += index }
         }
         // Later parts of the same rule see what it has set.
         Evaluation(row, piece.sets, compiled).fill(then, piece)

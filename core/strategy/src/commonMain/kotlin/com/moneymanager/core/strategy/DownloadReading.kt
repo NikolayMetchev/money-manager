@@ -14,6 +14,7 @@ import kotlinx.serialization.json.JsonElement
 fun Strategy.readDownload(
     exchanges: List<Exchange>,
     earlier: Map<String, List<JsonElement>> = emptyMap(),
+    traced: Boolean = false,
 ): StrategyOutput {
     val parsed = exchanges.map { runCatching { Json.parseToJsonElement(it.body) }.getOrNull() }
     val byRequest = requests.associateBy { it.name }
@@ -51,7 +52,8 @@ fun Strategy.readDownload(
                         requestContext(request, exchanges[first.index]),
                     )
                 }
-            copy(rules = request.rules).read(rows)
+            val output = copy(rules = request.rules).read(rows, traced = traced)
+            output.traceOf(request.name)
         }
     return StrategyOutput(
         outputs.flatMap { it.records },
@@ -60,8 +62,26 @@ fun Strategy.readDownload(
         outputs.flatMap { it.unread },
         outputs.fold(emptyMap()) { all, output -> all + output.skipped },
         outputs.flatMap { it.problems },
+        if (traced) outputs.mapNotNull { it.trace }.fold(Trace(), Trace::plus) else null,
     )
 }
+
+/** The output with its row traces saying that they are of [request]'s rules. */
+private fun StrategyOutput.traceOf(request: String): StrategyOutput =
+    StrategyOutput(
+        records,
+        entities,
+        orders,
+        unread,
+        skipped,
+        problems,
+        trace?.let { trace ->
+            Trace(
+                trace.rows.map { RowTrace(it.rows, request, it.applied, it.parts, it.alreadySaid, it.skippedBy, it.entities) },
+                trace.records,
+            )
+        },
+    )
 
 /** Each request's items in [exchanges], for the next download's `[*]` reads. */
 fun Strategy.itemsByRequest(exchanges: List<Exchange>): Map<String, List<JsonElement>> {

@@ -37,18 +37,39 @@ class StrategyOutput(
     val skipped: Map<SourceRow, String>,
     /** What couldn't be read where there is no row to say it of: an item of an API's response. */
     val problems: List<String> = emptyList(),
+    // / Which rule gave what, if the reading was asked for it.
+    val trace: Trace? = null,
 )
 
 /** Why a row can't be read when its file needs a chosen account and has none. */
 const val ACCOUNT_NOT_CHOSEN = "The file doesn't say which account it is for, so one has to be chosen"
 
-/** Runs [Strategy.rules] over [rows], then joins the rows that are one record. [chosen] is the account a person chose for the file. */
+/**
+ * Runs [Strategy.rules] over [rows], then joins the rows that are one record. [chosen] is the account a person chose for the
+ * file. With [traced] the output says which rule gave what. [onRow] is told how many rows are done before each next one, and
+ * stops the reading by throwing.
+ */
 fun Strategy.read(
     rows: List<Row>,
     chosen: AccountRecord? = null,
+    traced: Boolean = false,
+    onRow: (Int) -> Unit = {},
 ): StrategyOutput {
     val compiled = Compiled()
-    val pieces = rows.map { row -> runRules(rules, row, compiled) }
+    val rowTraces = mutableListOf<RowTrace>()
+    val recordTraces = mutableListOf<RecordTrace>()
+    val rowOfPiece = HashMap<Piece, Int>()
+    val pieces =
+        rows.mapIndexed { index, row ->
+            onRow(index)
+            val tracing = if (traced) RowTracing() else null
+            runRules(rules, row, compiled, tracing).also { piece ->
+                if (tracing != null) {
+                    rowOfPiece[piece] = rowTraces.size
+                    rowTraces += tracing.toTrace(row.rows, null)
+                }
+            }
+        }
     val skipped = pieces.flatMap { piece -> piece.skipped?.let { reason -> piece.row.rows.map { it to reason } }.orEmpty() }.toMap()
     val kept = pieces.filter { it.skipped == null }
     val records = mutableListOf<ImportRecord>()
@@ -81,8 +102,14 @@ fun Strategy.read(
         when {
             group.any { it.saysRecord } -> {
                 when (val result = Assembly(this, group, chosen).record()) {
-                    is Assembled.Record -> records += result.record
-                    is Assembled.Refused -> refuse(group, result.reason)
+                    is Assembled.Record -> {
+                        records += result.record
+                        if (traced) recordTraces += result.trace.copy(rows = group.map { rowOfPiece.getValue(it) })
+                    }
+
+                    is Assembled.Refused -> {
+                        refuse(group, result.reason)
+                    }
                 }
             }
 
@@ -91,7 +118,8 @@ fun Strategy.read(
             }
         }
     }
-    return StrategyOutput(records, kept.flatMap { it.entities }, orders, unread, skipped, problems)
+    val trace = if (traced) Trace(rowTraces, recordTraces) else null
+    return StrategyOutput(records, kept.flatMap { it.entities }, orders, unread, skipped, problems, trace)
 }
 
 /** Rows with the same key are one record, in the order of their first row. Rows without a key are records of their own. */
@@ -136,6 +164,7 @@ private fun EventTime.instant(): Instant =
 private sealed interface Assembled {
     data class Record(
         val record: ImportRecord,
+        val trace: RecordTrace,
     ) : Assembled
 
     data class Refused(
@@ -184,12 +213,17 @@ private class Assembly(
 
     fun record(): Assembled =
         try {
-            Assembled.Record(build())
+            val record = build()
+            Assembled.Record(record, checkNotNull(made))
         } catch (refusal: Refusal) {
             Assembled.Refused(refusal.reason)
         }
 
     private fun refuse(reason: String): Nothing = throw Refusal(reason)
+
+    // What [build] made the record of, and which amounts it worked out from which lines.
+    private var made: RecordTrace? = null
+    private val workedOut = LinkedHashMap<String, List<String>>()
 
     private fun build(): ImportRecord {
         val time =
@@ -256,6 +290,16 @@ private class Assembly(
                 refuse("""No line "${part.build.partOf}" for "${part.name}" to be part of""")
             }
         }
+        made =
+            RecordTrace(
+                rows = emptyList(),
+                lines = ordered.map { it.name },
+                subLines =
+                    ordered.map { line ->
+                        List(line.itemisation.size) { line.name } + parts.filter { parentOf(it, ordered) === line }.map { it.name }
+                    },
+                workedOut = workedOut,
+            )
         return ImportRecord(
             time = time,
             description =
@@ -356,6 +400,7 @@ private class Assembly(
             line.amount = -others.fold(BigDecimal.ZERO) { sum, other -> sum + other.known }
             line.places = others.flatMap { it.places }.distinct()
             line.rows += others.flatMap { it.rows }
+            workedOut[line.name] = others.map { it.name }
         }
     }
 

@@ -7,12 +7,24 @@ import com.moneymanager.regex.compileRegex
  * that nothing says is a fee or a claim or anything else. Empty if nothing is. Unknown fields never get this far:
  * [StrategyJson] refuses them.
  */
-fun Strategy.problems(): List<String> = StrategyChecker(this).check()
+fun Strategy.problems(): List<Problem> = StrategyChecker(this).check()
 
 private class StrategyChecker(
     val strategy: Strategy,
 ) {
-    private val problems = mutableListOf<String>()
+    private val problems = mutableListOf<Problem>()
+
+    // The named rule being checked, so that its problems can say its name.
+    private var named: Pair<String, String>? = null
+
+    private fun fail(
+        path: String,
+        message: String,
+    ) {
+        val rule = named?.takeIf { path.startsWith(it.first) }?.second
+        problems += Problem(path, message, rule)
+    }
+
     private val recognise = strategy.recognise ?: Recognise(FileKind.CSV)
 
     /**
@@ -31,17 +43,17 @@ private class StrategyChecker(
 
     private val sets = (strategy.rules + strategy.text + strategy.requests.flatMap { it.rules }).flatMap { it.then.set.keys }.toSet()
 
-    fun check(): List<String> {
-        if (strategy.name.isBlank()) problems += "The strategy has no name"
+    fun check(): List<Problem> {
+        if (strategy.name.isBlank()) fail(NAME_PATH, "The strategy has no name")
         if (strategy.recognise ==
             null
         ) {
-            ApiChecker(strategy, problems, ::checkCondition, ::checkValue, ::checkTime).check()
+            ApiChecker(strategy, ::fail, ::checkCondition, ::checkValue, ::checkTime).check()
         } else {
             checkRecognise()
         }
         if (strategy.recognise != null && (strategy.api != null || strategy.requests.isNotEmpty())) {
-            problems += "recognise: a strategy is for files or for an API, not both"
+            fail("recognise", "a strategy is for files or for an API, not both")
         }
         strategy.text.forEachIndexed { index, rule -> checkRule("text", index, rule, text = true) }
         strategy.rules.forEachIndexed { index, rule -> checkRule("rules", index, rule, text = false) }
@@ -50,7 +62,7 @@ private class StrategyChecker(
             request.rules.forEachIndexed { i, rule -> checkRule("requests[$index].rules", i, rule, text = false) }
             checkLines("requests[$index].", request.rules)
         }
-        strategy.settings.matchingWindow?.let { if (it < 0) problems += "settings.matchingWindow: a number of days can't be below zero" }
+        strategy.settings.matchingWindow?.let { if (it < 0) fail("settings.matchingWindow", "a number of days can't be below zero") }
         return problems
     }
 
@@ -59,41 +71,39 @@ private class StrategyChecker(
         val queryProblem = strategy.query?.let { query -> runCatching { oneSelect(query) }.exceptionOrNull()?.message }
         when {
             tabular && recognise.columns.isEmpty() -> {
-                problems +=
-                    "recognise.columns: a ${recognise.kind.label()} file is recognised by its columns"
+                fail("recognise.columns", "a ${recognise.kind.label()} file is recognised by its columns")
             }
 
             recognise.kind == FileKind.SQLITE && recognise.tables.isEmpty() -> {
-                problems +=
-                    "recognise.tables: a SQLite file is recognised by its tables"
+                fail("recognise.tables", "a SQLite file is recognised by its tables")
             }
 
             recognise.kind == FileKind.SQLITE && strategy.query.isNullOrBlank() -> {
-                problems += "query: a SQLite file is read with a query"
+                fail("query", "a SQLite file is read with a query")
             }
 
             recognise.kind == FileKind.SQLITE && queryProblem != null -> {
-                problems += "query: $queryProblem"
+                fail("query", queryProblem)
             }
 
             recognise.kind == FileKind.PDF && strategy.text.isEmpty() -> {
-                problems += "text: a PDF is read with text rules, which make its rows"
+                fail("text", "a PDF is read with text rules, which make its rows")
             }
 
             recognise.kind == FileKind.PDF && recognise.columns.isEmpty() && recognise.conditions.isEmpty() -> {
-                problems += "recognise: a PDF is recognised by the columns its text rules capture, or by if"
+                fail("recognise", "a PDF is recognised by the columns its text rules capture, or by if")
             }
         }
         if (recognise.kind != FileKind.SQLITE) {
-            if (strategy.query != null) problems += "query: only a SQLite file is read with a query"
-            if (strategy.rowsFrom.isNotEmpty()) problems += "rowsFrom: only a SQLite file's rows come from tables"
-            if (recognise.tables.isNotEmpty()) problems += "recognise.tables: only a SQLite file has tables"
+            if (strategy.query != null) fail("query", "only a SQLite file is read with a query")
+            if (strategy.rowsFrom.isNotEmpty()) fail("rowsFrom", "only a SQLite file's rows come from tables")
+            if (recognise.tables.isNotEmpty()) fail("recognise.tables", "only a SQLite file has tables")
         }
-        if (recognise.sheet != null && recognise.kind != FileKind.EXCEL) problems += "recognise.sheet: only an Excel file has sheets"
+        if (recognise.sheet != null && recognise.kind != FileKind.EXCEL) fail("recognise.sheet", "only an Excel file has sheets")
         if (strategy.text.isNotEmpty() && recognise.kind !in TEXT_KINDS) {
-            problems += "text: only a PDF, or the lines above a table, are read with text rules"
+            fail("text", "only a PDF, or the lines above a table, are read with text rules")
         }
-        recognise.optional.filter { it in recognise.columns }.forEach { problems += "recognise.optional: \"$it\" is in columns already" }
+        recognise.optional.filter { it in recognise.columns }.forEach { fail("recognise.optional", "\"$it\" is in columns already") }
         recognise.conditions.forEachIndexed { index, condition -> checkCondition("recognise.if[$index]", condition) }
         strategy.rowsFrom.forEach { [table, keys] ->
             keys.forEachIndexed { index, key -> key.values.forEach { checkValue("rowsFrom.$table[$index]", it) } }
@@ -106,22 +116,23 @@ private class StrategyChecker(
         rule: Rule,
         text: Boolean,
     ) {
-        val where = "$list[$index]" + rule.name?.let { """ ("$it")""" }.orEmpty()
+        val where = "$list[$index]"
+        named = rule.name?.let { where to it }
         val then = rule.then
         val at = "$where.then"
         rule.conditions.forEachIndexed { i, condition -> checkCondition("$where.if[$i]", condition) }
         if (text) {
             then.capture?.let { checkPattern("$at.capture", it) }
-            if (then.row != null && then.capture == null && then.set.isEmpty()) problems += "$at.row: there is nothing to put in the row"
+            if (then.row != null && then.capture == null && then.set.isEmpty()) fail("$at.row", "there is nothing to put in the row")
             val parts = then.copy(capture = null, row = null, set = emptyMap(), skip = null)
-            if (parts != Then()) problems += "$where: a text rule only captures and sets values; the other rules fill in records"
+            if (parts != Then()) fail(where, "a text rule only captures and sets values; the other rules fill in records")
         } else {
-            if (then.capture != null) problems += "$at.capture: only a text rule captures"
-            if (then.row != null) problems += "$at.row: only a text rule makes rows"
+            if (then.capture != null) fail("$at.capture", "only a text rule captures")
+            if (then.row != null) fail("$at.row", "only a text rule makes rows")
         }
         val columns = recognise.columns.toSet() + recognise.optional
         then.set.forEach { [name, value] ->
-            if (name in columns) problems += "$at.set.$name: \"$name\" is a column, and a column always holds what the file says"
+            if (name in columns) fail("$at.set.$name", "\"$name\" is a column, and a column always holds what the file says")
             checkValue("$at.set.$name", value)
         }
         then.time?.let { checkTime("$at.time", it) }
@@ -130,15 +141,16 @@ private class StrategyChecker(
         then.skip?.let { checkValue("$at.skip", it) }
         mapOf("identifiers" to then.identifiers, "refundOf" to then.refundOf, "fillOf" to then.fillOf, "attributes" to then.attributes)
             .forEach { [part, values] -> values.forEach { [name, value] -> checkValue("$at.$part.$name", value) } }
-        if (then.fillOf.size > 1) problems += "$at.fillOf: a trade fills one order"
+        if (then.fillOf.size > 1) fail("$at.fillOf", "a trade fills one order")
         then.lines.forEach { [name, line] -> checkLine("$at.lines.$name", line) }
         then.account?.let { checkAccount("$at.account", it) }
         then.person?.let { checkPerson("$at.person", it) }
         then.order?.let { checkOrder("$at.order", it) }
         then.record?.let { record ->
             checkValue("$at.record", record.key)
-            if (record.within != null && record.within <= 0) problems += "$at.record.within: a number of seconds above zero"
+            if (record.within != null && record.within <= 0) fail("$at.record.within", "a number of seconds above zero")
         }
+        named = null
     }
 
     private fun checkLine(
@@ -161,18 +173,18 @@ private class StrategyChecker(
         if (line.feeOf != null && line.standing != null &&
             line.standing != LineIs.FEE
         ) {
-            problems += "$where.feeOf: only a fee is charged to a line"
+            fail("$where.feeOf", "only a fee is charged to a line")
         }
         if (line.at != null && line.standing != null && line.standing !in setOf(LineIs.BALANCE, LineIs.WORTH)) {
-            problems += "$where.at: only a balance or a worth holds at a time"
+            fail("$where.at", "only a balance or a worth holds at a time")
         }
         if (line.period != null && line.standing != null &&
             line.standing != LineIs.TOTAL
         ) {
-            problems += "$where.period: only a total covers a period"
+            fail("$where.period", "only a total covers a period")
         }
-        if (line.account == LineAccountPart.Chosen && line.standing != null && line.standing != LineIs.OWN) {
-            problems += "$where.account: only the source's own account can be chosen"
+        if (line.account == LineAccountPart.Chosen && line.standing != null && line.standing !in OWN_ACCOUNT) {
+            fail("$where.account", "only the source's own account can be chosen")
         }
     }
 
@@ -186,16 +198,16 @@ private class StrategyChecker(
             if (parts.all { it.standing == null } &&
                 parts.none { it.partOf != null }
             ) {
-                problems += "${at}lines.$name: no rule says what the line is"
+                fail("${at}lines.$name", "no rule says what the line is")
             }
             parts.mapNotNull { it.feeOf }.filter { it !in all }.forEach {
-                problems += "${at}lines.$name.feeOf: there is no line called \"$it\""
+                fail("${at}lines.$name.feeOf", "there is no line called \"$it\"")
             }
             parts.mapNotNull { it.partOf }.filter { it !in all }.forEach {
-                problems += "${at}lines.$name.partOf: there is no line called \"$it\""
+                fail("${at}lines.$name.partOf", "there is no line called \"$it\"")
             }
         }
-        if (at.isEmpty()) strategy.order.filter { it !in all }.forEach { problems += "order: there is no line called \"$it\"" }
+        if (at.isEmpty()) strategy.order.filter { it !in all }.forEach { fail("order", "there is no line called \"$it\"") }
     }
 
     private fun checkAccount(
@@ -210,7 +222,8 @@ private class StrategyChecker(
         }
         account.iban?.let { checkValue("$where.iban", it) }
         account.cardLastFour?.let { checkValue("$where.cardLastFour", it) }
-        (account.ids + account.sharedIds).forEach { [type, value] -> checkValue("$where.ids.$type", value) }
+        account.ids.forEach { [type, value] -> checkValue("$where.ids.$type", value) }
+        account.sharedIds.forEach { [type, value] -> checkValue("$where.sharedIds.$type", value) }
         account.owner?.let { checkPerson("$where.owner", it) }
         account.through.forEachIndexed { index, pattern -> checkPattern("$where.through[$index]", pattern) }
     }
@@ -227,15 +240,18 @@ private class StrategyChecker(
         where: String,
         asset: AssetPart,
     ) {
-        listOfNotNull(asset.currency, asset.ticker, asset.name).forEach { checkValue(where, it) }
-        (asset.ids + asset.sharedIds).forEach { [type, value] -> checkValue("$where.ids.$type", value) }
+        asset.currency?.let { checkValue("$where.currency", it) }
+        asset.ticker?.let { checkValue("$where.ticker", it) }
+        asset.name?.let { checkValue("$where.name", it) }
+        asset.ids.forEach { [type, value] -> checkValue("$where.ids.$type", value) }
+        asset.sharedIds.forEach { [type, value] -> checkValue("$where.sharedIds.$type", value) }
     }
 
     private fun checkOrder(
         where: String,
         order: OrderPart,
     ) {
-        if (order.number.size != 1) problems += "$where.number: an order has one number, by its type"
+        if (order.number.size != 1) fail("$where.number", "an order has one number, by its type")
         order.number.values.forEach { checkValue("$where.number", it) }
         order.account?.let { checkAccount("$where.account", it) }
         order.placed?.let { checkTime("$where.placed", it) }
@@ -243,7 +259,9 @@ private class StrategyChecker(
         order.asset?.let { checkAsset("$where.asset", it) }
         order.against?.let { checkAsset("$where.against", it) }
         order.state?.let { checkValue("$where.state", it) }
-        listOfNotNull(order.quantity, order.quantityAgainst, order.limit).forEach { checkAmount(where, it) }
+        order.quantity?.let { checkAmount("$where.quantity", it) }
+        order.quantityAgainst?.let { checkAmount("$where.quantityAgainst", it) }
+        order.limit?.let { checkAmount("$where.limit", it) }
     }
 
     fun checkCondition(
@@ -252,7 +270,7 @@ private class StrategyChecker(
     ) {
         checkValue("$where.value", condition.value)
         val tests = listOfNotNull(condition.isAny, condition.matches, condition.blank, condition.sign)
-        if (tests.size != 1) problems += "$where: a condition has one of is, matches, blank and sign"
+        if (tests.size != 1) fail(where, "a condition has one of is, matches, blank and sign")
         condition.isAny?.forEach { checkValue("$where.is", it) }
         condition.matches?.let { checkPattern("$where.matches", it) }
     }
@@ -262,23 +280,23 @@ private class StrategyChecker(
         value: Value,
     ) {
         if (value !is Value.Time) {
-            problems += """$where: a time needs its formats: { "read": …, "formats": [ … ] }"""
+            fail(where, """a time needs its formats: { "read": …, "formats": [ … ] }""")
             return
         }
         checkValue("$where.read", value.read)
-        if (value.formats.isEmpty()) problems += "$where.formats: a time needs at least one format"
+        if (value.formats.isEmpty()) fail("$where.formats", "a time needs at least one format")
         value.formats.forEach { format ->
             try {
                 TimeFormat.of(format)
             } catch (e: IllegalArgumentException) {
-                problems += "$where.formats: ${e.message}"
+                fail("$where.formats", "${e.message}")
             }
         }
         value.zone?.let { checkValue("$where.zone", it) }
         value.yearFrom?.let { checkTime("$where.yearFrom", it) }
         value.yearStart?.let { date ->
             if (runCatching { kotlinx.datetime.LocalDate.parse("2001-$date") }.isFailure) {
-                problems += "$where.yearStart: use a month and day that occur every year (MM-dd)"
+                fail("$where.yearStart", "use a month and day that occur every year (MM-dd)")
             }
         }
     }
@@ -287,7 +305,7 @@ private class StrategyChecker(
         where: String,
         value: Value,
     ) {
-        if (value is Value.Time) problems += "$where: a time isn't an amount"
+        if (value is Value.Time) fail(where, "a time isn't an amount")
         checkValue(where, value)
     }
 
@@ -298,31 +316,31 @@ private class StrategyChecker(
         when (value) {
             is Value.Time -> {
                 // checkTime takes the times given where one is expected, so this one isn't.
-                problems += "$where: a time can only be given where one is expected"
+                fail(where, "a time can only be given where one is expected")
             }
 
             is Value.Cases -> {
                 value.cases.forEachIndexed { index, case -> checkPattern("$where.cases[$index].matches", case.matches) }
-                if (value.cases.isEmpty()) problems += "$where.cases: there are no cases"
+                if (value.cases.isEmpty()) fail("$where.cases", "there are no cases")
             }
 
             is Value.Sum -> {
-                if (value.sum.isEmpty()) problems += "$where.sum: there is nothing to add up"
+                if (value.sum.isEmpty()) fail("$where.sum", "there is nothing to add up")
             }
 
             is Value.Product -> {
-                if (value.product.isEmpty()) problems += "$where.product: there is nothing to multiply"
+                if (value.product.isEmpty()) fail("$where.product", "there is nothing to multiply")
             }
 
             is Value.FirstOf -> {
-                if (value.values.isEmpty()) problems += "$where: an empty list is always blank"
+                if (value.values.isEmpty()) fail(where, "an empty list is always blank")
             }
 
             else -> {}
         }
         val readable = readable ?: return
         for (column in value.columns()) {
-            if (!canRead(column, readable)) problems += "$where: the file has no column \"$column\""
+            if (!canRead(column, readable)) fail(where, "the file has no column \"$column\"")
         }
     }
 
@@ -338,12 +356,15 @@ private class StrategyChecker(
         try {
             compileRegex(pattern)
         } catch (e: IllegalArgumentException) {
-            problems += "$where: \"$pattern\" isn't a valid pattern: ${e.message?.lineSequence()?.firstOrNull()}"
+            fail(where, "\"$pattern\" isn't a valid pattern: ${e.message?.lineSequence()?.firstOrNull()}")
         }
     }
 }
 
 private val TEXT_KINDS = setOf(FileKind.PDF, FileKind.CSV, FileKind.EXCEL)
+
+// The lines that are of the source's own account, which a person can choose.
+private val OWN_ACCOUNT = setOf(LineIs.OWN, LineIs.BALANCE, LineIs.WORTH)
 
 /** The names text rules capture or set. */
 private fun Strategy.textNames(): Set<String> =

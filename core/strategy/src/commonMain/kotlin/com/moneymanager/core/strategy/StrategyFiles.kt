@@ -1,14 +1,19 @@
 package com.moneymanager.core.strategy
 
 import app.cash.sqldelight.async.coroutines.awaitAsList
+import com.moneymanager.core.db.renameImportStrategy
 import com.moneymanager.core.db.saveImportStrategy
 import com.moneymanager.core.db.sql.MoneyManagerDatabase
+import com.moneymanager.credentialvault.CredentialVault
+import com.moneymanager.credentialvault.VaultState
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.jsonObject
+import kotlin.time.Clock
+import kotlin.time.Instant
 
 /** A strategy kept in this database, or the reason it can no longer be read and needs to be replaced. */
 sealed interface StoredStrategy {
@@ -43,6 +48,7 @@ data class StrategyAddition(
 /** Strategies as files: written the same way every time, and added by name. */
 class StrategyFiles(
     private val database: MoneyManagerDatabase,
+    private val clock: () -> Instant = { Clock.System.now() },
 ) {
     /** Every strategy that is offered, by name. Removed ones aren't. */
     suspend fun stored(): List<StoredStrategy> =
@@ -65,6 +71,38 @@ class StrategyFiles(
 
     /** Adds [text], replacing the strategy of its name and bringing back a removed one. */
     suspend fun add(text: String): Long = save(StrategyJson.read(text))
+
+    /**
+     * Renames a stored strategy, with its files, its connections and their secrets in [vault]. False if none is stored under
+     * [name]. The library in the cloud then sees one removed and one added.
+     */
+    suspend fun rename(
+        name: String,
+        newName: String,
+        vault: CredentialVault,
+    ): Boolean {
+        val connections =
+            database.strategiesQueries
+                .connections()
+                .awaitAsList()
+                .filter { it.strategy_name.equals(name, ignoreCase = true) }
+        val old = connections.firstOrNull()?.strategy_name
+        // Unlocked before anything changes, so that the secrets can't be left behind.
+        if (old != null && vault.state.value !is VaultState.NoFile) vault.requireUnlocked("Rename $old")
+        if (!database.renameImportStrategy(name, newName)) return false
+        if (old != null && vault.state.value !is VaultState.NoFile) {
+            vault.update("Rename $old") { bundle ->
+                connections.fold(bundle) { updated, connection ->
+                    val credential = updated.apiCredential(old, connection.name) ?: return@fold updated
+                    val now = clock().toEpochMilliseconds()
+                    updated
+                        .withoutApiCredential(old, now, connection.name)
+                        .withApiCredential(credential.copy(strategyName = newName.trim(), createdAtEpochMillis = now))
+                }
+            }
+        }
+        return true
+    }
 
     internal suspend fun save(strategy: Strategy): Long {
         val definition = Json.parseToJsonElement(StrategyJson.write(strategy)).jsonObject

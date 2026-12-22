@@ -611,10 +611,16 @@ exclude:
       - core/db/src/commonMain/kotlin/com/moneymanager/core/db/Integrity.kt
       # [2] - temporary: workedOutAgainBy: used only higher in the stack. This line goes with the first use.
       - core/engine/src/commonMain/kotlin/com/moneymanager/core/engine/EngineVersion.kt
-      # [2] - temporary: saveSecrets, forgetSecrets: used only higher in the stack. This line goes with the first use.
+      # [2] - temporary: saveSecrets, forgetSecrets, serversToAgree: used only higher in the stack. This line goes with the first use.
       - core/strategy/src/commonMain/kotlin/com/moneymanager/core/strategy/Connections.kt
-      # [2] - temporary: rowsFromText: used only higher in the stack. This line goes with the first use.
-      - core/strategy/src/commonMain/kotlin/com/moneymanager/core/strategy/TextLine.kt
+      # [2] - temporary: otherDateFormats, guessStrategy: used only higher in the stack. This line goes with the first use.
+      - core/strategy/src/commonMain/kotlin/com/moneymanager/core/strategy/Guess.kt
+      # [2] - temporary: DownloadFile: used only higher in the stack. This line goes with the first use.
+      - core/strategy/src/commonMain/kotlin/com/moneymanager/core/strategy/KeptResponses.kt
+      # [2] - temporary: patternFrom: used only higher in the stack. This line goes with the first use.
+      - core/strategy/src/commonMain/kotlin/com/moneymanager/core/strategy/Marked.kt
+      # [2] - temporary: OpenedFile: used only higher in the stack. This line goes with the first use.
+      - core/strategy/src/commonMain/kotlin/com/moneymanager/core/strategy/OpenedFile.kt
       # [5] — v2's desktop entry point: main() and the functions it calls in the same file, reported in some scans
       # only.
       - screens/desktop/src/main/kotlin/com/moneymanager/screens/desktop/Main.kt
@@ -967,6 +973,9 @@ exclude:
       - core/strategy/src/commonMain/kotlin/com/moneymanager/core/strategy/Downloader.kt
   - name: RegExpRedundantEscape
     paths:
+      # JavaScript Unicode-mode regexes require the escaped closing bracket.
+      - core/strategy/src/commonMain/kotlin/com/moneymanager/core/strategy/Problem.kt
+      - core/strategy/src/commonMain/kotlin/com/moneymanager/core/strategy/Servers.kt
       # JavaScript Unicode-mode regexes require the escaped closing bracket and brace; the JS strategy tests exercise them.
       - core/strategy/src/commonMain/kotlin/com/moneymanager/core/strategy/Rows.kt
       - core/strategy/src/commonMain/kotlin/com/moneymanager/core/strategy/Evaluation.kt
