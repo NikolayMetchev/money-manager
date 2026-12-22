@@ -12,8 +12,8 @@ flowchart LR
         A1["Accounts"] ~~~ A2["Assets"] ~~~ A3["Categories"]
         A4["People"] ~~~ A5["Imports<br/>7 tabs, some with tabs of their own"] ~~~ A6["Settings"]
     end
-    subgraph v2["v2: 9 places"]
-        B1["Accounts"] ~~~ B2["Transactions"] ~~~ B3["Pay"] ~~~ B4["Spending"] ~~~ B5["To do"]
+    subgraph v2["v2: 10 places"]
+        B0["Overview"] ~~~ B1["Accounts"] ~~~ B2["Transactions"] ~~~ B3["Pay"] ~~~ B4["Spending"] ~~~ B5["To do"]
         B6["Sources"] ~~~ B7["Checks"] ~~~ B8["History"] ~~~ B9["Set-up"]
     end
     main ~~~ v2
@@ -49,6 +49,8 @@ Looks aside, these are the reasons, and each became a rule of the [design](../..
 | Nine audit screens: transactions, accounts, people, currencies, categories, both kinds of strategy, folders and orders | [Why and History](../../design/ui/evidence.md) on every page, and [History](../../design/ui/history.md) |
 | Orders | The page of the exchange's [account](../../design/ui/accounts.md) |
 | Settings: cloud, credentials, locations, maintenance, size | [Set-up](../../design/ui/setup.md) |
+| Nothing: there is no dashboard | [Overview](../../design/ui/wizard.md#the-overview) |
+| The first-run screen, the wizard, the close dialog, the "editing is locked" banner | [The wizard, the overview and locking](../../design/ui/wizard.md) |
 
 ## Feature by feature
 
@@ -108,9 +110,30 @@ Looks aside, these are the reasons, and each became a rule of the [design](../..
 ### What the app opens with: settled
 
 - **`main`:** the wizard for a new database, else the screen that was open last, else Accounts.
-- **v2:** [the same](../../design/ui/README.md#what-the-app-opens-with), and later a dashboard instead of Accounts.
-- **Changes:** the wizard always ends in Accounts. On `main` it ends on the screen that the device had open last, even if that
-  was with another database.
+- **v2:** [the same](../../design/ui/README.md#what-the-app-opens-with), with an [overview](../../design/ui/wizard.md#the-overview)
+  where Accounts was.
+- **Changes:** the wizard always ends on the overview. On `main` it ends on the screen that the device had open last, even if
+  that was with another database.
+
+### The wizard: settled
+
+- **`main`:** strategy catalogue, currency and location, sharing strategies, import folders, API logins. The first-run screen
+  starts a database here or on Google Drive.
+- **v2:** [the same steps](../../design/ui/wizard.md#the-wizard), with shared strategies before published ones, and a copy in
+  the cloud as the last step.
+- **Changes:** the first screen also opens a copy from the cloud or a file, without creating a database first.
+- **Changes:** every step can be skipped, also the currency.
+
+### A copy in the cloud: settled
+
+- **`main`:** the cloud is checked on request in Settings. A banner says that editing is locked. Upload and Download there
+  overwrite the other copy after a question. Closing always asks whether to upload and whether to keep the database here.
+- **v2:** the app [looks when the database is opened](../../design/ui/wizard.md#a-copy-in-the-cloud), and every page says how
+  it stands.
+- **Changes:** of [two copies that differ](../../design/ui/wizard.md#two-copies-that-differ), the one that isn't chosen is
+  kept as a file.
+- **Changes:** [closing](../../design/ui/wizard.md#closing) asks only if there is something to upload. How hard an upload is
+  compressed is set in Set-up, not in that dialog.
 
 ### Adding files: settled
 
