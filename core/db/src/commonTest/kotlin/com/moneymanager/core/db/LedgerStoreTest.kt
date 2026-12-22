@@ -108,6 +108,20 @@ class LedgerStoreTest {
             }
         }
 
+    @Test
+    fun a_locked_database_still_answers_a_persons_sql_and_keeps_its_mark() =
+        withDatabase {
+            store.open(location).use { ledger ->
+                val mark = ledger.mark()
+                ledger.lockWrites("locked")
+
+                assertEquals(listOf("n"), ledger.runReadOnlySql("SELECT 1 AS n").columns)
+                assertFailsWith<InvalidSqlException> { ledger.runReadOnlySql("DELETE FROM entity") }
+                assertFailsWith<LedgerLockedException> { ledger.database.settingsQueries.completeSetupWizard() }
+                assertEquals(mark, ledger.mark())
+            }
+        }
+
     private fun withDatabase(block: suspend TestLedgers.() -> Unit): TestResult =
         runTest {
             val ledgers = testLedgers()

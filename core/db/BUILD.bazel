@@ -61,6 +61,7 @@ kmp_library(
     deps = [
         "//utils/bigdecimal",
         "//utils/files",
+        "@maven_kmp//:kotlinx_coroutines_core",
         "@maven_kmp//:kotlinx_datetime",
         "@maven_kmp//:kotlinx_serialization_core",
         "@maven_kmp//:kotlinx_serialization_json",

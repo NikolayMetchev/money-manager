@@ -103,11 +103,11 @@ one works in the new design is in the [differences](../differences/).
 
 ## Commands
 
-- [ ] `accounts`, `balances`, `transactions`, `people`, `strategies`, `import-dirs`, `status`, `version`: A4
-- [ ] `sql`, reading only: A4
+- [x] `accounts`, `balances`, `transactions`, `people`, `strategies`, `import-dirs`, `status`, `version`: A4
+- [x] `sql`, reading only: A4
 - [ ] `import dirs`, `import apis`, `import all`, `import reimport`, with exit codes: A5
 - [ ] Text or JSON, quiet or verbose, and passwords without typing: A4, A5
-- [ ] Showing the lines of a PDF, for someone who writes a strategy: A4
+- [x] Showing the lines of a PDF, for someone who writes a strategy: A4
 - [ ] The full-screen terminal: U30
 
 ## New in v2

@@ -411,3 +411,20 @@ SELECT
     coalesce((SELECT asset.symbol FROM default_currency JOIN asset ON asset.id = default_currency.asset_id LIMIT 1), '') AS currency,
     coalesce((SELECT holiday_calendar.name FROM default_location
         JOIN holiday_calendar ON holiday_calendar.id = default_location.calendar_id LIMIT 1), '') AS location;
+
+-- Status. Accounts, people and assets are counted in Kotlin, which leaves out the merged ones.
+ledgerCounts:
+SELECT
+    (SELECT count(*) FROM ledger_transaction) AS transactions,
+    (SELECT count(*) FROM source) AS sources,
+    (SELECT count(*) FROM import_strategy
+     WHERE NOT EXISTS (SELECT 1 FROM import_strategy_removed WHERE strategy_id = import_strategy.id)) AS strategies,
+    (SELECT count(*) FROM api_connection) AS connections,
+    (SELECT count(*) FROM import_folder) AS folders;
+
+folderAccounts:
+SELECT import_folder_account.folder_id, import_folder_account.path, account.id AS account_id, entity.name
+FROM import_folder_account
+JOIN account ON account.id = import_folder_account.account_id
+JOIN entity ON entity.id = account.id
+ORDER BY import_folder_account.folder_id, import_folder_account.path;
