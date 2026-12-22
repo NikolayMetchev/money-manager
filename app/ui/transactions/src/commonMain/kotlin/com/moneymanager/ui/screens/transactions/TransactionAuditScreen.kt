@@ -53,7 +53,7 @@ import com.moneymanager.ui.audit.reverseAttributeChanges
 import com.moneymanager.ui.foundation.LocalImportEngine
 import com.moneymanager.ui.util.formatAmount
 import kotlinx.coroutines.flow.first
-import kotlinx.datetime.TimeZone
+import kotlinx.datetime.TimeZoneContext
 import kotlinx.datetime.toLocalDateTime
 
 private val LABEL_WIDTH = 80.dp
@@ -269,7 +269,7 @@ private fun TradeSnapshotContent(
     onAccountClick: (AccountId) -> Unit,
     valueColor: Color = MaterialTheme.colorScheme.onSurface,
 ) {
-    val tradeDateTime = entry.timestamp.toLocalDateTime(TimeZone.currentSystemDefault())
+    val tradeDateTime = entry.timestamp.toLocalDateTime(TimeZoneContext.System.currentTimeZone())
     Text(
         text = header,
         style = MaterialTheme.typography.labelMedium,
@@ -305,8 +305,8 @@ private fun TradeUpdateContent(
     )
     if (entry.timestamp != previous.timestamp) {
         anyChanges = true
-        val oldDateTime = previous.timestamp.toLocalDateTime(TimeZone.currentSystemDefault())
-        val newDateTime = entry.timestamp.toLocalDateTime(TimeZone.currentSystemDefault())
+        val oldDateTime = previous.timestamp.toLocalDateTime(TimeZoneContext.System.currentTimeZone())
+        val newDateTime = entry.timestamp.toLocalDateTime(TimeZoneContext.System.currentTimeZone())
         FieldChangeRow(
             label = "Date",
             oldValue = "${oldDateTime.date} ${oldDateTime.time}",
@@ -423,7 +423,7 @@ private fun InsertDiffContent(
     onApiSourceClick: (ApiSessionId, ApiRequestId, String) -> Unit = { _, _, _ -> },
     onAccountClick: (AccountId) -> Unit = {},
 ) {
-    val transactionDateTime = diff.timestamp.value().toLocalDateTime(TimeZone.currentSystemDefault())
+    val transactionDateTime = diff.timestamp.value().toLocalDateTime(TimeZoneContext.System.currentTimeZone())
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
         Text(
             text = "Created with:",
@@ -473,8 +473,8 @@ private fun UpdateDiffContent(
             )
             val timestampChange = diff.timestamp
             if (timestampChange is FieldChange.Changed) {
-                val oldDateTime = timestampChange.oldValue.toLocalDateTime(TimeZone.currentSystemDefault())
-                val newDateTime = timestampChange.newValue.toLocalDateTime(TimeZone.currentSystemDefault())
+                val oldDateTime = timestampChange.oldValue.toLocalDateTime(TimeZoneContext.System.currentTimeZone())
+                val newDateTime = timestampChange.newValue.toLocalDateTime(TimeZoneContext.System.currentTimeZone())
                 val timeDiff = formatTimeDiff(timestampChange.oldValue, timestampChange.newValue)
                 FieldChangeRow(
                     label = "Date",
@@ -538,7 +538,7 @@ private fun DeleteDiffContent(
     onAccountClick: (AccountId) -> Unit = {},
 ) {
     val errorColor = MaterialTheme.colorScheme.error
-    val transactionDateTime = diff.timestamp.value().toLocalDateTime(TimeZone.currentSystemDefault())
+    val transactionDateTime = diff.timestamp.value().toLocalDateTime(TimeZoneContext.System.currentTimeZone())
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
         Text(
             text = "Deleted (final values):",

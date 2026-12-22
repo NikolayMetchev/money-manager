@@ -42,6 +42,7 @@ import kotlinx.coroutines.launch
 import kotlinx.datetime.DayOfWeek
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.TimeZone
+import kotlinx.datetime.TimeZoneContext
 import kotlinx.datetime.todayIn
 import kotlin.time.Clock
 
@@ -167,12 +168,12 @@ private fun HolidayCalendarEditorDialog(
     var weekend by remember { mutableStateOf(initial.weekend.toSet()) }
     var holidays by remember { mutableStateOf(initial.holidays.toSet()) }
     var workingDays by remember { mutableStateOf(initial.workingDays.toSet()) }
-    var year by remember { mutableStateOf(Clock.System.todayIn(TimeZone.currentSystemDefault()).year) }
+    var year by remember { mutableStateOf(Clock.System.todayIn(TimeZoneContext.System.currentTimeZone()).year) }
     var isSaving by remember { mutableStateOf(false) }
     var errorMessage by remember { mutableStateOf<String?>(null) }
 
     val code = id.trim().uppercase()
-    val zoneValid = remember(timeZone) { runCatching { TimeZone.of(timeZone.trim()) }.isSuccess }
+    val zoneValid = remember(timeZone) { runCatching { TimeZoneContext.System.get(timeZone.trim()) }.isSuccess }
     val countryList = countries.split(' ', ',').map { it.trim().uppercase() }.filter { it.isNotEmpty() }
     val codeError =
         when {

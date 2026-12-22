@@ -17,7 +17,7 @@ import com.moneymanager.domain.model.csv.PdfTextLine
 import com.moneymanager.domain.model.csvstrategy.PdfLineConfig
 import com.moneymanager.domain.model.rules.EXCLUDED_ATTRIBUTE_TYPE_NAME
 import kotlinx.datetime.LocalDate
-import kotlinx.datetime.TimeZone
+import kotlinx.datetime.TimeZoneContext
 import kotlinx.datetime.toLocalDateTime
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -59,7 +59,7 @@ class UkP60MapperTest {
 
     private fun MappingResult.Success.attribute(name: String) = attributes.toMap()[name]
 
-    private fun MappingResult.Success.date() = transfer.timestamp.toLocalDateTime(TimeZone.of("Europe/London")).date
+    private fun MappingResult.Success.date() = transfer.timestamp.toLocalDateTime(TimeZoneContext.System.get("Europe/London")).date
 
     private fun MappingResult.Success.line() = attribute(WellKnownIds.P60_LINE_ATTR_TYPE_NAME)?.let(P60Line::of)
 
@@ -104,7 +104,7 @@ class UkP60MapperTest {
         assertEquals(
             LocalDate(2025, 4, 5),
             pay.transfer.timestamp
-                .toLocalDateTime(TimeZone.of("Europe/London"))
+                .toLocalDateTime(TimeZoneContext.System.get("Europe/London"))
                 .date,
         )
 
@@ -160,7 +160,7 @@ class UkP60MapperTest {
             byLine
                 .getValue(P60Line.PAY)
                 .transfer.timestamp
-                .toLocalDateTime(TimeZone.of("Europe/London"))
+                .toLocalDateTime(TimeZoneContext.System.get("Europe/London"))
                 .date,
         )
         assertNull(rows.firstOrNull { it.line() == P60Line.POSTGRADUATE_LOAN })
@@ -230,7 +230,7 @@ class UkP60MapperTest {
         assertEquals(employer.id to payroll.id, pays.sourceAccountId to pays.targetAccountId)
         assertEquals(
             LocalDate(taxYear + 1, 4, 5),
-            pays.timestamp.toLocalDateTime(TimeZone.of("Europe/London")).date,
+            pays.timestamp.toLocalDateTime(TimeZoneContext.System.get("Europe/London")).date,
         )
         rows.forEach { row ->
             assertEquals("ACME WIDGETS LIMITED #4711", row.attribute(WellKnownIds.P60_ATTR_TYPE_NAME))

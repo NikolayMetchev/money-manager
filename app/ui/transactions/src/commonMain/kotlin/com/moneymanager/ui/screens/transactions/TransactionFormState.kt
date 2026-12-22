@@ -11,7 +11,7 @@ import com.moneymanager.domain.model.AccountId
 import com.moneymanager.domain.model.AssetId
 import com.moneymanager.domain.model.Transfer
 import com.moneymanager.ui.components.transactions.EditableAttribute
-import kotlinx.datetime.TimeZone
+import kotlinx.datetime.TimeZoneContext
 import kotlinx.datetime.toLocalDateTime
 import kotlin.time.Clock
 
@@ -40,8 +40,8 @@ internal class TransactionFormState(
     var errorMessage by mutableStateOf<String?>(null)
     var isSaving by mutableStateOf(false)
 
-    val transactionDateTime = transaction?.timestamp?.toLocalDateTime(TimeZone.currentSystemDefault())
-    private val defaultDateTime = Clock.System.now().toLocalDateTime(TimeZone.currentSystemDefault())
+    val transactionDateTime = transaction?.timestamp?.toLocalDateTime(TimeZoneContext.System.currentTimeZone())
+    private val defaultDateTime = Clock.System.now().toLocalDateTime(TimeZoneContext.System.currentTimeZone())
     var selectedDate by mutableStateOf(transactionDateTime?.date ?: defaultDateTime.date)
     var selectedHour by mutableStateOf(transactionDateTime?.hour ?: defaultDateTime.hour)
     var selectedMinute by mutableStateOf(transactionDateTime?.minute ?: defaultDateTime.minute)

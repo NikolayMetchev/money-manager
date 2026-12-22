@@ -27,7 +27,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlinx.datetime.DayOfWeek
 import kotlinx.datetime.LocalDate
-import kotlinx.datetime.TimeZone
+import kotlinx.datetime.TimeZoneContext
 import kotlinx.datetime.todayIn
 import kotlin.test.AfterTest
 import kotlin.test.Test
@@ -57,7 +57,7 @@ class HolidayCalendarsE2ETest {
             onNodeWithText("Settings").performClick()
             waitUntilAtLeastOneExists(hasText("New calendar"), timeoutMillis = 15_000)
 
-            val year = Clock.System.todayIn(TimeZone.currentSystemDefault()).year
+            val year = Clock.System.todayIn(TimeZoneContext.System.currentTimeZone()).year
             onNodeWithText("New calendar").performScrollTo().performClick()
             waitUntilAtLeastOneExists(hasText("New holiday calendar"))
             onNodeWithText("Code (e.g. GBLO)").performTextInput("TSTX")

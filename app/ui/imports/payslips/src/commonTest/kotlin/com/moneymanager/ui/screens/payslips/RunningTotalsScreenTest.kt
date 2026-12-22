@@ -42,7 +42,7 @@ import dev.mokkery.matcher.any
 import dev.mokkery.mock
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.datetime.LocalDate
-import kotlinx.datetime.TimeZone
+import kotlinx.datetime.TimeZoneContext
 import kotlinx.datetime.atStartOfDayIn
 import kotlinx.serialization.builtins.serializer
 import kotlin.test.Test
@@ -65,7 +65,7 @@ class RunningTotalsScreenTest {
         amount: String,
     ) = PayslipTransfer(
         transferId = TransferId(nextId++),
-        timestamp = date.atStartOfDayIn(TimeZone.of("Europe/London")),
+        timestamp = date.atStartOfDayIn(TimeZoneContext.System.get("Europe/London")),
         description = description,
         sourceAccountId = if (line == PayslipLine.DEDUCTION || line == PayslipLine.NET) payroll else employer,
         sourceAccountName = "",
@@ -128,7 +128,7 @@ class RunningTotalsScreenTest {
             val payment =
                 Transfer(
                     id = TransferId(999),
-                    timestamp = LocalDate(2024, 7, 28).atStartOfDayIn(TimeZone.of("Europe/London")),
+                    timestamp = LocalDate(2024, 7, 28).atStartOfDayIn(TimeZoneContext.System.get("Europe/London")),
                     description = "ACME WIDGETS",
                     sourceAccountId = employer,
                     targetAccountId = bank,
