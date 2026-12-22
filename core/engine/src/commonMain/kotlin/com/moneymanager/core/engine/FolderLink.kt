@@ -4,8 +4,8 @@ import app.cash.sqldelight.async.coroutines.awaitAsList
 import app.cash.sqldelight.async.coroutines.awaitAsOne
 import app.cash.sqldelight.async.coroutines.awaitAsOneOrNull
 import com.moneymanager.core.db.sql.MoneyManagerDatabase
+import com.moneymanager.core.model.ChangeStamp
 import com.moneymanager.core.model.SourceKey
-import kotlin.time.Instant
 
 /** What a scan observed at a place, with the previous version and source it must still replace. */
 data class FolderLink(
@@ -22,7 +22,7 @@ data class FolderLink(
 internal suspend fun MoneyManagerDatabase.applyFolderLinks(
     links: List<FolderLink>,
     kept: Set<SourceKey>,
-    time: Instant,
+    time: ChangeStamp,
 ) {
     if (links.isEmpty()) return
     require(links.distinctBy { it.folder to it.fileKey }.size == links.size) { "A folder file was listed twice" }

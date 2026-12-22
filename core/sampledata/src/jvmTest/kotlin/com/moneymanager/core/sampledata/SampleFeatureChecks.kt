@@ -91,9 +91,8 @@ internal val FEATURE_CHECKS: List<Pair<String, suspend MoneyManagerDatabase.() -
         "a folder with a file in it" to {
             val folder =
                 importFoldersQueries
-                    .localFoldersForDevice(
-                        importFoldersQueries.deviceByInstallation(SAMPLE_INSTALLATION).awaitAsOne().id,
-                    ).awaitAsList()
+                    .localFoldersForDevice(SAMPLE_DEVICE.installation)
+                    .awaitAsList()
                     .single()
             importFoldersQueries.filesInFolder(folder.id).awaitAsList().isNotEmpty()
         },
@@ -104,8 +103,24 @@ internal val FEATURE_CHECKS: List<Pair<String, suspend MoneyManagerDatabase.() -
         "a default currency and the wizard done" to {
             settingsQueries.defaultCurrency().awaitAsOneOrNull() != null && settingsQueries.setupWizardCompleted().awaitAsOne()
         },
+        "one change with several decisions" to { changes().any { decisionsQueries.decisionsOfChangeInForce(it).awaitAsList().size >= 5 } },
+        "every change says which device made it" to {
+            changes().all { importFoldersQueries.deviceForChange(it).awaitAsOne().installation == SAMPLE_DEVICE.installation }
+        },
+        "every transaction says which change made it" to {
+            transactions().all { decisionsQueries.transactionMade(it.id).awaitAsOneOrNull() != null }
+        },
+        "a file that was added and one that was removed" to {
+            val actions = changes().flatMap { queriesQueries.changeSources(it).awaitAsList() }.map { it.action }
+            actions.containsAll(listOf("ADDED", "REMOVED"))
+        },
+        "an earlier version of a transaction" to {
+            transactions().any { decisionsQueries.transactionVersions(it.id).awaitAsList().isNotEmpty() }
+        },
         "history of accounts" to { entitiesQueries.historyForEntity(accountId("Monzo")).awaitAsList().isNotEmpty() },
     )
+
+private suspend fun MoneyManagerDatabase.changes() = ledgerQueries.changes().awaitAsList()
 
 private suspend fun MoneyManagerDatabase.entitiesOfKind(kind: String) = entitiesQueries.entitiesOfKind(kind).awaitAsList()
 

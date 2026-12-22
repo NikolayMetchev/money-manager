@@ -9,6 +9,7 @@ import com.moneymanager.core.engine.ImportRequest
 import com.moneymanager.core.engine.RequestStatus
 import com.moneymanager.core.engine.applyRequest
 import com.moneymanager.core.model.EventTime
+import com.moneymanager.test.core.db.onTestDevice
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -306,7 +307,7 @@ class FreetradeTest {
         assertEquals(mapOf("Bank GBP" to "-1000", "Freetrade ISA GBP" to "1000"), balances())
 
     private suspend fun MoneyManagerDatabase.request(vararg files: FileBatch): ImportReport =
-        applyRequest(ImportRequest(files.toList(), AT))
+        applyRequest(ImportRequest(files.toList(), AT.onTestDevice()))
 
     private suspend fun MoneyManagerDatabase.import(vararg files: FileBatch) {
         val result = request(*files)

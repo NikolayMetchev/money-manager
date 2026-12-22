@@ -5,13 +5,13 @@ import app.cash.sqldelight.async.coroutines.awaitAsOne
 import app.cash.sqldelight.async.coroutines.awaitAsOneOrNull
 import com.moneymanager.core.db.preserveTransactionVersion
 import com.moneymanager.core.db.sql.MoneyManagerDatabase
+import com.moneymanager.core.model.ChangeStamp
 import kotlinx.serialization.json.Json
-import kotlin.time.Instant
 
 suspend fun MoneyManagerDatabase.createCategory(
     name: String,
     parent: Long?,
-    at: Instant,
+    at: ChangeStamp,
 ): Long =
     this.transactionWithResult {
         checkCategoryName(name, parent, null)
@@ -27,7 +27,7 @@ suspend fun MoneyManagerDatabase.editCategory(
     category: Long,
     name: String,
     parent: Long?,
-    at: Instant,
+    at: ChangeStamp,
 ): Boolean =
     this.transactionWithResult {
         val queries = categoriesQueries
@@ -48,7 +48,7 @@ suspend fun MoneyManagerDatabase.editCategory(
 suspend fun MoneyManagerDatabase.assignCategories(
     transactions: Set<Long>,
     category: Long?,
-    at: Instant,
+    at: ChangeStamp,
 ) {
     if (transactions.isEmpty()) return
     this.transaction {
@@ -57,6 +57,7 @@ suspend fun MoneyManagerDatabase.assignCategories(
         for (transaction in transactions.sorted()) {
             decideCategory(transaction, category, change)
         }
+        keepOnlyDifferences(change)
         ledgerQueries.renewMark()
     }
 }
@@ -65,7 +66,7 @@ suspend fun MoneyManagerDatabase.assignCategories(
 suspend fun MoneyManagerDatabase.removeCategory(
     category: Long,
     replacement: Long?,
-    at: Instant,
+    at: ChangeStamp,
 ): Long =
     this.transactionWithResult {
         val queries = categoriesQueries
@@ -79,6 +80,7 @@ suspend fun MoneyManagerDatabase.removeCategory(
             decideCategory(transaction, replacement, change)
         }
         queries.markCategoryRemoved(category)
+        keepOnlyDifferences(change)
         ledgerQueries.renewMark()
         change
     }
@@ -133,7 +135,7 @@ private suspend fun MoneyManagerDatabase.decideCategory(
 /** Undo the decisions made when a category was removed, preserving decisions made later. */
 suspend fun MoneyManagerDatabase.undoCategoryRemoval(
     category: Long,
-    at: Instant,
+    at: ChangeStamp,
 ) {
     this.transaction {
         val queries = categoriesQueries
@@ -152,6 +154,7 @@ suspend fun MoneyManagerDatabase.undoCategoryRemoval(
         for (decision in queries.categoryDecisionsInChange(removalChange).awaitAsList()) {
             decisionsQueries.withdrawDecision(decision, change)
         }
+        keepOnlyDifferences(change)
         ledgerQueries.renewMark()
     }
 }

@@ -5,6 +5,7 @@ import app.cash.sqldelight.async.coroutines.awaitAsOne
 import com.moneymanager.bigdecimal.BigDecimal
 import com.moneymanager.core.db.sql.MoneyManagerDatabase
 import com.moneymanager.core.db.sql.StatedAccountFigures
+import com.moneymanager.core.model.ChangeStamp
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.toLocalDateTime
 import kotlin.time.Instant
@@ -142,13 +143,12 @@ suspend fun MoneyManagerDatabase.typeWorth(
     asset: Long,
     amount: BigDecimal,
     worthAt: Instant,
-    at: Instant,
+    at: ChangeStamp,
 ): Long {
     requireFitsLedger(amount)
     return decide(at, emptyList()) { change ->
         val ledger = ledgerQueries
-        ledger.insertSource(at.toString())
-        val source = ledger.lastId().awaitAsOne()
+        val source = newTypedSource(change, at)
         ledger.insertRecord(source, worthAt.toLocalDateTime(TimeZone.UTC).date.toString(), "Worth")
         val record = ledger.lastId().awaitAsOne()
         matchingEvidenceQueries.saveInstant(record, worthAt.toString())

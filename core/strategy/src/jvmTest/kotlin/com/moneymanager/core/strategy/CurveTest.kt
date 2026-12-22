@@ -11,6 +11,7 @@ import com.moneymanager.core.engine.TypedFact
 import com.moneymanager.core.engine.addEntityFacts
 import com.moneymanager.core.engine.applyRequest
 import com.moneymanager.core.model.AccountIdentifier
+import com.moneymanager.test.core.db.onTestDevice
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -143,7 +144,7 @@ class CurveTest {
                 )
                 assertEquals("-35.35", database.balances()["$UNIDENTIFIED GBP"])
                 val card = database.entitiesQueries.findEntityNames("ACCOUNT", "card").awaitAsOne()
-                database.addEntityFacts(card, listOf(TypedFact.AccountId(AccountIdentifier.CardLastFour("1142"))), AT)
+                database.addEntityFacts(card, listOf(TypedFact.AccountId(AccountIdentifier.CardLastFour("1142"))), AT.onTestDevice())
                 assertEquals(
                     mapOf("Card GBP" to "-58.28", "SAINSBURYS GBP" to "22.93", "ALDI GBP" to "31.25", "TESCO GBP" to "4.1"),
                     database.balances(),
@@ -161,7 +162,7 @@ class CurveTest {
                 val expected = mapOf("Card GBP" to "-22.93", "SAINSBURYS GBP" to "22.93")
                 assertEquals(expected, database.balances())
                 val card = database.entitiesQueries.findEntityNames("ACCOUNT", "card").awaitAsOne()
-                database.addEntityFacts(card, listOf(TypedFact.AccountId(AccountIdentifier.CardLastFour("7721"))), AT)
+                database.addEntityFacts(card, listOf(TypedFact.AccountId(AccountIdentifier.CardLastFour("7721"))), AT.onTestDevice())
                 repeat(2) {
                     database.import(curve)
                     assertEquals(expected, database.balances())
@@ -221,7 +222,7 @@ class CurveTest {
     }
 
     private suspend fun MoneyManagerDatabase.import(file: FileBatch) {
-        val result = applyRequest(ImportRequest(listOf(file), AT))
+        val result = applyRequest(ImportRequest(listOf(file), AT.onTestDevice()))
         assertEquals(RequestStatus.SAVED, result.status, "$result")
     }
 

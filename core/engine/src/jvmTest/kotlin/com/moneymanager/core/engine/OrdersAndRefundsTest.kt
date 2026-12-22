@@ -214,7 +214,7 @@ class OrdersAndRefundsTest {
         vararg fills: Fill,
         order: OrderNumber? = null,
         orders: List<OrderRecord> = emptyList(),
-        producedAt: Instant = TIME,
+        producedAt: Instant = TIME.time,
     ): FileBatch {
         val rows = fills.indices.associate { SourceRow(0, it + 1) to listOf(fills[it].gbp, fills[it].eth) }
         val records =

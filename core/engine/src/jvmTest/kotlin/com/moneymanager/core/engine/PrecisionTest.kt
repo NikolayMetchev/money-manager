@@ -70,7 +70,7 @@ class PrecisionTest {
                 OrderRecord(
                     OrderNumber("Binance order", "1"),
                     AccountRecord(listOf(Fact("Binance")), emptyList()),
-                    TIME,
+                    TIME.time,
                     OrderSide.BUY,
                     currency("ETH"),
                     currency("GBP"),
@@ -113,7 +113,7 @@ class PrecisionTest {
             val finer = BigDecimal(FINER)
             for (typed in listOf(
                 RequestDecision.CorrectAmounts(mapOf(line.id to finer)),
-                RequestDecision.TypeWorth(account, gbp, finer, TIME),
+                RequestDecision.TypeWorth(account, gbp, finer, TIME.time),
                 RequestDecision.AnswerGap(saved, "Fee", listOf(AnswerLine(AnswerAccount.Unknown, gbp, finer))),
             )) {
                 assertEquals(TOO_PRECISE, database.applyRequest(ImportRequest(time = TIME, decisions = listOf(typed))).problems, "$typed")

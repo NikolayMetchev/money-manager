@@ -11,6 +11,7 @@ import com.moneymanager.core.model.LineAccount
 import com.moneymanager.core.model.PersonIdentifier
 import com.moneymanager.core.model.PersonRecord
 import com.moneymanager.core.model.Reading
+import com.moneymanager.test.core.db.insertTestChange
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -71,8 +72,7 @@ class AccountRecognitionTest {
                 val ledger = database.ledgerQueries
                 assertTrue(ledger.allLegs().awaitAsList().any { it.account == "Unidentified" })
                 database.transaction {
-                    ledger.insertChange(TIME.toString())
-                    val change = ledger.lastId().awaitAsOne()
+                    val change = database.insertTestChange(TIME.time.toString())
                     database.decisionsQueries.insertDecision(change)
                     database.decisionsQueries.setInstitutionName(ledger.lastId().awaitAsOne(), savings[0], "Santander", "savings")
                     database.refreshAccountRecognition(change)
@@ -158,8 +158,7 @@ class AccountRecognitionTest {
                 val taxiId = entities.findEntityNames("ACCOUNT", "taxi").awaitAsOne()
                 database.transaction {
                     val ledger = database.ledgerQueries
-                    ledger.insertChange(TIME.toString())
-                    database.decisionsQueries.insertDecision(ledger.lastId().awaitAsOne())
+                    database.decisionsQueries.insertDecision(database.insertTestChange(TIME.time.toString()))
                     database.decisionsQueries.setEntityPattern(ledger.lastId().awaitAsOne(), taxiId, "PAYPAL .*")
                     ledger.renewMark()
                 }

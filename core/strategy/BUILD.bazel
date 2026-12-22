@@ -105,6 +105,7 @@ kmp_test(
         "//app/remotestorage/core",
         "@maven_kmp//:kotlinx_coroutines_core",
         "//utils/bigdecimal",
+        "//test/core/db",
     ],
     jvm_srcs = glob(["src/jvmTest/kotlin/**/*.kt"]),
     keep_deps = ["@maven_kmp//:androidx_test_runner"],

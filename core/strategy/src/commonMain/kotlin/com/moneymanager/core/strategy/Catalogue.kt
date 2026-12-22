@@ -15,6 +15,8 @@ import com.moneymanager.core.model.CatalogueEntry
 import com.moneymanager.core.model.CatalogueIndex
 import com.moneymanager.core.model.CatalogueKind
 import com.moneymanager.core.model.CatalogueLocation
+import com.moneymanager.core.model.ChangeStamp
+import com.moneymanager.core.model.Device
 import com.moneymanager.core.model.EntityCatalogue
 import com.moneymanager.core.model.ImportBatch
 import com.moneymanager.core.model.Reading
@@ -54,6 +56,7 @@ class Catalogue(
 /** Installs selected entries through the same strategy storage, import preview and location settings as local files. */
 class CatalogueInstaller(
     private val database: MoneyManagerDatabase,
+    private val device: Device,
     private val clock: () -> Instant = { Clock.System.now() },
 ) {
     suspend fun installStrategy(json: String): Long = StrategyFiles(database).add(json)
@@ -99,6 +102,6 @@ class CatalogueInstaller(
                 emptyList()
             }
         val changes = if (removed) old + (key to SourceChange.RESTORE) else old
-        return database.previewRequest(ImportRequest(files, time, sourceChanges = changes))
+        return database.previewRequest(ImportRequest(files, ChangeStamp(time, device), sourceChanges = changes))
     }
 }

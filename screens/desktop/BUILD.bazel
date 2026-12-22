@@ -30,6 +30,7 @@ kmp_library(
         "//core/model",
         "//pages/frame",
         "//utils/localsettings",
+        "//utils/computername",
     ],
     jvm_srcs = glob(["src/main/kotlin/**/*.kt"]),
     plugins = ["compose"],

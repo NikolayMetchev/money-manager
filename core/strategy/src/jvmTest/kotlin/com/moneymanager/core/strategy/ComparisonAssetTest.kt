@@ -7,6 +7,7 @@ import com.moneymanager.core.engine.FileBatch
 import com.moneymanager.core.engine.ImportRequest
 import com.moneymanager.core.engine.applyRequest
 import com.moneymanager.core.engine.requireSaved
+import com.moneymanager.test.core.db.onTestDevice
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -23,7 +24,7 @@ class ComparisonAssetTest {
                         mapOf("ID (read-only)" to "K1", "To Amount" to "2", "To Currency" to "ETH;3"),
                         mapOf("ID (read-only)" to "K2", "To Amount" to "7", "To Currency" to "ETH;9000"),
                     )
-                database.applyRequest(ImportRequest(listOf(exchange("ETH", "ids"), koinly), AT)).requireSaved()
+                database.applyRequest(ImportRequest(listOf(exchange("ETH", "ids"), koinly), AT.onTestDevice())).requireSaved()
                 assertEquals(listOf("Exchange ETH 2", "Shop ETH -2"), legs(database))
                 // Which of its two is that coin is for a person to say.
                 assertEquals(
@@ -42,7 +43,7 @@ class ComparisonAssetTest {
             withInMemoryLedger { database ->
                 val koinly = koinly(mapOf("ID (read-only)" to "K1", "To Amount" to "2", "To Currency" to "GBP;12"))
                 val bank = exchange("GBP", "currency")
-                database.applyRequest(ImportRequest(listOf(bank, exchange("GBP", "ids"), koinly), AT)).requireSaved()
+                database.applyRequest(ImportRequest(listOf(bank, exchange("GBP", "ids"), koinly), AT.onTestDevice())).requireSaved()
                 assertEquals(emptyList(), database.ledgerQueries.setAsideRecords().awaitAsList())
                 assertEquals(
                     1,

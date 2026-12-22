@@ -3,6 +3,7 @@ package com.moneymanager.core.engine
 import com.moneymanager.bigdecimal.BigDecimal
 import com.moneymanager.core.model.AccountRecord
 import com.moneymanager.core.model.AssetRecord
+import com.moneymanager.core.model.ChangeStamp
 import com.moneymanager.core.model.EventTime
 import com.moneymanager.core.model.Gap
 import com.moneymanager.core.model.ImportBatch
@@ -89,19 +90,19 @@ data class PdfContent(
 
 /**
  * One save: files to read, sources to remove, restore or erase, and a person's edits and decisions, all applied as one change or
- * not at all. Files are read first, then sources change, then edits, then decisions, so a form can edit an account and decide
- * about the records it just read.
+ * not at all. Decisions are withdrawn first, then files are read, then sources change, then edits, then new decisions, so a form
+ * can edit an account and decide about the records it just read. [time] says on which device too. What it all means for the
+ * transactions is worked out once, at the end.
  */
 data class ImportRequest(
     val files: List<FileBatch> = emptyList(),
-    val time: Instant,
+    val time: ChangeStamp,
     val sourceChanges: Map<SourceKey, SourceChange> = emptyMap(),
     val edits: List<Edit> = emptyList(),
     val decisions: List<RequestDecision> = emptyList(),
     val downloads: List<DownloadBatch> = emptyList(),
     val folderLinks: List<FolderLink> = emptyList(),
     val keepReplacedSources: Set<SourceKey> = emptySet(),
-    val device: Long? = null,
 )
 
 internal data class Movement(

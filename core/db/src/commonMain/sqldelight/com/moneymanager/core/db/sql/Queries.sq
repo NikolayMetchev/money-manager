@@ -249,12 +249,13 @@ ORDER BY record_set_aside.reason, record_set_aside.record_id LIMIT :size;
 
 -- History.
 changeList:
-SELECT change.id, change.happened_at, coalesce(device.name, '') AS device,
+SELECT change.id, change.happened_at, device.name AS device,
     (SELECT count(*) FROM decision WHERE decision.change_id = change.id) AS decisions,
-    (SELECT count(*) FROM change_source WHERE change_source.change_id = change.id) AS sources
-FROM change
-LEFT JOIN change_device ON change_device.change_id = change.id
-LEFT JOIN device ON device.id = change_device.device_id
+    (SELECT count(*) FROM change_source WHERE change_source.change_id = change.id AND (
+        EXISTS (SELECT 1 FROM source_file WHERE source_file.source_id = change_source.source_id)
+        OR EXISTS (SELECT 1 FROM source_api_download WHERE source_api_download.source_id = change_source.source_id)
+    )) AS sources
+FROM change JOIN device ON device.id = change.device_id
 WHERE change.id < :before AND change.id > :after ORDER BY change.id DESC LIMIT :size;
 
 changeSourceNames:
@@ -267,6 +268,12 @@ WHERE change_source.change_id IN ?;
 
 changeTransactions:
 SELECT transaction_id FROM transaction_version WHERE change_id = ? ORDER BY transaction_id;
+
+changeTransactionsMade:
+SELECT transaction_id FROM transaction_made WHERE change_id = ? ORDER BY transaction_id;
+
+changeSources:
+SELECT change_source.source_id, change_source.action FROM change_source WHERE change_source.change_id = ? ORDER BY change_source.source_id;
 
 changeEntities:
 SELECT entity_history.entity_id, entity.name AS entity_name, entity_history.action, entity_history.label, entity_history.value

@@ -2,6 +2,7 @@ package com.moneymanager.core.db
 
 import app.cash.sqldelight.async.coroutines.awaitAsList
 import app.cash.sqldelight.async.coroutines.awaitAsOne
+import com.moneymanager.test.core.db.insertTestChange
 import kotlinx.coroutines.test.runTest
 import kotlinx.io.files.Path
 import kotlinx.io.files.SystemFileSystem
@@ -29,8 +30,7 @@ class DecisionsTest {
                                 val record = ledger.lastId().awaitAsOne()
                                 ledger.insertLine(record, source, 0, "OWN", "Monzo", "GBP", "-25")
                                 val line = ledger.lastId().awaitAsOne()
-                                ledger.insertChange("2026-12-01T00:00:00Z")
-                                val change = ledger.lastId().awaitAsOne()
+                                val change = database.insertTestChange("2026-12-01T00:00:00Z")
                                 decisions.insertDecision(change)
                                 val decision = ledger.lastId().awaitAsOne()
                                 decisions.correctAmount(decision, line, "-2400")
@@ -54,8 +54,7 @@ class DecisionsTest {
                         }
                         val erasure =
                             database.transactionWithResult {
-                                database.ledgerQueries.insertChange("2026-12-02T00:00:00Z")
-                                val erasure = database.ledgerQueries.lastId().awaitAsOne()
+                                val erasure = database.insertTestChange("2026-12-02T00:00:00Z")
                                 database.eraseSourceWithHistory(source, erasure)
                                 erasure
                             }
@@ -83,8 +82,7 @@ class DecisionsTest {
                 val record = ledger.lastId().awaitAsOne()
                 ledger.insertLine(record, source, 0, "OWN", "Bank", "GBP", "-25")
                 val line = ledger.lastId().awaitAsOne()
-                ledger.insertChange("2026-12-01T00:00:00Z")
-                val change = ledger.lastId().awaitAsOne()
+                val change = database.insertTestChange("2026-12-01T00:00:00Z")
                 decisions.insertDecision(change)
                 val decision = ledger.lastId().awaitAsOne()
                 decisions.correctAmount(decision, line, "-24")

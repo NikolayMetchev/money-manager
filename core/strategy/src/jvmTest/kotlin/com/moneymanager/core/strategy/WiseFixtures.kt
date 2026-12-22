@@ -11,6 +11,7 @@ import com.moneymanager.core.engine.addEntityFacts
 import com.moneymanager.core.engine.applyRequest
 import com.moneymanager.core.engine.createEntity
 import com.moneymanager.core.model.AccountIdentifier
+import com.moneymanager.test.core.db.onTestDevice
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
 import kotlin.time.Instant
@@ -152,7 +153,7 @@ internal object WiseFixtures {
     private fun quoted(value: String) = if (',' in value) "\"$value\"" else value
 
     suspend fun MoneyManagerDatabase.import(file: FileBatch) {
-        val result = applyRequest(ImportRequest(listOf(file), AT))
+        val result = applyRequest(ImportRequest(listOf(file), AT.onTestDevice()))
         assertEquals(RequestStatus.SAVED, result.status, "$result")
     }
 
@@ -186,8 +187,8 @@ internal object WiseFixtures {
         name: String,
         iban: String,
     ): Long =
-        createEntity(EntityKind.ACCOUNT, name, AT).also {
-            addEntityFacts(it, listOf(TypedFact.AccountId(AccountIdentifier.Iban(iban))), AT)
+        createEntity(EntityKind.ACCOUNT, name, AT.onTestDevice()).also {
+            addEntityFacts(it, listOf(TypedFact.AccountId(AccountIdentifier.Iban(iban))), AT.onTestDevice())
         }
 
     /** Well-known example IBANs, which belong to nobody. */

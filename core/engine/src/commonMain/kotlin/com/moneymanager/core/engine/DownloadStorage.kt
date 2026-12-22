@@ -32,7 +32,7 @@ internal suspend fun MoneyManagerDatabase.storeDownload(
     downloadsQueries.insertDownload(source)
     downloadsQueries.saveDownloadKey(source, batch.source.value)
     strategiesQueries.linkDownloadConnection(source, download.connection)
-    queries.linkChange(change, source)
+    linkChange(change, source, SourceAction.ADDED)
     strategiesQueries.recordReading(change, source, strategy.id)
     entitiesQueries.setSourceStrategy(source, batch.reading.strategy)
     batch.reading.institution?.let { institution ->

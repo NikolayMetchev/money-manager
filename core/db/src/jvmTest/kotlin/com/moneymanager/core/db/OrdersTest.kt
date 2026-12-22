@@ -3,6 +3,7 @@ package com.moneymanager.core.db
 import app.cash.sqldelight.async.coroutines.awaitAsList
 import app.cash.sqldelight.async.coroutines.awaitAsOne
 import app.cash.sqldelight.async.coroutines.awaitAsOneOrNull
+import com.moneymanager.test.core.db.insertTestChange
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -59,8 +60,7 @@ class OrdersTest {
                 assertEquals(2, orders.recordsForOrder(order).awaitAsList().size)
                 assertTrue(ledger.allLegs().awaitAsList().isEmpty())
 
-                ledger.insertChange("2026-12-03T00:00:00Z")
-                val change = ledger.lastId().awaitAsOne()
+                val change = database.insertTestChange("2026-12-03T00:00:00Z")
                 database.sourceLifecycleQueries.removeSource(newest, change)
                 assertEquals("OPEN", orders.currentOrder(order).awaitAsOne().state)
                 database.sourceLifecycleQueries.restoreSource(newest)

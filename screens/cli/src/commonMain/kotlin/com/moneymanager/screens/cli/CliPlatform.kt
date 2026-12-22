@@ -3,7 +3,9 @@ package com.moneymanager.screens.cli
 import com.moneymanager.browser.BrowserLauncher
 import com.moneymanager.browser.PrintUrlBrowserLauncher
 import com.moneymanager.browser.SystemBrowserLauncher
+import com.moneymanager.computername.computersName
 import com.moneymanager.core.db.LedgerStore
+import com.moneymanager.core.model.Device
 import com.moneymanager.core.strategy.HttpTransport
 import com.moneymanager.core.strategy.PlatformTransport
 import com.moneymanager.credentialvault.CredentialVault
@@ -12,6 +14,9 @@ import com.moneymanager.credentialvault.VaultStorage
 import com.moneymanager.importfilesource.localfolder.LocalFolderImportFileSource
 import com.moneymanager.importfilesource.source.ImportFileSource
 import com.moneymanager.localsettings.LocalSettings
+import com.moneymanager.pages.frame.DeviceMemory
+import com.moneymanager.pages.frame.deviceName
+import com.moneymanager.pages.frame.installation
 import com.moneymanager.remotestorage.RemoteStorageProviderFactory
 import com.moneymanager.remotestorage.googledrive.DriveImportFileSource
 import com.moneymanager.remotestorage.googledrive.GoogleOAuthDefaults
@@ -38,6 +43,9 @@ internal class CliPlatform(
     val stderrIsTerminal: () -> Boolean = ::stderrIsTerminal,
     private val systemBrowser: () -> BrowserLauncher = ::SystemBrowserLauncher,
 ) {
+    /** This device, as the desktop app says it too: every change says which one made it. */
+    fun device(): Device = DeviceMemory(settings()).let { Device(it.installation(), it.deviceName(computersName())) }
+
     /**
      * Where a sign-in page is shown. Without a person nothing is opened, as `mm` would wait for ever; `--no-browser`
      * prints the address, for a machine reached over SSH.

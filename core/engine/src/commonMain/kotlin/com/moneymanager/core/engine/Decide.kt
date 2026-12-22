@@ -2,10 +2,12 @@ package com.moneymanager.core.engine
 
 import app.cash.sqldelight.async.coroutines.awaitAsList
 import app.cash.sqldelight.async.coroutines.awaitAsOne
+import app.cash.sqldelight.async.coroutines.awaitAsOneOrNull
 import com.moneymanager.bigdecimal.BigDecimal
+import com.moneymanager.core.db.preserveTransactionVersion
 import com.moneymanager.core.db.sql.MoneyManagerDatabase
+import com.moneymanager.core.model.ChangeStamp
 import kotlinx.datetime.LocalDate
-import kotlin.time.Instant
 
 /**
  * Corrects the amounts of lines, one decision for each, in one change. Both sides of a payment are one edit, so the
@@ -13,7 +15,7 @@ import kotlin.time.Instant
  */
 suspend fun MoneyManagerDatabase.correctAmounts(
     amounts: Map<Long, BigDecimal>,
-    at: Instant,
+    at: ChangeStamp,
 ): List<Long> {
     require(amounts.isNotEmpty()) { "A correction needs a line" }
     return decide(at, amounts.keys.map { lineRecord(it) }) { change ->
@@ -27,7 +29,7 @@ suspend fun MoneyManagerDatabase.correctAmounts(
 suspend fun MoneyManagerDatabase.correctDate(
     record: Long,
     date: LocalDate,
-    at: Instant,
+    at: ChangeStamp,
 ): Long =
     decide(at, listOf(record)) { change ->
         newDecision(change, record).also { decisionsQueries.correctTimestamp(it, timestampOf(date)) }
@@ -37,7 +39,7 @@ suspend fun MoneyManagerDatabase.correctDate(
 suspend fun MoneyManagerDatabase.correctDescription(
     record: Long,
     description: String,
-    at: Instant,
+    at: ChangeStamp,
 ): Long {
     require(description.isNotBlank()) { "A description can't be blank" }
     return decide(at, listOf(record)) { change ->
@@ -52,7 +54,7 @@ suspend fun MoneyManagerDatabase.correctDescription(
 suspend fun MoneyManagerDatabase.believe(
     record: Long,
     fact: ChosenFact,
-    at: Instant,
+    at: ChangeStamp,
 ): Long {
     val line =
         ledgerQueries
@@ -70,7 +72,7 @@ suspend fun MoneyManagerDatabase.decideSameEvent(
     record: Long,
     other: Long,
     same: Boolean,
-    at: Instant,
+    at: ChangeStamp,
 ): Long {
     require(record != other) { "A record is always the same event as itself" }
     return decide(at, listOf(record, other)) { change ->
@@ -82,7 +84,7 @@ suspend fun MoneyManagerDatabase.decideSameEvent(
 suspend fun MoneyManagerDatabase.voidRecord(
     record: Long,
     reason: String,
-    at: Instant,
+    at: ChangeStamp,
 ): Long {
     require(reason.isNotBlank()) { "A void decision needs a reason" }
     return decide(at, listOf(record)) { change ->
@@ -93,21 +95,17 @@ suspend fun MoneyManagerDatabase.voidRecord(
 /** Undoes a decision. The sources are believed again. */
 suspend fun MoneyManagerDatabase.withdrawDecision(
     decision: Long,
-    at: Instant,
+    at: ChangeStamp,
 ) {
     this.transaction {
         require(decisionsQueries.decisionInForce(decision).awaitAsOne()) { "Decision $decision is not in force" }
         val change = newChange(at)
+        preserveShown(decisionsQueries.decisionRecords(decision).awaitAsList(), change)
         decisionsQueries.withdrawDecision(decision, change)
         entityDecisionHistory(decision, change, "REMOVED")
         refreshAccountRecognition(change)
         refreshAssetRecognition(change)
-        val worked = concludeAll()
-        replaceConclusions(worked.counted, change)
-        cleanupUnusedAccountPeople(change)
-        cleanupUnusedAssets()
-        keepSuggestions(worked)
-        ledgerQueries.renewMark()
+        settle(change)
     }
 }
 
@@ -128,18 +126,33 @@ internal suspend fun MoneyManagerDatabase.newDecision(
  * counted afterwards, and not set aside because their sides no longer agree: otherwise nothing is saved.
  */
 internal suspend fun <T> MoneyManagerDatabase.decide(
-    at: Instant,
+    at: ChangeStamp,
     about: List<Long>,
     write: suspend (Long) -> T,
 ): T =
     this.transactionWithResult {
         val change = newChange(at)
+        preserveShown(about, change)
         val result = write(change)
-        val worked = concludeAll()
-        val setAside = ledgerQueries.setAsideRecords().awaitAsList().filter { it.record_id in about }
-        require(setAside.none { it.reason == SIDES_DISAGREE }) { "The transaction would not add up" }
-        replaceConclusions(worked.counted, change)
-        keepSuggestions(worked)
-        ledgerQueries.renewMark()
+        settle(change, about)
         result
     }
+
+/**
+ * Keeps how the transactions of [records] are shown before a decision about them. A category or a refund is no part of what a
+ * rebuild compares, and shows on the refunds of a purchase and on the purchase of a refund too.
+ */
+private suspend fun MoneyManagerDatabase.preserveShown(
+    records: List<Long>,
+    change: Long,
+) {
+    for (transaction in records.mapNotNull { this.ledgerQueries.recordTransaction(it).awaitAsOneOrNull() }.distinct()) {
+        val refunds = this.categoriesQueries.refundTransactions(transaction).awaitAsList()
+        val purchase =
+            this.categoriesQueries
+                .purchaseTransaction(transaction)
+                .awaitAsOneOrNull()
+                ?.purchase_id
+        for (shown in listOfNotNull(transaction, purchase) + refunds) this.preserveTransactionVersion(shown, change)
+    }
+}
