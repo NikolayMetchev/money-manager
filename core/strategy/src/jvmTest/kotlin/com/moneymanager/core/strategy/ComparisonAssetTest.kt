@@ -24,7 +24,7 @@ class ComparisonAssetTest {
                         mapOf("ID (read-only)" to "K2", "To Amount" to "7", "To Currency" to "ETH;9000"),
                     )
                 database.applyRequest(ImportRequest(listOf(exchange("ETH", "ids"), koinly), AT)).requireSaved()
-                assertEquals(listOf("Exchange ETH 2", "Shop ETH -2"), database.legs())
+                assertEquals(listOf("Exchange ETH 2", "Shop ETH -2"), legs(database))
                 // Which of its two is that coin is for a person to say.
                 assertEquals(
                     2,
@@ -54,8 +54,8 @@ class ComparisonAssetTest {
             }
         }
 
-    private suspend fun MoneyManagerDatabase.legs(): List<String> =
-        ledgerQueries
+    private suspend fun legs(database: MoneyManagerDatabase): List<String> =
+        database.ledgerQueries
             .allCountedLegs()
             .awaitAsList()
             .map { "${it.account} ${it.asset} ${it.amount}" }
