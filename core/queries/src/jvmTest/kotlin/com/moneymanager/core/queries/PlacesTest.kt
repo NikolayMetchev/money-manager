@@ -7,12 +7,14 @@ import com.moneymanager.core.db.withInMemoryLedger
 import com.moneymanager.core.engine.EntityKind
 import com.moneymanager.core.engine.FileBatch
 import com.moneymanager.core.engine.ImportRequest
+import com.moneymanager.core.engine.SourceChange
 import com.moneymanager.core.engine.TypedFact
 import com.moneymanager.core.engine.addEntityFacts
 import com.moneymanager.core.engine.applyRequest
 import com.moneymanager.core.engine.assignCategories
 import com.moneymanager.core.engine.createCategory
 import com.moneymanager.core.engine.createEntity
+import com.moneymanager.core.engine.entities
 import com.moneymanager.core.engine.renameEntity
 import com.moneymanager.core.engine.requireSaved
 import com.moneymanager.core.model.AccountRecord
@@ -90,6 +92,44 @@ class PlacesTest {
 
     private suspend fun MoneyManagerDatabase.account(name: String) =
         AccountQueries(this).snapshot().resolveAccount(AccountRef.Name(NameMatch.Substring(name)))
+
+    @Test
+    fun `accounts named only by a removed file disappear and return with the same ids`(): Unit =
+        imported { database ->
+            val before =
+                AccountQueries(database)
+                    .snapshot()
+                    .accounts
+                    .map { it.account.key }
+                    .toSet()
+            val typed = database.createEntity(EntityKind.ACCOUNT, "Typed", AT.onTestDevice())
+            database
+                .applyRequest(
+                    ImportRequest(time = AT.onTestDevice(), sourceChanges = mapOf(SourceKey("current") to SourceChange.REMOVE)),
+                ).requireSaved()
+            assertEquals(
+                setOf(AccountKey.Linked(typed)),
+                AccountQueries(database)
+                    .snapshot()
+                    .accounts
+                    .map { it.account.key }
+                    .toSet(),
+            )
+            assertEquals(listOf(typed), database.entities(EntityKind.ACCOUNT).map { it.id })
+            assertEquals(1L, StatusQueries(database).status().counts.accounts)
+            database
+                .applyRequest(
+                    ImportRequest(time = AT.onTestDevice(), sourceChanges = mapOf(SourceKey("current") to SourceChange.RESTORE)),
+                ).requireSaved()
+            assertEquals(
+                before + AccountKey.Linked(typed),
+                AccountQueries(database)
+                    .snapshot()
+                    .accounts
+                    .map { it.account.key }
+                    .toSet(),
+            )
+        }
 
     @Test
     fun `accounts carry their balances, owners and older names`(): Unit =
