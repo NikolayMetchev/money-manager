@@ -161,6 +161,12 @@ CREATE TABLE decision_void (
     FOREIGN KEY (decision_id) REFERENCES decision(id) ON DELETE CASCADE
 );
 
+-- The event did happen, though every record of it says otherwise.
+CREATE TABLE decision_happened (
+    decision_id INTEGER PRIMARY KEY NOT NULL,
+    FOREIGN KEY (decision_id) REFERENCES decision(id) ON DELETE CASCADE
+);
+
 -- The change that made a transaction. No foreign key to the transaction, which may be gone. Ids are never reused.
 CREATE TABLE transaction_made (
     transaction_id INTEGER PRIMARY KEY NOT NULL,

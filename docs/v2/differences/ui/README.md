@@ -78,6 +78,20 @@ Looks aside, these are the reasons, and each became a rule of the [design](../..
 - **Stays:** adding, renaming, owners, numbers, a location, deleting all that are empty, orders with their trades, and undoing a
   merge.
 
+### Transactions and their form: settled
+
+- **`main`:** transactions are seen account by account. One dialog adds and edits a transfer, others a trade, a breakdown, a
+  link to a reversal and an exclusion.
+- **v2:** [a list of all of them](../../design/ui/transactions.md), a page for each, and one form for everything.
+- **Stays:** adding and changing a payment or a trade with its date and time, fees and attributes, saying what it was made of,
+  "fill in the rest", leaving one out with a reason and putting it back, linking a refund, opening an account at one
+  transaction, and filters by date and asset.
+- **Changes:** more filters, and what isn't counted yet is in the list. Many can be changed at once.
+- **Changes:** a value that a person changed shows what the source says, and can be put back.
+- **Changes:** the form closes before the change is worked out, and asks if other transactions change too.
+- **Changes:** a purchase can have several refunds, each for a part. There is no choice to leave out both, as both happened.
+- **Changes:** what a source gave can't be deleted, only marked as not having happened. What was typed can be removed.
+
 ### What the app opens with: settled
 
 - **`main`:** the wizard for a new database, else the screen that was open last, else Accounts.
