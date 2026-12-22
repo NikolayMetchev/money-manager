@@ -97,6 +97,44 @@ class PayslipTest {
             )
         }
 
+    @Test
+    fun `employer contributions with a lowercase category are separate from employee deductions`() =
+        runTest {
+            val text =
+                listOf(
+                    "Employee No. 1234",
+                    "Pay Day 31/01/2026",
+                    "Example Limited  Tax Month 10",
+                    "Earnings   Rate   Amount   Deductions   Amount",
+                    "Salary   3000.00",
+                    "Tax   420.00",
+                    "NI (category A)   180.00",
+                    "Employees Pension   100.00",
+                    "Total Earnings 3000.00",
+                    "Total Deductions 700.00",
+                    "Net Pay   2300.00",
+                    "Employer's Contributions",
+                    "NI (category A)   200.00",
+                    "Employers Pension   150.00",
+                )
+            val file = SourceFile("payslip.pdf", ByteArray(0), typed = mapOf(0 to text))
+            val batch = assertIs<FileReading.Read>(readFile(file, NOW)).file.batch
+            assertTrue(batch.unread.isEmpty(), batch.unread.toString())
+            val claimed =
+                batch.records
+                    .single()
+                    .lines
+                    .filter { it.standing == Standing.Claimed }
+            val amounts =
+                claimed.associate {
+                    (it.account as LineAccount.Reported)
+                        .record.names
+                        .firstOrNull()
+                        ?.value to it.amount.toString()
+                }
+            assertEquals(mapOf("Example Limited" to "-3350", "HMRC" to "800", "Pension" to "250", null to "2300"), amounts)
+        }
+
     private companion object {
         val NOW = Instant.parse("2026-02-01T00:00:00Z")
     }

@@ -208,7 +208,7 @@ internal val UK_PAYSLIP_PDF =
     )},
         ${capturePay("""\b(?<contributions>Employer(?:'s|s)? +Contributions)\b""", row = "every")},
         ${capturePay(
-        """^(?<item>$EMPLOYER_CONTRIBUTION|NI \(Category [A-Z]\)) {2,}(?<amount>$MONEY)$""",
+        """^(?<item>$EMPLOYER_CONTRIBUTION|(?i:NI \(Category [A-Z]\))) {2,}(?<amount>$MONEY)$""",
         "employer contribution",
         """"if": [{ "value": "{contributions}", "blank": false }],""",
     )}
