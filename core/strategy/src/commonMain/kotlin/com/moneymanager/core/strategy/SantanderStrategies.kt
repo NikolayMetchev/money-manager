@@ -8,132 +8,296 @@ package com.moneymanager.core.strategy
  *
  * The old app matched every pattern ignoring case, so each pattern here does too: `(?i)`.
  */
-internal const val SANTANDER_QIF =
-    """
-    {
-      "name": "Santander QIF",
-      "institution": "Santander",
-      "recognise": {
-        "kind": "qif",
-        "columns": ["Date", "Amount", "Payee", "Memo", "Category", "Transfer Account", "Check Number", "Cleared", "Account"],
-        "if": [
-          {
-            "value": "{Payee}",
-            "matches": "(?i)^(CARD PAYMENT|DIRECT DEBIT|\\d+ DIRECT DEBIT|FASTER PAYMENTS RECEIPT|PAYM\\b|BILL PAYMENT|STANDING ORDER|Third party payment|CASH |CHEQUE|BANK GIRO CREDIT|MONTHLY ACCOUNT FEE|INTEREST|MAINTAINING THE ACCOUNT|CREDIT FROM|TRANSFER)"
-          }
-        ]
-      },
-      "rules": [
-        {
-          "name": "Everything",
-          "then": {
-            "set": {
-              "person": {
-                "read": "{Payee}",
-                "cases": [
-                  { "matches": "(?i)^FASTER PAYMENTS RECEIPT\\b.*?\\bFROM\\s+([^,]+?)\\s*,", "gives": "$1" },
-                  { "matches": "(?i)^PAYM\\b.*?\\bFROM\\s+([^,]+?)\\s*(?:,|\\s+REFERENCE\\b)", "gives": "$1" },
-                  { "matches": "(?i)^PAYM\\b.*?\\bTO\\s+(.+?)(?:\\s+REFERENCE\\b|,)", "gives": "$1" },
-                  { "matches": "(?i)^BILL PAYMENT\\b.*?\\bTO\\s+(.+?)(?:\\s+REFERENCE\\b|\\s+MANDATE\\b|,)", "gives": "$1" },
-                  { "matches": "(?i)^BILL PAYMENT\\b.*?\\bFROM\\s+([^,]+?)\\s*(?:,|\\s+REFERENCE\\b)", "gives": "$1" },
-                  { "matches": "(?i)^PENDED\\b.*?\\bTO\\s+(.+?)(?:\\s+REFERENCE\\b|,)", "gives": "$1" },
-                  { "matches": "(?i)^STANDING ORDER\\b.*?\\bTO\\s+(.+?)(?:\\s+REFERENCE\\b|\\s+MANDATE\\b|,)", "gives": "$1" },
-                  { "matches": "(?i)^Third party payment\\b.*?\\bto\\s+(.+?)(?:\\s+Reference\\b|,)", "gives": "$1" },
-                  { "matches": "(?i)^TRANSFER\\b.*?\\bTO\\s+(.+?)(?:\\s+REFERENCE\\b|,)", "gives": "$1" },
-                  { "matches": "(?i)^TRANSFER\\b.*?\\bFROM\\s+([^,.]+?)\\s*(?:,|\\.|\\s+REFERENCE\\b)", "gives": "$1" }
-                ]
-              }
-            },
-            "time": { "read": "{Date}", "formats": ["dd/MM/yyyy"], "zone": "UTC" },
-            "description": [{ "read": "{Payee}", "cases": [{ "matches": "(?i)^(.*?),\\s*[\\d][\\d.,]*\\s*(?:GBP)?\\s*$", "gives": "$1" }] }, "{Payee}", "{Memo}"],
-            "attributes": {
-              "Transaction type": {
-                "read": "{Payee}",
-                "cases": [
-                  { "matches": "(?i)^\\d+ Direct Debit", "gives": "Cashback" },
-                  { "matches": "(?i)^MY OFFERS", "gives": "Cashback" },
-                  { "matches": "(?i)^CARD PAYMENT TO", "gives": "Card payment" },
-                  { "matches": "(?i)^DIRECT DEBIT", "gives": "Direct debit" },
-                  { "matches": "(?i)^FASTER PAYMENTS RECEIPT", "gives": "Faster payment in" },
-                  { "matches": "(?i)^PAYM\\b", "gives": "Paym" },
-                  { "matches": "(?i)^BILL PAYMENT", "gives": "Bill payment" },
-                  { "matches": "(?i)^STANDING ORDER", "gives": "Standing order" },
-                  { "matches": "(?i)^Third party payment", "gives": "Third party payment" },
-                  { "matches": "(?i)^TRANSFER\\b", "gives": "Transfer" },
-                  { "matches": "(?i)^CASH\\b", "gives": "Cash" },
-                  { "matches": "(?i)^CHEQUE\\b", "gives": "Cheque" },
-                  { "matches": "(?i)^BANK GIRO CREDIT", "gives": "Bank giro credit" },
-                  { "matches": "(?i)^CREDIT FROM", "gives": "Credit" },
-                  { "matches": "(?i)^INTEREST", "gives": "Interest" },
-                  { "matches": "(?i)^LOAN\\b", "gives": "Loan" },
-                  { "matches": "(?i)^(MONTHLY ACCOUNT FEE|MAINTAINING THE ACCOUNT)", "gives": "Account fee" }
-                ]
-              },
-              "Reference": {
-                "read": "{Payee}",
-                "cases": [{ "matches": "(?i)(?:REFERENCE|REF)\\b\\.?\\s*(.+?)\\s*(?:,|\\s+MANDATE\\b)", "gives": "$1" }]
-              },
-              "Mandate": { "read": "{Payee}", "cases": [{ "matches": "(?i)MANDATE NO\\s*(\\d+)", "gives": "$1" }] },
-              "Posted date": { "read": "{Payee}", "cases": [{ "matches": "(?i)\\bON\\s+(\\d{2}-\\d{2}-\\d{4})", "gives": "$1" }] }
-            },
-            "lines": { "own": { "is": "own", "account": "chosen", "asset": { "currency": "GBP" }, "amount": "{Amount}" } }
-          }
-        },
-        {
-          "name": "The account's own fees",
-          "if": [
-            {
-              "value": "{Payee}",
-              "matches": "(?i)^(?!PENDED\\b.*?\\bTO\\s+(.+?)(?:\\s+REFERENCE\\b|,))(MONTHLY ACCOUNT FEE|MAINTAINING THE ACCOUNT|UNARRANGED|NON-STERLING|PENDED|PENDING)\\b"
-            }
-          ],
-          "then": { "lines": { "other": { "is": "fee", "feeOf": "own" } } }
-        },
-        {
-          "name": "A payment to or from a company",
-          "if": [{ "value": "{person}", "matches": $COMPANY_NAME }],
-          "then": { "lines": { "other": { "is": "claimed", "account": { "name": "{person}" } } } }
-        },
-        {
-          "name": "A payment to or from a person",
-          "if": [{ "value": "{person}", "blank": false }, { "value": "{person}", "matches": $COMPANY_NAME, "not": true }],
-          "then": { "lines": { "other": { "is": "claimed", "account": { "name": "{person}", "owner": { "name": "{person}" } } } } }
-        },
-        {
-          "name": "Anyone else",
-          "then": {
-            "lines": {
-              "other": {
-                "is": "claimed",
-                "account": {
-                  "name": [
-                    {
-                      "read": "{Payee}",
-                      "cases": [
-                        { "matches": "(?i)^\\d+ Direct Debit Payments?\\b", "gives": "Santander Cashback" },
-                        { "matches": "(?i)^MY OFFERS\\b", "gives": "Santander Cashback" },
-                        { "matches": "(?i)^DIRECT DEBIT INDEMNITY\\b", "gives": "Santander Direct Debit Indemnity" },
-                        { "matches": "(?i)^DIRECT DEBIT REVERSAL\\b", "gives": "Santander Direct Debit Reversal" },
-                        { "matches": "(?i)^DIRECT DEBIT PAYMENT TO\\s+(.+?)(?:\\s+REF\\b|\\s+MANDATE\\b|,)", "gives": "$1" },
-                        { "matches": "(?i)^CARD PAYMENT TO\\s+(.+?)(?:,|\\s+ON\\b)", "gives": "$1" },
-                        { "matches": "(?i)^CASH\\b", "gives": "Cash" },
-                        { "matches": "(?i)^WITHDRAWAL\\b", "gives": "Cash" },
-                        { "matches": "(?i)^CHEQUE\\b", "gives": "Cheque" },
-                        { "matches": "(?i)^BANK GIRO CREDIT REF\\s+\\d*([^,]+?)\\s*,", "gives": "$1" },
-                        { "matches": "(?i)^CREDIT FROM\\s+(.+?)(?:\\s+ON\\b|,)", "gives": "$1" },
-                        { "matches": "(?i)^INTEREST\\b", "gives": "Santander Interest" },
-                        { "matches": "(?i)^LOAN\\b", "gives": "Santander Loan" }
-                      ]
-                    },
-                    "{Payee}",
-                    "{Transfer Account}",
-                    "{Category}"
-                  ]
-                }
-              }
-            }
-          }
-        }
-      ]
-    }
-    """
+internal val SANTANDER_QIF: Strategy
+    get() =
+        Strategy(
+            name = "Santander QIF",
+            institution = "Santander",
+            recognise =
+                Recognise(
+                    kind = FileKind.QIF,
+                    columns =
+                        listOf(
+                            "Date",
+                            "Amount",
+                            "Payee",
+                            "Memo",
+                            "Category",
+                            "Transfer Account",
+                            "Check Number",
+                            "Cleared",
+                            "Account",
+                        ),
+                    conditions =
+                        listOf(
+                            Condition(
+                                value = text("{Payee}"),
+                                matches =
+                                    """(?i)^(CARD PAYMENT|DIRECT DEBIT|\d+ DIRECT DEBIT|FASTER """ +
+                                        """PAYMENTS RECEIPT|PAYM\b|BILL PAYMENT|STANDING ORDER|Third party """ +
+                                        "payment|CASH |CHEQUE|BANK GIRO CREDIT|MONTHLY ACCOUNT FEE|" +
+                                        "INTEREST|MAINTAINING THE ACCOUNT|CREDIT FROM|TRANSFER)",
+                            ),
+                        ),
+                ),
+            rules =
+                listOf(
+                    Rule(
+                        name = "Everything",
+                        then =
+                            Then(
+                                set =
+                                    mapOf(
+                                        "person" to
+                                            Value.Cases(
+                                                read = text("{Payee}"),
+                                                cases =
+                                                    listOf(
+                                                        Case(
+                                                            matches = """(?i)^FASTER PAYMENTS RECEIPT\b.*?\bFROM\s+([^,]+?)\s*,""",
+                                                            gives = text("$1"),
+                                                        ),
+                                                        Case(
+                                                            matches = """(?i)^PAYM\b.*?\bFROM\s+([^,]+?)\s*(?:,|\s+REFERENCE\b)""",
+                                                            gives = text("$1"),
+                                                        ),
+                                                        Case(
+                                                            matches = """(?i)^PAYM\b.*?\bTO\s+(.+?)(?:\s+REFERENCE\b|,)""",
+                                                            gives = text("$1"),
+                                                        ),
+                                                        Case(
+                                                            matches =
+                                                                """(?i)^BILL PAYMENT\b.*?\bTO\s+(.+?)(?:\s+REFERENCE\b|""" +
+"""\s+MANDATE\b|,)""",
+                                                            gives = text("$1"),
+                                                        ),
+                                                        Case(
+                                                            matches = """(?i)^BILL PAYMENT\b.*?\bFROM\s+([^,]+?)\s*(?:,|\s+REFERENCE\b)""",
+                                                            gives = text("$1"),
+                                                        ),
+                                                        Case(
+                                                            matches = """(?i)^PENDED\b.*?\bTO\s+(.+?)(?:\s+REFERENCE\b|,)""",
+                                                            gives = text("$1"),
+                                                        ),
+                                                        Case(
+                                                            matches =
+                                                                """(?i)^STANDING """ +
+"""ORDER\b.*?\bTO\s+(.+?)(?:\s+REFERENCE\b|\s+MANDATE\b|,)""",
+                                                            gives = text("$1"),
+                                                        ),
+                                                        Case(
+                                                            matches = """(?i)^Third party payment\b.*?\bto\s+(.+?)(?:\s+Reference\b|,)""",
+                                                            gives = text("$1"),
+                                                        ),
+                                                        Case(
+                                                            matches = """(?i)^TRANSFER\b.*?\bTO\s+(.+?)(?:\s+REFERENCE\b|,)""",
+                                                            gives = text("$1"),
+                                                        ),
+                                                        Case(
+                                                            matches = """(?i)^TRANSFER\b.*?\bFROM\s+([^,.]+?)\s*(?:,|\.|\s+REFERENCE\b)""",
+                                                            gives = text("$1"),
+                                                        ),
+                                                    ),
+                                            ),
+                                    ),
+                                time = Value.Time(read = text("{Date}"), formats = listOf("dd/MM/yyyy"), zone = text("UTC")),
+                                description =
+                                    firstOf(
+                                        Value.Cases(
+                                            read = text("{Payee}"),
+                                            cases =
+                                                listOf(
+                                                    Case(matches = """(?i)^(.*?),\s*[\d][\d.,]*\s*(?:GBP)?\s*$""", gives = text("$1")),
+                                                ),
+                                        ),
+                                        text("{Payee}"),
+                                        text("{Memo}"),
+                                    ),
+                                attributes =
+                                    mapOf(
+                                        "Transaction type" to
+                                            Value.Cases(
+                                                read = text("{Payee}"),
+                                                cases =
+                                                    listOf(
+                                                        Case(matches = """(?i)^\d+ Direct Debit""", gives = text("Cashback")),
+                                                        Case(matches = "(?i)^MY OFFERS", gives = text("Cashback")),
+                                                        Case(matches = "(?i)^CARD PAYMENT TO", gives = text("Card payment")),
+                                                        Case(matches = "(?i)^DIRECT DEBIT", gives = text("Direct debit")),
+                                                        Case(matches = "(?i)^FASTER PAYMENTS RECEIPT", gives = text("Faster payment in")),
+                                                        Case(matches = """(?i)^PAYM\b""", gives = text("Paym")),
+                                                        Case(matches = "(?i)^BILL PAYMENT", gives = text("Bill payment")),
+                                                        Case(matches = "(?i)^STANDING ORDER", gives = text("Standing order")),
+                                                        Case(matches = "(?i)^Third party payment", gives = text("Third party payment")),
+                                                        Case(matches = """(?i)^TRANSFER\b""", gives = text("Transfer")),
+                                                        Case(matches = """(?i)^CASH\b""", gives = text("Cash")),
+                                                        Case(matches = """(?i)^CHEQUE\b""", gives = text("Cheque")),
+                                                        Case(matches = "(?i)^BANK GIRO CREDIT", gives = text("Bank giro credit")),
+                                                        Case(matches = "(?i)^CREDIT FROM", gives = text("Credit")),
+                                                        Case(matches = "(?i)^INTEREST", gives = text("Interest")),
+                                                        Case(matches = """(?i)^LOAN\b""", gives = text("Loan")),
+                                                        Case(
+                                                            matches = "(?i)^(MONTHLY ACCOUNT FEE|MAINTAINING THE ACCOUNT)",
+                                                            gives = text("Account fee"),
+                                                        ),
+                                                    ),
+                                            ),
+                                        "Reference" to
+                                            Value.Cases(
+                                                read = text("{Payee}"),
+                                                cases =
+                                                    listOf(
+                                                        Case(
+                                                            matches = """(?i)(?:REFERENCE|REF)\b\.?\s*(.+?)\s*(?:,|\s+MANDATE\b)""",
+                                                            gives = text("$1"),
+                                                        ),
+                                                    ),
+                                            ),
+                                        "Mandate" to
+                                            Value.Cases(
+                                                read = text("{Payee}"),
+                                                cases = listOf(Case(matches = """(?i)MANDATE NO\s*(\d+)""", gives = text("$1"))),
+                                            ),
+                                        "Posted date" to
+                                            Value.Cases(
+                                                read = text("{Payee}"),
+                                                cases = listOf(Case(matches = """(?i)\bON\s+(\d{2}-\d{2}-\d{4})""", gives = text("$1"))),
+                                            ),
+                                    ),
+                                lines =
+                                    mapOf(
+                                        "own" to
+                                            LinePart(
+                                                standing = LineIs.OWN,
+                                                account = LineAccountPart.Chosen,
+                                                asset = AssetPart(currency = text("GBP")),
+                                                amount = text("{Amount}"),
+                                            ),
+                                    ),
+                            ),
+                    ),
+                    Rule(
+                        name = "The account's own fees",
+                        conditions =
+                            listOf(
+                                Condition(
+                                    value = text("{Payee}"),
+                                    matches =
+                                        """(?i)^(?!PENDED\b.*?\bTO\s+(.+?)(?:\s+REFERENCE\b|,))(MONTHLY """ +
+                                            "ACCOUNT FEE|MAINTAINING THE ACCOUNT|UNARRANGED|NON-STERLING|" +
+                                            """PENDED|PENDING)\b""",
+                                ),
+                            ),
+                        then = Then(lines = mapOf("other" to LinePart(standing = LineIs.FEE, feeOf = "own"))),
+                    ),
+                    Rule(
+                        name = "A payment to or from a company",
+                        conditions = listOf(Condition(value = text("{person}"), matches = COMPANY_NAME)),
+                        then = Then(lines = mapOf("other" to LinePart(standing = LineIs.CLAIMED, account = named("{person}")))),
+                    ),
+                    Rule(
+                        name = "A payment to or from a person",
+                        conditions =
+                            listOf(
+                                Condition(value = text("{person}"), blank = false),
+                                Condition(value = text("{person}"), matches = COMPANY_NAME, not = true),
+                            ),
+                        then =
+                            Then(
+                                lines =
+                                    mapOf(
+                                        "other" to
+                                            LinePart(
+                                                standing = LineIs.CLAIMED,
+                                                account =
+                                                    described(
+                                                        AccountPart(name = text("{person}"), owner = PersonPart(name = text("{person}"))),
+                                                    ),
+                                            ),
+                                    ),
+                            ),
+                    ),
+                    Rule(
+                        name = "Anyone else",
+                        then =
+                            Then(
+                                lines =
+                                    mapOf(
+                                        "other" to
+                                            LinePart(
+                                                standing = LineIs.CLAIMED,
+                                                account =
+                                                    described(
+                                                        AccountPart(
+                                                            name =
+                                                                firstOf(
+                                                                    Value.Cases(
+                                                                        read = text("{Payee}"),
+                                                                        cases =
+                                                                            listOf(
+                                                                                Case(
+                                                                                    matches = """(?i)^\d+ Direct Debit Payments?\b""",
+                                                                                    gives = text("Santander Cashback"),
+                                                                                ),
+                                                                                Case(
+                                                                                    matches = """(?i)^MY OFFERS\b""",
+                                                                                    gives = text("Santander Cashback"),
+                                                                                ),
+                                                                                Case(
+                                                                                    matches = """(?i)^DIRECT DEBIT INDEMNITY\b""",
+                                                                                    gives = text("Santander Direct Debit Indemnity"),
+                                                                                ),
+                                                                                Case(
+                                                                                    matches = """(?i)^DIRECT DEBIT REVERSAL\b""",
+                                                                                    gives = text("Santander Direct Debit Reversal"),
+                                                                                ),
+                                                                                Case(
+                                                                                    matches =
+                                                                                        """(?i)^DIRECT DEBIT PAYMENT """ +
+"""TO\s+(.+?)(?:\s+REF\b|\s+MANDATE\b|,)""",
+                                                                                    gives = text("$1"),
+                                                                                ),
+                                                                                Case(
+                                                                                    matches =
+                                                                                        """(?i)^CARD PAYMENT """ +
+"""TO\s+(.+?)(?:,|\s+ON\b)""",
+                                                                                    gives = text("$1"),
+                                                                                ),
+                                                                                Case(matches = """(?i)^CASH\b""", gives = text("Cash")),
+                                                                                Case(
+                                                                                    matches = """(?i)^WITHDRAWAL\b""",
+                                                                                    gives = text("Cash"),
+                                                                                ),
+                                                                                Case(matches = """(?i)^CHEQUE\b""", gives = text("Cheque")),
+                                                                                Case(
+                                                                                    matches =
+                                                                                        """(?i)^BANK GIRO CREDIT """ +
+"""REF\s+\d*([^,]+?)\s*,""",
+                                                                                    gives = text("$1"),
+                                                                                ),
+                                                                                Case(
+                                                                                    matches = """(?i)^CREDIT FROM\s+(.+?)(?:\s+ON\b|,)""",
+                                                                                    gives = text("$1"),
+                                                                                ),
+                                                                                Case(
+                                                                                    matches = """(?i)^INTEREST\b""",
+                                                                                    gives = text("Santander Interest"),
+                                                                                ),
+                                                                                Case(
+                                                                                    matches = """(?i)^LOAN\b""",
+                                                                                    gives = text("Santander Loan"),
+                                                                                ),
+                                                                            ),
+                                                                    ),
+                                                                    text("{Payee}"),
+                                                                    text("{Transfer Account}"),
+                                                                    text("{Category}"),
+                                                                ),
+                                                        ),
+                                                    ),
+                                            ),
+                                    ),
+                            ),
+                    ),
+                ),
+        )

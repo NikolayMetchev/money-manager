@@ -77,7 +77,7 @@ class ComparisonAssetTest {
     }
 
     private suspend fun koinly(vararg rows: Map<String, String>): FileBatch {
-        val strategy = StrategyJson.read(KOINLY_CSV)
+        val strategy = KOINLY_CSV
         val columns = requireNotNull(strategy.recognise).columns
         val common = mapOf("Date (UTC)" to "2024-01-02 12:30:00", "Type" to "deposit", "To Wallet (read-only)" to "Exchange;1")
         val lines = rows.map { row -> columns.joinToString(",") { (common + row)[it].orEmpty() } }

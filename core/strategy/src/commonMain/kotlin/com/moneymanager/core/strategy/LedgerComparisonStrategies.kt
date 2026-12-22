@@ -1,28 +1,76 @@
 package com.moneymanager.core.strategy
 
-private fun sqliteLedgerRules(code: String) =
-    """[
-      { "then": { "time": { "read": "{posted}", "formats": ["yyyy-MM-dd HH:mm:ss.SSS", "yyyy-MM-dd HH:mm:ss", "iso"] },
-                   "description": ["{description}", "{event}"], "identifiers": { "Ledger event": "{event}" },
-                   "lines": {
-                     "source": { "is": "own", "account": { "name": "{source}" }, "asset": { "ids": { "$code": "{asset}" } }, "amount": "-{amount}" },
-                     "target": { "is": "own", "account": { "name": "{target}" }, "asset": { "ids": { "$code": ["{to_asset}", "{asset}"] } }, "amount": ["{received}", "{amount}"] }
-                   } } },
-      { "if": [{ "value": "{to_asset}", "blank": false }, { "value": "{to_asset}", "is": "{asset}", "not": true }],
-        "then": { "lines": { "source": { "exchanged": true }, "target": { "exchanged": true } } } },
-      { "if": [{ "value": "{excluded}", "is": "1" }], "then": { "void": "Excluded in source ledger" } },
-      { "if": [{ "value": "{amount}", "sign": "+", "not": true }, { "value": "{received}", "sign": "+", "not": true }],
-        "then": { "skip": "Moves nothing" } }
-    ]"""
+private fun sqliteLedgerRules(code: String): List<Rule> =
+    listOf(
+        Rule(
+            then =
+                Then(
+                    time =
+                        Value.Time(
+                            read = text("{posted}"),
+                            formats = listOf("yyyy-MM-dd HH:mm:ss.SSS", "yyyy-MM-dd HH:mm:ss", "iso"),
+                        ),
+                    description = firstOf(text("{description}"), text("{event}")),
+                    identifiers = mapOf("Ledger event" to text("{event}")),
+                    lines =
+                        mapOf(
+                            "source" to
+                                LinePart(
+                                    standing = LineIs.OWN,
+                                    account = named("{source}"),
+                                    asset = AssetPart(ids = mapOf("$code" to text("{asset}"))),
+                                    amount = text("-{amount}"),
+                                ),
+                            "target" to
+                                LinePart(
+                                    standing = LineIs.OWN,
+                                    account = named("{target}"),
+                                    asset = AssetPart(ids = mapOf("$code" to firstOf(text("{to_asset}"), text("{asset}")))),
+                                    amount = firstOf(text("{received}"), text("{amount}")),
+                                ),
+                        ),
+                ),
+        ),
+        Rule(
+            conditions =
+                listOf(
+                    Condition(value = text("{to_asset}"), blank = false),
+                    Condition(value = text("{to_asset}"), isAny = listOf(text("{asset}")), not = true),
+                ),
+            then = Then(lines = mapOf("source" to LinePart(exchanged = true), "target" to LinePart(exchanged = true))),
+        ),
+        Rule(
+            conditions = listOf(Condition(value = text("{excluded}"), isAny = listOf(text("1")))),
+            then = Then(void = text("Excluded in source ledger")),
+        ),
+        Rule(
+            conditions =
+                listOf(
+                    Condition(value = text("{amount}"), sign = Sign.POSITIVE, not = true),
+                    Condition(value = text("{received}"), sign = Sign.POSITIVE, not = true),
+                ),
+            then = Then(skip = text("Moves nothing")),
+        ),
+    )
 
-internal val GNUCASH_SQLITE get() =
-    """{
-      "name": "GnuCash", "comparison": "GnuCash",
-      "recognise": { "kind": "sqlite", "tables": ["accounts", "commodities", "splits", "transactions"] },
-      "query": "${GNUCASH_QUERY.replace('\n', ' ')}",
-      "rowsFrom": { "splits": [{ "guid": "{split}" }, { "guid": "{other}" }], "transactions": { "guid": "{tx}" } },
-      "rules": ${sqliteLedgerRules("GnuCash asset code")}
-    }"""
+internal val GNUCASH_SQLITE: Strategy
+    get() =
+        Strategy(
+            name = "GnuCash",
+            comparison = "GnuCash",
+            recognise =
+                Recognise(
+                    kind = FileKind.SQLITE,
+                    tables = listOf("accounts", "commodities", "splits", "transactions"),
+                ),
+            query = "${GNUCASH_QUERY.replace('\n', ' ')}",
+            rowsFrom =
+                mapOf(
+                    "splits" to listOf(mapOf("guid" to text("{split}")), mapOf("guid" to text("{other}"))),
+                    "transactions" to listOf(mapOf("guid" to text("{tx}"))),
+                ),
+            rules = sqliteLedgerRules("GnuCash asset code"),
+        )
 
 private const val GNUCASH_QUERY =
     """
@@ -58,14 +106,24 @@ private const val GNUCASH_QUERY =
     FROM movements m JOIN transactions t ON t.guid = m.tx ORDER BY posted, event
     """
 
-internal val MONEY_MANAGER_SQLITE get() =
-    """{
-      "name": "Money Manager", "comparison": "Money Manager",
-      "recognise": { "kind": "sqlite", "tables": ["account", "transfer", "trade", "transfer_attribute", "trade_attribute"] },
-      "query": "${MONEY_MANAGER_QUERY.replace('\n', ' ')}",
-      "rowsFrom": { "transfer": { "id": "{transfer_id}" }, "trade": { "id": "{trade_id}" } },
-      "rules": ${sqliteLedgerRules("Money Manager asset code")}
-    }"""
+internal val MONEY_MANAGER_SQLITE: Strategy
+    get() =
+        Strategy(
+            name = "Money Manager",
+            comparison = "Money Manager",
+            recognise =
+                Recognise(
+                    kind = FileKind.SQLITE,
+                    tables = listOf("account", "transfer", "trade", "transfer_attribute", "trade_attribute"),
+                ),
+            query = "${MONEY_MANAGER_QUERY.replace('\n', ' ')}",
+            rowsFrom =
+                mapOf(
+                    "transfer" to listOf(mapOf("id" to text("{transfer_id}"))),
+                    "trade" to listOf(mapOf("id" to text("{trade_id}"))),
+                ),
+            rules = sqliteLedgerRules("Money Manager asset code"),
+        )
 
 private const val MONEY_MANAGER_QUERY =
     """

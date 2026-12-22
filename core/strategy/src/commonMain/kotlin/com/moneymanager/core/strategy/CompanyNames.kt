@@ -5,4 +5,4 @@ package com.moneymanager.core.strategy
  * name short, so it also ends at `LIMI`, and at `LIM` after three words, as Lim is a surname too.
  */
 internal const val COMPANY_NAME =
-    """"(?i)(?:\\b(?:LTD|LIMI(?:T(?:ED?)?)?|LLP|PLC)|(?:\\S+\\s+){3}LIM)\\.?\\s*$""""
+    """(?i)(?:\b(?:LTD|LIMI(?:T(?:ED?)?)?|LLP|PLC)|(?:\S+\s+){3}LIM)\.?\s*$"""
