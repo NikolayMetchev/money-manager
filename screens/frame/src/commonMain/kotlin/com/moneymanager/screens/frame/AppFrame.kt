@@ -19,16 +19,26 @@ import androidx.compose.ui.unit.dp
 import com.moneymanager.pages.frame.Place
 import com.moneymanager.pages.ledger.LedgerPages
 
-/** The app frame opens the pages available in this slice. */
+/** The app frame opens the pages available in this slice, at [opensWith]. [onOpen] hears of each place gone to. */
 @Composable
-fun AppFrame(ledger: LedgerPages? = null) {
-    var open by rememberSaveable { mutableStateOf(Place.FIRST) }
+fun AppFrame(
+    ledger: LedgerPages? = null,
+    opensWith: Place = Place.FIRST,
+    onOpen: (Place) -> Unit = {},
+) {
+    var open by rememberSaveable { mutableStateOf(opensWith) }
     MaterialTheme {
         Surface(Modifier.fillMaxSize()) {
             Row(Modifier.padding(16.dp), horizontalArrangement = Arrangement.spacedBy(32.dp)) {
                 Column {
                     Place.entries.forEach { place ->
-                        TextButton(onClick = { open = place }, enabled = place != open) { Text(place.title) }
+                        TextButton(
+                            onClick = {
+                                open = place
+                                onOpen(place)
+                            },
+                            enabled = place != open,
+                        ) { Text(place.title) }
                     }
                 }
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {

@@ -31,6 +31,20 @@ It has two halves, because some of it belongs to the database and some doesn't.
 **Most of this is reached from where it is needed.** A file that nothing recognises leads to the strategies, a login that has
 expired to its connection, and an owner's name to the person. Nobody should have to come here to finish something else.
 
+## What a device remembers
+
+It is kept in the app's settings, outside every database. What names a thing of one database means nothing in another, so it
+is kept for that database on this device.
+
+| Kept for | What |
+|---|---|
+| The device, whichever database is open | The place that was [open last](README.md#what-the-app-opens-with), how the app looks (light, dark, or as the system does), what the device is called, and the value that [tells it from other devices](../database/folders.md#devices) |
+| One database on this device | Filters and other choices that name accounts, people, assets or anything else in it |
+
+- **A value that can't be read is forgotten,** and the default is used.
+- **What no longer exists is left out** of a remembered choice, without a word.
+- **The new app's values are its own,** though the file of settings is the one that version 1 uses.
+
 ## The wizard
 
 **It leads through some of these pages in order,** when a database is new:

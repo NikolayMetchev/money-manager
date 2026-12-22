@@ -21,6 +21,8 @@ import com.moneymanager.core.strategy.readFile
 import com.moneymanager.files.lastModifiedEpochMs
 import com.moneymanager.files.readBytes
 import com.moneymanager.localsettings.desktopLocalSettings
+import com.moneymanager.pages.frame.DeviceMemory
+import com.moneymanager.pages.frame.LAST_PLACE
 import com.moneymanager.pages.ledger.LedgerPages
 import com.moneymanager.screens.frame.AppFrame
 import kotlinx.coroutines.runBlocking
@@ -60,13 +62,15 @@ fun main(args: Array<String>) {
             try {
                 ledger.database.applyRequest(ImportRequest(files, Clock.System.now())).requireSaved()
                 val pages = LedgerPages(ledger.database)
+                val memory = DeviceMemory(desktopLocalSettings)
+                val opensWith = memory.device[LAST_PLACE]
                 application(exitProcessOnExit = false) {
                     Window(
                         onCloseRequest = ::exitApplication,
                         title = "$TITLE: ${Path(ledger.location).name}",
                         state = rememberWindowState(width = 1000.dp, height = 700.dp),
                     ) {
-                        AppFrame(pages)
+                        AppFrame(pages, opensWith) { memory.device[LAST_PLACE] = it }
                     }
                 }
             } finally {
