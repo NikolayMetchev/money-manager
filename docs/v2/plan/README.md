@@ -230,6 +230,9 @@ Each item brings its tables, queries and rules, on every platform.
   twice, thousands of made-up histories where the right answer is known, and the history of an account replayed. *The first
   version comes with E5, and this completes it.*
 - [x] **E17. Fast enough,** by T2's measure. If it isn't, only what a change can reach is matched.
+- [ ] **E18. The [fee account](../design/database/accounts.md) of an account.** `account_fee_account` is read, but nothing
+  writes it, so a fee account is found by its name alone. Write it when a fee opens one, and follow it through a rename and
+  a merge. Done before U10.
 
 ## S. Sources and strategies
 
