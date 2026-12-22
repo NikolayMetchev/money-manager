@@ -5,6 +5,7 @@ Each place has a page of its own. It is an **outline** until it is [filled in](#
 
 It says what the UI does. How it looks is decided once, for all pages, and is only mentioned where it changes what a person
 can do.
+It says what the UI does. How it looks is in [the look](look.md), and is only mentioned here where it changes what a person can do.
 
 **The main idea: every number can be opened, until you are looking at the paper it came from.** The database keeps apart what
 we were told and what we conclude. The UI shows the conclusion first, because that is what people come for. What we were told
@@ -21,6 +22,7 @@ flowchart LR
 | This one | Places, what pages have in common, and the plan |
 | [Why, and what changed](evidence.md) | Records, sources and history, which every page leads to |
 | [The wizard, the overview and locking](wizard.md) | How a database begins, and its copy in the cloud |
+| [The look](look.md) | Type, colours, spacing, and how amounts, lists and problems are drawn |
 
 ## Places
 
