@@ -73,3 +73,6 @@ internal fun AssetKey?.sqlKey(): String =
 
 /** SQLite takes a limited number of values in one `IN`, so ids are asked for in parts. */
 internal const val IN_LIMIT = 500
+
+/** The most rows that one [TransactionQueries.page] holds. */
+const val MAX_PAGE_ROWS = IN_LIMIT

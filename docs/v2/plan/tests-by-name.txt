@@ -2174,38 +2174,38 @@ app/main/cli/src/commonTest/kotlin/com/moneymanager/cli/ImportCommandsTest.kt
   importAllPrintsItsPlanInTheTable
   planSummaryNamesOnlyWhatChanged
 app/main/cli/src/commonTest/kotlin/com/moneymanager/cli/MmCommandTest.kt
-  printsTheVersionAsJsonWhenStdoutIsRedirected
-  printsATableInATerminal
-  usageErrorsExitWithTwo
-  refusesToCreateADatabaseFromATypo
-  asksForADatabaseWhenNoneIsRemembered
-  statusReportsTheDatabaseAndRemembersIt
+  printsTheVersionAsJsonWhenStdoutIsRedirected -> screens/cli/src/commonTest/kotlin/com/moneymanager/screens/cli/MmCommandTest.kt: printsTheVersionAsJsonWhenStdoutIsRedirected
+  printsATableInATerminal -> screens/cli/src/commonTest/kotlin/com/moneymanager/screens/cli/MmCommandTest.kt: printsATableInATerminal
+  usageErrorsExitWithTwo -> screens/cli/src/commonTest/kotlin/com/moneymanager/screens/cli/MmCommandTest.kt: usageErrorsExitWithTwo
+  refusesToCreateADatabaseFromATypo -> screens/cli/src/commonTest/kotlin/com/moneymanager/screens/cli/MmCommandTest.kt: refusesToCreateADatabaseFromATypo
+  asksForADatabaseWhenNoneIsRemembered -> screens/cli/src/commonTest/kotlin/com/moneymanager/screens/cli/MmCommandTest.kt: asksForADatabaseWhenNoneIsRemembered
+  statusReportsTheDatabaseAndRemembersIt -> screens/cli/src/commonTest/kotlin/com/moneymanager/screens/cli/MmCommandTest.kt: statusReportsTheDatabaseAndRemembersIt
   statusReportsACloudBackedDatabasesCopy
   tuiNeedsATerminal
   tuiRefusesTheVaultPasswordOnStdin
 app/main/cli/src/commonTest/kotlin/com/moneymanager/cli/PdfLinesCommandTest.kt
-  aMissingFileIsAUsageError
-  printsAPdfsLinesInReadingOrder
+  aMissingFileIsAUsageError -> screens/cli/src/commonTest/kotlin/com/moneymanager/screens/cli/PdfLinesCommandTest.kt: aMissingFileIsAUsageError
+  printsAPdfsLinesInReadingOrder -> screens/cli/src/commonTest/kotlin/com/moneymanager/screens/cli/PdfLinesCommandTest.kt: printsAPdfsLinesInReadingOrder
 app/main/cli/src/commonTest/kotlin/com/moneymanager/cli/QueryCommandsTest.kt
-  accountsGolden
-  peopleGolden
-  transactionsGolden
-  accountsFilterByOwnerAndShowShadowOnRequest
-  balancesFlattenPerAssetAndFilter
-  ambiguousOrUnknownNamesAreUsageErrorsListingTheCandidates
-  shadowAccountsAreReachableByIdOrWithIncludeShadow
-  transactionsPageThroughTheCursorAndHonourTheDateRange
-  strategiesListCsvThenApiByName
-  importDirsListTopLevelFoldersWithTheirSubfolders
-  tablesForPeople
+  accountsGolden -> screens/cli/src/commonTest/kotlin/com/moneymanager/screens/cli/QueryCommandsTest.kt: accountsGolden
+  peopleGolden -> screens/cli/src/commonTest/kotlin/com/moneymanager/screens/cli/QueryCommandsTest.kt: peopleGolden
+  transactionsGolden -> screens/cli/src/commonTest/kotlin/com/moneymanager/screens/cli/QueryCommandsTest.kt: transactionsGolden
+  accountsFilterByOwnerAndShowShadowOnRequest -> screens/cli/src/commonTest/kotlin/com/moneymanager/screens/cli/QueryCommandsTest.kt: accountsFilterByOwnerAndShowComparisonAccountsOnRequest
+  balancesFlattenPerAssetAndFilter -> screens/cli/src/commonTest/kotlin/com/moneymanager/screens/cli/QueryCommandsTest.kt: balancesFlattenPerAssetAndFilter
+  ambiguousOrUnknownNamesAreUsageErrorsListingTheCandidates -> screens/cli/src/commonTest/kotlin/com/moneymanager/screens/cli/QueryCommandsTest.kt: ambiguousOrUnknownNamesAreUsageErrorsListingTheCandidates
+  shadowAccountsAreReachableByIdOrWithIncludeShadow -> differs
+  transactionsPageThroughTheCursorAndHonourTheDateRange -> screens/cli/src/commonTest/kotlin/com/moneymanager/screens/cli/QueryCommandsTest.kt: transactionsPageThroughTheCursorAndHonourTheDateRange
+  strategiesListCsvThenApiByName -> screens/cli/src/commonTest/kotlin/com/moneymanager/screens/cli/QueryCommandsTest.kt: strategiesListFileThenApiByName
+  importDirsListTopLevelFoldersWithTheirSubfolders -> differs
+  tablesForPeople -> screens/cli/src/commonTest/kotlin/com/moneymanager/screens/cli/QueryCommandsTest.kt: tablesForPeople
 app/main/cli/src/commonTest/kotlin/com/moneymanager/cli/SqlCommandTest.kt
-  sqlGolden
-  valuesKeepTheirTypes
-  limitTruncatesAndSaysSo
-  theStatementCanComeFromStdin
-  anythingButOneSelectIsAUsageErrorAndChangesNothing
+  sqlGolden -> screens/cli/src/commonTest/kotlin/com/moneymanager/screens/cli/SqlCommandTest.kt: sqlGolden
+  valuesKeepTheirTypes -> screens/cli/src/commonTest/kotlin/com/moneymanager/screens/cli/SqlCommandTest.kt: valuesKeepTheirTypes
+  limitTruncatesAndSaysSo -> screens/cli/src/commonTest/kotlin/com/moneymanager/screens/cli/SqlCommandTest.kt: limitTruncatesAndSaysSo
+  theStatementCanComeFromStdin -> screens/cli/src/commonTest/kotlin/com/moneymanager/screens/cli/SqlCommandTest.kt: theStatementCanComeFromStdin
+  anythingButOneSelectIsAUsageErrorAndChangesNothing -> screens/cli/src/commonTest/kotlin/com/moneymanager/screens/cli/SqlCommandTest.kt: anythingButOneSelectIsAUsageErrorAndChangesNothing
   aCloudDatabaseRestoredForTheQueryIsDroppedAgain
-  tableForPeople
+  tableForPeople -> screens/cli/src/commonTest/kotlin/com/moneymanager/screens/cli/SqlCommandTest.kt: tableForPeople
 app/main/cli/src/commonTest/kotlin/com/moneymanager/cli/VaultUnlockerTest.kt
   unlocksWithThePasswordFromTheEnvironment
   unlocksWithThePasswordFromStdin
@@ -2216,7 +2216,7 @@ app/main/cli/src/commonTest/kotlin/com/moneymanager/cli/VaultUnlockerTest.kt
   createsNothingWithoutATerminal
   inTheTuiTheSameUnlockAsksThroughADialog
 app/query/src/commonTest/kotlin/com/moneymanager/query/AccountJsonTest.kt
-  accountsSerializeWithDecimalStringAmounts
+  accountsSerializeWithDecimalStringAmounts -> screens/cli/src/commonTest/kotlin/com/moneymanager/screens/cli/QueryCommandsTest.kt: amountsAreExactDecimalStringsWithoutTrailingZeros
 app/query/src/commonTest/kotlin/com/moneymanager/query/AccountQueryTest.kt
   snapshotJoinsAccountsOwnersBalancesAndFlags -> core/queries/src/jvmTest/kotlin/com/moneymanager/core/queries/PlacesTest.kt: accounts carry their balances, owners and older names
   accountsWithBalancesAppliesTheCriteria -> core/queries/src/jvmTest/kotlin/com/moneymanager/core/queries/PlacesTest.kt: accounts carry their balances, owners and older names
@@ -2237,8 +2237,8 @@ app/query/src/commonTest/kotlin/com/moneymanager/query/AccountSnapshotFilterTest
   nonZeroOnlyDropsZeroBalancesAndAccountsLeftWithout -> core/queries/src/commonTest/kotlin/com/moneymanager/core/queries/AccountSnapshotTest.kt: non zero only drops zero balances and accounts left without
   criteriaCombineWithAnd -> core/queries/src/commonTest/kotlin/com/moneymanager/core/queries/AccountSnapshotTest.kt: criteria combine with and
 app/query/src/commonTest/kotlin/com/moneymanager/query/DateBoundTest.kt
-  aDateStartsAtLocalMidnightAndAToDateIncludesItsDay
-  anInstantIsTakenAsIs
+  aDateStartsAtLocalMidnightAndAToDateIncludesItsDay -> differs
+  anInstantIsTakenAsIs -> differs
   anythingElseIsRejected -> core/queries/src/commonTest/kotlin/com/moneymanager/core/queries/AccountSnapshotTest.kt: cursors round trip and anything else is refused
 app/query/src/commonTest/kotlin/com/moneymanager/query/ResolveAccountTest.kt
   resolvesAnIdOrAPatternMatchingOneAccount -> core/queries/src/commonTest/kotlin/com/moneymanager/core/queries/AccountSnapshotTest.kt: a key or a pattern that matches one account finds it
@@ -2246,10 +2246,10 @@ app/query/src/commonTest/kotlin/com/moneymanager/query/ResolveAccountTest.kt
   severalMatchesListTheCandidates -> core/queries/src/commonTest/kotlin/com/moneymanager/core/queries/AccountSnapshotTest.kt: several matches list the candidates
   shadowAccountsNeedIncludeShadowByNameButNotById -> core/queries/src/commonTest/kotlin/com/moneymanager/core/queries/AccountSnapshotTest.kt: comparison accounts need including by name but not by key
 app/query/src/commonTest/kotlin/com/moneymanager/query/SingleStatementTest.kt
-  trailingSemicolonsAndBlanksAreDropped
-  semicolonsInsideQuotesAndCommentsAreText
-  aSecondStatementIsRefused
-  nothingToRunIsRefused
+  trailingSemicolonsAndBlanksAreDropped -> core/db/src/commonTest/kotlin/com/moneymanager/core/db/SingleStatementTest.kt: trailingSemicolonsAndBlanksAreDropped
+  semicolonsInsideQuotesAndCommentsAreText -> core/db/src/commonTest/kotlin/com/moneymanager/core/db/SingleStatementTest.kt: semicolonsInsideQuotesAndCommentsAreText
+  aSecondStatementIsRefused -> core/db/src/commonTest/kotlin/com/moneymanager/core/db/SingleStatementTest.kt: aSecondStatementIsRefused
+  nothingToRunIsRefused -> core/db/src/commonTest/kotlin/com/moneymanager/core/db/SingleStatementTest.kt: nothingToRunIsRefused
 app/query/src/commonTest/kotlin/com/moneymanager/query/TransactionDetailQueryTest.kt
   linksEveryOtherTransferMember_outgoingOnlyFromThePrimaryEnd
   observationsNameTheirOwners_withPinsSplitsAndOverrides

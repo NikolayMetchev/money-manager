@@ -7,7 +7,8 @@ import com.moneymanager.core.db.sql.MoneyManagerDatabase
 /** An open database, which stays open until [close]. */
 class Ledger(
     val location: String,
-    driver: SqlDriver,
+    /** Has no lock: only for reading, as [runReadOnlySql] does by rolling back what it writes. */
+    internal val driver: SqlDriver,
     private val takeImage: suspend () -> ByteArray,
 ) : AutoCloseable {
     private val gate = WriteGate(driver)

@@ -36,6 +36,11 @@ data class ConnectionEntry(
     val lastDownload: String?,
 )
 
+data class FolderAccount(
+    val path: String,
+    val account: AccountName,
+)
+
 data class FolderEntry(
     val id: Long,
     val name: String,
@@ -47,6 +52,8 @@ data class FolderEntry(
     val unasked: Boolean,
     val files: Long,
     val added: Long,
+    /** The account that the files of a path inside the folder go into; the folder itself is the empty path. */
+    val accounts: List<FolderAccount> = emptyList(),
 )
 
 data class OrderEntry(
@@ -125,17 +132,24 @@ class SetupQueries(
         }
 
     suspend fun folders(): List<FolderEntry> =
-        database.queriesQueries.folderList().awaitAsList().map {
-            FolderEntry(
-                it.id,
-                it.name,
-                it.local_path.ifEmpty { null },
-                it.device.ifEmpty { null },
-                it.drive_id.ifEmpty { null },
-                it.unasked,
-                it.files,
-                it.added,
-            )
+        database.transactionWithResult {
+            val accounts =
+                database.queriesQueries.folderAccounts().awaitAsList().groupBy({ it.folder_id }) {
+                    FolderAccount(it.path, AccountName(AccountKey.Linked(it.account_id), it.name))
+                }
+            database.queriesQueries.folderList().awaitAsList().map {
+                FolderEntry(
+                    it.id,
+                    it.name,
+                    it.local_path.ifEmpty { null },
+                    it.device.ifEmpty { null },
+                    it.drive_id.ifEmpty { null },
+                    it.unasked,
+                    it.files,
+                    it.added,
+                    accounts[it.id].orEmpty(),
+                )
+            }
         }
 
     suspend fun orders(): List<OrderEntry> =
