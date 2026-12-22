@@ -406,7 +406,14 @@ balances are the same, on the files of the tests and on [real ones](#g-groundwor
   every record is paired with those near it each time it is asked. Keep or update the suggestions as changes are made.
   Done before U14.
 - [ ] **U14. Build:** To do, including [corrections that lost their target](../design/database/history.md#when-a-reading-loses-a-target)
-- [ ] **U15. Design:** [Pay](../design/ui/pay.md)
+- [x] **U15. Design:** [Pay](../design/ui/pay.md): all pay, a payslip, a year with its P60, and a pension, also without P60s.
+- [ ] **U15a. What pay needs from the engine.** Totals count their own payday, a year that starts half way and a missing payslip
+  explain a difference, pay periods are stored, missing payslips and unexplained pay are found, and a person can type a
+  document. The list is in [the design](../design/ui/pay.md#what-has-to-be-added). It takes over the old tests of the payslip
+  and P60 planners. Typing builds on what U7b adds for payments. Done before U16.
+- [ ] **U15b. What pay needs from the strategies.** Figures for every deduction and contribution and their totals so far,
+  pensions named after their provider, pay periods, and a strategy that reads what a person typed on a PDF's page. Done
+  after U15a and before U16.
 - [ ] **U16. Build:** Pay
 - [x] **U17. Design:** [Checks](../design/ui/checks.md). A balance that doesn't agree is shown with what could explain it, and
   a comparison starts with what doesn't agree and counts the rest.

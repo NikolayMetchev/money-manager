@@ -199,9 +199,28 @@ the employment `Acme #1234`:
 
 - **A stated total is signed like the lines it counts.** Gross pay leaves the employer, so it is negative. A tax refund makes
   the total smaller, as it should.
-- **The pay period comes from the stated totals,** as each has a first and a last moment. That is how a missing payslip is
-  noticed. What the payslip calls it, "Month 8", is an attribute.
 - **A line and its own part never have the same figure,** or it would count twice.
+
+## Pay periods
+
+A missing payslip is noticed by the hole that it leaves, so the app has to know which days each payslip is for:
+
+```sql
+-- The days that the record pays for, both included, and the first day of the year that they are counted in: 6 April for
+-- a British tax year. A payslip that doesn't say has its pay day as both.
+CREATE TABLE record_pay_period (
+    record_id INTEGER PRIMARY KEY NOT NULL,
+    first_date TEXT NOT NULL,
+    last_date TEXT NOT NULL,
+    year_start TEXT NOT NULL,
+    CHECK (year_start <= first_date AND first_date <= last_date),
+    FOREIGN KEY (record_id) REFERENCES transaction_record(id) ON DELETE CASCADE
+);
+```
+
+- **What the payslip calls it is an attribute,** "Month 8". The strategy works out the days from it.
+- **It isn't the period of a stated total.** Two payslips can be for one month, such as pay and a bonus, and each has a gross pay
+  of its own. So a payslip's own totals are for its pay day.
 
 ## Rules
 
