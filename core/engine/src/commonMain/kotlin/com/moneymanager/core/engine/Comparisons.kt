@@ -121,17 +121,22 @@ internal fun newestWins(records: List<ComparisonRecord>): Pair<List<ComparisonRe
                 source != record.source && producedAt > record.producedAt && record.time in covered
             }
         }
+    if (hidden.isEmpty()) return visible to emptyMap()
+
+    // Keep each visible record's position: an identifier and an exact movement can each find a copy,
+    // and the first visible eligible copy still wins.
+    val indexed = visible.withIndex().toList()
+    val byIdentifier =
+        indexed
+            .flatMap { record -> record.value.identifiers.map { it to record } }
+            .groupBy({ it.first }, { it.second })
+    val byMovement = indexed.groupBy { it.value.time.epochSeconds to it.value.content }
     val carried = mutableMapOf<Long, MutableList<Long>>()
     for (old in hidden) {
-        val copy =
-            visible.firstOrNull { new ->
-                new.producedAt > old.producedAt &&
-                    (
-                        new.identifiers.any { it in old.identifiers } ||
-                            (new.time.epochSeconds == old.time.epochSeconds && new.content == old.content)
-                    )
-            } ?: continue
-        carried.getOrPut(copy.id) { mutableListOf() } += old.id
+        val identifierCopies = old.identifiers.mapNotNull { byIdentifier[it]?.firstOrNull { new -> new.value.producedAt > old.producedAt } }
+        val movementCopy = byMovement[old.time.epochSeconds to old.content]?.firstOrNull { it.value.producedAt > old.producedAt }
+        val copy = (identifierCopies + listOfNotNull(movementCopy)).minByOrNull { it.index } ?: continue
+        carried.getOrPut(copy.value.id) { mutableListOf() } += old.id
     }
     return visible to carried
 }
