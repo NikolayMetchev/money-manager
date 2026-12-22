@@ -455,8 +455,55 @@ One list can hold everything that is waiting, whichever part of the design it co
 | [Suggestions](../import-engine/matching.md#suggestions) from matching | Worked out |
 | A missing payslip, and pay that no payslip explains | Worked out from the [pay periods](attributes.md#pay-periods) |
 | A payment that a person typed, which the account's own statement doesn't list for that day | Worked out |
+| Rows and items that can't be read | `sheet_row_error` and `api_item_error` |
+| Files and connections that wait for a choice or a login | [Sources](../ui/sources.md) |
 
-Comparisons and checked figures are views of their own. Most of what they show needs nothing done.
+Comparisons and checked figures are views of their own. Most of what they show needs nothing done. [To
+do](../ui/todo.md) is what a person sees of the list.
+
+### Closing and putting off
+
+Questions aren't stored. Each is worked out from what is missing, so it goes by itself when that arrives. Most answers are
+decisions that take away the reason for asking. Two things have to be stored:
+
+```sql
+-- "Leave it as it is", for a question that no other decision answers.
+CREATE TABLE decision_question_closed (
+    decision_id INTEGER PRIMARY KEY NOT NULL,
+    kind TEXT NOT NULL CHECK (kind IN ('UNREADABLE', 'NOT_LISTED')),
+    -- What the question is about, in the words that the engine finds it by.
+    subject TEXT NOT NULL CHECK (length(trim(subject)) > 0),
+    FOREIGN KEY (decision_id) REFERENCES decision(id) ON DELETE CASCADE
+);
+
+-- A setting, not a decision. No foreign key, as there is no table of questions.
+CREATE TABLE question_put_off (
+    kind TEXT NOT NULL CHECK (length(trim(kind)) > 0),
+    subject TEXT NOT NULL CHECK (length(trim(subject)) > 0),
+    -- The first day on which it is asked again.
+    until_date TEXT NOT NULL,
+    PRIMARY KEY (kind, subject)
+) WITHOUT ROWID;
+```
+
+**The subject is what is asked about, not the payments that it holds up:**
+
+| Question | Subject |
+|---|---|
+| Whose card, which asset | The identifier, or the institution and the name |
+| A gap | Its name, and the account |
+| Are these one? | The [keys](records.md#reading-a-source) of the records that were offered |
+| Set aside | The keys of its records |
+| Rows that can't be read | The source, and the reason |
+| Typed, and not listed | The key of the typed record |
+
+- **It has no ids,** as those of records can change when a source is read again. An account or a source is named by what is
+  stored to find it by, as in a strategy.
+- **Another payment with the same card is the same question,** so it stays put off. Another candidate, or another reason, is a
+  new one.
+- **Closing is a decision,** so it is in the history and can be withdrawn. **Putting off is a setting:** it has no history,
+  but it renews the [database's mark](history.md#knowing-that-something-changed), so other devices get it.
+- **A row whose question is gone does nothing.** Those whose day has passed are deleted with the next one that is put off.
 
 ## Rules
 

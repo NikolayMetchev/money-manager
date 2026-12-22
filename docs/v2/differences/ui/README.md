@@ -92,6 +92,19 @@ Looks aside, these are the reasons, and each became a rule of the [design](../..
 - **Changes:** a purchase can have several refunds, each for a part. There is no choice to leave out both, as both happened.
 - **Changes:** what a source gave can't be deleted, only marked as not having happened. What was typed can be removed.
 
+### What needs a person: settled
+
+- **`main`:** Reconciliation has tabs for manual entries and for cards, and each kind of problem has its own screen. Files that
+  need a choice are only in the result of an import.
+- **v2:** [one list of questions](../../design/ui/todo.md), whatever part of the app they come from. The same question is also
+  on the transaction and the account.
+- **Stays:** typing many amounts at once, suggested answers with where they come from, also from Koinly, and saying whose card
+  it is for all of its payments.
+- **Changes:** nothing is imported again after an answer. On `main`, giving a card to an account imports its files again.
+- **Changes:** two payments that could be one are asked about. On `main` they are joined or not, and nobody is told.
+- **Changes:** a question can be refused for good, or put off.
+- **Changes:** the list has only what is open. A card that has an account is on that account's page.
+
 ### What the app opens with: settled
 
 - **`main`:** the wizard for a new database, else the screen that was open last, else Accounts.
