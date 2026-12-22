@@ -385,7 +385,12 @@ balances are the same, on the files of the tests and on [real ones](#g-groundwor
 - [ ] **U6. Build:** Why, and what changed
 - [ ] **U7. Design:** [Transactions](../design/ui/transactions.md), with the form
 - [ ] **U8. Build:** Transactions, with the form
-- [ ] **U9. Design:** [Accounts](../design/ui/accounts.md), with orders and merging
+- [x] **U9. Design:** [Accounts](../design/ui/accounts.md), with orders and merging. Ours by owner, a page for a shop or a
+  friend that says what was paid there, orders, telling apart what has one name, and merging with a preview.
+- [ ] **U9a. What Accounts needs from the engine.** An account is made with its owner and numbers in one edit. Its location, fee
+  account and details are edits with a history, and follow a merge. Balances and worth are checked by account, not by name. A
+  typed worth and a way through can be removed. The report says which balances change. The list is in [the
+  design](../design/ui/accounts.md#what-has-to-be-added). Done before U10.
 - [ ] **U10. Build:** Accounts, with orders and merging
 - [ ] **U11. Design:** [Sources](../design/ui/sources.md), with adding and the report
 - [ ] **U12. Build:** Sources, with adding and the report

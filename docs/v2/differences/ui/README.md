@@ -63,6 +63,21 @@ Looks aside, these are the reasons, and each became a rule of the [design](../..
   words what joined it to the others. The card on `main` shows internal names, and none of this.
 - **Changes:** a change can be opened, to see everything that one file did.
 
+### Accounts: settled
+
+- **`main`:** one list of all accounts, shops too, with filters by name, owner and asset. An account belongs to a category, and
+  its page is its transactions. Names, patterns and conduits are in Imports, and a break in its balance is in Reconciliation.
+- **v2:** [the list has our own accounts](../../design/ui/accounts.md), by owner, and the rest are found by searching. Everything
+  about an account is on its page, beginning with whether it agrees with its statements.
+- **Changes:** two accounts can have the same name, and the app adds what tells them apart.
+- **Changes:** a merge shows its result before it is done, and always sends future files to the one that stays. On `main` that is a
+  tick box, and files are imported again after it.
+- **Changes:** a shop has no balance. It says what was paid there.
+- **Changes:** there is no opening date and no category of an account, and a regular expression can only be searched for by the
+  commands.
+- **Stays:** adding, renaming, owners, numbers, a location, deleting all that are empty, orders with their trades, and undoing a
+  merge.
+
 ### What the app opens with: settled
 
 - **`main`:** the wizard for a new database, else the screen that was open last, else Accounts.
@@ -104,16 +119,18 @@ Looks aside, these are the reasons, and each became a rule of the [design](../..
 - **`main`:** a filter on the Accounts screen.
 - **v2:** one for the whole app, which starts with the favourites.
 
-### Accounts with many assets: open
+### Accounts with many assets: settled
 
 - **`main`:** every asset takes up room ([#204](https://github.com/NikolayMetchev/money-manager/issues/204)).
-- **v2:** shows those that are held, and counts the rest. How is for the Accounts page.
+- **v2:** a row of the list shows [three assets, and counts the others](../../design/ui/accounts.md#all-accounts). The account's
+  page has all that it holds, and folds what it no longer holds.
 
 ### Charts: open
 
 - **`main`:** has none ([#384](https://github.com/NikolayMetchev/money-manager/issues/384)), other than the bars of the pay
   screens.
-- **Open:** a balance over time needs nothing new. Spending has its own place now, and can have one too.
+- **v2:** an account has [its balance over time](../../design/ui/accounts.md#the-chart), and a shop what was paid there each year.
+- **Open:** Spending has its own place now, and can have one too.
 
 ### The terminal and the command line: open
 
