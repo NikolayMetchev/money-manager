@@ -103,7 +103,7 @@ has no "Undo" of its own.
 
 | Filter | Leaves |
 |---|---|
-| **Only what I did** | What a person typed, decided, edited, removed or restored, and what they undid. Not what was added or downloaded or read again, nor the app's own changes. (This is [question Q-U19-1](../../decisions.md#undecided).) |
+| **Only what I did** | What a person typed, decided, edited, removed or restored, and what they undid. Not what was added or downloaded or read again, nor the app's own changes. (This is [question 52](../../decisions.md#undecided).) |
 | **What** it altered | One account, person, asset or category, also one that is gone |
 | **Cause** | Files and downloads, by hand, or the app |
 | **Source** | One file, or one connection's downloads |
