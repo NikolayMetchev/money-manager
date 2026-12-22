@@ -2,9 +2,7 @@ package com.moneymanager.test.comparison
 
 /** The scenarios that v2 can't read yet, with the items of docs/v2/plan that bring what is missing. */
 val NOT_YET: Map<String, String> =
-    mapOf(
-        "Binance CSV + Koinly (reconciliation source)" to "S27",
-    )
+    emptyMap()
 
 private const val PAYPAL = "PayPal CSV + API session"
 private const val TWICE = "main counted each item twice, from the activity download and from the API"
@@ -19,6 +17,8 @@ private const val PLACEHOLDER = "money nobody else's record meets waits on Unide
 /** The balances that v2 gives differently on purpose. What can be in here is in docs/v2/differences/database, "What must not change". */
 val INTENDED: List<IntendedDifference> =
     listOf(
+        differs("Binance CSV + Koinly (reconciliation source)", "Binance Funding", "BTC", "-0.22013392", "0", PLACEHOLDER),
+        differs("Binance CSV + Koinly (reconciliation source)", "Unidentified", "BTC", "0", "-0.22013392", PLACEHOLDER),
         differs("Kraken overlapping API sessions", "Kraken Funding", "USD", "100", "0", PLACEHOLDER),
         differs("Kraken overlapping API sessions", "Unidentified", "USD", "0", "100", PLACEHOLDER),
         differs("Bybit CSV + overlapping API sessions", "Bybit Funding", "USDT", "-1346", "0", PLACEHOLDER),
