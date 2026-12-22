@@ -841,42 +841,42 @@ test/app/reimportoracle/src/jvmTest/kotlin/com/moneymanager/test/reimportoracle/
 
 == Rules and conditions
 app/model/rules/src/commonTest/kotlin/com/moneymanager/domain/model/rules/ManualEntryDefinitionsTest.kt
-  identical actions in one strategy or several are one definition
-  actions under one name that differ conflict whichever strategy holds them
-  the same name under another relationship type is another key
+  identical actions in one strategy or several are one definition -> differs
+  actions under one name that differ conflict whichever strategy holds them -> differs
+  the same name under another relationship type is another key -> differs
 app/model/rules/src/commonTest/kotlin/com/moneymanager/domain/model/rules/RuleEngineTest.kt
-  a rule applies only when all of its conditions hold
-  a rewrite is seen by the rules after it
-  single-valued slots keep the first claim and lists keep every claim
-  skip ends evaluation
-  two flips cancel
-  a template inserts record values and a blank attribute is omitted
-  sign conditions read amounts the way statements write them
-  rules round-trip through JSON
-  a capture sets each named group and claims its target
-  a value set before the first capture starts every capture
-  a capture that doesn't match stops its rule
-  capture group names come in order and once each
-  a capture round-trips through JSON
+  a rule applies only when all of its conditions hold -> core/strategy/src/commonTest/kotlin/com/moneymanager/core/strategy/RulesTest.kt: a rule applies only when all of its conditions hold
+  a rewrite is seen by the rules after it -> core/strategy/src/commonTest/kotlin/com/moneymanager/core/strategy/RulesTest.kt: a rewrite is seen by the rules after it
+  single-valued slots keep the first claim and lists keep every claim -> core/strategy/src/commonTest/kotlin/com/moneymanager/core/strategy/RulesTest.kt: single-valued slots keep the first claim and lists keep every claim
+  skip ends evaluation -> core/strategy/src/commonTest/kotlin/com/moneymanager/core/strategy/RulesTest.kt: skip ends evaluation
+  two flips cancel -> differs
+  a template inserts record values and a blank attribute is omitted -> core/strategy/src/commonTest/kotlin/com/moneymanager/core/strategy/RulesTest.kt: a template inserts record values and a blank attribute is omitted
+  sign conditions read amounts the way statements write them -> core/strategy/src/commonTest/kotlin/com/moneymanager/core/strategy/RulesTest.kt: sign conditions read amounts the way statements write them
+  rules round-trip through JSON -> core/strategy/src/commonTest/kotlin/com/moneymanager/core/strategy/RulesTest.kt: rules round-trip through JSON
+  a capture sets each named group and claims its target -> core/strategy/src/commonTest/kotlin/com/moneymanager/core/strategy/RulesTest.kt: a capture sets each named group and claims its target
+  a value set before the first capture starts every capture -> core/strategy/src/commonTest/kotlin/com/moneymanager/core/strategy/RulesTest.kt: a value set before the first capture starts every capture
+  a capture that doesn't match stops its rule -> core/strategy/src/commonTest/kotlin/com/moneymanager/core/strategy/RulesTest.kt: a capture that doesn't match stops its rule
+  capture group names come in order and once each -> core/strategy/src/commonTest/kotlin/com/moneymanager/core/strategy/RulesTest.kt: capture group names come in order and once each
+  a capture round-trips through JSON -> core/strategy/src/commonTest/kotlin/com/moneymanager/core/strategy/RulesTest.kt: a capture round-trips through JSON
 app/model/rules/src/commonTest/kotlin/com/moneymanager/domain/model/rules/RuleEvaluatorTest.kt
-  text comparisons trim but patterns see the raw value
-  an absent value is blank and unequal and outside every list
-  path comparisons compare two values of the record
-  structural ops never hold for a flat row
-  a value expression takes the first non-blank path and keeps it when the extraction misses
-  asset codes strip a suffix case-insensitively
-  a blank suffix never hides a real one
-  switching op keeps only the operand the new op uses
+  text comparisons trim but patterns see the raw value -> core/strategy/src/commonTest/kotlin/com/moneymanager/core/strategy/RulesTest.kt: text comparisons trim but patterns see the raw value
+  an absent value is blank and unequal and outside every list -> core/strategy/src/commonTest/kotlin/com/moneymanager/core/strategy/RulesTest.kt: an absent value is blank and unequal and outside every list
+  path comparisons compare two values of the record -> core/strategy/src/commonTest/kotlin/com/moneymanager/core/strategy/RulesTest.kt: path comparisons compare two values of the record
+  structural ops never hold for a flat row -> differs
+  a value expression takes the first non-blank path and keeps it when the extraction misses -> core/strategy/src/commonTest/kotlin/com/moneymanager/core/strategy/RulesTest.kt: a value expression takes the first non-blank path and keeps it when the extraction misses
+  asset codes strip a suffix case-insensitively -> core/strategy/src/commonTest/kotlin/com/moneymanager/core/strategy/RulesTest.kt: asset codes strip a suffix case-insensitively
+  a blank suffix never hides a real one -> differs
+  switching op keeps only the operand the new op uses -> differs
 app/model/rules/src/commonTest/kotlin/com/moneymanager/domain/model/rules/SettlementWindowTest.kt
-  an elapsed window is clock time on any calendar
-  three business days span Easter in London in either order
-  three business days reject the same movement a week later
-  ranges meet when they overlap or their nearest ends are in the window
-  widening covers every instant the window could match
-  widening on a calendar in another zone still covers every instant the pair calendar matches
-  a zero-day window reaches back from a weekend to the Friday before it
-  business days have no bound without a calendar or on one that never opens
-  windows serialize by kind
+  an elapsed window is clock time on any calendar -> differs
+  three business days span Easter in London in either order -> core/engine/src/jvmTest/kotlin/com/moneymanager/core/engine/MatchingTest.kt: three business days span Easter in London in either order
+  three business days reject the same movement a week later -> core/engine/src/jvmTest/kotlin/com/moneymanager/core/engine/MatchingTest.kt: three business days reject the same movement a week later
+  ranges meet when they overlap or their nearest ends are in the window -> differs
+  widening covers every instant the window could match -> differs
+  widening on a calendar in another zone still covers every instant the pair calendar matches -> differs
+  a zero-day window reaches back from a weekend to the Friday before it -> core/engine/src/jvmTest/kotlin/com/moneymanager/core/engine/MatchingTest.kt: a zero-day window reaches back from a weekend to the Friday before it
+  business days have no bound without a calendar or on one that never opens -> differs
+  windows serialize by kind -> core/strategy/src/commonTest/kotlin/com/moneymanager/core/strategy/StrategyJsonTest.kt: the matching window is written as business days
 
 == Strategies as files: reading, writing, sharing
 app/db/core/src/commonTest/kotlin/com/moneymanager/database/BuiltInApiStrategyInstallTest.kt

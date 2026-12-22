@@ -1,0 +1,280 @@
+package com.moneymanager.core.strategy
+
+import com.moneymanager.bigdecimal.BigDecimal
+import com.moneymanager.core.model.AccountIdentifier
+import com.moneymanager.core.model.AccountRecord
+import com.moneymanager.core.model.AssetIdentifier
+import com.moneymanager.core.model.AssetRecord
+import com.moneymanager.core.model.EntityRecord
+import com.moneymanager.core.model.EventTime
+import com.moneymanager.core.model.Fact
+import com.moneymanager.core.model.Gap
+import com.moneymanager.core.model.GapKind
+import com.moneymanager.core.model.LineFigure
+import com.moneymanager.core.model.OrderNumber
+import com.moneymanager.core.model.PersonIdentifier
+import com.moneymanager.core.model.PersonRecord
+import com.moneymanager.core.model.Place
+import com.moneymanager.core.model.TransactionIdentifier
+import kotlin.time.Instant
+
+/** What the rules said about one row, each part filled in by the first rule that gave it something that isn't blank. */
+internal class Piece(
+    val row: Row,
+) {
+    var skipped: String? = null
+    var time: Fact<EventTime>? = null
+
+    /** A time that fits none of its formats, to say why the row has none. */
+    var unreadTime: String? = null
+    var description: Fact<String>? = null
+    val identifiers = LinkedHashSet<TransactionIdentifier>()
+    val refundOf = LinkedHashSet<TransactionIdentifier>()
+    var fillOf: OrderNumber? = null
+    val attributes = LinkedHashMap<String, String>()
+    val lines = LinkedHashMap<String, LineBuild>()
+    var void: String? = null
+    val gaps = mutableListOf<Gap>()
+    var allBalances: Boolean? = null
+    val entities = mutableListOf<EntityRecord>()
+    val order = OrderBuild()
+    val sets = LinkedHashMap<String, Fact<String>>()
+    var key: Fact<String>? = null
+    var within: Int? = null
+
+    /** Why a part could not be read, although the rule applied. */
+    val problems = mutableListOf<String>()
+
+    /** Whether it says anything that is part of a record, rather than an account, a person or an order alone. */
+    val saysRecord get() = lines.isNotEmpty() || gaps.isNotEmpty() || void != null
+}
+
+internal class LineBuild {
+    var standing: LineIs? = null
+    var account: LineAccountValue? = null
+    var asset: AssetRecord? = null
+    var amount: Fact<BigDecimal>? = null
+    var feeOf: String? = null
+    var exchanged: Boolean? = null
+    var partOf: String? = null
+    var description: Fact<String>? = null
+    var figure: LineFigure? = null
+    var at: Fact<Instant>? = null
+    var period: Pair<Instant, Instant>? = null
+}
+
+internal sealed interface LineAccountValue {
+    data object Chosen : LineAccountValue
+
+    data class Reported(
+        val record: AccountRecord,
+    ) : LineAccountValue
+}
+
+internal class OrderBuild {
+    var number: OrderNumber? = null
+    var numberPlaces: List<Place> = emptyList()
+    var account: AccountRecord? = null
+    var placed: Instant? = null
+    var side: String? = null
+    var asset: AssetRecord? = null
+    var against: AssetRecord? = null
+    var state: String? = null
+    var quantity: BigDecimal? = null
+    var quantityAgainst: BigDecimal? = null
+    var limit: Fact<BigDecimal>? = null
+
+    val anything get() = number != null
+}
+
+/** Runs [rules] over one row, top to bottom. The first to fill in a part wins, and a blank never fills anything in. */
+internal fun runRules(
+    rules: List<Rule>,
+    row: Row,
+    compiled: Compiled,
+): Piece {
+    val piece = Piece(row)
+    for (rule in rules) {
+        val evaluation = Evaluation(row, piece.sets, compiled)
+        if (!rule.conditions.all { evaluation.holds(it) }) continue
+        val then = rule.then
+        then.skip?.let { skip ->
+            piece.skipped = evaluation.text(skip)?.value ?: rule.name ?: "Left out"
+            return piece
+        }
+        for ([name, value] in then.set) {
+            if (name !in piece.sets) evaluation.text(value)?.let { piece.sets[name] = it }
+        }
+        // Later parts of the same rule see what it has set.
+        Evaluation(row, piece.sets, compiled).fill(then, piece)
+    }
+    return piece
+}
+
+private fun Evaluation.fill(
+    then: Then,
+    piece: Piece,
+) {
+    if (piece.time == null) {
+        then.time?.let { value ->
+            piece.time = time(value)
+            if (piece.time == null && piece.unreadTime == null) piece.unreadTime = text(value)?.value
+        }
+    }
+    if (piece.description == null) then.description?.let { piece.description = text(it) }
+    piece.identifiers += identifiers(then.identifiers)
+    piece.refundOf += identifiers(then.refundOf)
+    if (piece.fillOf == null) piece.fillOf = identifiers(then.fillOf).firstOrNull()?.let { OrderNumber(it.type, it.value) }
+    for ([name, value] in then.attributes) {
+        if (name !in piece.attributes) text(value)?.let { piece.attributes[name] = it.value }
+    }
+    for ([name, part] in then.lines) fillLine(piece.lines.getOrPut(name) { LineBuild() }, part, piece)
+    if (piece.void == null) then.void?.let { piece.void = text(it)?.value }
+    piece.gaps += then.gaps.map { Gap(it.name, if (it.kind == GapKindPart.PART) GapKind.PART else GapKind.EVENT) }
+    if (piece.allBalances == null) piece.allBalances = then.allBalances
+    then.account?.let { account(it) }?.let { piece.entities += it }
+    then.person?.let { person(it) }?.let { piece.entities += it }
+    then.order?.let { fillOrder(piece.order, it, piece) }
+    if (piece.key == null) {
+        then.record?.let { record ->
+            piece.key = text(record.key)
+            piece.within = record.within
+        }
+    }
+}
+
+private fun Evaluation.identifiers(parts: Map<String, Value>): List<TransactionIdentifier> =
+    parts.mapNotNull { [type, value] -> text(value)?.let { TransactionIdentifier(type, it.value.trim()) } }
+
+private fun Evaluation.fillLine(
+    line: LineBuild,
+    part: LinePart,
+    piece: Piece,
+) {
+    if (line.standing == null) line.standing = part.standing
+    if (line.account == null) {
+        line.account =
+            when (val account = part.account) {
+                LineAccountPart.Chosen -> LineAccountValue.Chosen
+                is LineAccountPart.Described -> account(account.account)?.let { LineAccountValue.Reported(it) }
+                null -> null
+            }
+    }
+    if (line.asset == null) line.asset = part.asset?.let { asset(it) }
+    if (line.amount == null) {
+        part.amount?.let { value ->
+            line.amount = amount(value)
+            if (line.amount == null && text(value) != null) piece.problems += "\"${text(value)?.value}\" isn't an amount"
+        }
+    }
+    if (line.feeOf == null) line.feeOf = part.feeOf
+    if (line.exchanged == null) line.exchanged = part.exchanged
+    if (line.partOf == null) line.partOf = part.partOf
+    if (line.description == null) line.description = part.description?.let { text(it) }
+    if (line.figure == null) {
+        line.figure =
+            part.figure?.let { figure ->
+                val subject = text(figure.subject) ?: return@let null
+                val name = text(figure.figure) ?: return@let null
+                LineFigure(subject.value, name.value)
+            }
+    }
+    if (line.at == null) line.at = part.at?.let { instant(it) }
+    if (line.period == null) {
+        line.period =
+            part.period?.let { period ->
+                val from = instant(period.from)?.value ?: return@let null
+                val to = instant(period.to)?.value ?: return@let null
+                from to to
+            }
+    }
+}
+
+/** What [part] says about an account, or null if it says nothing. */
+internal fun Evaluation.account(part: AccountPart): AccountRecord? {
+    val identifiers = mutableListOf<Fact<AccountIdentifier>>()
+    part.bank?.let { bank ->
+        val country = text(bank.country)
+        val code = text(bank.code)
+        val number = text(bank.number)
+        if (country != null && code != null && number != null) {
+            identifiers +=
+                Fact(
+                    AccountIdentifier.BankAccount(country.value.trim(), code.value.trim(), number.value.trim()),
+                    country.places + code.places + number.places,
+                )
+        }
+    }
+    part.iban?.let { text(it) }?.let { identifiers += Fact(AccountIdentifier.Iban(it.value.trim()), it.places) }
+    part.cardLastFour?.let { text(it) }?.let { identifiers += Fact(AccountIdentifier.CardLastFour(it.value.trim()), it.places) }
+    for ([type, value] in part.ids) {
+        text(value)?.let { identifiers += Fact(AccountIdentifier.Other(type, it.value.trim()), it.places) }
+    }
+    for ([type, value] in part.sharedIds) {
+        text(value)?.let { identifiers += Fact(AccountIdentifier.Other(type, it.value.trim(), shareable = true), it.places) }
+    }
+    val names = listOfNotNull(part.name?.let { text(it) }?.let { Fact(it.value.trim(), it.places) })
+    val owners = listOfNotNull(part.owner?.let { person(it) }?.let { Fact(it) })
+    val through = part.through.map { Fact(it) }
+    if (names.isEmpty() && identifiers.isEmpty() && owners.isEmpty()) return null
+    return AccountRecord(names, identifiers, owners, through)
+}
+
+internal fun Evaluation.person(part: PersonPart): PersonRecord? {
+    val names = listOfNotNull(part.name?.let { text(it) }?.let { Fact(it.value.trim(), it.places) })
+    val identifiers = part.ids.mapNotNull { [type, value] -> text(value)?.let { Fact(PersonIdentifier(type, it.value.trim()), it.places) } }
+    if (names.isEmpty() && identifiers.isEmpty()) return null
+    return PersonRecord(names, identifiers)
+}
+
+internal fun Evaluation.asset(part: AssetPart): AssetRecord? {
+    val identifiers = mutableListOf<Fact<AssetIdentifier>>()
+    part.currency?.let { text(it) }?.let { identifiers += Fact(AssetIdentifier.CurrencyCode(it.value.trim()), it.places) }
+    part.ticker?.let { text(it) }?.let { identifiers += Fact(AssetIdentifier.Ticker(it.value.trim()), it.places) }
+    for ([type, value] in part.ids) {
+        text(value)?.let { identifiers += Fact(AssetIdentifier.ProviderCode(type, it.value.trim()), it.places) }
+    }
+    for ([type, value] in part.sharedIds) {
+        text(value)?.let { identifiers += Fact(AssetIdentifier.ProviderCode(type, it.value.trim(), shareable = true), it.places) }
+    }
+    val names = listOfNotNull(part.name?.let { text(it) }?.let { Fact(it.value.trim(), it.places) })
+    if (names.isEmpty() && identifiers.isEmpty()) return null
+    return AssetRecord(names, identifiers)
+}
+
+private fun Evaluation.fillOrder(
+    order: OrderBuild,
+    part: OrderPart,
+    piece: Piece,
+) {
+    if (order.number == null) {
+        part.number.entries.firstNotNullOfOrNull { [type, value] -> text(value)?.let { type to it } }?.let { [type, value] ->
+            order.number = OrderNumber(type, value.value.trim())
+            order.numberPlaces = value.places
+        }
+    }
+    if (order.account == null) order.account = part.account?.let { account(it) }
+    if (order.placed == null) order.placed = part.placed?.let { instant(it) }?.value
+    if (order.side == null) {
+        order.side =
+            part.side
+                ?.let { text(it) }
+                ?.value
+                ?.trim()
+    }
+    if (order.asset == null) order.asset = part.asset?.let { asset(it) }
+    if (order.against == null) order.against = part.against?.let { asset(it) }
+    if (order.state == null) {
+        order.state =
+            part.state
+                ?.let { text(it) }
+                ?.value
+                ?.trim()
+    }
+    if (order.quantity == null) order.quantity = part.quantity?.let { amount(it) }?.value
+    if (order.quantityAgainst == null) order.quantityAgainst = part.quantityAgainst?.let { amount(it) }?.value
+    if (order.limit == null) order.limit = part.limit?.let { amount(it) }
+    if (part.placed != null && order.placed == null && text(part.placed) != null) {
+        piece.problems += "the order's time \"${text(part.placed)?.value}\" fits none of its formats"
+    }
+}

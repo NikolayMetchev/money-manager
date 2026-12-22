@@ -42,6 +42,25 @@ class MatchingTest {
     }
 
     @Test
+    fun `three business days span Easter in London in either order`() {
+        val easter = setOf(LocalDate.parse("2026-04-03"), LocalDate.parse("2026-04-06"))
+        assertEquals(3, businessDaysApart(LocalDate.parse("2026-04-02"), LocalDate.parse("2026-04-09"), 3, easter))
+        assertEquals(3, businessDaysApart(LocalDate.parse("2026-04-09"), LocalDate.parse("2026-04-02"), 3, easter))
+    }
+
+    @Test
+    fun `three business days reject the same movement a week later`() {
+        val easter = setOf(LocalDate.parse("2026-04-03"), LocalDate.parse("2026-04-06"))
+        assertTrue(businessDaysApart(LocalDate.parse("2026-04-02"), LocalDate.parse("2026-04-16"), 3, easter) > 3)
+    }
+
+    @Test
+    fun `a zero-day window reaches back from a weekend to the Friday before it`() {
+        assertEquals(0, businessDaysApart(LocalDate.parse("2026-12-04"), LocalDate.parse("2026-12-06"), 0))
+        assertEquals(1, businessDaysApart(LocalDate.parse("2026-12-04"), LocalDate.parse("2026-12-07"), 0))
+    }
+
+    @Test
     fun `import uses the saved default holiday calendar`() =
         runTest {
             withInMemoryLedger { database ->
