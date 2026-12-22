@@ -31,6 +31,7 @@ The design is written with the recommendation.
 | 49 | Does opening a database with a cloud copy ask for the credentials file's password, to see whether the copy is newer? | Yes, once, with "Not now". Changing an old copy ends with two that can't be put together | [A copy in the cloud](design/ui/wizard.md#a-copy-in-the-cloud) |
 | 50 | Of two copies that differ, is the one that isn't chosen kept? | Yes, always, as a file on this device that the person can delete. Asking would be one more question at a bad moment, and a wrong answer loses work | [Two copies that differ](design/ui/wizard.md#two-copies-that-differ) |
 | 51 | Is a person asked every time a database with a cloud copy is closed? | Only if there is something to upload. Whether it stays on the device is remembered, not asked each time | [Closing](design/ui/wizard.md#closing) |
+| 52 | What does "Only what I did" in History leave out? | Everything that was added, downloaded or read again, though a person started it, and the app's own changes. What stays is what was typed, decided, edited, removed, restored or undone: what a person may want to take back, and can't find under a file's name | [History](design/ui/history.md#filtering) |
 
 ## Needs checking, not deciding
 

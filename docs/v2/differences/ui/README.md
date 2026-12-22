@@ -65,6 +65,15 @@ Looks aside, these are the reasons, and each became a rule of the [design](../..
   words what joined it to the others. The card on `main` shows internal names, and none of this.
 - **Changes:** a change can be opened, to see everything that one file did.
 
+### The list of changes: settled
+
+- **`main`:** there is none. A history is found by opening the thing that was changed. A file that was unimported says when,
+  on the file.
+- **v2:** [a place with every change](../../design/ui/history.md), one line for each save, named after its cause, with filters
+  and "Only what I did".
+- **Changes:** a change is undone as a whole from there, with a preview. On `main` only a file's import and a merge can be.
+- **Changes:** strategies and folders have no history.
+
 ### Accounts: settled
 
 - **`main`:** one list of all accounts, shops too, with filters by name, owner and asset. An account belongs to a category, and
