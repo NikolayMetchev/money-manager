@@ -377,7 +377,11 @@ balances are the same, on the files of the tests and on [real ones](#g-groundwor
 
 **Then each place, in two pull requests.** The first turns its outline into a design with drawings, and the second builds it:
 
-- [ ] **U5. Design:** [Why, and what changed](../design/ui/evidence.md)
+- [x] **U5. Design:** [Why, and what changed](../design/ui/evidence.md). It also sets the headings and drawings that [every
+  design of a page](../design/ui/README.md#filling-it-in) has.
+- [ ] **U5a. What history needs from the engine.** One request is one change, every change has its device and says what it did
+  to a source and which transactions it made, and earlier versions are complete. The list is in [the
+  design](../design/ui/evidence.md#what-has-to-be-added). Done before U6.
 - [ ] **U6. Build:** Why, and what changed
 - [ ] **U7. Design:** [Transactions](../design/ui/transactions.md), with the form
 - [ ] **U8. Build:** Transactions, with the form

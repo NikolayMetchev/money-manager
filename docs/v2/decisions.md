@@ -8,7 +8,11 @@ Every question in the [design](design/) and its [differences from `main`](differ
 
 ## Undecided
 
-Nothing at the moment.
+The design is written with the recommendation.
+
+| | Question | Recommendation | Written in |
+|---|---|---|---|
+| 33 | Does every amount say where it comes from, or only one that rests on something else than the rest? | It is said once, at the top, and again only where it differs. Otherwise a payslip repeats one line fifteen times | [Why](design/ui/evidence.md#every-fact-says-what-it-rests-on) |
 
 ## Needs checking, not deciding
 

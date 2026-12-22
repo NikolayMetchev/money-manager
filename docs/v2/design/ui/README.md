@@ -1,9 +1,10 @@
 # UI design
 
 Status: **for review**. This is the framework: what the app is for, which places it has, and what every page has in common.
-Each place has a page of its own, which is an **outline** for now and gets filled in one at a time.
+Each place has a page of its own. It is an **outline** until it is [filled in](#filling-it-in), one at a time.
 
-It says what the UI does. How it looks comes with each page, and is only mentioned where it changes what a person can do.
+It says what the UI does. How it looks is decided once, for all pages, and is only mentioned where it changes what a person
+can do.
 
 **The main idea: every number can be opened, until you are looking at the paper it came from.** The database keeps apart what
 we were told and what we conclude. The UI shows the conclusion first, because that is what people come for. What we were told
@@ -229,19 +230,36 @@ it adds up every older amount of the account, through an index.
 
 ## Filling it in
 
-Each place gets a pull request of its own, which turns its outline into a design. Every page is described in the same way:
+Each place gets a pull request of its own, which turns its outline into a design. Every design has the same headings, in this
+order. [Why, and what changed](evidence.md) is an example:
 
-1. **The question** it answers, and for whom.
-2. **What it shows,** in the [parts](#what-every-page-has) above, with a drawing.
-3. **What can be done there,** and what each action becomes in the engine.
-4. **Where it leads,** and from where it is reached.
-5. **When things aren't normal:** nothing there yet, too much, still loading, something wrong.
-6. **The queries** it needs, and how fast they have to be.
-7. **What the smaller front ends leave out.**
+| Heading | Says |
+|---|---|
+| **What it answers** | The question, and for whom |
+| **What it shows** | The [parts](#what-every-page-has) above, with drawings |
+| **What can be done** | Each action, what it becomes in the engine, and what undoes it |
+| **Where it leads** | And from where it is reached |
+| **When things aren't normal** | Nothing there yet, too much, still loading, something wrong |
+| **Queries** | Which there are, and how fast they have to be. **What has to be added** lists what is missing, for the item that builds the page |
+| **What smaller front ends leave out** | The phone, the browser, the terminal and the commands |
+| **Alternatives rejected** | If there are any |
+
+**Drawings show what is there and in which order, not how it looks.** That is decided once, for all pages.
+
+- **They are plain text,** in a code block, drawn with box characters and at most about 100 columns wide. So they can be
+  changed and compared like the rest of the page.
+- **At least one is for a window and one for a phone.** A detail can be drawn alone.
+- **What is in them is made up but realistic,** with names, dates and amounts that add up. Never use real ones.
+- **`›` leads to another page.** `▸` can be unfolded, `▾` is unfolded, `●` is chosen or used, `○` isn't, and `▌` marks a
+  place.
+- **A flow with several steps is a mermaid diagram.**
+
+**Every query and request is named as it is in the code.** A question that only the owner can answer goes to
+[decisions](../../decisions.md#undecided), and the page is written with the answer that is recommended there.
 
 | Order | Page | Because |
 |---|---|---|
-| 1 | [Why, and what changed](evidence.md) | Every other page leads to it, and it is the most different from what people know |
+| 1 | [Why, and what changed](evidence.md): **for review** | Every other page leads to it, and it is the most different from what people know |
 | 2 | [Transactions](transactions.md) | Shows whether evidence works in practice |
 | 3 | [Accounts](accounts.md) | The page that is opened most |
 | 4 | [Sources](sources.md) and [To do](todo.md) | Together they are what happens when a file is added |

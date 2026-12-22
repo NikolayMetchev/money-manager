@@ -52,7 +52,7 @@ Looks aside, these are the reasons, and each became a rule of the [design](../..
 
 ## Feature by feature
 
-### Audit history: settled in outline
+### Audit history: settled
 
 - **`main`:** a list of revisions, each with its source. Most are the app's own recalculations, so what a person is looking
   for is buried. Above it, a card lists each source's observation, with "Same" and "Different".
