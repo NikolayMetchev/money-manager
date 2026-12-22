@@ -1,0 +1,51 @@
+load("//bazel/kmp:defs.bzl", "kmp_library")
+
+# gazelle:kmp_generate true
+# gazelle:kmp_targets android linuxArm64 linuxX64 macosArm64 mingwX64 web
+# gazelle:kmp_keep_dep //utils/sqlite3/worker webMain
+
+kmp_library(
+    name = "db",
+    android = True,
+    android_deps = [
+        "//utils/files",
+        "@maven_kmp//:androidx_test_monitor",
+        "@maven_kmp//:kotlinx_io_core",
+    ],
+    android_srcs = glob(["src/androidMain/kotlin/**/*.kt"]),
+    common_srcs = glob(["src/commonMain/kotlin/**/*.kt"]),
+    jvm_deps = [
+        "//utils/files",
+        "@maven_kmp//:kotlinx_io_core",
+        "@maven_kmp//:sqldelight_sqlite_driver",
+    ],
+    jvm_srcs = glob(["src/jvmMain/kotlin/**/*.kt"]),
+    keep_deps = ["//utils/sqlite3/worker"],
+    native_deps = [
+        "//utils/files",
+        "//utils/sqlite3/driver",
+        "@maven_kmp//:kotlinx_io_core",
+        "@maven_kmp//:sqldelight_runtime",
+    ],
+    native_srcs = glob(["src/nativeMain/kotlin/**/*.kt"]),
+    native_targets = [
+        "linuxArm64",
+        "linuxX64",
+        "macosArm64",
+        "mingwX64",
+    ],
+    visibility = ["//visibility:public"],
+    web_deps = [
+        "//test/utils/sqlite3",
+        "//utils/sqlite3/driver",
+        "//utils/sqlite3/worker",
+        "@maven_kmp//:kotlinx_browser",
+        "@maven_kmp//:sqldelight_runtime",
+    ],
+    web_srcs = glob(["src/webMain/kotlin/**/*.kt"]),
+    web_targets = [
+        "wasmJs",
+        "js",
+    ],
+    deps = ["//core/db"],
+)

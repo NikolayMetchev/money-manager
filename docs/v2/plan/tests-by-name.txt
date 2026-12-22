@@ -96,15 +96,15 @@ app/db/core/src/commonTest/kotlin/com/moneymanager/database/DatabaseSnapshotAndS
   dataChangeTokenTracksLogicalChangesButNotViewRebuilds
   snapshotRestoreRoundTripPreservesData
 app/db/core/src/commonTest/kotlin/com/moneymanager/database/DesktopCreatedDatabaseOpenTest.kt
-  a database created without user_version reopens with its data - imports and refreshes balances
-  reads keep working while an import is writing
+  a database created without user_version reopens with its data - imports and refreshes balances -> core/engine/src/commonTest/kotlin/com/moneymanager/core/engine/ReopenedDatabaseTest.kt: a_reopened_database_keeps_its_data_and_takes_more
+  reads keep working while an import is writing -> core/engine/src/commonTest/kotlin/com/moneymanager/core/engine/ReopenedDatabaseTest.kt: reads_keep_working_while_an_import_is_writing
 app/db/core/src/commonTest/kotlin/com/moneymanager/database/FileDatabaseBackupTest.kt
   backup moves the WAL and SHM sidecars with the database
 app/db/core/src/commonTest/kotlin/com/moneymanager/database/FreshDatabaseHasNoStrategiesTest.kt
   a fresh database has no strategies or pass-through definitions
 app/db/core/src/commonTest/kotlin/com/moneymanager/database/SuspendingTransactionTest.kt
-  a nested transaction sees its enclosing transaction's writes
-  a failure in a nested transaction rolls back the enclosing one
+  a nested transaction sees its enclosing transaction's writes -> core/db/src/commonTest/kotlin/com/moneymanager/core/db/LedgerStoreTest.kt: a_failure_in_a_nested_transaction_rolls_back_the_enclosing_one
+  a failure in a nested transaction rolls back the enclosing one -> core/db/src/commonTest/kotlin/com/moneymanager/core/db/LedgerStoreTest.kt: a_failure_in_a_nested_transaction_rolls_back_the_enclosing_one
 app/db/core/src/jvmTest/kotlin/com/moneymanager/database/CachingJdbcSqliteDriverTest.kt
   a query outside a transaction reuses the previous query's connection
   every pooled connection gets the connection properties
@@ -112,7 +112,7 @@ app/db/core/src/jvmTest/kotlin/com/moneymanager/database/CachingJdbcSqliteDriver
   a write leaves its pooled connection free to VACUUM
   close closes the pooled connections
 app/db/core/src/jvmTest/kotlin/com/moneymanager/database/FailedDatabaseCreationTest.kt
-  a failed creation leaves no file and the next open creates the database
+  a failed creation leaves no file and the next open creates the database -> core/db/src/commonTest/kotlin/com/moneymanager/core/db/LedgerStoreTest.kt: a_failed_creation_deletes_what_it_made_and_the_next_one_succeeds
 
 == Balances that are worked out ahead
 app/db/core/src/commonTest/kotlin/com/moneymanager/database/IncrementalMaterializedViewRefreshTest.kt
@@ -2137,9 +2137,9 @@ app/session/src/commonTest/kotlin/com/moneymanager/session/AttributeGroupMoveTes
   a merge offers the files that booked onto the merged accounts
   the summary names the files and the API sessions it re-imported
 app/session/src/commonTest/kotlin/com/moneymanager/session/DatabaseSessionsTest.kt
-  explicitLocationWinsOverEverything
-  opensTheLastDatabaseWhenItExists
-  asksForADatabaseWhenTheLastOneIsGone
+  explicitLocationWinsOverEverything -> core/session/src/commonTest/kotlin/com/moneymanager/core/session/DatabasesTest.kt: a_location_that_is_named_wins_over_the_one_opened_last
+  opensTheLastDatabaseWhenItExists -> core/session/src/commonTest/kotlin/com/moneymanager/core/session/DatabasesTest.kt: the_database_opened_last_is_opened_again
+  asksForADatabaseWhenTheLastOneIsGone -> core/session/src/commonTest/kotlin/com/moneymanager/core/session/DatabasesTest.kt: a_person_chooses_when_the_one_opened_last_is_gone_or_there_is_none
   opensTheKeptWorkingCopyOfACloudDatabase
   needsThePasswordWhenACloudDatabaseHasNoLocalCopy
   openBuildsTheSessionAndRemembersTheDatabase
@@ -2284,9 +2284,9 @@ test/app/db/src/webTest/kotlin/com/moneymanager/test/database/WebDatabaseManager
   a failing statement reports SQLite's error
   a rolled back transaction leaves nothing behind
   transactions from two coroutines take turns
-  a closed database reopens with its data
+  a closed database reopens with its data -> core/db/src/commonTest/kotlin/com/moneymanager/core/db/LedgerStoreTest.kt: a_new_database_reopens_with_what_was_written
   a snapshot restores as a database of its own
-  a failed creation deletes the database
+  a failed creation deletes the database -> core/db/src/commonTest/kotlin/com/moneymanager/core/db/LedgerStoreTest.kt: a_failed_creation_deletes_what_it_made_and_the_next_one_succeeds
   the store lists its databases
 
 == What screens show, apart from how it looks

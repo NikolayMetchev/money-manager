@@ -139,6 +139,7 @@ Auto-format PR runs `//:format` on every PR and pushes the fixes, so a stale BUI
 The work, in order, is in [`docs/v2/plan`](docs/v2/plan/README.md). The new app is built beside the old one, in `core/` (model, database, engine:
 nothing that draws), `pages/` (what each page shows) and `screens/` (how it looks; `bazel run //screens/desktop:app`), with test support in
 `test/core/`. Neither app may use the other's code (`//bazel/checks:old_and_new_apart_test`).
+Which v2 database is open is decided by `Databases` (`core/session`) over a `LedgerStore` (`core/db`), for every front end.
 `//test/comparison` gives the same files to both and compares the balances. Every test of the old app is named in `docs/v2/plan/tests-by-name.txt`:
 list one that is added, and say what covers it before one is deleted (`//bazel/checks:old_tests_listed_test`).
 
@@ -197,7 +198,8 @@ workflow because label events start it: any other label's run skips, without can
 | `app/model/{apistrategy,accountmapping,csv,qif,ofx,csvstrategy,importdirectory,passthrough,reconciliation,timeline}/` | One module per `domain.model` sub-package. All depend on `model/core` except `qif` and `ofx` (only `QifColumns`, `OfxColumns`); `csvstrategy`→`qif`+`ofx`+`accountmapping` |
 | `app/model/repository/read/`, `app/model/repository/write/` | `*ReadRepository` / `*WriteRepository` interfaces. `write` depends on `read` (each write interface extends its read) |
 | `app/db/schema/`, `app/db/read/`, `app/db/repository/`, `app/db/write/`, `app/db/core/` | SQLDelight schema; generated read SQL + Mappie mappers + JSON codecs; read repository impls; write SQL + impls; `DatabaseManager` and services |
-| `app/db/worker/` | The browser's database worker, in JavaScript: sqlite-wasm (the npm `@sqlite.org/sqlite-wasm`) behind one message per request (`handler.mjs`), over OPFS in the app (`worker.mjs`) and over memory in the browser targets' tests (`memory.mjs`) |
+| `utils/sqlite3/driver/` | SQLDelight drivers that both apps use: `fileSqliteDriver` (native) and `WebSqliteDriver` over `SqliteChannel` (browser) |
+| `utils/sqlite3/worker/` | The browser's database worker, in JavaScript: sqlite-wasm (the npm `@sqlite.org/sqlite-wasm`) behind one message per request (`handler.mjs`), over OPFS in the app (`worker.mjs`) and over memory in the browser targets' tests (`memory.mjs`) |
 | `app/db/rawsql/` | `RawSql`: the one place hand-written SQL runs (see **Database**); visibility-restricted to `app/db/core`, `app/db/write` and `app/query` |
 | `app/db/seed/`, `app/db/schemaspy/` | Static seed SQL; SchemaSpy docs generator for the Pages site |
 | `app/cryptodata/` | Bundled crypto asset catalog plus its refresher/installer (built by `tools/crypto-dataset`) |
@@ -332,12 +334,12 @@ that platform's first device write (`insertOrIgnorePlatform`). Every manager tha
 through `createSchema` (`DatabaseBootstrap.kt`), and a failed creation deletes the file.
 
 **The browser** (`WebDatabaseManager`, `app/db/core` `webMain`) keeps its databases as files in OPFS, in a worker
-(`app/db/worker`) running sqlite-wasm's `opfs-sahpool` VFS (no WAL; a Web Lock keeps it to one tab). `WebSqliteDriver`
+(`utils/sqlite3/worker`) running sqlite-wasm's `opfs-sahpool` VFS (no WAL; a Web Lock keeps it to one tab). `WebSqliteDriver`
 sends each statement over a `SqliteChannel` and is our own, not SQLDelight's web-worker-driver: that one binds a
 `Long` as a JavaScript number, which rounds a 1e18-scale amount. 64-bit integers cross as decimal text both ways. The
 worker has one connection per database, so writes take turns on a mutex (a transaction holds it throughout) and reads
 never wait, seeing uncommitted rows. The browser targets' tests run the worker's own handler in-process over memory
-(`MemorySqliteChannel`, `test/app/db`).
+(`MemorySqliteChannel`, `test/utils/sqlite3`).
 
 **Mappie** generates type-safe mappers from database entities to domain models. Annotate mapper interfaces with `@Mapper`.
 

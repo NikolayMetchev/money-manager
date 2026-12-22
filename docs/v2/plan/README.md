@@ -338,7 +338,9 @@ balances are the same, on the files of the tests and on [real ones](#g-groundwor
 
 ## A. Around the app
 
-- [ ] **A1. Opening, creating and switching databases.**
+- [x] **A1. Opening, creating and switching databases.** `LedgerStore` (`core/db`) opens a database on every platform and
+  `Databases` (`core/session`) decides which one, switches, and remembers it on the device under its own keys. Until Set-up has
+  its Databases page (U22), the desktop app offers the default database when the last one is gone.
 - [ ] **A2. A database in the cloud,** encrypted, with its sign-in and the choices when closing.
 - [ ] **A3. Queries,** one for each page, with a limit on how long each may take on a large database.
 - [ ] **A4. Commands that show something,** as text and [JSON](../design/ui/README.md#front-ends), with their documentation.

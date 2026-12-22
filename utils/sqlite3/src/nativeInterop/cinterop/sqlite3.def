@@ -5,6 +5,7 @@ package = com.moneymanager.sqlite3
 
 
 void* mm_sqlite_snapshot(const void* bytes, long long size);
+void* mm_sqlite_open_immutable(const char* uri);
 int mm_sqlite_ratio_function(void* db, void (*ratio)(void*, int, void**));
 void mm_sqlite_result_text(void* context, const char* text);
 const char* mm_sqlite_value_text(void* value);
@@ -15,6 +16,7 @@ int sqlite3_prepare_v2(void* db, const char* sql, int bytes, void** stmt, const 
 int sqlite3_stmt_readonly(void* stmt);
 int sqlite3_step(void* stmt);
 int sqlite3_finalize(void* stmt);
+void* sqlite3_next_stmt(void* db, void* stmt);
 int sqlite3_column_count(void* stmt);
 const char* sqlite3_column_name(void* stmt, int column);
 void sqlite3_result_null(void* context);

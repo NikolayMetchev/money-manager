@@ -22,7 +22,7 @@ kmp_library(
         "mingwX64",
     ],
     visibility = ["//visibility:public"],
-    web_deps = ["//app/db/core"],
+    web_deps = ["//utils/sqlite3/driver"],
     web_srcs = glob(["src/webMain/kotlin/**/*.kt"]),
     web_targets = [
         "wasmJs",

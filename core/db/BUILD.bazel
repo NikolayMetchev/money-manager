@@ -6,7 +6,10 @@ load("//bazel/kmp/sqldelight:sqldelight.bzl", "sqldelight_library")
 # gazelle:kmp_sqldelight_package com.moneymanager.core.db.sql
 # gazelle:kmp_keep_dep @maven_kmp//:sqldelight_sqlite_driver jvmTest
 # gazelle:kmp_keep_dep @maven_kmp//:sqldelight_sqlite_driver jvmMain
-# gazelle:kmp_export @maven_kmp//:kotlinx_io_core jvmMain
+# gazelle:kmp_export @maven_kmp//:kotlinx_io_core
+# gazelle:kmp_android_host_tests false
+# gazelle:kmp_device_test_srcs src/commonTest/kotlin
+# gazelle:kmp_keep_dep @maven_kmp//:androidx_test_runner androidDeviceTest
 
 sqldelight_library(
     name = "sqldelight",
@@ -19,15 +22,23 @@ sqldelight_library(
 kmp_library(
     name = "db",
     android = True,
+    android_deps = [
+        "@maven_kmp//:androidx_sqlite",
+        "@maven_kmp//:sqldelight_android_driver",
+    ],
+    android_srcs = glob(["src/androidMain/kotlin/**/*.kt"]),
     common_srcs = glob(["src/commonMain/kotlin/**/*.kt"]),
     jvm_deps = [
         "@maven_kmp//:sqldelight_sqlite_driver",
-        "//utils/files",
         "@maven_kmp//:sqldelight_jdbc_driver",
     ],
-    jvm_exports = ["@maven_kmp//:kotlinx_io_core"],
     jvm_srcs = glob(["src/jvmMain/kotlin/**/*.kt"]),
     keep_deps = ["@maven_kmp//:sqldelight_sqlite_driver"],
+    native_deps = [
+        "//utils/sqlite3",
+        "//utils/sqlite3/driver",
+    ],
+    native_srcs = glob(["src/nativeMain/kotlin/**/*.kt"]),
     native_targets = [
         "linuxArm64",
         "linuxX64",
@@ -37,12 +48,16 @@ kmp_library(
     plugins = ["serialization"],
     sqldelight = ":sqldelight",
     visibility = ["//visibility:public"],
+    web_deps = ["//utils/sqlite3/driver"],
+    web_srcs = glob(["src/webMain/kotlin/**/*.kt"]),
     web_targets = [
         "wasmJs",
         "js",
     ],
+    exports = ["@maven_kmp//:kotlinx_io_core"],
     deps = [
         "//utils/bigdecimal",
+        "//utils/files",
         "@maven_kmp//:kotlinx_datetime",
         "@maven_kmp//:kotlinx_serialization_core",
         "@maven_kmp//:kotlinx_serialization_json",
@@ -54,16 +69,41 @@ kmp_library(
 kmp_test(
     name = "test",
     associate = ":db",
-    jvm_deps = [
+    common_srcs = glob(["src/commonTest/kotlin/**/*.kt"]),
+    device_deps = [
         "//bazel/kmp/deps:kotlin_test",
+        "//test/core/db",
+        "@maven_kmp//:androidx_test_runner",
         "@maven_kmp//:kotlinx_coroutines_test",
         "@maven_kmp//:sqldelight_async_extensions",
+    ],
+    device_srcs = glob(["src/commonTest/kotlin/**/*.kt"]),
+    jvm_deps = [
         "@maven_kmp//:sqldelight_sqlite_driver",
         "@maven_kmp//:kotlinx_io_core",
         "@maven_kmp//:sqldelight_runtime",
         "@maven_kmp//:kotlinx_datetime",
     ],
     jvm_srcs = glob(["src/jvmTest/kotlin/**/*.kt"]),
-    keep_deps = ["@maven_kmp//:sqldelight_sqlite_driver"],
+    keep_deps = [
+        "@maven_kmp//:sqldelight_sqlite_driver",
+        "@maven_kmp//:androidx_test_runner",
+    ],
+    native_targets = [
+        "linuxArm64",
+        "linuxX64",
+        "macosArm64",
+        "mingwX64",
+    ],
     plugins = ["serialization"],
+    web_targets = [
+        "wasmJs",
+        "js",
+    ],
+    deps = [
+        "//bazel/kmp/deps:kotlin_test",
+        "//test/core/db",
+        "@maven_kmp//:kotlinx_coroutines_test",
+        "@maven_kmp//:sqldelight_async_extensions",
+    ],
 )

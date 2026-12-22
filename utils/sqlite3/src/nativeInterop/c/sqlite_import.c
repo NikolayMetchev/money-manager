@@ -37,3 +37,12 @@ const char* mm_sqlite_value_text(sqlite3_value* value) {
 const char* mm_sqlite_column_text(sqlite3_stmt* stmt, int column) {
     return (const char*) sqlite3_column_text(stmt, column);
 }
+
+void* mm_sqlite_open_immutable(const char* uri) {
+    sqlite3* db = NULL;
+    if (sqlite3_open_v2(uri, &db, SQLITE_OPEN_READONLY | SQLITE_OPEN_URI, NULL) != SQLITE_OK) {
+        sqlite3_close(db);
+        return NULL;
+    }
+    return db;
+}

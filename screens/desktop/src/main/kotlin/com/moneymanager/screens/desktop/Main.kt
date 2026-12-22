@@ -4,19 +4,23 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Window
 import androidx.compose.ui.window.application
 import androidx.compose.ui.window.rememberWindowState
+import com.moneymanager.core.db.FileLedgerStore
+import com.moneymanager.core.db.Ledger
 import com.moneymanager.core.db.LedgerOpenException
-import com.moneymanager.core.db.withFileLedger
 import com.moneymanager.core.engine.ImportRequest
 import com.moneymanager.core.engine.applyRequest
 import com.moneymanager.core.engine.requireSaved
 import com.moneymanager.core.model.AccountRecord
 import com.moneymanager.core.model.Fact
+import com.moneymanager.core.session.Databases
+import com.moneymanager.core.session.Startup
 import com.moneymanager.core.session.defaultDatabaseFile
 import com.moneymanager.core.strategy.FileReading
 import com.moneymanager.core.strategy.SourceFile
 import com.moneymanager.core.strategy.readFile
 import com.moneymanager.files.lastModifiedEpochMs
 import com.moneymanager.files.readBytes
+import com.moneymanager.localsettings.desktopLocalSettings
 import com.moneymanager.pages.ledger.LedgerPages
 import com.moneymanager.screens.frame.AppFrame
 import kotlinx.coroutines.runBlocking
@@ -26,17 +30,23 @@ import javax.swing.JOptionPane
 import kotlin.time.Clock
 import kotlin.time.Instant
 
-/** CSV imports can be supplied at startup while the Sources page is being built. */
+private const val TITLE = "Money Manager 2"
+
+/**
+ * CSV imports can be supplied at startup while the Sources page is being built. `--db <file>` before them opens, or
+ * creates, that database rather than the one opened last.
+ */
 fun main(args: Array<String>) {
-    val file = defaultDatabaseFile()
+    val named = args.getOrNull(1).takeIf { args.firstOrNull() == "--db" }
+    val imports = if (named == null) args.toList() else args.drop(2)
     try {
         runBlocking {
             val files =
-                args
+                imports
                     .drop(1)
                     .map { name ->
                         val path = Path(name)
-                        val account = AccountRecord(listOf(Fact(args.first())), emptyList())
+                        val account = AccountRecord(listOf(Fact(imports.first())), emptyList())
                         val source = SourceFile(path.name, readBytes(path), account)
                         when (val reading = readFile(source, Instant.fromEpochMilliseconds(lastModifiedEpochMs(path)))) {
                             is FileReading.Read -> reading.file
@@ -45,25 +55,62 @@ fun main(args: Array<String>) {
                             is FileReading.Several -> error("$name fits ${reading.strategies.joinToString()}")
                         }
                     }.distinctBy { it.batch.source }
-            withFileLedger(file) { database ->
-                database.applyRequest(ImportRequest(files, Clock.System.now())).requireSaved()
-                val pages = LedgerPages(database)
+            val databases = Databases(FileLedgerStore(), desktopLocalSettings)
+            val ledger = openAtStart(databases, named) ?: return@runBlocking
+            try {
+                ledger.database.applyRequest(ImportRequest(files, Clock.System.now())).requireSaved()
+                val pages = LedgerPages(ledger.database)
                 application(exitProcessOnExit = false) {
                     Window(
                         onCloseRequest = ::exitApplication,
-                        title = "Money Manager 2: ${file.name}",
+                        title = "$TITLE: ${Path(ledger.location).name}",
                         state = rememberWindowState(width = 1000.dp, height = 700.dp),
                     ) {
                         AppFrame(pages)
                     }
                 }
+            } finally {
+                databases.close()
             }
         }
     } catch (failure: LedgerOpenException) {
         val message = checkNotNull(failure.message)
         System.err.println(message)
         if (!GraphicsEnvironment.isHeadless()) {
-            JOptionPane.showMessageDialog(null, message, "Money Manager 2", JOptionPane.INFORMATION_MESSAGE)
+            JOptionPane.showMessageDialog(null, message, TITLE, JOptionPane.INFORMATION_MESSAGE)
         }
     }
+}
+
+/**
+ * Until Set-up has its Databases page (U22), the choice a person has to make here is only whether to carry on with the
+ * default database. Null when they don't.
+ */
+private suspend fun openAtStart(
+    databases: Databases,
+    named: String?,
+): Ledger? =
+    when (val startup = databases.startup(named)) {
+        is Startup.Open -> {
+            databases.open(startup.location)
+        }
+
+        is Startup.Create -> {
+            databases.create(startup.location)
+        }
+
+        is Startup.Choose -> {
+            val gone = startup.gone
+            if (gone == null || confirmDefault(gone)) databases.openOrCreate(defaultDatabaseFile().toString()) else null
+        }
+    }
+
+private suspend fun Databases.openOrCreate(location: String): Ledger =
+    if (startup(location) is Startup.Create) create(location) else open(location)
+
+private fun confirmDefault(gone: String): Boolean {
+    val message = "The database $gone is no longer there.\nOpen the default database, ${defaultDatabaseFile()}, instead?"
+    System.err.println(message)
+    return !GraphicsEnvironment.isHeadless() &&
+        JOptionPane.showConfirmDialog(null, message, TITLE, JOptionPane.YES_NO_OPTION) == JOptionPane.YES_OPTION
 }

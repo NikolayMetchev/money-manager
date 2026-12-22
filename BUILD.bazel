@@ -269,6 +269,10 @@ kmp_modules(
         "//pages/ledger:ledger_module",
         "//core/strategy:test_module",
         "//utils/importfilesource/core:core_module",
+        "//test/core/db:db_module",
+        "//test/utils/sqlite3:sqlite3_module",
+        "//utils/sqlite3/driver:driver_module",
+        "//utils/sqlite3/driver:test_module",
     ],
     visibility = ["//visibility:public"],
 )

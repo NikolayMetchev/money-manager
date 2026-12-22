@@ -2,12 +2,13 @@ package com.moneymanager.test.database
 
 import app.cash.sqldelight.async.coroutines.awaitAsList
 import app.cash.sqldelight.async.coroutines.awaitAsOne
-import com.moneymanager.database.SqliteException
 import com.moneymanager.database.WebDatabaseManager
 import com.moneymanager.database.rawsql.RawSql
 import com.moneymanager.database.write.MoneyManagerDatabaseWrapper
+import com.moneymanager.sqlite3.driver.SqliteException
 import com.moneymanager.test.database.read.testReads
 import com.moneymanager.test.database.write.testWrites
+import com.moneymanager.test.sqlite3.MemorySqliteChannel
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.runTest

@@ -1,0 +1,24 @@
+package com.moneymanager.test.core.db
+
+import app.cash.sqldelight.db.use
+import com.moneymanager.core.db.FileLedgerStore
+import com.moneymanager.core.db.sql.MoneyManagerDatabase
+import com.moneymanager.files.readBytes
+import com.moneymanager.sqlite3.driver.fileSqliteDriver
+import kotlinx.io.files.Path
+import kotlinx.io.files.SystemFileSystem
+import kotlinx.io.files.SystemTemporaryDirectory
+import kotlin.random.Random
+
+actual fun testLedgers(onCreate: suspend (MoneyManagerDatabase) -> Unit): TestLedgers {
+    val path = Path(SystemTemporaryDirectory, "mm-ledger-${Random.nextLong().toULong()}.db")
+    return TestLedgers(FileLedgerStore(onCreate), path.toString()) { SystemFileSystem.delete(path, mustExist = false) }
+}
+
+actual suspend fun TestLedgers.writeOtherDatabase(versionOne: Boolean) {
+    fileSqliteDriver(Path(location), busyTimeoutMillis = 1_000, writeAheadLog = false).use { driver ->
+        otherTables(versionOne).forEach { driver.execute(null, it, 0).await() }
+    }
+}
+
+actual suspend fun TestLedgers.readBytes(): ByteArray = readBytes(Path(location))
