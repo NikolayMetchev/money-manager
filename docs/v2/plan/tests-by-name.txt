@@ -2266,13 +2266,13 @@ app/query/src/commonTest/kotlin/com/moneymanager/query/TransactionQueryTest.kt
 
 == Sample data, the database for speed tests, the coin list
 app/sampledata/src/commonTest/kotlin/com/moneymanager/sampledata/GeneratorTest.kt
-  aSmallSampleIncludesAccountsAttributedTransfersFeesAndOrders
-  randomMoneyRoundTripsExactlyForEveryScaleFactor
-  randomMoneyOnZeroDecimalCurrencyHasNoFraction
-  randomMoneyIsAlwaysPositive
+  aSmallSampleIncludesAccountsAttributedTransfersFeesAndOrders -> core/sampledata/src/jvmTest/kotlin/com/moneymanager/core/sampledata/SampleDataTest.kt: every feature has an example and the database holds its rules
+  randomMoneyRoundTripsExactlyForEveryScaleFactor -> core/sampledata/src/jvmTest/kotlin/com/moneymanager/core/sampledata/RandomAmountTest.kt: random amounts have no more decimals than their asset
+  randomMoneyOnZeroDecimalCurrencyHasNoFraction -> core/sampledata/src/jvmTest/kotlin/com/moneymanager/core/sampledata/RandomAmountTest.kt: a random amount of an asset without decimals has no fraction
+  randomMoneyIsAlwaysPositive -> core/sampledata/src/jvmTest/kotlin/com/moneymanager/core/sampledata/RandomAmountTest.kt: random amounts are always positive
 tools/bench-db/src/test/kotlin/com/moneymanager/tools/benchdb/BenchDbToolTest.kt
-  writesThePeopleAccountsAndTransfers
-  emptyWritesNoAccounts
+  writesThePeopleAccountsAndTransfers -> tools/sample-db/src/test/kotlin/com/moneymanager/tools/sampledb/SampleDbToolTest.kt: writes the people and accounts and transactions over a stale file
+  emptyWritesNoAccounts -> tools/sample-db/src/test/kotlin/com/moneymanager/tools/sampledb/SampleDbToolTest.kt: an empty database has no accounts
 tools/crypto-dataset/src/test/kotlin/com/moneymanager/tools/cryptodataset/CryptoDatasetToolTest.kt
   bundledArtifactIsWellFormedAndLarge
 

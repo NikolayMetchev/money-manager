@@ -355,7 +355,10 @@ balances are the same, on the files of the tests and on [real ones](#g-groundwor
   assets until it replaces the old one (X3).
 - [x] **A5. Commands that do something:** import, download, unlock, upload. `mm` adds from folders and connections, reads
   files again and moves the cloud copy, as [cli.md](../cli.md) says. What a run does is in `core/imports`, for the pages too.
-- [ ] **A6. Sample data,** which shows every feature. And the database for the speed tests.
+- [x] **A6. Sample data,** which shows every feature. And the database for the speed tests. `core/sampledata` puts an
+  example of each feature into an empty database, by the built-in strategies and the engine's requests, with a test that
+  names each one. `bazel build //tools/sample-db:sample_db` writes a database with 20,000 everyday payments besides.
+  Excel and SQLite files have no example.
 - [ ] **A7. What a device remembers,** such as filters and the [place that was open
   last](../design/ui/README.md#what-the-app-opens-with).
 - [ ] **A8. The credentials file in the cloud:** its encrypted bytes backed up, and merged when two devices changed it.
