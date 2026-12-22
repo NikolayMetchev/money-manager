@@ -30,7 +30,8 @@ import kotlin.time.toKotlinInstant
  * a commit or a pull request. `bazel run` would send the paths to BuildBuddy, so build it and start it yourself:
  * ```
  * bazel build --config=rbe //test/comparison:real_files
- * bazel-bin/test/comparison/real_files <folder> <database> [--strategy <name>]… [--account <name>]… [--include-old-ledger] [--compare-readable] [--typed-pages <json>] [--ledger-output <path>]
+ * bazel-bin/test/comparison/real_files <folder> <database> [--strategy <name>]… [--account <name>]… \
+ *     [--include-old-ledger] [--compare-readable] [--typed-pages <json>] [--ledger-output <path>]
  * ```
  * A strategy is checked before v2 reads everything by naming it and the accounts of its own lines: v2 gets only the files that
  * the old app imported with those strategies, or downloads they made, and only the balances of those accounts are compared. The
