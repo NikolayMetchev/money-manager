@@ -191,7 +191,13 @@ class Downloader(
                     PagingKind.TOKEN -> {
                         nextToken(paging, Evaluation(whole, emptyMap(), compiled), previous)?.let { token ->
                             previous = token
-                            if (paging.link) linkQuery(token) else listOf(paging.send to token)
+                            if (paging.link) {
+                                linkQuery(token).filter { paging.linkQuery.isEmpty() || it.first in paging.linkQuery }
+                            } else {
+                                listOf(
+                                    paging.send to token,
+                                )
+                            }
                         }
                     }
 

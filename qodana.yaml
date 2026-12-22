@@ -276,6 +276,7 @@ exclude:
   # receiver's type lives in another module, so its members resolve to nothing here.
   - name: UnusedReceiverParameter
     paths:
+      - core/strategy/src/jvmTest/kotlin/com/moneymanager/core/strategy/StarlingTest.kt
       - core/strategy/src/jvmTest/kotlin/com/moneymanager/core/strategy/AmericanExpressSantanderTest.kt
       # [5] — registerConnection uses the database transaction receiver and generated queries.
       - core/db/src/commonMain/kotlin/com/moneymanager/core/db/StrategyStorage.kt

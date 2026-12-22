@@ -1877,31 +1877,31 @@ app/db/core/src/commonTest/kotlin/com/moneymanager/database/api/monzo/MonzoOwnAc
   a pre-existing bare account of the same name is adopted instead of duplicated
   the rewards account is created and named Monzo Rewards when it does carry activity
 app/db/core/src/commonTest/kotlin/com/moneymanager/database/api/starling/StarlingAccountIdentityE2ETest.kt
-  starling counterparties sharing a bank account collapse into one despite different uids
-  starling counterparty merges into a pre-existing account that shares its bank details
-  starling source account adopts a pre-existing account that shares its bank details
-  starling source account adopts a pre-existing account identified only by a bank external-id
-  starling source account gets its bank details from the identifiers endpoint
+  starling counterparties sharing a bank account collapse into one despite different uids -> core/strategy/src/jvmTest/kotlin/com/moneymanager/core/strategy/StarlingTest.kt: senders sharing a bank account are one account whatever their ids
+  starling counterparty merges into a pre-existing account that shares its bank details -> core/strategy/src/jvmTest/kotlin/com/moneymanager/core/strategy/StarlingTest.kt: a sender joins an account a person made with its bank details
+  starling source account adopts a pre-existing account that shares its bank details -> core/strategy/src/jvmTest/kotlin/com/moneymanager/core/strategy/StarlingTest.kt: the Starling account joins an account a person made with its bank details
+  starling source account adopts a pre-existing account identified only by a bank external-id -> core/strategy/src/jvmTest/kotlin/com/moneymanager/core/strategy/StarlingTest.kt: the Starling account joins an account a person made with its Starling id
+  starling source account gets its bank details from the identifiers endpoint -> core/strategy/src/jvmTest/kotlin/com/moneymanager/core/strategy/StarlingTest.kt: the Starling account has the bank details its identifiers give
 app/db/core/src/commonTest/kotlin/com/moneymanager/database/api/starling/StarlingAccountOwnershipE2ETest.kt
-  starling account holder is imported and linked to every account
-  account holder owns the own account even when people are imported before accounts
-  backfilling a matched person external id does not create an orphan revision
-  declined starling feed items are imported but excluded from the account balance
+  starling account holder is imported and linked to every account -> core/strategy/src/jvmTest/kotlin/com/moneymanager/core/strategy/StarlingTest.kt: the account holder owns the Starling account
+  account holder owns the own account even when people are imported before accounts -> core/strategy/src/jvmTest/kotlin/com/moneymanager/core/strategy/StarlingTest.kt: the account holder owns the Starling account when the holder was downloaded first
+  backfilling a matched person external id does not create an orphan revision -> core/strategy/src/jvmTest/kotlin/com/moneymanager/core/strategy/StarlingTest.kt: the holder is the person of that name a person made
+  declined starling feed items are imported but excluded from the account balance -> core/strategy/src/jvmTest/kotlin/com/moneymanager/core/strategy/StarlingTest.kt: a declined item is kept but not counted
 app/db/core/src/commonTest/kotlin/com/moneymanager/database/api/starling/StarlingCustomRulesE2ETest.kt
-  a reported balance defaults to the item currency
-  a reported balance in an unknown currency fails its item only
-  an item that is all fee is booked to the fee account
-  unique identifier attributes dedupe a second import of the same feed
-  an account rule attribute lands on the own account
-  a fee rule that reads no amount books the item without a fee
-  a downloaded account owner is named by the fallback name field
+  a reported balance defaults to the item currency -> core/strategy/src/jvmTest/kotlin/com/moneymanager/core/strategy/StarlingTest.kt: a reported balance is in the item currency unless it says otherwise
+  a reported balance in an unknown currency fails its item only -> differs
+  an item that is all fee is booked to the fee account -> core/strategy/src/jvmTest/kotlin/com/moneymanager/core/strategy/StarlingTest.kt: an item that is all fee is booked to the fee account
+  unique identifier attributes dedupe a second import of the same feed -> core/strategy/src/jvmTest/kotlin/com/moneymanager/core/strategy/StarlingTest.kt: an identifier of its own makes a second import of the same feed add nothing
+  an account rule attribute lands on the own account -> core/strategy/src/jvmTest/kotlin/com/moneymanager/core/strategy/StarlingTest.kt: an attribute of the Starling account lands on it
+  a fee rule that reads no amount books the item without a fee -> core/strategy/src/jvmTest/kotlin/com/moneymanager/core/strategy/StarlingTest.kt: a fee that reads no amount books the item without a fee
+  a downloaded account owner is named by the fallback name field -> core/strategy/src/jvmTest/kotlin/com/moneymanager/core/strategy/StarlingTest.kt: an account owner is named by its fallback name
 app/db/core/src/commonTest/kotlin/com/moneymanager/database/api/starling/StarlingFeedImportE2ETest.kt
-  starling feed items import with direction-based sign and minor-unit amounts
-  starling import of a saved legacy feed keeps identifying attributes and counterparty ownership
+  starling feed items import with direction-based sign and minor-unit amounts -> core/strategy/src/jvmTest/kotlin/com/moneymanager/core/strategy/StarlingTest.kt: feed items take their sign from the direction and their amounts from minor units
+  starling import of a saved legacy feed keeps identifying attributes and counterparty ownership -> core/strategy/src/jvmTest/kotlin/com/moneymanager/core/strategy/StarlingTest.kt: a feed kept from an earlier path keeps its identifiers and the people it names
 app/db/core/src/commonTest/kotlin/com/moneymanager/database/api/starling/StarlingImportErrorsE2ETest.kt
-  an item in an unknown currency fails on its own and the rest still import
-  transactions download and import against accounts held in an earlier session
-  repeating a download in the same session reuses what is stored and identifiers read accounts from another
+  an item in an unknown currency fails on its own and the rest still import -> differs
+  transactions download and import against accounts held in an earlier session -> core/strategy/src/jvmTest/kotlin/com/moneymanager/core/strategy/StarlingTest.kt: a feed reads the accounts an earlier download listed
+  repeating a download in the same session reuses what is stored and identifiers read accounts from another -> core/strategy/src/jvmTest/kotlin/com/moneymanager/core/strategy/StarlingTest.kt: a later download asks only for what the last did not cover and identifiers read accounts from an earlier one
 app/db/core/src/commonTest/kotlin/com/moneymanager/database/api/wise/IncrementalApiDownloadE2ETest.kt
   a second download fetches only the windows the first did not cover
   forcing a full download ignores the watermark

@@ -2,10 +2,19 @@ package com.moneymanager.core.strategy
 
 /** The strategies the app knows before a catalogue is installed: each written in the format a person writes one in. */
 val builtInStrategies: List<Strategy> by lazy {
-    listOf(MONZO_CSV, MONZO_API, MARCUS_CSV, SANTANDER_QIF, AMERICAN_EXPRESS_QIF, AMERICAN_EXPRESS_PDF, BARCLAYCARD_CSV, BARCLAYCARD_OFX)
-        .map {
-            StrategyJson.read(it)
-        }
+    listOf(
+        MONZO_CSV,
+        MONZO_API,
+        MARCUS_CSV,
+        STARLING_API,
+        SANTANDER_QIF,
+        AMERICAN_EXPRESS_QIF,
+        AMERICAN_EXPRESS_PDF,
+        BARCLAYCARD_CSV,
+        BARCLAYCARD_OFX,
+    ).map {
+        StrategyJson.read(it)
+    }
 }
 
 /**

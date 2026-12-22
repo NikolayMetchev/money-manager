@@ -31,11 +31,12 @@ fun Strategy.replay(
                 }
             val row = ItemRow(Item(JsonNull), scopes = scopes.mapValues { Item(it.value) }, lists = lists)
             val evaluation = Evaluation(row, emptyMap(), compiled)
-            val path = evaluation.text(Value.Text(request.path))?.value ?: continue
+            val paths = (listOf(request.path) + request.earlierPaths).mapNotNull { evaluation.text(Value.Text(it))?.value }
+            if (paths.isEmpty()) continue
             val query = request.query.mapValues { [_, value] -> evaluation.text(value)?.value }
             val matching =
                 pending.filter { [url, _] ->
-                    url.substringBefore('?') == base + path &&
+                    url.substringBefore('?').removePrefix(base) in paths &&
                         query.all { [name, value] -> value != null && requestedQuery(url)[name] == value }
                 }
             pending.removeAll(matching.toSet())

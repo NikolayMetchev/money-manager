@@ -208,6 +208,8 @@ private const val DEFAULT_TRIES = 5
 data class Request(
     val name: String,
     val path: String,
+    /** Paths it was once sent to, whose kept responses are its own. */
+    val earlierPaths: List<String> = emptyList(),
     val method: String = "GET",
     val query: Map<String, Value> = emptyMap(),
     /** A form body. */
@@ -239,6 +241,8 @@ data class Paging(
     val read: String? = null,
     /** For a token: it is a link, whose own query asks for the next page. */
     val link: Boolean = false,
+    /** For a link: which of its query parameters to send, when not all of them. */
+    val linkQuery: List<String> = emptyList(),
     /** For a token: it comes percent-encoded, and is decoded so that it goes back as the server wrote it. */
     val decode: Boolean = false,
     /** For an offset: count pages, from 1, rather than items. */
