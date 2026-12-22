@@ -20,6 +20,7 @@ The design is written with the recommendation.
 | 38 | Does a person have to confirm pairs that agree only nearly, in a comparison with another program? | No. They count as agreeing, and say how sure it is. One can be confirmed, but there is no "accept all" | [Checks](design/ui/checks.md#how-sure-it-is) |
 | 39 | Does a person ever see the app's own integrity check? | Only when it finds something, at the top of Checks. It runs in the background when a database is opened, and by hand in Set-up | [Checks](design/ui/checks.md#the-apps-own-check) |
 | 40 | Are a year's P60 and its running totals one page, or a page each? | One page for the year. Both ask whether the same payslips add up, and one list then shows what a year still lacks | [Pay](design/ui/pay.md#a-year) |
+| Q-U11-1 | Is a file that nothing recognises kept in the database? | Only if a person added it by hand. One that is found in a folder is listed with the reason, and stays there. A folder such as Downloads can hold hundreds of private papers, and the database goes to the cloud | [Sources](design/ui/sources.md#when-nothing-recognises-a-file) |
 
 ## Needs checking, not deciding
 

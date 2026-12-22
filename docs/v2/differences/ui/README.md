@@ -99,11 +99,21 @@ Looks aside, these are the reasons, and each became a rule of the [design](../..
 - **Changes:** the wizard always ends in Accounts. On `main` it ends on the screen that the device had open last, even if that
   was with another database.
 
-### Adding files: settled in outline
+### Adding files: settled
 
 - **`main`:** files are staged, then a strategy is applied to each, or to all. Files, downloads and re-imports have dialogs of
   their own. [#1397](https://github.com/NikolayMetchev/money-manager/issues/1397) found the folders confusing.
-- **v2:** one way for everything, with one report before and after.
+- **v2:** [one way for everything](../../design/ui/sources.md#adding), with one report before and after. It covers all files and
+  downloads of a run together, with the balances they lead to.
+- **Stays:** adding one or all, stopping, choosing a strategy, saying that a new account is one there is, folders by device, their
+  accounts and what they leave out, downloading everything again, the rows, page, text and tables of a file, requests and
+  responses, typing in what can't be read, the time covered and its holes, and removing and restoring, one or many.
+- **Changes:** nothing is staged. A file is in use or it isn't, and "ignored" is "left out" or "removed".
+- **Changes:** what an import would do is shown with its effect on other sources and on balances. `main` previews one CSV file,
+  and shows the effect of downloads and of re-importing only afterwards.
+- **Changes:** a changed strategy offers its files to be read again. A hole in the time covered is only called missing if the
+  balances say so. A file can be erased.
+- **Changes:** a file that no strategy fits stays in its folder ([Q-U11-1](../../decisions.md#undecided)). `main` stores it.
 
 ### Pay: settled
 
