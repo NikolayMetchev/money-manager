@@ -691,6 +691,19 @@ WHERE NOT EXISTS (SELECT 1 FROM entity_record_entity WHERE entity_record_entity.
 AND NOT EXISTS (SELECT 1 FROM leg_account WHERE leg_account.account_id = account_fee_account.fee_account_id)
 AND NOT EXISTS (SELECT 1 FROM entity_merge WHERE entity_merge.into_entity_id = account_fee_account.fee_account_id);
 
+-- Retain these identities so restoring the source can recognise the same accounts.
+removedOnlyAccounts:
+SELECT account.id FROM account
+WHERE EXISTS (SELECT 1 FROM entity_record_entity WHERE entity_id = account.id)
+AND NOT EXISTS (
+    SELECT 1 FROM entity_record_entity
+    JOIN active_entity_record ON active_entity_record.id = entity_record_entity.entity_record_id
+    WHERE entity_record_entity.entity_id = account.id
+)
+AND NOT EXISTS (SELECT 1 FROM leg_account WHERE account_id = account.id)
+AND NOT EXISTS (SELECT 1 FROM account_fee_account WHERE fee_account_id = account.id)
+AND NOT EXISTS (SELECT 1 FROM entity_merge WHERE entity_id = account.id OR into_entity_id = account.id);
+
 accountTransactions:
 SELECT DISTINCT leg.transaction_id FROM leg_account JOIN leg ON leg.id = leg_account.leg_id
 WHERE leg_account.account_id IN ? ORDER BY leg.transaction_id;

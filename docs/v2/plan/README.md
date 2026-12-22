@@ -383,7 +383,7 @@ balances are the same, on the files of the tests and on [real ones](#g-groundwor
 - [x] **U5a. [What history needs from the engine](../design/database/history.md).** One request is one change, every change has
   its device and says what it did to a source and which transactions it made, and earlier versions are complete. A whole
   change can be undone by one request (`undoRequest`).
-- [ ] **U5b. An account that only a removed file named leaves the lists.** It has no name or movement left, and is still
+- [x] **U5b. An account that only a removed file named leaves the lists.** It has no name or movement left, and is still
   shown. Its id has to stay, so that restoring the file finds it.
 - [ ] **U6. Build:** Why, and what changed
 - [x] **U7. Design:** [Transactions](../design/ui/transactions.md), with the form. The list, the page, one form for every

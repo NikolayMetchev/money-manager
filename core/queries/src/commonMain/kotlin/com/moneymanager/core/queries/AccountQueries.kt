@@ -43,6 +43,11 @@ class AccountQueries(
                     .idleFeeAccounts()
                     .awaitAsList()
                     .toSet()
+            val removedOnly =
+                database.entitiesQueries
+                    .removedOnlyAccounts()
+                    .awaitAsList()
+                    .toSet()
             val locations = queries.everyAccountLocation().awaitAsList().associate { it.account_id to it.location }
             val balances = balances()
             val withLegs = queries.legAccounts().awaitAsList().mapTo(mutableSetOf()) { accountKey(it.account_id, it.account) }
@@ -75,7 +80,7 @@ class AccountQueries(
                     location = locations[id],
                 )
             }
-            val ours = linked.keys.filter { it !in merges && it !in idle }.map { entry(name(it)) }
+            val ours = linked.keys.filter { it !in merges && it !in idle && it !in removedOnly }.map { entry(name(it)) }
             val unlinked = withLegs.filterIsInstance<AccountKey.Named>().map { entry(AccountName(it, it.name)) }
             val comparisons =
                 queries.everyComparisonAccount().awaitAsList().map {
