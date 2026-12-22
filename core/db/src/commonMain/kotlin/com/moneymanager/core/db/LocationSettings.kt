@@ -24,6 +24,8 @@ suspend fun MoneyManagerDatabase.saveHolidayCalendar(
         val calendar = queries.calendarByName(name.trim()).awaitAsOne().id
         queries.clearHolidays(calendar)
         for (date in dates) queries.insertHoliday(calendar, date)
+        // A new one is used by nothing yet.
+        if (existing != null) suggestionsQueries.outdateSuggestions()
         ledgerQueries.renewMark()
         calendar
     }
@@ -40,6 +42,7 @@ suspend fun MoneyManagerDatabase.setLedgerDefaultLocation(calendar: Long): Unit 
     this.transaction {
         if (settingsQueries.defaultLocation().awaitAsOneOrNull() != calendar) {
             settingsQueries.setDefaultLocation(calendar)
+            suggestionsQueries.outdateSuggestions()
             ledgerQueries.renewMark()
         }
     }
@@ -51,6 +54,7 @@ suspend fun MoneyManagerDatabase.setAccountHolidayCalendar(
     this.transaction {
         if (settingsQueries.accountLocation(account).awaitAsOneOrNull() != calendar) {
             if (calendar != null) settingsQueries.setAccountLocation(account, calendar) else settingsQueries.clearAccountLocation(account)
+            suggestionsQueries.outdateSuggestions()
             ledgerQueries.renewMark()
         }
     }

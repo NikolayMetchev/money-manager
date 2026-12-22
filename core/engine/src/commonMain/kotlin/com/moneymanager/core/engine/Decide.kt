@@ -102,9 +102,11 @@ suspend fun MoneyManagerDatabase.withdrawDecision(
         entityDecisionHistory(decision, change, "REMOVED")
         refreshAccountRecognition(change)
         refreshAssetRecognition(change)
-        replaceConclusions(concludeAll(), change)
+        val worked = concludeAll()
+        replaceConclusions(worked.counted, change)
         cleanupUnusedAccountPeople()
         cleanupUnusedAssets()
+        keepSuggestions(worked)
         ledgerQueries.renewMark()
     }
 }
@@ -133,10 +135,11 @@ internal suspend fun <T> MoneyManagerDatabase.decide(
     this.transactionWithResult {
         val change = newChange(at)
         val result = write(change)
-        val conclusions = concludeAll()
+        val worked = concludeAll()
         val setAside = ledgerQueries.setAsideRecords().awaitAsList().filter { it.record_id in about }
         require(setAside.none { it.reason == SIDES_DISAGREE }) { "The transaction would not add up" }
-        replaceConclusions(conclusions, change)
+        replaceConclusions(worked.counted, change)
+        keepSuggestions(worked)
         ledgerQueries.renewMark()
         result
     }

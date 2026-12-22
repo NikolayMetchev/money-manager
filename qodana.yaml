@@ -115,6 +115,9 @@ exclude:
   # [3] — `?: error(...)` inside runMoneyManagerComposeUiTest/use{} lambdas.
   - name: KotlinUnreachableCode
     paths:
+      # [3] - the code is run by the tests; the compiler, with -Werror, finds none of it unreachable.
+      - core/engine/src/commonMain/kotlin/com/moneymanager/core/engine/Legs.kt
+      - core/engine/src/commonMain/kotlin/com/moneymanager/core/engine/Requests.kt
       # [5] — the loop over the stored files' generated rows; ReadAgainTest runs it.
       - core/imports/src/commonMain/kotlin/com/moneymanager/core/imports/ReadAgain.kt
       # [5] — `awaitAsOneOrNull() ?: return` over generated queries, as for DecisionsKept.kt below. PlacesTest and
@@ -280,6 +283,9 @@ exclude:
   # invocation at runtime; the condition is not constant.
   - name: KotlinConstantConditions
     paths:
+      # [5] - the values come from declarations the linter doesn't resolve.
+      - core/engine/src/commonMain/kotlin/com/moneymanager/core/engine/Requests.kt
+      - core/engine/src/commonMain/kotlin/com/moneymanager/core/engine/StatedFigures.kt
       # [5] — an account's other names come from generated rows: the comparison is what leaves its own name out.
       - core/queries/src/commonMain/kotlin/com/moneymanager/core/queries/AccountQueries.kt
       - app/ui/transactions/src/commonTest/kotlin/com/moneymanager/ui/screens/transactions/AccountTransactionsScreenFixture.kt
@@ -302,6 +308,17 @@ exclude:
   # receiver's type lives in another module, so its members resolve to nothing here.
   - name: UnusedReceiverParameter
     paths:
+      # [5] - each body uses its receiver, which the linter doesn't resolve.
+      - core/engine/src/commonMain/kotlin/com/moneymanager/core/engine/EntityEdits.kt
+      - core/engine/src/commonMain/kotlin/com/moneymanager/core/engine/ImportReport.kt
+      - core/engine/src/commonMain/kotlin/com/moneymanager/core/engine/Legs.kt
+      - core/engine/src/commonMain/kotlin/com/moneymanager/core/engine/Requests.kt
+      - core/engine/src/commonMain/kotlin/com/moneymanager/core/engine/Transfer.kt
+      - core/imports/src/commonMain/kotlin/com/moneymanager/core/imports/Downloads.kt
+      - core/imports/src/commonMain/kotlin/com/moneymanager/core/imports/Folders.kt
+      - core/imports/src/commonMain/kotlin/com/moneymanager/core/imports/ReadAgain.kt
+      - core/strategy/src/commonMain/kotlin/com/moneymanager/core/strategy/FileReading.kt
+      - screens/cli/src/commonMain/kotlin/com/moneymanager/screens/cli/ImportJson.kt
       # [5] — each receiver is the database, whose generated queries the check runs.
       - core/sampledata/src/jvmTest/kotlin/com/moneymanager/core/sampledata/SampleFeatureChecks.kt
       # [5] — the receiver is the database, whose generated queries the helper runs.
@@ -410,6 +427,11 @@ exclude:
 
   - name: KDocUnresolvedReference
     paths:
+      # [5] - the linked declarations exist; the linter doesn't resolve them.
+      - core/db/src/commonMain/kotlin/com/moneymanager/core/db/LocationSettings.kt
+      - core/engine/src/commonMain/kotlin/com/moneymanager/core/engine/EntityMerges.kt
+      - core/engine/src/commonMain/kotlin/com/moneymanager/core/engine/Requests.kt
+      - core/imports/src/commonMain/kotlin/com/moneymanager/core/imports/ImportOutcome.kt
       # [5] — SQLiter's NO_VERSION_CHECK, imported by this native-only file.
       - utils/sqlite3/driver/src/nativeMain/kotlin/com/moneymanager/sqlite3/driver/NativeSqliteDrivers.kt
       # [5] — native code is analysed against the JVM (each module's `:<name>_ide_native`), where kotlinx.cinterop,
@@ -607,6 +629,14 @@ exclude:
       - app/ui/foundation/src/commonMain/kotlin/com/moneymanager/ui/navigation/Screen.kt
   - name: UnusedSymbol
     paths:
+      # [2] - temporary: foreignKeyProblems: used only higher in the stack. This line goes with the first use.
+      - core/db/src/commonMain/kotlin/com/moneymanager/core/db/Integrity.kt
+      # [2] - temporary: workedOutAgainBy: used only higher in the stack. This line goes with the first use.
+      - core/engine/src/commonMain/kotlin/com/moneymanager/core/engine/EngineVersion.kt
+      # [2] - temporary: saveSecrets, forgetSecrets: used only higher in the stack. This line goes with the first use.
+      - core/strategy/src/commonMain/kotlin/com/moneymanager/core/strategy/Connections.kt
+      # [2] - temporary: rowsFromText: used only higher in the stack. This line goes with the first use.
+      - core/strategy/src/commonMain/kotlin/com/moneymanager/core/strategy/TextLine.kt
       # [5] — v2's desktop entry point: main() and the functions it calls in the same file, reported in some scans
       # only.
       - screens/desktop/src/main/kotlin/com/moneymanager/screens/desktop/Main.kt
@@ -955,6 +985,8 @@ exclude:
 
   - name: RedundantInnerClassModifier
     paths:
+      # [5] - the class uses the outer class's database.
+      - core/strategy/src/commonMain/kotlin/com/moneymanager/core/strategy/FolderScanner.kt
       # [5] — the downloader resolves and executes the window and request branches in API replay tests.
       - core/strategy/src/commonMain/kotlin/com/moneymanager/core/strategy/Downloader.kt
   - name: RegExpRedundantEscape
@@ -965,11 +997,21 @@ exclude:
 
   - name: KotlinDeprecation
     paths:
+      # [5] - the compiler, with -Werror, accepts these; the linter misreads the types.
+      - core/queries/src/commonMain/kotlin/com/moneymanager/core/queries/SpendingQueries.kt
       # [5] — `text.ifEmpty { null }?.let` over generated rows, whose String columns the linter reads as a Sequence:
       # the result is nullable.
       - core/queries/src/commonMain/kotlin/com/moneymanager/core/queries/SetupQueries.kt
       # [5] — JsonRow.key is nullable, so the safe call for @key is needed.
       - core/strategy/src/commonMain/kotlin/com/moneymanager/core/strategy/Rows.kt
+  - name: EqualsOrHashCode
+    paths:
+      # A data class: equals() is generated.
+      - core/engine/src/commonMain/kotlin/com/moneymanager/core/engine/Transfer.kt
+  - name: UnusedVariable
+    paths:
+      # [5] - the pane is called on the next line, which the linter doesn't resolve.
+      - screens/frame/src/commonMain/kotlin/com/moneymanager/screens/frame/AppFrame.kt
 
 include:
   - name: CheckDependencyLicenses
