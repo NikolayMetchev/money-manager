@@ -25,7 +25,7 @@ interface Row {
 class Context(
     val values: Map<String, Fact<String>> = emptyMap(),
 ) {
-    operator fun plus(other: Map<String, Fact<String>>) = Context(values + other)
+    operator fun plus(other: Map<String, Fact<String>>): Context = Context(values + other)
 }
 
 /** A row of a table: a CSV, a sheet of a spreadsheet, a query's result. */
@@ -185,9 +185,9 @@ internal fun steps(path: String): List<Step> =
         listOfNotNull(name.takeIf { it.isNotEmpty() }?.let { Step.Field(it) }) + indexes
     }
 
-internal val MATCHED_LIST = Regex("""@([^\[]+)\[([^=]+)=([^]]+)]\.(.+)""")
+internal val MATCHED_LIST = Regex("""@([^\[]+)\[([^=]+)=([^\]]+)\]\.(.+)""")
 
-private val BRACKETS = Regex("""\[(\*|\d+)]""")
+private val BRACKETS = Regex("""\[(\*|\d+)\]""")
 
 /** Whether [name] is a path through an item rather than a column's name. */
 internal fun isPath(name: String): Boolean = '.' in name || BRACKETS.containsMatchIn(name)

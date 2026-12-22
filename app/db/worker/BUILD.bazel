@@ -25,7 +25,10 @@ npm_package(
         target = target,
         target_compatible_with = WEB_ONLY,
         visibility = ["//visibility:public"],
-        deps = ["@maven_kmp//:sqlite_wasm_" + target],
+        deps = [
+            "//utils/sqlite3/web:web_" + target,
+            "@maven_kmp//:sqlite_wasm_" + target,
+        ],
     )
     for target in WEB_TARGETS
 ]

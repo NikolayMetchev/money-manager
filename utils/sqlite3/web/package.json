@@ -1,0 +1,6 @@
+{
+  "name": "@moneymanager/sqlite-snapshot",
+  "private": true,
+  "type": "module",
+  "exports": { ".": "./snapshot.mjs" }
+}

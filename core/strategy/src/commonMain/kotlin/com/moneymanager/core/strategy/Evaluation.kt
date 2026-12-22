@@ -268,7 +268,7 @@ internal class Evaluation(
     }
 
     private companion object {
-        val GROUP_REFERENCE = Regex("""\$(?:(\d+)|\{(\w+)})""")
+        val GROUP_REFERENCE = Regex("""\$(?:(\d+)|\{(\w+)\})""")
     }
 }
 
