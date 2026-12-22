@@ -6,6 +6,7 @@ import com.moneymanager.core.db.LedgerLockedException
 import com.moneymanager.core.db.LedgerOpenException
 import com.moneymanager.core.session.Startup
 import com.moneymanager.localsettings.KEY_ARCHIVE_COMPRESSION_LEVEL
+import com.moneymanager.remotestorage.RemoteStorageException
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertContentEquals
@@ -244,7 +245,8 @@ class CloudDatabasesTest {
                 first.store.delete(first.location)
 
                 assertEquals(Startup.Open(first.location), first.databases.startup())
-                assertFailsWith<CloudPasswordNeeded> { first.databases.open(first.location) }
+                val needed = assertFailsWith<CloudPasswordNeeded> { first.databases.open(first.location) }
+                assertEquals(first.location, needed.location)
                 first.clouds.unlock(first.location, PASSWORD)
                 first.databases.open(first.location)
 
@@ -286,7 +288,8 @@ class CloudDatabasesTest {
                 second.create()
                 second.add("Travel")
 
-                assertFailsWith<CloudNameTaken> { second.connect() }
+                val taken = assertFailsWith<CloudNameTaken> { second.connect() }
+                assertEquals(listOf(NAME), taken.copies.map { it.database })
                 assertNull(second.clouds.binding(second.location))
                 second.clouds.connect(second.ledger, ACCOUNT, NAME, PASSWORD, replace = true)
 
@@ -318,6 +321,21 @@ class CloudDatabasesTest {
                 assertNull(first.clouds.binding(first.location))
                 assertEquals(listOf(other), folder.names())
                 first.add("Food")
+            }
+        }
+
+    @Test
+    fun signing_in_again_reaches_a_copy_whose_sign_in_is_refused() =
+        runTest {
+            withDevices { cloud, first, _ ->
+                first.create()
+                first.connect()
+                cloud.signInRefused = true
+                assertFailsWith<RemoteStorageException> { first.clouds.check(first.ledger) }
+
+                first.clouds.signInAgain(first.location)
+
+                assertEquals(Standing.SAME, first.clouds.check(first.ledger).standing)
             }
         }
 

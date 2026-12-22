@@ -52,6 +52,7 @@ kmp_test(
         "@maven_kmp//:androidx_test_runner",
         "@maven_kmp//:kotlinx_coroutines_test",
         "@maven_kmp//:sqldelight_async_extensions",
+        "//app/remotestorage/core",
     ],
     device_srcs = glob(["src/commonTest/kotlin/**/*.kt"]),
     keep_deps = ["@maven_kmp//:androidx_test_runner"],
@@ -67,6 +68,7 @@ kmp_test(
         "js",
     ],
     deps = [
+        "//app/remotestorage/core",
         "//bazel/kmp/deps:kotlin_test",
         "//core/db",
         "//core/engine",

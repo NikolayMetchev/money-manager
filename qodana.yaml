@@ -599,8 +599,7 @@ exclude:
       - screens/desktop/src/main/kotlin/com/moneymanager/screens/desktop/Main.kt
       # [5] — the native database manager, built by the old mm's native platform code, which belongs to no module.
       - app/db/core/src/nativeMain/kotlin/com/moneymanager/database/NativeDatabaseManager.kt
-      # [2] — what the status bar and the cloud dialogs read (docs/v2/plan, part U), and mm; CloudDatabasesTest
-      # covers them.
+      # [2] — for the status bar and the cloud dialogs (docs/v2/plan, part U). CloudDatabasesTest covers them.
       - core/cloud/src/commonMain/kotlin/com/moneymanager/core/cloud/CloudDatabases.kt
       - core/cloud/src/commonMain/kotlin/com/moneymanager/core/cloud/CloudException.kt
       # [2][5] — v2's database store: core/session, core/cloud, core/imports and the platforms' stores call it, and

@@ -13,6 +13,9 @@ class InMemoryCloud : RemoteStorageProviderFactory {
     /** Everything fails while this is set, as without a network. */
     var offline = false
 
+    /** The sign-in is no longer accepted, though it looks fine from here, until someone signs in again. */
+    var signInRefused = false
+
     fun folder(subfolder: String?): InMemoryFolder = folders.getOrPut(subfolder) { InMemoryFolder(this) }
 
     override fun types(): List<RemoteStorageType> = listOf(RemoteStorageType(ID, "In memory"))
@@ -57,7 +60,9 @@ class InMemoryFolder(
 
     override suspend fun isSignedIn() = true
 
-    override suspend fun signIn() = Unit
+    override suspend fun signIn() {
+        cloud.signInRefused = false
+    }
 
     override suspend fun signOut() = Unit
 
@@ -95,5 +100,6 @@ class InMemoryFolder(
 
     private fun reach() {
         if (cloud.offline) throw RemoteStorageException("The cloud can't be reached")
+        if (cloud.signInRefused) throw RemoteStorageException("Sign in again")
     }
 }
