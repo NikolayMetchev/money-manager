@@ -36,12 +36,13 @@ kmp_library(
 kmp_test(
     name = "test",
     associate = ":driver",
-    linux_deps = [
+    linux_srcs = glob(["src/linuxTest/kotlin/**/*.kt"]),
+    native_deps = [
         "//bazel/kmp/deps:kotlin_test",
         "@maven_kmp//:kotlinx_io_core",
         "@maven_kmp//:sqldelight_runtime",
     ],
-    linux_srcs = glob(["src/linuxTest/kotlin/**/*.kt"]),
+    native_srcs = glob(["src/nativeTest/kotlin/**/*.kt"]),
     native_targets = [
         "linuxArm64",
         "linuxX64",
