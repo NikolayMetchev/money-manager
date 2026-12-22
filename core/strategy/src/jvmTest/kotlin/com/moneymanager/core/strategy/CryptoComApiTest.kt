@@ -130,17 +130,21 @@ class CryptoComApiTest {
         }
 
     @Test
-    fun `an amount with more decimals than any asset needs is kept exactly`() =
+    fun `a trade with a fee of more than 18 decimals is unread and the others are imported`() =
         runTest {
             val precise =
                 """{"code":0,"result":{"data":[
                   {"instrument_name":"BTC_USD","side":"SELL","traded_quantity":"0.1","traded_price":"41000.00",
-                   "fees":"-0.5255701234567890123","fee_instrument_name":"USD","create_time":1700000000100,"trade_id":"t9","order_id":"o9"}
+                   "fees":"-0.5255701234567890123","fee_instrument_name":"USD","create_time":1700000000100,"trade_id":"t9","order_id":"o9"},
+                  {"instrument_name":"BTC_USD","side":"SELL","traded_quantity":"0.1","traded_price":"41000.00",
+                   "fees":"-0.525570123456789012","fee_instrument_name":"USD","create_time":1700000000200,"trade_id":"t10","order_id":"o10"}
                 ]}}"""
             val download = downloader(strategy, FakeServer { call, _ -> answer(call, trades = precise) }, NOW, SECRETS).download()
             withInMemoryLedger { database ->
-                database.import(download).requireSaved()
-                assertEquals("0.5255701234567890123", database.balances()["$FEES USD"])
+                val report = database.import(download)
+                report.requireSaved()
+                assertEquals(1, report.sources.single().unreadRows)
+                assertEquals("0.525570123456789012", database.balances()["$FEES USD"])
             }
         }
 

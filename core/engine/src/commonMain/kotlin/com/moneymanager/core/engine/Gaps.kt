@@ -116,6 +116,7 @@ suspend fun MoneyManagerDatabase.answerGap(
 ): Long {
     require(lines.isNotEmpty()) { "An answer needs a line" }
     require(lines.none { it.amount.compareTo(BigDecimal.ZERO) == 0 }) { "An answer's line moves something" }
+    lines.forEach { requireFitsLedger(it.amount) }
     val kind = this.openGapKind(record, gap)
     return decide(at, listOf(record)) { change ->
         val answer = this.typedAnswer(record, gap, lines, at)

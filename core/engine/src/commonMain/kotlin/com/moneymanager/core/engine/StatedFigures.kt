@@ -124,8 +124,9 @@ suspend fun MoneyManagerDatabase.typeWorth(
     amount: BigDecimal,
     worthAt: Instant,
     at: Instant,
-): Long =
-    decide(at, emptyList()) { change ->
+): Long {
+    requireFitsLedger(amount)
+    return decide(at, emptyList()) { change ->
         val ledger = ledgerQueries
         ledger.insertSource(at.toString())
         val source = ledger.lastId().awaitAsOne()
@@ -142,6 +143,7 @@ suspend fun MoneyManagerDatabase.typeWorth(
         refreshAssetRecognition(change)
         record
     }
+}
 
 /** One total that a document states, and what the same figure of the same subject adds up to over its period. */
 data class TotalPoint(

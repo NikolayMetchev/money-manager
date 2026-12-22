@@ -248,7 +248,8 @@ that `XBT` and `BTC` are one.
 
 - **An amount can be read before the asset is known,** and stays right when a line turns out to be in another asset.
 - **No asset has a setting that changes what its amounts mean.** The number of decimals is only for showing them.
-- **An amount with more than 18 decimals is not rounded.** Its row is reported as one that could not be read.
+- **An amount with more than 18 decimals is not rounded.** Its row is reported as one that could not be read,
+  and a request a person or a program makes with such an amount is refused. Zeros at the end are not extra precision.
 
 They are shown with the usual number of decimals, and with more if the amount has more, so nothing is hidden. If no source
 says what is usual, all the decimals there are.

@@ -52,17 +52,26 @@ internal fun agreeAtCommonDecimals(
         first.rounded(decimals).compareTo(second.rounded(decimals)) == 0
 }
 
-private const val LEDGER_DECIMALS = 18
+/** Every amount is kept in units of 10^-18 of its asset. */
+const val LEDGER_DECIMALS = 18
+
+/** Whether the ledger can hold the amount exactly. Zeros at its end are no extra precision: 1.50 is 1.5. */
+fun BigDecimal.fitsLedger(): Boolean = decimals() <= LEDGER_DECIMALS
+
+/** An amount the ledger can't hold is refused, never rounded. */
+internal fun requireFitsLedger(amount: BigDecimal) =
+    require(amount.fitsLedger()) { "An amount has more than $LEDGER_DECIMALS decimal places" }
+
 private val TWO = BigDecimal("2")
 
 /** The amount × 10^18 as a whole number, the form sub-lines and sub-legs are stored in. */
 internal fun BigDecimal.toLedgerUnits(): String {
+    requireFitsLedger(this)
     val text = plain()
     val negative = text.startsWith('-')
     val digits = text.removePrefix("-")
     val whole = digits.substringBefore('.')
     val fraction = digits.substringAfter('.', "")
-    require(fraction.length <= LEDGER_DECIMALS) { "An amount has more than $LEDGER_DECIMALS decimal places" }
     val units = (whole + fraction.padEnd(LEDGER_DECIMALS, '0')).trimStart('0').ifEmpty { "0" }
     return if (negative && units != "0") "-$units" else units
 }
