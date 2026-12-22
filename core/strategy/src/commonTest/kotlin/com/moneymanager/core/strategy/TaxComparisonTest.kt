@@ -7,7 +7,7 @@ import kotlin.test.assertTrue
 class TaxComparisonTest {
     @Test
     fun `a Koinly trade retains the fee in its separate currency`() {
-        val strategy = StrategyJson.read(KOINLY_CSV)
+        val strategy = KOINLY_CSV
         val fields =
             mapOf(
                 "ID (read-only)" to "K1",
@@ -36,7 +36,7 @@ class TaxComparisonTest {
 
     @Test
     fun `Accointing associates reciprocal wallet rows into one transfer`() {
-        val strategy = StrategyJson.read(ACCOINTING_EXCEL)
+        val strategy = ACCOINTING_EXCEL
         val from =
             mapOf(
                 "timeExecuted" to "2/1/2024 12:30:00",

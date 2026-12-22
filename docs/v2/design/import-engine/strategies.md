@@ -5,6 +5,11 @@ Status: **for review**. Part of the [import engine design](README.md).
 A strategy turns one kind of file, or one provider's API, into [import batches](batch.md). It is data, not code: a JSON
 document that a person can edit in the app, save to a file and give to someone else.
 
+**In the app, a strategy is a data class,** and `kotlinx.serialization` turns it into the JSON document and back. No code
+holds a strategy, or a piece of one, as a string of JSON: the built-in strategies are values of the same classes. So the
+compiler checks every field of a built-in one, a field is named in one place, and a strategy that is exported and imported
+again is the same value.
+
 **The main idea: a rule fills in a piece of a record.** The engine takes [import records](batch.md#the-model), so that is what
 a rule's `then` looks like. There is no second vocabulary to learn or to translate.
 

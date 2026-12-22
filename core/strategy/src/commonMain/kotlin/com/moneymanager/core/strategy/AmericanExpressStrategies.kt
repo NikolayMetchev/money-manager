@@ -7,46 +7,92 @@ package com.moneymanager.core.strategy
  * the PDF of one month have to pair. A payment into the card ("PAYMENT RECEIVED - THANK YOU")
  * doesn't say who paid, so its claim names no account: the engine finds the bank's record of it.
  */
-internal const val AMERICAN_EXPRESS_QIF =
-    """
-    {
-      "name": "American Express QIF",
-      "institution": "American Express",
-      "recognise": {
-        "kind": "qif",
-        "columns": ["Date", "Amount", "Payee", "Memo", "Category", "Transfer Account", "Check Number", "Cleared", "Account"],
-        "if": [{ "value": "{Memo}", "matches": "\\bProcess Date \\d{2}/\\d{2}/\\d{4}\\s*$" }]
-      },
-      "rules": [
-        {
-          "name": "Nothing moved",
-          "if": [{ "value": "{Amount}", "sign": "+", "not": true }, { "value": "{Amount}", "sign": "-", "not": true }],
-          "then": { "skip": "Moves nothing" }
-        },
-        {
-          "name": "Everything",
-          "then": {
-            "time": { "read": "{Date}", "formats": ["dd/MM/yyyy"], "zone": "UTC" },
-            "description": "{Payee}",
-            "attributes": {
-              "Reference": "{Check Number}",
-              "Process date": { "read": "{Memo}", "cases": [{ "matches": "\\bProcess Date (\\d{2}/\\d{2}/\\d{4})\\s*$", "gives": "$1" }] },
-              "Merchant type": { "read": "{Memo}", "cases": [{ "matches": "^\\s*(\\S.*?)\\s+Process Date\\b", "gives": "$1" }] }
-            },
-            "lines": {
-              "own": { "is": "own", "account": { "name": "American Express" }, "asset": { "currency": "GBP" }, "amount": "{Amount}" },
-              "other": { "is": "claimed" }
-            }
-          }
-        },
-        {
-          "name": "A merchant",
-          "if": [{ "value": "{Payee}", "matches": "^(?:PAYMENT|DIRECT DEBIT) RECEIVED\\b", "not": true }],
-          "then": { "lines": { "other": { "account": { "name": "{Payee}" } } } }
-        }
-      ]
-    }
-    """
+internal val AMERICAN_EXPRESS_QIF: Strategy
+    get() =
+        Strategy(
+            name = "American Express QIF",
+            institution = "American Express",
+            recognise =
+                Recognise(
+                    kind = FileKind.QIF,
+                    columns =
+                        listOf(
+                            "Date",
+                            "Amount",
+                            "Payee",
+                            "Memo",
+                            "Category",
+                            "Transfer Account",
+                            "Check Number",
+                            "Cleared",
+                            "Account",
+                        ),
+                    conditions =
+                        listOf(
+                            Condition(value = text("{Memo}"), matches = """\bProcess Date \d{2}/\d{2}/\d{4}\s*$"""),
+                        ),
+                ),
+            rules =
+                listOf(
+                    Rule(
+                        name = "Nothing moved",
+                        conditions =
+                            listOf(
+                                Condition(value = text("{Amount}"), sign = Sign.POSITIVE, not = true),
+                                Condition(value = text("{Amount}"), sign = Sign.NEGATIVE, not = true),
+                            ),
+                        then = Then(skip = text("Moves nothing")),
+                    ),
+                    Rule(
+                        name = "Everything",
+                        then =
+                            Then(
+                                time = Value.Time(read = text("{Date}"), formats = listOf("dd/MM/yyyy"), zone = text("UTC")),
+                                description = text("{Payee}"),
+                                attributes =
+                                    mapOf(
+                                        "Reference" to text("{Check Number}"),
+                                        "Process date" to
+                                            Value.Cases(
+                                                read = text("{Memo}"),
+                                                cases =
+                                                    listOf(
+                                                        Case(matches = """\bProcess Date (\d{2}/\d{2}/\d{4})\s*$""", gives = text("$1")),
+                                                    ),
+                                            ),
+                                        "Merchant type" to
+                                            Value.Cases(
+                                                read = text("{Memo}"),
+                                                cases = listOf(Case(matches = """^\s*(\S.*?)\s+Process Date\b""", gives = text("$1"))),
+                                            ),
+                                    ),
+                                lines =
+                                    mapOf(
+                                        "own" to
+                                            LinePart(
+                                                standing = LineIs.OWN,
+                                                account = named("American Express"),
+                                                asset = AssetPart(currency = text("GBP")),
+                                                amount = text("{Amount}"),
+                                            ),
+                                        "other" to LinePart(standing = LineIs.CLAIMED),
+                                    ),
+                            ),
+                    ),
+                    Rule(
+                        name = "A merchant",
+                        conditions =
+                            listOf(
+                                Condition(
+                                    value = text("{Payee}"),
+                                    matches = """^(?:PAYMENT|DIRECT DEBIT) RECEIVED\b""",
+                                    not = true,
+                                ),
+                            ),
+                        then = Then(lines = mapOf("other" to LinePart(account = named("{Payee}")))),
+                    ),
+                ),
+        )
 
 /**
  * American Express's monthly PDF statements, in every layout since 2008. The text rules read the statement date from the page
@@ -58,76 +104,109 @@ internal const val AMERICAN_EXPRESS_QIF =
  * Rows carry no year, so it is the statement's, or the year before for a date after the statement's. Payments into the card,
  * and a credit balance paid back, don't say which bank: their claims name no account, and the engine finds the bank's record.
  */
-internal const val AMERICAN_EXPRESS_PDF =
-    """
-    {
-      "name": "American Express PDF",
-      "institution": "American Express",
-      "recognise": { "kind": "pdf", "columns": ["statementDate", "website"] },
-      "text": [
-        {
-          "name": "Website",
-          "then": { "capture": "\\b(?<website>americanexpress\\.co\\.uk)\\b", "row": "every" }
-        },
-        {
-          "name": "Statement date",
-          "then": { "capture": "xxxx-xxxxxx-\\d+\\s+(?<statementDate>\\d{2}/\\d{2}/\\d{2})\\b", "row": "every" }
-        },
-        {
-          "name": "Transaction",
-          "then": {
-            "capture": "^(?<month>Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]* +(?<day>\\d{1,2})(?: +(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]* +\\d{1,2} +| {2,})(?<description>.+?) {2,}(?:(?<foreignAmount>[\\d,]+\\.\\d\\d) +)?(?<amount>[\\d,]+\\.\\d\\d)$",
-            "row": "new",
-            "set": { "date": "{day} {month}" }
-          }
-        },
-        { "name": "Credit", "then": { "capture": "^(?:.*\\s)?(?<credit>CR)$", "row": "same" } },
-        { "name": "Exchange rate", "then": { "capture": "\\bExchange Rate (?<exchangeRate>\\d*\\.\\d+)", "row": "same" } },
-        { "name": "Foreign fee", "then": { "capture": "\\bNonsterling Transaction Fee (?<foreignFee>\\d*\\.\\d+)", "row": "same" } },
-        { "name": "Section total", "then": { "capture": "^Total\\b", "row": "new" } }
-      ],
-      "rules": [
-        {
-          "name": "A section's total",
-          "if": [{ "value": "{date}", "blank": true }],
-          "then": { "skip": "A section's total, not a transaction" }
-        },
-        {
-          "name": "Nothing moved",
-          "if": [{ "value": "{amount}", "sign": "+", "not": true }, { "value": "{amount}", "sign": "-", "not": true }],
-          "then": { "skip": "Moves nothing" }
-        },
-        {
-          "name": "A credit",
-          "if": [{ "value": "{credit}", "blank": false }],
-          "then": { "lines": { "own": { "is": "own", "amount": "{amount}" } } }
-        },
-        {
-          "name": "Everything",
-          "then": {
-            "time": {
-              "read": "{date}",
-              "formats": ["d MMM"],
-              "zone": "UTC",
-              "yearFrom": { "read": "{statementDate}", "formats": ["dd/MM/yy"] }
-            },
-            "description": "{description}",
-            "attributes": {
-              "Foreign amount": "{foreignAmount}",
-              "Exchange rate": "{exchangeRate}",
-              "Foreign fee": "{foreignFee}"
-            },
-            "lines": {
-              "own": { "is": "own", "account": { "name": "American Express" }, "asset": { "currency": "GBP" }, "amount": "-{amount}" },
-              "other": { "is": "claimed" }
-            }
-          }
-        },
-        {
-          "name": "A merchant",
-          "if": [{ "value": "{description}", "matches": "^(?:(?:PAYMENT|DIRECT DEBIT) RECEIVED|CREDIT BALANCE REFUNDED)\\b", "not": true }],
-          "then": { "lines": { "other": { "account": { "name": "{description}" } } } }
-        }
-      ]
-    }
-    """
+internal val AMERICAN_EXPRESS_PDF: Strategy
+    get() =
+        Strategy(
+            name = "American Express PDF",
+            institution = "American Express",
+            recognise = Recognise(kind = FileKind.PDF, columns = listOf("statementDate", "website")),
+            text =
+                listOf(
+                    Rule(
+                        name = "Website",
+                        then = Then(capture = """\b(?<website>americanexpress\.co\.uk)\b""", row = TextRow.EVERY),
+                    ),
+                    Rule(
+                        name = "Statement date",
+                        then = Then(capture = """xxxx-xxxxxx-\d+\s+(?<statementDate>\d{2}/\d{2}/\d{2})\b""", row = TextRow.EVERY),
+                    ),
+                    Rule(
+                        name = "Transaction",
+                        then =
+                            Then(
+                                capture =
+                                    "^(?<month>Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|" +
+                                        """Dec)[a-z]* +(?<day>\d{1,2})(?: +(?:Jan|Feb|Mar|Apr|May|Jun|Jul|""" +
+                                        """Aug|Sep|Oct|Nov|Dec)[a-z]* +\d{1,2} +| {2,})(?<description>.+?) """ +
+                                        """{2,}(?:(?<foreignAmount>[\d,]+\.\d\d) +)?(?<amount>[\d,]+\.\d\d)$""",
+                                row = TextRow.NEW,
+                                set = mapOf("date" to text("{day} {month}")),
+                            ),
+                    ),
+                    Rule(name = "Credit", then = Then(capture = """^(?:.*\s)?(?<credit>CR)$""", row = TextRow.SAME)),
+                    Rule(
+                        name = "Exchange rate",
+                        then = Then(capture = """\bExchange Rate (?<exchangeRate>\d*\.\d+)""", row = TextRow.SAME),
+                    ),
+                    Rule(
+                        name = "Foreign fee",
+                        then = Then(capture = """\bNonsterling Transaction Fee (?<foreignFee>\d*\.\d+)""", row = TextRow.SAME),
+                    ),
+                    Rule(name = "Section total", then = Then(capture = """^Total\b""", row = TextRow.NEW)),
+                ),
+            rules =
+                listOf(
+                    Rule(
+                        name = "A section's total",
+                        conditions = listOf(Condition(value = text("{date}"), blank = true)),
+                        then = Then(skip = text("A section's total, not a transaction")),
+                    ),
+                    Rule(
+                        name = "Nothing moved",
+                        conditions =
+                            listOf(
+                                Condition(value = text("{amount}"), sign = Sign.POSITIVE, not = true),
+                                Condition(value = text("{amount}"), sign = Sign.NEGATIVE, not = true),
+                            ),
+                        then = Then(skip = text("Moves nothing")),
+                    ),
+                    Rule(
+                        name = "A credit",
+                        conditions = listOf(Condition(value = text("{credit}"), blank = false)),
+                        then = Then(lines = mapOf("own" to LinePart(standing = LineIs.OWN, amount = text("{amount}")))),
+                    ),
+                    Rule(
+                        name = "Everything",
+                        then =
+                            Then(
+                                time =
+                                    Value.Time(
+                                        read = text("{date}"),
+                                        formats = listOf("d MMM"),
+                                        zone = text("UTC"),
+                                        yearFrom = Value.Time(read = text("{statementDate}"), formats = listOf("dd/MM/yy")),
+                                    ),
+                                description = text("{description}"),
+                                attributes =
+                                    mapOf(
+                                        "Foreign amount" to text("{foreignAmount}"),
+                                        "Exchange rate" to text("{exchangeRate}"),
+                                        "Foreign fee" to text("{foreignFee}"),
+                                    ),
+                                lines =
+                                    mapOf(
+                                        "own" to
+                                            LinePart(
+                                                standing = LineIs.OWN,
+                                                account = named("American Express"),
+                                                asset = AssetPart(currency = text("GBP")),
+                                                amount = text("-{amount}"),
+                                            ),
+                                        "other" to LinePart(standing = LineIs.CLAIMED),
+                                    ),
+                            ),
+                    ),
+                    Rule(
+                        name = "A merchant",
+                        conditions =
+                            listOf(
+                                Condition(
+                                    value = text("{description}"),
+                                    matches = """^(?:(?:PAYMENT|DIRECT DEBIT) RECEIVED|CREDIT BALANCE REFUNDED)\b""",
+                                    not = true,
+                                ),
+                            ),
+                        then = Then(lines = mapOf("other" to LinePart(account = named("{description}")))),
+                    ),
+                ),
+        )

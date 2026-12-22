@@ -855,6 +855,14 @@ exclude:
       - core/strategy/src/commonMain/kotlin/com/moneymanager/core/strategy/Check.kt
       - core/strategy/src/commonMain/kotlin/com/moneymanager/core/strategy/CryptoComStrategies.kt
       - core/strategy/src/commonMain/kotlin/com/moneymanager/core/strategy/PayPalStrategies.kt
+      # [2] — reached only through builtInStrategies, which other modules consume, so what it lists (and what those
+      # definitions share) reads as unused. CatalogueTest and the strategy tests import with them.
+      - core/strategy/src/commonMain/kotlin/com/moneymanager/core/strategy/CompanyNames.kt
+      - core/strategy/src/commonMain/kotlin/com/moneymanager/core/strategy/LedgerComparisonStrategies.kt
+      - core/strategy/src/commonMain/kotlin/com/moneymanager/core/strategy/MonzoStrategies.kt
+      - core/strategy/src/commonMain/kotlin/com/moneymanager/core/strategy/PayslipStrategies.kt
+      - core/strategy/src/commonMain/kotlin/com/moneymanager/core/strategy/RevolutStrategies.kt
+      - core/strategy/src/commonMain/kotlin/com/moneymanager/core/strategy/WiseStrategies.kt
       # [2][5] — download execution, signing and comparison expectations are exercised by the strategy and comparison tests.
       - core/strategy/src/commonMain/kotlin/com/moneymanager/core/strategy/Downloader.kt
       - core/strategy/src/commonMain/kotlin/com/moneymanager/core/strategy/Signing.kt

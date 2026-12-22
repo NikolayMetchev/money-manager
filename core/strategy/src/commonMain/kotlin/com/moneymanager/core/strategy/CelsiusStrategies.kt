@@ -8,53 +8,82 @@ package com.moneymanager.core.strategy
  * was tried again in a new row, so it stays on record but is void. A row of a type this doesn't know can't be read, rather
  * than leaving a balance silently wrong.
  */
-internal const val CELSIUS_CSV =
-    """
-    {
-      "name": "Celsius CSV",
-      "institution": "Celsius Network",
-      "recognise": {
-        "kind": "csv",
-        "columns": [
-          "Internal id", "Date and time", "Transaction type", "Coin type", "Coin amount", "USD Value", "Original Reward Coin",
-          "Reward Amount In Original Coin", "Confirmed"
-        ]
-      },
-      "rules": [
-        {
-          "then": {
-            "time": { "read": "{Date and time}", "formats": ["MMMM d, yyyy h:mm a", "MMMM d, yyyy"], "zone": "UTC" },
-            "description": "{Transaction type}",
-            "identifiers": { "Celsius id": "{Internal id}" },
-            "attributes": {
-              "Celsius type": "{Transaction type}", "USD value": "{USD Value}", "Original reward coin": "{Original Reward Coin}",
-              "Original reward amount": "{Reward Amount In Original Coin}"
-            },
-            "lines": {
-              "own": {
-                "is": "own",
-                "account": { "name": "Celsius Network" },
-                "asset": { "ids": { "Celsius asset code": "{Coin type}" } },
-                "amount": "{Coin amount}"
-              }
-            }
-          }
-        },
-        {
-          "name": "Not confirmed",
-          "if": [{ "value": "{Confirmed}", "is": "No" }],
-          "then": { "void": "Not confirmed by Celsius" }
-        },
-        {
-          "name": "A reward",
-          "if": [{ "value": "{Transaction type}", "matches": "Reward$" }],
-          "then": { "lines": { "other": { "is": "claimed", "account": { "name": "Celsius Rewards" } } } }
-        },
-        {
-          "name": "Money in or out says nothing of the other wallet",
-          "if": [{ "value": "{Transaction type}", "is": ["Transfer", "Withdrawal"] }],
-          "then": { "lines": { "other": { "is": "claimed" } } }
-        }
-      ]
-    }
-    """
+internal val CELSIUS_CSV: Strategy
+    get() =
+        Strategy(
+            name = "Celsius CSV",
+            institution = "Celsius Network",
+            recognise =
+                Recognise(
+                    kind = FileKind.CSV,
+                    columns =
+                        listOf(
+                            "Internal id",
+                            "Date and time",
+                            "Transaction type",
+                            "Coin type",
+                            "Coin amount",
+                            "USD Value",
+                            "Original Reward Coin",
+                            "Reward Amount In Original Coin",
+                            "Confirmed",
+                        ),
+                ),
+            rules =
+                listOf(
+                    Rule(
+                        then =
+                            Then(
+                                time =
+                                    Value.Time(
+                                        read = text("{Date and time}"),
+                                        formats = listOf("MMMM d, yyyy h:mm a", "MMMM d, yyyy"),
+                                        zone = text("UTC"),
+                                    ),
+                                description = text("{Transaction type}"),
+                                identifiers = mapOf("Celsius id" to text("{Internal id}")),
+                                attributes =
+                                    mapOf(
+                                        "Celsius type" to text("{Transaction type}"),
+                                        "USD value" to text("{USD Value}"),
+                                        "Original reward coin" to text("{Original Reward Coin}"),
+                                        "Original reward amount" to text("{Reward Amount In Original Coin}"),
+                                    ),
+                                lines =
+                                    mapOf(
+                                        "own" to
+                                            LinePart(
+                                                standing = LineIs.OWN,
+                                                account = named("Celsius Network"),
+                                                asset = AssetPart(ids = mapOf("Celsius asset code" to text("{Coin type}"))),
+                                                amount = text("{Coin amount}"),
+                                            ),
+                                    ),
+                            ),
+                    ),
+                    Rule(
+                        name = "Not confirmed",
+                        conditions = listOf(Condition(value = text("{Confirmed}"), isAny = listOf(text("No")))),
+                        then = Then(void = text("Not confirmed by Celsius")),
+                    ),
+                    Rule(
+                        name = "A reward",
+                        conditions = listOf(Condition(value = text("{Transaction type}"), matches = "Reward$")),
+                        then =
+                            Then(
+                                lines = mapOf("other" to LinePart(standing = LineIs.CLAIMED, account = named("Celsius Rewards"))),
+                            ),
+                    ),
+                    Rule(
+                        name = "Money in or out says nothing of the other wallet",
+                        conditions =
+                            listOf(
+                                Condition(
+                                    value = text("{Transaction type}"),
+                                    isAny = listOf(text("Transfer"), text("Withdrawal")),
+                                ),
+                            ),
+                        then = Then(lines = mapOf("other" to LinePart(standing = LineIs.CLAIMED))),
+                    ),
+                ),
+        )

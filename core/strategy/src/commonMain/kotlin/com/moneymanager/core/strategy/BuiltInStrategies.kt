@@ -1,6 +1,6 @@
 package com.moneymanager.core.strategy
 
-/** The strategies the app knows before a catalogue is installed: each written in the format a person writes one in. */
+/** The strategies the app knows before a catalogue is installed: as data, which [StrategyJson] writes to a file. */
 val builtInStrategies: List<Strategy> by lazy {
     listOf(
         MONZO_CSV,
@@ -42,9 +42,7 @@ val builtInStrategies: List<Strategy> by lazy {
         AMERICAN_EXPRESS_PDF,
         BARCLAYCARD_CSV,
         BARCLAYCARD_OFX,
-    ).map {
-        StrategyJson.read(it)
-    }
+    )
 }
 
 /**
@@ -54,61 +52,114 @@ val builtInStrategies: List<Strategy> by lazy {
  * transaction id, but its running balance makes each row unique, and overlapping exports repeat a row exactly, so the account,
  * date, amount and balance identify a row.
  */
-private const val MARCUS_CSV =
-    """
-    {
-      "name": "Marcus CSV",
-      "institution": "Marcus",
-      "recognise": {
-        "kind": "csv",
-        "columns": ["TransactionDate", "Description", "Value", "AccountBalance", "AccountName", "AccountNumber"]
-      },
-      "rules": [
-        {
-          "then": {
-            "time": { "read": "{TransactionDate}", "formats": ["yyyyMMdd"] },
-            "description": "{Description}",
-            "identifiers": { "Marcus row": "{AccountNumber} {TransactionDate} {Value} {AccountBalance}" },
-            "lines": {
-              "own": {
-                "is": "own",
-                "account": { "name": "Marcus", "bank": { "country": "GB", "number": "{AccountNumber}" } },
-                "asset": { "currency": "GBP" },
-                "amount": "{Value}"
-              },
-              "balance": {
-                "is": "balance",
-                "account": { "name": "Marcus", "bank": { "country": "GB", "number": "{AccountNumber}" } },
-                "asset": { "currency": "GBP" },
-                "amount": "{AccountBalance}"
-              }
-            }
-          }
-        },
-        {
-          "name": "A transfer to or from another account",
-          "if": [{ "value": "{Description}", "matches": "^(?:Transfer from|Withdrawal to)\\s+\\d+$" }],
-          "then": {
-            "lines": {
-              "other": {
-                "is": "claimed",
-                "account": {
-                  "name": { "read": "{Description}", "cases": [{ "matches": "(\\d+)$", "gives": "Account $1" }] },
-                  "bank": { "country": "GB", "number": { "read": "{Description}", "cases": [{ "matches": "(\\d+)$", "gives": "$1" }] } }
-                }
-              }
-            }
-          }
-        },
-        {
-          "name": "Interest",
-          "if": [{ "value": "{Description}", "matches": "^Interest\\b" }],
-          "then": { "lines": { "other": { "is": "claimed", "account": { "name": "Marcus Interest" } } } }
-        },
-        {
-          "name": "Anything else",
-          "then": { "lines": { "other": { "is": "claimed", "account": { "name": "{Description}" } } } }
-        }
-      ]
-    }
-    """.trimIndent()
+private val MARCUS_CSV: Strategy
+    get() =
+        Strategy(
+            name = "Marcus CSV",
+            institution = "Marcus",
+            recognise =
+                Recognise(
+                    kind = FileKind.CSV,
+                    columns = listOf("TransactionDate", "Description", "Value", "AccountBalance", "AccountName", "AccountNumber"),
+                ),
+            rules =
+                listOf(
+                    Rule(
+                        then =
+                            Then(
+                                time = Value.Time(read = text("{TransactionDate}"), formats = listOf("yyyyMMdd")),
+                                description = text("{Description}"),
+                                identifiers = mapOf("Marcus row" to text("{AccountNumber} {TransactionDate} {Value} {AccountBalance}")),
+                                lines =
+                                    mapOf(
+                                        "own" to
+                                            LinePart(
+                                                standing = LineIs.OWN,
+                                                account =
+                                                    described(
+                                                        AccountPart(
+                                                            name = text("Marcus"),
+                                                            bank = BankPart(country = text("GB"), number = text("{AccountNumber}")),
+                                                        ),
+                                                    ),
+                                                asset = AssetPart(currency = text("GBP")),
+                                                amount = text("{Value}"),
+                                            ),
+                                        "balance" to
+                                            LinePart(
+                                                standing = LineIs.BALANCE,
+                                                account =
+                                                    described(
+                                                        AccountPart(
+                                                            name = text("Marcus"),
+                                                            bank = BankPart(country = text("GB"), number = text("{AccountNumber}")),
+                                                        ),
+                                                    ),
+                                                asset = AssetPart(currency = text("GBP")),
+                                                amount = text("{AccountBalance}"),
+                                            ),
+                                    ),
+                            ),
+                    ),
+                    Rule(
+                        name = "A transfer to or from another account",
+                        conditions =
+                            listOf(
+                                Condition(
+                                    value = text("{Description}"),
+                                    matches = """^(?:Transfer from|Withdrawal to)\s+\d+$""",
+                                ),
+                            ),
+                        then =
+                            Then(
+                                lines =
+                                    mapOf(
+                                        "other" to
+                                            LinePart(
+                                                standing = LineIs.CLAIMED,
+                                                account =
+                                                    described(
+                                                        AccountPart(
+                                                            name =
+                                                                Value.Cases(
+                                                                    read = text("{Description}"),
+                                                                    cases =
+                                                                        listOf(
+                                                                            Case(matches = """(\d+)$""", gives = text("Account $1")),
+                                                                        ),
+                                                                ),
+                                                            bank =
+                                                                BankPart(
+                                                                    country = text("GB"),
+                                                                    number =
+                                                                        Value.Cases(
+                                                                            read = text("{Description}"),
+                                                                            cases =
+                                                                                listOf(
+                                                                                    Case(matches = """(\d+)$""", gives = text("$1")),
+                                                                                ),
+                                                                        ),
+                                                                ),
+                                                        ),
+                                                    ),
+                                            ),
+                                    ),
+                            ),
+                    ),
+                    Rule(
+                        name = "Interest",
+                        conditions = listOf(Condition(value = text("{Description}"), matches = """^Interest\b""")),
+                        then =
+                            Then(
+                                lines = mapOf("other" to LinePart(standing = LineIs.CLAIMED, account = named("Marcus Interest"))),
+                            ),
+                    ),
+                    Rule(
+                        name = "Anything else",
+                        then =
+                            Then(
+                                lines = mapOf("other" to LinePart(standing = LineIs.CLAIMED, account = named("{Description}"))),
+                            ),
+                    ),
+                ),
+        )
