@@ -142,6 +142,19 @@ SELECT 'Fee is not on a fee account', record_line_fee.record_line_id
 FROM record_line_fee JOIN record_line_account ON record_line_account.record_line_id = record_line_fee.charged_line_id
 JOIN record_line_match ON record_line_match.line_id = record_line_fee.record_line_id
 WHERE NOT EXISTS (SELECT 1 FROM leg_account WHERE leg_account.leg_id = record_line_match.leg_id)
+UNION ALL
+SELECT 'The last thing done to a source does not agree with whether it is in use', change_source.source_id
+FROM change_source
+WHERE change_source.change_id = (SELECT MAX(latest.change_id) FROM change_source AS latest WHERE latest.source_id = change_source.source_id)
+AND (change_source.action = 'REMOVED')
+    <> EXISTS (SELECT 1 FROM source_removed WHERE source_removed.source_id = change_source.source_id)
+UNION ALL
+SELECT 'No change made the transaction', ledger_transaction.id FROM ledger_transaction
+WHERE NOT EXISTS (SELECT 1 FROM transaction_made WHERE transaction_made.transaction_id = ledger_transaction.id)
+UNION ALL
+SELECT 'A version of a transaction from before it was made', transaction_version.transaction_id
+FROM transaction_version JOIN transaction_made ON transaction_made.transaction_id = transaction_version.transaction_id
+WHERE transaction_version.change_id <= transaction_made.change_id
 ORDER BY problem, object_id;
 
 transactionIds:

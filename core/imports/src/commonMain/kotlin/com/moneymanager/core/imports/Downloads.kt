@@ -4,6 +4,7 @@ import com.moneymanager.core.engine.ImportReport
 import com.moneymanager.core.engine.ImportRequest
 import com.moneymanager.core.engine.RequestStatus
 import com.moneymanager.core.engine.applyRequest
+import com.moneymanager.core.model.ChangeStamp
 import com.moneymanager.core.strategy.Connection
 import com.moneymanager.core.strategy.Connections
 import com.moneymanager.core.strategy.HttpTransport
@@ -104,7 +105,7 @@ private suspend fun ImportRun.downloadOne(
                     }
                 }
             report("Reading")
-            val saved = database.applyRequest(ImportRequest(time = clock(), downloads = listOf(prepared.batch)))
+            val saved = database.applyRequest(ImportRequest(time = ChangeStamp(clock(), device), downloads = listOf(prepared.batch)))
             check(saved.status == RequestStatus.SAVED) { problemsOf(saved) ?: "It was refused" }
             read(connection, prepared, saved, ::clean)
         }

@@ -16,6 +16,7 @@ import com.moneymanager.core.engine.createEntity
 import com.moneymanager.core.model.AccountRecord
 import com.moneymanager.core.model.EventTime
 import com.moneymanager.core.model.Fact
+import com.moneymanager.test.core.db.onTestDevice
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -267,17 +268,17 @@ class PayPalTest {
 
     /** With no PayPal file, a person types how other statements write a payment through PayPal. */
     private suspend fun MoneyManagerDatabase.payPalTyped() {
-        val payPal = createEntity(EntityKind.ACCOUNT, "PayPal", AT)
-        addEntityFacts(payPal, listOf(TypedFact.Through("""(?i)^PAYPAL\s*\*\s*(.+?)(?:\s{2,}.*)?$""")), AT)
+        val payPal = createEntity(EntityKind.ACCOUNT, "PayPal", AT.onTestDevice())
+        addEntityFacts(payPal, listOf(TypedFact.Through("""(?i)^PAYPAL\s*\*\s*(.+?)(?:\s{2,}.*)?$""")), AT.onTestDevice())
     }
 
     private suspend fun MoneyManagerDatabase.curve() {
-        val curve = createEntity(EntityKind.ACCOUNT, "Curve", AT)
-        addEntityFacts(curve, listOf(TypedFact.Through("(?i)^(?:Refund: )?CRV\\*(.+)$")), AT)
+        val curve = createEntity(EntityKind.ACCOUNT, "Curve", AT.onTestDevice())
+        addEntityFacts(curve, listOf(TypedFact.Through("(?i)^(?:Refund: )?CRV\\*(.+)$")), AT.onTestDevice())
     }
 
     private suspend fun MoneyManagerDatabase.import(file: FileBatch) {
-        val result = applyRequest(ImportRequest(listOf(file), AT))
+        val result = applyRequest(ImportRequest(listOf(file), AT.onTestDevice()))
         assertEquals(RequestStatus.SAVED, result.status, "$result")
     }
 

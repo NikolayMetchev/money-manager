@@ -8,6 +8,7 @@ import com.moneymanager.core.engine.ImportRequest
 import com.moneymanager.core.engine.RequestStatus
 import com.moneymanager.core.engine.applyRequest
 import com.moneymanager.core.model.EventTime
+import com.moneymanager.test.core.db.onTestDevice
 import kotlinx.coroutines.test.runTest
 import org.apache.poi.xssf.usermodel.XSSFWorkbook
 import java.io.ByteArrayOutputStream
@@ -134,7 +135,7 @@ class CryptoComWorkbookTest {
         }
 
     private suspend fun MoneyManagerDatabase.import(file: FileBatch) {
-        val result = applyRequest(ImportRequest(listOf(file), AT))
+        val result = applyRequest(ImportRequest(listOf(file), AT.onTestDevice()))
         assertEquals(RequestStatus.SAVED, result.status, "$result")
     }
 

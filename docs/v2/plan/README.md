@@ -381,9 +381,11 @@ balances are the same, on the files of the tests and on [real ones](#g-groundwor
 
 - [x] **U5. Design:** [Why, and what changed](../design/ui/evidence.md). It also sets the headings and drawings that [every
   design of a page](../design/ui/README.md#filling-it-in) has.
-- [ ] **U5a. What history needs from the engine.** One request is one change, every change has its device and says what it did
-  to a source and which transactions it made, and earlier versions are complete. The list is in [the
-  design](../design/ui/evidence.md#what-has-to-be-added). Done before U6.
+- [x] **U5a. [What history needs from the engine](../design/database/history.md).** One request is one change, every change has
+  its device and says what it did to a source and which transactions it made, and earlier versions are complete. A whole
+  change can be undone by one request (`undoRequest`).
+- [ ] **U5b. An account that only a removed file named leaves the lists.** It has no name or movement left, and is still
+  shown. Its id has to stay, so that restoring the file finds it.
 - [ ] **U6. Build:** Why, and what changed
 - [x] **U7. Design:** [Transactions](../design/ui/transactions.md), with the form. The list, the page, one form for every
   transaction, joining two, finding a refund's purchase and changing many at once.
@@ -434,7 +436,7 @@ balances are the same, on the files of the tests and on [real ones](#g-groundwor
 - [ ] **U18. Build:** Checks
 - [x] **U19. Design:** [History](../design/ui/history.md). One line for each save, named after its cause, never pruned. A
   change of thousands is counted by what differs, undoing previews what it will do, and what can't be undone says why.
-- [ ] **U19a. What History needs from the engine.** The request that undoes a change, that a change undid another, category
+- [ ] **U19a. What History needs from the engine.** What undoing a change leaves out, that a change undid another, category
   changes in a request, the accounts that a change altered, and what an erased source leaves. The list is in [the
   design](../design/ui/history.md#what-has-to-be-added). Done after U5a and before U20.
 - [ ] **U20. Build:** History

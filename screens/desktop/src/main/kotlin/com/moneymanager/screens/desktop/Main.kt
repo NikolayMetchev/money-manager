@@ -4,6 +4,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Window
 import androidx.compose.ui.window.application
 import androidx.compose.ui.window.rememberWindowState
+import com.moneymanager.computername.computersName
 import com.moneymanager.core.db.FileLedgerStore
 import com.moneymanager.core.db.Ledger
 import com.moneymanager.core.db.LedgerOpenException
@@ -11,6 +12,8 @@ import com.moneymanager.core.engine.ImportRequest
 import com.moneymanager.core.engine.applyRequest
 import com.moneymanager.core.engine.requireSaved
 import com.moneymanager.core.model.AccountRecord
+import com.moneymanager.core.model.ChangeStamp
+import com.moneymanager.core.model.Device
 import com.moneymanager.core.model.Fact
 import com.moneymanager.core.session.Databases
 import com.moneymanager.core.session.Startup
@@ -23,6 +26,8 @@ import com.moneymanager.files.readBytes
 import com.moneymanager.localsettings.desktopLocalSettings
 import com.moneymanager.pages.frame.DeviceMemory
 import com.moneymanager.pages.frame.LAST_PLACE
+import com.moneymanager.pages.frame.deviceName
+import com.moneymanager.pages.frame.installation
 import com.moneymanager.pages.ledger.LedgerPages
 import com.moneymanager.screens.frame.AppFrame
 import kotlinx.coroutines.runBlocking
@@ -60,9 +65,12 @@ fun main(args: Array<String>) {
             val databases = Databases(FileLedgerStore(), desktopLocalSettings)
             val ledger = openAtStart(databases, named) ?: return@runBlocking
             try {
-                ledger.database.applyRequest(ImportRequest(files, Clock.System.now())).requireSaved()
-                val pages = LedgerPages(ledger.database)
                 val memory = DeviceMemory(desktopLocalSettings)
+                if (files.isNotEmpty()) {
+                    val device = Device(memory.installation(), memory.deviceName(computersName()))
+                    ledger.database.applyRequest(ImportRequest(files, ChangeStamp(Clock.System.now(), device))).requireSaved()
+                }
+                val pages = LedgerPages(ledger.database)
                 val opensWith = memory.device[LAST_PLACE]
                 application(exitProcessOnExit = false) {
                     Window(

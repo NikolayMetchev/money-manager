@@ -8,6 +8,7 @@ import com.moneymanager.core.engine.ImportRequest
 import com.moneymanager.core.engine.RequestStatus
 import com.moneymanager.core.engine.applyRequest
 import com.moneymanager.core.model.EventTime
+import com.moneymanager.test.core.db.onTestDevice
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -72,7 +73,7 @@ class CelsiusTest {
         }
 
     private suspend fun MoneyManagerDatabase.import(vararg files: FileBatch) {
-        val result = applyRequest(ImportRequest(files.toList(), AT))
+        val result = applyRequest(ImportRequest(files.toList(), AT.onTestDevice()))
         assertEquals(RequestStatus.SAVED, result.status, "$result")
     }
 

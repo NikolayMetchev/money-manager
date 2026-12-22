@@ -203,7 +203,7 @@ class GapsTest {
     ) = FileBatch(
         "$source.csv",
         records.indices.associate { SourceRow(0, it + 1) to listOf(source) },
-        ImportBatch(SourceKey(source), producedAt = TIME, reading = Reading(source), records = records),
+        ImportBatch(SourceKey(source), producedAt = TIME.time, reading = Reading(source), records = records),
         source.encodeToByteArray(),
     )
 

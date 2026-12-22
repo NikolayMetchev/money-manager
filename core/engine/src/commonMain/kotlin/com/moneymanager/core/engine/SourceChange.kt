@@ -2,18 +2,46 @@ package com.moneymanager.core.engine
 
 import app.cash.sqldelight.async.coroutines.awaitAsList
 import app.cash.sqldelight.async.coroutines.awaitAsOne
+import app.cash.sqldelight.async.coroutines.awaitAsOneOrNull
 import com.moneymanager.core.db.eraseSourceWithHistory
 import com.moneymanager.core.db.sql.MoneyManagerDatabase
+import com.moneymanager.core.model.ChangeStamp
 import com.moneymanager.core.model.SourceKey
-import kotlin.time.Instant
 
 enum class SourceChange { REMOVE, RESTORE, ERASE }
+
+/** What a person typed in one save is a source too. This is how a request asks for it, as it has no file to be known by. */
+fun typedSourceKey(source: Long): SourceKey = SourceKey("$TYPED$source")
+
+internal val SourceKey.isTyped: Boolean get() = value.startsWith(TYPED)
+
+private const val TYPED = "typed:"
+
+/** What a change says it did to a source. */
+internal enum class SourceAction { ADDED, READ_AGAIN, REMOVED, RESTORED }
+
+internal suspend fun MoneyManagerDatabase.linkChange(
+    change: Long,
+    source: Long,
+    action: SourceAction,
+) = this.ledgerQueries.linkChange(change, source, action.name)
+
+/** The source of what a person types in this change. */
+internal suspend fun MoneyManagerDatabase.newTypedSource(
+    change: Long,
+    at: ChangeStamp,
+): Long {
+    this.ledgerQueries.insertSource(at.time.toString())
+    val source = this.ledgerQueries.lastId().awaitAsOne()
+    this.linkChange(change, source, SourceAction.ADDED)
+    return source
+}
 
 /** Changes a stored source and rebuilds conclusions from the surviving records. */
 suspend fun MoneyManagerDatabase.changeFileSource(
     key: SourceKey,
     action: SourceChange,
-    at: Instant,
+    at: ChangeStamp,
 ): Boolean =
     this.transactionWithResult {
         val source: Long? =
@@ -21,7 +49,9 @@ suspend fun MoneyManagerDatabase.changeFileSource(
                 .filesQueries
                 .fileByChecksum(key.value)
                 .awaitAsList()
-                .singleOrNull() ?: downloadsQueries.downloadByKey(key.value).awaitAsList().singleOrNull()
+                .singleOrNull()
+                ?: downloadsQueries.downloadByKey(key.value).awaitAsList().singleOrNull()
+                ?: sourceLifecycleQueries.typedSource(key.value).awaitAsOneOrNull()
         if (source == null) return@transactionWithResult false
         val lifecycle = sourceLifecycleQueries
         val removed = lifecycle.isSourceRemoved(source).awaitAsOne()
@@ -36,12 +66,12 @@ suspend fun MoneyManagerDatabase.changeFileSource(
             SourceChange.REMOVE -> {
                 lifecycle.removeSource(source, change)
                 this@changeFileSource.keepDecisionsOf(source, change)
-                ledgerQueries.linkChange(change, source)
+                this@changeFileSource.linkChange(change, source, SourceAction.REMOVED)
             }
 
             SourceChange.RESTORE -> {
                 lifecycle.restoreSource(source)
-                ledgerQueries.linkChange(change, source)
+                this@changeFileSource.linkChange(change, source, SourceAction.RESTORED)
             }
 
             SourceChange.ERASE -> {
@@ -53,14 +83,13 @@ suspend fun MoneyManagerDatabase.changeFileSource(
         }
         this@changeFileSource.refreshAccountRecognition(change)
         this@changeFileSource.refreshAssetRecognition(change)
-        val worked = concludeAll()
-        replaceConclusions(worked.counted, change)
+        this@changeFileSource.settle(change)
         if (action == SourceChange.ERASE) {
+            // Its transactions are rebuilt without it before it goes.
+            this@changeFileSource.settleWaiting()
             this@changeFileSource.eraseSourceWithHistory(source, change)
             this@changeFileSource.cleanupUnusedAccountPeople(change)
             this@changeFileSource.cleanupUnusedAssets()
         }
-        this@changeFileSource.keepSuggestions(worked)
-        ledgerQueries.renewMark()
         true
     }

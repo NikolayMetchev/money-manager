@@ -558,6 +558,37 @@ AND NOT EXISTS (
 )
 ORDER BY decision_entity_name.entity_id;
 
+-- An entity gone in this change: its last shown name was taken away, and not replaced.
+entitiesGoneInChange:
+SELECT DISTINCT entity_id FROM entity_history
+WHERE change_id = ? AND fact = 'SHOWN_NAME' AND action = 'REMOVED'
+AND NOT EXISTS (SELECT 1 FROM entity WHERE entity.id = entity_history.entity_id);
+
+-- What a person took away from an entity in this change. What a source said, or stopped saying, names the source.
+factsTakenAwayInChange:
+SELECT entity_id, fact, label, value FROM entity_history
+WHERE change_id = ? AND action = 'REMOVED' AND fact IN ('NAME', 'IDENTIFIER', 'OWNER')
+AND NOT EXISTS (SELECT 1 FROM entity_history_source WHERE entity_history_source.entity_history_id = entity_history.id)
+AND EXISTS (SELECT 1 FROM entity WHERE entity.id = entity_history.entity_id)
+ORDER BY entity_history.id;
+
+-- The entities that a person created in this change and that nobody has said anything about since.
+entitiesOnlyTypedInChange:
+SELECT entity.id FROM entity
+WHERE :change_id = (SELECT MIN(entity_history.change_id) FROM entity_history
+    WHERE entity_history.entity_id = entity.id AND entity_history.fact = 'SHOWN_NAME')
+AND EXISTS (SELECT 1 FROM typed_entity_record WHERE typed_entity_record.entity_id = entity.id)
+AND NOT EXISTS (
+    SELECT 1 FROM entity_record_entity
+    JOIN entity_record ON entity_record.id = entity_record_entity.entity_record_id
+    WHERE entity_record_entity.entity_id = entity.id AND NOT EXISTS (
+        SELECT 1 FROM change_source
+        WHERE change_source.source_id = entity_record.source_id AND change_source.change_id = :change_id
+            AND EXISTS (SELECT 1 FROM typed_entity_record WHERE typed_entity_record.entity_record_id = entity_record.id)
+    )
+)
+ORDER BY entity.id;
+
 entitiesOfKind:
 SELECT entity.id, entity.name FROM entity WHERE kind = ? ORDER BY id;
 
@@ -697,19 +728,22 @@ SELECT
 
 typedNameFacts:
 SELECT entity_record_name.fact_id FROM typed_entity_record
-JOIN entity_record_fact ON entity_record_fact.entity_record_id = typed_entity_record.entity_record_id
+JOIN active_entity_record ON active_entity_record.id = typed_entity_record.entity_record_id
+JOIN entity_record_fact ON entity_record_fact.entity_record_id = active_entity_record.id
 JOIN entity_record_name ON entity_record_name.fact_id = entity_record_fact.id
 WHERE typed_entity_record.entity_id = ? AND entity_record_name.name_key = ?;
 
 typedIdentifierFacts:
 SELECT entity_record_identifier.fact_id FROM typed_entity_record
-JOIN entity_record_fact ON entity_record_fact.entity_record_id = typed_entity_record.entity_record_id
+JOIN active_entity_record ON active_entity_record.id = typed_entity_record.entity_record_id
+JOIN entity_record_fact ON entity_record_fact.entity_record_id = active_entity_record.id
 JOIN entity_record_identifier ON entity_record_identifier.fact_id = entity_record_fact.id
 WHERE typed_entity_record.entity_id = ? AND entity_record_identifier.type_id = ? AND entity_record_identifier.value = ?;
 
 typedOwnerFacts:
 SELECT account_record_owner.fact_id FROM typed_entity_record
-JOIN entity_record_fact ON entity_record_fact.entity_record_id = typed_entity_record.entity_record_id
+JOIN active_entity_record ON active_entity_record.id = typed_entity_record.entity_record_id
+JOIN entity_record_fact ON entity_record_fact.entity_record_id = active_entity_record.id
 JOIN account_record_owner ON account_record_owner.fact_id = entity_record_fact.id
 JOIN entity_record_entity AS owner ON owner.entity_record_id = account_record_owner.person_record_id
 WHERE typed_entity_record.entity_id = ? AND owner.entity_id = ?;

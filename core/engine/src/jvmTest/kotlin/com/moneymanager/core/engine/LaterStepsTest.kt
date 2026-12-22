@@ -315,7 +315,7 @@ class LaterStepsTest {
             mapOf(row to listOf(amount)),
             ImportBatch(
                 SourceKey(currency),
-                producedAt = TIME,
+                producedAt = TIME.time,
                 reading = Reading("Revolut", institution = "Revolut"),
                 records = listOf(record),
             ),

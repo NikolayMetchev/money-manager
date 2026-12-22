@@ -10,6 +10,7 @@ import com.moneymanager.core.engine.ImportReport
 import com.moneymanager.core.engine.ImportRequest
 import com.moneymanager.core.engine.RequestStatus
 import com.moneymanager.core.engine.applyRequest
+import com.moneymanager.test.core.db.onTestDevice
 import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
@@ -235,7 +236,9 @@ class CryptoComApiTest {
     ): ImportReport {
         val id = saveImportStrategy(strategy.name, StrategyJson.write(strategy))
         val connection = Connection(registerConnection("Crypto.com Exchange", id), "Crypto.com Exchange", strategy)
-        return applyRequest(ImportRequest(time = producedAt, downloads = listOf(connection.read(download, producedAt, emptyMap()))))
+        return applyRequest(
+            ImportRequest(time = producedAt.onTestDevice(), downloads = listOf(connection.read(download, producedAt, emptyMap()))),
+        )
     }
 
     private fun ImportReport.requireSaved() = assertEquals(RequestStatus.SAVED, status, "$this")
@@ -249,7 +252,7 @@ class CryptoComApiTest {
                 "2023-11-14 22:12:51,Withdraw to Exchange from App wallet,CRO,-1500.25,,,GBP,-90.0,-110.0,crypto_to_exchange_transfer,",
             ).joinToString("\n")
         val read = readFile(SourceFile("crypto_transactions_record_20231119_121744.csv", csv.encodeToByteArray()), NOW)
-        val result = applyRequest(ImportRequest(listOf(assertIs<FileReading.Read>(read, "$read").file), NOW))
+        val result = applyRequest(ImportRequest(listOf(assertIs<FileReading.Read>(read, "$read").file), NOW.onTestDevice()))
         assertEquals(RequestStatus.SAVED, result.status, "$result")
     }
 

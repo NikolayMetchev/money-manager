@@ -60,11 +60,33 @@ suspend fun MoneyManagerDatabase.eraseSourceWithHistory(
     }
 }
 
-/** Keep the state that actually existed before this change alters the transaction. */
+/**
+ * Keeps the state that actually existed before this change alters the transaction. One that the change made itself was
+ * nothing before it, and only the first state is the one before.
+ */
 suspend fun MoneyManagerDatabase.preserveTransactionVersion(
     transaction: Long,
     change: Long,
 ) {
+    if (this.decisionsQueries.transactionBeforeKnown(transaction, change).awaitAsOne()) return
+    val content = this.transactionAsItIs(transaction)
+    decisionsQueries.saveTransactionVersion(transaction, change, snapshotJson.encodeToString(content))
+    for (source in content.records.map { it.sourceId }.distinct()) {
+        decisionsQueries.linkTransactionVersionSource(transaction, change, source)
+    }
+}
+
+/** Only a real difference is kept: forgets what this change kept of transactions that it left as they were. */
+suspend fun MoneyManagerDatabase.dropUnalteredVersions(change: Long) {
+    for (version in this.decisionsQueries.versionsInChange(change).awaitAsList()) {
+        val before = snapshotJson.decodeFromString<TransactionVersion>(version.content)
+        if (before.says() == this.transactionAsItIs(version.transaction_id).says()) {
+            decisionsQueries.dropTransactionVersion(version.transaction_id, change)
+        }
+    }
+}
+
+private suspend fun MoneyManagerDatabase.transactionAsItIs(transaction: Long): TransactionVersion {
     val ledger = this.ledgerQueries
     val records = ledger.transactionRecords(transaction).awaitAsList()
     val legs = ledger.transactionLegs(transaction).awaitAsList()
@@ -84,33 +106,39 @@ suspend fun MoneyManagerDatabase.preserveTransactionVersion(
     val attributes = records.associate { it.id to attributesQueries.attributesForRecord(it.id).awaitAsList() }
     val evidence = lines.associate { it.id to ledger.lineMatchLeg(it.id).awaitAsOneOrNull() }
     val stored = ledger.transaction(transaction).awaitAsOne()
-    val content =
-        TransactionVersion(
-            date = stored.event_date,
-            description = stored.description,
-            void = stored.void_reason,
-            category = categoryNames,
-            refundOf = purchase,
-            refunds = refunds,
-            attributes = shownAttributes.map { AttributeSnapshot(it.name, it.attribute_value) },
-            records =
-                records.map { record ->
-                    RecordSnapshot(
-                        record.id,
-                        record.source_id,
-                        record.event_date,
-                        record.description,
-                        attributes.getValue(record.id).map { AttributeSnapshot(it.name, it.value_) },
-                    )
-                },
-            legs = legs.map { LegSnapshot(it.id, it.account, it.asset, it.amount) },
-            lines = lines.map { LineSnapshot(it.id, it.record_id, it.standing, it.account, it.asset, it.amount, evidence[it.id]) },
-        )
-    decisionsQueries.saveTransactionVersion(transaction, change, snapshotJson.encodeToString(content))
-    for (source in records.map { it.source_id }.distinct()) {
-        decisionsQueries.linkTransactionVersionSource(transaction, change, source)
-    }
+    val parts = ledger.subLegs(transaction).awaitAsList().groupBy({ it.leg_id }, { PartSnapshot(it.description, amountOf(it.amount)) })
+    val workedOut = ledger.workedOutLegs(transaction).awaitAsList().associate { it.leg_id to it.explanation }
+    return TransactionVersion(
+        date = stored.event_date,
+        description = stored.description,
+        void = stored.void_reason,
+        category = categoryNames,
+        refundOf = purchase,
+        refunds = refunds,
+        attributes = shownAttributes.map { AttributeSnapshot(it.name, it.attribute_value) },
+        records =
+            records.map { record ->
+                RecordSnapshot(
+                    record.id,
+                    record.source_id,
+                    record.event_date,
+                    record.description,
+                    attributes.getValue(record.id).map { AttributeSnapshot(it.name, it.value_) },
+                )
+            },
+        legs = legs.map { LegSnapshot(it.id, it.account, it.asset, it.amount, parts[it.id].orEmpty(), workedOut[it.id]) },
+        lines = lines.map { LineSnapshot(it.id, it.record_id, it.standing, it.account, it.asset, it.amount, evidence[it.id]) },
+    )
 }
+
+/** Parts are stored in units of 10^-18. */
+private fun amountOf(units: String): String {
+    val digits = units.removePrefix("-").padStart(UNIT_DECIMALS + 1, '0')
+    val amount = digits.dropLast(UNIT_DECIMALS) + "." + digits.takeLast(UNIT_DECIMALS)
+    return (if (units.startsWith('-')) "-" else "") + withoutEndingZeros(amount)
+}
+
+private const val UNIT_DECIMALS = 18
 
 /** Keeps a decision about a record a new reading no longer has, with what the record was. */
 suspend fun MoneyManagerDatabase.saveUnpairedRecordDecision(

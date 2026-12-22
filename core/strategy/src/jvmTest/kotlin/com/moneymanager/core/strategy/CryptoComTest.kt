@@ -9,6 +9,7 @@ import com.moneymanager.core.engine.ImportRequest
 import com.moneymanager.core.engine.RequestDecision
 import com.moneymanager.core.engine.RequestStatus
 import com.moneymanager.core.engine.applyRequest
+import com.moneymanager.test.core.db.onTestDevice
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -190,7 +191,7 @@ class CryptoComTest {
                 val charged = card("2024-02-26 09:00:00", "Hotel", "GBP", "-120.5", "-120.5")
                 val soon = export(CARD_NAME, train, used, bus)
                 val later = export("card_transactions_record_20240701_120000.csv", train, charged, bus)
-                assertEquals(RequestStatus.SAVED, database.applyRequest(ImportRequest(listOf(soon, later), AT)).status)
+                assertEquals(RequestStatus.SAVED, database.applyRequest(ImportRequest(listOf(soon, later), AT.onTestDevice())).status)
                 assertEquals("-131.75", database.balances()["$CARD GBP"])
             }
         }
@@ -426,12 +427,12 @@ class CryptoComTest {
         }
 
     private suspend fun MoneyManagerDatabase.import(vararg files: FileBatch) {
-        val result = applyRequest(ImportRequest(files.toList(), AT))
+        val result = applyRequest(ImportRequest(files.toList(), AT.onTestDevice()))
         assertEquals(RequestStatus.SAVED, result.status, "$result")
     }
 
     private suspend fun MoneyManagerDatabase.decide(decision: RequestDecision): ImportReport {
-        val result = applyRequest(ImportRequest(emptyList(), AT, decisions = listOf(decision)))
+        val result = applyRequest(ImportRequest(emptyList(), AT.onTestDevice(), decisions = listOf(decision)))
         assertEquals(RequestStatus.SAVED, result.status, "$result")
         return result
     }

@@ -15,6 +15,8 @@ import com.moneymanager.core.model.CatalogueLocation
 import com.moneymanager.core.model.EntityCatalogue
 import com.moneymanager.core.model.Fact
 import com.moneymanager.core.model.catalogueJson
+import com.moneymanager.test.core.db.TEST_DEVICE
+import com.moneymanager.test.core.db.onTestDevice
 import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.json.Json
 import kotlin.test.Test
@@ -28,7 +30,7 @@ class CatalogueTest {
     fun `a big catalogue keeps its original file and reads only the assets a source uses`() =
         runTest {
             withInMemoryLedger { database ->
-                val installer = CatalogueInstaller(database) { at }
+                val installer = CatalogueInstaller(database, TEST_DEVICE) { at }
                 val bitcoin =
                     AssetRecord(
                         listOf(Fact("Bitcoin")),
@@ -66,7 +68,7 @@ class CatalogueTest {
                     )
                 val reading = readFile(SourceFile("trade.csv", "Date,Amount\n2026-05-01,1\n".encodeToByteArray()), at, listOf(strategy))
                 val file = (reading as FileReading.Read).file
-                assertEquals(RequestStatus.SAVED, database.applyRequest(ImportRequest(listOf(file), at)).status)
+                assertEquals(RequestStatus.SAVED, database.applyRequest(ImportRequest(listOf(file), at.onTestDevice())).status)
                 assertEquals(listOf(0L), database.cataloguesQueries.catalogueEntries(source).awaitAsList())
                 assertEquals(
                     listOf("Bitcoin"),
@@ -97,7 +99,7 @@ class CatalogueTest {
             assertEquals(text, artifact)
             assertFailsWith<IllegalArgumentException> { catalogue.artifact(entry.copy(checksum = "wrong")) }
             withInMemoryLedger { database ->
-                val installer = CatalogueInstaller(database) { at }
+                val installer = CatalogueInstaller(database, TEST_DEVICE) { at }
                 installer.installStrategy(artifact)
                 assertEquals(
                     strategy.name,

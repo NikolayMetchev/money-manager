@@ -265,14 +265,14 @@ and from the message that ends [long work](README.md#long-work).
 
 ### What has to be added
 
-**What [U5a](evidence.md#what-has-to-be-added) brings,** and this page needs: one change per request, its device, what it did
-to each source, which transactions it made, and complete earlier versions.
+**There is already** what this page rests on: [one change per request](../database/history.md#the-model), its device, what it
+did to each source, which transactions it made, complete earlier versions, and
+[`undoRequest`](../database/history.md#undoing-a-change), the request that undoes a change.
 
 **The engine, besides, before the page can be built** (U19a):
 
-- **The request that undoes a change.** A function beside `previewRequest` that makes an `ImportRequest` of what the change
-  recorded, by the [table above](#undo), and says what it left out because a later change replaced it, and why nothing can be
-  undone. It is then previewed and saved like any request.
+- **What undoing leaves out.** `undoRequest` leaves what a later change replaced as it is, and has to say which that was. The
+  reasons why a change can't be undone are only messages now.
 - **That a change undid another:** a table `change_undo`, written from the request. Without it, neither line can say so.
 - **What a change did that nothing records.** `createCategory` leaves only an empty change, and `category_version` has no name
   for one that was made or moved. A worth, a comparison's link and a closed question are decisions, and have only to be kept

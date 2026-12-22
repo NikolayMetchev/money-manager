@@ -493,8 +493,8 @@ CREATE INDEX idx_entity_history_source ON entity_history_source(source_id);
 ### What it covers
 
 - **Everything, whoever did it.** A person's edit, a file added, read again or removed, and an entity that went by itself.
-- **Who did it is said by the change.** It lists the sources that it added, read again or removed. If there are none, a person
-  decided or set something.
+- **Who did it is said by the change.** It lists the sources that it added, read again, removed or restored. What a person
+  typed is one of them, with neither a file nor a download. If there are none, a person decided or set something.
 - **Both ends.** An owner is stored once, with the account, and shown in the history of the account and of the person. A merge
   is shown for both.
 - **From the first row to the last.** An entity always has one shown name, so its history begins when that is added and ends

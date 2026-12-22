@@ -210,7 +210,7 @@ class AssetRecognitionTest {
             emptyMap(),
             ImportBatch(
                 SourceKey("catalogue"),
-                producedAt = TIME,
+                producedAt = TIME.time,
                 reading = Reading("Catalogue"),
                 records = emptyList(),
                 entities = assets,

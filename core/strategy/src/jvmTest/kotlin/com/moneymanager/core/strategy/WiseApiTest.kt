@@ -10,6 +10,7 @@ import com.moneymanager.core.engine.ImportRequest
 import com.moneymanager.core.engine.RequestStatus
 import com.moneymanager.core.engine.applyRequest
 import com.moneymanager.core.engine.createEntity
+import com.moneymanager.test.core.db.onTestDevice
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -73,7 +74,7 @@ class WiseApiTest {
         runTest {
             val download = downloader(strategy, FakeServer { call, _ -> answer(call) }, NOW, TOKEN).download()
             withInMemoryLedger { database ->
-                val ada = database.createEntity(EntityKind.PERSON, "Ada Lovelace", NOW)
+                val ada = database.createEntity(EntityKind.PERSON, "Ada Lovelace", NOW.onTestDevice())
                 database.import(download)
                 val people = database.entitiesQueries.entitiesOfKind("PERSON").awaitAsList()
                 assertEquals(listOf(ada), people.filter { it.name == "Ada Lovelace" }.map { it.id })
@@ -136,7 +137,7 @@ class WiseApiTest {
     private suspend fun MoneyManagerDatabase.import(download: Download) {
         val id = saveImportStrategy(strategy.name, StrategyJson.write(strategy))
         val connection = Connection(registerConnection("Wise", id), "Wise", strategy)
-        val result = applyRequest(ImportRequest(time = NOW, downloads = listOf(connection.read(download, NOW, emptyMap()))))
+        val result = applyRequest(ImportRequest(time = NOW.onTestDevice(), downloads = listOf(connection.read(download, NOW, emptyMap()))))
         assertEquals(RequestStatus.SAVED, result.status, "$result")
     }
 

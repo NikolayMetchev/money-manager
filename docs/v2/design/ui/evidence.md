@@ -247,15 +247,17 @@ Each is one [`ImportRequest`](../import-engine/README.md#ways-in), which gives a
 | Says "Use this" beside a record | `RequestDecision.Believe`, for the `ChosenFact` that is open: amount, date, description, or whether it happened | `Withdraw`, or "Use this" beside another |
 | Says "Not the same payment" | `RequestDecision.SameEvent` with `same = false`, between each record of that line and each of the others | `Withdraw` of all of them |
 | Settles "a newer one says 47.30" | `Believe` the newer one, or the same decision again. Either clears it | `Withdraw` |
-| Undoes an entry of their own | `Withdraw`, for each decision of that change that is still in force. A name or an owner that was typed: `Edit.RemoveFact`, or `Rename` to what it was | Deciding it again |
-| Undoes "card.pdf was added" | `SourceChange.REMOVE`. For one that was removed, `RESTORE` | The other one |
+| Undoes an entry | `undoRequest(change)`, which gives the one request that takes all of it back: each decision still in force is withdrawn, what a person typed or a file brought is removed, and what was removed comes back | Deciding or typing it again. For a file that was added or removed, undoing the undo |
 
 - **"Not the same payment" always shows what it will do first,** as it makes a payment of its own: "This will be two
   payments". "Use this" only asks if something else changes too, such as the other side.
 - **It is offered only where there is more than one record,** and never for a record of what was typed as an answer to a gap.
   There, undoing the answer is what is meant.
-- **Reading again, and a newer version of the app, can't be undone.** The entry says so, instead of offering it.
-- **An entry is undone as a whole.** The amount, date and description that were saved together go back together.
+- **Some entries can't be undone, and say so** instead of offering it: reading a file again, a newer version of the app, an
+  undo of a decision (decide again), deleting an account (add it again), and an edit of the categories themselves (edit
+  again). `undoRequest` refuses each with its reason.
+- **An entry is undone as a whole.** The amount, date and description that were saved together go back together. What was
+  settled again since stays as it is now.
 - **Typing another value isn't here.** That is the [form](transactions.md), which every fact leads to.
 
 ## Where it leads
@@ -304,18 +306,6 @@ the amount in question unfolded.
 | A preview, or saving | `previewRequest`, `ImportPreview.confirm`. Each matches everything, so on 70,000 records it takes [seconds](../import-engine/README.md#full-pass-baseline). The page stays usable, and says that it is working it out | |
 
 ### What has to be added
-
-**The engine, before the page can be built** (U5a). History can't say what isn't kept:
-
-- **One request is one change.** `run` in `Requests.kt` starts a new change for every source change, edit and decision, so a
-  form with a new date and a new description has two entries, and can't be undone as one.
-- **Every change has its device.** `ImportRequest.device` only reaches the change that reads files and downloads.
-- **What a change did to a source:** `change_source.action`, as in the [design](../database/history.md#schema). Without it,
-  "added", "read again", "removed" and "restored" look alike.
-- **Which change made a transaction:** [`transaction_made`](../database/history.md#schema). Only later changes leave
-  a trace now, so the first entry is missing, and a change can't say how many it made.
-- **Parts and "worked out" in the earlier versions.** `TransactionVersion` has neither.
-- **An earlier version when a category is undone.** `assignCategories` keeps one, and `withdrawDecision` doesn't.
 
 **The queries, with the page** (U6), each with a limit in `QuerySpeedTest`:
 

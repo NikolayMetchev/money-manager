@@ -12,6 +12,7 @@ import com.moneymanager.core.engine.applyRequest
 import com.moneymanager.core.engine.createEntity
 import com.moneymanager.core.model.AccountRecord
 import com.moneymanager.core.model.Fact
+import com.moneymanager.test.core.db.onTestDevice
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -61,7 +62,7 @@ class SantanderImportTest {
                 val rows =
                     payees.map { Triple("27/03/2021", "-25.00", "BILL PAYMENT VIA FASTER PAYMENT TO $it REFERENCE X , MANDATE NO 1") }
                 val read = readFile(SourceFile("santander.qif", santanderQif(rows), SANTANDER), AT) as FileReading.Read
-                assertEquals(RequestStatus.SAVED, database.applyRequest(ImportRequest(listOf(read.file), AT)).status)
+                assertEquals(RequestStatus.SAVED, database.applyRequest(ImportRequest(listOf(read.file), AT.onTestDevice())).status)
                 val queries = database.entitiesQueries
                 assertEquals(
                     (payees + "Santander").toSet(),
@@ -99,12 +100,12 @@ class SantanderImportTest {
     fun `a name a person gave an account takes the payment the payee is read as`() =
         runTest {
             withInMemoryLedger { database ->
-                val revolut = database.createEntity(EntityKind.ACCOUNT, "Revolut", AT)
-                database.addEntityFacts(revolut, listOf(TypedFact.Name("Revolut FROM Nikolay Metchev")), AT)
+                val revolut = database.createEntity(EntityKind.ACCOUNT, "Revolut", AT.onTestDevice())
+                database.addEntityFacts(revolut, listOf(TypedFact.Name("Revolut FROM Nikolay Metchev")), AT.onTestDevice())
                 val payment = "FASTER PAYMENTS RECEIPT REF.Sent from Revolut FROM Nikolay Metchev, 250.00"
                 val file = SourceFile("santander.qif", santanderQif(listOf(Triple("27/03/2021", "250.00", payment))), SANTANDER)
                 val read = readFile(file, AT) as FileReading.Read
-                assertEquals(RequestStatus.SAVED, database.applyRequest(ImportRequest(listOf(read.file), AT)).status)
+                assertEquals(RequestStatus.SAVED, database.applyRequest(ImportRequest(listOf(read.file), AT.onTestDevice())).status)
                 val names =
                     database.entitiesQueries
                         .entitiesOfKind("ACCOUNT")
@@ -128,7 +129,7 @@ class SantanderImportTest {
                 val fee = "MAINTAINING THE ACCOUNT - MONTHLY FEE, 5.00"
                 val file = SourceFile("santander.qif", santanderQif(listOf(Triple("05/03/2021", "-5.00", fee))), SANTANDER)
                 val read = readFile(file, AT) as FileReading.Read
-                assertEquals(RequestStatus.SAVED, database.applyRequest(ImportRequest(listOf(read.file), AT)).status)
+                assertEquals(RequestStatus.SAVED, database.applyRequest(ImportRequest(listOf(read.file), AT.onTestDevice())).status)
                 assertEquals(
                     mapOf("Santander" to "-5", "Santander Fees" to "5"),
                     database.ledgerQueries
@@ -140,7 +141,7 @@ class SantanderImportTest {
         }
 
     private suspend fun MoneyManagerDatabase.import() =
-        applyRequest(ImportRequest(listOf((readFile(STATEMENT, AT) as FileReading.Read).file), AT))
+        applyRequest(ImportRequest(listOf((readFile(STATEMENT, AT) as FileReading.Read).file), AT.onTestDevice()))
 
     private companion object {
         val AT = Instant.parse("2026-12-19T00:00:00Z")

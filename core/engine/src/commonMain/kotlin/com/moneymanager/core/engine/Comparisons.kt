@@ -5,6 +5,7 @@ import app.cash.sqldelight.async.coroutines.awaitAsOne
 import app.cash.sqldelight.async.coroutines.awaitAsOneOrNull
 import com.moneymanager.bigdecimal.BigDecimal
 import com.moneymanager.core.db.sql.MoneyManagerDatabase
+import com.moneymanager.core.model.ChangeStamp
 import com.moneymanager.core.model.TransactionIdentifier
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.TimeZone
@@ -309,7 +310,7 @@ suspend fun MoneyManagerDatabase.linkComparisonAccount(
     comparison: String,
     name: String,
     account: Long,
-    at: Instant,
+    at: ChangeStamp,
 ): Long {
     val theirs = this.comparisonAccount(comparison, name)
     require(entitiesQueries.entitiesOfKind("ACCOUNT").awaitAsList().any { it.id == account }) { "No account $account" }
@@ -322,7 +323,7 @@ suspend fun MoneyManagerDatabase.linkComparisonAccount(
 suspend fun MoneyManagerDatabase.rejectComparisonAccount(
     comparison: String,
     name: String,
-    at: Instant,
+    at: ChangeStamp,
 ): Long {
     val theirs = this.comparisonAccount(comparison, name)
     return decide(at, emptyList()) { change ->
@@ -333,7 +334,7 @@ suspend fun MoneyManagerDatabase.rejectComparisonAccount(
 /** We lack this event of a comparison, so its records count as claims, with our accounts through the links. */
 suspend fun MoneyManagerDatabase.adopt(
     record: Long,
-    at: Instant,
+    at: ChangeStamp,
 ): Long {
     val comparison =
         requireNotNull(reconciliationQueries.comparisonOfRecord(record).awaitAsOneOrNull()) { "Only an event of a comparison is adopted" }
@@ -390,7 +391,7 @@ internal suspend fun MoneyManagerDatabase.adoptions(): Adoptions {
 suspend fun MoneyManagerDatabase.chooseAdoptedAccount(
     line: Long,
     account: Long,
-    at: Instant,
+    at: ChangeStamp,
 ): Long {
     val record = this.decisionsQueries.lineRecord(line).awaitAsOne()
     requireNotNull(reconciliationQueries.comparisonOfRecord(record).awaitAsOneOrNull()) {

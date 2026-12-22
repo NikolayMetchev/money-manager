@@ -37,10 +37,10 @@ internal suspend fun SampleContext.addDownload() {
                 "https://api.monzo.com/accounts" to accounts,
                 "https://api.monzo.com/transactions?account_id=acc_joint&limit=100" to transactions,
             ),
-            now,
+            now.time,
         )
     check(download.errors.isEmpty()) { "The download was not replayed: ${download.errors}" }
-    val batch = Connection(connection, "Monzo joint", strategy).read(download, now)
+    val batch = Connection(connection, "Monzo joint", strategy).read(download, now.time)
     // A real download has a random key, which would make two samples differ.
     val keyed = batch.copy(batch = batch.batch.copy(source = SourceKey("download:sample-$seed")))
     check(keyed.batch.unread.isEmpty()) { "The download has unread items: ${keyed.batch.unread}" }

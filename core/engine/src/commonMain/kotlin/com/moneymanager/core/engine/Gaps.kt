@@ -6,9 +6,9 @@ import app.cash.sqldelight.async.coroutines.awaitAsOneOrNull
 import com.moneymanager.bigdecimal.BigDecimal
 import com.moneymanager.core.db.sql.MoneyManagerDatabase
 import com.moneymanager.core.model.AccountRecord
+import com.moneymanager.core.model.ChangeStamp
 import com.moneymanager.core.model.Fact
 import com.moneymanager.core.model.GapKind
-import kotlin.time.Instant
 
 /** Something a record's source left out, which nobody has answered and nothing has worked out yet. */
 data class OpenGap(
@@ -117,14 +117,14 @@ suspend fun MoneyManagerDatabase.answerGap(
     record: Long,
     gap: String,
     lines: List<AnswerLine>,
-    at: Instant,
+    at: ChangeStamp,
 ): Long {
     require(lines.isNotEmpty()) { "An answer needs a line" }
     require(lines.none { it.amount.compareTo(BigDecimal.ZERO) == 0 }) { "An answer's line moves something" }
     lines.forEach { requireFitsLedger(it.amount) }
     val kind = this.openGapKind(record, gap)
     return decide(at, listOf(record)) { change ->
-        val answer = this.typedAnswer(record, gap, lines, at, change)
+        val answer = this.typedAnswer(record, gap, lines, change, at)
         this.refreshAccountRecognition(change)
         this.refreshAssetRecognition(change)
         if (kind == GapKind.PART) {
@@ -138,7 +138,7 @@ suspend fun MoneyManagerDatabase.answerGap(
 suspend fun MoneyManagerDatabase.nothingMissing(
     record: Long,
     gap: String,
-    at: Instant,
+    at: ChangeStamp,
 ): Long {
     this.openGapKind(record, gap)
     return decide(at, listOf(record)) { change ->
@@ -171,14 +171,13 @@ private suspend fun MoneyManagerDatabase.typedAnswer(
     record: Long,
     gap: String,
     lines: List<AnswerLine>,
-    at: Instant,
     change: Long,
+    at: ChangeStamp,
 ): Long {
     val ledger = this.ledgerQueries
     val entities = this.entitiesQueries
     val date = ledger.recordById(record).awaitAsOne().event_date
-    ledger.insertSource(at.toString())
-    val source = ledger.lastId().awaitAsOne()
+    val source = this.newTypedSource(change, at)
     ledger.insertRecord(source, date, gap)
     val answer = ledger.lastId().awaitAsOne()
     // The answer for half of an exchange is its other half.

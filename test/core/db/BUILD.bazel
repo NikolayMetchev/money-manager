@@ -47,5 +47,9 @@ kmp_library(
         "wasmJs",
         "js",
     ],
-    deps = ["//core/db"],
+    deps = [
+        "//core/db",
+        "//core/model",
+        "@maven_kmp//:sqldelight_async_extensions",
+    ],
 )

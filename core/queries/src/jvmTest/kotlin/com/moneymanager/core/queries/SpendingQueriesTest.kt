@@ -11,6 +11,7 @@ import com.moneymanager.core.engine.mergeEntity
 import com.moneymanager.core.model.ImportRecord
 import com.moneymanager.core.model.LineAccount
 import com.moneymanager.core.model.TransactionIdentifier
+import com.moneymanager.test.core.db.onTestDevice
 import kotlinx.datetime.LocalDate
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -39,9 +40,9 @@ class SpendingQueriesTest {
 
     /** Puts what was paid on 1 March in the category Food. */
     private suspend fun MoneyManagerDatabase.categoriseAsFood() {
-        val category = createCategory("Food", null, NOW)
+        val category = createCategory("Food", null, NOW.onTestDevice())
         val first = ledgerQueries.matchedRecords().awaitAsList().minOf { it.transaction_id }
-        assignCategories(setOf(first), category, NOW)
+        assignCategories(setOf(first), category, NOW.onTestDevice())
     }
 
     private fun spending(
@@ -101,8 +102,8 @@ class SpendingQueriesTest {
             val current = database.ownAccount("Current")
             val fees = checkNotNull(current.feeAccount)
             assertEquals("Current Fees", fees.name)
-            val costs = database.createEntity(EntityKind.ACCOUNT, "Costs", NOW)
-            assertIs<MergeOutcome.Merged>(database.mergeEntity((fees.key as AccountKey.Linked).id, costs, NOW))
+            val costs = database.createEntity(EntityKind.ACCOUNT, "Costs", NOW.onTestDevice())
+            assertIs<MergeOutcome.Merged>(database.mergeEntity((fees.key as AccountKey.Linked).id, costs, NOW.onTestDevice()))
             assertEquals("Costs", database.ownAccount("Current").feeAccount?.name)
             assertEquals(listOf("none GBP in 0 out 1"), database.spending(MARCH))
         }
@@ -117,7 +118,7 @@ class SpendingQueriesTest {
                 database.import(statement(name, listOf(bought)))
             }
             val [current, savings] = listOf("Current", "Savings").map { (database.ownAccount(it).account.key as AccountKey.Linked).id }
-            assertIs<MergeOutcome.Merged>(database.mergeEntity(savings, current, NOW))
+            assertIs<MergeOutcome.Merged>(database.mergeEntity(savings, current, NOW.onTestDevice()))
             assertEquals("Current Fees", database.ownAccount("Current").feeAccount?.name)
             val shown = AccountQueries(database).snapshot().accounts.map { it.account.name }
             assertEquals(listOf("Current", "Current Fees", "Current shop", "Savings shop"), shown)

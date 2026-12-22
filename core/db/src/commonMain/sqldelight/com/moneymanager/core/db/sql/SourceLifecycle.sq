@@ -4,6 +4,18 @@ CREATE TABLE source_removed (
 );
 CREATE INDEX idx_source_removed_change ON source_removed(change_id);
 
+-- What a person typed is a source too, with neither a file nor a download. It is asked for by its id.
+sourceKey:
+SELECT coalesce(source_file.checksum, api_download_identity.download_key, 'typed:' || source.id)
+FROM source LEFT JOIN source_file ON source_file.source_id = source.id
+LEFT JOIN api_download_identity ON api_download_identity.source_id = source.id
+WHERE source.id = ?;
+
+typedSource:
+SELECT source.id FROM source WHERE 'typed:' || source.id = :source_key
+AND NOT EXISTS (SELECT 1 FROM source_file WHERE source_file.source_id = source.id)
+AND NOT EXISTS (SELECT 1 FROM source_api_download WHERE source_api_download.source_id = source.id);
+
 isSourceRemoved:
 SELECT EXISTS (SELECT 1 FROM source_removed WHERE source_id = ?);
 
