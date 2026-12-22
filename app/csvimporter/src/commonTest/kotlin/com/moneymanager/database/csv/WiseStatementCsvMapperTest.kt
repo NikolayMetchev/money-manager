@@ -15,7 +15,8 @@ import com.moneymanager.domain.model.csv.CsvColumn
 import com.moneymanager.domain.model.csv.CsvColumnId
 import com.moneymanager.domain.model.csv.CsvRow
 import kotlinx.datetime.LocalDateTime
-import kotlinx.datetime.TimeZone
+import kotlinx.datetime.TimeZoneContext
+import kotlinx.datetime.TransitionHandler
 import kotlinx.datetime.toInstant
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -75,7 +76,7 @@ class WiseStatementCsvMapperTest {
 
     @Test
     fun `times are UK time with or without milliseconds and a leading hour zero`() {
-        val london = TimeZone.of("Europe/London")
+        val london = TimeZoneContext.System.get("Europe/London")
         val expected =
             mapOf(
                 "20-04-2026 12:39:52.429" to LocalDateTime(2026, 4, 20, 12, 39, 52, 429_000_000),
@@ -84,7 +85,7 @@ class WiseStatementCsvMapperTest {
             )
 
         expected.forEach { [text, local] ->
-            assertEquals(local.toInstant(london), map("Date Time" to text).transfer.timestamp, text)
+            assertEquals(local.toInstant(london, TransitionHandler.USE_OFFSET_BEFORE), map("Date Time" to text).transfer.timestamp, text)
         }
     }
 

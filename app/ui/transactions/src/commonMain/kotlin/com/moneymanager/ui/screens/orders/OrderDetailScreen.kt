@@ -28,7 +28,7 @@ import com.moneymanager.domain.model.Trade
 import com.moneymanager.domain.repository.ExchangeOrderReadRepository
 import com.moneymanager.presenter.error.rememberFlowAsStateWithSchemaErrorHandling
 import com.moneymanager.ui.util.formatAmount
-import kotlinx.datetime.TimeZone
+import kotlinx.datetime.TimeZoneContext
 import kotlinx.datetime.toLocalDateTime
 
 private val FIELD_LABEL_WIDTH = 130.dp
@@ -53,7 +53,7 @@ fun OrderDetailScreen(
         exchangeOrderRepository.getFillTradesForOrder(orderId)
     }
 
-    val timeZone = TimeZone.currentSystemDefault()
+    val timeZone = TimeZoneContext.System.currentTimeZone()
 
     LazyColumn(
         modifier = Modifier.fillMaxSize().padding(16.dp).testTag("orderDetail"),
@@ -158,7 +158,7 @@ private fun FillTradeCard(
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            val dateTime = fill.timestamp.toLocalDateTime(TimeZone.currentSystemDefault())
+            val dateTime = fill.timestamp.toLocalDateTime(TimeZoneContext.System.currentTimeZone())
             Text(
                 text = "${dateTime.date} ${dateTime.time}",
                 style = MaterialTheme.typography.bodyMedium,

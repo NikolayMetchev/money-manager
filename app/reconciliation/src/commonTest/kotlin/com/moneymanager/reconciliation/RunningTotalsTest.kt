@@ -10,14 +10,14 @@ import com.moneymanager.domain.model.PayslipLine
 import com.moneymanager.domain.model.PayslipTransfer
 import com.moneymanager.domain.model.TransferId
 import kotlinx.datetime.LocalDate
-import kotlinx.datetime.TimeZone
+import kotlinx.datetime.TimeZoneContext
 import kotlinx.datetime.atStartOfDayIn
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
 class RunningTotalsTest {
-    private val zone = TimeZone.of("Europe/London")
+    private val zone = TimeZoneContext.System.get("Europe/London")
     private val gbp =
         Currency(id = CurrencyId(1), code = "GBP", name = "British Pound", scaleFactor = CurrencyScaleFactors.DEFAULT_SCALE_FACTOR)
     private val employer = AccountId(1)

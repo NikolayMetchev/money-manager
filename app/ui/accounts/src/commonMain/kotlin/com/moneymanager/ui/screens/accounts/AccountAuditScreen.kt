@@ -48,7 +48,7 @@ import com.moneymanager.ui.audit.NoVisibleChangesText
 import com.moneymanager.ui.audit.SourceInfoSection
 import com.moneymanager.ui.audit.resolveUpdateChange
 import kotlinx.coroutines.flow.first
-import kotlinx.datetime.TimeZone
+import kotlinx.datetime.TimeZoneContext
 import kotlinx.datetime.toLocalDateTime
 
 @Composable
@@ -378,7 +378,7 @@ private fun AccountAuditDiffCard(
             AuditType.INSERT -> {
                 AuditSectionLabel("Created with:")
                 FieldValueRow("Name", diff.name.value())
-                val openingDate = diff.openingDate.value().toLocalDateTime(TimeZone.currentSystemDefault())
+                val openingDate = diff.openingDate.value().toLocalDateTime(TimeZoneContext.System.currentTimeZone())
                 FieldValueRow("Opening Date", "${openingDate.date}")
                 FieldValueRow("Category", diff.categoryName.value() ?: "Uncategorized")
                 OwnershipChangesSection(diff.ownersAdded, diff.ownersRemoved, onOwnerClick)
@@ -421,7 +421,7 @@ private fun AccountAuditDiffCard(
                 val errorColor = MaterialTheme.colorScheme.error
                 DeletedFinalValuesLabel(errorColor)
                 FieldValueRow("Name", diff.name.value(), errorColor)
-                val openingDate = diff.openingDate.value().toLocalDateTime(TimeZone.currentSystemDefault())
+                val openingDate = diff.openingDate.value().toLocalDateTime(TimeZoneContext.System.currentTimeZone())
                 FieldValueRow("Opening Date", "${openingDate.date}", errorColor)
                 FieldValueRow("Category", diff.categoryName.value() ?: "Uncategorized", errorColor)
                 OwnershipChangesSection(diff.ownersAdded, diff.ownersRemoved, onOwnerClick)
@@ -532,7 +532,7 @@ private fun AccountAttributeChangesSection(
                         AuditType.DELETE -> MaterialTheme.colorScheme.error
                         AuditType.UPDATE -> valueColor
                     }
-                val timestamp = entry.auditTimestamp.toLocalDateTime(TimeZone.currentSystemDefault())
+                val timestamp = entry.auditTimestamp.toLocalDateTime(TimeZoneContext.System.currentTimeZone())
                 Text(
                     text = "$prefix${entry.attributeType.name}:",
                     style = MaterialTheme.typography.bodySmall,

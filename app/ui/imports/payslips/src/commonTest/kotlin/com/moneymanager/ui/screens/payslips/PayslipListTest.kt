@@ -25,7 +25,7 @@ import dev.mokkery.matcher.any
 import dev.mokkery.mock
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.datetime.LocalDate
-import kotlinx.datetime.TimeZone
+import kotlinx.datetime.TimeZoneContext
 import kotlinx.datetime.atStartOfDayIn
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -45,7 +45,7 @@ class PayslipListTest {
     ).map { [line, accounts] ->
         PayslipTransfer(
             transferId = TransferId(nextId++),
-            timestamp = date.atStartOfDayIn(TimeZone.of("Europe/London")),
+            timestamp = date.atStartOfDayIn(TimeZoneContext.System.get("Europe/London")),
             description = line.name,
             sourceAccountId = accounts.first,
             sourceAccountName = "",

@@ -27,7 +27,7 @@ import com.moneymanager.domain.model.rules.SettlementWindow
 import com.moneymanager.domain.model.rules.StrategyRule
 import com.moneymanager.domain.model.rules.isComplete
 import com.moneymanager.ui.components.rules.isComplete
-import kotlinx.datetime.TimeZone
+import kotlinx.datetime.TimeZoneContext
 
 /**
  * Tabs of the CSV strategy editor screen.
@@ -157,7 +157,7 @@ internal class CsvStrategyEditorState(
     var timezoneMode by
         mutableStateOf(if (timezoneMapping is TimezoneLookupMapping) TimezoneMode.FROM_COLUMN else TimezoneMode.HARDCODED)
     var selectedTimezone by
-        mutableStateOf((timezoneMapping as? HardCodedTimezoneMapping)?.timezoneId ?: TimeZone.currentSystemDefault().id)
+        mutableStateOf((timezoneMapping as? HardCodedTimezoneMapping)?.timezoneId ?: TimeZoneContext.System.currentTimeZone().id)
     var timezoneColumnName by mutableStateOf((timezoneMapping as? TimezoneLookupMapping)?.columnName.takeIfPresentIn(availableColumnNames))
     var timezoneAliasesText by mutableStateOf(formatAliases((timezoneMapping as? TimezoneLookupMapping)?.aliases.orEmpty()))
 

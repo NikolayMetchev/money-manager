@@ -28,7 +28,7 @@ import dev.mokkery.matcher.any
 import dev.mokkery.mock
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.datetime.LocalDate
-import kotlinx.datetime.TimeZone
+import kotlinx.datetime.TimeZoneContext
 import kotlinx.datetime.atStartOfDayIn
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -39,7 +39,7 @@ class P60ScreenTest {
     private val employer = AccountId(1)
     private val payroll = AccountId(2)
     private val hmrc = AccountId(3)
-    private val zone = TimeZone.of("Europe/London")
+    private val zone = TimeZoneContext.System.get("Europe/London")
     private val employment = "ACME WIDGETS LIMITED #4711"
     private var nextId = 1L
 

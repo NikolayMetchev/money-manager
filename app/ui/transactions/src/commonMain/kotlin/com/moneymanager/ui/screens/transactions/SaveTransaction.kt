@@ -14,7 +14,8 @@ import com.moneymanager.importengineapi.ImportOperation
 import com.moneymanager.importengineapi.ImportTransfer
 import com.moneymanager.importengineapi.getOrCreateAttributeType
 import kotlinx.coroutines.flow.first
-import kotlinx.datetime.TimeZone
+import kotlinx.datetime.TimeZoneContext
+import kotlinx.datetime.TransitionHandler
 import kotlinx.datetime.atTime
 import kotlinx.datetime.toInstant
 
@@ -34,7 +35,7 @@ internal suspend fun saveTransaction(
     val timestamp =
         form.selectedDate
             .atTime(form.selectedHour, form.selectedMinute, form.originalSecond, form.originalNanosecond)
-            .toInstant(TimeZone.currentSystemDefault())
+            .toInstant(TimeZoneContext.System.currentTimeZone(), TransitionHandler.USE_OFFSET_BEFORE)
 
     if (transaction != null) {
         // EDIT MODE: Update existing transaction

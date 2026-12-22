@@ -22,6 +22,8 @@ import com.moneymanager.domain.model.rules.StrategyRule
 import com.moneymanager.domain.model.rules.ValueExpr
 import kotlinx.datetime.LocalDateTime
 import kotlinx.datetime.TimeZone
+import kotlinx.datetime.TimeZoneContext
+import kotlinx.datetime.TransitionHandler
 import kotlinx.datetime.toInstant
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -186,7 +188,7 @@ internal class CsvTransferTimezoneTest : CsvTransferMapperFixture() {
         // December 15, 2024 at 12:00 in America/New_York timezone
         val expected =
             LocalDateTime(2024, 12, 15, 12, 0, 0)
-                .toInstant(TimeZone.of("America/New_York"))
+                .toInstant(TimeZoneContext.System.get("America/New_York"), TransitionHandler.USE_OFFSET_BEFORE)
         assertEquals(expected, result.transfer.timestamp)
     }
 
@@ -287,7 +289,7 @@ internal class CsvTransferTimezoneTest : CsvTransferMapperFixture() {
         // London timestamp should be 2024-06-15T11:00:00Z (12:00 London = 11:00 UTC during BST)
         val expectedLondon =
             LocalDateTime(2024, 6, 15, 12, 0, 0)
-                .toInstant(TimeZone.of("Europe/London"))
+                .toInstant(TimeZoneContext.System.get("Europe/London"), TransitionHandler.USE_OFFSET_BEFORE)
         assertEquals(expectedLondon, londonResult.transfer.timestamp)
     }
 }

@@ -20,7 +20,7 @@ import com.moneymanager.presenter.transactions.ObservationsModel
 import com.moneymanager.query.DetailObservation
 import com.moneymanager.query.DetailSplit
 import com.moneymanager.ui.util.formatAmount
-import kotlinx.datetime.TimeZone
+import kotlinx.datetime.TimeZoneContext
 import kotlinx.datetime.toLocalDateTime
 
 /**
@@ -93,7 +93,7 @@ private fun ObservationRow(
                 "${observation.ownerLabel} · ${observation.slot}$pinned",
                 style = MaterialTheme.typography.bodyMedium,
             )
-            val local = observation.timestamp.toLocalDateTime(TimeZone.currentSystemDefault())
+            val local = observation.timestamp.toLocalDateTime(TimeZoneContext.System.currentTimeZone())
             val legs =
                 observation.legs.joinToString("; ") {
                     "${accounts.nameOf(it.from)} → ${accounts.nameOf(it.to)} ${formatAmount(it.amount)}"

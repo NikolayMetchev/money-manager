@@ -16,7 +16,7 @@ import com.moneymanager.domain.model.csv.CsvRow
 import com.moneymanager.domain.model.csv.PdfTextLine
 import com.moneymanager.domain.model.rules.EXCLUDED_ATTRIBUTE_TYPE_NAME
 import kotlinx.datetime.LocalDate
-import kotlinx.datetime.TimeZone
+import kotlinx.datetime.TimeZoneContext
 import kotlinx.datetime.toLocalDateTime
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -147,7 +147,7 @@ class UkPayslipMapperTest {
         assertEquals(
             LocalDate(2024, 6, 28),
             gross.transfer.timestamp
-                .toLocalDateTime(TimeZone.of("Europe/London"))
+                .toLocalDateTime(TimeZoneContext.System.get("Europe/London"))
                 .date,
         )
 
@@ -345,7 +345,7 @@ class UkPayslipMapperTest {
             byDescription
                 .getValue("Net pay")
                 .transfer.timestamp
-                .toLocalDateTime(TimeZone.of("Europe/London"))
+                .toLocalDateTime(TimeZoneContext.System.get("Europe/London"))
                 .date,
         )
         rows.forEach {
@@ -532,7 +532,7 @@ class UkPayslipMapperTest {
             rows
                 .first()
                 .transfer.timestamp
-                .toLocalDateTime(TimeZone.of("Europe/London"))
+                .toLocalDateTime(TimeZoneContext.System.get("Europe/London"))
                 .date,
         )
     }

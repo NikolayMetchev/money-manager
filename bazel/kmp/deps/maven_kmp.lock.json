@@ -77,19 +77,19 @@
       "kotlinx-coroutines-core": "org.jetbrains.kotlinx:kotlinx-coroutines-core:1.11.0",
       "kotlinx-coroutines-swing": "org.jetbrains.kotlinx:kotlinx-coroutines-swing:1.11.0",
       "kotlinx-coroutines-test": "org.jetbrains.kotlinx:kotlinx-coroutines-test:1.11.0",
-      "kotlinx-datetime": "org.jetbrains.kotlinx:kotlinx-datetime:0.8.0",
+      "kotlinx-datetime": "org.jetbrains.kotlinx:kotlinx-datetime:0.9.0",
       "kotlinx-io-core": "org.jetbrains.kotlinx:kotlinx-io-core:0.9.3",
       "kotlinx-serialization-core": "org.jetbrains.kotlinx:kotlinx-serialization-core:1.13.0",
       "kotlinx-serialization-json": "org.jetbrains.kotlinx:kotlinx-serialization-json:1.13.0",
-      "ktor-client-auth": "io.ktor:ktor-client-auth:3.6.2",
-      "ktor-client-cio": "io.ktor:ktor-client-cio:3.6.2",
-      "ktor-client-core": "io.ktor:ktor-client-core:3.6.2",
-      "ktor-client-engine-defaults": "io.ktor:ktor-client-engine-defaults:3.6.2",
-      "ktor-client-mock": "io.ktor:ktor-client-mock:3.6.2",
-      "ktor-http": "io.ktor:ktor-http:3.6.2",
-      "ktor-io": "io.ktor:ktor-io:3.6.2",
-      "ktor-network": "io.ktor:ktor-network:3.6.2",
-      "ktor-utils": "io.ktor:ktor-utils:3.6.2",
+      "ktor-client-auth": "io.ktor:ktor-client-auth:3.6.3",
+      "ktor-client-cio": "io.ktor:ktor-client-cio:3.6.3",
+      "ktor-client-core": "io.ktor:ktor-client-core:3.6.3",
+      "ktor-client-engine-defaults": "io.ktor:ktor-client-engine-defaults:3.6.3",
+      "ktor-client-mock": "io.ktor:ktor-client-mock:3.6.3",
+      "ktor-http": "io.ktor:ktor-http:3.6.3",
+      "ktor-io": "io.ktor:ktor-io:3.6.3",
+      "ktor-network": "io.ktor:ktor-network:3.6.3",
+      "ktor-utils": "io.ktor:ktor-utils:3.6.3",
       "log4j-core": "org.apache.logging.log4j:log4j-core:2.26.1",
       "log4j-slf4j2-impl": "org.apache.logging.log4j:log4j-slf4j2-impl:2.26.1",
       "mappie-api": "tech.mappie:mappie-api:2.5.0-2.5.0",
@@ -14081,12 +14081,12 @@
     },
     "io.ktor:ktor-client-auth": {
       "android": {
-        "version": "3.6.2",
+        "version": "3.6.3",
         "files": [
           {
-            "name": "ktor-client-auth-jvm-3.6.2.jar",
-            "url": "https://repo1.maven.org/maven2/io/ktor/ktor-client-auth-jvm/3.6.2/ktor-client-auth-jvm-3.6.2.jar",
-            "sha256": "0a444ce2dba02dc0a54b7ff31892f7006ed09c88d493b32a3184f254b4394155"
+            "name": "ktor-client-auth-jvm-3.6.3.jar",
+            "url": "https://repo1.maven.org/maven2/io/ktor/ktor-client-auth-jvm/3.6.3/ktor-client-auth-jvm-3.6.3.jar",
+            "sha256": "1bfb37c95c2701b0c651ab49a85a255467b23a2c347311452734f81ae796c06d"
           }
         ],
         "deps": [
@@ -14096,12 +14096,12 @@
         ]
       },
       "js": {
-        "version": "3.6.2",
+        "version": "3.6.3",
         "files": [
           {
-            "name": "ktor-client-auth-js-3.6.2.klib",
-            "url": "https://repo1.maven.org/maven2/io/ktor/ktor-client-auth-js/3.6.2/ktor-client-auth-js-3.6.2.klib",
-            "sha256": "6614c125343d006908a95c6ce397c439a73ba2d40c799beae5fd058dffbf54f8"
+            "name": "ktor-client-auth-js-3.6.3.klib",
+            "url": "https://repo1.maven.org/maven2/io/ktor/ktor-client-auth-js/3.6.3/ktor-client-auth-js-3.6.3.klib",
+            "sha256": "a8f0007ac718fc4356a5b9529d445261efba512c3f0de92e1bc57a7c96570d4c"
           }
         ],
         "deps": [
@@ -14115,12 +14115,12 @@
         ]
       },
       "jvm": {
-        "version": "3.6.2",
+        "version": "3.6.3",
         "files": [
           {
-            "name": "ktor-client-auth-jvm-3.6.2.jar",
-            "url": "https://repo1.maven.org/maven2/io/ktor/ktor-client-auth-jvm/3.6.2/ktor-client-auth-jvm-3.6.2.jar",
-            "sha256": "0a444ce2dba02dc0a54b7ff31892f7006ed09c88d493b32a3184f254b4394155"
+            "name": "ktor-client-auth-jvm-3.6.3.jar",
+            "url": "https://repo1.maven.org/maven2/io/ktor/ktor-client-auth-jvm/3.6.3/ktor-client-auth-jvm-3.6.3.jar",
+            "sha256": "1bfb37c95c2701b0c651ab49a85a255467b23a2c347311452734f81ae796c06d"
           }
         ],
         "deps": [
@@ -14130,12 +14130,12 @@
         ]
       },
       "linuxArm64": {
-        "version": "3.6.2",
+        "version": "3.6.3",
         "files": [
           {
-            "name": "ktor-client-auth-linuxArm64Main-3.6.2.klib",
-            "url": "https://repo1.maven.org/maven2/io/ktor/ktor-client-auth-linuxarm64/3.6.2/ktor-client-auth-linuxarm64-3.6.2.klib",
-            "sha256": "a458899118b07fadc63efc450ce643aac24cc732373ac08def24187ef1638c61"
+            "name": "ktor-client-auth-linuxArm64Main-3.6.3.klib",
+            "url": "https://repo1.maven.org/maven2/io/ktor/ktor-client-auth-linuxarm64/3.6.3/ktor-client-auth-linuxarm64-3.6.3.klib",
+            "sha256": "a6521ea5c882b75a171e91fec92c542684e71372b4b061fc6bf88bde802dadf7"
           }
         ],
         "deps": [
@@ -14145,12 +14145,12 @@
         ]
       },
       "linuxX64": {
-        "version": "3.6.2",
+        "version": "3.6.3",
         "files": [
           {
-            "name": "ktor-client-auth-linuxX64Main-3.6.2.klib",
-            "url": "https://repo1.maven.org/maven2/io/ktor/ktor-client-auth-linuxx64/3.6.2/ktor-client-auth-linuxx64-3.6.2.klib",
-            "sha256": "f20fe824e751f5fbe0f2a38326c4ccade6d3395ce44d36a7080c57f5ec4f462f"
+            "name": "ktor-client-auth-linuxX64Main-3.6.3.klib",
+            "url": "https://repo1.maven.org/maven2/io/ktor/ktor-client-auth-linuxx64/3.6.3/ktor-client-auth-linuxx64-3.6.3.klib",
+            "sha256": "d735fc8d0fffc434ba4e6b5845a00f89098169eb10b0d705fae4d74acc81eab5"
           }
         ],
         "deps": [
@@ -14160,12 +14160,12 @@
         ]
       },
       "macosArm64": {
-        "version": "3.6.2",
+        "version": "3.6.3",
         "files": [
           {
-            "name": "ktor-client-auth-macosArm64Main-3.6.2.klib",
-            "url": "https://repo1.maven.org/maven2/io/ktor/ktor-client-auth-macosarm64/3.6.2/ktor-client-auth-macosarm64-3.6.2.klib",
-            "sha256": "e9c0d7f768559f5154e7a8c4ca5f171b2609a90693e56848323f554f97cf9550"
+            "name": "ktor-client-auth-macosArm64Main-3.6.3.klib",
+            "url": "https://repo1.maven.org/maven2/io/ktor/ktor-client-auth-macosarm64/3.6.3/ktor-client-auth-macosarm64-3.6.3.klib",
+            "sha256": "4dc0748a03bfd8b5fedc8d9cc353204775e269f2da4dd14cb9f488d40e126622"
           }
         ],
         "deps": [
@@ -14175,12 +14175,12 @@
         ]
       },
       "metadata": {
-        "version": "3.6.2",
+        "version": "3.6.3",
         "files": [
           {
-            "name": "ktor-client-auth-metadata-3.6.2.jar",
-            "url": "https://repo1.maven.org/maven2/io/ktor/ktor-client-auth/3.6.2/ktor-client-auth-3.6.2.jar",
-            "sha256": "2ae2530a061ad20eb49733dca7ca3a2a04190c280192844c34ff328e17418493"
+            "name": "ktor-client-auth-metadata-3.6.3.jar",
+            "url": "https://repo1.maven.org/maven2/io/ktor/ktor-client-auth/3.6.3/ktor-client-auth-3.6.3.jar",
+            "sha256": "adc57632918d86656488336961ab40cbb35c5eb11b4e783448dfe8fa7ddff266"
           }
         ],
         "deps": [
@@ -14192,12 +14192,12 @@
         ]
       },
       "metadataWeb": {
-        "version": "3.6.2",
+        "version": "3.6.3",
         "files": [
           {
-            "name": "ktor-client-auth-metadata-3.6.2.jar",
-            "url": "https://repo1.maven.org/maven2/io/ktor/ktor-client-auth/3.6.2/ktor-client-auth-3.6.2.jar",
-            "sha256": "2ae2530a061ad20eb49733dca7ca3a2a04190c280192844c34ff328e17418493"
+            "name": "ktor-client-auth-metadata-3.6.3.jar",
+            "url": "https://repo1.maven.org/maven2/io/ktor/ktor-client-auth/3.6.3/ktor-client-auth-3.6.3.jar",
+            "sha256": "adc57632918d86656488336961ab40cbb35c5eb11b4e783448dfe8fa7ddff266"
           }
         ],
         "deps": [
@@ -14209,12 +14209,12 @@
         ]
       },
       "mingwX64": {
-        "version": "3.6.2",
+        "version": "3.6.3",
         "files": [
           {
-            "name": "ktor-client-auth-mingwX64Main-3.6.2.klib",
-            "url": "https://repo1.maven.org/maven2/io/ktor/ktor-client-auth-mingwx64/3.6.2/ktor-client-auth-mingwx64-3.6.2.klib",
-            "sha256": "71ba4bb62df5d023c44fde483a8486806fc536cf095b26a798518d28faf3f779"
+            "name": "ktor-client-auth-mingwX64Main-3.6.3.klib",
+            "url": "https://repo1.maven.org/maven2/io/ktor/ktor-client-auth-mingwx64/3.6.3/ktor-client-auth-mingwx64-3.6.3.klib",
+            "sha256": "93f69a86803e697950c90538a2132975e58e535da8a8dad91b89849a89f1bb3d"
           }
         ],
         "deps": [
@@ -14224,12 +14224,12 @@
         ]
       },
       "wasmJs": {
-        "version": "3.6.2",
+        "version": "3.6.3",
         "files": [
           {
-            "name": "ktor-client-auth-wasm-js-3.6.2.klib",
-            "url": "https://repo1.maven.org/maven2/io/ktor/ktor-client-auth-wasm-js/3.6.2/ktor-client-auth-wasm-js-3.6.2.klib",
-            "sha256": "c49d0e915faa15241e55f2fb1889c7ffdc45c96c590a47f2d0a2726292d0230d"
+            "name": "ktor-client-auth-wasm-js-3.6.3.klib",
+            "url": "https://repo1.maven.org/maven2/io/ktor/ktor-client-auth-wasm-js/3.6.3/ktor-client-auth-wasm-js-3.6.3.klib",
+            "sha256": "7bac1253350cf49f97d8c7322611daee63a53d7350538d536a4f713371bf75d9"
           }
         ],
         "deps": [
@@ -14244,12 +14244,12 @@
     },
     "io.ktor:ktor-client-cio": {
       "jvm": {
-        "version": "3.6.2",
+        "version": "3.6.3",
         "files": [
           {
-            "name": "ktor-client-cio-jvm-3.6.2.jar",
-            "url": "https://repo1.maven.org/maven2/io/ktor/ktor-client-cio-jvm/3.6.2/ktor-client-cio-jvm-3.6.2.jar",
-            "sha256": "5e735de062c848c22d49d1c8236f95c4a853c6de41024cf179da6bb49cb5969e"
+            "name": "ktor-client-cio-jvm-3.6.3.jar",
+            "url": "https://repo1.maven.org/maven2/io/ktor/ktor-client-cio-jvm/3.6.3/ktor-client-cio-jvm-3.6.3.jar",
+            "sha256": "30677f48e31c15089957fac3dba897187a000b958005cab816b7ca3b448e060c"
           }
         ],
         "deps": [
@@ -14264,12 +14264,12 @@
     },
     "io.ktor:ktor-client-core": {
       "android": {
-        "version": "3.6.2",
+        "version": "3.6.3",
         "files": [
           {
-            "name": "ktor-client-core-jvm-3.6.2.jar",
-            "url": "https://repo1.maven.org/maven2/io/ktor/ktor-client-core-jvm/3.6.2/ktor-client-core-jvm-3.6.2.jar",
-            "sha256": "fb9e7b611c88f6d2e7ebcf0bc43b970747f6356d1cfff57eb91f2dbb27e14dd8"
+            "name": "ktor-client-core-jvm-3.6.3.jar",
+            "url": "https://repo1.maven.org/maven2/io/ktor/ktor-client-core-jvm/3.6.3/ktor-client-core-jvm-3.6.3.jar",
+            "sha256": "c2190d43ff3866d1122d6ab7986e6e9e3566d8f9371a0a808160e296a32e1ec5"
           }
         ],
         "deps": [
@@ -14286,12 +14286,12 @@
         ]
       },
       "js": {
-        "version": "3.6.2",
+        "version": "3.6.3",
         "files": [
           {
-            "name": "ktor-client-core-js-3.6.2.klib",
-            "url": "https://repo1.maven.org/maven2/io/ktor/ktor-client-core-js/3.6.2/ktor-client-core-js-3.6.2.klib",
-            "sha256": "30d0a7469c2fd360fdf87d51697010eeafa3f45fd396a95836e30199091df5ef"
+            "name": "ktor-client-core-js-3.6.3.klib",
+            "url": "https://repo1.maven.org/maven2/io/ktor/ktor-client-core-js/3.6.3/ktor-client-core-js-3.6.3.klib",
+            "sha256": "80f9d91e15aa6f81d85782743695433867725e44b005c23229b032ccfdd69bd9"
           }
         ],
         "deps": [
@@ -14312,12 +14312,12 @@
         }
       },
       "jvm": {
-        "version": "3.6.2",
+        "version": "3.6.3",
         "files": [
           {
-            "name": "ktor-client-core-jvm-3.6.2.jar",
-            "url": "https://repo1.maven.org/maven2/io/ktor/ktor-client-core-jvm/3.6.2/ktor-client-core-jvm-3.6.2.jar",
-            "sha256": "fb9e7b611c88f6d2e7ebcf0bc43b970747f6356d1cfff57eb91f2dbb27e14dd8"
+            "name": "ktor-client-core-jvm-3.6.3.jar",
+            "url": "https://repo1.maven.org/maven2/io/ktor/ktor-client-core-jvm/3.6.3/ktor-client-core-jvm-3.6.3.jar",
+            "sha256": "c2190d43ff3866d1122d6ab7986e6e9e3566d8f9371a0a808160e296a32e1ec5"
           }
         ],
         "deps": [
@@ -14334,12 +14334,12 @@
         ]
       },
       "linuxArm64": {
-        "version": "3.6.2",
+        "version": "3.6.3",
         "files": [
           {
-            "name": "ktor-client-core-linuxArm64Main-3.6.2.klib",
-            "url": "https://repo1.maven.org/maven2/io/ktor/ktor-client-core-linuxarm64/3.6.2/ktor-client-core-linuxarm64-3.6.2.klib",
-            "sha256": "d73394980eb39d30ea1fb3411121496e20fab91f104ff31a92ba0eb2b224f98e"
+            "name": "ktor-client-core-linuxArm64Main-3.6.3.klib",
+            "url": "https://repo1.maven.org/maven2/io/ktor/ktor-client-core-linuxarm64/3.6.3/ktor-client-core-linuxarm64-3.6.3.klib",
+            "sha256": "e14e93c97733fe0e28523fb33674139407e87155a91ba447c46b5f9098cd3ff4"
           }
         ],
         "deps": [
@@ -14353,12 +14353,12 @@
         ]
       },
       "linuxX64": {
-        "version": "3.6.2",
+        "version": "3.6.3",
         "files": [
           {
-            "name": "ktor-client-core-linuxX64Main-3.6.2.klib",
-            "url": "https://repo1.maven.org/maven2/io/ktor/ktor-client-core-linuxx64/3.6.2/ktor-client-core-linuxx64-3.6.2.klib",
-            "sha256": "9076db27e8443a339ff82d2b2f6f298ba3fac1156ac2bf09c9f5c806f9484acf"
+            "name": "ktor-client-core-linuxX64Main-3.6.3.klib",
+            "url": "https://repo1.maven.org/maven2/io/ktor/ktor-client-core-linuxx64/3.6.3/ktor-client-core-linuxx64-3.6.3.klib",
+            "sha256": "f46004f82e98b94befc702c972252ee806fb9a8211eec1c7cc9e5cdb22da1331"
           }
         ],
         "deps": [
@@ -14372,12 +14372,12 @@
         ]
       },
       "macosArm64": {
-        "version": "3.6.2",
+        "version": "3.6.3",
         "files": [
           {
-            "name": "ktor-client-core-macosArm64Main-3.6.2.klib",
-            "url": "https://repo1.maven.org/maven2/io/ktor/ktor-client-core-macosarm64/3.6.2/ktor-client-core-macosarm64-3.6.2.klib",
-            "sha256": "cd39e989f895a9735f76ac9f9761dc396729328813b3d3c532d06c42553d3ae6"
+            "name": "ktor-client-core-macosArm64Main-3.6.3.klib",
+            "url": "https://repo1.maven.org/maven2/io/ktor/ktor-client-core-macosarm64/3.6.3/ktor-client-core-macosarm64-3.6.3.klib",
+            "sha256": "1df4bf13688ad8bab31f4af850fc29c926a643f6095f38575def8d40c65a7582"
           }
         ],
         "deps": [
@@ -14391,12 +14391,12 @@
         ]
       },
       "metadata": {
-        "version": "3.6.2",
+        "version": "3.6.3",
         "files": [
           {
-            "name": "ktor-client-core-metadata-3.6.2.jar",
-            "url": "https://repo1.maven.org/maven2/io/ktor/ktor-client-core/3.6.2/ktor-client-core-3.6.2.jar",
-            "sha256": "52047b322aa06e6b0ec795c49e9006ec95ed5e70ab45ebf991f48cd30c6fd7e1"
+            "name": "ktor-client-core-metadata-3.6.3.jar",
+            "url": "https://repo1.maven.org/maven2/io/ktor/ktor-client-core/3.6.3/ktor-client-core-3.6.3.jar",
+            "sha256": "7cf7d92404b28db6d2bd61903cbbc0375f8e6b36986f8de2efb71ca2fa1875c1"
           }
         ],
         "deps": [
@@ -14413,12 +14413,12 @@
         ]
       },
       "metadataWeb": {
-        "version": "3.6.2",
+        "version": "3.6.3",
         "files": [
           {
-            "name": "ktor-client-core-metadata-3.6.2.jar",
-            "url": "https://repo1.maven.org/maven2/io/ktor/ktor-client-core/3.6.2/ktor-client-core-3.6.2.jar",
-            "sha256": "52047b322aa06e6b0ec795c49e9006ec95ed5e70ab45ebf991f48cd30c6fd7e1"
+            "name": "ktor-client-core-metadata-3.6.3.jar",
+            "url": "https://repo1.maven.org/maven2/io/ktor/ktor-client-core/3.6.3/ktor-client-core-3.6.3.jar",
+            "sha256": "7cf7d92404b28db6d2bd61903cbbc0375f8e6b36986f8de2efb71ca2fa1875c1"
           }
         ],
         "deps": [
@@ -14434,12 +14434,12 @@
         ]
       },
       "mingwX64": {
-        "version": "3.6.2",
+        "version": "3.6.3",
         "files": [
           {
-            "name": "ktor-client-core-mingwX64Main-3.6.2.klib",
-            "url": "https://repo1.maven.org/maven2/io/ktor/ktor-client-core-mingwx64/3.6.2/ktor-client-core-mingwx64-3.6.2.klib",
-            "sha256": "a02004bdd45e2b017e9c380855d1d61ace54b42ab053c294f98498138dbc1ce4"
+            "name": "ktor-client-core-mingwX64Main-3.6.3.klib",
+            "url": "https://repo1.maven.org/maven2/io/ktor/ktor-client-core-mingwx64/3.6.3/ktor-client-core-mingwx64-3.6.3.klib",
+            "sha256": "a0aac96e7cd9c9e55ba0968209b5d6eee05c6f8e8de3fb3cee4c837d428c2cfa"
           }
         ],
         "deps": [
@@ -14453,12 +14453,12 @@
         ]
       },
       "wasmJs": {
-        "version": "3.6.2",
+        "version": "3.6.3",
         "files": [
           {
-            "name": "ktor-client-core-wasm-js-3.6.2.klib",
-            "url": "https://repo1.maven.org/maven2/io/ktor/ktor-client-core-wasm-js/3.6.2/ktor-client-core-wasm-js-3.6.2.klib",
-            "sha256": "bfd3223e076676076e0f4dcfff96d0d8e0ce9d5e37da5a54c533766f7da4bd78"
+            "name": "ktor-client-core-wasm-js-3.6.3.klib",
+            "url": "https://repo1.maven.org/maven2/io/ktor/ktor-client-core-wasm-js/3.6.3/ktor-client-core-wasm-js-3.6.3.klib",
+            "sha256": "bf016c333f6fc8ea00e022aea8ce15e4824b6fa4d83f6b06d2bd04191c2eec1c"
           }
         ],
         "deps": [
@@ -14480,16 +14480,16 @@
     },
     "io.ktor:ktor-client-curl": {
       "linuxArm64": {
-        "version": "3.6.2",
+        "version": "3.6.3",
         "files": [
           {
-            "name": "ktor-client-curl-linuxArm64Main-3.6.2.klib",
-            "url": "https://repo1.maven.org/maven2/io/ktor/ktor-client-curl-linuxarm64/3.6.2/ktor-client-curl-linuxarm64-3.6.2.klib",
-            "sha256": "3818e4f826c3fa8d4278fc7dc3fd26207ff350f7796203a03d3c6ebd7e12a244"
+            "name": "ktor-client-curl-linuxArm64Main-3.6.3.klib",
+            "url": "https://repo1.maven.org/maven2/io/ktor/ktor-client-curl-linuxarm64/3.6.3/ktor-client-curl-linuxarm64-3.6.3.klib",
+            "sha256": "c946f55a773d2fe30b8eaef769d313e56547b2e1eb61f78ba13d12e99bae1ac1"
           },
           {
-            "name": "ktor-client-curl-linuxArm64Cinterop-libcurlMain-3.6.2.klib",
-            "url": "https://repo1.maven.org/maven2/io/ktor/ktor-client-curl-linuxarm64/3.6.2/ktor-client-curl-linuxarm64-3.6.2-cinterop-libcurl.klib",
+            "name": "ktor-client-curl-linuxArm64Cinterop-libcurlMain-3.6.3.klib",
+            "url": "https://repo1.maven.org/maven2/io/ktor/ktor-client-curl-linuxarm64/3.6.3/ktor-client-curl-linuxarm64-3.6.3-cinterop-libcurl.klib",
             "sha256": "9f31d8f99d18929fdd77e59205f2b13e7cdfb24988355a4404d575a1c80f91ef"
           }
         ],
@@ -14501,16 +14501,16 @@
         ]
       },
       "linuxX64": {
-        "version": "3.6.2",
+        "version": "3.6.3",
         "files": [
           {
-            "name": "ktor-client-curl-linuxX64Main-3.6.2.klib",
-            "url": "https://repo1.maven.org/maven2/io/ktor/ktor-client-curl-linuxx64/3.6.2/ktor-client-curl-linuxx64-3.6.2.klib",
-            "sha256": "d32c0d20f765ea568078ac8bfad82bf79dacd2155b3a60164750ae10c121f143"
+            "name": "ktor-client-curl-linuxX64Main-3.6.3.klib",
+            "url": "https://repo1.maven.org/maven2/io/ktor/ktor-client-curl-linuxx64/3.6.3/ktor-client-curl-linuxx64-3.6.3.klib",
+            "sha256": "adf8e93ae3e4e6b658068f8bfab292e7664f912551c1055186ac7005ead95b6e"
           },
           {
-            "name": "ktor-client-curl-linuxX64Cinterop-libcurlMain-3.6.2.klib",
-            "url": "https://repo1.maven.org/maven2/io/ktor/ktor-client-curl-linuxx64/3.6.2/ktor-client-curl-linuxx64-3.6.2-cinterop-libcurl.klib",
+            "name": "ktor-client-curl-linuxX64Cinterop-libcurlMain-3.6.3.klib",
+            "url": "https://repo1.maven.org/maven2/io/ktor/ktor-client-curl-linuxx64/3.6.3/ktor-client-curl-linuxx64-3.6.3-cinterop-libcurl.klib",
             "sha256": "7da47021727b43c7951872ad468a3ce4e6b455834c763db26553c7bb86f53de9"
           }
         ],
@@ -14524,12 +14524,12 @@
     },
     "io.ktor:ktor-client-darwin": {
       "macosArm64": {
-        "version": "3.6.2",
+        "version": "3.6.3",
         "files": [
           {
-            "name": "ktor-client-darwin-macosArm64Main-3.6.2.klib",
-            "url": "https://repo1.maven.org/maven2/io/ktor/ktor-client-darwin-macosarm64/3.6.2/ktor-client-darwin-macosarm64-3.6.2.klib",
-            "sha256": "690d132f88a88df95caee6aae2b626831047d3eb35fdb17d1058b19c5bd94df2"
+            "name": "ktor-client-darwin-macosArm64Main-3.6.3.klib",
+            "url": "https://repo1.maven.org/maven2/io/ktor/ktor-client-darwin-macosarm64/3.6.3/ktor-client-darwin-macosarm64-3.6.3.klib",
+            "sha256": "44c4724b96216cac9702383799a8daf67706ba10f12be04ceb302d41917a9b47"
           }
         ],
         "deps": [
@@ -14542,12 +14542,12 @@
     },
     "io.ktor:ktor-client-engine-defaults": {
       "android": {
-        "version": "3.6.2",
+        "version": "3.6.3",
         "files": [
           {
-            "name": "ktor-client-engine-defaults-jvm-3.6.2.jar",
-            "url": "https://repo1.maven.org/maven2/io/ktor/ktor-client-engine-defaults-jvm/3.6.2/ktor-client-engine-defaults-jvm-3.6.2.jar",
-            "sha256": "a63332255687bd086933c881264a04137aa65ebdf86682567afd852a175d2352"
+            "name": "ktor-client-engine-defaults-jvm-3.6.3.jar",
+            "url": "https://repo1.maven.org/maven2/io/ktor/ktor-client-engine-defaults-jvm/3.6.3/ktor-client-engine-defaults-jvm-3.6.3.jar",
+            "sha256": "17fb487c1c3b15b5e857b161c89f8f4f3e4e5765d543b59fdbe32d16c92caf69"
           }
         ],
         "deps": [
@@ -14558,11 +14558,11 @@
         ]
       },
       "js": {
-        "version": "3.6.2",
+        "version": "3.6.3",
         "files": [
           {
-            "name": "ktor-client-engine-defaults-js-3.6.2.klib",
-            "url": "https://repo1.maven.org/maven2/io/ktor/ktor-client-engine-defaults-js/3.6.2/ktor-client-engine-defaults-js-3.6.2.klib",
+            "name": "ktor-client-engine-defaults-js-3.6.3.klib",
+            "url": "https://repo1.maven.org/maven2/io/ktor/ktor-client-engine-defaults-js/3.6.3/ktor-client-engine-defaults-js-3.6.3.klib",
             "sha256": "e7bd03ce8f1cb850e9f7a3d5384de62c7f6e81dc7e42c3b2f548e541f67a05c4"
           }
         ],
@@ -14577,12 +14577,12 @@
         ]
       },
       "jvm": {
-        "version": "3.6.2",
+        "version": "3.6.3",
         "files": [
           {
-            "name": "ktor-client-engine-defaults-jvm-3.6.2.jar",
-            "url": "https://repo1.maven.org/maven2/io/ktor/ktor-client-engine-defaults-jvm/3.6.2/ktor-client-engine-defaults-jvm-3.6.2.jar",
-            "sha256": "a63332255687bd086933c881264a04137aa65ebdf86682567afd852a175d2352"
+            "name": "ktor-client-engine-defaults-jvm-3.6.3.jar",
+            "url": "https://repo1.maven.org/maven2/io/ktor/ktor-client-engine-defaults-jvm/3.6.3/ktor-client-engine-defaults-jvm-3.6.3.jar",
+            "sha256": "17fb487c1c3b15b5e857b161c89f8f4f3e4e5765d543b59fdbe32d16c92caf69"
           }
         ],
         "deps": [
@@ -14593,11 +14593,11 @@
         ]
       },
       "linuxArm64": {
-        "version": "3.6.2",
+        "version": "3.6.3",
         "files": [
           {
-            "name": "ktor-client-engine-defaults-linuxArm64Main-3.6.2.klib",
-            "url": "https://repo1.maven.org/maven2/io/ktor/ktor-client-engine-defaults-linuxarm64/3.6.2/ktor-client-engine-defaults-linuxarm64-3.6.2.klib",
+            "name": "ktor-client-engine-defaults-linuxArm64Main-3.6.3.klib",
+            "url": "https://repo1.maven.org/maven2/io/ktor/ktor-client-engine-defaults-linuxarm64/3.6.3/ktor-client-engine-defaults-linuxarm64-3.6.3.klib",
             "sha256": "46cc4802aa6afc4be231aa5de79e8c32052024eed27f7bf06cb7c861bd029b30"
           }
         ],
@@ -14609,11 +14609,11 @@
         ]
       },
       "linuxX64": {
-        "version": "3.6.2",
+        "version": "3.6.3",
         "files": [
           {
-            "name": "ktor-client-engine-defaults-linuxX64Main-3.6.2.klib",
-            "url": "https://repo1.maven.org/maven2/io/ktor/ktor-client-engine-defaults-linuxx64/3.6.2/ktor-client-engine-defaults-linuxx64-3.6.2.klib",
+            "name": "ktor-client-engine-defaults-linuxX64Main-3.6.3.klib",
+            "url": "https://repo1.maven.org/maven2/io/ktor/ktor-client-engine-defaults-linuxx64/3.6.3/ktor-client-engine-defaults-linuxx64-3.6.3.klib",
             "sha256": "50ba078f8cdaf771cd0d3f1b82cfa910ef9ea7472b238e10c276f6cb17f17e84"
           }
         ],
@@ -14625,11 +14625,11 @@
         ]
       },
       "macosArm64": {
-        "version": "3.6.2",
+        "version": "3.6.3",
         "files": [
           {
-            "name": "ktor-client-engine-defaults-macosArm64Main-3.6.2.klib",
-            "url": "https://repo1.maven.org/maven2/io/ktor/ktor-client-engine-defaults-macosarm64/3.6.2/ktor-client-engine-defaults-macosarm64-3.6.2.klib",
+            "name": "ktor-client-engine-defaults-macosArm64Main-3.6.3.klib",
+            "url": "https://repo1.maven.org/maven2/io/ktor/ktor-client-engine-defaults-macosarm64/3.6.3/ktor-client-engine-defaults-macosarm64-3.6.3.klib",
             "sha256": "5a74ee0337a0d0ef1eb68168d3f7e60b9281617a23df5226d4d7d47c604ec515"
           }
         ],
@@ -14641,11 +14641,11 @@
         ]
       },
       "metadata": {
-        "version": "3.6.2",
+        "version": "3.6.3",
         "files": [
           {
-            "name": "ktor-client-engine-defaults-metadata-3.6.2.jar",
-            "url": "https://repo1.maven.org/maven2/io/ktor/ktor-client-engine-defaults/3.6.2/ktor-client-engine-defaults-3.6.2.jar",
+            "name": "ktor-client-engine-defaults-metadata-3.6.3.jar",
+            "url": "https://repo1.maven.org/maven2/io/ktor/ktor-client-engine-defaults/3.6.3/ktor-client-engine-defaults-3.6.3.jar",
             "sha256": "db8c15f15e475361481d534af7fb5a93608d9e038e33dcf880f8ef2a8f5e8f50"
           }
         ],
@@ -14655,11 +14655,11 @@
         ]
       },
       "metadataWeb": {
-        "version": "3.6.2",
+        "version": "3.6.3",
         "files": [
           {
-            "name": "ktor-client-engine-defaults-metadata-3.6.2.jar",
-            "url": "https://repo1.maven.org/maven2/io/ktor/ktor-client-engine-defaults/3.6.2/ktor-client-engine-defaults-3.6.2.jar",
+            "name": "ktor-client-engine-defaults-metadata-3.6.3.jar",
+            "url": "https://repo1.maven.org/maven2/io/ktor/ktor-client-engine-defaults/3.6.3/ktor-client-engine-defaults-3.6.3.jar",
             "sha256": "db8c15f15e475361481d534af7fb5a93608d9e038e33dcf880f8ef2a8f5e8f50"
           }
         ],
@@ -14669,11 +14669,11 @@
         ]
       },
       "mingwX64": {
-        "version": "3.6.2",
+        "version": "3.6.3",
         "files": [
           {
-            "name": "ktor-client-engine-defaults-mingwX64Main-3.6.2.klib",
-            "url": "https://repo1.maven.org/maven2/io/ktor/ktor-client-engine-defaults-mingwx64/3.6.2/ktor-client-engine-defaults-mingwx64-3.6.2.klib",
+            "name": "ktor-client-engine-defaults-mingwX64Main-3.6.3.klib",
+            "url": "https://repo1.maven.org/maven2/io/ktor/ktor-client-engine-defaults-mingwx64/3.6.3/ktor-client-engine-defaults-mingwx64-3.6.3.klib",
             "sha256": "fc245f4a8aba640b918807f2f1f68b5c4885ef8d988a3ae3ed9c50c1b47e3beb"
           }
         ],
@@ -14685,11 +14685,11 @@
         ]
       },
       "wasmJs": {
-        "version": "3.6.2",
+        "version": "3.6.3",
         "files": [
           {
-            "name": "ktor-client-engine-defaults-wasm-js-3.6.2.klib",
-            "url": "https://repo1.maven.org/maven2/io/ktor/ktor-client-engine-defaults-wasm-js/3.6.2/ktor-client-engine-defaults-wasm-js-3.6.2.klib",
+            "name": "ktor-client-engine-defaults-wasm-js-3.6.3.klib",
+            "url": "https://repo1.maven.org/maven2/io/ktor/ktor-client-engine-defaults-wasm-js/3.6.3/ktor-client-engine-defaults-wasm-js-3.6.3.klib",
             "sha256": "b1ce9937675ffa7690ff33c10dfce7cc60e92d321dda7b6d46f2b4eff7b4d780"
           }
         ],
@@ -14705,12 +14705,12 @@
     },
     "io.ktor:ktor-client-mock": {
       "android": {
-        "version": "3.6.2",
+        "version": "3.6.3",
         "files": [
           {
-            "name": "ktor-client-mock-jvm-3.6.2.jar",
-            "url": "https://repo1.maven.org/maven2/io/ktor/ktor-client-mock-jvm/3.6.2/ktor-client-mock-jvm-3.6.2.jar",
-            "sha256": "e90a7a81b089205ef5ce879c7551f4669cb03d9bbbb52a009d1cc1a43af8adfd"
+            "name": "ktor-client-mock-jvm-3.6.3.jar",
+            "url": "https://repo1.maven.org/maven2/io/ktor/ktor-client-mock-jvm/3.6.3/ktor-client-mock-jvm-3.6.3.jar",
+            "sha256": "2f581111f9a8b13a86849ffec4c266df8c738a6f0e22e7ddc54b46d2e041e0f4"
           }
         ],
         "deps": [
@@ -14721,11 +14721,11 @@
         ]
       },
       "js": {
-        "version": "3.6.2",
+        "version": "3.6.3",
         "files": [
           {
-            "name": "ktor-client-mock-js-3.6.2.klib",
-            "url": "https://repo1.maven.org/maven2/io/ktor/ktor-client-mock-js/3.6.2/ktor-client-mock-js-3.6.2.klib",
+            "name": "ktor-client-mock-js-3.6.3.klib",
+            "url": "https://repo1.maven.org/maven2/io/ktor/ktor-client-mock-js/3.6.3/ktor-client-mock-js-3.6.3.klib",
             "sha256": "fe1b577452efe4aafc9d8b882bee55c0862cf81ba78e8819cd7b23168c8102d9"
           }
         ],
@@ -14741,12 +14741,12 @@
         ]
       },
       "jvm": {
-        "version": "3.6.2",
+        "version": "3.6.3",
         "files": [
           {
-            "name": "ktor-client-mock-jvm-3.6.2.jar",
-            "url": "https://repo1.maven.org/maven2/io/ktor/ktor-client-mock-jvm/3.6.2/ktor-client-mock-jvm-3.6.2.jar",
-            "sha256": "e90a7a81b089205ef5ce879c7551f4669cb03d9bbbb52a009d1cc1a43af8adfd"
+            "name": "ktor-client-mock-jvm-3.6.3.jar",
+            "url": "https://repo1.maven.org/maven2/io/ktor/ktor-client-mock-jvm/3.6.3/ktor-client-mock-jvm-3.6.3.jar",
+            "sha256": "2f581111f9a8b13a86849ffec4c266df8c738a6f0e22e7ddc54b46d2e041e0f4"
           }
         ],
         "deps": [
@@ -14757,11 +14757,11 @@
         ]
       },
       "linuxArm64": {
-        "version": "3.6.2",
+        "version": "3.6.3",
         "files": [
           {
-            "name": "ktor-client-mock-linuxArm64Main-3.6.2.klib",
-            "url": "https://repo1.maven.org/maven2/io/ktor/ktor-client-mock-linuxarm64/3.6.2/ktor-client-mock-linuxarm64-3.6.2.klib",
+            "name": "ktor-client-mock-linuxArm64Main-3.6.3.klib",
+            "url": "https://repo1.maven.org/maven2/io/ktor/ktor-client-mock-linuxarm64/3.6.3/ktor-client-mock-linuxarm64-3.6.3.klib",
             "sha256": "ebfd47a40f6a9d64f7c9d5c40037104931a870a60ae535d3ce3038f575d5fbdd"
           }
         ],
@@ -14773,11 +14773,11 @@
         ]
       },
       "linuxX64": {
-        "version": "3.6.2",
+        "version": "3.6.3",
         "files": [
           {
-            "name": "ktor-client-mock-linuxX64Main-3.6.2.klib",
-            "url": "https://repo1.maven.org/maven2/io/ktor/ktor-client-mock-linuxx64/3.6.2/ktor-client-mock-linuxx64-3.6.2.klib",
+            "name": "ktor-client-mock-linuxX64Main-3.6.3.klib",
+            "url": "https://repo1.maven.org/maven2/io/ktor/ktor-client-mock-linuxx64/3.6.3/ktor-client-mock-linuxx64-3.6.3.klib",
             "sha256": "7d3ffda5ba1551d6554825660172f1dcacd531fd85f4613be274baeef864a38e"
           }
         ],
@@ -14789,11 +14789,11 @@
         ]
       },
       "macosArm64": {
-        "version": "3.6.2",
+        "version": "3.6.3",
         "files": [
           {
-            "name": "ktor-client-mock-macosArm64Main-3.6.2.klib",
-            "url": "https://repo1.maven.org/maven2/io/ktor/ktor-client-mock-macosarm64/3.6.2/ktor-client-mock-macosarm64-3.6.2.klib",
+            "name": "ktor-client-mock-macosArm64Main-3.6.3.klib",
+            "url": "https://repo1.maven.org/maven2/io/ktor/ktor-client-mock-macosarm64/3.6.3/ktor-client-mock-macosarm64-3.6.3.klib",
             "sha256": "13ea31a9ff6a17e1089a8c63810876cbcd2850d881ddb1e0650d8937673fe50d"
           }
         ],
@@ -14805,11 +14805,11 @@
         ]
       },
       "metadata": {
-        "version": "3.6.2",
+        "version": "3.6.3",
         "files": [
           {
-            "name": "ktor-client-mock-metadata-3.6.2.jar",
-            "url": "https://repo1.maven.org/maven2/io/ktor/ktor-client-mock/3.6.2/ktor-client-mock-3.6.2.jar",
+            "name": "ktor-client-mock-metadata-3.6.3.jar",
+            "url": "https://repo1.maven.org/maven2/io/ktor/ktor-client-mock/3.6.3/ktor-client-mock-3.6.3.jar",
             "sha256": "5e8e7fa32a426bb5dc10220a07910bf61960b1ad4448de2bff958952b64e5774"
           }
         ],
@@ -14823,11 +14823,11 @@
         ]
       },
       "metadataWeb": {
-        "version": "3.6.2",
+        "version": "3.6.3",
         "files": [
           {
-            "name": "ktor-client-mock-metadata-3.6.2.jar",
-            "url": "https://repo1.maven.org/maven2/io/ktor/ktor-client-mock/3.6.2/ktor-client-mock-3.6.2.jar",
+            "name": "ktor-client-mock-metadata-3.6.3.jar",
+            "url": "https://repo1.maven.org/maven2/io/ktor/ktor-client-mock/3.6.3/ktor-client-mock-3.6.3.jar",
             "sha256": "5e8e7fa32a426bb5dc10220a07910bf61960b1ad4448de2bff958952b64e5774"
           }
         ],
@@ -14841,11 +14841,11 @@
         ]
       },
       "mingwX64": {
-        "version": "3.6.2",
+        "version": "3.6.3",
         "files": [
           {
-            "name": "ktor-client-mock-mingwX64Main-3.6.2.klib",
-            "url": "https://repo1.maven.org/maven2/io/ktor/ktor-client-mock-mingwx64/3.6.2/ktor-client-mock-mingwx64-3.6.2.klib",
+            "name": "ktor-client-mock-mingwX64Main-3.6.3.klib",
+            "url": "https://repo1.maven.org/maven2/io/ktor/ktor-client-mock-mingwx64/3.6.3/ktor-client-mock-mingwx64-3.6.3.klib",
             "sha256": "58334b795588af8ef64a7e58693d3094c312ef2552f5e419972038104255aaf2"
           }
         ],
@@ -14857,11 +14857,11 @@
         ]
       },
       "wasmJs": {
-        "version": "3.6.2",
+        "version": "3.6.3",
         "files": [
           {
-            "name": "ktor-client-mock-wasm-js-3.6.2.klib",
-            "url": "https://repo1.maven.org/maven2/io/ktor/ktor-client-mock-wasm-js/3.6.2/ktor-client-mock-wasm-js-3.6.2.klib",
+            "name": "ktor-client-mock-wasm-js-3.6.3.klib",
+            "url": "https://repo1.maven.org/maven2/io/ktor/ktor-client-mock-wasm-js/3.6.3/ktor-client-mock-wasm-js-3.6.3.klib",
             "sha256": "d9faff279caab1fb3b8a15dc8ab60558e778e798d52a05df25b94a6fd316eca4"
           }
         ],
@@ -14878,12 +14878,12 @@
     },
     "io.ktor:ktor-client-okhttp": {
       "android": {
-        "version": "3.6.2",
+        "version": "3.6.3",
         "files": [
           {
-            "name": "ktor-client-okhttp-jvm-3.6.2.jar",
-            "url": "https://repo1.maven.org/maven2/io/ktor/ktor-client-okhttp-jvm/3.6.2/ktor-client-okhttp-jvm-3.6.2.jar",
-            "sha256": "7c44629912d3b2aab0096b6192fc766a6c4920c3b87daa43fc76fb61a36ded13"
+            "name": "ktor-client-okhttp-jvm-3.6.3.jar",
+            "url": "https://repo1.maven.org/maven2/io/ktor/ktor-client-okhttp-jvm/3.6.3/ktor-client-okhttp-jvm-3.6.3.jar",
+            "sha256": "4c612f981a124c7d54e974ea29e717d0ca9c8c3dccfd7e294169b4ff8f6576cf"
           }
         ],
         "deps": [
@@ -14895,12 +14895,12 @@
         ]
       },
       "jvm": {
-        "version": "3.6.2",
+        "version": "3.6.3",
         "files": [
           {
-            "name": "ktor-client-okhttp-jvm-3.6.2.jar",
-            "url": "https://repo1.maven.org/maven2/io/ktor/ktor-client-okhttp-jvm/3.6.2/ktor-client-okhttp-jvm-3.6.2.jar",
-            "sha256": "7c44629912d3b2aab0096b6192fc766a6c4920c3b87daa43fc76fb61a36ded13"
+            "name": "ktor-client-okhttp-jvm-3.6.3.jar",
+            "url": "https://repo1.maven.org/maven2/io/ktor/ktor-client-okhttp-jvm/3.6.3/ktor-client-okhttp-jvm-3.6.3.jar",
+            "sha256": "4c612f981a124c7d54e974ea29e717d0ca9c8c3dccfd7e294169b4ff8f6576cf"
           }
         ],
         "deps": [
@@ -14914,16 +14914,16 @@
     },
     "io.ktor:ktor-client-winhttp": {
       "mingwX64": {
-        "version": "3.6.2",
+        "version": "3.6.3",
         "files": [
           {
-            "name": "ktor-client-winhttp-mingwX64Main-3.6.2.klib",
-            "url": "https://repo1.maven.org/maven2/io/ktor/ktor-client-winhttp-mingwx64/3.6.2/ktor-client-winhttp-mingwx64-3.6.2.klib",
+            "name": "ktor-client-winhttp-mingwX64Main-3.6.3.klib",
+            "url": "https://repo1.maven.org/maven2/io/ktor/ktor-client-winhttp-mingwx64/3.6.3/ktor-client-winhttp-mingwx64-3.6.3.klib",
             "sha256": "74da40fcd1dae2847f62f9cfe4d568074281f75015faff8767607de7f95fc9d6"
           },
           {
-            "name": "ktor-client-winhttp-mingwX64Cinterop-winhttpMain-3.6.2.klib",
-            "url": "https://repo1.maven.org/maven2/io/ktor/ktor-client-winhttp-mingwx64/3.6.2/ktor-client-winhttp-mingwx64-3.6.2-cinterop-winhttp.klib",
+            "name": "ktor-client-winhttp-mingwX64Cinterop-winhttpMain-3.6.3.klib",
+            "url": "https://repo1.maven.org/maven2/io/ktor/ktor-client-winhttp-mingwx64/3.6.3/ktor-client-winhttp-mingwx64-3.6.3-cinterop-winhttp.klib",
             "sha256": "6b7b24a5de541a26e314bdb6308a6f47bba7c985bdd0614c4ed26d66ca33be73"
           }
         ],
@@ -14937,12 +14937,12 @@
     },
     "io.ktor:ktor-events": {
       "android": {
-        "version": "3.6.2",
+        "version": "3.6.3",
         "files": [
           {
-            "name": "ktor-events-jvm-3.6.2.jar",
-            "url": "https://repo1.maven.org/maven2/io/ktor/ktor-events-jvm/3.6.2/ktor-events-jvm-3.6.2.jar",
-            "sha256": "ab538dc1d775579098bba4616e9d13d131af582dd50d3fbcaa011ab4bc4d6815"
+            "name": "ktor-events-jvm-3.6.3.jar",
+            "url": "https://repo1.maven.org/maven2/io/ktor/ktor-events-jvm/3.6.3/ktor-events-jvm-3.6.3.jar",
+            "sha256": "a568c4b923ec5dddc785af752c676ba86868bbb16b3027bc6fe5a805ad42b4bd"
           }
         ],
         "deps": [
@@ -14952,12 +14952,12 @@
         ]
       },
       "js": {
-        "version": "3.6.2",
+        "version": "3.6.3",
         "files": [
           {
-            "name": "ktor-events-js-3.6.2.klib",
-            "url": "https://repo1.maven.org/maven2/io/ktor/ktor-events-js/3.6.2/ktor-events-js-3.6.2.klib",
-            "sha256": "822ea9ba877d3ab815296cfa7acad2073e0c301d6e040e8bb2bdb249cf76df4b"
+            "name": "ktor-events-js-3.6.3.klib",
+            "url": "https://repo1.maven.org/maven2/io/ktor/ktor-events-js/3.6.3/ktor-events-js-3.6.3.klib",
+            "sha256": "3cbc4e06689ac834194e18eefedfa742d1b7ce2c34514057552a012c36c55357"
           }
         ],
         "deps": [
@@ -14971,12 +14971,12 @@
         ]
       },
       "jvm": {
-        "version": "3.6.2",
+        "version": "3.6.3",
         "files": [
           {
-            "name": "ktor-events-jvm-3.6.2.jar",
-            "url": "https://repo1.maven.org/maven2/io/ktor/ktor-events-jvm/3.6.2/ktor-events-jvm-3.6.2.jar",
-            "sha256": "ab538dc1d775579098bba4616e9d13d131af582dd50d3fbcaa011ab4bc4d6815"
+            "name": "ktor-events-jvm-3.6.3.jar",
+            "url": "https://repo1.maven.org/maven2/io/ktor/ktor-events-jvm/3.6.3/ktor-events-jvm-3.6.3.jar",
+            "sha256": "a568c4b923ec5dddc785af752c676ba86868bbb16b3027bc6fe5a805ad42b4bd"
           }
         ],
         "deps": [
@@ -14986,11 +14986,11 @@
         ]
       },
       "linuxArm64": {
-        "version": "3.6.2",
+        "version": "3.6.3",
         "files": [
           {
-            "name": "ktor-events-linuxArm64Main-3.6.2.klib",
-            "url": "https://repo1.maven.org/maven2/io/ktor/ktor-events-linuxarm64/3.6.2/ktor-events-linuxarm64-3.6.2.klib",
+            "name": "ktor-events-linuxArm64Main-3.6.3.klib",
+            "url": "https://repo1.maven.org/maven2/io/ktor/ktor-events-linuxarm64/3.6.3/ktor-events-linuxarm64-3.6.3.klib",
             "sha256": "e433327788bf4069564a2d0c8affd0b2c4ab09deba1f2fe7c344a7e7d4a83b7e"
           }
         ],
@@ -15001,11 +15001,11 @@
         ]
       },
       "linuxX64": {
-        "version": "3.6.2",
+        "version": "3.6.3",
         "files": [
           {
-            "name": "ktor-events-linuxX64Main-3.6.2.klib",
-            "url": "https://repo1.maven.org/maven2/io/ktor/ktor-events-linuxx64/3.6.2/ktor-events-linuxx64-3.6.2.klib",
+            "name": "ktor-events-linuxX64Main-3.6.3.klib",
+            "url": "https://repo1.maven.org/maven2/io/ktor/ktor-events-linuxx64/3.6.3/ktor-events-linuxx64-3.6.3.klib",
             "sha256": "56c87dfa4155c950855155be885decfd0dabc39ed7f9482d523ed9cf3ef92314"
           }
         ],
@@ -15016,12 +15016,12 @@
         ]
       },
       "macosArm64": {
-        "version": "3.6.2",
+        "version": "3.6.3",
         "files": [
           {
-            "name": "ktor-events-macosArm64Main-3.6.2.klib",
-            "url": "https://repo1.maven.org/maven2/io/ktor/ktor-events-macosarm64/3.6.2/ktor-events-macosarm64-3.6.2.klib",
-            "sha256": "318b22a14d3071403014f5af13770f155dffe0dcd59332190c5ac7692a52a651"
+            "name": "ktor-events-macosArm64Main-3.6.3.klib",
+            "url": "https://repo1.maven.org/maven2/io/ktor/ktor-events-macosarm64/3.6.3/ktor-events-macosarm64-3.6.3.klib",
+            "sha256": "e7a991ad3e6a84e8fdabd043f88555cf81cc24b00ef218258c86f68f44ea9da2"
           }
         ],
         "deps": [
@@ -15031,11 +15031,11 @@
         ]
       },
       "metadata": {
-        "version": "3.6.2",
+        "version": "3.6.3",
         "files": [
           {
-            "name": "ktor-events-metadata-3.6.2.jar",
-            "url": "https://repo1.maven.org/maven2/io/ktor/ktor-events/3.6.2/ktor-events-3.6.2.jar",
+            "name": "ktor-events-metadata-3.6.3.jar",
+            "url": "https://repo1.maven.org/maven2/io/ktor/ktor-events/3.6.3/ktor-events-3.6.3.jar",
             "sha256": "cb6b7f195fd9c83b172712fb1368bb99ee601c233aebeffb9edf172b6a102a40"
           }
         ],
@@ -15048,11 +15048,11 @@
         ]
       },
       "metadataWeb": {
-        "version": "3.6.2",
+        "version": "3.6.3",
         "files": [
           {
-            "name": "ktor-events-metadata-3.6.2.jar",
-            "url": "https://repo1.maven.org/maven2/io/ktor/ktor-events/3.6.2/ktor-events-3.6.2.jar",
+            "name": "ktor-events-metadata-3.6.3.jar",
+            "url": "https://repo1.maven.org/maven2/io/ktor/ktor-events/3.6.3/ktor-events-3.6.3.jar",
             "sha256": "cb6b7f195fd9c83b172712fb1368bb99ee601c233aebeffb9edf172b6a102a40"
           }
         ],
@@ -15065,11 +15065,11 @@
         ]
       },
       "mingwX64": {
-        "version": "3.6.2",
+        "version": "3.6.3",
         "files": [
           {
-            "name": "ktor-events-mingwX64Main-3.6.2.klib",
-            "url": "https://repo1.maven.org/maven2/io/ktor/ktor-events-mingwx64/3.6.2/ktor-events-mingwx64-3.6.2.klib",
+            "name": "ktor-events-mingwX64Main-3.6.3.klib",
+            "url": "https://repo1.maven.org/maven2/io/ktor/ktor-events-mingwx64/3.6.3/ktor-events-mingwx64-3.6.3.klib",
             "sha256": "ef2dc627719b9521de3c9777d46d0872f5906e4b8cef97ac17f8fef428fbc0de"
           }
         ],
@@ -15080,12 +15080,12 @@
         ]
       },
       "wasmJs": {
-        "version": "3.6.2",
+        "version": "3.6.3",
         "files": [
           {
-            "name": "ktor-events-wasm-js-3.6.2.klib",
-            "url": "https://repo1.maven.org/maven2/io/ktor/ktor-events-wasm-js/3.6.2/ktor-events-wasm-js-3.6.2.klib",
-            "sha256": "144231be7617bb89c41cccdf2227dafb10458b7f7acad9a5365a49cba87a9657"
+            "name": "ktor-events-wasm-js-3.6.3.klib",
+            "url": "https://repo1.maven.org/maven2/io/ktor/ktor-events-wasm-js/3.6.3/ktor-events-wasm-js-3.6.3.klib",
+            "sha256": "f0e958564cf705b62ba7f65e2578c2371fded6f561ec1794bafddffcb37aa3f6"
           }
         ],
         "deps": [
@@ -15100,12 +15100,12 @@
     },
     "io.ktor:ktor-http": {
       "android": {
-        "version": "3.6.2",
+        "version": "3.6.3",
         "files": [
           {
-            "name": "ktor-http-jvm-3.6.2.jar",
-            "url": "https://repo1.maven.org/maven2/io/ktor/ktor-http-jvm/3.6.2/ktor-http-jvm-3.6.2.jar",
-            "sha256": "aa2b6bc999db1621e6ecd1eb3a3c6c0318e7c3e559df7e97d64ac80f9a29f9b0"
+            "name": "ktor-http-jvm-3.6.3.jar",
+            "url": "https://repo1.maven.org/maven2/io/ktor/ktor-http-jvm/3.6.3/ktor-http-jvm-3.6.3.jar",
+            "sha256": "c0617fd63995206cc9f3015fb203649b65bccf0794f92ec1fd246333a1b49894"
           }
         ],
         "deps": [
@@ -15116,12 +15116,12 @@
         ]
       },
       "js": {
-        "version": "3.6.2",
+        "version": "3.6.3",
         "files": [
           {
-            "name": "ktor-http-js-3.6.2.klib",
-            "url": "https://repo1.maven.org/maven2/io/ktor/ktor-http-js/3.6.2/ktor-http-js-3.6.2.klib",
-            "sha256": "e1a82c59486e72c343a7360923fbbfc0e97496ec1dee6baa483c80c94bc34d2a"
+            "name": "ktor-http-js-3.6.3.klib",
+            "url": "https://repo1.maven.org/maven2/io/ktor/ktor-http-js/3.6.3/ktor-http-js-3.6.3.klib",
+            "sha256": "1ec75b4670eef35022ebf3edf8a88e4d96f7b9d83ba31e64b5c68ebea5929034"
           }
         ],
         "deps": [
@@ -15136,12 +15136,12 @@
         ]
       },
       "jvm": {
-        "version": "3.6.2",
+        "version": "3.6.3",
         "files": [
           {
-            "name": "ktor-http-jvm-3.6.2.jar",
-            "url": "https://repo1.maven.org/maven2/io/ktor/ktor-http-jvm/3.6.2/ktor-http-jvm-3.6.2.jar",
-            "sha256": "aa2b6bc999db1621e6ecd1eb3a3c6c0318e7c3e559df7e97d64ac80f9a29f9b0"
+            "name": "ktor-http-jvm-3.6.3.jar",
+            "url": "https://repo1.maven.org/maven2/io/ktor/ktor-http-jvm/3.6.3/ktor-http-jvm-3.6.3.jar",
+            "sha256": "c0617fd63995206cc9f3015fb203649b65bccf0794f92ec1fd246333a1b49894"
           }
         ],
         "deps": [
@@ -15152,11 +15152,11 @@
         ]
       },
       "linuxArm64": {
-        "version": "3.6.2",
+        "version": "3.6.3",
         "files": [
           {
-            "name": "ktor-http-linuxArm64Main-3.6.2.klib",
-            "url": "https://repo1.maven.org/maven2/io/ktor/ktor-http-linuxarm64/3.6.2/ktor-http-linuxarm64-3.6.2.klib",
+            "name": "ktor-http-linuxArm64Main-3.6.3.klib",
+            "url": "https://repo1.maven.org/maven2/io/ktor/ktor-http-linuxarm64/3.6.3/ktor-http-linuxarm64-3.6.3.klib",
             "sha256": "d49f15f677a54ada4fed2d0d0abc0b9bc8ca59e1782bef4da3c980d78bb82005"
           }
         ],
@@ -15168,11 +15168,11 @@
         ]
       },
       "linuxX64": {
-        "version": "3.6.2",
+        "version": "3.6.3",
         "files": [
           {
-            "name": "ktor-http-linuxX64Main-3.6.2.klib",
-            "url": "https://repo1.maven.org/maven2/io/ktor/ktor-http-linuxx64/3.6.2/ktor-http-linuxx64-3.6.2.klib",
+            "name": "ktor-http-linuxX64Main-3.6.3.klib",
+            "url": "https://repo1.maven.org/maven2/io/ktor/ktor-http-linuxx64/3.6.3/ktor-http-linuxx64-3.6.3.klib",
             "sha256": "2155ba8afdc4b56bb10983fdd1a072d0b9bd1cb978ed7acb69bab8cc363b50f1"
           }
         ],
@@ -15184,12 +15184,12 @@
         ]
       },
       "macosArm64": {
-        "version": "3.6.2",
+        "version": "3.6.3",
         "files": [
           {
-            "name": "ktor-http-macosArm64Main-3.6.2.klib",
-            "url": "https://repo1.maven.org/maven2/io/ktor/ktor-http-macosarm64/3.6.2/ktor-http-macosarm64-3.6.2.klib",
-            "sha256": "e3f8a681fcd6c5a269493043e70f63d6aec9f73c822a146b99dd1a7b167507c9"
+            "name": "ktor-http-macosArm64Main-3.6.3.klib",
+            "url": "https://repo1.maven.org/maven2/io/ktor/ktor-http-macosarm64/3.6.3/ktor-http-macosarm64-3.6.3.klib",
+            "sha256": "3c09e0a7c4ac21cc702afd8264248efe951057009cba2ed4a065bf28848eb4ca"
           }
         ],
         "deps": [
@@ -15200,11 +15200,11 @@
         ]
       },
       "metadata": {
-        "version": "3.6.2",
+        "version": "3.6.3",
         "files": [
           {
-            "name": "ktor-http-metadata-3.6.2.jar",
-            "url": "https://repo1.maven.org/maven2/io/ktor/ktor-http/3.6.2/ktor-http-3.6.2.jar",
+            "name": "ktor-http-metadata-3.6.3.jar",
+            "url": "https://repo1.maven.org/maven2/io/ktor/ktor-http/3.6.3/ktor-http-3.6.3.jar",
             "sha256": "dc8cd84b0a592ef609c09cd6523516c4c6d2c6a6f24954cc2a41edd178dde037"
           }
         ],
@@ -15218,11 +15218,11 @@
         ]
       },
       "metadataWeb": {
-        "version": "3.6.2",
+        "version": "3.6.3",
         "files": [
           {
-            "name": "ktor-http-metadata-3.6.2.jar",
-            "url": "https://repo1.maven.org/maven2/io/ktor/ktor-http/3.6.2/ktor-http-3.6.2.jar",
+            "name": "ktor-http-metadata-3.6.3.jar",
+            "url": "https://repo1.maven.org/maven2/io/ktor/ktor-http/3.6.3/ktor-http-3.6.3.jar",
             "sha256": "dc8cd84b0a592ef609c09cd6523516c4c6d2c6a6f24954cc2a41edd178dde037"
           }
         ],
@@ -15236,11 +15236,11 @@
         ]
       },
       "mingwX64": {
-        "version": "3.6.2",
+        "version": "3.6.3",
         "files": [
           {
-            "name": "ktor-http-mingwX64Main-3.6.2.klib",
-            "url": "https://repo1.maven.org/maven2/io/ktor/ktor-http-mingwx64/3.6.2/ktor-http-mingwx64-3.6.2.klib",
+            "name": "ktor-http-mingwX64Main-3.6.3.klib",
+            "url": "https://repo1.maven.org/maven2/io/ktor/ktor-http-mingwx64/3.6.3/ktor-http-mingwx64-3.6.3.klib",
             "sha256": "f8d2e5195b4fd31c8d068b2ac14539f30202daba9d15ec27ef4086170c503c01"
           }
         ],
@@ -15252,12 +15252,12 @@
         ]
       },
       "wasmJs": {
-        "version": "3.6.2",
+        "version": "3.6.3",
         "files": [
           {
-            "name": "ktor-http-wasm-js-3.6.2.klib",
-            "url": "https://repo1.maven.org/maven2/io/ktor/ktor-http-wasm-js/3.6.2/ktor-http-wasm-js-3.6.2.klib",
-            "sha256": "3e3d859aa1c875457d8e2df364ac3416c432476b9400b51074f467cd534fc4c6"
+            "name": "ktor-http-wasm-js-3.6.3.klib",
+            "url": "https://repo1.maven.org/maven2/io/ktor/ktor-http-wasm-js/3.6.3/ktor-http-wasm-js-3.6.3.klib",
+            "sha256": "d01bf2d3c6ab98858c1b4025b5f77aea32c9563fe1f25d3010cc27cd77d66fd6"
           }
         ],
         "deps": [
@@ -15273,12 +15273,12 @@
     },
     "io.ktor:ktor-http-cio": {
       "android": {
-        "version": "3.6.2",
+        "version": "3.6.3",
         "files": [
           {
-            "name": "ktor-http-cio-jvm-3.6.2.jar",
-            "url": "https://repo1.maven.org/maven2/io/ktor/ktor-http-cio-jvm/3.6.2/ktor-http-cio-jvm-3.6.2.jar",
-            "sha256": "ae0e277aabdd8457339b174228b8a2ee6600fce0331929ee490da21a3a81cd5a"
+            "name": "ktor-http-cio-jvm-3.6.3.jar",
+            "url": "https://repo1.maven.org/maven2/io/ktor/ktor-http-cio-jvm/3.6.3/ktor-http-cio-jvm-3.6.3.jar",
+            "sha256": "2efa520f1e13f50175e39fcd85b2217a5895c0f775c95544b5222945b355b30c"
           }
         ],
         "deps": [
@@ -15290,11 +15290,11 @@
         ]
       },
       "js": {
-        "version": "3.6.2",
+        "version": "3.6.3",
         "files": [
           {
-            "name": "ktor-http-cio-js-3.6.2.klib",
-            "url": "https://repo1.maven.org/maven2/io/ktor/ktor-http-cio-js/3.6.2/ktor-http-cio-js-3.6.2.klib",
+            "name": "ktor-http-cio-js-3.6.3.klib",
+            "url": "https://repo1.maven.org/maven2/io/ktor/ktor-http-cio-js/3.6.3/ktor-http-cio-js-3.6.3.klib",
             "sha256": "a5fc9f27ca504489ce9d9192fcc7662595f57f48506ad7d22bda77917cf7b1a3"
           }
         ],
@@ -15310,12 +15310,12 @@
         ]
       },
       "jvm": {
-        "version": "3.6.2",
+        "version": "3.6.3",
         "files": [
           {
-            "name": "ktor-http-cio-jvm-3.6.2.jar",
-            "url": "https://repo1.maven.org/maven2/io/ktor/ktor-http-cio-jvm/3.6.2/ktor-http-cio-jvm-3.6.2.jar",
-            "sha256": "ae0e277aabdd8457339b174228b8a2ee6600fce0331929ee490da21a3a81cd5a"
+            "name": "ktor-http-cio-jvm-3.6.3.jar",
+            "url": "https://repo1.maven.org/maven2/io/ktor/ktor-http-cio-jvm/3.6.3/ktor-http-cio-jvm-3.6.3.jar",
+            "sha256": "2efa520f1e13f50175e39fcd85b2217a5895c0f775c95544b5222945b355b30c"
           }
         ],
         "deps": [
@@ -15327,11 +15327,11 @@
         ]
       },
       "linuxArm64": {
-        "version": "3.6.2",
+        "version": "3.6.3",
         "files": [
           {
-            "name": "ktor-http-cio-linuxArm64Main-3.6.2.klib",
-            "url": "https://repo1.maven.org/maven2/io/ktor/ktor-http-cio-linuxarm64/3.6.2/ktor-http-cio-linuxarm64-3.6.2.klib",
+            "name": "ktor-http-cio-linuxArm64Main-3.6.3.klib",
+            "url": "https://repo1.maven.org/maven2/io/ktor/ktor-http-cio-linuxarm64/3.6.3/ktor-http-cio-linuxarm64-3.6.3.klib",
             "sha256": "c79e68bec6612c4080efcd899a8e7abbeebebe19c8faa2fa9a60a8c2f3e2529f"
           }
         ],
@@ -15343,11 +15343,11 @@
         ]
       },
       "linuxX64": {
-        "version": "3.6.2",
+        "version": "3.6.3",
         "files": [
           {
-            "name": "ktor-http-cio-linuxX64Main-3.6.2.klib",
-            "url": "https://repo1.maven.org/maven2/io/ktor/ktor-http-cio-linuxx64/3.6.2/ktor-http-cio-linuxx64-3.6.2.klib",
+            "name": "ktor-http-cio-linuxX64Main-3.6.3.klib",
+            "url": "https://repo1.maven.org/maven2/io/ktor/ktor-http-cio-linuxx64/3.6.3/ktor-http-cio-linuxx64-3.6.3.klib",
             "sha256": "c7276123096443dc5b421ad887e9acdc6f95f252d4f81714cda0ef3d928d9d7a"
           }
         ],
@@ -15359,11 +15359,11 @@
         ]
       },
       "macosArm64": {
-        "version": "3.6.2",
+        "version": "3.6.3",
         "files": [
           {
-            "name": "ktor-http-cio-macosArm64Main-3.6.2.klib",
-            "url": "https://repo1.maven.org/maven2/io/ktor/ktor-http-cio-macosarm64/3.6.2/ktor-http-cio-macosarm64-3.6.2.klib",
+            "name": "ktor-http-cio-macosArm64Main-3.6.3.klib",
+            "url": "https://repo1.maven.org/maven2/io/ktor/ktor-http-cio-macosarm64/3.6.3/ktor-http-cio-macosarm64-3.6.3.klib",
             "sha256": "7c11d22d0c2308a54ae3fe74fadbccd630dd3e829ec4103ededd5f68b832e950"
           }
         ],
@@ -15375,11 +15375,11 @@
         ]
       },
       "metadata": {
-        "version": "3.6.2",
+        "version": "3.6.3",
         "files": [
           {
-            "name": "ktor-http-cio-metadata-3.6.2.jar",
-            "url": "https://repo1.maven.org/maven2/io/ktor/ktor-http-cio/3.6.2/ktor-http-cio-3.6.2.jar",
+            "name": "ktor-http-cio-metadata-3.6.3.jar",
+            "url": "https://repo1.maven.org/maven2/io/ktor/ktor-http-cio/3.6.3/ktor-http-cio-3.6.3.jar",
             "sha256": "ec47bdb9a6108a28c1d965e6b656a757cbd95336363793677d1621ee85f23625"
           }
         ],
@@ -15394,11 +15394,11 @@
         ]
       },
       "metadataWeb": {
-        "version": "3.6.2",
+        "version": "3.6.3",
         "files": [
           {
-            "name": "ktor-http-cio-metadata-3.6.2.jar",
-            "url": "https://repo1.maven.org/maven2/io/ktor/ktor-http-cio/3.6.2/ktor-http-cio-3.6.2.jar",
+            "name": "ktor-http-cio-metadata-3.6.3.jar",
+            "url": "https://repo1.maven.org/maven2/io/ktor/ktor-http-cio/3.6.3/ktor-http-cio-3.6.3.jar",
             "sha256": "ec47bdb9a6108a28c1d965e6b656a757cbd95336363793677d1621ee85f23625"
           }
         ],
@@ -15412,11 +15412,11 @@
         ]
       },
       "mingwX64": {
-        "version": "3.6.2",
+        "version": "3.6.3",
         "files": [
           {
-            "name": "ktor-http-cio-mingwX64Main-3.6.2.klib",
-            "url": "https://repo1.maven.org/maven2/io/ktor/ktor-http-cio-mingwx64/3.6.2/ktor-http-cio-mingwx64-3.6.2.klib",
+            "name": "ktor-http-cio-mingwX64Main-3.6.3.klib",
+            "url": "https://repo1.maven.org/maven2/io/ktor/ktor-http-cio-mingwx64/3.6.3/ktor-http-cio-mingwx64-3.6.3.klib",
             "sha256": "923d3d7e862b34c0b92fb821a77d021449fa6c1289797da3b078243fa9180fdf"
           }
         ],
@@ -15428,11 +15428,11 @@
         ]
       },
       "wasmJs": {
-        "version": "3.6.2",
+        "version": "3.6.3",
         "files": [
           {
-            "name": "ktor-http-cio-wasm-js-3.6.2.klib",
-            "url": "https://repo1.maven.org/maven2/io/ktor/ktor-http-cio-wasm-js/3.6.2/ktor-http-cio-wasm-js-3.6.2.klib",
+            "name": "ktor-http-cio-wasm-js-3.6.3.klib",
+            "url": "https://repo1.maven.org/maven2/io/ktor/ktor-http-cio-wasm-js/3.6.3/ktor-http-cio-wasm-js-3.6.3.klib",
             "sha256": "d90bf21406d603ddf404a165f1d754bd914df7b329cafcfc1e06e1f6eb2b139b"
           }
         ],
@@ -15449,12 +15449,12 @@
     },
     "io.ktor:ktor-io": {
       "android": {
-        "version": "3.6.2",
+        "version": "3.6.3",
         "files": [
           {
-            "name": "ktor-io-jvm-3.6.2.jar",
-            "url": "https://repo1.maven.org/maven2/io/ktor/ktor-io-jvm/3.6.2/ktor-io-jvm-3.6.2.jar",
-            "sha256": "041be33ed29abe6fda729a79c1de580d78263df4d5b8d0f8b8695191679f289e"
+            "name": "ktor-io-jvm-3.6.3.jar",
+            "url": "https://repo1.maven.org/maven2/io/ktor/ktor-io-jvm/3.6.3/ktor-io-jvm-3.6.3.jar",
+            "sha256": "5bcea7e4d50082a584ca10d93d84afd9133a88ca419507ca2e1865e49858cb48"
           }
         ],
         "deps": [
@@ -15464,12 +15464,12 @@
         ]
       },
       "js": {
-        "version": "3.6.2",
+        "version": "3.6.3",
         "files": [
           {
-            "name": "ktor-io-js-3.6.2.klib",
-            "url": "https://repo1.maven.org/maven2/io/ktor/ktor-io-js/3.6.2/ktor-io-js-3.6.2.klib",
-            "sha256": "5fe62ced100cd7f6efd891a3fe9c89fbecd40df830edbe3035e722476393a8e9"
+            "name": "ktor-io-js-3.6.3.klib",
+            "url": "https://repo1.maven.org/maven2/io/ktor/ktor-io-js/3.6.3/ktor-io-js-3.6.3.klib",
+            "sha256": "3271dc18ca2b3121555815e2e3e32bb5a8324841849417264ed6afc168c92fe4"
           }
         ],
         "deps": [
@@ -15483,12 +15483,12 @@
         ]
       },
       "jvm": {
-        "version": "3.6.2",
+        "version": "3.6.3",
         "files": [
           {
-            "name": "ktor-io-jvm-3.6.2.jar",
-            "url": "https://repo1.maven.org/maven2/io/ktor/ktor-io-jvm/3.6.2/ktor-io-jvm-3.6.2.jar",
-            "sha256": "041be33ed29abe6fda729a79c1de580d78263df4d5b8d0f8b8695191679f289e"
+            "name": "ktor-io-jvm-3.6.3.jar",
+            "url": "https://repo1.maven.org/maven2/io/ktor/ktor-io-jvm/3.6.3/ktor-io-jvm-3.6.3.jar",
+            "sha256": "5bcea7e4d50082a584ca10d93d84afd9133a88ca419507ca2e1865e49858cb48"
           }
         ],
         "deps": [
@@ -15498,16 +15498,16 @@
         ]
       },
       "linuxArm64": {
-        "version": "3.6.2",
+        "version": "3.6.3",
         "files": [
           {
-            "name": "ktor-io-linuxArm64Main-3.6.2.klib",
-            "url": "https://repo1.maven.org/maven2/io/ktor/ktor-io-linuxarm64/3.6.2/ktor-io-linuxarm64-3.6.2.klib",
-            "sha256": "63a79390870855a0a4340f31ddb7afc8f81e56342eca6c3620f288c16672a234"
+            "name": "ktor-io-linuxArm64Main-3.6.3.klib",
+            "url": "https://repo1.maven.org/maven2/io/ktor/ktor-io-linuxarm64/3.6.3/ktor-io-linuxarm64-3.6.3.klib",
+            "sha256": "fcdb04572af37840aff9ef9878b28fa256b939a6389f00c0d40c49074f93428c"
           },
           {
-            "name": "ktor-io-linuxArm64Cinterop-mutexMain-3.6.2.klib",
-            "url": "https://repo1.maven.org/maven2/io/ktor/ktor-io-linuxarm64/3.6.2/ktor-io-linuxarm64-3.6.2-cinterop-mutex.klib",
+            "name": "ktor-io-linuxArm64Cinterop-mutexMain-3.6.3.klib",
+            "url": "https://repo1.maven.org/maven2/io/ktor/ktor-io-linuxarm64/3.6.3/ktor-io-linuxarm64-3.6.3-cinterop-mutex.klib",
             "sha256": "3cf9fdd44fd3b157b1f5f2055871e493803774dafd4d664a97e3b92187c650ca"
           }
         ],
@@ -15518,16 +15518,16 @@
         ]
       },
       "linuxX64": {
-        "version": "3.6.2",
+        "version": "3.6.3",
         "files": [
           {
-            "name": "ktor-io-linuxX64Main-3.6.2.klib",
-            "url": "https://repo1.maven.org/maven2/io/ktor/ktor-io-linuxx64/3.6.2/ktor-io-linuxx64-3.6.2.klib",
-            "sha256": "fa00e6f8782ba1a7091e9474374f34d656d51ba71bd7650c55026ad183688033"
+            "name": "ktor-io-linuxX64Main-3.6.3.klib",
+            "url": "https://repo1.maven.org/maven2/io/ktor/ktor-io-linuxx64/3.6.3/ktor-io-linuxx64-3.6.3.klib",
+            "sha256": "b22ec2b52540d223ac4f1a88c5ec5df9e81e22583873dc654e3df4c2b679b2a6"
           },
           {
-            "name": "ktor-io-linuxX64Cinterop-mutexMain-3.6.2.klib",
-            "url": "https://repo1.maven.org/maven2/io/ktor/ktor-io-linuxx64/3.6.2/ktor-io-linuxx64-3.6.2-cinterop-mutex.klib",
+            "name": "ktor-io-linuxX64Cinterop-mutexMain-3.6.3.klib",
+            "url": "https://repo1.maven.org/maven2/io/ktor/ktor-io-linuxx64/3.6.3/ktor-io-linuxx64-3.6.3-cinterop-mutex.klib",
             "sha256": "f774a79d55fe9d34ed89080334ed2ac11c6fba153f8427a58bdd2fbbdd007556"
           }
         ],
@@ -15538,16 +15538,16 @@
         ]
       },
       "macosArm64": {
-        "version": "3.6.2",
+        "version": "3.6.3",
         "files": [
           {
-            "name": "ktor-io-macosArm64Main-3.6.2.klib",
-            "url": "https://repo1.maven.org/maven2/io/ktor/ktor-io-macosarm64/3.6.2/ktor-io-macosarm64-3.6.2.klib",
-            "sha256": "2a822cb439fd14d06daf97da8ade70c85bedc098d810317f75563ecb5f1825b1"
+            "name": "ktor-io-macosArm64Main-3.6.3.klib",
+            "url": "https://repo1.maven.org/maven2/io/ktor/ktor-io-macosarm64/3.6.3/ktor-io-macosarm64-3.6.3.klib",
+            "sha256": "74f85c3ccb4af9bb520a9137f427192817676f4d3228db3fb6c5b916f0eeb806"
           },
           {
-            "name": "ktor-io-macosArm64Cinterop-mutexMain-3.6.2.klib",
-            "url": "https://repo1.maven.org/maven2/io/ktor/ktor-io-macosarm64/3.6.2/ktor-io-macosarm64-3.6.2-cinterop-mutex.klib",
+            "name": "ktor-io-macosArm64Cinterop-mutexMain-3.6.3.klib",
+            "url": "https://repo1.maven.org/maven2/io/ktor/ktor-io-macosarm64/3.6.3/ktor-io-macosarm64-3.6.3-cinterop-mutex.klib",
             "sha256": "d111e15d1cd2c6f904f5771d70c1fb128edfb85f2f59e1d0e5468455e2e7f73d"
           }
         ],
@@ -15558,11 +15558,11 @@
         ]
       },
       "metadata": {
-        "version": "3.6.2",
+        "version": "3.6.3",
         "files": [
           {
-            "name": "ktor-io-metadata-3.6.2.jar",
-            "url": "https://repo1.maven.org/maven2/io/ktor/ktor-io/3.6.2/ktor-io-3.6.2.jar",
+            "name": "ktor-io-metadata-3.6.3.jar",
+            "url": "https://repo1.maven.org/maven2/io/ktor/ktor-io/3.6.3/ktor-io-3.6.3.jar",
             "sha256": "09d66c63007d05e1a757eaff275a2d701a410b03c65eaaa996416157fbcb3ae6"
           }
         ],
@@ -15576,11 +15576,11 @@
         ]
       },
       "metadataWeb": {
-        "version": "3.6.2",
+        "version": "3.6.3",
         "files": [
           {
-            "name": "ktor-io-metadata-3.6.2.jar",
-            "url": "https://repo1.maven.org/maven2/io/ktor/ktor-io/3.6.2/ktor-io-3.6.2.jar",
+            "name": "ktor-io-metadata-3.6.3.jar",
+            "url": "https://repo1.maven.org/maven2/io/ktor/ktor-io/3.6.3/ktor-io-3.6.3.jar",
             "sha256": "09d66c63007d05e1a757eaff275a2d701a410b03c65eaaa996416157fbcb3ae6"
           }
         ],
@@ -15593,16 +15593,16 @@
         ]
       },
       "mingwX64": {
-        "version": "3.6.2",
+        "version": "3.6.3",
         "files": [
           {
-            "name": "ktor-io-mingwX64Main-3.6.2.klib",
-            "url": "https://repo1.maven.org/maven2/io/ktor/ktor-io-mingwx64/3.6.2/ktor-io-mingwx64-3.6.2.klib",
-            "sha256": "3a74a40fd05398025c590b95a882d8b38119fcb83fc00115fef2d728f0c22e9a"
+            "name": "ktor-io-mingwX64Main-3.6.3.klib",
+            "url": "https://repo1.maven.org/maven2/io/ktor/ktor-io-mingwx64/3.6.3/ktor-io-mingwx64-3.6.3.klib",
+            "sha256": "496d3c602bcde3df739b63bb24dd7134a7bf8438b14156f097480dc2d602d4f4"
           },
           {
-            "name": "ktor-io-mingwX64Cinterop-mutexMain-3.6.2.klib",
-            "url": "https://repo1.maven.org/maven2/io/ktor/ktor-io-mingwx64/3.6.2/ktor-io-mingwx64-3.6.2-cinterop-mutex.klib",
+            "name": "ktor-io-mingwX64Cinterop-mutexMain-3.6.3.klib",
+            "url": "https://repo1.maven.org/maven2/io/ktor/ktor-io-mingwx64/3.6.3/ktor-io-mingwx64-3.6.3-cinterop-mutex.klib",
             "sha256": "bbf01c02e0c5c5fb1bb94d23d097d40caf98f55f3cf057c7250dcdf7c92087d0"
           }
         ],
@@ -15613,12 +15613,12 @@
         ]
       },
       "wasmJs": {
-        "version": "3.6.2",
+        "version": "3.6.3",
         "files": [
           {
-            "name": "ktor-io-wasm-js-3.6.2.klib",
-            "url": "https://repo1.maven.org/maven2/io/ktor/ktor-io-wasm-js/3.6.2/ktor-io-wasm-js-3.6.2.klib",
-            "sha256": "74a4d0153a431ada2944bfce932967c4843372bba5500a6683be9650fc0491fd"
+            "name": "ktor-io-wasm-js-3.6.3.klib",
+            "url": "https://repo1.maven.org/maven2/io/ktor/ktor-io-wasm-js/3.6.3/ktor-io-wasm-js-3.6.3.klib",
+            "sha256": "55615014a78b40070fcb860d93507343b3fce544a7ed2fccbf2c13368f464879"
           }
         ],
         "deps": [
@@ -15633,12 +15633,12 @@
     },
     "io.ktor:ktor-network": {
       "android": {
-        "version": "3.6.2",
+        "version": "3.6.3",
         "files": [
           {
-            "name": "ktor-network-jvm-3.6.2.jar",
-            "url": "https://repo1.maven.org/maven2/io/ktor/ktor-network-jvm/3.6.2/ktor-network-jvm-3.6.2.jar",
-            "sha256": "9a76e41ed3d1c239cb75d3f7e3fb8e7820c022e5123aedea6a53a67c7b843b7e"
+            "name": "ktor-network-jvm-3.6.3.jar",
+            "url": "https://repo1.maven.org/maven2/io/ktor/ktor-network-jvm/3.6.3/ktor-network-jvm-3.6.3.jar",
+            "sha256": "5ca35ae5818d11547707a587bd7b348a184363a5de37d2ef775155c11686980e"
           }
         ],
         "deps": [
@@ -15648,12 +15648,12 @@
         ]
       },
       "js": {
-        "version": "3.6.2",
+        "version": "3.6.3",
         "files": [
           {
-            "name": "ktor-network-js-3.6.2.klib",
-            "url": "https://repo1.maven.org/maven2/io/ktor/ktor-network-js/3.6.2/ktor-network-js-3.6.2.klib",
-            "sha256": "2a414fde5f4030e5bbedc4551d16ebff82966e151279f4777768f19272c3af95"
+            "name": "ktor-network-js-3.6.3.klib",
+            "url": "https://repo1.maven.org/maven2/io/ktor/ktor-network-js/3.6.3/ktor-network-js-3.6.3.klib",
+            "sha256": "bfb4254182f910b74f533c7fbc38936f663424e5a058968bdd0f26cec1eb3bd1"
           }
         ],
         "deps": [
@@ -15667,12 +15667,12 @@
         ]
       },
       "jvm": {
-        "version": "3.6.2",
+        "version": "3.6.3",
         "files": [
           {
-            "name": "ktor-network-jvm-3.6.2.jar",
-            "url": "https://repo1.maven.org/maven2/io/ktor/ktor-network-jvm/3.6.2/ktor-network-jvm-3.6.2.jar",
-            "sha256": "9a76e41ed3d1c239cb75d3f7e3fb8e7820c022e5123aedea6a53a67c7b843b7e"
+            "name": "ktor-network-jvm-3.6.3.jar",
+            "url": "https://repo1.maven.org/maven2/io/ktor/ktor-network-jvm/3.6.3/ktor-network-jvm-3.6.3.jar",
+            "sha256": "5ca35ae5818d11547707a587bd7b348a184363a5de37d2ef775155c11686980e"
           }
         ],
         "deps": [
@@ -15682,16 +15682,16 @@
         ]
       },
       "linuxArm64": {
-        "version": "3.6.2",
+        "version": "3.6.3",
         "files": [
           {
-            "name": "ktor-network-linuxArm64Main-3.6.2.klib",
-            "url": "https://repo1.maven.org/maven2/io/ktor/ktor-network-linuxarm64/3.6.2/ktor-network-linuxarm64-3.6.2.klib",
-            "sha256": "126df5b6e8978344ffded5fd9dcda00f0c321670c906593bbac6fb84f9295cf7"
+            "name": "ktor-network-linuxArm64Main-3.6.3.klib",
+            "url": "https://repo1.maven.org/maven2/io/ktor/ktor-network-linuxarm64/3.6.3/ktor-network-linuxarm64-3.6.3.klib",
+            "sha256": "27873118ffed9422db497737a7714154cce4f88c24f6eced64a334981e8b2c80"
           },
           {
-            "name": "ktor-network-linuxArm64Cinterop-networkMain-3.6.2.klib",
-            "url": "https://repo1.maven.org/maven2/io/ktor/ktor-network-linuxarm64/3.6.2/ktor-network-linuxarm64-3.6.2-cinterop-network.klib",
+            "name": "ktor-network-linuxArm64Cinterop-networkMain-3.6.3.klib",
+            "url": "https://repo1.maven.org/maven2/io/ktor/ktor-network-linuxarm64/3.6.3/ktor-network-linuxarm64-3.6.3-cinterop-network.klib",
             "sha256": "0082ae9f35473462011ef83791cc4e80da87b75acf1f55560ef9f9f82f632eb1"
           }
         ],
@@ -15702,16 +15702,16 @@
         ]
       },
       "linuxX64": {
-        "version": "3.6.2",
+        "version": "3.6.3",
         "files": [
           {
-            "name": "ktor-network-linuxX64Main-3.6.2.klib",
-            "url": "https://repo1.maven.org/maven2/io/ktor/ktor-network-linuxx64/3.6.2/ktor-network-linuxx64-3.6.2.klib",
-            "sha256": "cc3b28497b5586a2d966e0b0155d2759e00216a1b10ffda7935448393c87a338"
+            "name": "ktor-network-linuxX64Main-3.6.3.klib",
+            "url": "https://repo1.maven.org/maven2/io/ktor/ktor-network-linuxx64/3.6.3/ktor-network-linuxx64-3.6.3.klib",
+            "sha256": "50a25c577d9bfe4b87cdb22cb587c73e743fe44fe0f1258c80d6259b62218b09"
           },
           {
-            "name": "ktor-network-linuxX64Cinterop-networkMain-3.6.2.klib",
-            "url": "https://repo1.maven.org/maven2/io/ktor/ktor-network-linuxx64/3.6.2/ktor-network-linuxx64-3.6.2-cinterop-network.klib",
+            "name": "ktor-network-linuxX64Cinterop-networkMain-3.6.3.klib",
+            "url": "https://repo1.maven.org/maven2/io/ktor/ktor-network-linuxx64/3.6.3/ktor-network-linuxx64-3.6.3-cinterop-network.klib",
             "sha256": "9621bf39fcffdb65a9b0287ba256d647a7a95905576e1f6452e17d2091ec4c15"
           }
         ],
@@ -15722,21 +15722,21 @@
         ]
       },
       "macosArm64": {
-        "version": "3.6.2",
+        "version": "3.6.3",
         "files": [
           {
-            "name": "ktor-network-macosArm64Main-3.6.2.klib",
-            "url": "https://repo1.maven.org/maven2/io/ktor/ktor-network-macosarm64/3.6.2/ktor-network-macosarm64-3.6.2.klib",
-            "sha256": "92ac1955efcfb7e4f6aa7c44d4dd210b848d46e7a7dd15b8dc95387d0faefdfd"
+            "name": "ktor-network-macosArm64Main-3.6.3.klib",
+            "url": "https://repo1.maven.org/maven2/io/ktor/ktor-network-macosarm64/3.6.3/ktor-network-macosarm64-3.6.3.klib",
+            "sha256": "27070f3da5cc05a23edccd8a44f47fed5007ff811958feb1300370e0d80e1fbe"
           },
           {
-            "name": "ktor-network-macosArm64Cinterop-networkMain-3.6.2.klib",
-            "url": "https://repo1.maven.org/maven2/io/ktor/ktor-network-macosarm64/3.6.2/ktor-network-macosarm64-3.6.2-cinterop-network.klib",
+            "name": "ktor-network-macosArm64Cinterop-networkMain-3.6.3.klib",
+            "url": "https://repo1.maven.org/maven2/io/ktor/ktor-network-macosarm64/3.6.3/ktor-network-macosarm64-3.6.3-cinterop-network.klib",
             "sha256": "a1700a03f12744d21144a9762f6c67cd08ebc83c3e80ac397d10f69f6e66d0ee"
           },
           {
-            "name": "ktor-network-macosArm64Cinterop-unMain-3.6.2.klib",
-            "url": "https://repo1.maven.org/maven2/io/ktor/ktor-network-macosarm64/3.6.2/ktor-network-macosarm64-3.6.2-cinterop-un.klib",
+            "name": "ktor-network-macosArm64Cinterop-unMain-3.6.3.klib",
+            "url": "https://repo1.maven.org/maven2/io/ktor/ktor-network-macosarm64/3.6.3/ktor-network-macosarm64-3.6.3-cinterop-un.klib",
             "sha256": "062f0d2042df2200272b65c586ee153bb1ddf5bcc7fdc41c171b4d7a0c3953cc"
           }
         ],
@@ -15747,12 +15747,12 @@
         ]
       },
       "metadata": {
-        "version": "3.6.2",
+        "version": "3.6.3",
         "files": [
           {
-            "name": "ktor-network-metadata-3.6.2.jar",
-            "url": "https://repo1.maven.org/maven2/io/ktor/ktor-network/3.6.2/ktor-network-3.6.2.jar",
-            "sha256": "5e41c0a283c1834c3a11b465d9de87ee9f01aba59a97ddcfcde5982921d851fc"
+            "name": "ktor-network-metadata-3.6.3.jar",
+            "url": "https://repo1.maven.org/maven2/io/ktor/ktor-network/3.6.3/ktor-network-3.6.3.jar",
+            "sha256": "36e4aa716bba0c2071db12441deee6ddb333b45ce22c67c862ffb49cbe4298f0"
           }
         ],
         "deps": [
@@ -15764,12 +15764,12 @@
         ]
       },
       "metadataWeb": {
-        "version": "3.6.2",
+        "version": "3.6.3",
         "files": [
           {
-            "name": "ktor-network-metadata-3.6.2.jar",
-            "url": "https://repo1.maven.org/maven2/io/ktor/ktor-network/3.6.2/ktor-network-3.6.2.jar",
-            "sha256": "5e41c0a283c1834c3a11b465d9de87ee9f01aba59a97ddcfcde5982921d851fc"
+            "name": "ktor-network-metadata-3.6.3.jar",
+            "url": "https://repo1.maven.org/maven2/io/ktor/ktor-network/3.6.3/ktor-network-3.6.3.jar",
+            "sha256": "36e4aa716bba0c2071db12441deee6ddb333b45ce22c67c862ffb49cbe4298f0"
           }
         ],
         "deps": [
@@ -15781,16 +15781,16 @@
         ]
       },
       "mingwX64": {
-        "version": "3.6.2",
+        "version": "3.6.3",
         "files": [
           {
-            "name": "ktor-network-mingwX64Main-3.6.2.klib",
-            "url": "https://repo1.maven.org/maven2/io/ktor/ktor-network-mingwx64/3.6.2/ktor-network-mingwx64-3.6.2.klib",
-            "sha256": "00f5af78970a7173faa17b6893fbb9ee835eab89c404b0e2031f5e89ab8035c6"
+            "name": "ktor-network-mingwX64Main-3.6.3.klib",
+            "url": "https://repo1.maven.org/maven2/io/ktor/ktor-network-mingwx64/3.6.3/ktor-network-mingwx64-3.6.3.klib",
+            "sha256": "409bc2f6af93eee34c5d63032445c2027b6e69ac03222b5dc2171279f6025746"
           },
           {
-            "name": "ktor-network-mingwX64Cinterop-afunixMain-3.6.2.klib",
-            "url": "https://repo1.maven.org/maven2/io/ktor/ktor-network-mingwx64/3.6.2/ktor-network-mingwx64-3.6.2-cinterop-afunix.klib",
+            "name": "ktor-network-mingwX64Cinterop-afunixMain-3.6.3.klib",
+            "url": "https://repo1.maven.org/maven2/io/ktor/ktor-network-mingwx64/3.6.3/ktor-network-mingwx64-3.6.3-cinterop-afunix.klib",
             "sha256": "f755088f7a055ce021c16b207643729810f21f859cf372b39977a1ff57b1566d"
           }
         ],
@@ -15801,12 +15801,12 @@
         ]
       },
       "wasmJs": {
-        "version": "3.6.2",
+        "version": "3.6.3",
         "files": [
           {
-            "name": "ktor-network-wasm-js-3.6.2.klib",
-            "url": "https://repo1.maven.org/maven2/io/ktor/ktor-network-wasm-js/3.6.2/ktor-network-wasm-js-3.6.2.klib",
-            "sha256": "d7f9777cadb71e87dd4b9ec7d99ecef85d3e7f23efcf2d992fa7d615ee1e0dc8"
+            "name": "ktor-network-wasm-js-3.6.3.klib",
+            "url": "https://repo1.maven.org/maven2/io/ktor/ktor-network-wasm-js/3.6.3/ktor-network-wasm-js-3.6.3.klib",
+            "sha256": "2848e16b595df7bc5ea117feb54038240ddfce0b5043c05411a1a3465bf396c1"
           }
         ],
         "deps": [
@@ -15821,12 +15821,12 @@
     },
     "io.ktor:ktor-network-tls": {
       "jvm": {
-        "version": "3.6.2",
+        "version": "3.6.3",
         "files": [
           {
-            "name": "ktor-network-tls-jvm-3.6.2.jar",
-            "url": "https://repo1.maven.org/maven2/io/ktor/ktor-network-tls-jvm/3.6.2/ktor-network-tls-jvm-3.6.2.jar",
-            "sha256": "f1c3f743cd9db3ff93158fada7c4801144a7db66541eafe567164b9c70d56805"
+            "name": "ktor-network-tls-jvm-3.6.3.jar",
+            "url": "https://repo1.maven.org/maven2/io/ktor/ktor-network-tls-jvm/3.6.3/ktor-network-tls-jvm-3.6.3.jar",
+            "sha256": "e89c4dacdfaff51b08d13861f5b2e25ebe665a8e7e8558163af877e155f1b404"
           }
         ],
         "deps": [
@@ -15838,11 +15838,11 @@
         ]
       },
       "macosArm64": {
-        "version": "3.6.2",
+        "version": "3.6.3",
         "files": [
           {
-            "name": "ktor-network-tls-macosArm64Main-3.6.2.klib",
-            "url": "https://repo1.maven.org/maven2/io/ktor/ktor-network-tls-macosarm64/3.6.2/ktor-network-tls-macosarm64-3.6.2.klib",
+            "name": "ktor-network-tls-macosArm64Main-3.6.3.klib",
+            "url": "https://repo1.maven.org/maven2/io/ktor/ktor-network-tls-macosarm64/3.6.3/ktor-network-tls-macosarm64-3.6.3.klib",
             "sha256": "b07f3ee9a7277830b3e3e993f13a52ea13c0441d51c3441edfd5aeaff5251b0a"
           }
         ],
@@ -15857,12 +15857,12 @@
     },
     "io.ktor:ktor-serialization": {
       "android": {
-        "version": "3.6.2",
+        "version": "3.6.3",
         "files": [
           {
-            "name": "ktor-serialization-jvm-3.6.2.jar",
-            "url": "https://repo1.maven.org/maven2/io/ktor/ktor-serialization-jvm/3.6.2/ktor-serialization-jvm-3.6.2.jar",
-            "sha256": "bb165cda3fd66a4fca26efbe81806f2cff75b20f83a645f785b29afc828efd05"
+            "name": "ktor-serialization-jvm-3.6.3.jar",
+            "url": "https://repo1.maven.org/maven2/io/ktor/ktor-serialization-jvm/3.6.3/ktor-serialization-jvm-3.6.3.jar",
+            "sha256": "4da4ef531d59b423efd3b8ea51d26726e9d91b15202a4d5291777a065956dea0"
           }
         ],
         "deps": [
@@ -15872,12 +15872,12 @@
         ]
       },
       "js": {
-        "version": "3.6.2",
+        "version": "3.6.3",
         "files": [
           {
-            "name": "ktor-serialization-js-3.6.2.klib",
-            "url": "https://repo1.maven.org/maven2/io/ktor/ktor-serialization-js/3.6.2/ktor-serialization-js-3.6.2.klib",
-            "sha256": "d337d922521358115a818cfef9a7c844bfa2f9873d1baa05781c86fa7f6c4338"
+            "name": "ktor-serialization-js-3.6.3.klib",
+            "url": "https://repo1.maven.org/maven2/io/ktor/ktor-serialization-js/3.6.3/ktor-serialization-js-3.6.3.klib",
+            "sha256": "cea8789eca02e87198fe4b42b23769b8cf2e16441c00143a801d6aa834ccba2e"
           }
         ],
         "deps": [
@@ -15891,12 +15891,12 @@
         ]
       },
       "jvm": {
-        "version": "3.6.2",
+        "version": "3.6.3",
         "files": [
           {
-            "name": "ktor-serialization-jvm-3.6.2.jar",
-            "url": "https://repo1.maven.org/maven2/io/ktor/ktor-serialization-jvm/3.6.2/ktor-serialization-jvm-3.6.2.jar",
-            "sha256": "bb165cda3fd66a4fca26efbe81806f2cff75b20f83a645f785b29afc828efd05"
+            "name": "ktor-serialization-jvm-3.6.3.jar",
+            "url": "https://repo1.maven.org/maven2/io/ktor/ktor-serialization-jvm/3.6.3/ktor-serialization-jvm-3.6.3.jar",
+            "sha256": "4da4ef531d59b423efd3b8ea51d26726e9d91b15202a4d5291777a065956dea0"
           }
         ],
         "deps": [
@@ -15906,11 +15906,11 @@
         ]
       },
       "linuxArm64": {
-        "version": "3.6.2",
+        "version": "3.6.3",
         "files": [
           {
-            "name": "ktor-serialization-linuxArm64Main-3.6.2.klib",
-            "url": "https://repo1.maven.org/maven2/io/ktor/ktor-serialization-linuxarm64/3.6.2/ktor-serialization-linuxarm64-3.6.2.klib",
+            "name": "ktor-serialization-linuxArm64Main-3.6.3.klib",
+            "url": "https://repo1.maven.org/maven2/io/ktor/ktor-serialization-linuxarm64/3.6.3/ktor-serialization-linuxarm64-3.6.3.klib",
             "sha256": "2c48c3c56afb36ef09a1237a7eac18085519338296b1422a1f013d90913a4c1e"
           }
         ],
@@ -15921,11 +15921,11 @@
         ]
       },
       "linuxX64": {
-        "version": "3.6.2",
+        "version": "3.6.3",
         "files": [
           {
-            "name": "ktor-serialization-linuxX64Main-3.6.2.klib",
-            "url": "https://repo1.maven.org/maven2/io/ktor/ktor-serialization-linuxx64/3.6.2/ktor-serialization-linuxx64-3.6.2.klib",
+            "name": "ktor-serialization-linuxX64Main-3.6.3.klib",
+            "url": "https://repo1.maven.org/maven2/io/ktor/ktor-serialization-linuxx64/3.6.3/ktor-serialization-linuxx64-3.6.3.klib",
             "sha256": "06b7442ed03cde0d6c03b9a07fd361a191aeaca7b7f773705befef7c3cf89f79"
           }
         ],
@@ -15936,12 +15936,12 @@
         ]
       },
       "macosArm64": {
-        "version": "3.6.2",
+        "version": "3.6.3",
         "files": [
           {
-            "name": "ktor-serialization-macosArm64Main-3.6.2.klib",
-            "url": "https://repo1.maven.org/maven2/io/ktor/ktor-serialization-macosarm64/3.6.2/ktor-serialization-macosarm64-3.6.2.klib",
-            "sha256": "5171868cf63f50e3e436f23d0e4da44fd5be22732530e6b5e82c622376a2c33c"
+            "name": "ktor-serialization-macosArm64Main-3.6.3.klib",
+            "url": "https://repo1.maven.org/maven2/io/ktor/ktor-serialization-macosarm64/3.6.3/ktor-serialization-macosarm64-3.6.3.klib",
+            "sha256": "feec6c434e542951a32dd118d1344aa60f2f1497002a9d8b056cd448e3bca654"
           }
         ],
         "deps": [
@@ -15951,11 +15951,11 @@
         ]
       },
       "metadata": {
-        "version": "3.6.2",
+        "version": "3.6.3",
         "files": [
           {
-            "name": "ktor-serialization-metadata-3.6.2.jar",
-            "url": "https://repo1.maven.org/maven2/io/ktor/ktor-serialization/3.6.2/ktor-serialization-3.6.2.jar",
+            "name": "ktor-serialization-metadata-3.6.3.jar",
+            "url": "https://repo1.maven.org/maven2/io/ktor/ktor-serialization/3.6.3/ktor-serialization-3.6.3.jar",
             "sha256": "fd2aef1509733ca48e84c7953cc772e76816842895c9373a72d42accf6c10e56"
           }
         ],
@@ -15968,11 +15968,11 @@
         ]
       },
       "metadataWeb": {
-        "version": "3.6.2",
+        "version": "3.6.3",
         "files": [
           {
-            "name": "ktor-serialization-metadata-3.6.2.jar",
-            "url": "https://repo1.maven.org/maven2/io/ktor/ktor-serialization/3.6.2/ktor-serialization-3.6.2.jar",
+            "name": "ktor-serialization-metadata-3.6.3.jar",
+            "url": "https://repo1.maven.org/maven2/io/ktor/ktor-serialization/3.6.3/ktor-serialization-3.6.3.jar",
             "sha256": "fd2aef1509733ca48e84c7953cc772e76816842895c9373a72d42accf6c10e56"
           }
         ],
@@ -15985,11 +15985,11 @@
         ]
       },
       "mingwX64": {
-        "version": "3.6.2",
+        "version": "3.6.3",
         "files": [
           {
-            "name": "ktor-serialization-mingwX64Main-3.6.2.klib",
-            "url": "https://repo1.maven.org/maven2/io/ktor/ktor-serialization-mingwx64/3.6.2/ktor-serialization-mingwx64-3.6.2.klib",
+            "name": "ktor-serialization-mingwX64Main-3.6.3.klib",
+            "url": "https://repo1.maven.org/maven2/io/ktor/ktor-serialization-mingwx64/3.6.3/ktor-serialization-mingwx64-3.6.3.klib",
             "sha256": "2767547e3ad64235eebd6a7eaf1638fc70c306e4d821b8c986c32d916e9c8ea5"
           }
         ],
@@ -16000,12 +16000,12 @@
         ]
       },
       "wasmJs": {
-        "version": "3.6.2",
+        "version": "3.6.3",
         "files": [
           {
-            "name": "ktor-serialization-wasm-js-3.6.2.klib",
-            "url": "https://repo1.maven.org/maven2/io/ktor/ktor-serialization-wasm-js/3.6.2/ktor-serialization-wasm-js-3.6.2.klib",
-            "sha256": "2225f4e6bda2743dd54218d596db2ca01349b21a2c042a2a5cdd92befedfc5c4"
+            "name": "ktor-serialization-wasm-js-3.6.3.klib",
+            "url": "https://repo1.maven.org/maven2/io/ktor/ktor-serialization-wasm-js/3.6.3/ktor-serialization-wasm-js-3.6.3.klib",
+            "sha256": "de5fb768e3f62d65fbe7be41128d2d678d734e94542f890e91105be4e96e09b5"
           }
         ],
         "deps": [
@@ -16020,12 +16020,12 @@
     },
     "io.ktor:ktor-sse": {
       "android": {
-        "version": "3.6.2",
+        "version": "3.6.3",
         "files": [
           {
-            "name": "ktor-sse-jvm-3.6.2.jar",
-            "url": "https://repo1.maven.org/maven2/io/ktor/ktor-sse-jvm/3.6.2/ktor-sse-jvm-3.6.2.jar",
-            "sha256": "ced1e08eaaaaca1aa6fc09f575c81025044604f038448d1105de478023f2ede6"
+            "name": "ktor-sse-jvm-3.6.3.jar",
+            "url": "https://repo1.maven.org/maven2/io/ktor/ktor-sse-jvm/3.6.3/ktor-sse-jvm-3.6.3.jar",
+            "sha256": "45931369af382c4f0ac655d8f864b1c5e10b94a2a7bdb0bf00abb858a962f0a7"
           }
         ],
         "deps": [
@@ -16035,12 +16035,12 @@
         ]
       },
       "js": {
-        "version": "3.6.2",
+        "version": "3.6.3",
         "files": [
           {
-            "name": "ktor-sse-js-3.6.2.klib",
-            "url": "https://repo1.maven.org/maven2/io/ktor/ktor-sse-js/3.6.2/ktor-sse-js-3.6.2.klib",
-            "sha256": "987efaeea75f0225e4297cc0193a0bc7e4cd2498d4fd9ccbd6f2f5e52f4497fc"
+            "name": "ktor-sse-js-3.6.3.klib",
+            "url": "https://repo1.maven.org/maven2/io/ktor/ktor-sse-js/3.6.3/ktor-sse-js-3.6.3.klib",
+            "sha256": "d0ccd9e69f77aaade614baddc6bd7d3e7ae89372bc6e8c5d8c00ad66fe1306df"
           }
         ],
         "deps": [
@@ -16054,12 +16054,12 @@
         ]
       },
       "jvm": {
-        "version": "3.6.2",
+        "version": "3.6.3",
         "files": [
           {
-            "name": "ktor-sse-jvm-3.6.2.jar",
-            "url": "https://repo1.maven.org/maven2/io/ktor/ktor-sse-jvm/3.6.2/ktor-sse-jvm-3.6.2.jar",
-            "sha256": "ced1e08eaaaaca1aa6fc09f575c81025044604f038448d1105de478023f2ede6"
+            "name": "ktor-sse-jvm-3.6.3.jar",
+            "url": "https://repo1.maven.org/maven2/io/ktor/ktor-sse-jvm/3.6.3/ktor-sse-jvm-3.6.3.jar",
+            "sha256": "45931369af382c4f0ac655d8f864b1c5e10b94a2a7bdb0bf00abb858a962f0a7"
           }
         ],
         "deps": [
@@ -16069,11 +16069,11 @@
         ]
       },
       "linuxArm64": {
-        "version": "3.6.2",
+        "version": "3.6.3",
         "files": [
           {
-            "name": "ktor-sse-linuxArm64Main-3.6.2.klib",
-            "url": "https://repo1.maven.org/maven2/io/ktor/ktor-sse-linuxarm64/3.6.2/ktor-sse-linuxarm64-3.6.2.klib",
+            "name": "ktor-sse-linuxArm64Main-3.6.3.klib",
+            "url": "https://repo1.maven.org/maven2/io/ktor/ktor-sse-linuxarm64/3.6.3/ktor-sse-linuxarm64-3.6.3.klib",
             "sha256": "c4c14bb5352f9a68f6f122778b087d1c35398bb3f33253ff0eb0910285f304b7"
           }
         ],
@@ -16084,11 +16084,11 @@
         ]
       },
       "linuxX64": {
-        "version": "3.6.2",
+        "version": "3.6.3",
         "files": [
           {
-            "name": "ktor-sse-linuxX64Main-3.6.2.klib",
-            "url": "https://repo1.maven.org/maven2/io/ktor/ktor-sse-linuxx64/3.6.2/ktor-sse-linuxx64-3.6.2.klib",
+            "name": "ktor-sse-linuxX64Main-3.6.3.klib",
+            "url": "https://repo1.maven.org/maven2/io/ktor/ktor-sse-linuxx64/3.6.3/ktor-sse-linuxx64-3.6.3.klib",
             "sha256": "dd178f978c1c88efe500c6ae9ea80d54d0afdd7c1c1d0ac94a9aca714158e021"
           }
         ],
@@ -16099,12 +16099,12 @@
         ]
       },
       "macosArm64": {
-        "version": "3.6.2",
+        "version": "3.6.3",
         "files": [
           {
-            "name": "ktor-sse-macosArm64Main-3.6.2.klib",
-            "url": "https://repo1.maven.org/maven2/io/ktor/ktor-sse-macosarm64/3.6.2/ktor-sse-macosarm64-3.6.2.klib",
-            "sha256": "8f724f7728cd1365e413a6783343f9ad1dc3d292317aef9b3b076cae3ef66c3a"
+            "name": "ktor-sse-macosArm64Main-3.6.3.klib",
+            "url": "https://repo1.maven.org/maven2/io/ktor/ktor-sse-macosarm64/3.6.3/ktor-sse-macosarm64-3.6.3.klib",
+            "sha256": "60a4e6e5cc7009f2d43f3ef4b18cc6c263717663b664e0473709f21b96e49cf9"
           }
         ],
         "deps": [
@@ -16114,11 +16114,11 @@
         ]
       },
       "metadata": {
-        "version": "3.6.2",
+        "version": "3.6.3",
         "files": [
           {
-            "name": "ktor-sse-metadata-3.6.2.jar",
-            "url": "https://repo1.maven.org/maven2/io/ktor/ktor-sse/3.6.2/ktor-sse-3.6.2.jar",
+            "name": "ktor-sse-metadata-3.6.3.jar",
+            "url": "https://repo1.maven.org/maven2/io/ktor/ktor-sse/3.6.3/ktor-sse-3.6.3.jar",
             "sha256": "1f4838ddb7d57e84bdd3913af4b40627662abdbca2fba8921b867f1a62d0bf5d"
           }
         ],
@@ -16131,11 +16131,11 @@
         ]
       },
       "metadataWeb": {
-        "version": "3.6.2",
+        "version": "3.6.3",
         "files": [
           {
-            "name": "ktor-sse-metadata-3.6.2.jar",
-            "url": "https://repo1.maven.org/maven2/io/ktor/ktor-sse/3.6.2/ktor-sse-3.6.2.jar",
+            "name": "ktor-sse-metadata-3.6.3.jar",
+            "url": "https://repo1.maven.org/maven2/io/ktor/ktor-sse/3.6.3/ktor-sse-3.6.3.jar",
             "sha256": "1f4838ddb7d57e84bdd3913af4b40627662abdbca2fba8921b867f1a62d0bf5d"
           }
         ],
@@ -16148,11 +16148,11 @@
         ]
       },
       "mingwX64": {
-        "version": "3.6.2",
+        "version": "3.6.3",
         "files": [
           {
-            "name": "ktor-sse-mingwX64Main-3.6.2.klib",
-            "url": "https://repo1.maven.org/maven2/io/ktor/ktor-sse-mingwx64/3.6.2/ktor-sse-mingwx64-3.6.2.klib",
+            "name": "ktor-sse-mingwX64Main-3.6.3.klib",
+            "url": "https://repo1.maven.org/maven2/io/ktor/ktor-sse-mingwx64/3.6.3/ktor-sse-mingwx64-3.6.3.klib",
             "sha256": "2b08e71aca2a0b74ae2d08d532b85cb7cc8e610dfc6ed7d3532752a8eb68a6fd"
           }
         ],
@@ -16163,12 +16163,12 @@
         ]
       },
       "wasmJs": {
-        "version": "3.6.2",
+        "version": "3.6.3",
         "files": [
           {
-            "name": "ktor-sse-wasm-js-3.6.2.klib",
-            "url": "https://repo1.maven.org/maven2/io/ktor/ktor-sse-wasm-js/3.6.2/ktor-sse-wasm-js-3.6.2.klib",
-            "sha256": "c57d4b72c72d3ee1aef9b2f7fabcdc85b71ebcd4e9900a58ca67cf6d278dda8f"
+            "name": "ktor-sse-wasm-js-3.6.3.klib",
+            "url": "https://repo1.maven.org/maven2/io/ktor/ktor-sse-wasm-js/3.6.3/ktor-sse-wasm-js-3.6.3.klib",
+            "sha256": "8f58410f431eb8f7f398133163b6498e1e4417e29cc0c17597ee23e74d6550d8"
           }
         ],
         "deps": [
@@ -16183,12 +16183,12 @@
     },
     "io.ktor:ktor-utils": {
       "android": {
-        "version": "3.6.2",
+        "version": "3.6.3",
         "files": [
           {
-            "name": "ktor-utils-jvm-3.6.2.jar",
-            "url": "https://repo1.maven.org/maven2/io/ktor/ktor-utils-jvm/3.6.2/ktor-utils-jvm-3.6.2.jar",
-            "sha256": "3958f64c15fbb42fe89b9d1cc4497bc6d84c1c00ab6e4eed75c78f308c4f4d64"
+            "name": "ktor-utils-jvm-3.6.3.jar",
+            "url": "https://repo1.maven.org/maven2/io/ktor/ktor-utils-jvm/3.6.3/ktor-utils-jvm-3.6.3.jar",
+            "sha256": "4979dbb798bca72d7a01b19da508a53335b353a903b762bcf24e4598768edc00"
           }
         ],
         "deps": [
@@ -16199,12 +16199,12 @@
         ]
       },
       "js": {
-        "version": "3.6.2",
+        "version": "3.6.3",
         "files": [
           {
-            "name": "ktor-utils-js-3.6.2.klib",
-            "url": "https://repo1.maven.org/maven2/io/ktor/ktor-utils-js/3.6.2/ktor-utils-js-3.6.2.klib",
-            "sha256": "767326fdf92a7e75642cbefce29e97754ff579080e8cbc7432a7442897828afe"
+            "name": "ktor-utils-js-3.6.3.klib",
+            "url": "https://repo1.maven.org/maven2/io/ktor/ktor-utils-js/3.6.3/ktor-utils-js-3.6.3.klib",
+            "sha256": "70fb6fc74e41fc380797f0c3b8551ee37843133caf4584fc6ce43542a91fb4ae"
           }
         ],
         "deps": [
@@ -16219,12 +16219,12 @@
         ]
       },
       "jvm": {
-        "version": "3.6.2",
+        "version": "3.6.3",
         "files": [
           {
-            "name": "ktor-utils-jvm-3.6.2.jar",
-            "url": "https://repo1.maven.org/maven2/io/ktor/ktor-utils-jvm/3.6.2/ktor-utils-jvm-3.6.2.jar",
-            "sha256": "3958f64c15fbb42fe89b9d1cc4497bc6d84c1c00ab6e4eed75c78f308c4f4d64"
+            "name": "ktor-utils-jvm-3.6.3.jar",
+            "url": "https://repo1.maven.org/maven2/io/ktor/ktor-utils-jvm/3.6.3/ktor-utils-jvm-3.6.3.jar",
+            "sha256": "4979dbb798bca72d7a01b19da508a53335b353a903b762bcf24e4598768edc00"
           }
         ],
         "deps": [
@@ -16235,16 +16235,16 @@
         ]
       },
       "linuxArm64": {
-        "version": "3.6.2",
+        "version": "3.6.3",
         "files": [
           {
-            "name": "ktor-utils-linuxArm64Main-3.6.2.klib",
-            "url": "https://repo1.maven.org/maven2/io/ktor/ktor-utils-linuxarm64/3.6.2/ktor-utils-linuxarm64-3.6.2.klib",
+            "name": "ktor-utils-linuxArm64Main-3.6.3.klib",
+            "url": "https://repo1.maven.org/maven2/io/ktor/ktor-utils-linuxarm64/3.6.3/ktor-utils-linuxarm64-3.6.3.klib",
             "sha256": "8b87e60130bd48af85ce855ca02e758d4436527e110070271d55d47139664916"
           },
           {
-            "name": "ktor-utils-linuxArm64Cinterop-threadUtilsMain-3.6.2.klib",
-            "url": "https://repo1.maven.org/maven2/io/ktor/ktor-utils-linuxarm64/3.6.2/ktor-utils-linuxarm64-3.6.2-cinterop-threadUtils.klib",
+            "name": "ktor-utils-linuxArm64Cinterop-threadUtilsMain-3.6.3.klib",
+            "url": "https://repo1.maven.org/maven2/io/ktor/ktor-utils-linuxarm64/3.6.3/ktor-utils-linuxarm64-3.6.3-cinterop-threadUtils.klib",
             "sha256": "56ba453973caf664fed48495936f38558ba3f3babd8a20523998cdd74e819919"
           }
         ],
@@ -16256,16 +16256,16 @@
         ]
       },
       "linuxX64": {
-        "version": "3.6.2",
+        "version": "3.6.3",
         "files": [
           {
-            "name": "ktor-utils-linuxX64Main-3.6.2.klib",
-            "url": "https://repo1.maven.org/maven2/io/ktor/ktor-utils-linuxx64/3.6.2/ktor-utils-linuxx64-3.6.2.klib",
+            "name": "ktor-utils-linuxX64Main-3.6.3.klib",
+            "url": "https://repo1.maven.org/maven2/io/ktor/ktor-utils-linuxx64/3.6.3/ktor-utils-linuxx64-3.6.3.klib",
             "sha256": "54f2c4f3a0be46d5f1c63604a0d7d82b43379d59bc5917ae4299ea2848809ff8"
           },
           {
-            "name": "ktor-utils-linuxX64Cinterop-threadUtilsMain-3.6.2.klib",
-            "url": "https://repo1.maven.org/maven2/io/ktor/ktor-utils-linuxx64/3.6.2/ktor-utils-linuxx64-3.6.2-cinterop-threadUtils.klib",
+            "name": "ktor-utils-linuxX64Cinterop-threadUtilsMain-3.6.3.klib",
+            "url": "https://repo1.maven.org/maven2/io/ktor/ktor-utils-linuxx64/3.6.3/ktor-utils-linuxx64-3.6.3-cinterop-threadUtils.klib",
             "sha256": "c967dd297a22791a613d427b1aea1b5d7a088e5ba9ff57ace11461e32f8e6038"
           }
         ],
@@ -16277,16 +16277,16 @@
         ]
       },
       "macosArm64": {
-        "version": "3.6.2",
+        "version": "3.6.3",
         "files": [
           {
-            "name": "ktor-utils-macosArm64Main-3.6.2.klib",
-            "url": "https://repo1.maven.org/maven2/io/ktor/ktor-utils-macosarm64/3.6.2/ktor-utils-macosarm64-3.6.2.klib",
-            "sha256": "b2106d2bc7d98cbb097078eaa7d352f9313ac0c8e2b2dbf87d264160320d84c1"
+            "name": "ktor-utils-macosArm64Main-3.6.3.klib",
+            "url": "https://repo1.maven.org/maven2/io/ktor/ktor-utils-macosarm64/3.6.3/ktor-utils-macosarm64-3.6.3.klib",
+            "sha256": "4c381ad34dcdd94c5a1830f3b0e2dc327dfad6d1082a9966fb501d6ccffeda9d"
           },
           {
-            "name": "ktor-utils-macosArm64Cinterop-threadUtilsMain-3.6.2.klib",
-            "url": "https://repo1.maven.org/maven2/io/ktor/ktor-utils-macosarm64/3.6.2/ktor-utils-macosarm64-3.6.2-cinterop-threadUtils.klib",
+            "name": "ktor-utils-macosArm64Cinterop-threadUtilsMain-3.6.3.klib",
+            "url": "https://repo1.maven.org/maven2/io/ktor/ktor-utils-macosarm64/3.6.3/ktor-utils-macosarm64-3.6.3-cinterop-threadUtils.klib",
             "sha256": "b4efcb989238da41c39c11df354539008830f06630c03203e5d1f4b2324a3c7f"
           }
         ],
@@ -16298,11 +16298,11 @@
         ]
       },
       "metadata": {
-        "version": "3.6.2",
+        "version": "3.6.3",
         "files": [
           {
-            "name": "ktor-utils-metadata-3.6.2.jar",
-            "url": "https://repo1.maven.org/maven2/io/ktor/ktor-utils/3.6.2/ktor-utils-3.6.2.jar",
+            "name": "ktor-utils-metadata-3.6.3.jar",
+            "url": "https://repo1.maven.org/maven2/io/ktor/ktor-utils/3.6.3/ktor-utils-3.6.3.jar",
             "sha256": "5aca932a872b735b4af37acfc74b79932ca73b921cef6617ad28001daefb73a5"
           }
         ],
@@ -16316,11 +16316,11 @@
         ]
       },
       "metadataWeb": {
-        "version": "3.6.2",
+        "version": "3.6.3",
         "files": [
           {
-            "name": "ktor-utils-metadata-3.6.2.jar",
-            "url": "https://repo1.maven.org/maven2/io/ktor/ktor-utils/3.6.2/ktor-utils-3.6.2.jar",
+            "name": "ktor-utils-metadata-3.6.3.jar",
+            "url": "https://repo1.maven.org/maven2/io/ktor/ktor-utils/3.6.3/ktor-utils-3.6.3.jar",
             "sha256": "5aca932a872b735b4af37acfc74b79932ca73b921cef6617ad28001daefb73a5"
           }
         ],
@@ -16334,11 +16334,11 @@
         ]
       },
       "mingwX64": {
-        "version": "3.6.2",
+        "version": "3.6.3",
         "files": [
           {
-            "name": "ktor-utils-mingwX64Main-3.6.2.klib",
-            "url": "https://repo1.maven.org/maven2/io/ktor/ktor-utils-mingwx64/3.6.2/ktor-utils-mingwx64-3.6.2.klib",
+            "name": "ktor-utils-mingwX64Main-3.6.3.klib",
+            "url": "https://repo1.maven.org/maven2/io/ktor/ktor-utils-mingwx64/3.6.3/ktor-utils-mingwx64-3.6.3.klib",
             "sha256": "c73caf9cb4b283b67a51c425407c32499940c37b42a7988e0a39091fc912dcbf"
           }
         ],
@@ -16350,12 +16350,12 @@
         ]
       },
       "wasmJs": {
-        "version": "3.6.2",
+        "version": "3.6.3",
         "files": [
           {
-            "name": "ktor-utils-wasm-js-3.6.2.klib",
-            "url": "https://repo1.maven.org/maven2/io/ktor/ktor-utils-wasm-js/3.6.2/ktor-utils-wasm-js-3.6.2.klib",
-            "sha256": "51cf20df94c316aa39c66f84ede1481eef612554155e74e05afe2b761e54f1d1"
+            "name": "ktor-utils-wasm-js-3.6.3.klib",
+            "url": "https://repo1.maven.org/maven2/io/ktor/ktor-utils-wasm-js/3.6.3/ktor-utils-wasm-js-3.6.3.klib",
+            "sha256": "318519c10dd69af33d5c86b12e53a00e06dc439512331d1b0fb21977abbb6e34"
           }
         ],
         "deps": [
@@ -16371,12 +16371,12 @@
     },
     "io.ktor:ktor-websocket-serialization": {
       "android": {
-        "version": "3.6.2",
+        "version": "3.6.3",
         "files": [
           {
-            "name": "ktor-websocket-serialization-jvm-3.6.2.jar",
-            "url": "https://repo1.maven.org/maven2/io/ktor/ktor-websocket-serialization-jvm/3.6.2/ktor-websocket-serialization-jvm-3.6.2.jar",
-            "sha256": "92a526b7e9b9a7e1acbc8539f84a3b6d69505365465991373fcb5212596b6d36"
+            "name": "ktor-websocket-serialization-jvm-3.6.3.jar",
+            "url": "https://repo1.maven.org/maven2/io/ktor/ktor-websocket-serialization-jvm/3.6.3/ktor-websocket-serialization-jvm-3.6.3.jar",
+            "sha256": "f8438449db5422106ed7ab16cdff6e6e233b1cf066497057787b8e4ab5225897"
           }
         ],
         "deps": [
@@ -16386,12 +16386,12 @@
         ]
       },
       "js": {
-        "version": "3.6.2",
+        "version": "3.6.3",
         "files": [
           {
-            "name": "ktor-websocket-serialization-js-3.6.2.klib",
-            "url": "https://repo1.maven.org/maven2/io/ktor/ktor-websocket-serialization-js/3.6.2/ktor-websocket-serialization-js-3.6.2.klib",
-            "sha256": "241acfc51f94b03e9d9acb7b00946dbb97b117de6be9d19353595875d9d593f1"
+            "name": "ktor-websocket-serialization-js-3.6.3.klib",
+            "url": "https://repo1.maven.org/maven2/io/ktor/ktor-websocket-serialization-js/3.6.3/ktor-websocket-serialization-js-3.6.3.klib",
+            "sha256": "357efe9e15e754d9a9fdd772072cc80d132a3130753c9638725a56577d349971"
           }
         ],
         "deps": [
@@ -16405,12 +16405,12 @@
         ]
       },
       "jvm": {
-        "version": "3.6.2",
+        "version": "3.6.3",
         "files": [
           {
-            "name": "ktor-websocket-serialization-jvm-3.6.2.jar",
-            "url": "https://repo1.maven.org/maven2/io/ktor/ktor-websocket-serialization-jvm/3.6.2/ktor-websocket-serialization-jvm-3.6.2.jar",
-            "sha256": "92a526b7e9b9a7e1acbc8539f84a3b6d69505365465991373fcb5212596b6d36"
+            "name": "ktor-websocket-serialization-jvm-3.6.3.jar",
+            "url": "https://repo1.maven.org/maven2/io/ktor/ktor-websocket-serialization-jvm/3.6.3/ktor-websocket-serialization-jvm-3.6.3.jar",
+            "sha256": "f8438449db5422106ed7ab16cdff6e6e233b1cf066497057787b8e4ab5225897"
           }
         ],
         "deps": [
@@ -16420,11 +16420,11 @@
         ]
       },
       "linuxArm64": {
-        "version": "3.6.2",
+        "version": "3.6.3",
         "files": [
           {
-            "name": "ktor-websocket-serialization-linuxArm64Main-3.6.2.klib",
-            "url": "https://repo1.maven.org/maven2/io/ktor/ktor-websocket-serialization-linuxarm64/3.6.2/ktor-websocket-serialization-linuxarm64-3.6.2.klib",
+            "name": "ktor-websocket-serialization-linuxArm64Main-3.6.3.klib",
+            "url": "https://repo1.maven.org/maven2/io/ktor/ktor-websocket-serialization-linuxarm64/3.6.3/ktor-websocket-serialization-linuxarm64-3.6.3.klib",
             "sha256": "42aa64da3448d188611420c0f3123798d9046999c9813996fa2a9c1485597956"
           }
         ],
@@ -16435,11 +16435,11 @@
         ]
       },
       "linuxX64": {
-        "version": "3.6.2",
+        "version": "3.6.3",
         "files": [
           {
-            "name": "ktor-websocket-serialization-linuxX64Main-3.6.2.klib",
-            "url": "https://repo1.maven.org/maven2/io/ktor/ktor-websocket-serialization-linuxx64/3.6.2/ktor-websocket-serialization-linuxx64-3.6.2.klib",
+            "name": "ktor-websocket-serialization-linuxX64Main-3.6.3.klib",
+            "url": "https://repo1.maven.org/maven2/io/ktor/ktor-websocket-serialization-linuxx64/3.6.3/ktor-websocket-serialization-linuxx64-3.6.3.klib",
             "sha256": "0c3030e4496e5cf70c9e2ca80694bb8fbc704eb7fc06251bed9d3d41b28aaebd"
           }
         ],
@@ -16450,12 +16450,12 @@
         ]
       },
       "macosArm64": {
-        "version": "3.6.2",
+        "version": "3.6.3",
         "files": [
           {
-            "name": "ktor-websocket-serialization-macosArm64Main-3.6.2.klib",
-            "url": "https://repo1.maven.org/maven2/io/ktor/ktor-websocket-serialization-macosarm64/3.6.2/ktor-websocket-serialization-macosarm64-3.6.2.klib",
-            "sha256": "59eb5417ef9fa01f33446ed980526e37ded26ce38ec7904e8952319c566570b1"
+            "name": "ktor-websocket-serialization-macosArm64Main-3.6.3.klib",
+            "url": "https://repo1.maven.org/maven2/io/ktor/ktor-websocket-serialization-macosarm64/3.6.3/ktor-websocket-serialization-macosarm64-3.6.3.klib",
+            "sha256": "4f1f2630db354a8cd6d8714520d6f8d7ff4d4189ab557241c7c785a214df44f6"
           }
         ],
         "deps": [
@@ -16465,11 +16465,11 @@
         ]
       },
       "metadata": {
-        "version": "3.6.2",
+        "version": "3.6.3",
         "files": [
           {
-            "name": "ktor-websocket-serialization-metadata-3.6.2.jar",
-            "url": "https://repo1.maven.org/maven2/io/ktor/ktor-websocket-serialization/3.6.2/ktor-websocket-serialization-3.6.2.jar",
+            "name": "ktor-websocket-serialization-metadata-3.6.3.jar",
+            "url": "https://repo1.maven.org/maven2/io/ktor/ktor-websocket-serialization/3.6.3/ktor-websocket-serialization-3.6.3.jar",
             "sha256": "b7455559d7413f9c0b30889209f824401a2434d8f5cc5ea0ad388b48543b753b"
           }
         ],
@@ -16482,11 +16482,11 @@
         ]
       },
       "metadataWeb": {
-        "version": "3.6.2",
+        "version": "3.6.3",
         "files": [
           {
-            "name": "ktor-websocket-serialization-metadata-3.6.2.jar",
-            "url": "https://repo1.maven.org/maven2/io/ktor/ktor-websocket-serialization/3.6.2/ktor-websocket-serialization-3.6.2.jar",
+            "name": "ktor-websocket-serialization-metadata-3.6.3.jar",
+            "url": "https://repo1.maven.org/maven2/io/ktor/ktor-websocket-serialization/3.6.3/ktor-websocket-serialization-3.6.3.jar",
             "sha256": "b7455559d7413f9c0b30889209f824401a2434d8f5cc5ea0ad388b48543b753b"
           }
         ],
@@ -16499,11 +16499,11 @@
         ]
       },
       "mingwX64": {
-        "version": "3.6.2",
+        "version": "3.6.3",
         "files": [
           {
-            "name": "ktor-websocket-serialization-mingwX64Main-3.6.2.klib",
-            "url": "https://repo1.maven.org/maven2/io/ktor/ktor-websocket-serialization-mingwx64/3.6.2/ktor-websocket-serialization-mingwx64-3.6.2.klib",
+            "name": "ktor-websocket-serialization-mingwX64Main-3.6.3.klib",
+            "url": "https://repo1.maven.org/maven2/io/ktor/ktor-websocket-serialization-mingwx64/3.6.3/ktor-websocket-serialization-mingwx64-3.6.3.klib",
             "sha256": "22ee656f003e28e332dcf160c5fea5b4c2aa5347a6056868b6bd2d6a17002c9a"
           }
         ],
@@ -16514,12 +16514,12 @@
         ]
       },
       "wasmJs": {
-        "version": "3.6.2",
+        "version": "3.6.3",
         "files": [
           {
-            "name": "ktor-websocket-serialization-wasm-js-3.6.2.klib",
-            "url": "https://repo1.maven.org/maven2/io/ktor/ktor-websocket-serialization-wasm-js/3.6.2/ktor-websocket-serialization-wasm-js-3.6.2.klib",
-            "sha256": "64d6a94fd04c2468e3a2177f743eb5eb3e0ec85d5953ae7148d32014b20906d6"
+            "name": "ktor-websocket-serialization-wasm-js-3.6.3.klib",
+            "url": "https://repo1.maven.org/maven2/io/ktor/ktor-websocket-serialization-wasm-js/3.6.3/ktor-websocket-serialization-wasm-js-3.6.3.klib",
+            "sha256": "c2d74634bb8973a9f92205a1ee63babf79456bf77ff8e26b56bc34580960ad92"
           }
         ],
         "deps": [
@@ -16534,12 +16534,12 @@
     },
     "io.ktor:ktor-websockets": {
       "android": {
-        "version": "3.6.2",
+        "version": "3.6.3",
         "files": [
           {
-            "name": "ktor-websockets-jvm-3.6.2.jar",
-            "url": "https://repo1.maven.org/maven2/io/ktor/ktor-websockets-jvm/3.6.2/ktor-websockets-jvm-3.6.2.jar",
-            "sha256": "39fbbc87b49595b2dbf061ebfe2c42657dffa0958d243a81f87e7a7f0c21087f"
+            "name": "ktor-websockets-jvm-3.6.3.jar",
+            "url": "https://repo1.maven.org/maven2/io/ktor/ktor-websockets-jvm/3.6.3/ktor-websockets-jvm-3.6.3.jar",
+            "sha256": "e71f1349153715051836db767c4d5a017c1fa2bc08c39687f3764469113d784a"
           }
         ],
         "deps": [
@@ -16550,12 +16550,12 @@
         ]
       },
       "js": {
-        "version": "3.6.2",
+        "version": "3.6.3",
         "files": [
           {
-            "name": "ktor-websockets-js-3.6.2.klib",
-            "url": "https://repo1.maven.org/maven2/io/ktor/ktor-websockets-js/3.6.2/ktor-websockets-js-3.6.2.klib",
-            "sha256": "b500cc4fee6cceb1ee99319241df2a69897cbcb07289dcc96ccd9d61d9c8d598"
+            "name": "ktor-websockets-js-3.6.3.klib",
+            "url": "https://repo1.maven.org/maven2/io/ktor/ktor-websockets-js/3.6.3/ktor-websockets-js-3.6.3.klib",
+            "sha256": "ead31d8dcea71d060dda3c952f0aaf1bf1e0806b39f29db5651d0b2ffa7032f4"
           }
         ],
         "deps": [
@@ -16570,12 +16570,12 @@
         ]
       },
       "jvm": {
-        "version": "3.6.2",
+        "version": "3.6.3",
         "files": [
           {
-            "name": "ktor-websockets-jvm-3.6.2.jar",
-            "url": "https://repo1.maven.org/maven2/io/ktor/ktor-websockets-jvm/3.6.2/ktor-websockets-jvm-3.6.2.jar",
-            "sha256": "39fbbc87b49595b2dbf061ebfe2c42657dffa0958d243a81f87e7a7f0c21087f"
+            "name": "ktor-websockets-jvm-3.6.3.jar",
+            "url": "https://repo1.maven.org/maven2/io/ktor/ktor-websockets-jvm/3.6.3/ktor-websockets-jvm-3.6.3.jar",
+            "sha256": "e71f1349153715051836db767c4d5a017c1fa2bc08c39687f3764469113d784a"
           }
         ],
         "deps": [
@@ -16586,12 +16586,12 @@
         ]
       },
       "linuxArm64": {
-        "version": "3.6.2",
+        "version": "3.6.3",
         "files": [
           {
-            "name": "ktor-websockets-linuxArm64Main-3.6.2.klib",
-            "url": "https://repo1.maven.org/maven2/io/ktor/ktor-websockets-linuxarm64/3.6.2/ktor-websockets-linuxarm64-3.6.2.klib",
-            "sha256": "ab80411d375578afd1985e0d272f87160fdf5a47b0db19c89e8e4eca5b6af070"
+            "name": "ktor-websockets-linuxArm64Main-3.6.3.klib",
+            "url": "https://repo1.maven.org/maven2/io/ktor/ktor-websockets-linuxarm64/3.6.3/ktor-websockets-linuxarm64-3.6.3.klib",
+            "sha256": "3619a80c7c4a3433f7c4381a9966e799dff2cfb312f7ffb7e189d73c23acca13"
           }
         ],
         "deps": [
@@ -16602,12 +16602,12 @@
         ]
       },
       "linuxX64": {
-        "version": "3.6.2",
+        "version": "3.6.3",
         "files": [
           {
-            "name": "ktor-websockets-linuxX64Main-3.6.2.klib",
-            "url": "https://repo1.maven.org/maven2/io/ktor/ktor-websockets-linuxx64/3.6.2/ktor-websockets-linuxx64-3.6.2.klib",
-            "sha256": "d6b143df5da8fd553ff84c401a946f5e111dd9597e618e38a4efb22abd9ab86b"
+            "name": "ktor-websockets-linuxX64Main-3.6.3.klib",
+            "url": "https://repo1.maven.org/maven2/io/ktor/ktor-websockets-linuxx64/3.6.3/ktor-websockets-linuxx64-3.6.3.klib",
+            "sha256": "5e3c4aade2554e80c5ee5490736a5f7f26c8d9c7c136765b8ee9fa90bf76197e"
           }
         ],
         "deps": [
@@ -16618,12 +16618,12 @@
         ]
       },
       "macosArm64": {
-        "version": "3.6.2",
+        "version": "3.6.3",
         "files": [
           {
-            "name": "ktor-websockets-macosArm64Main-3.6.2.klib",
-            "url": "https://repo1.maven.org/maven2/io/ktor/ktor-websockets-macosarm64/3.6.2/ktor-websockets-macosarm64-3.6.2.klib",
-            "sha256": "16f81f89acdc74f5796e69cdbf749a07835014e79d29c82ae4d8c04a04861cd9"
+            "name": "ktor-websockets-macosArm64Main-3.6.3.klib",
+            "url": "https://repo1.maven.org/maven2/io/ktor/ktor-websockets-macosarm64/3.6.3/ktor-websockets-macosarm64-3.6.3.klib",
+            "sha256": "29bb3920c1044da642c0eaa186d758c6000234ec9cc03a73a48123badb600ad1"
           }
         ],
         "deps": [
@@ -16634,12 +16634,12 @@
         ]
       },
       "metadata": {
-        "version": "3.6.2",
+        "version": "3.6.3",
         "files": [
           {
-            "name": "ktor-websockets-metadata-3.6.2.jar",
-            "url": "https://repo1.maven.org/maven2/io/ktor/ktor-websockets/3.6.2/ktor-websockets-3.6.2.jar",
-            "sha256": "e639140b0db0d00d27f6437fe8b438743033b424e43a1a9be61f91643c9f12d0"
+            "name": "ktor-websockets-metadata-3.6.3.jar",
+            "url": "https://repo1.maven.org/maven2/io/ktor/ktor-websockets/3.6.3/ktor-websockets-3.6.3.jar",
+            "sha256": "3f3e0bc29e001e5c85ecb6fb4f8a7f9b80bd8560786a6f85393dbb32f5b4b629"
           }
         ],
         "deps": [
@@ -16652,12 +16652,12 @@
         ]
       },
       "metadataWeb": {
-        "version": "3.6.2",
+        "version": "3.6.3",
         "files": [
           {
-            "name": "ktor-websockets-metadata-3.6.2.jar",
-            "url": "https://repo1.maven.org/maven2/io/ktor/ktor-websockets/3.6.2/ktor-websockets-3.6.2.jar",
-            "sha256": "e639140b0db0d00d27f6437fe8b438743033b424e43a1a9be61f91643c9f12d0"
+            "name": "ktor-websockets-metadata-3.6.3.jar",
+            "url": "https://repo1.maven.org/maven2/io/ktor/ktor-websockets/3.6.3/ktor-websockets-3.6.3.jar",
+            "sha256": "3f3e0bc29e001e5c85ecb6fb4f8a7f9b80bd8560786a6f85393dbb32f5b4b629"
           }
         ],
         "deps": [
@@ -16670,12 +16670,12 @@
         ]
       },
       "mingwX64": {
-        "version": "3.6.2",
+        "version": "3.6.3",
         "files": [
           {
-            "name": "ktor-websockets-mingwX64Main-3.6.2.klib",
-            "url": "https://repo1.maven.org/maven2/io/ktor/ktor-websockets-mingwx64/3.6.2/ktor-websockets-mingwx64-3.6.2.klib",
-            "sha256": "77431b6936b4ec66f4f7f57ad2f4f521280e253ee444b8d723eea4c9907c58e3"
+            "name": "ktor-websockets-mingwX64Main-3.6.3.klib",
+            "url": "https://repo1.maven.org/maven2/io/ktor/ktor-websockets-mingwx64/3.6.3/ktor-websockets-mingwx64-3.6.3.klib",
+            "sha256": "87660850ac5a7bf75d3bb50763365bc18d4b6c15c9dca44a8dc1022d710e99a4"
           }
         ],
         "deps": [
@@ -16686,12 +16686,12 @@
         ]
       },
       "wasmJs": {
-        "version": "3.6.2",
+        "version": "3.6.3",
         "files": [
           {
-            "name": "ktor-websockets-wasm-js-3.6.2.klib",
-            "url": "https://repo1.maven.org/maven2/io/ktor/ktor-websockets-wasm-js/3.6.2/ktor-websockets-wasm-js-3.6.2.klib",
-            "sha256": "bd6748b8150ad5599cd36b094fc67cdd3dfbcc15aebdeb275a2869693d20dc14"
+            "name": "ktor-websockets-wasm-js-3.6.3.klib",
+            "url": "https://repo1.maven.org/maven2/io/ktor/ktor-websockets-wasm-js/3.6.3/ktor-websockets-wasm-js-3.6.3.klib",
+            "sha256": "c4fb7ec708a89dddc4f008941b0990543af94388cfd97995eaf22f2e9c71eb4e"
           }
         ],
         "deps": [
@@ -21326,22 +21326,22 @@
     },
     "org.jetbrains.kotlinx:kotlinx-datetime": {
       "android": {
-        "version": "0.8.0",
+        "version": "0.9.0",
         "files": [
           {
-            "name": "kotlinx-datetime-jvm-0.8.0.jar",
-            "url": "https://repo1.maven.org/maven2/org/jetbrains/kotlinx/kotlinx-datetime-jvm/0.8.0/kotlinx-datetime-jvm-0.8.0.jar",
-            "sha256": "ee44b51f8977c2f51d575299a4fc6782ab3700eba4cfc7fad548cced1543936a"
+            "name": "kotlinx-datetime-jvm-0.9.0.jar",
+            "url": "https://repo1.maven.org/maven2/org/jetbrains/kotlinx/kotlinx-datetime-jvm/0.9.0/kotlinx-datetime-jvm-0.9.0.jar",
+            "sha256": "9b59fad51c905cb9f82734c506b371b2104c966a44117860ee8eb8db339f0724"
           }
         ]
       },
       "js": {
-        "version": "0.8.0",
+        "version": "0.9.0",
         "files": [
           {
-            "name": "kotlinx-datetime-js-0.8.0.klib",
-            "url": "https://repo1.maven.org/maven2/org/jetbrains/kotlinx/kotlinx-datetime-js/0.8.0/kotlinx-datetime-js-0.8.0.klib",
-            "sha256": "81231fbbaec87b618790606f706395334830a5a7f6481ba4caab91678645bf73"
+            "name": "kotlinx-datetime-js-0.9.0.klib",
+            "url": "https://repo1.maven.org/maven2/org/jetbrains/kotlinx/kotlinx-datetime-js/0.9.0/kotlinx-datetime-js-0.9.0.klib",
+            "sha256": "2a156d466de6f7c6b535e630d301e4be668ede9b6df97088aa4c7cd824bd6ae8"
           }
         ],
         "deps": [
@@ -21353,22 +21353,22 @@
         }
       },
       "jvm": {
-        "version": "0.8.0",
+        "version": "0.9.0",
         "files": [
           {
-            "name": "kotlinx-datetime-jvm-0.8.0.jar",
-            "url": "https://repo1.maven.org/maven2/org/jetbrains/kotlinx/kotlinx-datetime-jvm/0.8.0/kotlinx-datetime-jvm-0.8.0.jar",
-            "sha256": "ee44b51f8977c2f51d575299a4fc6782ab3700eba4cfc7fad548cced1543936a"
+            "name": "kotlinx-datetime-jvm-0.9.0.jar",
+            "url": "https://repo1.maven.org/maven2/org/jetbrains/kotlinx/kotlinx-datetime-jvm/0.9.0/kotlinx-datetime-jvm-0.9.0.jar",
+            "sha256": "9b59fad51c905cb9f82734c506b371b2104c966a44117860ee8eb8db339f0724"
           }
         ]
       },
       "linuxArm64": {
-        "version": "0.8.0",
+        "version": "0.9.0",
         "files": [
           {
-            "name": "kotlinx-datetime-linuxArm64Main-0.8.0.klib",
-            "url": "https://repo1.maven.org/maven2/org/jetbrains/kotlinx/kotlinx-datetime-linuxarm64/0.8.0/kotlinx-datetime-linuxarm64-0.8.0.klib",
-            "sha256": "9364f5a56ef06710ca44804260bb9b767c71ff29cd6cfcdf99d466669300debd"
+            "name": "kotlinx-datetime-linuxArm64Main-0.9.0.klib",
+            "url": "https://repo1.maven.org/maven2/org/jetbrains/kotlinx/kotlinx-datetime-linuxarm64/0.9.0/kotlinx-datetime-linuxarm64-0.9.0.klib",
+            "sha256": "6a021f49880d29475426ee88d763e23ea8fb72582d2b68ddef8e61640c719cf7"
           }
         ],
         "deps": [
@@ -21376,12 +21376,12 @@
         ]
       },
       "linuxX64": {
-        "version": "0.8.0",
+        "version": "0.9.0",
         "files": [
           {
-            "name": "kotlinx-datetime-linuxX64Main-0.8.0.klib",
-            "url": "https://repo1.maven.org/maven2/org/jetbrains/kotlinx/kotlinx-datetime-linuxx64/0.8.0/kotlinx-datetime-linuxx64-0.8.0.klib",
-            "sha256": "90dfd71cf7e193103731f6094d75db8b93674d48b0ee037872177ebbdc994d65"
+            "name": "kotlinx-datetime-linuxX64Main-0.9.0.klib",
+            "url": "https://repo1.maven.org/maven2/org/jetbrains/kotlinx/kotlinx-datetime-linuxx64/0.9.0/kotlinx-datetime-linuxx64-0.9.0.klib",
+            "sha256": "775218de2479998a0ecb2a5879ec260346a34cf689a278ff83ca7f17348b4615"
           }
         ],
         "deps": [
@@ -21389,12 +21389,12 @@
         ]
       },
       "macosArm64": {
-        "version": "0.8.0",
+        "version": "0.9.0",
         "files": [
           {
-            "name": "kotlinx-datetime-macosArm64Main-0.8.0.klib",
-            "url": "https://repo1.maven.org/maven2/org/jetbrains/kotlinx/kotlinx-datetime-macosarm64/0.8.0/kotlinx-datetime-macosarm64-0.8.0.klib",
-            "sha256": "175a07fd9150e167722ddd371e9eedd07411f9d40d884ddf12291d9477a23938"
+            "name": "kotlinx-datetime-macosArm64Main-0.9.0.klib",
+            "url": "https://repo1.maven.org/maven2/org/jetbrains/kotlinx/kotlinx-datetime-macosarm64/0.9.0/kotlinx-datetime-macosarm64-0.9.0.klib",
+            "sha256": "5cff35f7c5e4bd1cb162ab60e4aa07bb5fcd653b0d3b6f0d47bd30fc74240afe"
           }
         ],
         "deps": [
@@ -21402,12 +21402,12 @@
         ]
       },
       "metadata": {
-        "version": "0.8.0",
+        "version": "0.9.0",
         "files": [
           {
-            "name": "kotlinx-datetime-metadata-0.8.0.jar",
-            "url": "https://repo1.maven.org/maven2/org/jetbrains/kotlinx/kotlinx-datetime/0.8.0/kotlinx-datetime-0.8.0.jar",
-            "sha256": "18b77f04ea476926749707e1ecbba3436a0c50983478062655374f1f119177a3"
+            "name": "kotlinx-datetime-metadata-0.9.0.jar",
+            "url": "https://repo1.maven.org/maven2/org/jetbrains/kotlinx/kotlinx-datetime/0.9.0/kotlinx-datetime-0.9.0.jar",
+            "sha256": "43e6ef0d2d9e0f964774aa79d56dfee4c84ae15549132035a2a5ebd753efd19e"
           }
         ],
         "deps": [
@@ -21418,12 +21418,12 @@
         ]
       },
       "metadataWeb": {
-        "version": "0.8.0",
+        "version": "0.9.0",
         "files": [
           {
-            "name": "kotlinx-datetime-metadata-0.8.0.jar",
-            "url": "https://repo1.maven.org/maven2/org/jetbrains/kotlinx/kotlinx-datetime/0.8.0/kotlinx-datetime-0.8.0.jar",
-            "sha256": "18b77f04ea476926749707e1ecbba3436a0c50983478062655374f1f119177a3"
+            "name": "kotlinx-datetime-metadata-0.9.0.jar",
+            "url": "https://repo1.maven.org/maven2/org/jetbrains/kotlinx/kotlinx-datetime/0.9.0/kotlinx-datetime-0.9.0.jar",
+            "sha256": "43e6ef0d2d9e0f964774aa79d56dfee4c84ae15549132035a2a5ebd753efd19e"
           }
         ],
         "deps": [
@@ -21434,12 +21434,12 @@
         ]
       },
       "mingwX64": {
-        "version": "0.8.0",
+        "version": "0.9.0",
         "files": [
           {
-            "name": "kotlinx-datetime-mingwX64Main-0.8.0.klib",
-            "url": "https://repo1.maven.org/maven2/org/jetbrains/kotlinx/kotlinx-datetime-mingwx64/0.8.0/kotlinx-datetime-mingwx64-0.8.0.klib",
-            "sha256": "fe4dd80745cefac967f7e4e62ebd7bb7be1939d80d401c652b21da18d10d2f2d"
+            "name": "kotlinx-datetime-mingwX64Main-0.9.0.klib",
+            "url": "https://repo1.maven.org/maven2/org/jetbrains/kotlinx/kotlinx-datetime-mingwx64/0.9.0/kotlinx-datetime-mingwx64-0.9.0.klib",
+            "sha256": "0c3f69ef589e581aeee26b0c3bb8773eeb9ec3513f1852045bf9d12445474b88"
           }
         ],
         "deps": [
@@ -21447,12 +21447,12 @@
         ]
       },
       "wasmJs": {
-        "version": "0.8.0",
+        "version": "0.9.0",
         "files": [
           {
-            "name": "kotlinx-datetime-wasm-js-0.8.0.klib",
-            "url": "https://repo1.maven.org/maven2/org/jetbrains/kotlinx/kotlinx-datetime-wasm-js/0.8.0/kotlinx-datetime-wasm-js-0.8.0.klib",
-            "sha256": "5d84e1a3fb30f15337bf78259ca76ca4bba67a7690d9ae07da9bdbc75b88b5ed"
+            "name": "kotlinx-datetime-wasm-js-0.9.0.klib",
+            "url": "https://repo1.maven.org/maven2/org/jetbrains/kotlinx/kotlinx-datetime-wasm-js/0.9.0/kotlinx-datetime-wasm-js-0.9.0.klib",
+            "sha256": "9b9912133c76d4cef6abaf491d8b4fd45d01fba8ba4b1eed08784620e98a0fd5"
           }
         ],
         "deps": [

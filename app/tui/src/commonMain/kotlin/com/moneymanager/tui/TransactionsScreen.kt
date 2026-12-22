@@ -41,6 +41,7 @@ import com.moneymanager.session.transactionDetailQuery
 import com.moneymanager.terminal.fit
 import kotlinx.coroutines.launch
 import kotlinx.datetime.TimeZone
+import kotlinx.datetime.TimeZoneContext
 import kotlinx.datetime.toLocalDateTime
 import kotlin.time.Instant
 
@@ -103,7 +104,7 @@ private fun TransactionsView(
 ) {
     val width = scope.width
     val inner = (width - 2).coerceAtLeast(0)
-    val zone = remember { TimeZone.currentSystemDefault() }
+    val zone = remember { TimeZoneContext.System.currentTimeZone() }
     val coroutines = rememberCoroutineScope()
     val names = remember(snapshot) { snapshot?.accounts.orEmpty().associate { it.account.id to it.account.name } }
     var selected by remember { mutableIntStateOf(0) }
