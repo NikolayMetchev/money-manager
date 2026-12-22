@@ -11,6 +11,8 @@ import com.moneymanager.domain.model.rules.ValueExpr
 import kotlinx.datetime.LocalDateTime
 import kotlinx.datetime.LocalTime
 import kotlinx.datetime.TimeZone
+import kotlinx.datetime.TimeZoneContext
+import kotlinx.datetime.TransitionHandler
 import kotlinx.datetime.toInstant
 import kotlin.time.Instant
 
@@ -48,7 +50,7 @@ internal class StatementDates(
         return try {
             if (dateTimeFormat != null) {
                 // Single column holding a combined date+time value
-                dateFormats.dateTime(dateValue, dateTimeFormat).toInstant(timezone)
+                dateFormats.dateTime(dateValue, dateTimeFormat).toInstant(timezone, TransitionHandler.USE_OFFSET_BEFORE)
             } else {
                 val reference =
                     mapping.yearFrom?.let { yearFrom ->
@@ -56,7 +58,7 @@ internal class StatementDates(
                     }
                 val date = dateFormats.date(dateValue, mapping.dateFormat, reference)
                 val time = if (timeValue.isBlank()) LocalTime(12, 0, 0) else dateFormats.time(timeValue, mapping.timeFormat ?: "HH:mm[:ss]")
-                LocalDateTime(date, time).toInstant(timezone)
+                LocalDateTime(date, time).toInstant(timezone, TransitionHandler.USE_OFFSET_BEFORE)
             }
         } catch (_: Exception) {
             null
@@ -69,7 +71,7 @@ internal class StatementDates(
     ): TimeZone =
         when (mapping) {
             is HardCodedTimezoneMapping -> {
-                TimeZone.of(mapping.timezoneId)
+                TimeZoneContext.System.get(mapping.timezoneId)
             }
 
             is TimezoneLookupMapping -> {
@@ -78,11 +80,11 @@ internal class StatementDates(
                     mapping.aliases.entries
                         .firstOrNull { it.key.equals(value, ignoreCase = true) }
                         ?.value ?: value
-                if (tzId.isNotBlank()) TimeZone.of(tzId) else TimeZone.currentSystemDefault()
+                if (tzId.isNotBlank()) TimeZoneContext.System.get(tzId) else TimeZoneContext.System.currentTimeZone()
             }
 
             else -> {
-                TimeZone.currentSystemDefault()
+                TimeZoneContext.System.currentTimeZone()
             }
         }
 }

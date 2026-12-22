@@ -8,7 +8,7 @@ import com.moneymanager.reconciliation.Payslip
 import com.moneymanager.reconciliation.fillInOn
 import com.moneymanager.reconciliation.isPaidOn
 import kotlinx.datetime.LocalDate
-import kotlinx.datetime.TimeZone
+import kotlinx.datetime.TimeZoneContext
 import kotlinx.datetime.toLocalDateTime
 import kotlinx.serialization.builtins.serializer
 
@@ -64,7 +64,7 @@ internal fun EmploymentPayslips.entryFor(gap: MissingPayslip): PayslipEntry {
 private fun EmploymentPayslips.salaryPaymentEntry(transfer: Transfer) =
     PayslipEntry.SalaryPayment(employment, transfer, fillInOn(transfer.timestamp.toLocalDateTime(PAY_DAY_ZONE).date))
 
-internal val PAY_DAY_ZONE = TimeZone.of("Europe/London")
+internal val PAY_DAY_ZONE = TimeZoneContext.System.get("Europe/London")
 
 /** Makes [payslip] the one the Payslips tab shows when it next opens, as clicking it in the list would. */
 fun selectPayslip(

@@ -3,7 +3,8 @@ package com.moneymanager.ui.components
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import kotlinx.datetime.LocalTime
-import kotlinx.datetime.TimeZone
+import kotlinx.datetime.TimeZoneContext
+import kotlinx.datetime.TransitionHandler
 import kotlinx.datetime.toInstant
 import kotlinx.datetime.toLocalDateTime
 import kotlin.time.Instant
@@ -24,14 +25,14 @@ fun DateRangeFilterFields(
     earliest: Instant? = null,
     latest: Instant? = null,
 ) {
-    val zone = remember { TimeZone.currentSystemDefault() }
+    val zone = remember { TimeZoneContext.System.currentTimeZone() }
     val earliestLocal = remember(earliest) { earliest?.toLocalDateTime(zone) }
     val latestLocal = remember(latest) { latest?.toLocalDateTime(zone) }
     val fromLocal = from?.toLocalDateTime(zone)
     val toLocal = to?.toLocalDateTime(zone)
     DateTimePickerField(
         value = fromLocal,
-        onValueChange = { onFromChange(it.toInstant(zone)) },
+        onValueChange = { onFromChange(it.toInstant(zone, TransitionHandler.USE_OFFSET_BEFORE)) },
         minValue = earliestLocal,
         maxValue = toLocal ?: latestLocal,
         dateLabel = fromLabel,
@@ -39,7 +40,7 @@ fun DateRangeFilterFields(
     )
     DateTimePickerField(
         value = toLocal,
-        onValueChange = { onToChange(it.toInstant(zone)) },
+        onValueChange = { onToChange(it.toInstant(zone, TransitionHandler.USE_OFFSET_BEFORE)) },
         minValue = fromLocal ?: earliestLocal,
         maxValue = latestLocal,
         dateLabel = toLabel,

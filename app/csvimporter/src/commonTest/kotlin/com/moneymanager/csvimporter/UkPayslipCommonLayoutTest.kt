@@ -17,7 +17,8 @@ import com.moneymanager.domain.model.csv.PdfTextLine
 import com.moneymanager.domain.model.csvstrategy.PdfLineConfig
 import com.moneymanager.domain.model.rules.EXCLUDED_ATTRIBUTE_TYPE_NAME
 import kotlinx.datetime.LocalDateTime
-import kotlinx.datetime.TimeZone
+import kotlinx.datetime.TimeZoneContext
+import kotlinx.datetime.TransitionHandler
 import kotlinx.datetime.toInstant
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -125,7 +126,11 @@ class UkPayslipCommonLayoutTest {
         rows.forEach {
             assertEquals("ACME #4711", it.attributes.toMap()[WellKnownIds.PAYSLIP_ATTR_TYPE_NAME])
             assertEquals("Month 7", it.attributes.toMap()[WellKnownIds.PAYSLIP_PERIOD_ATTR_TYPE_NAME])
-            assertEquals(LocalDateTime(2014, 10, 24, 12, 0).toInstant(TimeZone.of("Europe/London")), it.transfer.timestamp)
+            assertEquals(
+                LocalDateTime(2014, 10, 24, 12, 0)
+                    .toInstant(TimeZoneContext.System.get("Europe/London"), TransitionHandler.USE_OFFSET_BEFORE),
+                it.transfer.timestamp,
+            )
         }
         val byDescription = rows.associateBy { it.transfer.description }
         // An amount printed with a trailing minus goes back to the employer.
@@ -225,7 +230,11 @@ class UkPayslipCommonLayoutTest {
         rows.forEach {
             assertEquals("ACME INVESTMENTS LTD #4711", it.attributes.toMap()[WellKnownIds.PAYSLIP_ATTR_TYPE_NAME])
             assertEquals("Month 9", it.attributes.toMap()[WellKnownIds.PAYSLIP_PERIOD_ATTR_TYPE_NAME])
-            assertEquals(LocalDateTime(2012, 12, 21, 12, 0).toInstant(TimeZone.of("Europe/London")), it.transfer.timestamp)
+            assertEquals(
+                LocalDateTime(2012, 12, 21, 12, 0)
+                    .toInstant(TimeZoneContext.System.get("Europe/London"), TransitionHandler.USE_OFFSET_BEFORE),
+                it.transfer.timestamp,
+            )
         }
     }
 }

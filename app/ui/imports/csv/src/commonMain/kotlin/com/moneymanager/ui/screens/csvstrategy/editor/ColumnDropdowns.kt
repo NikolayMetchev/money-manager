@@ -26,7 +26,7 @@ import com.moneymanager.ui.components.DropdownRows
 import com.moneymanager.ui.components.SearchableDropdown
 import com.moneymanager.ui.components.matchesQuery
 import com.moneymanager.ui.util.ExposedDropdownMenu
-import kotlinx.datetime.TimeZone
+import kotlinx.datetime.TimeZoneContext
 
 /**
  * Dropdown selector for CSV columns with sample value preview.
@@ -181,7 +181,7 @@ internal fun DropdownSelectionRow(
 
 /**
  * Dropdown selector for timezone with search capability.
- * Uses kotlinx-datetime's TimeZone.availableZoneIds for multiplatform compatibility.
+ * Uses kotlinx-datetime's TimeZoneContext.System.availableZoneIds() for multiplatform compatibility.
  */
 @Composable
 internal fun TimezonePicker(
@@ -192,7 +192,7 @@ internal fun TimezonePicker(
     // Get all available timezone IDs (multiplatform via kotlinx-datetime), the common ones first
     val timezones =
         remember {
-            val all = TimeZone.availableZoneIds.sorted()
+            val all = TimeZoneContext.System.availableZoneIds().sorted()
             val common =
                 listOf(
                     "Europe/London",

@@ -12,7 +12,7 @@ import com.moneymanager.domain.model.PayslipLine
 import com.moneymanager.domain.model.PayslipTransfer
 import com.moneymanager.domain.model.TransferId
 import kotlinx.datetime.LocalDate
-import kotlinx.datetime.TimeZone
+import kotlinx.datetime.TimeZoneContext
 import kotlinx.datetime.atStartOfDayIn
 import kotlinx.datetime.toLocalDateTime
 import kotlin.test.Test
@@ -23,7 +23,7 @@ import kotlin.test.assertTrue
 class P60PlannerTest {
     private val gbp =
         Currency(id = CurrencyId(1), code = "GBP", name = "British Pound", scaleFactor = CurrencyScaleFactors.DEFAULT_SCALE_FACTOR)
-    private val zone = TimeZone.of("Europe/London")
+    private val zone = TimeZoneContext.System.get("Europe/London")
     private val employer = AccountId(1)
     private val payroll = AccountId(2)
     private val hmrc = AccountId(3)

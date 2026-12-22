@@ -5,6 +5,7 @@ import kotlinx.datetime.DatePeriod
 import kotlinx.datetime.DayOfWeek
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.TimeZone
+import kotlinx.datetime.TimeZoneContext
 import kotlinx.datetime.minus
 import kotlinx.datetime.plus
 import kotlinx.datetime.serializers.DayOfWeekSerializer
@@ -44,7 +45,7 @@ data class HolidayCalendar(
     @Serializable(with = SortedLocalDateListSerializer::class)
     val workingDays: List<LocalDate> = emptyList(),
 ) : BusinessDayCalendar {
-    override val zone: TimeZone by lazy { TimeZone.of(timeZone) }
+    override val zone: TimeZone by lazy { TimeZoneContext.System.get(timeZone) }
 
     private val holidaySet by lazy { holidays.toSet() }
     private val workingDaySet by lazy { workingDays.toSet() }

@@ -11,6 +11,7 @@ import kotlinx.datetime.DateTimeUnit
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.Month
 import kotlinx.datetime.TimeZone
+import kotlinx.datetime.TimeZoneContext
 import kotlinx.datetime.plus
 import kotlinx.datetime.toLocalDateTime
 import kotlin.math.absoluteValue
@@ -207,7 +208,7 @@ data class EmploymentPayslips(
 fun planPayslips(
     transfers: List<PayslipTransfer>,
     salaryPayments: List<Transfer> = emptyList(),
-    zone: TimeZone = TimeZone.of("Europe/London"),
+    zone: TimeZone = TimeZoneContext.System.get("Europe/London"),
 ): List<EmploymentPayslips> {
     val payslipTransferIds = transfers.mapTo(mutableSetOf()) { it.transferId }
     return transfers
