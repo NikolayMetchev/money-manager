@@ -489,6 +489,17 @@ setSourceInstitution:
 INSERT INTO source_institution (source_id, institution) VALUES (?, ?)
 ON CONFLICT (source_id) DO UPDATE SET institution = excluded.institution;
 
+-- The name of the strategy that last read a source, kept even when no import_strategy row has it (a built-in): matching relies
+-- on a strategy reading an event the same way in every file.
+CREATE TABLE source_strategy (
+    source_id INTEGER PRIMARY KEY NOT NULL REFERENCES source(id) ON DELETE CASCADE,
+    strategy TEXT NOT NULL COLLATE NOCASE CHECK (length(trim(strategy)) > 0)
+);
+
+setSourceStrategy:
+INSERT INTO source_strategy (source_id, strategy) VALUES (?, ?)
+ON CONFLICT (source_id) DO UPDATE SET strategy = excluded.strategy;
+
 identityReports:
 SELECT active_entity_record.id, active_entity_record.source_id, active_entity_record.kind, source.produced_at,
     entity_record_entity.entity_id AS previous_entity_id, typed_entity_record.entity_id AS typed_entity_id,

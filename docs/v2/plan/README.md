@@ -260,7 +260,8 @@ Each item brings its tables, queries and rules, on every platform.
 balances are the same, on the files of the tests and on [real ones](#g-groundwork):
 
 - [x] **S10. Santander** (QIF)
-- [ ] **S11. American Express** (QIF, PDF)
+- [x] **S11. American Express** (QIF, PDF). The real-file comparison also exposed overlapping QIF and PDF purchases
+  that the old ledger counted twice; v2 counts each payment once. The remaining pass-through cases belong with S17.
 - [ ] **S12. Barclaycard** (CSV, OFX)
 - [ ] **S13. Monzo** (CSV, API)
 - [ ] **S13a. Marcus** (CSV). Finish the F4 strategy and cover the remaining Marcus cases, including a receipt from someone else.

@@ -462,6 +462,18 @@ CREATE TABLE source_reading_matching_window (
     FOREIGN KEY (change_id, source_id) REFERENCES source_reading(change_id, source_id) ON DELETE CASCADE
 ) WITHOUT ROWID;
 
+-- Whose files the latest reading read, and with which strategy, kept by name: a built-in strategy may have no import_strategy
+-- row. Matching reads them: two records of one strategy are read the same way in every file.
+CREATE TABLE source_institution (
+    source_id INTEGER PRIMARY KEY NOT NULL REFERENCES source(id) ON DELETE CASCADE,
+    institution TEXT NOT NULL COLLATE NOCASE CHECK (length(trim(institution)) > 0)
+);
+
+CREATE TABLE source_strategy (
+    source_id INTEGER PRIMARY KEY NOT NULL REFERENCES source(id) ON DELETE CASCADE,
+    strategy TEXT NOT NULL COLLATE NOCASE CHECK (length(trim(strategy)) > 0)
+);
+
 CREATE TABLE sheet_row_error (
     sheet_id INTEGER NOT NULL,
     row_index INTEGER NOT NULL,

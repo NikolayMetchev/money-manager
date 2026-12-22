@@ -428,6 +428,13 @@ UNION ALL
 SELECT api_download_identity.download_key, source_institution.institution FROM source_institution
 JOIN api_download_identity ON api_download_identity.source_id = source_institution.source_id;
 
+sourceStrategies:
+SELECT source_file.checksum, source_strategy.strategy FROM source_strategy
+JOIN source_file ON source_file.source_id = source_strategy.source_id
+UNION ALL
+SELECT api_download_identity.download_key, source_strategy.strategy FROM source_strategy
+JOIN api_download_identity ON api_download_identity.source_id = source_strategy.source_id;
+
 -- Part of a leg, explained: an item on a receipt, an earning on a payslip. It has no account or asset of its own, so it is
 -- never counted. amount is in ledger units (value × 10^18), with the leg's sign convention.
 CREATE TABLE sub_leg (

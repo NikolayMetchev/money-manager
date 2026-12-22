@@ -63,6 +63,10 @@ Two more conditions apply:
 - **Step 2, on different days.** Two files may date one payment a day apart. They may also each have a £3 coffee, on different
   days. They are one line only if each file covers the other's day: if January's file ends on the 4th, and February's starts
   on the 5th, a coffee on each side is two coffees.
+- **Records of one strategy.** A strategy reads an event the same way in every file it reads. Two of its records are the same
+  event in step 2 only on the same day and with the same other side: when two card statements that overlap each list a £2.35
+  purchase, on the 6th and the 8th, or one at Tesco and one at Pret, they are two purchases. They never add up to each other
+  in step 5 either: a purchase it wrote whole in one file it wrote whole in the other.
 - **Steps 4 and 6, naming somebody else.** If Savings says the money came from another bank, whose statement we also have,
   then it did not come from this one.
 - **Step 6, both naming somebody.** One of the two has to say nothing about where its money went, or name the other. If Card
@@ -97,6 +101,10 @@ bank too. It can't go on to meet another payment of the same amount.
 lines. If both list several such copies, as many each, they pair in order: the first with the first. Otherwise three statements
 covering the same days, each listing two £350 cash deposits, could pair them crosswise (first with second, second with third,
 third with first), and no group could take the third pair, so one deposit would count twice.
+
+**Records of one strategy pair first.** Step 2 joins them before any other source's: one strategy's copies are the surest
+pairs. Two card QIFs and a PDF statement, each listing two £30 and two £50 payments, would otherwise pair a QIF with the PDF
+where the QIF's copy in the other QIF was the pair, and leave no group for the rest.
 
 **At the same time, a pair whose other sides agree is preferred.** Two statements each list £7 from Ann, from Bob and from Cat
 on one day: each payer pairs with itself, not with whoever is listed in the same place.

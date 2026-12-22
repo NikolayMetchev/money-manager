@@ -89,6 +89,8 @@ exclude:
       - app/ui/imports/csv/src/commonTest/kotlin/com/moneymanager/ui/screens/csvstrategy/editor/LegGroupsEditorTest.kt
       - app/ui/transactions/src/commonTest/kotlin/com/moneymanager/ui/screens/transactions/ManualEntriesScreenTest.kt
       - app/ui/transactions/src/commonTest/kotlin/com/moneymanager/ui/screens/transactions/ManualEntriesTradesTest.kt
+      # [5] — common comparison tests return the Kotlin runTest result.
+      - test/comparison/src/commonTest/kotlin/com/moneymanager/test/comparison/ComparisonTest.kt
 
   # Ktor's SelectorManager.close() only cancels the selector's coroutines and returns; the linter lists every
   # Closeable.close() as blocking, so closing the selector after a failed bind reads as blocking in a suspend function.
@@ -274,6 +276,7 @@ exclude:
   # receiver's type lives in another module, so its members resolve to nothing here.
   - name: UnusedReceiverParameter
     paths:
+      - core/strategy/src/jvmTest/kotlin/com/moneymanager/core/strategy/AmericanExpressSantanderTest.kt
       # [5] — registerConnection uses the database transaction receiver and generated queries.
       - core/db/src/commonMain/kotlin/com/moneymanager/core/db/StrategyStorage.kt
       # [5] — these MoneyManagerDatabase extensions read its generated queries (`ledgerQueries`, `reportQueries`, …), which the
@@ -356,7 +359,9 @@ exclude:
       - app/ui/transactions/src/commonTest/kotlin/com/moneymanager/ui/screens/transactions/ManualEntriesTradesTest.kt
       - app/db/write/src/commonMain/kotlin/com/moneymanager/database/write/MoneyManagerDatabaseWrapper.kt
       # [5] — native-only sources belong to no module, so the cinterop calls' types don't resolve.
-      - utils/parsers/pdf/src/nativeMain
+      - utils/parsers/pdf/src/nativeMain      # [5] — the common comparison uses runTest, whose JVM result is Unit.
+      - test/comparison/src/commonTest/kotlin/com/moneymanager/test/comparison/ComparisonTest.kt
+
   - name: KDocUnresolvedReference
     paths:
       # [5] — native code is analysed against the JVM (each module's `:<name>_ide_native`), where kotlinx.cinterop,
@@ -818,6 +823,8 @@ exclude:
       - core/engine/src/commonMain/kotlin/com/moneymanager/core/engine/CatalogueRecords.kt
       - core/engine/src/commonMain/kotlin/com/moneymanager/core/engine/IdentityRecognition.kt
       - tools/strategy-catalog/src/test/kotlin/com/moneymanager/tools/strategycatalog/StrategyCatalogToolTest.kt
+      # [2][5] — comparison test fixtures and helpers are called by Kotlin test methods.
+      - test/comparison/src/commonTest/kotlin/com/moneymanager/test/comparison/ComparisonTest.kt
 
   # Bazel's output trees (generated SQLDelight sources, kotlin_constants output) are not hand-written code, and
   # user.bazelrc carries the CI's BuildBuddy key. Only literal paths are honoured by the linter (wildcard globs
