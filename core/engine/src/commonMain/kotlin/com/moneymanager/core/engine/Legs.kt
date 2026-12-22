@@ -116,9 +116,12 @@ internal fun conclude(
     val speaking = owned.map { it.movement.accountKey() }.toSet()
     val spoken = owned.map { it.movement.accountKey() to it.movement.assetKey() }.toSet()
     val outdated = outdatedClaimers(owned)
+    val answered = answeredAlone(ordered, owned, speaking)
     val claims =
         ordered.filter { it !in outdated }.flatMap { record ->
-            record.lines.filter { it.standing == Standing.Claimed }.flatMap { route(record, it, speaking, spoken) }
+            record.lines
+                .filter { it.standing == Standing.Claimed && it.id !in answered }
+                .flatMap { route(record, it, speaking, spoken) }
         }
     for (entries in claims.groupBy { it.movement.legKey() }.values) legs += checkNotNull(legsFor(entries, setAsideOnTie = false))
     val counted = legs.flatMap { it.lines }.map { it.id }.toSet()
@@ -126,13 +129,49 @@ internal fun conclude(
     val meetings = mutableMapOf<Int, MutableList<Line>>()
     for (line in ordered.flatMap { it.lines }.filter { it.standing == Standing.Claimed && it.id !in counted }) {
         val leg =
-            line.landingVariants.firstNotNullOfOrNull { landing ->
+            (listOfNotNull(answered[line.id]) + line.landingVariants).firstNotNullOfOrNull { landing ->
                 legs.indexOfFirst { it.own && landing.sameAmountAs(it.movement) }.takeIf { it >= 0 }
             } ?: continue
         meetings.getOrPut(leg) { mutableListOf() } += line
     }
     val met = legs.mapIndexed { index, leg -> meetings[index]?.let { leg.copy(lines = leg.lines + it) } ?: leg }
     return balance(ordered, met.map(::corrected), feeAccounts)
+}
+
+/**
+ * Claims that amount and time alone (matching's step 6) answered, by line id, with the own line each is about. A claim naming
+ * an account that has no statement, such as a bank's payment to "Freetrade Limited", is about the own line of another record
+ * that said nothing of where its money came from, when that line receives what the claim sends and no claim names it.
+ */
+private fun answeredAlone(
+    ordered: List<Record>,
+    owned: List<Entry>,
+    speaking: Set<String>,
+): Map<Long, Movement> {
+    val claims = ordered.flatMap { record -> record.claims().map { record to it } }
+    val open =
+        owned
+            .filter { entry ->
+                entry.record.claims().isNotEmpty() && entry.record.claims().all { it.movement.account == UNIDENTIFIED } &&
+                    claims.none { [_, claim] -> claim.landingVariants.any { it.sameAmountAs(entry.movement) } }
+            }.toMutableList()
+    val answered = mutableMapOf<Long, Movement>()
+    val named =
+        claims.filter { [_, claim] ->
+            val counted = claim.decidedVariants.single()
+            claim.through.isEmpty() && counted.account != UNIDENTIFIED && counted.accountKey() !in speaking
+        }
+    for ([record, claim] in named) {
+        val counted = claim.decidedVariants.single()
+        val entry =
+            open.firstOrNull { entry ->
+                entry.record != record && entry.movement.assetKey() == counted.assetKey() &&
+                    entry.movement.amount.compareTo(counted.amount) == 0
+            } ?: continue
+        open -= entry
+        answered[claim.id] = entry.movement
+    }
+    return answered
 }
 
 /**

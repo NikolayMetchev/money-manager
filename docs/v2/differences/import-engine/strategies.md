@@ -142,6 +142,15 @@ The models on `main` are 4,417 lines of Kotlin, and the built-in strategies 9,03
   person gives an account [the card's last four digits](#card-numbers-settled). Curve Cash is a balance of `CPT`, Curve's own
   code for its points. A row of nothing, a card checked for £0, moves nothing.
 
+### Freetrade: settled
+
+- **`main`:** a top-up or a withdrawal was booked against a placeholder account, `Freetrade Top Ups` or `Freetrade Withdrawals`,
+  tagged as unidentified, and matching rule `OtherSideRule` swapped it for the bank when the bank's record was near enough.
+- **v2:** the export's claim names no account, and the bank's record meets it by [amount and time
+  alone](../../design/import-engine/matching.md#steps). Until it does, the money waits on Unidentified. The bank's claim names
+  `Freetrade Limited`, which has no statement, so once they are one event the money [lands on the
+  ISA](../../design/database/records.md#which-claims-count). A file whose name says neither ISA nor GIA isn't recognised.
+
 ### Card numbers: settled
 
 - **`main`:** a funding reference in an attribute, matched with a pattern on the account.
