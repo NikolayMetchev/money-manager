@@ -428,7 +428,8 @@ class ComparisonsTest {
         this.ledgerQueries
             .allLegs()
             .awaitAsList()
-            .filter { it.account == account && it.asset == asset }
+            .groupBy { it.account to it.asset }[account to asset]
+            .orEmpty()
             .fold(BigDecimal.ZERO) { sum, leg -> sum + BigDecimal(leg.amount) }
 
     private suspend fun MoneyManagerDatabase.transactionCount(): Int =
