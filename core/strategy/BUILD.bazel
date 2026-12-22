@@ -59,6 +59,7 @@ kmp_library(
         "//core/db",
         "//core/model",
         "//utils/bigdecimal",
+        "//utils/coroutines",
         "//utils/credentialvault",
         "//utils/googledrive",
         "//utils/httpclient",

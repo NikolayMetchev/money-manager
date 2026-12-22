@@ -1,0 +1,207 @@
+package com.moneymanager.screens.cli
+
+import co.touchlab.kermit.Logger
+import com.github.ajalt.clikt.command.SuspendingCliktCommand
+import com.github.ajalt.clikt.core.Context
+import com.github.ajalt.clikt.core.UsageError
+import com.github.ajalt.clikt.core.requireObject
+import com.github.ajalt.clikt.parameters.options.flag
+import com.github.ajalt.clikt.parameters.options.option
+import com.moneymanager.core.cloud.ChangesNotInCloud
+import com.moneymanager.core.cloud.CloudCopy
+import com.moneymanager.core.cloud.SeveralCloudCopies
+import com.moneymanager.core.cloud.Standing
+import com.moneymanager.core.cloud.UploadResult
+import com.moneymanager.coroutines.runCatchingCancellable
+import com.moneymanager.credentialvault.CredentialVaultLockedException
+import com.moneymanager.credentialvault.VaultState
+import kotlinx.serialization.Serializable
+
+private val logger = Logger.withTag("CloudCommands")
+
+/** How the database and its copy in the cloud stand, after `download` or `upload`. */
+@Serializable
+internal data class CloudResultJson(
+    val database: String,
+    val name: String,
+    val standing: String,
+    /** False when there was nothing to do. */
+    val moved: Boolean,
+)
+
+@Serializable
+internal data class UnlockJson(
+    /** `unlocked`, or `none` when there is no such thing. */
+    val credentials: String,
+    val cloud: String,
+)
+
+internal val Standing.json: String
+    get() =
+        when (this) {
+            Standing.SAME -> "same"
+            Standing.UPLOAD -> "upload"
+            Standing.DOWNLOAD -> "download"
+            Standing.BOTH_CHANGED -> "bothChanged"
+        }
+
+internal class DownloadCommand : SuspendingCliktCommand(name = "download") {
+    private val runtime by requireObject<CliRuntime>()
+    private val discard by option("--discard-changes", help = "Lose the changes here that are not in the cloud").flag()
+    private val copy by option("--copy", metavar = "MARK", help = "Which copy, when the cloud holds several")
+
+    override fun help(context: Context): String = "Replace the database here by its copy in the cloud"
+
+    override suspend fun run() {
+        val result =
+            runtime.database.session(replacing = true) { session ->
+                val binding = session.requireBinding()
+                session.unlockCloud()
+                val before = session.ledger.mark()
+                val wanted = copy?.let { session.copyMarked(it) }
+                runtime.download(session, wanted, discard)
+                CloudResultJson(session.ledger.location, binding.name, Standing.SAME.json, session.ledger.mark() != before)
+            }
+        runtime.output.emit(result, CloudResultJson.serializer()) {
+            keyValueTable(listOf("Database" to it.database, "Cloud copy" to it.name, "Downloaded" to if (it.moved) "yes" else "no"))
+        }
+    }
+
+    private suspend fun CliRuntime.download(
+        session: CliSession,
+        wanted: CloudCopy?,
+        discard: Boolean,
+    ) {
+        val first = runCatchingCancellable { session.cloud.download(session.databases, wanted, discard) }.exceptionOrNull()
+        val failure =
+            if (first is ChangesNotInCloud && loseChanges()) {
+                runCatchingCancellable { session.cloud.download(session.databases, wanted, discardChanges = true) }
+                    .exceptionOrNull()
+            } else {
+                first
+            }
+        when (failure) {
+            null -> {
+                return
+            }
+
+            is ChangesNotInCloud -> {
+                needsAttention(
+                    "This device has changes that are not in the cloud. `--discard-changes` loses them; " +
+                        "`mm upload --replace-cloud` keeps them instead.",
+                )
+            }
+
+            is SeveralCloudCopies -> {
+                needsAttention(
+                    "Two devices uploaded without seeing each other. Choose with --copy: " +
+                        failure.copies.joinToString { it.mark },
+                )
+            }
+
+            else -> {
+                throw failure
+            }
+        }
+    }
+
+    private suspend fun CliRuntime.loseChanges(): Boolean =
+        console.interactive && console.confirm("Lose the changes here that are not in the cloud", default = false)
+
+    private suspend fun CliSession.copyMarked(mark: String): CloudCopy {
+        val copies = cloud.check(ledger).copies
+        return copies.singleOrNull { it.mark.startsWith(mark) }
+            ?: throw UsageError("No one copy has the mark $mark. There are: ${copies.joinToString { it.mark }}")
+    }
+}
+
+internal class UploadCommand : SuspendingCliktCommand(name = "upload") {
+    private val runtime by requireObject<CliRuntime>()
+    private val replace by option("--replace-cloud", help = "Write over a copy in the cloud that this device never saw").flag()
+
+    override fun help(context: Context): String = "Upload the database to its copy in the cloud"
+
+    override suspend fun run() {
+        val result =
+            runtime.database.session { session ->
+                val binding = session.requireBinding()
+                session.unlockCloud()
+                val replacing =
+                    if (replace) {
+                        session.cloud
+                            .check(session.ledger)
+                            .copies
+                            .map { it.mark }
+                            .toSet()
+                    } else {
+                        emptySet()
+                    }
+                when (val uploaded = session.cloud.upload(session.ledger, replacing)) {
+                    is UploadResult.Refused -> {
+                        needsAttention(
+                            "The cloud has a copy that this device never saw, so nothing was uploaded. " +
+                                "`mm download` takes it; `--replace-cloud` writes over it.",
+                        )
+                    }
+
+                    is UploadResult.Uploaded -> {
+                        CloudResultJson(session.ledger.location, binding.name, uploaded.after.standing.json, moved = true)
+                    }
+
+                    UploadResult.AlreadyThere -> {
+                        CloudResultJson(session.ledger.location, binding.name, Standing.SAME.json, moved = false)
+                    }
+                }
+            }
+        runtime.output.emit(result, CloudResultJson.serializer()) {
+            keyValueTable(listOf("Database" to it.database, "Cloud copy" to it.name, "Uploaded" to if (it.moved) "yes" else "no"))
+        }
+        if (result.standing != Standing.SAME.json) {
+            needsAttention("Another device uploaded at the same time: run `mm download` and choose.")
+        }
+    }
+}
+
+internal class UnlockCommand : SuspendingCliktCommand(name = "unlock") {
+    private val runtime by requireObject<CliRuntime>()
+
+    override fun help(context: Context): String =
+        """
+        Check the passwords of the credentials file and of the cloud copy, and create a credentials file if there is none.
+
+        Nothing is kept: every command takes the password again, from the environment, stdin or a prompt.
+        """.trimIndent()
+
+    override suspend fun run() {
+        val result =
+            runtime.database.session { session ->
+                // Without a person no file is offered, so there is nothing to check.
+                val credentials =
+                    if (session.vault.state.value is VaultState.NoFile && !runtime.console.interactive) {
+                        "none"
+                    } else {
+                        try {
+                            session.vault.requireUnlocked("Checking the password")
+                            "unlocked"
+                        } catch (locked: CredentialVaultLockedException) {
+                            if (session.vault.state.value !is VaultState.NoFile) {
+                                logger.i(locked) { "Not unlocked" }
+                                needsAttention("The credentials file stays locked")
+                            }
+                            "none"
+                        }
+                    }
+                val cloud =
+                    if (session.cloud.binding(session.ledger.location) == null) {
+                        "none"
+                    } else {
+                        session.unlockCloud()
+                        "unlocked"
+                    }
+                UnlockJson(credentials, cloud)
+            }
+        runtime.output.emit(result, UnlockJson.serializer()) {
+            keyValueTable(listOf("Credentials file" to it.credentials, "Cloud copy" to it.cloud))
+        }
+    }
+}

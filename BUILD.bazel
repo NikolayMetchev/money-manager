@@ -280,6 +280,7 @@ kmp_modules(
         "//core/queries:test_module",
         "//screens/cli:cli_module",
         "//screens/cli:test_module",
+        "//core/imports:imports_module",
     ],
     visibility = ["//visibility:public"],
 )

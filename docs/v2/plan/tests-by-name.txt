@@ -2148,30 +2148,30 @@ app/session/src/commonTest/kotlin/com/moneymanager/session/DatabaseSessionsTest.
   reloadFromRemoteReplacesTheOpenWorkingCopy -> core/cloud/src/commonTest/kotlin/com/moneymanager/core/cloud/CloudDatabasesTest.kt: changes_here_are_thrown_away_only_when_a_person_says_so
   replaceOpenClosesTheDatabaseBeforeReplacingIt -> core/cloud/src/commonTest/kotlin/com/moneymanager/core/cloud/CloudDatabasesTest.kt: changes_here_are_thrown_away_only_when_a_person_says_so
   recreateKeepsABackupAndOpensAFreshDatabase
-  aLocalDatabaseHasNoCloseDecision
+  aLocalDatabaseHasNoCloseDecision -> screens/cli/src/commonTest/kotlin/com/moneymanager/screens/cli/CloudCommandsTest.kt: aLocalDatabaseAsksNothingWhenItCloses
   closingUploadsTheChangedCopyAndDropsItWhenAsked
   closingKeepsTheLocalCopyWhenAnotherDevicePushedFirst
   closingWithTheLocalCopyKeptLeavesItsViewsPopulated
 
 == Queries, commands and their JSON
 app/main/cli/src/commonTest/kotlin/com/moneymanager/cli/ConsoleProgressTest.kt
-  aMessageDuringLiveProgressIsPrintedAboveTheBars
-  aPromptClearsTheBarsUntilItIsAnswered
+  aMessageDuringLiveProgressIsPrintedAboveTheBars -> screens/cli/src/commonTest/kotlin/com/moneymanager/screens/cli/ConsoleProgressTest.kt: aMessageDuringLiveProgressIsPrintedAboveTheBars
+  aPromptClearsTheBarsUntilItIsAnswered -> screens/cli/src/commonTest/kotlin/com/moneymanager/screens/cli/ConsoleProgressTest.kt: aPromptClearsTheBarsUntilItIsAnswered
 app/main/cli/src/commonTest/kotlin/com/moneymanager/cli/ImportCommandsTest.kt
-  importAllImportsBothAndListsWhatNeedsAPerson
+  importAllImportsBothAndListsWhatNeedsAPerson -> screens/cli/src/commonTest/kotlin/com/moneymanager/screens/cli/ImportCommandsTest.kt: importAllImportsBothAndListsWhatNeedsAPerson
   importAllLeavesTheSameBalancesAsTheDesktopServices
-  importDirsGolden
-  importReimportRunsOverTheImportedFilesAndKeepsTheBalances
-  importReimportForceRunsFilesNothingTheyReadChanged
-  importReimportWithNothingImportedDoesNothing
-  importReimportWithAnUnknownFolderIsAUsageError
-  importReimportLeavesAFileWhoseStrategyIsGoneAlone
+  importDirsGolden -> screens/cli/src/commonTest/kotlin/com/moneymanager/screens/cli/ImportCommandsTest.kt: importDirsGolden
+  importReimportRunsOverTheImportedFilesAndKeepsTheBalances -> screens/cli/src/commonTest/kotlin/com/moneymanager/screens/cli/ImportCommandsTest.kt: readingAgainKeepsTheBalancesAndWritesOnlyWhatChanged
+  importReimportForceRunsFilesNothingTheyReadChanged -> differs
+  importReimportWithNothingImportedDoesNothing -> screens/cli/src/commonTest/kotlin/com/moneymanager/screens/cli/ImportCommandsTest.kt: readingAgainWithNothingAddedDoesNothing
+  importReimportWithAnUnknownFolderIsAUsageError -> screens/cli/src/commonTest/kotlin/com/moneymanager/screens/cli/ImportCommandsTest.kt: importWithAnUnknownFolderIsAUsageError
+  importReimportLeavesAFileWhoseStrategyIsGoneAlone -> screens/cli/src/commonTest/kotlin/com/moneymanager/screens/cli/ImportCommandsTest.kt: readingAgainLeavesAFileWhoseStrategyIsGoneAlone
   aRefusedReimportIsReportedAsNeedingAttention
-  importDirsDownloadOnlyStagesWithoutImporting
-  importDirsWithAnUnknownFolderIsAUsageError
-  importApisImportsTheNewSessions
-  importApisReportsARejectedTokenAsNeedingAttention
-  importAllPrintsItsPlanInTheTable
+  importDirsDownloadOnlyStagesWithoutImporting -> differs
+  importDirsWithAnUnknownFolderIsAUsageError -> screens/cli/src/commonTest/kotlin/com/moneymanager/screens/cli/ImportCommandsTest.kt: importWithAnUnknownFolderIsAUsageError
+  importApisImportsTheNewSessions -> screens/cli/src/commonTest/kotlin/com/moneymanager/screens/cli/ImportCommandsTest.kt: importApisDownloadsOnlyWhatIsNew
+  importApisReportsARejectedTokenAsNeedingAttention -> screens/cli/src/commonTest/kotlin/com/moneymanager/screens/cli/ImportCommandsTest.kt: importApisReportsARejectedTokenAsNeedingAttention
+  importAllPrintsItsPlanInTheTable -> screens/cli/src/commonTest/kotlin/com/moneymanager/screens/cli/ImportCommandsTest.kt: importPrintsATableInATerminal
   planSummaryNamesOnlyWhatChanged
 app/main/cli/src/commonTest/kotlin/com/moneymanager/cli/MmCommandTest.kt
   printsTheVersionAsJsonWhenStdoutIsRedirected -> screens/cli/src/commonTest/kotlin/com/moneymanager/screens/cli/MmCommandTest.kt: printsTheVersionAsJsonWhenStdoutIsRedirected
@@ -2180,7 +2180,7 @@ app/main/cli/src/commonTest/kotlin/com/moneymanager/cli/MmCommandTest.kt
   refusesToCreateADatabaseFromATypo -> screens/cli/src/commonTest/kotlin/com/moneymanager/screens/cli/MmCommandTest.kt: refusesToCreateADatabaseFromATypo
   asksForADatabaseWhenNoneIsRemembered -> screens/cli/src/commonTest/kotlin/com/moneymanager/screens/cli/MmCommandTest.kt: asksForADatabaseWhenNoneIsRemembered
   statusReportsTheDatabaseAndRemembersIt -> screens/cli/src/commonTest/kotlin/com/moneymanager/screens/cli/MmCommandTest.kt: statusReportsTheDatabaseAndRemembersIt
-  statusReportsACloudBackedDatabasesCopy
+  statusReportsACloudBackedDatabasesCopy -> screens/cli/src/commonTest/kotlin/com/moneymanager/screens/cli/CloudCommandsTest.kt: statusReportsACloudBackedDatabasesCopy
   tuiNeedsATerminal
   tuiRefusesTheVaultPasswordOnStdin
 app/main/cli/src/commonTest/kotlin/com/moneymanager/cli/PdfLinesCommandTest.kt
@@ -2204,16 +2204,16 @@ app/main/cli/src/commonTest/kotlin/com/moneymanager/cli/SqlCommandTest.kt
   limitTruncatesAndSaysSo -> screens/cli/src/commonTest/kotlin/com/moneymanager/screens/cli/SqlCommandTest.kt: limitTruncatesAndSaysSo
   theStatementCanComeFromStdin -> screens/cli/src/commonTest/kotlin/com/moneymanager/screens/cli/SqlCommandTest.kt: theStatementCanComeFromStdin
   anythingButOneSelectIsAUsageErrorAndChangesNothing -> screens/cli/src/commonTest/kotlin/com/moneymanager/screens/cli/SqlCommandTest.kt: anythingButOneSelectIsAUsageErrorAndChangesNothing
-  aCloudDatabaseRestoredForTheQueryIsDroppedAgain
+  aCloudDatabaseRestoredForTheQueryIsDroppedAgain -> screens/cli/src/commonTest/kotlin/com/moneymanager/screens/cli/CloudCommandsTest.kt: aCloudDatabaseRestoredForTheQueryIsDroppedAgain
   tableForPeople -> screens/cli/src/commonTest/kotlin/com/moneymanager/screens/cli/SqlCommandTest.kt: tableForPeople
 app/main/cli/src/commonTest/kotlin/com/moneymanager/cli/VaultUnlockerTest.kt
-  unlocksWithThePasswordFromTheEnvironment
-  unlocksWithThePasswordFromStdin
-  aWrongSuppliedPasswordFailsInsteadOfHanging
-  withoutAPasswordOrATerminalTheRequestIsCancelledWithAHint
-  promptsAgainAfterAWrongPassword
-  offersToCreateAVaultAtTheDefaultPath
-  createsNothingWithoutATerminal
+  unlocksWithThePasswordFromTheEnvironment -> screens/cli/src/commonTest/kotlin/com/moneymanager/screens/cli/VaultUnlockerTest.kt: unlocksWithThePasswordFromTheEnvironment
+  unlocksWithThePasswordFromStdin -> screens/cli/src/commonTest/kotlin/com/moneymanager/screens/cli/VaultUnlockerTest.kt: unlocksWithThePasswordFromStdin
+  aWrongSuppliedPasswordFailsInsteadOfHanging -> screens/cli/src/commonTest/kotlin/com/moneymanager/screens/cli/VaultUnlockerTest.kt: aWrongSuppliedPasswordFailsInsteadOfHanging
+  withoutAPasswordOrATerminalTheRequestIsCancelledWithAHint -> screens/cli/src/commonTest/kotlin/com/moneymanager/screens/cli/VaultUnlockerTest.kt: withoutAPasswordOrATerminalTheRequestIsCancelledWithAHint
+  promptsAgainAfterAWrongPassword -> screens/cli/src/commonTest/kotlin/com/moneymanager/screens/cli/VaultUnlockerTest.kt: promptsAgainAfterAWrongPassword
+  offersToCreateAVaultAtTheDefaultPath -> screens/cli/src/commonTest/kotlin/com/moneymanager/screens/cli/VaultUnlockerTest.kt: offersToCreateAVaultAtTheDefaultPath
+  createsNothingWithoutATerminal -> screens/cli/src/commonTest/kotlin/com/moneymanager/screens/cli/VaultUnlockerTest.kt: createsNothingWithoutATerminal
   inTheTuiTheSameUnlockAsksThroughADialog
 app/query/src/commonTest/kotlin/com/moneymanager/query/AccountJsonTest.kt
   accountsSerializeWithDecimalStringAmounts -> screens/cli/src/commonTest/kotlin/com/moneymanager/screens/cli/QueryCommandsTest.kt: amountsAreExactDecimalStringsWithoutTrailingZeros

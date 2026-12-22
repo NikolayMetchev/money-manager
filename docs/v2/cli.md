@@ -1,7 +1,7 @@
 # `mm`, the command line of v2
 
-The commands of `//screens/cli` that show something. Until it replaces the old `mm`, this is its documentation; then it
-moves to `docs/cli-json.md` and `webpage/cli.html` (X7). The commands that change something come with A5.
+The commands of `//screens/cli`. Until it replaces the old `mm`, this is its documentation; then it
+moves to `docs/cli-json.md` and `webpage/cli.html` (X7).
 
 ```sh
 bazel run --config=rbe //screens/cli:mm-jvm -- --db ~/money.db accounts
@@ -16,12 +16,32 @@ bazel build --config=rbe --config=native //screens/cli:mm
 | `--format json\|table` | a table in a terminal, JSON when stdout is redirected |
 | `--quiet`, `-q` | only the result and errors |
 | `--verbose`, `-v` | debug logs on stderr too |
+| `--vault-password-stdin` | the password of the credentials file is the first line of stdin |
+| `--no-browser` | print the Google sign-in address instead of opening a browser |
+| `--hydrate` | a database with a copy in the cloud: download it before the command |
+| `--push`, `--no-push` | upload changes after the command, or don't. By default a terminal asks, and nothing is uploaded without one |
+| `--keep-local`, `--drop-local` | keep the database on this device afterwards (the default), or delete it here |
 
 They go before the command: `mm --format json accounts`. Stdout carries only the result. Everything else goes to stderr,
 and logs from Info up to `~/.moneymanager/logs/mm2.log`.
 
 `0` ok, `1` error (such as a file that isn't a v2 database), `2` usage error (including a database that isn't there, and a
 name that matches nothing or several), `3` partial failure or needs attention, `130` interrupted.
+
+## Passwords
+
+The password of the credentials file comes from `--vault-password-stdin`, then `MM_VAULT_PASSWORD`, then a prompt that
+shows nothing. That of the cloud copy comes from `MM_REMOTE_PASSWORD`, then a prompt. Neither is ever stored, logged or
+printed. Without a terminal `mm` never asks: it says which variable to set, and exits 3. A terminal is offered a
+credentials file when the database has none.
+
+## A database with a copy in the cloud
+
+The copy that was connected in the app is used as it is here. It is fetched first when the database isn't on this device,
+or with `--hydrate`. While a newer copy is known to be in the cloud nothing can be changed here: run `mm download`. A copy
+that this device never saw is only written over by `upload --replace-cloud`, and changes that are not in the cloud are only
+lost by `--discard-changes` or a person saying so. `--drop-local` keeps the database here when the cloud doesn't have it
+as it is. `sql` deletes again a database that was fetched only for it.
 
 ## The envelope
 
@@ -52,6 +72,7 @@ changes its meaning, so ignore fields you don't know. Every field below is alway
 | `setUp` | the wizard was finished or skipped |
 | `counts` | `{ accounts, people, assets, transactions, sources, strategies, connections, folders }`; merged accounts, people and assets aren't counted |
 | `credentials` | `{ state, path }`: the credentials file. `state` is `none` (no file there yet) or `locked`. No password is asked |
+| `cloud` | `null`, or `{ name, provider, changed, newerInCloud, standing }`: the copy in the cloud. `changed` says there are changes here since the last upload or download. `standing` is `same`, `upload`, `download` or `bothChanged`, and `null` without `--check`, which asks the cloud and needs no password of the copy |
 
 ### `accounts [--owner NAME|ID]… [--account REGEX] [--include-comparison]`
 
@@ -137,11 +158,59 @@ database's own, and its schema isn't part of this contract.
 A PDF's lines as a strategy reads them: `[{ page, line, text, method }]`, counted from 1. `method` is `parsed` (the PDF's
 own text) or `ocr`. Needs no database.
 
+### `import dirs [--dir NAME]… [--replaced keep|remove]`
+
+Adds what is new in the import folders: those on Google Drive, and those on this device's disk (folders of other devices
+are `elsewhere`). The strategies are those of the database, and the built-in ones it has none of the same name of. A file that none fits is left and listed. When a newer file takes the place of
+one and transactions would disappear, it is held until `--replaced` says whether to keep both or remove the old one.
+
+### `import apis [--strategy NAME]… [--force-full]`
+
+Downloads each connection, one after the other, and reads what came. Connections that the credentials file has and the
+database hasn't are made first.
+
+### `import all [--replaced keep|remove] [--force-full]`
+
+Both of the above.
+
+### `import read-again [--dir NAME]…`
+
+Reads the stored files again with the strategies as they are now, each with the strategy and the account it had. Only what
+differs is written. A file whose strategy is gone is `noStrategy` and left as it is.
+
+### What `import` prints
+
+| Field | |
+|---|---|
+| `folders` | `[{ folder, status }]` |
+| `files` | `[{ folder, file, status, new, changed, gone, same, unreadRows }]`: the last five count records; `folder` is `null` for `read-again` |
+| `downloads` | `[{ connection, strategy, status, records }]`: `records` are the new ones |
+| `transactions` | `{ made, changed, removed }` |
+| `suggestions` | `{ matches, accounts }`: questions that wait in the app |
+| `needsAttention` | `[{ kind, subject, reason }]`: `kind` is `file`, `replaces`, `unread`, `setAside`, `decision`, `connection` or `failed`. Any of them exits 3 |
+
+`status` is `added`, `changed`, `removed`, `unchanged`, `held`, `failed`, `elsewhere` or `noStrategy`. One folder, file or
+connection that fails never stops the others.
+
+### `download [--discard-changes] [--copy MARK]`
+
+Replaces the database here by the cloud copy. `--copy` chooses when two devices uploaded without seeing each other; the
+marks are listed. Prints `{ database, name, standing, moved }`.
+
+### `upload [--replace-cloud]`
+
+Uploads the database. Prints the same as `download`.
+
+### `unlock`
+
+Checks the passwords of the credentials file and of the cloud copy, and in a terminal creates a credentials file if there is
+none. Nothing stays unlocked afterwards. Prints `{ credentials, cloud }`, each `unlocked` or `none`.
+
 ## What differs from version 1
 
 - `schemaVersion` is 2. Logs are in `mm2.log`, and the database opened last is v2's own.
 - A database that isn't there is never created, and the one opened last being gone is a usage error.
-- `status` has `sizeBytes`, `setUp`, `counts` and `credentials` in place of `vault`. The cloud copy comes with A2 and A5.
+- `status` has `sizeBytes`, `setUp`, `counts` and `credentials` in place of `vault`. `cloud` says `name`, `provider`, `changed`, `newerInCloud` and `standing`.
 - Accounts have no `openingDate` or `categoryId`. `shadow` and `--include-shadow` are now `comparison` and
   `--include-comparison`. Balances have `assetId` and no `kind`.
 - `transactions` no longer needs `--account`, has `--asset`, and `--from`/`--to` are dates only. A row has all its
@@ -151,4 +220,7 @@ own text) or `ocr`. Needs no database.
 - People have one `name`. Strategies have integer ids, `file` in place of `csv`, `institution`, and no `updatedAt`.
 - `import-dirs` lists each folder once, without a row for every folder inside it, and without the last import's time.
 - `pdf-lines` has `method`.
-- `--vault-password-stdin`, `--no-browser`, `--hydrate`, `--push` and `--keep-local` come with A5.
+- `import reimport` is `import read-again`, without `--force`. `import dirs` has no `--download-only` or `--redownload`, and
+  `import apis` no `--download-only`: nothing is staged. `import` prints other fields.
+- Connections are downloaded one after the other.
+- `download`, `upload` and `unlock` are new.

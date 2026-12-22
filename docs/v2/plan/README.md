@@ -353,7 +353,8 @@ balances are the same, on the files of the tests and on [real ones](#g-groundwor
 - [x] **A4. Commands that show something,** as text and [JSON](../design/ui/README.md#front-ends), with their documentation. `mm` of
   `screens/cli`, for the JVM and every native target, with its commands and JSON in [cli.md](../cli.md). It has no release
   assets until it replaces the old one (X3).
-- [ ] **A5. Commands that do something:** import, download, unlock, upload.
+- [x] **A5. Commands that do something:** import, download, unlock, upload. `mm` adds from folders and connections, reads
+  files again and moves the cloud copy, as [cli.md](../cli.md) says. What a run does is in `core/imports`, for the pages too.
 - [ ] **A6. Sample data,** which shows every feature. And the database for the speed tests.
 - [ ] **A7. What a device remembers,** such as filters and the [place that was open
   last](../design/ui/README.md#what-the-app-opens-with).

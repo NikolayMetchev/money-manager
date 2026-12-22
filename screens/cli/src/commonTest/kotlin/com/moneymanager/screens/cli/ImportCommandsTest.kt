@@ -1,0 +1,327 @@
+package com.moneymanager.screens.cli
+
+import app.cash.sqldelight.async.coroutines.awaitAsOne
+import com.moneymanager.core.db.removeImportStrategy
+import com.moneymanager.core.db.saveImportStrategy
+import com.moneymanager.core.db.sql.MoneyManagerDatabase
+import com.moneymanager.core.strategy.Connections
+import com.moneymanager.core.strategy.HttpReply
+import com.moneymanager.core.strategy.HttpTransport
+import com.moneymanager.credentialvault.testing.TEST_VAULT_PASSWORD
+import com.moneymanager.credentialvault.testing.inMemoryCredentialVault
+import com.moneymanager.files.writeText
+import kotlinx.coroutines.test.TestResult
+import kotlinx.coroutines.test.runTest
+import kotlinx.io.files.Path
+import kotlin.test.Test
+import kotlin.test.assertContains
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.time.Duration.Companion.minutes
+
+private const val INSTALLATION = "11111111111111111111111111111111"
+
+private const val STATEMENT = "Date,Amount\n2026-05-01,-5\n"
+
+private const val UNKNOWN = "Foo,Bar\n1,2\n"
+
+private fun fileStrategy(description: String) =
+    """
+    {"name":"Statements","recognise":{"kind":"csv","columns":["Date","Amount"]},"rules":[{"then":{
+      "time":{"read":"{Date}","formats":["yyyy-MM-dd"]},
+      "description":"$description",
+      "lines":{"own":{"is":"own","account":{"name":"Current"},"asset":{"currency":"GBP"},"amount":"{Amount}"},
+               "other":{"is":"claimed","account":{"name":"Shop"}}}
+    }}]}
+    """.trimIndent()
+
+private val API_STRATEGY =
+    """
+    {"name":"Bank","api":{"url":"https://bank.example"},"requests":[{"name":"payments","path":"/payments",
+      "items":"payments","rules":[{"then":{
+        "time":{"read":"{date}","formats":["yyyy-MM-dd"]},
+        "description":"{id}",
+        "lines":{"own":{"is":"own","account":{"name":"Bank account"},"asset":{"currency":"GBP"},"amount":"{amount}"},
+                 "other":{"is":"claimed","account":{"name":"Cafe"}}}
+      }}]}]}
+    """.trimIndent()
+
+private val SECRET_STRATEGY =
+    API_STRATEGY.replace(
+        """"https://bank.example"""",
+        """"https://bank.example","auth":{"token":{"secret":"token"}}""",
+    )
+
+private const val PAYMENTS = """{"payments":[{"id":"p1","date":"2026-05-02","amount":"-7"}]}"""
+
+private suspend fun MoneyManagerDatabase.addFolder(
+    name: String,
+    path: String,
+) {
+    importFoldersQueries.registerDevice(INSTALLATION, "Laptop")
+    val device = importFoldersQueries.deviceByInstallation(INSTALLATION).awaitAsOne().id
+    // The native driver only gives the new row's id on the connection that inserted it.
+    transaction {
+        importFoldersQueries.insertFolder(name)
+        importFoldersQueries.saveLocalFolder(ledgerQueries.lastId().awaitAsOne(), device, path)
+    }
+}
+
+class ImportCommandsTest {
+    private var serverStatus = 200
+
+    private val server = HttpTransport { HttpReply(serverStatus, if (serverStatus == 200) PAYMENTS else "{}") }
+
+    /** A database with a folder of two files, one of which no strategy fits, and a connection to a made-up bank. */
+    private fun withImports(block: suspend Fixture.(TestFolder) -> Unit): TestResult =
+        runTest(timeout = 3.minutes) {
+            val folder = TestFolder()
+            val files = TestFolder()
+            try {
+                writeText(files.file("statement.csv"), STATEMENT)
+                writeText(files.file("unknown.csv"), UNKNOWN)
+                val ledger = fileLedgerStore().open(folder.file("test.db").toString())
+                ledger.use {
+                    it.database.saveImportStrategy("Statements", fileStrategy("First"))
+                    it.database.saveImportStrategy("Bank", API_STRATEGY)
+                    it.database.addFolder("Statements", files.path)
+                    Connections(it.database, inMemoryCredentialVault()).register("Alice", "Bank")
+                }
+                val cli = TestCli(http = server)
+                cli.settings.putString(INSTALLATION_KEY, "\"$INSTALLATION\"")
+                Fixture(cli, ledger.location).block(files)
+            } finally {
+                files.delete()
+                folder.delete()
+            }
+        }
+
+    private fun MmRun.summary(): ImportJson =
+        kotlinx.serialization.json.Json
+            .decodeFromString<Envelope<ImportJson>>(stdout)
+            .data
+
+    private suspend fun Fixture.balances(): String = json("accounts")
+
+    @Test
+    fun importAllImportsBothAndListsWhatNeedsAPerson() =
+        withImports {
+            val run = mm("import", "all")
+
+            assertEquals(ExitCodes.NEEDS_ATTENTION, run.exitCode, run.stderr)
+            val summary = run.summary()
+            assertEquals(listOf("statement.csv" to "added"), summary.files.map { it.file to it.status })
+            assertEquals(listOf("file" to "Statements/unknown.csv"), summary.needsAttention.map { it.kind to it.subject })
+            assertEquals(listOf("Alice" to "added"), summary.downloads.map { it.connection to it.status })
+            assertEquals(2, summary.transactions.made)
+            assertContains(run.stderr, "need attention")
+        }
+
+    @Test
+    fun importDirsGolden() =
+        withImports {
+            val run = mm("import", "dirs")
+
+            assertEquals(ExitCodes.NEEDS_ATTENTION, run.exitCode, run.stderr)
+            assertEquals(IMPORT_GOLDEN, run.stdout.trim())
+        }
+
+    @Test
+    fun importPrintsATableInATerminal() =
+        withImports {
+            val run = mm("import", "dirs", interactive = true)
+
+            assertContains(run.stdout, "statement.csv")
+            assertContains(run.stdout, "1 made, 0 changed, 0 removed")
+        }
+
+    @Test
+    fun aFolderOnAnotherDeviceIsLeftToThatDevice() =
+        withImports {
+            cli.settings.remove(INSTALLATION_KEY)
+
+            val run = mm("import", "dirs")
+
+            assertEquals(ExitCodes.OK, run.exitCode, run.stderr)
+            assertEquals(listOf("elsewhere"), run.summary().folders.map { it.status })
+        }
+
+    @Test
+    fun aFolderThatFailsDoesNotStopTheOthers() =
+        withImports { files ->
+            fileLedgerStore().open(location).use { there -> there.database.addFolder("Gone", Path(files.path, "missing").toString()) }
+
+            val run = mm("import", "dirs")
+
+            assertEquals(ExitCodes.NEEDS_ATTENTION, run.exitCode, run.stderr)
+            assertEquals(listOf("statement.csv"), run.summary().files.map { it.file })
+            assertContains(run.summary().needsAttention.map { it.subject }, "Gone")
+        }
+
+    @Test
+    fun aReplacedFileThatWouldLoseTransactionsWaitsForAPerson() =
+        withImports { files ->
+            mm("import", "dirs")
+            val before = balances()
+            writeText(files.file("statement.csv"), "Date,Amount\n2026-05-03,-9\n")
+
+            val held = mm("import", "dirs")
+
+            assertEquals(ExitCodes.NEEDS_ATTENTION, held.exitCode, held.stderr)
+            assertContains(held.summary().needsAttention.map { it.kind }, "replaces")
+            assertEquals(before, balances())
+
+            val removed = mm("import", "dirs", "--replaced", "remove")
+
+            assertEquals(1, removed.summary().transactions.removed, removed.stdout)
+        }
+
+    @Test
+    fun importWithAnUnknownFolderIsAUsageError() =
+        withImports {
+            val run = mm("import", "dirs", "--dir", "Nope")
+
+            assertEquals(ExitCodes.USAGE, run.exitCode, run.stderr)
+            assertContains(run.stderr, "No import folder is named 'Nope'. Known: Statements")
+            assertEquals(ExitCodes.USAGE, mm("import", "read-again", "--dir", "Nope").exitCode)
+        }
+
+    @Test
+    fun importApisDownloadsOnlyWhatIsNew() =
+        withImports {
+            val first = mm("import", "apis", "--strategy", "bank")
+            val again = mm("import", "apis")
+
+            assertEquals(ExitCodes.OK, first.exitCode, first.stderr)
+            assertEquals(1, first.summary().transactions.made)
+            assertEquals(ExitCodes.OK, again.exitCode, again.stderr)
+            assertEquals(0, again.summary().transactions.made)
+        }
+
+    @Test
+    fun importApisReportsARejectedTokenAsNeedingAttention() =
+        withImports {
+            serverStatus = 401
+
+            val run = mm("import", "apis")
+
+            assertEquals(ExitCodes.NEEDS_ATTENTION, run.exitCode, run.stderr)
+            assertEquals(0, run.summary().transactions.made)
+            assertContains(run.stderr, "Alice")
+        }
+
+    @Test
+    fun aSecretInALockedCredentialsFileIsNeverAskedForWithoutATerminal() =
+        withImports {
+            fileLedgerStore().open(location).use { there ->
+                there.database.saveImportStrategy("Bank", SECRET_STRATEGY)
+                val vault = fileVault(there.location)
+                vault.create(checkNotNull(vault.defaultPath()), TEST_VAULT_PASSWORD)
+            }
+
+            val run = mm("import", "apis")
+
+            assertEquals(ExitCodes.NEEDS_ATTENTION, run.exitCode, run.stderr)
+            assertEquals(listOf("held"), run.summary().downloads.map { it.status })
+            assertContains(run.stderr, Console.VAULT_PASSWORD_ENV)
+            assertFalse(TEST_VAULT_PASSWORD in run.stderr + run.stdout)
+        }
+
+    @Test
+    fun readingAgainKeepsTheBalancesAndWritesOnlyWhatChanged() =
+        withImports {
+            mm("import", "dirs")
+            val before = balances()
+
+            val same = mm("import", "read-again")
+            fileLedgerStore().open(location).use { there -> there.database.saveImportStrategy("Statements", fileStrategy("Second")) }
+            val changed = mm("import", "read-again", "--dir", "statements")
+
+            assertEquals(ExitCodes.OK, same.exitCode, same.stderr)
+            assertEquals(listOf("unchanged"), same.summary().files.map { it.status })
+            assertEquals(ExitCodes.OK, changed.exitCode, changed.stderr)
+            assertEquals(listOf("changed"), changed.summary().files.map { it.status })
+            assertEquals(before, balances())
+        }
+
+    @Test
+    fun readingAgainWithNothingAddedDoesNothing() =
+        withImports {
+            val run = mm("import", "read-again")
+
+            assertEquals(ExitCodes.OK, run.exitCode, run.stderr)
+            assertEquals(emptyList(), run.summary().files)
+        }
+
+    @Test
+    fun readingAgainLeavesAFileWhoseStrategyIsGoneAlone() =
+        withImports {
+            mm("import", "dirs")
+            val before = balances()
+            fileLedgerStore().open(location).use { there -> there.database.removeImportStrategy("Statements") }
+
+            val run = mm("import", "read-again")
+
+            assertEquals(ExitCodes.OK, run.exitCode, run.stderr)
+            assertEquals(listOf("noStrategy"), run.summary().files.map { it.status })
+            assertEquals(before, balances())
+        }
+
+    @Test
+    fun anImportIntoADatabaseThatIsBehindTheCloudSaysToDownload() =
+        withImports {
+            connectToCloud()
+            uploadFromAnotherDevice()
+            mm("status", "--check")
+
+            val run = mm("import", "dirs")
+
+            assertEquals(ExitCodes.NEEDS_ATTENTION, run.exitCode, run.stderr)
+            assertContains(run.stderr, "mm download")
+            assertEquals("", run.stdout)
+        }
+}
+
+private val IMPORT_GOLDEN =
+    """
+    {
+        "schemaVersion": 2,
+        "data": {
+            "folders": [
+                {
+                    "folder": "Statements",
+                    "status": "changed"
+                }
+            ],
+            "files": [
+                {
+                    "folder": "Statements",
+                    "file": "statement.csv",
+                    "status": "added",
+                    "new": 1,
+                    "changed": 0,
+                    "gone": 0,
+                    "same": 0,
+                    "unreadRows": 0
+                }
+            ],
+            "downloads": [],
+            "transactions": {
+                "made": 1,
+                "changed": 0,
+                "removed": 0
+            },
+            "suggestions": {
+                "matches": 0,
+                "accounts": 0
+            },
+            "needsAttention": [
+                {
+                    "kind": "file",
+                    "subject": "Statements/unknown.csv",
+                    "reason": "No strategy fits this file"
+                }
+            ]
+        }
+    }
+    """.trimIndent()

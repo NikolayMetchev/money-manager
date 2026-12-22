@@ -46,7 +46,7 @@ internal class SqlCommand : SuspendingCliktCommand(name = "sql") {
         val statement = sql?.takeUnless { it == "-" } ?: readStdin()
         val result =
             try {
-                runtime.database.use { ledger -> ledger.runReadOnlySql(statement, limit.takeIf { it > 0 }) }
+                runtime.database.use(dropRestoredCopy = true) { ledger -> ledger.runReadOnlySql(statement, limit.takeIf { it > 0 }) }
             } catch (expectedInvalid: InvalidSqlException) {
                 throw UsageError(expectedInvalid.message)
             }
