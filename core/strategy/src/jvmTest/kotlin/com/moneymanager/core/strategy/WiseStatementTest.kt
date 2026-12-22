@@ -17,6 +17,7 @@ import com.moneymanager.core.strategy.WiseFixtures.statementRow
 import kotlinx.coroutines.test.runTest
 import kotlinx.datetime.LocalDateTime
 import kotlinx.datetime.TimeZoneContext
+import kotlinx.datetime.TransitionHandler
 import kotlinx.datetime.toInstant
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -36,7 +37,7 @@ class WiseStatementTest {
                 )
             for ([text, local] in expected) {
                 val record = statement(listOf(statementRow("Date Time" to text))).batch.records.single()
-                assertEquals(EventTime.Exact(local.toInstant(london)), record.time, text)
+                assertEquals(EventTime.Exact(local.toInstant(london, TransitionHandler.USE_OFFSET_BEFORE)), record.time, text)
             }
         }
 

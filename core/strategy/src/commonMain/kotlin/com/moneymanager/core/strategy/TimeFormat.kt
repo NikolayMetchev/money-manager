@@ -29,7 +29,9 @@ internal sealed interface TimeFormat {
         ): EventTime? {
             val trimmed = text.trim()
             return runCatching { EventTime.Exact(Instant.parse(trimmed)) }.getOrNull()
-                ?: runCatching { EventTime.Exact(LocalDateTime.parse(trimmed).toInstant(zone, TransitionHandler.USE_OFFSET_BEFORE)) }.getOrNull()
+                ?: runCatching {
+                    EventTime.Exact(LocalDateTime.parse(trimmed).toInstant(zone, TransitionHandler.USE_OFFSET_BEFORE))
+                }.getOrNull()
                 ?: runCatching { EventTime.DateOnly(LocalDate.parse(trimmed)) }.getOrNull()
         }
     }
