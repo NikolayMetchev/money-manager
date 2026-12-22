@@ -1,4 +1,5 @@
 # gazelle:kmp_generate true
+# gazelle:kmp_generated_srcs :generated_pdf_tools
 # gazelle:kmp_targets android linuxArm64 linuxX64 macosArm64 mingwX64 web
 # gazelle:kmp_android_host_tests false
 # gazelle:kmp_keep_dep :pdfium_native jvmMain
@@ -15,6 +16,14 @@ load("//bazel/kmp:defs.bzl", "kmp_cinterop", "kmp_library", "kmp_static_library"
 load("//bazel/kmp:optional.bzl", "ANDROID_ONLY", "NATIVE_ONLY")
 load("//bazel/kmp:resources.bzl", "file_resource_jar")
 load("//bazel/kmp/android:aar.bzl", "aar_import")
+
+# Versions come from the same pins as the binary dependencies, including the browser's WASM package.
+genrule(
+    name = "generated_pdf_tools",
+    srcs = ["//:MODULE.bazel"],
+    outs = ["PdfTools.kt"],
+    cmd = """awk 'BEGIN { print "package com.moneymanager.pdf" } /^PDFIUM = / { printf "internal const val PDFIUM_TOOL = %cpdfium Chromium %s%c\\n", 34, substr($$3, 2, length($$3)-2), 34 } /^EMBEDPDF_PDFIUM = / { printf "internal const val WEB_PDFIUM_TOOL = %cpdfium EmbedPDF %s%c\\n", 34, substr($$3, 2, length($$3)-2), 34 } /^TESSERACT = / { split($$3, v, "-"); printf "internal const val TESSERACT_TOOL = %cTesseract %s%c\\n", 34, substr(v[1], 2), 34 }' $< > $@""",
+)
 
 # The target platform's pdfium library, its VERSION (which names the unpacked copy) and the license notices a binary
 # distribution of it must carry (`pdfium/LICENSE`, `pdfium/licenses/`), as `pdfium/<file>` classpath resources
@@ -220,6 +229,7 @@ kmp_library(
     android_srcs = glob(["src/androidMain/kotlin/**/*.kt"]),
     cinterops = [":pdfium_interop"],
     common_srcs = glob(["src/commonMain/kotlin/**/*.kt"]),
+    generated_srcs = [":generated_pdf_tools"],
     jvm_deps = [":pdfium_native"],
     jvm_srcs = glob(["src/jvmMain/kotlin/**/*.kt"]),
     keep_deps = [
