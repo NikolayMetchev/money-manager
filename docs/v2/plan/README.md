@@ -430,7 +430,11 @@ balances are the same, on the files of the tests and on [real ones](#g-groundwor
   out once, what only compares matches nothing again, and the comparison says how it paired. The list is in [the
   design](../design/ui/checks.md#what-has-to-be-added). Done before U18.
 - [ ] **U18. Build:** Checks
-- [ ] **U19. Design:** [History](../design/ui/history.md)
+- [x] **U19. Design:** [History](../design/ui/history.md). One line for each save, named after its cause, never pruned. A
+  change of thousands is counted by what differs, undoing previews what it will do, and what can't be undone says why.
+- [ ] **U19a. What History needs from the engine.** The request that undoes a change, that a change undid another, category
+  changes in a request, the accounts that a change altered, and what an erased source leaves. The list is in [the
+  design](../design/ui/history.md#what-has-to-be-added). Done after U5a and before U20.
 - [ ] **U20. Build:** History
 - [ ] **U21. Design:** [Set-up](../design/ui/setup.md), with people and assets
 - [ ] **U22. Build:** Set-up, with people and assets
