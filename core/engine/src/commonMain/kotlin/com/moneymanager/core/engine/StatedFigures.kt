@@ -44,11 +44,31 @@ data class BalanceCheck(
  * at the time its record states the balance, else when it happened. One mistake is one break, not one for every balance
  * after it. A list that is all the account holds states every other asset it has to be zero.
  */
-suspend fun MoneyManagerDatabase.checkBalances(account: String): List<BalanceCheck> {
-    val stated = statedFigures().filter { it.account == account }.mapNotNull { line -> line.balanceAt?.let { line to it } }
+suspend fun MoneyManagerDatabase.checkBalances(account: String): List<BalanceCheck> = balanceChecks { it == account }
+
+/** [checkBalances] of every account that states a balance, reading what they share once. */
+suspend fun MoneyManagerDatabase.checkAllBalances(): List<BalanceCheck> = balanceChecks { true }
+
+private suspend fun MoneyManagerDatabase.balanceChecks(wanted: (String) -> Boolean): List<BalanceCheck> {
+    val all = statedFigures().mapNotNull { line -> line.balanceAt?.let { line to it } }.filter { wanted(it.first.account) }
+    if (all.isEmpty()) return emptyList()
+    val recordsOf = ledgerQueries.matchedRecords().awaitAsList().groupBy({ it.transaction_id }, { it.record_id })
+    val complete = reconciliationQueries.allBalancesRecords().awaitAsList().toSet()
+    return all
+        .groupBy { it.first.account }
+        .entries
+        .sortedBy { it.key }
+        .flatMap { [account, stated] -> checkAccount(account, stated, recordsOf, complete) }
+}
+
+private suspend fun MoneyManagerDatabase.checkAccount(
+    account: String,
+    stated: List<Pair<StatedFigureLine, Instant>>,
+    recordsOf: Map<Long, List<Long>>,
+    complete: Set<Long>,
+): List<BalanceCheck> {
     val legs = reconciliationQueries.countedLegs(account).awaitAsList()
     val balanceTimes = stated.groupBy({ it.first.recordId }, { it.second }).mapValues { [_, times] -> times.min() }
-    val recordsOf = ledgerQueries.matchedRecords().awaitAsList().groupBy({ it.transaction_id }, { it.record_id })
     val counted =
         legs.map { leg ->
             val balanceTime = recordsOf[leg.transaction_id].orEmpty().mapNotNull(balanceTimes::get).minOrNull()
@@ -60,7 +80,6 @@ suspend fun MoneyManagerDatabase.checkBalances(account: String): List<BalanceChe
             )
         }
     val points = stated.map { [line, time] -> StatedPoint(line.asset, time, line.id, line.decidedAmount) }
-    val complete = reconciliationQueries.allBalancesRecords().awaitAsList().toSet()
     val assets = (points.map { it.asset } + counted.map { it.asset }).distinct()
     val zeros =
         stated

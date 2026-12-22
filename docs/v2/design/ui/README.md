@@ -212,6 +212,21 @@ flowchart LR
 - **A page asks for what it shows,** and no more. Long lists are read in parts.
 - **Not every front end has every page.** But what it does have means the same.
 
+### How fast
+
+Every query has a limit on a ledger of 100,000 transactions, all in one account, checked by `QuerySpeedTest` in
+`core/queries`. The limits are several times what a CI machine takes, so that only a query that got much slower fails.
+
+| Query | Limit |
+|---|---|
+| A part of a list, one transaction, Why | 1 second |
+| A part of one account's transactions, with the balance after each | 3 seconds |
+| Accounts, Spending, Pay, Checks, To do, Set-up | 10 seconds |
+| "Are these one?", which matches everything again | 90 seconds |
+
+No part of a list reads a large table from end to end. The balance after each row is the exception in cost, not in plan:
+it adds up every older amount of the account, through an index.
+
 ## Filling it in
 
 Each place gets a pull request of its own, which turns its outline into a design. Every page is described in the same way:

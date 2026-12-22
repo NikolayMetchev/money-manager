@@ -115,6 +115,9 @@ exclude:
   # [3] — `?: error(...)` inside runMoneyManagerComposeUiTest/use{} lambdas.
   - name: KotlinUnreachableCode
     paths:
+      # [5] — `awaitAsOneOrNull() ?: return` over generated queries, as for DecisionsKept.kt below. PlacesTest and
+      # QuerySpeedTest run what follows.
+      - core/queries/src/commonMain/kotlin/com/moneymanager/core/queries/DetailQueries.kt
       # [5] — restore reads SQLDelight connection rows; ConnectionsTest exercises this path.
       - core/strategy/src/commonMain/kotlin/com/moneymanager/core/strategy/Connections.kt
       # [5] — `awaitAsOneOrNull() ?: return false` in addsUpWithoutUnidentified, as for DecisionsKept.kt below. GapsTest's
@@ -275,6 +278,8 @@ exclude:
   # invocation at runtime; the condition is not constant.
   - name: KotlinConstantConditions
     paths:
+      # [5] — an account's other names come from generated rows: the comparison is what leaves its own name out.
+      - core/queries/src/commonMain/kotlin/com/moneymanager/core/queries/AccountQueries.kt
       - app/ui/transactions/src/commonTest/kotlin/com/moneymanager/ui/screens/transactions/AccountTransactionsScreenFixture.kt
       # [2] `this == XLSX || this == PDF` is true for those two kinds: ImportFileStaging reads them as bytes, and the
       # Excel and PDF imports run in production. The linter reports each comparison as always false.
@@ -367,6 +372,8 @@ exclude:
   # and its KDoc links that generated MoneyManagerDatabase.
   - name: HasPlatformType
     paths:
+      # [5] — SQLDelight's generated update and delete return a Long.
+      - core/queries/src/jvmTest/kotlin/com/moneymanager/core/queries/BalancesTest.kt
       # [5] — Kermit's calls in a native-only file: they return Unit, not a platform type.
       - utils/sqlite3/driver/src/nativeMain/kotlin/com/moneymanager/sqlite3/driver/NativeSqliteDrivers.kt
       - app/ui/core/src/commonTest/kotlin/com/moneymanager/ui/PasswordDialogsTest.kt
@@ -599,6 +606,8 @@ exclude:
       - screens/desktop/src/main/kotlin/com/moneymanager/screens/desktop/Main.kt
       # [5] — the native database manager, built by the old mm's native platform code, which belongs to no module.
       - app/db/core/src/nativeMain/kotlin/com/moneymanager/database/NativeDatabaseManager.kt
+      # [2] — an account page's queries (docs/v2/plan, part U), which no page calls yet.
+      - core/queries/src/commonMain/kotlin/com/moneymanager/core/queries/CheckQueries.kt
       # [2] — for the status bar and the cloud dialogs (docs/v2/plan, part U). CloudDatabasesTest covers them.
       - core/cloud/src/commonMain/kotlin/com/moneymanager/core/cloud/CloudDatabases.kt
       - core/cloud/src/commonMain/kotlin/com/moneymanager/core/cloud/CloudException.kt
@@ -939,6 +948,9 @@ exclude:
 
   - name: KotlinDeprecation
     paths:
+      # [5] — `text.ifEmpty { null }?.let` over generated rows, whose String columns the linter reads as a Sequence:
+      # the result is nullable.
+      - core/queries/src/commonMain/kotlin/com/moneymanager/core/queries/SetupQueries.kt
       # [5] — JsonRow.key is nullable, so the safe call for @key is needed.
       - core/strategy/src/commonMain/kotlin/com/moneymanager/core/strategy/Rows.kt
 

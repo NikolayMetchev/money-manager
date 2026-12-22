@@ -1,0 +1,253 @@
+package com.moneymanager.core.queries
+
+import app.cash.sqldelight.Query
+import app.cash.sqldelight.async.coroutines.awaitAsOne
+import app.cash.sqldelight.db.QueryResult
+import app.cash.sqldelight.db.SqlCursor
+import app.cash.sqldelight.db.SqlDriver
+import app.cash.sqldelight.db.SqlPreparedStatement
+import app.cash.sqldelight.driver.jdbc.sqlite.JdbcSqliteDriver
+import com.moneymanager.core.db.sql.MoneyManagerDatabase
+import kotlinx.coroutines.test.runTest
+import kotlinx.datetime.DatePeriod
+import kotlinx.datetime.LocalDate
+import kotlinx.datetime.plus
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertTrue
+import kotlin.time.Duration
+import kotlin.time.Duration.Companion.minutes
+import kotlin.time.Duration.Companion.seconds
+import kotlin.time.measureTimedValue
+
+/**
+ * How long each page may take on a ledger of [TRANSACTIONS] transactions, all of them in one account, each with its record,
+ * two lines and a row of a file (docs/v2/design/ui/README.md, "How fast"). Several times what a CI machine takes, so that
+ * only a query that got much slower fails.
+ */
+private object Limits {
+    /** A part of a list, or one thing's page. */
+    val PART = 1.seconds
+
+    /** A part of one account's list: the balance after each row adds up every older amount of the account. */
+    val ACCOUNT_PART = 3.seconds
+
+    /** A page that adds up or lists everything. */
+    val EVERYTHING = 10.seconds
+
+    /** Matching everything again, to ask "are these one?". */
+    val MATCHING = 90.seconds
+}
+
+private const val TRANSACTIONS = 100_000
+private const val PER_FILE = 1_000
+private const val PAYEES = 200
+private const val DAYS = 1_000
+
+/** Tables that grow with the number of transactions: a page that lists a part must not read one of them from end to end. */
+private val LARGE =
+    listOf("leg", "leg_account", "ledger_transaction", "transaction_record", "record_line", "record_line_match", "sheet_cell")
+
+/** A plan step that reads a table from end to end, not along an index. */
+private fun String.readsAllOf(table: String): Boolean = this == "SCAN $table" || (startsWith("SCAN $table ") && "INDEX" !in this)
+
+/** Keeps the text of every query that runs, to ask SQLite how it would run it. */
+private class Recording(
+    private val driver: SqlDriver,
+) : SqlDriver by driver {
+    val statements = mutableSetOf<Pair<String, Int>>()
+
+    override fun <R> executeQuery(
+        identifier: Int?,
+        sql: String,
+        mapper: (SqlCursor) -> QueryResult<R>,
+        parameters: Int,
+        binders: (SqlPreparedStatement.() -> Unit)?,
+    ): QueryResult<R> {
+        statements += sql to parameters
+        return driver.executeQuery(identifier, sql, mapper, parameters, binders)
+    }
+
+    override fun addListener(
+        vararg queryKeys: String,
+        listener: Query.Listener,
+    ) = driver.addListener(*queryKeys, listener = listener)
+
+    fun plan(
+        sql: String,
+        parameters: Int,
+    ): List<String> =
+        driver
+            .executeQuery(null, "EXPLAIN QUERY PLAN $sql", { cursor ->
+                val steps = mutableListOf<String>()
+                while (cursor.next().value) steps += cursor.getString(3).orEmpty()
+                QueryResult.Value(steps)
+            }, parameters)
+            .value
+}
+
+class QuerySpeedTest {
+    @Test
+    fun `every page answers in time on a large ledger`() =
+        runTest(timeout = 10.minutes) {
+            JdbcSqliteDriver(JdbcSqliteDriver.IN_MEMORY).use { jdbc ->
+                MoneyManagerDatabase.Schema.create(jdbc).await()
+                val driver = Recording(jdbc)
+                val database = MoneyManagerDatabase(driver)
+                val ledger = fill(database)
+                driver.statements.clear()
+                pages(database, ledger, driver)
+                everything(database)
+            }
+        }
+
+    private suspend fun <T> timed(
+        name: String,
+        limit: Duration,
+        query: suspend () -> T,
+    ): T {
+        val [value, time] = measureTimedValue { query() }
+        println("$name: $time of $limit")
+        assertTrue(time < limit, "$name took $time, and may take $limit")
+        return value
+    }
+
+    /** The lists that are read in parts, and one transaction: none may read a large table from end to end. */
+    private suspend fun pages(
+        database: MoneyManagerDatabase,
+        ledger: Filled,
+        driver: Recording,
+    ) {
+        val transactions = TransactionQueries(database)
+        val account = TransactionFilter(ledger.account.key)
+        val middle = TRANSACTIONS / 2L
+        timed("transactions, newest", Limits.PART) { transactions.page(limit = 100) }
+        val at = timed("transactions, at one", Limits.PART) { transactions.page(limit = 100, anchor = PageAnchor.At(middle)) }
+        timed("transactions, older", Limits.PART) { transactions.page(limit = 100, anchor = PageAnchor.Older(at.older!!)) }
+        timed("transactions, newer", Limits.PART) { transactions.page(limit = 100, anchor = PageAnchor.Newer(at.newer!!)) }
+        timed("transactions, one month of one asset", Limits.PART) {
+            val month = TransactionFilter(from = LocalDate(2025, 3, 1), to = LocalDate(2025, 3, 31), asset = ledger.pound.key)
+            transactions.page(month, 100)
+        }
+        val newest = timed("account, newest", Limits.ACCOUNT_PART) { transactions.page(account, 100) }
+        timed("account, at one", Limits.ACCOUNT_PART) { transactions.page(account, 100, PageAnchor.At(middle)) }
+        timed("account, older", Limits.ACCOUNT_PART) { transactions.page(account, 100, PageAnchor.Older(newest.older!!)) }
+        timed("account of a payee", Limits.PART) { transactions.page(TransactionFilter(ledger.payee.key), 100) }
+        assertEquals(100, newest.rows.size)
+
+        val details = DetailQueries(database)
+        val detail = timed("one transaction", Limits.PART) { details.transaction(middle)!! }
+        timed("why", Limits.PART) {
+            details.evidence(
+                detail.legs
+                    .first()
+                    .leg.id,
+            )
+        }
+        val sources = SourceQueries(database)
+        val list = timed("sources", Limits.PART) { sources.list(100) }
+        timed("rows of a source", Limits.PART) { sources.rows(list.first().id, 100) }
+        val history = HistoryQueries(database)
+        val changes = timed("changes", Limits.PART) { history.changes(100) }
+        timed("one change", Limits.PART) { history.change(changes.first().id) }
+
+        val scans =
+            driver.statements.flatMap { [sql, parameters] ->
+                driver
+                    .plan(sql, parameters)
+                    .filter { step -> LARGE.any(step::readsAllOf) }
+                    .map { "$it in $sql" }
+            }
+        assertEquals(emptyList(), scans)
+    }
+
+    private suspend fun everything(database: MoneyManagerDatabase) {
+        val accounts = timed("accounts", Limits.EVERYTHING) { AccountQueries(database).snapshot() }
+        assertEquals(PAYEES + 1, accounts.accounts.size)
+        val spending = SpendingQueries(database)
+        timed("spending, one month", Limits.EVERYTHING) { spending.period(LocalDate(2025, 3, 1), LocalDate(2025, 3, 31)) }
+        timed("spending, one year", Limits.EVERYTHING) { spending.period(LocalDate(2025, 1, 1), LocalDate(2025, 12, 31)) }
+        timed("pay", Limits.EVERYTHING) { PayQueries(database).overview() }
+        timed("checks", Limits.EVERYTHING) { CheckQueries(database).statementBalances() }
+        timed("to do", Limits.EVERYTHING) { ToDoQueries(database).open(100) }
+        timed("possible matches", Limits.MATCHING) { ToDoQueries(database).possibleMatches() }
+        val setup = SetupQueries(database)
+        timed("people", Limits.EVERYTHING) { setup.people() }
+        timed("assets", Limits.EVERYTHING) { setup.assets() }
+        timed("orders", Limits.EVERYTHING) { setup.orders() }
+    }
+
+    private class Filled(
+        val account: Account,
+        val payee: Account,
+        val pound: Asset,
+    )
+
+    private suspend fun fill(database: MoneyManagerDatabase): Filled =
+        database.transactionWithResult {
+            val fixture = LedgerFixture(database)
+            val queries = database.ledgerQueries
+            val account = fixture.account("Current")
+            val payees = (1..PAYEES).map { fixture.account("Payee $it") }
+            val pound = fixture.asset("GBP")
+            var source = 0L
+            var change = 0L
+            for (index in 0 until TRANSACTIONS) {
+                val date = LocalDate(2025, 1, 1).plus(DatePeriod(days = index / (TRANSACTIONS / DAYS))).toString()
+                if (index % PER_FILE == 0) {
+                    queries.insertSource("${date}T00:00:00Z")
+                    source = queries.lastId().awaitAsOne()
+                    queries.insertFile(source, "$date.csv", "checksum-$source")
+                    database.filesQueries.insertSheet(source, 0, "")
+                    for (column in 0..2L) database.filesQueries.insertColumn(source, 0, column, "Column $column")
+                    queries.insertChange("${date}T00:00:00Z")
+                    change = queries.lastId().awaitAsOne()
+                    queries.linkChange(change, source)
+                }
+                val row = (index % PER_FILE).toLong()
+                val amount = "${index % 997}.25"
+                val payee = payees[index % PAYEES]
+                queries.insertRow(source, 0, row)
+                for ([column, value] in listOf(date, payee.name, amount).withIndex()) {
+                    queries.insertCell(source, 0, row, column.toLong(), value)
+                }
+                queries.insertRecord(source, date, "Payment to ${payee.name}")
+                val record = queries.lastId().awaitAsOne()
+                val transaction = fixture.transaction(date)
+                queries.matchRecord(record, transaction)
+                val entries = listOf(Entry(account, pound, "-$amount"), Entry(payee, pound, amount))
+                for ([position, entry] in entries.withIndex()) {
+                    val standing = if (position == 0) "OWN" else "CLAIMED"
+                    queries.insertLine(record, source, position.toLong(), standing, entry.account.name, "GBP", entry.amount)
+                    val line = queries.lastId().awaitAsOne()
+                    database.entitiesQueries.saveLineAccount(line, entry.account.id)
+                    queries.linkRow(line, source, 0, row)
+                    queries.linkCell(line, source, 0, row, 2)
+                    fixture.leg(transaction, entry)
+                    // The leg is the newest one.
+                    val leg = queries.lastId().awaitAsOne()
+                    queries.matchLine(line, leg)
+                }
+                if (index % PER_FILE == 0) statedBalance(database, source, record, account, date)
+            }
+            Filled(account, payees.first(), pound)
+        }
+
+    /** One balance a file, as a statement gives. */
+    private suspend fun statedBalance(
+        database: MoneyManagerDatabase,
+        source: Long,
+        record: Long,
+        account: Account,
+        date: String,
+    ) {
+        val queries = database.ledgerQueries
+        queries.insertLine(record, source, 2, "STATED", account.name, "GBP", "0")
+        val line = queries.lastId().awaitAsOne()
+        database.reconciliationQueries.saveStatedBalance(line, LocalDate.parse(date).toEpochDays() * SECONDS_PER_DAY)
+    }
+
+    private companion object {
+        const val SECONDS_PER_DAY = 86_400L
+    }
+}

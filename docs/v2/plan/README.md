@@ -230,6 +230,9 @@ Each item brings its tables, queries and rules, on every platform.
   twice, thousands of made-up histories where the right answer is known, and the history of an account replayed. *The first
   version comes with E5, and this completes it.*
 - [x] **E17. Fast enough,** by T2's measure. If it isn't, only what a change can reach is matched.
+- [ ] **E18. The [fee account](../design/database/accounts.md) of an account.** `account_fee_account` is read, but nothing
+  writes it, so a fee account is found by its name alone. Write it when a fee opens one, and follow it through a rename and
+  a merge. Done before U10.
 
 ## S. Sources and strategies
 
@@ -344,7 +347,9 @@ balances are the same, on the files of the tests and on [real ones](#g-groundwor
 - [x] **A2. A database in the cloud,** encrypted, with its sign-in and the choices when closing. `CloudDatabases` (`core/cloud`)
   uploads, downloads, compares by the [mark](../design/database/history.md#the-copy-in-the-cloud), locks writes while a newer
   copy exists and decides what closing may delete. Asking the person is U28's.
-- [ ] **A3. Queries,** one for each page, with a limit on how long each may take on a large database.
+- [x] **A3. Queries,** one for each page, with a limit on how long each may take on a large database. `core/queries` reads
+  every place and the page of one transaction with Why; `pages/ledger` and the comparison now use it. The
+  [limits](../design/ui/README.md#how-fast) are checked on a made-up ledger of 100,000 transactions.
 - [ ] **A4. Commands that show something,** as text and [JSON](../design/ui/README.md#front-ends), with their documentation.
 - [ ] **A5. Commands that do something:** import, download, unlock, upload.
 - [ ] **A6. Sample data,** which shows every feature. And the database for the speed tests.
@@ -374,6 +379,9 @@ balances are the same, on the files of the tests and on [real ones](#g-groundwor
 - [ ] **U11. Design:** [Sources](../design/ui/sources.md), with adding and the report
 - [ ] **U12. Build:** Sources, with adding and the report
 - [ ] **U13. Design:** [To do](../design/ui/todo.md)
+- [ ] **U13a. "Are these one?" without matching everything again.** It takes about 17 seconds on 100,000 transactions, as
+  every record is paired with those near it each time it is asked. Keep or update the suggestions as changes are made.
+  Done before U14.
 - [ ] **U14. Build:** To do, including [corrections that lost their target](../design/database/history.md#when-a-reading-loses-a-target)
 - [ ] **U15. Design:** [Pay](../design/ui/pay.md)
 - [ ] **U16. Build:** Pay

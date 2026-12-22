@@ -1,7 +1,6 @@
 package com.moneymanager.test.comparison
 
 import app.cash.sqldelight.async.coroutines.awaitAsList
-import com.moneymanager.bigdecimal.BigDecimal
 import com.moneymanager.core.db.registerConnection
 import com.moneymanager.core.db.saveImportStrategy
 import com.moneymanager.core.db.sql.MoneyManagerDatabase
@@ -25,6 +24,7 @@ import com.moneymanager.core.model.AssetRecord
 import com.moneymanager.core.model.EntityCatalogue
 import com.moneymanager.core.model.Fact
 import com.moneymanager.core.model.catalogueJson
+import com.moneymanager.core.queries.AccountQueries
 import com.moneymanager.core.strategy.CatalogueInstaller
 import com.moneymanager.core.strategy.Connection
 import com.moneymanager.core.strategy.FileKind
@@ -151,11 +151,11 @@ private suspend fun replayFiles(
                 .awaitAsList()
                 .map { "${it.records} of ${it.strategy}: ${it.reason}" }
         progress("Comparing balances")
+        // Read as the Accounts page reads them.
         Balances(
-            database.ledgerQueries
-                .allCountedLegs()
-                .awaitAsList()
-                .map { Holding(it.account, it.asset) to BigDecimal(it.amount) },
+            AccountQueries(database).snapshot().accounts.flatMap { entry ->
+                entry.balances.map { Holding(entry.account.name, it.asset.symbol) to it.value }
+            },
         )
     }
     return if (output == null) withInMemoryLedger(replay) else withFileLedger(output, replay)

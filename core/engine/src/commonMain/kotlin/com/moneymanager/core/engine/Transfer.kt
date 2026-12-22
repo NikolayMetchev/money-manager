@@ -206,6 +206,9 @@ internal data class Record(
     /** The date the source gave, and the one a person typed. Either can match. */
     val dates: List<String> by lazy { listOfNotNull(date, decided.date?.value).distinct() }
 
+    /** [dates], parsed once: matching asks for them for every pair it tries. */
+    val days: List<LocalDate> by lazy { dates.map(LocalDate::parse) }
+
     /** A server may identify the request interval but give no precise event timestamp. */
     val timeRange: ClosedRange<String>? by lazy {
         val start = attributes["Event time range start"]?.toLongOrNull() ?: return@lazy null

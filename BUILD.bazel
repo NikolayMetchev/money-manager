@@ -276,6 +276,8 @@ kmp_modules(
         "//core/cloud:cloud_module",
         "//core/cloud:test_module",
         "//test/core/cloud:cloud_module",
+        "//core/queries:queries_module",
+        "//core/queries:test_module",
     ],
     visibility = ["//visibility:public"],
 )

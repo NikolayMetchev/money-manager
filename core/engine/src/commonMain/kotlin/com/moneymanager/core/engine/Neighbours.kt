@@ -1,7 +1,6 @@
 package com.moneymanager.core.engine
 
 import com.moneymanager.bigdecimal.BigDecimal
-import kotlinx.datetime.DayOfWeek
 import kotlinx.datetime.LocalDate
 
 /**
@@ -38,9 +37,11 @@ internal class Neighbours(
         val days = record.epochDays()
         val from = reach(days.min(), -1)
         val to = reach(days.max(), 1)
-        val found = mutableSetOf<Int>()
+        // A list sorted once is several times cheaper than a set, for the many positions a busy account has.
+        val found = mutableListOf<Int>()
         for (key in lookup.toSet()) index[key]?.between(from, to, found)
-        return found.sorted()
+        found.sort()
+        return found.filterIndexed { at, position -> at == 0 || found[at - 1] != position }
     }
 
     /**
@@ -61,8 +62,7 @@ internal class Neighbours(
         }
     }
 
-    private fun closedOn(day: Long): Boolean =
-        day in closed || LocalDate.fromEpochDays(day).dayOfWeek.let { it == DayOfWeek.SATURDAY || it == DayOfWeek.SUNDAY }
+    private fun closedOn(day: Long): Boolean = day in closed || weekend(day)
 
     private class DayIndex(
         entries: List<Pair<Long, Int>>,
@@ -73,7 +73,7 @@ internal class Neighbours(
         fun between(
             from: Long,
             to: Long,
-            into: MutableSet<Int>,
+            into: MutableList<Int>,
         ) {
             var low = 0
             var high = days.size
@@ -90,7 +90,7 @@ internal class Neighbours(
 private fun Record.epochDays(): List<Long> =
     timeRange?.let {
         (LocalDate.parse(it.start).toEpochDays()..LocalDate.parse(it.endInclusive).toEpochDays()).toList()
-    } ?: dates.map { LocalDate.parse(it).toEpochDays() }
+    } ?: days.map { it.toEpochDays() }
 
 /** The keys a movement's account is found by: two movements are about one account only if they share one. */
 internal fun Movement.accountKeys(): List<Any> = listOfNotNull(accountId?.let { AccountKeyPart.Id(it) }, AccountKeyPart.Name(account))

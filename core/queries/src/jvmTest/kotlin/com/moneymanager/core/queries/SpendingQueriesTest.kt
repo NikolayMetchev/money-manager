@@ -1,0 +1,95 @@
+package com.moneymanager.core.queries
+
+import app.cash.sqldelight.async.coroutines.awaitAsList
+import com.moneymanager.core.db.sql.MoneyManagerDatabase
+import com.moneymanager.core.engine.assignCategories
+import com.moneymanager.core.engine.createCategory
+import com.moneymanager.core.model.ImportRecord
+import com.moneymanager.core.model.LineAccount
+import com.moneymanager.core.model.TransactionIdentifier
+import kotlinx.datetime.LocalDate
+import kotlin.test.Test
+import kotlin.test.assertEquals
+
+private val MARCH = LocalDate(2026, 3, 1) to LocalDate(2026, 3, 31)
+private val APRIL = LocalDate(2026, 4, 1) to LocalDate(2026, 4, 30)
+
+class SpendingQueriesTest {
+    private val receipt = TransactionIdentifier("Receipt", "R-1")
+
+    private fun purchase(date: String = "2026-03-01") = payment(date, "Shop", "40").copy(identifiers = setOf(receipt))
+
+    private fun refund(
+        date: String,
+        amount: String,
+    ) = record(date, "Refund", own("Current", amount), line("Shop", "-$amount")).copy(refundOf = setOf(receipt))
+
+    /** Category, asset, came in and went out, of each line. */
+    private suspend fun MoneyManagerDatabase.spending(period: Pair<LocalDate, LocalDate>): List<String> {
+        val names = SpendingQueries(this).categories().associate { it.id to it.name }
+        return SpendingQueries(this)
+            .period(period.first, period.second)
+            .map { "${it.category?.let(names::get) ?: "none"} ${it.asset.symbol} in ${it.cameIn} out ${it.wentOut}" }
+    }
+
+    /** Puts what was paid on 1 March in the category Food. */
+    private suspend fun MoneyManagerDatabase.categoriseAsFood() {
+        val category = createCategory("Food", null, NOW)
+        val first = ledgerQueries.matchedRecords().awaitAsList().minOf { it.transaction_id }
+        assignCategories(setOf(first), category, NOW)
+    }
+
+    private fun spending(
+        vararg records: ImportRecord,
+        test: suspend (MoneyManagerDatabase) -> Unit,
+    ) = engineLedger { database ->
+        database.import(statement("current", records.toList()))
+        test(database)
+    }
+
+    @Test
+    fun `a full refund leaves nothing spent in the category of its purchase`() =
+        spending(purchase(), refund("2026-03-09", "40")) { database ->
+            database.categoriseAsFood()
+            assertEquals(listOf("Food GBP in 0 out 0"), database.spending(MARCH))
+        }
+
+    @Test
+    fun `a partial refund takes its part off`() =
+        spending(purchase(), refund("2026-03-09", "15")) { database ->
+            database.categoriseAsFood()
+            assertEquals(listOf("Food GBP in 0 out 25"), database.spending(MARCH))
+        }
+
+    @Test
+    fun `a refund in another period is taken off that period`() =
+        spending(purchase(), refund("2026-04-09", "15")) { database ->
+            database.categoriseAsFood()
+            assertEquals(listOf("Food GBP in 0 out 40"), database.spending(MARCH))
+            assertEquals(listOf("Food GBP in 0 out -15"), database.spending(APRIL))
+        }
+
+    @Test
+    fun `what has no category and each asset are apart`() =
+        spending(
+            payment("2026-03-01", "Shop", "40"),
+            payment("2026-03-02", "Hotel", "90", "USD"),
+            record("2026-03-03", "Pay", own("Current", "100"), line("Employer", "-100")),
+        ) { database ->
+            assertEquals(listOf("none GBP in 100 out 40", "none USD in 0 out 90"), database.spending(MARCH))
+        }
+
+    @Test
+    fun `of an exchange only the fee was spent`() {
+        val fee = line("Current", "1").copy(account = LineAccount.FeeOf(0))
+        val exchange =
+            record(
+                "2026-03-05",
+                "Bought ETH",
+                own("Current", "-101").copy(exchanged = true),
+                own("Current", "0.05", "ETH").copy(exchanged = true),
+                fee,
+            )
+        spending(exchange) { database -> assertEquals(listOf("none GBP in 0 out 1"), database.spending(MARCH)) }
+    }
+}

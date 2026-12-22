@@ -4,13 +4,15 @@ import com.moneymanager.bigdecimal.BigDecimal
 import com.moneymanager.core.model.SourceKey
 import com.moneymanager.core.model.SourceRow
 import com.moneymanager.core.model.Standing
-import kotlinx.datetime.DayOfWeek
 import kotlinx.datetime.LocalDate
 import kotlin.math.abs
 
 internal const val DEFAULT_WINDOW = 3
 private const val MILLIS_PER_DAY = 86_400_000L
 private const val SWEEP_TIME_MILLIS = 2_000L
+private const val DAYS_A_WEEK = 7L
+private const val WORKING_DAYS = 5L
+private const val THURSDAY = 3L
 
 /** How many ways a pair at one distance in time can be preferred to another: its other sides agree, a person said so. */
 private const val PAIR_PREFERENCES = 4
@@ -30,8 +32,7 @@ internal fun businessDaysApart(
     val to = maxOf(first, second).toEpochDays()
     var count = 0
     for (day in from + 1..to) {
-        val date = LocalDate.fromEpochDays(day)
-        if (date.dayOfWeek !in setOf(DayOfWeek.SATURDAY, DayOfWeek.SUNDAY) && date !in holidays) {
+        if (!weekend(day) && (holidays.isEmpty() || LocalDate.fromEpochDays(day) !in holidays)) {
             count++
             if (count > limit) break
         }
@@ -39,17 +40,17 @@ internal fun businessDaysApart(
     return count
 }
 
+/** Worked out from the number of the day, whose first was a Thursday, as matching asks too often to build dates. */
+internal fun weekend(epochDay: Long): Boolean = (epochDay + THURSDAY).mod(DAYS_A_WEEK) >= WORKING_DAYS
+
 internal fun recordsFitWindow(
     first: Record,
     second: Record,
 ): Boolean {
     if (first.timeRange != null || second.timeRange != null) return first.sharesDate(second)
     val limit = matchingWindow(first.window, second.window)
-    return first.dates.any { a ->
-        second.dates.any { b ->
-            businessDaysApart(LocalDate.parse(a), LocalDate.parse(b), limit, first.holidays + second.holidays) <= limit
-        }
-    }
+    val holidays = if (second.holidays.isEmpty()) first.holidays else first.holidays + second.holidays
+    return first.days.any { a -> second.days.any { b -> businessDaysApart(a, b, limit, holidays) <= limit } }
 }
 
 private data class AccountKey(
@@ -309,7 +310,7 @@ internal fun timeDistance(
     } else if (first.instant != null && second.instant != null) {
         abs((first.instant - second.instant).inWholeMilliseconds)
     } else {
-        abs(LocalDate.parse(first.date).toEpochDays() - LocalDate.parse(second.date).toEpochDays()) * MILLIS_PER_DAY
+        abs(first.days[0].toEpochDays() - second.days[0].toEpochDays()) * MILLIS_PER_DAY
     }
 
 private fun sameAccount(
@@ -479,10 +480,11 @@ private data class CopyKey(
 
 /** Each record's place among the copies its source has of it, and how many copies each source has. */
 private class Copies(
-    private val keys: List<CopyKey>,
-    private val ranks: List<Int>,
-    private val counts: Map<Pair<SourceKey, CopyKey>, Int>,
-    private val sources: List<SourceKey>,
+    /** What makes records copies of each other, and their sources, as numbers: every pair tried asks about them. */
+    private val keys: IntArray,
+    private val sources: IntArray,
+    private val ranks: IntArray,
+    private val counts: Map<Long, Int>,
 ) {
     /**
      * A record that the other source lists exactly as well pairs only with that, and two statements that each list as many
@@ -495,28 +497,40 @@ private class Copies(
         second: Int,
     ): Boolean {
         val [firstKey, secondKey] = keys[first] to keys[second]
-        if (firstKey !=
-            secondKey
-        ) {
+        if (firstKey != secondKey) {
             return ranks[first] > count(sources[second], firstKey) && ranks[second] > count(sources[first], secondKey)
         }
         return count(sources[first], firstKey) != count(sources[second], secondKey) || ranks[first] == ranks[second]
     }
 
     private fun count(
-        source: SourceKey,
-        key: CopyKey,
-    ): Int = counts[source to key] ?: 0
+        source: Int,
+        key: Int,
+    ): Int = counts[copiesOf(source, key)] ?: 0
 }
 
+private fun copiesOf(
+    source: Int,
+    key: Int,
+): Long = (source.toLong() shl Int.SIZE_BITS) or key.toLong()
+
 private fun copies(ordered: List<Record>): Copies {
-    val keys = ordered.map { record -> CopyKey(record.date, nameKey(record.description), record.lines.map { it.movement }) }
-    val seen = mutableMapOf<Pair<SourceKey, CopyKey>, Int>()
-    val ranks =
-        ordered.indices.map { index ->
-            (ordered[index].source to keys[index]).let { key -> (seen.getOrElse(key) { 0 } + 1).also { seen[key] = it } }
+    val keyIds = mutableMapOf<CopyKey, Int>()
+    val sourceIds = mutableMapOf<SourceKey, Int>()
+    val keys =
+        IntArray(ordered.size) { index ->
+            val record = ordered[index]
+            val key = CopyKey(record.date, nameKey(record.description), record.lines.map { it.movement })
+            keyIds.getOrPut(key) { keyIds.size }
         }
-    return Copies(keys, ranks, seen, ordered.map { it.source })
+    val sources = IntArray(ordered.size) { index -> sourceIds.getOrPut(ordered[index].source) { sourceIds.size } }
+    val seen = mutableMapOf<Long, Int>()
+    val ranks =
+        IntArray(ordered.size) { index ->
+            val copy = copiesOf(sources[index], keys[index])
+            (seen.getOrElse(copy) { 0 } + 1).also { seen[copy] = it }
+        }
+    return Copies(keys, sources, ranks, seen)
 }
 
 private fun oneStrategy(
