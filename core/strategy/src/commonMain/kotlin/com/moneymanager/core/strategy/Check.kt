@@ -160,7 +160,8 @@ private class StrategyChecker(
         part: PayPeriodPart,
     ) {
         checkTime("$where.payDay", part.payDay)
-        checkYearStart("$where.yearStart", part.yearStart)
+        part.yearStart?.let { checkValue("$where.yearStart", it) }
+        part.number?.let { checkValue("$where.number", it) }
         part.month?.let { checkValue("$where.month", it) }
         part.week?.let { checkValue("$where.week", it) }
     }
@@ -332,8 +333,8 @@ private class StrategyChecker(
     ) {
         when (value) {
             is Value.Time -> {
-                // checkTime takes the times given where one is expected, so this one isn't.
-                fail(where, "a time can only be given where one is expected")
+                // checkTime takes the times given where one is expected, so this one is text.
+                if (value.asDate) checkTime(where, value) else fail(where, "a time can only be given where one is expected")
             }
 
             is Value.Cases -> {

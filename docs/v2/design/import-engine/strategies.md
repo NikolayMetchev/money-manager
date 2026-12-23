@@ -101,7 +101,7 @@ has already said what that line is.
 | `void` | Why it didn't happen, such as a declined payment | The first |
 | `gaps` | What the source says is [missing](../database/reconciliation.md#gaps) | All |
 | `allBalances` | `true` if the balances in this record are [all that the account holds](../database/reconciliation.md#checking-balances) | The first |
-| `payPeriod` | The days that the record pays for: a `payDay`, the day each year starts (`yearStart`), and the `month` or `week` that it states | The first |
+| `payPeriod` | The days that the record pays for: a `payDay`, and the `month` or `week` that it states, or a `number` that may be either. `yearStart` is the day each year begins | The first |
 | `account`, `person` | An account or a person by themselves, as when an API lists them | All |
 | `order` | [An order by itself](#orders) | The first of each part |
 
@@ -138,7 +138,8 @@ is how every name and code gets its [places](batch.md#the-model), without a stra
 
 - **Times** have `formats`, tried in order, and a `zone`, which can come from a column too. An API's are `iso`, `seconds` and
   `milliseconds`. Where a statement prints only a day and a month, `yearFrom` names a date, such as the statement's, and the
-  year is the latest that isn't after it.
+  year is the latest that isn't after it. A time can also be used as text, say in an id, with `asDate`: it is then the date
+  (`2026-01-31`), however the file prints it.
 - **Amounts in pence** are written `{ "minor": "{amount}", "of": "{currency}" }`. The app knows how many decimals each
   currency has in ISO 4217: two, except for a short list. That list is part of reading the format, and isn't a list of
   currencies.

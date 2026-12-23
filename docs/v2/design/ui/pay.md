@@ -319,6 +319,9 @@ The same form, beside the page of the PDF. It starts with what was read, and mar
 └─────────────────────────────────────────────────┴──────────────────────────────────────────────┘
 ```
 
+- **The page is written as plain lines,** one for each thing, with its account, currency, amount and figure. A built-in
+  strategy, `Typed pay`, reads them back. So it works for a payroll that no strategy knows, in any country. A payslip
+  that was typed and its file get the same identifier, so they are one.
 - **A document that nothing could read opens the same form.** It starts from what can be made out, the kind, the day and the
   job, and the rest from the nearest payslip that adds up. A badly read one is never the start for another.
 - **The page stays the one that the PDF has.** Each field that was typed leads to it, unmarked.
@@ -382,20 +385,6 @@ totals that don't agree.
 | A preview, and saving | `previewRequest`, `ImportPreview.confirm` | [Seconds](../import-engine/README.md#full-pass-baseline) |
 
 ### What has to be added
-
-**The strategies, before the page can be built** (U15b):
-
-- **Figures for every deduction and contribution.** The employee's pension has none, and what was given up for one counts only
-  as gross pay. The year so far is read for gross, taxable pay and income tax. It is printed for National Insurance of both
-  sides, pensions and loans as well.
-- **A pension has the name of its provider,** if the payslip prints it. Now two pensions are both called "Pension", and are
-  one account.
-- **Expenses that were paid back** don't count as gross pay.
-- **The pay period and the year,** from "month 11" or "week 48".
-- **A P60's National Insurance earnings,** as attributes. They are shown and not checked.
-- **`Typed pay`, a built-in strategy for what a person typed on a page.** The form writes one line for each thing, with its
-  kind, account, currency and figure, and this strategy reads it back. The strategies for printed payslips can't: they expect
-  the layout of a payroll, and only of a British one. A test writes and reads every kind of line.
 
 **The queries, with the page** (U16), each with a limit in `QuerySpeedTest`:
 
