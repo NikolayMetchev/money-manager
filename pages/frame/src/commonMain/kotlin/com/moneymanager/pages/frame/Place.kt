@@ -38,3 +38,8 @@ data class TransactionRef(
     val transaction: Long,
     val unfolded: Long? = null,
 ) : PageRef
+
+/** To do with only the questions about one account. */
+data class AccountQuestionsRef(
+    val account: Long,
+) : PageRef

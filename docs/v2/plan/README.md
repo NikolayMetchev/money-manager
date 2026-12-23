@@ -464,7 +464,15 @@ balances are the same, on the files of the tests and on [real ones](#g-groundwor
 - [x] **U13b. What To do needs from the engine.** A "no" ends a question. A decision that lost its target is kept whole with
   both its ends, and can get a new one. Questions can be closed and put off. "I don't know" puts the rest of two amounts on
   Unidentified, and suggested answers don't match everything again. The list was in [the design](../design/ui/todo.md#what-has-to-be-added).
-- [ ] **U14. Build:** To do, including [corrections that lost their target](../design/database/history.md#when-a-reading-loses-a-target)
+- [x] **U14. Build:** To do, including [corrections that lost their target](../design/database/history.md#when-a-reading-loses-a-target).
+  It asks what is missing, whose a card or a name is, which records are one, which source is right, which accounts are one,
+  which rows to leave out, and where a lost correction goes, with putting off, the number on the icon, and the way in from
+  the account and the transaction.
+- [ ] **U14a. The rest of [To do](../design/ui/todo.md).** "Not added yet" (Sources now lists what waits; choosing a strategy for a file is U12b),
+  what was typed and the bank doesn't list (needs an engine function for the days that a source covers), an account or an
+  asset that isn't in the app, asset names that several assets have, accounts suggested by the same amounts on the same days,
+  "yes, and it was a fee" in one request, saving in the background with Undo, what each side shows with [Why](../design/ui/evidence.md#why),
+  the fee account of the last answer, and lists of more than 50 read in parts. Pay comes with U16.
 - [x] **U15. Design:** [Pay](../design/ui/pay.md): all pay, a payslip, a year with its P60, and a pension, also without P60s.
 - [x] **U15a. What pay needs from the engine.** Totals count their own payday, a year that starts half way and a missing payslip
   explain a difference, pay periods are stored, missing payslips and unexplained pay are found, and a person can type a

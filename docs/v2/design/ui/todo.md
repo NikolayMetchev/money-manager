@@ -389,7 +389,7 @@ Unidentified.
 From earlier items: a new account and its card in one request, by `Edit.Create` with facts (U9a), and which records of an
 event that isn't counted belong together (U7a).
 
-**The queries, with the page** (U14), each with a limit in `QuerySpeedTest`:
+**The queries, with the page** (U14, the rest U14a), each with a limit in `QuerySpeedTest`:
 
 - **`ToDoQueries.questions`,** in place of `open`: one entry for each question, with its kind, what it is about, how many
   payments it settles, the accounts for the filter by person, and whether it is put off. In parts, with the counts of all.
