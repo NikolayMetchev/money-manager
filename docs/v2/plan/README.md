@@ -489,9 +489,9 @@ balances are the same, on the files of the tests and on [real ones](#g-groundwor
   attention and what a form starts from.
 - [x] **U17. Design:** [Checks](../design/ui/checks.md). A balance that doesn't agree is shown with what could explain it, and
   a comparison starts with what doesn't agree and counts the rest.
-- [ ] **U17a. What comparing needs from the engine.** One of their events agrees with several of ours, many decisions are worked
-  out once, what only compares matches nothing again, and the comparison says how it paired. The list is in [the
-  design](../design/ui/checks.md#what-has-to-be-added). Done before U18.
+- [x] **U17a. What comparing needs from the engine.** One of their events agrees with several of ours, what only compares
+  matches nothing again, a new account can answer whose one of theirs is, and the comparison says how it paired and what it
+  left out. The list was in [the design](../design/ui/checks.md#what-has-to-be-added).
 - [ ] **U18. Build:** Checks
 - [x] **U19. Design:** [History](../design/ui/history.md). One line for each save, named after its cause, never pruned. A
   change of thousands is counted by what differs, undoing previews what it will do, and what can't be undone says why.

@@ -342,6 +342,14 @@ WHERE source_comparison.comparison_id = ? AND record_line.standing <> 'STATED'
 AND NOT EXISTS (SELECT 1 FROM source_removed WHERE source_removed.source_id = record_line.source_id)
 ORDER BY record_line.record_id, record_line.position;
 
+-- The comparison whose account this decision links, or says is none of ours.
+comparisonOfAccountDecision:
+SELECT comparison_account.comparison_id FROM comparison_account
+WHERE comparison_account.id IN (
+    SELECT comparison_account_id FROM decision_comparison_account WHERE decision_id = :decision
+    UNION SELECT comparison_account_id FROM decision_comparison_account_none WHERE decision_id = :decision
+);
+
 comparisonOfRecord:
 SELECT source_comparison.comparison_id FROM transaction_record
 JOIN source_comparison ON source_comparison.source_id = transaction_record.source_id

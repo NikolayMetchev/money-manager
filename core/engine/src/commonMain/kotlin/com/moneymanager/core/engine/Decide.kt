@@ -66,13 +66,7 @@ suspend fun MoneyManagerDatabase.correctAccount(
     require(account != AnswerAccount.Unknown) { "Choose the account that the amount is about" }
     val record = lineRecord(line)
     return decide(at, listOf(record)) { change ->
-        val chosen =
-            when (account) {
-                is AnswerAccount.Known -> account.account.also { requireKind(it, EntityKind.ACCOUNT) }
-                is AnswerAccount.Fees -> feeAccountOf(account.account, change)
-                is AnswerAccount.New -> typedAccount(account.name, change, at)
-                AnswerAccount.Unknown -> error("Refused above")
-            }
+        val chosen = accountOfAnswer(account, change, at)
         newDecision(change, record).also { reconciliationQueries.chooseLineAccount(it, line, chosen) }
     }
 }
@@ -127,9 +121,11 @@ suspend fun MoneyManagerDatabase.decideSameEvent(
     at: ChangeStamp,
 ): Long {
     require(record != other) { "A record is always the same event as itself" }
-    return decide(at, listOf(record, other)) { change ->
+    val write: suspend (Long) -> Long = { change ->
         newDecision(change, record).also { decisionsQueries.decideSameEvent(it, other, if (same) 1L else 0L) }
     }
+    val about = listOf(record, other)
+    return if (sameEventOnlyCompares(record, other)) decideShown(at, about, write) else decide(at, about, write)
 }
 
 /**
@@ -151,9 +147,10 @@ suspend fun MoneyManagerDatabase.voidRecord(
     at: ChangeStamp,
 ): Long {
     require(reason.isNotBlank()) { "A void decision needs a reason" }
-    return decide(at, listOf(record)) { change ->
+    val write: suspend (Long) -> Long = { change ->
         newDecision(change, record).also { decisionsQueries.insertVoidDecision(it, reason) }
     }
+    return if (voidOnlyCompares(record)) decideShown(at, listOf(record), write) else decide(at, listOf(record), write)
 }
 
 /** Undoes a decision. The sources are believed again. One that lost its target is forgotten. */
@@ -168,9 +165,10 @@ suspend fun MoneyManagerDatabase.withdrawDecision(
         val change = newChange(at)
         val records = decisionsQueries.decisionRecords(decision).awaitAsList()
         preserveShown(records, change)
-        val onlyShows = decisionOnlyShows(decision)
+        // Asked before it goes, as what it is about says whether anything can change by it.
+        val quiet = decisionOnlyShows(decision) || withdrawalOnlyCompares(decision)
         decisionsQueries.withdrawDecision(decision, change)
-        if (onlyShows) {
+        if (quiet) {
             shown(change)
             return@transaction
         }
@@ -194,6 +192,19 @@ internal suspend fun MoneyManagerDatabase.requireKind(
     entity: Long,
     kind: EntityKind,
 ) = require(kindOf(entity) == kind) { "Not an ${kind.name.lowercase()}: $entity" }
+
+/** The account that an answer names, made if it is new. Nobody is no account, which callers refuse. */
+internal suspend fun MoneyManagerDatabase.accountOfAnswer(
+    account: AnswerAccount,
+    change: Long,
+    at: ChangeStamp,
+): Long =
+    when (account) {
+        is AnswerAccount.Known -> account.account.also { requireKind(it, EntityKind.ACCOUNT) }
+        is AnswerAccount.Fees -> feeAccountOf(account.account, change)
+        is AnswerAccount.New -> typedAccount(account.name, change, at)
+        AnswerAccount.Unknown -> error("Callers refuse it")
+    }
 
 /** An account that a person names, as what a person types: it goes again if that is undone. A name that is there is that one. */
 private suspend fun MoneyManagerDatabase.typedAccount(

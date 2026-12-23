@@ -189,11 +189,11 @@ sealed interface RequestDecision {
         val gap: String,
     ) : RequestDecision
 
-    /** The comparison's account [name] is our [account]. */
+    /** The comparison's account [name] is our [account], which may be one that is named for the first time. */
     data class LinkComparisonAccount(
         val comparison: String,
         val name: String,
-        val account: Long,
+        val account: AnswerAccount,
     ) : RequestDecision
 
     /** The comparison's account [name] is none of ours. */
@@ -361,6 +361,8 @@ private suspend fun MoneyManagerDatabase.run(
         for ([source, change] in removed) this.change(source, change, request.time)
         for (edit in request.edits) this.edit(edit, request.time)
         saved = request.typed.map { this.saveTypedRecord(it, request.time) }
+        // What the sources brought may have changed which events of a comparison count.
+        requestChange()?.forgetComparisons()
         for (decision in decided) this.decide(decision.about(saved), request.time)
         this.finishRequest()
     } catch (refused: IllegalArgumentException) {
@@ -378,7 +380,7 @@ private suspend fun MoneyManagerDatabase.canChangeMatches(request: ImportRequest
         request.folderLinks.isNotEmpty() || request.edits.isNotEmpty() || request.typed.isNotEmpty() ||
         request.decisions.any { this.canChangeMatches(it) }
 
-private suspend fun MoneyManagerDatabase.canChangeMatches(decision: RequestDecision): Boolean =
+internal suspend fun MoneyManagerDatabase.canChangeMatches(decision: RequestDecision): Boolean =
     when (decision) {
         is RequestDecision.Categorise,
         is RequestDecision.SetAttribute,
@@ -387,11 +389,33 @@ private suspend fun MoneyManagerDatabase.canChangeMatches(decision: RequestDecis
         is RequestDecision.LoseAgain,
         is RequestDecision.CloseQuestion,
         is RequestDecision.NoPayslip,
-        -> false
+        -> {
+            false
+        }
 
-        is RequestDecision.Withdraw -> !this.decisionOnlyShows(decision.decision)
+        is RequestDecision.Withdraw -> {
+            !this.decisionOnlyShows(decision.decision) && !this.withdrawalOnlyCompares(decision.decision)
+        }
 
-        else -> true
+        is RequestDecision.Void -> {
+            !this.voidOnlyCompares(decision.record)
+        }
+
+        is RequestDecision.SameEvent -> {
+            !this.sameEventOnlyCompares(decision.record, decision.other)
+        }
+
+        is RequestDecision.LinkComparisonAccount -> {
+            decision.account !is AnswerAccount.Known || !this.linkOnlyCompares(decision.comparison)
+        }
+
+        is RequestDecision.NoComparisonAccount -> {
+            !this.linkOnlyCompares(decision.comparison)
+        }
+
+        else -> {
+            true
+        }
     }
 
 private suspend fun MoneyManagerDatabase.change(

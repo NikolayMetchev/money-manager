@@ -2,6 +2,8 @@ package com.moneymanager.test.comparison
 
 import com.moneymanager.bigdecimal.BigDecimal
 import com.moneymanager.core.engine.ComparedLeg
+import com.moneymanager.core.engine.ComparedPair
+import com.moneymanager.core.engine.PairedBy
 import com.moneymanager.core.engine.pairComparison
 import com.moneymanager.domain.model.AccountId
 import com.moneymanager.domain.model.CryptoAsset
@@ -183,7 +185,7 @@ class ComparisonPairingParityTest {
 
         assertEquals(
             old.matches.map { match -> Triple(match.sourceLegs.ids(), match.realLegs.ids(), match.matchId) }.toSet(),
-            new.pairs.map { pair -> Triple(pair.theirs.map { it.id }.sorted(), pair.ours.map { it.id }.sorted(), pair.decision) }.toSet(),
+            new.pairs.map { pair -> Triple(pair.theirs.map { it.id }.sorted(), pair.ours.map { it.id }.sorted(), pair.match) }.toSet(),
         )
         assertEquals(old.missingInMm.map { it.leg.transactionId }.sorted(), new.onlyTheirs.map { it.id }.sorted())
         assertEquals(old.missingInSource.map { it.leg.transactionId }.sorted(), new.onlyOurs.map { it.id }.sorted())
@@ -196,13 +198,17 @@ class ComparisonPairingParityTest {
         )
         assertEquals(old.nearMatches.size, new.pairs.count { !it.agrees })
         return setOfNotNull(
-            "stored".takeIf { new.pairs.any { pair -> pair.decision != null } },
+            "stored".takeIf { new.pairs.any { pair -> pair.match != null } },
             "near".takeIf { new.pairs.any { pair -> !pair.agrees } },
             "bundle".takeIf { new.pairs.any { pair -> pair.theirs.size > 1 } },
             "split".takeIf { new.pairs.any { pair -> pair.ours.size > 1 } },
             "unknown asset".takeIf { new.unknownAssets.isNotEmpty() },
         )
     }
+
+    /** The one match of a pair that a person made: `main` has one for each. */
+    private val ComparedPair.match: Long?
+        get() = (by as? PairedBy.Person)?.decisions?.single()
 
     private fun List<ReconciliationLeg>.ids() = map { it.transactionId }.sorted()
 
