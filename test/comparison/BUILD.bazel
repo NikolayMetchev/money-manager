@@ -48,6 +48,7 @@ kmp_test(
         "//app/model/reconciliation",
         "//app/reconciliation",
         "//test/core/db",
+        "//core/queries",
     ],
     jvm_srcs = glob(["src/jvmTest/kotlin/**/*.kt"]),
     deps = [

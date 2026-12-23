@@ -53,19 +53,19 @@ internal fun recordsFitWindow(
     return first.days.any { a -> second.days.any { b -> businessDaysApart(a, b, limit, holidays) <= limit } }
 }
 
-private data class AccountKey(
+internal data class AccountKey(
     val id: Long?,
     val name: String,
 )
 
 private fun Movement.accountKey(): AccountKey = AccountKey(accountId, if (accountId == null) account else "")
 
-private data class CoverageKey(
+internal data class CoverageKey(
     val source: String,
     val account: AccountKey,
 )
 
-private data class Coverage(
+internal data class Coverage(
     val first: String,
     val last: String,
 ) {
@@ -348,7 +348,7 @@ private fun groupsFit(
             }
         }
 
-private fun matchStep(
+internal fun matchStep(
     first: Record,
     second: Record,
     coverage: Map<CoverageKey, Coverage>,
@@ -569,3 +569,8 @@ private fun Matched.joiningHalves(passing: List<Record>): Matched {
     }
     return Matched(joined, suggestions.map { it.copy(records = it.records.map { record -> whole[record] ?: record }.distinct()) })
 }
+
+internal fun coverageKey(
+    record: Record,
+    movement: Movement,
+): CoverageKey = CoverageKey(record.source.value, movement.accountKey())

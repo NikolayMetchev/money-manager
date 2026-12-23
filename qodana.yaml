@@ -304,6 +304,8 @@ exclude:
   # receiver's type lives in another module, so its members resolve to nothing here.
   - name: UnusedReceiverParameter
     paths:
+      # [5] — each receiver is a LazyListScope or a ComposeUiTest whose item or setContent the body calls; the linter doesn't resolve them.
+      - screens/why/src/commonMain/kotlin/com/moneymanager/screens/why/SourceScreen.kt
       # [5] — each receiver is the database, whose generated queries the check runs.
       - core/sampledata/src/jvmTest/kotlin/com/moneymanager/core/sampledata/SampleFeatureChecks.kt
       # [5] — the receiver is the database, whose generated queries the helper runs.
@@ -621,8 +623,6 @@ exclude:
       - core/strategy/src/commonMain/kotlin/com/moneymanager/core/strategy/Marked.kt
       # [2] - temporary: OpenedFile: used only higher in the stack. This line goes with the first use.
       - core/strategy/src/commonMain/kotlin/com/moneymanager/core/strategy/OpenedFile.kt
-      # [2] - temporary: AskDialog: used only higher in the stack. This line goes with the first use.
-      - screens/parts/src/commonMain/kotlin/com/moneymanager/screens/parts/Dialogs.kt
       # [2] - temporary: ARROW_RIGHT: used only higher in the stack. This line goes with the first use.
       - screens/parts/src/commonMain/kotlin/com/moneymanager/screens/parts/Icon.kt
       # [5] — v2's desktop entry point: main() and the functions it calls in the same file, reported in some scans
