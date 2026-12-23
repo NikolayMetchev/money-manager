@@ -1,0 +1,86 @@
+-- What the Transactions place reads (core/queries). A part of the list is narrowed from a part of the transactions in date
+-- order, so each of these asks about some ids.
+
+-- Those of which one of the texts has :text in it: the description, what a record calls it, an account or an attribute.
+transactionsMatchingText:
+SELECT t.id FROM ledger_transaction AS t
+WHERE t.id IN :ids AND (
+    instr(lower(t.description), lower(:text)) > 0
+    OR EXISTS (
+        SELECT 1 FROM transaction_record_match AS m JOIN transaction_record AS r ON r.id = m.record_id
+        WHERE m.transaction_id = t.id AND instr(lower(r.description), lower(:text)) > 0
+    )
+    OR EXISTS (
+        SELECT 1 FROM leg LEFT JOIN leg_account ON leg_account.leg_id = leg.id LEFT JOIN entity ON entity.id = leg_account.account_id
+        WHERE leg.transaction_id = t.id AND instr(lower(coalesce(entity.name, leg.account)), lower(:text)) > 0
+    )
+    OR EXISTS (
+        SELECT 1 FROM transaction_attribute
+        WHERE transaction_attribute.transaction_id = t.id AND instr(lower(transaction_attribute.attribute_value), lower(:text)) > 0
+    )
+);
+
+transactionsOfSource:
+SELECT DISTINCT m.transaction_id FROM transaction_record_match AS m
+JOIN transaction_record AS r ON r.id = m.record_id
+WHERE m.transaction_id IN :ids AND r.source_id = :source;
+
+transactionsWithAttribute:
+SELECT transaction_attribute.transaction_id FROM transaction_attribute
+JOIN attribute_name ON attribute_name.id = transaction_attribute.attribute_name_id
+WHERE transaction_attribute.transaction_id IN :ids AND attribute_name.name = :name
+AND (:value = '' OR instr(lower(transaction_attribute.attribute_value), lower(:value)) > 0);
+
+categoriesOfTransactions:
+SELECT transaction_category.transaction_id, category.id, category.name FROM transaction_category
+JOIN category ON category.id = transaction_category.category_id
+WHERE transaction_category.transaction_id IN ?;
+
+refundsAmong:
+SELECT refund_id FROM resolved_refund WHERE refund_id IN ?;
+
+-- Accounts of ours among these: one that someone owns is known from the owners, one with a statement of its own from here.
+accountsWithStatementsAmong:
+SELECT DISTINCT record_line_account.account_id FROM record_line_account
+JOIN record_line ON record_line.id = record_line_account.record_line_id
+WHERE record_line_account.account_id IN ? AND record_line.standing = 'OWN';
+
+purchaseOfRefund:
+SELECT purchase_id FROM resolved_refund WHERE refund_id = ?;
+
+refundsOfPurchase:
+SELECT refund_id FROM resolved_refund WHERE purchase_id = ? ORDER BY refund_id;
+
+-- The records of a transaction that a person typed, with what each said last.
+typedRecordsOfTransaction:
+SELECT m.record_id, 'typed:' || source.id AS source_key, typed_record_content.content
+FROM transaction_record_match AS m
+JOIN transaction_record ON transaction_record.id = m.record_id
+JOIN source ON source.id = transaction_record.source_id
+JOIN typed_record_content ON typed_record_content.source_id = source.id
+WHERE m.transaction_id = ? AND typed_record_content.change_id = (
+    SELECT max(change_id) FROM typed_record_content AS latest WHERE latest.source_id = source.id
+)
+ORDER BY m.record_id;
+
+-- The lines that support the amounts of a transaction, the newest source first.
+linesOfTransaction:
+SELECT record_line_match.leg_id, record_line.id AS line_id, record_line.record_id, record_line.standing, record_line.amount
+FROM leg
+JOIN record_line_match ON record_line_match.leg_id = leg.id
+JOIN record_line ON record_line.id = record_line_match.line_id
+JOIN source ON source.id = record_line.source_id
+WHERE leg.transaction_id = ?
+ORDER BY record_line.standing DESC, source.produced_at DESC, record_line.id DESC;
+
+-- The latest category that a transaction of this account was given.
+lastCategoryOfAccount:
+SELECT category.id, category.name FROM leg_account
+JOIN leg ON leg.id = leg_account.leg_id
+JOIN transaction_category ON transaction_category.transaction_id = leg.transaction_id
+JOIN category ON category.id = transaction_category.category_id
+WHERE leg_account.account_id = ?
+ORDER BY leg.event_date DESC, leg.timestamp DESC LIMIT 1;
+
+attributeNames:
+SELECT name FROM attribute_name ORDER BY name;

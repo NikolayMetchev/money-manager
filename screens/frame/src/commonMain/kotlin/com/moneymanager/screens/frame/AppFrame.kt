@@ -124,6 +124,7 @@ fun AppFrame(
                             revision = revision,
                             opens = { moveTo(navigation.open(location.opened(depth, it))) },
                             goes = ::goTo,
+                            closes = { if (depth > 0) moveTo(navigation.up(location.closed(depth))) },
                         )
                     val pane = if (ref == null) screens.list(location.place) else screens.page(ref)
                     pane(scope)
@@ -147,6 +148,7 @@ fun AppFrame(
                 .focusRequester(focus)
                 .focusable(),
         ) {
+            screens.forEach { it.overlay()?.invoke() }
             if (Theme.smallScreen) {
                 Column {
                     Box(Modifier.weight(1f)) {

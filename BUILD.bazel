@@ -297,6 +297,10 @@ kmp_modules(
         "//screens/why:why_module",
         "//pages/why:test_module",
         "//screens/why:test_module",
+        "//pages/transactions:transactions_module",
+        "//pages/transactions:test_module",
+        "//screens/transactions:transactions_module",
+        "//screens/transactions:test_module",
     ],
     visibility = ["//visibility:public"],
 )

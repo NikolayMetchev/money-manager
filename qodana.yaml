@@ -660,11 +660,11 @@ exclude:
       - core/engine/src/commonMain/kotlin/com/moneymanager/core/engine/DecisionsInForce.kt
       # [2] - temporary: MergeRefused, ShownAmount, ShownTransaction: used only higher in the stack. This line goes with the first use.
       - core/engine/src/commonMain/kotlin/com/moneymanager/core/engine/ImportReport.kt
-      # [2] - temporary: WORKED_OUT_SET_ASIDE, age, claims, conclude, corrected, sameAs, side: used only higher in the stack. This line goes with the first use.
+      # [2] - temporary: WORKED_OUT_SET_ASIDE, age, claims, conclude, corrected, sameAs: used only higher in the stack. This line goes with the first use.
       - core/engine/src/commonMain/kotlin/com/moneymanager/core/engine/Legs.kt
-      # [2] - temporary: AddFacts, Delete, InstitutionName, Merge, NotSame, Pattern, RemoveFact, Rename, canChangeMatches, copied, edit, identities: used only higher in the stack. This line goes with the first use.
+      # [2] - temporary: AddFacts, Delete, InstitutionName, Merge, NotSame, Pattern, RemoveFact, Rename, canChangeMatches, copied, identities: used only higher in the stack. This line goes with the first use.
       - core/engine/src/commonMain/kotlin/com/moneymanager/core/engine/Requests.kt
-      # [2] - temporary: DatabaseRow, Decided, OCR, PdfLineBox, PdfMethod, PdfPageContent, Via, databaseRows, exchangeHalf, exchangedLines, landingVariants, landings, passesThrough, variants: used only higher in the stack. This line goes with the first use.
+      # [2] - temporary: DatabaseRow, Decided, OCR, PdfLineBox, PdfMethod, PdfPageContent, Via, databaseRows, exchangeHalf, landingVariants, landings, passesThrough, variants: used only higher in the stack. This line goes with the first use.
       - core/engine/src/commonMain/kotlin/com/moneymanager/core/engine/Transfer.kt
       # [2] - temporary: accountOf, readAgain, reread, typedPages: used only higher in the stack. This line goes with the first use.
       - core/imports/src/commonMain/kotlin/com/moneymanager/core/imports/ReadAgain.kt

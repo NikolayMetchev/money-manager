@@ -19,6 +19,9 @@ interface Screens {
 
     /** The page of one thing, whichever place it was reached from. */
     fun page(ref: PageRef): PaneContent? = null
+
+    /** What stands over whichever page is shown, such as a question about a save that goes on. */
+    fun overlay(): (@Composable () -> Unit)? = null
 }
 
 /** What the frame gives a list or a page. */
@@ -32,11 +35,15 @@ class PaneScope internal constructor(
     private val revision: String,
     private val opens: (PageRef) -> Unit,
     private val goes: (Place) -> Unit,
+    private val closes: () -> Unit,
 ) {
     /** Shows the page of [ref] after this one, in place of whatever was opened from here. */
     fun open(ref: PageRef) = opens(ref)
 
     fun goTo(place: Place) = goes(place)
+
+    /** Leaves this page for the one it was opened from, as a form does once it is sent. */
+    fun close() = closes()
 
     /**
      * Reads what a page shows: again when one of [keys] changes, and after every save, so that an open page stays
