@@ -44,24 +44,6 @@ suspend fun MoneyManagerDatabase.editCategory(
         true
     }
 
-/** Changes categories as decisions about records. Refunds inherit their purchase unless explicitly categorised. */
-suspend fun MoneyManagerDatabase.assignCategories(
-    transactions: Set<Long>,
-    category: Long?,
-    at: ChangeStamp,
-) {
-    if (transactions.isEmpty()) return
-    this.transaction {
-        category?.let { categoriesQueries.categoryById(it).awaitAsOne() }
-        val change = newChange(at)
-        for (transaction in transactions.sorted()) {
-            decideCategory(transaction, category, change)
-        }
-        keepOnlyDifferences(change)
-        ledgerQueries.renewMark()
-    }
-}
-
 /** The caller chooses where payments assigned to the removed category go. */
 suspend fun MoneyManagerDatabase.removeCategory(
     category: Long,

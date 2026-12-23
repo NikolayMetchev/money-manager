@@ -6,7 +6,9 @@ import app.cash.sqldelight.async.coroutines.awaitAsOneOrNull
 import com.moneymanager.bigdecimal.BigDecimal
 import com.moneymanager.core.db.preserveTransactionVersion
 import com.moneymanager.core.db.sql.MoneyManagerDatabase
+import com.moneymanager.core.model.AccountRecord
 import com.moneymanager.core.model.ChangeStamp
+import com.moneymanager.core.model.Fact
 import kotlinx.datetime.LocalDate
 
 /**
@@ -46,6 +48,51 @@ suspend fun MoneyManagerDatabase.correctDescription(
         newDecision(change, record).also { decisionsQueries.correctDescription(it, description) }
     }
 }
+
+/**
+ * Says which account a line is really about. An account that isn't there yet is named, and made with the same save. Nobody
+ * can be said to have had it: that is what a source leaves open.
+ */
+suspend fun MoneyManagerDatabase.correctAccount(
+    line: Long,
+    account: AnswerAccount,
+    at: ChangeStamp,
+): Long {
+    require(account != AnswerAccount.Unknown) { "Choose the account that the amount is about" }
+    val record = lineRecord(line)
+    return decide(at, listOf(record)) { change ->
+        val chosen =
+            when (account) {
+                is AnswerAccount.Known -> account.account.also { requireKind(it, EntityKind.ACCOUNT) }
+                is AnswerAccount.Fees -> feeAccountOf(account.account, change)
+                is AnswerAccount.New -> typedAccount(account.name, change, at)
+                AnswerAccount.Unknown -> error("Refused above")
+            }
+        newDecision(change, record).also { reconciliationQueries.chooseLineAccount(it, line, chosen) }
+    }
+}
+
+/** Says which asset a line is really in. */
+suspend fun MoneyManagerDatabase.correctAsset(
+    line: Long,
+    asset: Long,
+    at: ChangeStamp,
+): Long {
+    val record = lineRecord(line)
+    requireKind(asset, EntityKind.ASSET)
+    return decide(at, listOf(record)) { change ->
+        newDecision(change, record).also { decisionsQueries.correctAsset(it, line, asset) }
+    }
+}
+
+/** Says that a record's event did happen, though its source says otherwise, as of a declined card payment. */
+suspend fun MoneyManagerDatabase.happened(
+    record: Long,
+    at: ChangeStamp,
+): Long =
+    decide(at, listOf(record)) { change ->
+        newDecision(change, record).also { decisionsQueries.insertHappenedDecision(it) }
+    }
 
 /**
  * Believes this record for one fact, even if a newer record says otherwise. Nothing is copied: the decision points at the
@@ -100,16 +147,57 @@ suspend fun MoneyManagerDatabase.withdrawDecision(
     this.transaction {
         require(decisionsQueries.decisionInForce(decision).awaitAsOne()) { "Decision $decision is not in force" }
         val change = newChange(at)
-        preserveShown(decisionsQueries.decisionRecords(decision).awaitAsList(), change)
+        val records = decisionsQueries.decisionRecords(decision).awaitAsList()
+        preserveShown(records, change)
+        val onlyShows = decisionOnlyShows(decision)
         decisionsQueries.withdrawDecision(decision, change)
+        if (onlyShows) {
+            shown(change)
+            return@transaction
+        }
         entityDecisionHistory(decision, change, "REMOVED")
-        refreshAccountRecognition(change)
-        refreshAssetRecognition(change)
+        // Only what a person decided about accounts, people and assets can change who is who.
+        if (records.isEmpty()) {
+            refreshAccountRecognition(change)
+            refreshAssetRecognition(change)
+        }
         settle(change)
     }
 }
 
-private suspend fun MoneyManagerDatabase.lineRecord(line: Long): Long = this.decisionsQueries.lineRecord(line).awaitAsOne()
+internal suspend fun MoneyManagerDatabase.decisionOnlyShows(decision: Long): Boolean =
+    decisionsQueries.decisionOnlyShows(decision).awaitAsOne()
+
+private suspend fun MoneyManagerDatabase.lineRecord(line: Long): Long =
+    requireNotNull(decisionsQueries.lineRecord(line).awaitAsOneOrNull()) { "There is no line $line" }
+
+private suspend fun MoneyManagerDatabase.requireKind(
+    entity: Long,
+    kind: EntityKind,
+) = require(kindOf(entity) == kind) { "Not an ${kind.name.lowercase()}: $entity" }
+
+/** An account that a person names, as what a person types: it goes again if that is undone. A name that is there is that one. */
+private suspend fun MoneyManagerDatabase.typedAccount(
+    name: String,
+    change: Long,
+    at: ChangeStamp,
+): Long {
+    val trimmed = name.trim()
+    require(trimmed.isNotEmpty()) { "A new account needs a name" }
+    val writer = ReportedEntityWriter(this, newTypedSource(change, at))
+    val record = checkNotNull(writer.storeAccount(AccountRecord(listOf(Fact(trimmed)), emptyList())))
+    refreshAccountRecognition(change)
+    return entitiesQueries.recordEntity(record).awaitAsOne()
+}
+
+/**
+ * Saves what only shows differently, such as a category: nothing is matched again. The earlier versions that were kept
+ * of transactions which come out the same are dropped, and the database's mark is renewed.
+ */
+internal suspend fun MoneyManagerDatabase.shown(change: Long) {
+    keepOnlyDifferences(change)
+    ledgerQueries.renewMark()
+}
 
 internal suspend fun MoneyManagerDatabase.newDecision(
     change: Long,
@@ -142,7 +230,7 @@ internal suspend fun <T> MoneyManagerDatabase.decide(
  * Keeps how the transactions of [records] are shown before a decision about them. A category or a refund is no part of what a
  * rebuild compares, and shows on the refunds of a purchase and on the purchase of a refund too.
  */
-private suspend fun MoneyManagerDatabase.preserveShown(
+internal suspend fun MoneyManagerDatabase.preserveShown(
     records: List<Long>,
     change: Long,
 ) {

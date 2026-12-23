@@ -1,6 +1,5 @@
 package com.moneymanager.core.engine
 
-import app.cash.sqldelight.async.coroutines.awaitAsList
 import com.moneymanager.core.db.dropUnalteredVersions
 import com.moneymanager.core.db.sql.MoneyManagerDatabase
 import kotlinx.coroutines.currentCoroutineContext
@@ -70,12 +69,11 @@ private suspend fun MoneyManagerDatabase.conclude(
     about: Set<Long>,
 ) {
     val worked = this.concludeAll()
-    val setAside =
-        this.ledgerQueries
-            .setAsideRecords()
-            .awaitAsList()
-            .filter { it.record_id in about }
-    require(setAside.none { it.reason == SIDES_DISAGREE }) { "The transaction would not add up" }
+    val disagreeing =
+        worked.conclusions.filter { conclusion ->
+            conclusion.setAside == SIDES_DISAGREE && conclusion.records.any { it.id in about }
+        }
+    if (disagreeing.isNotEmpty()) throw DoesNotAddUp(disagreeing.flatMap { it.unbalanced })
     this.replaceConclusions(worked.counted, change)
     this.cleanupUnusedAccountPeople(change)
     this.cleanupUnusedAssets()

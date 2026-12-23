@@ -4,7 +4,7 @@ import app.cash.sqldelight.async.coroutines.awaitAsList
 import com.moneymanager.core.db.sql.MoneyManagerDatabase
 import com.moneymanager.core.engine.EntityKind
 import com.moneymanager.core.engine.MergeOutcome
-import com.moneymanager.core.engine.assignCategories
+import com.moneymanager.core.engine.categorise
 import com.moneymanager.core.engine.createCategory
 import com.moneymanager.core.engine.createEntity
 import com.moneymanager.core.engine.mergeEntity
@@ -42,7 +42,7 @@ class SpendingQueriesTest {
     private suspend fun MoneyManagerDatabase.categoriseAsFood() {
         val category = createCategory("Food", null, NOW.onTestDevice())
         val first = ledgerQueries.matchedRecords().awaitAsList().minOf { it.transaction_id }
-        assignCategories(setOf(first), category, NOW.onTestDevice())
+        categorise(listOf(recordIn(first)), category, NOW.onTestDevice())
     }
 
     private fun spending(
@@ -128,3 +128,10 @@ class SpendingQueriesTest {
     private suspend fun MoneyManagerDatabase.ownAccount(name: String) =
         AccountQueries(this).snapshot().accounts.single { it.account.name == name }
 }
+
+internal suspend fun MoneyManagerDatabase.recordIn(transaction: Long): Long =
+    ledgerQueries
+        .transactionRecords(transaction)
+        .awaitAsList()
+        .first()
+        .id
