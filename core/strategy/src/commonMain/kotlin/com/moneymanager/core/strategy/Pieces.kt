@@ -12,10 +12,17 @@ import com.moneymanager.core.model.Gap
 import com.moneymanager.core.model.GapKind
 import com.moneymanager.core.model.LineFigure
 import com.moneymanager.core.model.OrderNumber
+import com.moneymanager.core.model.PayPeriod
 import com.moneymanager.core.model.PersonIdentifier
 import com.moneymanager.core.model.PersonRecord
 import com.moneymanager.core.model.Place
 import com.moneymanager.core.model.TransactionIdentifier
+import kotlinx.datetime.DateTimeUnit
+import kotlinx.datetime.LocalDate
+import kotlinx.datetime.TimeZone
+import kotlinx.datetime.minus
+import kotlinx.datetime.plus
+import kotlinx.datetime.toLocalDateTime
 import kotlin.time.Instant
 
 /** What the rules said about one row, each part filled in by the first rule that gave it something that isn't blank. */
@@ -36,6 +43,7 @@ internal class Piece(
     var void: String? = null
     val gaps = mutableListOf<Gap>()
     var allBalances: Boolean? = null
+    var payPeriod: PayPeriod? = null
     val entities = mutableListOf<EntityRecord>()
     val order = OrderBuild()
     val sets = LinkedHashMap<String, Fact<String>>()
@@ -151,6 +159,7 @@ private fun Evaluation.fill(
     if (piece.void == null) then.void?.let { piece.void = text(it)?.value }
     piece.gaps += then.gaps.map { Gap(it.name, if (it.kind == GapKindPart.PART) GapKind.PART else GapKind.EVENT) }
     if (piece.allBalances == null) piece.allBalances = then.allBalances
+    if (piece.payPeriod == null) then.payPeriod?.let { piece.payPeriod = payPeriod(it) }
     then.account?.let { account(it) }?.let { piece.entities += it }
     then.person?.let { person(it) }?.let { piece.entities += it }
     then.order?.let { fillOrder(piece.order, it, piece) }
@@ -161,6 +170,43 @@ private fun Evaluation.fill(
         }
     }
 }
+
+private fun Evaluation.payPeriod(part: PayPeriodPart): PayPeriod? {
+    val payDay =
+        when (val time = time(part.payDay)?.value) {
+            is EventTime.DateOnly -> time.date
+            is EventTime.Exact -> time.instant.toLocalDateTime(TimeZone.UTC).date
+            null -> return null
+        }
+    val sameYear = LocalDate.parse("${payDay.year}-${part.yearStart}")
+    val yearStart = if (sameYear <= payDay) sameYear else sameYear.minus(1, DateTimeUnit.YEAR)
+
+    fun number(
+        value: Value?,
+        last: Int,
+    ): Int? =
+        value
+            ?.let { text(it) }
+            ?.value
+            ?.trim()
+            ?.toIntOrNull()
+            ?.takeIf { it in 1..last }
+
+    number(part.month, MONTHS)?.let {
+        val first = yearStart.plus(it - 1, DateTimeUnit.MONTH)
+        return PayPeriod(first, first.plus(1, DateTimeUnit.MONTH).minus(1, DateTimeUnit.DAY), yearStart)
+    }
+    number(part.week, WEEKS)?.let {
+        val first = yearStart.plus((it - 1) * DAYS, DateTimeUnit.DAY)
+        return PayPeriod(first, first.plus(DAYS - 1, DateTimeUnit.DAY), yearStart)
+    }
+    return PayPeriod(payDay, payDay, yearStart)
+}
+
+// A year numbers 12 months, and up to week 56 for a fortnightly or four-weekly payroll.
+private const val MONTHS = 12
+private const val WEEKS = 56
+private const val DAYS = 7
 
 private fun Evaluation.identifiers(parts: Map<String, Value>): List<TransactionIdentifier> =
     parts.mapNotNull { [type, value] -> text(value)?.let { TransactionIdentifier(type, it.value.trim()) } }

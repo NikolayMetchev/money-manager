@@ -387,6 +387,8 @@ internal suspend fun MoneyManagerDatabase.storeRecord(
     }
     reconciliationQueries.clearAllBalances(id)
     if (record.allBalances) reconciliationQueries.saveAllBalances(id)
+    queries.clearPayPeriod(id)
+    record.payPeriod?.let { queries.savePayPeriod(id, it.firstDate.toString(), it.lastDate.toString(), it.yearStart.toString()) }
     ordersQueries.clearRecordOrder(id)
     record.fillOf?.let { ordersQueries.saveOrderFill(id, this.orderId(it)) }
     val lineIds = mutableListOf<Long>()
@@ -418,7 +420,7 @@ internal suspend fun MoneyManagerDatabase.storeRecord(
         if (line.exchanged) queries.markLineExchanged(lineId)
         attributesQueries.clearLineFigure(lineId)
         line.figure?.let { attributesQueries.saveLineFigure(lineId, it.subject.trim(), it.figure.trim()) }
-        this.storeStatedFigure(lineId, line.standing, record)
+        this.storeStatedFigure(lineId, line.standing, record.moment)
         if (responses == null) {
             for (row in line.rows) queries.linkRow(lineId, source, row.sheet.toLong(), row.row.toLong())
         } else {
@@ -455,10 +457,10 @@ internal suspend fun MoneyManagerDatabase.storeRecord(
 }
 
 /** Keeps what kind of figure a stated line is, and when it holds. */
-private suspend fun MoneyManagerDatabase.storeStatedFigure(
+internal suspend fun MoneyManagerDatabase.storeStatedFigure(
     line: Long,
     standing: Standing,
-    record: Record,
+    moment: Instant,
 ) {
     val queries = reconciliationQueries
     queries.clearStatedBalance(line)
@@ -467,11 +469,11 @@ private suspend fun MoneyManagerDatabase.storeStatedFigure(
     val figure = (standing as? Standing.Stated)?.figure ?: return
     when (figure) {
         is StatedFigure.Balance -> {
-            queries.saveStatedBalance(line, (figure.at ?: record.moment).epochSeconds)
+            queries.saveStatedBalance(line, (figure.at ?: moment).epochSeconds)
         }
 
         is StatedFigure.Worth -> {
-            queries.saveStatedWorth(line, (figure.at ?: record.moment).epochSeconds)
+            queries.saveStatedWorth(line, (figure.at ?: moment).epochSeconds)
         }
 
         is StatedFigure.Total -> {

@@ -7,6 +7,7 @@ import com.moneymanager.core.model.ImportLine
 import com.moneymanager.core.model.ImportRecord
 import com.moneymanager.core.model.LineAccount
 import com.moneymanager.core.model.Outcome
+import com.moneymanager.core.model.PayPeriod
 import com.moneymanager.core.model.Place
 import com.moneymanager.core.model.SourceRow
 import com.moneymanager.core.model.Standing
@@ -127,6 +128,7 @@ private fun checkBatch(
                 .size == record.attributes.size,
         )
         require((record.outcome as? Outcome.Declined)?.reason?.isBlank() != true) { "A declined record needs a reason" }
+        record.payPeriod?.let(::requireOrdered)
         val assets =
             record.lines.mapIndexed { index, line ->
                 when (val account = line.account) {
@@ -301,3 +303,6 @@ private fun checkOrders(
 
 /** A payment passed on: the card, the account in, the account out, the payee. */
 private const val PASSING_LINES = 4
+
+internal fun requireOrdered(period: PayPeriod) =
+    require(period.yearStart <= period.firstDate && period.firstDate <= period.lastDate) { "A pay period ends before it starts" }

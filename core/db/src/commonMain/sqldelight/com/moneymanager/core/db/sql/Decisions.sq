@@ -285,6 +285,7 @@ BEGIN
     DELETE FROM decision_category_none WHERE decision_id IN (SELECT decision_id FROM decision_source WHERE source_id = old.id);
     DELETE FROM decision_gap_answer WHERE decision_id IN (SELECT decision_id FROM decision_source WHERE source_id = old.id);
     DELETE FROM decision_gap_nothing WHERE decision_id IN (SELECT decision_id FROM decision_source WHERE source_id = old.id);
+    DELETE FROM decision_no_payslip WHERE decision_id IN (SELECT decision_id FROM decision_source WHERE source_id = old.id);
     DELETE FROM decision_adopt WHERE decision_id IN (SELECT decision_id FROM decision_source WHERE source_id = old.id);
     DELETE FROM decision_comparison_account WHERE decision_id IN (SELECT decision_id FROM decision_source WHERE source_id = old.id);
     DELETE FROM decision_comparison_account_none WHERE decision_id IN (SELECT decision_id FROM decision_source WHERE source_id = old.id);
@@ -777,6 +778,7 @@ SELECT EXISTS (SELECT 1 FROM decision_category WHERE decision_id = :decision)
     OR EXISTS (SELECT 1 FROM decision_attribute WHERE decision_id = :decision)
     OR EXISTS (SELECT 1 FROM decision_attribute_removed WHERE decision_id = :decision)
     OR EXISTS (SELECT 1 FROM decision_refund WHERE decision_id = :decision)
+    OR EXISTS (SELECT 1 FROM decision_no_payslip WHERE decision_id = :decision)
     -- Neither is about anything that counts: one has lost its target, the other only says that a question is closed.
     OR EXISTS (SELECT 1 FROM decision_unpaired WHERE decision_id = :decision)
     OR EXISTS (SELECT 1 FROM decision_question_closed WHERE decision_id = :decision);
@@ -840,6 +842,7 @@ UNION ALL SELECT 'ATTRIBUTE_REMOVED', '', attribute_name.name, 0 FROM decision_a
 UNION ALL SELECT 'CATEGORY', CAST(category_id AS TEXT), '', 0 FROM decision_category WHERE decision_id = :decision
 UNION ALL SELECT 'NO_CATEGORY', '', '', 0 FROM decision_category_none WHERE decision_id = :decision
 UNION ALL SELECT 'NOTHING_MISSING', '', gap_name, 0 FROM decision_gap_nothing WHERE decision_id = :decision
+UNION ALL SELECT 'NO_PAYSLIP', first_date, last_date, 0 FROM decision_no_payslip WHERE decision_id = :decision
 UNION ALL SELECT 'ANSWER', '', gap_name, answer_record_id FROM decision_gap_answer WHERE decision_id = :decision
 UNION ALL SELECT 'SAME_EVENT', CAST(same AS TEXT), '', other_record_id FROM decision_same_event WHERE decision_id = :decision
 UNION ALL SELECT 'REFUND', CAST(refund AS TEXT), '', purchase_record_id FROM decision_refund WHERE decision_id = :decision;

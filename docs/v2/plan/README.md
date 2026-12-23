@@ -458,14 +458,16 @@ balances are the same, on the files of the tests and on [real ones](#g-groundwor
   Unidentified, and suggested answers don't match everything again. The list was in [the design](../design/ui/todo.md#what-has-to-be-added).
 - [ ] **U14. Build:** To do, including [corrections that lost their target](../design/database/history.md#when-a-reading-loses-a-target)
 - [x] **U15. Design:** [Pay](../design/ui/pay.md): all pay, a payslip, a year with its P60, and a pension, also without P60s.
-- [ ] **U15a. What pay needs from the engine.** Totals count their own payday, a year that starts half way and a missing payslip
+- [x] **U15a. What pay needs from the engine.** Totals count their own payday, a year that starts half way and a missing payslip
   explain a difference, pay periods are stored, missing payslips and unexplained pay are found, and a person can type a
-  document. The list is in [the design](../design/ui/pay.md#what-has-to-be-added). It takes over the old tests of the payslip
-  and P60 planners. Typing builds on what U7b adds for payments. Done before U16.
+  document. The list was in [the design](../design/ui/pay.md#what-has-to-be-added). The old tests of the payslip and P60
+  planners that are about figures and missing payslips are taken over. Those about how labels are read are U15b's, and those
+  about the lists and what a form starts from are U16's.
 - [ ] **U15b. What pay needs from the strategies.** Figures for every deduction and contribution and their totals so far,
   pensions named after their provider, pay periods, and a strategy that reads what a person typed on a PDF's page. Done
   after U15a and before U16.
-- [ ] **U16. Build:** Pay
+- [ ] **U16. Build:** Pay. It takes over what is left of the old tests of the payslip and P60 planners: the lists of what needs
+  attention and what a form starts from.
 - [x] **U17. Design:** [Checks](../design/ui/checks.md). A balance that doesn't agree is shown with what could explain it, and
   a comparison starts with what doesn't agree and counts the rest.
 - [ ] **U17a. What comparing needs from the engine.** One of their events agrees with several of ours, many decisions are worked

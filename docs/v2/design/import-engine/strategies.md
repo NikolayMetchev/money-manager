@@ -101,6 +101,7 @@ has already said what that line is.
 | `void` | Why it didn't happen, such as a declined payment | The first |
 | `gaps` | What the source says is [missing](../database/reconciliation.md#gaps) | All |
 | `allBalances` | `true` if the balances in this record are [all that the account holds](../database/reconciliation.md#checking-balances) | The first |
+| `payPeriod` | The days that the record pays for: a `payDay`, the day each year starts (`yearStart`), and the `month` or `week` that it states | The first |
 | `account`, `person` | An account or a person by themselves, as when an API lists them | All |
 | `order` | [An order by itself](#orders) | The first of each part |
 

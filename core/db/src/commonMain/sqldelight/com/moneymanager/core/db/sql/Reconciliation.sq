@@ -21,6 +21,15 @@ CREATE TABLE decision_gap_nothing (
     FOREIGN KEY (decision_id) REFERENCES decision(id) ON DELETE CASCADE
 );
 
+-- There was no payslip for the days, after the payslip of the decision's record: unpaid leave, say.
+CREATE TABLE decision_no_payslip (
+    decision_id INTEGER PRIMARY KEY NOT NULL,
+    first_date TEXT NOT NULL,
+    last_date TEXT NOT NULL,
+    CHECK (first_date <= last_date),
+    FOREIGN KEY (decision_id) REFERENCES decision(id) ON DELETE CASCADE
+);
+
 -- "Leave it as it is", for a question that no other decision answers.
 CREATE TABLE decision_question_closed (
     decision_id INTEGER PRIMARY KEY NOT NULL,
@@ -494,3 +503,107 @@ closedQuestions:
 SELECT decision_question_closed.kind, decision_question_closed.subject FROM decision_question_closed
 JOIN decision_in_force ON decision_in_force.decision_id = decision_question_closed.decision_id
 ORDER BY decision_question_closed.kind, decision_question_closed.subject;
+
+sayNoPayslip:
+INSERT INTO decision_no_payslip (decision_id, first_date, last_date) VALUES (?, ?, ?);
+
+noPayslipsInForce:
+SELECT decision_no_payslip.decision_id, decision_transaction_record.record_id, decision_no_payslip.first_date,
+       decision_no_payslip.last_date
+FROM decision_no_payslip
+JOIN decision_in_force ON decision_in_force.decision_id = decision_no_payslip.decision_id
+JOIN decision_transaction_record ON decision_transaction_record.decision_id = decision_no_payslip.decision_id
+ORDER BY decision_no_payslip.decision_id;
+
+-- What the Pay place reads. A payslip whose source was removed, or that didn't happen, isn't one.
+payPeriods:
+SELECT record_pay_period.record_id, record_pay_period.first_date, record_pay_period.last_date, record_pay_period.year_start,
+       transaction_record.event_date, figures.subject
+FROM record_pay_period
+JOIN transaction_record ON transaction_record.id = record_pay_period.record_id
+JOIN (
+    SELECT record_line.record_id, record_line_figure.subject FROM record_line_figure
+    JOIN record_line ON record_line.id = record_line_figure.record_line_id
+    UNION
+    SELECT record_line.record_id, record_sub_line_figure.subject FROM record_sub_line_figure
+    JOIN record_sub_line ON record_sub_line.id = record_sub_line_figure.record_sub_line_id
+    JOIN record_line ON record_line.id = record_sub_line.record_line_id
+    UNION
+    SELECT record_line.record_id, stated_total.subject FROM stated_total
+    JOIN record_line ON record_line.id = stated_total.record_line_id
+) AS figures ON figures.record_id = record_pay_period.record_id
+WHERE NOT EXISTS (SELECT 1 FROM source_removed WHERE source_removed.source_id = transaction_record.source_id)
+AND NOT EXISTS (
+    SELECT 1 FROM transaction_record_match
+    JOIN void_transaction ON void_transaction.transaction_id = transaction_record_match.transaction_id
+    WHERE transaction_record_match.record_id = transaction_record.id
+)
+ORDER BY figures.subject, transaction_record.event_date, record_pay_period.record_id;
+
+-- Every total stated, and whether its record also moves money: a payslip's does, and a P60's doesn't.
+allStatedTotals:
+SELECT stated_total.record_line_id, stated_line.record_id, stated_total.subject, stated_total.figure,
+       stated_total.from_timestamp, stated_total.to_timestamp, stated_line.amount, stated_line.asset,
+       record_line_asset.asset_id,
+       EXISTS (
+           SELECT 1 FROM record_line WHERE record_line.record_id = stated_line.record_id AND record_line.standing <> 'STATED'
+       ) AS moves
+FROM stated_total
+JOIN stated_line ON stated_line.id = stated_total.record_line_id
+LEFT JOIN record_line_asset ON record_line_asset.record_line_id = stated_line.id
+ORDER BY stated_total.subject, stated_total.figure, stated_total.to_timestamp, stated_line.id;
+
+-- The figures that lines count towards, matched or not.
+figuresWithLines:
+SELECT subject, figure FROM record_line_figure
+UNION
+SELECT subject, figure FROM record_sub_line_figure;
+
+-- Every whole amount that counts towards a figure, once for each record line that says so.
+allFigureLegs:
+SELECT record_line_figure.subject, record_line_figure.figure, leg.id AS leg_id, leg.amount, leg.asset, leg_asset.asset_id,
+       record_line.id AS line_id, transaction_record.id AS record_id, transaction_record.event_date
+FROM record_line_figure
+JOIN record_line ON record_line.id = record_line_figure.record_line_id
+JOIN transaction_record ON transaction_record.id = record_line.record_id
+JOIN record_line_match ON record_line_match.line_id = record_line.id
+JOIN leg ON leg.id = record_line_match.leg_id
+LEFT JOIN leg_asset ON leg_asset.leg_id = leg.id
+WHERE NOT EXISTS (SELECT 1 FROM void_transaction WHERE void_transaction.transaction_id = leg.transaction_id)
+ORDER BY record_line_figure.subject, record_line_figure.figure, leg.id, record_line.id;
+
+-- Every part of an amount that counts towards a figure.
+allFigureSubLines:
+SELECT record_sub_line_figure.subject, record_sub_line_figure.figure, leg.id AS leg_id, record_sub_line.amount, leg.asset,
+       leg_asset.asset_id, record_line.id AS line_id, transaction_record.id AS record_id, transaction_record.event_date
+FROM record_sub_line_figure
+JOIN record_sub_line ON record_sub_line.id = record_sub_line_figure.record_sub_line_id
+JOIN record_line ON record_line.id = record_sub_line.record_line_id
+JOIN transaction_record ON transaction_record.id = record_line.record_id
+JOIN record_line_match ON record_line_match.line_id = record_line.id
+JOIN leg ON leg.id = record_line_match.leg_id
+LEFT JOIN leg_asset ON leg_asset.leg_id = leg.id
+WHERE NOT EXISTS (SELECT 1 FROM void_transaction WHERE void_transaction.transaction_id = leg.transaction_id)
+ORDER BY record_sub_line_figure.subject, record_sub_line_figure.figure, leg.id, record_line.id, record_sub_line.position;
+
+-- The legs of the transactions that a payslip is part of, and of those from the accounts given: see unexplainedPay.
+payLegs:
+SELECT leg.id, leg.transaction_id, leg.account, leg.amount, leg.asset, leg_account.account_id, t.event_date,
+       EXISTS (
+           SELECT 1 FROM transaction_record_match
+           JOIN record_pay_period ON record_pay_period.record_id = transaction_record_match.record_id
+           WHERE transaction_record_match.transaction_id = leg.transaction_id
+       ) AS payslip
+FROM leg
+JOIN ledger_transaction AS t ON t.id = leg.transaction_id
+LEFT JOIN leg_account ON leg_account.leg_id = leg.id
+WHERE NOT EXISTS (SELECT 1 FROM void_transaction WHERE void_transaction.transaction_id = leg.transaction_id)
+ORDER BY leg.transaction_id, leg.id;
+
+recordStatedTotals:
+SELECT stated_total.record_line_id, stated_total.subject, stated_total.figure, stated_total.from_timestamp, stated_total.to_timestamp
+FROM stated_total JOIN record_line ON record_line.id = stated_total.record_line_id
+WHERE record_line.record_id = ?;
+
+payPeriodOfRecord:
+SELECT * FROM record_pay_period WHERE record_id = ?;

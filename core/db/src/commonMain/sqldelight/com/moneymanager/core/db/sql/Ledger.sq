@@ -62,6 +62,16 @@ CREATE TABLE transaction_record (
 );
 CREATE INDEX idx_transaction_record_source ON transaction_record(source_id);
 
+-- The days that the record pays for, both included, and the first day of the year that they are counted in.
+CREATE TABLE record_pay_period (
+    record_id INTEGER PRIMARY KEY NOT NULL,
+    first_date TEXT NOT NULL,
+    last_date TEXT NOT NULL,
+    year_start TEXT NOT NULL,
+    CHECK (year_start <= first_date AND first_date <= last_date),
+    FOREIGN KEY (record_id) REFERENCES transaction_record(id) ON DELETE CASCADE
+);
+
 CREATE TABLE record_line (
     id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
     record_id INTEGER NOT NULL,
@@ -373,6 +383,12 @@ UPDATE record_line SET position = -position - 1 WHERE record_id = ?;
 
 clearLineRows:
 DELETE FROM record_line_row WHERE line_id = ?;
+
+clearPayPeriod:
+DELETE FROM record_pay_period WHERE record_id = ?;
+
+savePayPeriod:
+INSERT INTO record_pay_period (record_id, first_date, last_date, year_start) VALUES (?, ?, ?, ?);
 
 clearRecordAttributes:
 DELETE FROM record_attribute WHERE record_id = ?;

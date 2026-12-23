@@ -170,6 +170,10 @@ private suspend fun MoneyManagerDatabase.decideAgain(
             reconciliationQueries.dismissGap(decision, detail.name)
         }
 
+        DecisionKind.NO_PAYSLIP -> {
+            reconciliationQueries.sayNoPayslip(decision, detail.value, detail.name)
+        }
+
         DecisionKind.ANSWER -> {
             requireGap(record, detail.name)
             reconciliationQueries.answerGap(decision, detail.name, otherRecord(lost, reapply))
