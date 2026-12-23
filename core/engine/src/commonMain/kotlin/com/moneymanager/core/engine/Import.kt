@@ -34,6 +34,7 @@ internal suspend fun MoneyManagerDatabase.applyImport(
     time: ChangeStamp,
     identities: Map<FileBatch, ReadingIdentity>,
     downloads: List<DownloadBatch> = emptyList(),
+    downloadIdentities: Map<SourceKey, String> = emptyMap(),
 ) {
     val newFiles =
         files.filter { file ->
@@ -50,8 +51,15 @@ internal suspend fun MoneyManagerDatabase.applyImport(
                     sourceLifecycleQueries.isSourceRemoved(source).awaitAsOne()
             }
         }
-    val newDownloads = downloads.filter { downloadsQueries.downloadByKey(it.batch.source.value).awaitAsOneOrNull() == null }
-    if (newFiles.isNotEmpty() || newDownloads.isNotEmpty()) this.write(time, newFiles, identities, newDownloads)
+    val newDownloads =
+        downloads.filter { download ->
+            val source = downloadsQueries.downloadByKey(download.batch.source.value).awaitAsOneOrNull() ?: return@filter true
+            downloadsQueries.downloadReading(source).awaitAsOneOrNull() != downloadIdentities.getValue(download.batch.source) ||
+                sourceLifecycleQueries.isSourceRemoved(source).awaitAsOne()
+        }
+    if (newFiles.isNotEmpty() || newDownloads.isNotEmpty()) {
+        this.write(time, newFiles, identities, newDownloads, downloadIdentities)
+    }
 }
 
 private data class MatchingCalendar(
@@ -209,6 +217,7 @@ private suspend fun MoneyManagerDatabase.write(
     files: List<FileBatch>,
     identities: Map<FileBatch, ReadingIdentity>,
     downloads: List<DownloadBatch>,
+    downloadIdentities: Map<SourceKey, String>,
 ) {
     val queries = ledgerQueries
     val change = newChange(time)
@@ -229,17 +238,20 @@ private suspend fun MoneyManagerDatabase.write(
             action = SourceAction.ADDED
             queries.insertFile(source, file.fileName, file.batch.source.value)
             filesQueries.insertBlob(source, file.original)
-            file.batch.comparison?.let { name ->
-                reconciliationQueries.insertComparison(name.trim())
-                reconciliationQueries.linkComparisonSource(source, reconciliationQueries.comparisonId(name.trim()).awaitAsOne())
-            }
+            this.saveComparison(source, file.batch.comparison)
             coordinatesValid = false
             records = recognise(file)
         } else {
             source = previousSource
+            // One that was only kept is added now.
+            val wasRead = filesQueries.readingIdentity(source).awaitAsOneOrNull() != null
             action =
-                if (sourceLifecycleQueries.isSourceRemoved(source).awaitAsOne()) SourceAction.RESTORED else SourceAction.READ_AGAIN
-            this.requireSameComparison(source, file.batch.comparison)
+                when {
+                    sourceLifecycleQueries.isSourceRemoved(source).awaitAsOne() -> SourceAction.RESTORED
+                    wasRead -> SourceAction.READ_AGAIN
+                    else -> SourceAction.ADDED
+                }
+            if (wasRead) this.requireSameComparison(source, file.batch.comparison) else this.saveComparison(source, file.batch.comparison)
             val stored = this.storedRecords(source, file.batch.source)
             val storedIds = stored.map { it.id }.toSet()
             for ([ids, transaction] in existing) {
@@ -311,7 +323,8 @@ private suspend fun MoneyManagerDatabase.write(
         for (order in file.batch.orders) storeOrder(source, order, writer)
         for (record in records) storeRecord(source, record, writer, file.batch.reading.holder, comparison)
     }
-    for (download in downloads) storeDownload(change, download)
+    val altered = Altered(existing, changedTransactions, oldEntities)
+    for (download in downloads) storeDownload(change, download, downloadIdentities.getValue(download.batch.source), altered)
     ordersQueries.removeEmptyOrders()
 
     this.refreshAccountRecognition(change)
@@ -409,8 +422,7 @@ internal suspend fun MoneyManagerDatabase.storeRecord(
         if (responses == null) {
             for (row in line.rows) queries.linkRow(lineId, source, row.sheet.toLong(), row.row.toLong())
         } else {
-            val paths = (line.jsonPaths + line.rows.mapNotNull(items::get)).distinct()
-            for (path in paths) downloadsQueries.linkJsonPath(lineId, source, responses.getValue(path.response), path.path)
+            for (path in line.places(items)) downloadsQueries.linkJsonPath(lineId, source, responses.getValue(path.response), path.path)
         }
         for (cell in line.cells.distinct()) {
             queries
@@ -546,6 +558,15 @@ internal suspend fun MoneyManagerDatabase.storeOrder(
     for (cell in order.places.filterIsInstance<Place.Cell>().distinct()) {
         orders.linkOrderCell(id, source, cell.sheet.toLong(), cell.row.toLong(), cell.column.toLong())
     }
+}
+
+private suspend fun MoneyManagerDatabase.saveComparison(
+    source: Long,
+    comparison: String?,
+) {
+    val name = comparison?.trim() ?: return
+    reconciliationQueries.insertComparison(name)
+    reconciliationQueries.linkComparisonSource(source, reconciliationQueries.comparisonId(name).awaitAsOne())
 }
 
 private suspend fun MoneyManagerDatabase.requireSameComparison(

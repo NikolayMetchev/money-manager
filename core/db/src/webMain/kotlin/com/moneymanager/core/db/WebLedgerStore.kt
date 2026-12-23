@@ -22,6 +22,7 @@ class WebLedgerStore(
 
     override suspend fun open(location: String): Ledger =
         openLedger(
+            store = this,
             location = location,
             exists = exists(location),
             format = { detectLedgerFormat(location) },
@@ -65,7 +66,8 @@ class WebLedgerStore(
 
     override suspend fun stored(): List<String> {
         val names = checkNotNull(channel.send(sqliteRequest("list", null)).names)
-        return (0 until names.length).mapNotNull { names[it]?.toString() }
+        // A copy that a closed tab left behind isn't one of the person's databases.
+        return (0 until names.length).mapNotNull { names[it]?.toString() }.filterNot { COPY_MARKER in it }
     }
 
     private suspend fun connect(name: String): WebSqliteDriver {

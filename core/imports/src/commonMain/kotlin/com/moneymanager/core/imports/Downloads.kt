@@ -1,5 +1,6 @@
 package com.moneymanager.core.imports
 
+import com.moneymanager.core.engine.keep
 import com.moneymanager.core.model.ChangeStamp
 import com.moneymanager.core.strategy.Connection
 import com.moneymanager.core.strategy.Connections
@@ -122,7 +123,10 @@ private suspend fun ImportRun.prepareOne(
                         else -> DownloadFailed(clean(failed.message ?: "The download failed"))
                     }
                 }
-            adding = downloaded(connection, prepared, clock(), ::clean)
+            val downloaded = downloaded(connection, prepared, clock(), ::clean)
+            // Kept before the report, so that it isn't lost if it isn't added.
+            database.keep(downloads = downloaded.found.downloads)
+            adding = downloaded
             "${prepared.batch.batch.records.size} read"
         }
     }.onFailure { failed ->
@@ -148,16 +152,18 @@ private fun ImportRun.downloaded(
         connection.strategy.api
             ?.connect
             ?.page
+    val errors = prepared.errors.map { clean(it) + page?.let { url -> " (sign in again at $url)" }.orEmpty() }
     return Adding(
-        FolderScan.of(database, ChangeStamp(time, device), downloads = listOf(prepared.batch)),
+        FolderScan.of(database, ChangeStamp(time, device), downloads = listOf(prepared.batch.copy(errors = errors))),
         mapOf(source to Origin(connection.strategy.name, connection.name)),
+        unasked = if (connection.unasked) setOf(source) else emptySet(),
         downloads =
             listOf(
                 PreparedConnection(
                     connection.name,
                     connection.strategy.name,
                     source,
-                    prepared.errors.map { clean(it) + page?.let { url -> " (sign in again at $url)" }.orEmpty() },
+                    errors,
                 ),
             ),
     )

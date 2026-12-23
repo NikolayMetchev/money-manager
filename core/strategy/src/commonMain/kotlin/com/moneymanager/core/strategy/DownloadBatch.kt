@@ -14,16 +14,21 @@ import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import kotlin.time.Instant
 
+private const val KEY_BYTES = 16
+
 fun Connection.read(
     download: Download,
     producedAt: Instant,
     earlier: Map<String, List<JsonElement>> = emptyMap(),
+    key: String = "download:" + CryptographyRandom.nextBytes(KEY_BYTES).toHexString(),
 ): DownloadBatch {
-    val output = strategy.readDownload(download.exchanges, earlier)
+    // Times are stored in milliseconds, and reading the stored responses again must give the same.
+    val exchanges = download.exchanges.map { it.asStored() }
+    val output = strategy.readDownload(exchanges, earlier)
     val requests = strategy.requests.associateBy { it.name }
     val items =
         buildMap {
-            download.exchanges.forEachIndexed { response, exchange ->
+            exchanges.forEachIndexed { response, exchange ->
                 if (exchange.keep) {
                     val json = Json.parseToJsonElement(exchange.body)
                     itemsOf(json, requests.getValue(exchange.request).items, response).forEachIndexed { row, item ->
@@ -32,7 +37,6 @@ fun Connection.read(
                 }
             }
         }
-    val key = "download:" + CryptographyRandom.nextBytes(16).toHexString()
     return DownloadBatch(
         connection = id,
         batch =
@@ -48,7 +52,7 @@ fun Connection.read(
             ),
         skipped = output.skipped.filterKeys { it in items },
         exchanges =
-            (download.exchanges + download.failedRequests).map { exchange ->
+            (exchanges + download.failedRequests.map { it.asStored() }).map { exchange ->
                 DownloadExchange(
                     exchange.request,
                     exchange.method,
@@ -64,3 +68,9 @@ fun Connection.read(
         items = items,
     )
 }
+
+private fun Exchange.asStored(): Exchange =
+    Exchange(request, method, url, headers, requestedAt.toMillis(), body, respondedAt.toMillis(), scopes, keep)
+
+// The fraction of a second that is kept.
+private fun Instant.toMillis(): Instant = Instant.fromEpochMilliseconds(toEpochMilliseconds())

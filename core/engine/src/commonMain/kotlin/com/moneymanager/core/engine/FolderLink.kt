@@ -36,6 +36,7 @@ internal suspend fun MoneyManagerDatabase.applyFolderLinks(
         val source = requireNotNull(filesQueries.fileByChecksum(link.source.value).awaitAsOneOrNull()) { "The file has not been read" }
         if (previous != null && previous != source) replaced += previous
         folders.rememberFolderFile(link.folder, link.fileKey, link.path, link.version)
+        folders.forgetNotAdded(link.folder, link.fileKey)
         val file = folders.folderFile(link.folder, link.fileKey).awaitAsOne()
         folders.linkFolderFile(file.id, source)
         linked += source

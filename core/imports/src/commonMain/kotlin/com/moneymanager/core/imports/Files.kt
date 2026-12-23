@@ -1,11 +1,13 @@
 package com.moneymanager.core.imports
 
+import com.moneymanager.core.engine.keep
 import com.moneymanager.core.model.AccountRecord
 import com.moneymanager.core.model.ChangeStamp
 import com.moneymanager.core.strategy.FileReading
 import com.moneymanager.core.strategy.FolderScan
 import com.moneymanager.core.strategy.SourceFile
 import com.moneymanager.core.strategy.Strategy
+import com.moneymanager.core.strategy.keptFile
 import com.moneymanager.core.strategy.readFile
 import com.moneymanager.core.strategy.whyNot
 import com.moneymanager.coroutines.runCatchingCancellable
@@ -13,7 +15,10 @@ import com.moneymanager.tasks.TaskScope
 import kotlin.time.Clock
 import kotlin.time.Instant
 
-/** Reads files that a person added by hand, saving none of them. One that fails never stops the rest. */
+/**
+ * Reads files that a person added by hand. Each is kept first, so that none is lost, but nothing of what they say is saved.
+ * One that fails never stops the rest.
+ */
 suspend fun ImportRun.prepareFiles(
     scope: TaskScope,
     files: List<SourceFile>,
@@ -24,7 +29,9 @@ suspend fun ImportRun.prepareFiles(
     for ([index, file] in files.withIndex()) {
         scope.report("File ${index + 1} of ${files.size}", index.toFloat() / files.size)
         runCatchingCancellable {
-            adding += adding(file, strategies, clock())
+            val time = clock()
+            database.keep(listOf(keptFile(file, time)))
+            adding += adding(file, strategies, time)
         }.onFailure { failed ->
             adding +=
                 Adding(

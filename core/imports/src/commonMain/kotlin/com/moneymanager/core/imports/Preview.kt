@@ -1,8 +1,13 @@
 package com.moneymanager.core.imports
 
+import com.moneymanager.core.db.Ledger
+import com.moneymanager.core.db.LedgerCopy
+import com.moneymanager.core.db.onCopy
+import com.moneymanager.core.db.write
 import com.moneymanager.core.engine.ImportPreview
 import com.moneymanager.core.engine.ImportReport
 import com.moneymanager.core.engine.RequestStatus
+import com.moneymanager.core.engine.staleReport
 import com.moneymanager.core.model.SourceKey
 import com.moneymanager.core.strategy.FolderScan
 import com.moneymanager.coroutines.runCatchingCancellable
@@ -10,18 +15,28 @@ import com.moneymanager.coroutines.runCatchingCancellable
 /** What [Adding] would do. Confirm it to save it, or drop it and nothing has changed. */
 class Previewed internal constructor(
     /** Null when there is nothing to save. */
-    internal val preview: ImportPreview?,
+    private val attempt: Attempt?,
     /** What is left of [Adding] once what is held back or refused is out. */
     val adding: Adding,
     internal val held: List<Pair<FileOutcome, Attention>>,
     internal val refused: List<Refusal>,
 ) {
     /** What confirming will do, or null when there is nothing to save. */
-    val report: ImportReport? get() = preview?.report
+    val report: ImportReport? get() = attempt?.report
+
+    internal suspend fun save(): ImportReport? = attempt?.save?.invoke()
 
     /** What the request can't take, by its name, and why. It is left out of the report. */
     val refusals: List<Pair<String, String>> get() = refused.map { it.origin.name to it.reason }
 }
+
+/** One try at saving: what it would do, and doing it. */
+internal class Attempt(
+    val report: ImportReport,
+    val save: suspend () -> ImportReport,
+)
+
+private typealias Try = suspend (FolderScan, Set<SourceKey>) -> Attempt
 
 internal class Refusal(
     val source: SourceKey,
@@ -33,19 +48,29 @@ internal class Refusal(
 /**
  * Works out what saving [adding] does, without saving. Something that is refused is found and left out, so that it doesn't
  * hold back the rest. [replaced] says what to do where a newer file takes the place of one and payments would disappear.
+ * It is worked out on a copy of the database, so that the database can be read meanwhile and shows what is saved.
  */
 suspend fun ImportRun.preview(
     adding: Adding,
     replaced: Replaced,
 ): Previewed {
     if (adding.isEmpty) return Previewed(null, adding, emptyList(), emptyList())
+    val ledger = ledger ?: return preview(adding, replaced) { scan, keep -> inPlace(scan, keep) }
+    return ledger.onCopy { copy -> preview(adding, replaced) { scan, keep -> ledger.onCopied(copy, scan, keep) } }
+}
+
+private suspend fun ImportRun.preview(
+    adding: Adding,
+    replaced: Replaced,
+    tryPreview: Try,
+): Previewed {
     // What is in a folder never goes for a file of it being left out: two files may have swapped names.
     val present = adding.sources()
     val refused = mutableListOf<Refusal>()
     var chosen = adding.found
     var preview = tryPreview(chosen, present)
     if (preview.report.status == RequestStatus.REFUSED) {
-        chosen = withoutRefused(adding, present, refused)
+        chosen = withoutRefused(adding, present, refused, tryPreview)
         preview = tryPreview(chosen, present)
     }
     val held = mutableListOf<Pair<FileOutcome, Attention>>()
@@ -93,10 +118,10 @@ suspend fun ImportRun.preview(
     return Previewed(preview, adding.with(found = chosen), held, refused)
 }
 
-/** Saves what was previewed, as one change, and notes what came of the run. */
+/** Saves what was previewed, as one change, without working it out again, and notes what came of the run. */
 suspend fun ImportRun.confirm(previewed: Previewed): ImportReport? {
     val adding = previewed.adding
-    val report = previewed.preview?.confirm()
+    val report = previewed.save()
     adding.attention.forEach { needs(it.kind, it.subject, it.reason) }
     adding.questions.forEach { question ->
         needs(AttentionKind.FILE, question.folder?.let { "$it/${question.path}" } ?: question.path, question.reason())
@@ -138,7 +163,12 @@ private suspend fun ImportRun.noteSaved(
     }
     for (download in adding.downloads.filter { it.source in adding.sources() }) {
         val source = report.sources.firstOrNull { it.source == download.source }
-        val status = if (download.errors.isEmpty()) RunStatus.ADDED else RunStatus.FAILED
+        val status =
+            when {
+                download.errors.isNotEmpty() -> RunStatus.FAILED
+                download.again && source != null -> source.status()
+                else -> RunStatus.ADDED
+            }
         downloads += DownloadOutcome(download.connection, download.strategy, status, source?.new ?: 0)
         if ((source?.unreadRows ?: 0) > 0) {
             needs(AttentionKind.UNREAD, download.connection, "${source?.unreadRows} item(s) couldn't be read")
@@ -169,6 +199,7 @@ private suspend fun ImportRun.withoutRefused(
     adding: Adding,
     present: Set<SourceKey>,
     refused: MutableList<Refusal>,
+    tryPreview: Try,
 ): FolderScan {
     suspend fun refuse(
         item: FolderScan,
@@ -194,19 +225,40 @@ private suspend fun ImportRun.withoutRefused(
     return accepted
 }
 
-private suspend fun ImportRun.tryPreview(
+private suspend fun inPlace(
     scan: FolderScan,
     keep: Set<SourceKey>,
-): ImportPreview =
-    runCatchingCancellable { scan.preview(keep) }.getOrElse {
-        // A preview throws for what a request is refused for, where saving it would report it.
+): Attempt {
+    val preview = refusing { scan.preview(keep) }
+    return Attempt(preview.report) { preview.confirm() }
+}
+
+private suspend fun Ledger.onCopied(
+    copy: LedgerCopy,
+    scan: FolderScan,
+    keep: Set<SourceKey>,
+): Attempt {
+    val recorded = copy.recording { database -> refusing { scan.preview(keep, database) } }
+    val report = recorded.result.report
+    return Attempt(report) {
+        when {
+            report.status != RequestStatus.READY -> report
+            write(recorded.writes) -> report.copy(status = RequestStatus.SAVED)
+            else -> staleReport()
+        }
+    }
+}
+
+// A preview throws for what a request is refused for, where saving it would report it.
+private suspend fun refusing(preview: suspend () -> ImportPreview): ImportPreview =
+    runCatchingCancellable { preview() }.getOrElse {
         if (it !is IllegalArgumentException) throw it
         ImportPreview.refused(it)
     }
 
 private fun FolderScan.sourcesFound(): Set<SourceKey> = found + downloads.map { it.batch.source }
 
-private fun Adding.sources(): Set<SourceKey> = found.sourcesFound()
+internal fun Adding.sources(): Set<SourceKey> = found.sourcesFound()
 
 private fun Adding.originOf(source: SourceKey): Origin = origins[source] ?: Origin(null, source.value)
 
