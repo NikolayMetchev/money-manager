@@ -2,58 +2,55 @@ package com.moneymanager.pages.transactions
 
 import com.moneymanager.bigdecimal.BigDecimal
 import com.moneymanager.core.db.sql.MoneyManagerDatabase
-import com.moneymanager.core.engine.AnswerAccount
 import com.moneymanager.core.engine.ImportPreview
 import com.moneymanager.core.engine.ImportRequest
 import com.moneymanager.core.engine.RequestDecision
 import com.moneymanager.core.engine.RequestStatus
-import com.moneymanager.core.engine.TypedLine
-import com.moneymanager.core.engine.TypedRecord
+import com.moneymanager.core.engine.SourceChange
 import com.moneymanager.core.engine.applyRequest
 import com.moneymanager.core.engine.applyUnlessMore
 import com.moneymanager.core.engine.explainTransaction
 import com.moneymanager.core.engine.previewRequest
-import com.moneymanager.core.engine.typedRecordId
 import com.moneymanager.core.engine.undoRequest
 import com.moneymanager.core.model.ChangeStamp
-import com.moneymanager.core.model.EventTime
 import com.moneymanager.core.queries.AccountKey
 import com.moneymanager.core.queries.AccountQueries
 import com.moneymanager.core.queries.AssetKey
 import com.moneymanager.core.queries.CategoryNode
 import com.moneymanager.core.queries.DetailQueries
-import com.moneymanager.core.queries.LegDetail
 import com.moneymanager.core.queries.LikelyQueries
 import com.moneymanager.core.queries.SetupQueries
 import com.moneymanager.core.queries.SourceQueries
 import com.moneymanager.core.queries.SpendingQueries
 import com.moneymanager.core.queries.TransactionDetail
+import com.moneymanager.core.queries.TransactionFilter
 import com.moneymanager.core.queries.TransactionQueries
 import com.moneymanager.core.queries.WhyQueries
+import com.moneymanager.core.queries.totals
 import com.moneymanager.coroutines.ioDispatcher
 import com.moneymanager.pages.parts.SaveOutcome
 import com.moneymanager.pages.parts.SaveQueue
 import com.moneymanager.pages.parts.Signs
 import com.moneymanager.pages.parts.TypedAmount
 import com.moneymanager.pages.parts.figure
-import com.moneymanager.pages.parts.timeText
 import com.moneymanager.pages.parts.typedAmount
 import com.moneymanager.pages.parts.typedDate
-import com.moneymanager.pages.parts.typedTime
+import com.moneymanager.pages.why.called
 import com.moneymanager.pages.why.consequences
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.withContext
+import kotlinx.datetime.DatePeriod
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.TimeZoneContext
-import kotlinx.datetime.TransitionHandler
-import kotlinx.datetime.atTime
-import kotlinx.datetime.toInstant
+import kotlinx.datetime.minus
+import kotlinx.datetime.plus
 import kotlinx.datetime.toLocalDateTime
 
 private const val MOST_SOURCES = 500
-private const val ISO_DATE_LENGTH = 10
+private const val SAME_DAYS = 3
+private const val MOST_SAME = 3
 
 /** Stands for the payment that is being added, as a key of [TransactionPages.saves]. */
 const val ADDING = -1L
@@ -84,15 +81,6 @@ data class Choices(
     val details: List<String> = emptyList(),
 )
 
-/** A form as it was opened. */
-data class OpenForm(
-    /** Null to add one. */
-    val transaction: Long?,
-    val form: PaymentForm,
-    /** Set when this one's accounts and amount can't be changed with the form. */
-    val locked: String? = null,
-)
-
 /** What the page of a transaction can do, beyond saying why. */
 data class TransactionActions(
     val id: Long,
@@ -103,6 +91,15 @@ data class TransactionActions(
     val refunds: List<RowModel>,
     /** Money came back, so it may refund a purchase. */
     val mayRefund: Boolean,
+    /** Only a person typed it, so it can be taken away. */
+    val typed: Boolean = false,
+)
+
+/** A payment that looks like the one that is being added. */
+data class AlreadyThere(
+    val transaction: Long,
+    /** "Santander already lists 50.00 GBP to Tesco on 28 April 2026". */
+    val words: String,
 )
 
 /** A purchase that a refund may be of. */
@@ -164,7 +161,6 @@ class TransactionPages(
         withContext(dispatcher) {
             if (transaction == null) return@withContext OpenForm(null, PaymentForm(date = today.toString()))
             val detail = details.transaction(transaction) ?: return@withContext null
-            val sides = sides(detail)
             val time =
                 queries
                     .rowsOf(listOf(transaction))
@@ -172,43 +168,9 @@ class TransactionPages(
                     ?.time
                     ?.toLocalDateTime(zone)
                     ?.time
-            OpenForm(
-                transaction,
-                PaymentForm(
-                    date = detail.date.take(ISO_DATE_LENGTH),
-                    time = time?.let(::timeText).orEmpty(),
-                    description = detail.description,
-                    from = sides?.first?.let(::formAccount),
-                    to = sides?.second?.let(::formAccount),
-                    amount =
-                        sides
-                            ?.second
-                            ?.leg
-                            ?.amount
-                            ?.toString()
-                            .orEmpty(),
-                    asset = sides?.second?.let { (it.leg.asset.key as? AssetKey.Linked)?.id },
-                    category = detail.category?.id,
-                    details = detail.attributes.map { FormDetail(it.type, it.value) },
-                ),
-                locked =
-                    "The accounts and amounts of one with more than two sides can't be changed here yet"
-                        .takeIf { sides == null },
-            )
-        }
-
-    /** The side that gave and the side that received, if that is all there is. */
-    private fun sides(detail: TransactionDetail): Pair<LegDetail, LegDetail>? {
-        if (detail.legs.size != 2 || detail.exchanged.isNotEmpty()) return null
-        val [gave, got] = detail.legs.sortedBy { it.leg.amount }
-        val plain = gave.leg.asset == got.leg.asset && (gave.leg.amount + got.leg.amount).compareTo(BigDecimal.ZERO) == 0
-        return (gave to got).takeIf { plain && got.leg.amount > BigDecimal.ZERO }
-    }
-
-    private fun formAccount(leg: LegDetail): FormAccount =
-        when (val key = leg.leg.account.key) {
-            is AccountKey.Linked -> FormAccount.Known(key.id, leg.leg.account.name)
-            else -> FormAccount.Typed(leg.leg.account.name)
+            val lines = detail.records.flatMap { record -> record.lines.map { it.id } }
+            val symbols = SetupQueries(database).assets().associate { it.symbol to it.id }
+            openForm(detail, time, details.corrections(detail.records.map { it.id }, lines), symbols)
         }
 
     /** Why [form] can't be saved, as far as the form can tell before it closes. */
@@ -216,32 +178,108 @@ class TransactionPages(
         open: OpenForm,
         form: PaymentForm,
         today: LocalDate,
-    ): FormProblems {
-        val sides = open.locked == null
-        return FormProblems(
-            date = if (typedDate(form.date, today) == null) "This isn't a date" else null,
-            time = if (form.time.isNotBlank() && typedTime(form.time) == null) "This isn't a time" else null,
-            description =
-                "A description can't be taken away".takeIf {
-                    open.transaction != null && form.description.isBlank() && open.form.description.isNotBlank()
-                },
-            from = "Choose the account that paid".takeIf { sides && form.from == null },
-            to =
-                when {
-                    sides && form.to == null -> "Choose who was paid"
-                    sides && form.to == form.from -> "It can't go to where it came from"
-                    else -> null
-                },
-            amount = if (sides) amountProblem(form.amount) else null,
-            asset = "Choose what it was in".takeIf { sides && form.asset == null },
-        )
-    }
+        symbol: (Long) -> String = { "" },
+    ): FormProblems = formProblems(open, form, today, symbol)
 
-    private fun amountProblem(text: String): String? =
-        when (val typed = typedAmount(text)) {
-            TypedAmount.Empty -> "Type an amount"
-            is TypedAmount.Wrong -> typed.reason
-            is TypedAmount.Amount -> "Type an amount above zero".takeIf { typed.value <= BigDecimal.ZERO }
+    /**
+     * What to ask before saving: a changed account that other payments are on too. Null when the save changes only this
+     * payment's accounts, or an account of ours, whose payments are its own statement's.
+     */
+    suspend fun accountScope(
+        open: OpenForm,
+        form: PaymentForm,
+    ): AccountScope? =
+        withContext(dispatcher) {
+            val id = open.transaction ?: return@withContext null
+            val detail = details.transaction(id) ?: return@withContext null
+            val shape = Shape(detail)
+            val now = (form.gave + form.received).associateBy { it.leg }
+            val own =
+                AccountQueries(database)
+                    .snapshot()
+                    .accounts
+                    .filter { it.own }
+                    .map { it.account.key }
+                    .toSet()
+            (open.form.gave + open.form.received).firstNotNullOfOrNull { old ->
+                val leg = old.leg
+                val was = old.account as? FormAccount.Known
+                val new = now[leg]?.account?.takeIf { it != was && it != FormAccount.Nobody }
+                if (leg == null || was == null || new == null) return@firstNotNullOfOrNull null
+                if (!shape.sourced(leg)) return@firstNotNullOfOrNull null
+                val count = queries.totals(TransactionFilter(AccountKey.Linked(was.id))).count
+                val statement =
+                    shape
+                        .supporting(leg)
+                        .firstOrNull { it.own }
+                        ?.let { said -> requireNotNull(shape.records[said.record]).source }
+                when {
+                    statement != null -> {
+                        AccountScope(
+                            was,
+                            new,
+                            count,
+                            AccountScope.Statement(statement.id, statement.called()),
+                        )
+                    }
+
+                    count > 1 && AccountKey.Linked(was.id) !in own -> {
+                        AccountScope(was, new, count)
+                    }
+
+                    else -> {
+                        null
+                    }
+                }
+            }
+        }
+
+    /** Payments that the one being added may be: the same money on one of the same accounts, within a few days. */
+    suspend fun alreadyThere(
+        form: PaymentForm,
+        today: LocalDate,
+    ): List<AlreadyThere> =
+        withContext(dispatcher) {
+            val date = typedDate(form.date, today) ?: return@withContext emptyList()
+            val asset = form.asset ?: return@withContext emptyList()
+            val amount = (typedAmount(form.amount) as? TypedAmount.Amount)?.value ?: return@withContext emptyList()
+            val accounts = listOfNotNull(form.from, form.to).filterIsInstance<FormAccount.Known>()
+            if (accounts.isEmpty() || form.more) return@withContext emptyList()
+            val filter =
+                TransactionFilter(
+                    from = date.minus(DatePeriod(days = SAME_DAYS)),
+                    to = date.plus(DatePeriod(days = SAME_DAYS)),
+                    asset = AssetKey.Linked(asset),
+                    atLeast = amount,
+                    atMost = amount,
+                )
+            queries
+                .page(filter, MOST_SAME)
+                .rows
+                .filter { row ->
+                    row.voidReason == null &&
+                        row.legs.any { leg ->
+                            val key = (leg.account.key as? AccountKey.Linked)?.id
+                            accounts.any { it.id == key && it.name == leg.account.name }
+                        }
+                }.mapNotNull { row ->
+                    val detail = details.transaction(row.id) ?: return@mapNotNull null
+                    val who =
+                        detail.records
+                            .first()
+                            .source
+                            .called()
+                    val payee =
+                        row.legs
+                            .firstOrNull { it.amount > BigDecimal.ZERO }
+                            ?.account
+                            ?.name ?: return@mapNotNull null
+                    val symbol =
+                        row.legs
+                            .first()
+                            .asset.symbol
+                    AlreadyThere(row.id, "$who already lists ${said(amount, symbol)} to $payee on ${day(row.date)}")
+                }
         }
 
     /** Saves what [form] changed of [open], if anything. [form] has no [problems]. */
@@ -249,138 +287,38 @@ class TransactionPages(
         open: OpenForm,
         form: PaymentForm,
         today: LocalDate,
+        everywhere: AccountScope? = null,
     ) {
         if (form == open.form && open.transaction != null) return
         saves.save(open.transaction ?: ADDING) {
             val id = open.transaction
-            val request = if (id == null) added(form, today) else changed(id, open, form, today)
+            val request =
+                withContext(dispatcher) {
+                    if (id == null) {
+                        newPayment(form, today, zone, stamp())
+                    } else {
+                        val detail = requireNotNull(details.transaction(id)) { "This payment is gone" }
+                        FormChange(Shape(detail), open, form, today, zone, everywhere).request(stamp())
+                    }
+                }
             if (request == null) SaveOutcome.Saved() else outcome(request, id)
         }
     }
 
-    private fun time(
-        form: PaymentForm,
-        today: LocalDate,
-    ): EventTime {
-        val date = requireNotNull(typedDate(form.date, today)) { "This isn't a date" }
-        val time = form.time.takeIf { it.isNotBlank() }?.let(::typedTime) ?: return EventTime.DateOnly(date)
-        return EventTime.Exact(date.atTime(time).toInstant(zone, TransitionHandler.USE_OFFSET_BEFORE))
-    }
-
-    private fun ends(form: PaymentForm) = Triple(form.from, form.to, form.asset)
-
-    private fun amount(form: PaymentForm): BigDecimal = (typedAmount(form.amount) as TypedAmount.Amount).value
-
-    private fun answer(account: FormAccount): AnswerAccount =
-        when (account) {
-            is FormAccount.Known -> AnswerAccount.Known(account.id)
-            is FormAccount.Typed -> AnswerAccount.New(account.name.trim())
-        }
-
-    private fun attributes(form: PaymentForm): Map<String, String> =
-        form.details.filter { it.name.isNotBlank() && it.value.isNotBlank() }.associate { it.name.trim() to it.value.trim() }
-
-    private fun added(
-        form: PaymentForm,
-        today: LocalDate,
-    ): ImportRequest {
-        val asset = requireNotNull(form.asset)
-        val amount = amount(form)
-        val record =
-            TypedRecord(
-                time(form, today),
-                form.description.trim(),
-                listOf(
-                    TypedLine(answer(requireNotNull(form.from)), asset, -amount),
-                    TypedLine(answer(requireNotNull(form.to)), asset, amount),
-                ),
-                attributes(form),
-            )
-        val category = form.category?.let { RequestDecision.Categorise(listOf(typedRecordId(0)), it) }
-        return ImportRequest(time = stamp(), typed = listOf(record), decisions = listOfNotNull(category))
-    }
-
-    private suspend fun changed(
-        id: Long,
-        open: OpenForm,
-        form: PaymentForm,
-        today: LocalDate,
-    ): ImportRequest? {
-        val detail = requireNotNull(details.transaction(id)) { "This payment is gone" }
-        val records = detail.records.map { it.id }
-        val was = open.form
-        val decisions = mutableListOf<RequestDecision>()
-        val typed = mutableListOf<TypedRecord>()
-        val content =
-            detail.typed
-                .singleOrNull()
-                ?.takeIf { records.size == 1 }
-                ?.content
-        val moneyChanged = open.locked == null && (ends(form) != ends(was) || amount(form) != amount(was))
-        val timeChanged = form.date != was.date || form.time != was.time
-        val descriptionChanged = form.description != was.description
-        val changed = moneyChanged || timeChanged || descriptionChanged
-        if (content != null && changed) {
-            // What only a person typed is typed again, so that nothing has to overrule it.
-            val lines =
-                if (!moneyChanged) {
-                    content.lines
-                } else {
-                    content.lines.map { line ->
-                        val out = line.amount < BigDecimal.ZERO
-                        line.copy(
-                            account = answer(requireNotNull(if (out) form.from else form.to)),
-                            asset = requireNotNull(form.asset),
-                            amount = if (out) -amount(form) else amount(form),
-                        )
-                    }
+    /** Removes a payment that only a person typed. */
+    fun remove(transaction: Long) =
+        saves.save(transaction) {
+            val request =
+                withContext(dispatcher) {
+                    val detail = requireNotNull(details.transaction(transaction)) { "This payment is gone" }
+                    require(detail.typed.size == detail.records.size) { "What a source says can't be removed" }
+                    ImportRequest(
+                        time = stamp(),
+                        sourceChanges = detail.typed.associate { requireNotNull(it.content.key) to SourceChange.REMOVE },
+                    )
                 }
-            typed +=
-                content.copy(
-                    time = if (timeChanged) time(form, today) else content.time,
-                    description = form.description.trim(),
-                    lines = lines,
-                )
-        } else {
-            if (timeChanged) {
-                val time = time(form, today)
-                val dating = (detail.supporting.map { it.record } + records.take(1)).distinct()
-                dating.forEach { decisions += RequestDecision.CorrectDate(it, time) }
-            }
-            if (descriptionChanged) decisions += RequestDecision.CorrectDescription(records.first(), form.description.trim())
-            if (moneyChanged) decisions += moneyDecisions(detail, was, form)
+            outcome(request, transaction)
         }
-        if (form.category != was.category) decisions += RequestDecision.Categorise(records, form.category)
-        val before = attributes(was)
-        val after = attributes(form)
-        for (name in before.keys - after.keys) decisions += RequestDecision.RemoveAttribute(records, name)
-        for ([name, value] in after) if (before[name] != value) decisions += RequestDecision.SetAttribute(records, name, value)
-        if (decisions.isEmpty() && typed.isEmpty()) return null
-        return ImportRequest(time = stamp(), typed = typed, decisions = decisions)
-    }
-
-    private fun moneyDecisions(
-        detail: TransactionDetail,
-        was: PaymentForm,
-        form: PaymentForm,
-    ): List<RequestDecision> {
-        val [gave, got] = requireNotNull(sides(detail)) { "This payment has changed. Open it again" }
-
-        fun line(leg: LegDetail): Long =
-            requireNotNull(detail.supporting.firstOrNull { it.leg == leg.leg.id }) { "Nothing says this amount" }.line
-        val decisions = mutableListOf<RequestDecision>()
-        if (form.from != was.from) decisions += RequestDecision.CorrectAccount(line(gave), answer(requireNotNull(form.from)))
-        if (form.to != was.to) decisions += RequestDecision.CorrectAccount(line(got), answer(requireNotNull(form.to)))
-        if (form.asset != was.asset) {
-            val asset = requireNotNull(form.asset)
-            decisions += RequestDecision.CorrectAsset(line(gave), asset)
-            decisions += RequestDecision.CorrectAsset(line(got), asset)
-        }
-        if (amount(form) != amount(was)) {
-            decisions += RequestDecision.CorrectAmounts(mapOf(line(gave) to -amount(form), line(got) to amount(form)))
-        }
-        return decisions
-    }
 
     /**
      * Saves [request] if only the transaction [id], or the one being added, changes with it. Otherwise it asks first.
@@ -443,6 +381,7 @@ class TransactionPages(
                 detail.refundOf?.let(linked::get)?.let { rowModel(it) },
                 detail.refunds.mapNotNull(linked::get).map { rowModel(it) },
                 mayRefund = row.changes.any { it.value > BigDecimal.ZERO } && !row.exchange && detail.refunds.isEmpty(),
+                typed = detail.typed.isNotEmpty() && detail.typed.size == detail.records.size,
             )
         }
 

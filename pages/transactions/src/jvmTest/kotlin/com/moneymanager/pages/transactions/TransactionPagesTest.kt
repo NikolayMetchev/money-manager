@@ -70,20 +70,19 @@ class TransactionPagesTest {
         ): Long {
             val before = all().toSet()
             val open = assertNotNull(pages.openForm(null, TODAY))
+            val asset =
+                pages
+                    .choices()
+                    .assets
+                    .first { it.symbol == "GBP" }
+                    .id
             val form =
-                open.form.copy(
-                    date = "2026-12-01",
-                    description = description,
-                    from = from,
-                    to = to,
-                    amount = amount,
-                    asset =
-                        pages
-                            .choices()
-                            .assets
-                            .first { it.symbol == "GBP" }
-                            .id,
-                )
+                open.form
+                    .copy(date = "2026-12-01", description = description)
+                    .from(from)
+                    .to(to)
+                    .amount(amount)
+                    .asset(asset)
             assertTrue(pages.problems(open, form, TODAY).none)
             pages.save(open, form, TODAY)
             settled()
@@ -133,7 +132,7 @@ class TransactionPagesTest {
         sample {
             val id = add()
             val changed =
-                edit(id) { it.copy(amount = "6", description = "Cake", date = "2026-12-02", time = "09:30") }
+                edit(id) { it.copy(description = "Cake", date = "2026-12-02", time = "09:30").amount("6") }
             assertEquals("Cake", changed.description)
             assertEquals("2026-12-02", changed.date)
             assertEquals(listOf("Wallet -6 GBP", "Corner Shop 6 GBP"), changed.ends())
@@ -148,11 +147,11 @@ class TransactionPagesTest {
                 all().first { id ->
                     val open = assertNotNull(pages.openForm(id, TODAY))
                     val detail = assertNotNull(details.transaction(id))
-                    open.locked == null && detail.typed.isEmpty() && detail.voidReason == null
+                    !open.form.more && detail.typed.isEmpty() && detail.voidReason == null
                 }
             val before = assertNotNull(details.transaction(id))
             val changed =
-                edit(id) { it.copy(amount = "123.45", description = "Changed", to = FormAccount.Typed("Somebody")) }
+                edit(id) { it.copy(description = "Changed").amount("123.45").to(FormAccount.Typed("Somebody")) }
             assertEquals("Changed", changed.description)
             assertEquals(
                 listOf("-123.45", "123.45"),

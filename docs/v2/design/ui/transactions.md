@@ -173,13 +173,15 @@ need no more than this.
 
 ```
 ┌─ Add an exchange ──────────────────────────────────────────────────────────┐
-│ Account       Everyday exchange       ▾     Date  30 April 2026  09:14     │
+│ Gave                                                                       │
+│   Account  Everyday exchange  ▾     1      BTC                             │
+│ Received                                                                   │
+│   Account  Everyday exchange  ▾     15     ETH       1 BTC was 15 ETH      │
+│ Fee                                                                        │
+│   Paid by  Everyday exchange  ▾     0.02   BNB                             │
 │                                                                            │
-│ Gave          1        BTC                                                 │
-│ Received      15       ETH            1 BTC was 15 ETH                     │
-│ Fee           0.02     BNB                                                 │
-│                                                                            │
-│ Add  another coin · another account · a detail                             │
+│ Date          30 April 2026  09:14                                         │
+│ Add  another amount · a fee · a detail                                     │
 │                                                                            │
 │ Cancel                                                                 Add │
 └────────────────────────────────────────────────────────────────────────────┘
