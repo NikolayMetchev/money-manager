@@ -33,7 +33,9 @@ kmp_library(
         "@maven_kmp//:compose_foundation",
         "@maven_kmp//:compose_ui",
         "@maven_kmp//:kotlinx_coroutines_core",
+        "@maven_kmp//:kotlinx_datetime",
         "@maven_kmp//:org_jetbrains_compose_foundation_foundation_layout",
+        "@maven_kmp//:org_jetbrains_compose_ui_ui_geometry",
     ],
 )
 
@@ -53,6 +55,7 @@ kmp_test(
         "//utils/importfilesource/core",
         "@maven_kmp//:compose_ui_test_desktop",
         "@maven_kmp//:kotlinx_coroutines_core",
+        "//pages/parts",
     ],
     jvm_flags = [
         "-Djava.awt.headless=true",

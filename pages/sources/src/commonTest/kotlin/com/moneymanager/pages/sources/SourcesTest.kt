@@ -23,12 +23,12 @@ import kotlin.test.assertTrue
 
 private const val HEADING = "TransactionDate,Description,Value,AccountBalance,AccountName,AccountNumber"
 
-private fun statement(
+internal fun statement(
     name: String,
     vararg rows: String,
 ) = SourceFile(name, (listOf(HEADING) + rows).joinToString("\n").encodeToByteArray())
 
-private val SAVINGS =
+internal val SAVINGS =
     statement(
         "savings.csv",
         "20260901,Opening deposit,1000.00,1000.00,Saver,10000001",
@@ -37,12 +37,13 @@ private val SAVINGS =
 
 private val noFolders: suspend (String) -> ImportFileSource = { error("No folders") }
 
-private fun PageAction?.press() = assertNotNull(this).run()
+internal fun PageAction?.press() = assertNotNull(this).run()
 
-private class Sources(
+internal class Sources(
     val ledger: Ledger,
     scope: CoroutineScope,
-    vault: CredentialVault,
+    val vault: CredentialVault,
+    http: HttpTransport,
 ) {
     val pages = SourcePages(ledger.database) { TEST_DEVICE }
     val runs =
@@ -50,7 +51,7 @@ private class Sources(
             ledger,
             { TEST_DEVICE },
             TaskManager(scope),
-            Outside(vault, { HttpTransport { error("No server in this test") } }) { device ->
+            Outside(vault, { http }) { device ->
                 FolderScanner(ledger.database, noFolders, noFolders, device)
             },
         )
@@ -64,17 +65,19 @@ private class Sources(
     }
 }
 
-private fun sources(test: suspend Sources.() -> Unit) =
-    runTest {
-        val ledgers = testLedgers()
-        val ledger = ledgers.store.open(ledgers.location)
-        try {
-            Sources(ledger, backgroundScope, unlockedCredentialVault()).test()
-        } finally {
-            ledger.close()
-            ledgers.delete()
-        }
+internal fun sources(
+    http: HttpTransport = HttpTransport { error("No server in this test") },
+    test: suspend Sources.() -> Unit,
+) = runTest {
+    val ledgers = testLedgers()
+    val ledger = ledgers.store.open(ledgers.location)
+    try {
+        Sources(ledger, backgroundScope, unlockedCredentialVault(), http).test()
+    } finally {
+        ledger.close()
+        ledgers.delete()
     }
+}
 
 class SourcesTest {
     @Test

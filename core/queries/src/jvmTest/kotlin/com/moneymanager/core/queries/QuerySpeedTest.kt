@@ -212,6 +212,7 @@ class QuerySpeedTest {
     }
 
     private suspend fun everything(database: MoneyManagerDatabase) {
+        timed("what is covered", Limits.EVERYTHING) { SourceQueries(database).coverage() }
         val accounts = timed("accounts", Limits.EVERYTHING) { AccountQueries(database).snapshot() }
         assertEquals(PAYEES + 1, accounts.accounts.count { it.comparison == null })
         val spending = SpendingQueries(database)
