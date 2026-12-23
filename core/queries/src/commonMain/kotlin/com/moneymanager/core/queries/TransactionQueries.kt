@@ -8,13 +8,47 @@ import kotlinx.datetime.TimeZone
 import kotlinx.datetime.atStartOfDayIn
 import kotlin.time.Instant
 
-/** Which transactions a list holds. Dates include both ends. With an account, the asset is that of the account's amounts. */
+/** A category and all below it, or what has none. */
+sealed interface CategoryFilter {
+    data class Of(
+        val category: Long,
+    ) : CategoryFilter
+
+    data object None : CategoryFilter
+}
+
+/** A detail by its name, whose value has [value] in it, whatever the case. An empty [value] is any value. */
+data class AttributeFilter(
+    val name: String,
+    val value: String = "",
+)
+
+/**
+ * Which transactions a list holds. Dates include both ends. With an account, the asset is that of the account's amounts.
+ * All that is set has to fit.
+ */
 data class TransactionFilter(
     val account: AccountKey? = null,
     val from: LocalDate? = null,
     val to: LocalDate? = null,
     val asset: AssetKey? = null,
-)
+    /** Those that touch an account of one of these people, or everyone's if it is empty. */
+    val people: Set<Long> = emptySet(),
+    /** In the description, what a record calls it, the name of an account or the value of a detail. */
+    val text: String = "",
+    /** Amounts are without a sign, and one of the transaction's amounts has to fit both. */
+    val atLeast: BigDecimal? = null,
+    val atMost: BigDecimal? = null,
+    val source: Long? = null,
+    val category: CategoryFilter? = null,
+    val attribute: AttributeFilter? = null,
+) {
+    /** Whether the index alone doesn't answer it: each part of the list is then narrowed, and may stop early. */
+    val narrows: Boolean
+        get() =
+            people.isNotEmpty() || text.isNotBlank() || atLeast != null || atMost != null || source != null ||
+                category != null || attribute != null
+}
 
 private const val CURSOR_PARTS = 3
 
@@ -73,6 +107,13 @@ data class TransactionRow(
     val voidReason: String?,
     /** When one account is listed, its own amounts come first. */
     val legs: List<LegLine>,
+    val category: CategoryName? = null,
+    /** It refunds a purchase. */
+    val refund: Boolean = false,
+    /** What our own accounts gained or lost in each asset, leaving out what only moved between them. */
+    val changes: List<Amount> = emptyList(),
+    /** Our own accounts gained one asset and lost another. */
+    val exchange: Boolean = false,
 )
 
 data class TransactionPage(
@@ -81,11 +122,16 @@ data class TransactionPage(
     val older: TransactionPosition?,
     /** Where the newer rows start, or null when there are none. */
     val newer: TransactionPosition?,
+    /**
+     * Set when a narrowed list stopped looking before it had its rows: the date it has looked to. [older] or [newer]
+     * goes on from there.
+     */
+    val lookedTo: String? = null,
 )
 
 /** The Transactions place, and an account's transactions with the balance after each. */
 class TransactionQueries(
-    private val database: MoneyManagerDatabase,
+    internal val database: MoneyManagerDatabase,
 ) {
     /**
      * Up to [limit] rows that fit [filter].
@@ -100,36 +146,111 @@ class TransactionQueries(
         require(limit in 1..IN_LIMIT) { "A page holds between 1 and $IN_LIMIT rows, not $limit" }
         require(filter.account !is AccountKey.Comparison) { "A comparison's account has no transactions of ours" }
         return database.transactionWithResult {
-            val positions =
-                when (anchor) {
-                    PageAnchor.Newest -> older(filter, NEWEST, limit)
-                    is PageAnchor.Older -> older(filter, anchor.position, limit)
-                    is PageAnchor.Newer -> newer(filter, anchor.position, limit).asReversed()
-                    is PageAnchor.At -> around(filter, anchor.transaction, limit)
+            val matching = TransactionMatching.of(database, filter)
+            when (anchor) {
+                PageAnchor.Newest -> {
+                    val down = scan(filter, matching, NEWEST, limit, older = true)
+                    TransactionPage(rows(filter, down.found), older = down.next, newer = null, down.lookedTo)
                 }
-            val edge = (anchor as? PageAnchor.Older)?.position ?: (anchor as? PageAnchor.Newer)?.position
-            val last = positions.lastOrNull()
-            val first = positions.firstOrNull()
-            TransactionPage(
-                rows(filter, positions),
-                older = (last ?: edge?.next())?.takeIf { older(filter, it, 1).isNotEmpty() },
-                newer = (first ?: edge?.previous())?.takeIf { newer(filter, it, 1).isNotEmpty() },
-            )
+
+                is PageAnchor.Older -> {
+                    val down = scan(filter, matching, anchor.position, limit, older = true)
+                    val first = down.found.firstOrNull() ?: anchor.position.previous()
+                    val newer = first.takeIf { newer(filter, it, 1).isNotEmpty() }
+                    TransactionPage(rows(filter, down.found), down.next, newer, down.lookedTo)
+                }
+
+                is PageAnchor.Newer -> {
+                    val up = scan(filter, matching, anchor.position, limit, older = false)
+                    val found = up.found.asReversed()
+                    val last = found.lastOrNull() ?: anchor.position.next()
+                    val older = last.takeIf { older(filter, it, 1).isNotEmpty() }
+                    TransactionPage(rows(filter, found), older, up.next, up.lookedTo)
+                }
+
+                is PageAnchor.At -> {
+                    around(filter, matching, anchor.transaction, limit)
+                }
+            }
         }
     }
 
     private suspend fun around(
         filter: TransactionFilter,
+        matching: TransactionMatching?,
         transaction: Long,
         limit: Int,
-    ): List<TransactionPosition> {
+    ): TransactionPage {
         val target = positionOf(filter, transaction)
-        val olderOnes = older(filter, target.next(), limit)
-        require(olderOnes.firstOrNull() == target) { "Transaction $transaction isn't in this list" }
-        val newerOnes = newer(filter, target, limit)
-        val above = minOf(newerOnes.size, maxOf(limit / 2, limit - olderOnes.size))
-        return newerOnes.take(above).asReversed() + olderOnes.take(limit - above)
+        val down = scan(filter, matching, target.next(), limit, older = true)
+        require(down.found.firstOrNull() == target) { "Transaction $transaction isn't in this list" }
+        val up = scan(filter, matching, target, limit, older = false)
+        val above = minOf(up.found.size, maxOf(limit / 2, limit - down.found.size))
+        val below = minOf(down.found.size, limit - above)
+        val found = up.found.take(above).asReversed() + down.found.take(below)
+        return TransactionPage(
+            rows(filter, found),
+            older = if (below < down.found.size) found.last() else down.next,
+            newer = if (above < up.found.size) found.first() else up.next,
+            lookedTo = down.lookedTo,
+        )
     }
+
+    private class Scan(
+        /** Nearest to where it started first. */
+        val found: List<TransactionPosition>,
+        /** Where to go on, or null at the end of the list. */
+        val next: TransactionPosition?,
+        val lookedTo: String? = null,
+    )
+
+    /**
+     * Up to [limit] transactions from [start] that [matching] keeps. A narrowed list is read a batch at a time, and after
+     * [MOST_LOOKED_AT] of them says how far it got, so that no part takes long whatever is asked for.
+     */
+    private suspend fun scan(
+        filter: TransactionFilter,
+        matching: TransactionMatching?,
+        start: TransactionPosition,
+        limit: Int,
+        older: Boolean,
+    ): Scan {
+        suspend fun read(
+            from: TransactionPosition,
+            size: Int,
+        ) = if (older) older(filter, from, size) else newer(filter, from, size)
+
+        val found = mutableListOf<TransactionPosition>()
+        var position = start
+        var looked = 0
+        val batch = if (matching == null) limit else IN_LIMIT
+        while (true) {
+            val read = read(position, batch)
+            val kept = matching?.keep(read) ?: read
+            found += kept.take(limit - found.size)
+            if (found.size == limit) return Scan(found, found.last().takeIf { read(it, 1).isNotEmpty() })
+            if (read.size < batch) return Scan(found, null)
+            position = read.last()
+            looked += read.size
+            if (looked >= MOST_LOOKED_AT) {
+                return Scan(found, position.takeIf { read(it, 1).isNotEmpty() }, position.date)
+            }
+        }
+    }
+
+    /** The rows of these transactions, newest first, whatever a filter would keep. Those that are gone are left out. */
+    suspend fun rowsOf(transactions: Collection<Long>): List<TransactionRow> =
+        database.transactionWithResult {
+            val positions =
+                transactions
+                    .chunked(IN_LIMIT)
+                    .flatMap { database.queriesQueries.transactionsByIds(it).awaitAsList() }
+                    .map { TransactionPosition(it.event_date, it.timestamp, it.id) }
+                    .sortedWith(
+                        compareByDescending<TransactionPosition> { it.date }.thenByDescending { it.time }.thenByDescending { it.id },
+                    )
+            positions.chunked(IN_LIMIT).flatMap { rows(TransactionFilter(), it) }
+        }
 
     private suspend fun positionOf(
         filter: TransactionFilter,
@@ -156,7 +277,7 @@ class TransactionQueries(
 
     private fun TransactionPosition.previous() = copy(id = id - 1)
 
-    private suspend fun older(
+    internal suspend fun older(
         filter: TransactionFilter,
         position: TransactionPosition,
         limit: Int,
@@ -243,7 +364,9 @@ class TransactionQueries(
                 .awaitAsList()
                 .associateBy { it.id }
         val legs = legLines(database, ids)
-        val account = filter.account
+        val labels = RowLabels.of(database, ids, legs, filter.people)
+        // Rows that are left out would be missing from a running balance, so a narrowed list has none.
+        val account = filter.account.takeUnless { filter.narrows }
         val balances = mutableMapOf<AssetKey, BigDecimal>()
         if (account != null) {
             val oldest = positions.last()
@@ -257,9 +380,10 @@ class TransactionQueries(
             .map { position ->
                 val transaction = stored.getValue(position.id)
                 val void = transaction.void_reason.ifEmpty { null }
-                val [own, others] = legs[position.id].orEmpty().partition { it.account.key == account }
+                val [own, others] = legs[position.id].orEmpty().partition { it.account.key == filter.account }
                 val running =
                     own.sortedWith(compareBy({ it.date }, { it.time ?: Instant.DISTANT_PAST }, { it.id })).map { leg ->
+                        if (account == null) return@map leg
                         // A list of one asset skips the rows that move the others, so it can't say what those hold.
                         if (filter.asset != null && leg.asset.key != filter.asset) {
                             leg
@@ -277,6 +401,10 @@ class TransactionQueries(
                     transaction.description,
                     void,
                     running + others,
+                    labels.categories[position.id],
+                    position.id in labels.refunds,
+                    labels.changes(legs[position.id].orEmpty()),
+                    labels.isExchange(legs[position.id].orEmpty()),
                 )
             }.asReversed()
     }
@@ -324,8 +452,11 @@ class TransactionQueries(
     suspend fun newest(filter: TransactionFilter = TransactionFilter()): Long? =
         database.transactionWithResult { older(filter, NEWEST, 1).firstOrNull()?.id }
 
-    private companion object {
+    internal companion object {
         val NEWEST = TransactionPosition("9999-99-99", Long.MAX_VALUE, Long.MAX_VALUE)
+
+        /** How many transactions one part of a narrowed list looks through. */
+        const val MOST_LOOKED_AT = 20_000
     }
 }
 

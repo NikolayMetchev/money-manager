@@ -1,0 +1,74 @@
+package com.moneymanager.screens.transactions
+
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import com.moneymanager.core.queries.TransactionFilter
+import com.moneymanager.pages.frame.PageRef
+import com.moneymanager.pages.frame.Place
+import com.moneymanager.pages.transactions.ADDING
+import com.moneymanager.pages.transactions.OpenForm
+import com.moneymanager.pages.transactions.PaymentForm
+import com.moneymanager.pages.transactions.TransactionPages
+import com.moneymanager.screens.frame.PaneContent
+import com.moneymanager.screens.frame.PaneScope
+import com.moneymanager.screens.frame.Screens
+import com.moneymanager.screens.why.PageExtras
+import com.moneymanager.screens.why.TransactionExtras
+import kotlinx.datetime.LocalDate
+import kotlinx.datetime.TimeZoneContext
+import kotlinx.datetime.toLocalDateTime
+import kotlin.time.Clock
+
+/** The form that adds a payment, or changes [transaction]. */
+data class PaymentFormRef(
+    val transaction: Long?,
+) : PageRef
+
+/** A form as it was sent, to open again with what was typed if it couldn't be saved. */
+internal data class Sent(
+    val open: OpenForm,
+    val form: PaymentForm,
+)
+
+/** The Transactions place: the list, the form of a payment, and what the page of a transaction can do. */
+class TransactionScreens(
+    private val pages: TransactionPages,
+    private val today: () -> LocalDate = {
+        Clock.System
+            .now()
+            .toLocalDateTime(TimeZoneContext.System.currentTimeZone())
+            .date
+    },
+) : Screens,
+    TransactionExtras {
+    // The filter stays while pages are opened from the list and left again.
+    private var filter by mutableStateOf(TransactionFilter())
+    private val sent = mutableMapOf<Long, Sent>()
+
+    override fun list(place: Place): PaneContent? =
+        if (place == Place.TRANSACTIONS) {
+            ({ TransactionsList(pages, filter, onFilter = { filter = it }) })
+        } else {
+            null
+        }
+
+    override fun page(ref: PageRef): PaneContent? =
+        if (ref is PaymentFormRef) {
+            (
+                {
+                    PaymentFormPage(pages, ref.transaction, today(), sent[ref.transaction ?: ADDING]) {
+                        sent[it.open.transaction ?: ADDING] = it
+                    }
+                }
+            )
+        } else {
+            null
+        }
+
+    override fun overlay(): (@Composable () -> Unit) = { SaveQuestion(pages) }
+
+    @Composable
+    override fun PaneScope.extrasOf(transaction: Long): PageExtras = transactionActions(pages, transaction)
+}

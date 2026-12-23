@@ -31,10 +31,12 @@ import com.moneymanager.pages.frame.OWNER_FILTER
 import com.moneymanager.pages.frame.deviceName
 import com.moneymanager.pages.frame.installation
 import com.moneymanager.pages.ledger.LedgerPages
+import com.moneymanager.pages.transactions.TransactionPages
 import com.moneymanager.pages.why.WhyPages
 import com.moneymanager.screens.frame.AppFrame
 import com.moneymanager.screens.frame.ErrorScreen
 import com.moneymanager.screens.frame.LedgerScreens
+import com.moneymanager.screens.transactions.TransactionScreens
 import com.moneymanager.screens.why.WhyScreens
 import com.moneymanager.tasks.TaskManager
 import kotlinx.coroutines.runBlocking
@@ -78,10 +80,11 @@ fun main(args: Array<String>) {
                     ledger.database.applyRequest(ImportRequest(files, ChangeStamp(Clock.System.now(), device))).requireSaved()
                 }
                 val pages = LedgerPages(ledger.database)
-                val why =
-                    WhyPages(ledger.database) {
-                        ChangeStamp(Clock.System.now(), Device(memory.installation(), memory.deviceName(computersName())))
-                    }
+                val stamp = {
+                    ChangeStamp(Clock.System.now(), Device(memory.installation(), memory.deviceName(computersName())))
+                }
+                val why = WhyPages(ledger.database, stamp)
+                val transactions = TransactionScreens(TransactionPages(ledger.database, stamp, this))
                 val changes = ledger.marks()
                 val tasks = TaskManager(this)
                 val opensWith = memory.device[LAST_PLACE]
@@ -93,7 +96,7 @@ fun main(args: Array<String>) {
                     ) {
                         val databaseMemory = memory.database(ledger.location)
                         AppFrame(
-                            listOf(WhyScreens(why), LedgerScreens(pages)),
+                            listOf(transactions, WhyScreens(why, transactions), LedgerScreens(pages)),
                             opensWith,
                             memory.device[APPEARANCE],
                             people = pages::people,

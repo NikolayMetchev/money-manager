@@ -10,10 +10,11 @@ import com.moneymanager.screens.frame.Screens
 /** The page of a transaction with its Why and History, and the source that says it. */
 class WhyScreens(
     private val pages: WhyPages,
+    private val extras: TransactionExtras? = null,
 ) : Screens {
     override fun page(ref: PageRef): PaneContent? =
         when (ref) {
-            is TransactionRef -> ({ TransactionPage(pages, ref) })
+            is TransactionRef -> ({ TransactionPage(pages, ref, extras) })
             is SourcePlaceRef -> ({ SourcePage(pages, ref) })
             else -> null
         }

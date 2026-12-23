@@ -118,15 +118,49 @@ class AccountQueries(
 
 /** The accounts that have an owner or a statement of their own: ours, rather than someone we only pay. */
 internal suspend fun ownAccounts(database: MoneyManagerDatabase): Set<Long> {
-    val merges =
-        database.entitiesQueries
-            .activeMerges()
-            .awaitAsList()
-            .associate { it.entity_id to it.into_entity_id }
+    val merges = merges(database)
     val queries = database.queriesQueries
     return (queries.everyOwner().awaitAsList().map { it.account_id } + queries.accountsWithStatements().awaitAsList())
         .mapTo(mutableSetOf()) { survivor(it, merges) }
 }
+
+/** [ownAccounts] of these accounts only, without reading every statement. */
+internal suspend fun ownAccountsAmong(
+    database: MoneyManagerDatabase,
+    accounts: Set<Long>,
+): Set<Long> {
+    val merges = merges(database)
+    val queries = database.queriesQueries
+    // A line can still name an account that was merged into one of these.
+    val named = accounts + merges.keys.filter { survivor(it, merges) in accounts }
+    val stated =
+        named
+            .chunked(IN_LIMIT)
+            .flatMap { database.transactionsQueries.accountsWithStatementsAmong(it).awaitAsList() }
+    return (queries.everyOwner().awaitAsList().map { it.account_id } + stated)
+        .mapTo(mutableSetOf()) { survivor(it, merges) }
+        .intersect(accounts)
+}
+
+/** The accounts that any of these people own. */
+internal suspend fun accountsOwnedBy(
+    database: MoneyManagerDatabase,
+    people: Set<Long>,
+): Set<Long> {
+    val merges = merges(database)
+    val owners = people + merges.keys.filter { survivor(it, merges) in people }
+    return database.queriesQueries
+        .everyOwner()
+        .awaitAsList()
+        .filter { it.person_id in owners }
+        .mapTo(mutableSetOf()) { survivor(it.account_id, merges) }
+}
+
+private suspend fun merges(database: MoneyManagerDatabase): Map<Long, Long> =
+    database.entitiesQueries
+        .activeMerges()
+        .awaitAsList()
+        .associate { it.entity_id to it.into_entity_id }
 
 private fun survivor(
     id: Long,

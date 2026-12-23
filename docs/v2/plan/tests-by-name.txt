@@ -2468,14 +2468,14 @@ app/ui/transactions/src/commonTest/kotlin/com/moneymanager/ui/screens/transactio
   clickingAccountInTransaction_switchesPerspective
   clickingAccountInTransaction_passesTransferIdSoTheOtherAccountScrollsToIt
 app/ui/transactions/src/commonTest/kotlin/com/moneymanager/ui/screens/transactions/TransactionAttributeAuditTest.kt
-  editTransaction_addNewAttribute_savesAttributeSuccessfully
-  editTransaction_addNewAttribute_createsAuditEntryWithNewRevision
-  editTransaction_changeDescriptionAndAddAttribute_createsOnlyOneNewRevision
+  editTransaction_addNewAttribute_savesAttributeSuccessfully -> pages/transactions/src/jvmTest/kotlin/com/moneymanager/pages/transactions/TransactionPagesTest.kt: details and a category are saved and taken away
+  editTransaction_addNewAttribute_createsAuditEntryWithNewRevision -> pages/transactions/src/jvmTest/kotlin/com/moneymanager/pages/transactions/TransactionPagesTest.kt: a description and a new detail saved together are one change
+  editTransaction_changeDescriptionAndAddAttribute_createsOnlyOneNewRevision -> pages/transactions/src/jvmTest/kotlin/com/moneymanager/pages/transactions/TransactionPagesTest.kt: a description and a new detail saved together are one change
 app/ui/transactions/src/commonTest/kotlin/com/moneymanager/ui/screens/transactions/TransactionAuditAttributesTest.kt
   attributeChangesRemainVisibleWhenTheSurroundingAuditUpdates
 app/ui/transactions/src/commonTest/kotlin/com/moneymanager/ui/screens/transactions/TransactionDateRangeTest.kt
-  no range is inactive and keeps every row
-  the to bound becomes an exclusive end just after it so it stays inclusive
+  no range is inactive and keeps every row -> core/queries/src/jvmTest/kotlin/com/moneymanager/core/queries/TransactionListTest.kt: both ends of a date range are in it and no range keeps every row
+  the to bound becomes an exclusive end just after it so it stays inclusive -> core/queries/src/jvmTest/kotlin/com/moneymanager/core/queries/TransactionListTest.kt: both ends of a date range are in it and no range keeps every row
 app/ui/transactions/src/commonTest/kotlin/com/moneymanager/ui/screens/transactions/TransactionLineTest.kt
   aTradeInsideOneAccount_isOneLineOnItsSpentLeg_withTheReceivedBalance
   aTradeWithOneLegLoaded_orBetweenAccounts_staysAsItIs
