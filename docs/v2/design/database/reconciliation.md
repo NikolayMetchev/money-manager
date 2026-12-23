@@ -100,8 +100,12 @@ While it is open, the event stays as the source reports it, with the rest on Uni
 
 For a part of an event still missing, a record of another source left on its own can explain it: what it says arrived, in
 the same asset, less than was sent and at about the same time. The suggestion is its line, and the rest as a fee in the
-sending account's fee account (or a new "<account> Fees"). Taking one is answering with those lines, so the record that
-suggested it joins the event. A comparison source's records suggest answers in the same way.
+sending account's fee account (or a new "<account> Fees"). Of half of an exchange it is the other half: what a record on the
+same account says arrived in another asset, or left. Taking one is answering with those lines, so the record that suggested
+it joins the event.
+
+A comparison source's events suggest answers in the same way, where they list the sending account at that time. Which
+records are on their own is read from the transactions as they are stored, so nothing is matched again.
 
 ### Unknown accounts are not gaps
 

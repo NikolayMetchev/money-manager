@@ -436,6 +436,8 @@ internal data class RecordDecisions(
     val void: Decided<String>? = null,
     /** A person said that it did happen, by this decision. */
     val happened: Long? = null,
+    /** A person said that nobody knows what the difference between the amounts of its event was, by this decision. */
+    val differenceUnknown: Long? = null,
 )
 
 /** The latest of two decisions about whether two records are one event, or null if nobody decided. */

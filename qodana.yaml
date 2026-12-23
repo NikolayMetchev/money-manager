@@ -611,6 +611,8 @@ exclude:
       - app/ui/foundation/src/commonMain/kotlin/com/moneymanager/ui/navigation/Screen.kt
   - name: UnusedSymbol
     paths:
+      # [2] - temporary: unpairedDecisions: used only higher in the stack. This line goes with the first use.
+      - core/db/src/commonMain/kotlin/com/moneymanager/core/db/Decisions.kt
       # [2] - temporary: foreignKeyProblems: used only higher in the stack. This line goes with the first use.
       - core/db/src/commonMain/kotlin/com/moneymanager/core/db/Integrity.kt
       # [2] - temporary: saveSecrets, forgetSecrets, serversToAgree: used only higher in the stack. This line goes with the first use.

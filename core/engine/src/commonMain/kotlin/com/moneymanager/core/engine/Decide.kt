@@ -132,6 +132,18 @@ suspend fun MoneyManagerDatabase.decideSameEvent(
     }
 }
 
+/**
+ * Says that nobody knows what the difference between the amounts of a record's event was, so the rest goes to Unidentified.
+ * Records that name each other and differ can then be one event.
+ */
+suspend fun MoneyManagerDatabase.decideDifferenceUnknown(
+    record: Long,
+    at: ChangeStamp,
+): Long =
+    decide(at, listOf(record)) { change ->
+        newDecision(change, record).also { decisionsQueries.differenceUnknown(it) }
+    }
+
 /** Says that a record's event did not happen, or should not count. Its transaction is shown and never counted. */
 suspend fun MoneyManagerDatabase.voidRecord(
     record: Long,
@@ -144,13 +156,15 @@ suspend fun MoneyManagerDatabase.voidRecord(
     }
 }
 
-/** Undoes a decision. The sources are believed again. */
+/** Undoes a decision. The sources are believed again. One that lost its target is forgotten. */
 suspend fun MoneyManagerDatabase.withdrawDecision(
     decision: Long,
     at: ChangeStamp,
 ) {
     this.transaction {
-        require(decisionsQueries.decisionInForce(decision).awaitAsOne()) { "Decision $decision is not in force" }
+        require(
+            decisionsQueries.decisionInForce(decision).awaitAsOne() || decisionsQueries.isUnpaired(decision).awaitAsOne(),
+        ) { "Decision $decision is not in force" }
         val change = newChange(at)
         val records = decisionsQueries.decisionRecords(decision).awaitAsList()
         preserveShown(records, change)

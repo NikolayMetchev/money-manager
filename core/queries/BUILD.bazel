@@ -30,6 +30,7 @@ kmp_library(
         "//utils/bigdecimal",
     ],
     deps = [
+        "//core/model",
         "//utils/regex",
         "@maven_kmp//:kotlinx_datetime",
         "@maven_kmp//:kotlinx_serialization_json",

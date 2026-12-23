@@ -165,6 +165,12 @@ CREATE TABLE decision_void (
     FOREIGN KEY (decision_id) REFERENCES decision(id) ON DELETE CASCADE
 );
 
+-- Nobody knows what the difference between the amounts of the event was. It stays on Unidentified.
+CREATE TABLE decision_difference_unknown (
+    decision_id INTEGER PRIMARY KEY NOT NULL,
+    FOREIGN KEY (decision_id) REFERENCES decision(id) ON DELETE CASCADE
+);
+
 -- The event did happen, though every record of it says otherwise.
 CREATE TABLE decision_happened (
     decision_id INTEGER PRIMARY KEY NOT NULL,
@@ -241,7 +247,8 @@ and places as JSON. Remove the old detail and target rows that refer to live dat
 original change and any withdrawal. Only one representation may exist for a decision.
 
 Show unwithdrawn cases in the report and To do. A person can withdraw one or apply it to a chosen target
-as a new decision and withdraw the old one together. Ordinary source removal needs none of this because it
+as a new decision and withdraw the old one together. The targets offered are records of the same source: with the same
+amounts first, then the nearest in date, then in the same words. Ordinary source removal needs none of this because it
 keeps the records.
 
 When [erasing](#removing-and-erasing) a source, withdraw every still-unwithdrawn decision whose snapshot
@@ -321,7 +328,8 @@ values too, where any source added since counts.
 
 **It is refused where there is nothing to go back to:** reading a file again replaced what was read before, and a newer
 version of the app replaced its rules. Withdrawing a decision, deleting an account and editing the categories are done again
-by hand.
+by hand. A decision that [lost its target](#when-a-reading-loses-a-target) is the exception: undoing what made it again
+withdraws the new one, and the old one waits as it did.
 
 ## When the app improves
 
