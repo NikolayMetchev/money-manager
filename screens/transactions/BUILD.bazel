@@ -56,6 +56,9 @@ kmp_test(
         "//core/engine",
         "//core/db",
         "@maven_kmp//:androidx_compose_runtime",
+        "//pages/todo",
+        "//screens/todo",
+        "@maven_kmp//:sqldelight_async_extensions",
     ],
     jvm_flags = [
         "-Djava.awt.headless=true",

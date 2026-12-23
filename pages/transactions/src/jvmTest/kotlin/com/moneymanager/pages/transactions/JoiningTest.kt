@@ -11,6 +11,8 @@ import com.moneymanager.core.engine.RequestStatus
 import com.moneymanager.core.engine.applyRequest
 import com.moneymanager.core.queries.TransactionQueries
 import com.moneymanager.pages.parts.Outcome
+import com.moneymanager.test.core.db.PAID_TIME
+import com.moneymanager.test.core.db.PaidFile
 import com.moneymanager.test.core.db.onTestDevice
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.test.runTest
@@ -30,11 +32,11 @@ class JoiningTest {
     private class World(
         val database: MoneyManagerDatabase,
     ) {
-        private var later = TIME.time.toEpochMilliseconds()
+        private var later = PAID_TIME.time.toEpochMilliseconds()
         val joining = Joining(database, { Instant.fromEpochMilliseconds(++later).onTestDevice() }, Dispatchers.Unconfined)
 
         suspend fun import(vararg files: PaidFile) {
-            val report = database.applyRequest(ImportRequest(files.map { it.batch() }, TIME))
+            val report = database.applyRequest(ImportRequest(files.map { it.batch() }, PAID_TIME))
             assertEquals(RequestStatus.SAVED, report.status, report.problems.joinToString())
         }
 
@@ -167,7 +169,7 @@ class JoiningTest {
             val card = of("REFUND")
             val records = listOf(assertNotNull(joining.recordOf(bank)), assertNotNull(joining.recordOf(card)))
             database.applyRequest(
-                ImportRequest(time = TIME, decisions = listOf(RequestDecision.SameEvent(records[0], records[1], false))),
+                ImportRequest(time = PAID_TIME, decisions = listOf(RequestDecision.SameEvent(records[0], records[1], false))),
             )
             val comparison = assertNotNull(joining.compare(bank, card))
             assertEquals(listOf("You said before that they aren't one payment. That is taken back."), comparison.remarks)
@@ -182,7 +184,7 @@ class JoiningTest {
             val bank = of("CARD PAYMENT")
             val card = of("PAYMENT RECEIVED")
             val record = assertNotNull(joining.recordOf(card))
-            database.applyRequest(ImportRequest(time = TIME, decisions = listOf(RequestDecision.Void(record, "Twice"))))
+            database.applyRequest(ImportRequest(time = PAID_TIME, decisions = listOf(RequestDecision.Void(record, "Twice"))))
             val comparison = assertNotNull(joining.compare(bank, of("PAYMENT RECEIVED")))
             assertEquals("A payment that didn't happen can't be joined", comparison.cannot)
             assertNull(comparison.question)

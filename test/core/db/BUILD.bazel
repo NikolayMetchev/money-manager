@@ -49,7 +49,10 @@ kmp_library(
     ],
     deps = [
         "//core/db",
+        "//core/engine",
         "//core/model",
+        "//utils/bigdecimal",
+        "@maven_kmp//:kotlinx_datetime",
         "@maven_kmp//:sqldelight_async_extensions",
     ],
 )

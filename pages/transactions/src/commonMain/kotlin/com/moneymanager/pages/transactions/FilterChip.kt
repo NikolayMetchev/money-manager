@@ -38,6 +38,7 @@ fun filterChips(
         filter.to?.let { FilterChip("To ${dateText(it)}", filter.copy(to = null)) },
         filter.atLeast?.let { FilterChip("At least ${figure(it, "").number}", filter.copy(atLeast = null)) },
         filter.atMost?.let { FilterChip("At most ${figure(it, "").number}", filter.copy(atMost = null)) },
+        FilterChip("Isn't counted", filter.copy(notCounted = false)).takeIf { filter.notCounted },
         filter.attribute?.let {
             val value = if (it.value.isBlank()) "" else " ${it.value}"
             FilterChip("${it.name}$value", filter.copy(attribute = null))

@@ -39,7 +39,7 @@ internal fun PaneScope.transactionActions(
         }
 
         Asked.DIDNT_HAPPEN -> {
-            DidNotHappenDialog(pages, transaction) { asked = null }
+            DidNotHappenDialog("It didn't happen", onSave = { pages.didNotHappen(transaction, it) }) { asked = null }
         }
 
         Asked.REFUND -> {
@@ -118,20 +118,20 @@ private fun PaneScope.CategoryDialog(
 }
 
 @Composable
-private fun DidNotHappenDialog(
-    pages: TransactionPages,
-    transaction: Long,
+internal fun DidNotHappenDialog(
+    title: String,
+    onSave: (String) -> Unit,
     onDone: () -> Unit,
 ) {
     var reason by remember { mutableStateOf("") }
     AppDialog(
-        "It didn't happen",
+        title,
         onDismiss = onDone,
         buttons = {
             TextAction(PageAction("Cancel", run = onDone))
             TextAction(
                 PageAction("Save", enabled = reason.isNotBlank()) {
-                    pages.didNotHappen(transaction, reason)
+                    onSave(reason)
                     onDone()
                 },
             )
