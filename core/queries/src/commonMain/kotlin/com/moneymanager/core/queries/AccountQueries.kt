@@ -2,6 +2,7 @@ package com.moneymanager.core.queries
 
 import app.cash.sqldelight.async.coroutines.awaitAsList
 import com.moneymanager.bigdecimal.BigDecimal
+import com.moneymanager.core.db.accountLocationsInForce
 import com.moneymanager.core.db.feeAccountsInForce
 import com.moneymanager.core.db.sql.MoneyManagerDatabase
 
@@ -48,7 +49,12 @@ class AccountQueries(
                     .removedOnlyAccounts()
                     .awaitAsList()
                     .toSet()
-            val locations = queries.everyAccountLocation().awaitAsList().associate { it.account_id to it.location }
+            val calendars =
+                database.settingsQueries
+                    .holidayCalendars()
+                    .awaitAsList()
+                    .associate { it.id to it.name }
+            val locations = database.accountLocationsInForce().mapValues { calendars.getValue(it.value) }
             val balances = balances()
             val withLegs = queries.legAccounts().awaitAsList().mapTo(mutableSetOf()) { accountKey(it.account_id, it.account) }
 

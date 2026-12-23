@@ -67,10 +67,10 @@ internal val FEATURE_CHECKS: List<Pair<String, suspend MoneyManagerDatabase.() -
         "a comparison account to link" to { compare(COMPARISON).unlinked.isNotEmpty() },
         "an adopted row" to { legs().any { it.asset == "DOGE" && it.account == "Coinvault Exchange" } },
         "stated balances that agree and one that does not" to {
-            val check = checkBalances("Marcus").single()
+            val check = checkBalances(accountId("Marcus")).single()
             check.points.size > check.breaks.size && check.breaks.map { it.change } == listOf(BigDecimal("20"))
         },
-        "a typed worth" to { accountWorth(HOUSE).isNotEmpty() },
+        "a typed worth" to { accountWorth(accountId(HOUSE)).isNotEmpty() },
         "payslips matched with the pay that arrived" to { sharesTransaction("payslip-", MONZO_FILE) },
         "payslips have lines inside their amounts" to { attributesQueries.allSubLines().awaitAsList().isNotEmpty() },
         "a month with pay and no payslip" to {

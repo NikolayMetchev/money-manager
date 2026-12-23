@@ -85,5 +85,9 @@ DELETE FROM account_location WHERE account_id = ?;
 accountLocation:
 SELECT holiday_calendar_id FROM account_location WHERE account_id = ?;
 
+-- As they were set, whatever was merged since. accountLocationsInForce() follows merges.
+accountLocations:
+SELECT account_id, holiday_calendar_id FROM account_location ORDER BY account_id;
+
 deleteCalendar:
 DELETE FROM holiday_calendar WHERE id = ?;

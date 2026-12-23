@@ -242,6 +242,7 @@ invalidActiveDecisionDetails:
 SELECT decision_id FROM decision_in_force WHERE (
     CASE WHEN EXISTS (SELECT 1 FROM decision_account WHERE decision_account.decision_id = decision_in_force.decision_id) THEN 1 ELSE 0 END +
     CASE WHEN EXISTS (SELECT 1 FROM decision_account_not_owner WHERE decision_account_not_owner.decision_id = decision_in_force.decision_id) THEN 1 ELSE 0 END +
+    CASE WHEN EXISTS (SELECT 1 FROM decision_account_not_through WHERE decision_account_not_through.decision_id = decision_in_force.decision_id) THEN 1 ELSE 0 END +
     CASE WHEN EXISTS (SELECT 1 FROM decision_adopt WHERE decision_adopt.decision_id = decision_in_force.decision_id) THEN 1 ELSE 0 END +
     CASE WHEN EXISTS (SELECT 1 FROM decision_amount WHERE decision_amount.decision_id = decision_in_force.decision_id) THEN 1 ELSE 0 END +
     CASE WHEN EXISTS (SELECT 1 FROM decision_asset WHERE decision_asset.decision_id = decision_in_force.decision_id) THEN 1 ELSE 0 END +

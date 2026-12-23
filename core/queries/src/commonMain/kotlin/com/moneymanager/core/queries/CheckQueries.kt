@@ -22,9 +22,9 @@ class CheckQueries(
     suspend fun statementBalances(): List<BalanceCheck> = database.checkAllBalances()
 
     /** For an account's own page. */
-    suspend fun statementBalances(account: String): List<BalanceCheck> = database.checkBalances(account)
+    suspend fun statementBalances(account: Long): List<BalanceCheck> = database.checkBalances(account)
 
-    suspend fun worth(account: String): List<AccountWorth> = database.accountWorth(account)
+    suspend fun worth(account: Long): List<AccountWorth> = database.accountWorth(account)
 
     suspend fun comparisons(): List<String> =
         database.reconciliationQueries

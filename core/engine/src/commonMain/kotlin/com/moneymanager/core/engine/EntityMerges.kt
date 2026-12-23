@@ -2,6 +2,7 @@ package com.moneymanager.core.engine
 
 import app.cash.sqldelight.async.coroutines.awaitAsList
 import app.cash.sqldelight.async.coroutines.awaitAsOne
+import com.moneymanager.core.db.ownFirst
 import com.moneymanager.core.db.sql.MoneyManagerDatabase
 import com.moneymanager.core.model.ChangeStamp
 import com.moneymanager.core.model.Standing
@@ -115,6 +116,10 @@ data class EntityDetails(
     val owners: List<Long>,
     /** The entities merged into this one, directly or not. */
     val merged: List<Long>,
+    /** Of what it has only one of, its own, else that of one merged into it. */
+    val location: Long? = null,
+    val feeAccount: Long? = null,
+    val details: Map<String, String> = emptyMap(),
 )
 
 /**
@@ -122,6 +127,13 @@ data class EntityDetails(
  * a merge to be undone.
  */
 suspend fun MoneyManagerDatabase.entities(kind: EntityKind): List<EntityDetails> {
+    val merges = activeMerges()
+    val settings = settingsInForce()
+    return listedEntities(kind).map { detailsOf(it.first, merges, settings) }
+}
+
+/** The id and name of each entity of a kind that lists show. */
+internal suspend fun MoneyManagerDatabase.listedEntities(kind: EntityKind): List<Pair<Long, String>> {
     val merges = activeMerges()
     val idle =
         this.entitiesQueries
@@ -137,11 +149,16 @@ suspend fun MoneyManagerDatabase.entities(kind: EntityKind): List<EntityDetails>
         .entitiesOfKind(kind.name)
         .awaitAsList()
         .filter { it.id !in merges && it.id !in idle && it.id !in removedOnly }
-        .map { entityDetails(it.id) }
+        .map { it.id to it.name }
 }
 
-suspend fun MoneyManagerDatabase.entityDetails(entity: Long): EntityDetails {
-    val merges = activeMerges()
+suspend fun MoneyManagerDatabase.entityDetails(entity: Long): EntityDetails = detailsOf(entity, activeMerges(), settingsInForce())
+
+private suspend fun MoneyManagerDatabase.detailsOf(
+    entity: Long,
+    merges: Map<Long, Long>,
+    settings: SettingsInForce,
+): EntityDetails {
     val target = followEntityMerge(entity, merges)
     val members = membersOf(target, merges)
     val queries = this.entitiesQueries
@@ -163,6 +180,16 @@ suspend fun MoneyManagerDatabase.entityDetails(entity: Long): EntityDetails {
             .distinct()
             .sorted(),
         (members - target).sorted(),
+        settings.locations[target],
+        settings.feeAccounts[target],
+        members
+            .flatMap { member ->
+                this.attributesQueries
+                    .entityAttributes(member)
+                    .awaitAsList()
+                    .map { member to (it.name to it.attribute_value) }
+            }.groupBy { it.second.first }
+            .mapValues { [_, said] -> said.map { it.first to it.second.second }.ownFirst(merges).getValue(target) },
     )
 }
 
