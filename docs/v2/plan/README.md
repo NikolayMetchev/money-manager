@@ -375,7 +375,8 @@ balances are the same, on the files of the tests and on [real ones](#g-groundwor
 - [x] **U3. The frame:** places, going back, list and page side by side, the phone's "More", background work, errors, and the
   filter by person. A place's pages are `Screens` handed to `AppFrame`, which shows the list and the page beside it, reads
   them again after a save, and says what failed to be read. The database's own backup and fresh start belong to U22.
-- [ ] **U4. [What every page has](../design/ui/README.md#what-every-page-has),** once.
+- [x] **U4. [What every page has](../design/ui/README.md#what-every-page-has),** once. `DetailPage` draws what a thing is, the
+  answer, the verdict worst first, the details, and Why and History folded. What Why and History hold is U6's.
 
 **Then each place, in two pull requests.** The first turns its outline into a design with drawings, and the second builds it:
 
