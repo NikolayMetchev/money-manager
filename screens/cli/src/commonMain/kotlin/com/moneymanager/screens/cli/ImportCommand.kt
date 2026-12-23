@@ -18,7 +18,7 @@ import com.moneymanager.core.imports.confirm
 import com.moneymanager.core.imports.prepareDownloads
 import com.moneymanager.core.imports.prepareFolders
 import com.moneymanager.core.imports.prepareReadAgain
-import com.moneymanager.core.imports.preview
+import com.moneymanager.core.imports.previewToSaveAtOnce
 import com.moneymanager.core.queries.FolderEntry
 import com.moneymanager.core.queries.SetupQueries
 import com.moneymanager.core.strategy.FolderScanner
@@ -41,8 +41,8 @@ internal class ImportCommand : SuspendingCliktCommand(name = "import") {
         Add new files, download from connections, and read files again.
 
         Prints what became of each folder, file and connection. Whatever only a person can settle (a file that no
-        strategy fits, a connection to sign in to again) is listed under needsAttention and exits with 3, as does any
-        failure; mm never guesses.
+        strategy fits, a connection to sign in to again, or one that would remove transactions) is listed under
+        needsAttention and exits with 3, as does any failure; mm never guesses.
         """.trimIndent()
 
     override suspend fun run() = Unit
@@ -116,7 +116,9 @@ internal class ReadAgainCommand : SuspendingCliktCommand(name = "read-again") {
         """.trimIndent()
 
     override suspend fun run() {
-        runtime.import(folderNames = dirs) { it.add(it.prepareReadAgain(onlyThose = dirs.isNotEmpty())) }
+        runtime.import(folderNames = dirs) {
+            it.add(it.prepareReadAgain(onlyThose = dirs.isNotEmpty()), removalsAsked = true)
+        }
     }
 }
 
@@ -145,13 +147,14 @@ private class Importing(
 
     suspend fun prepareReadAgain(onlyThose: Boolean): Adding = run.prepareReadAgain(scope, folders.takeIf { onlyThose })
 
-    /** Saves what was read as one change. */
+    /** Saves what was read as one change, but for what a person has to see first. */
     suspend fun add(
         adding: Adding,
         replaced: ReplacedChoice? = null,
+        removalsAsked: Boolean = false,
     ) {
         scope.report("Working out what it changes")
-        val previewed = run.preview(adding, replaced?.replaced ?: Replaced.ASK)
+        val previewed = run.previewToSaveAtOnce(adding, replaced?.replaced ?: Replaced.ASK, removalsAsked)
         scope.report("Saving")
         run.confirm(previewed)
     }

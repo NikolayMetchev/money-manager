@@ -83,6 +83,7 @@ private val AttentionKind.json: String
         when (this) {
             AttentionKind.FILE -> "file"
             AttentionKind.REPLACES -> "replaces"
+            AttentionKind.WAITS -> "waits"
             AttentionKind.UNREAD -> "unread"
             AttentionKind.SET_ASIDE -> "setAside"
             AttentionKind.DECISION -> "decision"

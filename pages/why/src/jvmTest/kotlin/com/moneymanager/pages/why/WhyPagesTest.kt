@@ -3,12 +3,12 @@ package com.moneymanager.pages.why
 import app.cash.sqldelight.async.coroutines.awaitAsList
 import com.moneymanager.core.db.integrityProblems
 import com.moneymanager.core.db.sql.MoneyManagerDatabase
-import com.moneymanager.core.db.withInMemoryLedger
 import com.moneymanager.core.model.ChangeStamp
 import com.moneymanager.core.sampledata.SampleSize
 import com.moneymanager.core.sampledata.generateSampleData
 import com.moneymanager.pages.parts.Outcome
 import com.moneymanager.test.core.db.onTestDevice
+import com.moneymanager.test.core.db.withTestLedger
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -24,10 +24,11 @@ private val NOW = Instant.parse("2026-12-20T00:00:00Z")
 class WhyPagesTest {
     private fun sample(test: suspend (MoneyManagerDatabase, WhyPages) -> Unit) =
         runTest {
-            withInMemoryLedger { database ->
+            withTestLedger { ledger ->
+                val database = ledger.database
                 generateSampleData(database, SampleSize(20), seed = 1, now = NOW)
                 var later = NOW.toEpochMilliseconds()
-                test(database, WhyPages(database) { stamp(++later) })
+                test(database, WhyPages(ledger) { stamp(++later) })
                 assertEquals(emptyList(), database.integrityProblems())
             }
         }
