@@ -1,4 +1,4 @@
-package com.moneymanager.ui.navigation
+package com.moneymanager.compose.navigation
 
 import androidx.compose.ui.Modifier
 

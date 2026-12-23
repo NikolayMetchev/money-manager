@@ -1,0 +1,94 @@
+package com.moneymanager.screens.frame
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.moneymanager.pages.frame.Place
+import com.moneymanager.screens.parts.Icon
+import com.moneymanager.screens.parts.Symbol
+import com.moneymanager.screens.parts.Theme
+import com.moneymanager.screens.parts.Words
+import com.moneymanager.screens.parts.icon
+
+private const val PLACES_WIDTH = 170
+
+/** The places down the side of a window, or those behind "More" on a small screen. */
+@Composable
+internal fun PlacesList(
+    places: List<Place>,
+    chosen: Place,
+    onChoose: (Place) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Column(modifier.verticalScroll(rememberScrollState()).padding(vertical = 12.dp)) {
+        places.forEach { place ->
+            val isChosen = place == chosen
+            Row(
+                Modifier
+                    .width(with(LocalDensity.current) { PLACES_WIDTH.sp.toDp() })
+                    .background(if (isChosen) Theme.colours.chosen else Color.Transparent)
+                    .selectable(selected = isChosen, role = Role.Tab) { onChoose(place) }
+                    .heightIn(min = if (Theme.smallScreen) 48.dp else 36.dp)
+                    .padding(horizontal = 16.dp, vertical = 8.dp),
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Symbol(place.icon, if (isChosen) Theme.colours.accent else Theme.colours.quiet, size = 18.dp)
+                Words(place.title, style = Theme.type.name)
+            }
+        }
+    }
+}
+
+/** The bar at the bottom of a small screen: the places that fit, and "More" for the rest. */
+@Composable
+internal fun PlacesBar(
+    chosen: Place,
+    more: Boolean,
+    onChoose: (Place) -> Unit,
+    onMore: () -> Unit,
+) {
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
+        Place.entries.filter { it.onSmallScreens }.forEach { place ->
+            PlaceTab(place.title, place.icon, !more && chosen == place) { onChoose(place) }
+        }
+        PlaceTab("More", Icon.MORE, more || !chosen.onSmallScreens, onMore)
+    }
+}
+
+@Composable
+private fun PlaceTab(
+    name: String,
+    icon: Icon,
+    chosen: Boolean,
+    onClick: () -> Unit,
+) {
+    Column(
+        Modifier
+            .background(if (chosen) Theme.colours.chosen else Color.Transparent)
+            .selectable(selected = chosen, role = Role.Tab, onClick = onClick)
+            .heightIn(min = 48.dp)
+            .padding(horizontal = 5.dp, vertical = 4.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center,
+    ) {
+        Symbol(icon, if (chosen) Theme.colours.accent else Theme.colours.quiet, size = 18.dp)
+        Words(name, style = Theme.type.small)
+    }
+}

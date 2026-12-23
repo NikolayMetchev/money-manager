@@ -12,20 +12,23 @@ enum class Place(
     val title: String,
     val question: String,
     val onSmallScreens: Boolean = false,
+    /** Whether the filter by person applies here. */
+    val filteredByPerson: Boolean = true,
 ) {
+    OVERVIEW("Overview", "How do things stand and is anything waiting?"),
     ACCOUNTS("Accounts", "What do I have, and where?", onSmallScreens = true),
     TRANSACTIONS("Transactions", "What happened?", onSmallScreens = true),
     PAY("Pay", "What did I earn, what was taken off, and is it right?", onSmallScreens = true),
     SPENDING("Spending", "What did the money go on?"),
     TO_DO("To do", "What does the app need from me?", onSmallScreens = true),
-    SOURCES("Sources", "What has the app been told, and by whom?"),
+    SOURCES("Sources", "What has the app been told, and by whom?", filteredByPerson = false),
     CHECKS("Checks", "Does it all agree with what others say?"),
-    HISTORY("History", "What changed, when and why?"),
-    SET_UP("Set-up", "How is it all arranged?"),
+    HISTORY("History", "What changed, when and why?", filteredByPerson = false),
+    SET_UP("Set-up", "How is it all arranged?", filteredByPerson = false),
     ;
 
     companion object {
         /** Where the app opens when no place is remembered. */
-        val FIRST = ACCOUNTS
+        val FIRST = OVERVIEW
     }
 }
