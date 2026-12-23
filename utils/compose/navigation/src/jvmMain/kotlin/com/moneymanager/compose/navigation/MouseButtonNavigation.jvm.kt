@@ -1,6 +1,6 @@
 @file:OptIn(androidx.compose.ui.ExperimentalComposeUiApi::class)
 
-package com.moneymanager.ui.navigation
+package com.moneymanager.compose.navigation
 
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue

@@ -92,11 +92,11 @@ one works in the new design is in the [differences](../differences/).
 - [ ] Choosing what to keep when closing: A2, U28
 - [ ] A backup of the password-protected file: S6, U22, A8
 - [ ] The wizard: U28
-- [ ] It remembers filters and the place that was open: A7, U3
+- [x] It remembers filters and the place that was open: A7, U3
 - [ ] What takes up space in a database, and tidying it: D12, U22
 - [ ] Sample data: A6, U22
-- [ ] An error in the database is explained instead of crashing: U3
-- [ ] Back and forward with the mouse buttons, and the keyboard in every picker: U2, U3
+- [x] An error in the database is explained instead of crashing: U3
+- [x] Back and forward with the mouse buttons, and the keyboard in every picker: U2, U3
 - [ ] Windows on Linux, macOS and Windows, with installers: X4
 - [ ] Android: U31, X4
 - [ ] The browser: U31, X4
@@ -120,7 +120,7 @@ What people get that `main` doesn't have:
 - [ ] What an import will change is shown before it happens: E10, U12
 - [ ] Everything that a person did can be undone: E8, U20
 - [ ] Spending by category, given to payments: U26
-- [ ] One filter by person, for the whole app: U3
+- [x] One filter by person, for the whole app: U3
 - [ ] What an account is worth, if a source says so: E14, U10
 - [ ] A dashboard: U28
 - [ ] A dark look: U2

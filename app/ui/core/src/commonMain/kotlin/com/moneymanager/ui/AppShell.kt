@@ -15,6 +15,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import com.moneymanager.compose.navigation.mouseButtonNavigation
 import com.moneymanager.presenter.error.rememberFlowAsStateWithSchemaErrorHandling
 import com.moneymanager.query.TransactionDetailQuery
 import com.moneymanager.remotestorage.sync.SyncState
@@ -22,7 +23,6 @@ import com.moneymanager.remotestorage.sync.SyncStatus
 import com.moneymanager.ui.components.DefaultCurrencyInitDialog
 import com.moneymanager.ui.navigation.ImportTab
 import com.moneymanager.ui.navigation.Screen
-import com.moneymanager.ui.navigation.mouseButtonNavigation
 import com.moneymanager.ui.tasks.LocalTaskManager
 import com.moneymanager.ui.tasks.TaskPanel
 import kotlinx.coroutines.flow.MutableStateFlow

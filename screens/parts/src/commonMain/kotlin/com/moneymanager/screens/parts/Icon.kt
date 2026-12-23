@@ -28,6 +28,7 @@ private const val LARGEST_ICON = 1.5f
 enum class Icon(
     private val path: String,
 ) {
+    OVERVIEW("M3 12 L12 4 L21 12 M6 10 V21 H18 V10 M10 21 V15 H14 V21"),
     ACCOUNTS("M3 10 L12 4 L21 10 Z M5 10 V18 M10 10 V18 M14 10 V18 M19 10 V18 M3 20 H21"),
     TRANSACTIONS("M4 8 H19 M15 4 L19 8 L15 12 M20 16 H5 M9 12 L5 16 L9 20"),
     PAY("M6 3 H18 V21 L15 19 L12 21 L9 19 L6 21 Z M9 8 H15 M9 12 H15"),
@@ -45,6 +46,7 @@ enum class Icon(
     DASH("M7 12 H17"),
     RIGHT("M9 5 L16 12 L9 19"),
     DOWN("M5 9 L12 16 L19 9"),
+    LEFT("M15 5 L8 12 L15 19"),
     ARROW_RIGHT("M4 12 H20 M14 6 L20 12 L14 18"),
     BOX("M5 5 H19 V19 H5 Z"),
     TICKED_BOX("M5 5 H19 V19 H5 Z M8 12 L11 15 L16 9"),
@@ -70,6 +72,7 @@ enum class Icon(
 val Place.icon: Icon
     get() =
         when (this) {
+            Place.OVERVIEW -> Icon.OVERVIEW
             Place.ACCOUNTS -> Icon.ACCOUNTS
             Place.TRANSACTIONS -> Icon.TRANSACTIONS
             Place.PAY -> Icon.PAY

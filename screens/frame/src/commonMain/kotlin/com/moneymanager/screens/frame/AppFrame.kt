@@ -1,96 +1,201 @@
 package com.moneymanager.screens.frame
 
-import androidx.compose.foundation.background
+import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.selection.selectable
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEvent
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.isAltPressed
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
+import com.moneymanager.compose.navigation.mouseButtonNavigation
 import com.moneymanager.pages.frame.Appearance
+import com.moneymanager.pages.frame.Location
+import com.moneymanager.pages.frame.Navigation
+import com.moneymanager.pages.frame.PageRef
+import com.moneymanager.pages.frame.PersonChoice
 import com.moneymanager.pages.frame.Place
-import com.moneymanager.pages.ledger.LedgerPages
+import com.moneymanager.pages.frame.filteredPeople
+import com.moneymanager.pages.parts.PageAction
 import com.moneymanager.screens.parts.MoneyTheme
 import com.moneymanager.screens.parts.PageColumn
 import com.moneymanager.screens.parts.PageHeading
-import com.moneymanager.screens.parts.Symbol
+import com.moneymanager.screens.parts.Rule
 import com.moneymanager.screens.parts.Theme
 import com.moneymanager.screens.parts.UprightRule
 import com.moneymanager.screens.parts.Words
-import com.moneymanager.screens.parts.icon
+import com.moneymanager.tasks.TaskManager
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.emptyFlow
 
 /**
- * The app frame opens the pages available in this slice, at [opensWith], looking as [appearance] says. [onOpen] hears
- * of each place gone to.
+ * The frame of the app: the places, what is open in the one that is chosen, the filter by person and the work that goes
+ * on. [screens] draw the lists and pages. It opens at [opensWith], looking as [appearance] says, and [onOpen] hears of
+ * each place gone to.
+ *
+ * [people] reads who can be filtered by, [rememberedPeople] is what was chosen last time, and [onPeople] hears what is
+ * chosen now. [changes] gives a new value after every save, and pages are then read again.
  */
 @Composable
 fun AppFrame(
-    ledger: LedgerPages? = null,
+    screens: List<Screens> = emptyList(),
     opensWith: Place = Place.FIRST,
     appearance: Appearance = Appearance.SYSTEM,
+    people: suspend () -> List<PersonChoice> = { emptyList() },
+    rememberedPeople: Set<Long>? = null,
+    onPeople: (Set<Long>) -> Unit = {},
+    changes: Flow<String> = emptyFlow(),
+    tasks: TaskManager? = null,
     onOpen: (Place) -> Unit = {},
 ) {
-    var open by rememberSaveable { mutableStateOf(opensWith) }
+    var navigation by remember(opensWith) { mutableStateOf(Navigation(Location(opensWith))) }
+    var more by remember { mutableStateOf(false) }
+    val states = rememberSaveableStateHolder()
+    val revision by changes.collectAsState("")
+    val peopleRead by readPage(revision) { people() }
+    val everyone = (peopleRead as? PageRead.Ready)?.value.orEmpty()
+    var chosenPeople by remember { mutableStateOf(rememberedPeople) }
+    val filter = filteredPeople(chosenPeople, everyone)
+    val focus = remember { FocusRequester() }
+    var focused by remember { mutableStateOf(false) }
+
+    fun moveTo(next: Navigation<Location>) {
+        if (navigation.current.place != next.current.place) onOpen(next.current.place)
+        navigation = next
+        more = false
+    }
+
+    fun back() {
+        if (more) more = false else moveTo(navigation.back())
+    }
+
+    fun forward() = moveTo(navigation.forward())
+
+    fun goTo(place: Place) = moveTo(navigation.open(Location(place)))
+
+    val location = navigation.current
+    val content: @Composable (Modifier) -> Unit = { modifier ->
+        Column(modifier) {
+            if (location.place.filteredByPerson && everyone.isNotEmpty()) {
+                Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp), Arrangement.End) {
+                    PeopleFilter(everyone, filter, onChoose = {
+                        chosenPeople = it
+                        onPeople(it)
+                    })
+                }
+            }
+            (peopleRead as? PageRead.Failed)?.let { failed ->
+                Box(Modifier.padding(horizontal = 20.dp)) { ReadContent(failed) {} }
+            }
+            Box(Modifier.weight(1f)) {
+                Panes(location, states) { depth, first ->
+                    val ref = location.path.getOrNull(depth - 1)
+                    val scope =
+                        PaneScope(
+                            people = filter,
+                            chosen = location.path.getOrNull(depth),
+                            back =
+                                if (first && depth > 0) {
+                                    PageAction("Back") { moveTo(navigation.up(location.closed(depth))) }
+                                } else {
+                                    null
+                                },
+                            revision = revision,
+                            opens = { moveTo(navigation.open(location.opened(depth, it))) },
+                            goes = ::goTo,
+                        )
+                    val pane = if (ref == null) screens.list(location.place) else screens.page(ref)
+                    pane(scope)
+                }
+            }
+        }
+    }
+
     MoneyTheme(appearance) {
-        Surface(Modifier.fillMaxSize()) {
-            Row {
-                Column(Modifier.verticalScroll(rememberScrollState()).padding(vertical = 12.dp)) {
-                    Place.entries.forEach { place ->
-                        PlaceRow(place, chosen = place == open) {
-                            open = place
-                            onOpen(place)
+        // Keys reach the frame only while something in it has the focus, which the page that had it may have taken
+        // along. Asked inside the theme, which composes what it holds late, so that what takes the focus is there.
+        LaunchedEffect(location, more) {
+            if (!focused) focus.requestFocus()
+        }
+        Surface(
+            Modifier
+                .fillMaxSize()
+                .mouseButtonNavigation(onBack = ::back, onForward = ::forward)
+                .onPreviewKeyEvent { it.navigates(::back, ::forward) }
+                .onFocusChanged { focused = it.hasFocus }
+                .focusRequester(focus)
+                .focusable(),
+        ) {
+            if (Theme.smallScreen) {
+                Column {
+                    Box(Modifier.weight(1f)) {
+                        if (more) {
+                            PlacesList(Place.entries.filterNot { it.onSmallScreens }, location.place, ::goTo)
+                        } else {
+                            content(Modifier.fillMaxSize())
                         }
                     }
+                    if (tasks != null) TaskStrip(tasks)
+                    Rule()
+                    PlacesBar(location.place, more, ::goTo) { more = !more }
                 }
-                UprightRule()
-                if (open == Place.ACCOUNTS && ledger != null) {
-                    LedgerView(ledger)
-                } else {
-                    PageColumn(Modifier.fillMaxWidth()) {
-                        PageHeading(open.question)
-                        Words("Not built yet", color = Theme.colours.quiet)
+            } else {
+                Column {
+                    Row(Modifier.weight(1f)) {
+                        PlacesList(Place.entries, location.place, ::goTo)
+                        UprightRule()
+                        content(Modifier.weight(1f))
                     }
+                    if (tasks != null) TaskStrip(tasks)
                 }
             }
         }
     }
 }
 
-@Composable
-private fun PlaceRow(
-    place: Place,
-    chosen: Boolean,
-    onClick: () -> Unit,
-) {
-    Row(
-        Modifier
-            .width(with(LocalDensity.current) { PLACES_WIDTH.sp.toDp() })
-            .background(if (chosen) Theme.colours.chosen else Color.Transparent)
-            .selectable(selected = chosen, role = Role.Tab, onClick = onClick)
-            .padding(horizontal = 16.dp, vertical = 8.dp),
-        horizontalArrangement = Arrangement.spacedBy(10.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Symbol(place.icon, if (chosen) Theme.colours.accent else Theme.colours.quiet, size = 18.dp)
-        Words(place.title, style = Theme.type.name)
+/** Alt with an arrow goes back and forward, as in a browser. */
+private fun KeyEvent.navigates(
+    back: () -> Unit,
+    forward: () -> Unit,
+): Boolean {
+    if (type != KeyEventType.KeyDown || !isAltPressed) return false
+    when (key) {
+        Key.DirectionLeft -> back()
+        Key.DirectionRight -> forward()
+        else -> return false
     }
+    return true
 }
 
-private const val PLACES_WIDTH = 170
+private fun List<Screens>.list(place: Place): PaneContent = firstNotNullOfOrNull { it.list(place) } ?: notBuilt(place.question)
+
+private fun List<Screens>.page(ref: PageRef): PaneContent = firstNotNullOfOrNull { it.page(ref) } ?: notBuilt("This page")
+
+private fun notBuilt(title: String): PaneContent =
+    {
+        PageColumn(Modifier.fillMaxWidth()) {
+            PageHeading(title, back = back)
+            Words("Not built yet", color = Theme.colours.quiet)
+        }
+    }

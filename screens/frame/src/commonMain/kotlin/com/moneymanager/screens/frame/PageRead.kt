@@ -1,0 +1,82 @@
+package com.moneymanager.screens.frame
+
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.State
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.produceState
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import co.touchlab.kermit.Logger
+import com.moneymanager.pages.parts.PageAction
+import com.moneymanager.pages.parts.Standing
+import com.moneymanager.screens.parts.Loading
+import com.moneymanager.screens.parts.Verdict
+import kotlinx.coroutines.CancellationException
+
+private val logger = Logger.withTag("PageRead")
+
+/** An error says no more than this of itself. */
+private const val LONGEST_REASON = 500
+
+/** How far reading what a page shows has got. */
+sealed interface PageRead<out T> {
+    data object Waiting : PageRead<Nothing>
+
+    data class Ready<T>(
+        val value: T,
+    ) : PageRead<T>
+
+    data class Failed(
+        val reason: String,
+        val tryAgain: () -> Unit,
+    ) : PageRead<Nothing>
+}
+
+@Composable
+internal fun <T> readPage(
+    vararg keys: Any?,
+    read: suspend () -> T,
+): State<PageRead<T>> {
+    var attempts by remember { mutableIntStateOf(0) }
+    return produceState<PageRead<T>>(PageRead.Waiting, *keys, attempts) {
+        if (value is PageRead.Failed) value = PageRead.Waiting
+        value =
+            try {
+                PageRead.Ready(read())
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (expected: Exception) {
+                logger.e(expected) { "Reading a page failed" }
+                PageRead.Failed(shortened(expected.message ?: expected.toString())) { attempts++ }
+            }
+    }
+}
+
+internal fun shortened(text: String): String = if (text.length > LONGEST_REASON) text.take(LONGEST_REASON) + "..." else text
+
+/** Shows [content] once [result] is there, and until then that it is being read, or why it couldn't be. */
+@Composable
+fun <T> ReadContent(
+    result: PageRead<T>,
+    content: @Composable (T) -> Unit,
+) {
+    when (result) {
+        PageRead.Waiting -> {
+            Loading(what = "Reading the database")
+        }
+
+        is PageRead.Failed -> {
+            Verdict(
+                Standing.DIFFERS,
+                "This part of the database could not be read",
+                reason = result.reason,
+                actions = listOf(PageAction("Try again", run = result.tryAgain)),
+            )
+        }
+
+        is PageRead.Ready -> {
+            content(result.value)
+        }
+    }
+}

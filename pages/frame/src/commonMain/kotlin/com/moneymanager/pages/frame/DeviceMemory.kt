@@ -4,6 +4,8 @@ import com.moneymanager.localsettings.LocalSettings
 import com.moneymanager.localsettings.UiStateStore
 import kotlinx.serialization.KSerializer
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.builtins.SetSerializer
+import kotlinx.serialization.builtins.nullable
 import kotlinx.serialization.builtins.serializer
 import kotlin.uuid.Uuid
 
@@ -83,3 +85,6 @@ fun DeviceMemory.installation(): String =
     device[INSTALLATION].ifEmpty {
         Uuid.random().toHexString().also { device[INSTALLATION] = it }
     }
+
+/** Null means to use the favourites. An explicitly empty filter shows everyone. */
+val OWNER_FILTER = Remembered("owners", SetSerializer(Long.serializer()).nullable, null)
