@@ -163,7 +163,7 @@ WHERE source_id = ? AND sheet = ? AND row_number = ?
 ORDER BY column_number;
 
 itemsForLine:
-SELECT api_request.url, record_line_json_path.path, api_response.json
+SELECT api_request.id AS request_id, api_request.url, record_line_json_path.path, api_response.json
 FROM record_line_json_path
 JOIN api_request ON api_request.id = record_line_json_path.request_id
 JOIN api_response ON api_response.request_id = record_line_json_path.request_id
@@ -606,3 +606,82 @@ WHERE t.id IN (
 )
 AND NOT EXISTS (SELECT 1 FROM void_transaction WHERE void_transaction.transaction_id = t.id)
 ORDER BY t.event_date DESC, t.timestamp DESC, t.id DESC;
+
+-- What a row or an item says besides its payments: the accounts and people it names, and the orders it lists.
+rowEntities:
+SELECT DISTINCT entity.id, entity.name, entity.kind FROM entity_record_fact_cell
+JOIN entity_record_fact ON entity_record_fact.id = entity_record_fact_cell.fact_id
+JOIN entity_record_entity ON entity_record_entity.entity_record_id = entity_record_fact.entity_record_id
+JOIN entity ON entity.id = entity_record_entity.entity_id
+WHERE entity_record_fact_cell.source_id = ? AND entity_record_fact_cell.sheet = ? AND entity_record_fact_cell.row_number = ?
+ORDER BY entity.kind, entity.id;
+
+rowOrders:
+SELECT DISTINCT order_record.order_id FROM order_record_cell
+JOIN order_record ON order_record.id = order_record_cell.order_record_id
+WHERE order_record_cell.source_id = ? AND order_record_cell.sheet = ? AND order_record_cell.row_number = ?
+ORDER BY order_record.order_id;
+
+-- An item is a path of one answer: what was read from it is at that path or below. '~' sorts after every character of a path.
+itemOutcomes:
+SELECT DISTINCT record_line_json_path.line_id, transaction_record.id AS record_id,
+    coalesce(transaction_record_match.transaction_id, 0) AS transaction_id, coalesce(record_set_aside.reason, '') AS set_aside
+FROM record_line_json_path
+JOIN record_line ON record_line.id = record_line_json_path.line_id
+JOIN transaction_record ON transaction_record.id = record_line.record_id
+LEFT JOIN transaction_record_match ON transaction_record_match.record_id = transaction_record.id
+LEFT JOIN record_set_aside ON record_set_aside.record_id = transaction_record.id
+WHERE record_line_json_path.request_id = :request AND record_line_json_path.path >= :item AND record_line_json_path.path < :item || '~';
+
+itemEntities:
+SELECT DISTINCT entity.id, entity.name, entity.kind FROM entity_record_fact_json_path
+JOIN entity_record_fact ON entity_record_fact.id = entity_record_fact_json_path.fact_id
+JOIN entity_record_entity ON entity_record_entity.entity_record_id = entity_record_fact.entity_record_id
+JOIN entity ON entity.id = entity_record_entity.entity_id
+WHERE entity_record_fact_json_path.request_id = :request
+    AND entity_record_fact_json_path.path >= :item AND entity_record_fact_json_path.path < :item || '~'
+ORDER BY entity.kind, entity.id;
+
+itemOrders:
+SELECT DISTINCT order_record.order_id FROM order_record_json_path
+JOIN order_record ON order_record.id = order_record_json_path.order_record_id
+WHERE order_record_json_path.request_id = :request
+    AND order_record_json_path.json_path >= :item AND order_record_json_path.json_path < :item || '~'
+ORDER BY order_record.order_id;
+
+itemErrors:
+SELECT reason FROM api_item_error WHERE request_id = :request AND path >= :item AND path < :item || '~' ORDER BY path;
+
+-- One answer of a download.
+answerOfRequest:
+SELECT api_request.source_id, api_request.url, api_response.json
+FROM api_request JOIN api_response ON api_response.request_id = api_request.id
+WHERE api_request.id = ?;
+
+-- The records that are of one event with a record that isn't counted.
+eventRecords:
+SELECT record_id FROM record_set_aside
+WHERE event_record_id = (SELECT event_record_id FROM record_set_aside WHERE record_set_aside.record_id = ?)
+ORDER BY record_id;
+
+-- Where records that were part of a transaction are now.
+whereRecordsAre:
+SELECT transaction_record.id AS record_id, coalesce(transaction_record_match.transaction_id, 0) AS transaction_id,
+    coalesce(record_set_aside.reason, '') AS set_aside
+FROM transaction_record
+LEFT JOIN transaction_record_match ON transaction_record_match.record_id = transaction_record.id
+LEFT JOIN record_set_aside ON record_set_aside.record_id = transaction_record.id
+WHERE transaction_record.id IN ?;
+
+-- The line of the page that each cell of a row of a PDF was found on.
+pdfRowLines:
+SELECT column_number, reading_id, page, line FROM pdf_cell
+WHERE source_id = ? AND sheet = ? AND row_number = ?
+ORDER BY column_number;
+
+pdfPageLines:
+SELECT pdf_line.line, pdf_line.text,
+    coalesce(left_edge, -1) AS left_edge, coalesce(top_edge, -1) AS top_edge,
+    coalesce(right_edge, -1) AS right_edge, coalesce(bottom_edge, -1) AS bottom_edge
+FROM pdf_line LEFT JOIN pdf_line_box USING (reading_id, page, line)
+WHERE pdf_line.reading_id = ? AND pdf_line.page = ? ORDER BY pdf_line.line;

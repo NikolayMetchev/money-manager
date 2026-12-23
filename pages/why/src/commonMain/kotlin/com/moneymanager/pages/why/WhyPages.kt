@@ -16,6 +16,8 @@ import com.moneymanager.core.engine.applyUnlessMore
 import com.moneymanager.core.engine.explainTransaction
 import com.moneymanager.core.engine.previewRequest
 import com.moneymanager.core.engine.undoRequest
+import com.moneymanager.core.imports.LeftOutOf
+import com.moneymanager.core.imports.leftOutOf
 import com.moneymanager.core.model.ChangeStamp
 import com.moneymanager.core.queries.ChangeCause
 import com.moneymanager.core.queries.Changed
@@ -23,13 +25,21 @@ import com.moneymanager.core.queries.DetailQueries
 import com.moneymanager.core.queries.HistoryEntry
 import com.moneymanager.core.queries.ItemAt
 import com.moneymanager.core.queries.LineEvidence
+import com.moneymanager.core.queries.PdfPlace
+import com.moneymanager.core.queries.PdfQueries
 import com.moneymanager.core.queries.RecordDetail
 import com.moneymanager.core.queries.RowAt
 import com.moneymanager.core.queries.RowPosition
 import com.moneymanager.core.queries.SourceAct
+import com.moneymanager.core.queries.SourceRowEntry
 import com.moneymanager.core.queries.TransactionDetail
+import com.moneymanager.core.queries.WholeVersion
 import com.moneymanager.core.queries.WhyQueries
+import com.moneymanager.core.strategy.StoredStrategy
+import com.moneymanager.core.strategy.StrategyFiles
 import com.moneymanager.coroutines.ioDispatcher
+import com.moneymanager.coroutines.runCatchingCancellable
+import com.moneymanager.pages.parts.MINUS
 import com.moneymanager.pages.parts.Outcome
 import com.moneymanager.pages.parts.Preview
 import com.moneymanager.pages.parts.Signs
@@ -49,6 +59,8 @@ data class SourcePlace(
     val items: List<ItemAt>,
     /** What was typed, if it was. */
     val typed: String,
+    /** The strategy that read the source, where one did. */
+    val strategy: String? = null,
 )
 
 /** The pages of Why and History. They read through `core/queries`, and hand the engine one request for each action. */
@@ -58,6 +70,8 @@ class WhyPages(
 ) {
     private val details = DetailQueries(database)
     private val queries = WhyQueries(database)
+    private val pdfs = PdfQueries(database)
+    private var reread: Pair<Pair<Long, String>, LeftOutOf?>? = null
 
     /** Null if the transaction is gone. */
     suspend fun transaction(id: Long): TransactionWhy? {
@@ -87,7 +101,7 @@ class WhyPages(
                         .mapTo(mutableSetOf()) { it.column }
                         .toSet()
             }
-        val items = queries.item(line)
+        val items = queries.items(line)
         return SourcePlace(
             evidence.source.called(),
             moment(evidence.source.producedAt),
@@ -96,6 +110,7 @@ class WhyPages(
             used,
             items,
             if (used.isEmpty() && items.isEmpty()) evidence.description else "",
+            evidence.source.strategy,
         )
     }
 
@@ -103,6 +118,53 @@ class WhyPages(
         source: Long,
         at: RowPosition,
     ): RowAt? = queries.row(source, at)
+
+    /** The rows before and after [at], to move among them. */
+    suspend fun around(
+        source: Long,
+        at: RowPosition,
+        before: Int,
+        after: Int,
+    ): List<SourceRowEntry> = queries.around(source, at, before, after)
+
+    suspend fun item(
+        request: Long,
+        path: String,
+        used: Set<String> = emptySet(),
+    ): ItemAt? = queries.item(request, path, used)
+
+    /** The page of a PDF that the row [at] was read from. Null if it wasn't read from one. */
+    suspend fun pdf(
+        source: Long,
+        at: RowPosition,
+        used: Set<Long>,
+    ): PdfPlace? = pdfs.place(source, at.sheet, at.row, used)
+
+    suspend fun pdfBytes(source: Long): ByteArray? = pdfs.bytes(source)
+
+    /**
+     * What the source's strategy leaves out of it, found by reading it again without saving. Reading a long file takes
+     * a while, so the last source asked about is remembered while the strategies stay as they are.
+     */
+    suspend fun leftOut(source: Long): LeftOutOf? =
+        withContext(ioDispatcher) {
+            val strategies = StrategyFiles(database).stored().joinToString { (it as? StoredStrategy.Readable)?.file ?: it.name }
+            val key = source to strategies
+            reread?.takeIf { it.first == key }?.second
+                ?: runCatchingCancellable { database.leftOutOf(source) }.getOrNull().also { reread = key to it }
+        }
+
+    /** What became of a payment that is gone. Null if it is still there, or never was. */
+    suspend fun gone(transaction: Long): GoneWhy? {
+        val gone = queries.gone(transaction) ?: return null
+        return GoneWhy(
+            gone.title.ifBlank { "A payment" },
+            day(gone.date),
+            historyLine(HistoryEntry(gone.change, false, emptyList(), null)),
+            gone.replacedBy.map { it.transaction to "${day(it.date)}, ${it.description.ifBlank { "A payment" }}" },
+            gone.waiting,
+        )
+    }
 
     /**
      * Does [action] for the page of [transaction]. It is saved if nothing else changes with it. Otherwise, and always
@@ -209,7 +271,7 @@ fun consequences(report: ImportReport): List<String> {
     return lines.ifEmpty { listOf("Nothing else changes") }
 }
 
-private fun historyLine(entry: HistoryEntry): HistoryLine {
+internal fun historyLine(entry: HistoryEntry): HistoryLine {
     val cause: ChangeCause = entry.cause
     val byPerson = cause.sources.isEmpty()
     val title =
@@ -257,8 +319,18 @@ private fun historyLine(entry: HistoryEntry): HistoryLine {
         differences.ifEmpty { if (entry.made) listOf("This payment was added") else emptyList() },
         if (whyNot.isEmpty()) WhyAction.Undo(cause.change) else null,
         whyNot,
+        entry.whole?.let(::whole).orEmpty(),
     )
 }
+
+private fun whole(version: WholeVersion): List<Pair<String, String>> =
+    listOfNotNull(
+        "Date" to day(version.date),
+        "Description" to version.description,
+        version.didNotHappen?.let { "Didn't happen" to it },
+        ("Category" to version.category).takeIf { version.category.isNotEmpty() },
+    ) + version.amounts.map { [account, amount] -> account to amount.replaceFirst('-', MINUS) } +
+        version.records.map { [source, said] -> source to said }
 
 private fun whyModel(
     detail: TransactionDetail,

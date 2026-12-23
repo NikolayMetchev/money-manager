@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -22,20 +23,32 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import com.moneymanager.core.imports.LeftOut
+import com.moneymanager.core.model.SourceRow
+import com.moneymanager.core.queries.ItemAt
 import com.moneymanager.core.queries.RowAt
 import com.moneymanager.core.queries.RowPosition
-import com.moneymanager.pages.frame.TransactionRef
+import com.moneymanager.core.queries.SourceRowEntry
 import com.moneymanager.pages.parts.PageAction
 import com.moneymanager.pages.why.SourcePlace
 import com.moneymanager.pages.why.SourcePlaceRef
 import com.moneymanager.pages.why.WhyPages
+import com.moneymanager.screens.frame.PageRead
 import com.moneymanager.screens.frame.PaneScope
 import com.moneymanager.screens.frame.ReadContent
 import com.moneymanager.screens.parts.DetailPage
+import com.moneymanager.screens.parts.ListRow
 import com.moneymanager.screens.parts.Rule
 import com.moneymanager.screens.parts.TextAction
 import com.moneymanager.screens.parts.Theme
 import com.moneymanager.screens.parts.Words
+
+/** How many rows are shown before and after the one that was opened, and how many more each time. */
+private const val ROWS_AROUND = 5
+private const val ROWS_MORE = 50
+
+/** How much of the width a name takes beside its value. */
+private const val NAME_SHARE = 0.4f
 
 /** "Where it says so": the source itself, open at the place, with what was used marked. */
 @Composable
@@ -48,7 +61,7 @@ internal fun PaneScope.SourcePage(
         when {
             place == null -> DetailPage("This place is gone", back = back)
             place.rows.isNotEmpty() -> Rows(pages, place)
-            else -> DetailPage(place.source, facts = listOf(place.at), back = back) { itemsOrTyped(place) }
+            else -> Items(pages, place)
         }
     }
 }
@@ -59,15 +72,35 @@ private fun PaneScope.Rows(
     place: SourcePlace,
 ) {
     var at by remember(place) { mutableStateOf(place.rows.first()) }
+    var before by remember(at) { mutableIntStateOf(ROWS_AROUND) }
+    var after by remember(at) { mutableIntStateOf(ROWS_AROUND) }
+    val used = place.used[at].orEmpty()
     val result by read(pages, place.sourceId, at) { pages.row(place.sourceId, at) }
+    val around by read(pages, place.sourceId, at, before, after) { pages.around(place.sourceId, at, before, after) }
     ReadContent(result) { found ->
+        // Only a row that nothing was made of needs the source to be read again, which says which rule left it out.
+        val leftOut = if (found?.fate?.nothing == true) leftOutOfRow(pages, place.sourceId, at) else null
+        val picture = pdfPicture(pages, place.sourceId, at, used)
         DetailPage(place.source, facts = listOf(place.at), back = back) {
             if (found == null) return@DetailPage
             item("where") { Where(found, place.rows, at) { at = it } }
-            row(found, place.used[at].orEmpty())
-            item("became") { Became(found) { open(TransactionRef(it)) } }
+            picture?.let { pdfPage(it) }
+            row(found, used)
+            item("became") { Became(found.fate, leftOut, leads(place.sourceId, place.strategy)) }
+            val rows = (around as? PageRead.Ready)?.value
+            if (rows != null) rowsAround(rows, at, before, after, { before += ROWS_MORE }, { after += ROWS_MORE }) { at = it }
         }
     }
+}
+
+@Composable
+private fun PaneScope.leftOutOfRow(
+    pages: WhyPages,
+    source: Long,
+    at: RowPosition,
+): LeftOut? {
+    val result by read(pages, source, at) { pages.leftOut(source)?.rows?.get(SourceRow(at.sheet.toInt(), at.row.toInt())) }
+    return (result as? PageRead.Ready)?.value
 }
 
 /** Which row this is, the way to its neighbours, and to the next row that the record takes. */
@@ -92,7 +125,6 @@ private fun LazyListScope.row(
     found: RowAt,
     used: Set<Long>,
 ) {
-    if (found.row.error.isNotEmpty()) item("error") { Words("It couldn't be read: ${found.row.error}") }
     val cells = found.row.cells
     items(cells.size) { index ->
         val cell = cells[index]
@@ -104,20 +136,95 @@ private fun LazyListScope.row(
     }
 }
 
-private fun LazyListScope.itemsOrTyped(place: SourcePlace) {
-    if (place.typed.isNotEmpty()) item("typed") { Words("Typed: ${place.typed}") }
-    for (item in place.items) {
-        item("url ${item.url}") { Words("GET ${item.url}", style = Theme.type.small, color = Theme.colours.quiet) }
-        items(item.fields.size) { index -> item.fields[index].let { Named(it.name, it.value, it.used) } }
+/** The rows near this one, so that a long file is read in parts. */
+private fun LazyListScope.rowsAround(
+    rows: List<SourceRowEntry>,
+    at: RowPosition,
+    before: Int,
+    after: Int,
+    earlier: () -> Unit,
+    more: () -> Unit,
+    goTo: (RowPosition) -> Unit,
+) {
+    val index = rows.indexOfFirst { it.sheet == at.sheet && it.row == at.row }
+    if (rows.size < 2 || index < 0) return
+    item("around") {
+        Row(Modifier.fillMaxWidth().padding(top = 12.dp), Arrangement.spacedBy(14.dp)) {
+            Words("Rows around it", Modifier.weight(1f), Theme.type.heading)
+            if (index >= before) TextAction(PageAction("Earlier rows") { earlier() })
+        }
+    }
+    items(rows.size) { position ->
+        val entry = rows[position]
+        ListRow(
+            "Row ${entry.row + 1}",
+            about = entry.cells.filter { it.isNotBlank() }.joinToString(" · "),
+            chosen = position == index,
+            onClick = { goTo(RowPosition(entry.sheet, entry.row)) },
+        )
+    }
+    if (rows.size - index - 1 >= after) item("after") { TextAction(PageAction("More rows") { more() }) }
+}
+
+@Composable
+private fun PaneScope.Items(
+    pages: WhyPages,
+    place: SourcePlace,
+) {
+    val own = place.items.singleOrNull()
+    // An item is walked through only where the line was read from just one.
+    var path by remember(place) { mutableStateOf(own?.path.orEmpty()) }
+    val moved = own != null && path != own.path
+    val result by read(pages, place, path) { own?.let { if (moved) pages.item(it.request, path) else it } }
+    val shown = (result as? PageRead.Ready)?.value
+    val items = if (own == null) place.items else listOfNotNull(shown)
+    val leftOut = items.singleOrNull()?.takeIf { it.fate.nothing }?.let { leftOutOfItem(pages, place.sourceId, it) }
+    DetailPage(place.source, facts = listOf(place.at), back = back) {
+        if (place.typed.isNotEmpty()) item("typed") { Words("Typed: ${place.typed}") }
+        items.forEachIndexed { number, item ->
+            item("where $number") { Item(item) { path = it } }
+            items(item.fields.size) { index -> item.fields[index].let { Named(it.name, it.value, it.used) } }
+            item("became $number") { Became(item.fate, leftOut, leads(place.sourceId, place.strategy)) }
+        }
+    }
+}
+
+@Composable
+private fun PaneScope.leftOutOfItem(
+    pages: WhyPages,
+    source: Long,
+    item: ItemAt,
+): LeftOut? {
+    val result by read(pages, source, item.request, item.path) { pages.leftOut(source)?.items?.get(item.request to item.path) }
+    return (result as? PageRead.Ready)?.value
+}
+
+/** Which item of its list this is, the way to its neighbours, and the request that was answered with it. */
+@Composable
+private fun Item(
+    item: ItemAt,
+    goTo: (String) -> Unit,
+) {
+    Column(Modifier.fillMaxWidth().padding(bottom = 8.dp)) {
+        if (item.count > 1) {
+            Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(14.dp)) {
+                Words("Item ${item.number} of ${item.count}", Modifier.weight(1f), Theme.type.heading)
+                TextAction(PageAction("Previous item", item.previous != null) { item.previous?.let(goTo) })
+                TextAction(PageAction("Next item", item.next != null) { item.next?.let(goTo) })
+            }
+        }
+        Words("GET ${item.url}", style = Theme.type.small, color = Theme.colours.quiet)
     }
 }
 
 /** A name and its value. A marked one has a bar beside it, and says so to a screen reader. */
 @Composable
-private fun Named(
+internal fun Named(
     name: String,
     value: String,
     marked: Boolean,
+    /** A number needs no more room than itself. */
+    narrow: Boolean = false,
 ) {
     Column {
         Row(
@@ -128,28 +235,10 @@ private fun Named(
             horizontalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             Box(Modifier.width(3.dp).fillMaxHeight().background(if (marked) Theme.colours.accent else Color.Transparent))
-            Words(name, Modifier.weight(0.4f).padding(vertical = 4.dp), Theme.type.small, Theme.colours.quiet)
-            Words(value, Modifier.weight(0.6f).padding(vertical = 4.dp), if (marked) Theme.type.name else Theme.type.body)
+            val named = if (narrow) Modifier.width(32.dp) else Modifier.weight(NAME_SHARE)
+            Words(name, named.padding(vertical = 4.dp), Theme.type.small, Theme.colours.quiet)
+            Words(value, Modifier.weight(1f - NAME_SHARE).padding(vertical = 4.dp), if (marked) Theme.type.name else Theme.type.body)
         }
         Rule()
-    }
-}
-
-@Composable
-private fun Became(
-    found: RowAt,
-    open: (Long) -> Unit,
-) {
-    Column(Modifier.padding(top = 8.dp)) {
-        Words("What it became", style = Theme.type.heading)
-        if (found.row.outcomes.isEmpty()) Words("The strategy left it out")
-        for (outcome in found.row.outcomes.distinctBy { it.transaction to it.setAside }) {
-            val transaction = outcome.transaction
-            if (transaction != null) {
-                TextAction(PageAction("A payment") { open(transaction) })
-            } else {
-                Words("It isn't counted yet: ${outcome.setAside.orEmpty()}")
-            }
-        }
     }
 }
