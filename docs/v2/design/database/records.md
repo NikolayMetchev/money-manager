@@ -368,7 +368,8 @@ and its legs are the list of what to look into.
 
 The result must satisfy the [rules for transactions](transactions.md#rules). If its records name both sides and the two still
 don't agree, nothing is guessed: the event is set aside for a person to resolve. It isn't counted until then, so it has to be
-shown prominently.
+shown prominently. Each of its records is listed with the reason, and with the event's oldest record, so that they are
+shown together and the event has a page.
 
 ## Rules
 

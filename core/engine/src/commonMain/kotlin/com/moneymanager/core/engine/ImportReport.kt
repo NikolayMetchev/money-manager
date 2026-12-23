@@ -34,9 +34,59 @@ data class SourceReport(
 data class SetAsideRecord(
     val record: Long,
     val reason: String,
+    /** The oldest record of the event, the same for all of its records. */
+    val event: Long,
 )
 
-/** All a screen or the command line needs, for a preview and a real save alike. */
+/** By how much an asset would not add up. Positive is more received than given. */
+data class Unbalanced(
+    val asset: String,
+    val amount: BigDecimal,
+)
+
+/** What refuses a request whose sides would no longer agree. */
+internal class DoesNotAddUp(
+    val differences: List<Unbalanced>,
+) : IllegalArgumentException(
+        "The transaction would not add up: " +
+            differences.joinToString(", and ") {
+                val amount = it.amount.abs().plain()
+                if (it.amount >
+                    BigDecimal.ZERO
+                ) {
+                    "$amount ${it.asset} was received, and nobody gave it"
+                } else {
+                    "$amount ${it.asset} was given, and nobody received it"
+                }
+            },
+    )
+
+/** One amount of a transaction, as it is shown. */
+data class ShownAmount(
+    val account: String,
+    val asset: String,
+    val amount: BigDecimal,
+)
+
+/** A transaction as a report compares it. */
+data class ShownTransaction(
+    val date: String,
+    val description: String,
+    val voided: Boolean,
+    val amounts: List<ShownAmount>,
+)
+
+/** How one transaction is different: [before] is null if it is made, and [after] if it goes. */
+data class TransactionDifference(
+    val transaction: Long,
+    val before: ShownTransaction?,
+    val after: ShownTransaction?,
+)
+
+/**
+ * All a screen or the command line needs, for a preview and a real save alike. A request that can't change a match, such as
+ * a category, says only its status and whether it wrote anything.
+ */
 data class ImportReport(
     val status: RequestStatus,
     /** Why the request was refused. */
@@ -51,6 +101,10 @@ data class ImportReport(
     val transactionsMade: List<Long> = emptyList(),
     val transactionsChanged: List<Long> = emptyList(),
     val transactionsRemoved: List<Long> = emptyList(),
+    /** How each transaction that is made, changed or gone is different. */
+    val differences: List<TransactionDifference> = emptyList(),
+    /** By how much, if a request was refused for not adding up. */
+    val unbalanced: List<Unbalanced> = emptyList(),
     val setAside: List<SetAsideRecord> = emptyList(),
     val matchSuggestions: List<MatchSuggestion> = emptyList(),
     val accountSuggestions: List<AccountSuggestion> = emptyList(),
@@ -103,6 +157,7 @@ internal fun refusedReport(refused: IllegalArgumentException) =
         RequestStatus.REFUSED,
         problems = listOf(refused.message ?: "The request is not valid"),
         metIn = (refused as? MergeRefused)?.transactions.orEmpty(),
+        unbalanced = (refused as? DoesNotAddUp)?.differences.orEmpty(),
     )
 
 internal fun staleReport() = ImportReport(RequestStatus.STALE, problems = listOf("The database changed after the preview"))
@@ -110,7 +165,7 @@ internal fun staleReport() = ImportReport(RequestStatus.STALE, problems = listOf
 internal class Snapshot(
     val mark: String,
     val sources: Map<SourceKey, SourceState>,
-    val transactions: Map<Long, String>,
+    val transactions: Map<Long, ShownTransaction>,
     val accounts: Map<Long, String>,
     val assets: Map<Long, String>,
     val compared: Set<Long>,
@@ -141,7 +196,7 @@ internal suspend fun MoneyManagerDatabase.snapshot(): Snapshot {
             SourceKey(source.checksum) to SourceState(source.name, fingerprints, source.unread.toInt())
         }
     val allLegs = queries.reportLegs().awaitAsList()
-    val legs = allLegs.groupBy({ it.transaction_id }, { "${it.account} ${it.asset} ${it.amount}" })
+    val legs = allLegs.groupBy({ it.transaction_id }, { ShownAmount(it.account, it.asset, BigDecimal(it.amount)) })
     val transactionRows = queries.reportTransactions().awaitAsList()
     val voided = transactionRows.filter { it.voided }.map { it.id }.toSet()
     val balances =
@@ -159,7 +214,7 @@ internal suspend fun MoneyManagerDatabase.snapshot(): Snapshot {
             }
     val transactions =
         transactionRows.associate {
-            it.id to "${it.event_date}|${it.description}|${it.voided}|${legs[it.id].orEmpty().joinToString(";")}"
+            it.id to ShownTransaction(it.event_date, it.description, it.voided, legs[it.id].orEmpty())
         }
     val entities = queries.reportEntities().awaitAsList()
     return Snapshot(
@@ -212,21 +267,26 @@ internal suspend fun MoneyManagerDatabase.report(
         (before.sources.keys + after.sources.keys + named)
             .distinct()
             .mapNotNull { key -> sourceReport(key, before.sources[key], after.sources[key], key in named) }
+    val made = (after.transactions.keys - before.transactions.keys).sorted()
+    val altered =
+        after.transactions
+            .filter { [id, shown] -> before.transactions[id]?.let { it != shown } == true }
+            .keys
+            .sorted()
+    val removed = (before.transactions.keys - after.transactions.keys).sorted()
     return ImportReport(
         status = status,
         sources = sources,
-        transactionsMade = (after.transactions.keys - before.transactions.keys).sorted(),
-        transactionsChanged =
-            after.transactions
-                .filter { [id, fingerprint] -> before.transactions[id]?.let { it != fingerprint } == true }
-                .keys
-                .sorted(),
-        transactionsRemoved = (before.transactions.keys - after.transactions.keys).sorted(),
+        transactionsMade = made,
+        transactionsChanged = altered,
+        transactionsRemoved = removed,
+        differences =
+            (made + altered + removed).sorted().map { TransactionDifference(it, before.transactions[it], after.transactions[it]) },
         setAside =
             this.ledgerQueries
                 .setAsideRecords()
                 .awaitAsList()
-                .map { SetAsideRecord(it.record_id, it.reason) },
+                .map { SetAsideRecord(it.record_id, it.reason, it.event_record_id) },
         matchSuggestions = suggestions.matches,
         accountSuggestions = suggestions.accounts,
         decisionsForReview =

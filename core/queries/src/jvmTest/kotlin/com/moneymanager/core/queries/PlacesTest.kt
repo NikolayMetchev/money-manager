@@ -11,7 +11,7 @@ import com.moneymanager.core.engine.SourceChange
 import com.moneymanager.core.engine.TypedFact
 import com.moneymanager.core.engine.addEntityFacts
 import com.moneymanager.core.engine.applyRequest
-import com.moneymanager.core.engine.assignCategories
+import com.moneymanager.core.engine.categorise
 import com.moneymanager.core.engine.createCategory
 import com.moneymanager.core.engine.createEntity
 import com.moneymanager.core.engine.entities
@@ -227,7 +227,7 @@ class PlacesTest {
         imported { database ->
             val food = database.createCategory("Food", null, AT.onTestDevice())
             val shop = TransactionQueries(database).page(limit = 10).rows.last()
-            database.assignCategories(setOf(shop.id), food, AT.onTestDevice())
+            database.categorise(listOf(database.recordIn(shop.id)), food, AT.onTestDevice())
             val spending = SpendingQueries(database)
             val lines = spending.period(LocalDate(2026, 3, 1), LocalDate(2026, 3, 31))
             assertEquals(

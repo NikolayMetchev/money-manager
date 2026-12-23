@@ -24,7 +24,7 @@ suspend fun MoneyManagerDatabase.decideRefund(
     at: ChangeStamp,
 ): Long {
     require(refund != purchase) { "An event can't refund itself" }
-    return decide(at, listOf(refund, purchase)) { change ->
+    return decideShown(at, listOf(refund, purchase)) { change ->
         newDecision(change, refund).also { this.categoriesQueries.saveRefundDecision(it, purchase, if (refunds) 1L else 0L) }
     }
 }

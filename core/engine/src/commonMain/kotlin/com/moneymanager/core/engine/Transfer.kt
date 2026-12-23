@@ -129,6 +129,9 @@ internal data class Line(
     val through: List<Via> = emptyList(),
     /** The amount a person typed for this line, if that decision is in force. */
     val correction: Decided<BigDecimal>? = null,
+    /** The account and the asset a person said this line is really about, if those decisions are in force. */
+    val accountCorrection: Decided<Named>? = null,
+    val assetCorrection: Decided<Named>? = null,
     /** The facts a person chose to believe this line for, and the decision for each. */
     val chosen: Map<ChosenFact, Long> = emptyMap(),
     /** The figure it counts towards. */
@@ -137,9 +140,20 @@ internal data class Line(
     /** For a fee, the position among its record's lines of the line it was charged to. */
     val feeOf: Int? = null,
 ) {
+    /** [movement] as a person said it is. */
+    private val said: Movement
+        get() =
+            movement.copy(
+                account = accountCorrection?.value?.name ?: movement.account,
+                accountId = accountCorrection?.value?.id ?: movement.accountId,
+                asset = assetCorrection?.value?.name ?: movement.asset,
+                assetId = assetCorrection?.value?.id ?: movement.assetId,
+                amount = correction?.value ?: movement.amount,
+            )
+
     /** What the source said, and what the person said, when they differ. */
     val variants: List<Movement>
-        get() = listOfNotNull(movement, correction?.let { movement.copy(amount = it.value) }).distinct()
+        get() = listOf(movement, said).distinct()
 
     /** Where a claim can arrive: any account it passes through, as the first of them whose statement we have meets it. */
     val landingVariants: List<Movement>
@@ -155,12 +169,18 @@ internal data class Line(
 
     /** What a person said, else what the source said. */
     val decidedVariants: List<Movement>
-        get() = listOf(correction?.let { movement.copy(amount = it.value) } ?: movement)
+        get() = listOf(said)
 
     /** Where a claim first arrives: the first account it passes through, else its own account. */
     val landing: Movement
         get() = through.firstOrNull()?.let { movement.copy(account = it.account, accountId = it.accountId) } ?: movement
 }
+
+/** An account or an asset, with the name it goes by. */
+internal data class Named(
+    val id: Long,
+    val name: String,
+)
 
 internal data class SubLine(
     val description: String,
@@ -385,6 +405,8 @@ internal data class RecordDecisions(
     /** Other records this one is the same event as (true) or not (false). */
     val sameEvent: Map<Long, Decided<Boolean>> = emptyMap(),
     val void: Decided<String>? = null,
+    /** A person said that it did happen, by this decision. */
+    val happened: Long? = null,
 )
 
 /** The latest of two decisions about whether two records are one event, or null if nobody decided. */

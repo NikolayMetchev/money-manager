@@ -315,16 +315,16 @@ added](#what-has-to-be-added).
 | Changes one that was typed | The typed record, changed (**new**). It needs no decision | Changing it back |
 | Changes the amount | `CorrectAmounts`, with every side in one | `Withdraw` ("Put back") |
 | Changes the date or the description | `CorrectDate`, `CorrectDescription` | `Withdraw` |
-| Changes an account or a currency | `CorrectAccount`, `CorrectAsset` (**new**) | `Withdraw` |
+| Changes an account or a currency | `CorrectAccount`, `CorrectAsset` | `Withdraw` |
 | Uses what another record says | [`Believe`](evidence.md#what-can-be-done) | `Withdraw` |
 | Adds an account or a fee that no source has | A typed record with that amount, and `SameEvent` (**new**, together) | Removing it |
 | Says what it was made of | A typed record that only [itemises](../database/records.md#2-work-out-the-legs) (**new**) | Removing it |
 | Joins two | `SameEvent` with `same = true`, for one record of each. `Withdraw` for what they were told apart by | `Withdraw` |
 | Says what the difference was | With it: a typed fee, that it is an exchange (**new**), or `CorrectAmounts` | `Withdraw`, or removing it |
 | Says that it didn't happen, or shouldn't count | `Void`, with the reason | `Withdraw` |
-| Says that it did happen, though its source says declined | `Happened` (**new**), or `Believe` if another record says so | `Withdraw` |
-| Gives, changes or removes a detail | `SetAttribute`, `RemoveAttribute` (**new**) | `Withdraw` |
-| Gives a category, or none | `Categorise` (**new**) | `Withdraw` |
+| Says that it did happen, though its source says declined | `Happened`, or `Believe` if another record says so | `Withdraw` |
+| Gives, changes or removes a detail | `SetAttribute`, `RemoveAttribute` | `Withdraw` |
+| Gives a category, or none | `Categorise` | `Withdraw` |
 | Says what it refunds, or that it doesn't | `Refund` | `Withdraw` |
 | Says what is missing | [`AnswerGap`](todo.md), `NothingMissing` | `Withdraw` |
 
@@ -424,30 +424,9 @@ rows that are on the screen or near it are kept.
 | Categories to choose from | `SpendingQueries.categories` | 1 second |
 | What matching suggests | `ToDoQueries.possibleMatches`, which matches everything for now (U13a) | |
 | Which accounts are our own | What `SpendingQueries.period` uses | With the list |
-| A preview, or saving | `previewRequest`, `ImportPreview.confirm`, `applyRequest` | Seconds. Nobody waits |
+| A preview, or saving | `previewRequest`, `ImportPreview.confirm`, `applyRequest`, and `applyUnlessMore` to save at once when no other transaction would change | Seconds. Nobody waits |
 
 ### What has to be added
-
-**What the form decides** (U7a), in the engine:
-
-- **Decisions that the tables allow, and no request makes:** `CorrectAccount(line, account)`, where the account is an
-  `AnswerAccount`, so that a new one can be typed. `CorrectAsset(line, asset)`. `SetAttribute(records, name, value)` and
-  `RemoveAttribute(records, name)`. `Categorise(records, category)`, taking the place of `assignCategories`, which is no part
-  of a request. `ChooseAccount` is only for comparisons, and becomes part of `CorrectAccount`.
-- **`Happened(record)`,** with [`decision_happened`](../database/history.md#schema). If every record says declined, there is
-  none to believe.
-- **A request is worked out once.** Each decision matches everything again now, so a form with five changes takes five times
-  as long, and 200 at once can't be done. That it adds up is checked at the end too, as an account and an amount can depend
-  on each other.
-- **A request that can't change a match doesn't match.** Categories and attributes don't. Neither does its report.
-- **Save, unless it changes more:** one call that is given the transactions that a person knows about. It saves if no other
-  is made, changed or gone, and otherwise saves nothing and gives the preview. Previewing and then confirming does the work
-  twice.
-- **What will be different, in the report.** `ImportReport` has only the ids of transactions, and after a preview is rolled
-  back those that it made can't be read. It needs the date, description and amounts of each, before and after.
-- **When it doesn't add up, by how much and in which asset,** instead of only "would not add up".
-- **Which records of an event that isn't counted belong together.** `record_set_aside` has a reason for each record alone. It
-  gets the event's oldest record, by which its page is found.
 
 **What a person types** (U7b), in the engine. The [design](../database/records.md#reading-a-source) has it, and only
 `AnswerGap` writes such a record so far:
