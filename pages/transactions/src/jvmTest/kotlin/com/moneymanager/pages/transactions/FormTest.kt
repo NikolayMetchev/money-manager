@@ -11,6 +11,7 @@ import com.moneymanager.core.engine.createEntity
 import com.moneymanager.core.queries.AccountKey
 import com.moneymanager.core.queries.DetailQueries
 import com.moneymanager.core.queries.TransactionDetail
+import com.moneymanager.pages.parts.SaveQueues
 import com.moneymanager.pages.parts.Saves
 import com.moneymanager.test.core.db.PaidFile
 import com.moneymanager.test.core.db.onTestDevice
@@ -34,7 +35,7 @@ private class FormWorld(
 ) {
     private var later = Instant.parse("2026-12-20T00:00:00Z").toEpochMilliseconds()
     private val stamp = { Instant.fromEpochMilliseconds(++later).onTestDevice() }
-    val pages = TransactionPages(database, stamp, scope, TimeZone.UTC)
+    val pages = TransactionPages(database, stamp, SaveQueues(scope), TimeZone.UTC)
     val details = DetailQueries(database)
     var refusals = emptyMap<Long, String>()
 

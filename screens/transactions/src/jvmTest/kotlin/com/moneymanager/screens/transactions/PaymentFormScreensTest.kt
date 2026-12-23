@@ -20,6 +20,7 @@ import com.moneymanager.core.queries.TransactionQueries
 import com.moneymanager.core.sampledata.SampleSize
 import com.moneymanager.core.sampledata.generateSampleData
 import com.moneymanager.pages.frame.Place
+import com.moneymanager.pages.parts.SaveQueues
 import com.moneymanager.pages.transactions.AddPaymentRef
 import com.moneymanager.pages.transactions.FormAccount
 import com.moneymanager.pages.transactions.FormFee
@@ -74,7 +75,7 @@ class PaymentFormScreensTest {
                 val scope = CoroutineScope(Dispatchers.Unconfined)
                 var later = NOW.toEpochMilliseconds()
                 val stamp = { Instant.fromEpochMilliseconds(++later).onTestDevice() }
-                val pages = TransactionPages(database, stamp, scope, dispatcher = Dispatchers.Unconfined)
+                val pages = TransactionPages(database, stamp, SaveQueues(scope), dispatcher = Dispatchers.Unconfined)
                 val transactions = TransactionScreens(pages) { TODAY }
                 val why = WhyScreens(WhyPages(ledger, stamp), transactions)
                 App(database, pages, MutableStateFlow("0"), why, transactions).test()

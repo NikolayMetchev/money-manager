@@ -1,8 +1,7 @@
 package com.moneymanager.pages.todo
 
 import com.moneymanager.core.engine.QuestionRef
-import com.moneymanager.pages.parts.SaveQueue
-import kotlinx.coroutines.CoroutineScope
+import com.moneymanager.pages.parts.SaveQueues
 
 /** What was typed into the form of a gap: the amounts by record, and what was chosen. */
 data class GapDraft(
@@ -13,13 +12,13 @@ data class GapDraft(
 
 /**
  * The answers that nobody waits for (docs/v2/design/ui/todo.md, "What can be done"): the next question is there at once,
- * the answers are saved one after another on [scope], and one that can't be saved comes back with what was typed.
+ * the answers are saved one after another in one of [queues], and one that can't be saved comes back with what was typed.
  */
 class ToDoSaves(
     private val pages: ToDoPages,
-    scope: CoroutineScope,
+    queues: SaveQueues,
 ) {
-    val queue = SaveQueue<QuestionRef, List<String>>(scope)
+    val queue = queues.queue<QuestionRef, List<String>>()
 
     /** By question, what was typed and not yet saved. */
     private val drafts = mutableMapOf<QuestionRef, GapDraft>()

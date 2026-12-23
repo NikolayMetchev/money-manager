@@ -59,6 +59,7 @@ kmp_test(
         "//pages/todo",
         "//screens/todo",
         "@maven_kmp//:sqldelight_async_extensions",
+        "//pages/parts",
     ],
     jvm_flags = [
         "-Djava.awt.headless=true",
