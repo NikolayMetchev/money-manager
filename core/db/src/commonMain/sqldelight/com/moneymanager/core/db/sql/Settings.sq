@@ -33,6 +33,28 @@ CREATE TABLE account_location (
     FOREIGN KEY (holiday_calendar_id) REFERENCES holiday_calendar(id) ON DELETE RESTRICT
 );
 
+-- A setting, not a decision. No foreign key, as there is no table of questions.
+CREATE TABLE question_put_off (
+    kind TEXT NOT NULL CHECK (length(trim(kind)) > 0),
+    subject TEXT NOT NULL CHECK (length(trim(subject)) > 0),
+    -- The first day on which it is asked again.
+    until_date TEXT NOT NULL,
+    PRIMARY KEY (kind, subject)
+) WITHOUT ROWID;
+
+putOffQuestion:
+INSERT INTO question_put_off (kind, subject, until_date) VALUES (?, ?, ?)
+ON CONFLICT (kind, subject) DO UPDATE SET until_date = excluded.until_date;
+
+dropPassedQuestions:
+DELETE FROM question_put_off WHERE until_date <= :today;
+
+askQuestionAgain:
+DELETE FROM question_put_off WHERE kind = ? AND subject = ?;
+
+putOffQuestions:
+SELECT * FROM question_put_off WHERE until_date > :today ORDER BY kind, subject;
+
 setDefaultCurrency:
 INSERT INTO default_currency (id, asset_id) VALUES (1, ?)
 ON CONFLICT (id) DO UPDATE SET asset_id = excluded.asset_id;

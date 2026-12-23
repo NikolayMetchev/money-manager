@@ -21,7 +21,12 @@ suspend fun MoneyManagerDatabase.undoRequest(
         require(decisionsQueries.changeExists(change).awaitAsOne()) { "There is no change $change" }
         require(workedOutAgainBy(change) == null) { "A newer version of the app worked this out, which can't be undone" }
         require(!categoriesQueries.changeAltersCategories(change).awaitAsOne()) { "A category is changed back by editing it" }
-        require(!decisionsQueries.changeWithdraws(change).awaitAsOne()) { "What this took back has to be decided again" }
+        // What was forgotten or made again had lost its target. Undoing what was made again brings the question back.
+        val withdrawn = decisionsQueries.withdrawnByChange(change).awaitAsList()
+        require(
+            withdrawn.isEmpty() ||
+                (withdrawn.all { it.content != null } && decisionsQueries.decisionsMadeByChange(change).awaitAsOne()),
+        ) { "What this took back has to be decided again" }
         require(entitiesQueries.entitiesGoneInChange(change).awaitAsList().isEmpty()) { "What this deleted has to be added again" }
         val touched = queriesQueries.changeSources(change).awaitAsList()
         val latest = touched.filter { ledgerQueries.sourceLastChange(it.source_id).awaitAsOne().change_id == change }
@@ -50,7 +55,8 @@ suspend fun MoneyManagerDatabase.undoRequest(
                     this@undoRequest.factsTakenAway(change) + this@undoRequest.settingsToRestore(change) +
                         this@undoRequest.entitiesCreated(change),
                 decisions =
-                    decisionsQueries.decisionsOfChangeInForce(change).awaitAsList().map { RequestDecision.Withdraw(it) },
+                    decisionsQueries.decisionsOfChangeInForce(change).awaitAsList().map { RequestDecision.Withdraw(it) } +
+                        withdrawn.mapNotNull { row -> row.content?.let(RequestDecision::LoseAgain) },
             )
         require(
             request.sourceChanges.isNotEmpty() || request.typed.isNotEmpty() || request.edits.isNotEmpty() ||

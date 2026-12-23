@@ -21,6 +21,15 @@ CREATE TABLE decision_gap_nothing (
     FOREIGN KEY (decision_id) REFERENCES decision(id) ON DELETE CASCADE
 );
 
+-- "Leave it as it is", for a question that no other decision answers.
+CREATE TABLE decision_question_closed (
+    decision_id INTEGER PRIMARY KEY NOT NULL,
+    kind TEXT NOT NULL CHECK (kind IN ('UNREADABLE', 'NOT_LISTED')),
+    -- What the question is about, in the words that the engine finds it by.
+    subject TEXT NOT NULL CHECK (length(trim(subject)) > 0),
+    FOREIGN KEY (decision_id) REFERENCES decision(id) ON DELETE CASCADE
+);
+
 CREATE TABLE comparison (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     name TEXT NOT NULL UNIQUE CHECK (length(trim(name)) > 0)
@@ -477,3 +486,11 @@ statedTotals:
 SELECT stated_total.record_line_id, stated_line.record_id, stated_total.from_timestamp, stated_total.to_timestamp, stated_line.amount
 FROM stated_total JOIN stated_line ON stated_line.id = stated_total.record_line_id
 WHERE subject = ? AND figure = ? ORDER BY from_timestamp, to_timestamp, stated_line.id;
+
+closeQuestion:
+INSERT INTO decision_question_closed (decision_id, kind, subject) VALUES (?, ?, ?);
+
+closedQuestions:
+SELECT decision_question_closed.kind, decision_question_closed.subject FROM decision_question_closed
+JOIN decision_in_force ON decision_in_force.decision_id = decision_question_closed.decision_id
+ORDER BY decision_question_closed.kind, decision_question_closed.subject;

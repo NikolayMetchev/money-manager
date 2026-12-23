@@ -37,7 +37,9 @@ suspend fun MoneyManagerDatabase.integrityProblems(): List<String> =
             if (movements.size < 2 || movements.map { (it.account_id to it.account) to (it.asset_id to it.asset) }.distinct().size < 2) {
                 add("Transaction $id has fewer than two distinct account and asset pairs")
             }
-            val exchanged = exchanges[id].orEmpty().map { it.asset }.toSet()
+            // Half of an exchange whose other half is in no file yet is no exchange: its asset adds up, against Unidentified.
+            val declared = exchanges[id].orEmpty().map { it.asset }.toSet()
+            val exchanged = declared.takeIf { it.size > 1 }.orEmpty()
             val exchangedTotals = mutableListOf<BigDecimal>()
             for ([asset, amounts] in movements.groupBy { it.asset_id to it.asset }) {
                 val numbers = amounts.mapNotNull { runCatching { BigDecimal(it.amount) }.getOrNull() }

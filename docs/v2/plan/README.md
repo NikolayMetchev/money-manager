@@ -434,9 +434,9 @@ balances are the same, on the files of the tests and on [real ones](#g-groundwor
 - [x] **U13a. "Are these one?" without matching everything again.** Every change matches everything anyway, so it keeps the
   suggestions it finds, of [records and accounts](../design/import-engine/matching.md#kept-with-every-change), and To do only
   reads them. On 100,000 transactions that takes about 0.05 seconds instead of 17.
-- [ ] **U13b. What To do needs from the engine.** A "no" ends a question. A decision that lost its target is kept whole, and
-  can get a new one. Questions can be closed and put off. Suggested answers don't match everything again. The list is in [the
-  design](../design/ui/todo.md#what-has-to-be-added). Done before U14.
+- [x] **U13b. What To do needs from the engine.** A "no" ends a question. A decision that lost its target is kept whole with
+  both its ends, and can get a new one. Questions can be closed and put off. "I don't know" puts the rest of two amounts on
+  Unidentified, and suggested answers don't match everything again. The list was in [the design](../design/ui/todo.md#what-has-to-be-added).
 - [ ] **U14. Build:** To do, including [corrections that lost their target](../design/database/history.md#when-a-reading-loses-a-target)
 - [x] **U15. Design:** [Pay](../design/ui/pay.md): all pay, a payslip, a year with its P60, and a pension, also without P60s.
 - [ ] **U15a. What pay needs from the engine.** Totals count their own payday, a year that starts half way and a missing payslip

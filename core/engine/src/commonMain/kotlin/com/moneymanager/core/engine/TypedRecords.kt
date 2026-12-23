@@ -306,6 +306,10 @@ internal fun RequestDecision.about(saved: List<SavedTyped>): RequestDecision {
 
         is RequestDecision.Adopt -> copy(record = id(record))
 
+        is RequestDecision.DifferenceUnknown -> copy(record = id(record))
+
+        is RequestDecision.Reapply -> copy(record = id(record), other = other?.let(::id))
+
         is RequestDecision.CorrectAmounts,
         is RequestDecision.CorrectAccount,
         is RequestDecision.CorrectAsset,
@@ -314,6 +318,8 @@ internal fun RequestDecision.about(saved: List<SavedTyped>): RequestDecision {
         is RequestDecision.LinkComparisonAccount,
         is RequestDecision.NoComparisonAccount,
         is RequestDecision.TypeWorth,
+        is RequestDecision.LoseAgain,
+        is RequestDecision.CloseQuestion,
         -> this
     }
 }

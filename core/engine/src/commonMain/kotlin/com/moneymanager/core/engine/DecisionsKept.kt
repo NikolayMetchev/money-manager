@@ -97,6 +97,9 @@ private suspend fun MoneyManagerDatabase.keepRecordDecisions(
     for (decided in decisions.happenedInForce().awaitAsList()) {
         moved(decided.record_id)?.let { decisions.insertHappenedDecision(newDecision(change, it)) }
     }
+    for (decided in decisions.differencesUnknownInForce().awaitAsList()) {
+        moved(decided.record_id)?.let { decisions.differenceUnknown(newDecision(change, it)) }
+    }
     for (decided in decisions.attributesDecidedInForce().awaitAsList()) {
         moved(decided.record_id)?.let {
             attributesQueries.setAttributeDecision(newDecision(change, it), decided.attribute_name_id, decided.decided_value)

@@ -57,8 +57,9 @@ class SuggestionsTest {
                         val kept = database.suggestions()
                         assertEquals(database.suggestionsOf(database.workOut()), kept, "seed $seed, step $step: $action")
                         asked += kept.matches.map { it.kind } + kept.accounts.map { it.reason }
+                        assertEquals(emptyList(), database.integrityProblems(), "seed $seed, step $step: $action")
                     }
-                    assertEquals(emptyList(), database.integrityProblems().filter { "uggestion" in it }, "seed $seed")
+                    assertEquals(emptyList(), database.integrityProblems(), "seed $seed")
                 }
             }
             // The histories are only worth something if they ask every kind of question, and change it in every way.
