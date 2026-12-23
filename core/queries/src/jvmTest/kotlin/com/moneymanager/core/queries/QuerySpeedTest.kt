@@ -39,6 +39,9 @@ private object Limits {
 
     /** A page that adds up or lists everything. */
     val EVERYTHING = 10.seconds
+
+    /** All pay (ui/pay.md, "Queries"). */
+    val PAY = 3.seconds
 }
 
 private const val TRANSACTIONS = 100_000
@@ -52,6 +55,9 @@ private const val COMPARISON = "Koinly"
 
 /** One question for each so many transactions, which is far more than a real ledger asks. */
 private const val PER_SUGGESTION = 20
+
+/** A payslip for each so many transactions: two thousand of them, more than anybody has. */
+private const val PER_PAYSLIP = 50
 
 /** Tables that grow with the number of transactions: a page that lists a part must not read one of them from end to end. */
 private val LARGE =
@@ -200,7 +206,23 @@ class QuerySpeedTest {
         timed("totals of what was paid to one", Limits.EVERYTHING) {
             TransactionQueries(database).totals(TransactionFilter(text = "Payee 7"))
         }
-        timed("pay", Limits.EVERYTHING) { PayQueries(database).overview() }
+        val pay = PayQueries(database)
+        val today = LocalDate(2028, 1, 1)
+        val slips = timed("pay", Limits.PAY) { pay.overview(today) }
+        val slip =
+            slips.jobs
+                .single()
+                .years
+                .first()
+                .rows
+                .filterIsInstance<PayRow.Payslip>()
+                .first()
+                .payslip
+        timed("a payslip", Limits.PART) { pay.payslip(slip.transaction, today)!! }
+        timed("a year of pay", Limits.PART) { pay.year("Acme #1", LocalDate(2026, 1, 1), today)!! }
+        timed("pensions", Limits.PART) { pay.pensions() }
+        timed("payments that could be net pay", Limits.PART) { pay.possiblePayments(slip.transaction) }
+        timed("what a payslip starts from", Limits.PART) { pay.start("Acme #1", slip.date)!! }
         timed("checks", Limits.EVERYTHING) { CheckQueries(database).statementBalances() }
         val checks = CheckQueries(database)
         assertEquals(listOf(COMPARISON), timed("comparisons", Limits.PART) { checks.comparisons() })
@@ -280,6 +302,7 @@ class QuerySpeedTest {
                 }
                 if (index % PER_FILE == 0) statedBalance(database, source, record, account, date)
                 if (index % PER_SUGGESTION == 1) question(database, record - 1, record)
+                if (index % PER_PAYSLIP == 0) payslip(database, record, date)
             }
             comparison(database, listOf(account) + payees, pound)
             Filled(account, payees.first(), pound)
@@ -326,6 +349,22 @@ class QuerySpeedTest {
         val suggestion = database.ledgerQueries.lastId().awaitAsOne()
         queries.insertSuggestionRecord(suggestion, 0, first)
         queries.insertSuggestionRecord(suggestion, 1, second)
+    }
+
+    /** Makes the payment to the payee a payslip, its amount a figure of one job. */
+    private suspend fun payslip(
+        database: MoneyManagerDatabase,
+        record: Long,
+        date: String,
+    ) {
+        database.ledgerQueries.savePayPeriod(record, date, date, "${date.substring(0, 4)}-01-01")
+        val line =
+            database.ledgerQueries
+                .recordLines(record)
+                .awaitAsList()
+                .last()
+                .id
+        database.attributesQueries.saveLineFigure(line, "Acme #1", "Gross pay")
     }
 
     /** One balance a file, as a statement gives. */

@@ -338,6 +338,7 @@ exclude:
       - core/strategy/src/commonMain/kotlin/com/moneymanager/core/strategy/FileReading.kt
       - screens/cli/src/commonMain/kotlin/com/moneymanager/screens/cli/ImportJson.kt
       - screens/parts/src/commonTest/kotlin/com/moneymanager/screens/parts/DialogTest.kt
+      - screens/pay/src/commonMain/kotlin/com/moneymanager/screens/pay/FormPane.kt
       - screens/sources/src/commonMain/kotlin/com/moneymanager/screens/sources/SourcePageContent.kt
       # [5] — each receiver is a LazyListScope or a ComposeUiTest whose item or setContent the body calls; the linter doesn't resolve them.
       - screens/accounts/src/commonMain/kotlin/com/moneymanager/screens/accounts/AccountListPane.kt
@@ -348,6 +349,8 @@ exclude:
       - screens/checks/src/commonMain/kotlin/com/moneymanager/screens/checks/ChecksListPane.kt
       - screens/checks/src/commonMain/kotlin/com/moneymanager/screens/checks/ComparisonPane.kt
       - screens/checks/src/commonMain/kotlin/com/moneymanager/screens/checks/EventPane.kt
+      - screens/pay/src/commonMain/kotlin/com/moneymanager/screens/pay/PayListPane.kt
+      - screens/pay/src/commonMain/kotlin/com/moneymanager/screens/pay/PayslipPane.kt
       - screens/todo/src/commonMain/kotlin/com/moneymanager/screens/todo/QuestionPane.kt
       - screens/why/src/commonMain/kotlin/com/moneymanager/screens/why/SourceScreen.kt
       # [5] — each receiver is the database, whose generated queries the check runs.
@@ -468,6 +471,7 @@ exclude:
       - core/imports/src/commonMain/kotlin/com/moneymanager/core/imports/ImportOutcome.kt
       - core/imports/src/commonMain/kotlin/com/moneymanager/core/imports/Preview.kt
       - core/imports/src/commonMain/kotlin/com/moneymanager/core/imports/Unasked.kt
+      - pages/pay/src/commonMain/kotlin/com/moneymanager/pages/pay/PayPages.kt
       # [5] — SQLiter's NO_VERSION_CHECK, imported by this native-only file.
       - utils/sqlite3/driver/src/nativeMain/kotlin/com/moneymanager/sqlite3/driver/NativeSqliteDrivers.kt
       # [5] — native code is analysed against the JVM (each module's `:<name>_ide_native`), where kotlinx.cinterop,
@@ -693,7 +697,7 @@ exclude:
       - core/queries/src/jvmTest/kotlin/com/moneymanager/core/queries/PlacesTest.kt
       # [2] - temporary: APRIL, MARCH, categoriseAsFood, ownAccount, spending: used only higher in the stack. This line goes with the first use.
       - core/queries/src/jvmTest/kotlin/com/moneymanager/core/queries/SpendingQueriesTest.kt
-      # [2] - temporary: CannotRead, FileReading, NotRecognised, Read, SourceFile, askingForAccount, chooseOne, fileChecksum, readFile: used only higher in the stack. This line goes with the first use.
+      # [2] - temporary: askingForAccount, chooseOne, fileChecksum: used only higher in the stack. This line goes with the first use.
       - core/strategy/src/commonMain/kotlin/com/moneymanager/core/strategy/FileReading.kt
       # [2] - temporary: localFolder, visit, visited: used only higher in the stack. This line goes with the first use.
       - core/strategy/src/commonMain/kotlin/com/moneymanager/core/strategy/FolderScanner.kt
@@ -1085,6 +1089,7 @@ exclude:
       # [5] - the compiler, with -Werror, accepts these; the linter misreads the types.
       - core/engine/src/commonMain/kotlin/com/moneymanager/core/engine/Explain.kt
       - core/queries/src/commonMain/kotlin/com/moneymanager/core/queries/SpendingQueries.kt
+      - pages/pay/src/commonMain/kotlin/com/moneymanager/pages/pay/PayPages.kt
       - pages/sources/src/commonMain/kotlin/com/moneymanager/pages/sources/SourcePages.kt
       - screens/sources/src/commonMain/kotlin/com/moneymanager/screens/sources/SourcePageContent.kt
       - screens/why/src/commonMain/kotlin/com/moneymanager/screens/why/SourceScreen.kt
@@ -1093,6 +1098,10 @@ exclude:
       - core/queries/src/commonMain/kotlin/com/moneymanager/core/queries/SetupQueries.kt
       # [5] — JsonRow.key is nullable, so the safe call for @key is needed.
       - core/strategy/src/commonMain/kotlin/com/moneymanager/core/strategy/Rows.kt
+  - name: RemoveExplicitTypeArguments
+    paths:
+      # [5] — the type argument is required: the compiler can't infer it, the linter doesn't resolve the call.
+      - screens/pay/src/commonMain/kotlin/com/moneymanager/screens/pay/PayslipPane.kt
   - name: TestFunctionName
     paths:
       # A @Composable function that the tests show, named as composables are, not a test.

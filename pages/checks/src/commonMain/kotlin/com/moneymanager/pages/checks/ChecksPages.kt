@@ -13,13 +13,14 @@ import com.moneymanager.core.engine.NotComparedReason
 import com.moneymanager.core.engine.PairedBy
 import com.moneymanager.core.engine.RequestDecision
 import com.moneymanager.core.engine.RequestStatus
-import com.moneymanager.core.engine.TotalCheck
+import com.moneymanager.core.engine.TotalPoint
 import com.moneymanager.core.engine.applyUnlessMore
 import com.moneymanager.core.engine.previewRequest
 import com.moneymanager.core.model.ChangeStamp
 import com.moneymanager.core.queries.AccountKey
 import com.moneymanager.core.queries.CheckLeg
 import com.moneymanager.core.queries.CheckQueries
+import com.moneymanager.core.queries.PayQueries
 import com.moneymanager.core.queries.QuestionRecord
 import com.moneymanager.core.queries.SetupQueries
 import com.moneymanager.core.queries.ToDoQueries
@@ -30,6 +31,7 @@ import com.moneymanager.pages.parts.Outcome
 import com.moneymanager.pages.parts.Preview
 import com.moneymanager.pages.parts.Signs
 import com.moneymanager.pages.parts.figure
+import com.moneymanager.pages.pay.PayYearRef
 import com.moneymanager.pages.why.consequences
 import kotlinx.coroutines.withContext
 import kotlinx.datetime.LocalDate
@@ -54,6 +56,7 @@ class ChecksPages(
     private val stamp: () -> ChangeStamp,
 ) {
     private val queries = CheckQueries(database)
+    private val pay = PayQueries(database)
     private val words = ToDoQueries(database)
     private val setup = SetupQueries(database)
     private var reports: Map<String, ComparisonReport> = emptyMap()
@@ -191,13 +194,18 @@ class ChecksPages(
                 }.sortedWith(compareBy({ it.agrees }, { it.title.lowercase() })),
         )
 
-    /** One line for each job and tax year. Pay shows what differs in them. */
+    /** One line for each job and tax year, which opens the page of that year in Pay. */
     suspend fun totals(): CheckPart {
         val years = mutableMapOf<Pair<String, LocalDate>, MutableList<String>>()
+        // A payslip's total of its own pay day starts on that day, so its record says which year it is in.
+        val starts = pay.yearStarts()
+
+        fun yearOf(point: TotalPoint) = starts[point.record] ?: dayOf(point.from)
         for (check in queries.allTotals()) {
-            for (year in check.points.map { dayOf(it.from) }.distinct()) {
+            val wrong = (check.problems + check.disagreements.flatten()).map { yearOf(it) }.toSet()
+            for (year in check.points.map { yearOf(it) }.distinct()) {
                 val differing = years.getOrPut(check.subject to year) { mutableListOf() }
-                if (check.differsIn(year)) differing += check.figure
+                if (year in wrong) differing += check.figure
             }
         }
         return CheckPart(
@@ -205,13 +213,11 @@ class ChecksPages(
                 .map { [key, figures] ->
                     val [subject, start] = key
                     val year = "${start.year}-${((start.year + 1) % CENTURY).toString().padStart(2, '0')}"
-                    CheckLine(null, "$subject, $year", "Payslips and P60s", figures.distinct().joinToString(", "))
+                    val says = figures.distinct().joinToString(", ")
+                    CheckLine(PayYearRef(subject, start), "$subject, $year", "Payslips and P60s", says)
                 }.sortedWith(compareBy({ it.agrees }, { it.title.lowercase() })),
         )
     }
-
-    private fun TotalCheck.differsIn(year: LocalDate): Boolean =
-        problems.any { dayOf(it.from) == year } || disagreements.any { same -> same.any { dayOf(it.from) == year } }
 
     /** Null if there is no such comparison any more. */
     suspend fun comparison(
