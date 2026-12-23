@@ -32,11 +32,13 @@ import com.moneymanager.pages.frame.OWNER_FILTER
 import com.moneymanager.pages.frame.deviceName
 import com.moneymanager.pages.frame.installation
 import com.moneymanager.pages.ledger.LedgerPages
+import com.moneymanager.pages.todo.ToDoPages
 import com.moneymanager.pages.transactions.TransactionPages
 import com.moneymanager.pages.why.WhyPages
 import com.moneymanager.screens.accounts.AccountsScreens
 import com.moneymanager.screens.frame.AppFrame
 import com.moneymanager.screens.frame.ErrorScreen
+import com.moneymanager.screens.todo.ToDoScreens
 import com.moneymanager.screens.transactions.TransactionScreens
 import com.moneymanager.screens.why.WhyScreens
 import com.moneymanager.tasks.TaskManager
@@ -88,6 +90,8 @@ fun main(args: Array<String>) {
                 val accounts =
                     AccountsPages(ledger.database, { Clock.System.todayIn(TimeZoneContext.System.currentTimeZone()) }, stamp)
                 val why = WhyPages(ledger.database, stamp)
+                val toDo =
+                    ToDoScreens(ToDoPages(ledger.database, { Clock.System.todayIn(TimeZoneContext.System.currentTimeZone()) }, stamp))
                 val transactions = TransactionScreens(TransactionPages(ledger.database, stamp, this))
                 val changes = ledger.marks()
                 val tasks = TaskManager(this)
@@ -101,7 +105,7 @@ fun main(args: Array<String>) {
                     ) {
                         val databaseMemory = memory.database(ledger.location)
                         AppFrame(
-                            listOf(transactions, WhyScreens(why, transactions), AccountsScreens(accounts), sources),
+                            listOf(transactions, WhyScreens(why, toDo.extras(transactions)), AccountsScreens(accounts), sources, toDo),
                             opensWith,
                             memory.device[APPEARANCE],
                             people = pages::people,

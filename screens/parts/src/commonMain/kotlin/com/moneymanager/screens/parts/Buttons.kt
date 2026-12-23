@@ -4,7 +4,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
@@ -63,7 +63,8 @@ internal fun Actions(
     modifier: Modifier = Modifier,
     primary: Boolean = false,
 ) {
-    Row(modifier, horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically) {
+    // More actions than fit a narrow pane go on to the next line.
+    FlowRow(modifier, Arrangement.spacedBy(16.dp), itemVerticalAlignment = Alignment.CenterVertically) {
         actions.forEachIndexed { index, action ->
             if (primary && index == 0) PrimaryButton(action) else TextAction(action)
         }

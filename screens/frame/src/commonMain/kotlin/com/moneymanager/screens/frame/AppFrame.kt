@@ -77,6 +77,10 @@ fun AppFrame(
     val everyone = (peopleRead as? PageRead.Ready)?.value.orEmpty()
     var chosenPeople by remember { mutableStateOf(rememberedPeople) }
     val filter = filteredPeople(chosenPeople, everyone)
+    val countsRead by readPage(revision, filter) {
+        screens.fold(emptyMap<Place, Int>()) { counts, part -> counts + part.counts(filter) }
+    }
+    val counts = (countsRead as? PageRead.Ready)?.value.orEmpty()
     val focus = remember { FocusRequester() }
     var focused by remember { mutableStateOf(false) }
 
@@ -123,6 +127,7 @@ fun AppFrame(
                                 },
                             revision = revision,
                             opens = { moveTo(navigation.open(location.opened(depth, it))) },
+                            replaces = { moveTo(navigation.open(location.opened(maxOf(depth - 1, 0), it))) },
                             goes = ::goTo,
                             closes = { if (depth > 0) moveTo(navigation.up(location.closed(depth))) },
                         )
@@ -153,19 +158,19 @@ fun AppFrame(
                 Column {
                     Box(Modifier.weight(1f)) {
                         if (more) {
-                            PlacesList(Place.entries.filterNot { it.onSmallScreens }, location.place, ::goTo)
+                            PlacesList(Place.entries.filterNot { it.onSmallScreens }, location.place, counts, ::goTo)
                         } else {
                             content(Modifier.fillMaxSize())
                         }
                     }
                     if (tasks != null) TaskStrip(tasks)
                     Rule()
-                    PlacesBar(location.place, more, ::goTo) { more = !more }
+                    PlacesBar(location.place, more, counts, ::goTo) { more = !more }
                 }
             } else {
                 Column {
                     Row(Modifier.weight(1f)) {
-                        PlacesList(Place.entries, location.place, ::goTo)
+                        PlacesList(Place.entries, location.place, counts, ::goTo)
                         UprightRule()
                         content(Modifier.weight(1f))
                     }

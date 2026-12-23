@@ -241,8 +241,7 @@ class PlacesTest {
     @Test
     fun `the other places are empty when there is nothing to show`() =
         imported { database ->
-            val toDo = ToDoQueries(database).open(10)
-            assertEquals(ToDo(emptyList(), emptyList(), emptyList()), toDo)
+            assertEquals(emptyList(), ToDoQueries(database).questions(LocalDate(2026, 3, 1)))
             assertEquals(PayOverview(emptyList(), emptyList()), PayQueries(database).overview())
             assertEquals(emptyList(), CheckQueries(database).statementBalances())
             assertEquals(emptyList(), CheckQueries(database).statementBalances(1))

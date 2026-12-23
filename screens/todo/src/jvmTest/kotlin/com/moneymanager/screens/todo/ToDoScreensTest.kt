@@ -1,0 +1,83 @@
+package com.moneymanager.screens.todo
+
+import androidx.compose.ui.test.ComposeUiTest
+import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasScrollAction
+import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onFirst
+import androidx.compose.ui.test.onLast
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollToNode
+import androidx.compose.ui.test.v2.runComposeUiTest
+import com.moneymanager.core.db.withInMemoryLedger
+import com.moneymanager.core.sampledata.SampleSize
+import com.moneymanager.core.sampledata.generateSampleData
+import com.moneymanager.pages.frame.Place
+import com.moneymanager.pages.todo.ToDoPages
+import com.moneymanager.screens.frame.AppFrame
+import com.moneymanager.test.core.db.onTestDevice
+import kotlinx.coroutines.runBlocking
+import kotlinx.datetime.LocalDate
+import kotlin.test.Test
+import kotlin.time.Instant
+
+private val NOW = Instant.parse("2026-12-20T00:00:00Z")
+
+private fun ComposeUiTest.waitForText(text: String) =
+    waitUntil(timeoutMillis = 30_000) { onAllNodesWithText(text, substring = true).fetchSemanticsNodes().isNotEmpty() }
+
+class ToDoScreensTest {
+    private fun app(test: ComposeUiTest.() -> Unit) {
+        runBlocking {
+            withInMemoryLedger { database ->
+                generateSampleData(database, SampleSize(0), seed = 1, now = NOW)
+                var later = 0L
+                val pages =
+                    ToDoPages(database, { LocalDate(2026, 12, 20) }) {
+                        Instant.fromEpochMilliseconds(NOW.toEpochMilliseconds() + ++later).onTestDevice()
+                    }
+                runComposeUiTest {
+                    setContent { AppFrame(listOf(ToDoScreens(pages)), Place.TO_DO) }
+                    waitForText("Not settled yet")
+                    test()
+                }
+            }
+        }
+    }
+
+    private fun ComposeUiTest.openFirstQuestion() {
+        onAllNodes(hasText("What was the", substring = true) and hasClickAction()).onFirst().performClick()
+        waitForText("None had one")
+    }
+
+    private fun ComposeUiTest.scrollTo(text: String) {
+        // What a page says is read off the main thread, so there may be nothing to scroll to yet.
+        waitUntil(timeoutMillis = 30_000) {
+            runCatching { onAllNodes(hasScrollAction() and hasSetTextAction().not()).onLast().performScrollToNode(hasText(text)) }.isSuccess
+        }
+    }
+
+    @Test
+    fun `a question is opened and put off and found again`() =
+        app {
+            openFirstQuestion()
+            scrollTo("In a week")
+            onNodeWithText("In a week").performClick()
+            waitForText("Put off")
+        }
+
+    @Test
+    fun `answering that nothing is missing settles the question`() =
+        app {
+            openFirstQuestion()
+            scrollTo("None had one")
+            onNodeWithText("None had one").performClick()
+            waitUntil(timeoutMillis = 30_000) {
+                onAllNodesWithText("Continue").fetchSemanticsNodes().isNotEmpty() ||
+                    onAllNodesWithText("None had one").fetchSemanticsNodes().isEmpty()
+            }
+        }
+}

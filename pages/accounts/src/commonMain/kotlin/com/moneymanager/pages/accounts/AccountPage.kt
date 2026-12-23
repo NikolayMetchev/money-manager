@@ -27,6 +27,9 @@ sealed interface Remedy {
     ) : Remedy
 
     data object SayWhose : Remedy
+
+    /** The questions about this account, in To do. */
+    data object SeeToDo : Remedy
 }
 
 data class Said(
@@ -145,7 +148,12 @@ private fun verdict(
     ): String = asset(symbol)?.let { written(value, it, Signs.NONE).toString() } ?: "$value $symbol"
 
     if (uncounted > 0) {
-        lines += Said(Standing.UNEXPLAINED, "${counted(uncounted.toLong(), "payment")} of it aren't counted yet: see To do")
+        lines +=
+            Said(
+                Standing.UNEXPLAINED,
+                "${counted(uncounted.toLong(), "payment")} of it aren't counted yet",
+                listOf(Remedy.SeeToDo),
+            )
     }
     if (entry.own) {
         for (check in checks) {

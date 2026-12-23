@@ -33,6 +33,7 @@ private const val PLACES_WIDTH = 170
 internal fun PlacesList(
     places: List<Place>,
     chosen: Place,
+    counts: Map<Place, Int>,
     onChoose: (Place) -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -50,7 +51,8 @@ internal fun PlacesList(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Symbol(place.icon, if (isChosen) Theme.colours.accent else Theme.colours.quiet, size = 18.dp)
-                Words(place.title, style = Theme.type.name)
+                Words(place.title, Modifier.weight(1f), Theme.type.name)
+                counts[place]?.takeIf { it > 0 }?.let { Words("$it", style = Theme.type.small, color = Theme.colours.quiet) }
             }
         }
     }
@@ -61,12 +63,14 @@ internal fun PlacesList(
 internal fun PlacesBar(
     chosen: Place,
     more: Boolean,
+    counts: Map<Place, Int>,
     onChoose: (Place) -> Unit,
     onMore: () -> Unit,
 ) {
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
         Place.entries.filter { it.onSmallScreens }.forEach { place ->
-            PlaceTab(place.title, place.icon, !more && chosen == place) { onChoose(place) }
+            val count = counts[place]?.takeIf { it > 0 }?.let { " $it" }.orEmpty()
+            PlaceTab(place.title + count, place.icon, !more && chosen == place) { onChoose(place) }
         }
         PlaceTab("More", Icon.MORE, more || !chosen.onSmallScreens, onMore)
     }

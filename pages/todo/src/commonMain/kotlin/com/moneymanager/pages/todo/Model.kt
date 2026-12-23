@@ -1,0 +1,113 @@
+package com.moneymanager.pages.todo
+
+import com.moneymanager.core.engine.Edit
+import com.moneymanager.core.engine.QuestionRef
+import com.moneymanager.core.engine.RequestDecision
+import com.moneymanager.pages.frame.PageRef
+import com.moneymanager.pages.parts.Figure
+import kotlinx.datetime.LocalDate
+
+/** The page of one question. */
+data class QuestionPageRef(
+    val question: QuestionRef,
+) : PageRef
+
+/** The part of the list that a question is in. */
+enum class ToDoPart(
+    val title: String,
+) {
+    NOT_SETTLED("Not settled yet"),
+    WORTH_A_LOOK("Worth a look"),
+}
+
+/** One question as a line of the list. */
+data class ToDoLine(
+    val ref: QuestionPageRef,
+    val title: String,
+    val about: String,
+)
+
+/** Questions of one part, the first of them, and how many there are. */
+data class ToDoGroup(
+    val part: ToDoPart,
+    val lines: List<ToDoLine>,
+    val total: Int,
+)
+
+data class ToDoList(
+    /** The questions that keep an amount from being right. It is the number on the icon. */
+    val number: Int,
+    val groups: List<ToDoGroup>,
+    val putOff: List<ToDoLine>,
+    /** How many the filter by person leaves out. */
+    val others: Int,
+) {
+    val isEmpty: Boolean get() = groups.isEmpty()
+}
+
+/** What one source says about a question. */
+data class Said(
+    val source: String,
+    val date: String,
+    val words: String,
+    val amounts: List<Figure>,
+    /** The payment that it is counted in, or null while it isn't. */
+    val transaction: Long?,
+)
+
+/** One answer to a question. It is saved as one change. */
+data class Answer(
+    val label: String,
+    val detail: String = "",
+    val edits: List<Edit> = emptyList(),
+    val decisions: List<RequestDecision> = emptyList(),
+    /** It settles more than what is on the page, so what it does is shown before it is saved. */
+    val showFirst: Boolean = false,
+)
+
+/** A choice of an account or an asset. */
+data class Pick(
+    val id: Long,
+    val name: String,
+)
+
+/** One amount that a source left out. */
+data class GapLine(
+    val record: Long,
+    val date: String,
+    /** What was sent, as the source says it. */
+    val sent: Figure,
+    val transaction: Long?,
+    /** What another source suggests, as a person reads it. */
+    val suggestion: Answer?,
+)
+
+/** The form of gaps of one name on one account, which are saved together. */
+data class GapForm(
+    val name: String,
+    /** A part of a payment, rather than another event, such as the other half of an exchange. */
+    val part: Boolean,
+    val lines: List<GapLine>,
+    /** Where a part goes: the accounts to choose instead of the fee account of the one that paid. */
+    val accounts: List<Pick>,
+    val assets: List<Pick>,
+    /** The asset that was sent. */
+    val sentAsset: Long?,
+    val payer: Long?,
+)
+
+data class QuestionPage(
+    val ref: QuestionRef,
+    val title: String,
+    val intro: String,
+    /** What is wrong until it is answered. */
+    val meanwhile: String,
+    val said: List<Said>,
+    /** How many more there are than [said] shows. */
+    val more: Int = 0,
+    val answers: List<Answer> = emptyList(),
+    val gap: GapForm? = null,
+    val putOffUntil: LocalDate? = null,
+    /** The question to open after this one is answered. */
+    val next: QuestionPageRef? = null,
+)
