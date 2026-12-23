@@ -3020,12 +3020,12 @@ app/ui/core/src/commonTest/kotlin/com/moneymanager/ui/ErrorScreenTest.kt
   errorScreen_displaysMultilineErrorMessage -> screens/frame/src/commonTest/kotlin/com/moneymanager/screens/frame/ErrorScreenTest.kt: a_message_of_several_lines_is_shown_whole
   errorScreen_handlesEmptyErrorMessage -> screens/frame/src/commonTest/kotlin/com/moneymanager/screens/frame/ErrorScreenTest.kt: an_empty_message_still_says_that_it_could_not_start
 app/ui/core/src/commonTest/kotlin/com/moneymanager/ui/PasswordDialogsTest.kt
-  closeDialog_asksForThePasswordOnlyToEncryptTheUpload
-  closeDialog_focusesThePasswordField
-  closeDialog_confirmsOnEnterWithoutClickingFirst
-  closeDialog_ignoresEnterUntilThePasswordIsTyped
-  unlockDialog_unlocksWithTheTypedPassword
-  unlockDialog_offersReconnectingWhenTheSignInExpired
+  closeDialog_asksForThePasswordOnlyToEncryptTheUpload -> screens/cloud/src/jvmTest/kotlin/com/moneymanager/screens/cloud/CloudScreensTest.kt: closing without uploading asks for no password
+  closeDialog_focusesThePasswordField -> screens/cloud/src/jvmTest/kotlin/com/moneymanager/screens/cloud/CloudScreensTest.kt: closing asks for the password to encrypt the upload and closes on Enter
+  closeDialog_confirmsOnEnterWithoutClickingFirst -> screens/cloud/src/jvmTest/kotlin/com/moneymanager/screens/cloud/CloudScreensTest.kt: closing asks for the password to encrypt the upload and closes on Enter
+  closeDialog_ignoresEnterUntilThePasswordIsTyped -> screens/cloud/src/jvmTest/kotlin/com/moneymanager/screens/cloud/CloudScreensTest.kt: closing asks for the password to encrypt the upload and closes on Enter
+  unlockDialog_unlocksWithTheTypedPassword -> pages/cloud/src/jvmTest/kotlin/com/moneymanager/pages/cloud/CloudPagesTest.kt: a mistyped password is noticed before anything is closed
+  unlockDialog_offersReconnectingWhenTheSignInExpired -> pages/cloud/src/jvmTest/kotlin/com/moneymanager/pages/cloud/CloudPagesTest.kt: each way the database can stand has its words and its one button
 app/ui/core/src/commonTest/kotlin/com/moneymanager/ui/components/DatabaseSchemaErrorDialogE2ETest.kt
   moneyManagerApp_showsSchemaErrorDialog_whenDatabaseHasSchemaError
   databaseSchemaErrorDialog_allowsBackupAndCreateNew
@@ -3054,8 +3054,8 @@ app/ui/core/src/commonTest/kotlin/com/moneymanager/ui/screens/AuditNavigationTes
   aPersonsAuditButtonOpensItsHistory
   aCsvStrategysAuditButtonOpensItsHistory
 app/ui/core/src/commonTest/kotlin/com/moneymanager/ui/screens/CloudDownloadE2ETest.kt
-  firstRunCanCreateThenOpenAnExistingCloudArchive
-  theLockedBannersDownloadReplacesTheOpenWorkingCopy
+  firstRunCanCreateThenOpenAnExistingCloudArchive -> pages/wizard/src/jvmTest/kotlin/com/moneymanager/pages/wizard/WizardPagesTest.kt: a copy kept in the cloud can be opened on another computer
+  theLockedBannersDownloadReplacesTheOpenWorkingCopy -> pages/cloud/src/jvmTest/kotlin/com/moneymanager/pages/cloud/CloudPagesTest.kt: the download of a locked database replaces the open copy
   theCloudStorageCardsDownloadReplacesTheOpenWorkingCopy
 app/ui/core/src/commonTest/kotlin/com/moneymanager/ui/screens/CreateAccountWithNewCategoryE2ETest.kt
   createAccount_withNewlyCreatedCategory_shouldSucceed
@@ -3121,8 +3121,8 @@ app/ui/core/src/commonTest/kotlin/com/moneymanager/ui/screens/ScreenJourneysE2ET
   aPersonAndAnAccountAreEditedFromTheirLists
   everyImportsTabAndTheScreensItOpensCanBeReached
 app/ui/core/src/commonTest/kotlin/com/moneymanager/ui/screens/SetupWizardE2ETest.kt
-  setupWizard_runsOnAFreshDatabase_andFinishingRecordsItAndOpensTheApp
-  setupWizard_canBeSkippedEntirely
+  setupWizard_runsOnAFreshDatabase_andFinishingRecordsItAndOpensTheApp -> screens/wizard/src/jvmTest/kotlin/com/moneymanager/screens/wizard/WizardScreensTest.kt: the steps are walked to the end and finishing records it
+  setupWizard_canBeSkippedEntirely -> screens/wizard/src/jvmTest/kotlin/com/moneymanager/screens/wizard/WizardScreensTest.kt: the whole wizard can be skipped
 app/ui/core/src/commonTest/kotlin/com/moneymanager/ui/screens/StrategyUpdateReimportTest.kt
   editorAndCatalogUpdatesOfferToReimportOnlyPreviouslyImportedSessions
 app/ui/core/src/commonTest/kotlin/com/moneymanager/ui/screens/TransactionAttributeAuditE2ETest.kt
@@ -3130,6 +3130,6 @@ app/ui/core/src/commonTest/kotlin/com/moneymanager/ui/screens/TransactionAttribu
 app/ui/core/src/commonTest/kotlin/com/moneymanager/ui/screens/setup/SetupWizardStepTest.kt
   first run shows every step once an api strategy is installed
   api step is absent until an api strategy is installed
-  a manual re-run without cloud or file-source support is the catalog then currency only
+  a manual re-run without cloud or file-source support is the catalog then currency only -> screens/wizard/src/jvmTest/kotlin/com/moneymanager/screens/wizard/WizardScreensTest.kt: the steps are walked to the end and finishing records it
 app/ui/core/src/jvmTest/kotlin/com/moneymanager/ui/NoDirectRepositoryWritesArchitectureTest.kt
   uiNeverCallsRepositoryWriteMethodsDirectly

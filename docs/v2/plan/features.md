@@ -88,10 +88,10 @@ one works in the new design is in the [differences](../differences/).
 ## The app itself
 
 - [ ] Several databases, and switching between them: A1, U22b
-- [ ] A database on Google Drive, encrypted, that is locked when a newer copy exists: A2, U28
-- [ ] Choosing what to keep when closing: A2, U28
+- [x] A database on Google Drive, encrypted, that is locked when a newer copy exists: A2, U28
+- [x] Choosing what to keep when closing: A2, U28
 - [ ] A backup of the password-protected file: S6, U22b, A8
-- [ ] The wizard: U28
+- [ ] The wizard: U28, with the steps for connections and shared strategies in U22a
 - [x] It remembers filters and the place that was open: A7, U3
 - [ ] What takes up space in a database, and tidying it: D12, U22b
 - [ ] Sample data: A6, U22b
@@ -122,7 +122,7 @@ What people get that `main` doesn't have:
 - [x] Spending by category, given to payments: U26
 - [x] One filter by person, for the whole app: U3
 - [x] What an account is worth, if a source says so: E14, U10
-- [ ] A dashboard: U28
+- [x] A dashboard: U28
 - [ ] A dark look: U2
 
 ## Not carried over, on purpose

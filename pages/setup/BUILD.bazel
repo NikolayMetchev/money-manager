@@ -27,10 +27,13 @@ kmp_library(
     deps = [
         "//core/engine",
         "//core/model",
+        "//core/strategy",
         "//pages/accounts",
         "//pages/frame",
         "//pages/parts",
         "//utils/bigdecimal",
+        "//utils/coroutines",
+        "@maven_kmp//:kotlinx_coroutines_core",
         "@maven_kmp//:kotlinx_datetime",
         "@maven_kmp//:sqldelight_async_extensions",
     ],

@@ -268,15 +268,6 @@ order. [Why, and what changed](evidence.md) is an example:
 | 5 | [Pay](pay.md) and [Checks](checks.md): **for review** | |
 | 6 | [History](history.md): **for review**, and [Set-up](setup.md), with the page of a [person](setup.md#a-persons-page) | |
 | 7 | [Spending](spending.md): **for review** | Nothing has a category at first |
-
-## Still to design
-
-- **The dashboard,** which will take the place of Accounts after the wizard and when no place is remembered. It could show
-  what the money [went on](spending.md), in charts, and what [needs an answer](todo.md). It can't show one total over several
-  currencies, as there are [no prices](../database/assets.md#what-something-is-worth).
-- **Locking,** when a newer copy of the database is in the cloud. Everything can then be read and nothing changed, and every
-  page has to say so in the same way.
-| 7 | [Spending](spending.md) | Nothing has a category at first |
 | 8 | [The wizard, the overview and locking](wizard.md): **for review** | They are made of the other pages |
 
 ## Alternatives rejected
