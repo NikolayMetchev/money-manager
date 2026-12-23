@@ -589,7 +589,13 @@ balances are the same, on the files of the tests and on [real ones](#g-groundwor
   and `look` asks nothing: what would open a browser or ask a password fails quietly. A copy says when and by which device
   it was uploaded, the device keeps the last change that the two agreed at, and whichever copy loses is set aside as a
   database, also for [Set-up](../design/ui/setup-database.md#two-copies-that-differ).
-- [ ] **U28. Build:** The wizard, the overview and locking
+- [x] **U28. Build:** [The wizard, the overview and locking](../design/ui/wizard.md). `pages/overview`, `pages/cloud` and
+  `pages/wizard` with their screens: the Overview place, the line above every page of a database with a copy, the choice of
+  two copies and the question before closing, choosing a database, and the wizard with the catalogue, the defaults,
+  folders and the copy. The desktop app uses them. The wizard's connections step and shared strategies come with U22a's
+  pages.
+- [ ] **U28a. A lock greys out what writes.** Pressing something that writes while the database is locked says why, but it
+  still looks as if it can be chosen.
 
 **Then what goes across all of them:**
 

@@ -17,9 +17,10 @@ internal class Write(
     val changed: Long,
 )
 
+/** A write that a lock refused. It is a refusal like any other, so a page says why instead of failing. */
 class LedgerLockedException(
     message: String,
-) : IllegalStateException(message)
+) : IllegalArgumentException(message)
 
 /**
  * Stands between the queries and the database, so that no write gets round a lock. Every write is a statement that is

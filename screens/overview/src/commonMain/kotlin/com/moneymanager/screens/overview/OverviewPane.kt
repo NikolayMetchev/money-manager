@@ -1,0 +1,209 @@
+package com.moneymanager.screens.overview
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.width
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
+import com.moneymanager.compose.filepicker.rememberMultipleBinaryFilePicker
+import com.moneymanager.core.strategy.SourceFile
+import com.moneymanager.pages.frame.Place
+import com.moneymanager.pages.overview.Have
+import com.moneymanager.pages.overview.OverviewPages
+import com.moneymanager.pages.overview.Waiting
+import com.moneymanager.pages.parts.PageAction
+import com.moneymanager.pages.sources.ReportRef
+import com.moneymanager.pages.sources.Runs
+import com.moneymanager.pages.spending.RecentMonths
+import com.moneymanager.pages.spending.SpentCurrency
+import com.moneymanager.screens.frame.PaneScope
+import com.moneymanager.screens.frame.ReadContent
+import com.moneymanager.screens.parts.AmountText
+import com.moneymanager.screens.parts.Empty
+import com.moneymanager.screens.parts.LinkRow
+import com.moneymanager.screens.parts.PageColumn
+import com.moneymanager.screens.parts.PageHeading
+import com.moneymanager.screens.parts.PrimaryButton
+import com.moneymanager.screens.parts.Remark
+import com.moneymanager.screens.parts.Section
+import com.moneymanager.screens.parts.TextAction
+import com.moneymanager.screens.parts.Theme
+import com.moneymanager.screens.parts.Words
+
+/** From this width on, what waits and what there is are side by side. */
+private val SIDE_BY_SIDE = 640.dp
+
+private val AMOUNT_COLUMN = 130.dp
+private val NAME_COLUMN = 140.dp
+private val BAR_HEIGHT = 8.dp
+
+@Composable
+internal fun PaneScope.OverviewPane(
+    pages: OverviewPages,
+    runs: Runs,
+    folders: Boolean,
+) {
+    val waiting by read(pages, people) { pages.waiting(people) }
+    val have by read(pages, people) { pages.have(people) }
+    val newest by read(pages) { pages.newestPayment() }
+    val spent by read(pages, people) { pages.spent(people) }
+    val files =
+        rememberMultipleBinaryFilePicker(listOf("*/*")) { picked ->
+            if (picked.isNotEmpty()) {
+                runs.addFiles(picked.map { SourceFile(it.fileName, it.bytes) })
+                open(ReportRef)
+            }
+        }
+    val adding =
+        listOfNotNull(
+            PageAction("Add files…") { files.launch() },
+            PageAction("Look for new") {
+                runs.lookForNew()
+                open(ReportRef)
+            }.takeIf { folders },
+            PageAction("Download") {
+                runs.download()
+                open(ReportRef)
+            },
+        )
+    PageColumn {
+        PageHeading("Overview", back = back)
+        ReadContent(have) { has ->
+            if (has.nothingAdded) {
+                Empty("Nothing has been added yet. Add a file, choose a folder of statements, or connect a bank in Set-up.")
+                Actions(adding)
+                TextAction(PageAction("Go to Set-up") { goTo(Place.SET_UP) })
+            } else {
+                BoxWithConstraints(Modifier.fillMaxWidth()) {
+                    val first: @Composable (Modifier) -> Unit = { modifier ->
+                        Column(modifier) { ReadContent(waiting) { WaitingPart(it) } }
+                    }
+                    val second: @Composable (Modifier) -> Unit = { modifier ->
+                        Column(modifier, Arrangement.spacedBy(10.dp)) {
+                            HavePart(has)
+                            ReadContent(newest) { date -> if (date != null) Words("Newest payment $date") }
+                            Actions(adding)
+                        }
+                    }
+                    if (maxWidth >= SIDE_BY_SIDE) {
+                        Row(horizontalArrangement = Arrangement.spacedBy(32.dp)) {
+                            first(Modifier.weight(1f))
+                            second(Modifier.weight(1f))
+                        }
+                    } else {
+                        Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                            first(Modifier.fillMaxWidth())
+                            second(Modifier.fillMaxWidth())
+                        }
+                    }
+                }
+                ReadContent(spent) { months -> if (months != null) SpentPart(months) }
+            }
+        }
+    }
+}
+
+@Composable
+private fun Actions(actions: List<PageAction>) {
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        actions.forEachIndexed { index, action -> if (index == 0) PrimaryButton(action) else TextAction(action) }
+    }
+}
+
+@Composable
+private fun PaneScope.WaitingPart(waiting: Waiting) {
+    Section("Waiting for you") {
+        if (waiting.nothing) Empty("Everything has been understood")
+        if (waiting.number > 0) {
+            val number = if (waiting.number == 1) "1 question" else "${waiting.number} questions"
+            LinkRow("$number in To do", onClick = { goTo(Place.TO_DO) })
+            waiting.questions.forEach { question -> LinkRow(question.title, onClick = { open(question.ref) }) }
+        }
+        if (waiting.differing > 0) {
+            val says =
+                if (waiting.differing == 1) {
+                    "1 statement balance doesn't agree"
+                } else {
+                    "${waiting.differing} statement balances don't agree"
+                }
+            LinkRow(says, onClick = { goTo(Place.CHECKS) })
+        }
+    }
+}
+
+@Composable
+private fun PaneScope.HavePart(have: Have) {
+    Section("What you have") {
+        have.totals.forEach { total -> AmountText(total, Modifier.fillMaxWidth(), Theme.type.name, whole = true) }
+        LinkRow(if (have.more > 0) "and ${have.more} more" else "Accounts", onClick = { goTo(Place.ACCOUNTS) })
+    }
+}
+
+@Composable
+private fun PaneScope.SpentPart(months: RecentMonths) {
+    Section("What the money went on") {
+        if (months.currencies.isEmpty()) Empty("Nothing to show yet")
+        months.currencies.forEach { currency -> CurrencyPart(months, currency) }
+        months.leftOut.forEach { Remark(it) }
+    }
+}
+
+/** What one currency did. There is never a total over currencies, and no bar compares one currency with another. */
+@Composable
+private fun PaneScope.CurrencyPart(
+    months: RecentMonths,
+    currency: SpentCurrency,
+) {
+    val month = months.month.title.substringBefore(' ')
+    val before = months.before.title.substringBefore(' ')
+    // A phone has no room for both months, so it has the month alone.
+    val both = !Theme.smallScreen
+    Column(Modifier.fillMaxWidth(), Arrangement.spacedBy(2.dp)) {
+        SpentRow(currency.symbol) {
+            Words(month, Modifier.width(AMOUNT_COLUMN), Theme.type.small, Theme.colours.quiet)
+            if (both) Words(before, Modifier.width(AMOUNT_COLUMN), Theme.type.small, Theme.colours.quiet)
+        }
+        SpentRow("Came in") {
+            AmountText(currency.cameIn, Modifier.width(AMOUNT_COLUMN))
+            if (both) AmountText(currency.cameInBefore, Modifier.width(AMOUNT_COLUMN))
+        }
+        SpentRow("Went out") {
+            AmountText(currency.wentOut, Modifier.width(AMOUNT_COLUMN))
+            if (both) AmountText(currency.wentOutBefore, Modifier.width(AMOUNT_COLUMN))
+        }
+        currency.lines.forEach { line ->
+            SpentRow("   " + line.name, bar = line.bar) {
+                AmountText(line.now, Modifier.width(AMOUNT_COLUMN))
+                if (both) AmountText(line.before, Modifier.width(AMOUNT_COLUMN))
+            }
+        }
+        LinkRow("All of it in Spending", onClick = { goTo(Place.SPENDING) })
+    }
+}
+
+@Composable
+private fun SpentRow(
+    name: String,
+    bar: Float? = null,
+    amounts: @Composable () -> Unit,
+) {
+    Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
+        Words(name, Modifier.width(NAME_COLUMN), maxLines = 1)
+        amounts()
+        Box(Modifier.weight(1f)) {
+            if (bar != null) {
+                Box(Modifier.fillMaxWidth(bar).height(BAR_HEIGHT).background(Theme.colours.accent))
+            }
+        }
+    }
+}

@@ -34,6 +34,8 @@ class SetupPages(
     stamp: () -> ChangeStamp,
     private val memory: DeviceMemory,
     private val computersName: String,
+    /** Null where the catalogue can't be read. */
+    val catalogue: CataloguePages? = null,
     /** Hears of a new look, so that it is shown at once. */
     private val onAppearance: (Appearance) -> Unit = {},
 ) {
