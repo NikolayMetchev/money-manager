@@ -1,15 +1,23 @@
 package com.moneymanager.pages.todo
 
 import app.cash.sqldelight.async.coroutines.awaitAsList
+import app.cash.sqldelight.async.coroutines.awaitAsOneOrNull
 import com.moneymanager.bigdecimal.BigDecimal
 import com.moneymanager.core.db.integrityProblems
 import com.moneymanager.core.db.sql.MoneyManagerDatabase
 import com.moneymanager.core.db.unpairedDecisions
 import com.moneymanager.core.db.withInMemoryLedger
+import com.moneymanager.core.engine.AnswerAccount
+import com.moneymanager.core.engine.Edit
+import com.moneymanager.core.engine.EntityKind
 import com.moneymanager.core.engine.FileBatch
 import com.moneymanager.core.engine.ImportRequest
 import com.moneymanager.core.engine.QuestionKind
 import com.moneymanager.core.engine.RequestDecision
+import com.moneymanager.core.engine.TypedFact
+import com.moneymanager.core.engine.TypedLine
+import com.moneymanager.core.engine.TypedRecord
+import com.moneymanager.core.engine.addLocalFolder
 import com.moneymanager.core.engine.applyRequest
 import com.moneymanager.core.engine.openGaps
 import com.moneymanager.core.engine.requireSaved
@@ -34,6 +42,8 @@ import com.moneymanager.core.model.Unread
 import com.moneymanager.core.sampledata.SampleSize
 import com.moneymanager.core.sampledata.generateSampleData
 import com.moneymanager.pages.parts.Outcome
+import com.moneymanager.pages.parts.SaveOutcome
+import com.moneymanager.test.core.db.TEST_DEVICE
 import com.moneymanager.test.core.db.onTestDevice
 import kotlinx.coroutines.test.runTest
 import kotlinx.datetime.LocalDate
@@ -44,6 +54,7 @@ import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlin.time.Instant
+import com.moneymanager.pages.frame.Place as FramePlace
 
 private val NOW = Instant.parse("2026-12-20T00:00:00Z")
 private val TODAY = LocalDate(2026, 12, 20)
@@ -279,6 +290,200 @@ class ToDoPagesTest {
             assertEquals("1 payment", cards.single().about)
         }
 
+    @Test
+    fun `a file that waits in a folder has a line for its reason and leads to sources`() =
+        ledger { database, pages ->
+            database.addLocalFolder("Statements", "/statements", TEST_DEVICE)
+            val folder =
+                database.queriesQueries
+                    .folderList()
+                    .awaitAsList()
+                    .single()
+                    .id
+            for (name in listOf("a.csv", "b.csv")) {
+                database.importFoldersQueries.rememberNotAdded(folder, name, name, "1", "r".repeat(64), "Two strategies fit it")
+            }
+            val group = pages.list(emptySet()).groups.single()
+            assertEquals(ToDoPart.NOT_ADDED, group.part)
+            assertEquals("2 files not added", group.lines.single().title)
+            assertEquals(1, pages.number(emptySet()))
+            val page = pages.only()
+            assertEquals(listOf(FramePlace.SOURCES), page.leads.map { it.place })
+        }
+
+    @Test
+    fun `what was typed and a later statement doesn't list is taken away or said to be right`() =
+        ledger { database, pages ->
+            database.import(statement("Current", listOf(own("Current", "-100"), own("Current", "-30")), days = listOf(1, 20)))
+            val current = database.account("Current")
+            val gbp = database.pound()
+            database
+                .applyRequest(
+                    ImportRequest(
+                        time = time(),
+                        typed =
+                            listOf(
+                                TypedRecord(
+                                    EventTime.DateOnly(LocalDate(2026, 12, 6)),
+                                    "Cash",
+                                    listOf(
+                                        TypedLine(AnswerAccount.Known(current), gbp, BigDecimal("-40")),
+                                        TypedLine(AnswerAccount.New("Wallet"), gbp, BigDecimal("40")),
+                                    ),
+                                ),
+                            ),
+                    ),
+                ).requireSaved()
+            // The statement of those days was there before it was typed, so it says nothing of it.
+            assertTrue(pages.lines().isEmpty())
+            database.import(
+                statement("Current", listOf(own("Current", "-7"), own("Current", "-8")), days = listOf(5, 19), source = "Later"),
+            )
+            val page = pages.only()
+            assertEquals(QuestionKind.NOT_LISTED, page.ref.kind)
+            assertTrue(page.answers.any { it.label.startsWith("It is this one") })
+            assertNotNull(database.cashTransactionId()?.let { pages.aboutTransaction(it) })
+            pages.save(page.answers.single { it.label == "It is right" }, page)
+            assertTrue(pages.lines().isEmpty())
+        }
+
+    @Test
+    fun `an asset code that several assets have is asked once and its answer holds`() =
+        ledger { database, pages ->
+            database
+                .applyRequest(
+                    ImportRequest(
+                        time = time(),
+                        edits =
+                            listOf("Terra", "Terra Classic").map {
+                                Edit.Create(EntityKind.ASSET, it, listOf(TypedFact.AssetId(AssetIdentifier.Ticker("LUNA"))))
+                            },
+                    ),
+                ).requireSaved()
+            database.import(
+                statement(
+                    "Exchange",
+                    listOf(own("Exchange", "-1", "LUNA"), own("Exchange", "-2", "LUNA")),
+                    asset = { AssetIdentifier.ProviderCode("Exchange asset code", it) },
+                ),
+            )
+            val page = pages.only()
+            assertEquals(QuestionKind.WHICH_ASSET, page.ref.kind)
+            assertEquals("Which LUNA is it?", page.title)
+            // The list of transactions shows the event at its date, and leads to the same question.
+            val waiting =
+                database.queriesQueries
+                    .setAsideList(Long.MAX_VALUE)
+                    .awaitAsList()
+                    .first()
+            assertEquals(page.ref, pages.aboutEvent(waiting.event_record_id)?.question)
+            assertEquals(
+                listOf("Terra (LUNA)", "Terra Classic (LUNA)"),
+                page.answers
+                    .take(2)
+                    .map { it.label }
+                    .sorted(),
+            )
+            assertNotNull(pages.newAnswer(assertNotNull(page.new), "Terra 2"))
+            pages.save(page.answers.first { it.label == "Terra (LUNA)" }, page)
+            assertTrue(pages.lines().isEmpty())
+        }
+
+    @Test
+    fun `an account that isn't in the app is made with the card`() =
+        ledger { database, pages ->
+            generateSampleData(database, SampleSize(0), seed = 1, now = NOW)
+            val line = pages.lines().single { it.title == "Whose card ends in 7721?" }
+            val page = assertNotNull(pages.question(line.ref.question))
+            val new = assertNotNull(page.new)
+            assertNull(pages.newAnswer(new, "  "))
+            pages.save(assertNotNull(pages.newAnswer(new, "Everyday card")), page)
+            assertTrue(pages.lines().none { it.title == line.title })
+            assertNotNull(database.account("Everyday card"))
+        }
+
+    @Test
+    fun `yes and it was a fee is one request`() =
+        ledger { database, pages ->
+            database.import(
+                statement("Current", listOf(own("Current", "-101") + claimed("Savings", "101"))),
+                statement("Savings", listOf(own("Savings", "100") + claimed("Current", "-100"))),
+            )
+            val page = pages.only()
+            val comparison = assertNotNull(page.comparison)
+            assertNull(comparison.cannot)
+            val fee = page.answers.single { it.label.endsWith("was a fee") }
+            assertEquals(1, fee.typed.size)
+            pages.save(fee, page)
+            assertTrue(pages.lines().isEmpty())
+        }
+
+    @Test
+    fun `the account of the last answer is offered again`() =
+        ledger { database, pages ->
+            database.import(statement("Exchange", listOf(own("Exchange", "-100")), gap("Withdrawal fee")))
+            database.import(statement("Bank", listOf(own("Bank", "-1"))))
+            val bank = database.account("Bank")
+            val page = pages.only()
+            val form = assertNotNull(page.gap)
+            assertNull(form.last)
+            pages.save(assertNotNull(pages.typedAnswer(form, mapOf(form.lines.single().record to "1"), bank, null)), page)
+            database.import(
+                statement("Exchange", listOf(own("Exchange", "-300")), gap("Withdrawal fee"), source = "More"),
+            )
+            val next = assertNotNull(pages.only().gap)
+            assertEquals(bank, next.last?.id)
+        }
+
+    @Test
+    fun `an answer saved later can be undone`() =
+        ledger { database, pages ->
+            database.import(statement("Exchange", listOf(own("Exchange", "-100")), gap("Withdrawal fee")))
+            val page = pages.only()
+            val form = assertNotNull(page.gap)
+            val shown = form.lines.map { it.transaction }
+            var outcome = pages.saveLater(pages.nothingMissing(form), shown)
+            if (outcome is SaveOutcome.Asks) outcome = outcome.confirm()
+            val undo = assertNotNull(assertIs<SaveOutcome.Saved<List<String>>>(outcome).undo)
+            assertTrue(database.openGaps().isEmpty())
+            assertIs<SaveOutcome.Saved<List<String>>>(undo())
+            assertEquals(1, database.openGaps().size)
+        }
+
+    @Test
+    fun `parts longer than fifty are read in parts`() =
+        ledger { database, pages ->
+            database.import(
+                statement("Exchange", List(60) { own("Exchange$it", "-100") }, gap("Withdrawal fee")),
+            )
+            val first = pages.list(emptySet()).groups.single { it.part == ToDoPart.NOT_SETTLED }
+            assertEquals(60, first.total)
+            assertEquals(50, first.lines.size)
+            val more = pages.list(emptySet(), more = mapOf(ToDoPart.NOT_SETTLED to 50)).groups.single { it.part == ToDoPart.NOT_SETTLED }
+            assertEquals(60, more.lines.size)
+        }
+
+    private suspend fun MoneyManagerDatabase.account(name: String): Long =
+        queriesQueries
+            .allAccountNames()
+            .awaitAsList()
+            .single { it.name == name }
+            .id
+
+    private suspend fun MoneyManagerDatabase.pound(): Long =
+        queriesQueries
+            .everyAsset()
+            .awaitAsList()
+            .first { it.symbol == "GBP" }
+            .id
+
+    private suspend fun MoneyManagerDatabase.cashTransactionId(): Long? =
+        reportQueries
+            .reportRecords()
+            .awaitAsList()
+            .firstOrNull { it.description == "Cash" }
+            ?.let { ledgerQueries.recordTransaction(it.id).awaitAsOneOrNull() }
+
     private data class Line(
         val standing: Standing,
         val account: String?,
@@ -300,12 +505,15 @@ class ToDoPagesTest {
     private fun gap(name: String) = listOf(Gap(name, GapKind.PART))
 
     private fun statement(
-        source: String,
+        name: String,
         records: List<List<Line>>,
         gaps: List<Gap> = emptyList(),
         start: Int = 1,
         reference: String? = null,
         comparison: String? = null,
+        days: List<Int> = emptyList(),
+        asset: (String) -> AssetIdentifier = { AssetIdentifier.CurrencyCode(it) },
+        source: String = name,
     ) = FileBatch(
         "$source.csv",
         records.indices.associate { SourceRow(0, it + start) to listOf(source, "${it + start}") },
@@ -324,7 +532,7 @@ class ToDoPagesTest {
                             lines + Line(Standing.Claimed, null, (-BigDecimal(lines.single().amount)).toString(), lines.single().asset)
                         }
                     ImportRecord(
-                        EventTime.DateOnly(LocalDate(2026, 12, 1)),
+                        EventTime.DateOnly(LocalDate(2026, 12, days.getOrElse(index) { 1 })),
                         "Movement",
                         identifiers = setOfNotNull(reference?.let { TransactionIdentifier("reference", it) }),
                         lines =
@@ -332,7 +540,7 @@ class ToDoPagesTest {
                                 ImportLine(
                                     it.standing,
                                     LineAccount.Reported(AccountRecord(listOfNotNull(it.account).map(::Fact), emptyList())),
-                                    AssetRecord(identifiers = listOf(Fact(AssetIdentifier.CurrencyCode(it.asset)))),
+                                    AssetRecord(identifiers = listOf(Fact(asset(it.asset)))),
                                     BigDecimal(it.amount),
                                     setOf(SourceRow(0, index + start)),
                                     listOf(Place.Cell(0, index + start, 0)),

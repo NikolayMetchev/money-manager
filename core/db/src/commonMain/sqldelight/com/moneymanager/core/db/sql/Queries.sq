@@ -571,8 +571,10 @@ SELECT id, source_id, event_date, description FROM transaction_record WHERE id I
 
 questionLines:
 SELECT record_line.id, record_line.record_id, record_line.standing, record_line.account, record_line.asset, record_line.amount,
-    record_line_account.account_id, entity.name AS account_name, record_line_asset.asset_id, asset.symbol
+    record_line_account.account_id, entity.name AS account_name, record_line_asset.asset_id, asset.symbol,
+    record_line_match.leg_id
 FROM record_line
+LEFT JOIN record_line_match ON record_line_match.line_id = record_line.id
 LEFT JOIN record_line_account ON record_line_account.record_line_id = record_line.id
 LEFT JOIN entity ON entity.id = record_line_account.account_id
 LEFT JOIN record_line_asset ON record_line_asset.record_line_id = record_line.id
@@ -703,3 +705,102 @@ SELECT pdf_line.line, pdf_line.text,
     coalesce(right_edge, -1) AS right_edge, coalesce(bottom_edge, -1) AS bottom_edge
 FROM pdf_line LEFT JOIN pdf_line_box USING (reading_id, page, line)
 WHERE pdf_line.reading_id = ? AND pdf_line.page = ? ORDER BY pdf_line.line;
+
+-- To do: whose an asset is, what typed records nobody lists, and what the accounts with the same amounts are.
+unrecognisedAssets:
+SELECT record_line.id, record_line.record_id, record_line.asset, record_line_asset_record.asset_record_id,
+    source_institution.institution
+FROM record_line_asset_record
+CROSS JOIN record_line ON record_line.id = record_line_asset_record.record_line_id
+LEFT JOIN record_line_asset ON record_line_asset.record_line_id = record_line.id
+LEFT JOIN source_institution ON source_institution.source_id = record_line.source_id
+WHERE record_line_asset.record_line_id IS NULL AND record_line.standing <> 'STATED'
+    AND NOT EXISTS (SELECT 1 FROM source_removed WHERE source_removed.source_id = record_line.source_id)
+    AND NOT EXISTS (SELECT 1 FROM source_comparison WHERE source_comparison.source_id = record_line.source_id)
+ORDER BY record_line.id;
+
+recordIdentifiers:
+SELECT entity_record_fact.entity_record_id, entity_identifier_type.name AS type_name, entity_identifier_type.shareable,
+    entity_record_identifier.value AS identifier_value,
+    EXISTS (SELECT 1 FROM asset_provider_code_type WHERE asset_provider_code_type.type_id = entity_identifier_type.id) AS provider_code
+FROM entity_record_fact
+JOIN entity_record_identifier ON entity_record_identifier.fact_id = entity_record_fact.id
+JOIN entity_identifier_type ON entity_identifier_type.id = entity_record_identifier.type_id
+WHERE entity_record_fact.entity_record_id IN ?
+ORDER BY entity_record_fact.id;
+
+ownLinesOnDays:
+SELECT record_line_account.account_id, record_line_asset.asset_id, record_line.amount, transaction_record.event_date,
+    transaction_record.id AS record_id
+FROM transaction_record
+JOIN record_line ON record_line.record_id = transaction_record.id
+JOIN record_line_account ON record_line_account.record_line_id = record_line.id
+JOIN record_line_asset ON record_line_asset.record_line_id = record_line.id
+WHERE record_line.standing = 'OWN' AND transaction_record.event_date IN ?;
+
+-- What a person typed and nothing else says. A payslip and the answer to a gap aren't payments that a statement lists.
+typedAlone:
+SELECT DISTINCT transaction_record.id, transaction_record.event_date, transaction_record.description,
+    transaction_record.source_id, transaction_record_match.transaction_id, leg_account.account_id,
+    (SELECT min(change_source.change_id) FROM change_source WHERE change_source.source_id = transaction_record.source_id) AS typed_change
+FROM typed_record_content
+CROSS JOIN transaction_record ON transaction_record.source_id = typed_record_content.source_id
+JOIN transaction_record_match ON transaction_record_match.record_id = transaction_record.id
+JOIN leg ON leg.transaction_id = transaction_record_match.transaction_id
+JOIN leg_account ON leg_account.leg_id = leg.id
+WHERE (:only = 0 OR transaction_record_match.transaction_id = :only)
+    AND NOT EXISTS (SELECT 1 FROM source_removed WHERE source_removed.source_id = transaction_record.source_id)
+    AND NOT EXISTS (SELECT 1 FROM record_pay_period WHERE record_pay_period.record_id = transaction_record.id)
+    AND NOT EXISTS (
+        SELECT 1 FROM decision_gap_answer JOIN decision_in_force ON decision_in_force.decision_id = decision_gap_answer.decision_id
+        WHERE decision_gap_answer.answer_record_id = transaction_record.id
+    )
+    AND NOT EXISTS (SELECT 1 FROM void_transaction WHERE void_transaction.transaction_id = transaction_record_match.transaction_id)
+    AND NOT EXISTS (
+        SELECT 1 FROM transaction_record_match AS other
+        JOIN transaction_record AS said ON said.id = other.record_id
+        WHERE other.transaction_id = transaction_record_match.transaction_id
+            AND NOT EXISTS (SELECT 1 FROM typed_record_content WHERE typed_record_content.source_id = said.source_id)
+    )
+ORDER BY transaction_record.id;
+
+-- The last change that added or read each source, to tell what came after what was typed.
+sourcesLastRead:
+SELECT source_id, max(change_id) AS change_id FROM change_source WHERE action <> 'REMOVED' GROUP BY source_id;
+
+-- As coverageStatements, of some accounts.
+coverageStatementsOfAccounts:
+SELECT leg_account.account_id, transaction_record.source_id,
+    coalesce(min(transaction_record.event_date), '') AS first_date,
+    coalesce(max(transaction_record.event_date), '') AS last_date
+FROM leg_account
+CROSS JOIN record_line_match ON record_line_match.leg_id = leg_account.leg_id
+CROSS JOIN record_line ON record_line.id = record_line_match.line_id
+CROSS JOIN transaction_record ON transaction_record.id = record_line.record_id
+WHERE leg_account.account_id IN ? AND record_line.standing = 'OWN'
+    AND NOT EXISTS (SELECT 1 FROM source_removed WHERE source_removed.source_id = transaction_record.source_id)
+GROUP BY leg_account.account_id, transaction_record.source_id;
+
+-- The records of the accounts' own statements, or claimed lines, of some days that nobody typed.
+listedNear:
+SELECT DISTINCT transaction_record.id
+FROM transaction_record
+JOIN record_line ON record_line.record_id = transaction_record.id
+JOIN record_line_match ON record_line_match.line_id = record_line.id
+JOIN leg_account ON leg_account.leg_id = record_line_match.leg_id
+WHERE leg_account.account_id IN ? AND transaction_record.event_date >= ? AND transaction_record.event_date <= ?
+    AND NOT EXISTS (SELECT 1 FROM typed_record_content WHERE typed_record_content.source_id = transaction_record.source_id)
+    AND NOT EXISTS (SELECT 1 FROM source_removed WHERE source_removed.source_id = transaction_record.source_id);
+
+-- Where the last answer to a gap of this name, of a record of this account, put the money.
+lastAnswerAccount:
+SELECT answered.account_id
+FROM decision_gap_answer
+JOIN decision_in_force ON decision_in_force.decision_id = decision_gap_answer.decision_id
+JOIN decision_transaction_record ON decision_transaction_record.decision_id = decision_gap_answer.decision_id
+JOIN record_line AS asked ON asked.record_id = decision_transaction_record.record_id AND asked.standing = 'OWN'
+JOIN record_line_account AS asked_account ON asked_account.record_line_id = asked.id
+JOIN record_line AS typed ON typed.record_id = decision_gap_answer.answer_record_id
+JOIN record_line_account AS answered ON answered.record_line_id = typed.id
+WHERE decision_gap_answer.gap_name = ? AND asked_account.account_id = ? AND answered.account_id <> asked_account.account_id
+ORDER BY decision_gap_answer.decision_id DESC LIMIT 1;

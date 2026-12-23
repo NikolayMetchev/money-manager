@@ -490,11 +490,16 @@ balances are the same, on the files of the tests and on [real ones](#g-groundwor
   It asks what is missing, whose a card or a name is, which records are one, which source is right, which accounts are one,
   which rows to leave out, and where a lost correction goes, with putting off, the number on the icon, and the way in from
   the account and the transaction.
-- [ ] **U14a. The rest of [To do](../design/ui/todo.md).** "Not added yet" (Sources now lists what waits; choosing a strategy for a file is U12b),
-  what was typed and the bank doesn't list (needs an engine function for the days that a source covers), an account or an
-  asset that isn't in the app, asset names that several assets have, accounts suggested by the same amounts on the same days,
-  "yes, and it was a fee" in one request, the side by side comparison of U8a for "Are these one?", saving in the background with Undo, what each side shows with [Why](../design/ui/evidence.md#why),
-  the fee account of the last answer, and lists of more than 50 read in parts. Pay comes with U16.
+- [x] **U14a. The rest of [To do](../design/ui/todo.md).** "Not added yet" for files that wait in a folder, what was typed
+  and the bank doesn't list (`notListed`, in the engine), an account or an asset that isn't in the app, asset names that
+  several assets have, accounts suggested by the same amounts on the same days, "yes, and it was a fee" in one request, the
+  comparison of U8a for "Are these one?", saving in the background with Undo, what each source says leading to its place,
+  the account of the last answer, and parts and payments read in parts.
+- [ ] **U14b. What [To do](../design/ui/todo.md) still lacks:** questions for pay that isn't complete, and for connections
+  that failed, which need their reason kept; "Which account is this file for?" answered here; pairs between the same two
+  accounts as one question with ticks; "One account?" before the payments that led to it; putting off until a date;
+  "Something else …", which opens the form; "what by" on a question that was answered meanwhile; and finishing what is being
+  saved before the database is closed.
 - [x] **U15. Design:** [Pay](../design/ui/pay.md): all pay, a payslip, a year with its P60, and a pension, also without P60s.
 - [x] **U15a. What pay needs from the engine.** Totals count their own payday, a year that starts half way and a missing payslip
   explain a difference, pay periods are stored, missing payslips and unexplained pay are found, and a person can type a

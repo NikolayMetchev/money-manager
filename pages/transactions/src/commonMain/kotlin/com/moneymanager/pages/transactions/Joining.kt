@@ -3,16 +3,14 @@ package com.moneymanager.pages.transactions
 import app.cash.sqldelight.async.coroutines.awaitAsOneOrNull
 import com.moneymanager.bigdecimal.BigDecimal
 import com.moneymanager.core.db.sql.MoneyManagerDatabase
-import com.moneymanager.core.engine.AnswerAccount
 import com.moneymanager.core.engine.ImportRequest
 import com.moneymanager.core.engine.RequestDecision
 import com.moneymanager.core.engine.RequestStatus
-import com.moneymanager.core.engine.TypedLine
 import com.moneymanager.core.engine.TypedRecord
+import com.moneymanager.core.engine.feeRecord
 import com.moneymanager.core.engine.previewRequest
 import com.moneymanager.core.engine.typedRecordId
 import com.moneymanager.core.model.ChangeStamp
-import com.moneymanager.core.model.EventTime
 import com.moneymanager.core.queries.AccountKey
 import com.moneymanager.core.queries.AssetKey
 import com.moneymanager.core.queries.DetailQueries
@@ -386,14 +384,7 @@ class Joining(
         val leg = requireNotNull(out.leg) { "Nothing says which account paid" }
         val account = (leg.account.key as AccountKey.Linked).id
         val asset = requireNotNull((leg.asset.key as? AssetKey.Linked)?.id) { "The fee is in an asset that isn't known" }
-        return TypedRecord(
-            EventTime.DateOnly(LocalDate.parse(out.date.take(ISO_DATE_LENGTH))),
-            "",
-            listOf(
-                TypedLine(AnswerAccount.Known(account), asset, -difference),
-                TypedLine(AnswerAccount.Fees(account), asset, difference, feeOf = 0),
-            ),
-        )
+        return feeRecord(LocalDate.parse(out.date.take(ISO_DATE_LENGTH)), account, asset, difference)
     }
 
     /** Every amount of [wrong]'s asset, on every record of it, becomes [size], each the way it went. */

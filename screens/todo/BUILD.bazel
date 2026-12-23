@@ -18,11 +18,13 @@ kmp_library(
         "js",
     ],
     deps = [
+        "//core/engine",
         "//pages/frame",
         "//pages/parts",
         "//pages/todo",
         "//screens/frame",
         "//screens/parts",
+        "//screens/transactions",
         "//screens/why",
         "@maven_kmp//:androidx_compose_runtime",
         "@maven_kmp//:androidx_compose_runtime_runtime_saveable",

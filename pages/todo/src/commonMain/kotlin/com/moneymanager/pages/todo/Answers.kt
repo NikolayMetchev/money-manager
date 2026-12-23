@@ -2,6 +2,8 @@ package com.moneymanager.pages.todo
 
 import app.cash.sqldelight.Query
 import app.cash.sqldelight.async.coroutines.awaitAsList
+import app.cash.sqldelight.async.coroutines.awaitAsOne
+import app.cash.sqldelight.async.coroutines.awaitAsOneOrNull
 import com.moneymanager.bigdecimal.BigDecimal
 import com.moneymanager.core.db.DecisionKind
 import com.moneymanager.core.db.sql.AllAccountNames
@@ -9,26 +11,50 @@ import com.moneymanager.core.db.sql.MoneyManagerDatabase
 import com.moneymanager.core.engine.AnswerAccount
 import com.moneymanager.core.engine.ChosenFact
 import com.moneymanager.core.engine.Edit
+import com.moneymanager.core.engine.EntityKind
 import com.moneymanager.core.engine.GapSuggestion
 import com.moneymanager.core.engine.MatchSuggestion
 import com.moneymanager.core.engine.RequestDecision
 import com.moneymanager.core.engine.SuggestionKind
 import com.moneymanager.core.engine.TypedFact
+import com.moneymanager.core.engine.feeRecord
 import com.moneymanager.core.engine.lostDecisionCandidates
+import com.moneymanager.core.engine.typedRecordId
 import com.moneymanager.core.model.AccountIdentifier
+import com.moneymanager.core.model.AssetIdentifier
 import com.moneymanager.core.model.GapKind
+import com.moneymanager.core.model.SourceKey
 import com.moneymanager.core.queries.Question
 import com.moneymanager.core.queries.QuestionLine
 import com.moneymanager.core.queries.QuestionRecord
 import com.moneymanager.core.queries.QuestionSubject
 import com.moneymanager.core.queries.ToDoQueries
-import com.moneymanager.core.queries.UNRESOLVED_ASSET
+import com.moneymanager.pages.frame.Place
 import com.moneymanager.pages.parts.Signs
 import com.moneymanager.pages.parts.figure
+import com.moneymanager.pages.sources.SourceRef
+import com.moneymanager.pages.transactions.Joining
+import com.moneymanager.pages.why.SourcePlaceRef
 import com.moneymanager.regex.escapeRegex
+import kotlinx.datetime.DatePeriod
+import kotlinx.datetime.LocalDate
+import kotlinx.datetime.minus
+import kotlinx.datetime.plus
 
-/** How many records a lost correction is offered to. */
+/** How many records a question offers, or names. */
 private const val CANDIDATES = 5
+
+/** How many days either side a typed payment may be listed. */
+private const val NEAR_DAYS = 3
+
+/** The lines that a question is about, where it isn't about all of its records' amounts. */
+private val QuestionSubject.lines: List<Long>
+    get() =
+        when (this) {
+            is QuestionSubject.Whose -> lines
+            is QuestionSubject.WhichAsset -> lines
+            else -> emptyList()
+        }
 
 internal suspend fun accountPicks(names: Query<AllAccountNames>): List<Pick> =
     names.awaitAsList().map { Pick(it.id, it.name) }.sortedBy { it.name.lowercase() }
@@ -41,6 +67,7 @@ internal class PageContext(
     private val accounts: List<Pick>,
     private val suggested: List<GapSuggestion>,
     private val database: MoneyManagerDatabase,
+    private val joining: Joining,
 ) {
     suspend fun page(
         question: Question,
@@ -53,13 +80,16 @@ internal class PageContext(
                 title,
                 "",
                 "",
-                shown.map { it.said((question.subject as? QuestionSubject.Whose)?.lines.orEmpty()) },
+                shown.map { it.said(question.subject.lines) },
                 putOffUntil = question.putOffUntil,
             )
         return when (val subject = question.subject) {
             is QuestionSubject.Gap -> gap(page, subject)
             is QuestionSubject.SetAside -> setAside(page, subject)
             is QuestionSubject.Matches -> matches(page, subject.suggestions)
+            is QuestionSubject.WhichAsset -> whichAsset(page, subject)
+            is QuestionSubject.NotListedPayment -> notListed(page, question, subject)
+            is QuestionSubject.NotAdded -> notAdded(page, subject)
             is QuestionSubject.SameAccount -> sameAccount(page, subject)
             is QuestionSubject.Unreadable -> unreadable(page, question, subject)
             is QuestionSubject.Lost -> lost(page, subject)
@@ -70,10 +100,13 @@ internal class PageContext(
     /** What [this] says. With [asked] only the amounts of those lines are shown, which are the ones in question. */
     private fun QuestionRecord.said(asked: List<Long>): Said {
         val figures = lines.filter { it.id in asked }.map { it.figure(decimals) }.ifEmpty { amounts(decimals) }
-        return Said(sourceName, day(date), description, figures, transaction)
+        val line = lines.firstOrNull { it.id in asked } ?: lines.firstOrNull { it.own } ?: lines.firstOrNull()
+        val leg = line?.leg
+        val opens = if (line != null && leg != null) SourcePlaceRef(leg, line.id) else SourceRef(source)
+        return Said(sourceName, day(date), description, figures, transaction, opens)
     }
 
-    private fun gap(
+    private suspend fun gap(
         page: QuestionPage,
         subject: QuestionSubject.Gap,
     ): QuestionPage {
@@ -103,8 +136,26 @@ internal class PageContext(
             intro = "$where says that ${counted(lines.size, "payment")} had a $what, and not how much it was.",
             meanwhile = if (part) "Until then the amounts include it." else "Until then only one side is counted.",
             said = emptyList(),
-            gap = GapForm(subject.name, part, lines, accounts.filter { it.id != account }, assets, first?.asset, account),
+            gap =
+                GapForm(
+                    subject.name,
+                    part,
+                    lines,
+                    accounts.filter { it.id != account },
+                    assets,
+                    first?.asset,
+                    account,
+                    last = account?.let { lastAnswer(subject.name, it) },
+                ),
         )
+    }
+
+    private suspend fun lastAnswer(
+        gap: String,
+        payer: Long,
+    ): Pick? {
+        val last = database.queriesQueries.lastAnswerAccount(gap, payer).awaitAsOneOrNull() ?: return null
+        return accounts.firstOrNull { it.id == last }
     }
 
     private fun suggestion(
@@ -133,20 +184,6 @@ internal class PageContext(
         subject: QuestionSubject.SetAside,
     ): QuestionPage {
         val meanwhile = "Not counted yet."
-        if (subject.reason == UNRESOLVED_ASSET) {
-            val line = records.asSequence().flatMap { it.lines }.firstOrNull { it.asset == null && it.standing != "STATED" }
-            val answers =
-                if (line == null) {
-                    emptyList()
-                } else {
-                    assets.map { asset ->
-                        val lines = records.flatMap { it.lines }.filter { it.asset == null && it.code == line.code }
-                        Answer(asset.name, decisions = lines.map { RequestDecision.CorrectAsset(it.id, asset.id) }, showFirst = true)
-                    }
-                }
-            val code = line?.code.orEmpty()
-            return page.copy(intro = "The sources say $code, which could be several assets.", meanwhile = meanwhile, answers = answers)
-        }
         val owned = records.mapNotNull { record -> record.lines.firstOrNull { it.own }?.let { record to it } }
         val oneAccount = owned.map { it.second.account }.distinct().size == 1
         val right =
@@ -184,7 +221,7 @@ internal class PageContext(
             .associate { it.id to if (it.amount < BigDecimal.ZERO) -size else size }
     }
 
-    private fun matches(
+    private suspend fun matches(
         page: QuestionPage,
         suggestions: List<MatchSuggestion>,
     ): QuestionPage {
@@ -204,7 +241,37 @@ internal class PageContext(
                     yes(suggestion, words)
                 } + Answer("None of them", decisions = apart)
             }
-        return page.copy(meanwhile = "It may be counted twice until you say.", answers = answers)
+        val both =
+            single
+                ?.records
+                ?.mapNotNull { byId[it]?.transaction }
+                ?.distinct()
+                .orEmpty()
+        val comparison = if (both.size == 2) joining.compare(both[0], both[1]) else null
+        return page.copy(meanwhile = "It may be counted twice until you say.", answers = answers, comparison = comparison)
+    }
+
+    /** The rest was a fee that the account which paid paid. Null if nothing says which account that was. */
+    private fun withFee(
+        suggestion: MatchSuggestion,
+        join: List<RequestDecision>,
+        words: String,
+    ): Answer? {
+        val fee = suggestion.difference?.abs() ?: return null
+        val paid =
+            records
+                .filter { it.id in suggestion.records }
+                .firstNotNullOfOrNull { record ->
+                    record.lines.firstOrNull { it.own && it.amount < BigDecimal.ZERO }?.let { record to it }
+                } ?: return null
+        val [record, line] = paid
+        val account = line.account ?: return null
+        val asset = line.asset ?: return null
+        return Answer(
+            "$words, and $fee was a fee",
+            decisions = join + RequestDecision.SameEvent(typedRecordId(0), record.id, true),
+            typed = listOf(feeRecord(LocalDate.parse(record.date), account, asset, fee)),
+        )
     }
 
     private fun yes(
@@ -216,7 +283,8 @@ internal class PageContext(
         return when (suggestion.kind) {
             SuggestionKind.ONE_EVENT_WITH_FEE -> {
                 val rest = suggestion.difference?.toString().orEmpty()
-                listOf(
+                listOfNotNull(
+                    withFee(suggestion, join, words),
                     Answer(
                         "$words, and I don't know what the other $rest was",
                         decisions = join + RequestDecision.DifferenceUnknown(first),
@@ -306,14 +374,15 @@ internal class PageContext(
         )
     }
 
-    private fun whose(
+    private suspend fun whose(
         page: QuestionPage,
         subject: QuestionSubject.Whose,
     ): QuestionPage {
         val card = subject.card
         val institution = subject.institution
+        val same = sameAmounts(subject.lines)
         val answers =
-            accounts.map { account ->
+            accounts.sortedByDescending { same[it.id] ?: 0 }.map { account ->
                 val edit =
                     if (card != null) {
                         Edit.AddFacts(account.id, listOf(TypedFact.AccountId(AccountIdentifier.CardLastFour(card))))
@@ -322,13 +391,25 @@ internal class PageContext(
                     } else {
                         Edit.Pattern(account.id, escapeRegex(subject.name))
                     }
-                Answer(account.name, edits = listOf(edit), showFirst = true)
+                val has =
+                    when (val count = same[account.id]) {
+                        null -> ""
+                        1 -> "Has one of these amounts on the same day"
+                        else -> "Has $count of these amounts on the same days"
+                    }
+                Answer(account.name, has, edits = listOf(edit), showFirst = true)
             }
         if (card != null) {
             return page.copy(
                 intro = "No account is known to have this card. The answer holds for every payment with it, from any source.",
                 meanwhile = "Those amounts are on no account.",
                 answers = answers,
+                new =
+                    NewThing(
+                        "One that isn't in the app",
+                        EntityKind.ACCOUNT,
+                        listOf(TypedFact.AccountId(AccountIdentifier.CardLastFour(card))),
+                    ),
             )
         }
         val where = institution?.let { " in the files of $it" }.orEmpty()
@@ -336,6 +417,137 @@ internal class PageContext(
             intro = "Several accounts could be ${subject.name}$where. The answer holds for every payment with that name.",
             meanwhile = "Those amounts are on no account.",
             answers = answers,
+        )
+    }
+
+    /** For each account, how many of the amounts of [lines] its own statement has on the same day. */
+    private suspend fun sameAmounts(lines: List<Long>): Map<Long, Int> {
+        val asking = records.filter { record -> record.lines.any { it.id in lines } }
+        val asked = asking.flatMap { record -> record.lines.filter { it.id in lines && it.asset != null }.map { record.date to it } }
+        if (asked.isEmpty()) return emptyMap()
+        // Not the account whose statement asks: a card is another's than the one that says money came from it.
+        val askers =
+            asking.mapTo(mutableSetOf()) { it.id }
+        val dates = asked.map { it.first }.distinct()
+        val rows = database.queriesQueries.ownLinesOnDays(dates).awaitAsList()
+        val theirs = rows.filter { it.record_id in askers }.mapTo(mutableSetOf()) { it.account_id }
+        val own =
+            rows
+                .filter { it.account_id !in theirs }
+                .groupBy { Triple(it.event_date, it.asset_id, BigDecimal(it.amount).toString()) }
+        return asked
+            .flatMap { [date, line] -> own[Triple(date, line.asset, line.amount.toString())].orEmpty().map { it.account_id }.distinct() }
+            .groupingBy { it }
+            .eachCount()
+    }
+
+    private suspend fun whichAsset(
+        page: QuestionPage,
+        subject: QuestionSubject.WhichAsset,
+    ): QuestionPage {
+        val having =
+            database.queriesQueries
+                .everyIdentifier()
+                .awaitAsList()
+                .filter { it.identifier_value.equals(subject.code, ignoreCase = true) }
+                .map { it.entity_id }
+                .toSet()
+        val provider = subject.providerCode
+        // By name as well, as assets that share a code are shown alike.
+        val named =
+            database.queriesQueries
+                .everyAsset()
+                .awaitAsList()
+                .associate { it.id to if (it.name == it.symbol) it.symbol else "${it.name} (${it.symbol})" }
+        val answers =
+            assets.sortedByDescending { it.id in having || it.name.equals(subject.code, ignoreCase = true) }.map { asset ->
+                val institution = subject.institution
+                val edit =
+                    if (provider != null) {
+                        val code = AssetIdentifier.ProviderCode(provider.type, provider.code, provider.shareable)
+                        Edit.AddFacts(asset.id, listOf(TypedFact.AssetId(code)))
+                    } else if (institution != null) {
+                        Edit.InstitutionName(asset.id, institution, subject.code)
+                    } else {
+                        Edit.Pattern(asset.id, escapeRegex(subject.code))
+                    }
+                Answer(
+                    named[asset.id].orEmpty(),
+                    if (asset.id in having) "Has this code" else "",
+                    edits = listOf(edit),
+                    showFirst = true,
+                )
+            }
+        val says = provider?.let { "${it.type} ${it.code}" } ?: subject.code
+        return page.copy(
+            intro = "The sources say $says, which isn't one asset. The answer holds for every amount with it.",
+            meanwhile = "Not counted yet.",
+            answers = answers,
+            new =
+                provider?.let {
+                    NewThing(
+                        "One that isn't in the app",
+                        EntityKind.ASSET,
+                        listOf(TypedFact.AssetId(AssetIdentifier.ProviderCode(it.type, it.code, it.shareable))),
+                    )
+                },
+        )
+    }
+
+    private suspend fun notListed(
+        page: QuestionPage,
+        question: Question,
+        subject: QuestionSubject.NotListedPayment,
+    ): QuestionPage {
+        val missing = subject.missing
+        val typed = records.firstOrNull { it.id == missing.record } ?: return page
+        val amount = typed.lines.firstOrNull { it.account == missing.account }?.amount ?: BigDecimal.ZERO
+        val queries = ToDoQueries(database)
+        val near =
+            database.queriesQueries
+                .listedNear(
+                    listOf(missing.account),
+                    missing.date.minus(DatePeriod(days = NEAR_DAYS)).toString(),
+                    missing.date.plus(DatePeriod(days = NEAR_DAYS)).toString(),
+                ).awaitAsList()
+        val candidates =
+            queries
+                .records(near)
+                .filter { it.id != typed.id }
+                .sortedBy { record ->
+                    record.lines
+                        .filter { it.account == missing.account }
+                        .minOfOrNull { (it.amount - amount).abs() } ?: amount.abs()
+                }.take(CANDIDATES)
+        val joins =
+            candidates.map { record ->
+                Answer(
+                    "It is this one: ${day(record.date)}, ${record.description}",
+                    record.amounts(decimals).joinToString(),
+                    decisions = listOf(RequestDecision.SameEvent(record.id, typed.id, true)),
+                )
+            }
+        val key = SourceKey(database.sourceLifecycleQueries.sourceKey(typed.source).awaitAsOne())
+        return page.copy(
+            intro = "A statement of ${subject.account} for that day was read after you typed it, and doesn't list it.",
+            meanwhile = "It is counted, and may be wrong.",
+            answers =
+                joins +
+                    Answer("It didn't happen", "Takes away what you typed", removes = listOf(key)) +
+                    Answer("It is right", "The statement left it out", decisions = listOf(RequestDecision.CloseQuestion(question.ref))),
+        )
+    }
+
+    private fun notAdded(
+        page: QuestionPage,
+        subject: QuestionSubject.NotAdded,
+    ): QuestionPage {
+        val more = subject.files.size - CANDIDATES
+        val named = subject.files.take(CANDIDATES).joinToString("; ") + if (more > 0) "; and $more more" else ""
+        return page.copy(
+            intro = "${subject.reason}. $named",
+            meanwhile = "Nothing of them is added.",
+            leads = listOf(Lead("Open Sources", Place.SOURCES)),
         )
     }
 }
