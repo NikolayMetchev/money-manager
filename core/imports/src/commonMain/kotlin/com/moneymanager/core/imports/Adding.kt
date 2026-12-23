@@ -29,6 +29,9 @@ class Adding internal constructor(
     /** The sources of folders and connections that are added without asking. See [ImportRun.addUnasked]. */
     internal val unasked: Set<SourceKey> = emptySet(),
 ) {
+    /** Whether a file of a folder would take the place of one that is there. */
+    suspend fun replacesFiles(): Boolean = found.replacements().isNotEmpty()
+
     /** Whether there is nothing to save. What needs a person is said by [ImportRun.confirm] all the same. */
     val isEmpty: Boolean get() = found.isEmpty
 
@@ -47,6 +50,9 @@ class Adding internal constructor(
 
     /** Without the file or download of [source], which stays where it is. */
     fun leavingOut(source: SourceKey): Adding = with(found = found.leaving(source))
+
+    /** Without the file that [question] asks about, which stays where it is. */
+    fun leavingOut(question: Question): Adding = with(questions = questions - question)
 
     /** With what a person changed beside adding, such as "It is one I have". */
     fun changing(

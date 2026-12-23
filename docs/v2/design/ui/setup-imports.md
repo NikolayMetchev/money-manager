@@ -224,7 +224,7 @@ an import that a strategy left rows out of.
 - **`SetupQueries.connections`:** how the last download went, and why it failed, which
   [U11b](sources.md#what-has-to-be-added) stores.
 - **`SetupQueries.folders`:** also what is left out, and the device that has it. The functions for adding, removing and
-  settings are those [U12 adds](sources.md#what-has-to-be-added).
+  settings are those [U12b adds](sources.md#what-has-to-be-added); adding a local one is there already.
 - **`SetupQueries.locations`:** each with its holidays, weekend days and the accounts there.
 - **Sharing is remembered for each database on this device:** that it is on, and which account.
 

@@ -2730,7 +2730,7 @@ app/ui/components/imports/src/commonTest/kotlin/com/moneymanager/ui/components/i
   saysWhatItKeepsAndThatHandEditsStay
   oneTransaction
 app/ui/components/imports/src/commonTest/kotlin/com/moneymanager/ui/components/imports/StagedImportCardTest.kt
-  unmatchedFile_warnsThatNoStrategyMatches
+  unmatchedFile_warnsThatNoStrategyMatches -> pages/sources/src/commonTest/kotlin/com/moneymanager/pages/sources/SourcesTest.kt: a file nothing reads stands out and is left out
   matchedFile_namesItsStrategy
 app/ui/components/imports/src/commonTest/kotlin/com/moneymanager/ui/components/imports/StagedImportFilterTest.kt
   no filter keeps every file

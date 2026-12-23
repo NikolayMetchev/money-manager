@@ -446,8 +446,16 @@ balances are the same, on the files of the tests and on [real ones](#g-groundwor
   can be added without asking. A preview is worked out on a copy of the database, which pages read meanwhile, and
   confirming writes what was previewed.
 - [ ] **U11c. What U11b left for the pages.** The previews of Why still run in the database itself, so they should use a
-  copy too. `mm import` should hold back what [without asking](../design/ui/sources.md#without-asking) would. Done with U12.
-- [ ] **U12. Build:** Sources, with adding and the report
+  copy too. `mm import` should hold back what [without asking](../design/ui/sources.md#without-asking) would. Done with U12b.
+- [x] **U12. Build:** [Sources](../design/ui/sources.md), with adding and the report. The list, a source's page with its rows or
+  what its download asked, adding files, looking through folders and downloading, the report before and after with Undo, and
+  read again, remove, restore and erase. In `pages/sources` and `screens/sources`; the desktop app shows them.
+- [ ] **U12a. Build:** Sources, [what is covered](../design/ui/sources.md#what-is-covered): which days each account has a
+  statement or a download for, and the holes. It takes over the old tests of the import timeline.
+- [ ] **U12b. Build:** the rest of [Sources](../design/ui/sources.md). Filters and choosing several, the groups' counts, a PDF's
+  pages and text, a SQLite file's tables, a whole answer of a download, choosing or making a strategy for a file nothing
+  reads, typing what can't be read, a download saved as a file, a folder's page and settings, Google Drive folders, adding
+  without asking, dropping files, and merging a new account into any of one's own.
 - [x] **U13. Design:** [To do](../design/ui/todo.md). One list in three parts, one answer for all that share a question, the
   form of each kind, refusing and putting off, and the same question on the transaction and the account.
 - [x] **U13a. "Are these one?" without matching everything again.** Every change matches everything anyway, so it keeps the

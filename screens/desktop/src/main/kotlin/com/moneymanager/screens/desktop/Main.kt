@@ -52,7 +52,7 @@ import kotlin.time.Instant
 private const val TITLE = "Money Manager 2"
 
 /**
- * CSV imports can be supplied at startup while the Sources page is being built. `--db <file>` before them opens, or
+ * CSV files can be supplied at startup, with their account first. `--db <file>` before them opens, or
  * creates, that database rather than the one opened last.
  */
 fun main(args: Array<String>) {
@@ -79,19 +79,19 @@ fun main(args: Array<String>) {
             try {
                 val memory = DeviceMemory(desktopLocalSettings)
                 if (files.isNotEmpty()) {
-                    val device = Device(memory.installation(), memory.deviceName(computersName()))
-                    ledger.database.applyRequest(ImportRequest(files, ChangeStamp(Clock.System.now(), device))).requireSaved()
+                    val stamp = ChangeStamp(Clock.System.now(), Device(memory.installation(), memory.deviceName(computersName())))
+                    ledger.database.applyRequest(ImportRequest(files, stamp)).requireSaved()
                 }
                 val pages = LedgerPages(ledger.database)
-                val stamp = {
-                    ChangeStamp(Clock.System.now(), Device(memory.installation(), memory.deviceName(computersName())))
-                }
+                val device = { Device(memory.installation(), memory.deviceName(computersName())) }
+                val stamp = { ChangeStamp(Clock.System.now(), device()) }
                 val accounts =
                     AccountsPages(ledger.database, { Clock.System.todayIn(TimeZoneContext.System.currentTimeZone()) }, stamp)
                 val why = WhyPages(ledger.database, stamp)
                 val transactions = TransactionScreens(TransactionPages(ledger.database, stamp, this))
                 val changes = ledger.marks()
                 val tasks = TaskManager(this)
+                val sources = sourceScreens(ledger, device, tasks)
                 val opensWith = memory.device[LAST_PLACE]
                 application(exitProcessOnExit = false) {
                     Window(
@@ -101,7 +101,7 @@ fun main(args: Array<String>) {
                     ) {
                         val databaseMemory = memory.database(ledger.location)
                         AppFrame(
-                            listOf(transactions, WhyScreens(why, transactions), AccountsScreens(accounts)),
+                            listOf(transactions, WhyScreens(why, transactions), AccountsScreens(accounts), sources),
                             opensWith,
                             memory.device[APPEARANCE],
                             people = pages::people,
