@@ -177,7 +177,18 @@ class PayTest {
             database.save(
                 request(
                     payslip(1, month(2026, 4), "2026-04-30"),
-                    other.copy(lines = other.lines.map { it.copy(figure = it.figure?.copy(subject = "Other #2")) }),
+                    other
+                        .copy(
+                            lines =
+                                other.lines.map {
+                                    it.copy(
+                                        figures =
+                                            it.figures.map { figure ->
+                                                figure.copy(subject = "Other #2")
+                                            },
+                                    )
+                                },
+                        ),
                     payslip(3, month(2026, 6), "2026-06-30"),
                 ),
             )
@@ -283,7 +294,7 @@ class PayTest {
                     "Payslip",
                     listOf(
                         TypedLine(AnswerAccount.New("Acme"), pound, BigDecimal("-20")),
-                        TypedLine(AnswerAccount.New("HMRC"), pound, BigDecimal("20"), figure = LineFigure(SUBJECT, TAX)),
+                        TypedLine(AnswerAccount.New("HMRC"), pound, BigDecimal("20"), figures = listOf(LineFigure(SUBJECT, TAX))),
                     ),
                     totals =
                         listOf(
@@ -380,8 +391,8 @@ class PayTest {
         "Payslip $row",
         lines =
             listOf(
-                line(row, "Acme", "-$tax", asset).copy(figure = LineFigure(SUBJECT, GROSS)),
-                line(row, "HMRC", tax, asset).copy(figure = LineFigure(SUBJECT, TAX)),
+                line(row, "Acme", "-$tax", asset).copy(figures = listOf(LineFigure(SUBJECT, GROSS))),
+                line(row, "HMRC", tax, asset).copy(figures = listOf(LineFigure(SUBJECT, TAX))),
             ) + stated,
         payPeriod = period,
     )

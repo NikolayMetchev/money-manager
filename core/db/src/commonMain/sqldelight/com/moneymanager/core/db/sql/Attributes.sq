@@ -56,18 +56,20 @@ CREATE TABLE entity_attribute (
 CREATE INDEX idx_entity_attribute_name ON entity_attribute(attribute_name_id);
 
 CREATE TABLE record_line_figure (
-    record_line_id INTEGER PRIMARY KEY NOT NULL,
+    record_line_id INTEGER NOT NULL,
     subject TEXT NOT NULL CHECK (length(trim(subject)) > 0),
     figure TEXT NOT NULL CHECK (length(trim(figure)) > 0),
+    PRIMARY KEY (record_line_id, subject, figure),
     FOREIGN KEY (record_line_id) REFERENCES record_line(id) ON DELETE CASCADE
 );
 
 CREATE INDEX idx_record_line_figure ON record_line_figure(subject, figure);
 
 CREATE TABLE record_sub_line_figure (
-    record_sub_line_id INTEGER PRIMARY KEY NOT NULL,
+    record_sub_line_id INTEGER NOT NULL,
     subject TEXT NOT NULL CHECK (length(trim(subject)) > 0),
     figure TEXT NOT NULL CHECK (length(trim(figure)) > 0),
+    PRIMARY KEY (record_sub_line_id, subject, figure),
     FOREIGN KEY (record_sub_line_id) REFERENCES record_sub_line(id) ON DELETE CASCADE
 );
 

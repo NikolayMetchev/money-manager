@@ -41,12 +41,12 @@ class PayAndChecksTest {
         date: String,
         taxToDate: String,
     ): ImportRecord {
-        val sacks = ImportSubLine("Extra shift", BigDecimal("15"), LineFigure(JOB, OVERTIME))
+        val sacks = ImportSubLine("Extra shift", BigDecimal("15"), listOf(LineFigure(JOB, OVERTIME)))
         return record(
             date,
             "Payslip $date",
             line("Employer", "-120"),
-            line("HMRC", "20").copy(figure = LineFigure(JOB, TAX)),
+            line("HMRC", "20").copy(figures = listOf(LineFigure(JOB, TAX))),
             // Two parts that look the same are both paid.
             line("Bank", "100").copy(subLines = listOf(sacks, sacks, ImportSubLine("Basic", BigDecimal("70")))),
             total(taxToDate, date),

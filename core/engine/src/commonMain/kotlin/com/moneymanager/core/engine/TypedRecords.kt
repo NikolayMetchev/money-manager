@@ -28,8 +28,8 @@ data class TypedPart(
     val description: String,
     @Serializable(with = LedgerDecimalSerializer::class)
     val amount: BigDecimal,
-    /** The figure the part counts towards. */
-    val figure: LineFigure? = null,
+    /** The figures the part counts towards. */
+    val figures: List<LineFigure> = emptyList(),
 )
 
 /** One amount of a typed record. It is a claim, as a person is no account's statement. */
@@ -45,8 +45,8 @@ data class TypedLine(
     val feeOf: Int? = null,
     /** What the amount was made of. */
     val parts: List<TypedPart> = emptyList(),
-    /** The figure the amount counts towards. */
-    val figure: LineFigure? = null,
+    /** The figures the amount counts towards. */
+    val figures: List<LineFigure> = emptyList(),
 )
 
 /** A total that a typed document states for one figure over the days [from] to [through]: a payslip's year so far. */
@@ -154,15 +154,15 @@ private suspend fun MoneyManagerDatabase.requireValid(typed: TypedRecord) {
         requireFitsLedger(line.amount)
         requireKind(line.asset, EntityKind.ASSET)
         requireKnown(line.account)
-        line.figure?.let(::requireNamed)
+        line.figures.forEach(::requireNamed)
         line.feeOf?.let {
             require(it != index && it in typed.lines.indices && typed.lines[it].feeOf == null) { "A fee is of another amount" }
         }
         for (part in line.parts) {
             require(part.description.isNotBlank()) { "A part needs a description" }
             requireFitsLedger(part.amount)
-            part.figure?.let { requireNamed(it) }
-            require(part.figure == null || part.figure != line.figure) { "A line and its part count towards one figure" }
+            part.figures.forEach(::requireNamed)
+            require(part.figures.none { it in line.figures }) { "A line and its part count towards one figure" }
         }
     }
     if (typed.onlyItemises) {
@@ -318,10 +318,10 @@ private suspend fun MoneyManagerDatabase.writeTypedRecord(
                 }
             if (line.exchanged) ledger.markLineExchanged(lineId)
             linkTypedLine(source, lineId, account, writer)
-            line.figure?.let { attributesQueries.saveLineFigure(lineId, it.subject.trim(), it.figure.trim()) }
+            attributesQueries.saveLineFigures(lineId, line.figures)
             for ([index, part] in line.parts.withIndex()) {
                 attributesQueries.saveSubLine(lineId, index.toLong(), part.description.trim(), part.amount.toLedgerUnits())
-                part.figure?.let { attributesQueries.saveSubLineFigure(ledger.lastId().awaitAsOne(), it.subject.trim(), it.figure.trim()) }
+                attributesQueries.saveSubLineFigures(ledger.lastId().awaitAsOne(), part.figures)
             }
             lineId
         }

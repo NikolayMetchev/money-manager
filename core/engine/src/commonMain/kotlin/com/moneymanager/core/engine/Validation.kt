@@ -264,12 +264,12 @@ private fun checkStatedLines(
     require(!comparison || stated.isEmpty()) { "A comparison source only describes events" }
     require(!record.allBalances || stated.any { it.figure is StatedFigure.Balance }) { "Only balances can be all an account holds" }
     for (line in record.lines) {
-        for (figure in listOfNotNull(line.figure) + line.subLines.mapNotNull { it.figure }) {
+        for (figure in line.figures + line.subLines.flatMap { it.figures }) {
             require(figure.subject.isNotBlank() && figure.figure.isNotBlank()) { "A figure needs a subject and a name" }
         }
-        require(line.figure == null || line.subLines.none { it.figure == line.figure }) { "A line and its part count towards one figure" }
+        require(line.subLines.none { part -> part.figures.any { it in line.figures } }) { "A line and its part count towards one figure" }
         val figure = (line.standing as? Standing.Stated)?.figure ?: continue
-        require(!line.exchanged && line.subLines.isEmpty() && line.figure == null) { "A stated figure moves nothing" }
+        require(!line.exchanged && line.subLines.isEmpty() && line.figures.isEmpty()) { "A stated figure moves nothing" }
         if (figure is StatedFigure.Total) {
             require(figure.figure.subject.isNotBlank() && figure.figure.figure.isNotBlank()) { "A figure needs a subject and a name" }
             require(figure.from <= figure.to) { "A total's period ends before it starts" }

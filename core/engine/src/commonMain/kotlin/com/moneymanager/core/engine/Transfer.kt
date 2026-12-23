@@ -143,8 +143,8 @@ internal data class Line(
     val decidedExchange: Boolean = false,
     /** The facts a person chose to believe this line for, and the decision for each. */
     val chosen: Map<ChosenFact, Long> = emptyMap(),
-    /** The figure it counts towards. */
-    val figure: LineFigure? = null,
+    /** The figures it counts towards. */
+    val figures: List<LineFigure> = emptyList(),
     val jsonPaths: List<Place.JsonPath> = emptyList(),
     /** For a fee, the position among its record's lines of the line it was charged to. */
     val feeOf: Int? = null,
@@ -194,7 +194,7 @@ internal data class Named(
 internal data class SubLine(
     val description: String,
     val amount: BigDecimal,
-    val figure: LineFigure? = null,
+    val figures: List<LineFigure> = emptyList(),
 )
 
 internal data class Via(
@@ -367,8 +367,8 @@ internal fun recognise(batch: ImportBatch): List<Record> =
                         reportedAsset = line.asset,
                         feeOf = charged?.let { index -> record.lines.take(index).count { it.standing !is Standing.Stated } },
                         exchanged = line.exchanged,
-                        subLines = line.subLines.map { SubLine(it.description, it.amount, it.figure) },
-                        figure = line.figure,
+                        subLines = line.subLines.map { SubLine(it.description, it.amount, it.figures) },
+                        figures = line.figures,
                         jsonPaths = line.places.filterIsInstance<Place.JsonPath>(),
                     )
                 }.partition { it.standing is Standing.Stated }

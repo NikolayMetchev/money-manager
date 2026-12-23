@@ -43,6 +43,7 @@ private data class Booked(
     val amount: BigDecimal,
     val figure: String,
     val description: String,
+    val also: String = "",
 )
 
 /** What is paid on top leaves the employer as well, under the same words. */
@@ -51,7 +52,7 @@ private fun PayForm.booked(): List<Booked> {
     val lines =
         lines.flatMap { line ->
             val amount = booked(line.kind, checkNotNull(PayForm.value(line.amount)))
-            val own = Booked(line.account, amount, line.figure, line.description)
+            val own = Booked(line.account, amount, line.figure, line.description, line.also)
             if (line.kind == PayLineKind.ON_TOP) listOf(own, Booked(employerAccount, -amount, "", line.description)) else listOf(own)
         }
     return lines + Booked("", net, "", "")
@@ -116,7 +117,9 @@ internal fun PayForm.typedRecord(today: LocalDate): TypedRecord {
                                     TypedPart(
                                         it.description.ifBlank { it.figure.ifBlank { "Pay" } },
                                         it.amount,
-                                        it.figure.takeIf(String::isNotBlank)?.let { figure -> LineFigure(subject, figure) },
+                                        listOf(it.figure, it.also)
+                                            .filter(String::isNotBlank)
+                                            .map { figure -> LineFigure(subject, figure) },
                                     )
                                 },
                         )
@@ -182,7 +185,7 @@ internal fun PayForm.typedPage(today: LocalDate): List<String> {
             if (document) {
                 emptyList()
             } else {
-                booked().map { TypedPayLine(it.amount, currency, it.account, it.figure, it.description) }
+                booked().map { TypedPayLine(it.amount, currency, it.account, it.figure, it.description, it.also) }
             },
         totals =
             totals.mapNotNull { total ->

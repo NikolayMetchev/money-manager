@@ -194,7 +194,7 @@ fun Then.otherParts(): List<String> =
                     "money goes through it".takeIf { !described?.through.isNullOrEmpty() },
                     "asset ids".takeIf { line.asset?.let { asset -> asset.ids.isNotEmpty() || asset.sharedIds.isNotEmpty() } == true },
                     "exchanged".takeIf { line.exchanged != null },
-                    "figure".takeIf { line.figure != null },
+                    "figure".takeIf { line.figures.isNotEmpty() },
                     "period".takeIf { line.period != null },
                 )
             if (more.isNotEmpty()) add("Line $name: ${more.joinToString()}")
