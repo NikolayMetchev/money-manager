@@ -26,6 +26,7 @@ import com.moneymanager.core.queries.TransactionDetail
 import com.moneymanager.core.queries.TransactionFilter
 import com.moneymanager.core.queries.TransactionQueries
 import com.moneymanager.core.queries.WhyQueries
+import com.moneymanager.core.queries.records
 import com.moneymanager.core.queries.totals
 import com.moneymanager.coroutines.ioDispatcher
 import com.moneymanager.pages.parts.SaveOutcome
@@ -54,6 +55,9 @@ private const val MOST_SAME = 3
 
 /** Stands for the payment that is being added, as a key of [TransactionPages.saves]. */
 const val ADDING = -1L
+
+/** Stands for a change of many payments at once, as a key of [TransactionPages.saves]. */
+const val MANY = -2L
 
 data class AccountChoice(
     val key: AccountKey,
@@ -301,7 +305,7 @@ class TransactionPages(
                         FormChange(Shape(detail), open, form, today, zone, everywhere).request(stamp())
                     }
                 }
-            if (request == null) SaveOutcome.Saved() else outcome(request, id)
+            if (request == null) SaveOutcome.Saved() else outcome(request, setOfNotNull(id))
         }
     }
 
@@ -317,20 +321,22 @@ class TransactionPages(
                         sourceChanges = detail.typed.associate { requireNotNull(it.content.key) to SourceChange.REMOVE },
                     )
                 }
-            outcome(request, transaction)
+            outcome(request, setOf(transaction))
         }
 
     /**
-     * Saves [request] if only the transaction [id], or the one being added, changes with it. Otherwise it asks first.
+     * Saves [request] if only the transactions [ids], or the one being added where there are none, change with it.
+     * Otherwise it asks first.
      */
     private suspend fun outcome(
         request: ImportRequest,
-        id: Long?,
+        ids: Set<Long>,
     ): SaveOutcome<List<String>> =
         withContext(dispatcher) {
             val preview =
-                if (id != null) database.applyUnlessMore(request, setOf(id)) else database.previewRequest(request)
+                if (ids.isNotEmpty()) database.applyUnlessMore(request, ids) else database.previewRequest(request)
             val report = preview.report
+            val id = ids.firstOrNull()
             when {
                 report.status == RequestStatus.SAVED -> saved(id)
                 report.status != RequestStatus.READY -> refused(report.problems)
@@ -449,6 +455,34 @@ class TransactionPages(
                 val detail = requireNotNull(details.transaction(transaction)) { "This payment is gone" }
                 ImportRequest(time = stamp(), decisions = decisions(detail))
             }
-        outcome(request, transaction)
+        outcome(request, setOf(transaction))
+    }
+
+    /** Gives all of [chosen] a category, or none, as one change. */
+    fun categoriseAll(
+        chosen: Set<Long>,
+        category: Long?,
+    ) = actOnAll(chosen) { records -> listOf(RequestDecision.Categorise(records.values.flatten(), category)) }
+
+    /** Gives all of [chosen] a detail, or changes it. */
+    fun detailAll(
+        chosen: Set<Long>,
+        name: String,
+        value: String,
+    ) = actOnAll(chosen) { records -> listOf(RequestDecision.SetAttribute(records.values.flatten(), name.trim(), value.trim())) }
+
+    /** None of [chosen] happened. */
+    fun didNotHappenAll(
+        chosen: Set<Long>,
+        reason: String,
+    ) = actOnAll(chosen) { records -> records.values.map { RequestDecision.Void(it.first(), reason.trim()) } }
+
+    private fun actOnAll(
+        chosen: Set<Long>,
+        decisions: (Map<Long, List<Long>>) -> List<RequestDecision>,
+    ) = saves.save(MANY) {
+        val request =
+            withContext(dispatcher) { ImportRequest(time = stamp(), decisions = decisions(queries.records(chosen))) }
+        outcome(request, chosen)
     }
 }

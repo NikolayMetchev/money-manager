@@ -155,6 +155,8 @@ class QuerySpeedTest {
         val goOn = assertNotNull(looked.older)
         assertTrue(looked.rows.isEmpty())
         timed("transactions, going on looking", Limits.PART) { transactions.page(rare, 100, PageAnchor.Older(goOn)) }
+        timed("transactions, what isnt counted", Limits.PART) { transactions.notCounted() }
+        timed("transactions, choosing all of them", Limits.EVERYTHING) { transactions.ids() }
         timed("transactions, of an amount", Limits.PART) {
             transactions.page(TransactionFilter(atLeast = BigDecimal("1000000")), 100)
         }

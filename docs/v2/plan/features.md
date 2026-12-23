@@ -22,7 +22,7 @@ one works in the new design is in the [differences](../differences/).
 ## Transactions
 
 - [x] An account's transactions with the balance after each, filtered by date and asset: U10
-- [ ] Opening at one transaction, and scrolling through a hundred thousand: A3, U8, U10
+- [x] Opening at one transaction, and scrolling through a hundred thousand: A3, U8, U10
 - [x] Add, edit and delete a transfer or a trade by hand, with fees and attributes: E8, U8
 - [x] Leave one out of the balances, with a reason, and put it back: E8, U8
 - [x] Refunds linked to their purchase: E11, U8
@@ -114,7 +114,7 @@ one works in the new design is in the [differences](../differences/).
 
 What people get that `main` doesn't have:
 
-- [ ] A list of all transactions: U8
+- [x] A list of all transactions: U8
 - [ ] One search over everything: U29
 - [x] Every figure leads to the place in the file where it was read: U6, U6a
 - [x] What an import will change is shown before it happens: E10, U12

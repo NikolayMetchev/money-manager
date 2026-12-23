@@ -49,7 +49,7 @@ private fun PaneScope.FilteredList(
     ref: TransactionListRef,
 ) {
     var filter by remember(ref) { mutableStateOf(ref.filter) }
-    TransactionsList(pages, filter, onFilter = { filter = it })
+    TransactionsList(pages, filter, onFilter = { filter = it }, at = ref.at)
 }
 
 /** The Transactions place: the list, the form of a payment, and what the page of a transaction can do. */

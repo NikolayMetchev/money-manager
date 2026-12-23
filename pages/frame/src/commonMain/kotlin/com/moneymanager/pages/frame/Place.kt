@@ -39,6 +39,11 @@ data class TransactionRef(
     val unfolded: Long? = null,
 ) : PageRef
 
+/** The page of an event that isn't counted, found by the oldest of its records: it has no transaction. */
+data class NotCountedRef(
+    val record: Long,
+) : PageRef
+
 /** To do with only the questions about one account. */
 data class AccountQuestionsRef(
     val account: Long,

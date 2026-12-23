@@ -22,6 +22,7 @@ import com.moneymanager.core.queries.QuestionLine
 import com.moneymanager.core.queries.QuestionRecord
 import com.moneymanager.core.queries.QuestionSubject
 import com.moneymanager.core.queries.ToDoQueries
+import com.moneymanager.core.queries.UNRESOLVED_ASSET
 import com.moneymanager.pages.parts.Signs
 import com.moneymanager.pages.parts.figure
 import com.moneymanager.regex.escapeRegex

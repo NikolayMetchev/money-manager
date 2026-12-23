@@ -43,6 +43,8 @@ data class TransactionFilter(
     val source: Long? = null,
     val category: CategoryFilter? = null,
     val attribute: AttributeFilter? = null,
+    /** Only what isn't counted yet, which has no transaction: see [notCounted]. */
+    val notCounted: Boolean = false,
 ) {
     /** Whether the index alone doesn't answer it: each part of the list is then narrowed, and may stop early. */
     val narrows: Boolean
@@ -115,6 +117,8 @@ data class TransactionRow(
     val changes: List<Amount> = emptyList(),
     /** Our own accounts gained one asset and lost another. */
     val exchange: Boolean = false,
+    /** Where it stands in the list it was read for, from where a part can go on either way. */
+    val position: TransactionPosition? = null,
 )
 
 data class TransactionPage(
@@ -146,6 +150,8 @@ class TransactionQueries(
     ): TransactionPage {
         require(limit in 1..IN_LIMIT) { "A page holds between 1 and $IN_LIMIT rows, not $limit" }
         require(filter.account !is AccountKey.Comparison) { "A comparison's account has no transactions of ours" }
+        // What isn't counted has no transaction, so it is in no page of them.
+        if (filter.notCounted) return TransactionPage(emptyList(), older = null, newer = null)
         return database.transactionWithResult {
             val matching = TransactionMatching.of(database, filter)
             when (anchor) {
@@ -406,6 +412,7 @@ class TransactionQueries(
                     position.id in labels.refunds,
                     labels.changes(legs[position.id].orEmpty()),
                     labels.isExchange(legs[position.id].orEmpty()),
+                    position,
                 )
             }.asReversed()
     }
