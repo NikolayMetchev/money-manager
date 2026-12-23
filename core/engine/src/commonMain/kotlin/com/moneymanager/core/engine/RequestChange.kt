@@ -1,5 +1,6 @@
 package com.moneymanager.core.engine
 
+import app.cash.sqldelight.async.coroutines.awaitAsOne
 import com.moneymanager.core.db.dropUnalteredVersions
 import com.moneymanager.core.db.sql.MoneyManagerDatabase
 import kotlinx.coroutines.currentCoroutineContext
@@ -30,6 +31,9 @@ internal class RequestChange : AbstractCoroutineContextElement(Key) {
         shownEvents.clear()
         countedEvents.clear()
     }
+
+    /** The change that the request undoes, if it is an undo. */
+    var undoes: Long? = null
 
     companion object Key : CoroutineContext.Key<RequestChange>
 }
@@ -62,13 +66,19 @@ internal suspend fun MoneyManagerDatabase.settleWaiting() {
     request.waiting = false
 }
 
-/** Ends the change of a request, if it made one. */
+/**
+ * Ends the change of a request, if it made one. One that altered nothing and added no source, as when a form is saved as it
+ * was, is taken out again. Otherwise an undo says which change it undid.
+ */
 internal suspend fun MoneyManagerDatabase.finishRequest() {
     val request = requestChange() ?: return
     val change = request.id ?: return
     if (request.waiting) this.conclude(change, request.about)
     request.waiting = false
     this.dropUnalteredVersions(change)
+    this.historyQueries.dropEmptyChange(change)
+    if (!this.decisionsQueries.changeExists(change).awaitAsOne()) return
+    request.undoes?.let { this.historyQueries.saveUndo(change, it) }
 }
 
 /** Only a real difference is kept, once all of the change is written. */

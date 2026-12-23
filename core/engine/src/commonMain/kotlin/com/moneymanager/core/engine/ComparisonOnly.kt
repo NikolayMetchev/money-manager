@@ -22,7 +22,7 @@ internal suspend fun MoneyManagerDatabase.linkOnlyCompares(comparison: String): 
     return countedEvents(id).isEmpty()
 }
 
-internal suspend fun MoneyManagerDatabase.withdrawalOnlyCompares(decision: Long): Boolean {
+internal suspend fun MoneyManagerDatabase.decisionOnlyCompares(decision: Long): Boolean {
     val linked = reconciliationQueries.comparisonOfAccountDecision(decision).awaitAsOneOrNull()
     if (linked != null) return countedEvents(linked).isEmpty()
     val record = decisionsQueries.decisionTarget(decision).awaitAsOneOrNull() ?: return false

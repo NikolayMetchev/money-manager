@@ -160,7 +160,10 @@ private suspend fun MoneyManagerDatabase.history(
  * The settings to put back to take back what [change] set, but not what [change] created, which goes whole, and not what was
  * set again since.
  */
-internal suspend fun MoneyManagerDatabase.settingsToRestore(change: Long): List<Edit.Set> {
+internal suspend fun MoneyManagerDatabase.settingsToRestore(
+    change: Long,
+    left: MutableList<LeftAlone>,
+): List<Edit.Set> {
     val merges = activeMerges()
     return entitiesQueries
         .settingsOfChange(change)
@@ -176,8 +179,15 @@ internal suspend fun MoneyManagerDatabase.settingsToRestore(change: Long): List<
                 fact == "FEE_ACCOUNT" && before == null && after != null &&
                     entitiesQueries.entityMadeBy(after.toLong()).awaitAsOne().MIN == change
             if (opened) return@mapNotNull null
-            val left = setting(fact, label, after)
-            if (ownSetting(entity, left) != left) return@mapNotNull null
+            val set = setting(fact, label, after)
+            if (ownSetting(entity, set) != set) {
+                historyQueries
+                    .settingSetSince(entity, fact, label, change)
+                    .awaitAsOne()
+                    .since
+                    ?.let { left += LeftAlone.Setting(entity, label, it) }
+                return@mapNotNull null
+            }
             val restored =
                 when (val wanted = setting(fact, label, before)) {
                     is Setting.Location -> {
@@ -196,7 +206,7 @@ internal suspend fun MoneyManagerDatabase.settingsToRestore(change: Long): List<
                         wanted
                     }
                 }
-            restored.takeIf { it != left }?.let { Edit.Set(entity, it) }
+            restored.takeIf { it != set }?.let { Edit.Set(entity, it) }
         }
 }
 

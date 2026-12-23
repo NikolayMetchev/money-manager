@@ -287,7 +287,9 @@ WHERE leg.account = ?
 ORDER BY event_date DESC, id DESC, description;
 
 transactionLegs:
-SELECT id, account, asset, amount, event_date, timestamp, date_only FROM leg WHERE transaction_id = ? ORDER BY account, asset, id;
+SELECT leg.id, leg.account, leg.asset, leg.amount, leg.event_date, leg.timestamp, leg.date_only, leg_account.account_id
+FROM leg LEFT JOIN leg_account ON leg_account.leg_id = leg.id
+WHERE leg.transaction_id = ? ORDER BY leg.account, leg.asset, leg.id;
 
 mismatchedEvidenceLines:
 SELECT record_line_match.line_id FROM record_line_match

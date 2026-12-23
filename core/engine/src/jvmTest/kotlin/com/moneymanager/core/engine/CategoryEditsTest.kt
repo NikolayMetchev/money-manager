@@ -66,15 +66,16 @@ class CategoryEditsTest {
                 assertTrue(
                     categories
                         .categoryVersions(groceries)
-                        .awaitAsOne()
+                        .awaitAsList()
+                        .last()
                         .content
                         .contains("Food"),
                 )
                 assertEquals(listOf("Groceries", "Food and drink"), categories.categoryAncestors(groceries).awaitAsList().map { it.name })
-                database.removeCategory(groceries, travel, TIME)
+                val removal = database.removeCategory(groceries, travel, TIME)
                 assertNull(categories.categoryById(groceries).awaitAsOneOrNull())
                 assertEquals(travel, categories.categoryOfTransaction(purchase).awaitAsOne())
-                database.undoCategoryRemoval(groceries, TIME)
+                database.save(database.undoRequest(removal, TIME))
                 assertEquals(groceries, categories.categoryOfTransaction(purchase).awaitAsOne())
                 assertEquals(amounts, ledger.allLegs().awaitAsList())
                 assertTrue(database.integrityProblems().isEmpty())

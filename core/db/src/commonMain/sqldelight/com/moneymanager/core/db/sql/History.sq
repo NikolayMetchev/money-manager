@@ -1,0 +1,340 @@
+-- What History needs that nothing else records (history.md).
+
+-- The change that a change undid.
+CREATE TABLE change_undo (
+    change_id INTEGER PRIMARY KEY NOT NULL REFERENCES change(id) ON DELETE CASCADE,
+    undone_change_id INTEGER NOT NULL REFERENCES change(id) ON DELETE RESTRICT,
+    CHECK (change_id > undone_change_id)
+);
+CREATE INDEX idx_change_undo_undone ON change_undo(undone_change_id);
+
+-- How many of a change's sources have been erased since, by what it did to them. ERASED counts those it erased itself.
+CREATE TABLE change_erased (
+    change_id INTEGER NOT NULL REFERENCES change(id) ON DELETE CASCADE,
+    action TEXT NOT NULL CHECK (action IN ('ADDED', 'READ_AGAIN', 'REMOVED', 'RESTORED', 'ERASED')),
+    sources INTEGER NOT NULL CHECK (sources > 0),
+    PRIMARY KEY (change_id, action)
+);
+
+-- The accounts that a change altered a payment of. No foreign key to the account, which may be gone.
+CREATE TABLE change_account (
+    account_id INTEGER NOT NULL,
+    change_id INTEGER NOT NULL REFERENCES change(id) ON DELETE CASCADE,
+    PRIMARY KEY (account_id, change_id)
+) WITHOUT ROWID;
+CREATE INDEX idx_change_account_change ON change_account(change_id);
+
+-- A decision that says again what a withdrawn one said. Writing the row copies all that it said.
+CREATE TABLE decision_again (
+    decision_id INTEGER PRIMARY KEY NOT NULL REFERENCES decision(id) ON DELETE CASCADE,
+    of_decision_id INTEGER NOT NULL REFERENCES decision(id) ON DELETE CASCADE
+);
+CREATE INDEX idx_decision_again_of ON decision_again(of_decision_id);
+
+CREATE TRIGGER copy_decision AFTER INSERT ON decision_again
+BEGIN
+    INSERT INTO decision_transaction_record (decision_id, record_id)
+    SELECT new.decision_id, record_id FROM decision_transaction_record WHERE decision_id = new.of_decision_id;
+    INSERT INTO decision_description (decision_id, description)
+    SELECT new.decision_id, description FROM decision_description WHERE decision_id = new.of_decision_id;
+    INSERT INTO decision_timestamp (decision_id, timestamp, date_only)
+    SELECT new.decision_id, timestamp, date_only FROM decision_timestamp WHERE decision_id = new.of_decision_id;
+    INSERT INTO decision_account (decision_id, record_line_id, account_id)
+    SELECT new.decision_id, record_line_id, account_id FROM decision_account WHERE decision_id = new.of_decision_id;
+    INSERT INTO decision_amount (decision_id, record_line_id, amount)
+    SELECT new.decision_id, record_line_id, amount FROM decision_amount WHERE decision_id = new.of_decision_id;
+    INSERT INTO decision_asset (decision_id, record_line_id, asset_id)
+    SELECT new.decision_id, record_line_id, asset_id FROM decision_asset WHERE decision_id = new.of_decision_id;
+    INSERT INTO decision_use_line (decision_id, record_line_id, fact)
+    SELECT new.decision_id, record_line_id, fact FROM decision_use_line WHERE decision_id = new.of_decision_id;
+    INSERT INTO decision_exchanged (decision_id, record_line_id)
+    SELECT new.decision_id, record_line_id FROM decision_exchanged WHERE decision_id = new.of_decision_id;
+    INSERT INTO decision_same_event (decision_id, other_record_id, same)
+    SELECT new.decision_id, other_record_id, same FROM decision_same_event WHERE decision_id = new.of_decision_id;
+    INSERT INTO decision_void (decision_id, reason)
+    SELECT new.decision_id, reason FROM decision_void WHERE decision_id = new.of_decision_id;
+    INSERT INTO decision_happened (decision_id)
+    SELECT new.decision_id FROM decision_happened WHERE decision_id = new.of_decision_id;
+    INSERT INTO decision_difference_unknown (decision_id)
+    SELECT new.decision_id FROM decision_difference_unknown WHERE decision_id = new.of_decision_id;
+    INSERT INTO decision_adopt (decision_id)
+    SELECT new.decision_id FROM decision_adopt WHERE decision_id = new.of_decision_id;
+    INSERT INTO decision_attribute (decision_id, attribute_name_id, value)
+    SELECT new.decision_id, attribute_name_id, value FROM decision_attribute WHERE decision_id = new.of_decision_id;
+    INSERT INTO decision_attribute_removed (decision_id, attribute_name_id)
+    SELECT new.decision_id, attribute_name_id FROM decision_attribute_removed WHERE decision_id = new.of_decision_id;
+    INSERT INTO decision_category (decision_id, category_id)
+    SELECT new.decision_id, category_id FROM decision_category WHERE decision_id = new.of_decision_id;
+    INSERT INTO decision_category_none (decision_id)
+    SELECT new.decision_id FROM decision_category_none WHERE decision_id = new.of_decision_id;
+    INSERT INTO decision_refund (decision_id, purchase_record_id, refund)
+    SELECT new.decision_id, purchase_record_id, refund FROM decision_refund WHERE decision_id = new.of_decision_id;
+    INSERT INTO decision_gap_answer (decision_id, gap_name, answer_record_id)
+    SELECT new.decision_id, gap_name, answer_record_id FROM decision_gap_answer WHERE decision_id = new.of_decision_id;
+    INSERT INTO decision_gap_nothing (decision_id, gap_name)
+    SELECT new.decision_id, gap_name FROM decision_gap_nothing WHERE decision_id = new.of_decision_id;
+    INSERT INTO decision_no_payslip (decision_id, first_date, last_date)
+    SELECT new.decision_id, first_date, last_date FROM decision_no_payslip WHERE decision_id = new.of_decision_id;
+    INSERT INTO decision_question_closed (decision_id, kind, subject)
+    SELECT new.decision_id, kind, subject FROM decision_question_closed WHERE decision_id = new.of_decision_id;
+    INSERT INTO decision_comparison_account (decision_id, comparison_account_id, account_id)
+    SELECT new.decision_id, comparison_account_id, account_id FROM decision_comparison_account WHERE decision_id = new.of_decision_id;
+    INSERT INTO decision_comparison_account_none (decision_id, comparison_account_id)
+    SELECT new.decision_id, comparison_account_id FROM decision_comparison_account_none WHERE decision_id = new.of_decision_id;
+    INSERT INTO decision_entity_name (decision_id, entity_id, name_key)
+    SELECT new.decision_id, entity_id, name_key FROM decision_entity_name WHERE decision_id = new.of_decision_id;
+    INSERT INTO decision_entity_not_name (decision_id, entity_id, name_key)
+    SELECT new.decision_id, entity_id, name_key FROM decision_entity_not_name WHERE decision_id = new.of_decision_id;
+    INSERT INTO decision_entity_not_identifier (decision_id, entity_id, type_id, value)
+    SELECT new.decision_id, entity_id, type_id, value FROM decision_entity_not_identifier WHERE decision_id = new.of_decision_id;
+    INSERT INTO decision_entity_pattern (decision_id, entity_id, pattern)
+    SELECT new.decision_id, entity_id, pattern FROM decision_entity_pattern WHERE decision_id = new.of_decision_id;
+    INSERT INTO decision_entity_institution_name (decision_id, entity_id, institution, name_key)
+    SELECT new.decision_id, entity_id, institution, name_key FROM decision_entity_institution_name WHERE decision_id = new.of_decision_id;
+    INSERT INTO decision_entity_merge (decision_id, entity_id, into_entity_id)
+    SELECT new.decision_id, entity_id, into_entity_id FROM decision_entity_merge WHERE decision_id = new.of_decision_id;
+    INSERT INTO decision_entity_not_same (decision_id, entity_id, other_entity_id)
+    SELECT new.decision_id, entity_id, other_entity_id FROM decision_entity_not_same WHERE decision_id = new.of_decision_id;
+    INSERT INTO decision_account_not_owner (decision_id, account_id, person_id)
+    SELECT new.decision_id, account_id, person_id FROM decision_account_not_owner WHERE decision_id = new.of_decision_id;
+    INSERT INTO decision_account_not_through (decision_id, account_id, pattern)
+    SELECT new.decision_id, account_id, pattern FROM decision_account_not_through WHERE decision_id = new.of_decision_id;
+    INSERT INTO decision_asset_symbol (decision_id, asset_id, type_id, value)
+    SELECT new.decision_id, asset_id, type_id, value FROM decision_asset_symbol WHERE decision_id = new.of_decision_id;
+END;
+
+-- The event that a decision's record is part of, or the record itself while it is part of none.
+CREATE VIEW decision_event AS
+SELECT decision_transaction_record.decision_id,
+    CAST(coalesce(transaction_record_match.transaction_id, -decision_transaction_record.record_id) AS TEXT) AS event
+FROM decision_transaction_record
+LEFT JOIN transaction_record_match ON transaction_record_match.record_id = decision_transaction_record.record_id;
+
+-- What each decision settles. Of two that settle the same fact of the same subject, the later one has the last word. One
+-- with its own id as the subject adds to what others say and is never replaced. A decision that lost all it said has no row.
+CREATE VIEW decision_settles AS
+SELECT decision_event.decision_id, 'DESCRIPTION' AS fact, decision_event.event AS subject
+FROM decision_description JOIN decision_event ON decision_event.decision_id = decision_description.decision_id
+UNION ALL
+SELECT decision_event.decision_id, 'DATE', decision_event.event
+FROM decision_timestamp JOIN decision_event ON decision_event.decision_id = decision_timestamp.decision_id
+UNION ALL
+SELECT decision_event.decision_id, 'VOID', decision_event.event
+FROM decision_void JOIN decision_event ON decision_event.decision_id = decision_void.decision_id
+UNION ALL
+SELECT decision_event.decision_id, 'VOID', decision_event.event
+FROM decision_happened JOIN decision_event ON decision_event.decision_id = decision_happened.decision_id
+UNION ALL
+SELECT decision_event.decision_id, decision_use_line.fact,
+    CASE decision_use_line.fact
+        WHEN 'AMOUNT' THEN 'leg:' || coalesce(record_line_match.leg_id, -decision_use_line.record_line_id)
+        ELSE decision_event.event
+    END
+FROM decision_use_line JOIN decision_event ON decision_event.decision_id = decision_use_line.decision_id
+LEFT JOIN record_line_match ON record_line_match.line_id = decision_use_line.record_line_id
+UNION ALL
+SELECT decision_amount.decision_id, 'AMOUNT', 'leg:' || coalesce(record_line_match.leg_id, -decision_amount.record_line_id)
+FROM decision_amount LEFT JOIN record_line_match ON record_line_match.line_id = decision_amount.record_line_id
+UNION ALL
+SELECT decision_account.decision_id, 'ACCOUNT', 'leg:' || coalesce(record_line_match.leg_id, -decision_account.record_line_id)
+FROM decision_account LEFT JOIN record_line_match ON record_line_match.line_id = decision_account.record_line_id
+UNION ALL
+SELECT decision_asset.decision_id, 'ASSET', 'leg:' || coalesce(record_line_match.leg_id, -decision_asset.record_line_id)
+FROM decision_asset LEFT JOIN record_line_match ON record_line_match.line_id = decision_asset.record_line_id
+UNION ALL
+SELECT decision_exchanged.decision_id, 'EXCHANGED', CAST(decision_exchanged.decision_id AS TEXT) FROM decision_exchanged
+UNION ALL
+SELECT decision_event.decision_id, 'ATTRIBUTE', decision_event.event || ':' || decision_attribute.attribute_name_id
+FROM decision_attribute JOIN decision_event ON decision_event.decision_id = decision_attribute.decision_id
+UNION ALL
+SELECT decision_event.decision_id, 'ATTRIBUTE', decision_event.event || ':' || decision_attribute_removed.attribute_name_id
+FROM decision_attribute_removed JOIN decision_event ON decision_event.decision_id = decision_attribute_removed.decision_id
+UNION ALL
+SELECT decision_event.decision_id, 'CATEGORY', decision_event.event
+FROM decision_category JOIN decision_event ON decision_event.decision_id = decision_category.decision_id
+UNION ALL
+SELECT decision_event.decision_id, 'CATEGORY', decision_event.event
+FROM decision_category_none JOIN decision_event ON decision_event.decision_id = decision_category_none.decision_id
+UNION ALL
+SELECT decision_event.decision_id, 'REFUND', decision_event.event || ':' || decision_refund.purchase_record_id
+FROM decision_refund JOIN decision_event ON decision_event.decision_id = decision_refund.decision_id
+UNION ALL
+SELECT decision_same_event.decision_id, 'SAME_EVENT',
+    min(decision_transaction_record.record_id, decision_same_event.other_record_id) || ':'
+        || max(decision_transaction_record.record_id, decision_same_event.other_record_id)
+FROM decision_same_event
+JOIN decision_transaction_record ON decision_transaction_record.decision_id = decision_same_event.decision_id
+UNION ALL
+SELECT decision_difference_unknown.decision_id, 'DIFFERENCE_UNKNOWN', CAST(decision_difference_unknown.decision_id AS TEXT)
+FROM decision_difference_unknown
+UNION ALL
+SELECT decision_adopt.decision_id, 'ADOPT', CAST(decision_adopt.decision_id AS TEXT) FROM decision_adopt
+UNION ALL
+SELECT decision_gap_answer.decision_id, 'GAP', decision_transaction_record.record_id || ':' || decision_gap_answer.gap_name
+FROM decision_gap_answer
+JOIN decision_transaction_record ON decision_transaction_record.decision_id = decision_gap_answer.decision_id
+UNION ALL
+SELECT decision_gap_nothing.decision_id, 'GAP', decision_transaction_record.record_id || ':' || decision_gap_nothing.gap_name
+FROM decision_gap_nothing
+JOIN decision_transaction_record ON decision_transaction_record.decision_id = decision_gap_nothing.decision_id
+UNION ALL
+SELECT decision_id, 'NO_PAYSLIP', CAST(decision_id AS TEXT) FROM decision_no_payslip
+UNION ALL
+SELECT decision_id, 'QUESTION', kind || ':' || subject FROM decision_question_closed
+UNION ALL
+SELECT decision_id, 'COMPARED', comparison_account_id || ':' || account_id FROM decision_comparison_account
+UNION ALL
+-- Saying that theirs is none of ours decides otherwise than every link of it, and a later link than that.
+SELECT decision_comparison_account_none.decision_id, 'COMPARED',
+    decision_comparison_account.comparison_account_id || ':' || decision_comparison_account.account_id
+FROM decision_comparison_account_none
+JOIN decision_comparison_account
+    ON decision_comparison_account.comparison_account_id = decision_comparison_account_none.comparison_account_id
+UNION ALL
+SELECT decision_id, 'NONE_OF_OURS', CAST(comparison_account_id AS TEXT) FROM decision_comparison_account_none
+UNION ALL
+SELECT decision_id, 'NAME', CAST(entity_id AS TEXT) FROM decision_entity_name
+UNION ALL
+SELECT decision_id, 'PATTERN', CAST(entity_id AS TEXT) FROM decision_entity_pattern
+UNION ALL
+SELECT decision_id, 'INSTITUTION_NAME', institution || ':' || name_key FROM decision_entity_institution_name
+UNION ALL
+SELECT decision_id, 'MERGE', CAST(entity_id AS TEXT) FROM decision_entity_merge
+UNION ALL
+SELECT decision_id, 'NOT_SAME', CAST(decision_id AS TEXT) FROM decision_entity_not_same
+UNION ALL
+SELECT decision_id, 'NOT_NAME', CAST(decision_id AS TEXT) FROM decision_entity_not_name
+UNION ALL
+SELECT decision_id, 'NOT_IDENTIFIER', CAST(decision_id AS TEXT) FROM decision_entity_not_identifier
+UNION ALL
+SELECT decision_id, 'NOT_OWNER', CAST(decision_id AS TEXT) FROM decision_account_not_owner
+UNION ALL
+SELECT decision_id, 'NOT_THROUGH', CAST(decision_id AS TEXT) FROM decision_account_not_through
+UNION ALL
+SELECT decision_id, 'ASSET_SYMBOL', asset_id || ':' || type_id FROM decision_asset_symbol;
+
+saveUndo:
+INSERT INTO change_undo (change_id, undone_change_id) VALUES (?, ?);
+
+-- The change that this one undid.
+undoneByChange:
+SELECT undone_change_id FROM change_undo WHERE change_id = ?;
+
+-- The changes that undid this one, oldest first.
+undoesOfChange:
+SELECT change_id FROM change_undo WHERE undone_change_id = ? ORDER BY change_id;
+
+-- Counts the sources that are about to lose their rows, before they do.
+countErasedSource:
+INSERT INTO change_erased (change_id, action, sources)
+SELECT change_id, action, 1 FROM change_source WHERE source_id = ?
+ON CONFLICT (change_id, action) DO UPDATE SET sources = sources + 1;
+
+countErasure:
+INSERT INTO change_erased (change_id, action, sources) VALUES (?, 'ERASED', 1)
+ON CONFLICT (change_id, action) DO UPDATE SET sources = sources + 1;
+
+erasedOfChange:
+SELECT action, sources FROM change_erased WHERE change_id = ? ORDER BY action;
+
+
+saveChangeAccount:
+INSERT OR IGNORE INTO change_account (change_id, account_id) VALUES (?, ?);
+
+-- The accounts of every transaction that the change made or altered, as it is after it.
+saveAccountsAfter:
+INSERT OR IGNORE INTO change_account (change_id, account_id)
+SELECT :change, leg_account.account_id FROM leg JOIN leg_account ON leg_account.leg_id = leg.id
+WHERE leg.transaction_id IN (
+    SELECT transaction_id FROM transaction_made WHERE change_id = :change
+    UNION SELECT transaction_id FROM transaction_version WHERE change_id = :change
+);
+
+accountsOfChange:
+SELECT account_id FROM change_account WHERE change_id = ? ORDER BY account_id;
+
+copyDecision:
+INSERT INTO decision_again (decision_id, of_decision_id) VALUES (?, ?);
+
+-- What a decision settles. Empty once all it said has gone.
+decisionSettles:
+SELECT fact, subject FROM decision_settles WHERE decision_id = ?;
+
+-- Of what a change decided or took back, what a later change has decided otherwise, and which.
+replacedSince:
+SELECT mine.decision_id, max(later.change_id) AS since
+FROM decision_settles AS mine
+JOIN decision_settles AS theirs
+    ON theirs.fact = mine.fact AND theirs.subject = mine.subject AND theirs.decision_id > mine.decision_id
+JOIN decision_in_force AS later ON later.decision_id = theirs.decision_id
+WHERE mine.decision_id IN (
+    SELECT id FROM decision WHERE decision.change_id = :change
+    UNION SELECT decision_id FROM decision_withdrawal WHERE decision_withdrawal.change_id = :change
+) AND later.change_id > :change
+GROUP BY mine.decision_id;
+
+-- What a change kept as waiting for a new target as it made it.
+unpairedMadeByChange:
+SELECT decision.id FROM decision
+JOIN decision_unpaired ON decision_unpaired.decision_id = decision.id AND decision_unpaired.change_id = decision.change_id
+WHERE decision.change_id = ?
+AND NOT EXISTS (SELECT 1 FROM decision_withdrawal WHERE decision_withdrawal.decision_id = decision.id)
+ORDER BY decision.id;
+
+-- The latest change that added back a fact of an entity, after it was taken away.
+factSaidSince:
+SELECT max(change_id) AS since FROM entity_history
+WHERE entity_id = :entity AND fact = :fact AND value = :fact_value AND action = 'ADDED' AND change_id > :change;
+
+-- The latest change that set what an entity has only one of.
+settingSetSince:
+SELECT max(change_id) AS since FROM entity_history
+WHERE entity_id = :entity AND fact = :fact AND label = :label AND change_id > :change;
+
+-- The entities that a person typed into being in this change and that are still there.
+entitiesTypedIntoBeing:
+SELECT entity.id FROM entity
+WHERE :change = (SELECT MIN(entity_history.change_id) FROM entity_history
+    WHERE entity_history.entity_id = entity.id AND entity_history.fact = 'SHOWN_NAME')
+AND EXISTS (
+    SELECT 1 FROM typed_entity_record
+    JOIN entity_record ON entity_record.id = typed_entity_record.entity_record_id
+    JOIN change_source ON change_source.source_id = entity_record.source_id
+    WHERE typed_entity_record.entity_id = entity.id AND change_source.change_id = :change
+)
+ORDER BY entity.id;
+
+-- A change that altered nothing and added no source is no change.
+dropEmptyChange:
+DELETE FROM change WHERE change.id = :change
+AND NOT EXISTS (SELECT 1 FROM change_source WHERE change_source.change_id = :change)
+AND NOT EXISTS (SELECT 1 FROM change_erased WHERE change_erased.change_id = :change)
+AND NOT EXISTS (SELECT 1 FROM change_app_version WHERE change_app_version.change_id = :change)
+AND NOT EXISTS (SELECT 1 FROM change_rules WHERE change_rules.change_id = :change)
+AND NOT EXISTS (SELECT 1 FROM decision WHERE decision.change_id = :change)
+AND NOT EXISTS (SELECT 1 FROM decision_withdrawal WHERE decision_withdrawal.change_id = :change)
+AND NOT EXISTS (SELECT 1 FROM decision_unpaired WHERE decision_unpaired.change_id = :change)
+AND NOT EXISTS (SELECT 1 FROM transaction_made WHERE transaction_made.change_id = :change)
+AND NOT EXISTS (SELECT 1 FROM transaction_version WHERE transaction_version.change_id = :change)
+AND NOT EXISTS (SELECT 1 FROM category_version WHERE category_version.change_id = :change)
+AND NOT EXISTS (SELECT 1 FROM entity_history WHERE entity_history.change_id = :change)
+AND NOT EXISTS (SELECT 1 FROM source_removed WHERE source_removed.change_id = :change)
+AND NOT EXISTS (SELECT 1 FROM typed_record_content WHERE typed_record_content.change_id = :change)
+AND NOT EXISTS (SELECT 1 FROM pdf_reading WHERE pdf_reading.change_id = :change);
+
+-- Of what a change decided or took back, what has been decided again since.
+decidedAgainSince:
+SELECT decision_again.of_decision_id AS decision_id, max(decision_in_force.change_id) AS since
+FROM decision_again JOIN decision_in_force ON decision_in_force.decision_id = decision_again.decision_id
+WHERE decision_again.of_decision_id IN (
+    SELECT id FROM decision WHERE decision.change_id = :change
+    UNION SELECT decision_id FROM decision_withdrawal WHERE decision_withdrawal.change_id = :change
+) AND decision_in_force.change_id > :change
+GROUP BY decision_again.of_decision_id;
+
+-- What a change decided that was taken back since, and by which change.
+withdrawnSince:
+SELECT decision.id AS decision_id, decision_withdrawal.change_id AS since
+FROM decision JOIN decision_withdrawal ON decision_withdrawal.decision_id = decision.id
+WHERE decision.change_id = :change AND decision_withdrawal.change_id > :change
+ORDER BY decision.id;

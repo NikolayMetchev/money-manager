@@ -135,6 +135,8 @@ suspend fun MoneyManagerDatabase.eraseSourceWithHistory(
 ) {
     this.transaction {
         decisionsQueries.withdrawSourceDecisions(change, source)
+        historyQueries.countErasedSource(source)
+        historyQueries.countErasure(change)
         sourceLifecycleQueries.unlinkSourceHistory(source)
         sourceLifecycleQueries.eraseSource(source)
         ordersQueries.removeEmptyOrders()
@@ -158,14 +160,20 @@ suspend fun MoneyManagerDatabase.preserveTransactionVersion(
     }
 }
 
-/** Only a real difference is kept: forgets what this change kept of transactions that it left as they were. */
+/**
+ * Only a real difference is kept: forgets what this change kept of transactions that it left as they were. Also notes the
+ * accounts that the others have, before and after, so that History can be filtered by account.
+ */
 suspend fun MoneyManagerDatabase.dropUnalteredVersions(change: Long) {
     for (version in this.decisionsQueries.versionsInChange(change).awaitAsList()) {
         val before = snapshotJson.decodeFromString<TransactionVersion>(version.content)
         if (before.says() == this.transactionAsItIs(version.transaction_id).says()) {
             decisionsQueries.dropTransactionVersion(version.transaction_id, change)
+        } else {
+            for (account in before.legs.mapNotNull { it.accountId }.distinct()) historyQueries.saveChangeAccount(change, account)
         }
     }
+    historyQueries.saveAccountsAfter(change)
 }
 
 private suspend fun MoneyManagerDatabase.transactionAsItIs(transaction: Long): TransactionVersion {
@@ -212,7 +220,17 @@ private suspend fun MoneyManagerDatabase.transactionAsItIs(transaction: Long): T
         legs =
             legs.map {
                 val time = it.timestamp.takeIf { _ -> it.date_only == 0L }
-                LegSnapshot(it.id, it.account, it.asset, it.amount, it.event_date, time, parts[it.id].orEmpty(), workedOut[it.id])
+                LegSnapshot(
+                    it.id,
+                    it.account,
+                    it.asset,
+                    it.amount,
+                    it.event_date,
+                    time,
+                    parts[it.id].orEmpty(),
+                    workedOut[it.id],
+                    it.account_id,
+                )
             },
         lines = lines.map { LineSnapshot(it.id, it.record_id, it.standing, it.account, it.asset, it.amount, evidence[it.id]) },
     )

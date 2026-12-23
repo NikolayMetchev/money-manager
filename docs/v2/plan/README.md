@@ -503,9 +503,12 @@ balances are the same, on the files of the tests and on [real ones](#g-groundwor
   day on which a person made a link. `mm checks`.
 - [x] **U19. Design:** [History](../design/ui/history.md). One line for each save, named after its cause, never pruned. A
   change of thousands is counted by what differs, undoing previews what it will do, and what can't be undone says why.
-- [ ] **U19a. What History needs from the engine.** What undoing a change leaves out, that a change undid another, category
-  changes in a request, the accounts that a change altered, and what an erased source leaves. The list is in [the
-  design](../design/ui/history.md#what-has-to-be-added). Done after U5a and before U20.
+- [x] **U19a. What History needs from the engine.** `planUndo` gives the request that undoes a change or why there is none,
+  and what it leaves as it is. An undo keeps what it undid and can be done again, categories are changed by requests, a
+  change keeps the accounts it altered and how many of its sources were erased, and a save that alters nothing is no change.
+  [How it works](../design/database/history.md#undoing-a-change).
+- [ ] **U19b. A correction that a removal carried over is undone with its change.** When a source is removed, a decision is made
+  again for another record. Undoing the change that first made it withdraws only the old one. Done before U20.
 - [ ] **U20. Build:** History
 - [x] **U21. Design:** [Set-up](../design/ui/setup.md), with people and assets. A list of pages for the database and the device:
   people, assets and categories, [what comes in](../design/ui/setup-imports.md), and [the database and the
