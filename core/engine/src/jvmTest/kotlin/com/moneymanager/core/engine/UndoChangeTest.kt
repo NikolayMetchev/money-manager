@@ -13,6 +13,7 @@ import kotlinx.datetime.LocalDate
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
+import kotlin.test.assertIs
 import kotlin.test.assertTrue
 import kotlin.time.Instant
 
@@ -142,29 +143,21 @@ class UndoChangeTest {
             val read = file("Current", "Shop", "-10")
             database.save(ImportRequest(listOf(read), TIME))
             database.save(ImportRequest(listOf(read.withRecords { it.copy(description = "Payment") }), TIME))
-            assertEquals("Reading a file again can't be undone", database.refusedUndo())
-            val record = database.records().single()
-            database.save(ImportRequest(time = TIME, decisions = listOf(RequestDecision.CorrectDescription(record, "Groceries"))))
-            val decided = database.changes().last()
-            database.undoLast()
-            assertEquals("What this took back has to be decided again", database.refusedUndo())
-            assertEquals(
-                "Nothing of it is left to undo",
-                assertFailsWith<IllegalArgumentException> { database.undoRequest(decided, TIME) }.message,
-            )
+            assertEquals(UndoRefusal.READ_AGAIN, database.refused(database.changes().last()).reason)
             val account = database.createEntity(EntityKind.ACCOUNT, "Holiday fund", TIME)
             database.deleteEntity(account, TIME)
-            assertEquals("What this deleted has to be added again", database.refusedUndo())
-            val food = database.createCategory("Food", null, TIME)
-            database.editCategory(food, "Eating", null, TIME)
-            assertEquals("A category is changed back by editing it", database.refusedUndo())
+            val deleted = database.refused(database.changes().last())
+            assertEquals(UndoRefusal.DELETED, deleted.reason)
+            assertEquals(
+                "What this deleted has to be added again",
+                assertFailsWith<IllegalArgumentException> { database.undoRequest(database.changes().last(), TIME) }.message,
+            )
             assertEquals("There is no change 99", assertFailsWith<IllegalArgumentException> { database.undoRequest(99, TIME) }.message)
         }
 
     private suspend fun MoneyManagerDatabase.undoLast() = save(undoRequest(changes().last(), TIME))
 
-    private suspend fun MoneyManagerDatabase.refusedUndo(): String? =
-        assertFailsWith<IllegalArgumentException> { undoRequest(changes().last(), TIME) }.message
+    private suspend fun MoneyManagerDatabase.refused(change: Long): UndoPlan.Refused = assertIs<UndoPlan.Refused>(planUndo(change, TIME))
 
     private suspend fun MoneyManagerDatabase.pound(): Long =
         entitiesQueries

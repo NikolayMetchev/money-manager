@@ -64,6 +64,29 @@ sealed interface Edit {
     data class Delete(
         val entity: Long,
     ) : Edit
+
+    data class CreateCategory(
+        val name: String,
+        val parent: Long? = null,
+    ) : Edit
+
+    /** Renames or moves a category. */
+    data class ChangeCategory(
+        val category: Long,
+        val name: String,
+        val parent: Long?,
+    ) : Edit
+
+    /** The payments given the category are given [replacement], or none. */
+    data class RemoveCategory(
+        val category: Long,
+        val replacement: Long?,
+    ) : Edit
+
+    /** Brings a removed category back. What its payments became stays, unless those decisions are withdrawn too. */
+    data class RestoreCategory(
+        val category: Long,
+    ) : Edit
 }
 
 /** A decision about records, saved with the rest of a request. */
@@ -155,6 +178,11 @@ sealed interface RequestDecision {
     /** A decision that was forgotten or made again lost its target, and waits for a person as it did. Only an undo asks it. */
     data class LoseAgain(
         val content: String,
+    ) : RequestDecision
+
+    /** Decides again what a withdrawn decision decided, as a new decision. */
+    data class DecideAgain(
+        val decision: Long,
     ) : RequestDecision
 
     /** Leaves a question as it is: nothing is wrong. */
@@ -359,11 +387,15 @@ private suspend fun MoneyManagerDatabase.run(
         for ([source, change] in restored) this.change(source, change, request.time)
         if (restored.isNotEmpty() && removed.isNotEmpty()) this.settleWaiting()
         for ([source, change] in removed) this.change(source, change, request.time)
-        for (edit in request.edits) this.edit(edit, request.time)
+        requestChange()?.undoes = request.undoes
+        // A category goes after the decisions, which may say what its payments become instead.
+        val [removals, edits] = request.edits.partition { it is Edit.RemoveCategory }
+        for (edit in edits) this.edit(edit, request.time)
         saved = request.typed.map { this.saveTypedRecord(it, request.time) }
         // What the sources brought may have changed which events of a comparison count.
         requestChange()?.forgetComparisons()
         for (decision in decided) this.decide(decision.about(saved), request.time)
+        for (edit in removals) this.edit(edit, request.time)
         this.finishRequest()
     } catch (refused: IllegalArgumentException) {
         return refusedReport(refused)
@@ -394,7 +426,7 @@ internal suspend fun MoneyManagerDatabase.canChangeMatches(decision: RequestDeci
         }
 
         is RequestDecision.Withdraw -> {
-            !this.decisionOnlyShows(decision.decision) && !this.withdrawalOnlyCompares(decision.decision)
+            !this.decisionOnlyShows(decision.decision) && !this.decisionOnlyCompares(decision.decision)
         }
 
         is RequestDecision.Void -> {
@@ -411,6 +443,10 @@ internal suspend fun MoneyManagerDatabase.canChangeMatches(decision: RequestDeci
 
         is RequestDecision.NoComparisonAccount -> {
             !this.linkOnlyCompares(decision.comparison)
+        }
+
+        is RequestDecision.DecideAgain -> {
+            !this.decisionOnlyShows(decision.decision) && !this.decisionOnlyCompares(decision.decision)
         }
 
         else -> {
@@ -469,6 +505,22 @@ private suspend fun MoneyManagerDatabase.edit(
         is Edit.Delete -> {
             this.deleteEntity(edit.entity, at)
         }
+
+        is Edit.CreateCategory -> {
+            this.createCategory(edit.name, edit.parent, at)
+        }
+
+        is Edit.ChangeCategory -> {
+            this.editCategory(edit.category, edit.name, edit.parent, at)
+        }
+
+        is Edit.RemoveCategory -> {
+            this.removeCategory(edit.category, edit.replacement, at)
+        }
+
+        is Edit.RestoreCategory -> {
+            this.restoreCategory(edit.category, at)
+        }
     }
 }
 
@@ -484,6 +536,7 @@ private suspend fun MoneyManagerDatabase.decide(
         is RequestDecision.SameEvent -> this.decideSameEvent(decision.record, decision.other, decision.same, at)
         is RequestDecision.Void -> this.voidRecord(decision.record, decision.reason, at)
         is RequestDecision.Withdraw -> this.withdrawDecision(decision.decision, at)
+        is RequestDecision.DecideAgain -> this.decideAgain(decision.decision, at)
         is RequestDecision.DifferenceUnknown -> this.decideDifferenceUnknown(decision.record, at)
         is RequestDecision.Reapply -> this.reapplyDecision(decision, at)
         is RequestDecision.LoseAgain -> this.loseAgain(decision.content, at)

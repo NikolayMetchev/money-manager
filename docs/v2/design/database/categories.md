@@ -103,7 +103,8 @@ Every payment needs one, so this has to be quick:
 - **Renaming or moving a category changes it for every payment,** because they point at it.
 - **Removing one first asks what its payments become:** another category, or none. Those are decisions, in the same change.
   Undoing that change brings everything back.
-- **What it was called before is kept,** in `category_version`.
+- **What it was before and after each change is kept,** in `category_version`: its name, what it is below, and whether it was
+  removed.
 
 ## Rules
 

@@ -194,8 +194,8 @@ Reading a strategy's 24 files again, or the first year's import, alters thousand
 | A rename | The old name is shown again | `Edit.Rename` |
 | A merge | Both are as they were | `RequestDecision.Withdraw` |
 | An account was made by hand | It goes, if nothing uses it | `Edit.Delete` |
-| A category made, renamed, moved or removed | It is as before, and so are the payments that had it | [Has to be added](#what-has-to-be-added) |
-| An undo | It is done again: "Do it again" | [Has to be added](#what-has-to-be-added) |
+| A category made, renamed, moved or removed | It is as before, and so are the payments that had it | `Edit.ChangeCategory`, `RemoveCategory`, `RestoreCategory` |
+| An undo | It is done again: "Do it again" | `RequestDecision.DecideAgain`, and the opposite of the rest |
 
 - **It reverses only what is still as that change left it.** A later change of the same fact wins, and is listed as "changed
   again since". If nothing is left to reverse, there is no button, and the page says which change replaced it.
@@ -203,6 +203,7 @@ Reading a strategy's 24 files again, or the first year's import, alters thousand
   what happens to each is exact. A correction that would lose its payment is kept, and becomes a
   [question](todo.md).
 - **A download that is undone isn't fetched again** by the next one. The preview says so, and that restoring brings it back.
+- **A category that the change made stays if it has payments or categories below it by now,** and the preview says so.
 - **A whole change is undone.** To undo only one part of it, the thing's own page is used: "Put back" on a value, or the form.
 
 ### What can't be undone
@@ -267,28 +268,15 @@ and from the message that ends [long work](README.md#long-work).
 
 **There is already** what this page rests on: [one change per request](../database/history.md#the-model), its device, what it
 did to each source, which transactions it made, complete earlier versions, and
-[`undoRequest`](../database/history.md#undoing-a-change), the request that undoes a change.
-
-**The engine, besides, before the page can be built** (U19a):
-
-- **What undoing leaves out.** `undoRequest` leaves what a later change replaced as it is, and has to say which that was. The
-  reasons why a change can't be undone are only messages now.
-- **That a change undid another:** a table `change_undo`, written from the request. Without it, neither line can say so.
-- **What a change did that nothing records.** `createCategory` leaves only an empty change, and `category_version` has no name
-  for one that was made or moved. A worth, a comparison's link and a closed question are decisions, and have only to be kept
-  apart by kind when read.
-- **Category changes in a request.** `createCategory`, `editCategory`, `removeCategory` and `undoCategoryRemoval` are outside
-  `ImportRequest`, so they can't be previewed or undone like the rest.
-- **Doing again what was undone:** a new decision with the same content as a withdrawn one.
-- **What an erased source leaves behind.** `eraseSourceWithHistory` takes the source's rows from `change_source`, so the change
-  that added it looks empty. It keeps how many there were.
-- **Which accounts a change altered:** a table `change_account`, written where the earlier versions are. Otherwise the filter
-  by account would have to read every version.
-- **No change when nothing is altered and no source is added,** as when a form is saved as it was.
+[`planUndo`](../database/history.md#undoing-a-change), which gives the request that undoes a change, or why there is none
+(`UndoRefusal`), and what it leaves as it is (`LeftAlone`). Also kept are the change that an undo undid, what a change did
+to categories, the accounts of the payments that it altered and how many of its sources have been erased since. A save that
+alters nothing is no change.
 
 **The queries, with the page** (U20), each with a limit in `QuerySpeedTest`:
 
-- **`HistoryQueries.changes`:** the filters above, and a start at a month. For each line its cause (the sources with their
+- **`HistoryQueries.changes`:** the filters above, and a start at a month. The filter by account reads `change_account` for
+  payments and `entity_history` for names, numbers and owners. For each line its cause (the sources with their
   action, the decisions and edits by kind, the version), the names it needs, the counts, and whether it was undone. Folding
   alike lines is worked out in the page's model.
 - **`HistoryQueries.change`:** on top of what U6 adds: the counts by what differs, and each list in parts, with search and one

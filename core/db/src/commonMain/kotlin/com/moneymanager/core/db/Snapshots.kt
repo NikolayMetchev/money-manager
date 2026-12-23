@@ -173,6 +173,8 @@ data class LegSnapshot(
     val parts: List<PartSnapshot>,
     /** How an amount that no source states was worked out. */
     val workedOut: String?,
+    /** The account that [account] names, for History to lead to it. */
+    val accountId: Long?,
 )
 
 /** What part of a leg was for, as text: '20' of it was VAT. */
@@ -203,4 +205,20 @@ data class VersionKept(
 data class TransactionVersions(
     val kept: List<VersionKept>,
     val now: TransactionVersion?,
+)
+
+/** What a category was: its name, what it is directly below, its path from the top, and whether it was removed. */
+@Serializable
+data class CategoryState(
+    val name: String,
+    val parent: Long?,
+    val path: List<String>,
+    val removed: Boolean,
+)
+
+/** What a change did to a category: nothing [before] if it made it. */
+@Serializable
+data class CategoryChange(
+    val before: CategoryState?,
+    val after: CategoryState,
 )

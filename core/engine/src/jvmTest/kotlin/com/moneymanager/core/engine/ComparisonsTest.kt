@@ -25,6 +25,7 @@ import com.moneymanager.test.core.db.onTestDevice
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertIs
 import kotlin.test.assertTrue
 import kotlin.time.Duration.Companion.days
 import kotlin.time.Duration.Companion.hours
@@ -455,6 +456,61 @@ class ComparisonsTest {
             database.applyRequest(database.undoRequest(change, TIME)).requireSaved()
             assertEquals(listOf(database.account("External")), database.entitiesQueries.removedOnlyAccounts().awaitAsList())
             assertEquals(listOf("External"), database.compare(KOINLY).unlinked)
+
+            val undo = assertIs<UndoPlan.Possible>(database.planUndo(database.changes().last(), TIME))
+            assertEquals(emptyList(), undo.left)
+            database.applyRequest(undo.request).requireSaved()
+            assertEquals(emptyList(), database.compare(KOINLY).unlinked)
+        }
+
+    @Test
+    fun `what only compares is planned and undone and done again like any decision`() =
+        ledger { database ->
+            database.applyRequest(ImportRequest(listOf(bank(), koinly("old", PRODUCED, CARD, SPAM, CAFE)), TIME)).requireSaved()
+            val monzo = database.account("Monzo")
+            val spam = database.oldRecord(SPAM)
+            val decisions =
+                listOf(
+                    RequestDecision.Void(spam, "Ignored"),
+                    RequestDecision.SameEvent(database.oldRecord(CAFE), database.bankRecord(SNACK), same = false),
+                    RequestDecision.LinkComparisonAccount(KOINLY, "External", AnswerAccount.Known(monzo)),
+                )
+            database.applyRequest(ImportRequest(time = TIME, decisions = decisions)).requireSaved()
+            val decided = database.compare(KOINLY)
+
+            val undo = assertIs<UndoPlan.Possible>(database.planUndo(database.changes().last(), TIME))
+            assertEquals(emptyList(), undo.left)
+            database.applyRequest(undo.request).requireSaved()
+            assertEquals(emptyList(), database.compare(KOINLY).ignored)
+            assertEquals(listOf("External"), database.compare(KOINLY).unlinked)
+
+            val redo = database.undoRequest(database.changes().last(), TIME)
+            assertEquals(redo.decisions.map { false }, redo.decisions.map { database.canChangeMatches(it) })
+            database.applyRequest(redo).requireSaved()
+            val again = database.compare(KOINLY)
+            assertEquals(decided.ignored.map { it.record }, again.ignored.map { it.record })
+            assertEquals(decided.notTheSame.map { it.record }, again.notTheSame.map { it.record })
+            assertEquals(emptyList(), again.unlinked)
+        }
+
+    @Test
+    fun `a link and saying none of ours replace each other and two links do not`() =
+        ledger { database ->
+            database.applyRequest(ImportRequest(listOf(bank(), koinly("old", PRODUCED, CARD, CAFE)), TIME)).requireSaved()
+
+            suspend fun decide(decision: RequestDecision): Long {
+                database.applyRequest(ImportRequest(time = TIME, decisions = listOf(decision))).requireSaved()
+                return database.changes().last()
+            }
+            val other = database.createEntity(EntityKind.ACCOUNT, "Cash", TIME)
+            val monzo = AnswerAccount.Known(database.account("Monzo"))
+            val first = decide(RequestDecision.LinkComparisonAccount(KOINLY, "External", monzo))
+            val second = decide(RequestDecision.LinkComparisonAccount(KOINLY, "External", AnswerAccount.Known(other)))
+            assertIs<UndoPlan.Possible>(database.planUndo(first, TIME))
+            val none = decide(RequestDecision.NoComparisonAccount(KOINLY, "External"))
+            assertEquals(UndoRefusal.NOTHING_LEFT, assertIs<UndoPlan.Refused>(database.planUndo(second, TIME)).reason)
+            decide(RequestDecision.LinkComparisonAccount(KOINLY, "External", monzo))
+            assertEquals(UndoRefusal.NOTHING_LEFT, assertIs<UndoPlan.Refused>(database.planUndo(none, TIME)).reason)
         }
 
     private class Event(
