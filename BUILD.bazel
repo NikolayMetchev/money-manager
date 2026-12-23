@@ -321,6 +321,10 @@ kmp_modules(
         "//screens/pay:pay_module",
         "//pages/pay:test_module",
         "//screens/pay:test_module",
+        "//pages/history:history_module",
+        "//screens/history:history_module",
+        "//pages/history:test_module",
+        "//screens/history:test_module",
     ],
     visibility = ["//visibility:public"],
 )

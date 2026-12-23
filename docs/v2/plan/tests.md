@@ -193,3 +193,4 @@ differently](../differences/import-engine/README.md#what-will-behave-differently
 | Accounts: untickingTheBoxMergesWithoutAMapping | A person can merge without keeping the name of the account that goes | The name is always kept | A file that names the old account would otherwise make it again |
 | Accounts: reconciliationAccountsShowAnIndicatorWhenIncluded | A comparison's accounts can be listed with the others, marked | They are not listed; an account's About says what it is compared with | What a comparison says is never ours |
 | Orders: ordersList_showsEmptyState_whenAccountHasNoOrders | The orders of an account with none are an empty list | It has no Orders part | [The third part is there if there are any](../design/ui/accounts.md) |
+| aDeletedAccountShowsItsOpeningDate | The history of a deleted account shows its opening date | Its history says what it was called and when it went | An account has no opening date |

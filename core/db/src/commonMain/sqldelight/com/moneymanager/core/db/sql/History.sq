@@ -338,3 +338,209 @@ SELECT decision.id AS decision_id, decision_withdrawal.change_id AS since
 FROM decision JOIN decision_withdrawal ON decision_withdrawal.decision_id = decision.id
 WHERE decision.change_id = :change AND decision_withdrawal.change_id > :change
 ORDER BY decision.id;
+
+-- The History place (ui/history.md).
+
+-- What a change is, for the filters. `mine` is what a person typed, decided, edited, removed, restored or undid: not what
+-- was only added, downloaded or read again, nor what the app worked out again.
+CREATE VIEW change_trait AS
+SELECT change.id, change.happened_at, change.device_id,
+    (EXISTS (SELECT 1 FROM change_source AS s
+            WHERE s.change_id = change.id AND (EXISTS (SELECT 1 FROM source_file WHERE source_file.source_id = s.source_id)
+                OR EXISTS (SELECT 1 FROM source_api_download WHERE source_api_download.source_id = s.source_id)))
+        OR EXISTS (SELECT 1 FROM change_erased WHERE change_erased.change_id = change.id)) AS from_sources,
+    EXISTS (SELECT 1 FROM change_app_version WHERE change_app_version.change_id = change.id) AS from_app,
+    (NOT EXISTS (SELECT 1 FROM change_app_version WHERE change_app_version.change_id = change.id) AND (
+        EXISTS (SELECT 1 FROM decision WHERE decision.change_id = change.id)
+        OR EXISTS (SELECT 1 FROM decision_withdrawal WHERE decision_withdrawal.change_id = change.id)
+        OR EXISTS (SELECT 1 FROM change_undo WHERE change_undo.change_id = change.id)
+        OR EXISTS (SELECT 1 FROM change_erased WHERE change_erased.change_id = change.id
+            AND change_erased.action IN ('REMOVED', 'RESTORED', 'ERASED'))
+        OR EXISTS (SELECT 1 FROM change_source AS s
+            WHERE s.change_id = change.id AND (s.action IN ('REMOVED', 'RESTORED') OR (
+                NOT EXISTS (SELECT 1 FROM source_file WHERE source_file.source_id = s.source_id)
+                AND NOT EXISTS (SELECT 1 FROM source_api_download WHERE source_api_download.source_id = s.source_id))))
+        OR (NOT EXISTS (SELECT 1 FROM change_source WHERE change_source.change_id = change.id) AND (
+            EXISTS (SELECT 1 FROM entity_history WHERE entity_history.change_id = change.id)
+            OR EXISTS (SELECT 1 FROM category_version WHERE category_version.change_id = change.id)))
+    )) AS mine
+FROM change;
+
+-- Changes that fit the filters, newest first, below :before. Zero means any.
+changesBefore:
+SELECT change_trait.id, change_trait.happened_at, change_trait.device_id, device.name AS device
+FROM change_trait JOIN device ON device.id = change_trait.device_id
+WHERE change_trait.id < :before
+AND change_trait.happened_at >= :from_date AND change_trait.happened_at < :until_date
+AND (:mine = 0 OR change_trait.mine)
+AND (:cause = 0 OR (:cause = 1 AND change_trait.from_sources) OR (:cause = 3 AND change_trait.from_app)
+    OR (:cause = 2 AND change_trait.from_sources = 0 AND change_trait.from_app = 0))
+AND (:device = 0 OR change_trait.device_id = :device)
+AND (:source = 0 OR EXISTS (SELECT 1 FROM change_source
+    WHERE change_source.change_id = change_trait.id AND change_source.source_id = :source))
+AND (:entity = 0
+    OR EXISTS (SELECT 1 FROM change_account WHERE change_account.account_id = :entity AND change_account.change_id = change_trait.id)
+    OR EXISTS (SELECT 1 FROM entity_history WHERE entity_history.change_id = change_trait.id AND entity_history.entity_id = :entity))
+AND (:category = 0
+    OR EXISTS (SELECT 1 FROM category_version
+        WHERE category_version.category_id = :category AND category_version.change_id = change_trait.id)
+    OR EXISTS (SELECT 1 FROM decision JOIN decision_category ON decision_category.decision_id = decision.id
+        WHERE decision.change_id = change_trait.id AND decision_category.category_id = :category))
+ORDER BY change_trait.id DESC LIMIT :size;
+
+-- The same, oldest first, above :after: what is newer than the month that was gone to.
+changesAfter:
+SELECT change_trait.id, change_trait.happened_at, change_trait.device_id, device.name AS device
+FROM change_trait JOIN device ON device.id = change_trait.device_id
+WHERE change_trait.id > :after
+AND change_trait.happened_at >= :from_date AND change_trait.happened_at < :until_date
+AND (:mine = 0 OR change_trait.mine)
+AND (:cause = 0 OR (:cause = 1 AND change_trait.from_sources) OR (:cause = 3 AND change_trait.from_app)
+    OR (:cause = 2 AND change_trait.from_sources = 0 AND change_trait.from_app = 0))
+AND (:device = 0 OR change_trait.device_id = :device)
+AND (:source = 0 OR EXISTS (SELECT 1 FROM change_source
+    WHERE change_source.change_id = change_trait.id AND change_source.source_id = :source))
+AND (:entity = 0
+    OR EXISTS (SELECT 1 FROM change_account WHERE change_account.account_id = :entity AND change_account.change_id = change_trait.id)
+    OR EXISTS (SELECT 1 FROM entity_history WHERE entity_history.change_id = change_trait.id AND entity_history.entity_id = :entity))
+AND (:category = 0
+    OR EXISTS (SELECT 1 FROM category_version
+        WHERE category_version.category_id = :category AND category_version.change_id = change_trait.id)
+    OR EXISTS (SELECT 1 FROM decision JOIN decision_category ON decision_category.decision_id = decision.id
+        WHERE decision.change_id = change_trait.id AND decision_category.category_id = :category))
+ORDER BY change_trait.id LIMIT :size;
+
+changesMatching:
+SELECT count(*) FROM change_trait
+WHERE change_trait.happened_at >= :from_date AND change_trait.happened_at < :until_date
+AND (:mine = 0 OR change_trait.mine)
+AND (:cause = 0 OR (:cause = 1 AND change_trait.from_sources) OR (:cause = 3 AND change_trait.from_app)
+    OR (:cause = 2 AND change_trait.from_sources = 0 AND change_trait.from_app = 0))
+AND (:device = 0 OR change_trait.device_id = :device)
+AND (:source = 0 OR EXISTS (SELECT 1 FROM change_source
+    WHERE change_source.change_id = change_trait.id AND change_source.source_id = :source))
+AND (:entity = 0
+    OR EXISTS (SELECT 1 FROM change_account WHERE change_account.account_id = :entity AND change_account.change_id = change_trait.id)
+    OR EXISTS (SELECT 1 FROM entity_history WHERE entity_history.change_id = change_trait.id AND entity_history.entity_id = :entity))
+AND (:category = 0
+    OR EXISTS (SELECT 1 FROM category_version
+        WHERE category_version.category_id = :category AND category_version.change_id = change_trait.id)
+    OR EXISTS (SELECT 1 FROM decision JOIN decision_category ON decision_category.decision_id = decision.id
+        WHERE decision.change_id = change_trait.id AND decision_category.category_id = :category));
+
+changeCount:
+SELECT count(*) FROM change;
+
+changesById:
+SELECT change.id, change.happened_at, change.device_id, device.name AS device
+FROM change JOIN device ON device.id = change.device_id WHERE change.id IN ?;
+
+changeMonths:
+SELECT DISTINCT substr(happened_at, 1, 7) AS month FROM change ORDER BY month DESC;
+
+changeDevices:
+SELECT id, name FROM device WHERE EXISTS (SELECT 1 FROM change WHERE change.device_id = device.id) ORDER BY name;
+
+lineSources:
+SELECT change_source.change_id, change_source.source_id, change_source.action,
+    coalesce(source_file.name, api_connection.name, '') AS name,
+    source_file.source_id IS NOT NULL AS is_file,
+    source_api_download.source_id IS NOT NULL AS is_download
+FROM change_source
+LEFT JOIN source_file ON source_file.source_id = change_source.source_id
+LEFT JOIN source_api_download ON source_api_download.source_id = change_source.source_id
+LEFT JOIN download_connection ON download_connection.source_id = change_source.source_id
+LEFT JOIN api_connection ON api_connection.id = download_connection.connection_id
+WHERE change_source.change_id IN ?
+ORDER BY change_source.change_id, change_source.source_id;
+
+lineErased:
+SELECT change_id, action, sources FROM change_erased WHERE change_id IN ?;
+
+-- What each decision of the changes decided, with the category that one gave.
+lineDecisions:
+SELECT decision.change_id, decision.id AS decision_id, coalesce(decision_settles.fact, '') AS fact,
+    coalesce((SELECT category.name FROM decision_category JOIN category ON category.id = decision_category.category_id
+        WHERE decision_category.decision_id = decision.id), '') AS category
+FROM decision LEFT JOIN decision_settles ON decision_settles.decision_id = decision.id
+WHERE decision.change_id IN ?;
+
+lineWithdrawals:
+SELECT change_id, count(*) AS withdrawn FROM decision_withdrawal WHERE change_id IN ? GROUP BY change_id;
+
+-- The payments that each change made, altered, and removed.
+lineCounts:
+SELECT change.id,
+    (SELECT count(*) FROM transaction_made WHERE transaction_made.change_id = change.id) AS made,
+    (SELECT count(*) FROM transaction_version WHERE transaction_version.change_id = change.id) AS altered,
+    (SELECT count(*) FROM transaction_version AS v WHERE v.change_id = change.id
+        AND NOT EXISTS (SELECT 1 FROM ledger_transaction WHERE ledger_transaction.id = v.transaction_id)
+        AND NOT EXISTS (SELECT 1 FROM transaction_version AS n
+            WHERE n.transaction_id = v.transaction_id AND n.change_id > v.change_id)) AS gone
+FROM change WHERE change.id IN ?;
+
+-- One payment that a change made or altered, to name it where it is the only one.
+onePayment:
+SELECT p.transaction_id, ledger_transaction.description,
+    coalesce((SELECT content FROM transaction_version AS v
+        WHERE v.transaction_id = p.transaction_id AND v.change_id = :change), '') AS content
+FROM (
+    SELECT transaction_id FROM transaction_made WHERE transaction_made.change_id = :change
+    UNION SELECT transaction_id FROM transaction_version WHERE transaction_version.change_id = :change
+) AS p
+LEFT JOIN ledger_transaction ON ledger_transaction.id = p.transaction_id
+LIMIT 1;
+
+-- What a change did to accounts, people and assets, at most a few of each change.
+lineEntities:
+SELECT entity_history.change_id, entity_history.entity_id, entity.kind, entity.name AS entity_name,
+    entity_history.action, entity_history.fact, entity_history.label, entity_history.value
+FROM entity_history LEFT JOIN entity ON entity.id = entity_history.entity_id
+WHERE entity_history.change_id = :change ORDER BY entity_history.id LIMIT :size;
+
+entityNameWas:
+SELECT value FROM entity_history WHERE entity_id = :entity AND fact = 'SHOWN_NAME' ORDER BY id DESC LIMIT 1;
+
+lineCategories:
+SELECT change_id, category_id, content FROM category_version WHERE change_id IN ? ORDER BY change_id, category_id;
+
+lineVersions:
+SELECT change_id, version FROM change_app_version WHERE change_id IN ?;
+
+-- The undos of and by the changes, and whether the undo has itself been undone.
+lineUndos:
+SELECT change_undo.change_id, change_undo.undone_change_id,
+    EXISTS (SELECT 1 FROM change_undo AS again WHERE again.undone_change_id = change_undo.change_id) AS taken_back
+FROM change_undo
+WHERE change_undo.change_id IN :ids OR change_undo.undone_change_id IN :ids;
+
+-- What each altered payment was before the change and what it was after it: as the next change found it, or null where
+-- that is how it is now.
+changeVersions:
+SELECT v.transaction_id, v.content AS before,
+    coalesce((SELECT n.content FROM transaction_version AS n
+        WHERE n.transaction_id = v.transaction_id AND n.change_id > v.change_id ORDER BY n.change_id LIMIT 1), '') AS after,
+    EXISTS (SELECT 1 FROM ledger_transaction WHERE ledger_transaction.id = v.transaction_id) AS exists_now
+FROM transaction_version AS v WHERE v.change_id = ? ORDER BY v.transaction_id;
+
+-- The payments that a change made and that are still there, newest first, narrowed to an account and to words.
+changeMade:
+SELECT ledger_transaction.id, ledger_transaction.event_date, ledger_transaction.description
+FROM transaction_made JOIN ledger_transaction ON ledger_transaction.id = transaction_made.transaction_id
+WHERE transaction_made.change_id = :change
+AND (:account = 0 OR EXISTS (SELECT 1 FROM leg JOIN leg_account ON leg_account.leg_id = leg.id
+    WHERE leg.transaction_id = ledger_transaction.id AND leg_account.account_id = :account))
+AND (:search = '' OR instr(lower(ledger_transaction.description), lower(:search)) > 0)
+ORDER BY ledger_transaction.timestamp DESC, ledger_transaction.id DESC LIMIT :size;
+
+madeLegs:
+SELECT leg.transaction_id, leg.account, leg.asset, leg.amount, leg_account.account_id
+FROM leg LEFT JOIN leg_account ON leg_account.leg_id = leg.id
+WHERE leg.transaction_id IN ?
+ORDER BY leg.transaction_id, leg.id;
+
+-- The accounts that a change altered a payment of, to narrow its lists to one.
+changeAccountNames:
+SELECT change_account.account_id, entity.name
+FROM change_account JOIN entity ON entity.id = change_account.account_id
+WHERE change_account.change_id = ? ORDER BY entity.name;

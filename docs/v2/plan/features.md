@@ -82,7 +82,7 @@ one works in the new design is in the [differences](../differences/).
 
 ## History
 
-- [ ] Who or what changed something, and when, for everything except strategies: U6, U20
+- [x] Who or what changed something, and when, for everything except strategies: U6, U20
 - [x] Which sources say what about a transaction: U6
 
 ## The app itself
