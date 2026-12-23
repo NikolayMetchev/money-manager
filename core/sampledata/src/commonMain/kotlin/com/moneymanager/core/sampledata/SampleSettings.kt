@@ -5,9 +5,10 @@ package com.moneymanager.core.sampledata
 import app.cash.sqldelight.async.coroutines.awaitAsList
 import com.moneymanager.core.db.completeSetup
 import com.moneymanager.core.db.saveHolidayCalendar
-import com.moneymanager.core.db.setAccountHolidayCalendar
 import com.moneymanager.core.db.setLedgerDefaultCurrency
 import com.moneymanager.core.db.setLedgerDefaultLocation
+import com.moneymanager.core.engine.Setting
+import com.moneymanager.core.engine.changeSetting
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.TimeZoneContext
 
@@ -30,7 +31,7 @@ internal suspend fun SampleContext.addAccountLocation() {
             .awaitAsList()
             .first { it.name == "Paris" }
             .id
-    database.setAccountHolidayCalendar(account("Cafe de Flore"), paris)
+    database.changeSetting(account("Cafe de Flore"), Setting.Location(paris), now)
 }
 
 /** The default currency, which needs the asset to be there, and the wizard done. */

@@ -409,7 +409,10 @@ ORDER BY record_line.position;
 
 -- Stated balances and worths, under the account and asset they are recognised as, like the legs.
 statedAccountFigures:
-SELECT stated_line.id, stated_line.record_id,
+SELECT stated_line.id, stated_line.record_id, record_line_account.account_id,
+       CASE WHEN NOT EXISTS (SELECT 1 FROM source_file WHERE source_file.source_id = stated_line.source_id)
+          AND NOT EXISTS (SELECT 1 FROM source_api_download WHERE source_api_download.source_id = stated_line.source_id)
+          THEN stated_line.source_id ELSE 0 END AS typed_source_id,
        CASE WHEN record_line_account_record.record_line_id IS NOT NULL THEN coalesce(entity.name, 'Unidentified')
           ELSE stated_line.account END AS account,
        coalesce(asset.symbol, stated_line.asset) AS asset, stated_line.amount,
@@ -432,7 +435,13 @@ SELECT leg.id, leg.transaction_id, leg.asset, leg.amount, ledger_transaction.eve
         JOIN record_instant ON record_instant.record_id = transaction_record_match.record_id
         WHERE transaction_record_match.transaction_id = leg.transaction_id) AS instant
 FROM leg JOIN ledger_transaction ON ledger_transaction.id = leg.transaction_id
-WHERE leg.account = ? AND NOT EXISTS (SELECT 1 FROM void_transaction WHERE void_transaction.transaction_id = leg.transaction_id)
+WHERE leg.id IN (
+    SELECT leg_account.leg_id FROM leg_account WHERE leg_account.account_id = :account_id
+    UNION ALL
+    -- A leg of no known account goes by what it calls it.
+    SELECT unknown.id FROM leg AS unknown WHERE :account_id IS NULL AND unknown.account = :account
+        AND NOT EXISTS (SELECT 1 FROM leg_account WHERE leg_account.leg_id = unknown.id)
+) AND NOT EXISTS (SELECT 1 FROM void_transaction WHERE void_transaction.transaction_id = leg.transaction_id)
 ORDER BY leg.id;
 
 -- The legs whose lines count towards a figure, once each, with the sub-lines of each supporting line.

@@ -10,9 +10,18 @@ import kotlin.time.Instant
 
 /** A change to a person's entities, saved with the rest of a request. */
 sealed interface Edit {
+    /** An entity with all that is known of it: nothing else in the request could name what this makes. */
     data class Create(
         val kind: EntityKind,
         val name: String,
+        val facts: List<TypedFact> = emptyList(),
+        val settings: List<Setting> = emptyList(),
+    ) : Edit
+
+    /** Sets or clears what an entity has only one of. */
+    data class Set(
+        val entity: Long,
+        val setting: Setting,
     ) : Edit
 
     data class AddFacts(
@@ -257,7 +266,11 @@ private suspend fun MoneyManagerDatabase.edit(
 ) {
     when (edit) {
         is Edit.Create -> {
-            this.createEntity(edit.kind, edit.name, at)
+            this.createEntity(edit.kind, edit.name, at, edit.facts, edit.settings)
+        }
+
+        is Edit.Set -> {
+            this.changeSetting(edit.entity, edit.setting, at)
         }
 
         is Edit.AddFacts -> {
@@ -282,9 +295,7 @@ private suspend fun MoneyManagerDatabase.edit(
 
         is Edit.Merge -> {
             val outcome = this.mergeEntity(edit.entity, edit.into, at)
-            require(outcome is MergeOutcome.Merged) {
-                "They met in transactions ${(outcome as MergeOutcome.Refused).transactions.joinToString()}, so they can't be one"
-            }
+            if (outcome is MergeOutcome.Refused) throw MergeRefused(outcome.transactions)
         }
 
         is Edit.NotSame -> {

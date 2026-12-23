@@ -2,6 +2,7 @@ package com.moneymanager.core.engine
 
 import app.cash.sqldelight.async.coroutines.awaitAsList
 import app.cash.sqldelight.async.coroutines.awaitAsOne
+import com.moneymanager.bigdecimal.BigDecimal
 import com.moneymanager.core.db.sql.MoneyManagerDatabase
 import com.moneymanager.core.model.SourceKey
 
@@ -40,6 +41,12 @@ data class ImportReport(
     val status: RequestStatus,
     /** Why the request was refused. */
     val problems: List<String> = emptyList(),
+    /** The transactions that two entities met in, if that is why a merge was refused. */
+    val metIn: List<Long> = emptyList(),
+    /** What the accounts that hold something else than before hold, of each asset. */
+    val balanceChanges: List<BalanceChange> = emptyList(),
+    /** Accounts that were listed and no longer are, as they are merged away or nothing is left of them. */
+    val accountsGone: List<GoneAccount> = emptyList(),
     val sources: List<SourceReport> = emptyList(),
     val transactionsMade: List<Long> = emptyList(),
     val transactionsChanged: List<Long> = emptyList(),
@@ -58,8 +65,45 @@ data class ImportReport(
     val changed: Boolean = false,
 )
 
+/** What one account holds of one asset, before and after. An [account] that isn't known has no id, and nor has such an [asset]. */
+data class BalanceChange(
+    val account: Long?,
+    val name: String,
+    val asset: Long?,
+    val symbol: String,
+    val before: BigDecimal,
+    val after: BigDecimal,
+)
+
+data class GoneAccount(
+    val account: Long,
+    val name: String,
+)
+
+internal class MergeRefused(
+    val transactions: List<Long>,
+) : IllegalArgumentException("They met in transactions ${transactions.joinToString()}, so they can't be one")
+
+internal data class BalanceKey(
+    val account: Long?,
+    val asset: Long?,
+    /** What tells apart those with no id. */
+    val unknownAccount: String,
+    val unknownAsset: String,
+)
+
+internal class Balance(
+    val name: String,
+    val symbol: String,
+    val amount: BigDecimal,
+)
+
 internal fun refusedReport(refused: IllegalArgumentException) =
-    ImportReport(RequestStatus.REFUSED, problems = listOf(refused.message ?: "The request is not valid"))
+    ImportReport(
+        RequestStatus.REFUSED,
+        problems = listOf(refused.message ?: "The request is not valid"),
+        metIn = (refused as? MergeRefused)?.transactions.orEmpty(),
+    )
 
 internal fun staleReport() = ImportReport(RequestStatus.STALE, problems = listOf("The database changed after the preview"))
 
@@ -70,6 +114,9 @@ internal class Snapshot(
     val accounts: Map<Long, String>,
     val assets: Map<Long, String>,
     val compared: Set<Long>,
+    val balances: Map<BalanceKey, Balance>,
+    /** The accounts that lists show. */
+    val listed: Map<Long, String>,
 )
 
 internal class SourceState(
@@ -93,9 +140,25 @@ internal suspend fun MoneyManagerDatabase.snapshot(): Snapshot {
                 }
             SourceKey(source.checksum) to SourceState(source.name, fingerprints, source.unread.toInt())
         }
-    val legs = queries.reportLegs().awaitAsList().groupBy({ it.transaction_id }, { "${it.account} ${it.asset} ${it.amount}" })
+    val allLegs = queries.reportLegs().awaitAsList()
+    val legs = allLegs.groupBy({ it.transaction_id }, { "${it.account} ${it.asset} ${it.amount}" })
+    val transactionRows = queries.reportTransactions().awaitAsList()
+    val voided = transactionRows.filter { it.voided }.map { it.id }.toSet()
+    val balances =
+        allLegs
+            .filter { it.transaction_id !in voided }
+            .groupBy {
+                BalanceKey(
+                    it.account_id,
+                    it.asset_id,
+                    if (it.account_id == null) it.account else "",
+                    if (it.asset_id == null) it.asset else "",
+                )
+            }.mapValues { [_, rows] ->
+                Balance(rows.first().account, rows.first().asset, rows.fold(BigDecimal.ZERO) { sum, leg -> sum + BigDecimal(leg.amount) })
+            }
     val transactions =
-        queries.reportTransactions().awaitAsList().associate {
+        transactionRows.associate {
             it.id to "${it.event_date}|${it.description}|${it.voided}|${legs[it.id].orEmpty().joinToString(";")}"
         }
     val entities = queries.reportEntities().awaitAsList()
@@ -112,8 +175,28 @@ internal suspend fun MoneyManagerDatabase.snapshot(): Snapshot {
                 // A record a newer copy carries still counts, through the copy.
                 this.comparisonState(comparison.id).let { state -> state.visible.flatMap { state.lineage(it.id) } }
             }.toSet(),
+        balances,
+        listedEntities(EntityKind.ACCOUNT).toMap(),
     )
 }
+
+/** What each account holds of each asset that it didn't hold before, or no longer does. */
+private fun balanceChanges(
+    before: Snapshot,
+    after: Snapshot,
+): List<BalanceChange> =
+    (before.balances.keys + after.balances.keys)
+        .mapNotNull { key ->
+            val old = before.balances[key]
+            val new = after.balances[key]
+            val was = old?.amount ?: BigDecimal.ZERO
+            val now = new?.amount ?: BigDecimal.ZERO
+            if (was.compareTo(now) == 0) return@mapNotNull null
+            val shown = checkNotNull(new ?: old)
+            val name = key.account?.let { after.accounts[it] ?: before.accounts[it] } ?: shown.name
+            val symbol = key.asset?.let { after.assets[it] ?: before.assets[it] } ?: shown.symbol
+            BalanceChange(key.account, name, key.asset, symbol, was, now)
+        }.sortedWith(compareBy({ it.name }, { it.account }, { it.symbol }, { it.asset }))
 
 internal suspend fun MoneyManagerDatabase.report(
     status: RequestStatus,
@@ -157,6 +240,11 @@ internal suspend fun MoneyManagerDatabase.report(
             (before.compared - after.compared)
                 .filter { record -> after.sources.values.any { record in it.records } }
                 .sorted(),
+        balanceChanges = balanceChanges(before, after),
+        accountsGone =
+            (before.listed - after.listed.keys)
+                .map { [account, name] -> GoneAccount(account, name) }
+                .sortedBy { it.account },
         changed = after.mark != before.mark,
     )
 }

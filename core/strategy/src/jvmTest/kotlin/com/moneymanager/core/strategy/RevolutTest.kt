@@ -15,7 +15,6 @@ import com.moneymanager.core.engine.RequestStatus
 import com.moneymanager.core.engine.TypedFact
 import com.moneymanager.core.engine.addEntityFacts
 import com.moneymanager.core.engine.applyRequest
-import com.moneymanager.core.engine.checkBalances
 import com.moneymanager.core.engine.createEntity
 import com.moneymanager.core.engine.mergeEntity
 import com.moneymanager.core.engine.openGaps
