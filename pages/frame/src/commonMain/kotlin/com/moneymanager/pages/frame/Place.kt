@@ -50,3 +50,8 @@ data class BalanceCheckRef(
     val name: String,
     val asset: String,
 ) : PageRef
+
+/** The page of one change in History. */
+data class ChangeRef(
+    val change: Long,
+) : PageRef

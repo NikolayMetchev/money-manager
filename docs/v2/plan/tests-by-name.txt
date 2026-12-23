@@ -2597,12 +2597,12 @@ app/ui/currencies/src/jvmTest/kotlin/com/moneymanager/ui/screens/currencies/Asse
 
 == Audit screens
 app/ui/accounts/src/commonTest/kotlin/com/moneymanager/ui/screens/accounts/DeletedAccountAuditTest.kt
-  aDeletedAccountShowsItsOpeningDate
+  aDeletedAccountShowsItsOpeningDate -> differs
 app/ui/transactions/src/commonTest/kotlin/com/moneymanager/ui/screens/transactions/TransactionAuditDatesTest.kt
-  aMovedTradeShowsItsDates
-  aMovedThenDeletedTransferShowsItsDates
+  aMovedTradeShowsItsDates -> pages/history/src/jvmTest/kotlin/com/moneymanager/pages/history/HistoryPagesTest.kt: the page of a change shows the old and the new date and the date of what went
+  aMovedThenDeletedTransferShowsItsDates -> pages/history/src/jvmTest/kotlin/com/moneymanager/pages/history/HistoryPagesTest.kt: the page of a change shows the old and the new date and the date of what went
 app/ui/audit/src/commonTest/kotlin/com/moneymanager/ui/audit/AuditScreenTest.kt
-  showsAnErrorWhenHistoryCannotBeLoaded
+  showsAnErrorWhenHistoryCannotBeLoaded -> screens/frame/src/commonTest/kotlin/com/moneymanager/screens/frame/AppFrameTest.kt: a_read_that_fails_says_why_and_can_be_tried_again
 app/ui/audit/src/commonTest/kotlin/com/moneymanager/ui/audit/SourceInfoSectionTest.kt
   sourceAndFieldUpdateIndependently
   aCopyLinksToTheSourceFileRowItCopies

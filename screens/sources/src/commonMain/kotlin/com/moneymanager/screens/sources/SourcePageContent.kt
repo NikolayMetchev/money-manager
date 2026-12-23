@@ -12,6 +12,7 @@ import com.moneymanager.core.queries.SourceKind
 import com.moneymanager.core.queries.SourceState
 import com.moneymanager.pages.accounts.AccountRef
 import com.moneymanager.pages.accounts.UnidentifiedRef
+import com.moneymanager.pages.frame.ChangeRef
 import com.moneymanager.pages.frame.TransactionRef
 import com.moneymanager.pages.parts.PageAction
 import com.moneymanager.pages.parts.Standing
@@ -78,7 +79,7 @@ internal fun PaneScope.SourcePageContent(
             verdict = page.verdict,
             history =
                 FoldedPart {
-                    for (line in page.history) Words(line)
+                    for (line in page.history) LinkRow(line.says, { open(ChangeRef(line.change)) })
                 }.takeIf { page.history.isNotEmpty() },
         ) {
             if (page.overview.accounts.isNotEmpty()) {

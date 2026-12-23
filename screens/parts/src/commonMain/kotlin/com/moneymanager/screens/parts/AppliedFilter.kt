@@ -30,12 +30,12 @@ data class AppliedFilter(
 )
 
 /**
- * What narrows a list: a box to search in, the filters in force, and under [choices] the ones that can be added, each
+ * What narrows a list: a box to search in, unless [search] is null, the filters in force, and under [choices] the ones that can be added, each
  * usually a [PickerButton].
  */
 @Composable
 fun FilterBar(
-    search: String,
+    search: String?,
     onSearch: (String) -> Unit,
     hint: String,
     modifier: Modifier = Modifier,
@@ -43,23 +43,7 @@ fun FilterBar(
     choices: (@Composable FlowRowScope.() -> Unit)? = null,
 ) {
     Column(modifier, Arrangement.spacedBy(6.dp)) {
-        InputLine(wrong = false) {
-            Symbol(Icon.SEARCH, Theme.colours.quiet, size = 16.dp)
-            val state = textState(search, onSearch)
-            BasicTextField(
-                state,
-                Modifier.weight(1f).semantics { contentDescription = hint },
-                textStyle = Theme.type.name.copy(color = Theme.colours.ink),
-                lineLimits = TextFieldLineLimits.SingleLine,
-                cursorBrush = SolidColor(Theme.colours.accent),
-                decorator = { field ->
-                    Box {
-                        if (state.text.isEmpty()) Words(hint, style = Theme.type.name, color = Theme.colours.quiet)
-                        field()
-                    }
-                },
-            )
-        }
+        if (search != null) SearchLine(search, onSearch, hint)
         if (applied.isNotEmpty()) {
             FlowRow(
                 Modifier.fillMaxWidth(),
@@ -72,6 +56,31 @@ fun FilterBar(
         if (choices != null) {
             FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(16.dp), content = choices)
         }
+    }
+}
+
+@Composable
+private fun SearchLine(
+    search: String,
+    onSearch: (String) -> Unit,
+    hint: String,
+) {
+    InputLine(wrong = false) {
+        Symbol(Icon.SEARCH, Theme.colours.quiet, size = 16.dp)
+        val state = textState(search, onSearch)
+        BasicTextField(
+            state,
+            Modifier.weight(1f).semantics { contentDescription = hint },
+            textStyle = Theme.type.name.copy(color = Theme.colours.ink),
+            lineLimits = TextFieldLineLimits.SingleLine,
+            cursorBrush = SolidColor(Theme.colours.accent),
+            decorator = { field ->
+                Box {
+                    if (state.text.isEmpty()) Words(hint, style = Theme.type.name, color = Theme.colours.quiet)
+                    field()
+                }
+            },
+        )
     }
 }
 
