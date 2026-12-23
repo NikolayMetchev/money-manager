@@ -183,9 +183,9 @@ private class StrategyChecker(
         line.asset?.let { checkAsset("$where.asset", it) }
         line.amount?.let { checkAmount("$where.amount", it) }
         line.description?.let { checkValue("$where.description", it) }
-        line.figure?.let {
-            checkValue("$where.figure.subject", it.subject)
-            checkValue("$where.figure.figure", it.figure)
+        line.figures.forEachIndexed { index, figure ->
+            checkValue("$where.figures[$index].subject", figure.subject)
+            checkValue("$where.figures[$index].figure", figure.figure)
         }
         line.at?.let { checkTime("$where.at", it) }
         line.period?.let {

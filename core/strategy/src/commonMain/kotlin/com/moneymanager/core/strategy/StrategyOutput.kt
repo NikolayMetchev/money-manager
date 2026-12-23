@@ -280,7 +280,10 @@ private class Assembly(
                     places = line.places,
                     exchanged = line.build.exchanged == true,
                     subLines = line.itemisation + parts.filter { part -> parentOf(part, ordered) === line }.map { subLine(it, line) },
-                    figure = line.build.figure.takeIf { line.itemisation.isEmpty() && line.standing != LineIs.TOTAL },
+                    figures =
+                        line.build.figures
+                            .takeIf { line.itemisation.isEmpty() && line.standing != LineIs.TOTAL }
+                            .orEmpty(),
                 )
             }
         for (part in parts) {
@@ -355,7 +358,7 @@ private class Assembly(
                 )
             }.values) {
             val first = same.first()
-            first.itemisation += same.map { ImportSubLine(checkNotNull(it.build.description).value, it.known, it.build.figure) }
+            first.itemisation += same.map { ImportSubLine(checkNotNull(it.build.description).value, it.known, it.build.figures) }
             for (line in same.drop(1)) {
                 first.amount = first.known + line.known
                 first.places = (first.places + line.places).distinct()
@@ -434,7 +437,7 @@ private class Assembly(
             }
 
             LineIs.TOTAL -> {
-                val figure = line.build.figure ?: refuse("The total \"${line.name}\" doesn't say what it is a total of")
+                val figure = line.build.figures.singleOrNull() ?: refuse("The total \"${line.name}\" doesn't say what it is one total of")
                 val [from, to] = line.build.period ?: refuse("The total \"${line.name}\" has no period")
                 Standing.Stated(StatedFigure.Total(figure, from, to))
             }
@@ -498,7 +501,7 @@ private class Assembly(
         return ImportSubLine(
             description = part.build.description?.value ?: part.name,
             amount = if (line.known.signum() < 0) -amount else amount,
-            figure = part.build.figure,
+            figures = part.build.figures,
         )
     }
 }

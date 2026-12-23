@@ -35,7 +35,7 @@ WHERE record_line.record_id IN ?
 ORDER BY record_line.record_id, record_line.position;
 
 paySubLines:
-SELECT record_sub_line.record_line_id, record_sub_line.description, record_sub_line.amount,
+SELECT record_sub_line.id, record_sub_line.record_line_id, record_sub_line.description, record_sub_line.amount,
        record_sub_line_figure.subject, record_sub_line_figure.figure
 FROM record_sub_line
 JOIN record_line ON record_line.id = record_sub_line.record_line_id

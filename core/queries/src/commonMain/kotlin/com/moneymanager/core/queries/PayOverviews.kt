@@ -191,7 +191,7 @@ internal fun PayData.missingTotal(
         .firstOrNull { figure ->
             figure in printed &&
                 payslip.printed(figure) == null &&
-                soFar.any { slip -> slip.lines.any { it.figure == figure } }
+                soFar.any { slip -> slip.lines.any { figure in it.figures } }
         }
 }
 

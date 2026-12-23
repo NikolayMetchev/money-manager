@@ -175,7 +175,7 @@ A line has a name, so that several rules can add to it. The name is only used in
 | `feeOf` | For a fee, the line whose account was charged |
 | `exchanged` | `true` on both sides of a trade, below |
 | `partOf`, `description` | It isn't a line but part of one: overtime within the gross pay. It becomes a [sub-leg](../database/transactions.md) |
-| `figure`, `at`, `period` | For [balances, what an account is worth, and totals](../database/reconciliation.md#stated-figures) |
+| `figures`, `at`, `period` | What a line counts towards, which can be several; and for [balances, what an account is worth, and totals](../database/reconciliation.md#stated-figures) |
 
 - **The sign is the direction.** There is nothing else that says whether money came in or went out. If a column says it, a
   rule chooses the sign:
