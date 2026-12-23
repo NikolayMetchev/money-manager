@@ -10,6 +10,7 @@ import com.moneymanager.core.engine.SameAccountReason
 import com.moneymanager.core.engine.ShownAmount
 import com.moneymanager.core.engine.TransactionDifference
 import com.moneymanager.core.imports.Question
+import com.moneymanager.core.imports.ServerAgreement
 import com.moneymanager.core.imports.reason
 import com.moneymanager.core.model.SourceKey
 import com.moneymanager.core.strategy.ACCOUNT_NOT_CHOSEN
@@ -47,6 +48,9 @@ interface ReportAnswers {
     )
 
     fun leaveOut(question: Question)
+
+    /** Lets the secrets of a held connection go to the servers that are asked about, and downloads it. */
+    fun agree(agreement: ServerAgreement)
 
     fun same(
         first: Long,
@@ -87,15 +91,19 @@ fun reportView(
     confirm: PageAction? = null,
     dismiss: PageAction,
     undo: PageAction? = null,
+    toAgree: List<ServerAgreement> = emptyList(),
 ): ReportView {
     val words = Words(report, context, saved)
-    val asked = if (saved) emptyList() else questions.map { words.question(it, answers) }
+    val agreements = if (saved) emptyList() else toAgree
+    val asked = questions.takeUnless { saved }.orEmpty().map { words.question(it, answers) } + agreements.map { agreement(it, answers) }
+    // A connection that is asked about isn't listed as left out too.
+    val asking = agreements.map { it.connection }.toSet()
     val standsOut =
         extra +
             listOfNotNull(
                 words.disappear(),
                 words.unread(),
-                words.leftOut(notes),
+                words.leftOut(notes.filterNot { it.first in asking }),
                 words.disagreements(),
                 words.newAccounts(answers),
                 words.alike(answers),
@@ -138,6 +146,19 @@ fun reportView(
         confirm,
         dismiss,
         undo,
+    )
+}
+
+private fun agreement(
+    agreement: ServerAgreement,
+    answers: ReportAnswers?,
+): ReportQuestion {
+    val servers = agreement.servers.sorted().joinToString(" and ")
+    return ReportQuestion(
+        "${agreement.connection} asks another server",
+        "Its secrets weren't given for $servers, so nothing was sent there. Agree only if you know that this is " +
+            "the provider's.",
+        listOf(PageAction("Send its secrets to $servers") { answers?.agree(agreement) }),
     )
 }
 
