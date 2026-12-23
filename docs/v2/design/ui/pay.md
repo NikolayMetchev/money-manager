@@ -375,35 +375,13 @@ totals that don't agree.
 | For | There is | How fast |
 |---|---|---|
 | All pay | `PayQueries.overview`: each payslip's figures and each stated total | 10 seconds, on the large ledger |
-| One figure of one job against its totals | `CheckQueries.totals`, which is `checkTotals` | With the list |
+| Every figure of every job against its totals | `CheckQueries.allTotals`, which is `checkAllTotals` | With the list |
 | A payslip's amounts and records | `DetailQueries.transaction` | 1 second |
 | Where a line was read | `DetailQueries.evidence` | 1 second |
 | What a pension is worth | `CheckQueries.worth`, which is `accountWorth` | 1 second |
 | A preview, and saving | `previewRequest`, `ImportPreview.confirm` | [Seconds](../import-engine/README.md#full-pass-baseline) |
 
 ### What has to be added
-
-**The engine, before the page can be built** (U15a):
-
-- **A total counts its own payday.** The built-in strategies end a period at the *start* of the pay day, and `checkTotals`
-  counts a payslip's lines at the end of it, or at the time the bank gives. So today every payslip that is right fails its own
-  totals. A period is whole days, and a payslip's lines count on its own pay day, whenever the bank received the net pay.
-- **What came before the first payslip isn't a mistake.** `checkTotals` starts every year from nothing. If the first payslip of
-  a year isn't its first period, `TotalCheck` gives the first difference as `before`.
-- **A figure that is only printed for the year so far,** such as taxable pay. `checkTotals` then adds up just the first of the
-  totals. What a payslip adds is the difference from the one before it, if none is missing between them.
-- **What agrees:** a penny between payslips, and one unit of the currency with a document that states a whole year.
-- **A difference that a missing payslip explains** is marked with it, and isn't a problem of its own.
-- **`checkAllTotals()`,** for every job, figure and asset, reading what they share once, as `checkAllBalances` does. It never
-  adds two assets, which `checkTotals` would.
-- **The [pay period](../database/attributes.md#pay-periods)** that a record states: its first and last day, and when its year
-  began. `ImportRecord` and the strategies' `Then` get a `payPeriod`.
-- **`missingPayslips()`,** from those periods, by the rule [above](#when-things-arent-normal), with the day and the period of
-  each. **`unexplainedPay()`,** the payments from an employer's account that aren't on a payslip. To do uses both.
-- **`RequestDecision.NoPayslip(record, from, through)`,** about the payslip before the hole, with a table of its own.
-- **A typed document.** The record that a person types for a [payment](transactions.md) has to be able to hold what a payslip
-  does: claims without an own line, parts, figures, stated totals, an identifier, attributes and a pay period. It has to be
-  possible to change and remove it.
 
 **The strategies, before the page can be built** (U15b):
 

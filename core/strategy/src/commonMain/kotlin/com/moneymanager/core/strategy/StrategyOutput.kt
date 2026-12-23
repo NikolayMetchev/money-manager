@@ -316,6 +316,7 @@ private class Assembly(
             fillOf = group.firstNotNullOfOrNull { it.fillOf },
             refundOf = group.flatMapTo(LinkedHashSet()) { it.refundOf },
             allBalances = allBalances,
+            payPeriod = group.firstNotNullOfOrNull { it.payPeriod },
         )
     }
 

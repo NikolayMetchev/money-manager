@@ -76,6 +76,8 @@ class ImportRecord(
     val refundOf: Set<TransactionIdentifier> = emptySet(),
     /** The balances among its lines are all that the account holds, and anything else is zero. */
     val allBalances: Boolean = false,
+    /** The days that the record pays for, as a payslip states them. */
+    val payPeriod: PayPeriod? = null,
 )
 
 /** One amount. */

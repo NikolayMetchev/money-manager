@@ -77,7 +77,7 @@ internal val FEATURE_CHECKS: List<Pair<String, suspend MoneyManagerDatabase.() -
             transactions().count { it.description.startsWith("Salary ") && recordsOf(it.id).size == 1 } == 1
         },
         "a P60 that differs from the payslips by the missing month" to {
-            val check = checkTotals("$EMPLOYER #1234", "Income tax")
+            val check = checkTotals("$EMPLOYER #1234", "Income tax").single()
             check.problems.single().difference == BigDecimal("420")
         },
         "a download from a provider" to

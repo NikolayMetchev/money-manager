@@ -87,6 +87,7 @@ enum class DecisionKind {
     CATEGORY,
     NO_CATEGORY,
     NOTHING_MISSING,
+    NO_PAYSLIP,
     ANSWER,
     SAME_EVENT,
     REFUND,

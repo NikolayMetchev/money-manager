@@ -11,6 +11,7 @@ import com.moneymanager.core.model.LineAccount
 import com.moneymanager.core.model.LineFigure
 import com.moneymanager.core.model.OrderNumber
 import com.moneymanager.core.model.Outcome
+import com.moneymanager.core.model.PayPeriod
 import com.moneymanager.core.model.Place
 import com.moneymanager.core.model.SourceKey
 import com.moneymanager.core.model.SourceRow
@@ -226,6 +227,7 @@ internal data class Record(
     val stated: List<Line> = emptyList(),
     /** Its stated balances are all its account holds. */
     val allBalances: Boolean = false,
+    val payPeriod: PayPeriod? = null,
     /** A person typed it only to say what an amount was made of. */
     val onlyItemises: Boolean = false,
 ) {
@@ -394,6 +396,7 @@ internal fun recognise(batch: ImportBatch): List<Record> =
             gaps = record.gaps,
             stated = statedLines,
             allBalances = record.allBalances,
+            payPeriod = record.payPeriod,
         )
     }
 

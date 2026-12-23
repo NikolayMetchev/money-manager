@@ -106,6 +106,19 @@ data class ImportRecord(
     val refundOf: Set<TransactionIdentifier> = emptySet(),
     /** The balances it states are all that its account holds: any asset it leaves out is stated to be zero. */
     val allBalances: Boolean = false,
+    /** The days that the record pays for, as a payslip states them. */
+    val payPeriod: PayPeriod? = null,
+)
+
+/**
+ * The days that a record pays for, both included, and the first day of the year that they are counted in: 6 April for a
+ * British tax year. A payslip that doesn't say has its pay day as both.
+ */
+@Serializable
+data class PayPeriod(
+    val firstDate: LocalDate,
+    val lastDate: LocalDate,
+    val yearStart: LocalDate,
 )
 
 /** What a source says about an order: what to buy or sell, and at which price. It moves no money. */

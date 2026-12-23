@@ -181,80 +181,6 @@ suspend fun MoneyManagerDatabase.typeWorth(
     }
 }
 
-/** One total that a document states, and what the same figure of the same subject adds up to over its period. */
-data class TotalPoint(
-    val line: Long,
-    val record: Long,
-    val from: Instant,
-    val to: Instant,
-    val stated: BigDecimal,
-    val ours: BigDecimal,
-) {
-    val difference: BigDecimal get() = stated - ours
-}
-
-data class TotalCheck(
-    val subject: String,
-    val figure: String,
-    val points: List<TotalPoint>,
-    /**
-     * Where a difference first appears or changes, among totals of one period start. A difference that stays is one problem,
-     * and one that goes away is none.
-     */
-    val problems: List<TotalPoint>,
-    /** Documents that state one figure for one period, and disagree: a P60 and the year's last payslip. */
-    val disagreements: List<List<TotalPoint>>,
-)
-
-/**
- * Compares the totals stated for one figure of one subject with the figure's lines over each period (reconciliation.md,
- * "Checking totals"). A figure that no line has is added up from the totals stated for the shortest periods within.
- */
-suspend fun MoneyManagerDatabase.checkTotals(
-    subject: String,
-    figure: String,
-): TotalCheck {
-    val amounts = decisionsInForce().amounts
-    val totals =
-        reconciliationQueries.statedTotals(subject, figure).awaitAsList().map {
-            StatedTotal(
-                it.record_line_id,
-                it.record_id,
-                Instant.fromEpochSeconds(it.from_timestamp),
-                Instant.fromEpochSeconds(it.to_timestamp),
-                amounts[it.record_line_id]?.value ?: BigDecimal(it.amount),
-            )
-        }
-    val hasLines = reconciliationQueries.figureHasLines(subject, figure).awaitAsOne()
-    val movements = if (hasLines) figureMovements(subject, figure) else emptyList()
-    val points =
-        totals.map { total ->
-            val ours =
-                if (hasLines) {
-                    movements.filter { it.first in total.from..total.to }.fold(BigDecimal.ZERO) { sum, [_, amount] -> sum + amount }
-                } else {
-                    shortestWithin(total, totals).fold(BigDecimal.ZERO) { sum, part -> sum + part.amount }
-                }
-            TotalPoint(total.line, total.record, total.from, total.to, total.amount, ours)
-        }
-    val problems =
-        points.groupBy { it.from }.values.flatMap { series ->
-            // Documents of one period are each compared with the period before, not with each other.
-            var previous = BigDecimal.ZERO
-            series.groupBy { it.to }.entries.sortedBy { it.key }.flatMap { [_, same] ->
-                val before = previous
-                previous = same.last().difference
-                same.filter { it.difference.compareTo(BigDecimal.ZERO) != 0 && it.difference.compareTo(before) != 0 }
-            }
-        }
-    val disagreements =
-        points
-            .groupBy { it.from to it.to }
-            .values
-            .filter { same -> same.map { it.stated }.distinctBy { it.toLedgerUnits() }.size > 1 }
-    return TotalCheck(subject, figure, points, problems, disagreements)
-}
-
 private data class CountedLeg(
     val id: Long,
     val asset: String,
@@ -266,14 +192,6 @@ private data class StatedPoint(
     val asset: String,
     val time: Instant,
     val line: Long?,
-    val amount: BigDecimal,
-)
-
-private data class StatedTotal(
-    val line: Long,
-    val record: Long,
-    val from: Instant,
-    val to: Instant,
     val amount: BigDecimal,
 )
 
@@ -343,42 +261,6 @@ private fun checkAsset(
         points += point
     }
     return BalanceCheck(account.id, account.name, asset, points, breaks)
-}
-
-/** The figure's movements, each at the time it happened: its legs, and the parts of the lines that support a leg, once per leg. */
-private suspend fun MoneyManagerDatabase.figureMovements(
-    subject: String,
-    figure: String,
-): List<Pair<Instant, BigDecimal>> {
-    val queries = reconciliationQueries
-    val legs =
-        queries.figureLegs(subject, figure).awaitAsList().map {
-            (it.instant?.let(Instant::parse) ?: endOfDay(it.event_date)) to BigDecimal(it.amount)
-        }
-    val parts =
-        queries
-            .figureSubLines(subject, figure)
-            .awaitAsList()
-            .groupBy { it.leg_id }
-            .values
-            .flatMap { rows ->
-                val line = rows.minOf { it.record_line_id }
-                rows.filter { it.record_line_id == line }.map {
-                    (it.instant?.let(Instant::parse) ?: endOfDay(it.event_date)) to fromLedgerUnits(it.amount)
-                }
-            }
-    return legs + parts
-}
-
-/** The totals within [total]'s period that hold no shorter one, one for each period, so that they tile it. */
-private fun shortestWithin(
-    total: StatedTotal,
-    totals: List<StatedTotal>,
-): List<StatedTotal> {
-    val within = totals.filter { it.from >= total.from && it.to <= total.to }.distinctBy { it.from to it.to }
-    return within.filter { candidate ->
-        within.none { other -> other !== candidate && other.from >= candidate.from && other.to <= candidate.to }
-    }
 }
 
 /** When a leg happened: one with only a date counts at the end of its day. */

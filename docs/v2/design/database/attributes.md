@@ -222,6 +222,20 @@ CREATE TABLE record_pay_period (
 - **It isn't the period of a stated total.** Two payslips can be for one month, such as pay and a bonus, and each has a gross pay
   of its own. So a payslip's own totals are for its pay day.
 
+A person can say that there was no payslip for a hole, after unpaid leave, say. It is a decision about the payslip before the
+hole, so it stays when that payslip's file is read again:
+
+```sql
+-- There was no payslip for the days, after the payslip of the decision's record.
+CREATE TABLE decision_no_payslip (
+    decision_id INTEGER PRIMARY KEY NOT NULL,
+    first_date TEXT NOT NULL,
+    last_date TEXT NOT NULL,
+    CHECK (first_date <= last_date),
+    FOREIGN KEY (decision_id) REFERENCES decision(id) ON DELETE CASCADE
+);
+```
+
 ## Rules
 
 | # | Rule | Enforced by |

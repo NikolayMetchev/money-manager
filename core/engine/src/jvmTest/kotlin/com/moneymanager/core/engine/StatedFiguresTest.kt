@@ -191,12 +191,12 @@ class StatedFiguresTest {
             val payslips =
                 listOf(payslip(1, "2026-04-30", "20"), payslip(2, "2026-05-31", "40"), payslip(3, "2026-06-30", "60"))
             database.applyRequest(ImportRequest(listOf(batch("Payslips", payslips)), TIME)).requireSaved()
-            val check = database.checkTotals(SUBJECT, TAX)
+            val check = database.checkTotals(SUBJECT, TAX).single()
             assertEquals(listOf("20", "40", "60"), check.points.map { it.ours.plain() })
             assertEquals(emptyList(), check.problems)
 
             database.applyRequest(ImportRequest(listOf(batch("P60", listOf(p60()))), TIME)).requireSaved()
-            val withP60 = database.checkTotals(SUBJECT, TAX)
+            val withP60 = database.checkTotals(SUBJECT, TAX).single()
             assertEquals(emptyList(), withP60.problems)
             assertEquals(emptyList(), withP60.disagreements)
             assertEquals(
@@ -216,7 +216,7 @@ class StatedFiguresTest {
             database
                 .applyRequest(ImportRequest(listOf(batch("Payslips", payslips), batch("P60", listOf(p60()))), TIME))
                 .requireSaved()
-            val check = database.checkTotals(SUBJECT, TAX)
+            val check = database.checkTotals(SUBJECT, TAX).single()
             assertEquals(listOf("45"), check.problems.map { it.stated.plain() })
             assertEquals(listOf(listOf("65", "60")), check.disagreements.map { group -> group.map { it.stated.plain() } })
         }
@@ -231,7 +231,7 @@ class StatedFiguresTest {
                     record(3, "2027-04-05", stated = listOf(total(3, PAY, "210", "2026-04-01", "2026-05-31"))),
                 )
             database.applyRequest(ImportRequest(listOf(batch("Taxable pay", months)), TIME)).requireSaved()
-            val check = database.checkTotals(SUBJECT, PAY)
+            val check = database.checkTotals(SUBJECT, PAY).single()
             assertEquals(listOf("100", "200", "100"), check.points.map { it.ours.plain() })
             assertEquals(listOf("210"), check.problems.map { it.stated.plain() })
         }
@@ -259,7 +259,7 @@ class StatedFiguresTest {
                     stated = listOf(total(1, overtime.figure, "30", "2026-04-01", "2026-04-30")),
                 )
             database.applyRequest(ImportRequest(listOf(batch("Payslips", listOf(pay))), TIME)).requireSaved()
-            assertEquals(emptyList(), database.checkTotals(SUBJECT, overtime.figure).problems)
+            assertEquals(emptyList(), database.checkTotals(SUBJECT, overtime.figure).single().problems)
         }
 
     @Test

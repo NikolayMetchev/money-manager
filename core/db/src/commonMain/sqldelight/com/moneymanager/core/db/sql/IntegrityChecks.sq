@@ -271,6 +271,7 @@ SELECT decision_id FROM decision_in_force WHERE (
     CASE WHEN EXISTS (SELECT 1 FROM decision_exchanged WHERE decision_exchanged.decision_id = decision_in_force.decision_id) THEN 1 ELSE 0 END +
     CASE WHEN EXISTS (SELECT 1 FROM decision_gap_answer WHERE decision_gap_answer.decision_id = decision_in_force.decision_id) THEN 1 ELSE 0 END +
     CASE WHEN EXISTS (SELECT 1 FROM decision_gap_nothing WHERE decision_gap_nothing.decision_id = decision_in_force.decision_id) THEN 1 ELSE 0 END +
+    CASE WHEN EXISTS (SELECT 1 FROM decision_no_payslip WHERE decision_no_payslip.decision_id = decision_in_force.decision_id) THEN 1 ELSE 0 END +
     CASE WHEN EXISTS (SELECT 1 FROM decision_refund WHERE decision_refund.decision_id = decision_in_force.decision_id) THEN 1 ELSE 0 END +
     CASE WHEN EXISTS (SELECT 1 FROM decision_same_event WHERE decision_same_event.decision_id = decision_in_force.decision_id) THEN 1 ELSE 0 END +
     CASE WHEN EXISTS (SELECT 1 FROM decision_timestamp WHERE decision_timestamp.decision_id = decision_in_force.decision_id) THEN 1 ELSE 0 END +
