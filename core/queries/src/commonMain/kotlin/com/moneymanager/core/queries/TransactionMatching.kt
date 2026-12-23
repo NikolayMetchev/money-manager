@@ -71,13 +71,7 @@ internal class TransactionMatching private constructor(
             if (!filter.narrows) return null
             val owned = if (filter.people.isEmpty()) emptySet() else accountsOwnedBy(database, filter.people)
             val wanted = (filter.category as? CategoryFilter.Of)?.category
-            val categories =
-                wanted?.let { root ->
-                    val children = SpendingQueries(database).categories().groupBy { it.parent }
-                    generateSequence(listOf(root)) { level ->
-                        level.flatMap { children[it].orEmpty() }.map { it.id }.ifEmpty { null }
-                    }.flatten().toSet()
-                }
+            val categories = wanted?.let { SpendingQueries(database).categories().withAllIn(it) }
             return TransactionMatching(database, filter, owned, categories.orEmpty())
         }
     }

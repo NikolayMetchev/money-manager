@@ -289,7 +289,7 @@ WHERE transaction_version.transaction_id = ? ORDER BY change.id DESC;
 
 -- Spending.
 periodLegs:
-SELECT leg.id, leg.transaction_id, leg_account.account_id, leg.asset, leg_asset.asset_id, leg.amount
+SELECT leg.id, leg.transaction_id, leg_account.account_id, leg.asset, leg_asset.asset_id, leg.amount, leg.account, t.event_date
 FROM ledger_transaction AS t
 JOIN leg ON leg.transaction_id = t.id
 LEFT JOIN leg_account ON leg_account.leg_id = leg.id
@@ -297,6 +297,31 @@ LEFT JOIN leg_asset ON leg_asset.leg_id = leg.id
 WHERE t.event_date >= :fromDate AND t.event_date <= :toDate
 AND NOT EXISTS (SELECT 1 FROM void_transaction WHERE void_transaction.transaction_id = t.id)
 ORDER BY t.event_date, t.id;
+
+-- The first record of each transaction, which a decision about it is made of.
+firstRecords:
+SELECT transaction_id, coalesce(min(record_id), 0) AS record_id FROM transaction_record_match
+WHERE transaction_id IN ? GROUP BY transaction_id;
+
+-- Events of these days that were read and aren't counted yet.
+setAsideEvents:
+SELECT count(DISTINCT record_set_aside.event_record_id) FROM transaction_record
+JOIN record_set_aside ON record_set_aside.record_id = transaction_record.id
+WHERE transaction_record.event_date >= :fromDate AND transaction_record.event_date <= :toDate;
+
+-- The first and last day that each account has a counted amount.
+accountSpans:
+SELECT leg_account.account_id, coalesce(min(leg.event_date), '') AS first_date, coalesce(max(leg.event_date), '') AS last_date
+FROM leg_account JOIN leg ON leg.id = leg_account.leg_id
+WHERE NOT EXISTS (SELECT 1 FROM void_transaction WHERE void_transaction.transaction_id = leg.transaction_id)
+GROUP BY leg_account.account_id;
+
+-- The latest day up to :toDate that has a payment, and the earliest from :fromDate.
+latestPaymentDay:
+SELECT coalesce(max(event_date), '') FROM ledger_transaction WHERE event_date <= :toDate;
+
+earliestPaymentDay:
+SELECT coalesce(min(event_date), '') FROM ledger_transaction WHERE event_date >= :fromDate;
 
 everyTransactionCategory:
 SELECT transaction_id, category_id FROM transaction_category;
