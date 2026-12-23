@@ -61,6 +61,20 @@ CREATE TABLE api_item_error (
     PRIMARY KEY (request_id, path)
 );
 
+-- What a download's responses were read as. One that is only kept, and was never read, has no row.
+CREATE TABLE api_download_reading (
+    source_id INTEGER PRIMARY KEY NOT NULL REFERENCES source_api_download(source_id) ON DELETE CASCADE,
+    content TEXT NOT NULL CHECK (length(content) = 64)
+);
+
+-- What went wrong while downloading, in words that hold no secret.
+CREATE TABLE api_download_error (
+    source_id INTEGER NOT NULL REFERENCES source_api_download(source_id) ON DELETE CASCADE,
+    position INTEGER NOT NULL CHECK (position >= 0),
+    message TEXT NOT NULL CHECK (length(trim(message)) > 0),
+    PRIMARY KEY (source_id, position)
+) WITHOUT ROWID;
+
 insertDownload:
 INSERT INTO source_api_download (source_id) VALUES (?);
 
@@ -134,7 +148,56 @@ FROM api_request JOIN api_request_reading ON api_request_reading.request_id = ap
 LEFT JOIN api_response ON api_response.request_id = api_request.id
 WHERE api_request.source_id = ? ORDER BY api_request.id;
 
+-- Only what was added counts, or the next download would skip what wasn't.
 coverageForConnection:
 SELECT endpoint_key, max(covers_until) AS covers_until
 FROM api_download_coverage JOIN download_connection USING (source_id)
-WHERE connection_id = ? GROUP BY endpoint_key;
+WHERE connection_id = ? AND EXISTS (
+    SELECT 1 FROM api_download_reading WHERE api_download_reading.source_id = api_download_coverage.source_id
+) GROUP BY endpoint_key;
+
+downloadReading:
+SELECT content FROM api_download_reading WHERE source_id = ?;
+
+saveDownloadReading:
+INSERT INTO api_download_reading (source_id, content) VALUES (?, ?)
+ON CONFLICT (source_id) DO UPDATE SET content = excluded.content;
+
+insertDownloadError:
+INSERT INTO api_download_error (source_id, position, message) VALUES (?, ?, ?);
+
+downloadErrors:
+SELECT message FROM api_download_error WHERE source_id = ? ORDER BY position;
+
+clearItemErrors:
+DELETE FROM api_item_error WHERE request_id IN (SELECT id FROM api_request WHERE source_id = ?);
+
+clearSourceJsonPaths:
+DELETE FROM record_line_json_path WHERE source_id = ?;
+
+jsonPathsForSource:
+SELECT line_id, request_id, path FROM record_line_json_path WHERE source_id = ? ORDER BY line_id, request_id, path;
+
+requestIds:
+SELECT id FROM api_request WHERE source_id = ? ORDER BY id;
+
+downloadOfSource:
+SELECT source.produced_at, download_connection.connection_id
+FROM source JOIN download_connection ON download_connection.source_id = source.id
+WHERE source.id = ?;
+
+-- The downloads that aren't removed, oldest first: those in use, and those kept and never added.
+downloadsToReadAgain:
+SELECT api_download_identity.source_id, api_download_identity.download_key, source.produced_at,
+    api_connection.id AS connection_id, api_connection.name AS connection_name, import_strategy.name AS strategy_name,
+    EXISTS (SELECT 1 FROM api_download_reading WHERE api_download_reading.source_id = api_download_identity.source_id) AS was_read
+FROM api_download_identity JOIN source ON source.id = api_download_identity.source_id
+JOIN download_connection ON download_connection.source_id = api_download_identity.source_id
+JOIN api_connection ON api_connection.id = download_connection.connection_id
+JOIN import_strategy ON import_strategy.id = api_connection.strategy_id
+WHERE NOT EXISTS (SELECT 1 FROM source_removed WHERE source_removed.source_id = api_download_identity.source_id)
+ORDER BY api_download_identity.source_id;
+
+-- The items of the responses that records were read from.
+itemsRead:
+SELECT DISTINCT request_id, path FROM record_line_json_path WHERE source_id = ? ORDER BY request_id, path;

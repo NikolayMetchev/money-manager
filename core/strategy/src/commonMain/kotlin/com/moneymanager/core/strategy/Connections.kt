@@ -11,6 +11,7 @@ import com.moneymanager.credentialvault.StoredApiCredential
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.jsonObject
 import kotlin.time.Clock
 import kotlin.time.Instant
 
@@ -18,6 +19,8 @@ data class Connection(
     val id: Long,
     val name: String,
     val strategy: Strategy,
+    /** Its downloads are added without asking. */
+    val unasked: Boolean = false,
 ) {
     @Suppress("unused") // The connection setup UI reads these provider instructions.
     val instructions: Connect? get() = strategy.api?.connect
@@ -44,11 +47,22 @@ class Connections(
             Connection(saved.id, saved.name, strategy)
         }
 
-    suspend fun list(): List<Connection> =
-        database.strategiesQueries.connections().awaitAsList().map { row ->
-            val stored = database.strategiesQueries.strategyByName(row.strategy_name).awaitAsOne()
-            Connection(row.id, row.name, readStrategy(stored.name, stored.definition))
+    suspend fun list(): List<Connection> = database.connections()
+
+    /** Says whether [connection]'s downloads are added without asking. */
+    suspend fun setUnasked(
+        connection: Connection,
+        unasked: Boolean,
+    ) {
+        database.transaction {
+            if (unasked) {
+                database.strategiesQueries.setConnectionUnasked(connection.id)
+            } else {
+                database.strategiesQueries.clearConnectionUnasked(connection.id)
+            }
+            database.ledgerQueries.renewMark()
         }
+    }
 
     /** Recreate the connections of installed strategies from an unlocked credentials file. */
     suspend fun restore(): List<Connection> {
@@ -173,14 +187,57 @@ class Connections(
         val downloaded = downloader(connection, http).download(coverage, earlier, full)
         return PreparedDownload(connection.read(downloaded, clock(), earlier), downloaded.errors)
     }
+}
 
-    private fun readStrategy(
-        name: String,
-        definition: String,
-    ): Strategy {
-        val objectWithoutName = Json.parseToJsonElement(definition) as JsonObject
-        return StrategyJson.read(JsonObject(objectWithoutName + ("name" to JsonPrimitive(name))).toString())
+suspend fun MoneyManagerDatabase.connections(): List<Connection> {
+    val unasked = strategiesQueries.unaskedConnections().awaitAsList().toSet()
+    return strategiesQueries.connections().awaitAsList().map { row ->
+        val stored = strategiesQueries.strategyByName(row.strategy_name).awaitAsOne()
+        Connection(row.id, row.name, readStrategy(stored.name, stored.definition), row.id in unasked)
     }
+}
+
+/**
+ * The stored download [source] of [connection], read again from the responses that were kept, with the strategy as it is
+ * now. The provider isn't asked.
+ */
+suspend fun MoneyManagerDatabase.readStoredDownload(
+    connection: Connection,
+    source: Long,
+    key: String,
+    producedAt: Instant,
+): DownloadBatch {
+    // Every request is listed, also one without a response, so that each keeps its number.
+    val exchanges =
+        downloadsQueries.storedDownloadRequests(source).awaitAsList().map { row ->
+            Exchange(
+                row.request_name,
+                row.method,
+                row.url,
+                emptyMap(),
+                Instant.fromEpochMilliseconds(row.requested_at),
+                row.json.orEmpty(),
+                Instant.fromEpochMilliseconds(row.responded_at ?: row.requested_at),
+                Json.parseToJsonElement(row.scopes).jsonObject,
+                keep = row.json != null,
+            )
+        }
+    val before =
+        strategiesQueries
+            .downloadsForConnection(connection.id)
+            .awaitAsList()
+            .filter { it < source }
+            .flatMap { keptResponses(it) }
+    val download = Download(exchanges, emptyMap(), emptyList())
+    return connection.read(download, producedAt, connection.strategy.itemsByRequest(before), key)
+}
+
+private fun readStrategy(
+    name: String,
+    definition: String,
+): Strategy {
+    val objectWithoutName = Json.parseToJsonElement(definition) as JsonObject
+    return StrategyJson.read(JsonObject(objectWithoutName + ("name" to JsonPrimitive(name))).toString())
 }
 
 class PreparedDownload(

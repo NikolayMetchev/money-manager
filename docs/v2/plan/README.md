@@ -424,10 +424,12 @@ balances are the same, on the files of the tests and on [real ones](#g-groundwor
   payments, the rows left out, the new accounts and the balances of the accounts that have statements. Files added by hand,
   folders, downloads and files read again, also by strategy, are prepared, previewed and confirmed as one change. A question
   about a file is answered without reading the rest again. An erased file doesn't come back from its folder.
-- [ ] **U11b. What arrives is kept.** `keep()`, so that a file nothing reads and a download not yet added aren't lost; why a
-  download went wrong; what a folder holds and wasn't added; stored downloads read again; adding without asking, for a
-  connection too; a confirmation that doesn't work it all out again; and pages that read what is saved while a preview runs.
-  The list is in [the design](../design/ui/sources.md#what-has-to-be-added). Done before U12.
+- [x] **U11b. What arrives is kept.** `keep()` stores files and downloads before they are added. Why a download went wrong
+  is stored, and a stored download is read again. A folder file that can't be read is remembered. Folders and connections
+  can be added without asking. A preview is worked out on a copy of the database, which pages read meanwhile, and
+  confirming writes what was previewed.
+- [ ] **U11c. What U11b left for the pages.** The previews of Why still run in the database itself, so they should use a
+  copy too. `mm import` should hold back what [without asking](../design/ui/sources.md#without-asking) would. Done with U12.
 - [ ] **U12. Build:** Sources, with adding and the report
 - [x] **U13. Design:** [To do](../design/ui/todo.md). One list in three parts, one answer for all that share a question, the
   form of each kind, refusing and putting off, and the same question on the transaction and the account.

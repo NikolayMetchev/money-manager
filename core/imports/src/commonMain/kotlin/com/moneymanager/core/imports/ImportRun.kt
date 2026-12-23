@@ -23,6 +23,8 @@ class ImportRun private constructor(
     val device: Device,
     private val setAsideBefore: Set<Long>,
     private val decisionsBefore: Set<Long>,
+    /** Where a preview takes its copy from. Without one it is worked out in [database] itself. */
+    internal val ledger: Ledger?,
 ) {
     internal val folders = mutableListOf<FolderOutcome>()
     internal val files = mutableListOf<FileOutcome>()
@@ -50,15 +52,17 @@ class ImportRun private constructor(
         folder: String?,
         report: SourceReport,
     ) {
-        val status =
-            when {
-                report.new + report.changed + report.gone == 0 -> RunStatus.UNCHANGED
-                report.changed + report.gone + report.same == 0 -> RunStatus.ADDED
-                report.new + report.changed + report.same == 0 -> RunStatus.REMOVED
-                else -> RunStatus.CHANGED
-            }
         files +=
-            FileOutcome(folder, report.name, status, report.new, report.changed, report.gone, report.same, report.unreadRows)
+            FileOutcome(
+                folder,
+                report.name,
+                report.status(),
+                report.new,
+                report.changed,
+                report.gone,
+                report.same,
+                report.unreadRows,
+            )
         if (report.unreadRows > 0) {
             needs(AttentionKind.UNREAD, report.name, "${report.unreadRows} row(s) couldn't be read")
         }
@@ -115,13 +119,14 @@ class ImportRun private constructor(
             device: Device,
         ): ImportRun {
             ledger.writeLock?.let { throw LedgerLockedException(it) }
-            return on(ledger.database, device)
+            return on(ledger.database, device, ledger)
         }
 
         /** Of a database that is known to take changes. */
         internal suspend fun on(
             database: MoneyManagerDatabase,
             device: Device,
+            ledger: Ledger? = null,
         ): ImportRun =
             ImportRun(
                 database,
@@ -136,6 +141,16 @@ class ImportRun private constructor(
                     .awaitAsList()
                     .map { it.decision_id }
                     .toSet(),
+                ledger,
             )
     }
 }
+
+/** What became of a source, by what happened to its records. */
+internal fun SourceReport.status(): RunStatus =
+    when {
+        new + changed + gone == 0 -> RunStatus.UNCHANGED
+        changed + gone + same == 0 -> RunStatus.ADDED
+        new + changed + same == 0 -> RunStatus.REMOVED
+        else -> RunStatus.CHANGED
+    }

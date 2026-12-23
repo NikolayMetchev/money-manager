@@ -142,7 +142,7 @@ class ReadAgainTest {
                 assertEquals(RequestStatus.SAVED, it.applyRequest(ImportRequest(listOf(read.file), at.onTestDevice())).status)
                 val source =
                     it.filesQueries
-                        .filesToReadAgain()
+                        .filesToReadAgain(with_kept = 1L)
                         .awaitAsList()
                         .single()
                         .source_id

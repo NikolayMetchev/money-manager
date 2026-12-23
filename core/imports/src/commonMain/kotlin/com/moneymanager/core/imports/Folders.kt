@@ -11,12 +11,14 @@ import kotlin.time.Clock
 
 /**
  * Looks through [folders] and reads what is new. Only this device's own folders on a disk can be looked in. One folder or
- * file that fails never stops the rest.
+ * file that fails never stops the rest. A file that couldn't be read before is only listed, unless [again] has its path
+ * or it or the strategies changed.
  */
 suspend fun ImportRun.prepareFolders(
     scope: TaskScope,
     scanner: FolderScanner,
     folders: List<FolderEntry>,
+    again: Set<String> = emptySet(),
 ): Adding {
     val strategies = fileStrategies()
     val here =
@@ -37,11 +39,11 @@ suspend fun ImportRun.prepareFolders(
             scope.child("folder:${folder.id}", folder.name, "Looking through it") {
                 val scan =
                     if (local) {
-                        scanner.scanLocal(folder.id, strategies)
+                        scanner.scanLocal(folder.id, strategies, again)
                     } else {
-                        scanner.scanDrive(folder.id, strategies)
+                        scanner.scanDrive(folder.id, strategies, again)
                     }
-                adding += scanned(folder.name, scan)
+                adding += scanned(folder, scan)
                 "Done"
             }
         }.onFailure { failed ->
@@ -58,9 +60,10 @@ suspend fun ImportRun.prepareFolders(
 }
 
 private fun scanned(
-    folder: String,
+    entry: FolderEntry,
     scan: FolderScan,
 ): Adding {
+    val folder = entry.name
     val origins = scan.places.associate { [source, path] -> source to Origin(folder, path) }
     val [asked, failed] = scan.problems.partition { it.waiting != null }
     return Adding(
@@ -72,6 +75,7 @@ private fun scanned(
                 Question(folder, problem.path, waiting.file, waiting.reading, waiting = waiting)
             },
         folders = listOf(PreparedFolder(folder)),
+        unasked = if (entry.unasked) scan.found else emptySet(),
         attention = failed.map { Attention(AttentionKind.FILE, "$folder/${it.path}", it.reason) },
     )
 }

@@ -219,7 +219,7 @@ sealed interface RequestDecision {
  */
 suspend fun MoneyManagerDatabase.previewRequest(request: ImportRequest): ImportPreview {
     val prepared = prepared(request)
-    val identities = prepared.files.associateWith { it.readingIdentity() }
+    val identities = prepared.identities()
     return withContext(RequestChange()) {
         this@previewRequest.transactionWithResult {
             val mark = this@previewRequest.mark()
@@ -228,6 +228,15 @@ suspend fun MoneyManagerDatabase.previewRequest(request: ImportRequest): ImportP
         }
     }
 }
+
+private class Identities(
+    val files: Map<FileBatch, ReadingIdentity>,
+    val downloads: Map<SourceKey, String>,
+)
+
+/** Worked out before a transaction, as hashing may suspend. */
+private suspend fun ImportRequest.identities(): Identities =
+    Identities(files.associateWith { it.readingIdentity() }, downloads.associate { it.batch.source to it.readingIdentity() })
 
 /** What is kept of a request until it is confirmed, so that nothing a caller still holds can change it. */
 private fun prepared(request: ImportRequest): ImportRequest =
@@ -254,7 +263,7 @@ suspend fun MoneyManagerDatabase.applyUnlessMore(
         } catch (refused: IllegalArgumentException) {
             return ImportPreview.refused(refused)
         }
-    val identities = prepared.files.associateWith { it.readingIdentity() }
+    val identities = prepared.identities()
     return withContext(RequestChange()) {
         this@applyUnlessMore.transactionWithResult {
             val mark = this@applyUnlessMore.mark()
@@ -276,8 +285,7 @@ suspend fun MoneyManagerDatabase.applyRequest(request: ImportRequest): ImportRep
         } catch (refused: IllegalArgumentException) {
             return refusedReport(refused)
         }
-    val identities = checked.files.associateWith { it.readingIdentity() }
-    return this.saved(checked, identities)
+    return this.saved(checked, checked.identities())
 }
 
 class ImportPreview internal constructor(
@@ -298,7 +306,7 @@ class ImportPreview internal constructor(
 
 private suspend fun MoneyManagerDatabase.saved(
     request: ImportRequest,
-    identities: Map<FileBatch, ReadingIdentity>,
+    identities: Identities,
     expectedMark: String? = null,
 ): ImportReport =
     // Outside the transaction, so it runs on the caller's thread throughout.
@@ -313,13 +321,14 @@ private suspend fun MoneyManagerDatabase.saved(
 /** Does the whole request inside the caller's transaction, and reports the difference it made. */
 private suspend fun MoneyManagerDatabase.run(
     request: ImportRequest,
-    identities: Map<FileBatch, ReadingIdentity>,
+    identities: Identities,
     status: RequestStatus,
 ): ImportReport {
     val matching = this.canChangeMatches(request)
     // Balances are only checked for the accounts of sources, and a request of edits alone has none.
     val checked = request.files.isNotEmpty() || request.downloads.isNotEmpty() || request.sourceChanges.isNotEmpty()
-    val before = if (matching) this.snapshot(withChecks = checked) else null
+    val typed = request.typed.isNotEmpty()
+    val before = if (matching) this.snapshot(withChecks = checked, withTyped = typed) else null
     val mark = before?.mark ?: this.mark()
     var saved = emptyList<SavedTyped>()
     try {
@@ -335,7 +344,7 @@ private suspend fun MoneyManagerDatabase.run(
         // Before a source goes, so that its decisions aren't kept for another record just to be missed here.
         val [withdrawn, decided] = request.decisions.partition { it is RequestDecision.Withdraw }
         for (decision in withdrawn) this.decide(decision, request.time)
-        this.applyImport(request.files, request.time, identities, request.downloads)
+        this.applyImport(request.files, request.time, identities.files, request.downloads, identities.downloads)
         this.applyFolderLinks(request.folderLinks, request.keepReplacedSources, request.time)
         // What comes back is matched before anything goes, so a transaction that one source leaves to another stays the same one.
         val [restored, removed] = request.sourceChanges.entries.partition { it.value == SourceChange.RESTORE }
@@ -352,7 +361,7 @@ private suspend fun MoneyManagerDatabase.run(
     // What only shows differently is not worth reading the whole ledger for.
     if (before == null) return ImportReport(status, changed = this.mark() != mark)
     return this
-        .report(status, before, this.snapshot(withChecks = checked), request)
+        .report(status, before, this.snapshot(withChecks = checked, withTyped = typed), request)
         .copy(typedSources = saved.map { it.key })
 }
 

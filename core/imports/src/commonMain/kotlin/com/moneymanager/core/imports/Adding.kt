@@ -26,6 +26,8 @@ class Adding internal constructor(
     internal val files: List<FileOutcome> = emptyList(),
     internal val downloadOutcomes: List<DownloadOutcome> = emptyList(),
     internal val attention: List<Attention> = emptyList(),
+    /** The sources of folders and connections that are added without asking. See [ImportRun.addUnasked]. */
+    internal val unasked: Set<SourceKey> = emptySet(),
 ) {
     /** Whether there is nothing to save. What needs a person is said by [ImportRun.confirm] all the same. */
     val isEmpty: Boolean get() = found.isEmpty
@@ -40,6 +42,7 @@ class Adding internal constructor(
             files + other.files,
             downloadOutcomes + other.downloadOutcomes,
             attention + other.attention,
+            unasked + other.unasked,
         )
 
     /** Without the file or download of [source], which stays where it is. */
@@ -55,7 +58,7 @@ class Adding internal constructor(
         found: FolderScan = this.found,
         origins: Map<SourceKey, Origin> = this.origins,
         questions: List<Question> = this.questions,
-    ): Adding = Adding(found, origins, questions, folders, downloads, files, downloadOutcomes, attention)
+    ): Adding = Adding(found, origins, questions, folders, downloads, files, downloadOutcomes, attention, unasked)
 }
 
 /** The folder a source was found in, if any, and what to call it. */
@@ -82,11 +85,13 @@ internal data class PreparedFolder(
     val status: RunStatus? = null,
 )
 
-/** A download that was made and isn't saved. */
+/** A download that is kept and isn't added. */
 internal class PreparedConnection(
     val connection: String,
     val strategy: String,
     val source: SourceKey,
     /** What the download says went wrong, already without any secret. */
     val errors: List<String>,
+    /** It was stored before, and is read again. */
+    val again: Boolean = false,
 )

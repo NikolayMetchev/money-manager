@@ -181,7 +181,8 @@ internal fun refusedReport(refused: IllegalArgumentException) =
         unbalanced = (refused as? DoesNotAddUp)?.differences.orEmpty(),
     )
 
-internal fun staleReport() = ImportReport(RequestStatus.STALE, problems = listOf("The database changed after the preview"))
+/** What confirming says when something was saved since the preview. */
+fun staleReport() = ImportReport(RequestStatus.STALE, problems = listOf("The database changed after the preview"))
 
 internal class Snapshot(
     val mark: String,
@@ -208,19 +209,34 @@ internal class SourceState(
 
 internal suspend fun MoneyManagerDatabase.mark(): String = this.ledgerQueries.mark().awaitAsOne()
 
-internal suspend fun MoneyManagerDatabase.snapshot(withChecks: Boolean = false): Snapshot {
+/** [withTyped] also counts what a person typed, which is no file and is only asked for by a request that types. */
+internal suspend fun MoneyManagerDatabase.snapshot(
+    withChecks: Boolean = false,
+    withTyped: Boolean = false,
+): Snapshot {
     val queries = this.reportQueries
     val lines =
         queries.reportRecordLines().awaitAsList().groupBy({ it.record_id }, { "${it.standing} ${it.account} ${it.asset} ${it.amount}" })
     val records = queries.reportRecords().awaitAsList().groupBy { it.source_id }
-    val sources =
-        queries.reportSources().awaitAsList().associate { source ->
-            val fingerprints =
-                records[source.source_id].orEmpty().associate { record ->
-                    record.id to "${record.event_date}|${record.description}|${lines[record.id].orEmpty().joinToString(";")}"
-                }
-            SourceKey(source.checksum) to SourceState(source.source_id, source.name, fingerprints, source.unread.toInt())
+
+    fun fingerprints(source: Long) =
+        records[source].orEmpty().associate { record ->
+            record.id to "${record.event_date}|${record.description}|${lines[record.id].orEmpty().joinToString(";")}"
         }
+    val read =
+        queries.reportSources().awaitAsList().associate { source ->
+            SourceKey(source.checksum) to
+                SourceState(source.source_id, source.name, fingerprints(source.source_id), source.unread.toInt())
+        }
+    val typed =
+        if (withTyped) {
+            queries.reportTypedSources().awaitAsList().associate { source ->
+                SourceKey("typed:$source") to SourceState(source, "Typed by you", fingerprints(source), 0)
+            }
+        } else {
+            emptyMap()
+        }
+    val sources = read + typed
     val allLegs = queries.reportLegs().awaitAsList()
     val legs =
         allLegs.groupBy({ it.transaction_id }, {
@@ -318,8 +334,13 @@ internal suspend fun MoneyManagerDatabase.report(
     val named = request.files.map { it.batch.source } + request.downloads.map { it.batch.source } + changedSources
     val leftOut = request.leftOutRows()
     val unread = request.unreadRows()
+    // What was typed counts where it differs: it is asked for by its own records, not as a file is. A snapshot only has it
+    // when the request types.
+    val typed =
+        (before.sources.keys + after.sources.keys)
+            .filter { it.isTyped && before.sources[it]?.records != after.sources[it]?.records }
     // A file that another takes the place of goes without being named.
-    val involved = (named + (before.sources.keys - after.sources.keys)).toSet()
+    val involved = (named + typed + (before.sources.keys - after.sources.keys)).toSet()
     val counts = paymentCounts(involved, before, after)
     val sources =
         (before.sources.keys + after.sources.keys + named)

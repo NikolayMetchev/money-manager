@@ -1,6 +1,7 @@
 package com.moneymanager.core.strategy
 
 import com.moneymanager.core.engine.FileBatch
+import com.moneymanager.core.engine.KeptFile
 import com.moneymanager.core.engine.PdfContent
 import com.moneymanager.core.engine.PdfMethod
 import com.moneymanager.core.engine.PdfPageContent
@@ -221,6 +222,12 @@ private suspend fun batchOf(
         orders = output.orders,
     )
 }
+
+/** [file] as it is kept before it is read, or if nothing reads it. */
+suspend fun keptFile(
+    file: SourceFile,
+    time: Instant,
+): KeptFile = KeptFile(SourceKey(fileChecksum(file.bytes)), file.name, file.bytes, time)
 
 internal suspend fun fileChecksum(bytes: ByteArray): String =
     CryptographyProvider.Default

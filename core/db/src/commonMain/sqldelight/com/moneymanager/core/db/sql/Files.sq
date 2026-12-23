@@ -241,6 +241,9 @@ SELECT source_file.source_id, source_file.name, source_file.checksum, source.pro
 FROM source_file JOIN source ON source.id = source_file.source_id
 WHERE NOT EXISTS (SELECT 1 FROM source_removed WHERE source_removed.source_id = source_file.source_id)
     AND NOT EXISTS (SELECT 1 FROM source_catalog WHERE source_catalog.source_id = source_file.source_id)
+    AND (CAST(:with_kept AS INTEGER) = 1 OR EXISTS (
+        SELECT 1 FROM file_reading_identity WHERE file_reading_identity.source_id = source_file.source_id
+    ))
 ORDER BY source_file.source_id;
 
 pdfLines:

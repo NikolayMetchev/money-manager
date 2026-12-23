@@ -27,6 +27,7 @@ internal suspend fun MoneyManagerDatabase.storedRecords(
             .allIdentifiers()
             .awaitAsList()
             .groupBy { it.record_id }
+    val paths = storedJsonPaths(source)
     return ledger.sourceRecords(source).awaitAsList().map { record ->
         val kinds = reconciliationQueries.recordStatedKinds(record.id).awaitAsList().associateBy { it.id }
         val [stated, lines] =
@@ -50,6 +51,7 @@ internal suspend fun MoneyManagerDatabase.storedRecords(
                             Place.Cell(it.sheet.toInt(), it.row_number.toInt(), it.column_number.toInt())
                         },
                         line.id,
+                        jsonPaths = paths[line.id].orEmpty(),
                     )
                 }.partition { it.standing is Standing.Stated }
         Record(
@@ -141,12 +143,23 @@ private fun pairLines(
     fun supports(
         old: Line,
         new: Line,
-    ): Boolean = sameStanding(old.standing, new.standing) && old.cells.isNotEmpty() && old.cells.toSet() == new.cells.toSet()
+    ): Boolean {
+        val places = old.cells + old.jsonPaths
+        return sameStanding(old.standing, new.standing) && places.isNotEmpty() && places.toSet() == (new.cells + new.jsonPaths).toSet()
+    }
+
+    // The lines of one item of a download are all at its place, so their amounts tell them apart.
+    fun alike(
+        old: Line,
+        new: Line,
+    ): Boolean = supports(old, new) && (old.jsonPaths.isEmpty() || old.movement.sameAmount(new.movement))
     return next.map { line ->
-        val old = previous.singleOrNull { supports(it, line) }
-        if (old != null && next.count { supports(old, it) } == 1) line.copy(id = old.id) else line
+        val old = previous.singleOrNull { supports(it, line) } ?: previous.singleOrNull { it.jsonPaths.isNotEmpty() && alike(it, line) }
+        if (old != null && next.count { alike(old, it) } == 1) line.copy(id = old.id) else line
     }
 }
+
+private fun Movement.sameAmount(other: Movement): Boolean = asset == other.asset && amount.compareTo(other.amount) == 0
 
 /** The same standing; for stated figures, the same kind of figure, whenever it holds. */
 private fun sameStanding(
