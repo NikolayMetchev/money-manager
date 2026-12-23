@@ -1,10 +1,16 @@
 package com.moneymanager.pages.todo
 
 import com.moneymanager.core.engine.Edit
+import com.moneymanager.core.engine.EntityKind
 import com.moneymanager.core.engine.QuestionRef
 import com.moneymanager.core.engine.RequestDecision
+import com.moneymanager.core.engine.TypedFact
+import com.moneymanager.core.engine.TypedRecord
+import com.moneymanager.core.model.SourceKey
 import com.moneymanager.pages.frame.PageRef
+import com.moneymanager.pages.frame.Place
 import com.moneymanager.pages.parts.Figure
+import com.moneymanager.pages.transactions.JoinComparison
 import kotlinx.datetime.LocalDate
 
 /** The page of one question. */
@@ -16,6 +22,7 @@ data class QuestionPageRef(
 enum class ToDoPart(
     val title: String,
 ) {
+    NOT_ADDED("Not added yet"),
     NOT_SETTLED("Not settled yet"),
     WORTH_A_LOOK("Worth a look"),
 }
@@ -53,6 +60,21 @@ data class Said(
     val amounts: List<Figure>,
     /** The payment that it is counted in, or null while it isn't. */
     val transaction: Long?,
+    /** Its place in the source, or else the source. */
+    val opens: PageRef? = null,
+)
+
+/** A way on from a question that nothing here answers. */
+data class Lead(
+    val label: String,
+    val place: Place,
+)
+
+/** An account or an asset that isn't in the app: a name for it makes it, with [facts]. */
+data class NewThing(
+    val label: String,
+    val kind: EntityKind,
+    val facts: List<TypedFact>,
 )
 
 /** One answer to a question. It is saved as one change. */
@@ -61,6 +83,9 @@ data class Answer(
     val detail: String = "",
     val edits: List<Edit> = emptyList(),
     val decisions: List<RequestDecision> = emptyList(),
+    val typed: List<TypedRecord> = emptyList(),
+    /** Sources that a person typed, which are taken away. */
+    val removes: List<SourceKey> = emptyList(),
     /** It settles more than what is on the page, so what it does is shown before it is saved. */
     val showFirst: Boolean = false,
 )
@@ -94,6 +119,8 @@ data class GapForm(
     /** The asset that was sent. */
     val sentAsset: Long?,
     val payer: Long?,
+    /** Where the last answer of this name put it, which is offered again. */
+    val last: Pick? = null,
 )
 
 data class QuestionPage(
@@ -108,6 +135,10 @@ data class QuestionPage(
     val answers: List<Answer> = emptyList(),
     val gap: GapForm? = null,
     val putOffUntil: LocalDate? = null,
+    /** The two payments side by side, where the question is whether they are one. */
+    val comparison: JoinComparison? = null,
+    val leads: List<Lead> = emptyList(),
+    val new: NewThing? = null,
     /** The question to open after this one is answered. */
     val next: QuestionPageRef? = null,
 )

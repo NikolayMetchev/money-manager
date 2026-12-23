@@ -681,7 +681,7 @@ exclude:
       - core/engine/src/commonMain/kotlin/com/moneymanager/core/engine/Comparisons.kt
       # [2] - temporary: dateOf: used only higher in the stack. This line goes with the first use.
       - core/engine/src/commonMain/kotlin/com/moneymanager/core/engine/DecisionsInForce.kt
-      # [2] - temporary: NewOwner, confirmed, refuse, removeEntityFact: used only higher in the stack. This line goes with the first use.
+      # [2] - temporary: NewOwner, refuse, removeEntityFact: used only higher in the stack. This line goes with the first use.
       - core/engine/src/commonMain/kotlin/com/moneymanager/core/engine/EntityEdits.kt
       # [2] - temporary: ShownTransaction: used only higher in the stack. This line goes with the first use.
       - core/engine/src/commonMain/kotlin/com/moneymanager/core/engine/ImportReport.kt
@@ -691,13 +691,13 @@ exclude:
       - core/engine/src/commonMain/kotlin/com/moneymanager/core/engine/Requests.kt
       # [2] - temporary: DatabaseRow, Decided, PdfLineBox, PdfMethod, PdfPageContent, Via, databaseRows, exchangeHalf, landingVariants, landings, passesThrough, variants: used only higher in the stack. This line goes with the first use.
       - core/engine/src/commonMain/kotlin/com/moneymanager/core/engine/Transfer.kt
-      # [2] - temporary: Adding, Origin, PreparedConnection, Question, attention, changing, downloadOutcomes, errors, leavingOut, origins, unasked: used only higher in the stack. This line goes with the first use.
+      # [2] - temporary: Adding, Origin, PreparedConnection, attention, changing, downloadOutcomes, errors, leavingOut, origins, unasked: used only higher in the stack. This line goes with the first use.
       - core/imports/src/commonMain/kotlin/com/moneymanager/core/imports/Adding.kt
       # [2] - temporary: applyUnlessMoreOnCopy, previewOnCopy: used only higher in the stack. This line goes with the first use.
       - core/imports/src/commonMain/kotlin/com/moneymanager/core/imports/Change.kt
       # [2] - temporary: ADDED, AttentionKind, CONNECTION, ELSEWHERE, HELD, REMOVED, RunStatus, SET_ASIDE, UNREAD: used only higher in the stack. This line goes with the first use.
       - core/imports/src/commonMain/kotlin/com/moneymanager/core/imports/ImportOutcome.kt
-      # [2] - temporary: Previewed, Refusal, Try, attempt, notes: used only higher in the stack. This line goes with the first use.
+      # [2] - temporary: Previewed, Refusal, attempt, notes: used only higher in the stack. This line goes with the first use.
       - core/imports/src/commonMain/kotlin/com/moneymanager/core/imports/Preview.kt
       # [2] - temporary: addUnasked: used only higher in the stack. This line goes with the first use.
       - core/imports/src/commonMain/kotlin/com/moneymanager/core/imports/Unasked.kt

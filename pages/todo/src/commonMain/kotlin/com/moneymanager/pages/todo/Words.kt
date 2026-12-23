@@ -6,7 +6,6 @@ import com.moneymanager.core.queries.Question
 import com.moneymanager.core.queries.QuestionLine
 import com.moneymanager.core.queries.QuestionRecord
 import com.moneymanager.core.queries.QuestionSubject
-import com.moneymanager.core.queries.UNRESOLVED_ASSET
 import com.moneymanager.pages.parts.Figure
 import com.moneymanager.pages.parts.Signs
 import com.moneymanager.pages.parts.dateText
@@ -53,7 +52,7 @@ internal fun title(
         }
 
         is QuestionSubject.SetAside -> {
-            if (subject.reason == UNRESOLVED_ASSET) "Which asset is it?" else "The sources don't agree"
+            "The sources don't agree"
         }
 
         is QuestionSubject.Matches -> {
@@ -76,6 +75,18 @@ internal fun title(
         is QuestionSubject.Whose -> {
             subject.card?.let { "Whose card ends in $it?" } ?: "Which account is ${subject.name}?"
         }
+
+        is QuestionSubject.WhichAsset -> {
+            "Which ${subject.code} is it?"
+        }
+
+        is QuestionSubject.NotListedPayment -> {
+            "${subject.account} doesn't list what you typed, $amount"
+        }
+
+        is QuestionSubject.NotAdded -> {
+            "${counted(subject.files.size, "file")} not added"
+        }
     }
 }
 
@@ -88,12 +99,43 @@ internal fun about(
     val where = first?.lines?.firstOrNull { it.own }?.accountWords ?: first?.sourceName.orEmpty()
     val many = if (question.settles > 1) counted(question.settles, "payment") else day(question.date)
     return when (val subject = question.subject) {
-        is QuestionSubject.Gap -> "${subject.account}, ${counted(subject.gaps.size, "payment")}"
-        is QuestionSubject.SameAccount -> accountReason(subject.suggestion.reason)
-        is QuestionSubject.Unreadable -> subject.reason
-        is QuestionSubject.Lost -> subject.content.record.description
-        is QuestionSubject.Whose -> counted(question.settles, "payment")
-        else -> listOf(where, many).filter { it.isNotEmpty() }.joinToString(", ")
+        is QuestionSubject.Gap -> {
+            "${subject.account}, ${counted(subject.gaps.size, "payment")}"
+        }
+
+        is QuestionSubject.SameAccount -> {
+            accountReason(subject.suggestion.reason)
+        }
+
+        is QuestionSubject.Unreadable -> {
+            subject.reason
+        }
+
+        is QuestionSubject.Lost -> {
+            subject.content.record.description
+        }
+
+        is QuestionSubject.Whose -> {
+            counted(question.settles, "payment")
+        }
+
+        is QuestionSubject.WhichAsset -> {
+            counted(question.settles, "payment")
+        }
+
+        is QuestionSubject.NotListedPayment -> {
+            listOf(first?.description.orEmpty(), day(question.date))
+                .filter { it.isNotEmpty() }
+                .joinToString(", ")
+        }
+
+        is QuestionSubject.NotAdded -> {
+            subject.reason
+        }
+
+        else -> {
+            listOf(where, many).filter { it.isNotEmpty() }.joinToString(", ")
+        }
     }
 }
 
