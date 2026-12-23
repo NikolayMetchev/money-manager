@@ -34,7 +34,8 @@ FROM ledger_transaction
 ORDER BY ledger_transaction.id;
 
 reportLegs:
-SELECT leg.transaction_id, leg.account, leg.asset, leg.amount, leg_account.account_id, leg_asset.asset_id FROM leg
+SELECT leg.transaction_id, leg.account, leg.asset, leg.amount, leg.event_date, leg.timestamp, leg.date_only,
+    leg_account.account_id, leg_asset.asset_id FROM leg
 LEFT JOIN leg_account ON leg_account.leg_id = leg.id
 LEFT JOIN leg_asset ON leg_asset.leg_id = leg.id
 ORDER BY leg.transaction_id, leg.account, leg.asset, leg.amount;

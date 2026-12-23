@@ -64,10 +64,12 @@ internal suspend fun MoneyManagerDatabase.replaceConclusions(
         if (keptId != null && index !in rewritten) continue
         val transaction =
             if (keptId != null) {
-                queries.updateTransaction(conclusion.date, conclusion.description, keptId)
+                val time = conclusion.time
+                queries.updateTransaction(time.date, time.timestamp, time.dateOnly, conclusion.description, keptId)
                 keptId
             } else {
-                queries.insertTransaction(conclusion.date, conclusion.description)
+                val time = conclusion.time
+                queries.insertTransaction(time.date, time.timestamp, time.dateOnly, conclusion.description)
                 queries.lastId().awaitAsOne().also { this.decisionsQueries.saveTransactionMade(it, change) }
             }
         this.writeConclusion(transaction, conclusion)
@@ -81,22 +83,29 @@ private suspend fun MoneyManagerDatabase.unchanged(
 ): Boolean {
     if (records != conclusion.records.map { it.id }.toSet()) return false
     val stored = this.ledgerQueries.transaction(transaction).awaitAsOne()
-    if (stored.event_date != conclusion.date || stored.description != conclusion.description || stored.void_reason != conclusion.void) {
+    val time = conclusion.time
+    if (Stored(stored.event_date, stored.timestamp, stored.date_only) != time.stored() ||
+        stored.description != conclusion.description ||
+        stored.void_reason != conclusion.void
+    ) {
         return false
     }
     val old =
         this.ledgerQueries
             .transactionLegsWithAccounts(transaction)
             .awaitAsList()
-            .map { it.id to Movement(it.account, it.asset, BigDecimal(it.amount), accountId = it.account_id, assetId = it.asset_id) }
+            .map {
+                val movement = Movement(it.account, it.asset, BigDecimal(it.amount), accountId = it.account_id, assetId = it.asset_id)
+                Triple(it.id, movement, Stored(it.event_date, it.timestamp, it.date_only))
+            }
     val parts =
         this.ledgerQueries
             .subLegs(transaction)
             .awaitAsList()
             .groupBy({ it.leg_id }, { SubLine(it.description, fromLedgerUnits(it.amount)).said() })
-    return old.map { [id, movement] -> movement to parts[id].orEmpty() }.groupingBy { it }.eachCount() ==
+    return old.map { [id, movement, at] -> Triple(movement, at, parts[id].orEmpty()) }.groupingBy { it }.eachCount() ==
         conclusion.legs
-            .map { leg -> leg.movement to leg.subLines.map { it.said() } }
+            .zip(conclusion.legTimes) { leg, at -> Triple(leg.movement, at.stored(), leg.subLines.map { it.said() }) }
             .groupingBy { it }
             .eachCount()
 }
@@ -109,9 +118,17 @@ private suspend fun MoneyManagerDatabase.writeConclusion(
     conclusion.records.forEach { queries.matchRecord(it.id, transaction) }
     conclusion.void?.let { queries.voidTransaction(transaction, it) }
     val matched = mutableSetOf<Long>()
-    for (leg in conclusion.legs) {
+    for ([leg, time] in conclusion.legs.zip(conclusion.legTimes)) {
         val movement = leg.movement
-        queries.insertLeg(transaction, movement.account, movement.asset, movement.amount.toString())
+        queries.insertLeg(
+            transaction,
+            movement.account,
+            movement.asset,
+            movement.amount.toString(),
+            time.date,
+            time.timestamp,
+            time.dateOnly,
+        )
         val legId = queries.lastId().awaitAsOne()
         movement.accountId?.let { entitiesQueries.saveLegAccount(legId, it) }
         movement.assetId?.let { assetsQueries.saveLegAsset(legId, it) }
@@ -122,6 +139,15 @@ private suspend fun MoneyManagerDatabase.writeConclusion(
         leg.workedOut?.let { queries.saveWorkedOut(legId, it) }
     }
 }
+
+/** A time as the database holds it. */
+private data class Stored(
+    val date: String,
+    val timestamp: Long,
+    val dateOnly: Long,
+)
+
+private fun Moment.stored() = Stored(date, timestamp, dateOnly)
 
 /** What a part says, to tell whether the parts of an amount are still the same. */
 private fun SubLine.said(): Pair<String, String> = description to amount.toLedgerUnits()

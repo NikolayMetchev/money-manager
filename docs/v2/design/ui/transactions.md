@@ -427,15 +427,6 @@ rows that are on the screen or near it are kept.
 
 ### What has to be added
 
-**A date and a time for each amount** (U7c). The [design](../database/transactions.md#schema) has them, and the database has
-one date for the whole transaction, without a time. So a day's payments are in the order they were added, and an account
-isn't in the order of its statement:
-
-- `leg` and `ledger_transaction` get their time, and whether it is only a date. Both lists and the balance after each row are
-  in that order. `TransactionPosition` holds it, and `LegLine` has its own.
-- `CorrectDate` takes a time as well (`EventTime`). It is about one record, so it changes the dates of the amounts that this
-  record knows about, and no others.
-
 **The queries, with the page** (U8), each with a limit in `QuerySpeedTest`:
 
 - **`TransactionFilter`:** person, amount, text, source, category or none, attribute, and "isn't counted". For what has no

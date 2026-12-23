@@ -8,6 +8,7 @@ import com.moneymanager.core.engine.AnswerAccount
 import com.moneymanager.core.engine.AnswerLine
 import com.moneymanager.core.engine.ImportRequest
 import com.moneymanager.core.engine.RequestDecision
+import com.moneymanager.core.model.EventTime
 
 /** What a person does about what files say: void, correct, refund, answer a gap, link a comparison's account and remove. */
 internal suspend fun SampleContext.addDecisions() {
@@ -41,7 +42,7 @@ internal suspend fun SampleContext.addDecisions() {
                     RequestDecision.Adopt(record(COMPARISON_FILE, "Referral reward")),
                     // The shop on each bank is a different payment.
                     RequestDecision.SameEvent(record(MONZO_FILE, "Weekly shop"), record(SANTANDER_FILE, TESCO_PAYMENT), same = false),
-                    RequestDecision.CorrectDate(record(MONZO_FILE, "Morning coffee"), dates.daysAgo(59)),
+                    RequestDecision.CorrectDate(record(MONZO_FILE, "Morning coffee"), EventTime.DateOnly(dates.daysAgo(59))),
                     RequestDecision.CorrectAmounts(cardAmounts()),
                 ),
         ),

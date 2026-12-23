@@ -38,9 +38,9 @@ class ReconciliationTest {
                 ledger.linkRow(total, source, 0, 1)
                 reconciliation.saveStatedTotal(total, "Acme #42", "Income tax", 1, 10)
                 assertEquals("4120", reconciliation.totalAmountsForFigure("Acme #42", "Income tax").awaitAsOne().amount)
-                ledger.insertTransaction("2026-12-01", "")
+                ledger.insertTransaction("2026-12-01", 0, 1, "")
                 val transaction = ledger.lastId().awaitAsOne()
-                ledger.insertLeg(transaction, "Bank", "GBP", "640")
+                ledger.insertLeg(transaction, "Bank", "GBP", "640", "2026-12-01", 0, 1)
                 val leg = ledger.lastId().awaitAsOne()
                 assertFails { ledger.matchLine(balance, leg) }
                 ledger.deleteTransaction(transaction)
