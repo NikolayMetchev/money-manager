@@ -304,21 +304,18 @@ are read for the rows in view.
 
 ### What has to be added
 
-**The engine, before the page can be built** (U17a):
+**The engine has what the page needs** (U17a):
 
-- **One of theirs against several of ours.** Several `SameEvent` decisions on one record of theirs pair only the first of
-  ours, and the others are left as "only we have". All of them have to be one pair, whatever they add up to, and whichever
-  side has several. The same goes for the decisions of an [older copy](../database/reconciliation.md#the-newest-source-wins).
-- **Many decisions are worked out once.** Every decision now matches all records again, so ignoring 300 events matches them
-  300 times. A request has to do it once, after its last decision.
-- **What only compares matches nothing again.** Ignoring, pairing and linking can't change a transaction, unless the event
-  was adopted. Only then is there something to work out.
-- **An account that is made by the answer:** `LinkComparisonAccount` takes an `AnswerAccount`, as `CorrectAccount`
-  and `AnswerGap` do, so that "a new one with that name" is one request.
-- **`ComparisonReport` says what it did.** How each pair was found, which [the page](#how-sure-it-is) puts in words. Every
-  decision with its id: those of a pair, "not the same", each link, "none of ours", ignored, and adopted. Links that were
-  made by name. Who ignored an event, a person or its source. Which pairs are adopted events with themselves. What wasn't
-  compared, for each of the reasons. The days that were covered.
+- **One pair from several decisions.** Decisions about one event of theirs, or about one transaction of ours, make one pair,
+  whatever it adds up to and whichever side has several. Those of an [older
+  copy](../database/reconciliation.md#the-newest-source-wins) count too, and the latest about a transaction holds.
+- **What only compares matches nothing again:** ignoring, pairing and linking, and undoing them, unless something of the
+  comparison was counted. All the decisions of a request are one change, worked out once.
+- **`LinkComparisonAccount` takes an `AnswerAccount`,** so "a new one with that name" is one request. `undoRequest` takes
+  the link back and the account out of every list.
+- **`ComparisonReport` says what it did:** how each pair was found (`PairedBy`) and whether it was counted from theirs;
+  links, with no decision for one made by name; "none of ours", "not the same", ignored and adopted, each with its
+  decisions; what wasn't compared and why; the files, and from when to when their events go.
 
 **The queries, with the page** (U18), each with a limit in `QuerySpeedTest`:
 

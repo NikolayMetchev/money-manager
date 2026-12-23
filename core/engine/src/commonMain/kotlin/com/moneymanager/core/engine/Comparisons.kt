@@ -47,16 +47,25 @@ internal class ComparisonState(
     val links: Map<Long, Set<Long>>,
     /** Their accounts a person said are none of ours. */
     val rejected: Set<Long>,
-    private val adoptions: Map<Long, Long>,
+    /** Their account's name, by its id. */
+    val names: Map<Long, String>,
+    /** The decisions of each link, by their account and ours. A link by name has none. */
+    val linkDecisions: Map<Pair<Long, Long>, Set<Long>>,
+    /** The decisions saying that their account is none of ours. */
+    val rejections: Map<Long, Set<Long>>,
+    private val adoptions: Map<Long, List<Long>>,
 ) {
     /** The record and the older ones whose decisions it carries. */
     fun lineage(record: Long): List<Long> = listOf(record) + carried[record].orEmpty()
 
-    /** The adoption in force for a record that counts, its own or an older copy's. */
-    fun adoption(record: Long): Long? = adoptions[record] ?: carried[record].orEmpty().firstNotNullOfOrNull { adoptions[it] }
+    /** The adoptions in force for a record that counts, its own or an older copy's. */
+    fun adoptionsOf(record: Long): Set<Long> = lineage(record).flatMapTo(mutableSetOf()) { adoptions[it].orEmpty() }
+
+    /** The records that count as ours: those of the adopted events, with their older copies. */
+    fun countedRecords(): Set<Long> = visible.filter { adoptionsOf(it.id).isNotEmpty() }.flatMapTo(mutableSetOf()) { lineage(it.id) }
 }
 
-private fun timeOf(
+internal fun timeOf(
     instant: String?,
     date: String,
 ): Instant = instant?.let(Instant::parse) ?: LocalDate.parse(date).atStartOfDayIn(TimeZone.UTC)
@@ -91,13 +100,24 @@ internal suspend fun MoneyManagerDatabase.comparisonState(comparison: Long): Com
             )
         }
     val [visible, carried] = newestWins(records)
-    val [links, rejected] = this.comparisonLinks(comparison)
+    val links = this.comparisonLinks(comparison)
     val adoptions =
         reconciliationQueries
             .adoptions()
             .awaitAsList()
-            .associate { it.record_id to it.decision_id }
-    return ComparisonState(comparison, records, visible, carried, links, rejected, adoptions)
+            .groupBy({ it.record_id }, { it.decision_id })
+    return ComparisonState(
+        comparison,
+        records,
+        visible,
+        carried,
+        links.ours,
+        links.rejections.keys,
+        links.names,
+        links.decisions,
+        links.rejections,
+        adoptions,
+    )
 }
 
 /**
@@ -134,34 +154,48 @@ internal fun newestWins(records: List<ComparisonRecord>): Pair<List<ComparisonRe
     return visible to carried
 }
 
+private class ComparisonLinks(
+    val names: Map<Long, String>,
+    val ours: Map<Long, Set<Long>>,
+    val decisions: Map<Pair<Long, Long>, Set<Long>>,
+    val rejections: Map<Long, Set<Long>>,
+)
+
 /**
  * The links in force for each of a comparison's accounts. A link holds until a later "none of ours"; one with no link, not
  * refused, and the name of exactly one account of ours is taken to be that one. A link to a merged account follows the
  * merge.
  */
-private suspend fun MoneyManagerDatabase.comparisonLinks(comparison: Long): Pair<Map<Long, Set<Long>>, Set<Long>> {
+private suspend fun MoneyManagerDatabase.comparisonLinks(comparison: Long): ComparisonLinks {
     val merges = entitiesQueries.activeMerges().awaitAsList().associate { it.entity_id to it.into_entity_id }
     val decisions = reconciliationQueries.comparisonAccountDecisions(comparison).awaitAsList().groupBy { it.comparison_account_id }
+    // One that only a removed source named is in no list, as after an undo, so its name links nothing.
+    val gone = entitiesQueries.removedOnlyAccounts().awaitAsList().toSet()
     val ours =
         entitiesQueries
             .entitiesOfKind("ACCOUNT")
             .awaitAsList()
-            .filter { it.id !in merges }
+            .filter { it.id !in merges && it.id !in gone }
             .groupBy({ it.name }, { it.id })
     val links = mutableMapOf<Long, Set<Long>>()
-    val rejected = mutableSetOf<Long>()
-    for (account in reconciliationQueries.comparisonAccounts(comparison).awaitAsList()) {
+    val linkDecisions = mutableMapOf<Pair<Long, Long>, MutableSet<Long>>()
+    val rejections = mutableMapOf<Long, Set<Long>>()
+    val accounts = reconciliationQueries.comparisonAccounts(comparison).awaitAsList()
+    for (account in accounts) {
         val decided = decisions[account.id].orEmpty()
-        val none = decided.filter { it.linked == 0L }.maxOfOrNull { it.decision_id } ?: 0L
-        val linked =
-            decided.filter { it.linked == 1L && it.decision_id > none }.mapTo(mutableSetOf()) { followEntityMerge(it.account_id, merges) }
+        val none = decided.filter { it.linked == 0L }
+        val last = none.maxOfOrNull { it.decision_id } ?: 0L
+        val linked = decided.filter { it.linked == 1L && it.decision_id > last }
+        for (link in linked) {
+            linkDecisions.getOrPut(account.id to followEntityMerge(link.account_id, merges)) { mutableSetOf() } += link.decision_id
+        }
         when {
-            linked.isNotEmpty() -> links[account.id] = linked
-            none > 0L -> rejected += account.id
+            linked.isNotEmpty() -> links[account.id] = linked.mapTo(mutableSetOf()) { followEntityMerge(it.account_id, merges) }
+            none.isNotEmpty() -> rejections[account.id] = none.mapTo(mutableSetOf()) { it.decision_id }
             else -> ours[account.name]?.singleOrNull()?.let { links[account.id] = setOf(it) }
         }
     }
-    return links to rejected
+    return ComparisonLinks(accounts.associate { it.id to it.name }, links, linkDecisions, rejections)
 }
 
 /** Their accounts and ours joined by links, directly or through each other, each named by its lowest account of ours. */
@@ -185,138 +219,25 @@ internal fun linkGroups(links: Map<Long, Set<Long>>): Pair<Map<Long, Long>, Map<
     return groupOfTheirs to groupOfOurs
 }
 
-/** What a comparison and our accounts say, paired: see [pairComparison]. */
-data class ComparisonReport(
-    val compared: Compared,
-    /** Their accounts nobody linked or refused, with no account of ours by that name: for a person to link. */
-    val unlinked: List<String>,
-    /** Their records that a person, or the source, said to ignore. */
-    val ignored: List<Long>,
-)
-
-/** One line of their record, or one leg of our transaction, for telling whether the money stayed in its link group. */
-private class MovementSide(
-    val group: Long?,
-    val asset: Long?,
-    val amount: BigDecimal,
-    val exchanged: Boolean,
-) {
-    /**
-     * Whether it is one end of a transfer with both ends in one group (Binance to Binance Earn), which only one of the two
-     * programs may tell apart. A side of an exchange never is. So a fee isn't either, when the sign it is opposite to is only
-     * that of the exchange it was charged on.
-     */
-    fun staysWithin(movement: List<MovementSide>): Boolean =
-        !exchanged && movement.any { !it.exchanged && it.group == group && it.asset == asset && it.oppositeOf(this) }
-
-    private fun oppositeOf(other: MovementSide): Boolean =
-        if (amount < BigDecimal.ZERO) other.amount > BigDecimal.ZERO else amount > BigDecimal.ZERO && other.amount < BigDecimal.ZERO
-}
-
-/** Compares a comparison's records that count with our transactions on the linked accounts. */
-suspend fun MoneyManagerDatabase.compare(comparison: String): ComparisonReport {
-    val id = requireNotNull(reconciliationQueries.comparisonId(comparison).awaitAsOneOrNull()) { "No comparison $comparison" }
-    val state = this.comparisonState(id)
-    val [groupOfTheirs, groupOfOurs] = linkGroups(state.links)
-    val decided = this.decisionsInForce().records
-    val sourceVoids = ledgerQueries.voidRecords().awaitAsList().associate { it.record_id to it.reason }
-    val transactionOf = reconciliationQueries.transactionRecords().awaitAsList().associate { it.record_id to it.transaction_id }
-
-    fun voided(record: Long) = record in sourceVoids || state.lineage(record).any { decided[it]?.void != null }
-    val agreements = mutableMapOf<Long, MutableSet<Long>>()
-    val ourAgreements = mutableMapOf<Long, MutableSet<Long>>()
-    val refused = mutableSetOf<Pair<Long, Long>>()
-    for (record in state.visible) {
-        for (theirs in state.lineage(record.id)) {
-            val said =
-                decided[theirs]
-                    ?.sameEvent
-                    .orEmpty()
-                    .entries
-                    .map { it.key to it.value } +
-                    decided.entries.mapNotNull { [other, decisions] -> decisions.sameEvent[theirs]?.let { other to it } }
-            for ([other, decision] in said.groupBy({ it.first }, { it.second }).mapValues { [_, all] -> all.maxBy { it.decision } }) {
-                val transaction = transactionOf[other] ?: continue
-                if (decision.value) {
-                    agreements.getOrPut(record.id) { mutableSetOf() } += decision.decision
-                    ourAgreements.getOrPut(transaction) { mutableSetOf() } += decision.decision
-                } else {
-                    refused += record.id to transaction
-                }
-            }
-        }
-    }
-
-    val counted = state.visible.filter { !voided(it.id) }
-    val theirs =
-        counted.flatMap { record ->
-            val sides =
-                record.lines.map { line ->
-                    MovementSide(line.comparisonAccount?.let(groupOfTheirs::get), line.asset, line.amount, line.exchanged)
-                }
-            val trade =
-                record.lines.all { it.exchanged } || record.lines
-                    .mapNotNull { it.asset }
-                    .distinct()
-                    .size > 1
-            record.lines.mapIndexedNotNull { index, line ->
-                val group = sides[index].group ?: return@mapIndexedNotNull null
-                val asset = line.asset ?: return@mapIndexedNotNull null
-                if (sides[index].staysWithin(sides)) return@mapIndexedNotNull null
-                ComparedLeg(line.id, record.id, group, asset, line.amount, record.time, trade, agreements[record.id].orEmpty())
-            }
-        }
-    val legs = reconciliationQueries.comparedLegs().awaitAsList().filter { it.account_id in groupOfOurs }
-    val sideOf =
-        legs.associate {
-            it.id to MovementSide(groupOfOurs.getValue(it.account_id), it.asset_id, BigDecimal(it.amount), it.exchanged == 1L)
-        }
-    val sidesOf = legs.groupBy({ it.transaction_id }, { sideOf.getValue(it.id) })
-    val linked =
-        legs.map { leg ->
-            ComparedLeg(
-                leg.id,
-                leg.transaction_id,
-                groupOfOurs.getValue(leg.account_id),
-                leg.asset_id,
-                BigDecimal(leg.amount),
-                timeOf(leg.instant, leg.event_date),
-                leg.assets > 1,
-                ourAgreements[leg.transaction_id].orEmpty(),
-            )
-        }
-    val ours = linked.filterNot { sideOf.getValue(it.id).staysWithin(sidesOf.getValue(it.movement)) }
-    val times = counted.map { it.time }
-    val compared = pairComparison(theirs, ours, times.minOrNull()?.let { it..times.max() }, linked, refused)
-    val named =
-        state.records
-            .flatMap { it.lines }
-            .mapNotNull { line -> line.comparisonAccount?.let { it to line.accountName } }
-            .toMap()
-    return ComparisonReport(
-        compared,
-        named
-            .filterKeys { it !in state.links && it !in state.rejected }
-            .values
-            .filterNotNull()
-            .distinct()
-            .sorted(),
-        state.visible.filter { voided(it.id) }.map { it.id },
-    )
-}
-
-/** Their account is this one of ours. Several links are several decisions, each undone by itself. */
+/**
+ * Their account is this one of ours, which may be one that is named for the first time. Several links are several
+ * decisions, each undone by itself.
+ */
 suspend fun MoneyManagerDatabase.linkComparisonAccount(
     comparison: String,
     name: String,
-    account: Long,
+    account: AnswerAccount,
     at: ChangeStamp,
 ): Long {
+    require(account != AnswerAccount.Unknown) { "Choose the account that theirs is" }
     val theirs = this.comparisonAccount(comparison, name)
-    require(entitiesQueries.entitiesOfKind("ACCOUNT").awaitAsList().any { it.id == account }) { "No account $account" }
-    return decide(at, emptyList()) { change ->
-        newUntargetedDecision(change).also { reconciliationQueries.linkComparisonAccount(it, theirs, account) }
+    if (account is AnswerAccount.Known) requireKind(account.account, EntityKind.ACCOUNT)
+    val write: suspend (Long) -> Long = { change ->
+        val ours = accountOfAnswer(account, change, at)
+        newUntargetedDecision(change).also { reconciliationQueries.linkComparisonAccount(it, theirs, ours) }
     }
+    val quiet = account is AnswerAccount.Known && linkOnlyCompares(comparison)
+    return if (quiet) decideShown(at, emptyList(), write) else decide(at, emptyList(), write)
 }
 
 /** Their account is none of ours, so it is not compared, and never taken to be one of ours by its name. */
@@ -326,9 +247,10 @@ suspend fun MoneyManagerDatabase.rejectComparisonAccount(
     at: ChangeStamp,
 ): Long {
     val theirs = this.comparisonAccount(comparison, name)
-    return decide(at, emptyList()) { change ->
+    val write: suspend (Long) -> Long = { change ->
         newUntargetedDecision(change).also { reconciliationQueries.rejectComparisonAccount(it, theirs) }
     }
+    return if (linkOnlyCompares(comparison)) decideShown(at, emptyList(), write) else decide(at, emptyList(), write)
 }
 
 /** We lack this event of a comparison, so its records count as claims, with our accounts through the links. */
@@ -338,7 +260,7 @@ suspend fun MoneyManagerDatabase.adopt(
 ): Long {
     val comparison =
         requireNotNull(reconciliationQueries.comparisonOfRecord(record).awaitAsOneOrNull()) { "Only an event of a comparison is adopted" }
-    require(this.comparisonState(comparison).visible.any { it.id == record }) { "A newer source of the comparison decides that moment" }
+    require(record in shownEvents(comparison)) { "A newer source of the comparison decides that moment" }
     return decide(at, listOf(record)) { change ->
         newDecision(change, record).also { reconciliationQueries.adoptComparisonRecord(it) }
     }
@@ -376,7 +298,7 @@ internal suspend fun MoneyManagerDatabase.adoptions(): Adoptions {
             .associate { it.record_line_id to followEntityMerge(it.account_id, merges) }
     for (comparison in reconciliationQueries.allComparisons().awaitAsList()) {
         val state = this.comparisonState(comparison.id)
-        for (record in state.visible.filter { state.adoption(it.id) != null }) {
+        for (record in state.visible.filter { state.adoptionsOf(it.id).isNotEmpty() }) {
             records += record.id
             carried[record.id] = state.carried[record.id].orEmpty()
             for (line in record.lines) {
