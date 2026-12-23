@@ -12,16 +12,16 @@ import kotlinx.datetime.TimeZone
 import kotlinx.datetime.toLocalDateTime
 import kotlin.time.Instant
 
-internal fun written(
+fun written(
     value: BigDecimal,
     asset: AssetName,
     signs: Signs = Signs.BALANCE,
 ): Figure = figure(value, asset.symbol, asset.decimals ?: 0, signs)
 
-internal fun Amount.written(signs: Signs = Signs.BALANCE): Figure = written(value, asset, signs)
+fun Amount.written(signs: Signs = Signs.BALANCE): Figure = written(value, asset, signs)
 
 /** The default currency first, then the other currencies, then the rest by name. */
-internal fun assetOrder(defaultCurrency: String?): Comparator<AssetName> =
+fun assetOrder(defaultCurrency: String?): Comparator<AssetName> =
     compareBy(
         {
             when {
@@ -40,9 +40,9 @@ internal fun List<Amount>.ordered(defaultCurrency: String?): List<Amount> {
 
 internal fun dayOf(instant: Instant): LocalDate = instant.toLocalDateTime(TimeZone.UTC).date
 
-internal fun dayText(date: String): String = dateText(LocalDate.parse(date))
+fun dayText(date: String): String = dateText(LocalDate.parse(date))
 
-internal fun counted(
+fun counted(
     number: Long,
     what: String,
 ): String = "${figure(BigDecimal(number.toString()), what, signs = Signs.NONE)}${if (number == 1L) "" else "s"}"
@@ -50,7 +50,7 @@ internal fun counted(
 private const val SHORT_MONTH = 3
 
 /** A day as a row shows it, under the heading of its month: `30 Nov`. */
-internal fun dayOfMonth(date: String): String {
+fun dayOfMonth(date: String): String {
     val [day, month] = dayText(date).split(' ')
     return "$day ${month.take(SHORT_MONTH)}"
 }

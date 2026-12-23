@@ -317,6 +317,8 @@ exclude:
       - screens/checks/src/commonMain/kotlin/com/moneymanager/screens/checks/EventPane.kt
       - screens/pay/src/commonMain/kotlin/com/moneymanager/screens/pay/PayListPane.kt
       - screens/pay/src/commonMain/kotlin/com/moneymanager/screens/pay/PayslipPane.kt
+      - screens/setup/src/commonMain/kotlin/com/moneymanager/screens/setup/Details.kt
+      - screens/setup/src/commonMain/kotlin/com/moneymanager/screens/setup/PersonPane.kt
       - screens/todo/src/commonMain/kotlin/com/moneymanager/screens/todo/QuestionPane.kt
       - screens/why/src/commonMain/kotlin/com/moneymanager/screens/why/SourceScreen.kt
       # [5] — each receiver is the database, whose generated queries the check runs.
@@ -626,8 +628,6 @@ exclude:
     paths:
       # [2] - temporary: foreignKeyProblems: used only higher in the stack. This line goes with the first use.
       - core/db/src/commonMain/kotlin/com/moneymanager/core/db/Integrity.kt
-      # [2] - temporary: removeHolidayCalendar: used only higher in the stack. This line goes with the first use.
-      - core/db/src/commonMain/kotlin/com/moneymanager/core/db/LocationSettings.kt
       # [2] - temporary: saveSecrets, serversToAgree, setUnasked, makeSigningKey: used only higher in the stack. This line goes with the first use.
       - core/strategy/src/commonMain/kotlin/com/moneymanager/core/strategy/Connections.kt
       # [2] - temporary: otherDateFormats, guessStrategy: used only higher in the stack. This line goes with the first use.

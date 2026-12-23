@@ -39,6 +39,7 @@ class PaneScope internal constructor(
     private val opens: (PageRef) -> Unit,
     private val replaces: (PageRef) -> Unit,
     private val goes: (Place) -> Unit,
+    private val narrows: (Set<Long>) -> Unit,
     private val closes: () -> Unit,
 ) {
     /** Shows the page of [ref] after this one, in place of whatever was opened from here. */
@@ -48,6 +49,9 @@ class PaneScope internal constructor(
     fun replace(ref: PageRef) = replaces(ref)
 
     fun goTo(place: Place) = goes(place)
+
+    /** Shows only the things of [chosen], in every place that the filter by person applies to. */
+    fun showOnly(chosen: Set<Long>) = narrows(chosen)
 
     /** Puts this page away, as after a form is sent or left: also when the page it was opened from is in sight beside it. */
     fun close() = closes()

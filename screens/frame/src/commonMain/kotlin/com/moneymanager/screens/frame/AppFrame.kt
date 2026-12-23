@@ -84,6 +84,11 @@ fun AppFrame(
     val focus = remember { FocusRequester() }
     var focused by remember { mutableStateOf(false) }
 
+    fun showOnly(chosen: Set<Long>) {
+        chosenPeople = chosen
+        onPeople(chosen)
+    }
+
     fun moveTo(next: Navigation<Location>) {
         if (navigation.current.place != next.current.place) onOpen(next.current.place)
         navigation = next
@@ -104,8 +109,7 @@ fun AppFrame(
             if (location.place.filteredByPerson && everyone.isNotEmpty()) {
                 Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp), Arrangement.End) {
                     PeopleFilter(everyone, filter, onChoose = {
-                        chosenPeople = it
-                        onPeople(it)
+                        showOnly(it)
                     })
                 }
             }
@@ -129,6 +133,7 @@ fun AppFrame(
                             opens = { moveTo(navigation.open(location.opened(depth, it))) },
                             replaces = { moveTo(navigation.open(location.opened(maxOf(depth - 1, 0), it))) },
                             goes = ::goTo,
+                            narrows = ::showOnly,
                             closes = { if (depth > 0) moveTo(navigation.up(location.closed(depth))) },
                         )
                     val pane = if (ref == null) screens.list(location.place) else screens.page(ref)
