@@ -43,3 +43,10 @@ data class TransactionRef(
 data class AccountQuestionsRef(
     val account: Long,
 ) : PageRef
+
+/** The page of the statement balances of one account in one asset. [account] is null for one that isn't known. */
+data class BalanceCheckRef(
+    val account: Long?,
+    val name: String,
+    val asset: String,
+) : PageRef

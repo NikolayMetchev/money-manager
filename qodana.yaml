@@ -344,6 +344,10 @@ exclude:
       - screens/accounts/src/commonMain/kotlin/com/moneymanager/screens/accounts/AccountPane.kt
       - screens/accounts/src/commonMain/kotlin/com/moneymanager/screens/accounts/OtherPanes.kt
       - screens/accounts/src/commonMain/kotlin/com/moneymanager/screens/accounts/Parts.kt
+      - screens/checks/src/commonMain/kotlin/com/moneymanager/screens/checks/BalancePane.kt
+      - screens/checks/src/commonMain/kotlin/com/moneymanager/screens/checks/ChecksListPane.kt
+      - screens/checks/src/commonMain/kotlin/com/moneymanager/screens/checks/ComparisonPane.kt
+      - screens/checks/src/commonMain/kotlin/com/moneymanager/screens/checks/EventPane.kt
       - screens/todo/src/commonMain/kotlin/com/moneymanager/screens/todo/QuestionPane.kt
       - screens/why/src/commonMain/kotlin/com/moneymanager/screens/why/SourceScreen.kt
       # [5] — each receiver is the database, whose generated queries the check runs.
@@ -669,7 +673,7 @@ exclude:
       - core/db/src/commonMain/kotlin/com/moneymanager/core/db/FeeAccounts.kt
       # [2] - temporary: editCategory, removeCategory: used only higher in the stack. This line goes with the first use.
       - core/engine/src/commonMain/kotlin/com/moneymanager/core/engine/CategoryEdits.kt
-      # [2] - temporary: Adoptions, ComparisonReport, adopt, adoptions, carried: used only higher in the stack. This line goes with the first use.
+      # [2] - temporary: Adoptions, adopt, adoptions, carried: used only higher in the stack. This line goes with the first use.
       - core/engine/src/commonMain/kotlin/com/moneymanager/core/engine/Comparisons.kt
       # [2] - temporary: decisionOnlyShows: used only higher in the stack. This line goes with the first use.
       - core/engine/src/commonMain/kotlin/com/moneymanager/core/engine/Decide.kt
@@ -677,7 +681,7 @@ exclude:
       - core/engine/src/commonMain/kotlin/com/moneymanager/core/engine/DecisionsInForce.kt
       # [2] - temporary: MergeRefused, ShownTransaction: used only higher in the stack. This line goes with the first use.
       - core/engine/src/commonMain/kotlin/com/moneymanager/core/engine/ImportReport.kt
-      # [2] - temporary: WORKED_OUT_SET_ASIDE, age, claims, conclude, sameAs: used only higher in the stack. This line goes with the first use.
+      # [2] - temporary: WORKED_OUT_SET_ASIDE, age, claims, conclude: used only higher in the stack. This line goes with the first use.
       - core/engine/src/commonMain/kotlin/com/moneymanager/core/engine/Legs.kt
       # [2] - temporary: copied, identities: used only higher in the stack. This line goes with the first use.
       - core/engine/src/commonMain/kotlin/com/moneymanager/core/engine/Requests.kt

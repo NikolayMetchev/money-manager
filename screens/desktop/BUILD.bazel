@@ -48,6 +48,8 @@ kmp_library(
         "//utils/importfilesource/localfolder",
         "//pages/todo",
         "//screens/todo",
+        "//pages/checks",
+        "//screens/checks",
     ],
     jvm_srcs = glob(["src/main/kotlin/**/*.kt"]),
     plugins = ["compose"],
