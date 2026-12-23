@@ -1,0 +1,215 @@
+package com.moneymanager.screens.strategy
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
+import com.moneymanager.core.strategy.FileKind
+import com.moneymanager.core.strategy.Recognise
+import com.moneymanager.core.strategy.Strategy
+import com.moneymanager.pages.parts.PageAction
+import com.moneymanager.pages.strategy.EditorSession
+import com.moneymanager.pages.strategy.EditorState
+import com.moneymanager.pages.strategy.movedLine
+import com.moneymanager.pages.strategy.orderedLines
+import com.moneymanager.screens.parts.Field
+import com.moneymanager.screens.parts.PageColumn
+import com.moneymanager.screens.parts.PickerButton
+import com.moneymanager.screens.parts.PickerRow
+import com.moneymanager.screens.parts.PickerRows
+import com.moneymanager.screens.parts.TextAction
+import com.moneymanager.screens.parts.TextArea
+import com.moneymanager.screens.parts.TextInput
+import com.moneymanager.screens.parts.Theme
+import com.moneymanager.screens.parts.Words
+
+/** The sections that are forms rather than rules. */
+@Composable
+internal fun Settings(
+    section: EditorSection,
+    state: EditorState,
+    session: EditorSession,
+) {
+    val strategy = state.draft ?: return
+    when (section) {
+        EditorSection.WHICH_FILES -> {
+            WhichFiles(strategy, state, session)
+        }
+
+        EditorSection.QUERY -> {
+            TextArea(
+                strategy.query.orEmpty(),
+                { typed -> session.change { it.copy(query = typed.ifBlank { null }) } },
+                "Query",
+                hint = "One SELECT. Its result is the rows.",
+            )
+        }
+
+        EditorSection.ORDER -> {
+            LinesOrder(strategy, session)
+        }
+
+        EditorSection.ABOUT -> {
+            About(strategy, state, session)
+        }
+
+        // Drawn by the workbench.
+        EditorSection.RULES, EditorSection.TEXT -> {}
+    }
+}
+
+/** The strategy's file, which holds everything that a strategy can say. */
+@Composable
+internal fun TextEditor(
+    state: EditorState,
+    session: EditorSession,
+) {
+    PageColumn(Modifier.fillMaxSize()) {
+        state.textProblems.forEach { problem ->
+            val where = problem.line?.let { "Line $it: " }.orEmpty()
+            Words(where + problem.toString(), style = Theme.type.small, color = Theme.colours.wrong)
+        }
+        state.problems.takeIf { state.textProblems.isEmpty() }?.forEach {
+            Words(it.toString(), style = Theme.type.small, color = Theme.colours.wrong)
+        }
+        TextArea(state.text.orEmpty(), session::typeText, "The strategy's file")
+    }
+}
+
+@Composable
+private fun WhichFiles(
+    strategy: Strategy,
+    state: EditorState,
+    session: EditorSession,
+) {
+    val recognise = strategy.recognise ?: return
+    val inFile = state.reading?.columns.orEmpty()
+
+    fun change(changed: Recognise) = session.change { it.copy(recognise = changed) }
+
+    Words("Kind: ${recognise.kind.name}", style = Theme.type.name)
+    state.fits?.let { fits ->
+        Words(if (fits) "This file fits" else "This file doesn't fit", color = if (fits) Theme.colours.ink else Theme.colours.wrong)
+    }
+    if (state.otherFits.isNotEmpty()) {
+        Words(
+            "Also fits: ${state.otherFits.joinToString()}. The app then asks which to use.",
+            style = Theme.type.small,
+            color = Theme.colours.doubt,
+        )
+    }
+    if (recognise.kind == FileKind.SQLITE) {
+        Names("Tables", recognise.tables, emptyList(), "Add a table") { change(recognise.copy(tables = it)) }
+    } else {
+        Names("Must have", recognise.columns, inFile - recognise.columns.toSet() - recognise.optional.toSet(), "Add a column") {
+            change(recognise.copy(columns = it))
+        }
+        Names("May have", recognise.optional, inFile - recognise.columns.toSet() - recognise.optional.toSet(), "Add an optional column") {
+            change(recognise.copy(optional = it))
+        }
+        val unknown = inFile.filter { it.isNotEmpty() && it !in recognise.columns && it !in recognise.optional }
+        if (unknown.isNotEmpty()) {
+            Words("In the file, and in neither: ${unknown.joinToString()}", style = Theme.type.small, color = Theme.colours.doubt)
+            TextAction(PageAction("Add them to May have") { change(recognise.copy(optional = recognise.optional + unknown)) })
+        }
+    }
+    if (recognise.kind == FileKind.EXCEL) {
+        TextInput(recognise.sheet.orEmpty(), { change(recognise.copy(sheet = it.ifBlank { null })) }, "Sheet", placeholder = "Any")
+    }
+    Words("And", style = Theme.type.heading)
+    ConditionsEditor(recognise.conditions, state.columns()) { change(recognise.copy(conditions = it)) }
+}
+
+/** A list of names, each of which can be taken away, and one added that is offered or typed. */
+@Composable
+private fun Names(
+    label: String,
+    names: List<String>,
+    offered: List<String>,
+    add: String,
+    onChange: (List<String>) -> Unit,
+) {
+    Field(label) {
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(14.dp), itemVerticalAlignment = Alignment.CenterVertically) {
+            names.forEach { name ->
+                PickerButton(
+                    name,
+                    rows = { PickerRows(emptyList(), pinned = listOf(PickerRow("Remove $name") { onChange(names - name) })) },
+                )
+            }
+            PickerButton(
+                add,
+                rows = { query ->
+                    val typed = query.trim()
+                    PickerRows(
+                        offered.filter { it.isNotEmpty() && it.contains(typed, ignoreCase = true) }.map { column ->
+                            PickerRow(column) { onChange(names + column) }
+                        },
+                        pinned =
+                            listOfNotNull(
+                                PickerRow("Add \"$typed\"") { onChange(names + typed) }.takeIf { typed.isNotEmpty() && typed !in names },
+                            ),
+                    )
+                },
+            )
+        }
+    }
+}
+
+@Composable
+private fun LinesOrder(
+    strategy: Strategy,
+    session: EditorSession,
+) {
+    val names = strategy.orderedLines()
+    Words(
+        "Money moves from the lines that give to those that receive. This only matters where a record has a third account.",
+        style = Theme.type.small,
+        color = Theme.colours.quiet,
+    )
+    if (names.isEmpty()) Words("No rule gives any lines.")
+    names.forEachIndexed { index, name ->
+        Row(horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically) {
+            Words("${index + 1}. $name", style = Theme.type.name)
+            TextAction(PageAction("Up", enabled = index > 0) { session.change { it.movedLine(name, -1) } })
+            TextAction(PageAction("Down", enabled = index < names.lastIndex) { session.change { it.movedLine(name, 1) } })
+        }
+    }
+}
+
+@Composable
+private fun About(
+    strategy: Strategy,
+    state: EditorState,
+    session: EditorSession,
+) {
+    Words("Name: ${strategy.name}", style = Theme.type.name)
+    TextInput(strategy.institution.orEmpty(), { typed -> session.change { it.copy(institution = typed.ifBlank { null }) } }, "Institution")
+    TextInput(
+        strategy.comparison.orEmpty(),
+        { typed -> session.change { it.copy(comparison = typed.ifBlank { null }) } },
+        "Compared as",
+        hint = "For a program whose files are only compared with ours, and never counted",
+    )
+    TextInput(
+        strategy.settings.matchingWindow
+            ?.toString()
+            .orEmpty(),
+        { typed ->
+            if (typed.all { it.isDigit() } && typed.length < 4) {
+                session.change { it.copy(settings = it.settings.copy(matchingWindow = typed.toIntOrNull())) }
+            }
+        },
+        "Business days apart that two records may be matched",
+        placeholder = "As usual",
+    )
+    Words(
+        if (state.samples.isEmpty()) "Nothing has been read with it." else "Read: ${state.samples.joinToString { it.name }}",
+        style = Theme.type.small,
+        color = Theme.colours.quiet,
+    )
+}
