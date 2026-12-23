@@ -9,26 +9,26 @@ one works in the new design is in the [differences](../differences/).
 
 - [ ] Add, rename and delete accounts, one by one or all that are empty: U10, U22
 - [ ] Merge accounts or people, and undo it: E9, U10, U22
-- [ ] Owners, and filtering accounts by owner, name and asset: U3, U10
-- [ ] Other names, patterns and bank details of an account, card numbers included: E2, U10
+- [x] Owners, and filtering accounts by owner, name and asset: U3, U10
+- [x] Other names, patterns and bank details of an account, card numbers included: E2, U10
 - [ ] An account with several identities, such as one whose sort code changed: E2
-- [ ] Fee accounts: D3, E18, U10
+- [x] Fee accounts: D3, E18, U10
 - [ ] A location for an account, and one for the database, with their holidays: D11, U22
 - [ ] People, with other names and details: U22
 - [ ] Currencies and coins, with aliases: U22
 - [ ] Categories in a tree, changed by dragging: U22
-- [ ] Balances in every asset, over all accounts: U10
+- [x] Balances in every asset, over all accounts: U10
 
 ## Transactions
 
-- [ ] An account's transactions with the balance after each, filtered by date and asset: U10
+- [x] An account's transactions with the balance after each, filtered by date and asset: U10
 - [ ] Opening at one transaction, and scrolling through a hundred thousand: A3, U8, U10
 - [ ] Add, edit and delete a transfer or a trade by hand, with fees and attributes: E8, U8
 - [x] Leave one out of the balances, with a reason, and put it back: E8, U8
 - [x] Refunds linked to their purchase: E11, U8
 - [ ] What a payment was made of, such as a payslip: E7, U8
 - [ ] Say that two records are one payment, or aren't: E8, U8
-- [ ] Orders on an exchange, and the trades that filled them: E11, U10
+- [x] Orders on an exchange, and the trades that filled them: E11, U10
 - [x] Payments through other accounts, such as Curve and PayPal: E7, S17, S18
 - [ ] Amounts in another currency on a card statement: E5, U8
 
@@ -121,7 +121,7 @@ What people get that `main` doesn't have:
 - [ ] Everything that a person did can be undone: E8, U20
 - [ ] Spending by category, given to payments: U26
 - [x] One filter by person, for the whole app: U3
-- [ ] What an account is worth, if a source says so: E14, U10
+- [x] What an account is worth, if a source says so: E14, U10
 - [ ] A dashboard: U28
 - [ ] A dark look: U2
 

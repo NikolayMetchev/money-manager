@@ -1,0 +1,171 @@
+package com.moneymanager.screens.accounts
+
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import com.moneymanager.pages.accounts.AccountRef
+import com.moneymanager.pages.accounts.AccountsPages
+import com.moneymanager.pages.accounts.Choice
+import com.moneymanager.pages.accounts.MergeRef
+import com.moneymanager.pages.accounts.OrderRef
+import com.moneymanager.pages.accounts.UnidentifiedRef
+import com.moneymanager.pages.frame.TransactionRef
+import com.moneymanager.pages.parts.PageAction
+import com.moneymanager.screens.frame.PageRead
+import com.moneymanager.screens.frame.PaneScope
+import com.moneymanager.screens.frame.ReadContent
+import com.moneymanager.screens.parts.Choices
+import com.moneymanager.screens.parts.DetailPage
+import com.moneymanager.screens.parts.Empty
+import com.moneymanager.screens.parts.Form
+import com.moneymanager.screens.parts.ListRow
+import com.moneymanager.screens.parts.PageColumn
+import com.moneymanager.screens.parts.PageHeading
+import com.moneymanager.screens.parts.Remark
+import com.moneymanager.screens.parts.Section
+import com.moneymanager.screens.parts.TextInput
+import com.moneymanager.screens.parts.Words
+import com.moneymanager.screens.parts.rememberAsking
+import kotlinx.coroutines.launch
+
+private const val PAGE = 200
+
+@Composable
+internal fun PaneScope.UnidentifiedPane(
+    pages: AccountsPages,
+    ref: UnidentifiedRef,
+) {
+    var count by rememberSaveable(ref.name) { mutableStateOf(PAGE) }
+    val result by read(pages, ref, count) { pages.unidentified(ref.name, count) }
+    ReadContent(result) { payments ->
+        DetailPage(ref.name, facts = listOf("Not identified"), back = back) {
+            paymentLines(this@UnidentifiedPane, PageRead.Ready(payments)) { count += PAGE }
+        }
+    }
+}
+
+@Composable
+internal fun PaneScope.OrderPane(
+    pages: AccountsPages,
+    ref: OrderRef,
+) {
+    val result by read(pages, ref) { pages.order(ref.order) }
+    ReadContent(result) { order ->
+        if (order == null) {
+            DetailPage("This order is gone", back = back)
+        } else {
+            DetailPage(order.title, facts = order.facts, back = back) {
+                if (order.onlyTrades) item("only trades") { Remark("Only its trades are known") }
+                item("trades") { Section("Trades") {} }
+                if (order.trades.isEmpty()) item("no trades") { Empty("No trades") }
+                items(order.trades.size) { index ->
+                    val trade = order.trades[index]
+                    ListRow(
+                        trade.date,
+                        amounts = trade.amounts,
+                        note = trade.fee,
+                        chosen = chosen == TransactionRef(trade.transaction),
+                        onClick = { open(TransactionRef(trade.transaction)) },
+                    )
+                }
+                if (order.history.isNotEmpty()) {
+                    item("history") { Section("According to the exchange") { order.history.forEach { Remark(it) } } }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+internal fun PaneScope.MergePane(
+    pages: AccountsPages,
+    ref: MergeRef,
+) {
+    var other by rememberSaveable(ref.account) { mutableStateOf(ref.with) }
+    val with = other
+    if (with == null) {
+        ChooseOther(pages, ref) { other = it }
+        return
+    }
+    val result by read(pages, ref, with) { pages.merging(ref.account, with) }
+    val asking = rememberAsking(ref)
+    ReadContent(result) { merging ->
+        if (merging == null) {
+            DetailPage("This account is gone", back = back)
+        } else {
+            var shown by remember(merging) { mutableStateOf(merging.survivor.name) }
+            PageColumn {
+                PageHeading("Merge", facts = listOf("These two become one account"), back = back)
+                ListRow(merging.survivor.name, about = listOf(merging.survivor.told, "stays").joinedWords())
+                ListRow(merging.other.name, about = listOf(merging.other.told, "goes into it").joinedWords())
+                val names = listOf(merging.survivor.name, merging.other.name).distinct()
+                if (names.size > 1) {
+                    Words("Which name is shown?")
+                    Choices(names, shown, { shown = it }, { it }, upright = true)
+                }
+                Form(
+                    PageAction("Merge", !asking.busy) {
+                        asking.ask(onSaved = { open(AccountRef(merging.survivor.id)) }) {
+                            pages.merge(merging.survivor, merging.other, shown)
+                        }
+                    },
+                    onCancel = { open(AccountRef(ref.account)) },
+                ) {}
+            }
+        }
+    }
+}
+
+private fun List<String>.joinedWords(): String = filter { it.isNotEmpty() }.joinToString("  ·  ")
+
+@Composable
+private fun PaneScope.ChooseOther(
+    pages: AccountsPages,
+    ref: MergeRef,
+    onChosen: (Long) -> Unit,
+) {
+    var find by rememberSaveable { mutableStateOf("") }
+    val result by read(pages, ref) { pages.others(ref.account) }
+    ReadContent(result) { others ->
+        val shown = others.filter { it.name.contains(find.trim(), ignoreCase = true) }.take(PAGE)
+        DetailPage("Merge", facts = listOf("Which is the same account?"), back = back) {
+            item("find") { TextInput(find, { find = it }, "Find an account") }
+            items(shown.size, { shown[it].id }) { index ->
+                val choice: Choice = shown[index]
+                ListRow(choice.name, about = choice.told, onClick = { onChosen(choice.id) })
+            }
+        }
+    }
+}
+
+@Composable
+internal fun PaneScope.AddAccountPane(pages: AccountsPages) {
+    val result by read(pages) { pages.choices() }
+    val asking = rememberAsking("add account")
+    val scope = rememberCoroutineScope()
+    var name by rememberSaveable { mutableStateOf("") }
+    var owner by remember { mutableStateOf<Choice?>(null) }
+    var newOwner by rememberSaveable { mutableStateOf("") }
+    ReadContent(result) { choices ->
+        PageColumn {
+            PageHeading("Add an account", back = back)
+            Form(
+                PageAction("Add", name.isNotBlank() && !asking.busy) {
+                    val added = name
+                    asking.ask(onSaved = { scope.launch { pages.named(added)?.let { open(AccountRef(it)) } } }) {
+                        pages.add(added, owner?.id, newOwner)
+                    }
+                },
+                onCancel = { close() },
+            ) {
+                TextInput(name, { name = it }, "Name")
+                ChoicePicker("Whose is it?", choices.people, owner, { owner = it }, none = "Nobody yet, or somebody new")
+                if (owner == null) TextInput(newOwner, { newOwner = it }, "Name of a new person")
+            }
+        }
+    }
+}

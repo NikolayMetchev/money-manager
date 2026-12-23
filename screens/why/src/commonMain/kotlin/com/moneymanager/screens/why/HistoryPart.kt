@@ -23,7 +23,7 @@ import com.moneymanager.screens.parts.Words
 /** The History of a `DetailPage`: the latest changes, newest first, and how many there are before them. */
 fun historyPart(
     history: History,
-    asking: Asking,
+    asking: WhyAsking,
 ): FoldedPart =
     FoldedPart(if (history.lines.size == 1) "1 change" else "${history.lines.size} changes") {
         var all by rememberSaveable { mutableStateOf(false) }
@@ -35,7 +35,7 @@ fun historyPart(
 @Composable
 private fun Change(
     line: HistoryLine,
-    asking: Asking,
+    asking: WhyAsking,
 ) {
     Column(Modifier.fillMaxWidth().padding(vertical = 6.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
         Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {

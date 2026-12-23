@@ -376,30 +376,6 @@ LEFT JOIN import_folder_drive ON import_folder_drive.folder_id = import_folder.i
 LEFT JOIN import_folder_unasked ON import_folder_unasked.folder_id = import_folder.id
 ORDER BY import_folder.name, import_folder.id;
 
-orderList:
-SELECT exchange_order.id, exchange_order.number, transaction_identifier_type.name AS type,
-    current_order_record.placed_at, current_order_record.side, current_order_record.state,
-    coalesce(account.name, '') AS account, coalesce(wanted.symbol, '') AS asset, coalesce(against.symbol, '') AS against_asset,
-    coalesce(order_record_quantity.measured_in, '') AS measured_in,
-    coalesce(order_record_quantity.amount, '') AS quantity, coalesce(order_record_limit.price, '') AS price_limit
-FROM current_order_record
-JOIN exchange_order ON exchange_order.id = current_order_record.order_id
-JOIN transaction_identifier_type ON transaction_identifier_type.id = exchange_order.type_id
-LEFT JOIN entity_record_entity AS account_link ON account_link.entity_record_id = current_order_record.account_record_id
-LEFT JOIN entity AS account ON account.id = account_link.entity_id
-LEFT JOIN entity_record_entity AS wanted_link ON wanted_link.entity_record_id = current_order_record.asset_record_id
-LEFT JOIN asset AS wanted ON wanted.id = wanted_link.entity_id
-LEFT JOIN entity_record_entity AS against_link ON against_link.entity_record_id = current_order_record.against_asset_record_id
-LEFT JOIN asset AS against ON against.id = against_link.entity_id
-LEFT JOIN order_record_quantity ON order_record_quantity.order_record_id = current_order_record.id
-LEFT JOIN order_record_limit ON order_record_limit.order_record_id = current_order_record.id
-ORDER BY current_order_record.placed_at DESC, exchange_order.id DESC;
-
-orderTransactions:
-SELECT DISTINCT record_order.order_id, transaction_record_match.transaction_id FROM record_order
-JOIN transaction_record_match ON transaction_record_match.record_id = record_order.record_id
-ORDER BY 1, 2;
-
 locationList:
 SELECT name FROM holiday_calendar ORDER BY name;
 

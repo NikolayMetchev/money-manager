@@ -2291,13 +2291,13 @@ test/app/db/src/webTest/kotlin/com/moneymanager/test/database/WebDatabaseManager
 
 == What screens show, apart from how it looks
 app/presenter/accounts/src/commonTest/kotlin/com/moneymanager/presenter/accounts/AccountsPresenterTest.kt
-  startsUnloadedThenShowsEveryRealAccount
-  filterEventsNarrowTheList
-  anInvalidRegexKeepsTheLastValidNameFilter
+  startsUnloadedThenShowsEveryRealAccount -> pages/accounts/src/jvmTest/kotlin/com/moneymanager/pages/accounts/AccountsPagesTest.kt: the list groups what is ours by owners and finds the others by name whatever the case
+  filterEventsNarrowTheList -> pages/accounts/src/jvmTest/kotlin/com/moneymanager/pages/accounts/AccountsPagesTest.kt: the list groups what is ours by owners and finds the others by name whatever the case
+  anInvalidRegexKeepsTheLastValidNameFilter -> differs
   selectionsForVanishedOwnersAndAssetsAreDropped
   aSavedFilterSurvivesTheSnapshotLoading
   updatesLiveWhenTheSnapshotChanges
-  groupsTheDisplayedAccountsByOwner
+  groupsTheDisplayedAccountsByOwner -> pages/accounts/src/jvmTest/kotlin/com/moneymanager/pages/accounts/AccountsPagesTest.kt: the list groups what is ours by owners and finds the others by name whatever the case
 app/presenter/imports/src/commonTest/kotlin/com/moneymanager/presenter/imports/ImportsPresenterTest.kt
   importingDirectoriesListsWhatNeedsAPersonAndKeepsItForTheNextScreen
   importAllWithoutAnyApiStillImportsTheFolders
@@ -2435,9 +2435,9 @@ app/ui/transactions/src/commonTest/kotlin/com/moneymanager/ui/screens/transactio
   suggestions are reused for the same pending entries until the database is written to
   the last suggestions are shown while fresh ones load only when nothing was written since
 app/ui/transactions/src/commonTest/kotlin/com/moneymanager/ui/screens/transactions/OrdersScreenTest.kt
-  ordersList_rendersOrderRows_andClickReportsOrderId
-  ordersList_showsEmptyState_whenAccountHasNoOrders
-  orderDetail_rendersFieldsAndFills_andClickReportsFillTrade
+  ordersList_rendersOrderRows_andClickReportsOrderId -> pages/accounts/src/jvmTest/kotlin/com/moneymanager/pages/accounts/AccountsPagesTest.kt: an exchange lists its orders with the trades that filled them
+  ordersList_showsEmptyState_whenAccountHasNoOrders -> differs
+  orderDetail_rendersFieldsAndFills_andClickReportsFillTrade -> pages/accounts/src/jvmTest/kotlin/com/moneymanager/pages/accounts/AccountsPagesTest.kt: an exchange lists its orders with the trades that filled them
   orderDetail_backButtonStaysReachable_whenTheOrderDoesNotResolve
   orderDetail_fillTrade_hasOwnAuditButton_reportingTheFill
   ordersList_backButton_reportsBack
@@ -2504,42 +2504,42 @@ app/ui/accounts/src/commonTest/kotlin/com/moneymanager/ui/screens/accounts/Accou
   owner add concurrent with an account change attaches to that entry
   older category change resolves against the following revision
 app/ui/accounts/src/commonTest/kotlin/com/moneymanager/ui/screens/accounts/AccountFilterScreenTest.kt
-  accountsScreen_displaysMultipleAccounts
-  accountsScreen_displaysNameSearchField_whenAccountsExist
-  accountsScreen_nameFilter_hidesNonMatchingAccounts
-  accountsScreen_nameFilter_isCaseInsensitive
-  accountsScreen_nameFilter_showsEmptyMessage_whenNoMatch
+  accountsScreen_displaysMultipleAccounts -> pages/accounts/src/jvmTest/kotlin/com/moneymanager/pages/accounts/AccountsPagesTest.kt: the list groups what is ours by owners and finds the others by name whatever the case
+  accountsScreen_displaysNameSearchField_whenAccountsExist -> screens/accounts/src/jvmTest/kotlin/com/moneymanager/screens/accounts/AccountsScreensTest.kt: an account is found and opened on its payments and its about
+  accountsScreen_nameFilter_hidesNonMatchingAccounts -> pages/accounts/src/jvmTest/kotlin/com/moneymanager/pages/accounts/AccountsPagesTest.kt: the list groups what is ours by owners and finds the others by name whatever the case
+  accountsScreen_nameFilter_isCaseInsensitive -> pages/accounts/src/jvmTest/kotlin/com/moneymanager/pages/accounts/AccountsPagesTest.kt: the list groups what is ours by owners and finds the others by name whatever the case
+  accountsScreen_nameFilter_showsEmptyMessage_whenNoMatch -> screens/accounts/src/jvmTest/kotlin/com/moneymanager/screens/accounts/AccountsScreensTest.kt: a name that no account has says so
   accountsScreen_accountWithOnlyExcludedTransactions_saysTheyAreHidden
-  accountsScreen_assetFilter_isDisplayed_whenAccountsHaveBalances
-  accountsScreen_assetFilter_hidesAccountsWithoutSelectedAsset
-  accountsScreen_assetFilter_listsOnlySelectedAssetBalances
+  accountsScreen_assetFilter_isDisplayed_whenAccountsHaveBalances -> pages/accounts/src/jvmTest/kotlin/com/moneymanager/pages/accounts/AccountsPagesTest.kt: choosing one asset of the total leaves the accounts that hold it with that balance alone
+  accountsScreen_assetFilter_hidesAccountsWithoutSelectedAsset -> pages/accounts/src/jvmTest/kotlin/com/moneymanager/pages/accounts/AccountsPagesTest.kt: choosing one asset of the total leaves the accounts that hold it with that balance alone
+  accountsScreen_assetFilter_listsOnlySelectedAssetBalances -> pages/accounts/src/jvmTest/kotlin/com/moneymanager/pages/accounts/AccountsPagesTest.kt: choosing one asset of the total leaves the accounts that hold it with that balance alone
   accountsScreen_assetFilter_search_filtersByCodeCaseInsensitive
   accountsScreen_reportsAccountsReady_andOpensTheProbesAccount
 app/ui/accounts/src/commonTest/kotlin/com/moneymanager/ui/screens/accounts/AccountManagementScreenTest.kt
-  accountsScreen_displaysEmptyState_whenNoAccounts
-  accountsScreen_displaysAccounts_whenAccountsExist
-  accountsScreen_displaysAddAccountButton
-  accountsScreen_opensCreateDialog_whenAddAccountClicked
+  accountsScreen_displaysEmptyState_whenNoAccounts -> pages/accounts/src/jvmTest/kotlin/com/moneymanager/pages/accounts/AccountsPagesTest.kt: a database with no accounts lists none
+  accountsScreen_displaysAccounts_whenAccountsExist -> pages/accounts/src/jvmTest/kotlin/com/moneymanager/pages/accounts/AccountsPagesTest.kt: the list groups what is ours by owners and finds the others by name whatever the case
+  accountsScreen_displaysAddAccountButton -> screens/accounts/src/jvmTest/kotlin/com/moneymanager/screens/accounts/AccountsScreensTest.kt: an added account opens its page and can be found
+  accountsScreen_opensCreateDialog_whenAddAccountClicked -> screens/accounts/src/jvmTest/kotlin/com/moneymanager/screens/accounts/AccountsScreensTest.kt: an added account opens its page and can be found
   createAccountDialog_searchesOwners
-  editAccountDialog_addsOwnersOnePickerEach
+  editAccountDialog_addsOwnersOnePickerEach -> pages/accounts/src/jvmTest/kotlin/com/moneymanager/pages/accounts/AccountsPagesTest.kt: owners are added one at a time
   editAccountDialog_movesAnAttributeGroupToAnotherAccount
-  accountCard_displaysAccountInformation
-  accountCard_opensDeleteDialog_whenDeleteButtonClicked
-  createAccountDialog_validatesRequiredFields
-  createAccountDialog_canBeDismissed
-  deleteAccountDialog_canBeDismissed
+  accountCard_displaysAccountInformation -> pages/accounts/src/jvmTest/kotlin/com/moneymanager/pages/accounts/AccountsPagesTest.kt: the list groups what is ours by owners and finds the others by name whatever the case
+  accountCard_opensDeleteDialog_whenDeleteButtonClicked -> pages/accounts/src/jvmTest/kotlin/com/moneymanager/pages/accounts/AccountsPagesTest.kt: an added account is unused until something needs it and deleting all asks first
+  createAccountDialog_validatesRequiredFields -> screens/accounts/src/jvmTest/kotlin/com/moneymanager/screens/accounts/AccountsScreensTest.kt: the form for an account needs a name and can be left
+  createAccountDialog_canBeDismissed -> screens/accounts/src/jvmTest/kotlin/com/moneymanager/screens/accounts/AccountsScreensTest.kt: the form for an account needs a name and can be left
+  deleteAccountDialog_canBeDismissed -> pages/accounts/src/jvmTest/kotlin/com/moneymanager/pages/accounts/AccountsPagesTest.kt: an added account is unused until something needs it and deleting all asks first
 app/ui/accounts/src/commonTest/kotlin/com/moneymanager/ui/screens/accounts/DeleteEmptyAccountsTest.kt
-  theButtonCountsOnlyAccountsNothingRefersTo
-  theButtonIsHiddenWhenEveryEmptyAccountIsNamedByRecords
-  deleteAllDeletesEachEmptyAccountInOneBatch
-  cancelLeavesTheAccountsAlone
+  theButtonCountsOnlyAccountsNothingRefersTo -> pages/accounts/src/jvmTest/kotlin/com/moneymanager/pages/accounts/AccountsPagesTest.kt: an added account is unused until something needs it and deleting all asks first
+  theButtonIsHiddenWhenEveryEmptyAccountIsNamedByRecords -> pages/accounts/src/jvmTest/kotlin/com/moneymanager/pages/accounts/AccountsPagesTest.kt: an account that records name can be merged and not deleted
+  deleteAllDeletesEachEmptyAccountInOneBatch -> pages/accounts/src/jvmTest/kotlin/com/moneymanager/pages/accounts/AccountsPagesTest.kt: an added account is unused until something needs it and deleting all asks first
+  cancelLeavesTheAccountsAlone -> pages/accounts/src/jvmTest/kotlin/com/moneymanager/pages/accounts/AccountsPagesTest.kt: an added account is unused until something needs it and deleting all asks first
 app/ui/accounts/src/commonTest/kotlin/com/moneymanager/ui/screens/accounts/MergeAccountDialogTest.kt
-  mergeMapsTheDeletedNameByDefault
-  untickingTheBoxMergesWithoutAMapping
-  anAccountOnlyImportedRecordsNameIsMergedNotDeleted
-  recordsBetweenTheTwoAccountsBlockTheMerge
+  mergeMapsTheDeletedNameByDefault -> pages/accounts/src/jvmTest/kotlin/com/moneymanager/pages/accounts/AccountsPagesTest.kt: merging shows what it would do and can be undone
+  untickingTheBoxMergesWithoutAMapping -> differs
+  anAccountOnlyImportedRecordsNameIsMergedNotDeleted -> pages/accounts/src/jvmTest/kotlin/com/moneymanager/pages/accounts/AccountsPagesTest.kt: an account that records name can be merged and not deleted
+  recordsBetweenTheTwoAccountsBlockTheMerge -> pages/accounts/src/jvmTest/kotlin/com/moneymanager/pages/accounts/AccountsPagesTest.kt: accounts that paid each other are not merged
 app/ui/accounts/src/commonTest/kotlin/com/moneymanager/ui/screens/accounts/ReconciliationAccountCardTest.kt
-  reconciliationAccountsShowAnIndicatorWhenIncluded
+  reconciliationAccountsShowAnIndicatorWhenIncluded -> differs
 app/ui/categories/src/commonTest/kotlin/com/moneymanager/ui/screens/categories/CategoryCreateDialogTest.kt
   createCategoryDialog_validatesRequiredFields
   createCategoryDialog_canBeDismissed

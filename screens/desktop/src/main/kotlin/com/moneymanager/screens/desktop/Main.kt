@@ -24,6 +24,7 @@ import com.moneymanager.core.strategy.readFile
 import com.moneymanager.files.lastModifiedEpochMs
 import com.moneymanager.files.readBytes
 import com.moneymanager.localsettings.desktopLocalSettings
+import com.moneymanager.pages.accounts.AccountsPages
 import com.moneymanager.pages.frame.APPEARANCE
 import com.moneymanager.pages.frame.DeviceMemory
 import com.moneymanager.pages.frame.LAST_PLACE
@@ -33,13 +34,15 @@ import com.moneymanager.pages.frame.installation
 import com.moneymanager.pages.ledger.LedgerPages
 import com.moneymanager.pages.transactions.TransactionPages
 import com.moneymanager.pages.why.WhyPages
+import com.moneymanager.screens.accounts.AccountsScreens
 import com.moneymanager.screens.frame.AppFrame
 import com.moneymanager.screens.frame.ErrorScreen
-import com.moneymanager.screens.frame.LedgerScreens
 import com.moneymanager.screens.transactions.TransactionScreens
 import com.moneymanager.screens.why.WhyScreens
 import com.moneymanager.tasks.TaskManager
 import kotlinx.coroutines.runBlocking
+import kotlinx.datetime.TimeZoneContext
+import kotlinx.datetime.todayIn
 import kotlinx.io.files.Path
 import java.awt.GraphicsEnvironment
 import javax.swing.JOptionPane
@@ -83,6 +86,8 @@ fun main(args: Array<String>) {
                 val stamp = {
                     ChangeStamp(Clock.System.now(), Device(memory.installation(), memory.deviceName(computersName())))
                 }
+                val accounts =
+                    AccountsPages(ledger.database, { Clock.System.todayIn(TimeZoneContext.System.currentTimeZone()) }, stamp)
                 val why = WhyPages(ledger.database, stamp)
                 val transactions = TransactionScreens(TransactionPages(ledger.database, stamp, this))
                 val changes = ledger.marks()
@@ -96,7 +101,7 @@ fun main(args: Array<String>) {
                     ) {
                         val databaseMemory = memory.database(ledger.location)
                         AppFrame(
-                            listOf(transactions, WhyScreens(why, transactions), LedgerScreens(pages)),
+                            listOf(transactions, WhyScreens(why, transactions), AccountsScreens(accounts)),
                             opensWith,
                             memory.device[APPEARANCE],
                             people = pages::people,

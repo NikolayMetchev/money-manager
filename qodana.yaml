@@ -305,6 +305,10 @@ exclude:
   - name: UnusedReceiverParameter
     paths:
       # [5] — each receiver is a LazyListScope or a ComposeUiTest whose item or setContent the body calls; the linter doesn't resolve them.
+      - screens/accounts/src/commonMain/kotlin/com/moneymanager/screens/accounts/AccountListPane.kt
+      - screens/accounts/src/commonMain/kotlin/com/moneymanager/screens/accounts/AccountPane.kt
+      - screens/accounts/src/commonMain/kotlin/com/moneymanager/screens/accounts/OtherPanes.kt
+      - screens/accounts/src/commonMain/kotlin/com/moneymanager/screens/accounts/Parts.kt
       - screens/why/src/commonMain/kotlin/com/moneymanager/screens/why/SourceScreen.kt
       # [5] — each receiver is the database, whose generated queries the check runs.
       - core/sampledata/src/jvmTest/kotlin/com/moneymanager/core/sampledata/SampleFeatureChecks.kt

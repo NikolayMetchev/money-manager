@@ -253,7 +253,7 @@ class PlacesTest {
             assertEquals(emptyList(), setup.strategies())
             assertEquals(emptyList(), setup.connections())
             assertEquals(emptyList(), setup.folders())
-            assertEquals(emptyList(), setup.orders())
+            assertEquals(emptyList(), OrderQueries(database).orders(1))
             assertNull(setup.defaults().currency)
         }
 }

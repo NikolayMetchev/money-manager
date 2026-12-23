@@ -186,6 +186,9 @@ class DetailQueries(
     /** The names of the details that are in use. */
     suspend fun attributeNames(): List<String> = database.transactionsQueries.attributeNames().awaitAsList()
 
+    /** Everything about an account that isn't money, with who says each fact. Null if there is no such account. */
+    suspend fun entity(account: Long): AccountAbout? = database.transactionWithResult { accountAbout(database, account) }
+
     /** Every line that supports [leg], down to the cells it was read from. */
     suspend fun evidence(leg: Long): List<LineEvidence> =
         database.transactionWithResult {

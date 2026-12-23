@@ -301,6 +301,10 @@ kmp_modules(
         "//pages/transactions:test_module",
         "//screens/transactions:transactions_module",
         "//screens/transactions:test_module",
+        "//pages/accounts:accounts_module",
+        "//screens/accounts:accounts_module",
+        "//pages/accounts:test_module",
+        "//screens/accounts:test_module",
     ],
     visibility = ["//visibility:public"],
 )

@@ -12,7 +12,6 @@ import com.moneymanager.core.queries.TransactionFilter
 import com.moneymanager.core.queries.TransactionPosition
 import com.moneymanager.core.queries.TransactionQueries
 import com.moneymanager.core.queries.TransactionRow
-import com.moneymanager.pages.frame.PageRef
 import com.moneymanager.pages.frame.PersonChoice
 
 data class AccountBalance(
@@ -27,11 +26,6 @@ data class AccountBalances(
     val ownerless: Int,
     val othersOwned: Int,
 )
-
-/** The pages of the ledger slice. */
-data class LedgerAccount(
-    val account: String,
-) : PageRef
 
 data class TransactionSummary(
     val id: Long,
