@@ -165,7 +165,7 @@ private fun dateReason(
     date: String,
 ): FactReason {
     val said = records.associate { it.id to it.date }
-    val typed = records.mapNotNull { it.decided.date }.maxByOrNull { it.decision }
+    val typed = records.mapNotNull { it.decided.time }.maxByOrNull { it.decision }
     val chosen = chosenBy(records, ChosenFact.DATE)
     val used = records.sortedWith(byAge).lastOrNull { it.date == date }?.id
     return when {

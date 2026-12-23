@@ -37,6 +37,7 @@ CREATE TABLE decision_description (
 CREATE TABLE decision_timestamp (
     decision_id INTEGER PRIMARY KEY NOT NULL,
     timestamp INTEGER NOT NULL,
+    date_only INTEGER NOT NULL CHECK (date_only IN (0, 1)),
     FOREIGN KEY (decision_id) REFERENCES decision(id) ON DELETE CASCADE
 );
 
@@ -596,7 +597,7 @@ clearGapAnswerTarget:
 DELETE FROM decision_gap_answer WHERE decision_id = ?;
 
 correctTimestamp:
-INSERT INTO decision_timestamp (decision_id, timestamp) VALUES (?, ?);
+INSERT INTO decision_timestamp (decision_id, timestamp, date_only) VALUES (?, ?, ?);
 
 correctDescription:
 INSERT INTO decision_description (decision_id, description) VALUES (?, ?);
@@ -622,7 +623,8 @@ FROM decision_amount JOIN decision_in_force ON decision_in_force.decision_id = d
 ORDER BY decision_amount.decision_id;
 
 timestampsInForce:
-SELECT decision_timestamp.decision_id, decision_transaction_record.record_id, decision_timestamp.timestamp
+SELECT decision_timestamp.decision_id, decision_transaction_record.record_id, decision_timestamp.timestamp,
+    decision_timestamp.date_only
 FROM decision_timestamp JOIN decision_in_force ON decision_in_force.decision_id = decision_timestamp.decision_id
 JOIN decision_transaction_record ON decision_transaction_record.decision_id = decision_timestamp.decision_id
 ORDER BY decision_timestamp.decision_id;

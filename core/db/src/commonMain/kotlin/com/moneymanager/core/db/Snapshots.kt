@@ -61,6 +61,8 @@ internal data class CellSnapshot(
 @Serializable
 data class TransactionVersion(
     val date: String,
+    /** Null if only the date is known. */
+    val time: Long?,
     val description: String,
     val void: String?,
     val category: List<String>?,
@@ -116,6 +118,9 @@ data class LegSnapshot(
     val account: String?,
     val asset: String?,
     val amount: String,
+    val date: String,
+    /** Null if only the date is known. */
+    val time: Long?,
     val parts: List<PartSnapshot>,
     /** How an amount that no source states was worked out. */
     val workedOut: String?,

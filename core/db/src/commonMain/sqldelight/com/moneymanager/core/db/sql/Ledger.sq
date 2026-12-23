@@ -101,9 +101,13 @@ CREATE TABLE record_line_cell (
 );
 CREATE INDEX idx_record_line_cell_source ON record_line_cell(source_id, sheet, row_number, column_number);
 
+-- The date is the one that the source wrote, in its own time zone. The timestamp orders the payments of a day, and is
+-- the start of that day in UTC when the source gave only a date.
 CREATE TABLE ledger_transaction (
     id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
     event_date TEXT NOT NULL,
+    timestamp INTEGER NOT NULL,
+    date_only INTEGER NOT NULL CHECK (date_only IN (0, 1)),
     description TEXT NOT NULL
 );
 
@@ -124,7 +128,11 @@ CREATE TABLE leg (
     transaction_id INTEGER NOT NULL REFERENCES ledger_transaction(id) ON DELETE CASCADE,
     account TEXT NOT NULL,
     asset TEXT NOT NULL,
-    amount TEXT NOT NULL
+    amount TEXT NOT NULL,
+    -- What the account's own statement says, else the transaction's.
+    event_date TEXT NOT NULL,
+    timestamp INTEGER NOT NULL,
+    date_only INTEGER NOT NULL CHECK (date_only IN (0, 1))
 );
 CREATE INDEX idx_leg_transaction ON leg(transaction_id);
 CREATE INDEX idx_leg_account ON leg(account, asset);
@@ -232,7 +240,7 @@ INSERT INTO change_source (change_id, source_id, action) VALUES (?, ?, ?)
 ON CONFLICT (change_id, source_id) DO UPDATE SET action = excluded.action;
 
 insertTransaction:
-INSERT INTO ledger_transaction (event_date, description) VALUES (?, ?);
+INSERT INTO ledger_transaction (event_date, timestamp, date_only, description) VALUES (?, ?, ?, ?);
 
 deleteTransaction:
 DELETE FROM ledger_transaction WHERE id = ?;
@@ -241,7 +249,7 @@ matchRecord:
 INSERT OR REPLACE INTO transaction_record_match (record_id, transaction_id) VALUES (?, ?);
 
 insertLeg:
-INSERT INTO leg (transaction_id, account, asset, amount) VALUES (?, ?, ?, ?);
+INSERT INTO leg (transaction_id, account, asset, amount, event_date, timestamp, date_only) VALUES (?, ?, ?, ?, ?, ?, ?);
 
 matchLine:
 INSERT INTO record_line_match (line_id, leg_id) VALUES (?, ?);
@@ -269,7 +277,7 @@ WHERE leg.account = ?
 ORDER BY event_date DESC, id DESC, description;
 
 transactionLegs:
-SELECT id, account, asset, amount FROM leg WHERE transaction_id = ? ORDER BY account, asset, id;
+SELECT id, account, asset, amount, event_date, timestamp, date_only FROM leg WHERE transaction_id = ? ORDER BY account, asset, id;
 
 mismatchedEvidenceLines:
 SELECT record_line_match.line_id FROM record_line_match
@@ -308,7 +316,7 @@ END;
 
 
 transactionLegsWithAccounts:
-SELECT leg.id, leg.account, leg.asset, leg.amount, leg_account.account_id, leg_asset.asset_id
+SELECT leg.id, leg.account, leg.asset, leg.amount, leg.event_date, leg.timestamp, leg.date_only, leg_account.account_id, leg_asset.asset_id
 FROM leg LEFT JOIN leg_account ON leg_account.leg_id = leg.id
 LEFT JOIN leg_asset ON leg_asset.leg_id = leg.id
 WHERE leg.transaction_id = ? ORDER BY leg.id;
@@ -385,13 +393,13 @@ updateSourceTime:
 UPDATE source SET produced_at = ? WHERE id = ?;
 
 updateTransaction:
-UPDATE ledger_transaction SET event_date = ?, description = ? WHERE id = ?;
+UPDATE ledger_transaction SET event_date = ?, timestamp = ?, date_only = ?, description = ? WHERE id = ?;
 
 unmatchTransaction:
 DELETE FROM transaction_record_match WHERE transaction_id = ?;
 
 transaction:
-SELECT ledger_transaction.id, event_date, ledger_transaction.description, void_transaction.reason AS void_reason
+SELECT ledger_transaction.id, event_date, timestamp, date_only, ledger_transaction.description, void_transaction.reason AS void_reason
 FROM ledger_transaction LEFT JOIN void_transaction ON void_transaction.transaction_id = ledger_transaction.id
 WHERE ledger_transaction.id = ?;
 

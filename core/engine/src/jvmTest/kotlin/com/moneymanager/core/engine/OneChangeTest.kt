@@ -8,6 +8,7 @@ import com.moneymanager.core.db.sql.MoneyManagerDatabase
 import com.moneymanager.core.db.withInMemoryLedger
 import com.moneymanager.core.model.ChangeStamp
 import com.moneymanager.core.model.Device
+import com.moneymanager.core.model.EventTime
 import com.moneymanager.core.model.ImportRecord
 import com.moneymanager.core.model.ImportSubLine
 import com.moneymanager.core.model.SourceKey
@@ -38,7 +39,7 @@ class OneChangeTest {
                         ),
                     decisions =
                         listOf(
-                            RequestDecision.CorrectDate(record, LocalDate(2026, 11, 30)),
+                            RequestDecision.CorrectDate(record, EventTime.DateOnly(LocalDate(2026, 11, 30))),
                             RequestDecision.CorrectDescription(record, "Groceries"),
                         ),
                 ),
@@ -53,7 +54,7 @@ class OneChangeTest {
             val [record, transaction] = database.recordAndTransaction()
             val decisions =
                 listOf(
-                    RequestDecision.CorrectDate(record, LocalDate(2026, 11, 30)),
+                    RequestDecision.CorrectDate(record, EventTime.DateOnly(LocalDate(2026, 11, 30))),
                     RequestDecision.CorrectDescription(record, "Groceries"),
                 )
             database.save(ImportRequest(time = TIME, decisions = decisions))

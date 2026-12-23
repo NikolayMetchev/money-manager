@@ -38,7 +38,9 @@ erDiagram
 
     ledger_transaction {
         INTEGER id PK
+        TEXT event_date
         INTEGER timestamp
+        INTEGER date_only
         TEXT description
     }
     leg {
@@ -48,7 +50,9 @@ erDiagram
         INTEGER account_id FK
         INTEGER asset_id FK
         TEXT amount "signed"
+        TEXT event_date
         INTEGER timestamp
+        INTEGER date_only
         TEXT description
     }
     sub_leg {
@@ -65,16 +69,21 @@ erDiagram
 ```
 
 ```sql
--- One event. (TRANSACTION is an SQL keyword, hence the prefix.)
+-- One event. (TRANSACTION is an SQL keyword, hence the prefix.) Its date is that of its earliest leg.
 CREATE TABLE ledger_transaction (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
+    event_date TEXT NOT NULL,
     timestamp INTEGER NOT NULL,
+    date_only INTEGER NOT NULL CHECK (date_only IN (0, 1)),
     description TEXT NOT NULL
 );
 
 -- One account's balance changing in one asset. amount is a signed decimal string in units of 10^-18 of the asset:
--- positive into the account, negative out of it. position orders the legs for display. timestamp and description are
--- what the account's own statement says, else the transaction's.
+-- positive into the account, negative out of it. position orders the legs for display. The date and description are what
+-- the account's own statement says, else what the others that name the amount say, else the transaction's.
+--
+-- event_date is the date that the source wrote, in its own time zone, so it can't be worked out from timestamp. timestamp
+-- orders a day, and is the start of the day in UTC when date_only says that nobody gave a time.
 CREATE TABLE leg (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     transaction_id INTEGER NOT NULL,
@@ -83,7 +92,9 @@ CREATE TABLE leg (
     asset_id INTEGER NOT NULL,
     amount TEXT NOT NULL
         CHECK ((amount GLOB '[0-9]*' OR amount GLOB '-[1-9]*') AND substr(amount, 2) NOT GLOB '*[^0-9]*'),
+    event_date TEXT NOT NULL,
     timestamp INTEGER NOT NULL,
+    date_only INTEGER NOT NULL CHECK (date_only IN (0, 1)),
     description TEXT NOT NULL,
     FOREIGN KEY (transaction_id) REFERENCES ledger_transaction(id) ON DELETE CASCADE,
     -- RESTRICT: deleting an account must never remove one side of a transaction.
@@ -92,7 +103,7 @@ CREATE TABLE leg (
     UNIQUE (transaction_id, position)
 );
 
-CREATE INDEX idx_leg_account ON leg(account_id, asset_id, timestamp);
+CREATE INDEX idx_leg_account ON leg(account_id, asset_id, event_date, timestamp);
 
 -- Part of a leg, explained. amount has the leg's asset and the leg's sign convention. There is deliberately no account
 -- or asset column: a sub-leg is not a movement.
@@ -341,12 +352,12 @@ Solid lines join legs. Dotted lines join sub-legs to the leg they explain.
 Every leg that counts, for balances and running balances:
 
 ```sql
-SELECT leg.id, leg.account_id, leg.asset_id, leg.amount, leg.timestamp
+SELECT leg.id, leg.account_id, leg.asset_id, leg.amount, leg.event_date, leg.timestamp
 FROM leg
 WHERE NOT EXISTS (
     SELECT 1 FROM void_transaction WHERE void_transaction.transaction_id = leg.transaction_id
 )
-ORDER BY leg.timestamp, leg.transaction_id, leg.position;
+ORDER BY leg.event_date, leg.timestamp, leg.transaction_id, leg.position;
 ```
 
 The amounts are added up in Kotlin, as SQLite cannot add decimal strings exactly.
@@ -357,6 +368,8 @@ A card bill leaves the bank on 5 January, and the card's statement says it arriv
 own account, so each leg keeps its own statement's date:
 
 - **An account's running balance** uses its legs' dates, so it agrees with that account's statement line by line.
+- **A person's date** is about one record. It dates the amounts that this record knows about, and no others.
+- **A list of one account** places each transaction by the earliest of that account's amounts in it.
 - **Total worth over time** uses the transaction's date for every leg, which is the earliest of them. Otherwise the total
   would be £640 too high from 2 to 5 January.
 

@@ -94,7 +94,7 @@ class LedgerPages(
         // Two accounts can share a name, so their lists are put together again.
         return rows
             .distinctBy { it.id }
-            .sortedWith(compareByDescending<TransactionRow> { it.date }.thenByDescending { it.id })
+            .sortedWith(compareByDescending<TransactionRow> { it.date }.thenByDescending { it.time }.thenByDescending { it.id })
             .map { row -> TransactionSummary(row.id, row.date, descriptions[row.id].orEmpty().filter { it.isNotBlank() }) }
     }
 

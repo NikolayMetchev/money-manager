@@ -270,7 +270,7 @@ internal const val TRANSACTIONS_GOLDEN =
                 ]
             }
         ],
-        "nextCursor": "2024-03-03.4"
+        "nextCursor": "2024-03-03.1709424000000.4"
     }
     """.trimIndent()
 

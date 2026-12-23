@@ -5,6 +5,7 @@ import app.cash.sqldelight.async.coroutines.awaitAsOne
 import com.moneymanager.bigdecimal.BigDecimal
 import com.moneymanager.core.db.sql.MoneyManagerDatabase
 import com.moneymanager.core.model.AccountIdentifier
+import com.moneymanager.core.model.EventTime
 import com.moneymanager.core.model.Gap
 import com.moneymanager.core.model.GapKind
 import com.moneymanager.core.model.SourceKey
@@ -39,7 +40,7 @@ class UndoChangeTest {
                         ),
                     decisions =
                         listOf(
-                            RequestDecision.CorrectDate(record, LocalDate(2026, 11, 30)),
+                            RequestDecision.CorrectDate(record, EventTime.DateOnly(LocalDate(2026, 11, 30))),
                             RequestDecision.CorrectDescription(record, "Groceries"),
                             RequestDecision.CorrectAmounts(mapOf(mine to BigDecimal("-12"), theirs to BigDecimal("12"))),
                             RequestDecision

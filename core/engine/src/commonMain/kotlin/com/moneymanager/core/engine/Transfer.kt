@@ -231,7 +231,9 @@ internal data class Record(
     val speaks: Boolean get() = lines.any { it.standing == Standing.Own }
 
     /** The date the source gave, and the one a person typed. Either can match. */
-    val dates: List<String> by lazy { listOfNotNull(date, decided.date?.value).distinct() }
+    val dates: List<String> by lazy { listOfNotNull(date, decided.time?.value?.date).distinct() }
+
+    val occurred: Moment get() = Moment(date, instant)
 
     /** [dates], parsed once: matching asks for them for every pair it tries. */
     val days: List<LocalDate> by lazy { dates.map(LocalDate::parse) }
@@ -404,9 +406,28 @@ internal data class Decided<T>(
     val decision: Long,
 )
 
+/**
+ * When something happened: the date the source wrote, and the instant if it gave a time of day. The earliest is the
+ * smallest: on one date, a time that someone gave comes before none.
+ */
+internal data class Moment(
+    val date: String,
+    val instant: Instant?,
+) : Comparable<Moment> {
+    /** What orders the payments of a day in the database: the start of the day in UTC if only the date is known. */
+    val timestamp: Long get() = instant?.toEpochMilliseconds() ?: timestampOf(LocalDate.parse(date))
+    val dateOnly: Long get() = if (instant == null) 1L else 0L
+
+    override fun compareTo(other: Moment): Int = order.compare(this, other)
+
+    private companion object {
+        val order = compareBy<Moment> { it.date }.thenBy(nullsLast(naturalOrder())) { it.instant }
+    }
+}
+
 /** What a person decided about one record. */
 internal data class RecordDecisions(
-    val date: Decided<String>? = null,
+    val time: Decided<Moment>? = null,
     val description: Decided<String>? = null,
     /** Other records this one is the same event as (true) or not (false). */
     val sameEvent: Map<Long, Decided<Boolean>> = emptyMap(),

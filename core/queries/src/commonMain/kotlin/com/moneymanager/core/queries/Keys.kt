@@ -1,6 +1,7 @@
 package com.moneymanager.core.queries
 
 import com.moneymanager.bigdecimal.BigDecimal
+import kotlin.time.Instant
 
 /** Which account is meant. Amounts name an account of ours, or only words; a comparison source keeps accounts of its own. */
 sealed interface AccountKey {
@@ -50,8 +51,17 @@ data class LegLine(
     val account: AccountName,
     val asset: AssetName,
     val amount: BigDecimal,
+    /** What the account's own statement says, else the transaction's date. */
+    val date: String,
+    /** Null if only the date is known. */
+    val time: Instant?,
     val balanceAfter: BigDecimal? = null,
 )
+
+internal fun instantOf(
+    timestamp: Long,
+    dateOnly: Long,
+): Instant? = if (dateOnly == 1L) null else Instant.fromEpochMilliseconds(timestamp)
 
 internal fun accountKey(
     id: Long?,

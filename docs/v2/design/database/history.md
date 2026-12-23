@@ -115,6 +115,7 @@ CREATE TABLE decision_description (
 CREATE TABLE decision_timestamp (
     decision_id INTEGER PRIMARY KEY NOT NULL,
     timestamp INTEGER NOT NULL,
+    date_only INTEGER NOT NULL CHECK (date_only IN (0, 1)),
     FOREIGN KEY (decision_id) REFERENCES decision(id) ON DELETE CASCADE
 );
 

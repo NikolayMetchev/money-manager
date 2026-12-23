@@ -28,11 +28,27 @@ internal data class Conclusion(
     /** The records that say what happened. One that only says what an amount was made of dates and names nothing. */
     private val said: List<Record> get() = records.filterNot { it.onlyItemises }.ifEmpty { records }
 
-    /** The date a person typed or chose, else the earliest record's. */
-    val date: String
-        get() =
-            latest(said.flatMap { record -> listOfNotNull(record.decided.date) + record.chosen(ChosenFact.DATE) { it.date } })
-                ?: (said.filter { it.timeRange == null }.ifEmpty { said }).minOf { it.date }
+    /**
+     * When each amount of [legs] happened. A date that a person typed or chose dates the amounts its record knows about.
+     * Otherwise it is what the account's own statement says, else what the others that name the amount say. An amount
+     * that no record supports has the transaction's.
+     */
+    val legTimes: List<Moment> by lazy {
+        val known =
+            legs.map { leg ->
+                val lines = leg.lines.map { it.id }.toSet()
+                val supporting = said.filter { record -> record.lines.any { it.id in lines } }
+                val own = supporting.filter { record -> record.ownLines().any { it.id in lines } }
+                decidedTime(supporting) ?: earliest(own.ifEmpty { supporting })
+            }
+        val rest by lazy { known.filterNotNull().minOrNull() ?: decidedTime(said) ?: checkNotNull(earliest(said)) }
+        known.map { it ?: rest }
+    }
+
+    /** The earliest of the amounts'. */
+    val time: Moment get() = legTimes.minOrNull() ?: decidedTime(said) ?: checkNotNull(earliest(said))
+
+    val date: String get() = time.date
 
     /** The description a person typed or chose, else the newest record's. */
     val description: String
@@ -71,6 +87,13 @@ internal data class Conclusion(
 }
 
 private fun Record.ownLines(): List<Line> = lines.filter { it.standing == Standing.Own }
+
+private fun decidedTime(records: List<Record>): Moment? =
+    latest(records.flatMap { record -> listOfNotNull(record.decided.time) + record.chosen(ChosenFact.DATE) { it.occurred } })
+
+/** A record that only says between which times it happened counts if no other says when. */
+private fun earliest(records: List<Record>): Moment? =
+    records.filter { it.timeRange == null }.ifEmpty { records }.minOfOrNull { it.occurred }
 
 private fun <T> latest(decided: List<Decided<T>>): T? = decided.maxByOrNull { it.decision }?.value
 
