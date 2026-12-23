@@ -72,3 +72,14 @@ data class StrategyRef(
     val name: String,
     val source: Long? = null,
 ) : WholeWidth
+
+/** The page of a comparison. */
+data class ComparisonRef(
+    val comparison: String,
+) : PageRef
+
+/** One event of a comparison, by its record. */
+data class ComparedEventRef(
+    val comparison: String,
+    val record: Long,
+) : PageRef

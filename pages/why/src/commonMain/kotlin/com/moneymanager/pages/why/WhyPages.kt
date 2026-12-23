@@ -90,10 +90,11 @@ class WhyPages(
 
     /** The place that [line], supporting the amount [leg], was read from. */
     suspend fun place(
-        leg: Long,
+        leg: Long?,
         line: Long,
     ): SourcePlace? {
-        val evidence: LineEvidence = details.evidence(leg).firstOrNull { it.line == line } ?: return null
+        val evidence: LineEvidence =
+            (if (leg == null) details.evidenceOfLine(line) else details.evidence(leg).firstOrNull { it.line == line }) ?: return null
         val used =
             evidence.rows.associate { row ->
                 RowPosition(row.sheet, row.row) to

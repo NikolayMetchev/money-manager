@@ -143,6 +143,13 @@ class CheckQueries(
 
     suspend fun comparison(name: String): ComparisonReport = database.compare(name)
 
+    /** When each of [decisions] was made. */
+    suspend fun madeAt(decisions: Collection<Long>): Map<Long, Instant> =
+        decisions
+            .chunked(IN_LIMIT)
+            .flatMap { database.queriesQueries.decisionTimes(it).awaitAsList() }
+            .associate { it.id to Instant.parse(it.happened_at) }
+
     suspend fun totals(
         subject: String,
         figure: String,

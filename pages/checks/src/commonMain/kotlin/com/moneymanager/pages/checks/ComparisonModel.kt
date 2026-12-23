@@ -82,6 +82,8 @@ data class ComparisonPage(
     val accounts: List<AccountPick>,
     val buckets: List<BucketView>,
     val links: List<LinkLine>,
+    /** The assets that it has amounts in, to filter by. */
+    val assets: List<AccountPick> = emptyList(),
 )
 
 /** Something that can be done to one row, with what it takes back or decides. */
@@ -126,6 +128,11 @@ data class NearLine(
     val partner: String?,
     /** A person paired it, so that has to be undone first. */
     val locked: Boolean,
+    val accountId: Long,
+    val assetId: Long,
+    val day: String,
+    /** Blank if only the date is known. */
+    val time: String,
 )
 
 /** A line of theirs whose account has no single account of ours. It has to be said before the event is counted. */
@@ -154,9 +161,25 @@ data class EventPage(
     val countable: Boolean,
     /** What was said about it, each with what takes it back. */
     val said: List<SaidLine>,
+    /** Says that no source covers the day of one of theirs, where counting it would be second best. */
+    val uncovered: String? = null,
 )
 
 data class SaidLine(
     val words: String,
     val decisions: Set<Long>,
+)
+
+/** An account of theirs that the events to be counted name and nobody linked, with the lines that have it. */
+data class UnlinkedName(
+    val theirs: String,
+    val lines: List<Long>,
+)
+
+/** What is to be said before [countable] are counted, and why the rest can't be. */
+data class CountPlan(
+    val countable: List<Long>,
+    val cannot: List<String>,
+    val unlinked: List<UnlinkedName>,
+    val accounts: List<AccountPick>,
 )

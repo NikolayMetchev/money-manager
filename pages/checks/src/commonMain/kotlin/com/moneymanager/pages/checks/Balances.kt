@@ -9,6 +9,7 @@ import com.moneymanager.pages.parts.Figure
 import com.moneymanager.pages.parts.Signs
 import com.moneymanager.pages.parts.Standing
 import com.moneymanager.pages.parts.figure
+import com.moneymanager.pages.transactions.PaymentForm
 
 internal val BalanceCheck.title: String get() = "$account, $asset"
 
@@ -91,7 +92,7 @@ private fun verdicts(
 internal class BalanceRead(
     val legs: Map<Long, CheckLeg>,
     val findings: List<List<Finding>>,
-    val sources: Map<BalancePoint, Long?>,
+    val adds: List<PaymentForm?>,
     val unchecked: Int,
     val firstDate: String?,
     val decimals: Int,
@@ -109,7 +110,12 @@ internal fun balancePage(
     val amount = { value: BigDecimal -> written(value, Signs.NONE).toString() }
 
     fun stated(point: BalancePoint) =
-        StatedBalance("Statement of ${dayText(point.time)}", written(point.stated, Signs.BALANCE), read.sources[point])
+        StatedBalance(
+            "Statement of ${dayText(point.time)}",
+            written(point.stated, Signs.BALANCE),
+            point.lines.firstOrNull(),
+            point.stated.toString().takeIf { point.lines.size == 1 },
+        )
 
     val opening = check.points.first().difference
     return BalancePage(
@@ -138,6 +144,7 @@ internal fun balancePage(
                     stated(broken.at),
                     rows,
                     read.findings[index],
+                    read.adds[index],
                 )
             }.asReversed(),
         check.points

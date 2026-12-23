@@ -6,7 +6,11 @@ import com.moneymanager.core.engine.BalancePoint
 import com.moneymanager.core.queries.CheckLeg
 import com.moneymanager.core.queries.UncountedRecord
 import com.moneymanager.pages.frame.AccountQuestionsRef
+import com.moneymanager.pages.frame.ComparedEventRef
 import com.moneymanager.pages.frame.TransactionRef
+import com.moneymanager.pages.sources.CoverageGap
+import com.moneymanager.pages.sources.CoverageRef
+import com.moneymanager.pages.sources.periodText
 
 /** Something that only a comparison has, on the account of a break. */
 internal data class OnlyInComparison(
@@ -26,6 +30,8 @@ internal class BreakFacts(
     val comparisons: List<OnlyInComparison>,
     /** The points of the whole check, to see whether it is right again later. */
     val points: List<BalancePoint>,
+    /** The days between the two balances that no source covers. */
+    val gaps: List<CoverageGap> = emptyList(),
 )
 
 /**
@@ -90,6 +96,10 @@ internal fun findings(
                         "or the balance of ${dayText(facts.broken.at.time)} was misread",
                 )
         }
+    if (facts.gaps.isNotEmpty()) {
+        val days = facts.gaps.joinToString(" and ") { periodText(it) }
+        found += Finding("Nothing covers $days", CoverageRef)
+    }
     return found
 }
 

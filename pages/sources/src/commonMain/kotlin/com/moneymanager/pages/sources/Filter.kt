@@ -100,7 +100,7 @@ internal fun SourceList.shows(
             ListState.NOT_ADDED -> source.state == SourceState.NOT_ADDED
             ListState.REMOVED -> source.state == SourceState.REMOVED
             ListState.UNREAD -> source.unread > 0
-            ListState.COMPARED -> source.comparison
+            ListState.COMPARED -> source.comparison != null
         }
 
 private fun coversSome(

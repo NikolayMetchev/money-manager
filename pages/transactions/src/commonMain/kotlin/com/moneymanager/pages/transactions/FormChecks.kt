@@ -96,5 +96,8 @@ private fun wholeProblem(
     }
     val apart = form.missing()
     return apart.firstOrNull()?.let { missingSentence(it, symbol(it.asset)) }
-        ?: "An amount needs somewhere to go".takeIf { form.gave.isEmpty() || (form.received.isEmpty() && form.fees.isEmpty()) }
+        ?: "An amount needs somewhere to go".takeIf {
+            // A fee can be saved on its own: it goes from its account to that account's fee account.
+            if (form.gave.isEmpty()) form.received.isNotEmpty() || form.fees.isEmpty() else form.received.isEmpty() && form.fees.isEmpty()
+        }
 }

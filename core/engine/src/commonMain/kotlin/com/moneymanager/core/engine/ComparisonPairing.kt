@@ -72,6 +72,8 @@ data class Compared(
     val onlyTheirs: List<ComparedLeg>,
     val onlyOurs: List<ComparedLeg>,
     val unknownAssets: Set<Long> = emptySet(),
+    /** Ours outside the days of their files that nothing was paired with: they aren't missing there. */
+    val beyond: List<ComparedLeg> = emptyList(),
 )
 
 /** How far apart the two sides of a movement may be: such programs stamp a movement at another point of its life. */
@@ -170,6 +172,7 @@ fun pairComparison(
         onlyTheirs = onlyTheirs,
         onlyOurs = inScope.filter { it !in state.used && range != null && it.time in range },
         unknownAssets = onlyTheirs.filter { (it.group to it.asset) !in ourAssets }.mapTo(mutableSetOf()) { it.id },
+        beyond = ours.filter { it !in state.used && (range == null || it.time !in range) },
     )
 }
 

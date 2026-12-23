@@ -32,6 +32,8 @@ kmp_library(
         "//pages/frame",
         "//pages/parts",
         "//pages/pay",
+        "//pages/sources",
+        "//pages/transactions",
         "//pages/why",
         "//utils/bigdecimal",
         "//utils/coroutines",
@@ -58,6 +60,9 @@ kmp_test(
         "@maven_kmp//:kotlinx_datetime",
         "//core/sampledata",
         "//pages/pay",
+        "//pages/sources",
+        "//pages/why",
+        "//pages/transactions",
     ],
     jvm_srcs = glob(["src/jvmTest/kotlin/**/*.kt"]),
 )

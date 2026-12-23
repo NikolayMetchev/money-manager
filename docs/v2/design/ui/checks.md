@@ -322,17 +322,17 @@ what isn't counted yet, the accounts with no stated balance, the comparisons and
 by the page from these. A comparison is worked out once and kept until the database changes, and the parts read their rows
 when they are opened.
 
-**Still to be added** (U18a):
+**The page also reads** (U18a) the amount that a line of a source is evidence for, to open an event of theirs at its row,
+the days that `SourceQueries.coverage` says are covered, and when each decision was made. A file that states a balance
+covers the day of that balance, as far as a break is concerned. The app's own check gives each problem as a kind and what
+it is about, and "Show them" lists them, each leading to that.
+
+**Still to be added** (U18b):
 
 - **Balance points and the amounts of a break in parts,** as a file can state a balance in every row.
-- **The finding "nothing covers these days",** from `SourceQueries.coverage`.
-- **What of ours is near an event beyond the days that the comparison covers.**
-- **`DetailQueries.evidence` for a record,** as an event of theirs has no amount of ours to ask by.
-- **`SourceQueries.rows`:** what became of a comparison's row: agrees, only theirs, ignored, counted, or not compared.
-- **The integrity check:** its problems as a kind and what it is about, instead of a sentence. It compares only the shown
-  name with the history, and [names, identifiers and owners](../database/entities.md#knowing-that-nothing-is-missed) have to
-  be replayed too.
-- **`mm checks`,** as below.
+- **The integrity check compares more with the history:** it compares only the shown name, and [names, identifiers and
+  owners](../database/entities.md#knowing-that-nothing-is-missed) have to be replayed too. History doesn't yet keep
+  enough to replay them.
 
 ## What smaller front ends leave out
 
