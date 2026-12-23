@@ -7,7 +7,6 @@ import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.v2.runComposeUiTest
-import com.moneymanager.core.db.withInMemoryLedger
 import com.moneymanager.core.sampledata.SampleSize
 import com.moneymanager.core.sampledata.generateSampleData
 import com.moneymanager.pages.frame.Place
@@ -21,6 +20,7 @@ import com.moneymanager.screens.frame.Screens
 import com.moneymanager.screens.parts.PageColumn
 import com.moneymanager.screens.parts.TextAction
 import com.moneymanager.test.core.db.onTestDevice
+import com.moneymanager.test.core.db.withTestLedger
 import kotlinx.coroutines.runBlocking
 import kotlin.test.Test
 import kotlin.test.assertNotNull
@@ -42,9 +42,10 @@ class WhyScreensTest {
     @Test
     fun `an amount opens its reasons and they lead to the row of the file`() =
         runBlocking {
-            withInMemoryLedger { database ->
+            withTestLedger { ledger ->
+                val database = ledger.database
                 generateSampleData(database, SampleSize(0), seed = 1, now = NOW)
-                val pages = WhyPages(database) { NOW.onTestDevice() }
+                val pages = WhyPages(ledger) { NOW.onTestDevice() }
                 // A transaction with an amount that a row of a file says.
                 val found: Pair<TransactionWhy, String> =
                     (1L..200L).firstNotNullOf { id ->

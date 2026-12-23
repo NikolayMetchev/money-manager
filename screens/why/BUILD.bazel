@@ -48,7 +48,6 @@ kmp_test(
     jvm_deps = [
         "//bazel/kmp/deps:compose_desktop_current_os",
         "//bazel/kmp/deps:kotlin_test",
-        "//core/db",
         "//core/sampledata",
         "//pages/frame",
         "//pages/parts",

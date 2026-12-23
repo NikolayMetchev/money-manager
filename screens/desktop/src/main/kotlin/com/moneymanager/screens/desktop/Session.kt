@@ -121,7 +121,7 @@ internal class Session(
         return listOf(
             OverviewScreens(OverviewPages(database, today, stamp), sources.runs),
             transactions,
-            WhyScreens(WhyPages(database, stamp), toDo.extras(transactions)) { ledger.writeLock },
+            WhyScreens(WhyPages(ledger, stamp), toDo.extras(transactions)) { ledger.writeLock },
             AccountsScreens(AccountsPages(database, today, stamp)),
             ChecksScreens(ChecksPages(database, stamp)),
             PayScreens(PayPages(database, today, stamp)),

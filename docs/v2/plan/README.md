@@ -449,8 +449,12 @@ balances are the same, on the files of the tests and on [real ones](#g-groundwor
   is stored, and a stored download is read again. A folder file that can't be read is remembered. Folders and connections
   can be added without asking. A preview is worked out on a copy of the database, which pages read meanwhile, and
   confirming writes what was previewed.
-- [ ] **U11c. What U11b left for the pages.** The previews of Why still run in the database itself, so they should use a
-  copy too. `mm import` should hold back what [without asking](../design/ui/sources.md#without-asking) would. Done with U12b.
+- [x] **U11c. What U11b left for the pages.** The previews of Why, and what it saves at once, are worked out on a copy of
+  the database. `mm import` holds back what [without asking](../design/ui/sources.md#without-asking) would, adds the rest,
+  and lists what waits.
+- [ ] **U11d. The other previews on a copy.** Accounts, Transactions, To do, Checks, Pay, History and Set-up still work
+  theirs out in the database itself. Each should use `Ledger.previewOnCopy` and `applyUnlessMoreOnCopy` (`core/imports`),
+  as Why does. Done after U8a and U10a.
 - [x] **U12. Build:** [Sources](../design/ui/sources.md), with adding and the report. The list, a source's page with its rows or
   what its download asked, adding files, looking through folders and downloading, the report before and after with Undo, and
   read again, remove, restore and erase. In `pages/sources` and `screens/sources`; the desktop app shows them.

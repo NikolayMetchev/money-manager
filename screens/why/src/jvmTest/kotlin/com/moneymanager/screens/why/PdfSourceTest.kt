@@ -9,7 +9,6 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.v2.runComposeUiTest
 import app.cash.sqldelight.async.coroutines.awaitAsList
-import com.moneymanager.core.db.withInMemoryLedger
 import com.moneymanager.core.engine.ImportRequest
 import com.moneymanager.core.engine.applyRequest
 import com.moneymanager.core.sampledata.SampleSize
@@ -29,6 +28,7 @@ import com.moneymanager.screens.frame.Screens
 import com.moneymanager.screens.parts.PageColumn
 import com.moneymanager.screens.parts.TextAction
 import com.moneymanager.test.core.db.onTestDevice
+import com.moneymanager.test.core.db.withTestLedger
 import kotlinx.coroutines.runBlocking
 import kotlin.test.Test
 import kotlin.time.Instant
@@ -96,7 +96,8 @@ class PdfSourceTest {
     @Test
     fun `an amount of a PDF leads to its page with the line marked`() =
         runBlocking {
-            withInMemoryLedger { database ->
+            withTestLedger { ledger ->
+                val database = ledger.database
                 generateSampleData(database, SampleSize(0), seed = 1, now = NOW)
                 val before =
                     database.ledgerQueries
@@ -114,7 +115,7 @@ class PdfSourceTest {
                         .awaitAsList()
                         .map { it.transaction_id }
                         .first { it !in before }
-                val pages = WhyPages(database) { NOW.onTestDevice() }
+                val pages = WhyPages(ledger) { NOW.onTestDevice() }
 
                 runComposeUiTest {
                     setContent { AppFrame(listOf(Payment(id), WhyScreens(pages))) }

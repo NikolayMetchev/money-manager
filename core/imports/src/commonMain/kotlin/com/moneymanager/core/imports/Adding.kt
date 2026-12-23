@@ -60,6 +60,24 @@ class Adding internal constructor(
         decisions: List<RequestDecision> = emptyList(),
     ): Adding = with(found = found.changing(edits, decisions))
 
+    /** With more that a person is told about this run. */
+    internal fun noting(
+        files: List<FileOutcome>,
+        downloadOutcomes: List<DownloadOutcome>,
+        attention: List<Attention>,
+    ): Adding =
+        Adding(
+            found,
+            origins,
+            questions,
+            folders,
+            downloads,
+            this.files + files,
+            this.downloadOutcomes + downloadOutcomes,
+            this.attention + attention,
+            unasked,
+        )
+
     internal fun with(
         found: FolderScan = this.found,
         origins: Map<SourceKey, Origin> = this.origins,

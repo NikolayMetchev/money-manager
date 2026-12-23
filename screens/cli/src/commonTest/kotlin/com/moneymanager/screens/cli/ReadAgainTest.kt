@@ -6,6 +6,7 @@ import com.moneymanager.core.db.saveImportStrategy
 import com.moneymanager.core.db.sql.MoneyManagerDatabase
 import com.moneymanager.core.engine.EntityKind
 import com.moneymanager.core.engine.ImportRequest
+import com.moneymanager.core.engine.RequestDecision
 import com.moneymanager.core.engine.RequestStatus
 import com.moneymanager.core.engine.applyRequest
 import com.moneymanager.core.engine.createEntity
@@ -204,6 +205,49 @@ class ReadAgainTest {
             assertEquals(ExitCodes.OK, again.exitCode, again.stderr + again.stdout)
             assertEquals(1, again.summary().transactions.removed, again.stdout)
             assertEquals(listOf(1), again.summary().files.map { it.gone })
+        }
+
+    @Test
+    fun aRuleThatNowSkipsARowAPersonCorrectedWaits() =
+        withDatabase { files ->
+            writeText(files.file("statement.csv"), TWO_ROWS)
+            writeText(files.file("other.csv"), "Day,Sum\n2026-05-03,-1\n")
+            database {
+                it.saveImportStrategy("Statements", dated("yyyy-MM-dd"))
+                it.saveImportStrategy("Other", other("First"))
+                it.folderFor(files.path)
+            }
+            mm("import", "dirs")
+            database {
+                // The record of the row of -9.
+                val record =
+                    it.ledgerQueries
+                        .matchedRecords()
+                        .awaitAsList()
+                        .map { match -> match.record_id }
+                        .first { id ->
+                            it.ledgerQueries
+                                .recordLines(id)
+                                .awaitAsList()
+                                .any { line -> line.amount.trimStart('-').startsWith("9") }
+                        }
+                val at = Instant.parse("2026-01-01T00:00:00Z").onTestDevice()
+                val correction = RequestDecision.CorrectDescription(record, "Lunch")
+                assertEquals(RequestStatus.SAVED, it.applyRequest(ImportRequest(time = at, decisions = listOf(correction))).status)
+            }
+            val before = ledger()
+            database {
+                it.saveImportStrategy("Statements", dated("yyyy-MM-dd", skip = "-9"))
+                it.saveImportStrategy("Other", other("Second"))
+            }
+
+            val again = mm("import", "read-again")
+
+            assertEquals(ExitCodes.NEEDS_ATTENTION, again.exitCode, again.stderr + again.stdout)
+            assertEquals(setOf("statement.csv" to "held", "other.csv" to "changed"), again.statuses())
+            assertContains(again.summary().needsAttention.map { it.kind to it.subject }, "waits" to "statement.csv")
+            assertEquals(0, again.summary().transactions.removed)
+            assertEquals(before, ledger())
         }
 
     @Test

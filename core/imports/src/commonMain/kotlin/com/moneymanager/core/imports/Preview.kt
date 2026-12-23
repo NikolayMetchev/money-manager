@@ -15,7 +15,7 @@ import com.moneymanager.coroutines.runCatchingCancellable
 /** What [Adding] would do. Confirm it to save it, or drop it and nothing has changed. */
 class Previewed internal constructor(
     /** Null when there is nothing to save. */
-    private val attempt: Attempt?,
+    internal val attempt: Attempt?,
     /** What is left of [Adding] once what is held back or refused is out. */
     val adding: Adding,
     internal val held: List<Pair<FileOutcome, Attention>>,
@@ -264,7 +264,7 @@ private fun FolderScan.sourcesFound(): Set<SourceKey> = found + downloads.map { 
 
 internal fun Adding.sources(): Set<SourceKey> = found.sourcesFound()
 
-private fun Adding.originOf(source: SourceKey): Origin = origins[source] ?: Origin(null, source.value)
+internal fun Adding.originOf(source: SourceKey): Origin = origins[source] ?: Origin(null, source.value)
 
 /** The folder of each file that another takes the place of. */
 private suspend fun foldersOfReplaced(
