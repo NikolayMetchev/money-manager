@@ -1,0 +1,92 @@
+package com.moneymanager.pages.why
+
+import com.moneymanager.core.engine.ChosenFact
+import com.moneymanager.pages.parts.Figure
+
+/** What a person can ask for on the page. Each becomes one request of the engine. */
+sealed interface WhyAction {
+    /** Believe [record] for [fact]. */
+    data class UseThis(
+        val record: Long,
+        val fact: ChosenFact,
+    ) : WhyAction
+
+    /** The records of [these] aren't the same payment as those of [others]. */
+    data class NotTheSame(
+        val these: List<Long>,
+        val others: List<Long>,
+    ) : WhyAction
+
+    /** Takes a decision back. */
+    data class Withdraw(
+        val decision: Long,
+    ) : WhyAction
+
+    /** Takes back a whole change of the history. */
+    data class Undo(
+        val change: Long,
+    ) : WhyAction
+}
+
+/** One record behind a fact. */
+data class RecordLine(
+    val record: Long,
+    /** The line that [SourcePlaceRef] opens at, if the fact is an amount. */
+    val line: Long?,
+    val source: String,
+    /** What the record says of the fact. */
+    val says: String,
+    val description: String,
+)
+
+/** Records that say the same are one of these, with a count. */
+data class Support(
+    val records: List<RecordLine>,
+    val used: Boolean,
+    /** What it says of the fact. */
+    val says: String,
+    /** Why it was used, or why it wasn't. */
+    val note: String,
+    /** What joined it to those above, as a sentence. Empty for the first. */
+    val joined: String,
+    val useThis: WhyAction.UseThis?,
+    val notTheSame: WhyAction.NotTheSame?,
+) {
+    val title: String get() =
+        records.first().source.let { name -> if (records.size == 1) name else "$name, ${records.size} times" }
+}
+
+/** A date, a description or whether it happened, with what it rests on. */
+data class FactPart(
+    val name: String,
+    val value: String,
+    /** What it rests on, in a sentence. Empty if it rests on what everything does. */
+    val rests: String,
+    val supports: List<Support>,
+    /** What a newer record says, where it disagrees with what a person decided. */
+    val newer: List<String>,
+    val withdraw: WhyAction.Withdraw?,
+)
+
+data class AmountPartModel(
+    val leg: Long,
+    val account: String,
+    val figure: Figure,
+    val parts: List<Pair<String, Figure>>,
+    val fact: FactPart,
+)
+
+/** Why a transaction looks as it does now. */
+data class TransactionWhy(
+    val id: Long,
+    val title: String,
+    val date: String,
+    /** What everything rests on, said once. */
+    val common: String,
+    /** Why it didn't happen, or empty. */
+    val didNotHappen: String,
+    val dateFact: FactPart,
+    val descriptionFact: FactPart,
+    val happenedFact: FactPart?,
+    val amounts: List<AmountPartModel>,
+)

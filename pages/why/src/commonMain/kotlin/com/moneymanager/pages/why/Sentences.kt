@@ -1,0 +1,108 @@
+package com.moneymanager.pages.why
+
+import com.moneymanager.core.engine.FactReason
+import com.moneymanager.core.engine.Join
+import com.moneymanager.core.engine.JoinedBy
+import com.moneymanager.core.engine.Rests
+import com.moneymanager.core.queries.SourceKind
+import com.moneymanager.core.queries.SourceSummary
+import com.moneymanager.pages.parts.dateText
+import kotlinx.datetime.LocalDate
+import kotlinx.datetime.TimeZone
+import kotlinx.datetime.TimeZoneContext
+import kotlinx.datetime.toLocalDateTime
+import kotlin.time.Instant
+
+private const val ISO_DATE_LENGTH = 10
+
+/** "8 May 2026", or what was given if it isn't a date. */
+internal fun day(text: String): String = runCatching { dateText(LocalDate.parse(text.take(ISO_DATE_LENGTH))) }.getOrDefault(text)
+
+/** "8 May 2026, 09:14". */
+internal fun moment(
+    text: String,
+    zone: TimeZone = TimeZoneContext.System.currentTimeZone(),
+): String =
+    runCatching {
+        val at = Instant.parse(text).toLocalDateTime(zone)
+        "${dateText(at.date)}, ${at.hour.toString().padStart(2, '0')}:${at.minute.toString().padStart(2, '0')}"
+    }.getOrDefault(text)
+
+/** What a source is called: a file's or a connection's name, else what was typed. */
+internal fun SourceSummary.called(): String =
+    when {
+        name.isNotEmpty() -> name
+        kind == SourceKind.TYPED -> "Typed by you"
+        else -> "A source that has been erased"
+    }
+
+/** Who says it: the institution, else the source. */
+internal fun SourceSummary.who(): String = institution ?: called()
+
+/**
+ * What a fact rests on. [used] is the source of the record that was used, [others] how many more say the same, and
+ * [differing] what the others say instead.
+ */
+internal fun restsSentence(
+    reason: FactReason,
+    used: SourceSummary?,
+    others: Int,
+    differing: String?,
+    older: Boolean,
+): String {
+    val named = used?.who().orEmpty()
+    val dated = used?.let { ", ${day(it.producedAt)}" }.orEmpty()
+    return when (reason.rests) {
+        Rests.AGREED -> {
+            when {
+                named.isEmpty() -> ""
+                others == 0 -> "According to $named"
+                else -> "According to $named and $others ${if (others == 1) "other" else "others"}"
+            }
+        }
+
+        Rests.NEWEST -> {
+            "According to $named$dated." + differing?.let { " ${if (older) "An older one" else "Another"} says $it" }.orEmpty()
+        }
+
+        Rests.EARLIEST -> {
+            "According to $named." + differing?.let { " Another says $it" }.orEmpty()
+        }
+
+        Rests.CHOSEN -> {
+            "From ${used?.called().orEmpty()}, chosen by you"
+        }
+
+        Rests.TYPED -> {
+            "Changed by you." + differing?.let { " The source says $it" }.orEmpty()
+        }
+
+        Rests.WORKED_OUT -> {
+            "Worked out"
+        }
+
+        Rests.NOBODY -> {
+            "Nobody has said where this went"
+        }
+    }
+}
+
+internal fun joinedSentence(join: Join): String =
+    when (join.by) {
+        JoinedBy.PERSON -> "You said that these are one payment"
+        JoinedBy.IDENTIFIER -> "Both have the ${join.detail.substringBefore(' ')} ${join.detail.substringAfter(' ')}"
+        JoinedBy.ANSWER -> "You gave this as what was missing"
+        JoinedBy.SAME_LINE -> "Both list this amount on this account, on the same day"
+        JoinedBy.EACH_NAMES_THE_OTHER -> "Each says that it was the other"
+        JoinedBy.ONE_NAMES_THE_OTHER -> "One names the other, and the other says nothing of where it went"
+        JoinedBy.EXCHANGE -> "Two halves of one exchange"
+        JoinedBy.AMOUNT_AND_TIME -> "The same amount, ${apart(join.detail)}, and nothing else fits"
+        JoinedBy.UNKNOWN -> "The app takes these for one payment"
+    }
+
+private fun apart(days: String): String =
+    when (days) {
+        "0" -> "the same day"
+        "1" -> "one day apart"
+        else -> "$days days apart"
+    }

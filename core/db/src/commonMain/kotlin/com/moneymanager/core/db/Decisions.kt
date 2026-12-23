@@ -148,3 +148,14 @@ suspend fun MoneyManagerDatabase.saveUnpairedRecordDecision(
 ) {
     this.decisionsQueries.saveUnpairedDecision(decision, change, snapshotJson.encodeToString(record))
 }
+
+/** The states that are kept of a transaction, for its history. */
+suspend fun MoneyManagerDatabase.transactionVersions(transaction: Long): TransactionVersions =
+    this.transactionWithResult {
+        TransactionVersions(
+            queriesQueries.transactionChanges(transaction).awaitAsList().map {
+                VersionKept(it.id, snapshotJson.decodeFromString<TransactionVersion>(it.content))
+            },
+            if (ledgerQueries.transaction(transaction).awaitAsOneOrNull() == null) null else transactionAsItIs(transaction),
+        )
+    }

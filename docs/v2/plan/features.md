@@ -83,7 +83,7 @@ one works in the new design is in the [differences](../differences/).
 ## History
 
 - [ ] Who or what changed something, and when, for everything except strategies: U6, U20
-- [ ] Which sources say what about a transaction: U6
+- [x] Which sources say what about a transaction: U6
 
 ## The app itself
 
@@ -116,7 +116,7 @@ What people get that `main` doesn't have:
 
 - [ ] A list of all transactions: U8
 - [ ] One search over everything: U29
-- [ ] Every figure leads to the place in the file where it was read: U6
+- [ ] Every figure leads to the place in the file where it was read: U6, U6a
 - [ ] What an import will change is shown before it happens: E10, U12
 - [ ] Everything that a person did can be undone: E8, U20
 - [ ] Spending by category, given to payments: U26

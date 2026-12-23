@@ -31,9 +31,11 @@ import com.moneymanager.pages.frame.OWNER_FILTER
 import com.moneymanager.pages.frame.deviceName
 import com.moneymanager.pages.frame.installation
 import com.moneymanager.pages.ledger.LedgerPages
+import com.moneymanager.pages.why.WhyPages
 import com.moneymanager.screens.frame.AppFrame
 import com.moneymanager.screens.frame.ErrorScreen
 import com.moneymanager.screens.frame.LedgerScreens
+import com.moneymanager.screens.why.WhyScreens
 import com.moneymanager.tasks.TaskManager
 import kotlinx.coroutines.runBlocking
 import kotlinx.io.files.Path
@@ -76,6 +78,10 @@ fun main(args: Array<String>) {
                     ledger.database.applyRequest(ImportRequest(files, ChangeStamp(Clock.System.now(), device))).requireSaved()
                 }
                 val pages = LedgerPages(ledger.database)
+                val why =
+                    WhyPages(ledger.database) {
+                        ChangeStamp(Clock.System.now(), Device(memory.installation(), memory.deviceName(computersName())))
+                    }
                 val changes = ledger.marks()
                 val tasks = TaskManager(this)
                 val opensWith = memory.device[LAST_PLACE]
@@ -87,7 +93,7 @@ fun main(args: Array<String>) {
                     ) {
                         val databaseMemory = memory.database(ledger.location)
                         AppFrame(
-                            listOf(LedgerScreens(pages)),
+                            listOf(WhyScreens(why), LedgerScreens(pages)),
                             opensWith,
                             memory.device[APPEARANCE],
                             people = pages::people,
