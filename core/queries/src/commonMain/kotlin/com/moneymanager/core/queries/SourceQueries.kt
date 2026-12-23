@@ -2,6 +2,7 @@ package com.moneymanager.core.queries
 
 import app.cash.sqldelight.async.coroutines.awaitAsList
 import com.moneymanager.core.db.sql.MoneyManagerDatabase
+import kotlin.time.Instant
 
 enum class SourceKind { FILE, DOWNLOAD, CATALOGUE, TYPED }
 
@@ -28,7 +29,28 @@ data class SourceRequest(
     val method: String,
     val url: String,
     val response: String?,
+    val requestedAt: Instant = Instant.DISTANT_PAST,
+    val respondedAt: Instant? = null,
+    /** Only those that are known to hold no secret are kept. */
+    val headers: List<Pair<String, String>> = emptyList(),
 )
+
+/** What became of a row, to list only those. */
+enum class RowFilter {
+    ALL,
+
+    /** It couldn't be read. */
+    UNREAD,
+
+    /** It is part of a payment. */
+    PAYMENT,
+
+    /** It isn't counted yet. */
+    WAITING,
+
+    /** Nothing was made of it. */
+    NOTHING,
+}
 
 /** What one record of a row became. */
 data class RowOutcome(
@@ -95,15 +117,7 @@ class SourceQueries(
         }
 
     /** Everything the app has been told, but the catalogue's lists. */
-    suspend fun listing(): SourceList =
-        database.transactionWithResult {
-            SourceList(
-                database.sourceItems(only = 0),
-                database.queriesQueries.waitingFolderFiles().awaitAsList().map {
-                    WaitingFolderFile(it.folder_name, it.path, it.reason)
-                },
-            )
-        }
+    suspend fun listing(): SourceList = database.transactionWithResult { database.sourceList() }
 
     /** Null if there is no such source. */
     suspend fun overview(id: Long): SourceOverview? = database.transactionWithResult { database.sourceOverview(id) }
@@ -123,9 +137,24 @@ class SourceQueries(
 
     /** What a download asked, in order, with the answer that was kept. */
     suspend fun requests(source: Long): List<SourceRequest> =
-        database.downloadsQueries.storedDownloadRequests(source).awaitAsList().map {
-            SourceRequest(it.method, it.url, it.json)
+        database.transactionWithResult {
+            database.downloadsQueries.storedDownloadRequests(source).awaitAsList().map { request ->
+                SourceRequest(
+                    request.method,
+                    request.url,
+                    request.json,
+                    Instant.fromEpochMilliseconds(request.requested_at),
+                    request.responded_at?.let { Instant.fromEpochMilliseconds(it) },
+                    database.downloadsQueries
+                        .requestHeaders(request.id)
+                        .awaitAsList()
+                        .map { it.name to it.header_value },
+                )
+            }
         }
+
+    /** Why a download went wrong, in words that hold no secret. */
+    suspend fun downloadErrors(source: Long): List<String> = database.downloadsQueries.downloadErrors(source).awaitAsList()
 
     /** A file's rows in order, up to [limit] of them after [after], each with what became of it. */
     suspend fun rows(
@@ -134,19 +163,45 @@ class SourceQueries(
         after: RowPosition = RowPosition(-1, -1),
     ): List<SourceRowEntry> =
         database.transactionWithResult {
-            val queries = database.queriesQueries
-            queries.sourceRows(source, after.sheet, after.row, limit.toLong()).awaitAsList().map { row ->
-                val cells = queries.rowCellsForLine(source, row.sheet, row.row_number).awaitAsList()
-                SourceRowEntry(
-                    row.sheet,
-                    row.row_number,
-                    row.error.ifEmpty { null },
-                    cells.map { it.cell_text },
-                    queries.rowOutcomes(source, row.sheet, row.row_number).awaitAsList().map {
-                        RowOutcome(it.line_id, it.record_id, it.transaction_id.takeIf { id -> id != 0L }, it.set_aside.ifEmpty { null })
-                    },
-                    cells.map { it.column_number },
-                )
+            database.queriesQueries.sourceRows(source, after.sheet, after.row, limit.toLong()).awaitAsList().map {
+                entry(source, it.sheet, it.row_number, it.error)
             }
         }
+
+    /**
+     * The first [limit] rows of a file that are [filter] and hold [words] in some cell, without the row that only names
+     * the columns.
+     */
+    suspend fun rowsShown(
+        source: Long,
+        limit: Int,
+        filter: RowFilter,
+        words: String,
+    ): List<SourceRowEntry> =
+        database.transactionWithResult {
+            database.queriesQueries
+                .sourceRowsShown(source, -1, -1, filter.name, words.trim(), limit.toLong())
+                .awaitAsList()
+                .map { entry(source, it.sheet, it.row_number, it.error) }
+        }
+
+    private suspend fun entry(
+        source: Long,
+        sheet: Long,
+        row: Long,
+        error: String,
+    ): SourceRowEntry {
+        val queries = database.queriesQueries
+        val cells = queries.rowCellsForLine(source, sheet, row).awaitAsList()
+        return SourceRowEntry(
+            sheet,
+            row,
+            error.ifEmpty { null },
+            cells.map { it.cell_text },
+            queries.rowOutcomes(source, sheet, row).awaitAsList().map {
+                RowOutcome(it.line_id, it.record_id, it.transaction_id.takeIf { id -> id != 0L }, it.set_aside.ifEmpty { null })
+            },
+            cells.map { it.column_number },
+        )
+    }
 }

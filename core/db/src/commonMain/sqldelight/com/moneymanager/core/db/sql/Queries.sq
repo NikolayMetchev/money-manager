@@ -477,6 +477,7 @@ SELECT source.id,
     source_api_download.source_id IS NOT NULL AS is_download,
     coalesce(source_strategy.strategy, '') AS strategy,
     EXISTS (SELECT 1 FROM source_removed WHERE source_removed.source_id = source.id) AS removed,
+    EXISTS (SELECT 1 FROM source_comparison WHERE source_comparison.source_id = source.id) AS compares,
     EXISTS (SELECT 1 FROM change_source WHERE change_source.source_id = source.id) AS added,
     (SELECT count(*) FROM transaction_record WHERE transaction_record.source_id = source.id) AS records,
     (SELECT count(*) FROM sheet_row_error WHERE sheet_row_error.source_id = source.id)
@@ -804,3 +805,54 @@ JOIN record_line AS typed ON typed.record_id = decision_gap_answer.answer_record
 JOIN record_line_account AS answered ON answered.record_line_id = typed.id
 WHERE decision_gap_answer.gap_name = ? AND asked_account.account_id = ? AND answered.account_id <> asked_account.account_id
 ORDER BY decision_gap_answer.decision_id DESC LIMIT 1;
+
+-- The rows of a file as its page lists them: by what became of them, and by words in any cell. The row that only
+-- repeats the names of the columns is not one of them.
+sourceRowsShown:
+SELECT sheet_row.sheet, sheet_row.row_number, coalesce(sheet_row_error.reason, '') AS error
+FROM sheet_row LEFT JOIN sheet_row_error USING (source_id, sheet, row_number)
+WHERE sheet_row.source_id = :source
+AND (sheet_row.sheet > :sheet OR (sheet_row.sheet = :sheet AND sheet_row.row_number > :row))
+AND EXISTS (
+    SELECT 1 FROM sheet_cell LEFT JOIN sheet_column USING (source_id, sheet, column_number)
+    WHERE sheet_cell.source_id = sheet_row.source_id AND sheet_cell.sheet = sheet_row.sheet
+    AND sheet_cell.row_number = sheet_row.row_number AND sheet_cell.value <> coalesce(sheet_column.name, '')
+)
+AND (:outcome = 'ALL'
+    OR (:outcome = 'UNREAD' AND sheet_row_error.reason IS NOT NULL)
+    OR (:outcome <> 'UNREAD' AND sheet_row_error.reason IS NULL AND :outcome = CASE
+        WHEN EXISTS (
+            SELECT 1 FROM record_line_row
+            JOIN record_line ON record_line.id = record_line_row.line_id
+            JOIN transaction_record_match ON transaction_record_match.record_id = record_line.record_id
+            WHERE record_line_row.source_id = sheet_row.source_id AND record_line_row.sheet = sheet_row.sheet
+            AND record_line_row.row_number = sheet_row.row_number) THEN 'PAYMENT'
+        WHEN EXISTS (
+            SELECT 1 FROM record_line_row
+            JOIN record_line ON record_line.id = record_line_row.line_id
+            JOIN record_set_aside ON record_set_aside.record_id = record_line.record_id
+            WHERE record_line_row.source_id = sheet_row.source_id AND record_line_row.sheet = sheet_row.sheet
+            AND record_line_row.row_number = sheet_row.row_number) THEN 'WAITING'
+        ELSE 'NOTHING' END))
+AND (:words = '' OR EXISTS (
+    SELECT 1 FROM sheet_cell
+    WHERE sheet_cell.source_id = sheet_row.source_id AND sheet_cell.sheet = sheet_row.sheet
+    AND sheet_cell.row_number = sheet_row.row_number AND instr(lower(sheet_cell.value), lower(:words)) > 0))
+ORDER BY sheet_row.sheet, sheet_row.row_number LIMIT :size;
+
+-- The first bytes of a kept file, which say what kind it is without reading all of it.
+fileStart:
+SELECT hex(substr(bytes, 1, 16)) AS first_bytes FROM file_blob WHERE source_id = ?;
+
+latestPdfReading:
+SELECT id FROM pdf_reading WHERE source_id = ? ORDER BY id DESC LIMIT 1;
+
+-- Which accounts each source is a statement of, for the filter of the list. CROSS JOIN keeps the order of the tables,
+-- so each source finds its own records by their index.
+sourceStatementAccounts:
+SELECT DISTINCT source.id AS source_id, leg_account.account_id
+FROM source
+CROSS JOIN transaction_record ON transaction_record.source_id = source.id
+CROSS JOIN record_line ON record_line.record_id = transaction_record.id AND record_line.standing = 'OWN'
+CROSS JOIN record_line_match ON record_line_match.line_id = record_line.id
+CROSS JOIN leg_account ON leg_account.leg_id = record_line_match.leg_id;

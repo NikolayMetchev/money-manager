@@ -158,14 +158,14 @@ class SourcesTest {
                     .single()
                     .key
 
-            val removing = report { runs.remove(key) }
+            val removing = report { runs.remove(setOf(key)) }
             assertEquals("What removing it will do", removing.title)
             assertTrue(removing.sections.any { it.title == "2 payments disappear" }, removing.toString())
             report { removing.confirm.press() }
             assertEquals(listOf("Removed"), sourceGroups(pages.list()).map { it.title })
 
             runs.dismiss()
-            val restoring = report { runs.restore(key) }
+            val restoring = report { runs.restore(setOf(key)) }
             report { restoring.confirm.press() }
             assertEquals(
                 SourceState.IN_USE,

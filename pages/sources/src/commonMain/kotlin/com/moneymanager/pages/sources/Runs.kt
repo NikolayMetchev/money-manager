@@ -123,9 +123,15 @@ class Runs(
         gather("Reading again") { run, scope -> run.prepareReadAgain(scope, sources = sources) }
     }
 
-    fun remove(source: SourceKey) = changeSource(source, SourceChange.REMOVE, ReportKind.REMOVING)
+    fun remove(sources: Set<SourceKey>) {
+        val kind = if (sources.size == 1) ReportKind.REMOVING else ReportKind.REMOVING_SEVERAL
+        changeSources(sources, SourceChange.REMOVE, kind)
+    }
 
-    fun restore(source: SourceKey) = changeSource(source, SourceChange.RESTORE, ReportKind.RESTORING)
+    fun restore(sources: Set<SourceKey>) {
+        val kind = if (sources.size == 1) ReportKind.RESTORING else ReportKind.RESTORING_SEVERAL
+        changeSources(sources, SourceChange.RESTORE, kind)
+    }
 
     /** Erases a removed source, which can't be undone: a person has agreed to it. */
     fun erase(source: SourceKey) {
@@ -220,12 +226,12 @@ class Runs(
         mutableState.value = RunState.Shown(view(replaced, saved = null))
     }
 
-    private fun changeSource(
-        source: SourceKey,
+    private fun changeSources(
+        sources: Set<SourceKey>,
         action: SourceChange,
         of: ReportKind,
     ) = work("Working out what it does") {
-        val preview = ledger.previewOnCopy(ImportRequest(time = stamp(), sourceChanges = mapOf(source to action)))
+        val preview = ledger.previewOnCopy(ImportRequest(time = stamp(), sourceChanges = sources.associateWith { action }))
         reset()
         change = preview
         kind = of
