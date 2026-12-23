@@ -3,6 +3,7 @@ package com.moneymanager.screens.transactions
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import com.moneymanager.core.queries.TransactionFilter
 import com.moneymanager.pages.frame.PageRef
@@ -10,6 +11,7 @@ import com.moneymanager.pages.frame.Place
 import com.moneymanager.pages.transactions.ADDING
 import com.moneymanager.pages.transactions.OpenForm
 import com.moneymanager.pages.transactions.PaymentForm
+import com.moneymanager.pages.transactions.TransactionListRef
 import com.moneymanager.pages.transactions.TransactionPages
 import com.moneymanager.screens.frame.PaneContent
 import com.moneymanager.screens.frame.PaneScope
@@ -31,6 +33,16 @@ internal data class Sent(
     val open: OpenForm,
     val form: PaymentForm,
 )
+
+/** The list as another page asked for it. What is changed of the filter here stays here. */
+@Composable
+private fun PaneScope.FilteredList(
+    pages: TransactionPages,
+    ref: TransactionListRef,
+) {
+    var filter by remember(ref) { mutableStateOf(ref.filter) }
+    TransactionsList(pages, filter, onFilter = { filter = it })
+}
 
 /** The Transactions place: the list, the form of a payment, and what the page of a transaction can do. */
 class TransactionScreens(
@@ -55,16 +67,24 @@ class TransactionScreens(
         }
 
     override fun page(ref: PageRef): PaneContent? =
-        if (ref is PaymentFormRef) {
-            (
-                {
-                    PaymentFormPage(pages, ref.transaction, today(), sent[ref.transaction ?: ADDING]) {
-                        sent[it.open.transaction ?: ADDING] = it
+        when (ref) {
+            is TransactionListRef -> {
+                ({ FilteredList(pages, ref) })
+            }
+
+            is PaymentFormRef -> {
+                (
+                    {
+                        PaymentFormPage(pages, ref.transaction, today(), sent[ref.transaction ?: ADDING]) {
+                            sent[it.open.transaction ?: ADDING] = it
+                        }
                     }
-                }
-            )
-        } else {
-            null
+                )
+            }
+
+            else -> {
+                null
+            }
         }
 
     override fun overlay(): (@Composable () -> Unit) = { SaveQuestion(pages) }

@@ -210,6 +210,12 @@ class QuerySpeedTest {
         val spending = SpendingQueries(database)
         timed("spending, one month", Limits.EVERYTHING) { spending.period(LocalDate(2025, 3, 1), LocalDate(2025, 3, 31)) }
         timed("spending, one year", Limits.EVERYTHING) { spending.period(LocalDate(2025, 1, 1), LocalDate(2025, 12, 31)) }
+        val months = (1..12).map { DateSpan(LocalDate(2025, it, 1), LocalDate(2025, it, 28)) }
+        timed("spending, twelve months", Limits.EVERYTHING) { spending.periods(months) }
+        val march = DateSpan(LocalDate(2025, 3, 1), LocalDate(2025, 3, 31))
+        timed("who was paid without a category", Limits.EVERYTHING) { spending.paid(CategoryFilter.None, march) }
+        timed("without a category, all time", Limits.EVERYTHING) { spending.uncategorised(null) }
+        timed("what may be missing", Limits.EVERYTHING) { spending.gaps(march) }
         timed("totals of everything", Limits.EVERYTHING) { TransactionQueries(database).totals() }
         timed("totals of what was paid to one", Limits.EVERYTHING) {
             TransactionQueries(database).totals(TransactionFilter(text = "Payee 7"))
