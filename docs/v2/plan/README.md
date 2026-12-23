@@ -520,12 +520,13 @@ balances are the same, on the files of the tests and on [real ones](#g-groundwor
 - [x] **U21. Design:** [Set-up](../design/ui/setup.md), with people and assets. A list of pages for the database and the device:
   people, assets and categories, [what comes in](../design/ui/setup-imports.md), and [the database and the
   device](../design/ui/setup-database.md), with what is done when two copies in the cloud differ.
-- [ ] **U21a. What Set-up needs from the engine.** Details of people and assets are done with U9a (`Setting.Detail`). A
-  favourite, what an asset is shown as, removing a category with those inside it, what the catalogue added, renaming and
-  removing connections and weekend days of a location. What the cloud copy needs came with U27a. The lists are in
-  [Set-up](../design/ui/setup.md#what-has-to-be-added), [what comes
-  in](../design/ui/setup-imports.md#what-has-to-be-added) and [the database
-  page](../design/ui/setup-database.md#what-has-to-be-added). Done before U22.
+- [x] **U21a. What Set-up needs from the engine.** A person sets a favourite, the kind, decimals and symbol of an asset, and
+  removes a category with those inside it moved up, each undone as other changes are. The catalogue says what was added and what
+  changed since, on either side. Connections are renamed, removed and given a signing key, a removed built-in strategy stays
+  removed, and a location has weekend days, which matching counts with, and can be removed. Details of people and assets came
+  with U9a, and what the cloud copy needs with U27a. See [Set-up](../design/ui/setup.md#what-has-to-be-added) and [what comes
+  in](../design/ui/setup-imports.md#what-has-to-be-added). What [the database
+  page](../design/ui/setup-database.md#what-has-to-be-added) lists is all with the page (U22).
 - [ ] **U22. Build:** Set-up, with people and assets. Changing a location becomes a change of the engine, which matches
   everything again: today it is saved without, so transactions follow it only at the next change.
 - [x] **U23. Design:** [The strategy editor](../design/ui/strategy-editor.md). One editor for files and APIs, on a real file,

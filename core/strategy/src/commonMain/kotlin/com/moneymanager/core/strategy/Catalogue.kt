@@ -22,10 +22,13 @@ import com.moneymanager.core.model.ImportBatch
 import com.moneymanager.core.model.Reading
 import com.moneymanager.core.model.SourceKey
 import com.moneymanager.core.model.catalogueJson
+import kotlinx.datetime.DayOfWeek
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.TimeZoneContext
 import kotlin.time.Clock
 import kotlin.time.Instant
+
+private const val UNREADABLE = "unreadable"
 
 /** Fetches the portable v2 library. Artifact checksums identify changes without installing them. */
 class Catalogue(
@@ -53,22 +56,133 @@ class Catalogue(
     }
 }
 
+/** Where a published entry stands against what this database has of it. */
+enum class CatalogueState {
+    NOT_ADDED,
+
+    /** What is here is what is published. */
+    HAVE,
+
+    /** What is here is as it was added, and another is published now. */
+    NEWER,
+
+    /** It was changed here, and what is published is what was added. */
+    CHANGED_HERE,
+
+    /** Neither is as it was added, or nothing says how it was. */
+    BOTH_CHANGED,
+}
+
+data class CatalogueItem(
+    val entry: CatalogueEntry,
+    val state: CatalogueState,
+)
+
 /** Installs selected entries through the same strategy storage, import preview and location settings as local files. */
 class CatalogueInstaller(
     private val database: MoneyManagerDatabase,
     private val device: Device,
     private val clock: () -> Instant = { Clock.System.now() },
 ) {
-    suspend fun installStrategy(json: String): Long = StrategyFiles(database).add(json)
+    suspend fun installStrategy(json: String): Long =
+        database.transactionWithResult {
+            val strategy = StrategyJson.read(json)
+            val id = StrategyFiles(database).add(json)
+            remember(CatalogueKind.STRATEGY, strategy.name, StrategyJson.write(strategy))
+            id
+        }
 
-    suspend fun installLocation(json: String): Long {
-        val location = catalogueJson.decodeFromString<CatalogueLocation>(json)
-        return database
-            .saveHolidayCalendar(
-                location.name,
-                TimeZoneContext.System.get(location.timeZone),
-                location.holidays.map(LocalDate::parse).toSet(),
-            )
+    suspend fun installLocation(json: String): Long =
+        database.transactionWithResult {
+            val location = catalogueJson.decodeFromString<CatalogueLocation>(json)
+            val id =
+                database.saveHolidayCalendar(
+                    location.name,
+                    TimeZoneContext.System.get(location.timeZone),
+                    location.holidays.map(LocalDate::parse).toSet(),
+                    location.weekendDays.map(DayOfWeek::valueOf).toSet(),
+                )
+            remember(CatalogueKind.LOCATION, location.name, checkNotNull(locationFile(location.name)))
+            id
+        }
+
+    /**
+     * Where each entry of [index] stands. A strategy or a location is known by its name, and the list of assets by the source
+     * that was added of it.
+     */
+    suspend fun states(index: CatalogueIndex): List<CatalogueItem> =
+        database.transactionWithResult {
+            val added =
+                database.cataloguesQueries
+                    .addedFromCatalogue()
+                    .awaitAsList()
+                    .associate { (it.kind to it.name.lowercase()) to it.checksum }
+            val strategies = StrategyFiles(database).stored().associateBy { it.name.lowercase() }
+            val assets =
+                database.cataloguesQueries
+                    .activeCatalogueDocuments()
+                    .awaitAsList()
+                    .associate { it.name to database.filesQueries.sourceChecksum(it.source_id).awaitAsOne() }
+            index.entries.map { entry ->
+                val baseline = added[entry.kind.name to entry.name.lowercase()]
+                val here =
+                    when (entry.kind) {
+                        CatalogueKind.STRATEGY -> {
+                            when (val stored = strategies[entry.name.lowercase()]) {
+                                null -> null
+                                is StoredStrategy.Readable -> fileChecksum(stored.file.encodeToByteArray())
+                                is StoredStrategy.Unreadable -> UNREADABLE
+                            }
+                        }
+
+                        CatalogueKind.LOCATION -> {
+                            locationFile(entry.name)?.let { fileChecksum(it.encodeToByteArray()) }
+                        }
+
+                        // A source is never changed here, so it is the one that was added.
+                        CatalogueKind.ASSETS -> {
+                            assets[entry.name]
+                        }
+                    }
+                CatalogueItem(entry, standing(entry, here, if (entry.kind == CatalogueKind.ASSETS) here else baseline))
+            }
+        }
+
+    private fun standing(
+        entry: CatalogueEntry,
+        here: String?,
+        added: String?,
+    ): CatalogueState =
+        when {
+            here == null -> CatalogueState.NOT_ADDED
+            here == entry.checksum -> CatalogueState.HAVE
+            added == entry.checksum -> CatalogueState.CHANGED_HERE
+            here == added -> CatalogueState.NEWER
+            else -> CatalogueState.BOTH_CHANGED
+        }
+
+    /** The stored location of this name, written as a published one is. */
+    private suspend fun locationFile(name: String): String? {
+        val calendar = database.settingsQueries.calendarByName(name).awaitAsOneOrNull() ?: return null
+        return catalogueJson.encodeToString(
+            CatalogueLocation(
+                calendar.name,
+                calendar.time_zone,
+                database.settingsQueries.calendarHolidays(calendar.id).awaitAsList(),
+                database.settingsQueries
+                    .calendarWeekend(calendar.id)
+                    .awaitAsList()
+                    .map { DayOfWeek(it.toInt()).name },
+            ),
+        )
+    }
+
+    private suspend fun remember(
+        kind: CatalogueKind,
+        name: String,
+        file: String,
+    ) {
+        database.cataloguesQueries.saveAddedFromCatalogue(kind.name, name, fileChecksum(file.encodeToByteArray()))
     }
 
     /** A catalogue of assets, or a names file from another database: the same list of entities, kept whole. */

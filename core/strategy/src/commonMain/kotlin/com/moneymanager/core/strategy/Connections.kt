@@ -4,10 +4,14 @@ import app.cash.sqldelight.async.coroutines.awaitAsList
 import app.cash.sqldelight.async.coroutines.awaitAsOne
 import app.cash.sqldelight.async.coroutines.awaitAsOneOrNull
 import com.moneymanager.core.db.registerConnection
+import com.moneymanager.core.db.removeConnection
+import com.moneymanager.core.db.renameConnection
 import com.moneymanager.core.db.sql.MoneyManagerDatabase
 import com.moneymanager.core.engine.DownloadBatch
 import com.moneymanager.credentialvault.CredentialVault
 import com.moneymanager.credentialvault.StoredApiCredential
+import com.moneymanager.credentialvault.VaultState
+import com.moneymanager.rest.generateScaKeyPair
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
@@ -49,6 +53,68 @@ class Connections(
 
     suspend fun list(): List<Connection> = database.connections()
 
+    /** Gives [connection] another name, and its secrets with it. A name that another has is refused. */
+    suspend fun rename(
+        connection: Connection,
+        name: String,
+    ): Connection {
+        // Unlocked before anything changes, so that the secrets can't be left behind.
+        val secrets = hasSecrets(connection)
+        if (secrets) vault.requireUnlocked("Rename ${connection.name}")
+        database.renameConnection(connection.id, name)
+        val renamed = connection.copy(name = name.trim())
+        if (secrets && renamed.name != connection.name) {
+            vault.update("Rename ${connection.name}") { bundle ->
+                val strategy = connection.strategy.name
+                val credential = bundle.apiCredential(strategy, connection.name) ?: return@update bundle
+                val now = clock().toEpochMilliseconds()
+                bundle
+                    .withoutApiCredential(strategy, now, connection.name)
+                    .withApiCredential(credential.copy(connectionName = renamed.name, createdAtEpochMillis = now))
+            }
+        }
+        return renamed
+    }
+
+    /** Forgets [connection] and its secrets. What it downloaded stays, and still says where it came from. */
+    suspend fun remove(connection: Connection) {
+        if (hasSecrets(connection)) forgetSecrets(connection)
+        database.removeConnection(connection.id)
+    }
+
+    private fun hasSecrets(connection: Connection): Boolean =
+        connection.requiredSecrets.isNotEmpty() && vault.state.value !is VaultState.NoFile
+
+    /**
+     * Makes a key pair for a provider that wants its questions signed. The private half is kept as the secret; the public
+     * half, which is given back, is what the provider is told.
+     */
+    suspend fun makeSigningKey(connection: Connection): String {
+        val name =
+            requireNotNull(
+                connection.strategy.api
+                    ?.auth
+                    ?.token
+                    ?.challenge
+                    ?.key,
+            ) { "${connection.name} signs nothing" }
+        val pair = generateScaKeyPair()
+        vault.update("Make a key for ${connection.name}") { bundle ->
+            val old = bundle.apiCredential(connection.strategy.name, connection.name) ?: newCredential(connection)
+            bundle.withApiCredential(
+                old.copy(
+                    secrets = old.secrets + (name to pair.privateKeyPem),
+                    publicKeyPem = pair.publicKeyPem,
+                    createdAtEpochMillis = clock().toEpochMilliseconds(),
+                ),
+            )
+        }
+        return pair.publicKeyPem
+    }
+
+    /** The public half of the key that was made for [connection], if one was. */
+    suspend fun publicKey(connection: Connection): String? = credential(connection)?.publicKeyPem
+
     /** Says whether [connection]'s downloads are added without asking. */
     suspend fun setUnasked(
         connection: Connection,
@@ -83,22 +149,36 @@ class Connections(
         connection: Connection,
         secrets: Map<String, String>,
     ) {
-        require(secrets.keys == connection.requiredSecrets.toSet()) { "Supply exactly the secrets this strategy requires" }
+        require(secrets.keys.all { it in connection.requiredSecrets }) { "Supply only the secrets this strategy requires" }
         require(secrets.values.none { it.isBlank() }) { "Secrets must not be blank" }
         vault.update("Sign in to ${connection.name}") { bundle ->
+            // A key that was made for it is kept, unless another is given.
+            val old = bundle.apiCredential(connection.strategy.name, connection.name)
+            val made = old?.takeIf { it.publicKeyPem != null }
+            val key =
+                connection.strategy.api
+                    ?.auth
+                    ?.token
+                    ?.challenge
+                    ?.key
+            val kept = made?.secrets.orEmpty().filterKeys { it == key }
+            val all = kept + secrets
+            require(all.keys == connection.requiredSecrets.toSet()) { "Supply every secret this strategy requires" }
             bundle.withApiCredential(
-                StoredApiCredential(
-                    strategyName = connection.strategy.name,
-                    token = "",
-                    createdAtEpochMillis = clock().toEpochMilliseconds(),
-                    connectionName = connection.name,
-                    secrets = secrets.toMap(),
-                    // Given for where the strategy that was shown sends them.
-                    servers = connection.strategy.secretServers().sorted(),
-                ),
+                newCredential(connection).copy(secrets = all, publicKeyPem = made?.publicKeyPem?.takeIf { key !in secrets }),
             )
         }
     }
+
+    private fun newCredential(connection: Connection): StoredApiCredential =
+        StoredApiCredential(
+            strategyName = connection.strategy.name,
+            token = "",
+            createdAtEpochMillis = clock().toEpochMilliseconds(),
+            connectionName = connection.name,
+            // Given for where the strategy that was shown sends them.
+            servers = connection.strategy.secretServers().sorted(),
+        )
 
     suspend fun forgetSecrets(connection: Connection) {
         vault.update("Sign out of ${connection.name}") { bundle ->
@@ -189,17 +269,24 @@ class Connections(
     }
 }
 
-/** The connections, or only the one with [id], so that another whose strategy can't be read doesn't matter. */
-suspend fun MoneyManagerDatabase.connections(id: Long? = null): List<Connection> {
+/**
+ * The connections that are offered, and with [removed] also those whose downloads are all that is left of them; or only
+ * the one with [id], so that another whose strategy can't be read doesn't matter.
+ */
+suspend fun MoneyManagerDatabase.connections(
+    removed: Boolean = false,
+    id: Long? = null,
+): List<Connection> {
     val unasked = strategiesQueries.unaskedConnections().awaitAsList().toSet()
-    return strategiesQueries
-        .connections()
-        .awaitAsList()
-        .filter { id == null || it.id == id }
-        .map { row ->
-            val stored = strategiesQueries.strategyByName(row.strategy_name).awaitAsOne()
-            Connection(row.id, row.name, readStrategy(stored.name, stored.definition), row.id in unasked)
-        }
+    val rows =
+        strategiesQueries
+            .connections()
+            .awaitAsList()
+            .filter { (removed || !it.removed) && (id == null || it.id == id) }
+    return rows.map { row ->
+        val stored = strategiesQueries.strategyByName(row.strategy_name).awaitAsOne()
+        Connection(row.id, row.name, readStrategy(stored.name, stored.definition), row.id in unasked)
+    }
 }
 
 /**

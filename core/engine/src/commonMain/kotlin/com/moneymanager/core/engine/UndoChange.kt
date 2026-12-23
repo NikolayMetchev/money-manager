@@ -201,46 +201,84 @@ private suspend fun MoneyManagerDatabase.entitiesCreated(
     return unused.map { Edit.Delete(it) }
 }
 
-/** The edits that make categories as they were, the newest first, so that one goes before what it is below. */
+/**
+ * The edits that make categories as they were. Those that come back do first, the upper ones before what is below them, so
+ * that others can move into them. Those that go do so the newest first, and after the moves out of them.
+ */
 private suspend fun MoneyManagerDatabase.categoriesToRestore(
     change: Long,
     left: MutableList<LeftAlone>,
 ): List<Edit> {
+    val did =
+        categoriesQueries
+            .categoryVersionsOfChange(change)
+            .awaitAsList()
+            .asReversed()
+            .map { it.category_id to Json.decodeFromString<CategoryChange>(it.content) }
+    val restored =
+        did
+            .filter { [category, version] ->
+                version.before?.removed == false && version.after.removed && categoryState(category).isAs(version.after)
+            }.sortedBy { [_, version] -> version.before?.path?.size }
+            .map { it.first }
     val removing = mutableSetOf<Long>()
-    return categoriesQueries.categoryVersionsOfChange(change).awaitAsList().asReversed().mapNotNull { row ->
-        val edit = categoryToRestore(row.category_id, change, Json.decodeFromString<CategoryChange>(row.content), removing, left)
-        if (edit is Edit.RemoveCategory) removing += edit.category
-        edit
+    val edits =
+        did.flatMap { [category, version] ->
+            val movedOut =
+                did
+                    .filter { [_, other] -> other.after.parent == category && other.before?.parent != category }
+                    .map { it.first }
+            val edits = categoryToRestore(category, change, version, restored, removing + movedOut, removing, left)
+            if (edits.any { it is Edit.RemoveCategory }) removing += category
+            edits
+        }
+    return edits.sortedBy { edit ->
+        if (edit is Edit.RestoreCategory) restored.indexOf(edit.category) else restored.size
     }
 }
 
-/** What makes [category] as it was before [change], or null if it can't or needn't be. [removing] go before it. */
+/**
+ * What makes [category] as it was before [change], or nothing if it can't or needn't be. [restored] come back before it,
+ * [leaving] are no longer below it when it goes, and [removing] go before it.
+ */
 private suspend fun MoneyManagerDatabase.categoryToRestore(
     category: Long,
     change: Long,
     did: CategoryChange,
+    restored: List<Long>,
+    leaving: Set<Long>,
     removing: Set<Long>,
     left: MutableList<LeftAlone>,
-): Edit? {
+): List<Edit> {
     val before = did.before
     // One below a renamed or moved one only has another path.
-    if (before != null && before.isAs(did.after)) return null
+    if (before != null && before.isAs(did.after)) return emptyList()
     if (!categoryState(category).isAs(did.after)) {
         changedSince(category, change)?.let { left += LeftAlone.Category(category, it) }
-        return null
+        return emptyList()
     }
     if (before == null) {
         val needed =
             categoriesQueries.categoryInUse(category).awaitAsOne() ||
                 categoriesQueries.childrenOfCategory(category).awaitAsList().any { it.id !in removing }
         if (needed) left += LeftAlone.CategoryInUse(category)
-        return if (needed) null else Edit.RemoveCategory(category, null)
+        return if (needed) emptyList() else listOf(Edit.RemoveCategory(category, null))
     }
-    return when {
-        did.after.removed && !before.removed -> Edit.RestoreCategory(category)
-        !did.after.removed && before.removed -> Edit.RemoveCategory(category, null)
-        else -> Edit.ChangeCategory(category, before.name, before.parent)
+    if (!did.after.removed && before.removed) {
+        // What has been put below it since keeps it.
+        val needed = categoriesQueries.childrenOfCategory(category).awaitAsList().any { it.id !in leaving }
+        if (needed) left += LeftAlone.CategoryInUse(category)
+        return if (needed) emptyList() else listOf(Edit.RemoveCategory(category, null))
     }
+    val restore = Edit.RestoreCategory(category).takeIf { did.after.removed && !before.removed }
+    if (before.name == did.after.name && before.parent == did.after.parent) return listOfNotNull(restore)
+    // It can't move back into one that has been removed since and stays so.
+    val parent = before.parent
+    if (parent != null && parent !in restored && categoriesQueries.categoryById(parent).awaitAsOneOrNull() == null) {
+        changedSince(parent, change)?.let { left += LeftAlone.Category(category, it) }
+        return listOfNotNull(restore)
+    }
+    return listOfNotNull(restore, Edit.ChangeCategory(category, before.name, parent))
 }
 
 /** The latest change after [change] that renamed, moved, removed or restored the category. */

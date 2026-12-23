@@ -108,7 +108,7 @@ class CatalogueTest {
                         .awaitAsOne()
                         .name,
                 )
-                val location = CatalogueLocation("London", "Europe/London", listOf("2026-12-25"))
+                val location = CatalogueLocation("London", "Europe/London", listOf("2026-12-25"), listOf("SATURDAY", "SUNDAY"))
                 val id = installer.installLocation(Json.encodeToString(location))
                 assertEquals(listOf("2026-12-25"), database.settingsQueries.calendarHolidays(id).awaitAsList())
             }

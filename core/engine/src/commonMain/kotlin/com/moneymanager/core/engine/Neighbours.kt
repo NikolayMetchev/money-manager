@@ -16,6 +16,7 @@ internal class Neighbours(
 
     /** Counting every record's holidays as closed leaves the fewest business days, so it reaches furthest. */
     private val closed = records.flatMapTo(mutableSetOf()) { record -> record.holidays.map { it.toEpochDays() } }
+    private val weekends = records.fold(0) { bits, record -> bits or record.weekend }
     private val index: Map<Any, DayIndex>
 
     init {
@@ -52,6 +53,8 @@ internal class Neighbours(
         day: Long,
         direction: Int,
     ): Long {
+        // Places that between them rest every day: no two of them do, so a pair still has an open day each week.
+        if (weekends == EVERY_DAY) return day + direction * (DAYS_A_WEEK * (limit + 1) + closed.size)
         var count = 0
         var current = day
         while (true) {
@@ -62,7 +65,7 @@ internal class Neighbours(
         }
     }
 
-    private fun closedOn(day: Long): Boolean = day in closed || weekend(day)
+    private fun closedOn(day: Long): Boolean = day in closed || rests(day, weekends)
 
     private class DayIndex(
         entries: List<Pair<Long, Int>>,

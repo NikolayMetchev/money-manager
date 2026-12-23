@@ -286,18 +286,17 @@ to. A count leads to those payments, and to [Spending](spending.md) for their su
 | Renames one | `Edit.Rename`. The old name is kept | Renaming back |
 | Adds a name, or a code | `Edit.AddFacts` | Removing it |
 | Says an account is theirs, or isn't | `Edit.AddFacts` or `Edit.RemoveFact` with `Owner`, on the account | The other |
-| Makes a person a favourite, or not | `Edit.Favourite` (**new**) | The other |
-| Chooses what an asset is shown as, its kind or decimals | New edits | Choosing back |
+| Makes a person a favourite, or not | `Edit.Set`, with `Setting.Favourite` | The other |
+| Chooses what an asset is shown as, its kind or decimals | `Edit.ShowAs`, and `Edit.AddFacts` with `TypedFact.Kind` or `Decimals` | Choosing back, or Undo in History |
 | Merges two people or two assets | `Edit.Merge`, after a preview that names what moves | Undo in [History](history.md): `Withdraw` |
 | Says two are two | `Edit.NotSame` | `Withdraw` |
 | Deletes one | `Edit.Delete`, only if no source describes it and nothing uses it. Otherwise it can only be merged | Undo in History |
-| Adds, renames or moves a category | `createCategory`, `editCategory` | The same, back |
-| Removes a category | `removeCategory`, with what its payments become | `undoCategoryRemoval` |
+| Adds, renames or moves a category | `Edit.CreateCategory`, `Edit.ChangeCategory` | Undo in History |
+| Removes a category | `Edit.RemoveCategory`, with what its payments become. Those inside it move up | Undo in History, which also moves them back |
 
 - **A merge is previewed,** like a merge of [accounts](accounts.md): what the person or asset that goes owns or holds, and
   which payments change. **Two assets that were exchanged for each other can't be merged,** and the app lists those
   transactions.
-- **A favourite and an arrangement have no history.** Changing it back is the undo.
 
 ## Where it leads
 
@@ -336,13 +335,16 @@ People, assets and categories are reached from Set-up, from any mention of them,
 
 ### What has to be added
 
-**The engine, before the pages can be built** ([U21a](../../plan/README.md#u-pages)):
+**There is,** in the engine:
 
-- **A favourite can be set and cleared.** `person_favourite` is read and never written. It becomes `Edit.Favourite`.
-- **An asset's kind, decimals and symbol can be chosen.** Kind and decimals are typed facts, as a source's are. The symbol
-  is a decision, whose SQL is there and has no function (`chooseAssetSymbol`).
+- **A favourite** is set and cleared by `Edit.Set` with `Setting.Favourite`, is in the person's history, and `undoRequest` takes
+  it back.
+- **An asset's kind and decimals** are typed facts, as a source's are (`TypedFact.Kind`, `TypedFact.Decimals`), and the one
+  typed last holds. **Its symbol** is a decision, made by `Edit.ShowAs` from one of its codes.
 - **Details of a person and an asset** are written by `Edit.Set`, with `Setting.Detail`, as an account's are.
-- **A category is removed with those inside it moved up, as one change.** `removeCategory` refuses while it has any.
+- **A category is removed with those inside it moved up, as one change** (`Edit.RemoveCategory`), and `undoRequest` brings it
+  back and moves them into it again. It is refused if one of them would meet a category of the same name, the removed one's
+  included.
 
 **The queries, with the page** (U22), each with a limit in `QuerySpeedTest`:
 

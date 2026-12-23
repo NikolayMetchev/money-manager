@@ -1,6 +1,7 @@
 package com.moneymanager.core.strategy
 
 import app.cash.sqldelight.async.coroutines.awaitAsList
+import com.moneymanager.core.db.removeImportStrategy
 import com.moneymanager.core.db.renameImportStrategy
 import com.moneymanager.core.db.saveImportStrategy
 import com.moneymanager.core.db.sql.MoneyManagerDatabase
@@ -71,6 +72,24 @@ class StrategyFiles(
 
     /** Adds [text], replacing the strategy of its name and bringing back a removed one. */
     suspend fun add(text: String): Long = save(StrategyJson.read(text))
+
+    /**
+     * Stops offering the strategy [name]. One that came with the app is remembered as removed, also if this database had no
+     * copy of it, so that it isn't used again until it is added. False if there is none of that name.
+     */
+    suspend fun remove(name: String): Boolean =
+        database.transactionWithResult {
+            val builtIn = builtInStrategies.firstOrNull { it.name.equals(name.trim(), ignoreCase = true) }
+            if (builtIn != null &&
+                database.strategiesQueries
+                    .strategyByName(builtIn.name)
+                    .awaitAsList()
+                    .isEmpty()
+            ) {
+                save(builtIn)
+            }
+            database.removeImportStrategy(name.trim(), keep = builtIn != null)
+        }
 
     /**
      * Renames a stored strategy, with its files, its connections and their secrets in [vault]. False if none is stored under

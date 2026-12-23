@@ -29,6 +29,11 @@ sealed interface Setting {
         val name: String,
         val value: String?,
     ) : Setting
+
+    /** Whether a person's accounts matter most: the filter by person starts with them. */
+    data class Favourite(
+        val favourite: Boolean,
+    ) : Setting
 }
 
 /**
@@ -82,6 +87,10 @@ internal suspend fun MoneyManagerDatabase.ownSetting(
                     ?.attribute_value
             Setting.Detail(name, value)
         }
+
+        is Setting.Favourite -> {
+            Setting.Favourite(entitiesQueries.isFavourite(mergedInto(entity)).awaitAsOne())
+        }
     }
 
 private fun Setting.normalised(merges: Map<Long, Long>): Setting =
@@ -89,6 +98,7 @@ private fun Setting.normalised(merges: Map<Long, Long>): Setting =
         is Setting.Location -> this
         is Setting.FeeAccount -> Setting.FeeAccount(account?.let { survivorOf(it, merges) })
         is Setting.Detail -> Setting.Detail(name.trim(), value?.trim()?.takeIf { it.isNotEmpty() })
+        is Setting.Favourite -> this
     }
 
 /** Writes a setting of an entity of [kind] into [change], with its history. Nothing is written if it is so already. */
@@ -139,6 +149,17 @@ internal suspend fun MoneyManagerDatabase.writeSetting(
                 attributesQueries.saveEntityAttribute(entity, name, value)
             }
             history(change, entity, "ATTRIBUTE", new.name, (old as Setting.Detail).value, value)
+        }
+
+        is Setting.Favourite -> {
+            require(kind == EntityKind.PERSON) { "Only a person can be a favourite" }
+            if (new.favourite) {
+                entitiesQueries.addFavourite(entity)
+            } else {
+                entitiesQueries.removeFavourites(mergedInto(entity))
+            }
+            val was = FAVOURITE_VALUE.takeIf { (old as Setting.Favourite).favourite }
+            history(change, entity, "FAVOURITE", "Favourite", was, FAVOURITE_VALUE.takeIf { new.favourite })
         }
     }
     suggestionsQueries.outdateSuggestions()
@@ -205,6 +226,10 @@ internal suspend fun MoneyManagerDatabase.settingsToRestore(
                     is Setting.Detail -> {
                         wanted
                     }
+
+                    is Setting.Favourite -> {
+                        wanted
+                    }
                 }
             restored.takeIf { it != set }?.let { Edit.Set(entity, it) }
         }
@@ -218,8 +243,17 @@ private fun setting(
     when (fact) {
         "LOCATION" -> Setting.Location(value?.toLong())
         "FEE_ACCOUNT" -> Setting.FeeAccount(value?.toLong())
+        "FAVOURITE" -> Setting.Favourite(value != null)
         else -> Setting.Detail(label, value)
     }
+
+/** The entity and those merged into it, as what one of them has one of is the other's too. */
+private suspend fun MoneyManagerDatabase.mergedInto(entity: Long): List<Long> {
+    val merges = activeMerges()
+    return listOf(entity) + merges.keys.filter { survivorOf(it, merges) == entity }
+}
+
+private const val FAVOURITE_VALUE = "yes"
 
 /** What each entity has one of, as it is after merges, read once for many entities. */
 internal class SettingsInForce(

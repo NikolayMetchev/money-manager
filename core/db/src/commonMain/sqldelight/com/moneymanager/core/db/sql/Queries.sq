@@ -326,6 +326,7 @@ SELECT api_connection.id, api_connection.name, import_strategy.name AS strategy,
     coalesce((SELECT max(source.produced_at) FROM download_connection JOIN source ON source.id = download_connection.source_id
               WHERE download_connection.connection_id = api_connection.id), '') AS last_download
 FROM api_connection JOIN import_strategy ON import_strategy.id = api_connection.strategy_id
+WHERE NOT EXISTS (SELECT 1 FROM api_connection_removed WHERE api_connection_removed.connection_id = api_connection.id)
 ORDER BY api_connection.name;
 
 folderList:
