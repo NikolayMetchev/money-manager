@@ -354,6 +354,7 @@ exclude:
       - screens/setup/src/commonMain/kotlin/com/moneymanager/screens/setup/Details.kt
       - screens/setup/src/commonMain/kotlin/com/moneymanager/screens/setup/PersonPane.kt
       - screens/todo/src/commonMain/kotlin/com/moneymanager/screens/todo/QuestionPane.kt
+      - screens/transactions/src/commonMain/kotlin/com/moneymanager/screens/transactions/JoinPage.kt
       - screens/why/src/commonMain/kotlin/com/moneymanager/screens/why/PdfPageContent.kt
       - screens/why/src/commonMain/kotlin/com/moneymanager/screens/why/SourceScreen.kt
       - screens/wizard/src/jvmTest/kotlin/com/moneymanager/screens/wizard/WizardScreensTest.kt
@@ -685,12 +686,10 @@ exclude:
       - core/engine/src/commonMain/kotlin/com/moneymanager/core/engine/ImportReport.kt
       # [2] - temporary: WORKED_OUT_SET_ASIDE, age, claims, conclude: used only higher in the stack. This line goes with the first use.
       - core/engine/src/commonMain/kotlin/com/moneymanager/core/engine/Legs.kt
-      # [2] - temporary: Exchanged, copied: used only higher in the stack. This line goes with the first use.
+      # [2] - temporary: copied: used only higher in the stack. This line goes with the first use.
       - core/engine/src/commonMain/kotlin/com/moneymanager/core/engine/Requests.kt
       # [2] - temporary: DatabaseRow, Decided, PdfLineBox, PdfMethod, PdfPageContent, Via, databaseRows, exchangeHalf, landingVariants, landings, passesThrough, variants: used only higher in the stack. This line goes with the first use.
       - core/engine/src/commonMain/kotlin/com/moneymanager/core/engine/Transfer.kt
-      # [2] - temporary: leftOutOf: used only higher in the stack. This line goes with the first use.
-      - core/imports/src/commonMain/kotlin/com/moneymanager/core/imports/LeftOut.kt
       # [2] - temporary: readAgain: used only higher in the stack. This line goes with the first use.
       - core/imports/src/commonMain/kotlin/com/moneymanager/core/imports/ReadAgain.kt
       # [2] - temporary: AT: used only higher in the stack. This line goes with the first use.
@@ -709,13 +708,11 @@ exclude:
       - core/strategy/src/commonMain/kotlin/com/moneymanager/core/strategy/StrategyFiles.kt
       # [2] - temporary: captured: used only higher in the stack. This line goes with the first use.
       - core/strategy/src/commonMain/kotlin/com/moneymanager/core/strategy/Trace.kt
-      # [2] - temporary: location: used only higher in the stack. This line goes with the first use.
-      - pages/cloud/src/commonMain/kotlin/com/moneymanager/pages/cloud/CloudPages.kt
       # [2] - temporary: History, HistoryLine, SHOWN, latest: used only higher in the stack. This line goes with the first use.
       - pages/why/src/commonMain/kotlin/com/moneymanager/pages/why/HistoryLine.kt
-      # [2] - temporary: ISO_DATE_LENGTH, apart, called, counted, joinedSentence, moment, restsSentence, who: used only higher in the stack. This line goes with the first use.
+      # [2] - temporary: counted, moment, who: used only higher in the stack. This line goes with the first use.
       - pages/why/src/commonMain/kotlin/com/moneymanager/pages/why/Sentences.kt
-      # [2] - temporary: SourcePlace, around, consequences, database, details, historyLine, joinedSentenceOf, leftOut, pdf, pdfBytes, pdfs, queries, request, reread, result, stamp, supports, title, whole, whyModel: used only higher in the stack. This line goes with the first use.
+      # [2] - temporary: SourcePlace, around, historyLine, leftOut, pdf, pdfBytes, pdfs, queries, supports, whole: used only higher in the stack. This line goes with the first use.
       - pages/why/src/commonMain/kotlin/com/moneymanager/pages/why/WhyPages.kt
       # [2] - temporary: driveFolder, localFolder: used only higher in the stack. This line goes with the first use.
       - screens/cli/src/commonMain/kotlin/com/moneymanager/screens/cli/CliPlatform.kt

@@ -231,8 +231,8 @@ The likely ones are shown first, and why:
 ```
 
 **Likely** is, in this order: what [matching suggests](../import-engine/matching.md#suggestions), the same amount, and nearly
-the same amount, each within a month and the nearest first. "Search all" is the ordinary list with its filters, where
-choosing a row comes back here. Then they are compared:
+the same amount (within a twentieth), each within a month and the nearest first. "Search all" is the ordinary list with its
+filters, where choosing a row comes back here. Then they are compared:
 
 ```
 ┌─ Are these one payment? ───────────────────────────────────────────────────────────┐
@@ -252,13 +252,15 @@ choosing a row comes back here. Then they are compared:
 └────────────────────────────────────────────────────────────────────────────────────┘
 ```
 
-- **What agrees is plain, and what differs stands out,** with by how much. Several records of one side are folded, as in
-  [Why](evidence.md#many-records).
+- **What agrees is plain, and what differs stands out,** with by how much. The other records of one side are listed under
+  the two.
+- **The fee is offered only when more left one account than arrived at the other.**
+- **A payment that didn't happen can't be joined,** and it says so.
 - **Two currencies** ask: "Was 80.00 GBP changed into 100.00 USD?"
 - **Two lines of one statement can be joined,** but it says that the statement lists two.
 - **An earlier "Not the same payment" between them is taken back,** and it says so.
 
-[Are these one?](todo.md) in To do is this same comparison. Taking apart is in [Why](evidence.md#what-can-be-done).
+[Are these one?](todo.md) in To do asks the same about what matching suggests. Taking apart is in [Why](evidence.md#what-can-be-done).
 
 ### The purchase of a refund
 
@@ -440,7 +442,7 @@ rows that are on the screen or near it are kept.
 - **`DetailQueries.transaction`:** what it refunds and its refunds, its order, its open gaps, which amounts are exchanged,
   and which records were typed. The same for an event that isn't counted. The decisions in force come [with
   U6](evidence.md#what-has-to-be-added).
-- **`DetailQueries.likelyMatches` and `likelyPurchases`:** as [described](#joining-two), found by date, asset and amount
+- **`LikelyQueries.matches` and `purchases`:** as [described](#joining-two), found by date, asset and amount
   without matching everything. 1 second.
 - **Suggestions while typing:** the category last given for an account, and the names and values of attributes in use.
 

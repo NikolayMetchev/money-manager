@@ -52,6 +52,7 @@ internal fun PaneScope.TransactionsList(
     pages: TransactionPages,
     chosenFilter: TransactionFilter,
     onFilter: (TransactionFilter) -> Unit,
+    choosing: Choosing? = null,
 ) {
     val filter = chosenFilter.copy(people = people)
     var shown by rememberSaveable { mutableIntStateOf(PART) }
@@ -67,7 +68,11 @@ internal fun PaneScope.TransactionsList(
     val choices by read(pages) { pages.choices() }
     val known = (choices as? PageRead.Ready)?.value ?: Choices()
     Column(Modifier.fillMaxSize().padding(horizontal = 20.dp, vertical = 12.dp), Arrangement.spacedBy(8.dp)) {
-        PageHeading("Transactions", actions = listOf(PageAction("Add") { open(PaymentFormRef(null)) }), back = back)
+        PageHeading(
+            choosing?.title ?: "Transactions",
+            actions = listOf(choosing?.cancel ?: PageAction("Add") { open(PaymentFormRef(null)) }),
+            back = back,
+        )
         FilterBar(
             chosenFilter.text,
             onSearch = { narrow(chosenFilter.copy(text = it)) },
@@ -77,11 +82,12 @@ internal fun PaneScope.TransactionsList(
             FilterChoices(chosenFilter, known, ::narrow)
         }
         ReadContent(totals) { Words(it, style = Theme.type.small, color = Theme.colours.quiet) }
-        SaveNotices(pages)
+        if (choosing == null) SaveNotices(pages)
         ReadContent(listed) { model ->
             Rows(
                 pages,
-                model,
+                choosing?.let { picking -> model.copy(rows = model.rows.filterNot { it.id == picking.besides }) } ?: model,
+                choosing,
                 narrowed = chosenFilter != TransactionFilter() || people.isNotEmpty(),
                 onMore = { shown = model.rows.size + PART },
                 onFurther = { further++ },
@@ -95,6 +101,7 @@ internal fun PaneScope.TransactionsList(
 private fun PaneScope.Rows(
     pages: TransactionPages,
     model: ListModel,
+    choosing: Choosing?,
     narrowed: Boolean,
     onMore: () -> Unit,
     onFurther: () -> Unit,
@@ -104,6 +111,8 @@ private fun PaneScope.Rows(
     model.lookedTo?.let { looked ->
         Notice("Looked back to $looked", action = PageAction("Look further", run = onFurther))
     }
+    val choose: (Long) -> Unit = choosing?.onChoose ?: { open(TransactionRef(it)) }
+    val marked = if (choosing == null) (chosen as? TransactionRef)?.transaction else null
     if (model.rows.isEmpty() && model.older == null) {
         if (narrowed) {
             Empty("Nothing fits", actions = listOf(PageAction("Show everything", run = onClear)))
@@ -116,8 +125,8 @@ private fun PaneScope.Rows(
         model.rows,
         key = { it.id },
         heading = { it.date },
-        chosen = (chosen as? TransactionRef)?.transaction,
-        onChoose = { open(TransactionRef(it.id)) },
+        chosen = marked,
+        onChoose = { choose(it.id) },
         onNearEnd = { if (model.older != null && model.lookedTo == null) onMore() },
     ) { row ->
         ListRow(
@@ -126,8 +135,8 @@ private fun PaneScope.Rows(
             amounts = row.amounts,
             note = if (row.id in saves.saving) "Saving" else "",
             struck = row.struck,
-            chosen = chosen == TransactionRef(row.id),
-            onClick = { open(TransactionRef(row.id)) },
+            chosen = marked == row.id,
+            onClick = { choose(row.id) },
         )
     }
 }

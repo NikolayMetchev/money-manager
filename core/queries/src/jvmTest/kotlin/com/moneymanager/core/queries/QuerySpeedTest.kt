@@ -159,6 +159,7 @@ class QuerySpeedTest {
             transactions.page(TransactionFilter(atLeast = BigDecimal("1000000")), 100)
         }
         timed("what a refund may refund", Limits.PART) { LikelyQueries(database).purchases(middle) }
+        timed("what a payment may be joined with", Limits.PART) { LikelyQueries(database).matches(middle) }
 
         val details = DetailQueries(database)
         val detail = timed("one transaction", Limits.PART) { details.transaction(middle)!! }
