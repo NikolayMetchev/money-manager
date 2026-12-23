@@ -15,6 +15,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.moneymanager.core.queries.PdfPlace
 import com.moneymanager.core.queries.RowFilter
+import com.moneymanager.pages.frame.PageRef
 import com.moneymanager.pages.frame.TransactionRef
 import com.moneymanager.pages.parts.PageAction
 import com.moneymanager.pages.parts.Standing
@@ -75,7 +76,7 @@ internal fun PaneScope.rowsContent(
         }
         if (rows != null) {
             if (rows.isEmpty()) item("no rows") { Words("No row is like that") }
-            rows(rows) { open(TransactionRef(it)) }
+            rows(rows) { open(it) }
             if (rows.size >= shown) item("more") { TextAction(PageAction("Show more rows") { shown += ROWS }) }
         }
     }
@@ -83,7 +84,7 @@ internal fun PaneScope.rowsContent(
 
 private fun LazyListScope.rows(
     rows: List<RowLine>,
-    openPayment: (Long) -> Unit,
+    openRow: (PageRef) -> Unit,
 ) {
     items(rows, key = { "row ${it.position.sheet} ${it.position.row}" }) { row ->
         ListRow(
@@ -91,7 +92,7 @@ private fun LazyListScope.rows(
             about = row.became,
             standing = Standing.DIFFERS.takeIf { row.unread },
             date = row.number,
-            onClick = row.transaction?.let { id -> ({ openPayment(id) }) },
+            onClick = (row.event ?: row.transaction?.let(::TransactionRef))?.let { to -> ({ openRow(to) }) },
         )
         Rule()
     }

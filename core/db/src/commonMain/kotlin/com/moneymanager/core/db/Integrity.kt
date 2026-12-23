@@ -9,33 +9,70 @@ import app.cash.sqldelight.db.SqlDriver
 import com.moneymanager.bigdecimal.BigDecimal
 import com.moneymanager.core.db.sql.MoneyManagerDatabase
 
+/** What a problem is about, so that it can be shown. */
+enum class ProblemAbout { SOURCE, TRANSACTION, ENTITY, CATEGORY, LINE, OTHER }
+
+/**
+ * One thing that isn't as it should be: its [kind], which names nothing of a person's, and the number of the row that it
+ * is [about]. A report holds only these.
+ */
+data class IntegrityProblem(
+    val kind: String,
+    val about: ProblemAbout,
+    val number: Long? = null,
+) {
+    override fun toString(): String = if (number == null) kind else "$kind: $number"
+}
+
 /** Check all invariants that reflect persisted ledger data and cannot be expressed as one row's constraint. */
-suspend fun MoneyManagerDatabase.integrityProblems(): List<String> =
+suspend fun MoneyManagerDatabase.integrityProblems(): List<String> = integrityFindings().map { it.toString() }
+
+/**
+ * [integrityFindings], and what SQLite finds in links that aren't there any more. It only reads.
+ */
+suspend fun Ledger.ownCheck(): List<IntegrityProblem> =
+    database.integrityFindings() +
+        foreignKeyProblems(driver).map { IntegrityProblem(it.substringBefore(" at row "), ProblemAbout.OTHER) }
+
+/** [integrityProblems], each as a kind and what it is about. */
+suspend fun MoneyManagerDatabase.integrityFindings(): List<IntegrityProblem> =
     buildList {
-        val queries = this@integrityProblems.ledgerQueries
-        val integrity = this@integrityProblems.integrityChecksQueries
-        if (queries.mark().awaitAsOneOrNull() == null) add("The database has no mark")
+        val queries = this@integrityFindings.ledgerQueries
+        val integrity = this@integrityFindings.integrityChecksQueries
+        if (queries.mark().awaitAsOneOrNull() == null) add(IntegrityProblem("The database has no mark", ProblemAbout.OTHER))
         for (id in queries.linesWithoutEvidence().awaitAsList()) {
-            add("Record line $id has no source row or response path")
+            add(IntegrityProblem("A record line has no source row or response path", ProblemAbout.LINE, id))
         }
         for (id in queries.mismatchedEvidenceLines().awaitAsList()) {
-            add("Record line $id supports a leg from another transaction")
+            add(IntegrityProblem("A record line supports a leg from another transaction", ProblemAbout.LINE, id))
         }
         for (issue in integrity.logicalIssues().awaitAsList()) {
-            add("${issue.problem}: ${issue.object_id}")
+            add(IntegrityProblem(issue.problem, ProblemAbout.valueOf(issue.about), issue.object_id))
         }
-        for (id in integrity.mergeCycles().awaitAsList()) add("Entity merge cycle: $id")
-        for (id in integrity.categoryCycles().awaitAsList()) add("Category cycle: $id")
-        for (id in integrity.unmatchedOwnLines().awaitAsList()) add("Own line $id is not matched")
-        for (id in integrity.shownNameHistoryIssues().awaitAsList()) add("Entity $id has a shown name that does not match its history")
-        for (id in integrity.feeAccountHistoryIssues().awaitAsList()) add("Account $id has a fee account that does not match its history")
-        for (id in integrity.invalidActiveDecisionDetails().awaitAsList()) add("Decision $id has no or multiple active details")
+        for (id in integrity.mergeCycles().awaitAsList()) add(IntegrityProblem("Entity merge cycle", ProblemAbout.ENTITY, id))
+        for (id in integrity.categoryCycles().awaitAsList()) add(IntegrityProblem("Category cycle", ProblemAbout.CATEGORY, id))
+        for (id in integrity.unmatchedOwnLines().awaitAsList()) add(IntegrityProblem("An own line is not matched", ProblemAbout.LINE, id))
+        for (id in integrity.shownNameHistoryIssues().awaitAsList()) {
+            add(
+                IntegrityProblem("A shown name does not match its history", ProblemAbout.ENTITY, id),
+            )
+        }
+        for (id in integrity.feeAccountHistoryIssues().awaitAsList()) {
+            add(
+                IntegrityProblem("A fee account does not match its history", ProblemAbout.ENTITY, id),
+            )
+        }
+        for (id in integrity.invalidActiveDecisionDetails().awaitAsList()) {
+            add(
+                IntegrityProblem("A decision has no or multiple active details", ProblemAbout.OTHER, id),
+            )
+        }
         val exchanges = integrity.exchangeDeclarations().awaitAsList().groupBy { it.transaction_id }
         val legs = integrity.allLegsForIntegrity().awaitAsList().groupBy { it.transaction_id }
         for (id in integrity.transactionIds().awaitAsList()) {
             val movements = legs[id].orEmpty()
             if (movements.size < 2 || movements.map { (it.account_id to it.account) to (it.asset_id to it.asset) }.distinct().size < 2) {
-                add("Transaction $id has fewer than two distinct account and asset pairs")
+                add(IntegrityProblem("A transaction has fewer than two distinct account and asset pairs", ProblemAbout.TRANSACTION, id))
             }
             // Half of an exchange whose other half is in no file yet is no exchange: its asset adds up, against Unidentified.
             val declared = exchanges[id].orEmpty().map { it.asset }.toSet()
@@ -44,20 +81,26 @@ suspend fun MoneyManagerDatabase.integrityProblems(): List<String> =
             for ([asset, amounts] in movements.groupBy { it.asset_id to it.asset }) {
                 val numbers = amounts.mapNotNull { runCatching { BigDecimal(it.amount) }.getOrNull() }
                 if (numbers.size != amounts.size) {
-                    add("Transaction $id has an invalid amount in $asset")
+                    add(IntegrityProblem("A transaction has an invalid amount", ProblemAbout.TRANSACTION, id))
                 } else {
                     val total = numbers.fold(BigDecimal.ZERO, BigDecimal::plus)
                     if (asset.second in exchanged) {
                         exchangedTotals += total
                     } else if (total.compareTo(BigDecimal.ZERO) != 0) {
-                        add("Transaction $id does not balance in $asset")
+                        add(IntegrityProblem("A transaction does not balance", ProblemAbout.TRANSACTION, id))
                     }
                 }
             }
             if (exchanged.isNotEmpty() &&
                 (exchangedTotals.none { it < BigDecimal.ZERO } || exchangedTotals.none { it > BigDecimal.ZERO })
             ) {
-                add("Transaction $id does not give and receive declared exchanged assets")
+                add(
+                    IntegrityProblem(
+                        "A transaction does not give and receive the assets that it says it exchanged",
+                        ProblemAbout.TRANSACTION,
+                        id,
+                    ),
+                )
             }
         }
     }

@@ -8,11 +8,16 @@ import com.moneymanager.core.engine.NotComparedReason
 import com.moneymanager.core.engine.PairedBy
 import com.moneymanager.core.queries.CheckLeg
 import com.moneymanager.core.queries.QuestionRecord
+import com.moneymanager.pages.frame.ComparedEventRef
 import com.moneymanager.pages.frame.TransactionRef
 import com.moneymanager.pages.parts.Signs
 import com.moneymanager.pages.parts.figure
+import com.moneymanager.pages.transactions.FormAccount
+import com.moneymanager.pages.transactions.FormFee
+import com.moneymanager.pages.transactions.PaymentForm
 import kotlin.math.abs
 import kotlin.time.Duration
+import kotlin.time.Instant
 
 /** What the parts of a comparison are worked out from: the report and the names of our accounts and assets. */
 internal class ComparisonRead(
@@ -23,7 +28,14 @@ internal class ComparisonRead(
     val decimals: Map<Long, Int>,
     /** The accounts of ours that are shown. Empty means all of them. */
     val shown: Set<Long>,
+    /** When each decision that links an account was made. */
+    private val decided: Map<Long, Instant> = emptyMap(),
+    private val filter: ComparisonFilter = ComparisonFilter(),
+    /** The ignored events that the filter leaves, or null for all of them. */
+    ignoredShown: Set<Long>? = null,
 ) {
+    private val ignored = report.ignored.filter { ignoredShown == null || it.record in ignoredShown }
+
     private val compared = report.compared
 
     /** Accounts of theirs that have no link have no owner, so they are always shown. */
@@ -39,14 +51,15 @@ internal class ComparisonRead(
     ) = figure(leg.amount, asset(leg.asset), decimals[leg.asset] ?: 0, signs)
 
     val onlyTheirs: List<ComparedLeg> =
-        compared.onlyTheirs.filter { visible(it.group) && it.id !in compared.unknownAssets }
+        compared.onlyTheirs.filter { visible(it.group) && filter.matches(it) && it.id !in compared.unknownAssets }
 
     val neverHad: List<ComparedLeg> =
-        compared.onlyTheirs.filter { visible(it.group) && it.id in compared.unknownAssets }
+        compared.onlyTheirs.filter { visible(it.group) && filter.matches(it) && it.id in compared.unknownAssets }
 
-    val onlyOurs: List<ComparedLeg> = compared.onlyOurs.filter { visible(it.group) }
+    val onlyOurs: List<ComparedLeg> = compared.onlyOurs.filter { visible(it.group) && filter.matches(it) }
 
-    val pairs: List<ComparedPair> = compared.pairs.filter { visible(it.theirs.first().group) }
+    val pairs: List<ComparedPair> =
+        compared.pairs.filter { pair -> visible(pair.theirs.first().group) && pair.theirs.any(filter::matches) }
 
     fun bucketOf(pair: ComparedPair): ComparisonBucket =
         when {
@@ -99,9 +112,10 @@ internal class ComparisonRead(
                 grouped(ComparisonBucket.ONLY_OURS, ourEvents),
             ) +
                 counts.map { [bucket, count] -> BucketView(BucketKey(bucket), count) } +
-                BucketView(BucketKey(ComparisonBucket.IGNORED), report.ignored.size) +
+                BucketView(BucketKey(ComparisonBucket.IGNORED), ignored.size) +
                 BucketView(BucketKey(ComparisonBucket.NEVER_HAD), unknownEvents.size) +
-                notCompared()
+                // What isn't compared has nothing to filter by.
+                listOfNotNull(notCompared().takeUnless { filter.narrows })
         return ComparisonPage(
             name,
             "${theirEvents.size} only they have, ${ourEvents.size} only we have.",
@@ -119,9 +133,15 @@ internal class ComparisonRead(
         report.links
             .filter { visible(it.account) }
             .map {
-                val says = if (it.decisions.isEmpty()) "by its name" else "by you"
+                val says = if (it.decisions.isEmpty()) "by its name" else byYou(it.decisions)
                 LinkLine(it.name, account(it.account), says, it.decisions)
-            } + report.noneOfOurs.map { LinkLine(it.name, null, "by you", it.decisions) }
+            } + report.noneOfOurs.map { LinkLine(it.name, null, byYou(it.decisions), it.decisions) }
+
+    /** Such as "by you, 9 January". */
+    private fun byYou(decisions: Set<Long>): String {
+        val day = decisions.mapNotNull(decided::get).maxOrNull() ?: return "by you"
+        return "by you, ${dayText(day)}"
+    }
 
     private fun notCompared(): BucketView {
         val notes =
@@ -212,7 +232,7 @@ internal class ComparisonRead(
             }
 
             ComparisonBucket.IGNORED -> {
-                report.ignored.take(limit).map { it.record } to emptyList()
+                ignored.take(limit).map { it.record } to emptyList()
             }
 
             ComparisonBucket.NOT_COMPARED -> {
@@ -253,7 +273,7 @@ internal class ComparisonRead(
             }
 
             ComparisonBucket.IGNORED -> {
-                report.ignored.take(limit).mapNotNull { ignored ->
+                ignored.take(limit).mapNotNull { ignored ->
                     records[ignored.record]?.let { record ->
                         val who = ignored.sourceReason?.let { "Their program says: $it" } ?: "By you"
                         EventRow(
@@ -456,4 +476,29 @@ fun selectionSays(
             else -> "${written(missing)} $asset too much is chosen."
         }
     }
+}
+
+/**
+ * The fee that the chosen payments of ours are short of their event by, filled in: from their account to its fee account,
+ * at the same time. Only a single payment out that falls short is likely to have had a fee taken off it.
+ */
+fun missingFee(
+    page: EventPage,
+    selected: List<NearLine>,
+): PaymentForm? {
+    val [asset, wanted] = page.missing.entries.singleOrNull() ?: return null
+    val line = selected.singleOrNull { it.asset == asset } ?: return null
+    val chosen = BigDecimal(line.value)
+    val short = BigDecimal(wanted) - chosen
+    val zero = BigDecimal.ZERO
+    if (chosen >= zero || short >= zero) return null
+    val account = FormAccount.Known(line.accountId, line.account)
+    return PaymentForm(
+        date = line.day,
+        time = line.time,
+        gave = emptyList(),
+        received = emptyList(),
+        fees = listOf(FormFee(account, short.abs().toString(), line.assetId)),
+        more = true,
+    )
 }

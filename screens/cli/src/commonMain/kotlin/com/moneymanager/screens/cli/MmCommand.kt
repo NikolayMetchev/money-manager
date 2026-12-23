@@ -75,6 +75,7 @@ internal class MmCommand(
             StatusCommand(platform.settings),
             AccountsCommand(),
             BalancesCommand(),
+            ChecksCommand(),
             TransactionsCommand(),
             TransactionCommand(),
             PeopleCommand(),

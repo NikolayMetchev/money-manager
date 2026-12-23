@@ -244,26 +244,45 @@ class DetailQueries(
     /** Every line that supports [leg], down to the cells it was read from. */
     suspend fun evidence(leg: Long): List<LineEvidence> =
         database.transactionWithResult {
-            val ledger = database.ledgerQueries
-            val queries = database.queriesQueries
-            queries.evidenceForLeg(leg).awaitAsList().map { line ->
-                val marked =
-                    ledger
-                        .lineCells(line.id)
-                        .awaitAsList()
-                        .groupBy { it.sheet to it.row_number }
-                        .mapValues { [_, cells] -> cells.map { it.column_number }.toSet() }
-                val rows =
-                    ledger.lineRows(line.id).awaitAsList().map { row ->
-                        val inputs = marked[row.sheet to row.row_number].orEmpty()
-                        val cells =
-                            queries.rowCellsForLine(line.source_id, row.sheet, row.row_number).awaitAsList().map {
-                                EvidenceCell(it.column_number, it.cell_text, it.column_number in inputs)
-                            }
-                        EvidenceRow(row.sheet, row.row_number, cells)
-                    }
-                val items = queries.itemsForLine(line.id).awaitAsList().map { EvidenceItem(it.url, it.path, it.json) }
-                LineEvidence(line.id, sources.require(line.source_id), line.description, line.standing, rows, items)
-            }
+            database.queriesQueries
+                .evidenceForLeg(leg)
+                .awaitAsList()
+                .map { read(it.id, it.source_id, it.standing, it.description) }
         }
+
+    /** One line down to its cells, also one that no amount of ours rests on. Null if it is gone. */
+    suspend fun evidenceOfLine(line: Long): LineEvidence? =
+        database.transactionWithResult {
+            database.queriesQueries
+                .evidenceForLine(line)
+                .awaitAsOneOrNull()
+                ?.let { read(it.id, it.source_id, it.standing, it.description) }
+        }
+
+    private suspend fun read(
+        line: Long,
+        source: Long,
+        standing: String,
+        description: String,
+    ): LineEvidence {
+        val ledger = database.ledgerQueries
+        val queries = database.queriesQueries
+        val marked =
+            ledger
+                .lineCells(line)
+                .awaitAsList()
+                .groupBy { it.sheet to it.row_number }
+                .mapValues { [_, cells] -> cells.map { it.column_number }.toSet() }
+        val rows =
+            ledger.lineRows(line).awaitAsList().map { row ->
+                val inputs = marked[row.sheet to row.row_number].orEmpty()
+                val cells =
+                    queries.rowCellsForLine(source, row.sheet, row.row_number).awaitAsList().map {
+                        EvidenceCell(it.column_number, it.cell_text, it.column_number in inputs)
+                    }
+                EvidenceRow(row.sheet, row.row_number, cells)
+            }
+        val items = queries.itemsForLine(line).awaitAsList().map { EvidenceItem(it.url, it.path, it.json) }
+        return LineEvidence(line, sources.require(source), description, standing, rows, items)
+    }
 }

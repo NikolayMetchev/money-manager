@@ -157,6 +157,12 @@ JOIN transaction_record ON record_line.record_id = transaction_record.id
 WHERE record_line_match.leg_id = ?
 ORDER BY record_line.standing DESC, record_line.id;
 
+-- The one line, read as evidenceForLeg reads those of an amount: for a line that no amount rests on.
+evidenceForLine:
+SELECT record_line.id, record_line.standing, record_line.source_id, transaction_record.description
+FROM record_line JOIN transaction_record ON record_line.record_id = transaction_record.id
+WHERE record_line.id = ?;
+
 rowCellsForLine:
 SELECT column_number, value AS cell_text FROM sheet_cell
 WHERE source_id = ? AND sheet = ? AND row_number = ?
@@ -468,6 +474,11 @@ WHERE change_source.change_id = ? ORDER BY change_source.source_id;
 changeThatMade:
 SELECT change_id FROM transaction_made WHERE transaction_id = ?;
 
+-- Which comparison each file of one is of.
+sourceComparisons:
+SELECT source_comparison.source_id, comparison.name FROM source_comparison
+JOIN comparison ON comparison.id = source_comparison.comparison_id;
+
 -- Everything the app has been told, for the list of sources. A source that no change added yet was only kept.
 sourceListing:
 SELECT source.id,
@@ -477,7 +488,6 @@ SELECT source.id,
     source_api_download.source_id IS NOT NULL AS is_download,
     coalesce(source_strategy.strategy, '') AS strategy,
     EXISTS (SELECT 1 FROM source_removed WHERE source_removed.source_id = source.id) AS removed,
-    EXISTS (SELECT 1 FROM source_comparison WHERE source_comparison.source_id = source.id) AS compares,
     EXISTS (SELECT 1 FROM change_source WHERE change_source.source_id = source.id) AS added,
     (SELECT count(*) FROM transaction_record WHERE transaction_record.source_id = source.id) AS records,
     (SELECT count(*) FROM sheet_row_error WHERE sheet_row_error.source_id = source.id)
@@ -856,3 +866,8 @@ CROSS JOIN transaction_record ON transaction_record.source_id = source.id
 CROSS JOIN record_line ON record_line.record_id = transaction_record.id AND record_line.standing = 'OWN'
 CROSS JOIN record_line_match ON record_line_match.line_id = record_line.id
 CROSS JOIN leg_account ON leg_account.leg_id = record_line_match.leg_id;
+
+-- When each decision was made, to say on which day a person linked two accounts.
+decisionTimes:
+SELECT decision.id, change.happened_at FROM decision JOIN change ON change.id = decision.change_id
+WHERE decision.id IN ?;

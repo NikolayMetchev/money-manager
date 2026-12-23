@@ -1,25 +1,25 @@
 -- These invariants involve more than one row. Foreign keys and column CHECKs cover the remaining local rules.
 logicalIssues:
-SELECT 'File has no preserved content' AS problem, source_file.source_id AS object_id
+SELECT 'File has no preserved content' AS problem, 'SOURCE' AS about, source_file.source_id AS object_id
 FROM source_file WHERE NOT EXISTS (SELECT 1 FROM file_blob WHERE file_blob.source_id = source_file.source_id)
 UNION ALL
-SELECT 'Source has both file and API content', source_file.source_id
+SELECT 'Source has both file and API content', 'SOURCE', source_file.source_id
 FROM source_file JOIN source_api_download ON source_api_download.source_id = source_file.source_id
 UNION ALL
-SELECT 'PDF cell is from a different reading than its sheet', pdf_cell.source_id
+SELECT 'PDF cell is from a different reading than its sheet', 'SOURCE', pdf_cell.source_id
 FROM pdf_cell JOIN pdf_sheet ON pdf_sheet.source_id = pdf_cell.source_id AND pdf_sheet.sheet = pdf_cell.sheet
 WHERE pdf_cell.reading_id <> pdf_sheet.reading_id
 UNION ALL
-SELECT 'PDF page tool does not agree with reading method', pdf_page.reading_id
+SELECT 'PDF page tool does not agree with reading method', 'OTHER', pdf_page.reading_id
 FROM pdf_page LEFT JOIN pdf_page_tool ON pdf_page_tool.reading_id = pdf_page.reading_id AND pdf_page_tool.page = pdf_page.page
 WHERE (pdf_page.method = 'TYPED' AND pdf_page_tool.tool IS NOT NULL)
     OR (pdf_page.method <> 'TYPED' AND pdf_page_tool.tool IS NULL)
 UNION ALL
-SELECT 'API response predates request', api_request.id
+SELECT 'API response predates request', 'OTHER', api_request.id
 FROM api_request JOIN api_response ON api_response.request_id = api_request.id
 WHERE api_response.responded_at < api_request.requested_at
 UNION ALL
-SELECT 'Entity has the wrong subtype', entity.id FROM entity
+SELECT 'Entity has the wrong subtype', 'ENTITY', entity.id FROM entity
 WHERE (CASE WHEN EXISTS (SELECT 1 FROM account WHERE account.id = entity.id) THEN 1 ELSE 0 END
     + CASE WHEN EXISTS (SELECT 1 FROM person WHERE person.id = entity.id) THEN 1 ELSE 0 END
     + CASE WHEN EXISTS (SELECT 1 FROM asset WHERE asset.id = entity.id) THEN 1 ELSE 0 END) <> 1
@@ -27,20 +27,20 @@ WHERE (CASE WHEN EXISTS (SELECT 1 FROM account WHERE account.id = entity.id) THE
     OR (entity.kind = 'PERSON' AND NOT EXISTS (SELECT 1 FROM person WHERE person.id = entity.id))
     OR (entity.kind = 'ASSET' AND NOT EXISTS (SELECT 1 FROM asset WHERE asset.id = entity.id))
 UNION ALL
-SELECT 'Entity record conclusion has a different kind', entity_record.id
+SELECT 'Entity record conclusion has a different kind', 'OTHER', entity_record.id
 FROM entity_record JOIN entity_record_entity ON entity_record_entity.entity_record_id = entity_record.id
 JOIN entity ON entity.id = entity_record_entity.entity_id WHERE entity.kind <> entity_record.kind
 UNION ALL
-SELECT 'Typed entity record is linked to a different entity', typed_entity_record.entity_record_id
+SELECT 'Typed entity record is linked to a different entity', 'OTHER', typed_entity_record.entity_record_id
 FROM typed_entity_record LEFT JOIN entity_record_entity ON entity_record_entity.entity_record_id = typed_entity_record.entity_record_id
 WHERE entity_record_entity.entity_id IS NULL OR entity_record_entity.entity_id <> typed_entity_record.entity_id
 UNION ALL
-SELECT 'Exclusive identifier is shared by different entities', entity_identifier.type_id
+SELECT 'Exclusive identifier is shared by different entities', 'OTHER', entity_identifier.type_id
 FROM entity_identifier JOIN entity_identifier_type ON entity_identifier_type.id = entity_identifier.type_id
 WHERE entity_identifier_type.shareable = 0 GROUP BY entity_identifier.type_id, entity_identifier.value
 HAVING COUNT(DISTINCT entity_identifier.entity_id) > 1
 UNION ALL
-SELECT 'Fact has multiple representations or none', entity_record_fact.id FROM entity_record_fact
+SELECT 'Fact has multiple representations or none', 'OTHER', entity_record_fact.id FROM entity_record_fact
 WHERE (CASE WHEN EXISTS (SELECT 1 FROM entity_record_name WHERE entity_record_name.fact_id = entity_record_fact.id) THEN 1 ELSE 0 END
     + CASE WHEN EXISTS (SELECT 1 FROM entity_record_identifier WHERE entity_record_identifier.fact_id = entity_record_fact.id) THEN 1 ELSE 0 END
     + CASE WHEN EXISTS (SELECT 1 FROM account_record_owner WHERE account_record_owner.fact_id = entity_record_fact.id) THEN 1 ELSE 0 END
@@ -48,74 +48,74 @@ WHERE (CASE WHEN EXISTS (SELECT 1 FROM entity_record_name WHERE entity_record_na
     + CASE WHEN EXISTS (SELECT 1 FROM asset_record_kind WHERE asset_record_kind.fact_id = entity_record_fact.id) THEN 1 ELSE 0 END
     + CASE WHEN EXISTS (SELECT 1 FROM asset_record_decimals WHERE asset_record_decimals.fact_id = entity_record_fact.id) THEN 1 ELSE 0 END) <> 1
 UNION ALL
-SELECT 'Entity fact cell belongs to another source', entity_record_fact_cell.fact_id
+SELECT 'Entity fact cell belongs to another source', 'OTHER', entity_record_fact_cell.fact_id
 FROM entity_record_fact_cell JOIN entity_record_fact ON entity_record_fact.id = entity_record_fact_cell.fact_id
 JOIN entity_record ON entity_record.id = entity_record_fact.entity_record_id
 WHERE entity_record.source_id <> entity_record_fact_cell.source_id
 UNION ALL
-SELECT 'Entity fact JSON belongs to another source', entity_record_fact_json_path.fact_id
+SELECT 'Entity fact JSON belongs to another source', 'OTHER', entity_record_fact_json_path.fact_id
 FROM entity_record_fact_json_path JOIN entity_record_fact ON entity_record_fact.id = entity_record_fact_json_path.fact_id
 JOIN entity_record ON entity_record.id = entity_record_fact.entity_record_id
 JOIN api_request ON api_request.id = entity_record_fact_json_path.request_id
 WHERE entity_record.source_id <> api_request.source_id
 UNION ALL
-SELECT 'Line account record belongs to another source or kind', record_line_account_record.record_line_id
+SELECT 'Line account record belongs to another source or kind', 'LINE', record_line_account_record.record_line_id
 FROM record_line_account_record JOIN record_line ON record_line.id = record_line_account_record.record_line_id
 JOIN entity_record ON entity_record.id = record_line_account_record.account_record_id
 WHERE entity_record.source_id <> record_line.source_id OR entity_record.kind <> 'ACCOUNT'
 UNION ALL
-SELECT 'Imported line has no reported asset', record_line.id FROM record_line
+SELECT 'Imported line has no reported asset', 'LINE', record_line.id FROM record_line
 WHERE EXISTS (SELECT 1 FROM change_source WHERE change_source.source_id = record_line.source_id)
 AND NOT EXISTS (SELECT 1 FROM record_line_asset_record WHERE record_line_asset_record.record_line_id = record_line.id)
 UNION ALL
-SELECT 'Line asset record belongs to another source or kind', record_line_asset_record.record_line_id
+SELECT 'Line asset record belongs to another source or kind', 'LINE', record_line_asset_record.record_line_id
 FROM record_line_asset_record JOIN record_line ON record_line.id = record_line_asset_record.record_line_id
 JOIN entity_record ON entity_record.id = record_line_asset_record.asset_record_id
 WHERE entity_record.source_id <> record_line.source_id OR entity_record.kind <> 'ASSET'
 UNION ALL
-SELECT 'Record line and sub-line share a figure', record_sub_line.id
+SELECT 'Record line and sub-line share a figure', 'LINE', record_sub_line.id
 FROM record_sub_line JOIN record_sub_line_figure ON record_sub_line_figure.record_sub_line_id = record_sub_line.id
 JOIN record_line_figure ON record_line_figure.record_line_id = record_sub_line.record_line_id
 WHERE record_line_figure.subject = record_sub_line_figure.subject AND record_line_figure.figure = record_sub_line_figure.figure
 UNION ALL
-SELECT 'Category name is duplicated among siblings', MIN(active_category.id)
+SELECT 'Category name is duplicated among siblings', 'CATEGORY', MIN(active_category.id)
 FROM active_category LEFT JOIN category_parent ON category_parent.category_id = active_category.id
 GROUP BY category_parent.parent_id, lower(active_category.name) HAVING COUNT(*) > 1
 UNION ALL
-SELECT 'Latest category decision refers to removed category', transaction_category_choice.transaction_id
+SELECT 'Latest category decision refers to removed category', 'TRANSACTION', transaction_category_choice.transaction_id
 FROM transaction_category_choice JOIN category_removed ON category_removed.category_id = transaction_category_choice.category_id
 WHERE transaction_category_choice.has_category = 1
 UNION ALL
-SELECT 'Unreferenced order', exchange_order.id FROM exchange_order
+SELECT 'Unreferenced order', 'OTHER', exchange_order.id FROM exchange_order
 WHERE NOT EXISTS (SELECT 1 FROM order_record WHERE order_record.order_id = exchange_order.id)
 AND NOT EXISTS (SELECT 1 FROM record_order WHERE record_order.order_id = exchange_order.id)
 UNION ALL
-SELECT 'Import folder must have exactly one location', import_folder.id FROM import_folder
+SELECT 'Import folder must have exactly one location', 'OTHER', import_folder.id FROM import_folder
 WHERE (CASE WHEN EXISTS (SELECT 1 FROM import_folder_local WHERE import_folder_local.folder_id = import_folder.id) THEN 1 ELSE 0 END
     + CASE WHEN EXISTS (SELECT 1 FROM import_folder_drive WHERE import_folder_drive.folder_id = import_folder.id) THEN 1 ELSE 0 END) <> 1
 UNION ALL
-SELECT 'Import folder relative path contains backslashes', import_folder_file.id
+SELECT 'Import folder relative path contains backslashes', 'OTHER', import_folder_file.id
 FROM import_folder_file WHERE instr(path, char(92)) > 0
 UNION ALL
-SELECT 'Stated-line standing and figure type disagree', record_line.id FROM record_line
+SELECT 'Stated-line standing and figure type disagree', 'LINE', record_line.id FROM record_line
 WHERE (CASE WHEN EXISTS (SELECT 1 FROM stated_balance WHERE stated_balance.record_line_id = record_line.id) THEN 1 ELSE 0 END
     + CASE WHEN EXISTS (SELECT 1 FROM stated_worth WHERE stated_worth.record_line_id = record_line.id) THEN 1 ELSE 0 END
     + CASE WHEN EXISTS (SELECT 1 FROM stated_total WHERE stated_total.record_line_id = record_line.id) THEN 1 ELSE 0 END)
     <> CASE WHEN record_line.standing = 'STATED' THEN 1 ELSE 0 END
 UNION ALL
-SELECT 'A stated line supports a leg', record_line.id
+SELECT 'A stated line supports a leg', 'LINE', record_line.id
 FROM record_line JOIN record_line_match ON record_line_match.line_id = record_line.id WHERE record_line.standing = 'STATED'
 UNION ALL
-SELECT 'A comparison line supports a leg but is not a claim', record_line.id
+SELECT 'A comparison line supports a leg but is not a claim', 'LINE', record_line.id
 FROM record_line JOIN source_comparison ON source_comparison.source_id = record_line.source_id
 JOIN record_line_match ON record_line_match.line_id = record_line.id
 WHERE record_line.standing <> 'CLAIMED'
 UNION ALL
-SELECT 'A comparison line has an account of ours', record_line.id
+SELECT 'A comparison line has an account of ours', 'LINE', record_line.id
 FROM record_line JOIN record_line_account ON record_line_account.record_line_id = record_line.id
 JOIN source_comparison ON source_comparison.source_id = record_line.source_id
 UNION ALL
-SELECT 'Unpaired decision still has a live target', decision_unpaired.decision_id FROM decision_unpaired
+SELECT 'Unpaired decision still has a live target', 'OTHER', decision_unpaired.decision_id FROM decision_unpaired
 WHERE EXISTS (SELECT 1 FROM decision_transaction_record WHERE decision_transaction_record.decision_id = decision_unpaired.decision_id)
 OR EXISTS (SELECT 1 FROM decision_amount WHERE decision_amount.decision_id = decision_unpaired.decision_id)
 OR EXISTS (SELECT 1 FROM decision_account WHERE decision_account.decision_id = decision_unpaired.decision_id)
@@ -126,11 +126,11 @@ OR EXISTS (SELECT 1 FROM decision_same_event WHERE decision_same_event.decision_
 OR EXISTS (SELECT 1 FROM decision_refund WHERE decision_refund.decision_id = decision_unpaired.decision_id)
 OR EXISTS (SELECT 1 FROM decision_gap_answer WHERE decision_gap_answer.decision_id = decision_unpaired.decision_id)
 UNION ALL
-SELECT 'Record match belongs to a removed source', transaction_record_match.record_id
+SELECT 'Record match belongs to a removed source', 'OTHER', transaction_record_match.record_id
 FROM transaction_record_match JOIN transaction_record ON transaction_record.id = transaction_record_match.record_id
 JOIN source_removed ON source_removed.source_id = transaction_record.source_id
 UNION ALL
-SELECT 'Suggestion has the wrong parts for its kind', suggestion.id FROM suggestion
+SELECT 'Suggestion has the wrong parts for its kind', 'OTHER', suggestion.id FROM suggestion
 WHERE EXISTS (SELECT 1 FROM suggestion_accounts WHERE suggestion_accounts.suggestion_id = suggestion.id)
     <> (suggestion.kind IN ('KEEP_MATCHING', 'NEARLY_SAME_NAME'))
 OR EXISTS (SELECT 1 FROM suggestion_difference WHERE suggestion_difference.suggestion_id = suggestion.id)
@@ -138,25 +138,25 @@ OR EXISTS (SELECT 1 FROM suggestion_difference WHERE suggestion_difference.sugge
 OR ((SELECT count(*) FROM suggestion_record WHERE suggestion_record.suggestion_id = suggestion.id) < 2)
     <> (suggestion.kind = 'NEARLY_SAME_NAME')
 UNION ALL
-SELECT 'Suggestion is about a record of a removed source', suggestion_record.suggestion_id
+SELECT 'Suggestion is about a record of a removed source', 'OTHER', suggestion_record.suggestion_id
 FROM suggestion_record JOIN transaction_record ON transaction_record.id = suggestion_record.record_id
 JOIN source_removed ON source_removed.source_id = transaction_record.source_id
 UNION ALL
-SELECT 'Fee is not on a fee account', record_line_fee.record_line_id
+SELECT 'Fee is not on a fee account', 'LINE', record_line_fee.record_line_id
 FROM record_line_fee JOIN record_line_account ON record_line_account.record_line_id = record_line_fee.charged_line_id
 JOIN record_line_match ON record_line_match.line_id = record_line_fee.record_line_id
 WHERE NOT EXISTS (SELECT 1 FROM leg_account WHERE leg_account.leg_id = record_line_match.leg_id)
 UNION ALL
-SELECT 'The last thing done to a source does not agree with whether it is in use', change_source.source_id
+SELECT 'The last thing done to a source does not agree with whether it is in use', 'SOURCE', change_source.source_id
 FROM change_source
 WHERE change_source.change_id = (SELECT MAX(latest.change_id) FROM change_source AS latest WHERE latest.source_id = change_source.source_id)
 AND (change_source.action = 'REMOVED')
     <> EXISTS (SELECT 1 FROM source_removed WHERE source_removed.source_id = change_source.source_id)
 UNION ALL
-SELECT 'No change made the transaction', ledger_transaction.id FROM ledger_transaction
+SELECT 'No change made the transaction', 'TRANSACTION', ledger_transaction.id FROM ledger_transaction
 WHERE NOT EXISTS (SELECT 1 FROM transaction_made WHERE transaction_made.transaction_id = ledger_transaction.id)
 UNION ALL
-SELECT 'A version of a transaction from before it was made', transaction_version.transaction_id
+SELECT 'A version of a transaction from before it was made', 'TRANSACTION', transaction_version.transaction_id
 FROM transaction_version JOIN transaction_made ON transaction_made.transaction_id = transaction_version.transaction_id
 WHERE transaction_version.change_id <= transaction_made.change_id
 ORDER BY problem, object_id;

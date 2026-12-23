@@ -3,6 +3,7 @@ package com.moneymanager.pages.checks
 import com.moneymanager.bigdecimal.BigDecimal
 import com.moneymanager.core.engine.AnswerAccount
 import com.moneymanager.core.queries.CheckQueries
+import com.moneymanager.pages.frame.ComparedEventRef
 import com.moneymanager.pages.parts.Outcome
 import com.moneymanager.pages.parts.figure
 import kotlin.test.Test
@@ -111,7 +112,7 @@ class ComparisonPagesTest {
             confirm(pages.link(KOINLY, mapOf(whose.name to AnswerAccount.Known(assertNotNull(whose.suggested).id))))
             val page = pages.page()
             assertTrue(page.whose.isEmpty())
-            assertEquals("by you", page.links.first { it.name == whose.name }.says)
+            assertEquals("by you, 10 December 2026", page.links.first { it.name == whose.name }.says)
             assertEquals(1, page.count(ComparisonBucket.ONLY_THEIRS))
         }
 
@@ -216,8 +217,8 @@ class ComparisonPagesTest {
             )
         val chosen =
             listOf(
-                NearLine(1, 1, "", "", "", figure(BigDecimal("-1"), "ADA"), "-1", "ADA", null, false),
-                NearLine(2, 2, "", "", "", figure(BigDecimal("1.5"), "ETH"), "1.5", "ETH", null, false),
+                NearLine(1, 1, "", "", "", figure(BigDecimal("-1"), "ADA"), "-1", "ADA", null, false, 1, 1, "", ""),
+                NearLine(2, 2, "", "", "", figure(BigDecimal("1.5"), "ETH"), "1.5", "ETH", null, false, 1, 1, "", ""),
             )
         assertEquals("1 of 1 ADA. It adds up. 0.5 ETH is missing.", selectionSays(page, chosen))
     }

@@ -58,7 +58,7 @@ class IntegrityTest {
                             .awaitAsOne()
                             .also { entities.insertAccount(it) }
                     }
-                val problem = "Account $bank has a fee account that does not match its history"
+                val problem = "A fee account does not match its history: $bank"
                 entities.insertFeeAccountLink(bank, fees)
                 assertTrue(problem in database.integrityProblems())
                 val change = database.insertTestChange("2026-12-01T00:00:00Z")
