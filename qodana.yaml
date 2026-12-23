@@ -675,21 +675,19 @@ exclude:
       - core/db/src/commonMain/kotlin/com/moneymanager/core/db/Decisions.kt
       # [2] - temporary: mergesInForce: used only higher in the stack. This line goes with the first use.
       - core/db/src/commonMain/kotlin/com/moneymanager/core/db/FeeAccounts.kt
-      # [2] - temporary: registerConnection, removeConnection, removeImportStrategy, renameConnection, renameImportStrategy, saveImportStrategy: used only higher in the stack. This line goes with the first use.
+      # [2] - temporary: registerConnection, removeImportStrategy, saveImportStrategy: used only higher in the stack. This line goes with the first use.
       - core/db/src/commonMain/kotlin/com/moneymanager/core/db/StrategyStorage.kt
-      # [2] - temporary: restoreCategory: used only higher in the stack. This line goes with the first use.
-      - core/engine/src/commonMain/kotlin/com/moneymanager/core/engine/CategoryEdits.kt
       # [2] - temporary: Adoptions, adopt, adoptions, carried: used only higher in the stack. This line goes with the first use.
       - core/engine/src/commonMain/kotlin/com/moneymanager/core/engine/Comparisons.kt
       # [2] - temporary: dateOf: used only higher in the stack. This line goes with the first use.
       - core/engine/src/commonMain/kotlin/com/moneymanager/core/engine/DecisionsInForce.kt
-      # [2] - temporary: AssetId, Decimals, NewOwner, PersonId, SavedIdentifier, THROUGH_LABEL, Through, alreadyTyped, chooseSymbol, confirmEntity, confirmed, deleteEntity, entityDecision, entityDecisionHistory, entityEdit, identifierTypeId, insertTypedEntity, kindOf, refuse, removeEntityFact, renameEntity, reportedIdentifier, setEntityPattern, setInstitutionName, typeFacts, typedPersonRecord, typedRecord, withNewOwners, withdrawRefusal: used only higher in the stack. This line goes with the first use.
+      # [2] - temporary: AssetId, Decimals, NewOwner, Through, confirmed, entityEdit, refuse, removeEntityFact, reportedIdentifier: used only higher in the stack. This line goes with the first use.
       - core/engine/src/commonMain/kotlin/com/moneymanager/core/engine/EntityEdits.kt
       # [2] - temporary: ShownTransaction: used only higher in the stack. This line goes with the first use.
       - core/engine/src/commonMain/kotlin/com/moneymanager/core/engine/ImportReport.kt
       # [2] - temporary: WORKED_OUT_SET_ASIDE, age, claims, conclude: used only higher in the stack. This line goes with the first use.
       - core/engine/src/commonMain/kotlin/com/moneymanager/core/engine/Legs.kt
-      # [2] - temporary: ChangeCategory, CloseQuestion, CreateCategory, DecideAgain, DifferenceUnknown, Exchanged, Identities, LoseAgain, NoPayslip, Reapply, RemoveCategory, RestoreCategory, ShowAs, copied, downloads, files, identities, saving: used only higher in the stack. This line goes with the first use.
+      # [2] - temporary: ChangeCategory, CloseQuestion, CreateCategory, Exchanged, RemoveCategory, ShowAs, copied, downloads, files, saving: used only higher in the stack. This line goes with the first use.
       - core/engine/src/commonMain/kotlin/com/moneymanager/core/engine/Requests.kt
       # [2] - temporary: DatabaseRow, Decided, OCR, PdfLineBox, PdfMethod, PdfPageContent, Via, databaseRows, exchangeHalf, landingVariants, landings, passesThrough, variants: used only higher in the stack. This line goes with the first use.
       - core/engine/src/commonMain/kotlin/com/moneymanager/core/engine/Transfer.kt
@@ -707,7 +705,7 @@ exclude:
       - core/strategy/src/commonMain/kotlin/com/moneymanager/core/strategy/FolderScanner.kt
       # [2] - temporary: tryServer: used only higher in the stack. This line goes with the first use.
       - core/strategy/src/commonMain/kotlin/com/moneymanager/core/strategy/ServerTry.kt
-      # [2] - temporary: Readable, StoredStrategy, StrategyAddition, StrategyFiles, Unreadable, clock, compare, database, differences, remove, save, stored: used only higher in the stack. This line goes with the first use.
+      # [2] - temporary: Readable, StoredStrategy, StrategyFiles, Unreadable, clock, compare, differences, remove, stored: used only higher in the stack. This line goes with the first use.
       - core/strategy/src/commonMain/kotlin/com/moneymanager/core/strategy/StrategyFiles.kt
       # [2] - temporary: captured: used only higher in the stack. This line goes with the first use.
       - core/strategy/src/commonMain/kotlin/com/moneymanager/core/strategy/Trace.kt

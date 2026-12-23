@@ -96,6 +96,22 @@ sealed interface Edit {
     ) : Edit
 }
 
+/** The category that payments are given. */
+sealed interface CategoryChoice {
+    data class Existing(
+        val category: Long,
+    ) : CategoryChoice
+
+    /**
+     * One that a person typed, which is part of [parent] or at the top. It is made with the save. One of the same name in the
+     * same place is that one, so two groups of a request make one category.
+     */
+    data class Named(
+        val name: String,
+        val parent: Long? = null,
+    ) : CategoryChoice
+}
+
 /** A decision about records, saved with the rest of a request. */
 sealed interface RequestDecision {
     data class CorrectAmounts(
@@ -127,8 +143,10 @@ sealed interface RequestDecision {
     /** Gives the category, or with null none. */
     data class Categorise(
         val records: List<Long>,
-        val category: Long?,
-    ) : RequestDecision
+        val category: CategoryChoice?,
+    ) : RequestDecision {
+        constructor(records: List<Long>, category: Long?) : this(records, category?.let(CategoryChoice::Existing))
+    }
 
     /** The event did happen, though its source says declined. */
     data class Happened(
@@ -564,7 +582,7 @@ private suspend fun MoneyManagerDatabase.decide(
         is RequestDecision.Exchanged -> this.markExchanged(decision.line, at)
         is RequestDecision.SetAttribute -> this.setAttribute(decision.records, decision.name, decision.value, at)
         is RequestDecision.RemoveAttribute -> this.removeAttribute(decision.records, decision.name, at)
-        is RequestDecision.Categorise -> this.categorise(decision.records, decision.category, at)
+        is RequestDecision.Categorise -> this.categoriseAs(decision.records, decision.category, at)
         is RequestDecision.Happened -> this.happened(decision.record, at)
         is RequestDecision.TypeWorth -> this.typeWorth(decision.account, decision.asset, decision.amount, decision.worthAt, at)
     }

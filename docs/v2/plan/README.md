@@ -542,9 +542,9 @@ balances are the same, on the files of the tests and on [real ones](#g-groundwor
 - [ ] **U24. Build:** The strategy editor
 - [x] **U25. Design:** [Spending](../design/ui/spending.md), with charts. A month or a year by category and currency, payments
   without a category given by who was paid, and bars and columns drawn by the app.
-- [ ] **U25a. What Spending needs from the engine.** A category can be made in the request that gives it, and thousands of
-  payments can be given one quickly. The list is in [the design](../design/ui/spending.md#what-has-to-be-added). It builds on
-  `Categorise` from U7a. Done before U26.
+- [x] **U25a. What Spending needs from the engine.** `Categorise` can name a category that is typed, which is made with the
+  same change. 5,000 payments are given one in under a second on a build server: what a payment refunds and shows is now
+  read from its own records, not from all of them. The list is in [the design](../design/ui/spending.md#what-has-to-be-added).
 - [ ] **U26. Build:** Spending, with charts
 - [x] **U27. Design:** [The wizard, the overview and locking](../design/ui/wizard.md). The dashboard is a place called
   Overview, a locked database says so on every page in the same way, and of two copies that differ one is set aside as a file.
