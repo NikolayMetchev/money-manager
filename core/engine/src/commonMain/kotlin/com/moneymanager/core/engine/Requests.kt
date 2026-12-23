@@ -45,6 +45,13 @@ sealed interface Edit {
         val pattern: String,
     ) : Edit
 
+/** Which of an asset's codes it is shown by after an amount. */
+    data class ShowAs(
+        val entity: Long,
+        val type: String,
+        val value: String,
+    ) : Edit
+
     data class InstitutionName(
         val entity: Long,
         val institution: String,
@@ -483,6 +490,10 @@ private suspend fun MoneyManagerDatabase.edit(
 
         is Edit.Rename -> {
             this.renameEntity(edit.entity, edit.name, at)
+        }
+
+        is Edit.ShowAs -> {
+            this.chooseSymbol(edit.entity, edit.type, edit.value, at)
         }
 
         is Edit.Pattern -> {

@@ -423,7 +423,7 @@ import do?" has one answer for all of it.
 ## Knowing that something changed
 
 A copy of the database in the cloud has to be compared with the one here. The latest `change` isn't enough for that, as
-[strategies](strategies.md#no-history), favourites and other settings are edited without one.
+[strategies](strategies.md#no-history) and some settings are edited without one.
 
 ```sql
 -- A random value that every write replaces. Always one row.

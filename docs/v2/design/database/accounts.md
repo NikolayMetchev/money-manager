@@ -50,6 +50,26 @@ CREATE TABLE account_fee_account (
 
 CREATE INDEX idx_account_fee_account ON account_fee_account(fee_account_id);
 
+-- A location: a place with the days on which it rests.
+CREATE TABLE holiday_calendar (
+    id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+    name TEXT NOT NULL COLLATE NOCASE UNIQUE CHECK (length(trim(name)) > 0),
+    time_zone TEXT NOT NULL CHECK (length(trim(time_zone)) > 0)
+);
+
+CREATE TABLE holiday (
+    calendar_id INTEGER NOT NULL REFERENCES holiday_calendar(id) ON DELETE CASCADE,
+    date TEXT NOT NULL,
+    PRIMARY KEY (calendar_id, date)
+);
+
+CREATE TABLE holiday_calendar_weekend (
+    calendar_id INTEGER NOT NULL REFERENCES holiday_calendar(id) ON DELETE CASCADE,
+    -- The ISO number of a day of the week on which the place rests: 1 is Monday.
+    day INTEGER NOT NULL CHECK (day BETWEEN 1 AND 7),
+    PRIMARY KEY (calendar_id, day)
+) WITHOUT ROWID;
+
 -- Where it is, for its business days. Without a row, it is at the database's default location.
 CREATE TABLE account_location (
     account_id INTEGER PRIMARY KEY NOT NULL,

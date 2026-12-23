@@ -65,6 +65,7 @@ internal suspend fun MoneyManagerDatabase.applyImport(
 private data class MatchingCalendar(
     val zone: TimeZone,
     val holidays: Set<LocalDate>,
+    val weekend: Int,
 )
 
 internal suspend fun MoneyManagerDatabase.recordsForMatching(): List<Record> {
@@ -110,6 +111,7 @@ internal suspend fun MoneyManagerDatabase.recordsForMatching(): List<Record> {
                             .awaitAsList()
                             .map(LocalDate::parse)
                             .toSet(),
+                        weekendOf(settingsQueries.calendarWeekend(calendar).awaitAsList().map { it.toInt() }),
                     )
                 }
             }
@@ -172,6 +174,7 @@ internal suspend fun MoneyManagerDatabase.recordsForMatching(): List<Record> {
             onlyItemises = id in itemising,
             fillOf = orders[id],
             holidays = calendar?.holidays.orEmpty(),
+            weekend = calendar?.weekend ?: SATURDAY_SUNDAY,
             institution = institutions[first.checksum],
             strategy = strategies[first.checksum],
             decided =

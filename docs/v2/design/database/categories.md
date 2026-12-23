@@ -67,7 +67,7 @@ CREATE TABLE decision_category_none (
     FOREIGN KEY (decision_id) REFERENCES decision(id) ON DELETE CASCADE
 );
 
--- How a category was before a change altered or removed it: its name and the names above it, as JSON.
+-- What a change did to a category: what it was before and after it, as JSON.
 CREATE TABLE category_version (
     category_id INTEGER NOT NULL,
     change_id INTEGER NOT NULL,
@@ -101,6 +101,7 @@ Every payment needs one, so this has to be quick:
 ## Changing the tree
 
 - **Renaming or moving a category changes it for every payment,** because they point at it.
+- **Those inside a removed one move up** to what it was below, in the same change.
 - **Removing one first asks what its payments become:** another category, or none. Those are decisions, in the same change.
   Undoing that change brings everything back.
 - **What it was before and after each change is kept,** in `category_version`: its name, what it is below, and whether it was

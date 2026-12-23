@@ -207,16 +207,19 @@ an import that a strategy left rows out of.
 
 ### What has to be added
 
-**The engine and `core/strategy`, before the pages can be built** ([U21a](../../plan/README.md#u-pages)):
+**There is,** in the engine and `core/strategy`:
 
-- **What was added from the catalogue is remembered,** with its checksum, in a table like the library's baseline. Without it,
-  "newer" and "changed here" can't be told apart. For assets, the source's checksum does.
-- **Removing a built-in strategy is remembered,** so that it isn't used again.
-- **Connections can be renamed and removed.** A removed one with downloads is marked, not deleted.
-- **A location has weekend days.** `holiday_calendar` has only holidays, and matching takes Saturday and Sunday everywhere
-  (question [53](../../decisions.md#undecided)). The catalogue publishes them.
-- **A location can be removed,** refused while an account or the default uses it.
-- **A key for signing can be made,** and its public half read.
+- **What was added from the catalogue is remembered,** with its checksum, as the library's baseline is. `CatalogueInstaller.states`
+  says for each entry of the catalogue which of the states above it is in. For assets, the source's checksum does.
+- **A built-in strategy that was removed** (`StrategyFiles.remove`) stays removed until it is added.
+- **A connection is renamed and removed** (`Connections.rename`, `Connections.remove`). A removed one with downloads is
+  marked, not deleted, and adding one of the same name brings it back.
+- **A location has weekend days,** which matching counts with and the catalogue publishes.
+- **A location is removed** by `removeHolidayCalendar`, refused while an account or the default uses it.
+- **A key for signing is made** and its public half read (`Connections.makeSigningKey`, `publicKey`).
+
+**A location's holidays and weekend are saved without a change in history, so matching again is for the page to ask for**
+(U22), as it is for a new default location.
 
 **The queries and functions, with the page** (U22):
 

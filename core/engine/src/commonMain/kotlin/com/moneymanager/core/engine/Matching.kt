@@ -10,9 +10,12 @@ import kotlin.math.abs
 internal const val DEFAULT_WINDOW = 3
 private const val MILLIS_PER_DAY = 86_400_000L
 private const val SWEEP_TIME_MILLIS = 2_000L
-private const val DAYS_A_WEEK = 7L
-private const val WORKING_DAYS = 5L
+internal const val DAYS_A_WEEK = 7L
 private const val THURSDAY = 3L
+
+/** The weekend of a record whose account is nowhere in particular. */
+internal const val SATURDAY_SUNDAY = 0x60
+internal const val EVERY_DAY = 0x7f
 
 /** How many ways a pair at one distance in time can be preferred to another: its other sides agree, a person said so. */
 private const val PAIR_PREFERENCES = 4
@@ -27,12 +30,13 @@ internal fun businessDaysApart(
     second: LocalDate,
     limit: Int,
     holidays: Set<LocalDate> = emptySet(),
+    weekend: Int = SATURDAY_SUNDAY,
 ): Int {
     val from = minOf(first, second).toEpochDays()
     val to = maxOf(first, second).toEpochDays()
     var count = 0
     for (day in from + 1..to) {
-        if (!weekend(day) && (holidays.isEmpty() || LocalDate.fromEpochDays(day) !in holidays)) {
+        if (!rests(day, weekend) && (holidays.isEmpty() || LocalDate.fromEpochDays(day) !in holidays)) {
             count++
             if (count > limit) break
         }
@@ -40,8 +44,16 @@ internal fun businessDaysApart(
     return count
 }
 
-/** Worked out from the number of the day, whose first was a Thursday, as matching asks too often to build dates. */
-internal fun weekend(epochDay: Long): Boolean = (epochDay + THURSDAY).mod(DAYS_A_WEEK) >= WORKING_DAYS
+/**
+ * Whether the day is one of a weekend, whose days are bits from Monday. Worked out from the number of the day, whose first was
+ * a Thursday, as matching asks too often to build dates.
+ */
+internal fun rests(
+    epochDay: Long,
+    weekend: Int,
+): Boolean = weekend and (1 shl (epochDay + THURSDAY).mod(DAYS_A_WEEK).toInt()) != 0
+
+internal fun weekendOf(isoDays: Collection<Int>): Int = isoDays.fold(0) { bits, day -> bits or (1 shl (day - 1)) }
 
 internal fun recordsFitWindow(
     first: Record,
@@ -50,7 +62,9 @@ internal fun recordsFitWindow(
     if (first.timeRange != null || second.timeRange != null) return first.sharesDate(second)
     val limit = matchingWindow(first.window, second.window)
     val holidays = if (second.holidays.isEmpty()) first.holidays else first.holidays + second.holidays
-    return first.days.any { a -> second.days.any { b -> businessDaysApart(a, b, limit, holidays) <= limit } }
+    // A day is open only if it is at both places.
+    val weekend = first.weekend or second.weekend
+    return first.days.any { a -> second.days.any { b -> businessDaysApart(a, b, limit, holidays, weekend) <= limit } }
 }
 
 internal data class AccountKey(

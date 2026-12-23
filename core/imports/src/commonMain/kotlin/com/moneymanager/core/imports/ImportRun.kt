@@ -68,12 +68,17 @@ class ImportRun private constructor(
         }
     }
 
-    /** The strategies for files: this database's, and the built-in ones that it has none of the same name of. */
+    /** The strategies for files: this database's, and the built-in ones that it neither has under the same name nor removed. */
     internal suspend fun fileStrategies(): List<Strategy> {
         val stored = StrategyFiles(database).stored()
         val own = stored.filterIsInstance<StoredStrategy.Readable>().map { it.strategy }
         // One that can't be read keeps its name: the built-in one would read the files differently without a word.
-        val names = stored.map { it.name.lowercase() }.toSet()
+        val names =
+            database.queriesQueries
+                .strategyList()
+                .awaitAsList()
+                .map { it.name.lowercase() }
+                .toSet()
         return (own + builtInStrategies.filter { it.name.lowercase() !in names })
             .filter { it.api == null && it.recognise != null }
     }

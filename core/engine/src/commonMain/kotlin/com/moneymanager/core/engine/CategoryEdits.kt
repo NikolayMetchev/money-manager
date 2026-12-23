@@ -48,7 +48,10 @@ suspend fun MoneyManagerDatabase.editCategory(
         true
     }
 
-/** The caller chooses where payments assigned to the removed category go. */
+/**
+ * The caller chooses where payments assigned to the removed category go. Those inside it move up to its parent, in the same
+ * change.
+ */
 suspend fun MoneyManagerDatabase.removeCategory(
     category: Long,
     replacement: Long?,
@@ -59,15 +62,24 @@ suspend fun MoneyManagerDatabase.removeCategory(
         requireCategory(category)
         require(replacement != category) { "A category can't replace itself" }
         replacement?.let { requireCategory(it) }
-        require(queries.childrenOfCategory(category).awaitAsList().isEmpty()) { "Move the child categories before removing their parent" }
+        val parent = queries.categoryParent(category).awaitAsOneOrNull()
+        val children = queries.childrenOfCategory(category).awaitAsList()
+        // Also its own name, which it needs again if it is brought back.
+        val names = queries.siblingCategories(parent).awaitAsList().map { it.name.lowercase() }
+        val clashing = children.map { it.name }.filter { it.lowercase() in names }
+        require(clashing.isEmpty()) { "There is already a category called ${clashing.joinToString()} where it would move to" }
         settleWaiting()
         val change = newChange(at)
-        val was = categoryState(category)
+        // Those below it are called by another path from now on.
+        val before = queries.categoryDescendants(category).awaitAsList().associateWith { categoryState(it) }
+        for (child in children) {
+            if (parent == null) queries.clearCategoryParent(child.id) else queries.setCategoryParent(child.id, parent)
+        }
         for (transaction in queries.transactionsExplicitlyCategorised(category).awaitAsList()) {
             decideCategory(transaction, replacement, change)
         }
         queries.markCategoryRemoved(category)
-        recordCategory(category, change, was)
+        for ([descendant, was] in before) recordCategory(descendant, change, was)
         keepOnlyDifferences(change)
         ledgerQueries.renewMark()
         change

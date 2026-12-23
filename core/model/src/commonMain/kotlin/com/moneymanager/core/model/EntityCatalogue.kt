@@ -19,6 +19,8 @@ data class CatalogueLocation(
     val name: String,
     val timeZone: String,
     val holidays: List<String>,
+    /** The days of the week on which the place rests, such as `SATURDAY`. */
+    val weekendDays: List<String>,
 )
 
 @Serializable

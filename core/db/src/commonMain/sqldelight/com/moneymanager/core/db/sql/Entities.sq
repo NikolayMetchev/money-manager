@@ -619,7 +619,7 @@ AND NOT EXISTS (
 -- What was set about an entity in this change: what it has only one of. In the order it was written.
 settingsOfChange:
 SELECT entity_id, fact, label, action, value FROM entity_history
-WHERE change_id = ? AND fact IN ('LOCATION', 'FEE_ACCOUNT', 'ATTRIBUTE')
+WHERE change_id = ? AND fact IN ('LOCATION', 'FEE_ACCOUNT', 'ATTRIBUTE', 'FAVOURITE')
 AND NOT EXISTS (SELECT 1 FROM entity_history_source WHERE entity_history_source.entity_history_id = entity_history.id)
 AND EXISTS (SELECT 1 FROM entity WHERE entity.id = entity_history.entity_id)
 ORDER BY entity_history.id;
@@ -883,3 +883,12 @@ WHERE EXISTS (
     WHERE used_entity.entity_id = entity_record_entity.entity_id
     AND NOT EXISTS (SELECT 1 FROM source_catalog WHERE source_catalog.source_id = used.source_id)
 );
+
+isFavourite:
+SELECT EXISTS (SELECT 1 FROM person_favourite WHERE person_id IN ?);
+
+addFavourite:
+INSERT OR IGNORE INTO person_favourite (person_id) VALUES (?);
+
+removeFavourites:
+DELETE FROM person_favourite WHERE person_id IN ?;
