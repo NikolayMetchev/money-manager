@@ -802,9 +802,9 @@ app/reconciliation/src/commonTest/kotlin/com/moneymanager/reconciliation/Running
   a payslip lacking one of the running totals is flagged
   an employment that prints no running totals is not flagged
   a salary sacrifice and a refund add up by their labels and direction
-  reimbursed expenses are not part of the gross pay to date
+  reimbursed expenses are not part of the gross pay to date -> core/strategy/src/commonTest/kotlin/com/moneymanager/core/strategy/PayslipTest.kt: expenses that were paid back are not part of the gross pay
   a salary sacrifice renamed part way through the year is one running total
-  labels name their figures however a payroll spells them
+  labels name their figures however a payroll spells them -> core/strategy/src/commonTest/kotlin/com/moneymanager/core/strategy/PayslipTest.kt: a sacrifice and an employer pension are one pension however the payroll labels them
   a payslip before the first total printed is expected to print that total less the periods since
   periods before the first payslip imported are counted when working back
   monthly pay counts every month when working back from a later total

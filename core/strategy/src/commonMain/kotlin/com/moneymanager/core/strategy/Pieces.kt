@@ -20,9 +20,12 @@ import com.moneymanager.core.model.TransactionIdentifier
 import kotlinx.datetime.DateTimeUnit
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.TimeZone
+import kotlinx.datetime.daysUntil
 import kotlinx.datetime.minus
+import kotlinx.datetime.monthsUntil
 import kotlinx.datetime.plus
 import kotlinx.datetime.toLocalDateTime
+import kotlin.math.abs
 import kotlin.time.Instant
 
 /** What the rules said about one row, each part filled in by the first rule that gave it something that isn't blank. */
@@ -178,7 +181,12 @@ private fun Evaluation.payPeriod(part: PayPeriodPart): PayPeriod? {
             is EventTime.Exact -> time.instant.toLocalDateTime(TimeZone.UTC).date
             null -> return null
         }
-    val sameYear = LocalDate.parse("${payDay.year}-${part.yearStart}")
+    val start =
+        part.yearStart
+            ?.let { text(it) }
+            ?.value
+            ?.trim() ?: "01-01"
+    val sameYear = runCatching { LocalDate.parse("${payDay.year}-$start") }.getOrNull() ?: return null
     val yearStart = if (sameYear <= payDay) sameYear else sameYear.minus(1, DateTimeUnit.YEAR)
 
     fun number(
@@ -192,13 +200,25 @@ private fun Evaluation.payPeriod(part: PayPeriodPart): PayPeriod? {
             ?.toIntOrNull()
             ?.takeIf { it in 1..last }
 
-    number(part.month, MONTHS)?.let {
-        val first = yearStart.plus(it - 1, DateTimeUnit.MONTH)
+    fun month(count: Int): PayPeriod {
+        val first = yearStart.plus(count - 1, DateTimeUnit.MONTH)
         return PayPeriod(first, first.plus(1, DateTimeUnit.MONTH).minus(1, DateTimeUnit.DAY), yearStart)
     }
-    number(part.week, WEEKS)?.let {
-        val first = yearStart.plus((it - 1) * DAYS, DateTimeUnit.DAY)
+
+    fun week(count: Int): PayPeriod {
+        val first = yearStart.plus((count - 1) * DAYS, DateTimeUnit.DAY)
         return PayPeriod(first, first.plus(DAYS - 1, DateTimeUnit.DAY), yearStart)
+    }
+
+    number(part.month, MONTHS)?.let { return month(it) }
+    number(part.week, WEEKS)?.let { return week(it) }
+    number(part.number, WEEKS)?.let { count ->
+        val months = yearStart.monthsUntil(payDay) + 1
+        val weeks = yearStart.daysUntil(payDay) / DAYS + 1
+        val fromMonth = abs(count - months)
+        val fromWeek = abs(count - weeks)
+        if (count <= MONTHS && fromMonth <= 1 && fromMonth <= fromWeek) return month(count)
+        if (fromWeek <= 1) return week(count)
     }
     return PayPeriod(payDay, payDay, yearStart)
 }
