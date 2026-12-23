@@ -102,20 +102,29 @@ private suspend fun MoneyManagerDatabase.decisionsToRestore(
     change: Long,
     left: MutableList<LeftAlone>,
 ): List<RequestDecision> {
+    // What a removal carried over to another record is part of what was decided, and goes or stays with it.
+    val copies = historyQueries.copiesOfChange(change).awaitAsList()
+    val originOf = copies.associate { it.decision_id to it.origin_decision_id }
+
+    fun origin(decision: Long) = originOf[decision] ?: decision
+
     val replaced =
-        historyQueries.replacedSince(change).awaitAsList().associate { it.decision_id to requireNotNull(it.since) } +
+        historyQueries.replacedSince(change).awaitAsList().associate { origin(it.decision_id) to requireNotNull(it.since) } +
             historyQueries.decidedAgainSince(change).awaitAsList().associate { it.decision_id to requireNotNull(it.since) }
     for (gone in historyQueries.withdrawnSince(change).awaitAsList()) left += LeftAlone.Decision(gone.decision_id, gone.since)
     val gone = left.filterIsInstance<LeftAlone.Decision>().map { it.decision }.toSet()
     for ([decision, since] in replaced) if (decision !in gone) left += LeftAlone.Decision(decision, since)
     val made =
-        decisionsQueries.decisionsOfChangeInForce(change).awaitAsList().filterNot { it in replaced } +
-            historyQueries.unpairedMadeByChange(change).awaitAsList()
+        (
+            decisionsQueries.decisionsOfChangeInForce(change).awaitAsList() +
+                historyQueries.unpairedMadeByChange(change).awaitAsList() +
+                copies.filter { it.made }.map { it.decision_id }
+        ).distinct().filterNot { origin(it) in replaced }
     val takenBack =
         decisionsQueries
             .withdrawnByChange(change)
             .awaitAsList()
-            .filterNot { it.decision_id in replaced }
+            .filterNot { origin(it.decision_id) in replaced }
     return made.map { RequestDecision.Withdraw(it) } +
         takenBack.mapNotNull { row ->
             val content = row.content
