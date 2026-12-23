@@ -21,23 +21,23 @@ internal suspend fun MoneyManagerDatabase.keepDecisionsOf(
     val decisions = this.decisionsQueries
     for (amount in decisions.amountsInForce().awaitAsList()) {
         val other = this.amountTarget(amount.record_line_id, source, sameAmount = false) ?: continue
-        decisions.correctAmount(newDecision(change, other.record_id), other.id, amount.amount)
+        decisions.correctAmount(carriedDecision(change, other.record_id, amount.decision_id), other.id, amount.amount)
     }
     for (use in decisions.useLinesInForce().awaitAsList()) {
         val other = this.choiceTarget(use.record_line_id, use.fact, source) ?: continue
-        decisions.useLine(newDecision(change, other.record_id), other.id, use.fact)
+        decisions.useLine(carriedDecision(change, other.record_id, use.decision_id), other.id, use.fact)
     }
     for (decided in reconciliationQueries.lineAccountsInForce().awaitAsList()) {
         val other = this.amountTarget(decided.record_line_id, source, sameAmount = false) ?: continue
-        reconciliationQueries.chooseLineAccount(newDecision(change, other.record_id), other.id, decided.account_id)
+        reconciliationQueries.chooseLineAccount(carriedDecision(change, other.record_id, decided.decision_id), other.id, decided.account_id)
     }
     for (decided in decisions.lineAssetsInForce().awaitAsList()) {
         val other = this.amountTarget(decided.record_line_id, source, sameAmount = false) ?: continue
-        decisions.correctAsset(newDecision(change, other.record_id), other.id, decided.asset_id)
+        decisions.correctAsset(carriedDecision(change, other.record_id, decided.decision_id), other.id, decided.asset_id)
     }
     for (decided in decisions.exchangesInForce().awaitAsList()) {
         val other = this.amountTarget(decided.record_line_id, source, sameAmount = false) ?: continue
-        decisions.markExchanged(newDecision(change, other.record_id), other.id)
+        decisions.markExchanged(carriedDecision(change, other.record_id, decided.decision_id), other.id)
     }
     keepRecordDecisions(source, change)
 }
@@ -86,43 +86,67 @@ private suspend fun MoneyManagerDatabase.keepRecordDecisions(
         return this.sameTransaction(record).firstOrNull { this.live(it.source_id, source) }?.id
     }
     for (decided in decisions.timestampsInForce().awaitAsList()) {
-        moved(decided.record_id)?.let { decisions.correctTimestamp(newDecision(change, it), decided.timestamp, decided.date_only) }
+        moved(decided.record_id)?.let {
+            decisions.correctTimestamp(carriedDecision(change, it, decided.decision_id), decided.timestamp, decided.date_only)
+        }
     }
     for (decided in decisions.descriptionsInForce().awaitAsList()) {
-        moved(decided.record_id)?.let { decisions.correctDescription(newDecision(change, it), decided.description) }
+        moved(decided.record_id)?.let {
+            decisions.correctDescription(carriedDecision(change, it, decided.decision_id), decided.description)
+        }
     }
     for (decided in decisions.voidsInForce().awaitAsList()) {
-        moved(decided.record_id)?.let { decisions.insertVoidDecision(newDecision(change, it), decided.reason) }
+        moved(decided.record_id)?.let { decisions.insertVoidDecision(carriedDecision(change, it, decided.decision_id), decided.reason) }
     }
     for (decided in decisions.happenedInForce().awaitAsList()) {
-        moved(decided.record_id)?.let { decisions.insertHappenedDecision(newDecision(change, it)) }
+        moved(decided.record_id)?.let { decisions.insertHappenedDecision(carriedDecision(change, it, decided.decision_id)) }
     }
     for (decided in decisions.differencesUnknownInForce().awaitAsList()) {
-        moved(decided.record_id)?.let { decisions.differenceUnknown(newDecision(change, it)) }
+        moved(decided.record_id)?.let { decisions.differenceUnknown(carriedDecision(change, it, decided.decision_id)) }
     }
     for (decided in decisions.attributesDecidedInForce().awaitAsList()) {
         moved(decided.record_id)?.let {
-            attributesQueries.setAttributeDecision(newDecision(change, it), decided.attribute_name_id, decided.decided_value)
+            attributesQueries
+                .setAttributeDecision(carriedDecision(change, it, decided.decision_id), decided.attribute_name_id, decided.decided_value)
         }
     }
     for (decided in decisions.attributesRemovedInForce().awaitAsList()) {
         moved(decided.record_id)?.let {
-            attributesQueries.removeAttributeDecision(newDecision(change, it), decided.attribute_name_id)
+            attributesQueries.removeAttributeDecision(carriedDecision(change, it, decided.decision_id), decided.attribute_name_id)
         }
     }
     for (decided in decisions.categoriesDecidedInForce().awaitAsList()) {
-        moved(decided.record_id)?.let { categoriesQueries.categoryDecision(newDecision(change, it), decided.category_id) }
+        moved(decided.record_id)?.let {
+            categoriesQueries.categoryDecision(carriedDecision(change, it, decided.decision_id), decided.category_id)
+        }
     }
     for (decided in decisions.noCategoriesInForce().awaitAsList()) {
-        moved(decided.record_id)?.let { categoriesQueries.categoryNoneDecision(newDecision(change, it)) }
+        moved(decided.record_id)?.let { categoriesQueries.categoryNoneDecision(carriedDecision(change, it, decided.decision_id)) }
     }
     for (decided in reconciliationQueries.noPayslipsInForce().awaitAsList()) {
-        moved(decided.record_id)?.let { reconciliationQueries.sayNoPayslip(newDecision(change, it), decided.first_date, decided.last_date) }
+        moved(decided.record_id)?.let {
+            reconciliationQueries.sayNoPayslip(carriedDecision(change, it, decided.decision_id), decided.first_date, decided.last_date)
+        }
     }
     for (decided in decisions.sameEventsInForce().awaitAsList()) {
         val record = moved(decided.record_id) ?: continue
-        if (record != decided.other_record_id) decisions.decideSameEvent(newDecision(change, record), decided.other_record_id, decided.same)
+        if (record !=
+            decided.other_record_id
+        ) {
+            decisions.decideSameEvent(carriedDecision(change, record, decided.decision_id), decided.other_record_id, decided.same)
+        }
     }
+}
+
+/** A new decision for [record] that carries over [of], which undoing the change that made that one takes back too. */
+private suspend fun MoneyManagerDatabase.carriedDecision(
+    change: Long,
+    record: Long,
+    of: Long,
+): Long {
+    val decision = newDecision(change, record)
+    historyQueries.saveCarried(decision, of)
+    return decision
 }
 
 private suspend fun MoneyManagerDatabase.live(

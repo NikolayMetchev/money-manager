@@ -1,0 +1,147 @@
+package com.moneymanager.core.engine
+
+import app.cash.sqldelight.async.coroutines.awaitAsList
+import app.cash.sqldelight.async.coroutines.awaitAsOne
+import com.moneymanager.core.db.sql.MoneyManagerDatabase
+import com.moneymanager.core.model.SourceKey
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertIs
+
+/** A decision that a removal made again for another record is undone with the change that first made it. */
+class CarriedDecisionsTest {
+    @Test
+    fun `undoing a correction takes back what a removal carried over`() =
+        changes { database ->
+            database.addCopies("Statement", "Current")
+            database.describe("Groceries")
+            val described = database.changes().last()
+            database.change("Statement", SourceChange.REMOVE)
+            assertEquals("Groceries", database.description())
+
+            database.undo(described)
+            assertEquals("Transfer", database.description())
+            database.change("Statement", SourceChange.RESTORE)
+            assertEquals("Transfer", database.description())
+        }
+
+    @Test
+    fun `what was carried over is no later decision once the source is back`() =
+        changes { database ->
+            database.addCopies("Statement", "Current")
+            database.describe("Groceries")
+            val described = database.changes().last()
+            database.change("Statement", SourceChange.REMOVE)
+            database.change("Statement", SourceChange.RESTORE)
+
+            val plan = assertIs<UndoPlan.Possible>(database.planUndo(described, TIME))
+            assertEquals(emptyList(), plan.left)
+            database.save(plan.request)
+            assertEquals("Transfer", database.description())
+        }
+
+    @Test
+    fun `a copy of a copy goes too and the whole can be done again and undone again`() =
+        changes { database ->
+            database.addCopies("Statement", "Export", "Current")
+            database.describe("Groceries")
+            val described = database.changes().last()
+            database.change("Statement", SourceChange.REMOVE)
+            database.change("Export", SourceChange.REMOVE)
+            assertEquals("Groceries", database.description())
+
+            database.undo(described)
+            assertEquals("Transfer", database.description())
+            database.undo(database.changes().last())
+            assertEquals("Groceries", database.description())
+            database.undo(database.changes().last())
+            assertEquals("Transfer", database.description())
+            database.change("Statement", SourceChange.RESTORE)
+            database.change("Export", SourceChange.RESTORE)
+            assertEquals("Transfer", database.description())
+        }
+
+    @Test
+    fun `undoing the removal alone takes back only what it carried over`() =
+        changes { database ->
+            database.addCopies("Statement", "Current")
+            database.describe("Groceries")
+            val described = database.changes().last()
+            database.change("Statement", SourceChange.REMOVE)
+
+            database.undo(database.changes().last())
+            assertEquals("Groceries", database.description())
+            assertEquals(1, database.decisionsInForce())
+            database.undo(described)
+            assertEquals("Transfer", database.description())
+        }
+
+    @Test
+    fun `a carried copy that was taken back and decided again still goes with the correction`() =
+        changes { database ->
+            database.addCopies("Statement", "Current")
+            database.describe("Groceries")
+            val described = database.changes().last()
+            database.change("Statement", SourceChange.REMOVE)
+            val copy =
+                database.decisionsQueries
+                    .decisionsOfChangeInForce(database.changes().last())
+                    .awaitAsList()
+                    .single()
+            database.save(ImportRequest(time = TIME, decisions = listOf(RequestDecision.Withdraw(copy))))
+            database.undo(database.changes().last())
+
+            database.undo(described)
+            assertEquals("Transfer", database.description())
+            assertEquals(0, database.decisionsInForce())
+        }
+
+    @Test
+    fun `a correction made after the removal wins over the one before it`() =
+        changes { database ->
+            database.addCopies("Statement", "Current")
+            database.describe("Groceries")
+            val first = database.changes().last()
+            database.change("Statement", SourceChange.REMOVE)
+            database.describe("Food")
+            val second = database.changes().last()
+
+            val plan = assertIs<UndoPlan.Refused>(database.planUndo(first, TIME))
+            assertEquals(second, assertIs<LeftAlone.Decision>(plan.left.single()).since)
+            assertEquals("Food", database.description())
+        }
+
+    /** The same payment in a file for each of [sources], so that any of them keeps it. A correction goes to the first. */
+    private suspend fun MoneyManagerDatabase.addCopies(vararg sources: String) {
+        for (name in sources) save(ImportRequest(listOf(copy(name)), TIME))
+        assertEquals(1, transactions().size)
+    }
+
+    private fun copy(name: String): FileBatch {
+        val file = file("Current", "Shop", "-10")
+        return FileBatch(
+            "$name.csv",
+            file.rows,
+            file.batch.copy(source = SourceKey(name)),
+            name.encodeToByteArray(),
+        )
+    }
+
+    /** Describes the payment by its first record. */
+    private suspend fun MoneyManagerDatabase.describe(description: String) =
+        save(ImportRequest(time = TIME, decisions = listOf(RequestDecision.CorrectDescription(recordShown(), description))))
+
+    private suspend fun MoneyManagerDatabase.recordShown(): Long = recordIn(transactions().single())
+
+    private suspend fun MoneyManagerDatabase.description(): String =
+        ledgerQueries.transaction(transactions().single()).awaitAsOne().description
+
+    private suspend fun MoneyManagerDatabase.change(
+        source: String,
+        change: SourceChange,
+    ) = save(ImportRequest(time = TIME, sourceChanges = mapOf(SourceKey(source) to change)))
+
+    private suspend fun MoneyManagerDatabase.undo(change: Long) = save(undoRequest(change, TIME))
+
+    private suspend fun MoneyManagerDatabase.decisionsInForce(): Int = decisionsQueries.descriptionsInForce().awaitAsList().size
+}

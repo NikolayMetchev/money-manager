@@ -25,6 +25,7 @@ suspend fun MoneyManagerDatabase.decideAgain(
         decisionsQueries.insertDecision(change)
         val copy = ledgerQueries.lastId().awaitAsOne()
         historyQueries.copyDecision(copy, decision)
+        historyQueries.saveCarriedAgain(copy, decision)
         if (decisionOnlyShows(copy) || decisionOnlyCompares(copy)) {
             shown(change)
         } else {
