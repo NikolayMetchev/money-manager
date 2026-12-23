@@ -1,0 +1,240 @@
+package com.moneymanager.screens.transactions
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
+import com.moneymanager.core.queries.TransactionFilter
+import com.moneymanager.pages.frame.TransactionRef
+import com.moneymanager.pages.parts.PageAction
+import com.moneymanager.pages.transactions.Difference
+import com.moneymanager.pages.transactions.JoinChoice
+import com.moneymanager.pages.transactions.JoinComparison
+import com.moneymanager.pages.transactions.JoinSide
+import com.moneymanager.pages.transactions.TransactionPages
+import com.moneymanager.screens.frame.PaneScope
+import com.moneymanager.screens.frame.ReadContent
+import com.moneymanager.screens.parts.Asking
+import com.moneymanager.screens.parts.Choices
+import com.moneymanager.screens.parts.DetailPage
+import com.moneymanager.screens.parts.ListRow
+import com.moneymanager.screens.parts.PrimaryButton
+import com.moneymanager.screens.parts.TableColumn
+import com.moneymanager.screens.parts.TableHeading
+import com.moneymanager.screens.parts.TableRow
+import com.moneymanager.screens.parts.TextAction
+import com.moneymanager.screens.parts.Theme
+import com.moneymanager.screens.parts.Words
+import com.moneymanager.screens.parts.WorkingOut
+import com.moneymanager.screens.parts.rememberAsking
+import kotlinx.coroutines.launch
+
+/** The shares of the width that the columns of the comparison take. */
+private const val NAMES = 1.2f
+private const val SIDE = 1.3f
+private const val APART = 0.7f
+
+/**
+ * Joining one payment with another: what is likely, or any from the list, and then the two side by side. It is one page,
+ * so that cancelling leaves all of it at once.
+ */
+@Composable
+internal fun PaneScope.JoinPage(
+    pages: TransactionPages,
+    transaction: Long,
+) {
+    var other by rememberSaveable(transaction) { mutableStateOf<Long?>(null) }
+    var searching by rememberSaveable(transaction) { mutableStateOf(false) }
+    var filter by remember(transaction) { mutableStateOf(TransactionFilter()) }
+    val asking = rememberAsking(transaction)
+    val scope = rememberCoroutineScope()
+    val cancel = PageAction("Cancel") { close() }
+    val chosen = other
+    when {
+        chosen != null -> {
+            Compared(pages, asking, transaction, chosen, cancel, onOther = { other = null }) { record ->
+                scope.launch {
+                    val kept = pages.joining.transactionOf(record)
+                    if (kept == null || kept == transaction) close() else replaceOpener(TransactionRef(kept))
+                }
+            }
+        }
+
+        searching -> {
+            TransactionsList(
+                pages,
+                filter,
+                onFilter = { filter = it },
+                choosing =
+                    Choosing("Join with which?", transaction, PageAction("Back to the likely ones") { searching = false }) {
+                        searching = false
+                        other = it
+                    },
+            )
+        }
+
+        else -> {
+            Likely(pages, transaction, cancel, onSearch = { searching = true }) { other = it }
+        }
+    }
+}
+
+@Composable
+private fun PaneScope.Likely(
+    pages: TransactionPages,
+    transaction: Long,
+    cancel: PageAction,
+    onSearch: () -> Unit,
+    onChoose: (Long) -> Unit,
+) {
+    val result by read(pages, transaction) { pages.joining.choices(transaction) }
+    ReadContent(result) { choices ->
+        DetailPage("Join with another payment", actions = listOf(cancel), back = back) {
+            item { Words(if (choices.isEmpty()) "No payment near this one is like it" else "Likely", style = Theme.type.heading) }
+            items(choices.size) { Choice(choices[it], onChoose) }
+            item {
+                Row(Modifier.padding(top = 12.dp)) {
+                    TextAction(PageAction("Not there? Search all transactions…", run = onSearch))
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun Choice(
+    choice: JoinChoice,
+    onChoose: (Long) -> Unit,
+) {
+    val side = choice.side
+    ListRow(
+        listOf(side.account, side.description).filter { it.isNotBlank() }.joinToString(", "),
+        about = "${side.date} · ${choice.note}",
+        amounts = listOf(side.amount),
+        onClick = { onChoose(side.transaction) },
+    )
+}
+
+/** One line of the comparison: what each says, and by how much they differ. */
+private data class Fact(
+    val name: String,
+    val first: String,
+    val second: String,
+    val apart: String = "",
+) {
+    val differs: Boolean get() = first != second
+}
+
+private fun facts(comparison: JoinComparison): List<Fact> {
+    fun fact(
+        name: String,
+        apart: String = "",
+        say: (JoinSide) -> String,
+    ) = Fact(name, say(comparison.first), say(comparison.second), apart)
+    return listOf(
+        fact("Date", comparison.datesApart) { it.date },
+        fact("Amount", comparison.amountsApart) { it.amount.toString() },
+        fact("Account") { it.account },
+        fact("Other side") { it.otherSide },
+        fact("Description") { it.description },
+    )
+}
+
+@Composable
+private fun PaneScope.Compared(
+    pages: TransactionPages,
+    asking: Asking,
+    first: Long,
+    second: Long,
+    cancel: PageAction,
+    onOther: () -> Unit,
+    onJoined: (record: Long) -> Unit,
+) {
+    val result by read(pages, first, second) {
+        val record = pages.joining.recordOf(first)
+        pages.joining.compare(first, second) to record
+    }
+    var answer by remember(first, second) { mutableStateOf<Difference?>(null) }
+    var everything by rememberSaveable(first, second) { mutableStateOf(false) }
+    // A small screen shows what differs, and the rest when asked.
+    val small = Theme.smallScreen
+    ReadContent(result) { [comparison, record] ->
+        DetailPage("Are these one payment?", back = back) {
+            if (comparison == null || record == null) {
+                item { Words("This payment is gone") }
+                item { TextAction(cancel) }
+                return@DetailPage
+            }
+            val all = facts(comparison)
+            val shown = if (small && !everything) all.filter { it.differs } else all
+            val columns = columns(comparison)
+            item { TableHeading(columns) }
+            items(shown.size) { TableRow(columns, shown[it]) }
+            if (small && shown.size < all.size) {
+                item { TextAction(PageAction("Show what agrees") { everything = true }) }
+            }
+            item { Others(comparison.first) }
+            item { Others(comparison.second) }
+            item { Answers(comparison, answer) { answer = it } }
+            item {
+                Column(Modifier.padding(top = 14.dp), Arrangement.spacedBy(10.dp)) {
+                    if (asking.busy) WorkingOut()
+                    Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(16.dp)) {
+                        TextAction(cancel)
+                        TextAction(PageAction("Choose another", run = onOther))
+                        PrimaryButton(
+                            PageAction("They are one", enabled = comparison.ready(answer) && !asking.busy) {
+                                asking.ask(onSaved = { onJoined(record) }) { pages.joining.ask(first, second, answer) }
+                            },
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+private fun columns(comparison: JoinComparison): List<TableColumn<Fact>> {
+    @Composable
+    fun value(
+        text: String,
+        differs: Boolean,
+    ) = Words(text, style = if (differs) Theme.type.name else Theme.type.body)
+    return listOf(
+        TableColumn("", NAMES) { Words(it.name, color = Theme.colours.quiet) },
+        TableColumn(comparison.first.source, SIDE) { value(it.first, it.differs) },
+        TableColumn(comparison.second.source, SIDE) { value(it.second, it.differs) },
+        TableColumn("", APART, atEnd = true) { Words(it.apart, style = Theme.type.small, color = Theme.colours.quiet) },
+    )
+}
+
+/** The other records of one side, which say the same payment. */
+@Composable
+private fun Others(side: JoinSide) {
+    if (side.more.isEmpty()) return
+    Words("${side.source} is also said by ${side.more.joinToString("; ")}", style = Theme.type.small, color = Theme.colours.quiet)
+}
+
+@Composable
+private fun Answers(
+    comparison: JoinComparison,
+    chosen: Difference?,
+    onChoose: (Difference) -> Unit,
+) {
+    Column(Modifier.padding(top = 14.dp), Arrangement.spacedBy(6.dp)) {
+        comparison.cannot?.let { Words(it, color = Theme.colours.wrong) }
+        comparison.question?.let { Words(it, style = Theme.type.name) }
+        Choices(comparison.answers, chosen, onChoose, { it.words }, upright = true)
+        comparison.remarks.forEach { Words(it, style = Theme.type.small, color = Theme.colours.quiet) }
+    }
+}

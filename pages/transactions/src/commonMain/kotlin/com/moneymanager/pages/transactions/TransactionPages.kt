@@ -127,6 +127,8 @@ class TransactionPages(
 
     val list = TransactionList(queries, dispatcher)
 
+    val joining = Joining(database, stamp, dispatcher)
+
     /** By the transaction, or [ADDING]. What a question shows is what else would change. */
     val saves = SaveQueue<Long, List<String>>(scope)
 

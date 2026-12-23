@@ -38,6 +38,7 @@ class PaneScope internal constructor(
     private val revision: String,
     private val opens: (PageRef) -> Unit,
     private val replaces: (PageRef) -> Unit,
+    private val replacesOpener: (PageRef) -> Unit,
     private val goes: (Place) -> Unit,
     private val narrows: (Set<Long>) -> Unit,
     private val closes: () -> Unit,
@@ -47,6 +48,9 @@ class PaneScope internal constructor(
 
     /** Shows the page of [ref] instead of this one, as the next question does after an answer. */
     fun replace(ref: PageRef) = replaces(ref)
+
+    /** Shows the page of [ref] instead of this one and the one it was opened from, as when that one is part of another now. */
+    fun replaceOpener(ref: PageRef) = replacesOpener(ref)
 
     fun goTo(place: Place) = goes(place)
 

@@ -320,6 +320,7 @@ exclude:
       - screens/setup/src/commonMain/kotlin/com/moneymanager/screens/setup/Details.kt
       - screens/setup/src/commonMain/kotlin/com/moneymanager/screens/setup/PersonPane.kt
       - screens/todo/src/commonMain/kotlin/com/moneymanager/screens/todo/QuestionPane.kt
+      - screens/transactions/src/commonMain/kotlin/com/moneymanager/screens/transactions/JoinPage.kt
       - screens/why/src/commonMain/kotlin/com/moneymanager/screens/why/PdfPageContent.kt
       - screens/why/src/commonMain/kotlin/com/moneymanager/screens/why/SourceScreen.kt
       - screens/wizard/src/jvmTest/kotlin/com/moneymanager/screens/wizard/WizardScreensTest.kt
