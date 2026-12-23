@@ -33,6 +33,7 @@ import com.moneymanager.pages.frame.OWNER_FILTER
 import com.moneymanager.pages.frame.deviceName
 import com.moneymanager.pages.frame.installation
 import com.moneymanager.pages.ledger.LedgerPages
+import com.moneymanager.pages.pay.PayPages
 import com.moneymanager.pages.todo.ToDoPages
 import com.moneymanager.pages.transactions.TransactionPages
 import com.moneymanager.pages.why.WhyPages
@@ -40,6 +41,7 @@ import com.moneymanager.screens.accounts.AccountsScreens
 import com.moneymanager.screens.checks.ChecksScreens
 import com.moneymanager.screens.frame.AppFrame
 import com.moneymanager.screens.frame.ErrorScreen
+import com.moneymanager.screens.pay.PayScreens
 import com.moneymanager.screens.todo.ToDoScreens
 import com.moneymanager.screens.transactions.TransactionScreens
 import com.moneymanager.screens.why.WhyScreens
@@ -93,6 +95,7 @@ fun main(args: Array<String>) {
                     AccountsPages(ledger.database, { Clock.System.todayIn(TimeZoneContext.System.currentTimeZone()) }, stamp)
                 val why = WhyPages(ledger.database, stamp)
                 val checks = ChecksScreens(ChecksPages(ledger.database, stamp))
+                val pay = PayPages(ledger.database, { Clock.System.todayIn(TimeZoneContext.System.currentTimeZone()) }, stamp)
                 val toDo =
                     ToDoScreens(ToDoPages(ledger.database, { Clock.System.todayIn(TimeZoneContext.System.currentTimeZone()) }, stamp))
                 val transactions = TransactionScreens(TransactionPages(ledger.database, stamp, this))
@@ -113,6 +116,7 @@ fun main(args: Array<String>) {
                                 WhyScreens(why, toDo.extras(transactions)),
                                 AccountsScreens(accounts),
                                 checks,
+                                PayScreens(pay),
                                 sources,
                                 toDo,
                             ),

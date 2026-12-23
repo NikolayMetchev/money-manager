@@ -1,0 +1,236 @@
+package com.moneymanager.screens.pay
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.LazyListScope
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
+import com.moneymanager.pages.frame.TransactionRef
+import com.moneymanager.pages.parts.Figure
+import com.moneymanager.pages.parts.PageAction
+import com.moneymanager.pages.parts.VerdictLine
+import com.moneymanager.pages.pay.CorrectPayslipRef
+import com.moneymanager.pages.pay.PayFix
+import com.moneymanager.pages.pay.PayLineRow
+import com.moneymanager.pages.pay.PayPages
+import com.moneymanager.pages.pay.PayVerdict
+import com.moneymanager.pages.pay.PayslipPage
+import com.moneymanager.pages.pay.PayslipRef
+import com.moneymanager.pages.pay.SoFarRow
+import com.moneymanager.pages.why.SourcePlaceRef
+import com.moneymanager.screens.frame.PaneScope
+import com.moneymanager.screens.frame.ReadContent
+import com.moneymanager.screens.parts.AmountText
+import com.moneymanager.screens.parts.Asking
+import com.moneymanager.screens.parts.DetailPage
+import com.moneymanager.screens.parts.Folded
+import com.moneymanager.screens.parts.LinkRow
+import com.moneymanager.screens.parts.ListRow
+import com.moneymanager.screens.parts.Remark
+import com.moneymanager.screens.parts.Section
+import com.moneymanager.screens.parts.TableColumn
+import com.moneymanager.screens.parts.TableHeading
+import com.moneymanager.screens.parts.TableRow
+import com.moneymanager.screens.parts.TextAction
+import com.moneymanager.screens.parts.Theme
+import com.moneymanager.screens.parts.Words
+import com.moneymanager.screens.parts.rememberAsking
+
+@Composable
+internal fun PaneScope.PayslipPane(
+    pages: PayPages,
+    ref: PayslipRef,
+) {
+    val result by read(pages, ref) { pages.payslip(ref.transaction) }
+    val asking = rememberAsking(ref)
+    ReadContent(result) { page ->
+        if (page == null) {
+            DetailPage("This payslip is gone", back = back)
+        } else {
+            PayslipDetails(pages, page, asking)
+        }
+    }
+}
+
+@Composable
+private fun PaneScope.PayslipDetails(
+    pages: PayPages,
+    page: PayslipPage,
+    asking: Asking,
+) {
+    var soFarOpen by rememberSaveable(page.transaction) { mutableStateOf(false) }
+    val disagrees = page.soFar.any { !it.agrees }
+    val actions =
+        listOfNotNull(
+            PageAction("Correct") { open(CorrectPayslipRef(page.transaction)) }.takeIf { page.correctable || page.changeable },
+            PageAction("Go back to what the PDF says", !asking.busy) {
+                asking.ask { pages.readAsPdfSays(page.transaction) }
+            }.takeIf { page.typed && page.correctable },
+        )
+    DetailPage(
+        page.title,
+        facts = page.facts,
+        actions = actions,
+        back = back,
+        answer = {
+            Row(horizontalArrangement = Arrangement.spacedBy(28.dp)) {
+                Total("Gross", page.gross)
+                Total("Deductions", page.deducted)
+                Total("Net", page.net)
+            }
+            if (page.gross == null) Remark("It gives no gross pay")
+        },
+        verdict = page.verdicts.map { verdictLine(pages, page, it, asking) },
+    ) {
+        lines("Earnings", page.earnings, page.gross, "Gross", this@PayslipDetails)
+        lines("Deductions", page.deductions, page.deducted, "Deductions", this@PayslipDetails)
+        if (page.onTop.isNotEmpty()) {
+            lines("On top of the pay, from ${page.title}", page.onTop, page.onTopTotal, "Together", this@PayslipDetails)
+        }
+        if (page.soFar.isNotEmpty()) {
+            item("so far") {
+                Folded(
+                    "So far this year",
+                    soFarOpen || disagrees,
+                    { soFarOpen = it },
+                    Modifier.padding(top = 10.dp),
+                    says = page.soFarSays,
+                    named = true,
+                ) {
+                    SoFarTable(page.soFar)
+                }
+            }
+        }
+        netPay(pages, page, asking, this@PayslipDetails)
+        item("source") {
+            Section("Where it was read", Modifier.padding(top = 10.dp)) {
+                Words(page.source + if (page.typed) ", typed by hand" else "")
+                LinkRow("Why and History, as a transaction", { open(TransactionRef(page.transaction)) })
+            }
+        }
+    }
+}
+
+private fun LazyListScope.lines(
+    title: String,
+    rows: List<PayLineRow>,
+    total: Figure?,
+    totalName: String,
+    scope: PaneScope,
+) {
+    if (rows.isEmpty()) return
+    item(title) {
+        Section(title, Modifier.padding(top = 10.dp)) {
+            for (row in rows) {
+                val leg = row.leg
+                ListRow(
+                    row.name,
+                    about = listOf(row.note, if (title == "Earnings") "" else row.account).filter { it.isNotEmpty() }.joinToString("  ·  "),
+                    amounts = listOf(row.amount),
+                    onClick = leg?.let { { scope.open(SourcePlaceRef(it, row.line)) } },
+                )
+            }
+            if (total != null) ListRow(totalName, amounts = listOf(total))
+        }
+    }
+}
+
+@Composable
+private fun Total(
+    name: String,
+    figure: Figure?,
+) {
+    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        Words(name, style = Theme.type.small, color = Theme.colours.quiet)
+        if (figure == null) Words("–") else AmountText(figure, style = Theme.type.answer.copy(fontSize = Theme.type.name.fontSize))
+    }
+}
+
+@Composable
+private fun SoFarTable(rows: List<SoFarRow>) {
+    val columns =
+        listOf(
+            TableColumn<SoFarRow>("", weight = 1.6f) { Words(it.figure) },
+            TableColumn<SoFarRow>("Before", atEnd = true) { Words(it.before, style = Theme.type.amount) },
+            TableColumn<SoFarRow>("+ this", atEnd = true) { Words(it.adds, style = Theme.type.amount) },
+            TableColumn<SoFarRow>("= expected", atEnd = true) { Words(it.expected, style = Theme.type.amount) },
+            TableColumn<SoFarRow>("printed", atEnd = true) {
+                Words(
+                    it.printed.ifEmpty { "–" },
+                    style = Theme.type.amount,
+                    color = if (it.agrees) Theme.colours.ink else Theme.colours.wrong,
+                )
+            },
+        )
+    Column {
+        TableHeading(columns)
+        for (row in rows) TableRow(columns, row)
+    }
+}
+
+private fun LazyListScope.netPay(
+    pages: PayPages,
+    page: PayslipPage,
+    asking: Asking,
+    scope: PaneScope,
+) {
+    if (page.net == null) return
+    item("net pay") {
+        Section("Net pay", Modifier.padding(top = 10.dp)) {
+            val bank = page.bankRecord
+            if (bank != null) {
+                ListRow(page.received, amounts = listOfNotNull(page.net), onClick = { scope.open(TransactionRef(page.transaction)) })
+                return@Section
+            }
+            Words("No bank has it yet")
+            for (choice in page.possible) {
+                ListRow(choice.says, amounts = listOf(choice.amount))
+                if (choice.right) {
+                    TextAction(
+                        PageAction("This is the net pay", !asking.busy) {
+                            asking.ask { pages.netPay(page.record, choice.record, true) }
+                        },
+                    )
+                } else {
+                    Remark("Its amount isn't the net pay")
+                }
+            }
+        }
+    }
+}
+
+private fun PaneScope.verdictLine(
+    pages: PayPages,
+    page: PayslipPage,
+    verdict: PayVerdict,
+    asking: Asking,
+): VerdictLine {
+    val action =
+        when (verdict.fix) {
+            PayFix.NONE -> {
+                null
+            }
+
+            PayFix.FILL_MISSING -> {
+                page.missingBefore?.let { ref -> PageAction("Fill in") { open(ref) } }
+            }
+
+            PayFix.CORRECT -> {
+                PageAction("Correct it") { open(CorrectPayslipRef(page.transaction)) }
+            }
+
+            PayFix.NOT_NET_PAY -> {
+                page.bankRecord?.let { bank ->
+                    PageAction("It isn't", !asking.busy) { asking.ask { pages.netPay(page.record, bank, false) } }
+                }
+            }
+        }
+    return VerdictLine(verdict.standing, verdict.says, actions = listOfNotNull(action))
+}

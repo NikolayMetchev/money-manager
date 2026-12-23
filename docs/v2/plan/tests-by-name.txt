@@ -745,7 +745,7 @@ app/reconciliation/src/commonTest/kotlin/com/moneymanager/reconciliation/P60Plan
   the P60 pay is checked against the taxable pay the running totals give -> core/engine/src/jvmTest/kotlin/com/moneymanager/core/engine/PayTest.kt: a figure printed only so far is checked against a yearly summary
   a figure that differs is reported with its difference -> core/engine/src/jvmTest/kotlin/com/moneymanager/core/engine/StatedFiguresTest.kt: a wrong total is one problem where it first appears and a disagreeing P60 is shown
   a missing payslip shows as the shortfall and its period is listed -> core/engine/src/jvmTest/kotlin/com/moneymanager/core/engine/PayTest.kt: a yearly summary agrees within a pound and shows a missing payslip as its shortfall
-  a P60 with no payslips and payslips with no P60 are listed
+  a P60 with no payslips and payslips with no P60 are listed -> pages/pay/src/jvmTest/kotlin/com/moneymanager/pages/pay/PayPagesTest.kt: a P60 with no payslips is listed with nothing to check it against
   the most recent employment comes first and its years oldest first
   payslips either side of 6 April belong to different tax years -> core/engine/src/jvmTest/kotlin/com/moneymanager/core/engine/PayTest.kt: a new tax year starts its totals again
   a loan is checked only when either side has one
@@ -755,8 +755,8 @@ app/reconciliation/src/commonTest/kotlin/com/moneymanager/reconciliation/P60Plan
   with no P60 to learn from and no year there is no draft
   the years own P60 figures win over what its payslips add up to
 app/reconciliation/src/commonTest/kotlin/com/moneymanager/reconciliation/PayslipPlannerTest.kt
-  a payslip adds up and its net pay is matched when the bank observes it
-  net pay the bank dated a day later stays on its payslip
+  a payslip adds up and its net pay is matched when the bank observes it -> pages/pay/src/jvmTest/kotlin/com/moneymanager/pages/pay/PayPagesTest.kt: a payslip adds up and shows that the bank received its net pay
+  net pay the bank dated a day later stays on its payslip -> pages/pay/src/jvmTest/kotlin/com/moneymanager/pages/pay/PayPagesTest.kt: net pay that the bank dated a day later stays on its payslip
   net lines with no payslip beside them stay apart
   a skipped tax period is missing and dated from the payslip before it -> core/engine/src/jvmTest/kotlin/com/moneymanager/core/engine/PayTest.kt: every month that was skipped is missing
   a payslip whose period was lost fills its pay day and is not missing too -> core/engine/src/jvmTest/kotlin/com/moneymanager/core/engine/PayTest.kt: a payslip that doesn't say its period fills the hole that its pay day falls in
@@ -767,17 +767,17 @@ app/reconciliation/src/commonTest/kotlin/com/moneymanager/reconciliation/Payslip
   a payslip is filled in from the nearest one that adds up and not from a bad scan
   a change from weekly to fortnightly pay is not a gap -> core/engine/src/jvmTest/kotlin/com/moneymanager/core/engine/PayTest.kt: fortnightly pay is no gap across the end of a tax year or after weekly pay
   every month skipped between monthly payslips is missing -> core/engine/src/jvmTest/kotlin/com/moneymanager/core/engine/PayTest.kt: every month that was skipped is missing
-  a refund of a deduction adds up
+  a refund of a deduction adds up -> pages/pay/src/jvmTest/kotlin/com/moneymanager/pages/pay/PayPagesTest.kt: a refund of a deduction is added to the pay
   two payslips of one pay day stay apart -> core/engine/src/jvmTest/kotlin/com/moneymanager/core/engine/PayTest.kt: two payslips paid on one day keep their own totals apart
   monthly gaps count on in months -> core/engine/src/jvmTest/kotlin/com/moneymanager/core/engine/PayTest.kt: every month that was skipped is missing
   each employment is planned apart -> core/engine/src/jvmTest/kotlin/com/moneymanager/core/engine/PayTest.kt: each job has its own missing payslips
   employments are listed latest paid first
-  net pay nobody else records and salary no payslip explains need attention
-  a skipped period the bank paid is listed once as its salary payment
-  a payment that disagrees with the unmatched net pay is one entry with a mismatch
+  net pay nobody else records and salary no payslip explains need attention -> pages/pay/src/jvmTest/kotlin/com/moneymanager/pages/pay/PayPagesTest.kt: net pay that no bank has and salary that no payslip explains need attention
+  a skipped period the bank paid is listed once as its salary payment -> pages/pay/src/jvmTest/kotlin/com/moneymanager/pages/pay/PayPagesTest.kt: a missing month that the bank paid is one row and is filled in from the payslip before it
+  a payment that disagrees with the unmatched net pay is one entry with a mismatch -> pages/pay/src/jvmTest/kotlin/com/moneymanager/pages/pay/PayPagesTest.kt: a payment that disagrees with the net pay is one payslip with a mismatch
   a payslip with no net pay line takes the payment of its day
   each payment mismatches at most one payslip and the nearest day wins
-  a matched payslip has no mismatch and a far payment stays apart
+  a matched payslip has no mismatch and a far payment stays apart -> pages/pay/src/jvmTest/kotlin/com/moneymanager/pages/pay/PayPagesTest.kt: a payment far from the pay day stays apart
   a payment paired with a payslip does not hide a skipped period near it
   a payslip with no printed taxable pay has it calculated from the running totals
   a printed taxable pay takes precedence over the calculated one
@@ -796,7 +796,7 @@ app/reconciliation/src/commonTest/kotlin/com/moneymanager/reconciliation/Running
   a year imported part way through starts from its first totals -> core/engine/src/jvmTest/kotlin/com/moneymanager/core/engine/PayTest.kt: a year that we have only half of is not a mistake
   a break after a missing payslip is shown but not counted -> core/engine/src/jvmTest/kotlin/com/moneymanager/core/engine/PayTest.kt: a difference that a missing payslip explains is marked with it
   a gap before the first total printed still explains the difference
-  the totals expected of a later missing payslip include the periods before it
+  the totals expected of a later missing payslip include the periods before it -> pages/pay/src/jvmTest/kotlin/com/moneymanager/pages/pay/PayPagesTest.kt: a filled payslip offers each total as what it would be and takes them only when asked
   a new tax year starts its totals again -> core/engine/src/jvmTest/kotlin/com/moneymanager/core/engine/PayTest.kt: a new tax year starts its totals again
   a payslip with no running totals is flagged and the next still checks
   a payslip lacking one of the running totals is flagged
@@ -2872,7 +2872,7 @@ app/ui/imports/payslips/src/commonTest/kotlin/com/moneymanager/ui/screens/paysli
   an employment is named only when the text points to one
 app/ui/imports/payslips/src/commonTest/kotlin/com/moneymanager/ui/screens/payslips/ManualEntryDialogTest.kt
   the form starts from the draft and saving hands back the typed lines
-  an invalid form cannot be saved
+  an invalid form cannot be saved -> pages/pay/src/jvmTest/kotlin/com/moneymanager/pages/pay/PayPagesTest.kt: a form that does not add up cannot be saved and says why
   a payslip read without earnings says why it cannot be saved until one is added
   switching to P60 shows the P60 form
   a P60 is saved as its typed lines
@@ -2880,13 +2880,13 @@ app/ui/imports/payslips/src/commonTest/kotlin/com/moneymanager/ui/screens/paysli
   a save that fails shows why and can be tried again
   picking a known employment prefills the form from its payslips
   prefilling a P60 with nothing known says so
-  an edit starts the form from the document it edits
+  an edit starts the form from the document it edits -> pages/pay/src/jvmTest/kotlin/com/moneymanager/pages/pay/PayCorrectionTest.kt: a misread payslip is corrected and can go back to what the PDF says
 app/ui/imports/payslips/src/commonTest/kotlin/com/moneymanager/ui/screens/payslips/ManualEntryPrefillTest.kt
   a badly scanned payslip is prefilled from the nearest one that adds up
   with no date the newest payslip that adds up is the start
 app/ui/imports/payslips/src/commonTest/kotlin/com/moneymanager/ui/screens/payslips/P60ScreenTest.kt
-  a P60 that differs from its payslips is flagged with its figures
-  a year with payslips and no P60 is filled in from the payslips
+  a P60 that differs from its payslips is flagged with its figures -> pages/pay/src/jvmTest/kotlin/com/moneymanager/pages/pay/PayPagesTest.kt: a P60 that differs from its payslips is flagged with its figures
+  a year with payslips and no P60 is filled in from the payslips -> pages/pay/src/jvmTest/kotlin/com/moneymanager/pages/pay/PayPagesTest.kt: a year with payslips and no P60 is filled in from them with the tax code before
 app/ui/imports/payslips/src/commonTest/kotlin/com/moneymanager/ui/screens/payslips/PayslipFormLayoutTest.kt
   typing a running total in the manual entry dialog keeps its row still
   typing a running total in the fill in dialog keeps its row still
@@ -2895,18 +2895,18 @@ app/ui/imports/payslips/src/commonTest/kotlin/com/moneymanager/ui/screens/paysli
 app/ui/imports/payslips/src/commonTest/kotlin/com/moneymanager/ui/screens/payslips/PayslipListTest.kt
   tax years start folded and open one at a time
 app/ui/imports/payslips/src/commonTest/kotlin/com/moneymanager/ui/screens/payslips/PayslipsScreenTest.kt
-  a running total that stops adding up is shown on its payslip and in the tax year grid
+  a running total that stops adding up is shown on its payslip and in the tax year grid -> pages/pay/src/jvmTest/kotlin/com/moneymanager/pages/pay/PayPagesTest.kt: a total that stops adding up is shown on its payslip and in the year
   the mouse wheel scrolls a long year of running totals
   a missing week is flagged and filled in from the payslip before it
   a refund joins the gross pay in where the pay went so the shares add up
-  employer contributions are listed apart from the pay
+  employer contributions are listed apart from the pay -> pages/pay/src/jvmTest/kotlin/com/moneymanager/pages/pay/PayPagesTest.kt: what the employer adds is listed apart from the pay
   matched payslips fold away until every payslip is asked for
-  a salary payment with no payslip is filled in on its pay day
+  a salary payment with no payslip is filled in on its pay day -> pages/pay/src/jvmTest/kotlin/com/moneymanager/pages/pay/PayPagesTest.kt: a salary payment with no payslip is filled in on its pay day
   a payslip with no net pay line shares its row with the bank payment of its day
-  a bank payment that disagrees with the net pay is one payslip with a mismatch
+  a bank payment that disagrees with the net pay is one payslip with a mismatch -> pages/pay/src/jvmTest/kotlin/com/moneymanager/pages/pay/PayPagesTest.kt: a payment that disagrees with the net pay is one payslip with a mismatch
   a mismatch says by how much and the edit form follows it as the payslip changes
-  the edit form totals the earnings and deductions as they are typed
-  an imported payslip is edited from its own lines
+  the edit form totals the earnings and deductions as they are typed -> pages/pay/src/jvmTest/kotlin/com/moneymanager/pages/pay/PayCorrectionTest.kt: a misread payslip is corrected and can go back to what the PDF says
+  an imported payslip is edited from its own lines -> pages/pay/src/jvmTest/kotlin/com/moneymanager/pages/pay/PayCorrectionTest.kt: a misread payslip is corrected and can go back to what the PDF says
   a payslip read with no period or gross pay can still be edited
   focusing an amount selects it so typing replaces it
   saving an edit shows its progress then closes the form while the payslips reload
@@ -2927,7 +2927,7 @@ app/ui/imports/payslips/src/commonTest/kotlin/com/moneymanager/ui/screens/paysli
   a year that prints no totals at all says so in its grid
   a total missing from the first payslip still leaves later ones their carried difference
   a year of running totals shows its gaps breaks and missing totals
-  fill in missing opens the payslip with its missing totals as what they should be
+  fill in missing opens the payslip with its missing totals as what they should be -> pages/pay/src/jvmTest/kotlin/com/moneymanager/pages/pay/PayPagesTest.kt: a filled payslip offers each total as what it would be and takes them only when asked
   a skipped month is a row of the grid that fills in its payslip
 app/ui/imports/payslips/src/commonTest/kotlin/com/moneymanager/ui/screens/payslips/SelectPayslipTest.kt
   payslips of one pay date in different periods have their own keys
@@ -3101,7 +3101,7 @@ app/ui/core/src/commonTest/kotlin/com/moneymanager/ui/screens/MonzoImportAuditE2
 app/ui/core/src/commonTest/kotlin/com/moneymanager/ui/screens/PayslipEditE2ETest.kt
   editingATypedCopyOpensTheStoredPdfBesideTheForm
   clickingAPayslipInTheP60OpensItOnThePayslipsTab
-  savingAnEditedPayslipClosesTheForm
+  savingAnEditedPayslipClosesTheForm -> screens/pay/src/jvmTest/kotlin/com/moneymanager/screens/pay/PayScreensTest.kt: the missing month is filled in from the payslip before it and saved
 app/ui/core/src/commonTest/kotlin/com/moneymanager/ui/screens/PdfManualEntryScreensTest.kt
   the manual entry dialog reads the file then records what is typed
   the manual entry dialog says when the file is gone
