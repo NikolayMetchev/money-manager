@@ -118,6 +118,7 @@ exclude:
       # [3] - the code is run by the tests; the compiler, with -Werror, finds none of it unreachable.
       - core/engine/src/commonMain/kotlin/com/moneymanager/core/engine/Legs.kt
       - core/engine/src/commonMain/kotlin/com/moneymanager/core/engine/Requests.kt
+      - core/queries/src/commonMain/kotlin/com/moneymanager/core/queries/OrderQueries.kt
       - core/queries/src/commonMain/kotlin/com/moneymanager/core/queries/WhyQueries.kt
       - pages/why/src/commonMain/kotlin/com/moneymanager/pages/why/WhyPages.kt
       - screens/why/src/jvmTest/kotlin/com/moneymanager/screens/why/WhyScreensTest.kt
@@ -331,6 +332,10 @@ exclude:
       - screens/cli/src/commonMain/kotlin/com/moneymanager/screens/cli/ImportJson.kt
       - screens/parts/src/commonTest/kotlin/com/moneymanager/screens/parts/DialogTest.kt
       # [5] — each receiver is a LazyListScope or a ComposeUiTest whose item or setContent the body calls; the linter doesn't resolve them.
+      - screens/accounts/src/commonMain/kotlin/com/moneymanager/screens/accounts/AccountListPane.kt
+      - screens/accounts/src/commonMain/kotlin/com/moneymanager/screens/accounts/AccountPane.kt
+      - screens/accounts/src/commonMain/kotlin/com/moneymanager/screens/accounts/OtherPanes.kt
+      - screens/accounts/src/commonMain/kotlin/com/moneymanager/screens/accounts/Parts.kt
       - screens/why/src/commonMain/kotlin/com/moneymanager/screens/why/SourceScreen.kt
       # [5] — each receiver is the database, whose generated queries the check runs.
       - core/sampledata/src/jvmTest/kotlin/com/moneymanager/core/sampledata/SampleFeatureChecks.kt
@@ -648,7 +653,7 @@ exclude:
     paths:
       # [2] - temporary: SIGN_IN: used only higher in the stack. This line goes with the first use.
       - app/remotestorage/core/src/commonMain/kotlin/com/moneymanager/remotestorage/Unattended.kt
-      # [2] - temporary: accountLocationsInForce, mergesInForce: used only higher in the stack. This line goes with the first use.
+      # [2] - temporary: mergesInForce: used only higher in the stack. This line goes with the first use.
       - core/db/src/commonMain/kotlin/com/moneymanager/core/db/FeeAccounts.kt
       # [2] - temporary: editCategory, removeCategory: used only higher in the stack. This line goes with the first use.
       - core/engine/src/commonMain/kotlin/com/moneymanager/core/engine/CategoryEdits.kt
@@ -662,12 +667,14 @@ exclude:
       - core/engine/src/commonMain/kotlin/com/moneymanager/core/engine/ImportReport.kt
       # [2] - temporary: WORKED_OUT_SET_ASIDE, age, claims, conclude, corrected, sameAs: used only higher in the stack. This line goes with the first use.
       - core/engine/src/commonMain/kotlin/com/moneymanager/core/engine/Legs.kt
-      # [2] - temporary: AddFacts, Delete, InstitutionName, Merge, NotSame, Pattern, RemoveFact, Rename, canChangeMatches, copied, identities: used only higher in the stack. This line goes with the first use.
+      # [2] - temporary: canChangeMatches, copied, identities: used only higher in the stack. This line goes with the first use.
       - core/engine/src/commonMain/kotlin/com/moneymanager/core/engine/Requests.kt
       # [2] - temporary: DatabaseRow, Decided, OCR, PdfLineBox, PdfMethod, PdfPageContent, Via, databaseRows, exchangeHalf, landingVariants, landings, passesThrough, variants: used only higher in the stack. This line goes with the first use.
       - core/engine/src/commonMain/kotlin/com/moneymanager/core/engine/Transfer.kt
       # [2] - temporary: accountOf, readAgain, reread, typedPages: used only higher in the stack. This line goes with the first use.
       - core/imports/src/commonMain/kotlin/com/moneymanager/core/imports/ReadAgain.kt
+      # [2] - temporary: YEAR, amount, asset, assetId, date, transaction: used only higher in the stack. This line goes with the first use.
+      - core/queries/src/commonMain/kotlin/com/moneymanager/core/queries/AccountQueries.kt
       # [2] - temporary: EntityChange, HistoryQueries: used only higher in the stack. This line goes with the first use.
       - core/queries/src/commonMain/kotlin/com/moneymanager/core/queries/HistoryQueries.kt
       # [2] - temporary: SetAside, ToDoQueries: used only higher in the stack. This line goes with the first use.
@@ -682,8 +689,6 @@ exclude:
       - core/strategy/src/commonMain/kotlin/com/moneymanager/core/strategy/FolderScanner.kt
       # [2] - temporary: tryServer: used only higher in the stack. This line goes with the first use.
       - core/strategy/src/commonMain/kotlin/com/moneymanager/core/strategy/ServerTry.kt
-      # [2] - temporary: rename: used only higher in the stack. This line goes with the first use.
-      - core/strategy/src/commonMain/kotlin/com/moneymanager/core/strategy/StrategyFiles.kt
       # [2] - temporary: captured, span: used only higher in the stack. This line goes with the first use.
       - core/strategy/src/commonMain/kotlin/com/moneymanager/core/strategy/Trace.kt
       # [2] - temporary: driveFolder, http, localFolder: used only higher in the stack. This line goes with the first use.

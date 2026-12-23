@@ -28,7 +28,6 @@ kmp_library(
         "@maven_kmp//:androidx_compose_runtime_runtime_saveable",
         "@maven_kmp//:compose_foundation",
         "@maven_kmp//:compose_ui",
-        "@maven_kmp//:kotlinx_coroutines_core",
         "@maven_kmp//:org_jetbrains_compose_foundation_foundation_layout",
     ],
 )

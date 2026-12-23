@@ -197,7 +197,18 @@ class QuerySpeedTest {
         val setup = SetupQueries(database)
         timed("people", Limits.EVERYTHING) { setup.people() }
         timed("assets", Limits.EVERYTHING) { setup.assets() }
-        timed("orders", Limits.EVERYTHING) { setup.orders() }
+        val account =
+            (
+                accounts.accounts
+                    .first { it.account.name == "Current" }
+                    .account.key as AccountKey.Linked
+            ).id
+        val own = AccountQueries(database)
+        timed("one account", Limits.ACCOUNT_PART) { own.account(account)!! }
+        timed("periods of an account", Limits.ACCOUNT_PART) { own.periods(AccountKey.Linked(account), PeriodLength.MONTH) }
+        timed("about an account", Limits.PART) { DetailQueries(database).entity(account)!! }
+        timed("payments through an account", Limits.PART) { TransactionQueries(database).through(account) }
+        timed("orders", Limits.PART) { OrderQueries(database).orders(account) }
     }
 
     private class Filled(

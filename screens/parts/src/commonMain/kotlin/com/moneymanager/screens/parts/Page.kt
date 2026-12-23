@@ -42,7 +42,7 @@ fun PageColumn(
 }
 
 /** The least room that a name is squeezed into by what can be done beside it. */
-private val NAME_ROOM = 160.dp
+private val NAME_ROOM = 180.dp
 
 /**
  * What a page is about: its name, the facts that tell it from others, and what can be done with it. [back] is drawn

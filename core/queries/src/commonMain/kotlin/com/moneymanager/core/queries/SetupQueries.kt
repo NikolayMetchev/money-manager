@@ -2,9 +2,7 @@ package com.moneymanager.core.queries
 
 import app.cash.sqldelight.async.coroutines.awaitAsList
 import app.cash.sqldelight.async.coroutines.awaitAsOne
-import com.moneymanager.bigdecimal.BigDecimal
 import com.moneymanager.core.db.sql.MoneyManagerDatabase
-import com.moneymanager.core.engine.fromLedgerUnits
 
 data class PersonEntry(
     val id: Long,
@@ -54,24 +52,6 @@ data class FolderEntry(
     val added: Long,
     /** The account that the files of a path inside the folder go into; the folder itself is the empty path. */
     val accounts: List<FolderAccount> = emptyList(),
-)
-
-data class OrderEntry(
-    val id: Long,
-    val type: String,
-    val number: String,
-    val account: String,
-    val placedAt: Long,
-    val side: String,
-    val state: String,
-    val asset: String,
-    val against: String,
-    val quantity: BigDecimal?,
-    /** Which of the two assets [quantity] is in: `ASSET` or `AGAINST`. */
-    val quantityIn: String?,
-    val limitPrice: BigDecimal?,
-    /** The trades that filled it. */
-    val transactions: List<Long>,
 )
 
 data class Defaults(
@@ -148,32 +128,6 @@ class SetupQueries(
                     it.files,
                     it.added,
                     accounts[it.id].orEmpty(),
-                )
-            }
-        }
-
-    suspend fun orders(): List<OrderEntry> =
-        database.transactionWithResult {
-            val trades =
-                database.queriesQueries
-                    .orderTransactions()
-                    .awaitAsList()
-                    .groupBy({ it.order_id }, { it.transaction_id })
-            database.queriesQueries.orderList().awaitAsList().map {
-                OrderEntry(
-                    it.id,
-                    it.type,
-                    it.number,
-                    it.account,
-                    it.placed_at,
-                    it.side,
-                    it.state,
-                    it.asset,
-                    it.against_asset,
-                    it.quantity.ifEmpty { null }?.let(::fromLedgerUnits),
-                    it.measured_in.ifEmpty { null },
-                    it.price_limit.ifEmpty { null }?.let(::fromLedgerUnits),
-                    trades[it.id].orEmpty(),
                 )
             }
         }

@@ -1,4 +1,4 @@
-package com.moneymanager.screens.why
+package com.moneymanager.screens.parts
 
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -6,21 +6,17 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import com.moneymanager.pages.parts.Outcome
 import com.moneymanager.pages.parts.PageAction
-import com.moneymanager.pages.why.Preview
-import com.moneymanager.pages.why.WhyAction
-import com.moneymanager.pages.why.WhyPages
-import com.moneymanager.screens.parts.AskDialog
+import com.moneymanager.pages.parts.Preview
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 
 /**
- * What a page of Why or History asks for. [ask] saves what changes only this payment, and otherwise shows what it would
- * do and waits for a yes. One thing is worked out at a time: [busy] says so, as it can take seconds.
+ * What a page asks the engine for. A request that changes only what the page shows is saved, and any other says what it
+ * would do and waits for a yes. One thing is worked out at a time: [busy] says so, as it can take seconds.
  */
 class Asking internal constructor(
-    private val pages: WhyPages,
-    private val transaction: Long,
     private val scope: CoroutineScope,
 ) {
     var busy by mutableStateOf(false)
@@ -30,19 +26,36 @@ class Asking internal constructor(
     internal var refused by mutableStateOf<String?>(null)
         private set
 
-    fun ask(action: WhyAction) =
-        work {
-            when (val result = pages.ask(transaction, action)) {
-                WhyPages.Result.Saved -> Unit
-                is WhyPages.Result.Ask -> preview = result.preview
-                is WhyPages.Result.Refused -> refused = result.why
+    /** [onSaved] is called once the request is saved, at once or after the yes. */
+    fun ask(
+        onSaved: () -> Unit = {},
+        request: suspend () -> Outcome,
+    ) = work {
+        when (val outcome = request()) {
+            Outcome.Saved -> {
+                onSaved()
+            }
+
+            is Outcome.Ask -> {
+                saved = onSaved
+                preview = outcome.preview
+            }
+
+            is Outcome.Refused -> {
+                refused = outcome.why
             }
         }
+    }
+
+    private var saved: () -> Unit = {}
 
     internal fun confirm() {
         val confirmed = preview ?: return
         preview = null
-        work { refused = confirmed.confirm() }
+        work {
+            refused = confirmed.confirm()
+            if (refused == null) saved()
+        }
     }
 
     internal fun close() {
@@ -63,13 +76,11 @@ class Asking internal constructor(
     }
 }
 
+/** The [Asking] of the page about [thing], with its dialogs. */
 @Composable
-fun rememberAsking(
-    pages: WhyPages,
-    transaction: Long,
-): Asking {
+fun rememberAsking(thing: Any?): Asking {
     val scope = rememberCoroutineScope()
-    val asking = remember(pages, transaction) { Asking(pages, transaction, scope) }
+    val asking = remember(thing) { Asking(scope) }
     asking.preview?.let { preview ->
         AskDialog(
             preview.title,

@@ -30,6 +30,8 @@ import com.moneymanager.core.queries.SourceAct
 import com.moneymanager.core.queries.TransactionDetail
 import com.moneymanager.core.queries.WhyQueries
 import com.moneymanager.coroutines.ioDispatcher
+import com.moneymanager.pages.parts.Outcome
+import com.moneymanager.pages.parts.Preview
 import com.moneymanager.pages.parts.Signs
 import com.moneymanager.pages.parts.figure
 import kotlinx.coroutines.withContext
@@ -47,13 +49,6 @@ data class SourcePlace(
     val items: List<ItemAt>,
     /** What was typed, if it was. */
     val typed: String,
-)
-
-/** What a request would do, in words, before it is saved. */
-data class Preview(
-    val title: String,
-    val lines: List<String>,
-    val confirm: suspend () -> String?,
 )
 
 /** The pages of Why and History. They read through `core/queries`, and hand the engine one request for each action. */
@@ -117,14 +112,14 @@ class WhyPages(
     suspend fun ask(
         transaction: Long,
         action: WhyAction,
-    ): Result {
+    ): Outcome {
         // Working out what changes can take seconds, so it is never done on the thread that draws.
         return withContext(ioDispatcher) {
             val request =
                 try {
                     request(action)
                 } catch (refused: IllegalArgumentException) {
-                    return@withContext Result.Refused(refused.message.orEmpty())
+                    return@withContext Outcome.Refused(refused.message.orEmpty())
                 }
             val preview =
                 when (action) {
@@ -138,14 +133,14 @@ class WhyPages(
     private fun result(
         action: WhyAction,
         preview: ImportPreview,
-    ): Result =
+    ): Outcome =
         when (preview.report.status) {
             RequestStatus.SAVED -> {
-                Result.Saved
+                Outcome.Saved
             }
 
             RequestStatus.READY -> {
-                Result.Ask(
+                Outcome.Ask(
                     Preview(title(action), consequences(preview.report)) {
                         val report = withContext(ioDispatcher) { preview.confirm() }
                         if (report.status == RequestStatus.SAVED) {
@@ -158,7 +153,7 @@ class WhyPages(
             }
 
             else -> {
-                Result.Refused(
+                Outcome.Refused(
                     preview.report.problems
                         .joinToString(" ")
                         .ifEmpty { "It could not be done" },
@@ -188,18 +183,6 @@ class WhyPages(
                 database.undoRequest(action.change, stamp())
             }
         }
-
-    sealed interface Result {
-        data object Saved : Result
-
-        data class Ask(
-            val preview: Preview,
-        ) : Result
-
-        data class Refused(
-            val why: String,
-        ) : Result
-    }
 }
 
 private fun title(action: WhyAction): String =
