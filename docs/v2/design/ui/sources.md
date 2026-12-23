@@ -434,15 +434,16 @@ questions about a file. **A file can be dropped anywhere in the app,** and "Add 
 **The queries** came with the page: the list of sources (U12, `SourceQueries.listing`) and what the page of one says
 (`SourceQueries.overview`), and what is covered (U12a, `SourceQueries.coverage`: for each account the first and last day of
 each source that is its statement, and up to when each download covers), each with a limit in `QuerySpeedTest`. Holes are
-found from these and `checkBalances`. Adding a folder is `addLocalFolder`. Still to come:
+found from these and `checkBalances`. Adding a folder is `addLocalFolder`. The filters are applied to the list by the page
+(`pages/sources`, `SourceFilter`), a source's rows are filtered by `SourceQueries.rowsShown`, its PDF pages are
+`PdfQueries`, and the tables of a SQLite file are `platformSqliteFiles`. Still to come:
 
-- **The rest of the list** (U12b): the filters above, and the count of each group.
-- **The rest of a source's content** (U12b): what [Why](evidence.md#what-has-to-be-added) adds, rows filtered by outcome and
-  text, a PDF's lines and pages, the tables of a SQLite file (`platformSqliteFiles`), and a download's headers.
-- **How near a file is to each strategy** (U12b): a function beside `recognise` (`Table.kt`), which gives the missing and the
+- **How near a file is to each strategy** (U12c): a function beside `recognise` (`Table.kt`), which gives the missing and the
   unknown columns, and the condition that failed.
-- **A download as a file** (U12b), written and read back.
-- **A folder's settings and its place** (U12b). The SQL is there (`ImportFolders.sq`). Set-up (U22a) uses the same.
+- **A folder's settings and its place** (U12d). The SQL is there (`ImportFolders.sq`). Set-up (U22a) uses the same.
+- **The rest of a source's content** (U12e): what [Why](evidence.md#what-has-to-be-added) adds, the rows under the file's
+  columns, and a download's items.
+- **A download as a file** (U12e), written and read back.
 
 ## What smaller front ends leave out
 

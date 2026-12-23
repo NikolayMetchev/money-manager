@@ -31,6 +31,12 @@ interface SqliteFile {
 
     /** Every row of [table], as the file holds it. */
     suspend fun rows(table: String): QueryResult = query("SELECT * FROM " + quotedName(table))
+
+    /** The first [limit] rows of [table]. */
+    suspend fun rows(
+        table: String,
+        limit: Int,
+    ): QueryResult = query("SELECT * FROM " + quotedName(table) + " LIMIT " + limit)
 }
 
 private fun quotedName(name: String) =

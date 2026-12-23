@@ -3,9 +3,6 @@ package com.moneymanager.core.queries
 import app.cash.sqldelight.async.coroutines.awaitAsList
 import com.moneymanager.core.db.sql.MoneyManagerDatabase
 import kotlinx.datetime.LocalDate
-import kotlinx.datetime.TimeZone
-import kotlinx.datetime.toLocalDateTime
-import kotlin.time.Instant
 
 /** A source in use, and the days that its records are about. */
 data class CoveringSource(
@@ -41,7 +38,7 @@ data class SourceCoverage(
 )
 
 internal suspend fun MoneyManagerDatabase.sourceCoverageNow(): SourceCoverage {
-    val reaches = queriesQueries.downloadReach().awaitAsList().associate { it.source_id to it.covers_until }
+    val reaches = reaches()
     val sources =
         sourceItems(only = 0).filter { it.state == SourceState.IN_USE }.map { source ->
             CoveringSource(
@@ -51,7 +48,7 @@ internal suspend fun MoneyManagerDatabase.sourceCoverageNow(): SourceCoverage {
                 source.strategy,
                 source.firstDate?.let(LocalDate::parse),
                 source.lastDate?.let(LocalDate::parse),
-                reaches[source.id]?.let { Instant.fromEpochMilliseconds(it).toLocalDateTime(TimeZone.UTC).date },
+                reaches[source.id],
             )
         }
     val merges = merges(this)
