@@ -30,6 +30,12 @@ sealed interface Remedy {
 
     /** The questions about this account, in To do. */
     data object SeeToDo : Remedy
+
+    /** Where the statement balances of one asset stop agreeing, in Checks. */
+    data class SeeCheck(
+        val name: String,
+        val asset: String,
+    ) : Remedy
 }
 
 data class Said(
@@ -166,6 +172,7 @@ private fun verdict(
                         Standing.DIFFERS,
                         "It agreed until ${dateText(dayOf(last.after.time))}. By ${dateText(dayOf(last.at.time))}, " +
                             "${amount(change.abs(), check.asset)} more has $way than the payments here say",
+                        listOf(Remedy.SeeCheck(check.account, check.asset)),
                     )
             }
             val opening = check.opening

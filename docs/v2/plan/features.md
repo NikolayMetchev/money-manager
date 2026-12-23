@@ -67,9 +67,9 @@ one works in the new design is in the [differences](../differences/).
 
 - [x] Amounts that only a person knows, with suggestions: E12, U14
 - [x] Cards whose number belongs to no account yet: E2, U14
-- [ ] Comparing with Koinly, Accointing, GnuCash or another database: E13, U18
-- [ ] Accept or undo a pair, ignore an entry, or count it as ours: E13, U18
-- [ ] Statement balances, and where they stop agreeing: E14, U18
+- [x] Comparing with Koinly, Accointing, GnuCash or another database: E13, U18
+- [x] Accept or undo a pair, ignore an entry, or count it as ours: E13, U18
+- [x] Statement balances, and where they stop agreeing: E14, U18
 
 ## Pay
 

@@ -317,24 +317,18 @@ are read for the rows in view.
   links, with no decision for one made by name; "none of ours", "not the same", ignored and adopted, each with its
   decisions; what wasn't compared and why; the files, and from when to when their events go.
 
-**The queries, with the page** (U18), each with a limit in `QuerySpeedTest`:
+**The page reads** (U18) `CheckQueries`: the balances, the amounts of a break in the order in which the check counted them,
+what isn't counted yet, the accounts with no stated balance, the comparisons and all totals. The findings are worked out
+by the page from these. A comparison is worked out once and kept until the database changes, and the parts read their rows
+when they are opened.
 
-- **`CheckQueries.statementBalances`:** `AccountKey` and `AssetKey` beside the names. The points only when they are asked
-  for, as a file can state a balance in every row. The transactions of a break as rows, in the order in which the check
-  counted them, with the balance after each, in parts.
-- **`CheckQueries.explain`** for one break: the [six findings](#from-a-difference-to-its-cause), each with what it leads to.
-  It asks for the records that aren't counted yet, the comparisons that are linked to the account, and what is covered.
-- **The accounts of ours that have no stated balance.**
-- **`CheckQueries.comparison`:** `comparedEvents`, which names their events by record and our amounts by leg, for the rows in
-  view: date and time, description, account, asset and source. The ledger of `QuerySpeedTest` needs a comparison with 60,000
-  events.
-- **What of ours is near an event:** those on its linked accounts within some days, with the pair that each is in. It is
-  found in the comparison that the page already holds.
-- **Which of ours an account of theirs could be,** with the number of its events.
+**Still to be added** (U18a):
+
+- **Balance points and the amounts of a break in parts,** as a file can state a balance in every row.
+- **What is covered,** for "nothing covers these days" (with U12a).
+- **What of ours is near an event beyond the days that the comparison covers.**
 - **`DetailQueries.evidence` for a record,** as an event of theirs has no amount of ours to ask by.
 - **`SourceQueries.rows`:** what became of a comparison's row: agrees, only theirs, ignored, counted, or not compared.
-- **All totals at once,** for every subject and figure, as `checkAllBalances` does for balances. Pay needs it as well, and is
-  built first (U16).
 - **The integrity check:** its problems as a kind and what it is about, instead of a sentence. It compares only the shown
   name with the history, and [names, identifiers and owners](../database/entities.md#knowing-that-nothing-is-missed) have to
   be replayed too.

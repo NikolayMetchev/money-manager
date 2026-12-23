@@ -492,7 +492,15 @@ balances are the same, on the files of the tests and on [real ones](#g-groundwor
 - [x] **U17a. What comparing needs from the engine.** One of their events agrees with several of ours, what only compares
   matches nothing again, a new account can answer whose one of theirs is, and the comparison says how it paired and what it
   left out. The list was in [the design](../design/ui/checks.md#what-has-to-be-added).
-- [ ] **U18. Build:** Checks
+- [x] **U18. Build:** Checks. The list of what was compared, the page of a balance with what could explain each break, the
+  comparison with its parts, the page of one event, and the accounts with nothing to check. The account's page leads to it.
+  The queries are timed with a comparison of 60,000 events. What it leaves out is U18a.
+- [ ] **U18a. The rest of [Checks](../design/ui/checks.md).** The [app's own check](../design/ui/checks.md#the-apps-own-check),
+  run in the background. "Add a payment" and "Add the fee" with the form filled in, and correcting a balance that was misread.
+  Ticking several events, counting many at once and filtering the parts. The finding "nothing covers these days" (with
+  U12a). A statement balance or an event opened at its row. Ours near an event beyond the days that the comparison covers.
+  A tax year that leads to Pay. A comparison's row in Sources saying what became of it, and its files shown alone there. The
+  day on which a person made a link. `mm checks`.
 - [x] **U19. Design:** [History](../design/ui/history.md). One line for each save, named after its cause, never pruned. A
   change of thousands is counted by what differs, undoing previews what it will do, and what can't be undone says why.
 - [ ] **U19a. What History needs from the engine.** What undoing a change leaves out, that a change undid another, category
