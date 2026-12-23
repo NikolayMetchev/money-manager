@@ -6,8 +6,13 @@ import com.moneymanager.core.model.ChangeStamp
 import com.moneymanager.core.model.EventTime
 import com.moneymanager.core.model.SourceKey
 import kotlinx.coroutines.withContext
+import kotlinx.datetime.DayOfWeek
 import kotlinx.datetime.LocalDate
+import kotlinx.datetime.TimeZone
 import kotlin.time.Instant
+
+/** A set, under a name that [Edit.Set] doesn't hide. */
+typealias DaysOrDates<T> = Set<T>
 
 /** A change to a person's entities, saved with the rest of a request. */
 sealed interface Edit {
@@ -88,6 +93,29 @@ sealed interface Edit {
     data class RemoveCategory(
         val category: Long,
         val replacement: Long?,
+    ) : Edit
+
+    /** Adds a location, or gives the one of this name these days. */
+    data class SaveLocation(
+        val name: String,
+        val zone: TimeZone,
+        val holidays: DaysOrDates<LocalDate>,
+        val weekend: DaysOrDates<DayOfWeek>,
+    ) : Edit
+
+    /** Refused while an account is at the location, or it is the default one. */
+    data class RemoveLocation(
+        val location: Long,
+    ) : Edit
+
+    /** Where an account is that has no location of its own. */
+    data class DefaultLocation(
+        val location: Long,
+    ) : Edit
+
+    /** The currency that comes first in lists of assets and is offered in forms. */
+    data class DefaultCurrency(
+        val asset: Long,
     ) : Edit
 
     /** Brings a removed category back. What its payments became stays, unless those decisions are withdrawn too. */
@@ -545,6 +573,10 @@ private suspend fun MoneyManagerDatabase.edit(
 
         is Edit.RemoveCategory -> {
             this.removeCategory(edit.category, edit.replacement, at)
+        }
+
+        is Edit.SaveLocation, is Edit.RemoveLocation, is Edit.DefaultLocation, is Edit.DefaultCurrency -> {
+            this.placeEdit(edit, at)
         }
 
         is Edit.RestoreCategory -> {

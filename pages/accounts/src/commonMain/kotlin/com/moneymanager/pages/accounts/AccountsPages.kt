@@ -5,16 +5,12 @@ import com.moneymanager.bigdecimal.BigDecimal
 import com.moneymanager.core.db.sql.MoneyManagerDatabase
 import com.moneymanager.core.engine.Edit
 import com.moneymanager.core.engine.EntityKind
-import com.moneymanager.core.engine.ImportPreview
-import com.moneymanager.core.engine.ImportReport
 import com.moneymanager.core.engine.ImportRequest
 import com.moneymanager.core.engine.RequestDecision
 import com.moneymanager.core.engine.RequestStatus
 import com.moneymanager.core.engine.Setting
 import com.moneymanager.core.engine.TypedFact
 import com.moneymanager.core.engine.applyRequest
-import com.moneymanager.core.engine.applyUnlessMore
-import com.moneymanager.core.engine.previewRequest
 import com.moneymanager.core.engine.suggestions
 import com.moneymanager.core.model.ChangeStamp
 import com.moneymanager.core.queries.AccountKey
@@ -29,9 +25,6 @@ import com.moneymanager.core.queries.SetupQueries
 import com.moneymanager.core.queries.TransactionQueries
 import com.moneymanager.coroutines.ioDispatcher
 import com.moneymanager.pages.parts.Outcome
-import com.moneymanager.pages.parts.Preview
-import com.moneymanager.pages.parts.Signs
-import com.moneymanager.pages.parts.figure
 import kotlinx.coroutines.withContext
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.TimeZone
@@ -72,6 +65,7 @@ class AccountsPages(
     private val transactions = TransactionQueries(database)
     private val orderQueries = OrderQueries(database)
     private val setup = SetupQueries(database)
+    private val saving = Saving(database)
 
     suspend fun list(people: Set<Long>): AccountList {
         val favourites =
@@ -238,7 +232,7 @@ class AccountsPages(
             withContext(ioDispatcher) {
                 database.applyRequest(ImportRequest(time = stamp(), edits = listOf(Edit.Rename(account, name.trim()))))
             }
-        return if (report.status == RequestStatus.SAVED) Outcome.Saved else Outcome.Refused(refusal(report))
+        return if (report.status == RequestStatus.SAVED) Outcome.Saved else Outcome.Refused(saving.refusal(report))
     }
 
     suspend fun addFact(
@@ -311,89 +305,11 @@ class AccountsPages(
 
     private suspend fun save(edit: Edit): Outcome = save(ImportRequest(time = stamp(), edits = listOf(edit)))
 
-    /** Saves at once what changes no payment, and otherwise shows what it would do. */
-    private suspend fun save(request: ImportRequest): Outcome =
-        work {
-            database.applyUnlessMore(request, emptySet())
-        }
+    private suspend fun save(request: ImportRequest): Outcome = saving.save(request)
 
     private suspend fun preview(
         title: String,
         request: ImportRequest,
         note: String = "",
-    ): Outcome =
-        work(title, note) {
-            database.previewRequest(request)
-        }
-
-    // Working out what changes can take seconds, so it is never done on the thread that draws.
-    private suspend fun work(
-        title: String = "Save",
-        note: String = "",
-        run: suspend () -> ImportPreview,
-    ): Outcome =
-        withContext(ioDispatcher) {
-            val preview =
-                try {
-                    run()
-                } catch (refused: IllegalArgumentException) {
-                    return@withContext Outcome.Refused(refused.message.orEmpty())
-                }
-            when (preview.report.status) {
-                RequestStatus.SAVED -> {
-                    Outcome.Saved
-                }
-
-                RequestStatus.READY -> {
-                    Outcome.Ask(
-                        Preview(title, consequences(preview.report) + listOfNotNull(note.ifEmpty { null })) {
-                            val report = withContext(ioDispatcher) { preview.confirm() }
-                            if (report.status == RequestStatus.SAVED) null else refusal(report)
-                        },
-                    )
-                }
-
-                else -> {
-                    Outcome.Refused(refusal(preview.report))
-                }
-            }
-        }
-
-    private fun refusal(report: ImportReport): String =
-        when {
-            report.metIn.isNotEmpty() -> {
-                "They paid each other in ${counted(report.metIn.size.toLong(), "payment")}, so they can't be one."
-            }
-
-            report.problems.isNotEmpty() -> {
-                report.problems.first()
-            }
-
-            else -> {
-                "Something was saved meanwhile. Try again."
-            }
-        }
-
-    private suspend fun consequences(report: ImportReport): List<String> {
-        val assets = setup.assets().associateBy { it.id }
-        val balances =
-            report.balanceChanges.map { change ->
-                val known = change.asset?.let(assets::get)
-
-                fun held(value: BigDecimal) = figure(value, known?.symbol ?: change.symbol, known?.decimals?.toInt() ?: 0, Signs.BALANCE)
-                "${change.name}: ${held(change.before)} becomes ${held(change.after)}"
-            }
-
-        fun payments(
-            number: Int,
-            what: String,
-        ) = if (number == 0) null else "${counted(number.toLong(), "payment")} $what"
-        return balances +
-            report.accountsGone.map { "${it.name} is no longer listed" } +
-            listOfNotNull(
-                payments(report.transactionsMade.size, "will be added"),
-                payments(report.transactionsChanged.size, "will change"),
-                payments(report.transactionsRemoved.size, "will go"),
-            )
-    }
+    ): Outcome = saving.preview(title, request, note)
 }

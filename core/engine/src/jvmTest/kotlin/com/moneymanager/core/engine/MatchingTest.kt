@@ -4,6 +4,7 @@ import app.cash.sqldelight.async.coroutines.awaitAsList
 import com.moneymanager.bigdecimal.BigDecimal
 import com.moneymanager.core.db.saveHolidayCalendar
 import com.moneymanager.core.db.setLedgerDefaultLocation
+import com.moneymanager.core.db.sql.MoneyManagerDatabase
 import com.moneymanager.core.db.withInMemoryLedger
 import com.moneymanager.core.model.EventTime
 import com.moneymanager.core.model.MatchingWindow
@@ -12,6 +13,8 @@ import com.moneymanager.core.model.SourceRow
 import com.moneymanager.core.model.Standing
 import com.moneymanager.core.model.TransactionIdentifier
 import kotlinx.coroutines.test.runTest
+import kotlinx.datetime.DayOfWeek.SATURDAY
+import kotlinx.datetime.DayOfWeek.SUNDAY
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.TimeZoneContext
 import kotlin.test.Test
@@ -205,19 +208,6 @@ class MatchingTest {
                         .saveHolidayCalendar("London", TimeZoneContext.System.get("Europe/London"), setOf(LocalDate.parse("2026-12-08")))
                 database.setLedgerDefaultLocation(calendar)
 
-                fun dated(
-                    file: FileBatch,
-                    date: String,
-                ): FileBatch =
-                    FileBatch(
-                        file.fileName,
-                        file.rows,
-                        file.batch.copy(
-                            matchingWindow = MatchingWindow(1),
-                            records = file.batch.records.map { it.copy(time = EventTime.DateOnly(LocalDate.parse(date))) },
-                        ),
-                        file.original,
-                    )
                 val debit = dated(file("Current", "Savings", "-25"), "2026-12-07")
                 val credit = dated(file("Savings", "Current", "25"), "2026-12-09")
                 assertTrue(database.applyRequest(ImportRequest(listOf(debit, credit), TIME)).changed)
@@ -232,6 +222,56 @@ class MatchingTest {
                 )
             }
         }
+
+    @Test
+    fun `changing the days of a location matches everything again and an undo of nothing stays`() =
+        runTest {
+            withInMemoryLedger { database ->
+                val london = TimeZoneContext.System.get("Europe/London")
+
+                fun location(vararg holidays: String): Edit =
+                    Edit.SaveLocation("London", london, holidays.map(LocalDate::parse).toSet(), setOf(SATURDAY, SUNDAY))
+                val calendar = database.saveHolidayCalendar("London", london, emptySet())
+                database.setLedgerDefaultLocation(calendar)
+                val debit = dated(file("Current", "Savings", "-25"), "2026-12-07")
+                val credit = dated(file("Savings", "Current", "25"), "2026-12-09")
+                database.applyRequest(ImportRequest(listOf(debit, credit), TIME)).requireSaved()
+                assertEquals(2, database.matchedTransactions())
+
+                val changed = database.applyRequest(ImportRequest(time = TIME, edits = listOf(location("2026-12-08"))))
+                assertEquals(RequestStatus.SAVED, changed.status)
+                assertEquals(1, database.matchedTransactions())
+
+                val changes = database.changes().size
+                database.applyRequest(ImportRequest(time = TIME, edits = listOf(location("2026-12-08")))).requireSaved()
+                assertEquals(changes, database.changes().size)
+
+                val refused = database.applyRequest(ImportRequest(time = TIME, edits = listOf(Edit.RemoveLocation(calendar))))
+                assertEquals(RequestStatus.REFUSED, refused.status)
+            }
+        }
+
+    private suspend fun MoneyManagerDatabase.matchedTransactions(): Int =
+        ledgerQueries
+            .matchedRecords()
+            .awaitAsList()
+            .map { it.transaction_id }
+            .distinct()
+            .size
+
+    private fun dated(
+        file: FileBatch,
+        date: String,
+    ): FileBatch =
+        FileBatch(
+            file.fileName,
+            file.rows,
+            file.batch.copy(
+                matchingWindow = MatchingWindow(1),
+                records = file.batch.records.map { it.copy(time = EventTime.DateOnly(LocalDate.parse(date))) },
+            ),
+            file.original,
+        )
 
     @Test
     fun `maximum number of pairs takes precedence over the nearest date`() {

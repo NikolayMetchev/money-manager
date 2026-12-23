@@ -1,0 +1,247 @@
+package com.moneymanager.screens.setup
+
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.LazyListScope
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
+import com.moneymanager.core.engine.TypedFact
+import com.moneymanager.pages.frame.TransactionRef
+import com.moneymanager.pages.parts.PageAction
+import com.moneymanager.pages.parts.Standing
+import com.moneymanager.pages.parts.VerdictLine
+import com.moneymanager.pages.setup.MergedLine
+import com.moneymanager.pages.setup.NameLine
+import com.moneymanager.pages.setup.Option
+import com.moneymanager.pages.setup.PaymentYear
+import com.moneymanager.pages.setup.PersonPage
+import com.moneymanager.pages.setup.PersonRef
+import com.moneymanager.pages.setup.SetupPages
+import com.moneymanager.screens.frame.PageRead
+import com.moneymanager.screens.frame.PaneScope
+import com.moneymanager.screens.frame.ReadContent
+import com.moneymanager.screens.parts.AmountPart
+import com.moneymanager.screens.parts.Answer
+import com.moneymanager.screens.parts.Asking
+import com.moneymanager.screens.parts.DetailPage
+import com.moneymanager.screens.parts.Empty
+import com.moneymanager.screens.parts.Folded
+import com.moneymanager.screens.parts.ListRow
+import com.moneymanager.screens.parts.Remark
+import com.moneymanager.screens.parts.Section
+import com.moneymanager.screens.parts.TextAction
+import com.moneymanager.screens.parts.WorkingOut
+import com.moneymanager.screens.parts.rememberAsking
+
+private enum class PersonDialog { RENAME, NAME, DETAIL, ACCOUNT, MERGE }
+
+@Composable
+internal fun PaneScope.PersonPane(
+    pages: SetupPages,
+    ref: PersonRef,
+) {
+    val result by read(pages, ref) { pages.people.page(ref.person) }
+    val asking = rememberAsking(ref)
+    var dialog by remember(ref) { mutableStateOf<PersonDialog?>(null) }
+    ReadContent(result) { page ->
+        if (page == null) {
+            Empty("There is no such person any more")
+            return@ReadContent
+        }
+        val id = page.id
+        DetailPage(
+            page.name,
+            facts = listOfNotNull(page.since.ifEmpty { null }, "A favourite".takeIf { page.favourite }),
+            actions =
+                listOf(
+                    PageAction(if (page.favourite) "★ A favourite" else "☆ Make a favourite") {
+                        asking.ask { pages.people.favourite(id, !page.favourite) }
+                    },
+                    PageAction("Rename") { dialog = PersonDialog.RENAME },
+                ),
+            back = back,
+            answer = { PersonAnswer(page) },
+            verdict = listOfNotNull(page.verdict?.let { VerdictLine(Standing.NOT_CHECKED, it) }),
+        ) {
+            item("busy") { if (asking.busy) WorkingOut() }
+            item("names") {
+                Names("Also called", page.names, "Add a name", { dialog = PersonDialog.NAME }) { fact ->
+                    asking.ask { pages.people.removeFact(id, fact) }
+                }
+            }
+            details(page.details, { dialog = PersonDialog.DETAIL }) { detail ->
+                asking.ask { pages.people.setDetail(id, detail.name, null) }
+            }
+            item("accounts") {
+                Section("Accounts", Modifier.padding(top = 12.dp)) {
+                    page.accounts.forEach { account ->
+                        ListRow(
+                            account.name,
+                            about = account.about,
+                            amounts = account.amounts,
+                            chosen = chosen == account.ref,
+                            onClick = { open(account.ref) },
+                        )
+                    }
+                    TextAction(PageAction("Add one of theirs") { dialog = PersonDialog.ACCOUNT })
+                }
+            }
+            item("payments") { Payments(this@PersonPane, page) }
+            mergedLines(page.merged) { decision -> asking.ask { pages.people.undoMerge(decision) } }
+            item("actions") {
+                Column(Modifier.padding(top = 14.dp)) {
+                    TextAction(PageAction("Show only ${page.name}'s in the app") { showOnly(setOf(id)) })
+                    TextAction(PageAction("Merge with…") { dialog = PersonDialog.MERGE })
+                    if (page.deletable) {
+                        TextAction(PageAction("Delete") { asking.ask(onSaved = ::close) { pages.people.delete(id) } })
+                    }
+                }
+            }
+        }
+        dialog?.let { PersonDialogs(pages, page, it, asking) { dialog = null } }
+    }
+}
+
+@Composable
+private fun PersonAnswer(page: PersonPage) {
+    if (page.held.isNotEmpty()) {
+        Answer(page.held, about = "in their accounts")
+        return
+    }
+    if (page.paidTo.isEmpty() && page.received.isEmpty()) {
+        Remark("No payments name them")
+        return
+    }
+    Column {
+        page.paidTo.forEach { AmountPart("Paid to ${page.name}", it) }
+        page.received.forEach { AmountPart("Received", it) }
+    }
+}
+
+@Composable
+private fun Payments(
+    scope: PaneScope,
+    page: PersonPage,
+) {
+    if (page.years.isEmpty()) return
+    Section("Payments between ${page.name} and us", Modifier.padding(top = 14.dp)) {
+        page.years.forEachIndexed { index, year -> Year(scope, page.id, year, index == 0) }
+    }
+}
+
+@Composable
+private fun Year(
+    scope: PaneScope,
+    person: Long,
+    year: PaymentYear,
+    newest: Boolean,
+) {
+    var open by rememberSaveable(person, year.year) { mutableStateOf(newest) }
+    val says =
+        listOfNotNull(
+            year.paid.takeIf { it.isNotEmpty() }?.let { paid -> "paid ${paid.joinToString { "${it.number} ${it.asset}" }}" },
+            year.received.takeIf { it.isNotEmpty() }?.let { got -> "received ${got.joinToString { "${it.number} ${it.asset}" }}" },
+        ).joinToString("  ·  ")
+    Folded(year.year, open, { open = it }, says = says) {
+        year.payments.forEach { payment ->
+            ListRow(
+                payment.who,
+                about = payment.description,
+                date = payment.date,
+                amounts = listOf(payment.amount),
+                onClick = { scope.open(TransactionRef(payment.transaction)) },
+            )
+        }
+    }
+}
+
+@Composable
+private fun PaneScope.PersonDialogs(
+    pages: SetupPages,
+    page: PersonPage,
+    dialog: PersonDialog,
+    asking: Asking,
+    onClose: () -> Unit,
+) {
+    val result by read(pages, dialog) {
+        when (dialog) {
+            PersonDialog.ACCOUNT -> pages.people.accountsToOwn(page.id)
+            PersonDialog.MERGE -> pages.people.others(page.id)
+            else -> emptyList()
+        }
+    }
+    val options: List<Option> = (result as? PageRead.Ready)?.value ?: return
+    when (dialog) {
+        PersonDialog.RENAME -> {
+            TextDialog("Rename", "Name", "Rename", onClose, page.name) { name -> asking.ask { pages.people.rename(page.id, name) } }
+        }
+
+        PersonDialog.NAME -> {
+            TextDialog("Add a name", "Another name of theirs", "Add", onClose) { name ->
+                asking.ask { pages.people.addName(page.id, name) }
+            }
+        }
+
+        PersonDialog.DETAIL -> {
+            DetailDialog(onClose) { name, value -> asking.ask { pages.people.setDetail(page.id, name, value) } }
+        }
+
+        PersonDialog.ACCOUNT -> {
+            ChooseDialog("Which account is theirs?", "Account", "Save", options, onClose) { account ->
+                if (account != null) asking.ask { pages.people.owns(page.id, account.id) }
+            }
+        }
+
+        PersonDialog.MERGE -> {
+            ChooseDialog("Merge ${page.name} with", "Person", "Merge…", options, onClose) { other ->
+                if (other != null) asking.ask { pages.people.merge(page.id, other.id) }
+            }
+        }
+    }
+}
+
+/** Names and codes folded under what they are, each with who says it. */
+@Composable
+internal fun Names(
+    title: String,
+    names: List<NameLine>,
+    add: String,
+    onAdd: () -> Unit,
+    onRemove: (TypedFact) -> Unit,
+) {
+    var open by rememberSaveable(title) { mutableStateOf(false) }
+    Column {
+        if (names.isEmpty()) {
+            Remark("No other names")
+        } else {
+            Folded(title, open, { open = it }, says = names.joinToString { it.value }) {
+                names.forEach { line ->
+                    ListRow(
+                        line.value,
+                        about = listOf(line.kind, line.says).filter { it.isNotEmpty() }.joinToString("  ·  "),
+                    )
+                    line.fact?.let { fact -> TextAction(PageAction("Remove ${line.value}") { onRemove(fact) }) }
+                }
+            }
+        }
+        TextAction(PageAction(add, run = onAdd))
+    }
+}
+
+internal fun LazyListScope.mergedLines(
+    merged: List<MergedLine>,
+    onUndo: (Long) -> Unit,
+) {
+    merged.forEach { line ->
+        item("merged ${line.decision}") {
+            ListRow(line.name, about = line.says)
+            TextAction(PageAction("Undo the merge of ${line.name}") { onUndo(line.decision) })
+        }
+    }
+}

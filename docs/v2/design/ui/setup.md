@@ -326,11 +326,12 @@ People, assets and categories are reached from Set-up, from any mention of them,
 | For | There is | How fast |
 |---|---|---|
 | The place, and the rows' counts | `StatusQueries.status`, `SetupQueries.defaults` | 10 seconds |
-| People | `SetupQueries.people` | 10 seconds |
-| A person | `SetupQueries.people`, `AccountQueries.snapshot` filtered by owner, `DetailQueries.entity` (which [U6 adds](evidence.md#what-has-to-be-added)) | 10 seconds |
-| Assets | `SetupQueries.assets`, with the balances of `AccountQueries.snapshot` | 10 seconds |
-| An asset | The same, and `DetailQueries.entity` | 10 seconds |
-| Categories | `SpendingQueries.categories` | 10 seconds |
+| People | `SetupQueries.peopleToArrange` | 10 seconds |
+| A person | `SetupQueries.person` | 10 seconds |
+| Assets | `SetupQueries.assetsHeld` | 10 seconds |
+| An asset | `SetupQueries.asset` | 10 seconds |
+| Categories | `SetupQueries.categories` | 10 seconds |
+| Locations | `SetupQueries.locations` | 10 seconds |
 | History | `HistoryQueries`, for an entity, which U6 adds | 1 second |
 
 ### What has to be added
@@ -346,13 +347,13 @@ People, assets and categories are reached from Set-up, from any mention of them,
   back and moves them into it again. It is refused if one of them would meet a category of the same name, the removed one's
   included.
 
-**The queries, with the page** (U22), each with a limit in `QuerySpeedTest`:
+**The queries are there,** each with a limit in `QuerySpeedTest`:
 
-- **`SetupQueries.people`:** only those not merged, with the number of their accounts.
+- **`SetupQueries.peopleToArrange`:** only those not merged, with the number of their accounts.
 - **`SetupQueries.person`:** the names with where each came from, accounts with their balances, and the payments between
-  theirs and ours by year, as `AccountQueries.periods` ([U10](accounts.md#queries)) does for one account.
-- **`SetupQueries.assets`:** only those not merged, and what our accounts hold of each. `SetupQueries.asset`: the accounts
-  holding it, and each name and code with its source.
+  theirs and ours.
+- **`SetupQueries.assetsHeld`:** only those not merged, and what our accounts hold of each. `SetupQueries.asset`: the
+  accounts holding it, and each name and code with its source.
 - **`SetupQueries.categories`:** the tree with the number of payments of each, counting those inside.
 
 ## What smaller front ends leave out

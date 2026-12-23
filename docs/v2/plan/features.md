@@ -7,16 +7,16 @@ one works in the new design is in the [differences](../differences/).
 
 ## Accounts, people and assets
 
-- [ ] Add, rename and delete accounts, one by one or all that are empty: U10, U22
-- [ ] Merge accounts or people, and undo it: E9, U10, U22
+- [x] Add, rename and delete accounts, one by one or all that are empty: U10, U22
+- [x] Merge accounts or people, and undo it: E9, U10, U22
 - [x] Owners, and filtering accounts by owner, name and asset: U3, U10
 - [x] Other names, patterns and bank details of an account, card numbers included: E2, U10
 - [ ] An account with several identities, such as one whose sort code changed: E2
 - [x] Fee accounts: D3, E18, U10
-- [ ] A location for an account, and one for the database, with their holidays: D11, U22
-- [ ] People, with other names and details: U22
-- [ ] Currencies and coins, with aliases: U22
-- [ ] Categories in a tree, changed by dragging: U22
+- [x] A location for an account, and one for the database, with their holidays: D11, U22
+- [x] People, with other names and details: U22
+- [x] Currencies and coins, with aliases: U22
+- [x] Categories in a tree, changed by dragging: U22
 - [x] Balances in every asset, over all accounts: U10
 
 ## Transactions
@@ -42,14 +42,14 @@ one works in the new design is in the [differences](../differences/).
 - [x] Add one file, or all, with progress, and stop half way: U3, U12
 - [x] Read a file again after a strategy changed, and see what will differ: E4, E10, U12
 - [ ] Remove what a file made, ignore it, restore it: E4, U12b
-- [ ] Folders on disk and on Google Drive, with those inside them: S7, U22
-- [ ] An account for a folder: S7, U22
+- [ ] Folders on disk and on Google Drive, with those inside them: S7, U22a
+- [ ] An account for a folder: S7, U22a
 - [ ] Download a folder again: S7, U12b
 - [ ] What time is covered by files and downloads, for each account: U12a
 
 ## Downloads
 
-- [ ] Connections, with secrets in the password-protected file: S6, U22
+- [ ] Connections, with secrets in the password-protected file: S6, U22a
 - [ ] Download what is new, or everything: S5, U12b
 - [ ] Download and import everything at once: S5, A5, U12b
 - [ ] See what was asked and answered: U12b
@@ -59,9 +59,9 @@ one works in the new design is in the [differences](../differences/).
 
 - [x] All 28 for files and 10 for APIs: S10 to S28
 - [ ] Make and change one, and see what it does to a real file: U24, U24c
-- [ ] The published catalogue, with updates: S8, U22
-- [ ] Share them through Google Drive, and resolve what conflicts: S9, U22
-- [ ] Give one to somebody as a file: S9, U22
+- [ ] The published catalogue, with updates: S8, U22a
+- [ ] Share them through Google Drive, and resolve what conflicts: S9, U22a
+- [ ] Give one to somebody as a file: S9, U22a
 
 ## What needs a person
 
@@ -87,14 +87,14 @@ one works in the new design is in the [differences](../differences/).
 
 ## The app itself
 
-- [ ] Several databases, and switching between them: A1, U22
+- [ ] Several databases, and switching between them: A1, U22b
 - [ ] A database on Google Drive, encrypted, that is locked when a newer copy exists: A2, U28
 - [ ] Choosing what to keep when closing: A2, U28
-- [ ] A backup of the password-protected file: S6, U22, A8
+- [ ] A backup of the password-protected file: S6, U22b, A8
 - [ ] The wizard: U28
 - [x] It remembers filters and the place that was open: A7, U3
-- [ ] What takes up space in a database, and tidying it: D12, U22
-- [ ] Sample data: A6, U22
+- [ ] What takes up space in a database, and tidying it: D12, U22b
+- [ ] Sample data: A6, U22b
 - [x] An error in the database is explained instead of crashing: U3
 - [x] Back and forward with the mouse buttons, and the keyboard in every picker: U2, U3
 - [ ] Windows on Linux, macOS and Windows, with installers: X4
