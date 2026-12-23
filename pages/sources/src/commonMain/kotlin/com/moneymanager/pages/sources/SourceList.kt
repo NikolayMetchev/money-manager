@@ -84,6 +84,12 @@ private fun line(source: SourceItem): SourceLine {
     )
 }
 
+/** Such as `1 June 2026 to 30 June 2026`, of two days. */
+fun coveredText(
+    from: LocalDate,
+    to: LocalDate,
+): String = coveredDays(from.toString(), to.toString()).orEmpty()
+
 /** Such as `1 June 2026 to 30 June 2026`. Null if it says nothing of any day. */
 fun coveredDays(
     first: String?,

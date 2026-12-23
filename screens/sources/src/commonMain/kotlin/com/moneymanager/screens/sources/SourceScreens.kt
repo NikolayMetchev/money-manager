@@ -3,6 +3,7 @@ package com.moneymanager.screens.sources
 import com.moneymanager.credentialvault.CredentialVault
 import com.moneymanager.pages.frame.PageRef
 import com.moneymanager.pages.frame.Place
+import com.moneymanager.pages.sources.CoverageRef
 import com.moneymanager.pages.sources.ReportRef
 import com.moneymanager.pages.sources.Runs
 import com.moneymanager.pages.sources.SourcePages
@@ -24,6 +25,7 @@ class SourceScreens(
         when (ref) {
             is SourceRef -> ({ SourcePageContent(pages, runs, ref) })
             is ReportRef -> ({ ReportPage(runs, vault) })
+            is CoverageRef -> ({ CoveragePage(pages, runs, vault) })
             else -> null
         }
 }

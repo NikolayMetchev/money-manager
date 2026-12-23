@@ -694,13 +694,11 @@ exclude:
       - core/imports/src/commonMain/kotlin/com/moneymanager/core/imports/Adding.kt
       # [2] - temporary: applyUnlessMoreOnCopy, previewOnCopy: used only higher in the stack. This line goes with the first use.
       - core/imports/src/commonMain/kotlin/com/moneymanager/core/imports/Change.kt
-      # [2] - temporary: ADDED, AttentionKind, CONNECTION, ELSEWHERE, HELD, NO_STRATEGY, REMOVED, RunStatus, SET_ASIDE, UNREAD: used only higher in the stack. This line goes with the first use.
+      # [2] - temporary: ADDED, AttentionKind, CONNECTION, ELSEWHERE, HELD, REMOVED, RunStatus, SET_ASIDE, UNREAD: used only higher in the stack. This line goes with the first use.
       - core/imports/src/commonMain/kotlin/com/moneymanager/core/imports/ImportOutcome.kt
       # [2] - temporary: Previewed, Refusal, Try, attempt, notes, preview: used only higher in the stack. This line goes with the first use.
       - core/imports/src/commonMain/kotlin/com/moneymanager/core/imports/Preview.kt
-      # [2] - temporary: readAgain: used only higher in the stack. This line goes with the first use.
-      - core/imports/src/commonMain/kotlin/com/moneymanager/core/imports/ReadAgain.kt
-      # [2] - temporary: addUnasked, sources: used only higher in the stack. This line goes with the first use.
+      # [2] - temporary: addUnasked: used only higher in the stack. This line goes with the first use.
       - core/imports/src/commonMain/kotlin/com/moneymanager/core/imports/Unasked.kt
       # [2] - temporary: AT: used only higher in the stack. This line goes with the first use.
       - core/queries/src/jvmTest/kotlin/com/moneymanager/core/queries/PlacesTest.kt
@@ -720,14 +718,12 @@ exclude:
       - pages/why/src/commonMain/kotlin/com/moneymanager/pages/why/HistoryLine.kt
       # [2] - temporary: counted, moment: used only higher in the stack. This line goes with the first use.
       - pages/why/src/commonMain/kotlin/com/moneymanager/pages/why/Sentences.kt
-      # [2] - temporary: SourcePlace, around, historyLine, leftOut, pdf, pdfBytes, pdfs: used only higher in the stack. This line goes with the first use.
+      # [2] - temporary: SourcePlace, around, historyLine, pdfBytes, pdfs: used only higher in the stack. This line goes with the first use.
       - pages/why/src/commonMain/kotlin/com/moneymanager/pages/why/WhyPages.kt
       # [2] - temporary: driveFolder, localFolder: used only higher in the stack. This line goes with the first use.
       - screens/cli/src/commonMain/kotlin/com/moneymanager/screens/cli/CliPlatform.kt
-      # [2] - temporary: Session, appearance, catalogue, cloud, device, memory, people, remembered, screens, session, setup, sources, tasks, vault, wizard: used only higher in the stack. This line goes with the first use.
+      # [2] - temporary: Session, appearance, catalogue, cloud, memory, remembered, session, setup, tasks, wizard: used only higher in the stack. This line goes with the first use.
       - screens/desktop/src/main/kotlin/com/moneymanager/screens/desktop/Session.kt
-      # [2] - temporary: waitForText: used only higher in the stack. This line goes with the first use.
-      - screens/transactions/src/jvmTest/kotlin/com/moneymanager/screens/transactions/TransactionScreensTest.kt
       # [2] - temporary: insertTestChange: used only higher in the stack. This line goes with the first use.
       - test/core/db/src/commonMain/kotlin/com/moneymanager/test/core/db/TestChanges.kt
       # [2] - temporary: foreignKeyProblems: used only higher in the stack. This line goes with the first use.

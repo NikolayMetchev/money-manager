@@ -108,6 +108,9 @@ class SourceQueries(
     /** Null if there is no such source. */
     suspend fun overview(id: Long): SourceOverview? = database.transactionWithResult { database.sourceOverview(id) }
 
+    /** The days that the sources in use cover, for one's own accounts. */
+    suspend fun coverage(): SourceCoverage = database.transactionWithResult { database.sourceCoverageNow() }
+
     /** The names of a sheet's columns, by their number. */
     suspend fun columns(
         source: Long,

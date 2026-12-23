@@ -321,14 +321,14 @@ app/db/core/src/commonTest/kotlin/com/moneymanager/database/repository/CsvImport
   createImport should reject duplicate checksum
   findImportsByChecksum should return empty list when no matches
 app/db/core/src/commonTest/kotlin/com/moneymanager/database/repository/ImportTimelineRepositoryImplTest.kt
-  csv ranges cover min max timestamps and strategy of the latest application
-  re-imported transfer with multiple provenance revisions is counted once
-  imports without transactions are absent
-  api session ranges group by session for a strategy-less credential
-  manual range covers manually created transfers only
-  manual range is null when nothing was entered manually
-  getAllDateRanges combines every source
-  getAllAccountRanges splits every source by account
+  csv ranges cover min max timestamps and strategy of the latest application -> pages/sources/src/commonTest/kotlin/com/moneymanager/pages/sources/CoverageTest.kt: a statement covers its first day to its last and is read with its strategy
+  re-imported transfer with multiple provenance revisions is counted once -> pages/sources/src/commonTest/kotlin/com/moneymanager/pages/sources/CoverageTest.kt: reading a file again does not count it twice
+  imports without transactions are absent -> pages/sources/src/commonTest/kotlin/com/moneymanager/pages/sources/CoverageTest.kt: a file that was never added is not covered
+  api session ranges group by session for a strategy-less credential -> pages/sources/src/commonTest/kotlin/com/moneymanager/pages/sources/CoverageTest.kt: a download covers up to when it was made and names its connection
+  manual range covers manually created transfers only -> pages/sources/src/commonTest/kotlin/com/moneymanager/pages/sources/CoverageTest.kt: typed payments are by the person and never cover a statement of an account
+  manual range is null when nothing was entered manually -> pages/sources/src/commonTest/kotlin/com/moneymanager/pages/sources/CoverageTest.kt: files of one strategy share a row
+  getAllDateRanges combines every source -> pages/sources/src/commonTest/kotlin/com/moneymanager/pages/sources/CoverageTest.kt: typed payments are by the person and never cover a statement of an account
+  getAllAccountRanges splits every source by account -> pages/sources/src/commonTest/kotlin/com/moneymanager/pages/sources/CoverageTest.kt: a file of two accounts is in both rows
 
 == Devices, locations and settings
 app/db/core/src/commonTest/kotlin/com/moneymanager/database/repository/DeviceRepositoryImplTest.kt
@@ -2826,33 +2826,33 @@ app/ui/imports/csv/src/commonTest/kotlin/com/moneymanager/ui/screens/csv/ImportF
 app/ui/imports/csv/src/commonTest/kotlin/com/moneymanager/ui/screens/csv/PdfLinesTableTest.kt
   showsEachLineWithItsPageAndNumber
 app/ui/imports/timeline/src/commonTest/kotlin/com/moneymanager/ui/screens/timeline/ImportTimelineScreenTest.kt
-  timelineScreen_displaysEmptyState_whenNoRanges
-  timelineScreen_displaysStrategyRowsAndManualRow
+  timelineScreen_displaysEmptyState_whenNoRanges -> screens/sources/src/jvmTest/kotlin/com/moneymanager/screens/sources/CoverageScreensTest.kt: with nothing added it says so
+  timelineScreen_displaysStrategyRowsAndManualRow -> pages/sources/src/commonTest/kotlin/com/moneymanager/pages/sources/CoverageTest.kt: what was typed is the last row
 app/ui/imports/timeline/src/commonTest/kotlin/com/moneymanager/ui/screens/timeline/TimelineModelTest.kt
-  emptyInputProducesNoMatrix
-  disjointIntervalsKeepAGap
-  adjacentIntervalsProduceContiguousCoverage
-  overlappingIntervalsGetDepthTwoSegment
-  nestedIntervalSplitsIntoThreeSegments
-  identicalIntervalsStackDepth
-  singleDayFileIsASegment
-  csvAndQifWithSameStrategyShareARow
-  apiRowsUseStrategyNameWithUnknownFallback
-  manualRowIsAlwaysLast
-  filterAccountRangesMatchesByNameCaseInsensitively
-  filterAccountRangesMatchesByOwner
-  filterAccountRangesWithBlankFilterAndNoOwnersSelectedKeepsEverything
-  accountModeGroupsByAccountNameAndAFileTouchingTwoAccountsAppearsInBoth
-  accountModeFallsBackToUnknownAccountLabel
-  gapsBetweenReturnsUncoveredStretchesBetweenSegments
-  gapsBetweenIsEmptyForContiguousCoverage
-  buildTimelineMatrixExposesRowGaps
-  axisExtendsToTodayAndRowsGetLeadingAndTrailingGaps
-  rowCoveringTheWholeAxisHasNoGaps
-  filesAtReturnsOnlyFilesCoveringTheDay
-  longSpanUsesYearTicks
-  mediumSpanUsesQuarterTicks
-  shortSpanUsesMonthTicks
+  emptyInputProducesNoMatrix -> pages/sources/src/commonTest/kotlin/com/moneymanager/pages/sources/CoverageTest.kt: nothing added has no rows
+  disjointIntervalsKeepAGap -> pages/sources/src/commonTest/kotlin/com/moneymanager/pages/sources/CoverageTest.kt: separate days stay separate
+  adjacentIntervalsProduceContiguousCoverage -> pages/sources/src/commonTest/kotlin/com/moneymanager/pages/sources/CoverageTest.kt: days that follow each other have no gap
+  overlappingIntervalsGetDepthTwoSegment -> pages/sources/src/commonTest/kotlin/com/moneymanager/pages/sources/CoverageTest.kt: an overlap is covered twice
+  nestedIntervalSplitsIntoThreeSegments -> pages/sources/src/commonTest/kotlin/com/moneymanager/pages/sources/CoverageTest.kt: days inside others split into three
+  identicalIntervalsStackDepth -> pages/sources/src/commonTest/kotlin/com/moneymanager/pages/sources/CoverageTest.kt: the same days twice are covered twice
+  singleDayFileIsASegment -> pages/sources/src/commonTest/kotlin/com/moneymanager/pages/sources/CoverageTest.kt: one day is a stretch of its own
+  csvAndQifWithSameStrategyShareARow -> pages/sources/src/commonTest/kotlin/com/moneymanager/pages/sources/CoverageTest.kt: files of one strategy share a row
+  apiRowsUseStrategyNameWithUnknownFallback -> pages/sources/src/commonTest/kotlin/com/moneymanager/pages/sources/CoverageTest.kt: a source without a strategy has the row of the unknown ones
+  manualRowIsAlwaysLast -> pages/sources/src/commonTest/kotlin/com/moneymanager/pages/sources/CoverageTest.kt: what was typed is the last row
+  filterAccountRangesMatchesByNameCaseInsensitively -> pages/sources/src/commonTest/kotlin/com/moneymanager/pages/sources/CoverageTest.kt: accounts are found by name whatever the case
+  filterAccountRangesMatchesByOwner -> pages/sources/src/commonTest/kotlin/com/moneymanager/pages/sources/CoverageTest.kt: the person filter shows their accounts and says what it left out
+  filterAccountRangesWithBlankFilterAndNoOwnersSelectedKeepsEverything -> pages/sources/src/commonTest/kotlin/com/moneymanager/pages/sources/CoverageTest.kt: without a search or a person every account is shown
+  accountModeGroupsByAccountNameAndAFileTouchingTwoAccountsAppearsInBoth -> pages/sources/src/commonTest/kotlin/com/moneymanager/pages/sources/CoverageTest.kt: a file of two accounts is in both rows
+  accountModeFallsBackToUnknownAccountLabel -> differs
+  gapsBetweenReturnsUncoveredStretchesBetweenSegments -> pages/sources/src/commonTest/kotlin/com/moneymanager/pages/sources/CoverageTest.kt: the gaps are the days between and after what is covered
+  gapsBetweenIsEmptyForContiguousCoverage -> pages/sources/src/commonTest/kotlin/com/moneymanager/pages/sources/CoverageTest.kt: days that follow each other have no gap
+  buildTimelineMatrixExposesRowGaps -> pages/sources/src/commonTest/kotlin/com/moneymanager/pages/sources/CoverageTest.kt: a whole month without a source is said for an account without balances
+  axisExtendsToTodayAndRowsGetLeadingAndTrailingGaps -> differs
+  rowCoveringTheWholeAxisHasNoGaps -> pages/sources/src/commonTest/kotlin/com/moneymanager/pages/sources/CoverageTest.kt: a row covered all the way has no gaps
+  filesAtReturnsOnlyFilesCoveringTheDay -> pages/sources/src/commonTest/kotlin/com/moneymanager/pages/sources/CoverageTest.kt: choosing a day lists the sources that cover it
+  longSpanUsesYearTicks -> pages/sources/src/commonTest/kotlin/com/moneymanager/pages/sources/CoverageTest.kt: a long time is marked in years
+  mediumSpanUsesQuarterTicks -> pages/sources/src/commonTest/kotlin/com/moneymanager/pages/sources/CoverageTest.kt: a year or more is marked in quarters
+  shortSpanUsesMonthTicks -> pages/sources/src/commonTest/kotlin/com/moneymanager/pages/sources/CoverageTest.kt: less than a year is marked in months
 
 == Payslips and P60s
 app/ui/imports/payslips/src/commonTest/kotlin/com/moneymanager/ui/screens/payslips/CompareLinesTest.kt

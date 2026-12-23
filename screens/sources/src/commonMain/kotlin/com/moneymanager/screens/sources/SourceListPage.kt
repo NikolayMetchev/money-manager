@@ -18,6 +18,7 @@ import com.moneymanager.core.strategy.SourceFile
 import com.moneymanager.credentialvault.CredentialVault
 import com.moneymanager.pages.parts.PageAction
 import com.moneymanager.pages.parts.Standing
+import com.moneymanager.pages.sources.CoverageRef
 import com.moneymanager.pages.sources.ReportRef
 import com.moneymanager.pages.sources.RunState
 import com.moneymanager.pages.sources.Runs
@@ -105,12 +106,13 @@ internal fun PaneScope.SourceListPage(
             if (folders) TextAction(PageAction("Add a folder…") { folder.launch() })
         }
         RunLine(run) { open(ReportRef) }
+        LinkRow("What is covered", { open(CoverageRef) })
         ReadContent(result) { list -> Sources(list) }
     }
 }
 
 @Composable
-private fun RunLine(
+internal fun RunLine(
     run: RunState,
     show: () -> Unit,
 ) {

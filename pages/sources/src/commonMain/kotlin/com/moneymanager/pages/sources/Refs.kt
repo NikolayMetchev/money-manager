@@ -1,5 +1,6 @@
 package com.moneymanager.pages.sources
 
+import com.moneymanager.pages.frame.FilteredByPerson
 import com.moneymanager.pages.frame.PageRef
 
 /** The page of a source. */
@@ -9,3 +10,6 @@ data class SourceRef(
 
 /** The report of what is being added, or was. There is one at a time. */
 data object ReportRef : PageRef
+
+/** For which days there are sources for each account, and where there are holes. */
+data object CoverageRef : PageRef, FilteredByPerson

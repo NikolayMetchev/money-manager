@@ -305,25 +305,31 @@ the strategy says "24 files were read with this. See what would differ", and lea
 **Do we have everything?** For each of one's own accounts, the days for which there is a source.
 
 ```
-│ What is covered                          By account ▾   2024 – 2026 ▾      │
+│ What is covered                          By account ▾   All years ▾        │
 │                                                                            │
 │                       2024          2025          2026                     │
 │ Current account       ██████████████████████████████ ███  to 30 June       │
-│   March 2026 is missing. The balance says that 212.40 went out    Add      │
+│   March 2026 is missing. The balance says that 212.4 GBP went out  Add    │
 │ Everyday card                ████████████████████████████  to 1 July       │
 │ ▾ Credit card         ██████████████████████████████████  to 28 June       │
 │     PDF statements                  ████████████████████  to 28 June       │
 │     Yearly CSV files  ████████████████████████████                         │
 │ Savings               ███████                             to 5 July 2024   │
-│   Nothing for two years                                           Add      │
+│   Nothing since 5 July 2024                                       Add      │
 ```
 
 - **By account, or by strategy.** Opened, an account shows a line for each kind of source, so that overlaps are seen.
+- **What covers a day.** A file that is a statement of the account, from its first day to its last. A download, from where
+  the one before it got to until when it was made, so one that found nothing new counts too. What was typed by hand is not
+  a statement: it shows by strategy, and never by account. A source that was removed, or only kept, covers nothing.
 - **A hole is said to be missing only if something is.** If the balances on both sides of it agree, nothing happened in it, and
-  it is a gap in the bar and no more. If no source states a balance, it says "Nothing for March 2026".
-- **It starts at the first source, and ends today.** So a statement that is due is seen too.
-- **Choosing a bar lists its sources,** and choosing a day those that cover it.
-- **"Add" asks for what is missing:** the connection for those days if there is one, otherwise a file.
+  it is a gap in the bar and no more. If no source states a balance, only a whole month is said: "Nothing for March 2026",
+  or "Nothing since 3 April 2026" at the end. A statement that isn't due for a few weeks is no hole.
+- **It starts at the first source, and ends today.** So a statement that is due is seen too. An account has no hole before
+  its first source. One year at a time can be looked at.
+- **Choosing a day of a bar lists the sources** that cover it. A name opens its kinds, and a kind lists its sources.
+- **"Add" asks for what is missing:** at the end of an account that is downloaded, its connection asks for what is new.
+  Otherwise a file is asked for.
 - **It can be filtered** by account and by owner.
 
 ## What can be done
@@ -393,6 +399,7 @@ questions about a file. **A file can be dropped anywhere in the app,** and "Add 
 |---|---|---|
 | The list | `SourceQueries.list` | 1 second a part |
 | Rows, and what became of them | `SourceQueries.rows` | 1 second a part |
+| What is covered | `SourceQueries.coverage`, with `checkBalances` | 10 seconds |
 | Folders and connections | `SetupQueries.folders`, `connections` | 1 second |
 | Looking through folders | `FolderScanner.scanLocal`, `scanDrive`, through `ImportRun.prepareFolders` | As fast as the disk or Drive, showing how far it is |
 | Downloading, reading again | `ImportRun.prepareDownloads`, `prepareReadAgain` | The same |
@@ -425,10 +432,10 @@ questions about a file. **A file can be dropped anywhere in the app,** and "Add 
   was previewed, without working it out again. If anything was saved in between, it says so and writes nothing.
 
 **The queries** came with the page: the list of sources (U12, `SourceQueries.listing`) and what the page of one says
-(`SourceQueries.overview`), each with a limit in `QuerySpeedTest`. Adding a folder is `addLocalFolder`. Still to come:
+(`SourceQueries.overview`), and what is covered (U12a, `SourceQueries.coverage`: for each account the first and last day of
+each source that is its statement, and up to when each download covers), each with a limit in `QuerySpeedTest`. Holes are
+found from these and `checkBalances`. Adding a folder is `addLocalFolder`. Still to come:
 
-- **What is covered** (U12a): `SourceQueries.coverage`, for each account the first and last day of each source that is its
-  statement. A download covers up to `api_download_coverage.covers_until`. Holes are found from these and `checkBalances`.
 - **The rest of the list** (U12b): the filters above, and the count of each group.
 - **The rest of a source's content** (U12b): what [Why](evidence.md#what-has-to-be-added) adds, rows filtered by outcome and
   text, a PDF's lines and pages, the tables of a SQLite file (`platformSqliteFiles`), and a download's headers.
