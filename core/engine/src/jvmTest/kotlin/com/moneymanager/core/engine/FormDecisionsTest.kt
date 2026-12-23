@@ -174,6 +174,69 @@ class FormDecisionsTest {
         }
 
     @Test
+    fun `a category that is typed is made with the payments that are given it`() =
+        changes { database ->
+            database.save(ImportRequest(listOf(file("Current", "Shop", "-10"), file("Savings", "Cafe", "-5")), TIME))
+            val food = database.createCategory("Food", null, TIME)
+            val [first, second] = database.records()
+            val changes = database.changes().size
+            // Two groups of one request that type the same name make one category.
+            val request =
+                ImportRequest(
+                    time = TIME,
+                    decisions =
+                        listOf(
+                            RequestDecision.Categorise(listOf(first), CategoryChoice.Named("Groceries", food)),
+                            RequestDecision.Categorise(listOf(second), CategoryChoice.Named(" groceries ", food)),
+                        ),
+                )
+            assertEquals(RequestStatus.READY, database.previewRequest(request).report.status)
+            assertEquals(
+                1,
+                database.categoriesQueries
+                    .activeCategories()
+                    .awaitAsList()
+                    .size,
+            )
+
+            database.save(request)
+
+            assertEquals(changes + 1, database.changes().size)
+            val made =
+                database.categoriesQueries
+                    .activeCategories()
+                    .awaitAsList()
+                    .single { it.id != food }
+            assertEquals("Groceries", made.name)
+            assertEquals(food, database.categoriesQueries.categoryParent(made.id).awaitAsOne())
+            assertEquals(listOf<Long?>(made.id, made.id), database.categories())
+
+            // Taking back the payments' decisions leaves the category, which Set-up removes.
+            database.save(database.undoRequest(database.changes().last(), TIME))
+            assertEquals(listOf(null, null), database.categories())
+            assertEquals(
+                2,
+                database.categoriesQueries
+                    .activeCategories()
+                    .awaitAsList()
+                    .size,
+            )
+        }
+
+    @Test
+    fun `a typed category without a name saves nothing`() =
+        changes { database ->
+            database.save(ImportRequest(listOf(file("Current", "Shop", "-10")), TIME))
+            val request =
+                ImportRequest(
+                    time = TIME,
+                    decisions = listOf(RequestDecision.Categorise(database.records(), CategoryChoice.Named("  "))),
+                )
+            assertEquals(RequestStatus.REFUSED, database.applyRequest(request).status)
+            assertEquals(listOf(null), database.categories())
+        }
+
+    @Test
     fun `decisions move to another record of the payment when their source is removed`() =
         changes { database ->
             val first = file("Current", "Shop", "-10")

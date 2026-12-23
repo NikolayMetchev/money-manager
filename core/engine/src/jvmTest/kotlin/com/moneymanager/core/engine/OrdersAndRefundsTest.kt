@@ -5,6 +5,8 @@ import app.cash.sqldelight.async.coroutines.awaitAsOne
 import app.cash.sqldelight.async.coroutines.awaitAsOneOrNull
 import com.moneymanager.bigdecimal.BigDecimal
 import com.moneymanager.core.db.integrityProblems
+import com.moneymanager.core.db.purchaseOf
+import com.moneymanager.core.db.refundsOf
 import com.moneymanager.core.db.sql.MoneyManagerDatabase
 import com.moneymanager.core.db.withInMemoryLedger
 import com.moneymanager.core.model.AccountRecord
@@ -183,6 +185,8 @@ class OrdersAndRefundsTest {
                     .single()
                     .purchase_id,
             )
+            assertEquals(purchaseTransaction, database.purchaseOf(refundTransaction))
+            assertEquals(listOf(refundTransaction), database.refundsOf(purchaseTransaction))
             assertEquals(mapOf("GBP" to BigDecimal.ZERO), database.balances())
 
             val refundRecord = database.recordOf("Refund.csv")
@@ -191,6 +195,7 @@ class OrdersAndRefundsTest {
             database.applyRequest(ImportRequest(time = TIME, decisions = listOf(notRefund))).requireSaved()
             assertEquals(emptyList(), database.categoriesQueries.purchaseTransaction(refundTransaction).awaitAsList())
             assertNull(database.purchaseForRefund(refundRecord))
+            assertEquals(emptyList(), database.refundsOf(purchaseTransaction))
 
             database.applyRequest(ImportRequest(time = TIME, decisions = listOf(notRefund.copy(refunds = true)))).requireSaved()
             assertEquals(
@@ -202,6 +207,7 @@ class OrdersAndRefundsTest {
                     .purchase_id,
             )
             assertEquals(purchaseRecord, database.purchaseForRefund(refundRecord))
+            assertEquals(listOf(refundTransaction), database.refundsOf(purchaseTransaction))
         }
 
     private class Fill(
