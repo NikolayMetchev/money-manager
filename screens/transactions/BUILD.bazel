@@ -55,6 +55,7 @@ kmp_test(
         "//core/queries",
         "//core/engine",
         "//core/db",
+        "@maven_kmp//:androidx_compose_runtime",
     ],
     jvm_flags = [
         "-Djava.awt.headless=true",

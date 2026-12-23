@@ -5,6 +5,7 @@ import com.moneymanager.pages.accounts.AccountsPages
 import com.moneymanager.pages.accounts.AddAccountRef
 import com.moneymanager.pages.accounts.MergeRef
 import com.moneymanager.pages.accounts.OrderRef
+import com.moneymanager.pages.accounts.ThroughRef
 import com.moneymanager.pages.accounts.UnidentifiedRef
 import com.moneymanager.pages.frame.PageRef
 import com.moneymanager.pages.frame.Place
@@ -22,6 +23,7 @@ class AccountsScreens(
             is AccountRef -> ({ AccountPane(pages, ref) })
             is UnidentifiedRef -> ({ UnidentifiedPane(pages, ref) })
             is MergeRef -> ({ MergePane(pages, ref) })
+            is ThroughRef -> ({ ThroughPane(pages, ref) })
             is OrderRef -> ({ OrderPane(pages, ref) })
             AddAccountRef -> ({ AddAccountPane(pages) })
             else -> null

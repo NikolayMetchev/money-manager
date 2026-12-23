@@ -125,7 +125,7 @@ private fun sums(
         val found = mutableListOf<List<Record>>()
         val others =
             neighbours.of(target, own.accountKeys()).map(records::get).filter {
-                it !in used && it != target && it.source != target.source && recordsFitWindow(it, target) &&
+                it.source != target.source && recordsFitWindow(it, target) && it !in used &&
                     !refused.between(it, target) && (it.strategy == null || it.strategy != target.strategy)
             }
         for ([_, fromSource] in others.groupBy { it.source }) {

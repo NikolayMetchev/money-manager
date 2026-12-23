@@ -438,11 +438,16 @@ balances are the same, on the files of the tests and on [real ones](#g-groundwor
 - [x] **U10. Build:** Accounts, with orders and merging. The list with totals, the page of an account of ours and of a shop
   (`pages/accounts`, `screens/accounts`), About with who says each fact, orders, adding, renaming, typing facts and worth,
   deleting the unused, and merging with a preview. A page asks before saving what changes transactions.
-- [ ] **U10a. The rest of [the design of Accounts](../design/ui/accounts.md).** Finding by words and "Didn't happen" among an
-  account's transactions, loading older ones by scrolling and opening at one, what goes through an account, an opening
-  balance (needs U7b), an order's average price, moving a number from another account, "Always when it says …", examples
-  while a pattern is typed, many assets folded, what an account no longer holds and held before, the Unidentified page by
-  what is missing, and a preview that is quick on a large database. Done after U8 and before U31.
+- [x] **U10a. The rest of [the design of Accounts](../design/ui/accounts.md).** Finding by words and "Didn't happen" among an
+  account's payments, older ones by scrolling, what goes through an account, an opening balance, an order's average price,
+  moving a name or a number, examples under a pattern, many assets folded, what was held before, and the Unidentified page
+  by what is missing. A preview on a hundred thousand payments takes a third less time, which isn't quick yet (U10b).
+- [ ] **U10b. A preview that is quick on a large database.** Every change still matches every record again, so a merge of a
+  hundred thousand payments is previewed in over 20 seconds. Match [only what the change can
+  reach](../design/import-engine/README.md#matching-everything-or-only-what-changed), with a test that both give the same.
+  Done before U31.
+- [ ] **U10c. Accounts, from a payment and while scrolling.** The other side of a transaction leads to that account at the
+  same payment (the page can already open there), and the date is shown while scrolling fast. Done before U31.
 - [x] **U11. Design:** [Sources](../design/ui/sources.md), with adding and the report. One report, before and after, for everything
   that is added together: a normal month is a sentence and the balances, and only what isn't normal is unfolded.
 - [x] **U11a. A report of what will be added.** It says what each payment was and is, which sources caused it, each source's

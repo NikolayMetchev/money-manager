@@ -103,4 +103,29 @@ class AccountsScreensTest {
             onNode(hasSetTextAction() and hasContentDescription("Find an account")).performTextInput("nothing like it")
             waitForText("No account is called that")
         }
+
+    private fun ComposeUiTest.openMonzoAbout() {
+        find("Monzo")
+        onAllNodes(hasText("Monzo", substring = true) and hasClickAction() and hasSetTextAction().not()).onFirst().performClick()
+        waitForText("Merge")
+        onNodeWithText("About").performClick()
+        waitUntil(timeoutMillis = 30_000) {
+            runCatching {
+                onAllNodes(hasScrollAction())
+                    .onLast()
+                    .performScrollToNode(hasText("+ Add a name, number, owner or detail"))
+            }.isSuccess
+        }
+    }
+
+    @Test
+    fun `a name is offered to be moved to another account`() =
+        app {
+            openMonzoAbout()
+            waitUntil(timeoutMillis = 30_000) {
+                runCatching { onAllNodes(hasScrollAction()).onLast().performScrollToNode(hasText("Move")) }.isSuccess
+            }
+            onAllNodesWithText("Move").onFirst().performClick()
+            waitForText("Always, when it says Monzo current account")
+        }
 }

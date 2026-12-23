@@ -7,6 +7,7 @@ import com.moneymanager.core.queries.AccountAbout
 import com.moneymanager.core.queries.AccountEntry
 import com.moneymanager.core.queries.AccountKey
 import com.moneymanager.core.queries.Said
+import com.moneymanager.pages.frame.PageRef
 
 /** How one line of About is taken away. */
 sealed interface Removal {
@@ -33,8 +34,10 @@ data class AboutLine(
     /** According to whom. */
     val says: String = "",
     val removal: Removal? = null,
-    /** The account it leads to. */
-    val link: Long? = null,
+    /** The page it leads to. */
+    val opens: PageRef? = null,
+    /** What can be moved to another account. */
+    val move: TypedFact? = null,
 )
 
 data class AboutSection(
@@ -86,13 +89,17 @@ private fun according(said: Said): String {
 internal fun aboutPage(
     about: AccountAbout,
     entry: AccountEntry,
+    through: Int,
 ): About {
     val sections =
         listOf(
             AboutSection("Shown as", listOf(AboutLine(about.name, if (about.nameChosen) "Chosen by you" else according(about.shownName)))),
             AboutSection(
                 "Also called",
-                about.names.map { AboutLine(it.name, according(it.said), Removal.Fact(TypedFact.Name(it.name))) } +
+                about.names.map {
+                    val fact = TypedFact.Name(it.name)
+                    AboutLine(it.name, according(it.said), Removal.Fact(fact), move = fact)
+                } +
                     about.patterns.map { AboutLine("Any name like ${it.pattern}", "According to you", Removal.Decision(it.decision)) } +
                     about.institutionNames.map {
                         AboutLine("When ${it.institution} says ${it.name}", "According to you", Removal.Decision(it.decision))
@@ -108,11 +115,8 @@ internal fun aboutPage(
             AboutSection(
                 "Numbers",
                 about.identifiers.map {
-                    AboutLine(
-                        "${it.type} ${it.value}",
-                        according(it.said),
-                        Removal.Fact(TypedFact.AccountId(identifier(it.type, it.value))),
-                    )
+                    val fact = TypedFact.AccountId(identifier(it.type, it.value))
+                    AboutLine("${it.type} ${it.value}", according(it.said), Removal.Fact(fact), move = fact)
                 },
             ),
             AboutSection("Owner", about.owners.map { AboutLine(it.name, according(it.said), Removal.Fact(TypedFact.Owner(it.person))) }),
@@ -123,7 +127,7 @@ internal fun aboutPage(
                         AboutLine(
                             it.name,
                             removal = Removal.Cleared(Setting.FeeAccount(null)),
-                            link = (it.key as? AccountKey.Linked)?.id,
+                            opens = (it.key as? AccountKey.Linked)?.id?.let { id -> AccountRef(id) },
                         )
                     },
                 ),
@@ -141,6 +145,16 @@ internal fun aboutPage(
                 about.merged.map { AboutLine(it.name, "Merged on ${dayText(it.at.take(10))}", Removal.Merged(it.decision)) },
             ),
             AboutSection("In comparisons", about.comparisons.map { AboutLine("In ${it.comparison}: ${it.name}") }),
+            AboutSection(
+                "Went through it",
+                listOfNotNull(
+                    if (through == 0) {
+                        null
+                    } else {
+                        AboutLine("${counted(through.toLong(), "payment")} of others went through it", opens = ThroughRef(about.id))
+                    },
+                ),
+            ),
             AboutSection(
                 "Payments",
                 listOf(
