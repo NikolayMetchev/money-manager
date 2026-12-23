@@ -1,0 +1,67 @@
+load("@rules_java//java:java_binary.bzl", "java_binary")
+load("//bazel/kmp:defs.bzl", "kmp_library", "kmp_test")
+
+# The only module that uses both apps, the old one and v2 (docs/v2/plan, G4). It goes with the old one.
+# gazelle:kmp_generate true
+# Every scenario imports its files into a fresh database.
+# gazelle:kmp_test_size medium
+
+kmp_library(
+    name = "comparison",
+    common_srcs = glob(["src/commonMain/kotlin/**/*.kt"]),
+    jvm_deps = [
+        "//app/csvimporter",
+        "//app/db/core",
+        "@maven_kmp//:kermit",
+        "//core/db",
+        "//core/engine",
+        "//core/strategy",
+        "@maven_kmp//:sqldelight_async_extensions",
+        "//core/model",
+        "@maven_kmp//:kotlinx_serialization_json",
+        "@maven_kmp//:kotlinx_io_core",
+        "//core/queries",
+    ],
+    jvm_srcs = glob(["src/jvmMain/kotlin/**/*.kt"]),
+    visibility = ["//visibility:public"],
+    deps = [
+        "//app/db/di",
+        "//app/model/core",
+        "//test/app/reimportoracle",
+        "//utils/bigdecimal",
+        "@maven_kmp//:kotlinx_coroutines_core",
+    ],
+)
+
+kmp_test(
+    name = "test",
+    size = "medium",
+    associate = ":comparison",
+    common_srcs = glob(["src/commonTest/kotlin/**/*.kt"]),
+    jvm_deps = [
+        "//app/model/core",
+        "//test/app/db",
+        "//core/db",
+        "//core/engine",
+        "//pages/ledger",
+        "@maven_kmp//:sqldelight_async_extensions",
+        "//app/model/reconciliation",
+        "//app/reconciliation",
+    ],
+    jvm_srcs = glob(["src/jvmTest/kotlin/**/*.kt"]),
+    deps = [
+        "//bazel/kmp/deps:kotlin_test",
+        "//test/app/reimportoracle",
+        "//utils/bigdecimal",
+        "//utils/parsers/csv",
+        "@maven_kmp//:kotlinx_coroutines_test",
+    ],
+)
+
+# The comparison on one's own files and database (see RealFiles.kt). It is a program and not a test, as the output of a test
+# is uploaded to BuildBuddy.
+java_binary(
+    name = "real_files",
+    main_class = "com.moneymanager.test.comparison.RealFilesKt",
+    runtime_deps = [":comparison_jvm"],
+)

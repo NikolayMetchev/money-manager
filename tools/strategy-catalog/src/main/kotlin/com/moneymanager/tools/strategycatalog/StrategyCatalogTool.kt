@@ -44,7 +44,9 @@ private const val GBP_CURRENCY_CODE = "GBP"
 fun main(args: Array<String>) {
     val usage = "usage: generate <webpageDir>"
     require(args.size == 2 && args[0] == "generate") { usage }
-    generateCatalogSite(workspaceFile(args[1]))
+    val webpage = workspaceFile(args[1])
+    generateCatalogSite(webpage)
+    generateV2Catalogue(webpage)
 }
 
 // `bazel run` starts a tool in its runfiles tree, so a relative path names a file in the workspace.

@@ -1,0 +1,121 @@
+package com.moneymanager.core.strategy
+
+import com.moneymanager.core.model.Fact
+import com.moneymanager.core.model.Place
+import com.moneymanager.core.model.SourceRow
+import com.moneymanager.regex.firstMatch
+
+/** A line of a PDF's text, or of a file above its table. [row] is where it is kept. */
+class TextLine(
+    val text: String,
+    val page: Int,
+    val line: Int,
+    val row: SourceRow,
+)
+
+/**
+ * The rows that [Strategy.text] makes of [lines]. A rule applies if its conditions hold and its `capture` fits the line, and its
+ * named groups and `set` values belong to a new row, the row above, or every row. Several rules can apply to one line.
+ */
+fun Strategy.rowsFromText(
+    lines: List<TextLine>,
+    context: Context = Context(),
+): List<Row> = madeFromText(lines, context).let { made -> made.rows.map { MadeRow(made.every + it.values, it.rows, context) } }
+
+/** What the text rules captured from [lines]: what every row has, and each row's own values. */
+internal class MadeText(
+    val every: Map<String, Fact<String>>,
+    val rows: List<MadeValues>,
+)
+
+internal class MadeValues(
+    val values: Map<String, Fact<String>>,
+    val rows: Set<SourceRow>,
+)
+
+internal fun Strategy.madeFromText(
+    lines: List<TextLine>,
+    context: Context = Context(),
+): MadeText {
+    val rows = TextRows(Compiled(), context)
+    for (line in lines) {
+        for (rule in text) rows.apply(rule, line)
+    }
+    return MadeText(rows.every, rows.made.map { [values, sourceRows] -> MadeValues(values, sourceRows) })
+}
+
+/**
+ * What the text rules capture for every row from [lines] above a table's heading, where banks put the sort code and the account
+ * number. A line is its cells, joined by commas.
+ */
+internal fun Strategy.everyRowFromText(lines: List<TextLine>): Map<String, Fact<String>> = madeFromText(lines).every
+
+private class TextRows(
+    val compiled: Compiled,
+    val context: Context,
+) {
+    val every = LinkedHashMap<String, Fact<String>>()
+    val made = mutableListOf<Pair<LinkedHashMap<String, Fact<String>>, MutableSet<SourceRow>>>()
+
+    fun apply(
+        rule: Rule,
+        line: TextLine,
+    ) {
+        val place = listOf(Place.Cell(line.row.sheet, line.row.row, 0))
+        val lineContext =
+            context +
+                mapOf(
+                    "@text" to Fact(line.text, place),
+                    "@page" to Fact(line.page.toString(), place),
+                    "@line" to Fact(line.line.toString(), place),
+                )
+        // What has been captured so far: the row above, then what every row has.
+        val current = made.lastOrNull()?.first.orEmpty()
+        val before = Evaluation(MadeRow(every + current, setOf(line.row), lineContext), emptyMap(), compiled)
+        if (!rule.conditions.all { before.holds(it) }) return
+        val captured = rule.then.capture?.let { capture(it, line.text, place) ?: return } ?: LinkedHashMap()
+        val after = Evaluation(MadeRow(every + current + captured, setOf(line.row), lineContext), emptyMap(), compiled)
+        for ([name, value] in rule.then.set) after.text(value)?.let { captured[name] = it }
+        when (rule.then.row ?: TextRow.SAME) {
+            TextRow.NEW -> {
+                made += LinkedHashMap(captured) to mutableSetOf(line.row)
+            }
+
+            TextRow.SAME -> {
+                val row = made.lastOrNull() ?: return
+                captured.forEach { [name, value] -> row.first.keepFirst(name, value) }
+                row.second += line.row
+            }
+
+            TextRow.EVERY -> {
+                captured.forEach { [name, value] -> every.keepFirst(name, value) }
+            }
+        }
+    }
+
+    /** The named groups of [pattern] in [text], or null if it doesn't fit. A blank group is left out. */
+    private fun capture(
+        pattern: String,
+        text: String,
+        place: List<Place>,
+    ): LinkedHashMap<String, Fact<String>>? {
+        val match = compiled.regex(pattern).firstMatch(text) ?: return null
+        val groups = match.groups as? MatchNamedGroupCollection
+        val captured = LinkedHashMap<String, Fact<String>>()
+        for (name in groupNames(pattern)) {
+            val value = groups?.get(name)?.value?.trim()
+            if (!value.isNullOrEmpty()) captured[name] = Fact(value, place)
+        }
+        return captured
+    }
+}
+
+/** The names of a pattern's groups, in order and once each. */
+internal fun groupNames(pattern: String): List<String> =
+    GROUP_NAME
+        .findAll(pattern)
+        .map { it.groupValues[1] }
+        .distinct()
+        .toList()
+
+private val GROUP_NAME = Regex("""\(\?<([a-zA-Z][a-zA-Z0-9]*)>""")

@@ -1,0 +1,30 @@
+@file:OptIn(ExperimentalWasmJsInterop::class)
+
+package com.moneymanager.test.core.db
+
+import app.cash.sqldelight.db.use
+import com.moneymanager.core.db.WebLedgerStore
+import com.moneymanager.core.db.sql.MoneyManagerDatabase
+import com.moneymanager.sqlite3.driver.WebSqliteDriver
+import com.moneymanager.sqlite3.driver.sqliteRequest
+import com.moneymanager.test.sqlite3.MemorySqliteChannel
+import org.khronos.webgl.toByteArray
+import kotlin.js.ExperimentalWasmJsInterop
+import kotlin.random.Random
+
+actual fun testLedgers(onCreate: suspend (MoneyManagerDatabase) -> Unit): TestLedgers {
+    val name = "/mm-ledger-${Random.nextLong().toULong()}.db"
+    return TestLedgers(WebLedgerStore(MemorySqliteChannel, onCreate), name) {
+        val _ = MemorySqliteChannel.send(sqliteRequest("delete", name))
+    }
+}
+
+actual suspend fun TestLedgers.writeOtherDatabase(versionOne: Boolean) {
+    val _ = MemorySqliteChannel.send(sqliteRequest("open", location))
+    WebSqliteDriver(MemorySqliteChannel, location).use { driver ->
+        otherTables(versionOne).forEach { driver.execute(null, it, 0).await() }
+    }
+}
+
+actual suspend fun TestLedgers.readBytes(): ByteArray =
+    checkNotNull(MemorySqliteChannel.send(sqliteRequest("read", location)).bytes).toByteArray()

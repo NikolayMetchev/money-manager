@@ -1,0 +1,26 @@
+load("//bazel/kmp:optional.bzl", "WEB_ONLY")
+load("//bazel/kmp:web.bzl", "WEB_TARGETS", "kt_web_group", "npm_package")
+
+# SQLite-WASM snapshots are used by both the app's database worker and the new import engine.
+npm_package(
+    name = "package",
+    package_name = "@moneymanager/sqlite-snapshot",
+    srcs = [
+        "package.json",
+        "snapshot.mjs",
+    ],
+    target_compatible_with = WEB_ONLY,
+    visibility = ["//visibility:public"],
+)
+
+[
+    kt_web_group(
+        name = "web_" + target,
+        npm = [":package"],
+        target = target,
+        target_compatible_with = WEB_ONLY,
+        visibility = ["//visibility:public"],
+        deps = ["@maven_kmp//:sqlite_wasm_" + target],
+    )
+    for target in WEB_TARGETS
+]

@@ -1,0 +1,71 @@
+package com.moneymanager.core.db
+
+import app.cash.sqldelight.db.QueryResult
+import app.cash.sqldelight.driver.jdbc.sqlite.JdbcSqliteDriver
+import com.moneymanager.core.db.sql.MoneyManagerDatabase
+import kotlinx.io.files.Path
+import java.net.URI
+import java.util.Properties
+
+/** Databases in files, on the desktop.  `onCreate` fills a new one. */
+class FileLedgerStore(
+    private val onCreate: suspend (MoneyManagerDatabase) -> Unit = {},
+) : LedgerStore {
+    override fun canonical(location: String): String = absoluteLocation(location)
+
+    override suspend fun exists(location: String): Boolean = ledgerFileExists(Path(canonical(location)))
+
+    override suspend fun open(location: String): Ledger {
+        val path = Path(canonical(location))
+        return openLedger(
+            location = path.toString(),
+            exists = ledgerFileExists(path),
+            format = { detectLedgerFormat(path) },
+            connect = {
+                createParentDirectories(path)
+                LedgerDriver("jdbc:sqlite:$path", ledgerProperties())
+            },
+            delete = { deleteLedgerFiles(path) },
+            onCreate = onCreate,
+            image = { fileImage(it, path) },
+        )
+    }
+
+    override suspend fun replace(
+        location: String,
+        image: ByteArray,
+    ) {
+        replaceLedgerFile(Path(canonical(location)), image, ::detectLedgerFormat) { open(location).use { it.mark() } }
+    }
+
+    override suspend fun delete(location: String) = deleteLedgerFiles(Path(canonical(location)))
+}
+
+suspend fun <T> withFileLedger(
+    path: Path,
+    block: suspend (MoneyManagerDatabase) -> T,
+): T = FileLedgerStore().open(path.toString()).use { block(it.database) }
+
+internal fun ledgerProperties(): Properties =
+    Properties().apply {
+        setProperty("foreign_keys", "true")
+        setProperty("busy_timeout", BUSY_TIMEOUT_MILLIS.toString())
+    }
+
+private fun detectLedgerFormat(path: Path): LedgerFormat {
+    if (!hasSqliteHeader(path)) return LedgerFormat.UNKNOWN
+    val encodedPath = URI(null, null, path.toString(), null).rawPath
+    return JdbcSqliteDriver("jdbc:sqlite:file:$encodedPath?mode=ro&immutable=1").use { driver ->
+        ledgerFormat(
+            driver
+                .executeQuery(null, TABLE_NAMES, { cursor ->
+                    QueryResult.Value(
+                        buildSet {
+                            while (cursor.next().value) add(checkNotNull(cursor.getString(0)))
+                        },
+                    )
+                }, 0)
+                .value,
+        )
+    }
+}

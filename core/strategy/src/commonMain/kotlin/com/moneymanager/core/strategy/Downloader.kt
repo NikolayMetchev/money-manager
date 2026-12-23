@@ -1,0 +1,396 @@
+package com.moneymanager.core.strategy
+
+import com.moneymanager.core.model.EventTime
+import kotlinx.coroutines.delay
+import kotlinx.datetime.TimeZone
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonNull
+import kotlin.coroutines.cancellation.CancellationException
+import kotlin.time.Clock
+import kotlin.time.Duration.Companion.milliseconds
+import kotlin.time.Instant
+
+/** One request and the server's answer, as kept. Its [headers] are those anybody may see: never what proves who asked. */
+class Exchange(
+    val request: String,
+    val method: String,
+    val url: String,
+    val headers: Map<String, String>,
+    val requestedAt: Instant,
+    val body: String,
+    val respondedAt: Instant,
+    /** The items of earlier requests it was asked about, by their request's name. */
+    val scopes: Map<String, JsonElement> = emptyMap(),
+    /** Whether the response is stored, or only read. */
+    val keep: Boolean = true,
+)
+
+/** What a download fetched. [coverage] says, for each kind of question asked, up to when everything was fetched. */
+class Download(
+    val exchanges: List<Exchange>,
+    val coverage: Map<String, Instant>,
+    /** What the server refused, each saying which request. Coverage isn't moved past one. */
+    val errors: List<String>,
+    /** Requests which did not produce readable items. Their public metadata is kept without the refusal body. */
+    val failedRequests: List<Exchange> = emptyList(),
+)
+
+/**
+ * Downloads what [strategy]'s requests ask for, signed with [secrets]. A request whose [Request.window] or time-ordered
+ * paging was fully fetched before starts a week before that `coverage` (unless `full`); `earlier` is what earlier
+ * downloads' requests returned, for the requests that read all of one (`{@deposits[*].coin}`).
+ */
+class Downloader(
+    private val strategy: Strategy,
+    secrets: Map<String, String>,
+    private val http: HttpTransport = PlatformTransport(),
+    private val clock: () -> Instant = { Clock.System.now() },
+    private val sleep: suspend (Long) -> Unit = { delay(it.milliseconds) },
+) {
+    private val api = requireNotNull(strategy.api) { "${strategy.name} isn't an API strategy" }
+    private val signer = Signer(api.auth, secrets, http, api.url.trimEnd('/'), clock)
+    private val compiled = Compiled()
+    private var lastSent: Instant? = null
+
+    suspend fun download(
+        coverage: Map<String, Instant> = emptyMap(),
+        earlier: Map<String, List<JsonElement>> = emptyMap(),
+        full: Boolean = false,
+    ): Download {
+        val now = clock()
+        val walk = Walk(now, if (full) emptyMap() else coverage, earlier)
+        for (request in strategy.requests) {
+            val parents =
+                request.forEach?.let { name -> walk.items[name].orEmpty().map { [item, scopes] -> scopes + (name to item.element) } }
+                    ?: listOf(emptyMap())
+            for (scopes in parents) {
+                val row = walk.row(Item(JsonNull), scopes)
+                if (request.conditions.all { Evaluation(row, emptyMap(), compiled).holds(it) }) walk.request(request, scopes)
+            }
+        }
+        return Download(walk.exchanges, walk.covered, walk.errors, walk.failedRequests)
+    }
+
+    private inner class Walk(
+        val now: Instant,
+        val coverage: Map<String, Instant>,
+        val earlier: Map<String, List<JsonElement>>,
+    ) {
+        val exchanges = mutableListOf<Exchange>()
+        val failedRequests = mutableListOf<Exchange>()
+        val covered = mutableMapOf<String, Instant>()
+        val errors = mutableListOf<String>()
+
+        /** Each request's items so far, with the scopes they were asked in. */
+        val items = mutableMapOf<String, MutableList<Pair<Item, Map<String, JsonElement>>>>()
+
+        fun row(
+            item: Item,
+            scopes: Map<String, JsonElement>,
+        ): ItemRow {
+            val lists =
+                (earlier.keys + items.keys).associateWith { name ->
+                    earlier[name].orEmpty().map { element -> Item(element) } + items[name].orEmpty().map { pair -> pair.first }
+                }
+            return ItemRow(item, scopes = scopes.mapValues { Item(it.value) }, lists = lists)
+        }
+
+        suspend fun request(
+            request: Request,
+            scopes: Map<String, JsonElement>,
+        ) {
+            val row = row(Item(JsonNull), scopes)
+            val evaluation = Evaluation(row, emptyMap(), compiled)
+            val path = evaluation.text(Value.Text(request.path))?.value ?: request.path
+            val query = request.query.mapNotNull { [name, value] -> evaluation.text(value)?.let { name to it.value } }
+            val form = request.form.mapNotNull { [name, value] -> evaluation.text(value)?.let { name to it.value } }
+            val key = coverageKey(request.method, path, query)
+            val since = coverage[key]
+            val window = request.window
+            if (window == null) {
+                val pages = Pages(request, path, query, form, scopes, timeFloor = since?.let { it - OVERLAP })
+                if (pages.walk(null) == WindowEnd.DONE && request.paging?.formats?.isNotEmpty() == true) covered[key] = now
+                return
+            }
+            var reached: Instant? = null
+            for (each in windows(window, now, since)) {
+                val bounds =
+                    listOfNotNull(
+                        window.from to windowText(each.from, window.format),
+                        window.to?.let { it to windowText(each.to, window.format) },
+                    )
+                val result = Pages(request, path, query + bounds, form, scopes, timeFloor = null).walk(window)
+                if (result == WindowEnd.FAILED) break
+                reached = each.to
+            }
+            reached?.let { covered[key] = it }
+        }
+
+        private inner class Pages(
+            val request: Request,
+            val path: String,
+            val query: List<Pair<String, String>>,
+            val form: List<Pair<String, String>>,
+            val scopes: Map<String, JsonElement>,
+            val timeFloor: Instant?,
+        ) {
+            private var previous: String? = null
+            private var offset = if (request.paging?.pages == true) 1L else 0L
+
+            suspend fun walk(window: Window?): WindowEnd {
+                val paging = request.paging
+                val size = paging?.sizeParameter?.let { name -> listOf(name to paging.size.toString()) }.orEmpty()
+                var asked = paging?.takeIf { p -> p.kind == PagingKind.OFFSET }?.let { p -> listOf(p.send to offset.toString()) }.orEmpty()
+                repeat(MAX_PAGES) {
+                    // What a page asks for replaces where the request starts: `fromId=0`, then after the last one.
+                    val first = query.filter { [name, _] -> asked.none { it.first == name } }
+                    val sent = send(request, path, first + size + asked, form) ?: return WindowEnd.FAILED
+                    val json = runCatching { Json.parseToJsonElement(sent.reply.body) }.getOrNull()
+                    val whole = row(Item(json ?: JsonNull), scopes)
+                    if (json == null || sent.reply.status !in OK || !request.ok.all { condition -> holds(whole, condition) }) {
+                        return refused(sent, json, whole, window)
+                    }
+                    val found = itemsOf(json, request.items, null)
+                    exchanges += sent.exchange(scopes)
+                    items.getOrPut(request.name) { mutableListOf() } += found.map { item -> item to scopes }
+                    asked = paging?.let { p -> next(p, whole, found) } ?: return WindowEnd.DONE
+                }
+                errors += "${request.name}: more than $MAX_PAGES pages"
+                return WindowEnd.FAILED
+            }
+
+            private fun holds(
+                row: ItemRow,
+                condition: Condition,
+            ) = Evaluation(row, emptyMap(), compiled).holds(condition)
+
+            /** A window the server won't answer is passed over if [Window.skip] says so; anything else refused fails. */
+            private fun refused(
+                sent: Sent,
+                json: JsonElement?,
+                whole: ItemRow,
+                window: Window?,
+            ): WindowEnd {
+                failedRequests += sent.failedExchange()
+                val skip = window?.skip.orEmpty()
+                if (json != null && skip.isNotEmpty() && skip.all { condition -> holds(whole, condition) }) return WindowEnd.SKIPPED
+                errors += "${request.name}: the server answered ${sent.reply.status}: ${sent.reply.body.take(ERROR_LENGTH)}"
+                return WindowEnd.FAILED
+            }
+
+            /** What asks for the page after this one, or null when this was the last. */
+            private fun next(
+                paging: Paging,
+                whole: ItemRow,
+                found: List<Item>,
+            ): List<Pair<String, String>>? =
+                when (paging.kind) {
+                    PagingKind.OFFSET -> {
+                        nextOffset(paging, found)
+                    }
+
+                    PagingKind.TOKEN -> {
+                        nextToken(paging, Evaluation(whole, emptyMap(), compiled), previous)?.let { token ->
+                            previous = token
+                            if (paging.link) {
+                                linkQuery(token).filter { paging.linkQuery.isEmpty() || it.first in paging.linkQuery }
+                            } else {
+                                listOf(
+                                    paging.send to token,
+                                )
+                            }
+                        }
+                    }
+
+                    PagingKind.LAST -> {
+                        afterLast(paging, found)
+                    }
+                }
+
+            private fun nextOffset(
+                paging: Paging,
+                found: List<Item>,
+            ): List<Pair<String, String>>? {
+                val full = paging.size?.let { size -> found.size >= size } ?: found.isNotEmpty()
+                if (!full) return null
+                offset += if (paging.pages) 1 else found.size.toLong()
+                return listOf(paging.send to offset.toString())
+            }
+
+            /** The page after the last item's id or time; none after a short page, or once the times reach the last download. */
+            private fun afterLast(
+                paging: Paging,
+                found: List<Item>,
+            ): List<Pair<String, String>>? {
+                val last = found.lastOrNull()?.takeUnless { paging.size != null && found.size < paging.size }
+                val value =
+                    last?.let { item ->
+                        paging.read?.let { read -> Evaluation(row(item, scopes), emptyMap(), compiled).text(Value.Text("{$read}"))?.value }
+                    }
+                if (value.isNullOrBlank() || value == previous) return null
+                if (before(value, paging.formats)) return null
+                previous = value
+                val sent = value.toLongOrNull()?.takeIf { paging.add != 0L }?.let { number -> (number + paging.add).toString() } ?: value
+                return listOf(paging.send to sent)
+            }
+
+            /** Whether [value], a time, is before where this walk starts, so the pages after it were fetched last time. */
+            private fun before(
+                value: String,
+                formats: List<String>,
+            ): Boolean {
+                val floor = timeFloor ?: return false
+                val time = formats.firstNotNullOfOrNull { compiled.format(it).parse(value, TimeZone.UTC, null) } ?: return false
+                val instant = (time as? EventTime.Exact)?.instant ?: return false
+                return instant < floor
+            }
+        }
+
+        /** Sends one request, waiting as the server asks: its status and body, or null if it couldn't be sent. */
+        @Suppress("TooGenericExceptionCaught") // Whatever the connection throws fails this request, not the whole download.
+        suspend fun send(
+            request: Request,
+            path: String,
+            query: List<Pair<String, String>>,
+            form: List<Pair<String, String>>,
+        ): Sent? {
+            val absolute = path.startsWith("http")
+            val server =
+                if (absolute) {
+                    path.substringBefore("://") + "://" + path.substringAfter("://").substringBefore('/')
+                } else {
+                    api.url
+                        .trimEnd('/')
+                }
+            val relative = if (absolute) "/" + path.substringAfter("://").substringAfter('/', "") else path
+            val unsigned =
+                Unsigned(
+                    request.method.uppercase(),
+                    server,
+                    relative,
+                    query,
+                    form,
+                    api.headers,
+                    request.name,
+                    api.json,
+                    request.signed,
+                    api.formParameters,
+                )
+            repeat(api.pace.tries) { attempt ->
+                pace()
+                val requestedAt = clock()
+                var sentRequest = false
+                val reply =
+                    try {
+                        val call = signer.sign(unsigned)
+                        sentRequest = true
+                        val first = http.send(call)
+                        signer.answer(call, first)?.let { http.send(it) } ?: first
+                    } catch (e: MissingSecretException) {
+                        throw e
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (e: Exception) {
+                        if (sentRequest) failedRequests += failedExchange(request, unsigned, requestedAt)
+                        errors += "${request.name}: ${e.message}"
+                        return null
+                    }
+                if (reply.status in api.pace.tooMany && attempt < api.pace.tries - 1) {
+                    failedRequests += failedExchange(request, unsigned, requestedAt)
+                    sleep((reply.headers["retry-after"]?.toLongOrNull() ?: api.pace.wait) * MILLIS)
+                    return@repeat
+                }
+                return Sent(request, unsigned, requestedAt, reply, clock())
+            }
+            return null
+        }
+
+        private suspend fun pace() {
+            val every = api.pace.every
+            val last = lastSent
+            if (every > 0 && last != null) {
+                val wait = every - (clock() - last).inWholeMilliseconds
+                if (wait > 0) sleep(wait)
+            }
+            lastSent = clock()
+        }
+    }
+
+    private inner class Sent(
+        val request: Request,
+        val unsigned: Unsigned,
+        val requestedAt: Instant,
+        val reply: HttpReply,
+        val respondedAt: Instant,
+    ) {
+        fun failedExchange(): Exchange = failedExchange(request, unsigned, requestedAt)
+
+        fun exchange(scopes: Map<String, JsonElement>): Exchange =
+            Exchange(request.name, unsigned.method, unsigned.url, api.headers, requestedAt, reply.body, respondedAt, scopes, request.keep)
+    }
+
+    private fun failedExchange(
+        request: Request,
+        unsigned: Unsigned,
+        requestedAt: Instant,
+    ) = Exchange(request.name, unsigned.method, unsigned.url, api.headers, requestedAt, "", clock(), keep = false)
+
+    private enum class WindowEnd { DONE, SKIPPED, FAILED }
+}
+
+/**
+ * What a request asks, without its dates and pages: the coverage it moves. Two requests to one path with different
+ * questions (`type=deposit`, `type=withdrawal`) each have their own.
+ */
+fun coverageKey(
+    method: String,
+    path: String,
+    query: List<Pair<String, String>>,
+): String = method.uppercase() + " " + path + query.sortedBy { it.first }.let { if (it.isEmpty()) "" else "?" + encode(it) }
+
+/**
+ * The token that asks for the next page, as it is sent: decoded if [Paging.decode]. None when it is blank, absent, or the
+ * one just sent, as a server that echoes it back has nothing more.
+ */
+internal fun nextToken(
+    paging: Paging,
+    response: Evaluation,
+    sent: String?,
+): String? {
+    val read = paging.read?.let { response.text(Value.Text("{$it}"))?.value } ?: return null
+    val token = if (paging.decode) runCatching { percentDecode(read) }.getOrDefault(read) else read
+    return token.takeIf { it.isNotBlank() && it != sent }
+}
+
+/** The query of a next-page link, which asks for that page. */
+private fun linkQuery(link: String): List<Pair<String, String>> =
+    link
+        .substringAfter('?', "")
+        .split('&')
+        .filter { it.isNotEmpty() }
+        .map { it.substringBefore('=').let(::percentDecode) to it.substringAfter('=', "").let(::percentDecode) }
+
+internal fun percentDecode(text: String): String {
+    val bytes = mutableListOf<Byte>()
+    var at = 0
+    while (at < text.length) {
+        val c = text[at]
+        if (c == '%' && ENCODED.matchesAt(text, at)) {
+            bytes += text.substring(at + 1, at + HEX_END).toInt(HEX).toByte()
+            at += HEX_END
+        } else {
+            bytes += c.toString().encodeToByteArray().toList()
+            at++
+        }
+    }
+    return bytes.toByteArray().decodeToString()
+}
+
+private val ENCODED = Regex("%[0-9A-Fa-f]{2}")
+private val OK = 200..299
+private const val MAX_PAGES = 10_000
+private const val ERROR_LENGTH = 200
+private const val MILLIS = 1000L
+private const val HEX = 16
+private const val HEX_END = 3

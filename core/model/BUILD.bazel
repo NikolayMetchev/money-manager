@@ -1,0 +1,60 @@
+load("//bazel/kmp:defs.bzl", "kmp_library", "kmp_test")
+
+# gazelle:kmp_generate true
+# gazelle:kmp_plugins serialization
+# gazelle:kmp_export @maven_kmp//:kotlinx_serialization_core
+# gazelle:kmp_export @maven_kmp//:kotlinx_serialization_json
+# gazelle:kmp_targets android linuxArm64 linuxX64 macosArm64 mingwX64 web
+# gazelle:kmp_export //utils/bigdecimal
+# gazelle:kmp_export @maven_kmp//:kotlinx_datetime
+# gazelle:kmp_keep_dep @maven_kmp//:js_joda_timezone webMain
+
+kmp_library(
+    name = "model",
+    android = True,
+    common_srcs = glob(["src/commonMain/kotlin/**/*.kt"]),
+    keep_deps = ["@maven_kmp//:js_joda_timezone"],
+    native_targets = [
+        "linuxArm64",
+        "linuxX64",
+        "macosArm64",
+        "mingwX64",
+    ],
+    plugins = ["serialization"],
+    visibility = ["//visibility:public"],
+    web_deps = ["@maven_kmp//:js_joda_timezone"],
+    web_srcs = glob(["src/webMain/kotlin/**/*.kt"]),
+    web_targets = [
+        "wasmJs",
+        "js",
+    ],
+    exports = [
+        "//utils/bigdecimal",
+        "@maven_kmp//:kotlinx_datetime",
+        "@maven_kmp//:kotlinx_serialization_core",
+        "@maven_kmp//:kotlinx_serialization_json",
+    ],
+)
+
+kmp_test(
+    name = "test",
+    android = True,
+    associate = ":model",
+    common_srcs = glob(["src/commonTest/kotlin/**/*.kt"]),
+    native_targets = [
+        "linuxArm64",
+        "linuxX64",
+        "macosArm64",
+        "mingwX64",
+    ],
+    plugins = ["serialization"],
+    web_targets = [
+        "wasmJs",
+        "js",
+    ],
+    deps = [
+        "//bazel/kmp/deps:kotlin_test",
+        "//utils/bigdecimal",
+        "@maven_kmp//:kotlinx_datetime",
+    ],
+)

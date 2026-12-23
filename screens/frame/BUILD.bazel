@@ -1,0 +1,53 @@
+load("//bazel/kmp:defs.bzl", "kmp_library", "kmp_test")
+
+# gazelle:kmp_generate true
+# gazelle:kmp_export //pages/ledger
+# gazelle:kmp_targets android web
+# gazelle:kmp_web_tests false
+# gazelle:kmp_android_host_tests false
+# gazelle:kmp_keep_dep //bazel/kmp/deps:compose_desktop_current_os jvmTest
+# gazelle:kmp_test_jvm_flags -Djava.awt.headless=true -Dskiko.test.harness=true
+
+kmp_library(
+    name = "frame",
+    android = True,
+    android_deps = ["@maven_kmp//:androidx_compose_material3"],
+    common_srcs = glob(["src/commonMain/kotlin/**/*.kt"]),
+    js_deps = ["@maven_kmp//:compose_material3"],
+    jvm_deps = ["@maven_kmp//:compose_material3_desktop"],
+    metadata_deps = ["@maven_kmp//:compose_material3"],
+    plugins = ["compose"],
+    visibility = ["//visibility:public"],
+    wasm_js_deps = ["@maven_kmp//:compose_material3"],
+    web_targets = [
+        "wasmJs",
+        "js",
+    ],
+    exports = ["//pages/ledger"],
+    deps = [
+        "//pages/frame",
+        "@maven_kmp//:androidx_compose_runtime",
+        "@maven_kmp//:androidx_compose_runtime_runtime_saveable",
+        "@maven_kmp//:compose_foundation",
+        "@maven_kmp//:compose_ui",
+        "@maven_kmp//:org_jetbrains_compose_foundation_foundation_layout",
+    ],
+)
+
+kmp_test(
+    name = "test",
+    associate = ":frame",
+    common_srcs = glob(["src/commonTest/kotlin/**/*.kt"]),
+    jvm_deps = ["//bazel/kmp/deps:compose_desktop_current_os"],
+    jvm_flags = [
+        "-Djava.awt.headless=true",
+        "-Dskiko.test.harness=true",
+    ],
+    keep_deps = ["//bazel/kmp/deps:compose_desktop_current_os"],
+    plugins = ["compose"],
+    deps = [
+        "//bazel/kmp/deps:kotlin_test",
+        "//pages/frame",
+        "@maven_kmp//:compose_ui_test_desktop",
+    ],
+)

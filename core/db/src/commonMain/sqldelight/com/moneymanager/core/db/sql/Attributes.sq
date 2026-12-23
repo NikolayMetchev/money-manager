@@ -1,0 +1,196 @@
+CREATE TABLE record_sub_line (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    record_line_id INTEGER NOT NULL,
+    position INTEGER NOT NULL,
+    description TEXT NOT NULL CHECK (length(trim(description)) > 0),
+    amount TEXT NOT NULL
+        CHECK ((amount GLOB '[0-9]*' OR amount GLOB '-[1-9]*') AND substr(amount, 2) NOT GLOB '*[^0-9]*'),
+    FOREIGN KEY (record_line_id) REFERENCES record_line(id) ON DELETE CASCADE,
+    UNIQUE (record_line_id, position)
+);
+
+CREATE TABLE attribute_name (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    name TEXT NOT NULL COLLATE NOCASE UNIQUE CHECK (length(trim(name)) > 0)
+);
+
+CREATE TABLE record_attribute (
+    record_id INTEGER NOT NULL,
+    attribute_name_id INTEGER NOT NULL,
+    value TEXT NOT NULL CHECK (length(trim(value)) > 0),
+    PRIMARY KEY (record_id, attribute_name_id),
+    FOREIGN KEY (record_id) REFERENCES transaction_record(id) ON DELETE CASCADE,
+    FOREIGN KEY (attribute_name_id) REFERENCES attribute_name(id) ON DELETE RESTRICT
+) WITHOUT ROWID;
+
+CREATE INDEX idx_record_attribute_value ON record_attribute(attribute_name_id, value);
+
+CREATE TABLE decision_attribute (
+    decision_id INTEGER PRIMARY KEY NOT NULL,
+    attribute_name_id INTEGER NOT NULL,
+    value TEXT NOT NULL CHECK (length(trim(value)) > 0),
+    FOREIGN KEY (decision_id) REFERENCES decision(id) ON DELETE CASCADE,
+    FOREIGN KEY (attribute_name_id) REFERENCES attribute_name(id) ON DELETE RESTRICT
+);
+
+CREATE INDEX idx_decision_attribute_value ON decision_attribute(attribute_name_id, value);
+
+CREATE TABLE decision_attribute_removed (
+    decision_id INTEGER PRIMARY KEY NOT NULL,
+    attribute_name_id INTEGER NOT NULL,
+    FOREIGN KEY (decision_id) REFERENCES decision(id) ON DELETE CASCADE,
+    FOREIGN KEY (attribute_name_id) REFERENCES attribute_name(id) ON DELETE RESTRICT
+);
+
+CREATE INDEX idx_decision_attribute_removed_name ON decision_attribute_removed(attribute_name_id);
+
+CREATE TABLE entity_attribute (
+    entity_id INTEGER NOT NULL,
+    attribute_name_id INTEGER NOT NULL,
+    value TEXT NOT NULL CHECK (length(trim(value)) > 0),
+    PRIMARY KEY (entity_id, attribute_name_id),
+    FOREIGN KEY (entity_id) REFERENCES entity(id) ON DELETE CASCADE,
+    FOREIGN KEY (attribute_name_id) REFERENCES attribute_name(id) ON DELETE RESTRICT
+) WITHOUT ROWID;
+
+CREATE INDEX idx_entity_attribute_name ON entity_attribute(attribute_name_id);
+
+CREATE TABLE record_line_figure (
+    record_line_id INTEGER PRIMARY KEY NOT NULL,
+    subject TEXT NOT NULL CHECK (length(trim(subject)) > 0),
+    figure TEXT NOT NULL CHECK (length(trim(figure)) > 0),
+    FOREIGN KEY (record_line_id) REFERENCES record_line(id) ON DELETE CASCADE
+);
+
+CREATE INDEX idx_record_line_figure ON record_line_figure(subject, figure);
+
+CREATE TABLE record_sub_line_figure (
+    record_sub_line_id INTEGER PRIMARY KEY NOT NULL,
+    subject TEXT NOT NULL CHECK (length(trim(subject)) > 0),
+    figure TEXT NOT NULL CHECK (length(trim(figure)) > 0),
+    FOREIGN KEY (record_sub_line_id) REFERENCES record_sub_line(id) ON DELETE CASCADE
+);
+
+CREATE INDEX idx_record_sub_line_figure ON record_sub_line_figure(subject, figure);
+
+attributesForRecord:
+SELECT attribute_name.name, record_attribute.value
+FROM record_attribute JOIN attribute_name ON attribute_name.id = record_attribute.attribute_name_id
+WHERE record_attribute.record_id = ? ORDER BY attribute_name.name;
+
+eventTimeRanges:
+SELECT record_attribute.record_id, attribute_name.name, record_attribute.value AS time_bound
+FROM record_attribute JOIN attribute_name ON attribute_name.id = record_attribute.attribute_name_id
+WHERE attribute_name.name IN ('Event time range start', 'Event time range end');
+
+linesForFigure:
+SELECT record_line.* FROM record_line_figure
+JOIN record_line ON record_line.id = record_line_figure.record_line_id
+WHERE record_line_figure.subject = ? AND record_line_figure.figure = ?
+ORDER BY record_line.id;
+
+
+CREATE VIEW transaction_attribute AS
+SELECT transaction_id, attribute_name_id, attribute_value FROM (
+    SELECT transaction_id, attribute_name_id, attribute_value, removed,
+        ROW_NUMBER() OVER (
+            PARTITION BY transaction_id, attribute_name_id ORDER BY is_decided DESC, decision_id DESC, produced_at DESC, record_id DESC
+        ) AS position
+    FROM (
+        SELECT transaction_record_match.transaction_id, record_attribute.attribute_name_id, record_attribute.value AS attribute_value,
+            0 AS removed, 0 AS is_decided, 0 AS decision_id, source.produced_at, transaction_record.id AS record_id
+        FROM record_attribute
+        JOIN transaction_record ON transaction_record.id = record_attribute.record_id
+        JOIN source ON source.id = transaction_record.source_id
+        JOIN transaction_record_match ON transaction_record_match.record_id = transaction_record.id
+        UNION ALL
+        SELECT transaction_record_match.transaction_id, decision_attribute.attribute_name_id, decision_attribute.value,
+            0, 1, decision_attribute.decision_id, '', decision_transaction_record.record_id
+        FROM decision_attribute JOIN decision_in_force ON decision_in_force.decision_id = decision_attribute.decision_id
+        JOIN decision_transaction_record ON decision_transaction_record.decision_id = decision_attribute.decision_id
+        JOIN transaction_record_match ON transaction_record_match.record_id = decision_transaction_record.record_id
+        UNION ALL
+        SELECT transaction_record_match.transaction_id, decision_attribute_removed.attribute_name_id, '',
+            1, 1, decision_attribute_removed.decision_id, '', decision_transaction_record.record_id
+        FROM decision_attribute_removed JOIN decision_in_force ON decision_in_force.decision_id = decision_attribute_removed.decision_id
+        JOIN decision_transaction_record ON decision_transaction_record.decision_id = decision_attribute_removed.decision_id
+        JOIN transaction_record_match ON transaction_record_match.record_id = decision_transaction_record.record_id
+    )
+) WHERE position = 1 AND removed = 0;
+
+insertAttributeName:
+INSERT OR IGNORE INTO attribute_name (name) VALUES (?);
+
+attributeNameId:
+SELECT id FROM attribute_name WHERE name = ?;
+
+saveRecordAttribute:
+INSERT INTO record_attribute (record_id, attribute_name_id, value) VALUES (?, ?, ?)
+ON CONFLICT (record_id, attribute_name_id) DO UPDATE SET value = excluded.value;
+
+transactionAttributes:
+SELECT attribute_name.name, transaction_attribute.attribute_value
+FROM transaction_attribute JOIN attribute_name ON attribute_name.id = transaction_attribute.attribute_name_id
+WHERE transaction_id = ? ORDER BY attribute_name.name;
+
+setAttributeDecision:
+INSERT INTO decision_attribute (decision_id, attribute_name_id, value) VALUES (?, ?, ?);
+
+removeAttributeDecision:
+INSERT INTO decision_attribute_removed (decision_id, attribute_name_id) VALUES (?, ?);
+
+saveEntityAttribute:
+INSERT INTO entity_attribute (entity_id, attribute_name_id, value) VALUES (?, ?, ?)
+ON CONFLICT (entity_id, attribute_name_id) DO UPDATE SET value = excluded.value;
+
+removeEntityAttribute:
+DELETE FROM entity_attribute WHERE entity_id = ? AND attribute_name_id = ?;
+
+entityAttributes:
+SELECT attribute_name.name, entity_attribute.value AS attribute_value
+FROM entity_attribute JOIN attribute_name ON attribute_name.id = entity_attribute.attribute_name_id
+WHERE entity_id = ? ORDER BY attribute_name.name;
+
+saveLineFigure:
+INSERT INTO record_line_figure (record_line_id, subject, figure) VALUES (?, ?, ?);
+
+saveSubLine:
+INSERT INTO record_sub_line (record_line_id, position, description, amount) VALUES (?, ?, ?, ?);
+
+saveSubLineFigure:
+INSERT INTO record_sub_line_figure (record_sub_line_id, subject, figure) VALUES (?, ?, ?);
+
+subLinesForFigure:
+SELECT record_sub_line.* FROM record_sub_line_figure
+JOIN record_sub_line ON record_sub_line.id = record_sub_line_figure.record_sub_line_id
+WHERE record_sub_line_figure.subject = ? AND record_sub_line_figure.figure = ?
+ORDER BY record_sub_line.record_line_id, record_sub_line.position;
+
+CREATE TRIGGER figure_not_counted_on_line_and_part BEFORE INSERT ON record_sub_line_figure
+WHEN EXISTS (
+    SELECT 1 FROM record_line_figure
+    JOIN record_sub_line ON record_sub_line.record_line_id = record_line_figure.record_line_id
+    WHERE record_sub_line.id = new.record_sub_line_id AND record_line_figure.subject = new.subject AND record_line_figure.figure = new.figure
+)
+BEGIN
+    SELECT RAISE(ABORT, 'A line and its part cannot count towards the same figure');
+END;
+
+CREATE TRIGGER figure_not_counted_on_part_and_line BEFORE INSERT ON record_line_figure
+WHEN EXISTS (
+    SELECT 1 FROM record_sub_line_figure
+    JOIN record_sub_line ON record_sub_line.id = record_sub_line_figure.record_sub_line_id
+    WHERE record_sub_line.record_line_id = new.record_line_id AND record_sub_line_figure.subject = new.subject AND record_sub_line_figure.figure = new.figure
+)
+BEGIN
+    SELECT RAISE(ABORT, 'A line and its part cannot count towards the same figure');
+END;
+
+clearSubLines:
+DELETE FROM record_sub_line WHERE record_line_id = ?;
+
+allSubLines:
+SELECT record_line_id, description, amount FROM record_sub_line ORDER BY record_line_id, position;
+
+clearLineFigure:
+DELETE FROM record_line_figure WHERE record_line_id = ?;

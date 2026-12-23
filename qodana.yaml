@@ -89,18 +89,23 @@ exclude:
       - app/ui/imports/csv/src/commonTest/kotlin/com/moneymanager/ui/screens/csvstrategy/editor/LegGroupsEditorTest.kt
       - app/ui/transactions/src/commonTest/kotlin/com/moneymanager/ui/screens/transactions/ManualEntriesScreenTest.kt
       - app/ui/transactions/src/commonTest/kotlin/com/moneymanager/ui/screens/transactions/ManualEntriesTradesTest.kt
+      # [5] — common comparison tests return the Kotlin runTest result.
+      - test/comparison/src/commonTest/kotlin/com/moneymanager/test/comparison/ComparisonTest.kt
 
   # Ktor's SelectorManager.close() only cancels the selector's coroutines and returns; the linter lists every
   # Closeable.close() as blocking, so closing the selector after a failed bind reads as blocking in a suspend function.
   - name: BlockingMethodInNonBlockingContext
     paths:
-      - app/remotestorage/googledrive/loopback/src/commonMain/kotlin/com/moneymanager/remotestorage/googledrive/loopback/LoopbackRedirectReceiver.kt
+      # [5] — SQLDelight's generated Schema.create returns an async result that is awaited; it doesn't block.
+      - core/db/src/commonMain/kotlin/com/moneymanager/core/db/LedgerFormat.kt
+      - utils/googledrive/loopback/src/commonMain/kotlin/com/moneymanager/remotestorage/googledrive/loopback/LoopbackRedirectReceiver.kt
 
   # Compose @Composable functions are PascalCase by convention; the community linter has no
   # Compose awareness. ktlint (compose ruleset) polices naming in these modules instead.
   - name: FunctionName
     paths:
       - app/ui
+      - screens
       - app/main/android/src
       # Mosaic composables (the terminal progress widgets, the TUI) follow the same convention.
       - app/terminal/src/commonMain/kotlin/com/moneymanager/terminal/TaskProgressView.kt
@@ -110,10 +115,20 @@ exclude:
   # [3] — `?: error(...)` inside runMoneyManagerComposeUiTest/use{} lambdas.
   - name: KotlinUnreachableCode
     paths:
+      # [5] — the loop over the stored files' generated rows; ReadAgainTest runs it.
+      - core/imports/src/commonMain/kotlin/com/moneymanager/core/imports/ReadAgain.kt
+      # [5] — `awaitAsOneOrNull() ?: return` over generated queries, as for DecisionsKept.kt below. PlacesTest and
+      # QuerySpeedTest run what follows.
+      - core/queries/src/commonMain/kotlin/com/moneymanager/core/queries/DetailQueries.kt
+      # [5] — restore reads SQLDelight connection rows; ConnectionsTest exercises this path.
+      - core/strategy/src/commonMain/kotlin/com/moneymanager/core/strategy/Connections.kt
+      # [5] — `awaitAsOneOrNull() ?: return false` in addsUpWithoutUnidentified, as for DecisionsKept.kt below. GapsTest's
+      # gap tests run what follows.
+      - core/engine/src/commonMain/kotlin/com/moneymanager/core/engine/Gaps.kt
       - app/ui/core/src/commonTest/kotlin/com/moneymanager/ui/screens/CsvAccountSourceAuditE2ETest.kt
       - app/ui/core/src/commonTest/kotlin/com/moneymanager/ui/screens/MonzoImportAuditE2ETest.kt
       - app/ui/core/src/commonTest/kotlin/com/moneymanager/ui/screens/CsvReimportE2ETest.kt
-      - app/importfilesource/localfolder/src/androidMain/kotlin/com/moneymanager/importfilesource/localfolder/SafFolderImportFileSource.kt
+      - utils/importfilesource/localfolder/src/androidMain/kotlin/com/moneymanager/importfilesource/localfolder/SafFolderImportFileSource.kt
       # [5] — `awaitAsOneOrNull() ?: return` (or `?: throw`): SQLDelight's generated queries reach the model as
       # compiled classes, and the linter takes the async query's row as always null, so everything after the
       # elvis looks unreachable. Each file's tests run that code.
@@ -124,18 +139,34 @@ exclude:
       - app/db/write/src/commonMain/kotlin/com/moneymanager/database/repository/write/CsvImportWriteRepositoryImpl.kt
       - app/db/write/src/commonMain/kotlin/com/moneymanager/database/repository/write/TradeWriteRepositoryImpl.kt
       - app/db/write/src/commonMain/kotlin/com/moneymanager/database/repository/write/TransactionWriteRepositoryImpl.kt
+      - core/engine/src/commonMain/kotlin/com/moneymanager/core/engine/DecisionsKept.kt
+      # [5] — the same, for `maxByOrNull { … } ?: continue` over the generated rows of a leg's lines.
+      - core/engine/src/commonMain/kotlin/com/moneymanager/core/engine/NewerEvidence.kt
+      # [3] — the same defect for `for ([a, b] in …)` with `?: continue` inside: the body of keptMatching's loop over
+      # the set-aside lines looks unreachable (and its result constant). EntityEditsTest's suggestion test runs it.
+      - core/engine/src/commonMain/kotlin/com/moneymanager/core/engine/EntityMerges.kt
       # The version check after `json.decodeFromString` (in a try whose catch throws) runs — the vault's
       # "newer version is refused" test exercises it; the linter resolves the reified call to Nothing.
       - utils/credentialvault/src/commonMain/kotlin/com/moneymanager/credentialvault/CredentialVaultImpl.kt
       # [5] — `series ?: return` after rememberFlowAsStateWithSchemaErrorHandling(initial = null): the flow's type
       # doesn't resolve, so the state reads as always null. BalanceReconciliationScreenTest renders what follows.
       - app/ui/imports/reconciliation/src/commonMain/kotlin/com/moneymanager/ui/screens/reconciliation/BalanceReconciliationScreen.kt
+      # [5] — the downloader resolves and executes the window and request branches in API replay tests.
+      - core/strategy/src/commonMain/kotlin/com/moneymanager/core/strategy/Downloader.kt
+      # [5] — the common Value variants resolve in Kotlin compiles and strategy tests execute the branches.
+      - core/strategy/src/commonMain/kotlin/com/moneymanager/core/strategy/Evaluation.kt
+      # [3][5] — the PDF row alignment tests exercise the scan slope estimator and its return values.
+      - utils/parsers/pdf/src/commonMain/kotlin/com/moneymanager/pdf/ScanSlope.kt
 
   # Compile-verified: these opt-ins are still required (ExperimentalMaterial3Api on
   # ExposedDropdownMenuBox/menuAnchor, ExperimentalTestApi on runComposeUiTest) — removing them
   # breaks the build. EAP false positive.
   - name: UnnecessaryOptInAnnotation
     paths:
+      # [5] — the native SQLite cinterop requires ExperimentalForeignApi in native compiles.
+      - utils/sqlite3/src/nativeMain/kotlin/com/moneymanager/sqlite3/TableNames.kt
+      - utils/sqlite3/src/nativeMain/kotlin/com/moneymanager/sqlite3/OpenStatements.kt
+      - utils/sqlite3/driver/src/nativeMain/kotlin/com/moneymanager/sqlite3/driver/NativeSqliteDrivers.kt
       # Native interop requires this in Bazel, while Qodana analyses the JVM model.
       - utils/parsers/ocr/src/nativeMain/kotlin/com/moneymanager/ocr/Ocr.native.kt
       # [5] — native code is analysed against the JVM (each module's `:<name>_ide_native`), where kotlinx.cinterop,
@@ -151,6 +182,9 @@ exclude:
       - app/ui
       # [5] — native-only sources belong to no module, so cinterop's opt-ins look unneeded.
       - utils/parsers/pdf/src/nativeMain
+      # [5] — the native SQLite cinterop requires ExperimentalForeignApi in native compiles.
+      - core/strategy/src/nativeMain/kotlin/com/moneymanager/core/strategy/PlatformSqlite.kt
+      - utils/sqlite3/src/nativeMain/kotlin/com/moneymanager/sqlite3/Snapshot.kt
 
   # [2] — the project compiles (so every expect has its actuals); the linter's KMP model doesn't
   # see the platform source sets that hold them.
@@ -165,6 +199,7 @@ exclude:
   - name: EditorConfigKeyCorrectness
     paths:
       - app/ui/.editorconfig
+      - screens/.editorconfig
       - app/terminal/.editorconfig
       - app/tui/.editorconfig
       - app/presenter/.editorconfig
@@ -207,11 +242,11 @@ exclude:
       - app/csvimporter/src/commonMain/kotlin/com/moneymanager/csvimporter/ImportDirectoryDiscovery.kt
       - app/csvimporter/src/commonMain/kotlin/com/moneymanager/csvimporter/ImportDirectoryScanner.kt
       - app/importdirectory/src/commonMain/kotlin/com/moneymanager/importdirectory/ImportDirectoryService.kt
-      - app/importfilesource/localfolder/src/commonMain/kotlin/com/moneymanager/importfilesource/localfolder/LocalFolderImportFileSource.kt
-      - app/remotestorage/googledrive/src/commonMain/kotlin/com/moneymanager/remotestorage/googledrive/DriveImportFileSource.kt
-      - app/remotestorage/googledrive/src/commonMain/kotlin/com/moneymanager/remotestorage/googledrive/GoogleDriveProvider.kt
-      - app/remotestorage/googledrive/src/commonMain/kotlin/com/moneymanager/remotestorage/googledrive/LoopbackGoogleAccessTokenSource.kt
-      - app/remotestorage/googledrive/src/commonMain/kotlin/com/moneymanager/remotestorage/googledrive/LoopbackRedirectReceiver.kt
+      - utils/importfilesource/localfolder/src/commonMain/kotlin/com/moneymanager/importfilesource/localfolder/LocalFolderImportFileSource.kt
+      - utils/googledrive/src/commonMain/kotlin/com/moneymanager/remotestorage/googledrive/DriveImportFileSource.kt
+      - utils/googledrive/src/commonMain/kotlin/com/moneymanager/remotestorage/googledrive/GoogleDriveProvider.kt
+      - utils/googledrive/src/commonMain/kotlin/com/moneymanager/remotestorage/googledrive/LoopbackGoogleAccessTokenSource.kt
+      - utils/googledrive/src/commonMain/kotlin/com/moneymanager/remotestorage/googledrive/LoopbackRedirectReceiver.kt
       - app/strategycatalog/src/commonMain/kotlin/com/moneymanager/strategycatalog/LocalDirectoryStrategyCatalogSource.kt
       # [5] — `import androidx.compose.foundation.lazy.items`, used by the LazyColumn's items(...) calls.
       - app/ui/accounts/src/commonMain/kotlin/com/moneymanager/ui/screens/accounts/AccountsScreen.kt
@@ -238,15 +273,25 @@ exclude:
       - app/ui/transactions/src/commonMain/kotlin/com/moneymanager/ui/screens/transactions/ManualEntriesScreen.kt
       # [5] — native-only sources belong to no module, so the kotlinx.cinterop imports don't resolve.
       - utils/parsers/pdf/src/nativeMain
+      # [5] — the native SQLite callback indexes CPointer with the kotlinx.cinterop.get extension.
+      - core/strategy/src/nativeMain/kotlin/com/moneymanager/core/strategy/PlatformSqlite.kt
 
   # Mokkery `calls { (code) -> ... it.code == code }` — the lambda parameter comes from the mock
   # invocation at runtime; the condition is not constant.
   - name: KotlinConstantConditions
     paths:
+      # [5] — an account's other names come from generated rows: the comparison is what leaves its own name out.
+      - core/queries/src/commonMain/kotlin/com/moneymanager/core/queries/AccountQueries.kt
       - app/ui/transactions/src/commonTest/kotlin/com/moneymanager/ui/screens/transactions/AccountTransactionsScreenFixture.kt
       # [2] `this == XLSX || this == PDF` is true for those two kinds: ImportFileStaging reads them as bytes, and the
       # Excel and PDF imports run in production. The linter reports each comparison as always false.
       - app/model/core/src/commonMain/kotlin/com/moneymanager/domain/model/ImportFileKind.kt
+      # [3] — keptMatching's pairs look always empty for the reason given under KotlinUnreachableCode.
+      - core/engine/src/commonMain/kotlin/com/moneymanager/core/engine/EntityMerges.kt
+      # [5] — account and person IDs are nullable map lookups in refreshAccountRecognition.
+      - core/engine/src/commonMain/kotlin/com/moneymanager/core/engine/IdentityRecognition.kt
+      # [5] — the downloader resolves and executes the window and request branches in API replay tests.
+      - core/strategy/src/commonMain/kotlin/com/moneymanager/core/strategy/Downloader.kt
 
   # `assertEquals(emptyList(), decodeRowRules(...))` already has the expected value first.
   - name: KotlinMisorderedAssertEqualsArguments
@@ -257,6 +302,34 @@ exclude:
   # receiver's type lives in another module, so its members resolve to nothing here.
   - name: UnusedReceiverParameter
     paths:
+      # [5] — each receiver is the database, whose generated queries the check runs.
+      - core/sampledata/src/jvmTest/kotlin/com/moneymanager/core/sampledata/SampleFeatureChecks.kt
+      # [5] — the receiver is the database, whose generated queries the helper runs.
+      - screens/cli/src/commonTest/kotlin/com/moneymanager/screens/cli/ImportCommandsTest.kt
+      # [5] — the receiver is the database, whose generated queries the helper runs.
+      - core/engine/src/commonTest/kotlin/com/moneymanager/core/engine/ReopenedDatabaseTest.kt
+      - core/strategy/src/jvmTest/kotlin/com/moneymanager/core/strategy/BinanceApiTest.kt
+      - core/strategy/src/jvmTest/kotlin/com/moneymanager/core/strategy/CryptoComApiTest.kt
+      - core/strategy/src/jvmTest/kotlin/com/moneymanager/core/strategy/CryptoComTest.kt
+      - core/strategy/src/jvmTest/kotlin/com/moneymanager/core/strategy/PayPalTest.kt
+      - core/strategy/src/jvmTest/kotlin/com/moneymanager/core/strategy/RevolutTest.kt
+      - core/strategy/src/jvmTest/kotlin/com/moneymanager/core/strategy/WiseApiTest.kt
+      - core/strategy/src/jvmTest/kotlin/com/moneymanager/core/strategy/WiseFixtures.kt
+      - core/strategy/src/jvmTest/kotlin/com/moneymanager/core/strategy/StarlingTest.kt
+      - core/strategy/src/jvmTest/kotlin/com/moneymanager/core/strategy/AmericanExpressSantanderTest.kt
+      # [5] — registerConnection uses the database transaction receiver and generated queries.
+      - core/db/src/commonMain/kotlin/com/moneymanager/core/db/StrategyStorage.kt
+      # [5] — these MoneyManagerDatabase extensions read its generated queries (`ledgerQueries`, `reportQueries`, …), which the
+      # linter doesn't resolve.
+      - core/engine/src/jvmTest/kotlin/com/moneymanager/core/engine/GapsTest.kt
+      - core/engine/src/commonMain/kotlin/com/moneymanager/core/engine/Comparisons.kt
+      - core/engine/src/jvmTest/kotlin/com/moneymanager/core/engine/ComparisonsTest.kt
+      - core/engine/src/commonMain/kotlin/com/moneymanager/core/engine/Import.kt
+      - core/engine/src/commonMain/kotlin/com/moneymanager/core/engine/StatedFigures.kt
+      - core/engine/src/jvmTest/kotlin/com/moneymanager/core/engine/StatedFiguresTest.kt
+      - core/engine/src/commonMain/kotlin/com/moneymanager/core/engine/EngineVersion.kt
+      - core/engine/src/jvmTest/kotlin/com/moneymanager/core/engine/EngineVersionTest.kt
+      - core/engine/src/jvmTest/kotlin/com/moneymanager/core/engine/PromisesTest.kt
       # [5] — pendingTradeItems calls LazyListScope's item and items, which the linter doesn't resolve.
       - app/ui/transactions/src/commonMain/kotlin/com/moneymanager/ui/screens/transactions/ManualEntriesScreen.kt
       # [5] — the helpers call setContent on their ComposeUiTest receiver, which the linter doesn't resolve.
@@ -267,7 +340,7 @@ exclude:
       - utils/archive/src/nativeMain/kotlin/com/moneymanager/archive/Compression.native.kt
       - app/csvimporter/src/commonMain/kotlin/com/moneymanager/csvimporter/ImportDirectoryScanner.kt
       - app/csvimporter/src/commonMain/kotlin/com/moneymanager/csvimporter/QifStagingConversion.kt
-      - app/importfilesource/localfolder/src/androidMain/kotlin/com/moneymanager/importfilesource/localfolder/SafFolderImportFileSource.kt
+      - utils/importfilesource/localfolder/src/androidMain/kotlin/com/moneymanager/importfilesource/localfolder/SafFolderImportFileSource.kt
       # [5] — the receivers are SQLDelight row/query types whose columns and queries the bodies read.
       - app/db/read/src/commonMain/kotlin/com/moneymanager/database/mapper/AccountBalanceMapper.kt
       - app/db/read/src/commonMain/kotlin/com/moneymanager/database/mapper/EntitySourceMapper.kt
@@ -286,6 +359,8 @@ exclude:
       - app/db/core/src/commonTest/kotlin/com/moneymanager/database/csv/RevolutCsvE2ETest.kt
       - app/ui/core/src/commonTest/kotlin/com/moneymanager/ui/credentials/ApiConnectionsVaultE2ETest.kt
       - app/ui/foundation/src/commonTest/kotlin/com/moneymanager/ui/foundation/NamedDatabaseDialogTest.kt
+      # [5] — extractPages tests and invokes its receiver, including the scan extractor implementation.
+      - utils/parsers/pdf/src/commonMain/kotlin/com/moneymanager/pdf/PdfTextExtractor.kt
 
   # KonanLauncher loads the Kotlin/Native compiler reflectively: the KotlinMetadataCompiler it passes IS a
   # CLICompiler, but only at run time, so the linter sees an Object.
@@ -303,6 +378,10 @@ exclude:
   # and its KDoc links that generated MoneyManagerDatabase.
   - name: HasPlatformType
     paths:
+      # [5] — SQLDelight's generated update and delete return a Long.
+      - core/queries/src/jvmTest/kotlin/com/moneymanager/core/queries/BalancesTest.kt
+      # [5] — Kermit's calls in a native-only file: they return Unit, not a platform type.
+      - utils/sqlite3/driver/src/nativeMain/kotlin/com/moneymanager/sqlite3/driver/NativeSqliteDrivers.kt
       - app/ui/core/src/commonTest/kotlin/com/moneymanager/ui/PasswordDialogsTest.kt
       - app/ui/currencies/src/jvmTest/kotlin/com/moneymanager/ui/screens/currencies/AssetsScreenExportTest.kt
       # [5] — the same `= runMoneyManagerComposeUiTest { ... }` bodies: the type is Unit, not a platform type.
@@ -326,13 +405,19 @@ exclude:
       - app/ui/transactions/src/commonTest/kotlin/com/moneymanager/ui/screens/transactions/ManualEntriesTradesTest.kt
       - app/db/write/src/commonMain/kotlin/com/moneymanager/database/write/MoneyManagerDatabaseWrapper.kt
       # [5] — native-only sources belong to no module, so the cinterop calls' types don't resolve.
-      - utils/parsers/pdf/src/nativeMain
+      - utils/parsers/pdf/src/nativeMain      # [5] — the common comparison uses runTest, whose JVM result is Unit.
+      - test/comparison/src/commonTest/kotlin/com/moneymanager/test/comparison/ComparisonTest.kt
+
   - name: KDocUnresolvedReference
     paths:
+      # [5] — SQLiter's NO_VERSION_CHECK, imported by this native-only file.
+      - utils/sqlite3/driver/src/nativeMain/kotlin/com/moneymanager/sqlite3/driver/NativeSqliteDrivers.kt
       # [5] — native code is analysed against the JVM (each module's `:<name>_ide_native`), where kotlinx.cinterop,
       # platform.* and the native-only libraries don't resolve: SQLiter's NO_VERSION_CHECK.
       - app/db/core/src/nativeMain/kotlin/com/moneymanager/database/NativeDatabaseManager.kt
       - app/db/write/src/commonMain/kotlin/com/moneymanager/database/write/MoneyManagerDatabaseWrapper.kt
+      # [5] — PdfLineBuilder is a same-module common source class.
+      - utils/parsers/pdf/src/commonMain/kotlin/com/moneymanager/pdf/PdfTextExtractor.kt
 
   # The Starlark plugin reports rules and module extensions other files load (`aar_import = rule(...)`)
   # and locals that are reassigned and then read (`line = line.strip()`, `quoted = not quoted`) as
@@ -476,12 +561,12 @@ exclude:
       - app/importfilesource/core/src/commonMain/kotlin/com/moneymanager/importfilesource/ImportFileSource.kt
       - app/importfilesource/di/src/androidMain
       - app/importfilesource/di/src/jvmMain
-      - app/importfilesource/localfolder/src/androidMain/kotlin/com/moneymanager/importfilesource/localfolder/SafFolderImportFileSource.kt
+      - utils/importfilesource/localfolder/src/androidMain/kotlin/com/moneymanager/importfilesource/localfolder/SafFolderImportFileSource.kt
       - app/model/core/src/commonMain/kotlin/com/moneymanager/domain/model/DbLocation.kt
       - app/model/csvstrategy/src/commonMain/kotlin/com/moneymanager/domain/model/csvstrategy/FieldMapping.kt
       - app/remotestorage/di/src/androidMain
       - app/remotestorage/di/src/jvmMain
-      - app/remotestorage/googledrive/src/commonMain/kotlin/com/moneymanager/remotestorage/googledrive/GoogleDriveProviderFactory.kt
+      - utils/googledrive/src/commonMain/kotlin/com/moneymanager/remotestorage/googledrive/GoogleDriveProviderFactory.kt
       # [2] — the native browser launcher is wired by the CLI (#917), which this linter has no module for.
       - utils/browser/src/commonMain/kotlin/com/moneymanager/browser/SystemBrowserLauncher.kt
       - app/strategycatalog/src/commonTest/kotlin/com/moneymanager/strategycatalog/StrategyCatalogControllerTest.kt
@@ -506,7 +591,7 @@ exclude:
       - utils/localsettings/di/src/jvmMain
       - utils/localsettings/src/androidMain/kotlin/com/moneymanager/localsettings/AndroidLocalSettings.kt
       - utils/parsers/xlsx/src/jvmTest/kotlin/com/moneymanager/xlsx/XlsxParserTest.kt
-      # [2] — the Google-account helpers are used by app/remotestorage/googledrive, the path-resolver
+      # [2] — the Google-account helpers are used by utils/googledrive, the path-resolver
       # actuals by the vault's DI module, and the test vault by other modules' tests.
       - utils/credentialvault/src/commonMain/kotlin/com/moneymanager/credentialvault/CredentialBundle.kt
       - utils/credentialvault/di/src/androidMain
@@ -522,6 +607,40 @@ exclude:
       - app/ui/foundation/src/commonMain/kotlin/com/moneymanager/ui/navigation/Screen.kt
   - name: UnusedSymbol
     paths:
+      # [5] — v2's desktop entry point: main() and the functions it calls in the same file, reported in some scans
+      # only.
+      - screens/desktop/src/main/kotlin/com/moneymanager/screens/desktop/Main.kt
+      # [5] — the native database manager, built by the old mm's native platform code, which belongs to no module.
+      - app/db/core/src/nativeMain/kotlin/com/moneymanager/database/NativeDatabaseManager.kt
+      # [2] — the Settings page (docs/v2/plan, part U) will offer each appearance.
+      - pages/frame/src/commonMain/kotlin/com/moneymanager/pages/frame/DeviceMemory.kt
+      # [2] — the sizes a sample can have: tools/sample-db and SampleDataTest use them.
+      - core/sampledata/src/commonMain/kotlin/com/moneymanager/core/sampledata/SampleSize.kt
+      # [5] — clikt builds the option's choices from the enum's entries.
+      - screens/cli/src/commonMain/kotlin/com/moneymanager/screens/cli/ImportCommand.kt
+      # [2][5] — mm's own: the exit code of a run that needs a person, the choices clikt builds from the enum's
+      # entries, and the native actuals.
+      - screens/cli/src/commonMain/kotlin/com/moneymanager/screens/cli/ExitCodes.kt
+      - screens/cli/src/commonMain/kotlin/com/moneymanager/screens/cli/SetupCommands.kt
+      - screens/cli/src/nativeMain/kotlin/com/moneymanager/screens/cli/CliPlatform.native.kt
+      # [2] — an account page's queries (docs/v2/plan, part U), which no page calls yet.
+      - core/queries/src/commonMain/kotlin/com/moneymanager/core/queries/CheckQueries.kt
+      # [2] — for the status bar and the cloud dialogs (docs/v2/plan, part U). CloudDatabasesTest covers them.
+      - core/cloud/src/commonMain/kotlin/com/moneymanager/core/cloud/CloudDatabases.kt
+      - core/cloud/src/commonMain/kotlin/com/moneymanager/core/cloud/CloudException.kt
+      # [2][5] — v2's database store: core/session, core/cloud, core/imports and the platforms' stores call it, and
+      # the test stores are read by core/db's, core/engine's and core/cloud's tests on every platform.
+      - core/db/src/commonMain/kotlin/com/moneymanager/core/db/Ledger.kt
+      - core/db/src/commonMain/kotlin/com/moneymanager/core/db/LedgerFormat.kt
+      - test/core/db/src/commonMain/kotlin/com/moneymanager/test/core/db/TestLedgers.kt
+      - test/core/db/src/nativeMain/kotlin/com/moneymanager/test/core/db/TestLedgers.native.kt
+      # [2][5] — Import.kt is called by the engine's request path; catalogue installation is exercised by its JVM tests.
+      - core/engine/src/commonMain/kotlin/com/moneymanager/core/engine/Import.kt
+      - core/strategy/src/commonMain/kotlin/com/moneymanager/core/strategy/Catalogue.kt
+      # [3] — the linter loses the test body following a SQLDelight call, including the uses of its clock.
+      - core/strategy/src/jvmTest/kotlin/com/moneymanager/core/strategy/CatalogueTest.kt
+      # [2] — generateV2Catalogue is called by StrategyCatalogTool and StrategyCatalogToolTest.
+      - tools/strategy-catalog/src/main/kotlin/com/moneymanager/tools/strategycatalog/V2Catalogue.kt
       # [5] — the RowScope helpers RunningTotalsCard calls inside Row blocks, whose receiver the linter doesn't resolve.
       - app/ui/imports/payslips/src/commonMain/kotlin/com/moneymanager/ui/screens/payslips/RunningTotalsCard.kt
       # The OCR platform implementations pass OcrLayout.tesseractMode to Tesseract.
@@ -758,9 +877,9 @@ exclude:
       - app/di/core/src/commonMain/kotlin/com/moneymanager/di/AppComponent.kt
       - app/di/core/src/commonMain/kotlin/com/moneymanager/di/AppVersionModule.kt
       - app/importfilesource/di/src/androidMain
-      - app/importfilesource/localfolder/src/androidMain/kotlin/com/moneymanager/importfilesource/localfolder/SafFolderImportFileSource.kt
+      - utils/importfilesource/localfolder/src/androidMain/kotlin/com/moneymanager/importfilesource/localfolder/SafFolderImportFileSource.kt
       - app/remotestorage/di/src/androidMain
-      - app/remotestorage/googledrive/src/commonMain/kotlin/com/moneymanager/remotestorage/googledrive/GoogleDriveProviderFactory.kt
+      - utils/googledrive/src/commonMain/kotlin/com/moneymanager/remotestorage/googledrive/GoogleDriveProviderFactory.kt
       # [2] — the native browser launcher is wired by the CLI (#917), which this linter has no module for.
       - utils/browser/src/commonMain/kotlin/com/moneymanager/browser/SystemBrowserLauncher.kt
       - app/ui/foundation/src/androidMain
@@ -775,6 +894,49 @@ exclude:
       - test/utils/credentialvault/src
       # [5] — SourceObservations.recordId is called by ReportedBalanceWriter, in the same module.
       - app/importer/src/commonMain/kotlin/com/moneymanager/importer/SourceObservations.kt
+      # [2][5] — ImportDirectoryService and the directory integration tests call the scanner.
+      - app/csvimporter/src/commonMain/kotlin/com/moneymanager/csvimporter/ImportDirectoryScanner.kt
+      # [2][5] — import and source-change paths refresh identity; catalogue tool tests call their helpers.
+      - core/engine/src/commonMain/kotlin/com/moneymanager/core/engine/CatalogueRecords.kt
+      - core/engine/src/commonMain/kotlin/com/moneymanager/core/engine/IdentityRecognition.kt
+      - tools/strategy-catalog/src/test/kotlin/com/moneymanager/tools/strategycatalog/StrategyCatalogToolTest.kt
+      # [2][5] — comparison test fixtures and helpers are called by Kotlin test methods.
+      - test/comparison/src/commonTest/kotlin/com/moneymanager/test/comparison/ComparisonTest.kt
+      # [2][5] — strategy definitions and validation helpers exercised by the strategy test suites.
+      - core/strategy/src/commonMain/kotlin/com/moneymanager/core/strategy/BuiltInStrategies.kt
+      - core/strategy/src/commonMain/kotlin/com/moneymanager/core/strategy/Check.kt
+      - core/strategy/src/commonMain/kotlin/com/moneymanager/core/strategy/CryptoComStrategies.kt
+      - core/strategy/src/commonMain/kotlin/com/moneymanager/core/strategy/PayPalStrategies.kt
+      # [2] — reached only through builtInStrategies, which other modules consume, so what it lists (and what those
+      # definitions share) reads as unused. CatalogueTest and the strategy tests import with them.
+      - core/strategy/src/commonMain/kotlin/com/moneymanager/core/strategy/CompanyNames.kt
+      - core/strategy/src/commonMain/kotlin/com/moneymanager/core/strategy/LedgerComparisonStrategies.kt
+      - core/strategy/src/commonMain/kotlin/com/moneymanager/core/strategy/MonzoStrategies.kt
+      - core/strategy/src/commonMain/kotlin/com/moneymanager/core/strategy/PayslipStrategies.kt
+      - core/strategy/src/commonMain/kotlin/com/moneymanager/core/strategy/RevolutStrategies.kt
+      - core/strategy/src/commonMain/kotlin/com/moneymanager/core/strategy/WiseStrategies.kt
+      # [2][5] — download execution, signing and comparison expectations are exercised by the strategy and comparison tests.
+      - core/strategy/src/commonMain/kotlin/com/moneymanager/core/strategy/Downloader.kt
+      - core/strategy/src/commonMain/kotlin/com/moneymanager/core/strategy/Signing.kt
+      - test/comparison/src/commonMain/kotlin/com/moneymanager/test/comparison/Expectations.kt
+      # [5] — strategy readers and their platform implementations are exercised by JVM, native, JS and Wasm tests.
+      - core/strategy/src/commonMain/kotlin/com/moneymanager/core/strategy/Rows.kt
+      - core/strategy/src/commonMain/kotlin/com/moneymanager/core/strategy/Evaluation.kt
+      - core/strategy/src/commonMain/kotlin/com/moneymanager/core/strategy/Sqlite.kt
+      - core/strategy/src/jvmMain/kotlin/com/moneymanager/core/strategy/PlatformSqlite.kt
+      - core/strategy/src/nativeMain/kotlin/com/moneymanager/core/strategy/PlatformSqlite.kt
+      # [2][5] — matching and PDF helpers, strategy catalogue definitions and JVM test fixtures are referenced by the import pipeline and its tests.
+      - core/engine/src/commonMain/kotlin/com/moneymanager/core/engine/Matching.kt
+      - core/strategy/src/commonMain/kotlin/com/moneymanager/core/strategy/P60Strategies.kt
+      - core/strategy/src/jvmTest/kotlin/com/moneymanager/core/strategy/CryptoComTest.kt
+      - test/comparison/src/jvmTest/kotlin/com/moneymanager/test/comparison/RealFilesTest.kt
+      - utils/parsers/pdf/src/commonMain/kotlin/com/moneymanager/pdf/PdfLineBuilder.kt
+      # [2][5] — the table reader, scan alignment and extraction are invoked by the import pipeline; the test fixtures run in the strategy and PDF suites.
+      - core/strategy/src/commonMain/kotlin/com/moneymanager/core/strategy/Table.kt
+      - core/strategy/src/jvmTest/kotlin/com/moneymanager/core/strategy/BinanceApiTest.kt
+      - utils/parsers/pdf/src/commonMain/kotlin/com/moneymanager/pdf/ScanSlope.kt
+      - utils/parsers/pdf/src/commonMain/kotlin/com/moneymanager/pdf/ScanTextExtractor.kt
+      - utils/parsers/pdf/src/commonTest/kotlin/com/moneymanager/pdf/PdfLineBuilderTest.kt
 
   # Bazel's output trees (generated SQLDelight sources, kotlin_constants output) are not hand-written code, and
   # user.bazelrc carries the CI's BuildBuddy key. Only literal paths are honoured by the linter (wildcard globs
@@ -790,6 +952,24 @@ exclude:
       - .bazelbsp
       - bazel-remote-grpc.log
       - execution_log.binpb.zst
+
+  - name: RedundantInnerClassModifier
+    paths:
+      # [5] — the downloader resolves and executes the window and request branches in API replay tests.
+      - core/strategy/src/commonMain/kotlin/com/moneymanager/core/strategy/Downloader.kt
+  - name: RegExpRedundantEscape
+    paths:
+      # JavaScript Unicode-mode regexes require the escaped closing bracket and brace; the JS strategy tests exercise them.
+      - core/strategy/src/commonMain/kotlin/com/moneymanager/core/strategy/Rows.kt
+      - core/strategy/src/commonMain/kotlin/com/moneymanager/core/strategy/Evaluation.kt
+
+  - name: KotlinDeprecation
+    paths:
+      # [5] — `text.ifEmpty { null }?.let` over generated rows, whose String columns the linter reads as a Sequence:
+      # the result is nullable.
+      - core/queries/src/commonMain/kotlin/com/moneymanager/core/queries/SetupQueries.kt
+      # [5] — JsonRow.key is nullable, so the safe call for @key is needed.
+      - core/strategy/src/commonMain/kotlin/com/moneymanager/core/strategy/Rows.kt
 
 include:
   - name: CheckDependencyLicenses

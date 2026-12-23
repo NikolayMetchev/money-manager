@@ -1,0 +1,511 @@
+CREATE TABLE database_mark (
+    id INTEGER PRIMARY KEY NOT NULL CHECK (id = 1),
+    mark TEXT NOT NULL CHECK (length(mark) >= 32)
+);
+
+INSERT INTO database_mark (id, mark) VALUES (1, lower(hex(randomblob(16))));
+
+CREATE TABLE change (
+    id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+    happened_at TEXT NOT NULL
+);
+
+CREATE TABLE source (
+    id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+    produced_at TEXT NOT NULL
+);
+
+CREATE TABLE source_file (
+    source_id INTEGER PRIMARY KEY NOT NULL REFERENCES source(id) ON DELETE CASCADE,
+    name TEXT NOT NULL,
+    checksum TEXT NOT NULL UNIQUE
+);
+
+CREATE TABLE change_source (
+    change_id INTEGER NOT NULL REFERENCES change(id),
+    source_id INTEGER NOT NULL REFERENCES source(id),
+    PRIMARY KEY (change_id, source_id)
+);
+CREATE INDEX idx_change_source_source ON change_source(source_id);
+
+CREATE TABLE sheet_row (
+    source_id INTEGER NOT NULL REFERENCES source(id) ON DELETE CASCADE,
+    sheet INTEGER NOT NULL CHECK (sheet >= 0),
+    row_number INTEGER NOT NULL CHECK (row_number >= 0),
+    PRIMARY KEY (source_id, sheet, row_number),
+    FOREIGN KEY (source_id, sheet) REFERENCES sheet(source_id, sheet) ON DELETE CASCADE
+);
+
+CREATE TABLE sheet_cell (
+    source_id INTEGER NOT NULL,
+    sheet INTEGER NOT NULL,
+    row_number INTEGER NOT NULL,
+    column_number INTEGER NOT NULL CHECK (column_number >= 0),
+    value TEXT NOT NULL CHECK (length(value) > 0),
+    PRIMARY KEY (source_id, sheet, row_number, column_number),
+    FOREIGN KEY (source_id, sheet, row_number) REFERENCES sheet_row(source_id, sheet, row_number) ON DELETE CASCADE,
+    FOREIGN KEY (source_id, sheet, column_number) REFERENCES sheet_column(source_id, sheet, column_number) ON DELETE CASCADE
+);
+
+CREATE INDEX idx_sheet_cell_column ON sheet_cell(source_id, sheet, column_number);
+
+CREATE TABLE transaction_record (
+    id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+    source_id INTEGER NOT NULL REFERENCES source(id) ON DELETE CASCADE,
+    event_date TEXT NOT NULL,
+    description TEXT NOT NULL,
+    UNIQUE (id, source_id)
+);
+CREATE INDEX idx_transaction_record_source ON transaction_record(source_id);
+
+CREATE TABLE record_line (
+    id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+    record_id INTEGER NOT NULL,
+    source_id INTEGER NOT NULL,
+    position INTEGER NOT NULL,
+    standing TEXT NOT NULL CHECK (standing IN ('OWN', 'CLAIMED', 'STATED')),
+    account TEXT NOT NULL,
+    asset TEXT NOT NULL,
+    amount TEXT NOT NULL,
+    FOREIGN KEY (record_id, source_id) REFERENCES transaction_record(id, source_id) ON DELETE CASCADE,
+    UNIQUE (record_id, position),
+    UNIQUE (id, source_id)
+);
+
+CREATE TABLE record_line_row (
+    line_id INTEGER NOT NULL,
+    source_id INTEGER NOT NULL,
+    sheet INTEGER NOT NULL,
+    row_number INTEGER NOT NULL,
+    PRIMARY KEY (line_id, source_id, sheet, row_number),
+    FOREIGN KEY (line_id, source_id) REFERENCES record_line(id, source_id) ON DELETE CASCADE,
+    FOREIGN KEY (source_id, sheet, row_number) REFERENCES sheet_row(source_id, sheet, row_number)
+);
+CREATE INDEX idx_record_line_row_source ON record_line_row(source_id, sheet, row_number);
+
+CREATE TABLE record_line_cell (
+    line_id INTEGER NOT NULL,
+    source_id INTEGER NOT NULL,
+    sheet INTEGER NOT NULL,
+    row_number INTEGER NOT NULL,
+    column_number INTEGER NOT NULL,
+    PRIMARY KEY (line_id, source_id, sheet, row_number, column_number),
+    FOREIGN KEY (line_id, source_id, sheet, row_number)
+        REFERENCES record_line_row(line_id, source_id, sheet, row_number) ON DELETE CASCADE,
+    FOREIGN KEY (source_id, sheet, row_number, column_number)
+        REFERENCES sheet_cell(source_id, sheet, row_number, column_number)
+);
+CREATE INDEX idx_record_line_cell_source ON record_line_cell(source_id, sheet, row_number, column_number);
+
+CREATE TABLE ledger_transaction (
+    id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+    event_date TEXT NOT NULL,
+    description TEXT NOT NULL
+);
+
+-- A transaction that is recorded but did not happen (a declined payment). It is shown and never counted.
+CREATE TABLE void_transaction (
+    transaction_id INTEGER PRIMARY KEY NOT NULL REFERENCES ledger_transaction(id) ON DELETE CASCADE,
+    reason TEXT NOT NULL CHECK (length(trim(reason)) > 0)
+);
+
+CREATE TABLE transaction_record_match (
+    record_id INTEGER PRIMARY KEY NOT NULL REFERENCES transaction_record(id) ON DELETE CASCADE,
+    transaction_id INTEGER NOT NULL REFERENCES ledger_transaction(id) ON DELETE CASCADE
+);
+CREATE INDEX idx_transaction_record_match_transaction ON transaction_record_match(transaction_id);
+
+CREATE TABLE leg (
+    id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+    transaction_id INTEGER NOT NULL REFERENCES ledger_transaction(id) ON DELETE CASCADE,
+    account TEXT NOT NULL,
+    asset TEXT NOT NULL,
+    amount TEXT NOT NULL
+);
+CREATE INDEX idx_leg_transaction ON leg(transaction_id);
+CREATE INDEX idx_leg_account ON leg(account, asset);
+
+CREATE TABLE record_line_match (
+    line_id INTEGER PRIMARY KEY NOT NULL REFERENCES record_line(id) ON DELETE CASCADE,
+    leg_id INTEGER NOT NULL REFERENCES leg(id) ON DELETE CASCADE
+);
+CREATE INDEX idx_record_line_match_leg ON record_line_match(leg_id);
+
+mark:
+SELECT mark FROM database_mark WHERE id = 1;
+
+renewMark:
+UPDATE database_mark SET mark = lower(hex(randomblob(16))) WHERE id = 1;
+
+lineRows:
+SELECT sheet, row_number FROM record_line_row WHERE line_id = ? ORDER BY sheet, row_number;
+
+lineCells:
+SELECT sheet_cell.sheet, sheet_cell.row_number, sheet_cell.column_number, sheet_cell.value
+FROM record_line_cell JOIN sheet_cell USING (source_id, sheet, row_number, column_number)
+WHERE line_id = ?
+ORDER BY sheet, row_number, column_number;
+
+-- A line a person typed is its own evidence: its source is neither a file nor a download.
+linesWithoutEvidence:
+SELECT id FROM record_line WHERE NOT EXISTS (
+    SELECT 1 FROM record_line_row WHERE line_id = record_line.id
+) AND NOT EXISTS (
+    SELECT 1 FROM record_line_json_path WHERE line_id = record_line.id
+) AND (
+    EXISTS (SELECT 1 FROM source_file WHERE source_file.source_id = record_line.source_id)
+    OR EXISTS (SELECT 1 FROM source_api_download WHERE source_api_download.source_id = record_line.source_id)
+);
+
+importedRows:
+SELECT DISTINCT sheet, row_number FROM record_line_row WHERE source_id = ? ORDER BY sheet, row_number;
+
+insertSource:
+INSERT INTO source (produced_at) VALUES (?);
+
+insertFile:
+INSERT INTO source_file (source_id, name, checksum) VALUES (?, ?, ?);
+
+insertRow:
+INSERT INTO sheet_row (source_id, sheet, row_number) VALUES (?, ?, ?);
+
+insertCell:
+INSERT INTO sheet_cell (source_id, sheet, row_number, column_number, value) VALUES (?, ?, ?, ?, ?);
+
+insertRecord:
+INSERT INTO transaction_record (source_id, event_date, description) VALUES (?, ?, ?);
+
+insertLine:
+INSERT INTO record_line (record_id, source_id, position, standing, account, asset, amount) VALUES (?, ?, ?, ?, ?, ?, ?);
+
+linkRow:
+INSERT INTO record_line_row (line_id, source_id, sheet, row_number) VALUES (?, ?, ?, ?);
+
+linkCell:
+INSERT INTO record_line_cell (line_id, source_id, sheet, row_number, column_number) VALUES (?, ?, ?, ?, ?);
+
+lastId:
+SELECT last_insert_rowid();
+
+knownFiles:
+SELECT checksum FROM source_file ORDER BY checksum;
+
+recordsForMatching:
+SELECT transaction_record.id, coalesce(source_file.checksum, api_download_identity.download_key, 'typed:' || source.id) AS checksum, event_date, transaction_record.description, record_line.id AS line_id, position,
+       record_line.standing, CASE WHEN record_line_account_record.record_line_id IS NOT NULL THEN coalesce(entity.name, 'Unidentified')
+          ELSE record_line.account END AS account, record_line_account.account_id, coalesce(asset.symbol, record_line.asset) AS asset,
+       record_line_asset.asset_id, record_line.amount,
+       business_days, instant, source.produced_at
+FROM transaction_record LEFT JOIN source_file ON transaction_record.source_id = source_file.source_id
+LEFT JOIN api_download_identity ON transaction_record.source_id = api_download_identity.source_id
+JOIN source ON source.id = transaction_record.source_id
+JOIN record_line ON transaction_record.id = record_line.record_id
+LEFT JOIN record_line_account_record ON record_line_account_record.record_line_id = record_line.id
+LEFT JOIN record_line_account ON record_line_account.record_line_id = record_line.id
+LEFT JOIN entity ON entity.id = record_line_account.account_id
+LEFT JOIN record_line_asset ON record_line_asset.record_line_id = record_line.id
+LEFT JOIN asset ON asset.id = record_line_asset.asset_id
+LEFT JOIN record_matching_window ON record_matching_window.record_id = transaction_record.id
+LEFT JOIN record_instant ON record_instant.record_id = transaction_record.id
+WHERE record_line.standing <> 'STATED'
+AND NOT EXISTS (
+    SELECT 1 FROM record_set_aside WHERE record_set_aside.record_id = transaction_record.id AND record_set_aside.reason NOT IN :workedOut
+)
+AND (NOT EXISTS (SELECT 1 FROM source_comparison WHERE source_comparison.source_id = transaction_record.source_id)
+    OR transaction_record.id IN :adopted)
+AND NOT EXISTS (SELECT 1 FROM source_removed WHERE source_removed.source_id = transaction_record.source_id)
+ORDER BY checksum, transaction_record.id, position;
+
+matchedRecords:
+SELECT transaction_id, record_id FROM transaction_record_match ORDER BY transaction_id, record_id;
+
+insertChange:
+INSERT INTO change (happened_at) VALUES (?);
+
+linkChange:
+INSERT INTO change_source (change_id, source_id) VALUES (?, ?);
+
+insertTransaction:
+INSERT INTO ledger_transaction (event_date, description) VALUES (?, ?);
+
+deleteTransaction:
+DELETE FROM ledger_transaction WHERE id = ?;
+
+matchRecord:
+INSERT OR REPLACE INTO transaction_record_match (record_id, transaction_id) VALUES (?, ?);
+
+insertLeg:
+INSERT INTO leg (transaction_id, account, asset, amount) VALUES (?, ?, ?, ?);
+
+matchLine:
+INSERT INTO record_line_match (line_id, leg_id) VALUES (?, ?);
+
+allLegs:
+SELECT account, asset, amount FROM leg ORDER BY account, asset, id;
+
+allCountedLegs:
+SELECT account, asset, amount FROM leg
+WHERE NOT EXISTS (SELECT 1 FROM void_transaction WHERE void_transaction.transaction_id = leg.transaction_id)
+ORDER BY account, asset, id;
+
+changes:
+SELECT id FROM change ORDER BY id;
+
+transactionsForAccount:
+SELECT DISTINCT ledger_transaction.id AS id, ledger_transaction.event_date AS event_date, transaction_record.description AS description
+FROM leg JOIN ledger_transaction ON leg.transaction_id = ledger_transaction.id
+JOIN transaction_record_match ON transaction_record_match.transaction_id = ledger_transaction.id
+JOIN transaction_record ON transaction_record_match.record_id = transaction_record.id
+WHERE leg.account = ?
+ORDER BY event_date DESC, id DESC, description;
+
+transactionLegs:
+SELECT id, account, asset, amount FROM leg WHERE transaction_id = ? ORDER BY account, asset, id;
+
+mismatchedEvidenceLines:
+SELECT record_line_match.line_id FROM record_line_match
+JOIN record_line ON record_line.id = record_line_match.line_id
+JOIN leg ON leg.id = record_line_match.leg_id
+WHERE NOT EXISTS (
+    SELECT 1 FROM transaction_record_match
+    WHERE transaction_record_match.record_id = record_line.record_id
+    AND transaction_record_match.transaction_id = leg.transaction_id
+)
+ORDER BY record_line_match.line_id;
+
+
+transactionRecords:
+SELECT transaction_record.* FROM transaction_record
+JOIN transaction_record_match ON transaction_record_match.record_id = transaction_record.id
+WHERE transaction_record_match.transaction_id = ? ORDER BY transaction_record.id;
+
+lineById:
+SELECT * FROM record_line WHERE id = ?;
+
+transactionRecordLines:
+SELECT record_line.* FROM record_line
+JOIN transaction_record_match ON transaction_record_match.record_id = record_line.record_id
+WHERE transaction_record_match.transaction_id = ? ORDER BY record_line.record_id, record_line.position;
+
+lineMatchLeg:
+SELECT leg_id FROM record_line_match WHERE line_id = ?;
+
+
+CREATE TRIGGER stated_line_cannot_match BEFORE INSERT ON record_line_match
+WHEN (SELECT standing FROM record_line WHERE id = new.line_id) = 'STATED'
+BEGIN
+    SELECT RAISE(ABORT, 'A stated line cannot support a leg');
+END;
+
+
+transactionLegsWithAccounts:
+SELECT leg.id, leg.account, leg.asset, leg.amount, leg_account.account_id, leg_asset.asset_id
+FROM leg LEFT JOIN leg_account ON leg_account.leg_id = leg.id
+LEFT JOIN leg_asset ON leg_asset.leg_id = leg.id
+WHERE leg.transaction_id = ? ORDER BY leg.id;
+
+deleteTransactionLegs:
+DELETE FROM leg WHERE transaction_id = ?;
+
+
+CREATE TABLE record_set_aside (
+    record_id INTEGER PRIMARY KEY NOT NULL REFERENCES transaction_record(id) ON DELETE CASCADE,
+    reason TEXT NOT NULL CHECK (length(trim(reason)) > 0)
+);
+
+clearAssetSetAside:
+DELETE FROM record_set_aside WHERE reason = 'Unresolved asset';
+
+setAsideUnresolvedAssets:
+INSERT OR IGNORE INTO record_set_aside (record_id, reason)
+SELECT DISTINCT transaction_record.id, 'Unresolved asset' FROM transaction_record
+JOIN record_line ON record_line.record_id = transaction_record.id
+JOIN record_line_asset_record ON record_line_asset_record.record_line_id = record_line.id
+WHERE record_line.standing <> 'STATED' AND NOT EXISTS (
+    SELECT 1 FROM record_line_asset WHERE record_line_asset.record_line_id = record_line.id
+)
+AND NOT EXISTS (SELECT 1 FROM source_removed WHERE source_removed.source_id = transaction_record.source_id);
+
+setAsideRecords:
+SELECT * FROM record_set_aside ORDER BY record_id;
+
+setAsideByStrategy:
+SELECT source_strategy.strategy, record_set_aside.reason, count(*) AS records FROM record_set_aside
+JOIN transaction_record ON transaction_record.id = record_set_aside.record_id
+JOIN source_strategy ON source_strategy.source_id = transaction_record.source_id
+GROUP BY source_strategy.strategy, record_set_aside.reason ORDER BY source_strategy.strategy, record_set_aside.reason;
+
+sourceRecords:
+SELECT * FROM transaction_record WHERE source_id = ? ORDER BY id;
+
+recordLines:
+SELECT * FROM record_line WHERE record_id = ? ORDER BY position;
+
+updateRecord:
+UPDATE transaction_record SET event_date = ?, description = ? WHERE id = ?;
+
+updateLine:
+UPDATE record_line SET position = ?, standing = ?, account = ?, asset = ?, amount = ? WHERE id = ?;
+
+parkLines:
+UPDATE record_line SET position = -position - 1 WHERE record_id = ?;
+
+clearLineRows:
+DELETE FROM record_line_row WHERE line_id = ?;
+
+clearRecordAttributes:
+DELETE FROM record_attribute WHERE record_id = ?;
+
+clearRecordIdentifiers:
+DELETE FROM transaction_record_identifier WHERE record_id = ?;
+
+clearRecordWindow:
+DELETE FROM record_matching_window WHERE record_id = ?;
+
+clearRecordInstant:
+DELETE FROM record_instant WHERE record_id = ?;
+
+removeRecord:
+DELETE FROM transaction_record WHERE id = ?;
+
+updateSourceTime:
+UPDATE source SET produced_at = ? WHERE id = ?;
+
+updateTransaction:
+UPDATE ledger_transaction SET event_date = ?, description = ? WHERE id = ?;
+
+unmatchTransaction:
+DELETE FROM transaction_record_match WHERE transaction_id = ?;
+
+transaction:
+SELECT ledger_transaction.id, event_date, ledger_transaction.description, void_transaction.reason AS void_reason
+FROM ledger_transaction LEFT JOIN void_transaction ON void_transaction.transaction_id = ledger_transaction.id
+WHERE ledger_transaction.id = ?;
+
+voidTransaction:
+INSERT OR REPLACE INTO void_transaction (transaction_id, reason) VALUES (?, ?);
+
+clearVoidTransaction:
+DELETE FROM void_transaction WHERE transaction_id = ?;
+
+sourceLastChange:
+SELECT max(change_id) AS change_id FROM change_source WHERE source_id = ?;
+
+matchingLineRows:
+SELECT record_line_row.line_id, sheet, row_number FROM record_line_row
+JOIN record_line ON record_line.id = record_line_row.line_id
+WHERE NOT EXISTS (SELECT 1 FROM source_removed WHERE source_removed.source_id = record_line.source_id)
+ORDER BY record_line_row.line_id, sheet, row_number;
+
+markLineExchanged:
+INSERT OR IGNORE INTO record_line_exchanged (record_line_id) VALUES (?);
+
+clearLineExchanged:
+DELETE FROM record_line_exchanged WHERE record_line_id = ?;
+
+saveLineFee:
+INSERT OR REPLACE INTO record_line_fee (record_line_id, charged_line_id) VALUES (?, ?);
+
+clearLineFee:
+DELETE FROM record_line_fee WHERE record_line_id = ?;
+
+feeLines:
+SELECT record_line_fee.record_line_id, record_line_fee.charged_line_id FROM record_line_fee
+JOIN record_line ON record_line.id = record_line_fee.record_line_id
+WHERE NOT EXISTS (SELECT 1 FROM source_removed WHERE source_removed.source_id = record_line.source_id);
+
+exchangedLines:
+SELECT record_line_exchanged.record_line_id FROM record_line_exchanged
+JOIN record_line ON record_line.id = record_line_exchanged.record_line_id
+WHERE NOT EXISTS (SELECT 1 FROM source_removed WHERE source_removed.source_id = record_line.source_id);
+
+-- The lines whose account the source said is a person's.
+linesNamingOwner:
+SELECT DISTINCT record_line_account_record.record_line_id FROM record_line_account_record
+JOIN entity_record_fact ON entity_record_fact.entity_record_id = record_line_account_record.account_record_id
+JOIN account_record_owner ON account_record_owner.fact_id = entity_record_fact.id;
+
+sourceInstitutions:
+SELECT source_file.checksum, source_institution.institution FROM source_institution
+JOIN source_file ON source_file.source_id = source_institution.source_id
+UNION ALL
+SELECT api_download_identity.download_key, source_institution.institution FROM source_institution
+JOIN api_download_identity ON api_download_identity.source_id = source_institution.source_id;
+
+sourceStrategies:
+SELECT source_file.checksum, source_strategy.strategy FROM source_strategy
+JOIN source_file ON source_file.source_id = source_strategy.source_id
+UNION ALL
+SELECT api_download_identity.download_key, source_strategy.strategy FROM source_strategy
+JOIN api_download_identity ON api_download_identity.source_id = source_strategy.source_id;
+
+-- Part of a leg, explained: an item on a receipt, an earning on a payslip. It has no account or asset of its own, so it is
+-- never counted. amount is in ledger units (value × 10^18), with the leg's sign convention.
+CREATE TABLE sub_leg (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    leg_id INTEGER NOT NULL,
+    position INTEGER NOT NULL,
+    description TEXT NOT NULL CHECK (length(trim(description)) > 0),
+    amount TEXT NOT NULL
+        CHECK ((amount GLOB '[0-9]*' OR amount GLOB '-[1-9]*') AND substr(amount, 2) NOT GLOB '*[^0-9]*'),
+    FOREIGN KEY (leg_id) REFERENCES leg(id) ON DELETE CASCADE,
+    UNIQUE (leg_id, position)
+);
+
+-- A leg no record supports, such as a fee nobody states, and how it was worked out.
+CREATE TABLE leg_worked_out (
+    leg_id INTEGER PRIMARY KEY NOT NULL REFERENCES leg(id) ON DELETE CASCADE,
+    explanation TEXT NOT NULL CHECK (length(trim(explanation)) > 0)
+);
+
+insertSubLeg:
+INSERT INTO sub_leg (leg_id, position, description, amount) VALUES (?, ?, ?, ?);
+
+subLegs:
+SELECT sub_leg.* FROM sub_leg JOIN leg ON leg.id = sub_leg.leg_id WHERE leg.transaction_id = ? ORDER BY leg.id, sub_leg.position;
+
+saveWorkedOut:
+INSERT INTO leg_worked_out (leg_id, explanation) VALUES (?, ?);
+
+workedOutLegs:
+SELECT leg_worked_out.leg_id, leg_worked_out.explanation FROM leg_worked_out JOIN leg ON leg.id = leg_worked_out.leg_id
+WHERE leg.transaction_id = ? ORDER BY leg.id;
+
+setAside:
+INSERT OR REPLACE INTO record_set_aside (record_id, reason) VALUES (?, ?);
+
+clearWorkedOutSetAside:
+DELETE FROM record_set_aside WHERE reason IN ?;
+
+legLines:
+SELECT record_line.id, record_line.record_id, record_line.source_id, record_line.amount, record_line.standing
+FROM record_line_match JOIN record_line ON record_line.id = record_line_match.line_id
+WHERE record_line_match.leg_id = ? ORDER BY record_line.id;
+
+recordTransaction:
+SELECT transaction_id FROM transaction_record_match WHERE record_id = ?;
+
+sourceProducedAt:
+SELECT produced_at FROM source WHERE id = ?;
+
+recordById:
+SELECT * FROM transaction_record WHERE id = ?;
+
+-- The source says the event did not happen (a declined payment).
+CREATE TABLE void_record (
+    record_id INTEGER PRIMARY KEY NOT NULL,
+    reason TEXT NOT NULL CHECK (length(trim(reason)) > 0),
+    FOREIGN KEY (record_id) REFERENCES transaction_record(id) ON DELETE CASCADE
+);
+
+saveVoidRecord:
+INSERT OR REPLACE INTO void_record (record_id, reason) VALUES (?, ?);
+
+clearVoidRecord:
+DELETE FROM void_record WHERE record_id = ?;
+
+voidRecords:
+SELECT record_id, reason FROM void_record ORDER BY record_id;
+
+recordVoidReason:
+SELECT reason FROM void_record WHERE record_id = ?;

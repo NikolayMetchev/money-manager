@@ -1,0 +1,232 @@
+package com.moneymanager.core.strategy
+
+import com.moneymanager.core.engine.FileBatch
+import com.moneymanager.core.engine.PdfContent
+import com.moneymanager.core.engine.PdfMethod
+import com.moneymanager.core.engine.PdfPageContent
+import com.moneymanager.core.engine.PdfTextLine
+import com.moneymanager.core.engine.SheetContent
+import com.moneymanager.core.model.AccountRecord
+import com.moneymanager.core.model.ImportBatch
+import com.moneymanager.core.model.MatchingWindow
+import com.moneymanager.core.model.Reading
+import com.moneymanager.core.model.SourceKey
+import com.moneymanager.core.model.SourceRow
+import dev.whyoleg.cryptography.CryptographyProvider
+import dev.whyoleg.cryptography.algorithms.SHA256
+import kotlin.coroutines.cancellation.CancellationException
+import kotlin.time.Instant
+
+/** A file as it was found, and the account a person chose for it, if any. */
+class SourceFile(
+    val name: String,
+    val bytes: ByteArray,
+    val account: AccountRecord? = null,
+    /** A PDF's pages as a person typed them, counted from 0: in place of what was read from those pages. */
+    val typed: Map<Int, List<String>> = emptyMap(),
+)
+
+/** What came of reading a file. */
+sealed interface FileReading {
+    data class Read(
+        val file: FileBatch,
+        /** Rows a rule left out, with the reason it gave. They are not imported. */
+        val skipped: Map<SourceRow, String>,
+    ) : FileReading
+
+    /** No strategy fits it. */
+    data object NotRecognised : FileReading
+
+    /** It isn't a file the app can read, or isn't what its name says. */
+    data class CannotRead(
+        val reason: String,
+    ) : FileReading
+
+    /** More than one strategy fits it, so a person chooses, and the file is read again with that one alone. */
+    data class Several(
+        val strategies: List<String>,
+    ) : FileReading
+}
+
+/**
+ * Finds the strategy among [strategies] that fits [file] and reads it: every sheet it fits, so a workbook's sheets are one batch.
+ * A PDF's text is read by [pdf], and its text rules make its one sheet; a SQLite file is read by [sqlite], and its strategy's
+ * query makes its one sheet. Each row a rule can't read is in the batch's unread.
+ */
+suspend fun readFile(
+    file: SourceFile,
+    producedAt: Instant,
+    strategies: List<Strategy> = builtInStrategies,
+    pdf: PdfReader = PdfReader(),
+    sqlite: SqliteFiles? = platformSqliteFiles(),
+): FileReading {
+    val kind = fileKindOf(file.name) ?: return FileReading.CannotRead("""The app doesn't read files called "${file.name}"""")
+    if (kind == FileKind.PDF) return readPdf(file, producedAt, strategies, pdf)
+    if (kind == FileKind.SQLITE) return readSqlite(file, producedAt, strategies, sqlite)
+    val sheets =
+        try {
+            sheetsOf(kind, file.name, file.bytes)
+        } catch (refusal: IllegalArgumentException) {
+            return FileReading.CannotRead(refusal.message ?: "${file.name} can't be read as ${kind.name}")
+        } catch (refusal: UnsupportedOperationException) {
+            return FileReading.CannotRead(refusal.message ?: "${kind.name} files can't be read here")
+        }
+    val strategy = chooseOne(strategies.filter { strategy -> sheets.any { strategy.fits(it) } }) { return it }
+    val read = sheets.filter { strategy.fits(it) }.associateWith { checkNotNull(strategy.heading(it)) }
+    val output = strategy.read(read.flatMap { [sheet, heading] -> strategy.tableRows(sheet, heading) }, file.account)
+    return FileReading.Read(
+        FileBatch(
+            file.name,
+            sheets
+                .flatMap { sheet -> sheet.rows.mapIndexed { index, values -> SourceRow(sheet.sheet, index) to values } }
+                .toMap(),
+            batchOf(strategy, output, file, producedAt),
+            original = file.bytes,
+            sheets =
+                sheets.associate { sheet ->
+                    sheet.sheet to SheetContent(sheet.sheetName ?: file.name, read[sheet]?.let { sheet.rows[it] }.orEmpty())
+                },
+        ),
+        output.skipped,
+    )
+}
+
+private suspend fun readPdf(
+    file: SourceFile,
+    producedAt: Instant,
+    strategies: List<Strategy>,
+    reader: PdfReader,
+): FileReading {
+    val candidates = strategies.filter { it.recognise?.kind == FileKind.PDF }
+    val pages =
+        try {
+            // A scan read badly is read again, if no strategy fits what was read.
+            reader.read(file.bytes, file.typed) { lines ->
+                val text = listOf(PdfPageContent(PdfMethod.TYPED, null, lines.map { PdfTextLine(it) }))
+                candidates.any { candidate ->
+                    val sheet = candidate.pdfSheet(text, file.name)
+                    candidate.fits(sheet) && candidate.read(sheet.rows, file.account).unread.isEmpty()
+                }
+            }
+        } catch (refusal: IllegalArgumentException) {
+            return FileReading.CannotRead(refusal.message ?: "${file.name} can't be read as a PDF")
+        } catch (refusal: UnsupportedOperationException) {
+            return FileReading.CannotRead(refusal.message ?: "PDF files can't be read here")
+        }
+    val sheets = candidates.associateWith { it.pdfSheet(pages, file.name) }
+    val strategy = chooseOne(candidates.filter { it.fits(sheets.getValue(it)) }) { return it }
+    val sheet = sheets.getValue(strategy)
+    val output = strategy.read(sheet.rows, file.account)
+    return FileReading.Read(
+        FileBatch(
+            file.name,
+            sheet.cells.mapIndexed { index, values -> SourceRow(PDF_SHEET, index) to values }.toMap(),
+            batchOf(strategy, output, file, producedAt),
+            original = file.bytes,
+            sheets = mapOf(PDF_SHEET to SheetContent(file.name, sheet.columns)),
+            pdf = PdfContent(pages, sheet.origins),
+        ),
+        output.skipped,
+    )
+}
+
+private suspend fun readSqlite(
+    file: SourceFile,
+    producedAt: Instant,
+    strategies: List<Strategy>,
+    sqlite: SqliteFiles?,
+): FileReading {
+    sqlite ?: return FileReading.CannotRead("SQLite files can't be read here")
+    val candidates = strategies.filter { it.recognise?.kind == FileKind.SQLITE }
+    val sheets =
+        try {
+            sqlite.open(file.bytes) { database ->
+                val tables = database.tables().toSet()
+                candidates
+                    .filter { tables.containsAll(it.recognise?.tables.orEmpty()) }
+                    .mapNotNull { strategy ->
+                        // A query the file's tables can't answer means the file isn't one of this strategy's.
+                        val result =
+                            try {
+                                database.query(checkNotNull(strategy.query))
+                            } catch (problem: CancellationException) {
+                                throw problem
+                            } catch (_: Exception) {
+                                return@mapNotNull null
+                            }
+                        strategy to strategy.databaseSheet(result, file.name)
+                    }.toMap()
+            }
+        } catch (refusal: IllegalArgumentException) {
+            return FileReading.CannotRead(refusal.message ?: "${file.name} can't be read as a SQLite file")
+        }
+    val strategy = chooseOne(sheets.filter { [strategy, sheet] -> strategy.fits(sheet.rows) }.keys.toList()) { return it }
+    val sheet = sheets.getValue(strategy)
+    val output = strategy.read(sheet.rows, file.account)
+    return FileReading.Read(
+        FileBatch(
+            file.name,
+            sheet.cells.mapIndexed { index, values -> SourceRow(SQLITE_SHEET, index) to values }.toMap(),
+            batchOf(strategy, output, file, producedAt),
+            original = file.bytes,
+            sheets = mapOf(SQLITE_SHEET to SheetContent(file.name, sheet.columns)),
+            databaseRows = sheet.databaseRows,
+        ),
+        output.skipped,
+    )
+}
+
+/** Whether each of the strategy's `if` holds for one of [rows]. */
+internal fun Strategy.fits(rows: List<Row>): Boolean {
+    val compiled = Compiled()
+    return recognise?.conditions.orEmpty().all { condition -> rows.any { Evaluation(it, emptyMap(), compiled).holds(condition) } }
+}
+
+/** The one strategy that fits, or else what to say: none fits, or a person chooses among several. */
+
+private inline fun chooseOne(
+    fitting: List<Strategy>,
+    otherwise: (FileReading) -> Nothing,
+): Strategy =
+    when (fitting.size) {
+        0 -> otherwise(FileReading.NotRecognised)
+        1 -> fitting.single()
+        else -> otherwise(FileReading.Several(fitting.map { it.name }))
+    }
+
+private suspend fun batchOf(
+    strategy: Strategy,
+    output: StrategyOutput,
+    file: SourceFile,
+    producedAt: Instant,
+): ImportBatch {
+    val original =
+        if (file.bytes.isEmpty() && file.typed.isNotEmpty()) {
+            // A document typed by hand has its own content even though it has no original file.
+            file.typed.entries
+                .sortedBy { it.key }
+                .joinToString("\u001c") { [page, lines] -> "$page:" + lines.joinToString("\u001e") }
+                .encodeToByteArray()
+        } else {
+            file.bytes
+        }
+    val checksum = fileChecksum(original)
+    return ImportBatch(
+        source = SourceKey(checksum),
+        comparison = strategy.comparison,
+        producedAt = producedAt,
+        reading = Reading(strategy.name, account = file.account, institution = strategy.institution),
+        matchingWindow = strategy.settings.matchingWindow?.let { MatchingWindow(it) },
+        records = output.records,
+        entities = output.entities,
+        unread = output.unread,
+        orders = output.orders,
+    )
+}
+
+internal suspend fun fileChecksum(bytes: ByteArray): String =
+    CryptographyProvider.Default
+        .get(SHA256)
+        .hasher()
+        .hash(bytes)
+        .toHexString()

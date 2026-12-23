@@ -14,8 +14,8 @@ import com.moneymanager.importengineapi.deleteCsvImport
 import com.moneymanager.importengineapi.forgetDirectoryFile
 import com.moneymanager.importengineapi.recordDirectoryFileImported
 import com.moneymanager.importengineapi.renameCsvImport
-import com.moneymanager.importfilesource.ImportFileEntry
-import com.moneymanager.importfilesource.ImportFileSource
+import com.moneymanager.importfilesource.source.ImportFileEntry
+import com.moneymanager.importfilesource.source.ImportFileSource
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope

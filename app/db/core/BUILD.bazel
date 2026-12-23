@@ -57,10 +57,8 @@ kmp_library(
         "@maven_kmp//:sqldelight_sqlite_driver",
     ],
     native_deps = [
-        "@maven_kmp//:co_touchlab_sqliter_driver",
-        "@maven_kmp//:sqldelight_native_driver",
         "//utils/sqlite3",
-        "@maven_kmp//:kermit",
+        "//utils/sqlite3/driver",
     ],
     native_srcs = glob(["src/nativeMain/kotlin/**/*.kt"]),
     native_targets = [
@@ -71,7 +69,10 @@ kmp_library(
     ],
     plugins = ["serialization"],
     visibility = ["//visibility:public"],
-    web_deps = ["@maven_kmp//:kotlinx_browser"],
+    web_deps = [
+        "@maven_kmp//:kotlinx_browser",
+        "//utils/sqlite3/driver",
+    ],
     web_srcs = glob(["src/webMain/kotlin/**/*.kt"]),
     web_targets = [
         "wasmJs",
@@ -206,6 +207,7 @@ kmp_test(
         "//utils/bigdecimal",
         "//utils/credentialvault",
         "//utils/files",
+        "//utils/importfilesource/core",
         "//utils/regex",
         "//utils/rest",
         "@maven_kmp//:kotlinx_coroutines_core",

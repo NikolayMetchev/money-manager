@@ -1,0 +1,76 @@
+package com.moneymanager.core.db
+
+import app.cash.sqldelight.async.coroutines.awaitAsOne
+import app.cash.sqldelight.db.SqlDriver
+import com.moneymanager.core.db.sql.MoneyManagerDatabase
+
+/** An open database, which stays open until [close]. */
+class Ledger(
+    val location: String,
+    /** Has no lock: only for reading, as [runReadOnlySql] does by rolling back what it writes. */
+    internal val driver: SqlDriver,
+    private val takeImage: suspend () -> ByteArray,
+) : AutoCloseable {
+    private val gate = WriteGate(driver)
+
+    /** Every read and write of the app goes through this, so [lockWrites] holds for all of them. */
+    val database: MoneyManagerDatabase = MoneyManagerDatabase(gate.driver)
+
+    /** Why nothing can be changed, or null when it can. */
+    val writeLock: String? get() = gate.locked
+
+    /** From now on every write fails with [LedgerLockedException] giving [reason]. Reading goes on. */
+    fun lockWrites(reason: String) {
+        gate.locked = reason
+    }
+
+    fun unlockWrites() {
+        gate.locked = null
+    }
+
+    /** The random value that every write replaces, by which two copies of the database are told apart. */
+    suspend fun mark(): String = database.ledgerQueries.mark().awaitAsOne()
+
+    /** A compacted copy of the whole database, as the bytes of a database file. It is taken under a write lock too. */
+    suspend fun image(): ByteArray = takeImage()
+
+    var isClosed: Boolean = false
+        private set
+
+    override fun close() {
+        isClosed = true
+        gate.driver.close()
+    }
+}
+
+/**
+ * Where a platform keeps its databases, and how one is opened. A location is what the platform names a database by: a
+ * path on a computer and on Android, a name in the browser.
+ */
+interface LedgerStore {
+    /** [location] in the form that is remembered, which names the same database wherever it is read from. */
+    fun canonical(location: String): String = location
+
+    suspend fun exists(location: String): Boolean
+
+    /**
+     * Opens the database at [location], or creates it if there is none. Whether it is there decides which, never what is
+     * in it. Throws [LedgerOpenException] on anything else that is there, and leaves that as it was.
+     */
+    suspend fun open(location: String): Ledger
+
+    /**
+     * Puts the database [image] at [location], which must not be open, in the place of what is there. It happens as a
+     * whole or not at all. Throws [LedgerOpenException] when [image] isn't a database of this app.
+     */
+    suspend fun replace(
+        location: String,
+        image: ByteArray,
+    )
+
+    /** Deletes the database at [location], which must not be open. */
+    suspend fun delete(location: String)
+
+    /** The databases that can be listed, for a platform without a file dialog. */
+    suspend fun stored(): List<String> = emptyList()
+}

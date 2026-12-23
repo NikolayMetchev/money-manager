@@ -1,0 +1,185 @@
+package com.moneymanager.core.engine
+
+import app.cash.sqldelight.async.coroutines.awaitAsList
+import app.cash.sqldelight.async.coroutines.awaitAsOne
+import com.moneymanager.bigdecimal.BigDecimal
+import com.moneymanager.core.db.integrityProblems
+import com.moneymanager.core.db.sql.MoneyManagerDatabase
+import com.moneymanager.core.db.withInMemoryLedger
+import com.moneymanager.core.model.SourceKey
+import com.moneymanager.core.model.SourceRow
+import com.moneymanager.core.model.Unread
+import kotlinx.coroutines.test.runTest
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertTrue
+
+class RequestsTest {
+    @Test
+    fun `confirming gives the result the preview showed`() =
+        requests { database ->
+            val request = ImportRequest(listOf(file("Monzo", "Marcus", "-25"), file("Marcus", "Monzo", "25")), TIME)
+            val preview = database.previewRequest(request)
+            val shown = preview.report
+            assertEquals(RequestStatus.READY, shown.status)
+            assertTrue(database.legs().isEmpty())
+            assertEquals(1, shown.transactionsMade.size)
+            assertEquals(listOf("Marcus", "Monzo"), shown.newAccounts)
+            assertEquals(listOf("GBP"), shown.newAssets)
+            assertEquals(
+                listOf(
+                    SourceReport(SourceKey("Monzo"), "Monzo.csv", 1, 0, 0, 0, 0),
+                    SourceReport(SourceKey("Marcus"), "Marcus.csv", 1, 0, 0, 0, 0),
+                ),
+                shown.sources,
+            )
+            assertTrue(shown.changed)
+            val saved = preview.confirm()
+            assertEquals(shown.copy(status = RequestStatus.SAVED), saved)
+            assertEquals(setOf("Monzo" to "-25", "Marcus" to "25"), database.legs())
+            assertEquals(saved.transactionsMade, database.transactions())
+        }
+
+    @Test
+    fun `a save after the preview makes it stale and confirming saves nothing`() =
+        requests { database ->
+            assertTrue(database.applyRequest(ImportRequest(listOf(file("Savings", "Shop", "-10")), TIME)).changed)
+            val savings = database.accountNamed("savings")
+            val preview = database.previewRequest(ImportRequest(listOf(file("Monzo", "Marcus", "-25")), TIME))
+            database.applyRequest(ImportRequest(time = TIME, edits = listOf(Edit.Rename(savings, "Rainy day")))).requireSaved()
+            val mark = database.ledgerQueries.mark().awaitAsOne()
+            val stale = preview.confirm()
+            assertEquals(RequestStatus.STALE, stale.status)
+            assertFalse(stale.changed)
+            assertEquals(mark, database.ledgerQueries.mark().awaitAsOne())
+            assertEquals(setOf("Rainy day" to "-10", "Shop" to "10"), database.legs())
+        }
+
+    @Test
+    fun `a form saves an edit and a decision together`() =
+        requests { database ->
+            database.applyRequest(ImportRequest(listOf(file("Current", "Shop", "-10")), TIME)).requireSaved()
+            val current = database.accountNamed("current")
+            val record = database.records().single()
+            val transaction = database.transactions().single()
+            val bothDebited = database.lineIds(record).associateWith { BigDecimal("-12") }
+            val form =
+                ImportRequest(
+                    time = TIME,
+                    edits = listOf(Edit.Rename(current, "Main account")),
+                    decisions = listOf(RequestDecision.CorrectAmounts(bothDebited)),
+                )
+            val refused = database.applyRequest(form)
+            assertEquals(RequestStatus.REFUSED, refused.status)
+            assertEquals(setOf("Current" to "-10", "Shop" to "10"), database.legs())
+
+            val lines = database.lineIds(record)
+            val amounts = mapOf(lines[0] to BigDecimal("-12"), lines[1] to BigDecimal("12"))
+            val shown = database.previewRequest(form.copy(decisions = listOf(RequestDecision.CorrectAmounts(amounts)))).report
+            assertEquals(listOf(transaction), shown.transactionsChanged)
+            assertEquals(setOf("Current" to "-10", "Shop" to "10"), database.legs())
+            val saved = database.applyRequest(form.copy(decisions = listOf(RequestDecision.CorrectAmounts(amounts))))
+            assertEquals(shown.copy(status = RequestStatus.SAVED), saved)
+            assertEquals(setOf("Main account" to "-12", "Shop" to "12"), database.legs())
+        }
+
+    @Test
+    fun `a refused part saves nothing and says why`() =
+        requests { database ->
+            database.applyRequest(ImportRequest(listOf(file("Current", "Shop", "-10")), TIME)).requireSaved()
+            val mark = database.ledgerQueries.mark().awaitAsOne()
+            val record = database.records().single()
+            val refused =
+                database.applyRequest(
+                    ImportRequest(
+                        listOf(file("Savings", "Shop", "-5")),
+                        TIME,
+                        decisions = listOf(RequestDecision.Void(record, " ")),
+                    ),
+                )
+            assertEquals(RequestStatus.REFUSED, refused.status)
+            assertEquals(listOf("A void decision needs a reason"), refused.problems)
+            assertEquals(mark, database.ledgerQueries.mark().awaitAsOne())
+            assertEquals(setOf("Current" to "-10", "Shop" to "10"), database.legs())
+            assertEquals(
+                RequestStatus.REFUSED,
+                database.previewRequest(ImportRequest(time = TIME, decisions = listOf(RequestDecision.Void(record, "")))).confirm().status,
+            )
+            val conflicting =
+                database.applyRequest(
+                    ImportRequest(
+                        listOf(file("Current", "Shop", "-10")),
+                        TIME,
+                        sourceChanges = mapOf(SourceKey("Current") to SourceChange.REMOVE),
+                    ),
+                )
+            assertEquals(listOf("Conflicting actions for one source"), conflicting.problems)
+        }
+
+    @Test
+    fun `the report counts each source and what is left for a person`() =
+        requests { database ->
+            val first = file("Current", "Shop", "-10")
+            val unreadRow = SourceRow(0, 2)
+            val broken =
+                FileBatch(
+                    first.fileName,
+                    first.rows + (unreadRow to listOf("broken")),
+                    first.batch.copy(unread = listOf(Unread(unreadRow, "Invalid amount"))),
+                    first.original,
+                )
+            val read = database.applyRequest(ImportRequest(listOf(broken), TIME))
+            assertEquals(listOf(SourceReport(SourceKey("Current"), "Current.csv", 1, 0, 0, 0, 1)), read.sources)
+
+            val again = database.applyRequest(ImportRequest(listOf(broken), TIME))
+            assertEquals(RequestStatus.SAVED, again.status)
+            assertFalse(again.changed)
+            assertEquals(listOf(SourceReport(SourceKey("Current"), "Current.csv", 0, 0, 0, 1, 1)), again.sources)
+
+            val transaction = database.transactions().single()
+            val removed =
+                database.applyRequest(ImportRequest(time = TIME, sourceChanges = mapOf(SourceKey("Current") to SourceChange.REMOVE)))
+            assertEquals(listOf(SourceReport(SourceKey("Current"), "Current.csv", 0, 0, 1, 0, 0)), removed.sources)
+            assertEquals(listOf(transaction), removed.transactionsRemoved)
+            assertTrue(database.legs().isEmpty())
+        }
+
+    private fun requests(test: suspend (MoneyManagerDatabase) -> Unit) =
+        runTest {
+            withInMemoryLedger { database ->
+                test(database)
+                assertTrue(database.integrityProblems().isEmpty(), database.integrityProblems().toString())
+            }
+        }
+
+    private suspend fun MoneyManagerDatabase.accountNamed(key: String): Long =
+        this.entitiesQueries.findEntityNames("ACCOUNT", key).awaitAsOne()
+
+    private suspend fun MoneyManagerDatabase.records(): List<Long> =
+        this.ledgerQueries
+            .matchedRecords()
+            .awaitAsList()
+            .map { it.record_id }
+
+    private suspend fun MoneyManagerDatabase.lineIds(record: Long): List<Long> =
+        this.ledgerQueries
+            .recordLines(record)
+            .awaitAsList()
+            .map { it.id }
+
+    private suspend fun MoneyManagerDatabase.transactions(): List<Long> =
+        this.ledgerQueries
+            .matchedRecords()
+            .awaitAsList()
+            .map { it.transaction_id }
+            .distinct()
+            .sorted()
+
+    private suspend fun MoneyManagerDatabase.legs(): Set<Pair<String, String>> =
+        this.ledgerQueries
+            .allLegs()
+            .awaitAsList()
+            .map { it.account to BigDecimal(it.amount).toString() }
+            .toSet()
+}

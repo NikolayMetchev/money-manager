@@ -1,7 +1,7 @@
 # gazelle:kmp_generate true
 # gazelle:kmp_targets android linuxArm64 linuxX64 macosArm64 mingwX64 web
 # The database worker and sqlite-wasm, which MemorySqliteChannel imports by npm name (@JsModule).
-# gazelle:kmp_keep_dep //app/db/worker webMain
+# gazelle:kmp_keep_dep //utils/sqlite3/worker webMain
 # gazelle:kmp_export //app/db/core
 # gazelle:kmp_export //app/db/di
 # gazelle:kmp_export //app/model/core
@@ -19,7 +19,7 @@ kmp_library(
     android_srcs = glob(["src/androidMain/kotlin/**/*.kt"]),
     common_srcs = glob(["src/commonMain/kotlin/**/*.kt"]),
     jvm_srcs = glob(["src/jvmMain/kotlin/**/*.kt"]),
-    keep_deps = ["//app/db/worker"],
+    keep_deps = ["//utils/sqlite3/worker"],
     native_deps = [
         "//utils/files",
         "@maven_kmp//:kotlinx_io_core",
@@ -32,7 +32,11 @@ kmp_library(
         "mingwX64",
     ],
     visibility = ["//visibility:public"],
-    web_deps = ["//app/db/worker"],
+    web_deps = [
+        "//utils/sqlite3/worker",
+        "//test/utils/sqlite3",
+        "//utils/sqlite3/driver",
+    ],
     web_srcs = glob(["src/webMain/kotlin/**/*.kt"]),
     web_targets = [
         "wasmJs",
@@ -75,6 +79,8 @@ kmp_test(
         "//app/db/rawsql:rawsql_for_tests",
         "//test/app/db/write:write_for_tests",
         "//test/app/db/read:read_for_tests",
+        "//test/utils/sqlite3",
+        "//utils/sqlite3/driver",
     ],
     web_srcs = glob(["src/webTest/kotlin/**/*.kt"]),
     web_targets = [

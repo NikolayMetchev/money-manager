@@ -1,0 +1,54 @@
+load("@rules_java//java:java_binary.bzl", "java_binary")
+load("//bazel/kmp:defs.bzl", "kmp_library", "kmp_test")
+
+# gazelle:kmp_generate true
+
+java_binary(
+    name = "tool",
+    main_class = "com.moneymanager.tools.sampledb.SampleDbToolKt",
+    runtime_deps = [":sample-db_jvm"],
+)
+
+# The speed tests' database, with 20,000 everyday payments; bench_db in tools/bench-db is the old app's.
+genrule(
+    name = "sample_db",
+    outs = ["sample.db"],
+    cmd = "$(location :tool) --payments=20000 $@",
+    tools = [":tool"],
+    visibility = ["//visibility:public"],
+)
+
+# The same with no people, accounts or transactions: the floor of a start-up time.
+genrule(
+    name = "empty_db",
+    outs = ["empty.db"],
+    cmd = "$(location :tool) --empty $@",
+    tools = [":tool"],
+    visibility = ["//visibility:public"],
+)
+
+kmp_library(
+    name = "sample-db",
+    jvm_deps = [
+        "//core/db",
+        "//core/engine",
+        "//core/sampledata",
+        "@maven_kmp//:kotlinx_coroutines_core",
+        "@maven_kmp//:kotlinx_io_core",
+    ],
+    jvm_srcs = glob(["src/main/kotlin/**/*.kt"]),
+    visibility = ["//visibility:public"],
+)
+
+kmp_test(
+    name = "test",
+    associate = ":sample-db",
+    jvm_deps = [
+        "//bazel/kmp/deps:kotlin_test",
+        "//core/db",
+        "@maven_kmp//:kotlinx_coroutines_core",
+        "@maven_kmp//:kotlinx_io_core",
+        "@maven_kmp//:sqldelight_async_extensions",
+    ],
+    jvm_srcs = glob(["src/test/kotlin/**/*.kt"]),
+)

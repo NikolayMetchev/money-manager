@@ -1,0 +1,181 @@
+# Tests
+
+Status: **for review**. Part of [the plan](README.md).
+
+**No test of `main` is dropped without a reason.** It had 3,058 of them when this plan was made, apart from those of the build
+itself. 465 test things that stay. The other 2,593 are about something that changes.
+
+**What is kept is the case, not the code.** A test that gives a Curve file and a PayPal file to the importer, and expects
+PayPal to end at zero, is about a real mistake that was once made. Which table it looks in to find that zero doesn't matter.
+
+| An old test | Becomes |
+|---|---|
+| Gives a file to the app, and looks at what comes out | The same file, and the same balances, transactions and report |
+| Clicks through a screen | The same task, done on the new page |
+| Checks one function, whose job still exists | The same inputs and results, for the function that has the job now |
+| Checks one function, whose job is gone | The case it was written for, tested through the engine. If there is none, it is listed [below](#when-the-outcome-differs) |
+| Checks that a query or a table behaves | What the app needs from it |
+
+Tests often repeat each other at several levels. Two old tests can become one, if it would fail wherever either of them would.
+
+## Where they go
+
+Each group has a box, which is ticked when all of its cases are covered.
+
+[tests-by-name.txt](tests-by-name.txt) lists every test of every group. When v2 covers one, its line says so:
+
+```text
+the old test -> core/engine/src/commonTest/kotlin/com/moneymanager/core/engine/SomeTest.kt: the new test
+```
+
+A check compares the list with the code and with this page. It fails when
+
+- a test is added to the old app and isn't listed, such as one that comes with a fix from `main`,
+- a test is deleted and nothing covers it,
+- what covers a test doesn't exist,
+- a box is ticked too early, or not when it should be, or a number is wrong.
+
+### Kept as they are
+
+- Reading files, numbers, archives, the password file and the other tools in `utils/`: 299
+- Background tasks and their progress in a terminal: 59
+- Google Drive and its sign-in, folders on disk: 43
+- The build, scripts and devices in `tools/`: 57
+- Business days: 7
+
+### Database
+
+- [ ] Assets, amounts, devices and other basic types: **61**. F1, D4, D10
+- [ ] Creating, opening, backing up and shrinking a database, and its drivers: **17**. F2, D12
+- [x] Balances that are worked out ahead: **12**. A3: the same balances, however they are read
+- [ ] Names of tables and files, and indexes for lookups: **7**. F2
+- [ ] Where things came from, and their history: **25**. D3, D5, E16
+- [ ] Accounts and their merges, people, fee accounts, mappings: **62**. D3, E2, E9
+- [ ] Currencies, coins and aliases: **28**. D4, E3
+- [ ] Files, downloads and connections as they are stored: **40**. D1, D2, D10
+- [ ] Devices, locations and settings: **16**. D10, D11
+- [ ] Transactions, links between them, fees by hand, breakdowns, orders, pending entries: **47**. D7, D8, D9, E11, E12
+
+### Engine
+
+- [ ] What an import writes, and what is kept of it: **132**. E1 to E9
+- [ ] Matching: **78**. E5, E6, E17
+- [ ] Comparing with another program, balances, payslips and P60s: **150**. E12, E13, E14
+- [ ] Re-importing gives what a fresh import gives: **19**. G4, E4, E16
+
+### Sources
+
+- [x] Rules and conditions: **33**. S1
+- [ ] Strategies as files: reading, writing, sharing: **98**. S1, S8, S9
+- [ ] Adding a file again, removing it, replacing it: **50**. E4, S2, S7
+- [ ] Folders: **36**. S7
+- [ ] Files of one bank, card or exchange, from the file to the balances: **353**. S10 to S28
+- [ ] Reading rows, PDFs, spreadsheets and SQLite files: **241**. S1 to S4
+- [ ] Downloads of one bank or exchange, from the answer to the balances: **106**. S13 to S24
+- [ ] Downloading in general: **143**. S5, S6
+
+### Around the app
+
+- [ ] Opening databases, the cloud copy: **62**. A1, A2, A8
+- [ ] Queries, commands and their JSON: **94**. A3, A4, A5
+- [ ] Sample data, the database for speed tests, the coin list: **7**. A6, S8
+- [ ] The support for tests: **10**. With what it supports
+
+### Pages
+
+- [ ] What screens show, apart from how it looks: **29**. U6 to U28
+- [ ] The terminal: **24**. U30
+- [ ] Shared parts: pickers, dialogs, going back, passwords: **46**. U2, U3
+- [ ] Transactions: the list, the form, links and orders: **62**. U8, U10, U14
+- [ ] Accounts, categories, assets: **82**. U10, U22, U26
+- [ ] Audit screens: **8**. U6, U20
+- [ ] Editors of strategies and rules: **92**. U24
+- [ ] Files, downloads and the timeline: **111**. U12
+- [ ] Payslips and P60s: **65**. U16, S3
+- [ ] Reconciliation: **54**. U14, U18
+- [ ] Settings: **9**. U22
+- [ ] Whole journeys through the app, the wizard, errors: **87**. The page where each journey ends
+
+## New kinds of test
+
+What `main` doesn't have, and the new design makes possible:
+
+| Test | Item |
+|---|---|
+| The same files give the same balances in both apps | G4, S10 to S29 |
+| Files in any order, or twice, give the same result | E16 |
+| Made-up histories, where the right answer is known | E16 |
+| Every rule of the design holds at the end of every test | D13 |
+| The history of an account, replayed, gives the account | E16 |
+| Pictures of pages, in light and dark | U2 |
+| Queries and imports within a time limit | A3, E17 |
+
+## When the outcome differs
+
+Every case where v2 gives something else than the old test expected, and why that is right. The kinds that are already known
+are in [what must not change](../differences/database/README.md#what-must-not-change) and [what will behave
+differently](../differences/import-engine/README.md#what-will-behave-differently).
+
+| Test | `main` | v2 | Why |
+|---|---|---|---|
+| Database shrinking: truncateEmptiesMaterializedViewsAndFullRefreshRebuilds; truncateDropsTransferAttributeIndexesAndFullRefreshRestoresThemAsInTheSchema | An upload empties the balance views and drops indexes, and both are rebuilt afterwards | A copy is compacted and nothing is emptied or rebuilt | v2 stores no views that a balance is read from, so a copy has nothing derived to take out |
+| Rules: identical actions in one strategy or several are one definition; actions under one name that differ conflict whichever strategy holds them; the same name under another relationship type is another key | A manual entry is defined by every rule that asks for its name, and rules that disagree are a conflict | A gap is a name and a kind on the record that has it | Nothing defines a gap across rules, so there is nothing to agree on or conflict |
+| a refresh writes only the rows that changed | A refresh of the stored balances writes the rows that changed | Nothing is worked out ahead: balances are added up from the legs when they are read | There is no stored balance to refresh |
+| Rules: two flips cancel | A flip swaps source and target, twice is none | There is no flip | A line gives or receives by the sign of its amount, so nothing is swapped |
+| Rules: structural ops never hold for a flat row | `EXISTS` and `MISSING` test the shape of an item | A condition tests a value: blank or not | A path that isn't there is blank, in a row or an item alike |
+| Rules: a blank suffix never hides a real one | A strategy's suffix list strips an asset code | A case's pattern rewrites the code | There is no suffix setting, so there is no blank suffix |
+| Rules: switching op keeps only the operand the new op uses | The editor drops the operand the new op doesn't use | A condition with two tests is refused with a message | The format says what is wrong; what an editor keeps is the editor's own concern (U12) |
+| importReimportForceRunsFilesNothingTheyReadChanged | `--force` re-imports files that nothing has changed | Reading a file again writes what differs, and there is nothing to force | A second reading of the same file with the same strategy adds nothing, so there is no copy to redo |
+| importDirsDownloadOnlyStagesWithoutImporting | A file can be staged and imported later | A file is read and added in one request | v2 keeps no staged files: a file that can't be added is left where it is, and listed |
+| Windows: an elapsed window is clock time on any calendar | A window is clock time or business days | A window is business days | Every source's records are matched by date; clock time only kept exchanges' trades apart, which a record's key and `within` now do |
+| Windows: ranges meet when they overlap or their nearest ends are in the window; widening covers every instant the window could match; widening on a calendar in another zone still covers every instant the pair calendar matches | Records are compared as instants, widened by the window | Records are compared by date | A business day is a date; widening instants to dates was only needed to compare them as instants |
+| Windows: business days have no bound without a calendar or on one that never opens | No calendar means no bound | No calendar means weekends only | A window always ends, so a record can't match one from years before |
+| Choosing a strategy: an exact column match still wins over a tolerant candidate; filename match beats higher content score; content ties between filename matches break by score; signal-less strategy is the fallback when no signals match; empty rows fall through to fallback tier; fallback ties break deterministically by name | Strategies are ranked by file name, then content score, then as a fallback, and the best is taken | Every strategy whose columns and conditions hold fits, and if several do, a person chooses | [A strategy never has a priority](../design/import-engine/strategies.md#recognising-a-file): if two often fit the same files, one of them lacks a condition |
+| Choosing a strategy: content match above threshold selects strategy when filename does not match; content match below half the sample is rejected | A content rule must hold for half the sampled rows | A condition must hold for at least one row | A share of the rows depends on which rows were sampled; one row that says it is enough, as the design says |
+| Choosing a strategy: malformed filename regex is ignored rather than failing selection | A pattern that isn't one never matches | The strategy is refused with a message, so it can't be installed | A strategy with a broken pattern is a broken strategy, and S1's checker says so |
+| PDF rows: raw lines stage one row per line | A PDF no strategy reads is staged as one row per line, to write a strategy against | A PDF no strategy fits is not recognised; its lines are what was read, kept with the file | The lines are the PDF's text, not a sheet: a strategy is tried against them directly ([PDFs](../design/import-engine/strategies.md#pdfs)) |
+| PDF rows: the rules hash changes with the rules | A hash of the text rules says when the rows must be made again | The rows are made from the kept lines whenever the file is read | Nothing is kept that the rules made, so there is nothing to make stale |
+| Download windows: a negative overlap is clamped so it can never skip past the watermark; zero overlap starts exactly at the watermark | Each strategy sets its overlap, clamped at zero | The overlap is always a week | Every provider can change a payment after it first appears, and a strategy that could set no overlap would miss those changes; [only what is new](../design/import-engine/downloads.md#only-what-is-new) |
+| Strategy library: csv strategy round-trips with its per-strategy account mapping - keyed by name - no duplicates | A strategy's file carries its account mappings | The file carries only the strategy, and adding it by name still replaces the one of that name | [What is about one person stays out of it](../design/database/strategies.md#sharing): what a wording means is kept with the account |
+| Strategy library: a QIF strategy is classified as QIF - a plain one as CSV; a PDF strategy is classified as PDF and round-trips its line rules in order | The library sorts its files into CSV, QIF, PDF and API strategies | A strategy is one kind of file, whatever it reads | There is [one format](../design/import-engine/strategies.md); that rules keep their order is S1's tests' to check |
+| Names for another database: global mappings are listed as one file once there is one; a global mappings file names the accounts it lacks; applying global mappings creates the missing account and never duplicates a mapping; applying global mappings uses the account the person picked; a pass-through definition and the asset list name no account to resolve; global mappings hash ignores mapping order and version | A file of account mappings names the accounts it lacks, and adding it creates them or uses the one a person picks | A names file makes no account: once a source names one of its names or numbers, the rest of its entry is known | [It is a list of what exists, like a catalogue](../design/database/entities.md#taking-names-to-another-database), so it needs no questions answered |
+| Strategy files: parsing reports every account category and currency the database lacks; parsing leaves out what already exists and the uncategorized category; creating from an export makes each entity the person asked to create and maps to it; creating from an export maps a reference to the existing entity the person picked | Adding a strategy asks for the accounts, categories and currencies it names | Adding one asks nothing | A strategy [holds no ids](../design/import-engine/strategies.md#what-a-strategy-cant-do), only names a file uses too, which are recognised like any file's |
+| Strategy files: csv hash ignores the version stamp; legacy account currency mapping drops out of exports and their canonical hashes | A file carries a version stamp, and a field that is gone is dropped when it is read | No stamp, and a field this version doesn't know is refused, naming it | [A strategy written for another version is refused](../design/database/strategies.md#sharing), as an ignored field would be a rule that silently does nothing |
+| Strategy library: remote-only strategy is AVAILABLE and only imported when selected | A strategy in the library is offered, and added when picked | Each database that syncs with the library has every strategy in it | The library is how one person's databases [keep the same strategies](../design/database/strategies.md#the-library-in-the-cloud); a strategy for someone else is given as a file |
+| Strategy library: busy flag is cleared when a sync operation fails; reconnect forces a fresh sign-in even when already signed in; reconnect fails when the library is not connected | The library keeps a busy flag and signs in again | The library is given a folder that is signed in | Signing in and showing that it is busy are the screen's (U22), and the Drive connection's that the folder comes from |
+| Starling: a reported balance in an unknown currency fails its item only; an item in an unknown currency fails on its own and the rest still import | A currency code no asset has fails the item | It is a new asset, shown by its code | [When nothing fits, the asset is new](../design/import-engine/accounts.md#assets): only an amount with no asset at all is set aside, and a code is one |
+| Wise: a refunded row imports as a zero-amount transfer | A refunded row books a transfer of nothing | It is left out | A line of nothing moves no money, so it is no event; the rows that refunded it are what happened |
+| Wise statement: a payee name already in use gets the account number in its name; a new account takes a name nothing holds even when the name with the number is taken | A new account's name is made unique by adding its number | Two accounts may share a name | An account is known by its identifiers, not its name, so a name never has to be unique and nothing is renamed to make it so |
+| Wise statement: an account number differing only in case is another number | `nl91…` and `NL91…` are two accounts | They are one | An IBAN is the same number in either case and is stored in capitals without spaces ([identifiers](../design/import-engine/accounts.md#identifiers)) |
+| Wise API: wise profiles balances and statements import into accounts and transactions | The balance's account is named after its currency (`GBP`) | It is the one `Wise` account, holding every currency | Every Wise source books into one account that holds an asset per balance, so the CSV exports and the API name the same account |
+| Revolut: a manual entry cannot name the placeholder or the known currency | A manual entry naming the placeholder account, or the currency the row already has, is refused | The answer to a gap is lines like any other: one naming no account is taken, and what was received waits on Unidentified in the currency the person named | An answer says what a person knows; naming the currency without the account is still worth keeping, and Unidentified shows the rest is unknown |
+| PayPal: payPalExportAlone_keepsTheUnidentifiedCardFundingVisible; legacyExport_excludesNonMovementsAndTheWithdrawalEcho | Card and bank movements, which the export doesn't name, go to the placeholders `PayPal Card Funding` and `PayPal Bank Transfers` | They wait on Unidentified until the card's or the bank's statement names them | A placeholder made from the export's wording is an account nobody has; [Unidentified](../differences/database/README.md#what-must-not-change) shows what is still unknown |
+| PayPal: eachCardDeposit_isLinkedToThePaymentItFunded_asOneChainThroughPayPal; cardStatementFirst_thenPayPalExport_stillLinksEachDepositToItsPayment | Each card deposit is linked to the payment it funded, as one `pass-through` chain | Two transactions, the card to PayPal and PayPal to the shop, with the same balances and no link | The export doesn't say which deposit paid for which payment when several share a second, and v2 has no pass-through chains ([PayPal's export](../differences/database/transactions.md#pass-through-accounts-curve-paypal-settled)) |
+| Amex through PayPal: payPalCharge_isAChainThroughPayPal; reimport_rebuildsTheChain | The built-in pass-through definition makes the charge American Express to PayPal and PayPal to the merchant, linked | Once PayPal's pattern is known, from a PayPal file or typed, American Express pays the merchant; PayPal has no legs and its balance is the same | [PayPal's account shows only what PayPal's own file has](../differences/import-engine/strategies.md#paypal-and-curve-on-other-cards-statements-settled) |
+| PayPal API: paypal exchanges its client credentials for a bearer token and imports per-currency accounts; an account id rewrite that merges two accounts fails the import instead of merging them | An account for each currency (`PayPal GBP`), a fee account for each (`PayPal GBP Fees`), a conversion through `PayPal Currency Conversion`; a rewrite that gives two currencies one account fails | The one `PayPal` account holds every currency, with one fee account, and a conversion is one trade | Every PayPal source books one account, so the [activity download and the API count each item once](../differences/import-engine/strategies.md#paypal-settled) |
+| shadowAccountsAreReachableByIdOrWithIncludeShadow | A comparison's account lists its transactions, by id or with `--include-shadow` | A comparison's account has no transactions; it is listed by `accounts --include-comparison` | What a comparison says is never booked, so there is nothing of ours to list |
+| importDirsListTopLevelFoldersWithTheirSubfolders | Every folder inside an import folder has a row of its own | A folder is listed once, with the accounts set for paths inside it | A folder inside one is a path, not a thing with settings of its own |
+| ambiguousOrUnknownNamesAreUsageErrorsListingTheCandidates, its `transactions` without `--account` | A usage error | Every account's transactions | A transaction is printed with all its amounts, so it needs no account to be read from |
+| aDateStartsAtLocalMidnightAndAToDateIncludesItsDay; anInstantIsTakenAsIs | A bound is a date in the local zone, or an instant | A bound is a date | A transaction has a date, not a time |
+
+
+| Curve: curveCsvRow_isAChainThroughCurve_supersedingTheCardsGuessedMerchant_andForeignRowStandsAlone; curveCsvRow_reconcilesAgainstFundingLegByCardNumber_evenWhenMerchantDiffers; curveCsvImportedFirst_thenTheCard_reachesTheSameResult | A row the card's statement doesn't meet is paid from the placeholder `Curve card 7721`, and a met one is a chain whose card leg is excluded | The card's side waits on Unidentified until the card's statement meets it; a met row is one transaction, the card to Curve to the merchant, with the same balances | A placeholder named after four digits is an account nobody has; Curve's record is [matched in two halves](../design/import-engine/matching.md#a-payment-through-other-accounts) and no transaction is excluded ([Curve](../differences/import-engine/strategies.md#curve-settled)) |
+| Curve: curveTransactionsExport_reconcilesByCard_tracksCurveCash_andSkipsOverlap; assigningUnmatchedCard_addsItToTheAccountSet_andReconcilesTheCurveSpend | Curve Cash is the asset `CURVECASH`, and the card's funding reference is listed on the Card Last-4 tab until it is given to an account, which re-imports Curve's file | Curve Cash is `CPT`, Curve's own code; a person gives the card's account its last four digits, and the row's card side moves there without reading the file again | A provider's code needs no invented ticker, and [card numbers](../differences/import-engine/strategies.md#card-numbers-settled) are an identifier of the account |
+| Curve: aStrategyCanNotStopSettingItsSourceAccountOrCurrency; reimport_rewritesARowImportedAsAPlainSpend_intoAChain | The editor refuses a Curve strategy without its source account or currency field, and a strategy without the conduit rule books card to merchant until the conduit is added back and the file re-imported | A strategy is lines, checked when it is saved; Curve's account is the record's own line in each Curve strategy, so there is no conduit rule to take away | Field mappings and conduit rules are gone ([one rule list](../differences/import-engine/strategies.md)) |
+| Curve: a Curve export selects the Curve CSV strategy | Both exports select `Curve CSV` | The older export selects `Curve Transaction History CSV` | The two exports share no column, and a CSV strategy is recognised by its columns ([Curve](../differences/import-engine/strategies.md#curve-settled)) |
+| Freetrade: an ISA export books cash and shares on the ISA account; a dividend and a withdrawal stay cash whatever ticker and quantity they name; a top-up with no bank payment of its amount near it stays on its placeholder | A top-up or a withdrawal the bank's record doesn't meet is booked against `Freetrade Top Ups` or `Freetrade Withdrawals` | It waits on Unidentified | A placeholder account says only that the other side is unknown, which is what Unidentified is ([Freetrade](../differences/import-engine/strategies.md#freetrade-settled)) |
+| Freetrade: the strategy applied by hand to a file naming no account type errors rather than guessing | A person can apply the strategy to a file it doesn't fit, and each row is an error | A strategy is only applied to a file it fits, so the file isn't recognised | A person chooses only among the strategies that fit ([Recognising a file](../design/import-engine/strategies.md#recognising-a-file)) |
+| Freetrade: a row of an unknown type is an error rather than dropped | The row is an error and the rest of the file is imported | The file is refused, and nothing of it is saved | A request is saved whole or not at all, so a balance is never partly right |
+| Celsius: money in and out moves on the Celsius account in UTC | A transfer in comes from `Celsius Deposits` and a withdrawal goes to `Celsius Withdrawals` | Both wait on Unidentified | Celsius never says which wallet the coin came from or went to, which is what Unidentified is ([Celsius](../differences/import-engine/strategies.md#celsius-settled)) |
+| Crypto.com: a blank card acceptor name routes to the top-up placeholder - not a blank account; a positive card load credits the card from the top-up placeholder - not a merchant lookup; viban_deposit is external counterparty into Cash; viban_withdrawal is Cash to external counterparty; card top-up row credits the card from the unidentified top-up placeholder; old-format card top-up described as GBP - GBP also uses the top-up placeholder | A card top-up comes from `Crypto.com Card Top Up`, and a bank deposit or withdrawal is with an account named for its description, `GBP Deposit (via FPS)` | All of them wait on Unidentified | The exports never say which account, and an account named for a description is a guess that matches no other record ([Crypto.com](../differences/import-engine/strategies.md#cryptocom-settled)) |
+| Crypto.com: a CRV_ card acceptor name is routed through the Curve pass-through - not a raw junk account | The built-in pass-through makes the payment the card to Curve and Curve to the merchant | The card pays `CRV*` and the merchant's name, and Curve's pattern, from a Curve file or typed, sees through it | [Curve's account shows only what Curve's own file has](../differences/import-engine/strategies.md#paypal-and-curve-on-other-cards-statements-settled) |
+| Crypto.com: card spend in an unknown foreign currency is an error - not a silently mispriced row | The row is an error | The merchant is paid in that code, and the card exchanges its pounds for it | [A code belongs to the source that uses it](../design/database/assets.md), so a code nobody has explained is still Crypto.com's, and a person can say what it means |
+| Crypto.com: a conversion whose two codes an alias joined is an error - not a transfer that loses the credited amount; two codes an alias joined for one amount stay a plain transfer between the accounts | An alias joining two codes makes a conversion between them an error, or a plain transfer when the amounts are one | Each code is the provider's own, so the row is an exchange between the two codes | [There is nothing called an alias](../design/database/assets.md) |
+| Crypto.com: dustConversion_manyDebitsOneCredit_linkedThroughConversionsAccount; walletSwap_oneToOne_linkedThroughConversionsAccount | The coins go out to `Crypto.com Conversions` and the new one comes back from it, as transfers linked by a `conversion` relationship | One trade in the wallet, with a line for each coin | An exchange of assets is one transaction ([Crypto.com](../differences/import-engine/strategies.md#cryptocom-settled)) |
+| Crypto.com: reimport_convertsOldSingleLegTransferToTrade | Importing a file again turns a transfer an older version booked into a trade | Nothing to turn: v2 starts from an empty database, and its records are what the strategy reads now | [Importing the same file again](../design/import-engine/batch.md#importing-the-same-file-again) |
+| Crypto.com: rerunningAnotherFile_leavesTheSeparatedRecordOfAStoppedRerunStanding | A re-run stopped part way leaves a record a person separated standing | There is no re-run to stop: a request is saved whole or not at all, and a person's decision stays with the record | [Importing the same file again](../design/import-engine/batch.md#importing-the-same-file-again) |
+| Crypto.com: importAll_marksHeaderOnlyFileAsImported | A file of headings alone is marked imported | It is not recognised | Crypto.com's exports share their headings, and only a row can say which export it is ([Crypto.com](../differences/import-engine/strategies.md#cryptocom-settled)) |
+| Crypto.com: conversionRow_getsImportedStatus_notLeftAsError | Each row gets a status, imported or an error | There are no row statuses: the file is saved whole, the exchange with it | A request is saved whole or not at all, so a balance is never partly imported |
+| Crypto.com: re-importing an order whose status changed updates it in place and bumps the revision | The order is updated in place and its revision goes up | Every record of the order is kept, and the newest says what it is | [Orders](../design/import-engine/strategies.md#orders) keep what each download said |
+| Crypto.com: a value with more precision than the asset's scale fails the import instead of rounding | The import fails | Its item is unread, and the rest are imported | [An amount with more than 18 decimals](../design/database/assets.md#amounts) is never rounded, and one item that cannot be read does not stop the others |
+| Crypto.com: reconciles an App to Exchange transfer into one internal transfer | A deposit from a blockchain address meets the app's record of a transfer to the exchange by amount and time | It is from that address; a deposit the exchange says came from the app meets the app's record | The exchange says where a deposit came from, and a match by amount and time paired movements that weren't one ([Crypto.com](../differences/import-engine/strategies.md#cryptocom-settled)) |

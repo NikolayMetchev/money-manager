@@ -32,4 +32,11 @@ class UiStateStoreTest {
         settings.putString("ui.f", "not json")
         assertNull(UiStateStore(settings).get("f", Filter.serializer()))
     }
+
+    @Test
+    fun `stores with different prefixes do not read each others values`() {
+        val settings = MemoryLocalSettings()
+        UiStateStore(settings).put("f", String.serializer(), "old")
+        assertNull(UiStateStore(settings, "other.").get("f", String.serializer()))
+    }
 }

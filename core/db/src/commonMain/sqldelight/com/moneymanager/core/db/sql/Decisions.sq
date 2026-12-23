@@ -1,0 +1,620 @@
+CREATE TABLE decision (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    change_id INTEGER NOT NULL,
+    FOREIGN KEY (change_id) REFERENCES change(id) ON DELETE RESTRICT
+);
+
+CREATE TABLE decision_withdrawal (
+    decision_id INTEGER PRIMARY KEY NOT NULL,
+    change_id INTEGER NOT NULL,
+    FOREIGN KEY (decision_id) REFERENCES decision(id) ON DELETE CASCADE,
+    FOREIGN KEY (change_id) REFERENCES change(id) ON DELETE RESTRICT
+);
+
+CREATE TABLE decision_unpaired (
+    decision_id INTEGER PRIMARY KEY NOT NULL,
+    change_id INTEGER NOT NULL,
+    content TEXT NOT NULL,
+    FOREIGN KEY (decision_id) REFERENCES decision(id) ON DELETE CASCADE,
+    FOREIGN KEY (change_id) REFERENCES change(id) ON DELETE RESTRICT
+);
+
+CREATE TABLE decision_transaction_record (
+    decision_id INTEGER PRIMARY KEY NOT NULL,
+    record_id INTEGER NOT NULL,
+    FOREIGN KEY (decision_id) REFERENCES decision(id) ON DELETE CASCADE,
+    FOREIGN KEY (record_id) REFERENCES transaction_record(id) ON DELETE RESTRICT
+);
+
+CREATE INDEX idx_decision_transaction_record_record ON decision_transaction_record(record_id);
+
+CREATE TABLE decision_description (
+    decision_id INTEGER PRIMARY KEY NOT NULL,
+    description TEXT NOT NULL,
+    FOREIGN KEY (decision_id) REFERENCES decision(id) ON DELETE CASCADE
+);
+
+CREATE TABLE decision_timestamp (
+    decision_id INTEGER PRIMARY KEY NOT NULL,
+    timestamp INTEGER NOT NULL,
+    FOREIGN KEY (decision_id) REFERENCES decision(id) ON DELETE CASCADE
+);
+
+CREATE TABLE decision_account (
+    decision_id INTEGER PRIMARY KEY NOT NULL,
+    record_line_id INTEGER NOT NULL,
+    account_id INTEGER NOT NULL,
+    FOREIGN KEY (decision_id) REFERENCES decision(id) ON DELETE CASCADE,
+    FOREIGN KEY (record_line_id) REFERENCES record_line(id) ON DELETE RESTRICT,
+    FOREIGN KEY (account_id) REFERENCES account(id) ON DELETE RESTRICT
+);
+
+CREATE TABLE decision_amount (
+    decision_id INTEGER PRIMARY KEY NOT NULL,
+    record_line_id INTEGER NOT NULL,
+    amount TEXT NOT NULL
+        CHECK ((amount GLOB '[0-9]*' OR amount GLOB '-[1-9]*') AND substr(amount, 2) NOT GLOB '*[^0-9]*'),
+    FOREIGN KEY (decision_id) REFERENCES decision(id) ON DELETE CASCADE,
+    FOREIGN KEY (record_line_id) REFERENCES record_line(id) ON DELETE RESTRICT
+);
+
+CREATE TABLE decision_use_line (
+    decision_id INTEGER PRIMARY KEY NOT NULL,
+    record_line_id INTEGER NOT NULL,
+    fact TEXT NOT NULL CHECK (fact IN ('AMOUNT', 'DATE', 'DESCRIPTION', 'VOID')),
+    FOREIGN KEY (decision_id) REFERENCES decision(id) ON DELETE CASCADE,
+    FOREIGN KEY (record_line_id) REFERENCES record_line(id) ON DELETE RESTRICT
+);
+
+CREATE TABLE decision_same_event (
+    decision_id INTEGER PRIMARY KEY NOT NULL,
+    other_record_id INTEGER NOT NULL,
+    same INTEGER NOT NULL CHECK (same IN (0, 1)),
+    FOREIGN KEY (decision_id) REFERENCES decision(id) ON DELETE CASCADE,
+    FOREIGN KEY (other_record_id) REFERENCES transaction_record(id) ON DELETE RESTRICT
+);
+
+CREATE TABLE decision_void (
+    decision_id INTEGER PRIMARY KEY NOT NULL,
+    reason TEXT NOT NULL CHECK (length(trim(reason)) > 0),
+    FOREIGN KEY (decision_id) REFERENCES decision(id) ON DELETE CASCADE
+);
+
+CREATE TABLE transaction_version (
+    transaction_id INTEGER NOT NULL,
+    change_id INTEGER NOT NULL,
+    content TEXT NOT NULL,
+    PRIMARY KEY (transaction_id, change_id),
+    FOREIGN KEY (change_id) REFERENCES change(id) ON DELETE RESTRICT
+);
+
+CREATE TABLE decision_entity_name (
+    decision_id INTEGER PRIMARY KEY NOT NULL,
+    entity_id INTEGER NOT NULL,
+    name_key TEXT NOT NULL CHECK (length(trim(name_key)) > 0),
+    FOREIGN KEY (decision_id) REFERENCES decision(id) ON DELETE CASCADE,
+    FOREIGN KEY (entity_id) REFERENCES entity(id) ON DELETE RESTRICT
+);
+
+CREATE INDEX idx_decision_entity_name ON decision_entity_name(entity_id);
+
+CREATE TABLE decision_entity_not_name (
+    decision_id INTEGER PRIMARY KEY NOT NULL,
+    entity_id INTEGER NOT NULL,
+    name_key TEXT NOT NULL CHECK (length(trim(name_key)) > 0),
+    FOREIGN KEY (decision_id) REFERENCES decision(id) ON DELETE CASCADE,
+    FOREIGN KEY (entity_id) REFERENCES entity(id) ON DELETE RESTRICT
+);
+
+CREATE INDEX idx_decision_entity_not_name ON decision_entity_not_name(entity_id, name_key);
+
+CREATE TABLE decision_entity_not_identifier (
+    decision_id INTEGER PRIMARY KEY NOT NULL,
+    entity_id INTEGER NOT NULL,
+    type_id INTEGER NOT NULL,
+    value TEXT NOT NULL CHECK (length(trim(value)) > 0),
+    FOREIGN KEY (decision_id) REFERENCES decision(id) ON DELETE CASCADE,
+    FOREIGN KEY (entity_id) REFERENCES entity(id) ON DELETE RESTRICT,
+    FOREIGN KEY (type_id) REFERENCES entity_identifier_type(id) ON DELETE RESTRICT
+);
+
+CREATE INDEX idx_decision_entity_not_identifier ON decision_entity_not_identifier(entity_id, type_id, value);
+
+CREATE TABLE decision_entity_pattern (
+    decision_id INTEGER PRIMARY KEY NOT NULL,
+    entity_id INTEGER NOT NULL,
+    pattern TEXT NOT NULL CHECK (length(trim(pattern)) > 0),
+    FOREIGN KEY (decision_id) REFERENCES decision(id) ON DELETE CASCADE,
+    FOREIGN KEY (entity_id) REFERENCES entity(id) ON DELETE RESTRICT
+);
+
+CREATE INDEX idx_decision_entity_pattern ON decision_entity_pattern(pattern);
+
+CREATE INDEX idx_decision_entity_pattern_entity ON decision_entity_pattern(entity_id);
+
+CREATE TABLE decision_entity_institution_name (
+    decision_id INTEGER PRIMARY KEY NOT NULL,
+    entity_id INTEGER NOT NULL,
+    institution TEXT NOT NULL COLLATE NOCASE CHECK (length(trim(institution)) > 0),
+    name_key TEXT NOT NULL CHECK (length(trim(name_key)) > 0),
+    FOREIGN KEY (decision_id) REFERENCES decision(id) ON DELETE CASCADE,
+    FOREIGN KEY (entity_id) REFERENCES entity(id) ON DELETE RESTRICT
+);
+
+CREATE INDEX idx_decision_entity_institution_name ON decision_entity_institution_name(institution, name_key);
+
+CREATE INDEX idx_decision_entity_institution_name_entity ON decision_entity_institution_name(entity_id);
+
+CREATE TABLE decision_entity_merge (
+    decision_id INTEGER PRIMARY KEY NOT NULL,
+    entity_id INTEGER NOT NULL,
+    into_entity_id INTEGER NOT NULL,
+    CHECK (entity_id <> into_entity_id),
+    FOREIGN KEY (decision_id) REFERENCES decision(id) ON DELETE CASCADE,
+    FOREIGN KEY (entity_id) REFERENCES entity(id) ON DELETE RESTRICT,
+    FOREIGN KEY (into_entity_id) REFERENCES entity(id) ON DELETE RESTRICT
+);
+
+CREATE INDEX idx_decision_entity_merge ON decision_entity_merge(entity_id);
+
+CREATE INDEX idx_decision_entity_merge_into ON decision_entity_merge(into_entity_id);
+
+-- A person answered that two entities are not one, so the app stops suggesting it. The lower id comes first.
+CREATE TABLE decision_entity_not_same (
+    decision_id INTEGER PRIMARY KEY NOT NULL,
+    entity_id INTEGER NOT NULL,
+    other_entity_id INTEGER NOT NULL,
+    CHECK (entity_id < other_entity_id),
+    FOREIGN KEY (decision_id) REFERENCES decision(id) ON DELETE CASCADE,
+    FOREIGN KEY (entity_id) REFERENCES entity(id) ON DELETE RESTRICT,
+    FOREIGN KEY (other_entity_id) REFERENCES entity(id) ON DELETE RESTRICT
+);
+
+CREATE INDEX idx_decision_entity_not_same ON decision_entity_not_same(entity_id, other_entity_id);
+
+CREATE INDEX idx_decision_entity_not_same_other ON decision_entity_not_same(other_entity_id);
+
+CREATE TABLE decision_account_not_owner (
+    decision_id INTEGER PRIMARY KEY NOT NULL,
+    account_id INTEGER NOT NULL,
+    person_id INTEGER NOT NULL,
+    FOREIGN KEY (decision_id) REFERENCES decision(id) ON DELETE CASCADE,
+    FOREIGN KEY (account_id) REFERENCES account(id) ON DELETE RESTRICT,
+    FOREIGN KEY (person_id) REFERENCES person(id) ON DELETE RESTRICT
+);
+
+CREATE INDEX idx_decision_account_not_owner ON decision_account_not_owner(account_id, person_id);
+
+CREATE INDEX idx_decision_account_not_owner_person ON decision_account_not_owner(person_id);
+
+CREATE TABLE decision_asset (
+    decision_id INTEGER PRIMARY KEY NOT NULL,
+    record_line_id INTEGER NOT NULL,
+    asset_id INTEGER NOT NULL,
+    FOREIGN KEY (decision_id) REFERENCES decision(id) ON DELETE CASCADE,
+    FOREIGN KEY (record_line_id) REFERENCES record_line(id) ON DELETE RESTRICT,
+    FOREIGN KEY (asset_id) REFERENCES asset(id) ON DELETE RESTRICT
+);
+
+CREATE INDEX idx_decision_asset ON decision_asset(asset_id);
+
+CREATE INDEX idx_decision_asset_line ON decision_asset(record_line_id);
+
+CREATE TABLE decision_asset_symbol (
+    decision_id INTEGER PRIMARY KEY NOT NULL,
+    asset_id INTEGER NOT NULL,
+    type_id INTEGER NOT NULL,
+    value TEXT NOT NULL CHECK (length(trim(value)) > 0),
+    FOREIGN KEY (decision_id) REFERENCES decision(id) ON DELETE CASCADE,
+    FOREIGN KEY (asset_id) REFERENCES asset(id) ON DELETE RESTRICT,
+    FOREIGN KEY (type_id) REFERENCES entity_identifier_type(id) ON DELETE RESTRICT
+);
+
+CREATE INDEX idx_decision_asset_symbol ON decision_asset_symbol(asset_id);
+
+CREATE TABLE decision_source (
+    decision_id INTEGER NOT NULL REFERENCES decision(id) ON DELETE CASCADE,
+    source_id INTEGER NOT NULL REFERENCES source(id) ON DELETE CASCADE,
+    PRIMARY KEY (decision_id, source_id)
+);
+CREATE INDEX idx_decision_source_source ON decision_source(source_id);
+
+CREATE TRIGGER erase_source_decisions
+BEFORE DELETE ON source
+BEGIN
+    SELECT RAISE(ABORT, 'Source decisions must be withdrawn before erasure')
+    WHERE EXISTS (SELECT 1 FROM decision_source WHERE source_id = old.id
+        AND NOT EXISTS (SELECT 1 FROM decision_withdrawal WHERE decision_withdrawal.decision_id = decision_source.decision_id));
+    DELETE FROM decision_unpaired WHERE decision_id IN (SELECT decision_id FROM decision_source WHERE source_id = old.id);
+    DELETE FROM decision_description WHERE decision_id IN (SELECT decision_id FROM decision_source WHERE source_id = old.id);
+    DELETE FROM decision_timestamp WHERE decision_id IN (SELECT decision_id FROM decision_source WHERE source_id = old.id);
+    DELETE FROM decision_account WHERE decision_id IN (SELECT decision_id FROM decision_source WHERE source_id = old.id);
+    DELETE FROM decision_amount WHERE decision_id IN (SELECT decision_id FROM decision_source WHERE source_id = old.id);
+    DELETE FROM decision_use_line WHERE decision_id IN (SELECT decision_id FROM decision_source WHERE source_id = old.id);
+    DELETE FROM decision_same_event WHERE decision_id IN (SELECT decision_id FROM decision_source WHERE source_id = old.id);
+    DELETE FROM decision_void WHERE decision_id IN (SELECT decision_id FROM decision_source WHERE source_id = old.id);
+    DELETE FROM decision_asset WHERE decision_id IN (SELECT decision_id FROM decision_source WHERE source_id = old.id);
+    DELETE FROM decision_asset_symbol WHERE decision_id IN (SELECT decision_id FROM decision_source WHERE source_id = old.id);
+    DELETE FROM decision_refund WHERE decision_id IN (SELECT decision_id FROM decision_source WHERE source_id = old.id);
+    DELETE FROM decision_attribute WHERE decision_id IN (SELECT decision_id FROM decision_source WHERE source_id = old.id);
+    DELETE FROM decision_attribute_removed WHERE decision_id IN (SELECT decision_id FROM decision_source WHERE source_id = old.id);
+    DELETE FROM decision_category WHERE decision_id IN (SELECT decision_id FROM decision_source WHERE source_id = old.id);
+    DELETE FROM decision_category_none WHERE decision_id IN (SELECT decision_id FROM decision_source WHERE source_id = old.id);
+    DELETE FROM decision_gap_answer WHERE decision_id IN (SELECT decision_id FROM decision_source WHERE source_id = old.id);
+    DELETE FROM decision_gap_nothing WHERE decision_id IN (SELECT decision_id FROM decision_source WHERE source_id = old.id);
+    DELETE FROM decision_adopt WHERE decision_id IN (SELECT decision_id FROM decision_source WHERE source_id = old.id);
+    DELETE FROM decision_comparison_account WHERE decision_id IN (SELECT decision_id FROM decision_source WHERE source_id = old.id);
+    DELETE FROM decision_comparison_account_none WHERE decision_id IN (SELECT decision_id FROM decision_source WHERE source_id = old.id);
+    DELETE FROM decision_entity_name WHERE decision_id IN (SELECT decision_id FROM decision_source WHERE source_id = old.id);
+    DELETE FROM decision_entity_not_name WHERE decision_id IN (SELECT decision_id FROM decision_source WHERE source_id = old.id);
+    DELETE FROM decision_entity_not_identifier WHERE decision_id IN (SELECT decision_id FROM decision_source WHERE source_id = old.id);
+    DELETE FROM decision_entity_pattern WHERE decision_id IN (SELECT decision_id FROM decision_source WHERE source_id = old.id);
+    DELETE FROM decision_entity_institution_name WHERE decision_id IN (SELECT decision_id FROM decision_source WHERE source_id = old.id);
+    DELETE FROM decision_entity_merge WHERE decision_id IN (SELECT decision_id FROM decision_source WHERE source_id = old.id);
+    DELETE FROM decision_entity_not_same WHERE decision_id IN (SELECT decision_id FROM decision_source WHERE source_id = old.id);
+    DELETE FROM decision_account_not_owner WHERE decision_id IN (SELECT decision_id FROM decision_source WHERE source_id = old.id);
+    DELETE FROM decision_transaction_record WHERE decision_id IN (SELECT decision_id FROM decision_source WHERE source_id = old.id);
+    DELETE FROM transaction_version WHERE (transaction_id, change_id) IN (
+        SELECT transaction_id, change_id FROM transaction_version_source WHERE source_id = old.id
+    );
+END;
+
+CREATE VIEW decision_in_force AS
+SELECT decision.id AS decision_id, decision.change_id
+FROM decision
+WHERE NOT EXISTS (SELECT 1 FROM decision_withdrawal WHERE decision_withdrawal.decision_id = decision.id)
+  AND NOT EXISTS (SELECT 1 FROM decision_unpaired WHERE decision_unpaired.decision_id = decision.id);
+
+decisionsForReview:
+SELECT decision_unpaired.* FROM decision_unpaired
+WHERE NOT EXISTS (
+    SELECT 1 FROM decision_withdrawal WHERE decision_withdrawal.decision_id = decision_unpaired.decision_id
+)
+ORDER BY decision_id;
+
+amountCorrectionsForLine:
+SELECT decision_amount.* FROM decision_amount
+WHERE record_line_id = ? ORDER BY decision_id;
+
+saveUnpairedDecision:
+INSERT OR IGNORE INTO decision_unpaired (decision_id, change_id, content) VALUES (?, ?, ?);
+
+clearAmountTarget:
+DELETE FROM decision_amount WHERE decision_id = ?;
+
+clearRecordTarget:
+DELETE FROM decision_transaction_record WHERE decision_id = ?;
+
+linkDecisionSource:
+INSERT OR IGNORE INTO decision_source (decision_id, source_id) VALUES (?, ?);
+
+insertDecision:
+INSERT INTO decision (change_id) VALUES (?);
+
+correctAmount:
+INSERT INTO decision_amount (decision_id, record_line_id, amount) VALUES (?, ?, ?);
+
+withdrawDecision:
+INSERT INTO decision_withdrawal (decision_id, change_id) VALUES (?, ?);
+
+deleteCorrectedLine:
+DELETE FROM record_line WHERE id = ?;
+
+activeDecisions:
+SELECT decision_id FROM decision_in_force ORDER BY decision_id;
+
+storedDecision:
+SELECT EXISTS (SELECT 1 FROM decision WHERE id = ?);
+
+insertRecordTarget:
+INSERT INTO decision_transaction_record (decision_id, record_id) VALUES (?, ?);
+
+insertVoidDecision:
+INSERT INTO decision_void (decision_id, reason) VALUES (?, ?);
+
+recordSource:
+SELECT source_id FROM transaction_record WHERE id = ?;
+
+insertAppVersionChange:
+INSERT INTO change_app_version (change_id, version) VALUES (?, ?);
+
+changeAppVersion:
+SELECT version FROM change_app_version WHERE change_id = ?;
+
+-- The matching rules that the database was last worked out with. A newer version of the app works it out again once.
+CREATE TABLE change_rules (
+    change_id INTEGER PRIMARY KEY NOT NULL,
+    rules INTEGER NOT NULL CHECK (rules >= 0),
+    FOREIGN KEY (change_id) REFERENCES change(id) ON DELETE RESTRICT
+);
+
+saveChangeRules:
+INSERT INTO change_rules (change_id, rules) VALUES (?, ?);
+
+latestRules:
+SELECT rules FROM change_rules ORDER BY change_id DESC LIMIT 1;
+
+anyChange:
+SELECT EXISTS (SELECT 1 FROM change);
+-- The version of the app that worked the database out again, for history to say so.
+CREATE TABLE change_app_version (
+    change_id INTEGER PRIMARY KEY NOT NULL,
+    version TEXT NOT NULL CHECK (length(trim(version)) > 0),
+    FOREIGN KEY (change_id) REFERENCES change(id) ON DELETE RESTRICT
+);
+
+mergeEntity:
+INSERT INTO decision_entity_merge (decision_id, entity_id, into_entity_id) VALUES (?, ?, ?);
+
+refuseEntityName:
+INSERT INTO decision_entity_not_name (decision_id, entity_id, name_key) VALUES (?, ?, ?);
+
+refuseEntityIdentifier:
+INSERT INTO decision_entity_not_identifier (decision_id, entity_id, type_id, value) VALUES (?, ?, ?, ?);
+
+refuseAccountOwner:
+INSERT INTO decision_account_not_owner (decision_id, account_id, person_id) VALUES (?, ?, ?);
+
+setEntityPattern:
+INSERT INTO decision_entity_pattern (decision_id, entity_id, pattern) VALUES (?, ?, ?);
+
+setInstitutionName:
+INSERT INTO decision_entity_institution_name (decision_id, entity_id, institution, name_key) VALUES (?, ?, ?, ?);
+
+chooseEntityName:
+INSERT INTO decision_entity_name (decision_id, entity_id, name_key) VALUES (?, ?, ?);
+
+CREATE TRIGGER merge_entity_kind_insert BEFORE INSERT ON decision_entity_merge
+WHEN (SELECT kind FROM entity WHERE id = new.entity_id) <> (SELECT kind FROM entity WHERE id = new.into_entity_id)
+BEGIN
+    SELECT RAISE(ABORT, 'Merged entities must have the same kind');
+END;
+
+CREATE TRIGGER merge_entity_cycle_insert BEFORE INSERT ON decision_entity_merge
+BEGIN
+    SELECT RAISE(ABORT, 'Entity merge would form a cycle')
+    WHERE EXISTS (
+        WITH RECURSIVE chain(id) AS (
+            SELECT new.into_entity_id
+            UNION
+            SELECT entity_merge.into_entity_id FROM entity_merge JOIN chain ON entity_merge.entity_id = chain.id
+        )
+        SELECT 1 FROM chain WHERE chain.id = new.entity_id
+    );
+END;
+
+chooseAssetSymbol:
+INSERT INTO decision_asset_symbol (decision_id, asset_id, type_id, value) VALUES (?, ?, ?, ?);
+
+correctAsset:
+INSERT INTO decision_asset (decision_id, record_line_id, asset_id) VALUES (?, ?, ?);
+
+
+CREATE TABLE transaction_version_source (
+    transaction_id INTEGER NOT NULL,
+    change_id INTEGER NOT NULL,
+    source_id INTEGER NOT NULL REFERENCES source(id) ON DELETE CASCADE,
+    PRIMARY KEY (transaction_id, change_id, source_id),
+    FOREIGN KEY (transaction_id, change_id) REFERENCES transaction_version(transaction_id, change_id) ON DELETE CASCADE
+);
+CREATE INDEX idx_transaction_version_source ON transaction_version_source(source_id);
+
+saveTransactionVersion:
+INSERT OR IGNORE INTO transaction_version (transaction_id, change_id, content) VALUES (?, ?, ?);
+
+linkTransactionVersionSource:
+INSERT OR IGNORE INTO transaction_version_source (transaction_id, change_id, source_id) VALUES (?, ?, ?);
+
+transactionVersions:
+SELECT * FROM transaction_version WHERE transaction_id = ? ORDER BY change_id;
+
+allTransactionVersions:
+SELECT * FROM transaction_version ORDER BY transaction_id, change_id;
+
+withdrawSourceDecisions:
+INSERT OR IGNORE INTO decision_withdrawal (decision_id, change_id)
+SELECT decision_id, :erased_at FROM decision_source WHERE source_id = :source;
+
+withdrawalChange:
+SELECT change_id FROM decision_withdrawal WHERE decision_id = ?;
+
+lineDecisionDetails:
+SELECT decision_id, 'AMOUNT' AS kind, amount AS detail FROM decision_amount WHERE record_line_id = :line
+UNION ALL SELECT decision_id, 'ACCOUNT', CAST(account_id AS TEXT) FROM decision_account WHERE record_line_id = :line
+UNION ALL SELECT decision_id, 'ASSET', CAST(asset_id AS TEXT) FROM decision_asset WHERE record_line_id = :line
+UNION ALL SELECT decision_id, 'USE_LINE', fact FROM decision_use_line WHERE record_line_id = :line
+ORDER BY decision_id;
+
+clearAccountTarget:
+DELETE FROM decision_account WHERE decision_id = ?;
+
+clearAssetTarget:
+DELETE FROM decision_asset WHERE decision_id = ?;
+
+clearUseLineTarget:
+DELETE FROM decision_use_line WHERE decision_id = ?;
+
+decisionSources:
+SELECT source_id FROM decision_source WHERE decision_id = ? ORDER BY source_id;
+
+clearUnpairedDecision:
+DELETE FROM decision_unpaired WHERE decision_id = ?;
+
+CREATE TRIGGER link_source_decision_transaction_record AFTER INSERT ON decision_transaction_record
+BEGIN
+    INSERT OR IGNORE INTO decision_source (decision_id, source_id)
+    SELECT new.decision_id, source_id FROM transaction_record WHERE id = new.record_id;
+END;
+
+CREATE TRIGGER link_source_decision_same_event AFTER INSERT ON decision_same_event
+BEGIN
+    INSERT OR IGNORE INTO decision_source (decision_id, source_id)
+    SELECT new.decision_id, source_id FROM transaction_record WHERE id = new.other_record_id;
+END;
+
+CREATE TRIGGER link_source_decision_refund AFTER INSERT ON decision_refund
+BEGIN
+    INSERT OR IGNORE INTO decision_source (decision_id, source_id)
+    SELECT new.decision_id, source_id FROM transaction_record WHERE id = new.purchase_record_id;
+END;
+
+CREATE TRIGGER link_source_decision_gap_answer AFTER INSERT ON decision_gap_answer
+BEGIN
+    INSERT OR IGNORE INTO decision_source (decision_id, source_id)
+    SELECT new.decision_id, source_id FROM transaction_record WHERE id = new.answer_record_id;
+END;
+
+CREATE TRIGGER link_source_decision_amount AFTER INSERT ON decision_amount
+BEGIN
+    INSERT OR IGNORE INTO decision_source (decision_id, source_id)
+    SELECT new.decision_id, source_id FROM record_line WHERE id = new.record_line_id;
+END;
+
+CREATE TRIGGER link_source_decision_account AFTER INSERT ON decision_account
+BEGIN
+    INSERT OR IGNORE INTO decision_source (decision_id, source_id)
+    SELECT new.decision_id, source_id FROM record_line WHERE id = new.record_line_id;
+END;
+
+CREATE TRIGGER link_source_decision_asset AFTER INSERT ON decision_asset
+BEGIN
+    INSERT OR IGNORE INTO decision_source (decision_id, source_id)
+    SELECT new.decision_id, source_id FROM record_line WHERE id = new.record_line_id;
+END;
+
+CREATE TRIGGER link_source_decision_use_line AFTER INSERT ON decision_use_line
+BEGIN
+    INSERT OR IGNORE INTO decision_source (decision_id, source_id)
+    SELECT new.decision_id, source_id FROM record_line WHERE id = new.record_line_id;
+END;
+
+recordDecisions:
+SELECT decision_id FROM decision_transaction_record WHERE record_id = :record
+UNION SELECT decision_id FROM decision_same_event WHERE other_record_id = :record
+UNION SELECT decision_id FROM decision_refund WHERE purchase_record_id = :record
+UNION SELECT decision_id FROM decision_gap_answer WHERE answer_record_id = :record;
+
+clearSameEventTarget:
+DELETE FROM decision_same_event WHERE decision_id = ?;
+
+clearRefundTarget:
+DELETE FROM decision_refund WHERE decision_id = ?;
+
+clearGapAnswerTarget:
+DELETE FROM decision_gap_answer WHERE decision_id = ?;
+
+correctTimestamp:
+INSERT INTO decision_timestamp (decision_id, timestamp) VALUES (?, ?);
+
+correctDescription:
+INSERT INTO decision_description (decision_id, description) VALUES (?, ?);
+
+useLine:
+INSERT INTO decision_use_line (decision_id, record_line_id, fact) VALUES (?, ?, ?);
+
+decideSameEvent:
+INSERT INTO decision_same_event (decision_id, other_record_id, same) VALUES (?, ?, ?);
+
+decisionChange:
+SELECT change_id FROM decision WHERE id = ?;
+
+decisionInForce:
+SELECT EXISTS (SELECT 1 FROM decision_in_force WHERE decision_id = ?);
+
+lineRecord:
+SELECT record_id FROM record_line WHERE id = ?;
+
+amountsInForce:
+SELECT decision_amount.decision_id, decision_amount.record_line_id, decision_amount.amount
+FROM decision_amount JOIN decision_in_force ON decision_in_force.decision_id = decision_amount.decision_id
+ORDER BY decision_amount.decision_id;
+
+timestampsInForce:
+SELECT decision_timestamp.decision_id, decision_transaction_record.record_id, decision_timestamp.timestamp
+FROM decision_timestamp JOIN decision_in_force ON decision_in_force.decision_id = decision_timestamp.decision_id
+JOIN decision_transaction_record ON decision_transaction_record.decision_id = decision_timestamp.decision_id
+ORDER BY decision_timestamp.decision_id;
+
+descriptionsInForce:
+SELECT decision_description.decision_id, decision_transaction_record.record_id, decision_description.description
+FROM decision_description JOIN decision_in_force ON decision_in_force.decision_id = decision_description.decision_id
+JOIN decision_transaction_record ON decision_transaction_record.decision_id = decision_description.decision_id
+ORDER BY decision_description.decision_id;
+
+useLinesInForce:
+SELECT decision_use_line.decision_id, decision_use_line.record_line_id, decision_use_line.fact
+FROM decision_use_line JOIN decision_in_force ON decision_in_force.decision_id = decision_use_line.decision_id
+ORDER BY decision_use_line.decision_id;
+
+sameEventsInForce:
+SELECT decision_same_event.decision_id, decision_transaction_record.record_id, decision_same_event.other_record_id,
+       decision_same_event.same
+FROM decision_same_event JOIN decision_in_force ON decision_in_force.decision_id = decision_same_event.decision_id
+JOIN decision_transaction_record ON decision_transaction_record.decision_id = decision_same_event.decision_id
+ORDER BY decision_same_event.decision_id;
+
+voidsInForce:
+SELECT decision_void.decision_id, decision_transaction_record.record_id, decision_void.reason
+FROM decision_void JOIN decision_in_force ON decision_in_force.decision_id = decision_void.decision_id
+JOIN decision_transaction_record ON decision_transaction_record.decision_id = decision_void.decision_id
+ORDER BY decision_void.decision_id;
+
+recordDecisionsInForce:
+SELECT decision_transaction_record.decision_id FROM decision_transaction_record
+JOIN decision_in_force ON decision_in_force.decision_id = decision_transaction_record.decision_id
+WHERE decision_transaction_record.record_id = ?
+ORDER BY decision_transaction_record.decision_id;
+
+refuseSameEntity:
+INSERT INTO decision_entity_not_same (decision_id, entity_id, other_entity_id) VALUES (?, ?, ?);
+
+notSameEntities:
+SELECT decision_entity_not_same.entity_id, decision_entity_not_same.other_entity_id FROM decision_entity_not_same
+JOIN decision_in_force ON decision_in_force.decision_id = decision_entity_not_same.decision_id
+ORDER BY decision_entity_not_same.entity_id, decision_entity_not_same.other_entity_id;
+
+-- What a decision says about an entity, as its history shows it. A chosen name shows as the name it brings.
+entityDecisionFacts:
+SELECT entity_id, 'NOT_NAME' AS fact, 'Name' AS label, name_key AS value FROM decision_entity_not_name WHERE decision_id = :decision
+UNION ALL
+SELECT entity_id, 'PATTERN', 'Pattern', pattern FROM decision_entity_pattern WHERE decision_id = :decision
+UNION ALL
+SELECT entity_id, 'INSTITUTION_NAME', institution, name_key FROM decision_entity_institution_name WHERE decision_id = :decision
+UNION ALL
+SELECT decision_entity_not_identifier.entity_id, 'NOT_IDENTIFIER', entity_identifier_type.name, decision_entity_not_identifier.value
+FROM decision_entity_not_identifier JOIN entity_identifier_type ON entity_identifier_type.id = decision_entity_not_identifier.type_id
+WHERE decision_entity_not_identifier.decision_id = :decision
+UNION ALL
+SELECT entity_id, 'MERGED_INTO', 'Merged into', CAST(into_entity_id AS TEXT) FROM decision_entity_merge WHERE decision_id = :decision
+UNION ALL
+SELECT account_id, 'NOT_OWNER', 'Owner', CAST(person_id AS TEXT) FROM decision_account_not_owner WHERE decision_id = :decision;
+
+-- Every decision that names the entity, in force or not.
+decisionsAboutEntity:
+SELECT decision_id FROM decision_entity_name WHERE entity_id = :entity
+UNION SELECT decision_id FROM decision_entity_not_name WHERE entity_id = :entity
+UNION SELECT decision_id FROM decision_entity_not_identifier WHERE entity_id = :entity
+UNION SELECT decision_id FROM decision_entity_pattern WHERE entity_id = :entity
+UNION SELECT decision_id FROM decision_entity_institution_name WHERE entity_id = :entity
+UNION SELECT decision_id FROM decision_entity_merge WHERE entity_id = :entity OR into_entity_id = :entity
+UNION SELECT decision_id FROM decision_entity_not_same WHERE entity_id = :entity OR other_entity_id = :entity
+UNION SELECT decision_id FROM decision_account_not_owner WHERE account_id = :entity OR person_id = :entity
+UNION SELECT decision_id FROM decision_asset_symbol WHERE asset_id = :entity;
+
+deleteDecision:
+DELETE FROM decision WHERE id = ?;
+
+refusedNames:
+SELECT decision_entity_not_name.decision_id FROM decision_entity_not_name
+JOIN decision_in_force ON decision_in_force.decision_id = decision_entity_not_name.decision_id
+WHERE decision_entity_not_name.entity_id = ? AND decision_entity_not_name.name_key = ?;
+
+refusedIdentifiers:
+SELECT decision_entity_not_identifier.decision_id FROM decision_entity_not_identifier
+JOIN decision_in_force ON decision_in_force.decision_id = decision_entity_not_identifier.decision_id
+WHERE decision_entity_not_identifier.entity_id = ? AND decision_entity_not_identifier.type_id = ? AND decision_entity_not_identifier.value = ?;
+
+refusedOwners:
+SELECT decision_account_not_owner.decision_id FROM decision_account_not_owner
+JOIN decision_in_force ON decision_in_force.decision_id = decision_account_not_owner.decision_id
+WHERE decision_account_not_owner.account_id = ? AND decision_account_not_owner.person_id = ?;

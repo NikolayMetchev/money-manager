@@ -21,7 +21,7 @@ kmp_library(
         "//app/importfilesource/di",
         "//app/presenter/core",
         "//app/remotestorage/core",
-        "//app/remotestorage/googledrive",
+        "//utils/googledrive",
         "//app/remotestorage/sync",
         "//app/session",
         "//app/ui/core",

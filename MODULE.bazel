@@ -672,7 +672,7 @@ maven_kmp.install(
         # pdfium compiled to WebAssembly, the browser's PDF text extractor (//utils/parsers/pdf).
         "embedpdf-pdfium": "@embedpdf/pdfium@" + EMBEDPDF_PDFIUM,
         "js-joda-timezone": "@js-joda/timezone@" + JS_JODA_TIMEZONE,
-        # SQLite compiled to WebAssembly, which the browser's database worker (app/db/worker) runs.
+        # SQLite compiled to WebAssembly, which the browser's database worker (utils/sqlite3/worker) runs.
         "sqlite-wasm": "@sqlite.org/sqlite-wasm@" + SQLITE_WASM,
     },
     # name → version, whoever asks for it, as a Yarn `resolutions` entry.

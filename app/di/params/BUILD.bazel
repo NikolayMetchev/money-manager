@@ -8,7 +8,7 @@ load("//bazel/kmp:defs.bzl", "kmp_library")
 kmp_library(
     name = "params",
     android = True,
-    android_deps = ["//app/remotestorage/googledrive"],
+    android_deps = ["//utils/googledrive"],
     android_srcs = glob(["src/androidMain/kotlin/**/*.kt"]),
     common_srcs = glob(["src/commonMain/kotlin/**/*.kt"]),
     jvm_exports = ["//utils/browser"],
@@ -22,7 +22,7 @@ kmp_library(
         "mingwX64",
     ],
     visibility = ["//visibility:public"],
-    web_deps = ["//app/db/core"],
+    web_deps = ["//utils/sqlite3/driver"],
     web_srcs = glob(["src/webMain/kotlin/**/*.kt"]),
     web_targets = [
         "wasmJs",

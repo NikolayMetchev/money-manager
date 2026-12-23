@@ -1,0 +1,129 @@
+# UI: differences from `main`
+
+Status: **for review**. The design is [here](../../design/ui/README.md).
+
+In short: `main` has a screen for each part of the code: CSV files, API sessions, manual entries, card digits, and an audit
+screen for each kind of row. v2 has a place for each question a person has, and every page has the same parts. The payslip and
+P60 screens already work that way, and are what the rest is modelled on.
+
+```mermaid
+flowchart LR
+    subgraph main["main: 6 places"]
+        A1["Accounts"] ~~~ A2["Assets"] ~~~ A3["Categories"]
+        A4["People"] ~~~ A5["Imports<br/>7 tabs, some with tabs of their own"] ~~~ A6["Settings"]
+    end
+    subgraph v2["v2: 9 places"]
+        B1["Accounts"] ~~~ B2["Transactions"] ~~~ B3["Pay"] ~~~ B4["Spending"] ~~~ B5["To do"]
+        B6["Sources"] ~~~ B7["Checks"] ~~~ B8["History"] ~~~ B9["Set-up"]
+    end
+    main ~~~ v2
+```
+
+## What the payslip and P60 screens do well
+
+Looks aside, these are the reasons, and each became a rule of the [design](../../design/ui/README.md#principles):
+
+- They are about something a person knows, and look like it.
+- They say first whether it adds up, and show the sum.
+- A missing payslip has its place in the list, with a button to fill it in.
+- What has been matched is folded into one line.
+- Every amount leads to its transaction, and every document to its file.
+- The list and the chosen payslip are side by side.
+
+## Where each screen goes
+
+| `main` | v2 |
+|---|---|
+| Accounts, and an account's transactions | [Accounts](../../design/ui/accounts.md) |
+| Nothing: transactions can only be seen account by account | [Transactions](../../design/ui/transactions.md) |
+| Assets, People | [Set-up](../../design/ui/setup.md), and their own pages |
+| Categories | [Spending](../../design/ui/spending.md), and their tree in Set-up. |
+| Imports → Files: folders, staged files, a file's detail | [Sources](../../design/ui/sources.md) |
+| Imports → API: connections, sessions, traffic | Sources. Connections are in Set-up |
+| Imports → Timeline | Sources: what is covered |
+| Imports → Payslips, P60 | [Pay](../../design/ui/pay.md) |
+| Imports → Reconciliation: Manual Entries, Card Last-4 | [To do](../../design/ui/todo.md) |
+| Imports → Reconciliation: External Account Reconciliation, Statement Balances | [Checks](../../design/ui/checks.md) |
+| Imports → Misc: pass-through accounts, account mappings | Facts on an account's page |
+| The strategy lists, two editors, the catalogue | [Set-up](../../design/ui/setup.md#the-strategy-editor), with one editor |
+| Nine audit screens: transactions, accounts, people, currencies, categories, both kinds of strategy, folders and orders | [Why and History](../../design/ui/evidence.md) on every page, and [History](../../design/ui/history.md) |
+| Orders | The page of the exchange's [account](../../design/ui/accounts.md) |
+| Settings: cloud, credentials, locations, maintenance, size | [Set-up](../../design/ui/setup.md) |
+
+## Feature by feature
+
+### Audit history: settled in outline
+
+- **`main`:** a list of revisions, each with its source. Most are the app's own recalculations, so what a person is looking
+  for is buried. Above it, a card lists each source's observation, with "Same" and "Different".
+- **v2:** two separate answers. *Why* lists every record behind a transaction, with the one that was used and its place in
+  the file. *History* lists only what changed, each entry named after its cause.
+- **Stays:** every source's version is shown, and a person can say that two are, or aren't, one payment.
+- **Changes:** each fact says which record it was taken from, and why. Each record opens its source at the place, and says in
+  words what joined it to the others. The card on `main` shows internal names, and none of this.
+- **Changes:** a change can be opened, to see everything that one file did.
+
+### What the app opens with: settled
+
+- **`main`:** the wizard for a new database, else the screen that was open last, else Accounts.
+- **v2:** [the same](../../design/ui/README.md#what-the-app-opens-with), and later a dashboard instead of Accounts.
+- **Changes:** the wizard always ends in Accounts. On `main` it ends on the screen that the device had open last, even if that
+  was with another database.
+
+### Adding files: settled in outline
+
+- **`main`:** files are staged, then a strategy is applied to each, or to all. Files, downloads and re-imports have dialogs of
+  their own. [#1397](https://github.com/NikolayMetchev/money-manager/issues/1397) found the folders confusing.
+- **v2:** one way for everything, with one report before and after.
+
+### Search: settled in outline
+
+- **`main`:** filters on some screens, and no search over everything
+  ([#205](https://github.com/NikolayMetchev/money-manager/issues/205)).
+- **v2:** one search over everything, and a list of all transactions.
+
+### People: settled in outline
+
+- **`main`:** one of the six places: a list of people, with the accounts of each.
+- **v2:** the list moves to Set-up, and [a person gets a page](../../design/ui/setup.md#a-persons-page), which any mention of
+  them leads to.
+
+### Categories: settled in outline
+
+- **`main`:** a place for the tree of categories. A category belongs to an account.
+- **v2:** [what the money went on](../../design/ui/spending.md) gets the place, and the tree is arranged in Set-up.
+- **Changes:** a category [belongs to a payment](../database/transactions.md#categories-settled), so every payment needs one.
+
+### Settings: settled in outline
+
+- **`main`:** one long page. What belongs to the database and what belongs to the device are side by side.
+- **v2:** [two halves](../../design/ui/setup.md).
+
+### Filtering by owner: settled in outline
+
+- **`main`:** a filter on the Accounts screen.
+- **v2:** one for the whole app, which starts with the favourites.
+
+### Accounts with many assets: open
+
+- **`main`:** every asset takes up room ([#204](https://github.com/NikolayMetchev/money-manager/issues/204)).
+- **v2:** shows those that are held, and counts the rest. How is for the Accounts page.
+
+### Charts: open
+
+- **`main`:** has none ([#384](https://github.com/NikolayMetchev/money-manager/issues/384)), other than the bars of the pay
+  screens.
+- **Open:** a balance over time needs nothing new. Spending has its own place now, and can have one too.
+
+### The terminal and the command line: open
+
+- **`main`:** `mm tui` has Status, Accounts, Transactions and Imports, which share what they show with the app.
+- **v2:** keeps that arrangement, for every page. Which pages the terminal has is decided as each is designed.
+
+## What gets harder
+
+- **Pages can't be moved over one at a time.** Nearly all of them read tables that no longer exist.
+- **Two answers instead of one list.** Why and History have to be told apart at a glance, or they confuse more than the audit
+  screens did.
+- **More has to be read for one page.** A transaction with its records, their places and their reasons is many small queries,
+  and has to open at once.

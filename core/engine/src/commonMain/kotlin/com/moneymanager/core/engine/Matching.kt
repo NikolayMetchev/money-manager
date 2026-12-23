@@ -1,0 +1,571 @@
+package com.moneymanager.core.engine
+
+import com.moneymanager.bigdecimal.BigDecimal
+import com.moneymanager.core.model.SourceKey
+import com.moneymanager.core.model.SourceRow
+import com.moneymanager.core.model.Standing
+import kotlinx.datetime.LocalDate
+import kotlin.math.abs
+
+internal const val DEFAULT_WINDOW = 3
+private const val MILLIS_PER_DAY = 86_400_000L
+private const val SWEEP_TIME_MILLIS = 2_000L
+private const val DAYS_A_WEEK = 7L
+private const val WORKING_DAYS = 5L
+private const val THURSDAY = 3L
+
+/** How many ways a pair at one distance in time can be preferred to another: its other sides agree, a person said so. */
+private const val PAIR_PREFERENCES = 4
+
+internal fun matchingWindow(
+    first: Int?,
+    second: Int?,
+): Int = listOfNotNull(first, second).maxOrNull() ?: DEFAULT_WINDOW
+
+internal fun businessDaysApart(
+    first: LocalDate,
+    second: LocalDate,
+    limit: Int,
+    holidays: Set<LocalDate> = emptySet(),
+): Int {
+    val from = minOf(first, second).toEpochDays()
+    val to = maxOf(first, second).toEpochDays()
+    var count = 0
+    for (day in from + 1..to) {
+        if (!weekend(day) && (holidays.isEmpty() || LocalDate.fromEpochDays(day) !in holidays)) {
+            count++
+            if (count > limit) break
+        }
+    }
+    return count
+}
+
+/** Worked out from the number of the day, whose first was a Thursday, as matching asks too often to build dates. */
+internal fun weekend(epochDay: Long): Boolean = (epochDay + THURSDAY).mod(DAYS_A_WEEK) >= WORKING_DAYS
+
+internal fun recordsFitWindow(
+    first: Record,
+    second: Record,
+): Boolean {
+    if (first.timeRange != null || second.timeRange != null) return first.sharesDate(second)
+    val limit = matchingWindow(first.window, second.window)
+    val holidays = if (second.holidays.isEmpty()) first.holidays else first.holidays + second.holidays
+    return first.days.any { a -> second.days.any { b -> businessDaysApart(a, b, limit, holidays) <= limit } }
+}
+
+private data class AccountKey(
+    val id: Long?,
+    val name: String,
+)
+
+private fun Movement.accountKey(): AccountKey = AccountKey(accountId, if (accountId == null) account else "")
+
+private data class CoverageKey(
+    val source: String,
+    val account: AccountKey,
+)
+
+private data class Coverage(
+    val first: String,
+    val last: String,
+) {
+    operator fun contains(date: String): Boolean = date in first..last
+}
+
+private fun coverage(records: List<Record>): Map<CoverageKey, Coverage> =
+    records
+        .groupBy {
+            CoverageKey(it.source.value, it.own.movement.accountKey())
+        }.mapValues { [_, values] -> Coverage(values.minOf { it.date }, values.maxOf { it.date }) }
+
+internal fun match(records: List<Record>): List<List<Record>> = matchAll(records).groups
+
+internal class Matched(
+    val groups: List<List<Record>>,
+    val suggestions: List<Suggestion>,
+)
+
+/**
+ * Records that speak for an account are matched by the steps. What a person typed as an answer only claims: it joins the
+ * event a person said it is part of, else the one whose own line is what it claims, and then a record left on its own whose
+ * own line is what it claims joins too.
+ */
+internal fun matchAll(records: List<Record>): Matched {
+    val [speaking, typed] = records.partition { it.speaks }
+    val matched = matchSpeaking(speaking.flatMap { it.halves() }).joiningHalves(speaking.filter { it.passesThrough })
+    if (typed.isEmpty()) return matched
+    val groups = matched.groups.map { it.toMutableList() }.toMutableList()
+    for (answer in typed.sortedBy { it.id }) {
+        val group =
+            groups.firstOrNull { group -> group.none { sameEvent(answer, it) == false } && group.any { sameEvent(answer, it) == true } }
+                ?: groups.firstOrNull { group ->
+                    group.none { sameEvent(answer, it) == false } &&
+                        group.any { !it.speaks && answer.identifiers.intersect(it.identifiers).isNotEmpty() }
+                }
+                ?: groups.singleOrNull { group -> group.none { sameEvent(answer, it) == false } && group.any { claimedBy(answer, it) } }
+        if (group == null) {
+            groups += mutableListOf(answer)
+            continue
+        }
+        group += answer
+        val alone = groups.filter { it.size == 1 && it !== group && claimedBy(answer, it.single()) && !refusedBetween(it, group) }
+        alone.firstOrNull()?.let { other ->
+            group += other
+            groups.remove(other)
+        }
+    }
+    return Matched(groups, matched.suggestions)
+}
+
+/**
+ * The record speaks for an account, at about the time the answer was given for, and its own line is what the answer claims,
+ * or what it claims arrived somewhere nobody knows.
+ */
+private fun claimedBy(
+    answer: Record,
+    record: Record,
+): Boolean =
+    record.speaks && record.source != answer.source && recordsFitWindow(answer, record) &&
+        documentFitsCounterparty(answer, record) &&
+        answer.lines.any { claim ->
+            claim.landingVariants.any { it in record.own.variants } ||
+                (claim.movement.account == UNIDENTIFIED && record.own.variants.any { it.sameAssetAndAmount(claim.movement) })
+        }
+
+/** An itemised document can supply a bank's unnamed receipt, but must agree with any payer the bank names. */
+private fun documentFitsCounterparty(
+    document: Record,
+    record: Record,
+): Boolean {
+    if (document.lines.size <= 2) return true
+    val other = record.claim.movement
+    return other.account == UNIDENTIFIED || document.lines.any { sameAccount(it.movement, other) }
+}
+
+private fun Movement.sameAssetAndAmount(other: Movement): Boolean =
+    (if (assetId != null && other.assetId != null) assetId == other.assetId else asset == other.asset) &&
+        amount.compareTo(other.amount) == 0
+
+private fun matchSpeaking(records: List<Record>): Matched {
+    val ordered =
+        records.sortedWith(
+            compareByDescending<Record> { it.producedAt }
+                .thenBy { it.source.value }
+                .thenBy { it.firstRow()?.sheet }
+                .thenBy { it.firstRow()?.row }
+                .thenBy { it.id },
+        )
+    val groups = ordered.indices.associateWith { listOf(it) }.toMutableMap()
+    val memberGroup = ordered.indices.toMutableList()
+
+    fun join(
+        first: Int,
+        second: Int,
+    ) {
+        val combined = groups.getValue(first) + groups.remove(second).orEmpty()
+        groups[first] = combined.sorted()
+        combined.forEach { memberGroup[it] = first }
+    }
+
+    fun joinUnlessRefused(
+        firstMember: Int,
+        secondMember: Int,
+    ) {
+        val first = memberGroup[firstMember]
+        val second = memberGroup[secondMember]
+        if (first != second && !refusedBetween(groups.getValue(first).map(ordered::get), groups.getValue(second).map(ordered::get))) {
+            join(minOf(first, second), maxOf(first, second))
+        }
+    }
+    for ([index, other] in decidedPairs(ordered)) {
+        if (sameEvent(ordered[index], ordered[other]) == true) joinUnlessRefused(index, other)
+    }
+    val byIdentifier =
+        ordered.indices.flatMap { index -> ordered[index].identifiers.map { it to index } }.groupBy({ it.first }, { it.second })
+    for (identified in byIdentifier.values) {
+        for (index in identified.drop(1)) joinUnlessRefused(identified.first(), index)
+    }
+    val byOwn = ordered.indices.flatMap { index -> ordered[index].own.variants.map { it to index } }.groupBy({ it.first }, { it.second })
+    // A partial sweep may omit the largest debit, which is the trade's normal own line.
+    val byTradeDebit =
+        ordered.indices
+            .flatMap { index -> ordered[index].tradeDebits().flatMap { it.variants }.map { it to index } }
+            .groupBy({ it.first }, { it.second })
+    val byClaim =
+        ordered.indices.flatMap { index -> ordered[index].claim.landingVariants.map { it to index } }.groupBy({ it.first }, { it.second })
+    val copies = copies(ordered)
+    val coverage = coverage(ordered)
+    // Step 2 first joins the records of one strategy: it reads an event the same way in every file, so they are the surest
+    // pairs, and three overlapping statements can't then pair them crosswise through another source's copy.
+    for ([step, oneStrategyOnly] in listOf(2 to true) + (2..4).map { it to false }) {
+        val possible =
+            ordered.indices.flatMap { index ->
+                val record = ordered[index]
+                val pool =
+                    when (step) {
+                        2 -> {
+                            record.own.variants.flatMap { byOwn[it].orEmpty() } +
+                                record.tradeDebits().flatMap { line -> line.variants.flatMap { byTradeDebit[it].orEmpty() } }
+                        }
+
+                        3 -> {
+                            record.claim.landingVariants.flatMap { byOwn[it].orEmpty() }
+                        }
+
+                        else -> {
+                            record.claim.landingVariants.flatMap { byOwn[it].orEmpty() } +
+                                record.own.variants.flatMap { byClaim[it].orEmpty() }
+                        }
+                    }
+                pool
+                    .distinct()
+                    .filter {
+                        it > index && copies.mayPair(index, it) && (!oneStrategyOnly || oneStrategy(record, ordered[it])) &&
+                            matchStep(record, ordered[it], coverage) == step
+                    }.map { other ->
+                        // Nearer in time first. At the same time, a pair whose other sides agree is preferred, so two statements
+                        // listing several payments of one amount pair each payer with itself; then a pair that fits by what a
+                        // person said is preferred to one that fits only by what the source said.
+                        val decided = matchStep(record, ordered[other], coverage, Line::decidedVariants) == step
+                        val agree = sameAccount(record.claim.movement, ordered[other].claim.movement)
+                        CandidatePair(
+                            index,
+                            other,
+                            timeDistance(record, ordered[other]) * PAIR_PREFERENCES + (if (agree) 0 else 2) + if (decided) 0 else 1,
+                        )
+                    }
+            }
+        val timeAmbiguities =
+            possible
+                .flatMap { listOf(it.first to it.second, it.second to it.first) }
+                .filter { [index, _] -> ordered[index].timeRange != null }
+                .groupBy { [index, other] -> index to ordered[other].source }
+                .values
+                .filter { it.size > 1 }
+                .flatten()
+                .toSet()
+        while (true) {
+            val candidates =
+                possible
+                    .filter { [first, second] -> (first to second) !in timeAmbiguities && (second to first) !in timeAmbiguities }
+                    .mapNotNull { edge ->
+                        val first = memberGroup[edge.first]
+                        val second = memberGroup[edge.second]
+                        if (first == second ||
+                            !groupsFit(groups.getValue(first).map(ordered::get), groups.getValue(second).map(ordered::get), coverage)
+                        ) {
+                            null
+                        } else {
+                            CandidatePair(minOf(first, second), maxOf(first, second), edge.distance)
+                        }
+                    }.groupBy { it.first to it.second }
+                    .values
+                    .map { edges -> edges.minBy { it.distance } }
+            val selected = selectPairs(candidates)
+            if (selected.isEmpty()) break
+            for (edge in selected) join(edge.first, edge.second)
+        }
+    }
+    return withLaterSteps(ordered, groups.values.map { indices -> indices.map(ordered::get) })
+}
+
+/** Steps 6 and 7 for what steps 1 to 5 left alone. */
+private fun withLaterSteps(
+    ordered: List<Record>,
+    existing: List<List<Record>>,
+): Matched {
+    // Overlapping exports repeat a payment or a half of an exchange, and a person may have typed its other half: the repeats
+    // are one record of it, which the later steps can still pair.
+    val repeatable =
+        existing
+            .filter { group ->
+                val half = group.any { it.exchangeHalf } && group.all { it.exchangeHalf || !it.speaks }
+                val fill = group.all { it.trade && it.fillOf != null && it.fillOf == group.first().fillOf }
+                group.size > 1 && (half || fill || repeats(group))
+            }.groupBy { group ->
+                group.firstOrNull { it.speaks && it.claim.movement.account != UNIDENTIFIED } ?: group.first { it.speaks }
+            }.filterValues { it.size == 1 }
+            .mapValues { it.value.single() }
+    val unmatched = existing.filter { it.size == 1 }.flatten() + repeatable.keys
+    val later = laterSteps(ordered, unmatched)
+    val whole = { record: Record -> repeatable[record] ?: listOf(record) }
+    val [kept, refused] = later.groups.partition { !refusedBetween(it, it) }
+    return Matched(
+        existing.filter { group -> group.size > 1 && group !in repeatable.values } + kept.map { group -> group.flatMap(whole) } +
+            (later.left + refused.flatten()).map(whole),
+        later.suggestions,
+    )
+}
+
+/** Every record speaks for the same account, and none for the account the money came from or went to. */
+private fun repeats(group: List<Record>): Boolean =
+    group.none { it.trade } && group.all { it.speaks && sameAccount(it.own.movement, group.first().own.movement) }
+
+internal fun timeDistance(
+    first: Record,
+    second: Record,
+): Long =
+    if (first.timeRange != null || second.timeRange != null) {
+        MILLIS_PER_DAY
+    } else if (first.instant != null && second.instant != null) {
+        abs((first.instant - second.instant).inWholeMilliseconds)
+    } else {
+        abs(first.days[0].toEpochDays() - second.days[0].toEpochDays()) * MILLIS_PER_DAY
+    }
+
+private fun sameAccount(
+    first: Movement,
+    second: Movement,
+): Boolean =
+    if (first.accountId != null && second.accountId != null) first.accountId == second.accountId else first.account == second.account
+
+private fun conflictingIdentifiers(
+    first: Record,
+    second: Record,
+): Boolean {
+    if (!sameAccount(first.own.movement, second.own.movement)) return false
+    val old = first.identifiers.groupBy { it.type }
+    val new = second.identifiers.groupBy { it.type }
+    return old.keys.intersect(new.keys).any { old.getValue(it).intersect(new.getValue(it).toSet()).isEmpty() }
+}
+
+/** A person said that some record of one group is not the same event as some record of the other. */
+private fun refusedBetween(
+    first: List<Record>,
+    second: List<Record>,
+): Boolean = first.any { a -> second.any { b -> a != b && sameEvent(a, b) == false } }
+
+private fun groupsFit(
+    first: List<Record>,
+    second: List<Record>,
+    coverage: Map<CoverageKey, Coverage>,
+): Boolean =
+    !refusedBetween(first, second) &&
+        first.all { a ->
+            second.all { b ->
+                a.source != b.source && !conflictingIdentifiers(a, b) &&
+                    (!sameAccount(a.own.movement, b.own.movement) || matchStep(a, b, coverage) == 2)
+            }
+        }
+
+private fun matchStep(
+    first: Record,
+    second: Record,
+    coverage: Map<CoverageKey, Coverage>,
+    values: (Line) -> List<Movement> = Line::variants,
+): Int? {
+    if (first.source == second.source || !recordsFitWindow(first, second) || conflictingIdentifiers(first, second)) return null
+    if (sameEvent(first, second) == false) return null
+    if ((first.timeRange != null || second.timeRange != null) &&
+        !sameAccount(first.own.movement, second.own.movement)
+    ) {
+        return null
+    }
+    if (first.trade || second.trade) return if (tradesAgree(first, second, values)) 2 else null
+    val own = first.own.movement
+    val otherOwn = second.own.movement
+    val bothCoverDates =
+        coverage[CoverageKey(first.source.value, own.accountKey())]?.contains(second.date) == true &&
+            coverage[CoverageKey(second.source.value, otherOwn.accountKey())]?.contains(first.date) == true
+    val sameDate = first.sharesDate(second)
+    // A strategy reads a record the same way in every file it reads, so its records on two days, or naming two other sides,
+    // are two events. Unless it set a window itself: then its dates move, as from when a card was used to when it was charged.
+    val datesMove = !oneStrategy(first, second) || (first.window != null && second.window != null)
+    val sidesFit = !oneStrategy(first, second) || sameAccount(first.claim.movement, second.claim.movement)
+    val datesFit = sidesFit && (sameDate || (datesMove && bothCoverDates))
+    if (fits(values(first.own), values(second.own)) && datesFit) return 2
+    val firstNamesSecond = fits(landings(first.claim, values), values(second.own))
+    val secondNamesFirst = fits(landings(second.claim, values), values(first.own))
+    if (firstNamesSecond && secondNamesFirst) return 3
+    val firstCompletesSecond = firstNamesSecond && second.claim.movement.account == UNIDENTIFIED
+    val secondCompletesFirst = secondNamesFirst && first.claim.movement.account == UNIDENTIFIED
+    if (firstCompletesSecond || secondCompletesFirst) return 4
+    return null
+}
+
+/** Two trades of one account that exchange the same assets. Fees may be split into separate lines by one source. */
+private fun tradesAgree(
+    first: Record,
+    second: Record,
+    values: (Line) -> List<Movement>,
+): Boolean {
+    if (!first.trade || !second.trade || first.dates.none { it in second.dates }) return false
+    val a = first.lines.filter { it.standing == Standing.Own }
+    val b = second.lines.filter { it.standing == Standing.Own }
+    if (a.size == b.size && a.all { line -> b.any { fits(values(line), values(it)) } }) return true
+    if (partialSweepOf(first, second, values) || partialSweepOf(second, first, values)) return true
+    // A sweep of small balances lists each amount it gave. The receiving amount may have been rounded separately
+    // on each of those rows, so compare the sum within one unit of its displayed precision per row.
+    if (oneStrategy(first, second) || first.instant == null || second.instant == null) return false
+    if (timeDistance(first, second) > SWEEP_TIME_MILLIS) return false
+    val aOut = a.filter { it.movement.amount < BigDecimal.ZERO }
+    val bOut = b.filter { it.movement.amount < BigDecimal.ZERO }
+    val aIn = a.singleOrNull { it.movement.amount > BigDecimal.ZERO } ?: return false
+    val bIn = b.singleOrNull { it.movement.amount > BigDecimal.ZERO } ?: return false
+    if (aOut.size != bOut.size || aOut.any { line -> bOut.none { fits(values(line), values(it)) } }) return false
+    val received = aIn.movement
+    val other = bIn.movement
+    if (!received.copy(amount = other.amount).sameAmountAs(other)) return false
+    val feeOnCredit =
+        first.lines.any { it.feeOf?.let(first.lines::getOrNull) === aIn } ||
+            second.lines.any { it.feeOf?.let(second.lines::getOrNull) === bIn }
+    if (!feeOnCredit) return false
+    val decimals = maxOf(received.amount.decimals(), other.amount.decimals())
+    // The credit and its fee can each be rounded at the displayed precision before the amounts are added.
+    val rounding = BigDecimal((aOut.size * 3).toString()).movePointLeft(decimals)
+    return (received.amount - other.amount).abs() <= rounding
+}
+
+/** A second source can retain only part of a sweep, including the fee on the credit for that portion. */
+internal fun partialSweepOf(
+    partial: Record,
+    complete: Record,
+    values: (Line) -> List<Movement> = Line::variants,
+): Boolean {
+    if (!partial.trade || !complete.trade || oneStrategy(partial, complete)) return false
+    if (partial.instant == null || complete.instant == null || timeDistance(partial, complete) > SWEEP_TIME_MILLIS) return false
+    val debits = partial.tradeDebits()
+    val allDebits = complete.tradeDebits()
+    if (debits.isEmpty() || debits.size >= allDebits.size) return false
+    val remaining = allDebits.toMutableList()
+    for (line in debits) {
+        val match = remaining.indexOfFirst { fits(values(line), values(it)) }
+        if (match < 0) return false
+        remaining.removeAt(match)
+    }
+    val credit = partial.lines.singleOrNull { it.standing == Standing.Own && it.movement.amount > BigDecimal.ZERO } ?: return false
+    val fullCredit = complete.lines.singleOrNull { it.standing == Standing.Own && it.movement.amount > BigDecimal.ZERO } ?: return false
+    if (credit.movement.amount >= fullCredit.movement.amount) return false
+    return credit.movement.copy(amount = fullCredit.movement.amount).sameAmountAs(fullCredit.movement) &&
+        partial.lines.any { it.feeOf?.let(partial.lines::getOrNull) === credit }
+}
+
+private fun Record.tradeDebits(): List<Line> =
+    if (trade) lines.filter { it.standing == Standing.Own && it.movement.amount < BigDecimal.ZERO } else emptyList()
+
+private fun fits(
+    first: List<Movement>,
+    second: List<Movement>,
+): Boolean = first.any { a -> second.any { b -> a.sameAmountAs(b) } }
+
+private fun landings(
+    claim: Line,
+    values: (Line) -> List<Movement>,
+): List<Movement> = values(claim).flatMap(claim::landingsOf)
+
+internal const val UNIDENTIFIED = "Unidentified"
+
+private fun Record.firstRow() = lines.flatMap { it.rows }.minWithOrNull(compareBy(SourceRow::sheet, SourceRow::row))
+
+/** Every pair of positions a person said something about, in order. */
+private fun decidedPairs(ordered: List<Record>): List<Pair<Int, Int>> {
+    val byId = ordered.indices.groupBy { ordered[it].id }
+    return ordered.indices
+        .flatMap { index ->
+            ordered[index]
+                .decided.sameEvent.keys
+                .flatMap { id -> byId[id].orEmpty() }
+                .map { minOf(index, it) to maxOf(index, it) }
+        }.filter { [first, second] -> first != second }
+        .distinct()
+        .sortedWith(compareBy({ it.first }, { it.second }))
+}
+
+/** What makes records of one source copies of each other: nothing a match reads tells them apart. */
+private data class CopyKey(
+    val date: String,
+    val description: String,
+    val lines: List<Movement>,
+)
+
+/** Each record's place among the copies its source has of it, and how many copies each source has. */
+private class Copies(
+    /** What makes records copies of each other, and their sources, as numbers: every pair tried asks about them. */
+    private val keys: IntArray,
+    private val sources: IntArray,
+    private val ranks: IntArray,
+    private val counts: Map<Long, Int>,
+) {
+    /**
+     * A record that the other source lists exactly as well pairs only with that, and two statements that each list as many
+     * copies pair them in order. Matching pairs as many records as it can first, so otherwise three overlapping statements
+     * could pair them crosswise, first with second, second with third and third with first, and no group could take the third.
+     * Copies beyond what the other source lists have no such pair, and may be listed there in other words.
+     */
+    fun mayPair(
+        first: Int,
+        second: Int,
+    ): Boolean {
+        val [firstKey, secondKey] = keys[first] to keys[second]
+        if (firstKey != secondKey) {
+            return ranks[first] > count(sources[second], firstKey) && ranks[second] > count(sources[first], secondKey)
+        }
+        return count(sources[first], firstKey) != count(sources[second], secondKey) || ranks[first] == ranks[second]
+    }
+
+    private fun count(
+        source: Int,
+        key: Int,
+    ): Int = counts[copiesOf(source, key)] ?: 0
+}
+
+private fun copiesOf(
+    source: Int,
+    key: Int,
+): Long = (source.toLong() shl Int.SIZE_BITS) or key.toLong()
+
+private fun copies(ordered: List<Record>): Copies {
+    val keyIds = mutableMapOf<CopyKey, Int>()
+    val sourceIds = mutableMapOf<SourceKey, Int>()
+    val keys =
+        IntArray(ordered.size) { index ->
+            val record = ordered[index]
+            val key = CopyKey(record.date, nameKey(record.description), record.lines.map { it.movement })
+            keyIds.getOrPut(key) { keyIds.size }
+        }
+    val sources = IntArray(ordered.size) { index -> sourceIds.getOrPut(ordered[index].source) { sourceIds.size } }
+    val seen = mutableMapOf<Long, Int>()
+    val ranks =
+        IntArray(ordered.size) { index ->
+            val copy = copiesOf(sources[index], keys[index])
+            (seen.getOrElse(copy) { 0 } + 1).also { seen[copy] = it }
+        }
+    return Copies(keys, sources, ranks, seen)
+}
+
+private fun oneStrategy(
+    first: Record,
+    second: Record,
+): Boolean = first.strategy != null && first.strategy == second.strategy
+
+/** Money that passed through an account was matched as two halves: they are one record again, and their groups one event. */
+private fun Matched.joiningHalves(passing: List<Record>): Matched {
+    if (passing.isEmpty()) return this
+    val whole = passing.flatMap { record -> record.halves().map { it to record } }.toMap()
+    val wholeGroups = groups.map { group -> group.map { whole[it] ?: it }.distinct() }
+    // A record passing through is in two groups at most, so following them joins every group it is in.
+    val groupsOf = mutableMapOf<Record, MutableList<Int>>()
+    wholeGroups.forEachIndexed { index, group ->
+        for (record in group.filter { it.passesThrough }) groupsOf.getOrPut(record) { mutableListOf() } += index
+    }
+    val seen = BooleanArray(wholeGroups.size)
+    val joined = mutableListOf<List<Record>>()
+    for (start in wholeGroups.indices) {
+        if (seen[start]) continue
+        val pending = ArrayDeque(listOf(start))
+        seen[start] = true
+        val members = mutableListOf<Record>()
+        while (pending.isNotEmpty()) {
+            val next = pending.removeFirst()
+            for (record in wholeGroups[next]) {
+                members += record
+                for (other in groupsOf[record].orEmpty().filterNot { seen[it] }) {
+                    seen[other] = true
+                    pending += other
+                }
+            }
+        }
+        joined += members.distinct()
+    }
+    return Matched(joined, suggestions.map { it.copy(records = it.records.map { record -> whole[record] ?: record }.distinct()) })
+}

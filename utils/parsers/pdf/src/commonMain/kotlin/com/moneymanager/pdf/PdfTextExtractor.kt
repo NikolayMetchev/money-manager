@@ -19,6 +19,11 @@ data class PdfPage(
     val number: Int,
     val glyphs: List<PdfGlyph>,
     val hasVisibleText: Boolean = glyphs.isNotEmpty(),
+    /** Name and version of the tool that supplied the glyphs. */
+    val tool: String? = null,
+    val readByOcr: Boolean = false,
+    internal val widerRows: Boolean = false,
+    internal val rowSlope: Double = 0.0,
 )
 
 /**
@@ -59,7 +64,16 @@ expect fun createPdfTextExtractor(): PdfTextExtractor
 suspend fun PdfTextExtractor.extractLines(
     bytes: ByteArray,
     matches: ((List<PdfLine>) -> Boolean)? = null,
-): List<PdfLine> = PdfLineBuilder.build(if (this is ScanTextExtractor) extract(bytes, matches) else extract(bytes))
+): List<PdfLine> = PdfLineBuilder.build(extractPages(bytes, matches))
+
+/**
+ * Every page's glyphs. A scanned page (one with no visible text) is read by OCR where this build has it, and read again with
+ * another layout if its lines don't satisfy [matches]; such a page keeps `hasVisibleText` false.
+ */
+suspend fun PdfTextExtractor.extractPages(
+    bytes: ByteArray,
+    matches: ((List<PdfLine>) -> Boolean)? = null,
+): List<PdfPage> = if (this is ScanTextExtractor) extract(bytes, matches) else extract(bytes)
 
 /** Why pdfium couldn't open a document, from `FPDF_GetLastError`'s code (fpdfview.h's `FPDF_ERR_*`). */
 internal fun pdfiumOpenError(code: Long): PdfParseException {

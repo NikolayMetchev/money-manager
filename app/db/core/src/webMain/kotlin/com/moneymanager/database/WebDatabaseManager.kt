@@ -6,6 +6,11 @@ import com.moneymanager.database.write.MoneyManagerDatabaseWrapper
 import com.moneymanager.domain.model.CurrencyExportEntry
 import com.moneymanager.domain.model.DEFAULT_DATABASE_NAME
 import com.moneymanager.domain.model.DbLocation
+import com.moneymanager.sqlite3.driver.SqliteChannel
+import com.moneymanager.sqlite3.driver.SqliteRequest
+import com.moneymanager.sqlite3.driver.SqliteResponse
+import com.moneymanager.sqlite3.driver.WebSqliteDriver
+import com.moneymanager.sqlite3.driver.sqliteRequest
 import com.moneymanager.tasks.Progress
 import org.khronos.webgl.toByteArray
 import org.khronos.webgl.toInt8Array

@@ -15,8 +15,8 @@ import com.moneymanager.database.di.toAppServices
 import com.moneymanager.domain.model.AppVersion
 import com.moneymanager.domain.model.DbLocation
 import com.moneymanager.domain.model.importdirectory.ImportDirectory
-import com.moneymanager.importfilesource.ImportFileSource
 import com.moneymanager.importfilesource.ImportFileSourceFactory
+import com.moneymanager.importfilesource.source.ImportFileSource
 import com.moneymanager.presenter.error.GlobalSchemaErrorState
 import com.moneymanager.ui.MoneyManagerApp
 import com.moneymanager.ui.components.DatabaseSchemaErrorDialog

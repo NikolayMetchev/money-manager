@@ -1,0 +1,230 @@
+package com.moneymanager.core.engine
+
+import app.cash.sqldelight.async.coroutines.awaitAsList
+import app.cash.sqldelight.async.coroutines.awaitAsOne
+import com.moneymanager.core.db.integrityProblems
+import com.moneymanager.core.db.withInMemoryLedger
+import com.moneymanager.core.model.AccountIdentifier
+import com.moneymanager.core.model.AccountRecord
+import com.moneymanager.core.model.Fact
+import com.moneymanager.core.model.LineAccount
+import com.moneymanager.core.model.PersonIdentifier
+import com.moneymanager.core.model.PersonRecord
+import com.moneymanager.core.model.Reading
+import kotlinx.coroutines.test.runTest
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertNotEquals
+import kotlin.test.assertTrue
+
+class AccountRecognitionTest {
+    @Test
+    fun `different names and equivalent bank account identifiers resolve the same stored accounts`() =
+        runTest {
+            val bank = AccountRecord(listOf(Fact("Current")), listOf(Fact(AccountIdentifier.BankAccount("GB", "200000", "12345678"))))
+            val bankAlias = AccountRecord(listOf(Fact("Current old")), listOf(Fact(AccountIdentifier.Iban("GB29 ABCD 2000 0012 3456 78"))))
+            val saving = AccountRecord(listOf(Fact("Savings")), listOf(Fact(AccountIdentifier.Other("Bank account id", "saving"))))
+            val savingAlias = AccountRecord(listOf(Fact("Deposit")), saving.identifiers)
+            val outgoing = namedFile("Source A", bank, saving, "-25")
+            val incoming = namedFile("Source B", savingAlias, bankAlias, "25")
+            for (order in listOf(listOf(outgoing, incoming), listOf(incoming, outgoing))) {
+                withInMemoryLedger { database ->
+                    for (file in order) assertTrue(database.applyRequest(ImportRequest(listOf(file), TIME)).changed)
+                    val records = database.ledgerQueries.matchedRecords().awaitAsList()
+                    assertEquals(1, records.map { it.transaction_id }.distinct().size)
+                    assertEquals(
+                        setOf("Current", "Deposit"),
+                        database.ledgerQueries
+                            .allLegs()
+                            .awaitAsList()
+                            .map { it.account }
+                            .toSet(),
+                    )
+                    val entities = database.entitiesQueries
+                    val accounts = entities.entitiesOfKind("ACCOUNT").awaitAsList()
+                    assertEquals(2, accounts.size)
+                    assertEquals(
+                        entities.findEntityNames("ACCOUNT", "current").awaitAsOne(),
+                        entities.findEntityNames("ACCOUNT", "current old").awaitAsOne(),
+                    )
+                    assertTrue(database.integrityProblems().isEmpty())
+                }
+            }
+        }
+
+    @Test
+    fun `ambiguous names have no account until an institution decision resolves them`() =
+        runTest {
+            withInMemoryLedger { database ->
+                val first = AccountRecord(listOf(Fact("Savings")), listOf(Fact(AccountIdentifier.Other("Bank id", "A"))))
+                val second = AccountRecord(listOf(Fact("Savings")), listOf(Fact(AccountIdentifier.Other("Bank id", "B"))))
+                val merchant = AccountRecord(listOf(Fact("Shop")), emptyList())
+                val unknownSavings = AccountRecord(listOf(Fact("Savings")), emptyList())
+                val outgoing = namedFile("Santander file", merchant, unknownSavings, "-10", "Santander")
+                val files =
+                    listOf(namedFile("Savings A", first, merchant, "-25"), namedFile("Savings B", second, merchant, "-30"), outgoing)
+                assertTrue(database.applyRequest(ImportRequest(files, TIME)).changed)
+                val entities = database.entitiesQueries
+                val savings = entities.findEntityNames("ACCOUNT", "savings").awaitAsList()
+                assertEquals(2, savings.size)
+                assertNotEquals(savings[0], savings[1])
+                val ledger = database.ledgerQueries
+                assertTrue(ledger.allLegs().awaitAsList().any { it.account == "Unidentified" })
+                database.transaction {
+                    ledger.insertChange(TIME.toString())
+                    val change = ledger.lastId().awaitAsOne()
+                    database.decisionsQueries.insertDecision(change)
+                    database.decisionsQueries.setInstitutionName(ledger.lastId().awaitAsOne(), savings[0], "Santander", "savings")
+                    database.refreshAccountRecognition(change)
+                    database.replaceConclusions(database.concludeAll(), change)
+                    ledger.renewMark()
+                }
+                val claim =
+                    database.ledgerQueries
+                        .recordsForMatching(WORKED_OUT_SET_ASIDE, emptyList())
+                        .awaitAsList()
+                        .single { it.checksum == outgoing.batch.source.value && it.standing == "CLAIMED" }
+                assertEquals(savings[0], entities.lineAccount(claim.line_id).awaitAsOne())
+                assertTrue(database.integrityProblems().isEmpty())
+            }
+        }
+
+    @Test
+    fun `a statement has an account of its own when only payees share its name`() =
+        runTest {
+            fun payee(id: String) = AccountRecord(listOf(Fact("Card")), listOf(Fact(AccountIdentifier.Other("Payee id", id))))
+            val bank = AccountRecord(listOf(Fact("Bank")), emptyList())
+            val shop = AccountRecord(listOf(Fact("Shop")), emptyList())
+            val card = namedFile("Card file", AccountRecord(listOf(Fact("Card")), emptyList()), shop, "-10")
+            val files = listOf(card, namedFile("Bank A", bank, payee("A"), "-25"), namedFile("Bank B", bank, payee("B"), "-30"))
+            for (order in listOf(files, files.reversed())) {
+                withInMemoryLedger { database ->
+                    for (file in order) assertTrue(database.applyRequest(ImportRequest(listOf(file), TIME)).changed)
+                    val lines = database.ledgerQueries.recordsForMatching(WORKED_OUT_SET_ASIDE, emptyList()).awaitAsList()
+                    val own = lines.single { it.checksum == card.batch.source.value && it.standing == "OWN" }
+                    val claimed = lines.filter { it.checksum != card.batch.source.value && it.standing == "CLAIMED" }
+                    val accounts = (claimed + own).map { database.entitiesQueries.lineAccount(it.line_id).awaitAsOne() }
+                    assertEquals(3, accounts.distinct().size)
+                    assertTrue(database.integrityProblems().isEmpty())
+                }
+            }
+        }
+
+    @Test
+    fun `owners and nested pass through accounts retain their source facts`() =
+        runTest {
+            withInMemoryLedger { database ->
+                val owner = PersonRecord(listOf(Fact("Jo Bloggs")), listOf(Fact(PersonIdentifier("Bank user", "42"))))
+                val bank = AccountRecord(listOf(Fact("Bank")), emptyList(), owners = listOf(Fact(owner)))
+                val curve = AccountRecord(listOf(Fact("Curve")), emptyList(), through = listOf(Fact("CRV\\*(.+)")))
+                val paypal = AccountRecord(listOf(Fact("PayPal")), emptyList(), through = listOf(Fact("(?:[A-Z]{3}\\*)?PAYPAL \\*(.+)")))
+                val claim = AccountRecord(listOf(Fact("CRV*PAYPAL *Uber")), emptyList())
+                val file = namedFile("Bank statement", bank, claim, "-20")
+                val withPatterns = FileBatch(file.fileName, file.rows, file.batch.copy(entities = listOf(curve, paypal)), file.original)
+                assertTrue(database.applyRequest(ImportRequest(listOf(withPatterns), TIME)).changed)
+                val ledger = database.ledgerQueries
+                assertEquals(
+                    setOf("Bank", "Curve", "PayPal", "Uber"),
+                    ledger
+                        .allLegs()
+                        .awaitAsList()
+                        .map { it.account }
+                        .toSet(),
+                )
+                val entities = database.entitiesQueries
+                val bankId = entities.findEntityNames("ACCOUNT", "bank").awaitAsOne()
+                val personId = entities.findEntityNames("PERSON", "jo bloggs").awaitAsOne()
+                assertEquals(personId, entities.ownersOf(bankId).awaitAsOne().person_id)
+                val record = ledger.recordsForMatching(WORKED_OUT_SET_ASIDE, emptyList()).awaitAsList().single { it.standing == "CLAIMED" }
+                assertEquals(
+                    listOf(
+                        entities.findEntityNames("ACCOUNT", "curve").awaitAsOne(),
+                        entities.findEntityNames("ACCOUNT", "paypal").awaitAsOne(),
+                    ),
+                    entities.lineThrough(record.line_id).awaitAsList(),
+                )
+                assertTrue(database.integrityProblems().isEmpty())
+            }
+        }
+
+    @Test
+    fun `a person chosen pattern overrides pass through recognition`() =
+        runTest {
+            withInMemoryLedger { database ->
+                val bank = AccountRecord(listOf(Fact("Bank")), emptyList())
+                val taxi = AccountRecord(listOf(Fact("Taxi")), emptyList())
+                assertTrue(database.applyRequest(ImportRequest(listOf(namedFile("First", bank, taxi, "-10")), TIME)).changed)
+                val entities = database.entitiesQueries
+                val taxiId = entities.findEntityNames("ACCOUNT", "taxi").awaitAsOne()
+                database.transaction {
+                    val ledger = database.ledgerQueries
+                    ledger.insertChange(TIME.toString())
+                    database.decisionsQueries.insertDecision(ledger.lastId().awaitAsOne())
+                    database.decisionsQueries.setEntityPattern(ledger.lastId().awaitAsOne(), taxiId, "PAYPAL .*")
+                    ledger.renewMark()
+                }
+                val paypal = AccountRecord(listOf(Fact("PayPal")), emptyList(), through = listOf(Fact("PAYPAL \\*(.+)")))
+                val claim = AccountRecord(listOf(Fact("PAYPAL *UBER")), emptyList())
+                val input = namedFile("Second", bank, claim, "-20")
+                val second = FileBatch(input.fileName, input.rows, input.batch.copy(entities = listOf(paypal)), input.original)
+                assertTrue(database.applyRequest(ImportRequest(listOf(second), TIME)).changed)
+                val line =
+                    database.ledgerQueries.recordsForMatching(WORKED_OUT_SET_ASIDE, emptyList()).awaitAsList().single {
+                        it.checksum == second.batch.source.value && it.standing == "CLAIMED"
+                    }
+                assertEquals(taxiId, entities.lineAccount(line.line_id).awaitAsOne())
+                assertTrue(entities.lineThrough(line.line_id).awaitAsList().isEmpty())
+                assertEquals(taxiId, entities.findEntityNames("ACCOUNT", "taxi").awaitAsOne())
+                assertTrue(database.integrityProblems().isEmpty())
+            }
+        }
+
+    @Test
+    fun `a claim naming the account holder stays unidentified until an account is named`() =
+        runTest {
+            withInMemoryLedger { database ->
+                val bank = AccountRecord(listOf(Fact("Bank")), emptyList())
+                val jo = PersonRecord(listOf(Fact("Jo Bloggs")))
+                val claim = AccountRecord(emptyList(), emptyList(), owners = listOf(Fact(jo)))
+                val input = namedFile("Statement", bank, claim, "-10")
+                val file =
+                    FileBatch(
+                        input.fileName,
+                        input.rows,
+                        input.batch.copy(reading = input.batch.reading.copy(holder = "Jo Bloggs")),
+                        input.original,
+                    )
+                assertTrue(database.applyRequest(ImportRequest(listOf(file), TIME)).changed)
+                assertEquals(
+                    setOf("Bank", "Unidentified"),
+                    database.ledgerQueries
+                        .allLegs()
+                        .awaitAsList()
+                        .map { it.account }
+                        .toSet(),
+                )
+                assertEquals(
+                    1,
+                    database.entitiesQueries
+                        .entitiesOfKind("PERSON")
+                        .awaitAsList()
+                        .size,
+                )
+                assertTrue(database.integrityProblems().isEmpty())
+            }
+        }
+
+    private fun namedFile(
+        source: String,
+        own: AccountRecord,
+        claim: AccountRecord,
+        amount: String,
+        institution: String? = null,
+    ): FileBatch {
+        val input = file(source, "Counterparty", amount)
+        val record = input.batch.records.single()
+        val lines = record.lines.mapIndexed { index, line -> line.copy(account = LineAccount.Reported(if (index == 0) own else claim)) }
+        val batch = input.batch.copy(reading = Reading(source, institution = institution), records = listOf(record.copy(lines = lines)))
+        return FileBatch(input.fileName, input.rows, batch, input.original)
+    }
+}

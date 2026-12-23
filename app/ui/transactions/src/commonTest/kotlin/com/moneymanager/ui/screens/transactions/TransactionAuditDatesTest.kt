@@ -89,7 +89,7 @@ class TransactionAuditDatesTest {
     ) {
         var location: DbLocation? = null
         try {
-            val (repositories, transactionId) =
+            val [repositories, transactionId] =
                 runBlocking {
                     val dbLocation = createTestDatabaseLocation().also { location = it }
                     val repositories = openDatabaseComponent(createTestDatabaseManager().openDatabase(dbLocation))

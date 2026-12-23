@@ -1,0 +1,473 @@
+CREATE TABLE record_gap (
+    record_id INTEGER NOT NULL,
+    -- What is missing, as a person is asked for it: 'Withdrawal fee'.
+    name TEXT NOT NULL CHECK (length(trim(name)) > 0),
+    kind TEXT NOT NULL CHECK (kind IN ('PART', 'EVENT')),
+    PRIMARY KEY (record_id, name),
+    FOREIGN KEY (record_id) REFERENCES transaction_record(id) ON DELETE CASCADE
+) WITHOUT ROWID;
+
+CREATE TABLE decision_gap_answer (
+    decision_id INTEGER PRIMARY KEY NOT NULL,
+    gap_name TEXT NOT NULL,
+    answer_record_id INTEGER NOT NULL,
+    FOREIGN KEY (decision_id) REFERENCES decision(id) ON DELETE CASCADE,
+    FOREIGN KEY (answer_record_id) REFERENCES transaction_record(id) ON DELETE RESTRICT
+);
+
+CREATE TABLE decision_gap_nothing (
+    decision_id INTEGER PRIMARY KEY NOT NULL,
+    gap_name TEXT NOT NULL,
+    FOREIGN KEY (decision_id) REFERENCES decision(id) ON DELETE CASCADE
+);
+
+CREATE TABLE comparison (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    name TEXT NOT NULL UNIQUE CHECK (length(trim(name)) > 0)
+);
+
+CREATE TABLE source_comparison (
+    source_id INTEGER PRIMARY KEY NOT NULL,
+    comparison_id INTEGER NOT NULL,
+    FOREIGN KEY (source_id) REFERENCES source(id) ON DELETE CASCADE,
+    FOREIGN KEY (comparison_id) REFERENCES comparison(id) ON DELETE RESTRICT
+);
+
+CREATE INDEX idx_source_comparison_comparison ON source_comparison(comparison_id);
+
+CREATE TABLE comparison_account (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    comparison_id INTEGER NOT NULL,
+    name TEXT NOT NULL CHECK (length(trim(name)) > 0),
+    FOREIGN KEY (comparison_id) REFERENCES comparison(id) ON DELETE CASCADE,
+    UNIQUE (comparison_id, name)
+);
+
+CREATE TABLE decision_comparison_account (
+    decision_id INTEGER PRIMARY KEY NOT NULL,
+    comparison_account_id INTEGER NOT NULL,
+    account_id INTEGER NOT NULL,
+    FOREIGN KEY (decision_id) REFERENCES decision(id) ON DELETE CASCADE,
+    FOREIGN KEY (comparison_account_id) REFERENCES comparison_account(id) ON DELETE RESTRICT,
+    FOREIGN KEY (account_id) REFERENCES account(id) ON DELETE RESTRICT
+);
+
+CREATE INDEX idx_decision_comparison_account ON decision_comparison_account(comparison_account_id);
+
+CREATE INDEX idx_decision_comparison_account_account ON decision_comparison_account(account_id);
+
+CREATE TABLE decision_comparison_account_none (
+    decision_id INTEGER PRIMARY KEY NOT NULL,
+    comparison_account_id INTEGER NOT NULL,
+    FOREIGN KEY (decision_id) REFERENCES decision(id) ON DELETE CASCADE,
+    FOREIGN KEY (comparison_account_id) REFERENCES comparison_account(id) ON DELETE RESTRICT
+);
+
+CREATE INDEX idx_decision_comparison_account_none ON decision_comparison_account_none(comparison_account_id);
+
+CREATE TABLE record_line_comparison_account (
+    record_line_id INTEGER PRIMARY KEY NOT NULL,
+    comparison_account_id INTEGER NOT NULL,
+    FOREIGN KEY (record_line_id) REFERENCES record_line(id) ON DELETE CASCADE,
+    FOREIGN KEY (comparison_account_id) REFERENCES comparison_account(id) ON DELETE RESTRICT
+);
+
+CREATE INDEX idx_record_line_comparison_account ON record_line_comparison_account(comparison_account_id);
+
+CREATE TABLE decision_adopt (
+    decision_id INTEGER PRIMARY KEY NOT NULL,
+    FOREIGN KEY (decision_id) REFERENCES decision(id) ON DELETE CASCADE
+);
+
+CREATE TABLE stated_balance (
+    record_line_id INTEGER PRIMARY KEY NOT NULL,
+    timestamp INTEGER NOT NULL,
+    FOREIGN KEY (record_line_id) REFERENCES record_line(id) ON DELETE CASCADE
+);
+
+CREATE INDEX idx_stated_balance_timestamp ON stated_balance(timestamp);
+
+CREATE TABLE stated_worth (
+    record_line_id INTEGER PRIMARY KEY NOT NULL,
+    timestamp INTEGER NOT NULL,
+    FOREIGN KEY (record_line_id) REFERENCES record_line(id) ON DELETE CASCADE
+);
+
+CREATE INDEX idx_stated_worth_timestamp ON stated_worth(timestamp);
+
+CREATE TABLE record_all_balances (
+    record_id INTEGER PRIMARY KEY NOT NULL,
+    FOREIGN KEY (record_id) REFERENCES transaction_record(id) ON DELETE CASCADE
+);
+
+CREATE TABLE stated_total (
+    record_line_id INTEGER PRIMARY KEY NOT NULL,
+    subject TEXT NOT NULL CHECK (length(trim(subject)) > 0),
+    figure TEXT NOT NULL CHECK (length(trim(figure)) > 0),
+    -- The first and last moments of the period. For a figure that has lines, the amount is signed like them.
+    from_timestamp INTEGER NOT NULL,
+    to_timestamp INTEGER NOT NULL,
+    CHECK (from_timestamp <= to_timestamp),
+    FOREIGN KEY (record_line_id) REFERENCES record_line(id) ON DELETE CASCADE
+);
+
+CREATE INDEX idx_stated_total_subject ON stated_total(subject, figure, to_timestamp);
+
+gapsForRecord:
+SELECT * FROM record_gap WHERE record_id = ? ORDER BY name;
+
+statedTotalsForFigure:
+SELECT stated_total.* FROM stated_total JOIN record_line ON record_line.id = stated_total.record_line_id
+JOIN transaction_record ON transaction_record.id = record_line.record_id
+WHERE subject = ? AND figure = ?
+AND NOT EXISTS (SELECT 1 FROM source_removed WHERE source_removed.source_id = transaction_record.source_id)
+ORDER BY to_timestamp, record_line_id;
+
+openGaps:
+SELECT record_gap.* FROM record_gap
+JOIN transaction_record ON transaction_record.id = record_gap.record_id
+WHERE NOT EXISTS (SELECT 1 FROM source_removed WHERE source_removed.source_id = transaction_record.source_id)
+    AND NOT EXISTS (
+        SELECT 1 FROM decision_transaction_record
+        JOIN decision_in_force ON decision_in_force.decision_id = decision_transaction_record.decision_id
+        LEFT JOIN decision_gap_answer ON decision_gap_answer.decision_id = decision_in_force.decision_id
+        LEFT JOIN transaction_record AS answer_record ON answer_record.id = decision_gap_answer.answer_record_id
+        LEFT JOIN decision_gap_nothing ON decision_gap_nothing.decision_id = decision_in_force.decision_id
+        WHERE decision_transaction_record.record_id = record_gap.record_id
+          AND (decision_gap_answer.gap_name = record_gap.name AND NOT EXISTS (
+              SELECT 1 FROM source_removed WHERE source_removed.source_id = answer_record.source_id
+          ) OR decision_gap_nothing.gap_name = record_gap.name)
+    )
+ORDER BY record_gap.record_id, record_gap.name;
+
+answerGap:
+INSERT INTO decision_gap_answer (decision_id, gap_name, answer_record_id) VALUES (?, ?, ?);
+
+dismissGap:
+INSERT INTO decision_gap_nothing (decision_id, gap_name) VALUES (?, ?);
+
+activeComparisonSources:
+SELECT source_comparison.comparison_id, source_comparison.source_id, source.produced_at, source_file.checksum
+FROM source_comparison
+JOIN source ON source.id = source_comparison.source_id
+LEFT JOIN source_file ON source_file.source_id = source.id
+WHERE NOT EXISTS (SELECT 1 FROM source_removed WHERE source_removed.source_id = source.id)
+ORDER BY source_comparison.comparison_id, source.produced_at DESC, source_file.checksum, source.id;
+
+movementsForFigure:
+SELECT leg.amount FROM leg
+JOIN ledger_transaction ON ledger_transaction.id = leg.transaction_id
+WHERE (ledger_transaction.event_date BETWEEN :from AND :through)
+  AND EXISTS (
+      SELECT 1 FROM record_line_match
+      JOIN record_line_figure ON record_line_figure.record_line_id = record_line_match.line_id
+      WHERE record_line_match.leg_id = leg.id
+        AND record_line_figure.subject = :subject AND record_line_figure.figure = :figure
+  )
+  AND NOT EXISTS (SELECT 1 FROM void_transaction WHERE void_transaction.transaction_id = leg.transaction_id)
+ORDER BY leg.id;
+
+
+CREATE VIEW comparison_account_link AS
+SELECT DISTINCT decision_comparison_account.comparison_account_id, decision_comparison_account.account_id
+FROM decision_comparison_account
+JOIN decision_in_force ON decision_in_force.decision_id = decision_comparison_account.decision_id
+WHERE NOT EXISTS (
+    SELECT 1 FROM decision_comparison_account_none
+    JOIN decision_in_force AS none_decision ON none_decision.decision_id = decision_comparison_account_none.decision_id
+    WHERE decision_comparison_account_none.comparison_account_id = decision_comparison_account.comparison_account_id
+        AND none_decision.decision_id > decision_comparison_account.decision_id
+);
+
+CREATE VIEW stated_line AS
+SELECT record_line.* FROM record_line
+WHERE standing = 'STATED'
+AND NOT EXISTS (SELECT 1 FROM source_removed WHERE source_removed.source_id = record_line.source_id);
+
+insertGap:
+INSERT INTO record_gap (record_id, name, kind) VALUES (?, ?, ?);
+
+insertComparison:
+INSERT OR IGNORE INTO comparison (name) VALUES (?);
+
+comparisonId:
+SELECT id FROM comparison WHERE name = ?;
+
+linkComparisonSource:
+INSERT INTO source_comparison (source_id, comparison_id) VALUES (?, ?);
+
+addComparisonAccount:
+INSERT OR IGNORE INTO comparison_account (comparison_id, name) VALUES (?, ?);
+
+comparisonAccountId:
+SELECT id FROM comparison_account WHERE comparison_id = ? AND name = ?;
+
+comparisonAccounts:
+SELECT * FROM comparison_account WHERE comparison_id = ? ORDER BY name;
+
+linkComparisonAccount:
+INSERT INTO decision_comparison_account (decision_id, comparison_account_id, account_id) VALUES (?, ?, ?);
+
+rejectComparisonAccount:
+INSERT INTO decision_comparison_account_none (decision_id, comparison_account_id) VALUES (?, ?);
+
+linkedAccounts:
+SELECT account_id FROM comparison_account_link WHERE comparison_account_id = ? ORDER BY account_id;
+
+linkComparisonLine:
+INSERT OR REPLACE INTO record_line_comparison_account (record_line_id, comparison_account_id) VALUES (?, ?);
+
+clearComparisonLine:
+DELETE FROM record_line_comparison_account WHERE record_line_id = ?;
+
+adoptComparisonRecord:
+INSERT INTO decision_adopt (decision_id) VALUES (?);
+
+adoptedRecords:
+SELECT DISTINCT decision_transaction_record.record_id FROM decision_adopt
+JOIN decision_in_force ON decision_in_force.decision_id = decision_adopt.decision_id
+JOIN decision_transaction_record ON decision_transaction_record.decision_id = decision_adopt.decision_id
+ORDER BY decision_transaction_record.record_id;
+
+saveStatedBalance:
+INSERT INTO stated_balance (record_line_id, timestamp) VALUES (?, ?);
+
+saveStatedWorth:
+INSERT INTO stated_worth (record_line_id, timestamp) VALUES (?, ?);
+
+saveStatedTotal:
+INSERT INTO stated_total (record_line_id, subject, figure, from_timestamp, to_timestamp) VALUES (?, ?, ?, ?, ?);
+
+saveAllBalances:
+INSERT INTO record_all_balances (record_id) VALUES (?);
+
+statedBalances:
+SELECT stated_line.id, stated_line.record_id, stated_line.account, stated_line.asset, stated_line.amount, stated_balance.timestamp
+FROM stated_balance JOIN stated_line ON stated_line.id = stated_balance.record_line_id
+WHERE stated_line.account = ? ORDER BY timestamp, stated_line.id;
+
+statedWorths:
+SELECT stated_line.id, stated_line.account, stated_line.asset, stated_line.amount, stated_worth.timestamp
+FROM stated_worth JOIN stated_line ON stated_line.id = stated_worth.record_line_id
+WHERE stated_line.account = ? ORDER BY timestamp DESC, stated_line.id DESC;
+
+allBalancesRecords:
+SELECT record_all_balances.record_id FROM record_all_balances JOIN transaction_record ON transaction_record.id = record_all_balances.record_id
+WHERE NOT EXISTS (SELECT 1 FROM source_removed WHERE source_removed.source_id = transaction_record.source_id)
+ORDER BY record_all_balances.record_id;
+
+totalAmountsForFigure:
+SELECT stated_total.*, stated_line.amount, stated_line.asset FROM stated_total JOIN stated_line ON stated_line.id = stated_total.record_line_id
+WHERE subject = ? AND figure = ? ORDER BY to_timestamp, stated_line.id;
+
+CREATE TRIGGER comparison_line_source BEFORE INSERT ON record_line_comparison_account
+WHEN NOT EXISTS (
+    SELECT 1 FROM record_line JOIN source_comparison ON source_comparison.source_id = record_line.source_id
+    JOIN comparison_account ON comparison_account.comparison_id = source_comparison.comparison_id
+    WHERE record_line.id = new.record_line_id AND comparison_account.id = new.comparison_account_id
+)
+BEGIN
+    SELECT RAISE(ABORT, 'Comparison line must belong to its comparison');
+END;
+
+CREATE TRIGGER comparison_line_cannot_match BEFORE INSERT ON record_line_match
+WHEN EXISTS (SELECT 1 FROM record_line JOIN source_comparison ON source_comparison.source_id = record_line.source_id
+    WHERE record_line.id = new.line_id AND record_line.standing <> 'CLAIMED')
+BEGIN
+    SELECT RAISE(ABORT, 'Only claims of a comparison source can support a leg');
+END;
+
+CREATE TRIGGER stated_balance_standing BEFORE INSERT ON stated_balance
+WHEN (SELECT standing FROM record_line WHERE id = new.record_line_id) <> 'STATED'
+    OR EXISTS (SELECT 1 FROM stated_worth WHERE record_line_id = new.record_line_id)
+    OR EXISTS (SELECT 1 FROM stated_total WHERE record_line_id = new.record_line_id)
+BEGIN
+    SELECT RAISE(ABORT, 'Only a stated line can have one stated figure');
+END;
+
+CREATE TRIGGER stated_worth_standing BEFORE INSERT ON stated_worth
+WHEN (SELECT standing FROM record_line WHERE id = new.record_line_id) <> 'STATED'
+    OR EXISTS (SELECT 1 FROM stated_balance WHERE record_line_id = new.record_line_id)
+    OR EXISTS (SELECT 1 FROM stated_total WHERE record_line_id = new.record_line_id)
+BEGIN
+    SELECT RAISE(ABORT, 'Only a stated line can have one stated figure');
+END;
+
+CREATE TRIGGER stated_total_standing BEFORE INSERT ON stated_total
+WHEN (SELECT standing FROM record_line WHERE id = new.record_line_id) <> 'STATED'
+    OR EXISTS (SELECT 1 FROM stated_balance WHERE record_line_id = new.record_line_id)
+    OR EXISTS (SELECT 1 FROM stated_worth WHERE record_line_id = new.record_line_id)
+BEGIN
+    SELECT RAISE(ABORT, 'Only a stated line can have one stated figure');
+END;
+
+clearRecordGaps:
+DELETE FROM record_gap WHERE record_id = ?;
+
+allGaps:
+SELECT * FROM record_gap ORDER BY record_id, name;
+
+comparisonLines:
+SELECT record_line.id, record_line.record_id, record_line.source_id, record_line.standing,
+       record_line_comparison_account.comparison_account_id, comparison_account.name AS comparison_account_name,
+       record_line_asset.asset_id, record_line.amount, transaction_record.event_date, record_instant.instant, source.produced_at,
+       CASE WHEN EXISTS (SELECT 1 FROM record_line_exchanged WHERE record_line_exchanged.record_line_id = record_line.id) THEN 1 ELSE 0 END AS exchanged
+FROM record_line
+JOIN source_comparison ON source_comparison.source_id = record_line.source_id
+JOIN transaction_record ON transaction_record.id = record_line.record_id
+JOIN source ON source.id = record_line.source_id
+LEFT JOIN record_line_comparison_account ON record_line_comparison_account.record_line_id = record_line.id
+LEFT JOIN comparison_account ON comparison_account.id = record_line_comparison_account.comparison_account_id
+LEFT JOIN record_line_asset ON record_line_asset.record_line_id = record_line.id
+LEFT JOIN record_instant ON record_instant.record_id = record_line.record_id
+WHERE source_comparison.comparison_id = ? AND record_line.standing <> 'STATED'
+AND NOT EXISTS (SELECT 1 FROM source_removed WHERE source_removed.source_id = record_line.source_id)
+ORDER BY record_line.record_id, record_line.position;
+
+comparisonOfRecord:
+SELECT source_comparison.comparison_id FROM transaction_record
+JOIN source_comparison ON source_comparison.source_id = transaction_record.source_id
+WHERE transaction_record.id = ?;
+
+allComparisons:
+SELECT id, name FROM comparison ORDER BY name;
+
+comparisonAccountDecisions:
+SELECT decision_comparison_account.decision_id, decision_comparison_account.comparison_account_id, decision_comparison_account.account_id, 1 AS linked
+FROM decision_comparison_account JOIN decision_in_force ON decision_in_force.decision_id = decision_comparison_account.decision_id
+JOIN comparison_account ON comparison_account.id = decision_comparison_account.comparison_account_id
+WHERE comparison_account.comparison_id = :comparison
+UNION ALL
+SELECT decision_comparison_account_none.decision_id, decision_comparison_account_none.comparison_account_id, 0, 0
+FROM decision_comparison_account_none JOIN decision_in_force ON decision_in_force.decision_id = decision_comparison_account_none.decision_id
+JOIN comparison_account ON comparison_account.id = decision_comparison_account_none.comparison_account_id
+WHERE comparison_account.comparison_id = :comparison
+ORDER BY 1;
+
+adoptions:
+SELECT decision_adopt.decision_id, decision_transaction_record.record_id FROM decision_adopt
+JOIN decision_in_force ON decision_in_force.decision_id = decision_adopt.decision_id
+JOIN decision_transaction_record ON decision_transaction_record.decision_id = decision_adopt.decision_id
+ORDER BY decision_adopt.decision_id;
+
+comparedLegs:
+SELECT leg.id, leg.transaction_id, leg_account.account_id, leg_asset.asset_id, leg.amount, ledger_transaction.event_date,
+       (SELECT min(record_instant.instant) FROM transaction_record_match
+        JOIN record_instant ON record_instant.record_id = transaction_record_match.record_id
+        WHERE transaction_record_match.transaction_id = leg.transaction_id) AS instant,
+       (SELECT count(DISTINCT other.asset) FROM leg AS other WHERE other.transaction_id = leg.transaction_id) AS assets,
+       CASE WHEN EXISTS (
+           SELECT 1 FROM record_line_match
+           JOIN record_line_exchanged ON record_line_exchanged.record_line_id = record_line_match.line_id
+           WHERE record_line_match.leg_id = leg.id
+       ) THEN 1 ELSE 0 END AS exchanged
+FROM leg
+JOIN leg_account ON leg_account.leg_id = leg.id
+JOIN leg_asset ON leg_asset.leg_id = leg.id
+JOIN ledger_transaction ON ledger_transaction.id = leg.transaction_id
+WHERE NOT EXISTS (SELECT 1 FROM void_transaction WHERE void_transaction.transaction_id = leg.transaction_id)
+ORDER BY leg.id;
+
+transactionRecords:
+SELECT record_id, transaction_id FROM transaction_record_match ORDER BY transaction_id, record_id;
+
+chooseLineAccount:
+INSERT INTO decision_account (decision_id, record_line_id, account_id) VALUES (?, ?, ?);
+
+lineAccountsInForce:
+SELECT decision_account.decision_id, decision_account.record_line_id, decision_account.account_id FROM decision_account
+JOIN decision_in_force ON decision_in_force.decision_id = decision_account.decision_id
+ORDER BY decision_account.decision_id;
+
+comparisonOfSource:
+SELECT comparison_id FROM source_comparison WHERE source_id = ?;
+
+clearStatedBalance:
+DELETE FROM stated_balance WHERE record_line_id = ?;
+
+clearStatedWorth:
+DELETE FROM stated_worth WHERE record_line_id = ?;
+
+clearStatedTotal:
+DELETE FROM stated_total WHERE record_line_id = ?;
+
+clearAllBalances:
+DELETE FROM record_all_balances WHERE record_id = ?;
+
+-- Which kind of figure each stated line of a record is, for pairing a new reading's lines with the stored ones.
+recordStatedKinds:
+SELECT record_line.id,
+       CASE WHEN stated_balance.record_line_id IS NOT NULL THEN 'BALANCE'
+            WHEN stated_worth.record_line_id IS NOT NULL THEN 'WORTH' ELSE 'TOTAL' END AS kind,
+       stated_total.subject, stated_total.figure
+FROM record_line
+LEFT JOIN stated_balance ON stated_balance.record_line_id = record_line.id
+LEFT JOIN stated_worth ON stated_worth.record_line_id = record_line.id
+LEFT JOIN stated_total ON stated_total.record_line_id = record_line.id
+WHERE record_line.record_id = ? AND record_line.standing = 'STATED'
+ORDER BY record_line.position;
+
+-- Stated balances and worths, under the account and asset they are recognised as, like the legs.
+statedAccountFigures:
+SELECT stated_line.id, stated_line.record_id,
+       CASE WHEN record_line_account_record.record_line_id IS NOT NULL THEN coalesce(entity.name, 'Unidentified')
+          ELSE stated_line.account END AS account,
+       coalesce(asset.symbol, stated_line.asset) AS asset, stated_line.amount,
+       stated_balance.timestamp AS balance_at, stated_worth.timestamp AS worth_at
+FROM stated_line
+LEFT JOIN stated_balance ON stated_balance.record_line_id = stated_line.id
+LEFT JOIN stated_worth ON stated_worth.record_line_id = stated_line.id
+LEFT JOIN record_line_account_record ON record_line_account_record.record_line_id = stated_line.id
+LEFT JOIN record_line_account ON record_line_account.record_line_id = stated_line.id
+LEFT JOIN entity ON entity.id = record_line_account.account_id
+LEFT JOIN record_line_asset ON record_line_asset.record_line_id = stated_line.id
+LEFT JOIN asset ON asset.id = record_line_asset.asset_id
+WHERE stated_balance.record_line_id IS NOT NULL OR stated_worth.record_line_id IS NOT NULL
+ORDER BY stated_line.id;
+
+-- An account's legs that count, with what says when each happened.
+countedLegs:
+SELECT leg.id, leg.transaction_id, leg.asset, leg.amount, ledger_transaction.event_date,
+       (SELECT min(record_instant.instant) FROM transaction_record_match
+        JOIN record_instant ON record_instant.record_id = transaction_record_match.record_id
+        WHERE transaction_record_match.transaction_id = leg.transaction_id) AS instant
+FROM leg JOIN ledger_transaction ON ledger_transaction.id = leg.transaction_id
+WHERE leg.account = ? AND NOT EXISTS (SELECT 1 FROM void_transaction WHERE void_transaction.transaction_id = leg.transaction_id)
+ORDER BY leg.id;
+
+-- The legs whose lines count towards a figure, once each, with the sub-lines of each supporting line.
+figureLegs:
+SELECT leg.id, leg.amount, ledger_transaction.event_date,
+       (SELECT min(record_instant.instant) FROM transaction_record_match
+        JOIN record_instant ON record_instant.record_id = transaction_record_match.record_id
+        WHERE transaction_record_match.transaction_id = leg.transaction_id) AS instant
+FROM leg JOIN ledger_transaction ON ledger_transaction.id = leg.transaction_id
+WHERE EXISTS (
+    SELECT 1 FROM record_line_match JOIN record_line_figure ON record_line_figure.record_line_id = record_line_match.line_id
+    WHERE record_line_match.leg_id = leg.id AND record_line_figure.subject = :subject AND record_line_figure.figure = :figure
+) AND NOT EXISTS (SELECT 1 FROM void_transaction WHERE void_transaction.transaction_id = leg.transaction_id)
+ORDER BY leg.id;
+
+figureSubLines:
+SELECT record_line_match.leg_id, record_sub_line.record_line_id, record_sub_line.amount, ledger_transaction.event_date,
+       (SELECT min(record_instant.instant) FROM transaction_record_match
+        JOIN record_instant ON record_instant.record_id = transaction_record_match.record_id
+        WHERE transaction_record_match.transaction_id = leg.transaction_id) AS instant
+FROM record_sub_line_figure
+JOIN record_sub_line ON record_sub_line.id = record_sub_line_figure.record_sub_line_id
+JOIN record_line_match ON record_line_match.line_id = record_sub_line.record_line_id
+JOIN leg ON leg.id = record_line_match.leg_id
+JOIN ledger_transaction ON ledger_transaction.id = leg.transaction_id
+WHERE record_sub_line_figure.subject = :subject AND record_sub_line_figure.figure = :figure
+AND NOT EXISTS (SELECT 1 FROM void_transaction WHERE void_transaction.transaction_id = leg.transaction_id)
+ORDER BY record_line_match.leg_id, record_sub_line.record_line_id, record_sub_line.position;
+
+-- Whether any line or part of a line counts towards a figure. Figures on none are added up from the totals stated for shorter periods.
+figureHasLines:
+SELECT EXISTS (SELECT 1 FROM record_line_figure WHERE subject = :subject AND figure = :figure)
+    OR EXISTS (SELECT 1 FROM record_sub_line_figure WHERE subject = :subject AND figure = :figure);
+
+statedTotals:
+SELECT stated_total.record_line_id, stated_line.record_id, stated_total.from_timestamp, stated_total.to_timestamp, stated_line.amount
+FROM stated_total JOIN stated_line ON stated_line.id = stated_total.record_line_id
+WHERE subject = ? AND figure = ? ORDER BY from_timestamp, to_timestamp, stated_line.id;

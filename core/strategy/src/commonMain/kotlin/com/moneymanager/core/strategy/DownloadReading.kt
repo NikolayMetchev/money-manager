@@ -1,0 +1,105 @@
+package com.moneymanager.core.strategy
+
+import com.moneymanager.core.model.Fact
+import com.moneymanager.core.model.SourceRow
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonElement
+
+/**
+ * What a strategy makes of a download: each request's items are rows for its own rules. An item's row is
+ * `SourceRow(exchange, item)`, numbered as [exchanges] is, and its values are at `Place.JsonPath(exchange, path)` when its
+ * response is kept. [earlier] is what earlier downloads returned, for `{@deposits[*].coin}`. `{@responded}` is when the
+ * server answered, for what an item says of that moment: a balance.
+ */
+fun Strategy.readDownload(
+    exchanges: List<Exchange>,
+    earlier: Map<String, List<JsonElement>> = emptyMap(),
+): StrategyOutput {
+    val parsed = exchanges.map { runCatching { Json.parseToJsonElement(it.body) }.getOrNull() }
+    val byRequest = requests.associateBy { it.name }
+    val items =
+        exchanges.mapIndexed { index, exchange ->
+            val json = parsed[index] ?: return@mapIndexed emptyList()
+            itemsOf(json, byRequest[exchange.request]?.items, index.takeIf { exchange.keep })
+        }
+    val lists =
+        (earlier.keys + exchanges.map { it.request }).associateWith { name ->
+            earlier[name].orEmpty().map { Item(it) } + exchanges.indices.filter { exchanges[it].request == name }.flatMap { items[it] }
+        }
+    val outputs =
+        requests.filter { it.rules.isNotEmpty() }.map { request ->
+            // An item that two windows or pages both return, under the same parents, is one item with two rows. Two alike in
+            // one response are two.
+            val found =
+                exchanges.indices.filter { exchanges[it].request == request.name }.flatMap { index ->
+                    val seen = mutableMapOf<Pair<JsonElement, String?>, Int>()
+                    items[index].mapIndexed { at, item ->
+                        val itemKey = item.element to item.key
+                        val occurrence = (seen[itemKey] ?: 0) + 1
+                        seen[itemKey] = occurrence
+                        Found(index, item, SourceRow(index, at), Triple(itemKey, exchanges[index].scopes, occurrence))
+                    }
+                }
+            val rows =
+                found.groupBy { it.key }.values.map { same ->
+                    val first = same.first()
+                    ItemRow(
+                        first.item,
+                        same.map { it.row }.toSet(),
+                        exchanges[first.index].scopes.mapValues { Item(it.value) },
+                        lists,
+                        requestContext(request, exchanges[first.index]),
+                    )
+                }
+            copy(rules = request.rules).read(rows)
+        }
+    return StrategyOutput(
+        outputs.flatMap { it.records },
+        outputs.flatMap { it.entities },
+        outputs.flatMap { it.orders },
+        outputs.flatMap { it.unread },
+        outputs.fold(emptyMap()) { all, output -> all + output.skipped },
+        outputs.flatMap { it.problems },
+    )
+}
+
+/** Each request's items in [exchanges], for the next download's `[*]` reads. */
+fun Strategy.itemsByRequest(exchanges: List<Exchange>): Map<String, List<JsonElement>> {
+    val byRequest = requests.associateBy { it.name }
+    return exchanges
+        .groupBy { it.request }
+        .mapValues { [name, list] ->
+            list
+                .flatMap { exchange ->
+                    runCatching { Json.parseToJsonElement(exchange.body) }
+                        .getOrNull()
+                        ?.let { itemsOf(it, byRequest[name]?.items, null) }
+                        .orEmpty()
+                }.map { it.element }
+        }
+}
+
+/** An item of one response, and what makes it the same item as one another response returned. */
+private class Found(
+    val index: Int,
+    val item: Item,
+    val row: SourceRow,
+    val key: Triple<Pair<JsonElement, String?>, Map<String, JsonElement>, Int>,
+)
+
+/** When the server answered the request an item came in. */
+const val RESPONDED = "@responded"
+
+/** The request bounds are evidence for records whose precise event time the server did not supply. */
+private fun requestContext(
+    request: Request,
+    exchange: Exchange,
+): Context {
+    val facts = mutableMapOf(RESPONDED to Fact(exchange.respondedAt.toString()))
+    request.window?.let { window ->
+        val query = requestedQuery(exchange.url)
+        (query[window.from] ?: query["ws"])?.let { facts["@windowFrom"] = Fact(it) }
+        (query[window.to] ?: query["we"])?.let { facts["@windowTo"] = Fact(it) }
+    }
+    return Context(facts)
+}

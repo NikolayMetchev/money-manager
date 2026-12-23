@@ -134,6 +134,17 @@ GitHub runner. Native Tests run Bazel on a Windows and a macOS runner (`rbe-wind
 Auto-format PR runs `//:format` on every PR and pushes the fixes, so a stale BUILD file is regenerated, not reported. Dependency submission reads the lockfiles (`repo-scripts dependency-snapshot`), and
 `renovate-pins.yml` re-pins Renovate's PRs.
 
+**The v2 redesign** lives on the protected branch `v2.0.0` ([`docs/v2`](docs/v2/README.md)): work on it through PRs with
+`v2.0.0` as their base, never by pushing. Those PRs run CI and Qodana as PRs into main do. A push to `v2.0.0` runs neither.
+The work, in order, is in [`docs/v2/plan`](docs/v2/plan/README.md). The new app is built beside the old one, in `core/` (model, database, engine:
+nothing that draws; `core/queries` is the one place pages and commands read the ledger), `pages/` (what each page shows) and `screens/` (how it looks; `bazel run //screens/desktop:app`), with test support in
+`test/core/`. Neither app may use the other's code (`//bazel/checks:old_and_new_apart_test`).
+Which v2 database is open is decided by `Databases` (`core/session`) over a `LedgerStore` (`core/db`), for every front end. Its copy in the
+cloud is `CloudDatabases` (`core/cloud`), which `Databases` takes as its hooks. `core/sampledata` makes a database that shows every feature, and
+`bazel build //tools/sample-db:sample_db` one for speed tests.
+`//test/comparison` gives the same files to both and compares the balances. Every test of the old app is named in `docs/v2/plan/tests-by-name.txt`:
+list one that is added, and say what covers it before one is deleted (`//bazel/checks:old_tests_listed_test`).
+
 **Native**: on a pull request every Kotlin/Native job and Bazel target (the `_linuxX64`, `_linuxArm64`, `_mingwX64`, `_macosArm64` compiles and tests, the native `mm`, `bundle_native_cli`) is skipped: `bazel/ci/build_and_test.sh` leaves the native flag off (`NATIVE=false`). Label the PR `native` to run them; main and manual runs always do. Another label's event skips every job.
 
 **macOS and Windows**: label a PR `mac` to run the macOS jobs (the macosArm64 native tests, the production `mm` and JVM app
@@ -189,7 +200,8 @@ workflow because label events start it: any other label's run skips, without can
 | `app/model/{apistrategy,accountmapping,csv,qif,ofx,csvstrategy,importdirectory,passthrough,reconciliation,timeline}/` | One module per `domain.model` sub-package. All depend on `model/core` except `qif` and `ofx` (only `QifColumns`, `OfxColumns`); `csvstrategy`→`qif`+`ofx`+`accountmapping` |
 | `app/model/repository/read/`, `app/model/repository/write/` | `*ReadRepository` / `*WriteRepository` interfaces. `write` depends on `read` (each write interface extends its read) |
 | `app/db/schema/`, `app/db/read/`, `app/db/repository/`, `app/db/write/`, `app/db/core/` | SQLDelight schema; generated read SQL + Mappie mappers + JSON codecs; read repository impls; write SQL + impls; `DatabaseManager` and services |
-| `app/db/worker/` | The browser's database worker, in JavaScript: sqlite-wasm (the npm `@sqlite.org/sqlite-wasm`) behind one message per request (`handler.mjs`), over OPFS in the app (`worker.mjs`) and over memory in the browser targets' tests (`memory.mjs`) |
+| `utils/sqlite3/driver/` | SQLDelight drivers that both apps use: `fileSqliteDriver` (native) and `WebSqliteDriver` over `SqliteChannel` (browser) |
+| `utils/sqlite3/worker/` | The browser's database worker, in JavaScript: sqlite-wasm (the npm `@sqlite.org/sqlite-wasm`) behind one message per request (`handler.mjs`), over OPFS in the app (`worker.mjs`) and over memory in the browser targets' tests (`memory.mjs`) |
 | `app/db/rawsql/` | `RawSql`: the one place hand-written SQL runs (see **Database**); visibility-restricted to `app/db/core`, `app/db/write` and `app/query` |
 | `app/db/seed/`, `app/db/schemaspy/` | Static seed SQL; SchemaSpy docs generator for the Pages site |
 | `app/cryptodata/` | Bundled crypto asset catalog plus its refresher/installer (built by `tools/crypto-dataset`) |
@@ -208,10 +220,11 @@ workflow because label events start it: any other label's run skips, without can
 | `app/strategies/` | Built-in strategy/pass-through definitions in Kotlin — rendered to the `webpage/strategy-library` catalog site by `tools/strategy-catalog` on Pages deploys (DB-free, nothing checked in or seeded). The catalog also publishes the asset list: the ISO 4217 currencies and crypto coins with their aliases (see **Money and Currency Handling**) |
 | `app/strategycatalog/` (+ `di/`) | Browse/install the published strategy catalog (`StrategyCatalogController`) |
 | `app/sampledata/` | The sample data behind Settings' "Generate sample data": `generateSampleData` writes it all through the `ImportEngine` (DB-free). Visible to `app/ui/settings` only |
-| `app/importfilesource/{core,localfolder}/` | `ImportFileSource` abstraction for import directories; local-folder / Android SAF implementations |
+| `utils/importfilesource/{core,localfolder}/` | Shared `ImportFileSource` abstraction and local-folder / Android SAF implementations |
+| `app/importfilesource/core/` | The old app's directory-specific factory and Drive folder picker interfaces |
 | `app/remotestorage/core/` | Generic `RemoteStorageProvider` interface + factory (DB-free, backend-agnostic) |
-| `app/remotestorage/googledrive/` | Google Drive backend — Drive REST v3 over Ktor (every platform) |
-| `app/remotestorage/googledrive/loopback/` | The installed-app loopback sign-in (desktop and CLI): `LoopbackRedirectReceiver` on raw `ktor-network` sockets, which the browser has none of, and the vault-backed `googleDriveProvider`/`googleDriveTokenSource` built on it |
+| `utils/googledrive/` | Google Drive backend — Drive REST v3 over Ktor (every platform) |
+| `utils/googledrive/loopback/` | The installed-app loopback sign-in (desktop and CLI): `LoopbackRedirectReceiver` on raw `ktor-network` sockets, which the browser has none of, and the vault-backed `googleDriveProvider`/`googleDriveTokenSource` built on it |
 | `app/remotestorage/sync/` | Hydrate/push orchestration (`RemoteDatabaseSyncService`/`RemoteDatabaseController`) |
 | `app/di/scope/`, `app/di/params/` | The `AppScope`/`DatabaseScope` markers, and `AppComponentParams`. Leaf modules, so contributing a DI module costs nothing else |
 | `app/di/core/` | The `AppComponent` graph only. Metro merges contributors off its compile classpath (see **Dependency Injection**) |
@@ -222,7 +235,7 @@ workflow because label events start it: any other label's run skips, without can
 | `app/ui/components/{rules,imports,pdf}/` | What only some screens share, each its own module so the other screens never compile against it: `rules` the rule editors (`StrategyRulesEditor`, `ConditionsEditor`, …) for the strategy editors; `imports` the import screens' staged-file lists, cards and re-import dialogs (it depends on `app/csvimporter`); `pdf` `PdfViewer` |
 | `app/ui/{accounts,audit,categories,currencies,people,settings,transactions}/`, `app/ui/imports/{api,csv,importDirectory,payslips,reconciliation,timeline}/` | One module per feature screen |
 | `tools/{strategy-catalog,crypto-dataset}/` | Build-time tools: catalog site renderer; crypto dataset builder |
-| `tools/repo-scripts/` | The repository's scripts, in Kotlin: `repin` (what a version bump leaves stale, run by `bazel/renovate/repin.sh`), `dependency-snapshot` (GitHub's dependency graph from the lockfiles), `startup-bench` (the installed launchers' startup times) and `accept-android-license` (records the Android SDK License, so Bazel downloads the SDK). Run with `bazel run //tools/repo-scripts:repo-scripts-tool -- <script> <args>` |
+| `tools/repo-scripts/` | The repository's scripts, in Kotlin: `repin` (what a version bump leaves stale, run by `bazel/renovate/repin.sh`), `dependency-snapshot` (GitHub's dependency graph from the lockfiles), `startup-bench` (the installed launchers' startup times), `accept-android-license` (records the Android SDK License, so Bazel downloads the SDK) and `check-tests` (no test of the old app gets lost on the way to v2). Run with `bazel run //tools/repo-scripts:repo-scripts-tool -- <script> <args>` |
 | `test/app/db/read/`, `test/app/db/write/` | SQLDelight queries only tests need (row counts, audit history, schema introspection; fixture writes): `testReads`/`testWrites` on `MoneyManagerDatabaseWrapper`. Kept apart from `app/db/{read,write}` so production code can't reach them |
 | `test/{app/db,app/ui,app/remotestorage,utils/credentialvault}/` | Test fixtures only (see **Testing**); `app/remotestorage` is the in-memory cloud store (`InMemoryStorageProvider`, `SingleProviderFactory`) |
 | `app/main/jvm/` | JVM Desktop entry point |
@@ -323,12 +336,12 @@ that platform's first device write (`insertOrIgnorePlatform`). Every manager tha
 through `createSchema` (`DatabaseBootstrap.kt`), and a failed creation deletes the file.
 
 **The browser** (`WebDatabaseManager`, `app/db/core` `webMain`) keeps its databases as files in OPFS, in a worker
-(`app/db/worker`) running sqlite-wasm's `opfs-sahpool` VFS (no WAL; a Web Lock keeps it to one tab). `WebSqliteDriver`
+(`utils/sqlite3/worker`) running sqlite-wasm's `opfs-sahpool` VFS (no WAL; a Web Lock keeps it to one tab). `WebSqliteDriver`
 sends each statement over a `SqliteChannel` and is our own, not SQLDelight's web-worker-driver: that one binds a
 `Long` as a JavaScript number, which rounds a 1e18-scale amount. 64-bit integers cross as decimal text both ways. The
 worker has one connection per database, so writes take turns on a mutex (a transaction holds it throughout) and reads
 never wait, seeing uncommitted rows. The browser targets' tests run the worker's own handler in-process over memory
-(`MemorySqliteChannel`, `test/app/db`).
+(`MemorySqliteChannel`, `test/utils/sqlite3`).
 
 **Mappie** generates type-safe mappers from database entities to domain models. Annotate mapper interfaces with `@Mapper`.
 
@@ -387,10 +400,10 @@ re-hydrates it (decrypt → inflate → write local `.db` → rebuild materializ
 - `app/remotestorage/core` — generic `RemoteStorageProvider` (a *dumb* file store:
   `upload`/`download`/`list`/`delete`) + `RemoteStorageProviderFactory`. **DB-free and crypto-free** on
   purpose, so backends stay reusable and testable. Don't add DB/encryption methods here.
-- `app/remotestorage/googledrive` — Drive REST v3 over the shared **Ktor** client, all in `commonMain`
+- `utils/googledrive` — Drive REST v3 over the shared **Ktor** client, all in `commonMain`
   (runs on JVM, Android, native **and** the browser; the Google Java SDK is JVM-only and not used). Sign-in is a
   `GoogleAccessTokenSource`: on desktop and in the CLI the installed-app loopback flow
-  (`app/remotestorage/googledrive/loopback`), with the redirect received on raw `ktor-network` sockets; on Android
+  (`utils/googledrive/loopback`), with the redirect received on raw `ktor-network` sockets; on Android
   Google Identity Services; in the browser GIS's token model (`BrowserGoogleAccessTokenSource`, `webMain`): a popup
   grants an access token for the build's "Web application" client (`GOOGLE_OAUTH_WEB_CLIENT_ID`), held in memory
   only, with no refresh token, so the vault keeps nothing and a build without the client offers no Drive. The only platform-specific piece of the loopback flow is `BrowserLauncher`: `SystemBrowserLauncher` (`utils/browser`: JVM and native)
@@ -887,6 +900,7 @@ set of writes.
 - **No Python in the repo** (#1264): write a script as a subcommand of `tools/repo-scripts` (Kotlin), Starlark or small shell. Don't commit `.py` files or call `python`; `bazel test //bazel/checks:no_python_test` fails on it. The test reads the working tree, so it runs locally even with `--config=rbe`, and only when the build targets the machine running Bazel (`HOST_CONSTRAINTS`): `--config=rbe` from Windows or macOS skips it
 - Run `bazel run //:format` before committing
 - **Destructure with square brackets, never parentheses**: `val [a, b] = pair`, `.map { [a, b] -> … }`. Qodana's "Position-based destructuring should use positional syntax" fails the PR on every `val (a, b) = …`, and ktlint and the compiler accept both, so only Qodana catches it. Check what you write (and what you generate in tests) before pushing: `git diff origin/main -U0 | grep -E '^\+.*val \('`
+- **JSON is `@Serializable` classes, never built by hand**: declare a `@Serializable` class for every JSON shape the code writes or reads (a stored snapshot, history content, a config) and use `Json.encodeToString`/`decodeFromString`. Never assemble or pick apart JSON with `buildJsonObject`, `putJsonArray`, `JsonPrimitive` or `jsonObject["…"]`: a class names every field once, documents the shape and is checked by the compiler. This includes JSON typed into the source as a string: a built-in strategy is constructed from the strategy data classes, never written as JSON text
 - Import types explicitly, never use fully qualified names in code
 - Comments should explain "why", not "what" - prefer self-documenting code
 - Never skip the dependency checks (strict deps, `:<name>_unused_deps`)
@@ -927,12 +941,12 @@ set of writes.
   tests then run in Node as `:test_wasmJs` and `:test_js`. Code the browser shares with native goes in `nonJvmMain`,
   code both browser targets share in `webMain`. So far: `utils/{bigdecimal,currency,humanreadable,files,httpclient}`, `utils/parsers/{csv,qif}`, `app/di/scope`,
   `app/model/*`, `app/importengineapi`, `app/tasks`, `app/cryptodata`, `utils/{regex,coroutines,rest}`,
-  `utils/parsers/xlsx` (unsupported there, as on native), `app/importfilesource/{core,localfolder}` (local folders build but
+  `utils/parsers/xlsx` (unsupported there, as on native), `utils/importfilesource/{core,localfolder}` (local folders build but
   can't be read: the browser has no file times), the importers
   (`app/{csvimporter,apiimporter,importer}`), `app/{reconciliation,strategies,query}`,
   `app/presenter/*`, the database (`app/db/{schema,seed,read,write,repository,core,di}`,
   `app/di/params`, `test/app/db`), `utils/{archive,localsettings,credentialvault}` (+ their `di`), `app/{importdirectory,apiimport,session}`
-  `app/remotestorage/{core,sync,googledrive}`, `app/strategycatalog` (+ `di`), and the Compose UI: `app/ui/*`,
+  `app/remotestorage/{core,sync}`, `utils/googledrive`, `app/strategycatalog` (+ `di`), and the Compose UI: `app/ui/*`,
   `app/ui/imports/*` and `utils/compose/*`, whose web tests stay off (`kmp_web_tests false`: Compose's tests need a
   browser canvas). In the browser the database picker lists the databases in the worker's store
   (`LocalBrowserDatabases`, which the entry point supplies from `WebDatabaseManager.listDatabases`) and asks for a name,

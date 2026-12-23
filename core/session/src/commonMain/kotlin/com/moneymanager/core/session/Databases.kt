@@ -1,0 +1,187 @@
+package com.moneymanager.core.session
+
+import com.moneymanager.core.db.Ledger
+import com.moneymanager.core.db.LedgerOpenException
+import com.moneymanager.core.db.LedgerStore
+import com.moneymanager.localsettings.LocalSettings
+import com.moneymanager.tasks.Progress
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.serialization.builtins.ListSerializer
+import kotlinx.serialization.builtins.serializer
+import kotlinx.serialization.json.Json
+
+/** The database opened last. Version 1 shares the settings file and has its own key. */
+internal const val KEY_LAST_DATABASE = "v2.lastDatabase"
+
+/** Every database this device has opened, the newest first. */
+internal const val KEY_DATABASES = "v2.databases"
+
+/** What there is to do when the app starts. */
+sealed interface Startup {
+    data class Open(
+        val location: String,
+    ) : Startup
+
+    /** A location that was named, with nothing there yet. */
+    data class Create(
+        val location: String,
+    ) : Startup
+
+    /** A person has to choose. [gone] is the database opened last, when it is no longer there. */
+    data class Choose(
+        val gone: String?,
+    ) : Startup
+}
+
+/** What has to happen around a database that is kept somewhere else as well, such as in the cloud. */
+interface DatabaseHooks {
+    /** Whether [beforeOpening] can bring a database that isn't there. */
+    suspend fun canBring(location: String): Boolean = false
+
+    /** Runs before the database at [location] is opened. A failure leaves what was open as it was. */
+    suspend fun beforeOpening(
+        location: String,
+        onProgress: (Progress) -> Unit,
+    ) = Unit
+
+    /** Runs on a database that was just opened, before anything else sees it. A failure closes it again. */
+    suspend fun afterOpening(ledger: Ledger) = Unit
+
+    /** Runs while [ledger] is still open, before it is closed. A failure keeps it open. */
+    suspend fun beforeClosing(ledger: Ledger) = Unit
+
+    companion object {
+        val NONE: DatabaseHooks = object : DatabaseHooks {}
+    }
+}
+
+/**
+ * The one database that is open, and the ones this device knows. Every front end opens, creates, switches and closes
+ * through this. The device remembers which one was open, in [settings].
+ */
+class Databases(
+    private val store: LedgerStore,
+    private val settings: LocalSettings,
+    private val hooks: DatabaseHooks = DatabaseHooks.NONE,
+) {
+    private val turn = Mutex()
+    private val opened = MutableStateFlow<Ledger?>(null)
+
+    val current: StateFlow<Ledger?> = opened.asStateFlow()
+
+    /** [explicit] is a location a person named, which wins over the one opened last. */
+    suspend fun startup(explicit: String? = null): Startup {
+        val named = explicit?.let(store::canonical)
+        if (named != null) return if (isThere(named)) Startup.Open(named) else Startup.Create(named)
+        val last = settings.getString(KEY_LAST_DATABASE) ?: return Startup.Choose(gone = null)
+        return if (isThere(last)) Startup.Open(last) else Startup.Choose(gone = last)
+    }
+
+    /** Switches to the database at [location], which has to be there. */
+    suspend fun open(
+        location: String,
+        onProgress: (Progress) -> Unit = {},
+    ): Ledger =
+        switchTo(store.canonical(location)) { target ->
+            hooks.beforeOpening(target, onProgress)
+            if (!store.exists(target)) throw LedgerOpenException("There is no database at $target.")
+        }
+
+    /** Creates a database at [location], where there must be nothing yet, and switches to it. */
+    suspend fun create(location: String): Ledger =
+        switchTo(store.canonical(location)) { target ->
+            if (isThere(target)) throw LedgerOpenException("There is already a database at $target.")
+        }
+
+    /**
+     * Closes the open database, lets [change] replace its file, and opens what is then there. A [change] that fails has to
+     * leave the file as it was: that is opened again.
+     */
+    suspend fun replaceOpen(change: suspend () -> Unit): Ledger =
+        turn.withLock {
+            val old = checkNotNull(opened.value) { "No database is open" }
+            opened.value = null
+            old.close()
+            try {
+                change()
+            } finally {
+                opened.value = openHooked(old.location)
+            }
+            checkNotNull(opened.value)
+        }
+
+    private suspend fun openHooked(location: String): Ledger {
+        val ledger = store.open(location)
+        var hooked = false
+        try {
+            hooks.afterOpening(ledger)
+            hooked = true
+        } finally {
+            if (!hooked) ledger.close()
+        }
+        return ledger
+    }
+
+    suspend fun close() {
+        turn.withLock {
+            val ledger = opened.value ?: return@withLock
+            hooks.beforeClosing(ledger)
+            opened.value = null
+            ledger.close()
+        }
+    }
+
+    /** The databases that can be opened, the one opened last first. */
+    suspend fun known(): List<String> {
+        val remembered = remembered().filter { isThere(it) }
+        return (remembered + store.stored()).distinct()
+    }
+
+    private suspend fun isThere(location: String) = store.exists(location) || hooks.canBring(location)
+
+    // The new one is opened before the old one is closed, so that a failure leaves the old one usable.
+    private suspend fun switchTo(
+        location: String,
+        prepare: suspend (String) -> Unit,
+    ): Ledger =
+        turn.withLock {
+            val old = opened.value
+            // Also for the one that is open: creating it again is refused.
+            prepare(location)
+            if (old?.location == location) return@withLock old
+            val new = openHooked(location)
+            var switched = false
+            try {
+                old?.let { hooks.beforeClosing(it) }
+                switched = true
+            } finally {
+                if (!switched) new.close()
+            }
+            opened.value = new
+            old?.close()
+            remember(new.location)
+            new
+        }
+
+    private fun remember(location: String) {
+        settings.putString(KEY_LAST_DATABASE, location)
+        settings.putString(KEY_DATABASES, Json.encodeToString(locations, listOf(location) + (remembered() - location)))
+    }
+
+    private fun remembered(): List<String> {
+        val json = settings.getString(KEY_DATABASES) ?: return emptyList()
+        return try {
+            Json.decodeFromString(locations, json)
+        } catch (_: IllegalArgumentException) {
+            emptyList()
+        }
+    }
+
+    private companion object {
+        val locations = ListSerializer(String.serializer())
+    }
+}

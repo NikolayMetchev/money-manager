@@ -1,0 +1,432 @@
+package com.moneymanager.core.engine
+
+import com.moneymanager.bigdecimal.BigDecimal
+import com.moneymanager.core.model.Standing
+import kotlin.time.Instant
+
+/** A leg worked out from a group of records, and the lines that support it. */
+internal data class ConcludedLeg(
+    val movement: Movement,
+    val lines: List<Line> = emptyList(),
+    val subLines: List<SubLine> = emptyList(),
+    /** Why the leg is there when no record supports it. */
+    val workedOut: String? = null,
+) {
+    val own: Boolean get() = lines.any { it.standing == Standing.Own }
+}
+
+internal data class Conclusion(
+    val records: List<Record>,
+    val legs: List<ConcludedLeg>,
+    /** Why the event is set aside for a person instead of counted. */
+    val setAside: String? = null,
+) {
+    val movements: List<Movement> get() = legs.map { it.movement }
+
+    /** The date a person typed or chose, else the earliest record's. */
+    val date: String
+        get() =
+            latest(records.flatMap { record -> listOfNotNull(record.decided.date) + record.chosen(ChosenFact.DATE) { it.date } })
+                ?: (records.filter { it.timeRange == null }.ifEmpty { records }).minOf { it.date }
+
+    /** The description a person typed or chose, else the newest record's. */
+    val description: String
+        get() =
+            latest(
+                records.flatMap { record ->
+                    listOfNotNull(record.decided.description) + record.chosen(ChosenFact.DESCRIPTION) { it.description }
+                },
+            ) ?: records
+                .sortedWith(age)
+                .lastOrNull { it.description.isNotBlank() }
+                ?.description
+                .orEmpty()
+
+    /**
+     * Why the event did not happen, or should not count. A person's latest decision says, typed or by choosing a record.
+     * Otherwise it is void when, for every account with an own line, the newest record says so.
+     */
+    val void: String?
+        get() {
+            val typed = records.mapNotNull { record -> record.decided.void?.let { Decided<String?>(it.value, it.decision) } }
+            val chosen = records.flatMap { record -> record.chosen(ChosenFact.VOID) { it.voidReason } }
+            (typed + chosen).maxByOrNull { it.decision }?.let { return it.value }
+            val accounts = records.flatMap { record -> record.ownLines().map { it.movement.accountKey() } }.distinct()
+            val believed =
+                if (accounts.isEmpty()) {
+                    listOfNotNull(records.maxWithOrNull(age))
+                } else {
+                    accounts.map { account ->
+                        records.filter { record -> record.ownLines().any { it.movement.accountKey() == account } }.maxWith(age)
+                    }
+                }
+            return believed.map { it.voidReason }.takeIf { reasons -> reasons.all { it != null } }?.firstOrNull()
+        }
+}
+
+private fun Record.ownLines(): List<Line> = lines.filter { it.standing == Standing.Own }
+
+private fun <T> latest(decided: List<Decided<T>>): T? = decided.maxByOrNull { it.decision }?.value
+
+private fun <T> Record.chosen(
+    fact: ChosenFact,
+    value: (Record) -> T,
+): List<Decided<T>> = lines.mapNotNull { line -> line.chosen[fact]?.let { Decided(value(this), it) } }
+
+internal class FeeAccount(
+    val accountId: Long,
+    val name: String,
+)
+
+internal const val RECORDS_DISAGREE = "Records produced at the same moment disagree"
+internal const val SIDES_DISAGREE = "Its records name both sides and they do not agree"
+
+/** The reasons the legs give for setting an event aside, cleared and worked out again with every change. */
+internal val WORKED_OUT_SET_ASIDE = listOf(RECORDS_DISAGREE, SIDES_DISAGREE)
+
+private val age = compareBy<Record, Instant?>(nullsFirst(naturalOrder())) { it.producedAt }.thenBy { it.source.value }.thenBy { it.id }
+
+private fun Movement.accountKey(): String = accountId?.let { "#$it" } ?: "=$account"
+
+private fun Movement.assetKey(): String = assetId?.let { "#$it" } ?: "=$asset"
+
+private fun Movement.legKey(): Pair<String, String> = accountKey() to assetKey()
+
+private fun List<BigDecimal>.total(): BigDecimal = fold(BigDecimal.ZERO) { sum, amount -> sum + amount }
+
+/** What one record says about one account: an own line, or a claim on its way. */
+private class Entry(
+    val record: Record,
+    val movement: Movement,
+    val line: Line?,
+)
+
+/** Works out a group's legs as records.md, "Work out the legs", describes. */
+internal fun conclude(
+    records: List<Record>,
+    feeAccounts: Map<Long, FeeAccount> = emptyMap(),
+): Conclusion {
+    val ordered = records.sortedWith(age)
+    val owned =
+        ordered.flatMap { record -> record.lines.filter { it.standing == Standing.Own }.map { Entry(record, it.movement, it) } }
+    val legs = mutableListOf<ConcludedLeg>()
+    for (entries in owned.groupBy { it.movement.legKey() }.values) {
+        legs += legsFor(entries, setAsideOnTie = true) ?: return Conclusion(records, emptyList(), RECORDS_DISAGREE)
+    }
+    val speaking = owned.map { it.movement.accountKey() }.toSet()
+    val spoken = owned.map { it.movement.accountKey() to it.movement.assetKey() }.toSet()
+    val outdated = outdatedClaimers(owned) + itemisedClaims(ordered, owned)
+    val answered = answeredAlone(ordered, owned, speaking)
+    val claims =
+        ordered.filter { it !in outdated }.flatMap { record ->
+            record.lines
+                .filter { it.standing == Standing.Claimed && it.id !in answered }
+                .flatMap { route(record, it, speaking, spoken) }
+        }
+    for (entries in claims.groupBy { it.movement.legKey() }.values) legs += checkNotNull(legsFor(entries, setAsideOnTie = false))
+    val counted = legs.flatMap { it.lines }.map { it.id }.toSet()
+    // A claim that met an own line supports the first it meets on its way: a line supports one leg.
+    val meetings = mutableMapOf<Int, MutableList<Line>>()
+    for (line in ordered.flatMap { it.lines }.filter { it.standing == Standing.Claimed && it.id !in counted }) {
+        val leg =
+            (listOfNotNull(answered[line.id]) + line.landingVariants).firstNotNullOfOrNull { landing ->
+                legs.indexOfFirst { it.own && landing.sameAmountAs(it.movement) }.takeIf { it >= 0 }
+            } ?: continue
+        meetings.getOrPut(leg) { mutableListOf() } += line
+    }
+    val met = legs.mapIndexed { index, leg -> meetings[index]?.let { leg.copy(lines = leg.lines + it) } ?: leg }
+    return balance(ordered, met.map(::corrected), feeAccounts)
+}
+
+/** A balanced document can itemise the other side of an account's net receipt, such as an employer's payslip. */
+private fun itemisedClaims(
+    records: List<Record>,
+    owned: List<Entry>,
+): Set<Record> {
+    val documents = records.filter { !it.speaks && it.lines.count { line -> line.standing == Standing.Claimed } > 2 }
+    return owned
+        .filter { entry ->
+            val claims = entry.record.claims()
+            claims.size == 1 &&
+                documents.any { document ->
+                    document.lines.any { line ->
+                        line.movement.sameAmountAs(entry.movement) ||
+                            (
+                                line.movement.account == UNIDENTIFIED && line.movement.asset == entry.movement.asset &&
+                                    line.movement.amount.compareTo(entry.movement.amount) == 0
+                            )
+                    } &&
+                        document.lines.any { line -> line.movement.accountKey() == claims.single().movement.accountKey() }
+                }
+        }.map { it.record }
+        .toSet()
+}
+
+/**
+ * Claims that amount and time alone (matching's step 6) answered, by line id, with the own line each is about. A claim naming
+ * an account that has no statement, such as a bank's payment to "Freetrade Limited", is about the own line of another record
+ * that said nothing of where its money came from, when that line receives what the claim sends and no claim names it. It is
+ * also about the own line of a record that claims this one's: an exchange that says what reached the bank, after its fee, is
+ * the "Payments Ltd" that the bank was paid by.
+ */
+private fun answeredAlone(
+    ordered: List<Record>,
+    owned: List<Entry>,
+    speaking: Set<String>,
+): Map<Long, Movement> {
+    val claims = ordered.flatMap { record -> record.claims().map { record to it } }
+    val open =
+        owned
+            .filter { entry ->
+                entry.record.claims().isNotEmpty() && entry.record.claims().all { it.movement.account == UNIDENTIFIED } &&
+                    claims.none { [_, claim] -> claim.landingVariants.any { it.sameAmountAs(entry.movement) } }
+            }.toMutableList()
+    val answered = mutableMapOf<Long, Movement>()
+    val named =
+        claims.filter { [_, claim] ->
+            val counted = claim.decidedVariants.single()
+            claim.through.isEmpty() && counted.account != UNIDENTIFIED && counted.accountKey() !in speaking
+        }
+    for ([record, claim] in named) {
+        val counted = claim.decidedVariants.single()
+        val payer = owned.firstOrNull { it.record != record && it.isOtherEndOf(record, counted) }
+        val silent =
+            open.firstOrNull { entry ->
+                entry.record != record && entry.movement.assetKey() == counted.assetKey() &&
+                    entry.movement.amount.compareTo(counted.amount) == 0
+            }
+        val entry = payer ?: silent ?: continue
+        if (payer == null) open -= entry
+        answered[claim.id] = entry.movement
+    }
+    return answered
+}
+
+/** This own line's record names [record]'s own line, and gives or takes as [claim], the only one of [record], says. */
+private fun Entry.isOtherEndOf(
+    record: Record,
+    claim: Movement,
+): Boolean =
+    record.claims().size == 1 && movement.assetKey() == claim.assetKey() &&
+        (movement.amount > BigDecimal.ZERO) == (claim.amount > BigDecimal.ZERO) &&
+        this.record.claims().any { theirs ->
+            theirs.landingVariants.any { landing -> record.ownLines().any { landing.sameAmountAs(it.movement) } }
+        }
+
+/**
+ * Of two records of the same line, the newer one's claims count; if it makes none, the older one's do. Two records produced
+ * at the same moment are neither newer, so both claims count and a disagreement between them sets the event aside.
+ */
+private fun outdatedClaimers(owned: List<Entry>): Set<Record> {
+    val claiming = owned.map { it.record }.filter { record -> record.lines.any { it.standing == Standing.Claimed } }.toSet()
+    return owned
+        .groupBy { it.movement.legKey() }
+        .values
+        .flatMap { entries ->
+            val records = entries.map { it.record }.filter { it in claiming }.distinct()
+            val believed =
+                entries.mapNotNull { entry ->
+                    entry.line
+                        ?.chosen
+                        ?.get(ChosenFact.AMOUNT)
+                        ?.let { it to entry.record.source }
+                }
+            believed.maxByOrNull { it.first }?.let { [_, source] -> return@flatMap records.filter { it.source != source } }
+            val newest = records.mapNotNull { it.producedAt }.maxOrNull() ?: return@flatMap emptyList()
+            val older = records.filter { record -> record.producedAt.let { it == null || it < newest } }
+            val itemising = (records - older.toSet()).singleOrNull()?.let { latest -> older.lastOrNull { it.itemises(latest) } }
+            if (itemising != null) records - itemising else older
+        }.toSet()
+}
+
+/** This record's claims split [other]'s into more parts that add up to the same: a fee [other] counted in its payment. */
+private fun Record.itemises(other: Record): Boolean = claims().size > other.claims().size && claimed().sameAs(other.claimed())
+
+private fun Record.claims(): List<Line> = lines.filter { it.standing == Standing.Claimed }
+
+private fun Record.claimed(): Map<String, BigDecimal> =
+    claims().groupBy { it.movement.assetKey() }.mapValues { [_, lines] -> lines.map { it.movement.amount }.total() }
+
+/**
+ * The legs of one account and asset. One source's lines are each a leg. Sources whose totals agree, at the decimals both
+ * give, are one movement: the line the others add up to, or their sum if it was rounded. Otherwise the newest source
+ * wins, and null means sources produced at the same moment disagree.
+ */
+private fun legsFor(
+    entries: List<Entry>,
+    setAsideOnTie: Boolean,
+): List<ConcludedLeg>? {
+    val bySource = entries.groupBy { it.record.source }
+    if (bySource.size == 1) return entries.map { leg(it, listOf(it)) }
+    val chosen =
+        entries
+            .mapNotNull { entry ->
+                entry.line
+                    ?.chosen
+                    ?.get(ChosenFact.AMOUNT)
+                    ?.let { it to entry.record.source }
+            }.maxByOrNull { it.first }
+    if (chosen != null) return assign(bySource.getValue(chosen.second), entries)
+    val totals = bySource.mapValues { [_, values] -> values.map { it.movement.amount }.total() }
+    val agree = totals.values.all { first -> totals.values.all { agreeAtCommonDecimals(first, it) } }
+    val newestFirst = bySource.values.sortedWith(compareBy(age) { it.last().record }).reversed()
+    if (agree) {
+        val chosen = newestFirst.minBy { it.size }
+        if (chosen.size == 1) {
+            val precise = totals.values.maxBy { it.decimals() }
+            val movement = chosen.single().movement
+            val amount = if (precise.decimals() > movement.amount.decimals()) precise else movement.amount
+            return listOf(leg(Entry(chosen.single().record, movement.copy(amount = amount), chosen.single().line), entries))
+        }
+        return assign(chosen, entries)
+    }
+    // The larger credit of a complete sweep remains authoritative when the API kept only a subset of its debits.
+    val complete =
+        newestFirst.firstOrNull { candidate ->
+            newestFirst.any { other -> partialSweepOf(other.first().record, candidate.first().record) } &&
+                newestFirst.none { other -> partialSweepOf(candidate.first().record, other.first().record) }
+        }
+    if (complete != null) return assign(complete, entries)
+    val newest = newestFirst.first()
+    val rivals = newestFirst.count { it.last().record.producedAt == newest.last().record.producedAt }
+    if (rivals > 1 && setAsideOnTie) return null
+    return assign(newest, entries)
+}
+
+/** The chosen source's entries become the legs, and every other entry is kept on the leg nearest its amount. */
+private fun assign(
+    chosen: List<Entry>,
+    all: List<Entry>,
+): List<ConcludedLeg> {
+    val members = chosen.associateWith { mutableListOf(it) }
+    for (other in all - chosen.toSet()) {
+        val nearest = chosen.minBy { (it.movement.amount - other.movement.amount).abs() }
+        members.getValue(nearest).add(other)
+    }
+    return chosen.map { leg(it, members.getValue(it)) }
+}
+
+/** Sub-legs come from the record whose document itemises the leg, then the newest. */
+private fun leg(
+    chosen: Entry,
+    supporting: List<Entry>,
+): ConcludedLeg =
+    ConcludedLeg(
+        chosen.movement,
+        supporting.mapNotNull { it.line },
+        supporting
+            .filter { it.line?.subLines?.isNotEmpty() == true }
+            .maxWithOrNull(compareBy(age) { it.record })
+            ?.line
+            ?.subLines
+            .orEmpty(),
+    )
+
+/** A record is believed up to the first account that speaks for itself. */
+private fun route(
+    record: Record,
+    line: Line,
+    speaking: Set<String>,
+    spoken: Set<Pair<String, String>>,
+): List<Entry> {
+    val counted = line.decidedVariants.single()
+    // The other half of an exchange is claimed on the account itself, and counts until its statement says it in that asset.
+    val speaks = { movement: Movement ->
+        movement.accountKey() in speaking && (!line.exchanged || movement.accountKey() to movement.assetKey() in spoken)
+    }
+    val amount = counted.amount
+    val entries = mutableListOf<Entry>()
+    for (via in line.through) {
+        val arrives = counted.copy(account = via.account, accountId = via.accountId)
+        if (speaks(arrives)) return entries
+        entries += Entry(record, arrives, line.takeIf { entries.isEmpty() })
+        entries += Entry(record, arrives.copy(amount = -amount), null)
+    }
+    // A typed other half that names no account is still received somewhere: on Unidentified, so the money is not lost.
+    val unknownHalf = line.exchanged && !record.speaks
+    if (!speaks(counted) && (counted.account != UNIDENTIFIED || unknownHalf)) {
+        entries += Entry(record, counted, line.takeIf { entries.isEmpty() })
+    }
+    return entries
+}
+
+/**
+ * Whatever no record names goes to Unidentified, and a difference between records that share an identifier is a fee nobody
+ * stated. Any other difference sets the event aside.
+ */
+private fun balance(
+    ordered: List<Record>,
+    legs: List<ConcludedLeg>,
+    feeAccounts: Map<Long, FeeAccount>,
+): Conclusion {
+    val allLines = ordered.flatMap { it.lines }
+    val exchanged = allLines.filter { it.exchanged }.map { it.movement.assetKey() }.toSet()
+    val result = legs.toMutableList()
+    val unbalanced =
+        legs
+            .groupBy { it.movement.assetKey() }
+            .filterKeys { exchanged.size < 2 || it !in exchanged }
+            .mapValues { [_, assetLegs] -> assetLegs.map { it.movement.amount }.total() }
+            .filterValues { it.compareTo(BigDecimal.ZERO) != 0 }
+    for ([asset, total] in unbalanced) {
+        val assetLegs = legs.filter { it.movement.assetKey() == asset }
+        val unidentified =
+            allLines.filter {
+                it.standing == Standing.Claimed && it.movement.account == UNIDENTIFIED && it.movement.assetKey() == asset
+            }
+        val template = assetLegs.first().movement
+        result +=
+            if (unidentified.isNotEmpty()) {
+                ConcludedLeg(Movement(UNIDENTIFIED, template.asset, -total, assetId = template.assetId), unidentified)
+            } else {
+                unstatedFee(ordered, assetLegs, total, feeAccounts) ?: return Conclusion(ordered, emptyList(), SIDES_DISAGREE)
+            }
+    }
+    return Conclusion(ordered, result)
+}
+
+private fun unstatedFee(
+    ordered: List<Record>,
+    assetLegs: List<ConcludedLeg>,
+    total: BigDecimal,
+    feeAccounts: Map<Long, FeeAccount>,
+): ConcludedLeg? {
+    if (total >= BigDecimal.ZERO) return null
+    val shared = ordered.flatMap { record -> record.identifiers.map { it to record.source } }.groupBy({ it.first }, { it.second })
+    if (shared.values.none { it.distinct().size > 1 }) return null
+    val sender = assetLegs.singleOrNull { it.own && it.movement.amount < BigDecimal.ZERO } ?: return null
+    val arrived = assetLegs.filter { it.own && it.movement.amount > BigDecimal.ZERO }.map { it.movement.amount }
+    if (arrived.isEmpty()) return null
+    val from = sender.movement
+    val account = from.accountId?.let(feeAccounts::get)
+    return ConcludedLeg(
+        Movement(account?.name ?: feeAccountName(from.account), from.asset, -total, accountId = account?.accountId, assetId = from.assetId),
+        workedOut = "Worked out: ${(-from.amount).plain()} was sent, and ${arrived.total().plain()} arrived",
+    )
+}
+
+internal fun checkTransactions(conclusions: List<Conclusion>): List<Conclusion> =
+    conclusions.onEach { conclusion ->
+        require(conclusion.setAside == null) { "A set-aside event has no transaction" }
+        val exchanged =
+            conclusion.records
+                .flatMap { it.lines }
+                .filter { it.exchanged }
+                .map { it.movement.assetKey() }
+                .toSet()
+        val totals = conclusion.movements.groupBy { it.assetKey() }.filterKeys { exchanged.size < 2 || it !in exchanged }
+        require(totals.values.all { legs -> legs.map { it.amount }.total().compareTo(BigDecimal.ZERO) == 0 }) {
+            "A transaction does not balance"
+        }
+    }
+
+/** A typed amount holds for the whole leg, whichever of its records it is about, unless a record was chosen since. */
+private fun corrected(leg: ConcludedLeg): ConcludedLeg {
+    val correction = leg.lines.mapNotNull { it.correction }.maxByOrNull { it.decision } ?: return leg
+    val choice = leg.lines.mapNotNull { it.chosen[ChosenFact.AMOUNT] }.maxOrNull()
+    if (choice != null && choice > correction.decision) return leg
+    return leg.copy(movement = leg.movement.copy(amount = correction.value))
+}
+
+private fun Map<String, BigDecimal>.sameAs(other: Map<String, BigDecimal>): Boolean =
+    keys == other.keys && all { [asset, amount] -> amount.compareTo(other.getValue(asset)) == 0 }
