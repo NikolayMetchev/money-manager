@@ -1,0 +1,29 @@
+package com.moneymanager.screens.strategy
+
+import com.moneymanager.core.strategy.FileKind
+import com.moneymanager.pages.strategy.EditorState
+
+/** The sections of the editor, as far as a strategy has them. */
+internal enum class EditorSection(
+    val title: String,
+) {
+    WHICH_FILES("Which files"),
+    TEXT("Text"),
+    QUERY("Query"),
+    RULES("Rules"),
+    ORDER("Lines order"),
+    ABOUT("About"),
+}
+
+internal fun EditorState.sections(): List<EditorSection> {
+    val strategy = draft ?: return emptyList()
+    val kind = strategy.recognise?.kind
+    return EditorSection.entries.filter {
+        when (it) {
+            EditorSection.WHICH_FILES -> kind != null
+            EditorSection.TEXT -> kind == FileKind.PDF || strategy.text.isNotEmpty()
+            EditorSection.QUERY -> kind == FileKind.SQLITE
+            else -> true
+        }
+    }
+}

@@ -13,6 +13,7 @@ import com.moneymanager.core.queries.SourceState
 import com.moneymanager.pages.accounts.AccountRef
 import com.moneymanager.pages.accounts.UnidentifiedRef
 import com.moneymanager.pages.frame.ChangeRef
+import com.moneymanager.pages.frame.StrategyRef
 import com.moneymanager.pages.frame.TransactionRef
 import com.moneymanager.pages.parts.PageAction
 import com.moneymanager.pages.parts.Standing
@@ -73,7 +74,13 @@ internal fun PaneScope.SourcePageContent(
         DetailPage(
             source.name,
             facts = page.facts,
-            actions = actions(page, runs) { erasing = true },
+            actions =
+                actions(page, runs) { erasing = true } +
+                    listOfNotNull(
+                        source.strategy?.let { name ->
+                            PageAction("How it is read") { open(StrategyRef(name, ref.source)) }
+                        },
+                    ),
             back = back,
             answer = { Words(page.answer) },
             verdict = page.verdict,

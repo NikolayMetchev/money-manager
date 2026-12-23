@@ -2613,22 +2613,22 @@ app/ui/audit/src/commonTest/kotlin/com/moneymanager/ui/audit/SourceInfoSectionTe
 app/ui/components/rules/src/commonTest/kotlin/com/moneymanager/ui/components/rules/SettlementWindowEditorTest.kt
   switchingKindsKeepsTheWindowsLengthAndTypingChangesIt
 app/ui/components/rules/src/commonTest/kotlin/com/moneymanager/ui/components/rules/StrategyRulesEditorTest.kt
-  addingARuleAndAnActionBuildsTheRule
-  rulesMoveDownAndAreRemoved
-  theActionMenuOffersOnlyTheActionsOfItsContext
+  addingARuleAndAnActionBuildsTheRule -> pages/strategy/src/jvmTest/kotlin/com/moneymanager/pages/strategy/RulesTest.kt: a rule is added and then given what it says
+  rulesMoveDownAndAreRemoved -> pages/strategy/src/jvmTest/kotlin/com/moneymanager/pages/strategy/RulesTest.kt: rules move and are copied and removed in their order
+  theActionMenuOffersOnlyTheActionsOfItsContext -> pages/strategy/src/jvmTest/kotlin/com/moneymanager/pages/strategy/RulesTest.kt: only a rule of a text is offered what makes rows
   anAddedAccountActionNamesTheSideOfItsContext
   aLegCanBeMadeAMemberOfALinkedGroup
   anApiTransactionCounterpartyCanBeMarkedBuiltIn
-  rules are complete only when every condition and action has its inputs
-  a rule summarises its conditions and actions on one line
-  aCompleteRuleShowsItsSummaryUntilExpanded
-  anIncompleteRuleStaysOpen
-  aMovedRuleStaysOpen
+  rules are complete only when every condition and action has its inputs -> pages/strategy/src/jvmTest/kotlin/com/moneymanager/pages/strategy/EditorSessionTest.kt: something half typed keeps the last reading and is counted on Save
+  a rule summarises its conditions and actions on one line -> screens/strategy/src/jvmTest/kotlin/com/moneymanager/screens/strategy/StrategyScreensTest.kt: a rule shows what it says until it is opened and stays open when it moves
+  aCompleteRuleShowsItsSummaryUntilExpanded -> screens/strategy/src/jvmTest/kotlin/com/moneymanager/screens/strategy/StrategyScreensTest.kt: a rule shows what it says until it is opened and stays open when it moves
+  anIncompleteRuleStaysOpen -> screens/strategy/src/jvmTest/kotlin/com/moneymanager/screens/strategy/StrategyScreensTest.kt: a rule with nothing in it stays open
+  aMovedRuleStaysOpen -> screens/strategy/src/jvmTest/kotlin/com/moneymanager/screens/strategy/StrategyScreensTest.kt: a rule shows what it says until it is opened and stays open when it moves
   aManualEntryNamesTheAccountItBooksAgainst
   aForeignAmountNamesWhenItMoved
-  everyActionKindHasAOneLineSummary
-  everyConditionOpHasAOneLineSummary
-  anExpandedRuleShowsAnEditorForEveryAction
+  everyActionKindHasAOneLineSummary -> pages/strategy/src/jvmTest/kotlin/com/moneymanager/pages/strategy/RulesTest.kt: every part that can be added has words
+  everyConditionOpHasAOneLineSummary -> pages/strategy/src/jvmTest/kotlin/com/moneymanager/pages/strategy/RulesTest.kt: every kind of condition is written in one line
+  anExpandedRuleShowsAnEditorForEveryAction -> pages/strategy/src/jvmTest/kotlin/com/moneymanager/pages/strategy/RulesTest.kt: every part that can be added has words
   duplicatingAndRemovingKeepEachOpenedRuleOpen
 app/ui/imports/api/src/commonTest/kotlin/com/moneymanager/ui/screens/apistrategy/editor/ApiRuleListsTest.kt
   the rules tab shows every rule of every built-in API strategy
@@ -2670,17 +2670,17 @@ app/ui/imports/csv/src/commonTest/kotlin/com/moneymanager/ui/screens/csvstrategy
   extracting then rebuilding reproduces every advanced mapping type
   attribute-match target mode and funding match round-trip
   leg groups plus content-match rules and cross-source window round-trip
-  the built-in Koinly strategy survives a no-op save
-  the built-in Accointing strategy survives a no-op save
-  the built-in Celsius strategy survives a no-op save
-  the built-in Freetrade strategy survives a no-op save
-  the built-in Marcus strategy survives a no-op save
-  optional columns the sample file lacks survive a save
-  properties with no widget survive a no-op save
+  the built-in Koinly strategy survives a no-op save -> pages/strategy/src/jvmTest/kotlin/com/moneymanager/pages/strategy/RulesTest.kt: every built in strategy is saved as it was opened
+  the built-in Accointing strategy survives a no-op save -> pages/strategy/src/jvmTest/kotlin/com/moneymanager/pages/strategy/RulesTest.kt: every built in strategy is saved as it was opened
+  the built-in Celsius strategy survives a no-op save -> pages/strategy/src/jvmTest/kotlin/com/moneymanager/pages/strategy/RulesTest.kt: every built in strategy is saved as it was opened
+  the built-in Freetrade strategy survives a no-op save -> pages/strategy/src/jvmTest/kotlin/com/moneymanager/pages/strategy/RulesTest.kt: every built in strategy is saved as it was opened
+  the built-in Marcus strategy survives a no-op save -> pages/strategy/src/jvmTest/kotlin/com/moneymanager/pages/strategy/RulesTest.kt: every built in strategy is saved as it was opened
+  optional columns the sample file lacks survive a save -> pages/strategy/src/jvmTest/kotlin/com/moneymanager/pages/strategy/RulesTest.kt: every built in strategy is saved as it was opened
+  properties with no widget survive a no-op save -> pages/strategy/src/jvmTest/kotlin/com/moneymanager/pages/strategy/RulesTest.kt: every built in strategy is saved as it was opened
   default category survives on the target account
   credit-debit amount mode round-trips and validates
   switching amount mode clears the columns of the other mode
-  rules naming a column the file lacks are kept on extract
+  rules naming a column the file lacks are kept on extract -> pages/strategy/src/jvmTest/kotlin/com/moneymanager/pages/strategy/RulesTest.kt: every built in strategy is saved as it was opened
 app/ui/imports/csv/src/commonTest/kotlin/com/moneymanager/ui/screens/csvstrategy/editor/AccountsTabTest.kt
   a strategy naming its source account says it can not be left for each import
   a strategy without one leaves it to each import
@@ -2704,7 +2704,7 @@ app/ui/imports/csv/src/commonTest/kotlin/com/moneymanager/ui/screens/csvstrategy
 app/ui/imports/csv/src/commonTest/kotlin/com/moneymanager/ui/screens/csvstrategy/editor/PdfLinesPreviewTest.kt
   the line rules assemble the columns and rows the editor reads
   with no line rules each line is a row
-  a pattern still being typed keeps the last rows and says why
+  a pattern still being typed keeps the last rows and says why -> pages/strategy/src/jvmTest/kotlin/com/moneymanager/pages/strategy/EditorSessionTest.kt: something half typed keeps the last reading and is counted on Save
   a column keeps its id while the rules change
   a new strategy over a PDF import is a PDF strategy over the line columns
   the rules tab previews the rows the line rules assemble
@@ -2717,7 +2717,7 @@ app/ui/imports/csv/src/commonTest/kotlin/com/moneymanager/ui/screens/csvstrategy
   a PDF strategy declares the columns its line rules assemble
   a QIF strategy declares every QIF column
   declared columns a sample lacks are numbered after its own
-  every built-in strategy survives a no-op save with no sample file
+  every built-in strategy survives a no-op save with no sample file -> pages/strategy/src/jvmTest/kotlin/com/moneymanager/pages/strategy/RulesTest.kt: every built in strategy is saved as it was opened
 
 == Files, downloads and the timeline
 app/ui/components/imports/src/commonTest/kotlin/com/moneymanager/ui/components/imports/BulkImportProgressIndicatorTest.kt

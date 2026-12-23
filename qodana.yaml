@@ -689,7 +689,7 @@ exclude:
       - core/engine/src/commonMain/kotlin/com/moneymanager/core/engine/Requests.kt
       # [2] - temporary: DatabaseRow, Decided, OCR, PdfLineBox, PdfMethod, PdfPageContent, Via, databaseRows, exchangeHalf, landingVariants, landings, passesThrough, variants: used only higher in the stack. This line goes with the first use.
       - core/engine/src/commonMain/kotlin/com/moneymanager/core/engine/Transfer.kt
-      # [2] - temporary: accountOf, readAgain, reread, typedPages: used only higher in the stack. This line goes with the first use.
+      # [2] - temporary: readAgain, reread: used only higher in the stack. This line goes with the first use.
       - core/imports/src/commonMain/kotlin/com/moneymanager/core/imports/ReadAgain.kt
       # [2] - temporary: AT: used only higher in the stack. This line goes with the first use.
       - core/queries/src/jvmTest/kotlin/com/moneymanager/core/queries/PlacesTest.kt
@@ -699,9 +699,11 @@ exclude:
       - core/strategy/src/commonMain/kotlin/com/moneymanager/core/strategy/FileReading.kt
       # [2] - temporary: localFolder, visit, visited: used only higher in the stack. This line goes with the first use.
       - core/strategy/src/commonMain/kotlin/com/moneymanager/core/strategy/FolderScanner.kt
+      # [2] - temporary: compareReadings: used only higher in the stack. This line goes with the first use.
+      - core/strategy/src/commonMain/kotlin/com/moneymanager/core/strategy/ReadingDifferences.kt
       # [2] - temporary: tryServer: used only higher in the stack. This line goes with the first use.
       - core/strategy/src/commonMain/kotlin/com/moneymanager/core/strategy/ServerTry.kt
-      # [2] - temporary: Readable, StoredStrategy, StrategyFiles, Unreadable, clock, remove, stored: used only higher in the stack. This line goes with the first use.
+      # [2] - temporary: clock: used only higher in the stack. This line goes with the first use.
       - core/strategy/src/commonMain/kotlin/com/moneymanager/core/strategy/StrategyFiles.kt
       # [2] - temporary: captured: used only higher in the stack. This line goes with the first use.
       - core/strategy/src/commonMain/kotlin/com/moneymanager/core/strategy/Trace.kt
@@ -721,10 +723,6 @@ exclude:
       - core/strategy/src/commonMain/kotlin/com/moneymanager/core/strategy/KeptResponses.kt
       # [2] - temporary: patternFrom: used only higher in the stack. This line goes with the first use.
       - core/strategy/src/commonMain/kotlin/com/moneymanager/core/strategy/Marked.kt
-      # [2] - temporary: OpenedFile: used only higher in the stack. This line goes with the first use.
-      - core/strategy/src/commonMain/kotlin/com/moneymanager/core/strategy/OpenedFile.kt
-      # [2] - temporary: ARROW_RIGHT: used only higher in the stack. This line goes with the first use.
-      - screens/parts/src/commonMain/kotlin/com/moneymanager/screens/parts/Icon.kt
       # [5] — v2's desktop entry point: main() and the functions it calls in the same file, reported in some scans
       # only.
       - screens/desktop/src/main/kotlin/com/moneymanager/screens/desktop/Main.kt
