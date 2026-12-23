@@ -172,6 +172,11 @@ sealed interface RequestDecision {
         val record: Long,
     ) : RequestDecision
 
+    /** The line is one side of an exchange: what is exchanged needn't add up. It is said of both sides. */
+    data class Exchanged(
+        val line: Long,
+    ) : RequestDecision
+
     /** Our [account] is worth [amount] of [asset] at [worthAt]: a house, say, which no source values. */
     data class TypeWorth(
         val account: Long,
@@ -203,6 +208,7 @@ private fun prepared(request: ImportRequest): ImportRequest =
         files = checkBatches(request).map { it.copied() },
         downloads = checkDownloads(request).map { it.copied() },
         folderLinks = request.folderLinks.toList(),
+        typed = request.typed.map { record -> record.copy(lines = record.lines.map { it.copy(parts = it.parts.toList()) }) },
         keepReplacedSources = request.keepReplacedSources.toSet(),
     )
 
@@ -288,6 +294,7 @@ private suspend fun MoneyManagerDatabase.run(
     val matching = this.canChangeMatches(request)
     val before = if (matching) this.snapshot() else null
     val mark = before?.mark ?: this.mark()
+    var saved = emptyList<SavedTyped>()
     try {
         require(
             (
@@ -296,6 +303,8 @@ private suspend fun MoneyManagerDatabase.run(
                 } + request.downloads.map { it.batch }
             ).none { it.source in request.sourceChanges },
         ) { "Conflicting actions for one source" }
+        val changed = request.typed.mapNotNull { it.key }
+        require(changed.distinct() == changed && changed.none { it in request.sourceChanges }) { "Conflicting actions for one source" }
         // Before a source goes, so that its decisions aren't kept for another record just to be missed here.
         val [withdrawn, decided] = request.decisions.partition { it is RequestDecision.Withdraw }
         for (decision in withdrawn) this.decide(decision, request.time)
@@ -307,19 +316,20 @@ private suspend fun MoneyManagerDatabase.run(
         if (restored.isNotEmpty() && removed.isNotEmpty()) this.settleWaiting()
         for ([source, change] in removed) this.change(source, change, request.time)
         for (edit in request.edits) this.edit(edit, request.time)
-        for (decision in decided) this.decide(decision, request.time)
+        saved = request.typed.map { this.saveTypedRecord(it, request.time) }
+        for (decision in decided) this.decide(decision.about(saved), request.time)
         this.finishRequest()
     } catch (refused: IllegalArgumentException) {
         return refusedReport(refused)
     }
     // What only shows differently is not worth reading the whole ledger for.
     if (before == null) return ImportReport(status, changed = this.mark() != mark)
-    return this.report(status, before, this.snapshot(), request)
+    return this.report(status, before, this.snapshot(), request).copy(typedSources = saved.map { it.key })
 }
 
 private suspend fun MoneyManagerDatabase.canChangeMatches(request: ImportRequest): Boolean =
     request.files.isNotEmpty() || request.downloads.isNotEmpty() || request.sourceChanges.isNotEmpty() ||
-        request.folderLinks.isNotEmpty() || request.edits.isNotEmpty() ||
+        request.folderLinks.isNotEmpty() || request.edits.isNotEmpty() || request.typed.isNotEmpty() ||
         request.decisions.any { this.canChangeMatches(it) }
 
 private suspend fun MoneyManagerDatabase.canChangeMatches(decision: RequestDecision): Boolean =
@@ -409,6 +419,7 @@ private suspend fun MoneyManagerDatabase.decide(
         is RequestDecision.Adopt -> this.adopt(decision.record, at)
         is RequestDecision.CorrectAccount -> this.correctAccount(decision.line, decision.account, at)
         is RequestDecision.CorrectAsset -> this.correctAsset(decision.line, decision.asset, at)
+        is RequestDecision.Exchanged -> this.markExchanged(decision.line, at)
         is RequestDecision.SetAttribute -> this.setAttribute(decision.records, decision.name, decision.value, at)
         is RequestDecision.RemoveAttribute -> this.removeAttribute(decision.records, decision.name, at)
         is RequestDecision.Categorise -> this.categorise(decision.records, decision.category, at)

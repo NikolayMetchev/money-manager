@@ -25,20 +25,23 @@ internal data class Conclusion(
 ) {
     val movements: List<Movement> get() = legs.map { it.movement }
 
+    /** The records that say what happened. One that only says what an amount was made of dates and names nothing. */
+    private val said: List<Record> get() = records.filterNot { it.onlyItemises }.ifEmpty { records }
+
     /** The date a person typed or chose, else the earliest record's. */
     val date: String
         get() =
-            latest(records.flatMap { record -> listOfNotNull(record.decided.date) + record.chosen(ChosenFact.DATE) { it.date } })
-                ?: (records.filter { it.timeRange == null }.ifEmpty { records }).minOf { it.date }
+            latest(said.flatMap { record -> listOfNotNull(record.decided.date) + record.chosen(ChosenFact.DATE) { it.date } })
+                ?: (said.filter { it.timeRange == null }.ifEmpty { said }).minOf { it.date }
 
     /** The description a person typed or chose, else the newest record's. */
     val description: String
         get() =
             latest(
-                records.flatMap { record ->
+                said.flatMap { record ->
                     listOfNotNull(record.decided.description) + record.chosen(ChosenFact.DESCRIPTION) { it.description }
                 },
-            ) ?: records
+            ) ?: said
                 .sortedWith(age)
                 .lastOrNull { it.description.isNotBlank() }
                 ?.description
@@ -50,17 +53,17 @@ internal data class Conclusion(
      */
     val void: String?
         get() {
-            val typed = records.mapNotNull { record -> record.decided.void?.let { Decided<String?>(it.value, it.decision) } }
-            val chosen = records.flatMap { record -> record.chosen(ChosenFact.VOID) { it.voidReason } }
-            val happened = records.mapNotNull { record -> record.decided.happened?.let { Decided<String?>(null, it) } }
+            val typed = said.mapNotNull { record -> record.decided.void?.let { Decided<String?>(it.value, it.decision) } }
+            val chosen = said.flatMap { record -> record.chosen(ChosenFact.VOID) { it.voidReason } }
+            val happened = said.mapNotNull { record -> record.decided.happened?.let { Decided<String?>(null, it) } }
             (typed + chosen + happened).maxByOrNull { it.decision }?.let { return it.value }
-            val accounts = records.flatMap { record -> record.ownLines().map { it.movement.accountKey() } }.distinct()
+            val accounts = said.flatMap { record -> record.ownLines().map { it.movement.accountKey() } }.distinct()
             val believed =
                 if (accounts.isEmpty()) {
-                    listOfNotNull(records.maxWithOrNull(age))
+                    listOfNotNull(said.maxWithOrNull(age))
                 } else {
                     accounts.map { account ->
-                        records.filter { record -> record.ownLines().any { it.movement.accountKey() == account } }.maxWith(age)
+                        said.filter { record -> record.ownLines().any { it.movement.accountKey() == account } }.maxWith(age)
                     }
                 }
             return believed.map { it.voidReason }.takeIf { reasons -> reasons.all { it != null } }?.firstOrNull()
@@ -85,9 +88,10 @@ internal class FeeAccount(
 
 internal const val RECORDS_DISAGREE = "Records produced at the same moment disagree"
 internal const val SIDES_DISAGREE = "Its records name both sides and they do not agree"
+internal const val ITEMISES_NOTHING = "Nothing that it says was made of something is there"
 
 /** The reasons the legs give for setting an event aside, cleared and worked out again with every change. */
-internal val WORKED_OUT_SET_ASIDE = listOf(RECORDS_DISAGREE, SIDES_DISAGREE)
+internal val WORKED_OUT_SET_ASIDE = listOf(RECORDS_DISAGREE, SIDES_DISAGREE, ITEMISES_NOTHING)
 
 private val age = compareBy<Record, Instant?>(nullsFirst(naturalOrder())) { it.producedAt }.thenBy { it.source.value }.thenBy { it.id }
 
@@ -111,12 +115,22 @@ internal fun conclude(
     records: List<Record>,
     feeAccounts: Map<Long, FeeAccount> = emptyMap(),
 ): Conclusion {
-    val ordered = records.sortedWith(age).asSaid()
+    // What only itemises decides no amount: it is put on the amounts that the other records make.
+    val [itemising, deciding] = records.sortedWith(age).asSaid().partition { it.onlyItemises }
+    if (deciding.isEmpty()) return Conclusion(itemising, emptyList(), ITEMISES_NOTHING)
+    val conclusion = workLegs(deciding, feeAccounts)
+    return if (itemising.isEmpty()) conclusion else conclusion.itemisedBy(itemising)
+}
+
+private fun workLegs(
+    ordered: List<Record>,
+    feeAccounts: Map<Long, FeeAccount>,
+): Conclusion {
     val owned =
         ordered.flatMap { record -> record.lines.filter { it.standing == Standing.Own }.map { Entry(record, it.movement, it) } }
     val legs = mutableListOf<ConcludedLeg>()
     for (entries in owned.groupBy { it.movement.legKey() }.values) {
-        legs += legsFor(entries, setAsideOnTie = true) ?: return Conclusion(records, emptyList(), RECORDS_DISAGREE)
+        legs += legsFor(entries, setAsideOnTie = true) ?: return Conclusion(ordered, emptyList(), RECORDS_DISAGREE)
     }
     val speaking = owned.map { it.movement.accountKey() }.toSet()
     val spoken = owned.map { it.movement.accountKey() to it.movement.assetKey() }.toSet()
@@ -124,11 +138,14 @@ internal fun conclude(
     val answered = answeredAlone(ordered, owned, speaking)
     val claims =
         ordered.filter { it !in outdated }.flatMap { record ->
+            val moot = exchangedAway(record, ordered)
             record.lines
-                .filter { it.standing == Standing.Claimed && it.id !in answered }
+                .filter { it.standing == Standing.Claimed && it.id !in answered && it.id !in moot }
                 .flatMap { route(record, it, speaking, spoken) }
         }
-    for (entries in claims.groupBy { it.movement.legKey() }.values) legs += checkNotNull(legsFor(entries, setAsideOnTie = false))
+    for (entries in claims.groupBy { it.movement.legKey() to it.typedFee() }.values) {
+        legs += checkNotNull(legsFor(entries, setAsideOnTie = false))
+    }
     val counted = legs.flatMap { it.lines }.map { it.id }.toSet()
     // A claim that met an own line supports the first it meets on its way: a line supports one leg.
     val meetings = mutableMapOf<Int, MutableList<Line>>()
@@ -479,3 +496,56 @@ private fun corrected(leg: ConcludedLeg): ConcludedLeg {
 
 private fun Map<String, BigDecimal>.sameAs(other: Map<String, BigDecimal>): Boolean =
     keys == other.keys && all { [asset, amount] -> amount.compareTo(other.getValue(asset)) == 0 }
+
+/**
+ * A typed fee is another amount, beside what else is said of the account that paid it: it is charged and it goes to the fee
+ * account, and neither is a second account of the same money.
+ */
+private fun Entry.typedFee(): Boolean {
+    if (!record.source.isTyped) return false
+    val index = record.lines.indexOfFirst { it.id == line?.id }
+    return index >= 0 && (record.lines[index].feeOf != null || record.lines.any { it.feeOf == index })
+}
+
+/**
+ * The claims of [record] that say where one side of a person's exchange came from or went: the other side is the other
+ * record's, in another asset. It takes both sides to be said.
+ */
+private fun exchangedAway(
+    record: Record,
+    records: List<Record>,
+): Set<Long> {
+    val assets =
+        records
+            .flatMap { it.lines }
+            .filter { it.exchanged }
+            .map { it.movement.assetKey() }
+            .toSet()
+    if (assets.size < 2) return emptySet()
+    val decided =
+        record.lines
+            .filter { it.standing == Standing.Own && it.decidedExchange }
+            .map { it.movement.assetKey() }
+            .toSet()
+    return record.lines
+        .filter { it.standing == Standing.Claimed && it.feeOf == null && it.movement.assetKey() in decided }
+        .map { it.id }
+        .toSet()
+}
+
+/**
+ * What was typed about the parts of an amount goes on the leg of its account and asset, the nearest in amount. It is shown
+ * instead of what a source itemised, and the newest of it wins.
+ */
+private fun Conclusion.itemisedBy(itemising: List<Record>): Conclusion {
+    val legs = legs.toMutableList()
+    for (line in itemising.flatMap { it.lines }) {
+        val movement = line.movement
+        val index =
+            legs.indices
+                .filter { legs[it].movement.legKey() == movement.legKey() }
+                .minByOrNull { (legs[it].movement.amount - movement.amount).abs() } ?: continue
+        legs[index] = legs[index].copy(lines = legs[index].lines + line, subLines = line.subLines)
+    }
+    return copy(records = records + itemising, legs = legs)
+}

@@ -311,7 +311,7 @@ comparisonLines:
 SELECT record_line.id, record_line.record_id, record_line.source_id, record_line.standing,
        record_line_comparison_account.comparison_account_id, comparison_account.name AS comparison_account_name,
        record_line_asset.asset_id, record_line.amount, transaction_record.event_date, record_instant.instant, source.produced_at,
-       CASE WHEN EXISTS (SELECT 1 FROM record_line_exchanged WHERE record_line_exchanged.record_line_id = record_line.id) THEN 1 ELSE 0 END AS exchanged
+       CASE WHEN EXISTS (SELECT 1 FROM exchanged_line WHERE exchanged_line.record_line_id = record_line.id) THEN 1 ELSE 0 END AS exchanged
 FROM record_line
 JOIN source_comparison ON source_comparison.source_id = record_line.source_id
 JOIN transaction_record ON transaction_record.id = record_line.record_id
@@ -358,7 +358,7 @@ SELECT leg.id, leg.transaction_id, leg_account.account_id, leg_asset.asset_id, l
        (SELECT count(DISTINCT other.asset) FROM leg AS other WHERE other.transaction_id = leg.transaction_id) AS assets,
        CASE WHEN EXISTS (
            SELECT 1 FROM record_line_match
-           JOIN record_line_exchanged ON record_line_exchanged.record_line_id = record_line_match.line_id
+           JOIN exchanged_line ON exchanged_line.record_line_id = record_line_match.line_id
            WHERE record_line_match.leg_id = leg.id
        ) THEN 1 ELSE 0 END AS exchanged
 FROM leg

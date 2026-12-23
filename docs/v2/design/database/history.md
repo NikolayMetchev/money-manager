@@ -170,6 +170,31 @@ CREATE TABLE decision_happened (
     FOREIGN KEY (decision_id) REFERENCES decision(id) ON DELETE CASCADE
 );
 
+-- The line is one side of an exchange, as a person says. It takes both sides to be said.
+CREATE TABLE decision_exchanged (
+    decision_id INTEGER PRIMARY KEY NOT NULL,
+    record_line_id INTEGER NOT NULL,
+    FOREIGN KEY (decision_id) REFERENCES decision(id) ON DELETE CASCADE,
+    FOREIGN KEY (record_line_id) REFERENCES record_line(id) ON DELETE RESTRICT
+);
+
+-- The lines that are one side of a trade: as their source says, or as a person did.
+CREATE VIEW exchanged_line AS
+SELECT record_line_id FROM record_line_exchanged
+UNION
+SELECT decision_exchanged.record_line_id FROM decision_exchanged
+JOIN decision_in_force ON decision_in_force.decision_id = decision_exchanged.decision_id;
+
+-- What a typed record said after each change of it, as it was asked for, so that a change can be undone.
+CREATE TABLE typed_record_content (
+    source_id INTEGER NOT NULL,
+    change_id INTEGER NOT NULL,
+    content TEXT NOT NULL,
+    PRIMARY KEY (source_id, change_id),
+    FOREIGN KEY (source_id) REFERENCES source(id) ON DELETE CASCADE,
+    FOREIGN KEY (change_id) REFERENCES change(id) ON DELETE CASCADE
+);
+
 -- The change that made a transaction. No foreign key to the transaction, which may be gone. Ids are never reused.
 CREATE TABLE transaction_made (
     transaction_id INTEGER PRIMARY KEY NOT NULL,
@@ -289,6 +314,7 @@ values too, where any source added since counts.
 - Its decisions that are still in force are withdrawn.
 - A source it added or restored is removed, and one it removed is restored. This holds for what a person typed too, as that
   is a source. If a later change did something to that source, it stays as that left it.
+- A typed record that it changed is changed back to what it said before.
 - A name, identifier or owner that a person took away is typed again.
 - An account or person that it created goes, unless something needs it by now.
 

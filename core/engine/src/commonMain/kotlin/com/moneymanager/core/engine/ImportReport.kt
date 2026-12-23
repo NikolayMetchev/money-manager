@@ -115,6 +115,8 @@ data class ImportReport(
     val newAssets: List<String> = emptyList(),
     /** Records of a comparison that a newer source of it now decides, and that no longer count. */
     val comparisonRecordsHidden: List<Long> = emptyList(),
+    /** The keys of the typed records that the request saved, in its order, by which they are changed and removed. */
+    val typedSources: List<SourceKey> = emptyList(),
     /** Whether anything was, or would be, written. */
     val changed: Boolean = false,
 )

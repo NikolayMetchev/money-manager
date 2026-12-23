@@ -428,8 +428,8 @@ JOIN record_line ON record_line.id = record_line_fee.record_line_id
 WHERE NOT EXISTS (SELECT 1 FROM source_removed WHERE source_removed.source_id = record_line.source_id);
 
 exchangedLines:
-SELECT record_line_exchanged.record_line_id FROM record_line_exchanged
-JOIN record_line ON record_line.id = record_line_exchanged.record_line_id
+SELECT exchanged_line.record_line_id FROM exchanged_line
+JOIN record_line ON record_line.id = exchanged_line.record_line_id
 WHERE NOT EXISTS (SELECT 1 FROM source_removed WHERE source_removed.source_id = record_line.source_id);
 
 -- The lines whose account the source said is a person's.
@@ -522,3 +522,17 @@ SELECT record_id, reason FROM void_record ORDER BY record_id;
 
 recordVoidReason:
 SELECT reason FROM void_record WHERE record_id = ?;
+
+-- The record only says what an amount was made of. Its lines never decide an amount.
+CREATE TABLE record_only_itemises (
+    record_id INTEGER PRIMARY KEY NOT NULL REFERENCES transaction_record(id) ON DELETE CASCADE
+);
+
+saveOnlyItemises:
+INSERT INTO record_only_itemises (record_id) VALUES (?);
+
+clearOnlyItemises:
+DELETE FROM record_only_itemises WHERE record_id = ?;
+
+onlyItemisingRecords:
+SELECT record_id FROM record_only_itemises;

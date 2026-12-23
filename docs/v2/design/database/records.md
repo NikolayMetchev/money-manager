@@ -191,6 +191,12 @@ CREATE TABLE record_line_exchanged (
     FOREIGN KEY (record_line_id) REFERENCES record_line(id) ON DELETE CASCADE
 );
 
+-- A person typed the record only to say what an amount was made of: see "Work out the legs".
+CREATE TABLE record_only_itemises (
+    record_id INTEGER PRIMARY KEY NOT NULL,
+    FOREIGN KEY (record_id) REFERENCES transaction_record(id) ON DELETE CASCADE
+);
+
 -- The account we take the line to be about: its account record's, after any merge, unless a person decided otherwise for this
 -- line. This is a conclusion, and is worked out again when accounts change.
 CREATE TABLE record_line_account (
@@ -292,11 +298,15 @@ claims fits what another's own line says. How this is decided, and when a person
 | A side that no record names | One account, **Unidentified** (below) |
 | The transaction's date | Its earliest own line, or its earliest record if it has none |
 | A fee that [nobody states](#a-fee-that-nobody-states) | What was sent, less what arrived |
-| Sub-legs | The lines matched to the leg, preferring the record whose document itemises it, then the newest |
+| Sub-legs | What a person typed, else the lines matched to the leg, preferring the record whose document itemises it, then the newest |
 | Void | For every account with an own line, the newest record says it did not happen |
 
 Decisions have the last word about all of it. A [corrected](history.md#correcting-a-value) value comes before any record's,
 and if there are several for one leg, the latest counts.
+
+**What a person typed to say what an amount was made of decides nothing else.** Such a record gives its parts to the leg of
+its account and asset. Its amount, date and description count nowhere, so a receipt for 50.00 doesn't disagree with a bank
+that says 47.30. It belongs to the event that a person says it is part of, and by itself it is set aside.
 
 #### Which claims count
 
@@ -316,6 +326,11 @@ payment went to `CURVE*UBER`. Curve says where it sent the money next.
   one's claims split the newer one's into more parts that add up to the same, they count instead: Wise's statement counts a
   cash withdrawal's fee in the payment, and its transaction history itemises the fee. Records produced at the same moment are
   neither newer, so both count, and if they disagree the event is set aside.
+
+- **A typed fee is another amount beside the rest.** What a person typed as a fee, and the amount it is a fee of, are not a
+  second account of a payment that another record claims.
+- **Once a person has said that two sides are an exchange,** what each claimed about its own asset is left out: the other
+  side is the other record's, in another asset.
 
 What is left describes each side once.
 

@@ -167,5 +167,5 @@ private fun sameStanding(
     }
 }
 
-private fun recordContext(record: Record) =
+internal fun recordContext(record: Record) =
     RecordContext(record.id, record.date, record.description, record.identifiers.map { IdentifierSnapshot(it.type, it.value) })

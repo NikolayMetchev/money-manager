@@ -403,9 +403,10 @@ balances are the same, on the files of the tests and on [real ones](#g-groundwor
   payment did happen, and what details and category transactions have. It matches nothing again when nothing can match
   differently, saves at once unless more would change, and reports what is different and by how much it does not add up.
   [How it works](../design/import-engine/README.md#ways-in).
-- [ ] **U7b. What a person types, in the engine.** Add, change and remove a payment, an exchange, a fee, and what something
-  was made of, and join two that differ. The list is in [the
-  design](../design/ui/transactions.md#what-has-to-be-added), as for U7c. Done before U8.
+- [x] **U7b. What a person types, in the engine.** A request has typed records, which a person adds, changes, removes and
+  erases by their source's key, and which decisions of the same request can be about. What only itemises never decides an
+  amount. Two payments that differ are joined by a typed fee, or as an exchange. See [how it
+  works](../design/import-engine/README.md#ways-in).
 - [ ] **U7c. A date and a time for each amount.** Stored, and used by the lists and the balance after each. Done before U8.
 - [ ] **U8. Build:** Transactions, with the form
 - [x] **U9. Design:** [Accounts](../design/ui/accounts.md), with orders and merging. Ours by owner, a page for a shop or a
