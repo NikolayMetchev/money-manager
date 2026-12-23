@@ -4,6 +4,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyListScope
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
@@ -13,6 +14,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import com.moneymanager.pages.accounts.AboutLine
 import com.moneymanager.pages.accounts.AccountPage
 import com.moneymanager.pages.accounts.AccountRef
 import com.moneymanager.pages.accounts.AccountsPages
@@ -20,15 +22,19 @@ import com.moneymanager.pages.accounts.MergeRef
 import com.moneymanager.pages.accounts.OrderChoice
 import com.moneymanager.pages.accounts.OrderRef
 import com.moneymanager.pages.accounts.OrderRow
+import com.moneymanager.pages.accounts.Payment
 import com.moneymanager.pages.accounts.PaymentFilter
+import com.moneymanager.pages.accounts.PaymentWindow
 import com.moneymanager.pages.accounts.Remedy
 import com.moneymanager.pages.accounts.Said
+import com.moneymanager.pages.accounts.removeTyped
 import com.moneymanager.pages.frame.AccountQuestionsRef
 import com.moneymanager.pages.frame.BalanceCheckRef
 import com.moneymanager.pages.frame.Place
 import com.moneymanager.pages.parts.PageAction
 import com.moneymanager.pages.parts.VerdictLine
 import com.moneymanager.pages.parts.typedDate
+import com.moneymanager.pages.transactions.AddPaymentRef
 import com.moneymanager.screens.frame.PageRead
 import com.moneymanager.screens.frame.PaneScope
 import com.moneymanager.screens.frame.ReadContent
@@ -44,13 +50,14 @@ import com.moneymanager.screens.parts.PickerButton
 import com.moneymanager.screens.parts.PickerRow
 import com.moneymanager.screens.parts.PickerRows
 import com.moneymanager.screens.parts.TextAction
+import com.moneymanager.screens.parts.TextInput
 import com.moneymanager.screens.parts.rememberAsking
 import kotlinx.datetime.TimeZoneContext
 import kotlinx.datetime.todayIn
 import kotlin.time.Clock
 
-/** How many payments are read at first, and how many more each time. */
-private const val PAGE = 200
+/** How many orders are listed. */
+private const val ORDERS_SHOWN = 200
 
 private enum class Tab(
     val label: String,
@@ -71,11 +78,13 @@ internal fun PaneScope.AccountPane(
     val result by read(pages, ref) { pages.account(ref.account) }
     val asking = rememberAsking(ref)
     var dialog by remember(ref) { mutableStateOf<Dialog?>(null) }
+    var moving by remember(ref) { mutableStateOf<AboutLine?>(null) }
     ReadContent(result) { page ->
         if (page == null) {
             DetailPage("This account is gone", back = back)
         } else {
-            AccountDetail(pages, ref, page, asking) { dialog = it }
+            AccountDetail(pages, ref, page, asking, { moving = it }) { dialog = it }
+            moving?.let { line -> MoveDialog(pages, page, line, asking) { moving = null } }
             dialog?.let { AccountDialog(pages, page, it, asking) { dialog = null } }
         }
     }
@@ -87,23 +96,35 @@ private fun PaneScope.AccountDetail(
     ref: AccountRef,
     page: AccountPage,
     asking: Asking,
+    moving: (AboutLine) -> Unit,
     show: (Dialog) -> Unit,
 ) {
     var tab by rememberSaveable(ref.account) { mutableStateOf(Tab.TRANSACTIONS) }
     var asset by rememberSaveable(ref.account) { mutableStateOf<String?>(null) }
+    var words by rememberSaveable(ref.account) { mutableStateOf("") }
+    var hideVoided by rememberSaveable(ref.account) { mutableStateOf(false) }
     var from by rememberSaveable(ref.account) { mutableStateOf("") }
     var to by rememberSaveable(ref.account) { mutableStateOf("") }
-    var count by rememberSaveable(ref.account) { mutableStateOf(PAGE) }
     var datesOpen by rememberSaveable(ref.account) { mutableStateOf(false) }
     val today = remember { Clock.System.todayIn(TimeZoneContext.System.currentTimeZone()) }
     val chosenAsset = page.assets.firstOrNull { it.symbol == asset }
-    val filter = PaymentFilter(chosenAsset?.key, typedDate(from, today), typedDate(to, today))
+    val filter = PaymentFilter(chosenAsset?.key, typedDate(from, today), typedDate(to, today), words, hideVoided)
+    // A list that was narrowed starts at the newest again.
+    var older by rememberSaveable(ref, filter.toString()) { mutableStateOf(0) }
+    var newer by rememberSaveable(ref, filter.toString()) { mutableStateOf(0) }
+    val window = PaymentWindow(older, newer, ref.at.takeIf { filter == PaymentFilter() })
     val charted = chosenAsset ?: page.assets.singleOrNull()
-    val payments = read(pages, ref, filter, count) { pages.payments(ref.account, filter, count) }
+    val payments = read(pages, ref, filter, window) { pages.payments(ref.account, filter, window) }
+    val listed = (payments.value as? PageRead.Ready)?.value
+    val scrolling = rememberLazyListState()
+    if (tab == Tab.TRANSACTIONS) {
+        OlderAsScrolled(scrolling, listed) { older++ }
+        ScrolledTo(scrolling, listed, window.at)
+    }
     val chart = read(pages, ref, charted?.key) { charted?.key?.let { pages.chart(ref.account, it) } }
     val about = read(pages, ref) { pages.about(ref.account) }
     var choice by rememberSaveable(ref.account) { mutableStateOf(OrderChoice.ALL) }
-    val orders = read(pages, ref, choice) { pages.orders(ref.account, choice, PAGE) }
+    val orders = read(pages, ref, choice) { pages.orders(ref.account, choice, ORDERS_SHOWN) }
     val actions =
         listOfNotNull(
             PageAction("Rename") { show(Dialog.RENAME) },
@@ -123,9 +144,14 @@ private fun PaneScope.AccountDetail(
                 { Answer(page.balances) }
             },
         verdict = page.verdict.map { verdictLine(pages, page, it, asking, show) },
+        state = scrolling,
     ) {
         if (page.uncounted > 0) {
             item("uncounted") { TextAction(PageAction("Open To do") { goTo(Place.TO_DO) }) }
+        }
+        holdingsPart(page.holdings) {
+            asset = it
+            tab = Tab.TRANSACTIONS
         }
         worthPart(page)
         paidPart(page)
@@ -138,6 +164,7 @@ private fun PaneScope.AccountDetail(
             Tab.TRANSACTIONS -> {
                 item("filters") {
                     Column(Modifier.padding(bottom = 6.dp), Arrangement.spacedBy(6.dp)) {
+                        TextInput(words, { words = it }, "Find in these payments")
                         if (page.assets.size > 1) {
                             PickerButton(
                                 chosenAsset?.symbol ?: "Asset",
@@ -160,9 +187,13 @@ private fun PaneScope.AccountDetail(
                             DateInput(from, { from = it }, today, label = "From", onClear = { from = "" })
                             DateInput(to, { to = it }, today, label = "To", onClear = { to = "" })
                         }
+                        if (hideVoided || listed?.lines?.any { it is Payment && it.struck } == true) {
+                            val says = if (hideVoided) "Show what didn't happen" else "Hide what didn't happen"
+                            TextAction(PageAction(says) { hideVoided = !hideVoided })
+                        }
                     }
                 }
-                paymentLines(this@AccountDetail, payments.value) { count += PAGE }
+                paymentLines(this@AccountDetail, payments.value, ReadMore({ older++ }, { newer++ }))
             }
 
             Tab.ORDERS -> {
@@ -170,7 +201,7 @@ private fun PaneScope.AccountDetail(
             }
 
             Tab.ABOUT -> {
-                aboutPart(this@AccountDetail, pages, about.value, asking) { show(Dialog.ADD_FACT) }
+                aboutPart(this@AccountDetail, pages, about.value, asking, moving) { show(Dialog.ADD_FACT) }
             }
         }
     }
@@ -205,6 +236,14 @@ private fun PaneScope.verdictLine(
 
                     is Remedy.SeeCheck -> {
                         PageAction("See where") { open(BalanceCheckRef(page.account, remedy.name, remedy.asset)) }
+                    }
+
+                    is Remedy.AddOpening -> {
+                        PageAction("Add it") { open(AddPaymentRef(remedy.form)) }
+                    }
+
+                    is Remedy.RemoveOpening -> {
+                        PageAction("Remove it", !asking.busy) { asking.ask { pages.removeTyped(remedy.source) } }
                     }
 
                     Remedy.SeeToDo -> {

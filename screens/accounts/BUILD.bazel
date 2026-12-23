@@ -24,6 +24,7 @@ kmp_library(
         "//pages/accounts",
         "//pages/frame",
         "//pages/parts",
+        "//pages/transactions",
         "//screens/frame",
         "//screens/parts",
         "@maven_kmp//:androidx_compose_runtime",

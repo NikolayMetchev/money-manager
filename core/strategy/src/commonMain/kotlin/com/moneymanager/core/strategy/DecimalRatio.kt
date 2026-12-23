@@ -9,7 +9,7 @@ private val TWO = BigInteger(2)
 internal const val RATIO_SCALE = 18
 
 /** Exact integer division with half-even rounding, for database quantities expressed as rational numbers. */
-internal fun decimalRatio(
+fun decimalRatio(
     numerator: String?,
     denominator: String?,
 ): String? {

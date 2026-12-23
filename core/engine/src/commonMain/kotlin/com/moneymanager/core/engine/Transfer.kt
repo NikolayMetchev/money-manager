@@ -202,6 +202,8 @@ internal data class Via(
     val account: String,
 )
 
+private const val HASH = 31
+
 internal data class Record(
     val source: SourceKey,
     val date: String,
@@ -235,6 +237,12 @@ internal data class Record(
     /** A person typed it only to say what an amount was made of. */
     val onlyItemises: Boolean = false,
 ) {
+    /**
+     * Matching keys sets and maps by records, and hashing every field each time cost more than the matching itself.
+     * Equality is still that of all of them.
+     */
+    override fun hashCode(): Int = HASH * (HASH * id.hashCode() + source.hashCode()) + date.hashCode()
+
     /** It speaks for an account. What a person typed as an answer only claims. */
     val speaks: Boolean get() = lines.any { it.standing == Standing.Own }
 

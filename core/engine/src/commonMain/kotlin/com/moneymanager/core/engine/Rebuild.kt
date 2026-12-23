@@ -40,7 +40,7 @@ internal suspend fun MoneyManagerDatabase.replaceConclusions(
     val existing = previousSets ?: this.matchedRecordSets()
     val kept = keptIds(conclusions, existing)
     val recordsOf = existing.entries.associate { [records, transaction] -> transaction to records }
-    val rewritten = mutableListOf<Int>()
+    val rewritten = linkedSetOf<Int>()
     for ([index, conclusion] in conclusions.withIndex()) {
         val transaction = kept[index] ?: continue
         if (transaction in changedTransactions || !this.unchanged(transaction, recordsOf.getValue(transaction), conclusion)) {

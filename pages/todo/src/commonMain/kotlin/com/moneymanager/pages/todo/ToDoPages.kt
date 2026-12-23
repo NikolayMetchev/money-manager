@@ -91,6 +91,17 @@ class ToDoPages(
             .firstOrNull()
             ?.let { QuestionPageRef(it.ref) }
 
+    /** The questions about any of [records], those that settle the most first, each with the records it is about. */
+    suspend fun linesAbout(records: Set<Long>): List<Pair<ToDoLine, Set<Long>>> {
+        if (records.isEmpty()) return emptyList()
+        val about =
+            queries
+                .questions(today())
+                .filter { question -> question.records.any { it in records } }
+                .sortedWith(ORDER)
+        return lines(about).zip(about.map { it.records.toSet() })
+    }
+
     /** Null if the question has been answered, or is gone. */
     suspend fun question(ref: QuestionRef): QuestionPage? {
         val all = queries.questions(today())

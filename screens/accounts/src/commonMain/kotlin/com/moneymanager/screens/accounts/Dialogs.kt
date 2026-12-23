@@ -8,10 +8,16 @@ import androidx.compose.runtime.setValue
 import com.moneymanager.core.engine.Setting
 import com.moneymanager.core.engine.TypedFact
 import com.moneymanager.core.model.AccountIdentifier
+import com.moneymanager.pages.accounts.AboutLine
 import com.moneymanager.pages.accounts.AccountPage
 import com.moneymanager.pages.accounts.AccountsPages
 import com.moneymanager.pages.accounts.Choice
 import com.moneymanager.pages.accounts.Choices
+import com.moneymanager.pages.accounts.MergeRef
+import com.moneymanager.pages.accounts.PatternExamples
+import com.moneymanager.pages.accounts.examples
+import com.moneymanager.pages.accounts.holder
+import com.moneymanager.pages.accounts.move
 import com.moneymanager.pages.parts.Outcome
 import com.moneymanager.pages.parts.PageAction
 import com.moneymanager.pages.parts.TypedAmount
@@ -27,7 +33,10 @@ import com.moneymanager.screens.parts.Form
 import com.moneymanager.screens.parts.Picker
 import com.moneymanager.screens.parts.PickerRow
 import com.moneymanager.screens.parts.PickerRows
+import com.moneymanager.screens.parts.Remark
+import com.moneymanager.screens.parts.TextAction
 import com.moneymanager.screens.parts.TextInput
+import com.moneymanager.screens.parts.Words
 import kotlinx.datetime.TimeZoneContext
 import kotlinx.datetime.todayIn
 import kotlin.time.Clock
@@ -150,7 +159,7 @@ private fun WorthDialog(
 }
 
 @Composable
-private fun AddFactDialog(
+private fun PaneScope.AddFactDialog(
     pages: AccountsPages,
     page: AccountPage,
     choices: Choices,
@@ -162,6 +171,10 @@ private fun AddFactDialog(
     var second by remember(kind) { mutableStateOf("") }
     var third by remember(kind) { mutableStateOf("") }
     var choice by remember(kind) { mutableStateOf<Choice?>(null) }
+    val through = kind == FactKind.THROUGH
+    val typed = first.trim().takeIf { kind == FactKind.PATTERN || through }.orEmpty()
+    val examples by read(pages, typed, through) { pages.examples(page.account, typed, through) }
+    val shown = (examples as? PageRead.Ready)?.value?.takeIf { typed.isNotEmpty() } ?: PatternExamples()
     val account = page.account
     val one = first.trim()
     val two = second.trim()
@@ -224,7 +237,25 @@ private fun AddFactDialog(
             }
         }
     AppDialog("Add to ${page.title}", onDismiss = onClose) {
-        Form(PageAction("Add", request != null) { request?.let(submit) }, onClose) {
+        val number =
+            when (kind) {
+                FactKind.BANK -> {
+                    AccountIdentifier.BankAccount(one, two, third.trim()).takeIf {
+                        one.isNotEmpty() && two.isNotEmpty() && third.isNotBlank()
+                    }
+                }
+
+                FactKind.IBAN -> {
+                    AccountIdentifier.Iban(one).takeIf { one.isNotEmpty() }
+                }
+
+                else -> {
+                    null
+                }
+            }
+        val held by read(pages, number) { number?.let { pages.holder(account, TypedFact.AccountId(it)) } }
+        val holder = (held as? PageRead.Ready)?.value?.takeIf { number != null }
+        Form(PageAction("Add", request != null && holder == null && shown.problem == null) { request?.let(submit) }, onClose) {
             Picker(
                 "What",
                 kind.label,
@@ -291,6 +322,57 @@ private fun AddFactDialog(
                     TextInput(second, { second = it }, "It is")
                 }
             }
+            PatternShown(shown)
+            if (holder != null && number != null) {
+                Words("${holder.name} has this number. Move it here, or merge the two?")
+                TextAction(
+                    PageAction("Move it here") { submit { pages.move(holder.id, account, TypedFact.AccountId(number)) } },
+                )
+                TextAction(
+                    PageAction("Merge the two") {
+                        onClose()
+                        open(MergeRef(account, holder.id))
+                    },
+                )
+            }
         }
     }
+}
+
+/** Gives a name or a number to another account, with every payment that says it. */
+@Composable
+internal fun PaneScope.MoveDialog(
+    pages: AccountsPages,
+    page: AccountPage,
+    line: AboutLine,
+    asking: Asking,
+    onClose: () -> Unit,
+) {
+    val result by read(pages, "move") { pages.choices() }
+    val choices = (result as? PageRead.Ready)?.value ?: return
+    var to by remember { mutableStateOf<Choice?>(null) }
+    val fact = line.move ?: return
+    // The name alone, or the number as About writes it.
+    val what = (fact as? TypedFact.Name)?.name ?: line.value
+    AppDialog("Move $what", onDismiss = onClose) {
+        Form(
+            PageAction("Move", to != null) {
+                val chosen = to ?: return@PageAction
+                onClose()
+                asking.ask { pages.move(page.account, chosen.id, fact) }
+            },
+            onClose,
+        ) {
+            Words("Always, when it says $what, it is the account:")
+            ChoicePicker("Account", choices.accounts.filter { it.id != page.account }, to, { to = it })
+        }
+    }
+}
+
+/** What a pattern does, under the field while it is typed. */
+@Composable
+private fun PatternShown(examples: PatternExamples) {
+    examples.problem?.let { Words(it) }
+    examples.lines.forEach { Remark(it) }
+    if (examples.more > 0) Remark("and ${examples.more} more")
 }

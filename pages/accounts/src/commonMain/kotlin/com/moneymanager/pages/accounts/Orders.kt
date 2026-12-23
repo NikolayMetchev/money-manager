@@ -2,9 +2,11 @@ package com.moneymanager.pages.accounts
 
 import com.moneymanager.bigdecimal.BigDecimal
 import com.moneymanager.core.queries.AccountKey
+import com.moneymanager.core.queries.Filled
 import com.moneymanager.core.queries.OrderDetail
 import com.moneymanager.core.queries.OrderEntry
 import com.moneymanager.core.queries.OrderTerms
+import com.moneymanager.core.strategy.decimalRatio
 import com.moneymanager.pages.parts.Figure
 import com.moneymanager.pages.parts.Signs
 import com.moneymanager.pages.parts.dateText
@@ -44,6 +46,8 @@ data class OrderPage(
     val title: String,
     val account: Long?,
     val facts: List<String>,
+    /** How much of it was filled, and at what price for one. */
+    val filled: List<String>,
     /** Only what its trades say is known. */
     val onlyTrades: Boolean,
     val trades: List<OrderTradeLine>,
@@ -91,7 +95,10 @@ internal fun orderRow(order: OrderEntry): OrderRow {
     )
 }
 
-internal fun orderPage(detail: OrderDetail): OrderPage {
+internal fun orderPage(
+    detail: OrderDetail,
+    decimals: Map<String, Int>,
+): OrderPage {
     val order = detail.order
     val terms = order.terms
     return OrderPage(
@@ -103,8 +110,8 @@ internal fun orderPage(detail: OrderDetail): OrderPage {
             terms?.let { "Placed ${at(it.placedAt)}" },
             terms?.let { STATE_WORDS[it.state] ?: it.state },
             terms?.limitPrice?.let { "Limit ${amountOf(it, terms.against)}" },
-            terms?.let { "Filled ${amountOf(order.filled.asset, it.asset)} for ${amountOf(order.filled.against, it.against)}" },
         ) + detail.attributes.map { "${it.type}: ${it.value}" },
+        terms?.let { filledLines(it, order.filled, decimals[it.against] ?: 2) }.orEmpty(),
         terms == null,
         detail.trades.map { trade ->
             OrderTradeLine(
@@ -122,3 +129,38 @@ internal fun orderPage(detail: OrderDetail): OrderPage {
 }
 
 private const val ISO_DAY = 10
+
+/** `1,996.67 GBP each on average, and the limit was 2,000.00 GBP`, worked out from the trades. */
+private fun filledLines(
+    terms: OrderTerms,
+    filled: Filled,
+    decimals: Int,
+): List<String> {
+    if (filled.asset.compareTo(BigDecimal.ZERO) == 0) return listOf("Nothing of it has been filled")
+    val asked = terms.quantity
+    val done = if (terms.quantityIn == "AGAINST") filled.against else filled.asset
+    val share =
+        when {
+            asked == null -> "Filled"
+            done >= asked -> "Filled, all of it"
+            else -> "Filled, part of it"
+        }
+    val average = average(filled.against, filled.asset, decimals)
+    val limit = terms.limitPrice?.let { ", and the limit was ${amountOf(it, terms.against)}" }.orEmpty()
+    return listOf(
+        "$share: ${amountOf(filled.asset, terms.asset)} for ${amountOf(filled.against, terms.against)}",
+        "${amountOf(average, terms.against)} each on average$limit",
+    )
+}
+
+/** [total] for one of [quantity], rounded half up to [decimals] places. */
+private fun average(
+    total: BigDecimal,
+    quantity: BigDecimal,
+    decimals: Int,
+): BigDecimal {
+    val half = BigDecimal("5").movePointLeft(decimals + 1)
+    val rounded = (BigDecimal(checkNotNull(decimalRatio(total.abs().toString(), quantity.abs().toString()))) + half).toString()
+    val point = rounded.indexOf('.')
+    return BigDecimal(if (point < 0) rounded else rounded.take(point + 1 + decimals).trimEnd('.'))
+}
