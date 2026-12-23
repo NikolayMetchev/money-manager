@@ -7,6 +7,7 @@ import com.moneymanager.core.strategy.FileReading
 import com.moneymanager.core.strategy.FolderScan
 import com.moneymanager.core.strategy.SourceFile
 import com.moneymanager.core.strategy.Strategy
+import com.moneymanager.core.strategy.askingForAccount
 import com.moneymanager.core.strategy.keptFile
 import com.moneymanager.core.strategy.readFile
 import com.moneymanager.core.strategy.whyNot
@@ -60,7 +61,7 @@ suspend fun ImportRun.answer(
     val chosen = account ?: question.account
     val file = SourceFile(question.file.name, question.file.bytes, chosen, question.file.typed)
     val others = adding.questions.filterNot { it === question }
-    return when (val reading = readFile(file, clock(), strategies)) {
+    return when (val reading = readFile(file, clock(), strategies).askingForAccount(chosen)) {
         is FileReading.Read -> {
             val found =
                 question.waiting?.let { adding.found.answered(it, reading.file) }
@@ -85,7 +86,7 @@ private suspend fun ImportRun.adding(
     time: Instant,
 ): Adding {
     val stamp = ChangeStamp(time, device)
-    return when (val reading = readFile(file, time, strategies)) {
+    return when (val reading = readFile(file, time, strategies).askingForAccount(file.account)) {
         is FileReading.Read -> {
             Adding(
                 FolderScan.of(database, stamp, files = listOf(reading.file)),

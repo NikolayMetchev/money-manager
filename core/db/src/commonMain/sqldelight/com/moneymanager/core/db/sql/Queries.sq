@@ -473,3 +473,82 @@ WHERE change_source.change_id = ? ORDER BY change_source.source_id;
 
 changeThatMade:
 SELECT change_id FROM transaction_made WHERE transaction_id = ?;
+
+-- Everything the app has been told, for the list of sources. A source that no change added yet was only kept.
+sourceListing:
+SELECT source.id,
+    coalesce(source_file.name, api_connection.name, '') AS name,
+    coalesce(source_file.checksum, api_download_identity.download_key, 'typed:' || source.id) AS source_key,
+    source_file.source_id IS NOT NULL AS is_file,
+    source_api_download.source_id IS NOT NULL AS is_download,
+    coalesce(source_strategy.strategy, '') AS strategy,
+    EXISTS (SELECT 1 FROM source_removed WHERE source_removed.source_id = source.id) AS removed,
+    EXISTS (SELECT 1 FROM change_source WHERE change_source.source_id = source.id) AS added,
+    (SELECT count(*) FROM transaction_record WHERE transaction_record.source_id = source.id) AS records,
+    (SELECT count(*) FROM sheet_row_error WHERE sheet_row_error.source_id = source.id)
+        + (SELECT count(*) FROM api_item_error JOIN api_request ON api_request.id = api_item_error.request_id
+           WHERE api_request.source_id = source.id) AS unread,
+    coalesce((SELECT min(event_date) FROM transaction_record WHERE transaction_record.source_id = source.id), '') AS first_date,
+    coalesce((SELECT max(event_date) FROM transaction_record WHERE transaction_record.source_id = source.id), '') AS last_date,
+    coalesce((SELECT change.happened_at FROM change_source JOIN change ON change.id = change_source.change_id
+              WHERE change_source.source_id = source.id ORDER BY change.id LIMIT 1), source.produced_at) AS added_at,
+    coalesce((SELECT device.name FROM change_source JOIN change ON change.id = change_source.change_id
+              JOIN device ON device.id = change.device_id
+              WHERE change_source.source_id = source.id ORDER BY change.id LIMIT 1), '') AS device,
+    coalesce((SELECT transaction_record.description FROM transaction_record
+              WHERE transaction_record.source_id = source.id ORDER BY transaction_record.id LIMIT 1), '') AS first_description
+FROM source
+LEFT JOIN source_file ON source_file.source_id = source.id
+LEFT JOIN source_api_download ON source_api_download.source_id = source.id
+LEFT JOIN api_download_identity ON api_download_identity.source_id = source.id
+LEFT JOIN download_connection ON download_connection.source_id = source.id
+LEFT JOIN api_connection ON api_connection.id = download_connection.connection_id
+LEFT JOIN source_strategy ON source_strategy.source_id = source.id
+WHERE NOT EXISTS (SELECT 1 FROM source_catalog WHERE source_catalog.source_id = source.id)
+    AND (:only = 0 OR source.id = :only);
+
+sourcePlaces:
+SELECT import_folder_file_source.source_id, import_folder.id AS folder_id, import_folder.name AS folder_name,
+    import_folder_file.path
+FROM import_folder_file_source
+JOIN import_folder_file ON import_folder_file.id = import_folder_file_source.file_id
+JOIN import_folder ON import_folder.id = import_folder_file.folder_id
+ORDER BY import_folder.name, import_folder_file.path;
+
+waitingFolderFiles:
+SELECT import_folder.name AS folder_name, import_folder_not_added.path, import_folder_not_added.reason
+FROM import_folder_not_added JOIN import_folder ON import_folder.id = import_folder_not_added.folder_id
+ORDER BY import_folder.name, import_folder_not_added.path;
+
+-- The accounts that a source is a statement of, as the ledger names them.
+sourceOwnAccounts:
+SELECT DISTINCT leg.account, coalesce(leg_account.account_id, 0) AS account_id
+FROM transaction_record
+JOIN record_line ON record_line.record_id = transaction_record.id AND record_line.standing = 'OWN'
+JOIN record_line_match ON record_line_match.line_id = record_line.id
+JOIN leg ON leg.id = record_line_match.leg_id
+LEFT JOIN leg_account ON leg_account.leg_id = leg.id
+WHERE transaction_record.source_id = ?
+ORDER BY leg.account;
+
+-- How many payments a source gave, and how many of them no other source says.
+sourcePayments:
+SELECT count(*) AS payments,
+    CAST(coalesce(sum(CASE WHEN others = 0 THEN 1 ELSE 0 END), 0) AS INTEGER) AS only_here
+FROM (
+    SELECT (SELECT count(*) FROM transaction_record_match AS other
+            JOIN transaction_record AS said ON said.id = other.record_id
+            WHERE other.transaction_id = mine.transaction_id AND said.source_id <> :source
+                AND NOT EXISTS (SELECT 1 FROM source_removed WHERE source_removed.source_id = said.source_id)) AS others
+    FROM (SELECT DISTINCT transaction_record_match.transaction_id
+          FROM transaction_record JOIN transaction_record_match ON transaction_record_match.record_id = transaction_record.id
+          WHERE transaction_record.source_id = :source) AS mine
+);
+
+sourceHistory:
+SELECT change.id, change.happened_at, device.name AS device, change_source.action
+FROM change_source
+JOIN change ON change.id = change_source.change_id
+JOIN device ON device.id = change.device_id
+WHERE change_source.source_id = ?
+ORDER BY change.id DESC;

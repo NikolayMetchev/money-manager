@@ -388,7 +388,7 @@ class FolderScanner(
                 if (identity !in files) {
                     val chosen = account?.let { AccountRecord(listOf(Fact(it)), emptyList()) }
                     val sourceFile = SourceFile(entry.name, bytes, chosen)
-                    val reading = readFile(sourceFile, time, strategies)
+                    val reading = readFile(sourceFile, time, strategies).askingForAccount(chosen)
                     if (reading is FileReading.Read) {
                         files[identity] = reading.file
                     } else {

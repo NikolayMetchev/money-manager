@@ -163,6 +163,8 @@ class QuerySpeedTest {
         timed("history of a transaction", Limits.PART) { why.history(detail.id) }
         val sources = SourceQueries(database)
         val list = timed("sources", Limits.PART) { sources.list(100) }
+        timed("sources, all of them", Limits.PART) { sources.listing() }
+        timed("one source", Limits.PART) { sources.overview(list.first().id) }
         timed("rows of a source", Limits.PART) { sources.rows(list.first().id, 100) }
         timed("a row of a source", Limits.PART) { why.row(list.first().id, RowPosition(0, 0)) }
         val history = HistoryQueries(database)

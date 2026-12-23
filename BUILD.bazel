@@ -305,6 +305,10 @@ kmp_modules(
         "//screens/accounts:accounts_module",
         "//pages/accounts:test_module",
         "//screens/accounts:test_module",
+        "//pages/sources:sources_module",
+        "//screens/sources:sources_module",
+        "//pages/sources:test_module",
+        "//screens/sources:test_module",
     ],
     visibility = ["//visibility:public"],
 )
