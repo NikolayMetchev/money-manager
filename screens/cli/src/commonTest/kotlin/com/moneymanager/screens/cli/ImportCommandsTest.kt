@@ -98,7 +98,13 @@ private suspend fun MoneyManagerDatabase.addFolder(
 class ImportCommandsTest {
     private var serverStatus = 200
 
-    private val server = HttpTransport { HttpReply(serverStatus, if (serverStatus == 200) PAYMENTS else "{}") }
+    private var asked = 0
+
+    private val server =
+        HttpTransport {
+            asked++
+            HttpReply(serverStatus, if (serverStatus == 200) PAYMENTS else "{}")
+        }
 
     /** A database with a folder of two files, one of which no strategy fits, and a connection to a made-up bank. */
     private fun withImports(block: suspend Fixture.(TestFolder) -> Unit): TestResult =
@@ -325,6 +331,64 @@ class ImportCommandsTest {
             assertEquals(listOf("held"), run.summary().downloads.map { it.status })
             assertContains(run.stderr, Console.VAULT_PASSWORD_ENV)
             assertFalse(TEST_VAULT_PASSWORD in run.stderr + run.stdout)
+        }
+
+    @Test
+    fun aServerThatTheSecretsWerentGivenForIsAgreedToBeforeItIsAsked() =
+        withImports {
+            fileLedgerStore().open(location).use { there ->
+                there.database.saveImportStrategy("Bank", SECRET_STRATEGY)
+                val vault = fileVault(there.location)
+                vault.create(checkNotNull(vault.defaultPath()), TEST_VAULT_PASSWORD)
+                val connections = Connections(there.database, vault)
+                connections.saveSecrets(connections.list().single(), mapOf("token" to SECRET))
+                there.database.saveImportStrategy("Bank", SECRET_STRATEGY.replace("bank.example", "elsewhere.example"))
+            }
+            val password = mapOf(Console.VAULT_PASSWORD_ENV to TEST_VAULT_PASSWORD)
+
+            val held = mm("import", "apis", env = password)
+            val refused = mm("import", "apis", env = password, interactive = true, input = listOf("n"))
+
+            assertEquals(ExitCodes.NEEDS_ATTENTION, held.exitCode, held.stderr)
+            assertEquals(listOf("held"), held.summary().downloads.map { it.status })
+            assertContains(held.stderr, "--allow-server https://elsewhere.example")
+            assertEquals(ExitCodes.NEEDS_ATTENTION, refused.exitCode, refused.stderr)
+            assertEquals(0, asked)
+
+            val agreed = mm("import", "apis", "--allow-server", "HTTPS://Elsewhere.example:443/", env = password)
+            val after = mm("import", "apis", env = password)
+
+            assertEquals(ExitCodes.OK, agreed.exitCode, agreed.stderr)
+            assertEquals(listOf("added"), agreed.summary().downloads.map { it.status })
+            assertEquals(1, agreed.summary().transactions.made)
+            assertEquals(ExitCodes.OK, after.exitCode, after.stderr)
+            assertEquals(ExitCodes.USAGE, mm("import", "apis", "--allow-server", "elsewhere").exitCode)
+        }
+
+    @Test
+    fun answeringYesInATerminalAgreesToTheServer() =
+        withImports {
+            fileLedgerStore().open(location).use { there ->
+                there.database.saveImportStrategy("Bank", SECRET_STRATEGY)
+                val vault = fileVault(there.location)
+                vault.create(checkNotNull(vault.defaultPath()), TEST_VAULT_PASSWORD)
+                val connections = Connections(there.database, vault)
+                connections.saveSecrets(connections.list().single(), mapOf("token" to SECRET))
+                there.database.saveImportStrategy("Bank", SECRET_STRATEGY.replace("bank.example", "elsewhere.example"))
+            }
+
+            val run =
+                mm(
+                    "import",
+                    "apis",
+                    env = mapOf(Console.VAULT_PASSWORD_ENV to TEST_VAULT_PASSWORD),
+                    interactive = true,
+                    input = listOf("y"),
+                )
+
+            assertEquals(ExitCodes.OK, run.exitCode, run.stderr)
+            assertEquals(1, asked)
+            assertContains(run.stderr, "https://elsewhere.example")
         }
 
     @Test

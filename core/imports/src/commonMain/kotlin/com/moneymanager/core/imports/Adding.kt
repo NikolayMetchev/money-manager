@@ -28,6 +28,8 @@ class Adding internal constructor(
     internal val attention: List<Attention> = emptyList(),
     /** The sources of folders and connections that are added without asking. See [ImportRun.addUnasked]. */
     internal val unasked: Set<SourceKey> = emptySet(),
+    /** Connections that are held until a person agrees to where their secrets go. See [ImportRun.agree]. */
+    val toAgree: List<ServerAgreement> = emptyList(),
 ) {
     /** Whether a file of a folder would take the place of one that is there. */
     suspend fun replacesFiles(): Boolean = found.replacements().isNotEmpty()
@@ -46,6 +48,7 @@ class Adding internal constructor(
             downloadOutcomes + other.downloadOutcomes,
             attention + other.attention,
             unasked + other.unasked,
+            toAgree + other.toAgree,
         )
 
     /** Without the file or download of [source], which stays where it is. */
@@ -59,6 +62,9 @@ class Adding internal constructor(
         edits: List<Edit>,
         decisions: List<RequestDecision> = emptyList(),
     ): Adding = with(found = found.changing(edits, decisions))
+
+    internal fun asking(agreements: List<ServerAgreement>): Adding =
+        Adding(found, origins, questions, folders, downloads, files, downloadOutcomes, attention, unasked, toAgree + agreements)
 
     /** With more that a person is told about this run. */
     internal fun noting(
@@ -76,13 +82,29 @@ class Adding internal constructor(
             this.downloadOutcomes + downloadOutcomes,
             this.attention + attention,
             unasked,
+            toAgree,
+        )
+
+    /** Without what was said when [connection] was held, to say it anew. */
+    internal fun withoutHeld(connection: String): Adding =
+        Adding(
+            found,
+            origins,
+            questions,
+            folders,
+            downloads,
+            files,
+            downloadOutcomes.filterNot { it.connection == connection && it.status == RunStatus.HELD },
+            attention.filterNot { it.kind == AttentionKind.CONNECTION && it.subject == connection },
+            unasked,
+            toAgree.filterNot { it.connection == connection },
         )
 
     internal fun with(
         found: FolderScan = this.found,
         origins: Map<SourceKey, Origin> = this.origins,
         questions: List<Question> = this.questions,
-    ): Adding = Adding(found, origins, questions, folders, downloads, files, downloadOutcomes, attention, unasked)
+    ): Adding = Adding(found, origins, questions, folders, downloads, files, downloadOutcomes, attention, unasked, toAgree)
 }
 
 /** The folder a source was found in, if any, and what to call it. */

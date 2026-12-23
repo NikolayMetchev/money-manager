@@ -14,7 +14,9 @@ import com.moneymanager.core.imports.ImportRun
 import com.moneymanager.core.imports.Previewed
 import com.moneymanager.core.imports.Question
 import com.moneymanager.core.imports.Replaced
+import com.moneymanager.core.imports.ServerAgreement
 import com.moneymanager.core.imports.addUnasked
+import com.moneymanager.core.imports.agree
 import com.moneymanager.core.imports.answer
 import com.moneymanager.core.imports.confirm
 import com.moneymanager.core.imports.prepareDownloads
@@ -171,6 +173,16 @@ class Runs(
                 Edit.NotSame(first, second)
             }
         adding.changing(listOf(edit))
+    }
+
+    override fun agree(agreement: ServerAgreement) {
+        val run = run ?: return
+        val current = adding ?: return
+        work("Downloading from ${agreement.connection}") { scope ->
+            val next = run.addUnasked(run.agree(scope, current, agreement, outside.vault, outside.http()))
+            adding = next
+            shown(run, next, scope)
+        }
     }
 
     private fun answered(how: suspend (ImportRun, Adding) -> Adding) {
@@ -334,6 +346,7 @@ class Runs(
             context = reportContext(ledger.database),
             answers = this,
             extra = only,
+            toAgree = shown.adding.toAgree,
             confirm =
                 if (saved == null && shown.report != null) {
                     PageAction(ReportKind.ADDING.confirm) { confirm() }
