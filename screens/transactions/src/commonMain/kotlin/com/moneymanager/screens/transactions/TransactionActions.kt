@@ -21,7 +21,7 @@ import com.moneymanager.screens.parts.TextInput
 import com.moneymanager.screens.parts.Words
 import com.moneymanager.screens.why.PageExtras
 
-private enum class Asked { CATEGORY, DIDNT_HAPPEN, REFUND }
+private enum class Asked { CATEGORY, DIDNT_HAPPEN, REFUND, REMOVE }
 
 /** What the page of [transaction] can do, and the purchase or refunds that it leads to. */
 @Composable
@@ -34,10 +34,33 @@ internal fun PaneScope.transactionActions(
     var asked by remember(transaction) { mutableStateOf<Asked?>(null) }
     val saves by pages.saves.state.collectAsState()
     when (asked) {
-        Asked.CATEGORY -> CategoryDialog(pages, transaction) { asked = null }
-        Asked.DIDNT_HAPPEN -> DidNotHappenDialog(pages, transaction) { asked = null }
-        Asked.REFUND -> RefundDialog(pages, transaction) { asked = null }
-        null -> Unit
+        Asked.CATEGORY -> {
+            CategoryDialog(pages, transaction) { asked = null }
+        }
+
+        Asked.DIDNT_HAPPEN -> {
+            DidNotHappenDialog(pages, transaction) { asked = null }
+        }
+
+        Asked.REFUND -> {
+            RefundDialog(pages, transaction) { asked = null }
+        }
+
+        Asked.REMOVE -> {
+            AskDialog(
+                "Remove this payment?",
+                listOf("Only you typed it. It can be undone."),
+                confirm =
+                    PageAction("Remove") {
+                        asked = null
+                        pages.remove(transaction)
+                        close()
+                    },
+                cancel = PageAction("Cancel") { asked = null },
+            )
+        }
+
+        null -> {}
     }
     val actions =
         listOfNotNull(
@@ -50,6 +73,7 @@ internal fun PaneScope.transactionActions(
             PageAction("Join with another") { open(JoinRef(transaction)) }.takeIf { !found.voided },
             PageAction("Find the refund") { asked = Asked.REFUND }.takeIf { found.mayRefund && found.refundOf == null },
             PageAction("Category") { asked = Asked.CATEGORY },
+            PageAction("Remove") { asked = Asked.REMOVE }.takeIf { found.typed },
         )
     return PageExtras(actions) {
         if (transaction in saves.saving) item { Words("Saving") }

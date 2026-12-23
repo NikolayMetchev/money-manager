@@ -419,9 +419,13 @@ balances are the same, on the files of the tests and on [real ones](#g-groundwor
   by side, and what became of a difference. With the matching queries it needs. "Join with another" on a payment's page
   offers the likely ones or the whole list, compares the two, and takes a fee, a wrong statement or an exchange, showing
   what it does first.
-- [ ] **U8b. The rest of the form:** exchanges, more than two accounts, fees and what an amount was made of. A changed
+- [x] **U8b. The rest of the form:** exchanges, more than two accounts, fees and what an amount was made of. A changed
   account asks whether only this payment or all of them. Adding looks for the same payment first. Under a field that was
-  changed, what the source says, with "Put back". A typed payment can be removed.
+  changed, what the source says, with "Put back". A typed payment can be removed. One form does all of it
+  (`pages/transactions`: `PaymentForm`, `openForm`, `FormChange`), and types only the amounts that no source has.
+- [ ] **U8d. What the form still lacks.** The price of an exchange ("1 BTC was 15 ETH", which needs a division of
+  amounts), two dates where the two sides differ, a fee paid by an account that is typed in the same save, saying what
+  changed while the form was open, and the largest ten of hundreds of amounts.
 - [ ] **U8c. The rest of the list:** payments that aren't counted yet, and their page. Choosing many and changing them at
   once. A list of a hundred thousand that keeps only what is near in memory, and opening it at one of them.
 - [x] **U9. Design:** [Accounts](../design/ui/accounts.md), with orders and merging. Ours by owner, a page for a shop or a

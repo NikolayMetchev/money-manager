@@ -118,6 +118,7 @@ differently](../differences/import-engine/README.md#what-will-behave-differently
 
 | Test | `main` | v2 | Why |
 |---|---|---|---|
+| Breakdown: aBreakdownIsImportedWhenAnItemCameFromAnImport | Items that a source gave are marked as imported, and can't be edited as typed ones can | What a person types about an amount is shown instead of what a source itemised, which stays in Why | The form edits every amount the same way |
 | Database shrinking: truncateEmptiesMaterializedViewsAndFullRefreshRebuilds; truncateDropsTransferAttributeIndexesAndFullRefreshRestoresThemAsInTheSchema | An upload empties the balance views and drops indexes, and both are rebuilt afterwards | A copy is compacted and nothing is emptied or rebuilt | v2 stores no views that a balance is read from, so a copy has nothing derived to take out |
 | Categories: createCategoryDialog_showsProgressAndLocksTheForm_whileSaving | The dialog stays, locked, until it is saved | The dialog closes, and the page says that it is working | A change is previewed and saved from the page, as everywhere |
 | Categories: categoriesScreen_opensEditDialog_whenEditButtonClicked | A button on each row opens a dialog | The row opens the page of the category | Every thing has a page |
