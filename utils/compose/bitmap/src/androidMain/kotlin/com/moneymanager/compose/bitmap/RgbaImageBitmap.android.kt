@@ -1,4 +1,4 @@
-package com.moneymanager.ui.util
+package com.moneymanager.compose.bitmap
 
 import android.graphics.Bitmap
 import androidx.compose.ui.graphics.ImageBitmap

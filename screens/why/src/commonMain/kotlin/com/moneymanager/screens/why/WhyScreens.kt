@@ -11,10 +11,12 @@ import com.moneymanager.screens.frame.Screens
 class WhyScreens(
     private val pages: WhyPages,
     private val extras: TransactionExtras? = null,
+    /** Why nothing can be saved now, or null. */
+    private val locked: () -> String? = { null },
 ) : Screens {
     override fun page(ref: PageRef): PaneContent? =
         when (ref) {
-            is TransactionRef -> ({ TransactionPage(pages, ref, extras) })
+            is TransactionRef -> ({ TransactionPage(pages, ref, extras, locked) })
             is SourcePlaceRef -> ({ SourcePage(pages, ref) })
             else -> null
         }

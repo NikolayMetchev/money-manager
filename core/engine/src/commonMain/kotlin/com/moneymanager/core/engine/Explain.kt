@@ -8,6 +8,8 @@ import com.moneymanager.core.db.sql.MoneyManagerDatabase
 import com.moneymanager.core.model.SourceKey
 import com.moneymanager.core.model.Standing
 import com.moneymanager.core.model.TransactionIdentifier
+import kotlinx.datetime.LocalDate
+import kotlinx.datetime.toLocalDateTime
 import kotlin.time.Instant
 
 /** What a fact of a transaction rests on (ui/evidence.md, "Every fact says what it rests on"). */
@@ -65,6 +67,10 @@ data class Join(
     val by: JoinedBy,
     /** The shared identifier, or the days between the two. */
     val detail: String = "",
+    /** For amount and time alone: how many days apart the two are as matching counts them. */
+    val workingDays: Int = 0,
+    /** The holidays between the two, which weren't counted. */
+    val holidays: List<LocalDate> = emptyList(),
     /** The decision, where a person joined them. */
     val decision: Long? = null,
 )
@@ -110,6 +116,7 @@ private suspend fun MoneyManagerDatabase.explainedRecords(transaction: Long): Li
     val decisions = decisionsInForce()
     val lines = queries.explainLines(transaction).awaitAsList().groupBy { it.record_id }
     val identifiers = queries.explainIdentifiers(transaction).awaitAsList().groupBy { it.record_id }
+    val calendars = matchingCalendars()
     return queries.explainRecords(transaction).awaitAsList().map { row ->
         val recordLines = lines[row.id].orEmpty()
         val chosen =
@@ -128,17 +135,22 @@ private suspend fun MoneyManagerDatabase.explainedRecords(transaction: Long): Li
                         chosen = chosen,
                     )
             }
+        val own = recordLines.firstOrNull { it.standing == "OWN" }
+        val calendar = calendars.of(own?.let { decisions.accounts[it.id]?.value ?: it.account_id })
+        val instant = row.instant.ifEmpty { null }?.let(Instant::parse)
         Explained(
             Record(
                 SourceKey(row.checksum),
-                row.event_date,
+                if (instant != null && calendar != null) instant.toLocalDateTime(calendar.zone).date.toString() else row.event_date,
                 row.description,
                 built.map { it.second },
                 id = row.id,
                 identifiers =
                     identifiers[row.id].orEmpty().map { TransactionIdentifier(it.name, it.identifier_value) }.toSet(),
                 window = row.business_days.takeIf { it >= 0 }?.toInt(),
-                instant = row.instant.ifEmpty { null }?.let(Instant::parse),
+                instant = instant,
+                holidays = calendar?.holidays.orEmpty(),
+                weekend = calendar?.weekend ?: SATURDAY_SUNDAY,
                 producedAt = Instant.parse(row.produced_at),
                 strategy = row.strategy.ifEmpty { null },
                 decided = decisions.records[row.id] ?: RecordDecisions(),
@@ -300,14 +312,25 @@ private fun join(
         by: JoinedBy,
         detail: String = "",
         decision: Long? = null,
-    ) = Join(second.id, first.id, by, detail, decision)
+    ) = Join(second.id, first.id, by, detail, decision = decision)
     val decided =
         listOfNotNull(first.decided.sameEvent[second.id], second.decided.sameEvent[first.id]).maxByOrNull { it.decision }
     if (decided?.value == true) return joined(JoinedBy.PERSON, decision = decided.decision)
     val shared = first.identifiers.intersect(second.identifiers).firstOrNull()
     if (shared != null) return joined(JoinedBy.IDENTIFIER, "${shared.type} ${shared.value}")
     if (!first.speaks || !second.speaks) return joined(JoinedBy.ANSWER)
-    val days = (first.days.first().toEpochDays() - second.days.first().toEpochDays()).let { if (it < 0) -it else it }
+    val from = minOf(first.days.first(), second.days.first())
+    val to = maxOf(first.days.first(), second.days.first())
+    val days = to.toEpochDays() - from.toEpochDays()
+    // A day is open only if it is at both places, as matching counts it.
+    val closed = first.holidays + second.holidays
+    val weekend = first.weekend or second.weekend
+    val working = businessDaysApart(from, to, Int.MAX_VALUE, closed, weekend)
+    val holidays =
+        (from.toEpochDays() + 1..to.toEpochDays())
+            .filter { !rests(it, weekend) }
+            .map { LocalDate.fromEpochDays(it) }
+            .filter { it in closed }
     return when (matchStep(first, second, coverage)) {
         SAME_LINE_STEP -> {
             joined(JoinedBy.SAME_LINE)
@@ -329,7 +352,7 @@ private fun join(
             val sameSize = mine.any { a -> theirs.any { b -> a.amount.abs().compareTo(b.amount.abs()) == 0 } }
             when {
                 assetsDiffer && directionsDiffer -> joined(JoinedBy.EXCHANGE)
-                sameSize -> joined(JoinedBy.AMOUNT_AND_TIME, days.toString())
+                sameSize -> joined(JoinedBy.AMOUNT_AND_TIME, days.toString()).copy(workingDays = working, holidays = holidays)
                 else -> joined(JoinedBy.UNKNOWN)
             }
         }

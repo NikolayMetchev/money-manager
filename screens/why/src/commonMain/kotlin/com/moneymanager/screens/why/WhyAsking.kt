@@ -12,8 +12,15 @@ class WhyAsking internal constructor(
     private val pages: WhyPages,
     private val transaction: Long,
     private val asking: Asking,
+    private val lockedNow: () -> String?,
 ) {
     val busy: Boolean get() = asking.busy
+
+    /** Why nothing can be saved now, or null. */
+    val locked: String? get() = lockedNow()
+
+    /** Whether what can be done can be chosen: it is shown either way. */
+    val offered: Boolean get() = !busy && locked == null
 
     fun ask(action: WhyAction) = asking.ask { pages.ask(transaction, action) }
 }
@@ -22,7 +29,8 @@ class WhyAsking internal constructor(
 fun rememberWhyAsking(
     pages: WhyPages,
     transaction: Long,
+    locked: () -> String? = { null },
 ): WhyAsking {
     val asking = rememberAsking(transaction)
-    return remember(pages, transaction, asking) { WhyAsking(pages, transaction, asking) }
+    return remember(pages, transaction, asking, locked) { WhyAsking(pages, transaction, asking, locked) }
 }

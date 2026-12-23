@@ -178,6 +178,9 @@ class QuerySpeedTest {
         timed("one source", Limits.PART) { sources.overview(list.first().id) }
         timed("rows of a source", Limits.PART) { sources.rows(list.first().id, 100) }
         timed("a row of a source", Limits.PART) { why.row(list.first().id, RowPosition(0, 0)) }
+        timed("rows around one", Limits.PART) { why.around(list.first().id, RowPosition(0, 500), 50, 50) }
+        timed("what became of a payment that is gone", Limits.PART) { why.gone(detail.id) }
+        timed("the page of a PDF", Limits.PART) { PdfQueries(database).place(list.first().id, 0, 1, emptySet()) }
         val history = HistoryQueries(database)
         val changes = timed("changes", Limits.PART) { history.changes(100) }
         timed("one change", Limits.PART) { history.change(changes.first().id) }

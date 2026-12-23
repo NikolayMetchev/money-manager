@@ -71,6 +71,12 @@ class WhyScreensTest {
 
                     waitForText("Row ")
                     onNodeWithText("What it became").assertExists()
+                    onNodeWithText("Rows around it").assertExists()
+                }
+                runComposeUiTest {
+                    setContent { AppFrame(listOf(OneTransaction(why.id), WhyScreens(pages) { "another program is writing" })) }
+                    onNodeWithText("Open it").performClick()
+                    waitForText("Nothing can be changed: another program is writing")
                 }
             }
         }

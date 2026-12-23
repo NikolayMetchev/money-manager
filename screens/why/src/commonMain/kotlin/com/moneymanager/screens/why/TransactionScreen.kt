@@ -6,9 +6,11 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import com.moneymanager.pages.frame.ChangeRef
+import com.moneymanager.pages.frame.Place
 import com.moneymanager.pages.frame.TransactionRef
 import com.moneymanager.pages.parts.Standing
 import com.moneymanager.pages.parts.VerdictLine
+import com.moneymanager.pages.why.GoneWhy
 import com.moneymanager.pages.why.History
 import com.moneymanager.pages.why.SourcePlaceRef
 import com.moneymanager.pages.why.TransactionWhy
@@ -16,6 +18,7 @@ import com.moneymanager.pages.why.WhyPages
 import com.moneymanager.screens.frame.PaneScope
 import com.moneymanager.screens.frame.ReadContent
 import com.moneymanager.screens.parts.DetailPage
+import com.moneymanager.screens.parts.LinkRow
 import com.moneymanager.screens.parts.Words
 
 /** A transaction with its Why, one fact's reasons open at a time, and its History. */
@@ -24,14 +27,16 @@ internal fun PaneScope.TransactionPage(
     pages: WhyPages,
     ref: TransactionRef,
     extras: TransactionExtras?,
+    locked: () -> String?,
 ) {
     val result by read(pages, ref.transaction) {
-        pages.transaction(ref.transaction) to pages.history(ref.transaction)
+        val why = pages.transaction(ref.transaction)
+        Triple(why, if (why == null) pages.gone(ref.transaction) else null, pages.history(ref.transaction))
     }
-    ReadContent(result) { [why, history] ->
-        val asking = rememberWhyAsking(pages, ref.transaction)
+    ReadContent(result) { [why, gone, history] ->
+        val asking = rememberWhyAsking(pages, ref.transaction, locked)
         if (why == null) {
-            Gone(history, asking)
+            Gone(gone, history, asking)
         } else {
             val added = extras?.run { extrasOf(ref.transaction) } ?: PageExtras()
             WhyOf(why, history, asking, ref, added)
@@ -39,17 +44,38 @@ internal fun PaneScope.TransactionPage(
     }
 }
 
+/** What the page says first while nothing can be saved. */
+private fun lockedLine(asking: WhyAsking): VerdictLine? =
+    asking.locked?.let { VerdictLine(Standing.NOT_CHECKED, "Nothing can be changed: $it") }
+
 @Composable
 private fun PaneScope.Gone(
+    gone: GoneWhy?,
     history: History,
     asking: WhyAsking,
 ) {
     DetailPage(
         "This payment is gone",
+        facts = listOfNotNull(gone?.let { "${it.title}, ${it.date}" }),
         back = back,
-        verdict = listOf(VerdictLine(Standing.NOT_CHECKED, "It is no longer in the ledger")),
+        verdict =
+            listOfNotNull(
+                VerdictLine(
+                    Standing.NOT_CHECKED,
+                    gone?.because?.let { "${it.title}, ${it.at}" } ?: "It is no longer in the ledger",
+                ),
+                lockedLine(asking),
+            ),
         history = historyPart(history, asking) { open(ChangeRef(it)) },
-    )
+    ) {
+        if (gone != null) {
+            items(gone.replacedBy.size) { index ->
+                val [transaction, says] = gone.replacedBy[index]
+                LinkRow("Now part of $says", { open(TransactionRef(transaction)) })
+            }
+            items(gone.waiting.size) { Waiting(gone.waiting[it]) { goTo(Place.TO_DO) } }
+        }
+    }
 }
 
 @Composable
@@ -65,11 +91,15 @@ private fun PaneScope.WhyOf(
     DetailPage(
         why.title,
         facts = listOf(why.date),
-        actions = extras.actions,
+        // What can be done is shown while locked, and can't be chosen.
+        actions = if (asking.locked == null) extras.actions else extras.actions.map { it.copy(enabled = false) },
         back = back,
         answer = { Words(why.common) },
         verdict =
-            listOfNotNull(why.didNotHappen.ifEmpty { null }?.let { VerdictLine(Standing.DIFFERS, it) }),
+            listOfNotNull(
+                why.didNotHappen.ifEmpty { null }?.let { VerdictLine(Standing.DIFFERS, it) },
+                lockedLine(asking),
+            ),
         history = historyPart(history, asking) { open(ChangeRef(it)) },
     ) {
         extras.details(this)

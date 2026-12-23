@@ -69,19 +69,7 @@ class ImportRun private constructor(
     }
 
     /** The strategies for files: this database's, and the built-in ones that it neither has under the same name nor removed. */
-    internal suspend fun fileStrategies(): List<Strategy> {
-        val stored = StrategyFiles(database).stored()
-        val own = stored.filterIsInstance<StoredStrategy.Readable>().map { it.strategy }
-        // One that can't be read keeps its name: the built-in one would read the files differently without a word.
-        val names =
-            database.queriesQueries
-                .strategyList()
-                .awaitAsList()
-                .map { it.name.lowercase() }
-                .toSet()
-        return (own + builtInStrategies.filter { it.name.lowercase() !in names })
-            .filter { it.api == null && it.recognise != null }
-    }
+    internal suspend fun fileStrategies(): List<Strategy> = database.fileStrategies()
 
     suspend fun outcome(): ImportOutcome {
         database.ledgerQueries
@@ -159,3 +147,18 @@ internal fun SourceReport.status(): RunStatus =
         new + changed + same == 0 -> RunStatus.REMOVED
         else -> RunStatus.CHANGED
     }
+
+/** The strategies for files of this database. */
+internal suspend fun MoneyManagerDatabase.fileStrategies(): List<Strategy> {
+    val stored = StrategyFiles(this).stored()
+    val own = stored.filterIsInstance<StoredStrategy.Readable>().map { it.strategy }
+    // One that can't be read keeps its name: the built-in one would read the files differently without a word.
+    val names =
+        queriesQueries
+            .strategyList()
+            .awaitAsList()
+            .map { it.name.lowercase() }
+            .toSet()
+    return (own + builtInStrategies.filter { it.name.lowercase() !in names })
+        .filter { it.api == null && it.recognise != null }
+}
