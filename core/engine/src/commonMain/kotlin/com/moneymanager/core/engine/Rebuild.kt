@@ -88,8 +88,17 @@ private suspend fun MoneyManagerDatabase.unchanged(
         this.ledgerQueries
             .transactionLegsWithAccounts(transaction)
             .awaitAsList()
-            .map { Movement(it.account, it.asset, BigDecimal(it.amount), accountId = it.account_id, assetId = it.asset_id) }
-    return old.groupingBy { it }.eachCount() == conclusion.movements.groupingBy { it }.eachCount()
+            .map { it.id to Movement(it.account, it.asset, BigDecimal(it.amount), accountId = it.account_id, assetId = it.asset_id) }
+    val parts =
+        this.ledgerQueries
+            .subLegs(transaction)
+            .awaitAsList()
+            .groupBy({ it.leg_id }, { SubLine(it.description, fromLedgerUnits(it.amount)).said() })
+    return old.map { [id, movement] -> movement to parts[id].orEmpty() }.groupingBy { it }.eachCount() ==
+        conclusion.legs
+            .map { leg -> leg.movement to leg.subLines.map { it.said() } }
+            .groupingBy { it }
+            .eachCount()
 }
 
 private suspend fun MoneyManagerDatabase.writeConclusion(
@@ -113,3 +122,6 @@ private suspend fun MoneyManagerDatabase.writeConclusion(
         leg.workedOut?.let { queries.saveWorkedOut(legId, it) }
     }
 }
+
+/** What a part says, to tell whether the parts of an amount are still the same. */
+private fun SubLine.said(): Pair<String, String> = description to amount.toLedgerUnits()

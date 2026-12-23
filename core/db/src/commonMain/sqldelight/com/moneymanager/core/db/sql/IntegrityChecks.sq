@@ -120,6 +120,7 @@ WHERE EXISTS (SELECT 1 FROM decision_transaction_record WHERE decision_transacti
 OR EXISTS (SELECT 1 FROM decision_amount WHERE decision_amount.decision_id = decision_unpaired.decision_id)
 OR EXISTS (SELECT 1 FROM decision_account WHERE decision_account.decision_id = decision_unpaired.decision_id)
 OR EXISTS (SELECT 1 FROM decision_asset WHERE decision_asset.decision_id = decision_unpaired.decision_id)
+OR EXISTS (SELECT 1 FROM decision_exchanged WHERE decision_exchanged.decision_id = decision_unpaired.decision_id)
 OR EXISTS (SELECT 1 FROM decision_use_line WHERE decision_use_line.decision_id = decision_unpaired.decision_id)
 UNION ALL
 SELECT 'Record match belongs to a removed source', transaction_record_match.record_id
@@ -234,7 +235,7 @@ INSERT INTO record_line_exchanged (record_line_id) VALUES (?);
 
 exchangeDeclarations:
 SELECT DISTINCT transaction_record_match.transaction_id, record_line.asset
-FROM record_line_exchanged JOIN record_line ON record_line.id = record_line_exchanged.record_line_id
+FROM exchanged_line JOIN record_line ON record_line.id = exchanged_line.record_line_id
 JOIN transaction_record_match ON transaction_record_match.record_id = record_line.record_id
 ORDER BY transaction_record_match.transaction_id, record_line.asset;
 
@@ -262,6 +263,7 @@ SELECT decision_id FROM decision_in_force WHERE (
     CASE WHEN EXISTS (SELECT 1 FROM decision_entity_not_same WHERE decision_entity_not_same.decision_id = decision_in_force.decision_id) THEN 1 ELSE 0 END +
     CASE WHEN EXISTS (SELECT 1 FROM decision_entity_pattern WHERE decision_entity_pattern.decision_id = decision_in_force.decision_id) THEN 1 ELSE 0 END +
     CASE WHEN EXISTS (SELECT 1 FROM decision_happened WHERE decision_happened.decision_id = decision_in_force.decision_id) THEN 1 ELSE 0 END +
+    CASE WHEN EXISTS (SELECT 1 FROM decision_exchanged WHERE decision_exchanged.decision_id = decision_in_force.decision_id) THEN 1 ELSE 0 END +
     CASE WHEN EXISTS (SELECT 1 FROM decision_gap_answer WHERE decision_gap_answer.decision_id = decision_in_force.decision_id) THEN 1 ELSE 0 END +
     CASE WHEN EXISTS (SELECT 1 FROM decision_gap_nothing WHERE decision_gap_nothing.decision_id = decision_in_force.decision_id) THEN 1 ELSE 0 END +
     CASE WHEN EXISTS (SELECT 1 FROM decision_refund WHERE decision_refund.decision_id = decision_in_force.decision_id) THEN 1 ELSE 0 END +

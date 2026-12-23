@@ -38,6 +38,7 @@ suspend fun MoneyManagerDatabase.dropCorrectedLine(
             decisions.clearAmountTarget(decisionId)
             decisions.clearAccountTarget(decisionId)
             decisions.clearAssetTarget(decisionId)
+            decisions.clearExchangedTarget(decisionId)
             decisions.clearUseLineTarget(decisionId)
             decisions.clearRecordTarget(decisionId)
         }

@@ -71,11 +71,17 @@ data class ImportRequest(
     val sourceChanges: Map<SourceKey, SourceChange> = emptyMap(), // REMOVE, RESTORE or ERASE
     val edits: List<Edit> = emptyList(),                    // accounts, people and assets: create, rename, merge, …
     val decisions: List<RequestDecision> = emptyList(),     // corrections, choosing a record, joining, voiding, …
+    val typed: List<TypedRecord> = emptyList(),             // what a person typed: adds a record, or changes one
 )
 ```
 
-Decisions are withdrawn first. Then files are read and removed ones restored, sources are removed, and edits and other
-decisions follow. So one form can edit an account and decide about the records it was just given.
+Decisions are withdrawn first. Then files are read and removed ones restored, sources are removed, and edits, typed records
+and new decisions follow. So one form can edit an account and decide about the records it was just given.
+
+**A typed record** is a source of its own, with a time, a description, details and claimed lines. A line can be one side of
+an exchange, a fee of another line, and made of parts. The report gives its `SourceKey`, by which it is changed, removed,
+restored and erased. A decision of the same request can be about it, as `typedRecordId(0)` for the first one, so a payment is
+saved with its category and a fee with the decision that joins it. Changing one keeps its ids and what was decided about them.
 
 **One request describes one save, and is one [change](../database/history.md#the-model).** The rules are checked at its end,
 so both sides of a payment can be corrected by two decisions of one request. A request that only says what a transaction

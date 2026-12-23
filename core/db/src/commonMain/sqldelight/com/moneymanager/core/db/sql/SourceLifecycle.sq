@@ -30,3 +30,20 @@ DELETE FROM change_source WHERE source_id = ?;
 
 eraseSource:
 DELETE FROM source WHERE id = ?;
+
+-- What a typed record said after each change of it, as it was asked for, so that a change can be undone.
+CREATE TABLE typed_record_content (
+    source_id INTEGER NOT NULL REFERENCES source(id) ON DELETE CASCADE,
+    change_id INTEGER NOT NULL REFERENCES change(id) ON DELETE CASCADE,
+    content TEXT NOT NULL,
+    PRIMARY KEY (source_id, change_id)
+);
+
+saveTypedContent:
+INSERT INTO typed_record_content (source_id, change_id, content) VALUES (?, ?, ?);
+
+typedContentBefore:
+SELECT content FROM typed_record_content WHERE source_id = :source AND change_id < :change ORDER BY change_id DESC LIMIT 1;
+
+hasTypedContent:
+SELECT EXISTS (SELECT 1 FROM typed_record_content WHERE source_id = ?);
