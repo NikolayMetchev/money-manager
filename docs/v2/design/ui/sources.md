@@ -394,49 +394,36 @@ questions about a file. **A file can be dropped anywhere in the app,** and "Add 
 | The list | `SourceQueries.list` | 1 second a part |
 | Rows, and what became of them | `SourceQueries.rows` | 1 second a part |
 | Folders and connections | `SetupQueries.folders`, `connections` | 1 second |
-| Looking through folders | `FolderScanner.scanLocal`, `scanDrive`, through `ImportRun.addFolders` | As fast as the disk or Drive, showing how far it is |
-| Downloading, reading again | `ImportRun.download`, `readAgain` | The same |
+| Looking through folders | `FolderScanner.scanLocal`, `scanDrive`, through `ImportRun.prepareFolders` | As fast as the disk or Drive, showing how far it is |
+| Downloading, reading again | `ImportRun.prepareDownloads`, `prepareReadAgain` | The same |
 | The report | `previewRequest`, `ImportPreview.confirm` | On 70,000 records, about [6 seconds](../import-engine/README.md#full-pass-baseline) for a month's file, on a computer. Confirming takes as long again now |
 | Whether balances agree | `checkBalances` | With the report |
 
 ### What has to be added
 
-**The engine and `core/imports`, before the page can be built** (U11a):
+**There is,** in the engine and `core/imports`:
 
-- **A report says what it is about.** `ImportReport` only has ids, and those of a preview are rolled back, so nothing can be
-  looked up. For each transaction made, changed or removed it needs the date, the description, the amounts by account, before
-  and after, and which sources of the request caused it. The engine has all of it already: it takes a snapshot of every
-  transaction before and after, to find what changed.
-- **Counts for each source by payment.** `SourceReport.new` counts records, so a download that repeats 20 payments has 83
-  new ones instead of 63. It needs added, changed and known already, and how many are in several of the sources.
-- **What was left out, and why.** `FileReading.Read.skipped` has the rows and their rule, and is dropped on the way.
-- **New accounts with what is known of them:** whether a source is a statement of it, its numbers, who named it and in how
-  many payments, and the `AccountSuggestion` for it. Now it is a list of names.
-- **Only what the request causes.** `setAside`, `matchSuggestions`, `accountSuggestions` and `decisionsForReview` list all
-  that there is in the database. They need to be split into new and already there.
-- **Balances afterwards,** for each account that a source of the request is a statement of, with the check of its stated
-  balances before and after.
-- **One report for a whole run.** `ImportRun` saves folder by folder and connection by connection, and shows nothing first.
-  It has to be split: *prepare* reads files, folders, downloads and what is to be read again, and makes one request;
-  *preview* gives its report; *confirm* saves it. A source that is refused is found and left out in *prepare*. The commands
-  use the same three.
-- **What a person answers** goes into *prepare* again without fetching or reading the rest again: the account or the strategy
-  of a file, edits, and files left out.
-- **Adding files by hand.** Only folders have a function for it.
-- **Reading again** by strategy, or for chosen sources, and for downloads. `applyImport` drops a download whose key it knows,
-  so one that is stored can't be read again, though the [design](../import-engine/batch.md#which-source-is-it) says it can.
+- **A report** that says what each payment was and is and which sources caused it, counts each source by payment, lists the
+  rows left out and unread, describes the new accounts, has the balances and checks of the accounts with statements, and
+  keeps what was already waiting apart from what the request causes.
+- **One run:** `ImportRun.prepareFiles`, `prepareFolders`, `prepareDownloads` and `prepareReadAgain` give an `Adding`, which
+  `preview` and then `confirm` save as one change. A file that is refused is left out of the report. `answer`, `leavingOut`
+  and `changing` take what a person says, without fetching or reading the rest again.
+
+**The engine and `core/imports`, before the page can be built** (U11b):
+
 - **`keep()`,** as the [engine's design](../import-engine/README.md#ways-in) has it: the content of a dropped file that can't be
   read, and of a download before its report. Now what arrived is lost if the request is refused or not confirmed. How far a
   download got is only counted once it is added, or the next one would skip what wasn't.
-- **Why a download went wrong.** `PreparedDownload.errors` is shown once and stored nowhere, so a source can't say it later.
-  Each message belongs with its download, without secrets.
+- **Why a download went wrong.** What the download says went wrong is shown once and stored nowhere, so a source can't say it
+  later. Each message belongs with its download, without secrets.
+- **Reading a download again.** `applyImport` drops a download whose key it knows, so one that is stored can't be read again,
+  though the [design](../import-engine/batch.md#which-source-is-it) says it can.
 - **Without asking.** `import_folder_unasked` is stored and nothing reads it. A connection has no such setting: it needs a
   table `api_connection_unasked`, like that of folders.
 - **What is found in a folder and not added is remembered,** with its version and the reason, or that a person left it out.
   Now it is fetched and read at every look, over the network for Drive. It is looked at again when the file or the strategies
   change.
-- **An erased file stays away.** `FolderScanner` finds no source for it, takes it for new and adds it again, against the
-  [design of folders](../database/folders.md#looking-through-a-folder). It has to know that this version was erased.
 - **Confirming doesn't work it all out twice.** `confirm` runs the whole request again, and the engine's design says that it
   writes what was previewed.
 - **Reading while a preview runs.** It is one long transaction. In the browser, reads don't wait for it and see what is

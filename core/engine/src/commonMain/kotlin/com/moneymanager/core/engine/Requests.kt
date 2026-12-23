@@ -197,7 +197,7 @@ suspend fun MoneyManagerDatabase.previewRequest(request: ImportRequest): ImportP
         this@previewRequest.transactionWithResult {
             val mark = this@previewRequest.mark()
             val report = this@previewRequest.run(prepared, identities, RequestStatus.READY)
-            rollback(ImportPreview(report, mark, this@previewRequest, prepared, identities))
+            rollback(ImportPreview(report) { this@previewRequest.saved(prepared, identities, mark) })
         }
     }
 }
@@ -225,7 +225,7 @@ suspend fun MoneyManagerDatabase.applyUnlessMore(
         try {
             prepared(request)
         } catch (refused: IllegalArgumentException) {
-            return ImportPreview(refusedReport(refused), "", this, request, emptyMap())
+            return ImportPreview.refused(refused)
         }
     val identities = prepared.files.associateWith { it.readingIdentity() }
     return withContext(RequestChange()) {
@@ -235,7 +235,7 @@ suspend fun MoneyManagerDatabase.applyUnlessMore(
             val altered = report.transactionsMade + report.transactionsChanged + report.transactionsRemoved
             val saved = report.status == RequestStatus.SAVED && known.containsAll(altered)
             val shown = if (saved || report.status == RequestStatus.REFUSED) report else report.copy(status = RequestStatus.READY)
-            val preview = ImportPreview(shown, mark, this@applyUnlessMore, prepared, identities)
+            val preview = ImportPreview(shown) { this@applyUnlessMore.saved(prepared, identities, mark) }
             if (saved) preview else rollback(preview)
         }
     }
@@ -255,20 +255,18 @@ suspend fun MoneyManagerDatabase.applyRequest(request: ImportRequest): ImportRep
 
 class ImportPreview internal constructor(
     val report: ImportReport,
-    private val mark: String,
-    private val database: MoneyManagerDatabase,
-    private val request: ImportRequest,
-    private val identities: Map<FileBatch, ReadingIdentity>,
+    private val saving: (suspend () -> ImportReport)?,
 ) {
+    companion object {
+        /** The preview of a request that can't even be planned. It can't be confirmed. */
+        fun refused(problem: IllegalArgumentException): ImportPreview = ImportPreview(refusedReport(problem), null)
+    }
+
     /**
      * Saves exactly what was previewed. If anything was saved since, nothing is, and the report asks for a fresh preview. A
      * preview that was refused stays refused.
      */
-    suspend fun confirm(): ImportReport =
-        when {
-            report.status != RequestStatus.READY -> report
-            else -> database.saved(request, identities, mark)
-        }
+    suspend fun confirm(): ImportReport = if (report.status == RequestStatus.READY) saving?.invoke() ?: report else report
 }
 
 private suspend fun MoneyManagerDatabase.saved(
@@ -292,7 +290,9 @@ private suspend fun MoneyManagerDatabase.run(
     status: RequestStatus,
 ): ImportReport {
     val matching = this.canChangeMatches(request)
-    val before = if (matching) this.snapshot() else null
+    // Balances are only checked for the accounts of sources, and a request of edits alone has none.
+    val checked = request.files.isNotEmpty() || request.downloads.isNotEmpty() || request.sourceChanges.isNotEmpty()
+    val before = if (matching) this.snapshot(withChecks = checked) else null
     val mark = before?.mark ?: this.mark()
     var saved = emptyList<SavedTyped>()
     try {
@@ -324,7 +324,9 @@ private suspend fun MoneyManagerDatabase.run(
     }
     // What only shows differently is not worth reading the whole ledger for.
     if (before == null) return ImportReport(status, changed = this.mark() != mark)
-    return this.report(status, before, this.snapshot(), request).copy(typedSources = saved.map { it.key })
+    return this
+        .report(status, before, this.snapshot(withChecks = checked), request)
+        .copy(typedSources = saved.map { it.key })
 }
 
 private suspend fun MoneyManagerDatabase.canChangeMatches(request: ImportRequest): Boolean =
@@ -438,6 +440,7 @@ private fun FileBatch.copied(): FileBatch =
         pdf?.let { pdf -> pdf.copy(pages = pdf.pages.map { it.copy(lines = it.lines.toList()) }, cellOrigins = pdf.cellOrigins.toMap()) },
         databaseRows.mapValues { [_, origins] -> origins.toSet() },
         catalogueName,
+        skipped.toMap(),
     )
 
 private fun DownloadBatch.copied(): DownloadBatch =
@@ -446,4 +449,5 @@ private fun DownloadBatch.copied(): DownloadBatch =
         exchanges = exchanges.map { it.copy(headers = it.headers.toMap()) },
         coverage = coverage.toMap(),
         items = items.toMap(),
+        skipped = skipped.toMap(),
     )

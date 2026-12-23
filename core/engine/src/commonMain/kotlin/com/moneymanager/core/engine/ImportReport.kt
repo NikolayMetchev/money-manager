@@ -5,6 +5,7 @@ import app.cash.sqldelight.async.coroutines.awaitAsOne
 import com.moneymanager.bigdecimal.BigDecimal
 import com.moneymanager.core.db.sql.MoneyManagerDatabase
 import com.moneymanager.core.model.SourceKey
+import com.moneymanager.core.model.Unread
 import kotlin.time.Instant
 
 enum class RequestStatus {
@@ -30,6 +31,12 @@ data class SourceReport(
     val gone: Int,
     val same: Int,
     val unreadRows: Int,
+    /** The same source counted by payment, which several records can be. */
+    val payments: PaymentCounts = PaymentCounts(),
+    /** The rows a rule left out, and why, as this request read them. */
+    val leftOut: List<Unread> = emptyList(),
+    /** The rows that couldn't be read, and why, as this request read them. */
+    val unread: List<Unread> = emptyList(),
 )
 
 data class SetAsideRecord(
@@ -85,6 +92,8 @@ data class TransactionDifference(
     val transaction: Long,
     val before: ShownTransaction?,
     val after: ShownTransaction?,
+    /** The request's sources that have it, or had it. None for what only an edit or a decision changed. */
+    val causedBy: List<SourceKey> = emptyList(),
 )
 
 /**
@@ -109,13 +118,19 @@ data class ImportReport(
     val differences: List<TransactionDifference> = emptyList(),
     /** By how much, if a request was refused for not adding up. */
     val unbalanced: List<Unbalanced> = emptyList(),
+    /** The payments added that more than one of the request's sources has, so the sources add up to more than the whole. */
+    val paymentsInSeveral: Int = 0,
+    /** Records set aside, questions and lost decisions that this request caused. What was there before is in [waiting]. */
     val setAside: List<SetAsideRecord> = emptyList(),
     val matchSuggestions: List<MatchSuggestion> = emptyList(),
     val accountSuggestions: List<AccountSuggestion> = emptyList(),
     /** Decisions whose record or line is gone, waiting for a person. */
     val decisionsForReview: List<Long> = emptyList(),
+    val waiting: Waiting = Waiting(),
+    /** The accounts that a source of the request is a statement of, with their balances and checks. */
+    val statementAccounts: List<AccountBalances> = emptyList(),
     /** An unexpected one is often a name or a code that wasn't recognised. */
-    val newAccounts: List<String> = emptyList(),
+    val newAccounts: List<NewAccount> = emptyList(),
     val newAssets: List<String> = emptyList(),
     /** Records of a comparison that a newer source of it now decides, and that no longer count. */
     val comparisonRecordsHidden: List<Long> = emptyList(),
@@ -172,6 +187,10 @@ internal class Snapshot(
     val mark: String,
     val sources: Map<SourceKey, SourceState>,
     val transactions: Map<Long, ShownTransaction>,
+    val payments: Payments,
+    val waiting: Waiting,
+    /** Empty when the request names no source, as no account is then asked about. */
+    val checks: Map<Long, List<BalanceCheck>>,
     val accounts: Map<Long, String>,
     val assets: Map<Long, String>,
     val compared: Set<Long>,
@@ -181,6 +200,7 @@ internal class Snapshot(
 )
 
 internal class SourceState(
+    val id: Long,
     val name: String,
     val records: Map<Long, String>,
     val unread: Int,
@@ -188,7 +208,7 @@ internal class SourceState(
 
 internal suspend fun MoneyManagerDatabase.mark(): String = this.ledgerQueries.mark().awaitAsOne()
 
-internal suspend fun MoneyManagerDatabase.snapshot(): Snapshot {
+internal suspend fun MoneyManagerDatabase.snapshot(withChecks: Boolean = false): Snapshot {
     val queries = this.reportQueries
     val lines =
         queries.reportRecordLines().awaitAsList().groupBy({ it.record_id }, { "${it.standing} ${it.account} ${it.asset} ${it.amount}" })
@@ -199,7 +219,7 @@ internal suspend fun MoneyManagerDatabase.snapshot(): Snapshot {
                 records[source.source_id].orEmpty().associate { record ->
                     record.id to "${record.event_date}|${record.description}|${lines[record.id].orEmpty().joinToString(";")}"
                 }
-            SourceKey(source.checksum) to SourceState(source.name, fingerprints, source.unread.toInt())
+            SourceKey(source.checksum) to SourceState(source.source_id, source.name, fingerprints, source.unread.toInt())
         }
     val allLegs = queries.reportLegs().awaitAsList()
     val legs =
@@ -231,6 +251,9 @@ internal suspend fun MoneyManagerDatabase.snapshot(): Snapshot {
         this.mark(),
         sources,
         transactions,
+        this.paymentsNow(allLegs),
+        this.waitingNow(),
+        if (withChecks) this.checkAllBalances().byAccount() else emptyMap(),
         entities.filter { it.kind == "ACCOUNT" }.associate { it.id to it.name },
         entities.filter { it.kind == "ASSET" }.associate { it.id to it.name },
         this.reconciliationQueries
@@ -245,23 +268,44 @@ internal suspend fun MoneyManagerDatabase.snapshot(): Snapshot {
     )
 }
 
+private fun List<BalanceCheck>.byAccount(): Map<Long, List<BalanceCheck>> =
+    mapNotNull { check -> check.accountId?.let { it to check } }.groupBy({ it.first }, { it.second })
+
 /** What each account holds of each asset that it didn't hold before, or no longer does. */
 private fun balanceChanges(
     before: Snapshot,
     after: Snapshot,
 ): List<BalanceChange> =
     (before.balances.keys + after.balances.keys)
-        .mapNotNull { key ->
-            val old = before.balances[key]
-            val new = after.balances[key]
-            val was = old?.amount ?: BigDecimal.ZERO
-            val now = new?.amount ?: BigDecimal.ZERO
-            if (was.compareTo(now) == 0) return@mapNotNull null
-            val shown = checkNotNull(new ?: old)
-            val name = key.account?.let { after.accounts[it] ?: before.accounts[it] } ?: shown.name
-            val symbol = key.asset?.let { after.assets[it] ?: before.assets[it] } ?: shown.symbol
-            BalanceChange(key.account, name, key.asset, symbol, was, now)
-        }.sortedWith(compareBy({ it.name }, { it.account }, { it.symbol }, { it.asset }))
+        .map { balance(it, before, after) }
+        .filter { it.before.compareTo(it.after) != 0 }
+        .sortedWith(BALANCE_ORDER)
+
+/** What [account] holds of each asset it held or holds. */
+internal fun accountBalances(
+    account: Long,
+    before: Snapshot,
+    after: Snapshot,
+): List<BalanceChange> =
+    (before.balances.keys + after.balances.keys)
+        .filter { it.account == account }
+        .map { balance(it, before, after) }
+        .sortedWith(BALANCE_ORDER)
+
+private val BALANCE_ORDER: Comparator<BalanceChange> = compareBy({ it.name }, { it.account }, { it.symbol }, { it.asset })
+
+private fun balance(
+    key: BalanceKey,
+    before: Snapshot,
+    after: Snapshot,
+): BalanceChange {
+    val old = before.balances[key]
+    val new = after.balances[key]
+    val shown = checkNotNull(new ?: old)
+    val name = key.account?.let { after.accounts[it] ?: before.accounts[it] } ?: shown.name
+    val symbol = key.asset?.let { after.assets[it] ?: before.assets[it] } ?: shown.symbol
+    return BalanceChange(key.account, name, key.asset, symbol, old?.amount ?: BigDecimal.ZERO, new?.amount ?: BigDecimal.ZERO)
+}
 
 internal suspend fun MoneyManagerDatabase.report(
     status: RequestStatus,
@@ -270,13 +314,24 @@ internal suspend fun MoneyManagerDatabase.report(
     request: ImportRequest,
 ): ImportReport {
     // What was typed is no file, so it isn't counted as one.
-    val changed = request.sourceChanges.keys.filterNot { it.isTyped }
-    val named = request.files.map { it.batch.source } + request.downloads.map { it.batch.source } + changed
-    val suggestions = suggestions()
+    val changedSources = request.sourceChanges.keys.filterNot { it.isTyped }
+    val named = request.files.map { it.batch.source } + request.downloads.map { it.batch.source } + changedSources
+    val leftOut = request.leftOutRows()
+    val unread = request.unreadRows()
+    // A file that another takes the place of goes without being named.
+    val involved = (named + (before.sources.keys - after.sources.keys)).toSet()
+    val counts = paymentCounts(involved, before, after)
     val sources =
         (before.sources.keys + after.sources.keys + named)
             .distinct()
             .mapNotNull { key -> sourceReport(key, before.sources[key], after.sources[key], key in named) }
+            .map {
+                it.copy(
+                    payments = counts[it.source] ?: PaymentCounts(),
+                    leftOut = leftOut[it.source].orEmpty(),
+                    unread = unread[it.source].orEmpty(),
+                )
+            }
     val made = (after.transactions.keys - before.transactions.keys).sorted()
     val altered =
         after.transactions
@@ -284,27 +339,29 @@ internal suspend fun MoneyManagerDatabase.report(
             .keys
             .sorted()
     val removed = (before.transactions.keys - after.transactions.keys).sorted()
+    val waiting = after.waiting
+    val was = before.waiting
     return ImportReport(
         status = status,
         sources = sources,
         transactionsMade = made,
         transactionsChanged = altered,
         transactionsRemoved = removed,
-        differences =
-            (made + altered + removed).sorted().map { TransactionDifference(it, before.transactions[it], after.transactions[it]) },
-        setAside =
-            this.ledgerQueries
-                .setAsideRecords()
-                .awaitAsList()
-                .map { SetAsideRecord(it.record_id, it.reason, it.event_record_id) },
-        matchSuggestions = suggestions.matches,
-        accountSuggestions = suggestions.accounts,
-        decisionsForReview =
-            this.decisionsQueries
-                .decisionsForReview()
-                .awaitAsList()
-                .map { it.decision_id },
-        newAccounts = (after.accounts - before.accounts.keys).values.sorted(),
+        differences = differences(made + altered + removed, involved, before, after),
+        paymentsInSeveral = paymentsInSeveral(made, named.toSet(), after),
+        setAside = waiting.setAside - was.setAside.toSet(),
+        matchSuggestions = waiting.matchSuggestions - was.matchSuggestions.toSet(),
+        accountSuggestions = waiting.accountSuggestions - was.accountSuggestions.toSet(),
+        decisionsForReview = waiting.decisionsForReview - was.decisionsForReview.toSet(),
+        waiting =
+            Waiting(
+                waiting.setAside.filter { it in was.setAside },
+                waiting.matchSuggestions.filter { it in was.matchSuggestions },
+                waiting.accountSuggestions.filter { it in was.accountSuggestions },
+                waiting.decisionsForReview.filter { it in was.decisionsForReview },
+            ),
+        statementAccounts = statementAccounts(involved, before, after),
+        newAccounts = newAccounts(before, after),
         newAssets = (after.assets - before.assets.keys).values.sorted(),
         comparisonRecordsHidden =
             (before.compared - after.compared)
