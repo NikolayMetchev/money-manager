@@ -419,7 +419,7 @@ event that isn't counted belong together (U7a).
   second.
 
 **Sources** has to keep what a file or a connection waits for, as `ImportOutcome.attention` is gone when the app is closed
-(U11a). **Pay** has to find what is missing (U15a). Until then, To do is built without those questions.
+(U11b). **Pay** has to find what is missing (U15a). Until then, To do is built without those questions.
 
 ## What smaller front ends leave out
 

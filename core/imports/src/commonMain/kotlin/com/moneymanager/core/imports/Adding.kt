@@ -1,0 +1,92 @@
+package com.moneymanager.core.imports
+
+import com.moneymanager.core.engine.Edit
+import com.moneymanager.core.engine.RequestDecision
+import com.moneymanager.core.model.AccountRecord
+import com.moneymanager.core.model.SourceKey
+import com.moneymanager.core.strategy.FileReading
+import com.moneymanager.core.strategy.FolderScan
+import com.moneymanager.core.strategy.SourceFile
+import com.moneymanager.core.strategy.WaitingFile
+
+/**
+ * What one run would add: files, folders, downloads and files to read again, all read and none of it saved. It is added as one
+ * change, after one report: [ImportRun.preview] and then [ImportRun.confirm]. What a person answers makes a new one, with
+ * nothing fetched or read again.
+ */
+class Adding internal constructor(
+    internal val found: FolderScan,
+    /** Where each source of [found] comes from. */
+    internal val origins: Map<SourceKey, Origin> = emptyMap(),
+    /** Files that weren't read, which a person may be able to help with. */
+    val questions: List<Question> = emptyList(),
+    internal val folders: List<PreparedFolder> = emptyList(),
+    internal val downloads: List<PreparedConnection> = emptyList(),
+    /** What is already decided: files left as they are, and connections held back. */
+    internal val files: List<FileOutcome> = emptyList(),
+    internal val downloadOutcomes: List<DownloadOutcome> = emptyList(),
+    internal val attention: List<Attention> = emptyList(),
+) {
+    /** Whether there is nothing to save. What needs a person is said by [ImportRun.confirm] all the same. */
+    val isEmpty: Boolean get() = found.isEmpty
+
+    operator fun plus(other: Adding): Adding =
+        Adding(
+            found + other.found,
+            origins + other.origins,
+            questions + other.questions,
+            folders + other.folders,
+            downloads + other.downloads,
+            files + other.files,
+            downloadOutcomes + other.downloadOutcomes,
+            attention + other.attention,
+        )
+
+    /** Without the file or download of [source], which stays where it is. */
+    fun leavingOut(source: SourceKey): Adding = with(found = found.leaving(source))
+
+    /** With what a person changed beside adding, such as "It is one I have". */
+    fun changing(
+        edits: List<Edit>,
+        decisions: List<RequestDecision> = emptyList(),
+    ): Adding = with(found = found.changing(edits, decisions))
+
+    internal fun with(
+        found: FolderScan = this.found,
+        origins: Map<SourceKey, Origin> = this.origins,
+        questions: List<Question> = this.questions,
+    ): Adding = Adding(found, origins, questions, folders, downloads, files, downloadOutcomes, attention)
+}
+
+/** The folder a source was found in, if any, and what to call it. */
+internal data class Origin(
+    val folder: String?,
+    val name: String,
+)
+
+/** A file that wasn't read: no strategy fits it, several do, or something is missing. */
+class Question internal constructor(
+    val folder: String?,
+    /** Where it is inside the folder, or its name. */
+    val path: String,
+    val file: SourceFile,
+    val reading: FileReading,
+    /** The account a person chose for it before. */
+    internal val account: AccountRecord? = file.account,
+    internal val waiting: WaitingFile? = null,
+)
+
+/** A folder of the run: looked through, or with what became of looking. */
+internal data class PreparedFolder(
+    val name: String,
+    val status: RunStatus? = null,
+)
+
+/** A download that was made and isn't saved. */
+internal class PreparedConnection(
+    val connection: String,
+    val strategy: String,
+    val source: SourceKey,
+    /** What the download says went wrong, already without any secret. */
+    val errors: List<String>,
+)

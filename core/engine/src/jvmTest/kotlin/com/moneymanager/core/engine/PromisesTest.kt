@@ -130,7 +130,11 @@ class PromisesTest {
             // What the import kept, and reports, is what working everything out again gives.
             val again = suggestionsOf(workOut())
             assertEquals(again, suggestions())
-            assertEquals(again, Suggestions(report.matchSuggestions, report.accountSuggestions))
+            assertEquals(
+                again.matches.toSet() to again.accounts.toSet(),
+                (report.matchSuggestions + report.waiting.matchSuggestions).toSet() to
+                    (report.accountSuggestions + report.waiting.accountSuggestions).toSet(),
+            )
             if (!decided && file.batch.records.any { it.description == voided.description }) {
                 val record =
                     reportQueries

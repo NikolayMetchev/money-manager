@@ -38,6 +38,8 @@ class FileBatch(
     val pdf: PdfContent? = null,
     val databaseRows: Map<SourceRow, Set<DatabaseRow>> = emptyMap(),
     val catalogueName: String? = null,
+    /** Rows a rule left out, with the reason it gave. They are not imported. */
+    val skipped: Map<SourceRow, String> = emptyMap(),
 )
 
 @Serializable

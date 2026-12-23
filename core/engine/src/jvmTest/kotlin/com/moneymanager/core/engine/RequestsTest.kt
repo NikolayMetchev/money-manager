@@ -25,12 +25,12 @@ class RequestsTest {
             assertEquals(RequestStatus.READY, shown.status)
             assertTrue(database.legs().isEmpty())
             assertEquals(1, shown.transactionsMade.size)
-            assertEquals(listOf("Marcus", "Monzo"), shown.newAccounts)
+            assertEquals(listOf("Marcus", "Monzo"), shown.newAccounts.map { it.name })
             assertEquals(listOf("GBP"), shown.newAssets)
             assertEquals(
                 listOf(
-                    SourceReport(SourceKey("Monzo"), "Monzo.csv", 1, 0, 0, 0, 0),
-                    SourceReport(SourceKey("Marcus"), "Marcus.csv", 1, 0, 0, 0, 0),
+                    SourceReport(SourceKey("Monzo"), "Monzo.csv", 1, 0, 0, 0, 0, PaymentCounts(added = 1)),
+                    SourceReport(SourceKey("Marcus"), "Marcus.csv", 1, 0, 0, 0, 0, PaymentCounts(added = 1)),
                 ),
                 shown.sources,
             )
@@ -130,17 +130,22 @@ class RequestsTest {
                     first.original,
                 )
             val read = database.applyRequest(ImportRequest(listOf(broken), TIME))
-            assertEquals(listOf(SourceReport(SourceKey("Current"), "Current.csv", 1, 0, 0, 0, 1)), read.sources)
+            val unread = broken.batch.unread
+            val counted = SourceReport(SourceKey("Current"), "Current.csv", 1, 0, 0, 0, 1, unread = unread)
+            assertEquals(listOf(counted.copy(payments = PaymentCounts(added = 1))), read.sources)
 
             val again = database.applyRequest(ImportRequest(listOf(broken), TIME))
             assertEquals(RequestStatus.SAVED, again.status)
             assertFalse(again.changed)
-            assertEquals(listOf(SourceReport(SourceKey("Current"), "Current.csv", 0, 0, 0, 1, 1)), again.sources)
+            assertEquals(listOf(counted.copy(new = 0, same = 1, payments = PaymentCounts(known = 1))), again.sources)
 
             val transaction = database.transactions().single()
             val removed =
                 database.applyRequest(ImportRequest(time = TIME, sourceChanges = mapOf(SourceKey("Current") to SourceChange.REMOVE)))
-            assertEquals(listOf(SourceReport(SourceKey("Current"), "Current.csv", 0, 0, 1, 0, 0)), removed.sources)
+            assertEquals(
+                listOf(SourceReport(SourceKey("Current"), "Current.csv", 0, 0, 1, 0, 0, PaymentCounts(removed = 1))),
+                removed.sources,
+            )
             assertEquals(listOf(transaction), removed.transactionsRemoved)
             assertTrue(database.legs().isEmpty())
         }

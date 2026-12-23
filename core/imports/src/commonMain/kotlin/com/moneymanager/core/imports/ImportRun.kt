@@ -115,8 +115,15 @@ class ImportRun private constructor(
             device: Device,
         ): ImportRun {
             ledger.writeLock?.let { throw LedgerLockedException(it) }
-            val database = ledger.database
-            return ImportRun(
+            return on(ledger.database, device)
+        }
+
+        /** Of a database that is known to take changes. */
+        internal suspend fun on(
+            database: MoneyManagerDatabase,
+            device: Device,
+        ): ImportRun =
+            ImportRun(
                 database,
                 device,
                 database.ledgerQueries
@@ -130,6 +137,5 @@ class ImportRun private constructor(
                     .map { it.decision_id }
                     .toSet(),
             )
-        }
     }
 }

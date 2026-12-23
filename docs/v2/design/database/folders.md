@@ -108,7 +108,8 @@ CREATE TABLE import_folder_file (
     FOREIGN KEY (folder_id) REFERENCES import_folder(id) ON DELETE CASCADE
 );
 
--- The source that it became. A file whose source was erased has none, and isn't fetched again unless it changes.
+-- The source that it became. A file whose source was erased has none, and isn't fetched again unless it changes. Nor is
+-- the same version found under another name added.
 CREATE TABLE import_folder_file_source (
     file_id INTEGER PRIMARY KEY NOT NULL,
     source_id INTEGER NOT NULL,

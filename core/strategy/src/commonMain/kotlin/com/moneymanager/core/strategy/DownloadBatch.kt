@@ -46,6 +46,7 @@ fun Connection.read(
                 orders = output.orders,
                 unread = output.unread.filter { it.row in items },
             ),
+        skipped = output.skipped.filterKeys { it in items },
         exchanges =
             (download.exchanges + download.failedRequests).map { exchange ->
                 DownloadExchange(

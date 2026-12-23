@@ -324,6 +324,7 @@ exclude:
       - core/engine/src/jvmTest/kotlin/com/moneymanager/core/engine/OneChangeTest.kt
       - core/imports/src/commonMain/kotlin/com/moneymanager/core/imports/Downloads.kt
       - core/imports/src/commonMain/kotlin/com/moneymanager/core/imports/Folders.kt
+      - core/imports/src/commonMain/kotlin/com/moneymanager/core/imports/Preview.kt
       - core/imports/src/commonMain/kotlin/com/moneymanager/core/imports/ReadAgain.kt
       - core/strategy/src/commonMain/kotlin/com/moneymanager/core/strategy/FileReading.kt
       - screens/cli/src/commonMain/kotlin/com/moneymanager/screens/cli/ImportJson.kt
@@ -443,7 +444,9 @@ exclude:
       - core/engine/src/commonMain/kotlin/com/moneymanager/core/engine/DetailDecisions.kt
       - core/engine/src/commonMain/kotlin/com/moneymanager/core/engine/EntityMerges.kt
       - core/engine/src/commonMain/kotlin/com/moneymanager/core/engine/Requests.kt
+      - core/imports/src/commonMain/kotlin/com/moneymanager/core/imports/Adding.kt
       - core/imports/src/commonMain/kotlin/com/moneymanager/core/imports/ImportOutcome.kt
+      - core/imports/src/commonMain/kotlin/com/moneymanager/core/imports/Preview.kt
       # [5] — SQLiter's NO_VERSION_CHECK, imported by this native-only file.
       - utils/sqlite3/driver/src/nativeMain/kotlin/com/moneymanager/sqlite3/driver/NativeSqliteDrivers.kt
       # [5] — native code is analysed against the JVM (each module's `:<name>_ide_native`), where kotlinx.cinterop,
@@ -645,45 +648,39 @@ exclude:
       - app/remotestorage/core/src/commonMain/kotlin/com/moneymanager/remotestorage/Unattended.kt
       # [2] - temporary: dropUnalteredVersions, transactionVersions: used only higher in the stack. This line goes with the first use.
       - core/db/src/commonMain/kotlin/com/moneymanager/core/db/Decisions.kt
-      # [2] - temporary: accountLocationsInForce, mergesInForce, survivorOf: used only higher in the stack. This line goes with the first use.
+      # [2] - temporary: accountLocationsInForce, mergesInForce: used only higher in the stack. This line goes with the first use.
       - core/db/src/commonMain/kotlin/com/moneymanager/core/db/FeeAccounts.kt
       # [2] - temporary: editCategory, removeCategory: used only higher in the stack. This line goes with the first use.
       - core/engine/src/commonMain/kotlin/com/moneymanager/core/engine/CategoryEdits.kt
-      # [2] - temporary: Adoptions, ComparisonLine, ComparisonRecord, ComparisonReport, ComparisonState, accountName, adopt, adoptions, carried, comparisonAccount, comparisonState, lineage, links, visible: used only higher in the stack. This line goes with the first use.
+      # [2] - temporary: Adoptions, ComparisonLine, ComparisonRecord, ComparisonReport, ComparisonState, accountName, adopt, adoptions, carried, comparisonAccount, comparisonState, lineage, visible: used only higher in the stack. This line goes with the first use.
       - core/engine/src/commonMain/kotlin/com/moneymanager/core/engine/Comparisons.kt
       # [2] - temporary: correctAsset, correctDescription, decideSameEvent, decisionOnlyShows, typedAccount: used only higher in the stack. This line goes with the first use.
       - core/engine/src/commonMain/kotlin/com/moneymanager/core/engine/Decide.kt
       # [2] - temporary: dateOf: used only higher in the stack. This line goes with the first use.
       - core/engine/src/commonMain/kotlin/com/moneymanager/core/engine/DecisionsInForce.kt
-      # [2] - temporary: FolderLink: used only higher in the stack. This line goes with the first use.
-      - core/engine/src/commonMain/kotlin/com/moneymanager/core/engine/FolderLink.kt
-      # [2] - temporary: BalanceChange, BalanceKey, MergeRefused, STALE, SetAsideRecord, ShownAmount, ShownTransaction, Snapshot, SourceState, TransactionDifference, Unbalanced, staleReport: used only higher in the stack. This line goes with the first use.
+      # [2] - temporary: MergeRefused, STALE, ShownAmount, ShownTransaction, SourceState, Unbalanced, staleReport: used only higher in the stack. This line goes with the first use.
       - core/engine/src/commonMain/kotlin/com/moneymanager/core/engine/ImportReport.kt
-      # [2] - temporary: ConcludedLeg, WORKED_OUT_SET_ASIDE, age, claimed, claims, conclude, corrected, sameAs, side: used only higher in the stack. This line goes with the first use.
+      # [2] - temporary: ConcludedLeg, WORKED_OUT_SET_ASIDE, age, claims, conclude, corrected, sameAs, side: used only higher in the stack. This line goes with the first use.
       - core/engine/src/commonMain/kotlin/com/moneymanager/core/engine/Legs.kt
-      # [2] - temporary: AddFacts, Delete, Edit, InstitutionName, Merge, NotSame, Pattern, RemoveFact, Rename, canChangeMatches, copied, edit, identities, mark, prepared: used only higher in the stack. This line goes with the first use.
+      # [2] - temporary: AddFacts, Delete, InstitutionName, Merge, NotSame, Pattern, RemoveFact, Rename, canChangeMatches, copied, edit, identities, mark: used only higher in the stack. This line goes with the first use.
       - core/engine/src/commonMain/kotlin/com/moneymanager/core/engine/Requests.kt
       # [2] - temporary: DatabaseRow, Decided, OCR, PdfLineBox, PdfMethod, PdfPageContent, Via, databaseRows, exchangeHalf, exchangedLines, landingVariants, landings, passesThrough, variants: used only higher in the stack. This line goes with the first use.
       - core/engine/src/commonMain/kotlin/com/moneymanager/core/engine/Transfer.kt
       # [2] - temporary: Attempt, scan: used only higher in the stack. This line goes with the first use.
       - core/imports/src/commonMain/kotlin/com/moneymanager/core/imports/Folders.kt
-      # [2] - temporary: ImportRun, attention, fileStrategies: used only higher in the stack. This line goes with the first use.
-      - core/imports/src/commonMain/kotlin/com/moneymanager/core/imports/ImportRun.kt
-      # [2] - temporary: StoredFile, accountOf, readAgain, reread, typedPages: used only higher in the stack. This line goes with the first use.
+      # [2] - temporary: accountOf, readAgain, reread, typedPages: used only higher in the stack. This line goes with the first use.
       - core/imports/src/commonMain/kotlin/com/moneymanager/core/imports/ReadAgain.kt
       # [2] - temporary: EntityChange, HistoryQueries: used only higher in the stack. This line goes with the first use.
       - core/queries/src/commonMain/kotlin/com/moneymanager/core/queries/HistoryQueries.kt
-      # [2] - temporary: SetAside, ToDoQueries, Unread: used only higher in the stack. This line goes with the first use.
+      # [2] - temporary: SetAside, ToDoQueries: used only higher in the stack. This line goes with the first use.
       - core/queries/src/commonMain/kotlin/com/moneymanager/core/queries/ToDoQueries.kt
-      # [2] - temporary: amount, asset, date, time, transaction: used only higher in the stack. This line goes with the first use.
-      - core/queries/src/commonMain/kotlin/com/moneymanager/core/queries/TransactionQueries.kt
       # [2] - temporary: AT: used only higher in the stack. This line goes with the first use.
       - core/queries/src/jvmTest/kotlin/com/moneymanager/core/queries/PlacesTest.kt
       # [2] - temporary: APRIL, MARCH, categoriseAsFood, ownAccount, recordIn, spending: used only higher in the stack. This line goes with the first use.
       - core/queries/src/jvmTest/kotlin/com/moneymanager/core/queries/SpendingQueriesTest.kt
       # [2] - temporary: addFolder: used only higher in the stack. This line goes with the first use.
       - core/sampledata/src/commonMain/kotlin/com/moneymanager/core/sampledata/SampleFolders.kt
-      # [2] - temporary: FolderScan, clock, drive, hasReading, local, localFolder, scan, strategies, visit, visited: used only higher in the stack. This line goes with the first use.
+      # [2] - temporary: drive, hasReading, localFolder, scan, visit, visited: used only higher in the stack. This line goes with the first use.
       - core/strategy/src/commonMain/kotlin/com/moneymanager/core/strategy/FolderScanner.kt
       # [2] - temporary: tryServer: used only higher in the stack. This line goes with the first use.
       - core/strategy/src/commonMain/kotlin/com/moneymanager/core/strategy/ServerTry.kt

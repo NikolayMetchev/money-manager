@@ -25,4 +25,6 @@ data class DownloadBatch(
     val exchanges: List<DownloadExchange>,
     val coverage: Map<String, Instant>,
     val items: Map<SourceRow, Place.JsonPath>,
+    /** Items a rule left out, with the reason it gave. */
+    val skipped: Map<SourceRow, String> = emptyMap(),
 )
