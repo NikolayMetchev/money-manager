@@ -16,6 +16,7 @@ import com.moneymanager.core.db.withInMemoryLedger
 import com.moneymanager.core.sampledata.SampleSize
 import com.moneymanager.core.sampledata.generateSampleData
 import com.moneymanager.pages.frame.Place
+import com.moneymanager.pages.parts.SaveQueues
 import com.moneymanager.pages.todo.ToDoPages
 import com.moneymanager.pages.todo.ToDoSaves
 import com.moneymanager.screens.frame.AppFrame
@@ -46,7 +47,7 @@ class ToDoScreensTest {
                     }
                 val scope = CoroutineScope(Dispatchers.Default)
                 runComposeUiTest {
-                    setContent { AppFrame(listOf(ToDoScreens(pages, ToDoSaves(pages, scope))), Place.TO_DO) }
+                    setContent { AppFrame(listOf(ToDoScreens(pages, ToDoSaves(pages, SaveQueues(scope)))), Place.TO_DO) }
                     waitForText("Not settled yet")
                     test()
                 }

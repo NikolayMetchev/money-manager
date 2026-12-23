@@ -275,7 +275,8 @@ page, in the same way:
 ### Closing
 
 Closing means quitting the app, or opening another database. **A question is asked only if the cloud doesn't have the changes
-made here.** (This is [question 51](../../decisions.md#undecided).)
+made here.** (This is [question 51](../../decisions.md#undecided).) What is still [being saved](transactions.md#saving) is
+waited for before that is looked at.
 
 ```
 ┌─ Close Home ───────────────────────────────────┐

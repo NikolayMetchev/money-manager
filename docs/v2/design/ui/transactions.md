@@ -367,7 +367,11 @@ flowchart TD
 - **The next one can be changed meanwhile.** Saves are done one after another, and each is worked out on top of the one
   before.
 - **Until it is saved, the row shows the old values** and "Saving". What isn't true yet is never shown as if it were.
-- **Leaving the app while something is being saved, or is waiting for an answer,** asks first.
+- **Closing the app, or taking the copy from the cloud, while something is being saved** waits for it, whichever page it
+  was saved from. "Go back" stays, and the save goes on. It happens before the [cloud is asked about](wizard.md#closing),
+  so that the upload has what was saved.
+- **What waits for an answer is asked about first,** as going on without answering drops it. So is what couldn't be saved
+  meanwhile.
 - **Joining always shows what it will do,** and so does changing an account for all. The comparison says "Working out what
   this changes" until it is known, and can be left.
 

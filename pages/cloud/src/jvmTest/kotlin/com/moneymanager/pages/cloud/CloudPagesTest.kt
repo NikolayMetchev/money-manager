@@ -136,6 +136,28 @@ class CloudPagesTest {
         }
 
     @Test
+    fun `the copy is not taken while what is being saved may not be left`() =
+        computers { laptop, phone ->
+            laptop.create()
+            laptop.connect()
+            phone.openFromCloud()
+            laptop.add("Holidays")
+            val _ = laptop.pages.upload()
+            var asked = 0
+            val waiting =
+                CloudPages(phone.databases, phone.clouds, DeviceMemory(phone.settings), CoroutineScope(Dispatchers.Default)) {
+                    asked++
+                    false
+                }
+            val _ = waiting.look()
+
+            assertEquals(CloudDone.Done, waiting.download())
+
+            assertEquals(1, asked)
+            assertFalse("Holidays" in phone.categories())
+        }
+
+    @Test
     fun `two copies that differ say what changed here and either can be kept`() =
         computers { laptop, phone ->
             laptop.create()

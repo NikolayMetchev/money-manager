@@ -40,7 +40,7 @@ data class Saves<K, P>(
     /** The one saved last. */
     val saved: Done<K, P>? = null,
 ) {
-    /** Leaving the app now would lose something, so it asks first. */
+    /** Leaving the app now would lose something, so it waits or asks first. See [SaveQueues]. */
     val busy: Boolean get() = saving.isNotEmpty()
 
     data class Asking<K, P>(
@@ -58,7 +58,7 @@ data class Saves<K, P>(
  * Saves that nobody waits for (docs/v2/design/ui/transactions.md, "Saving"). The form closes, the saves are done one
  * after another, each on top of the one before, and [state] says which are still going. [scope] ends them.
  */
-class SaveQueue<K : Any, P>(
+class SaveQueue<K : Any, P> internal constructor(
     scope: CoroutineScope,
 ) {
     private class Job<K, P>(

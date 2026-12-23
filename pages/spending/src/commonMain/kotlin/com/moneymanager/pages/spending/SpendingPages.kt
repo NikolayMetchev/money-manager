@@ -19,10 +19,9 @@ import com.moneymanager.core.queries.TransactionFilter
 import com.moneymanager.core.queries.withAllIn
 import com.moneymanager.coroutines.ioDispatcher
 import com.moneymanager.pages.parts.SaveOutcome
-import com.moneymanager.pages.parts.SaveQueue
+import com.moneymanager.pages.parts.SaveQueues
 import com.moneymanager.pages.parts.Signs
 import kotlinx.coroutines.CoroutineDispatcher
-import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.withContext
 import kotlinx.datetime.LocalDate
 
@@ -40,13 +39,13 @@ class SpendingPages(
     private val database: MoneyManagerDatabase,
     private val today: () -> LocalDate,
     private val stamp: () -> ChangeStamp,
-    scope: CoroutineScope,
+    queues: SaveQueues,
     private val dispatcher: CoroutineDispatcher = ioDispatcher,
 ) {
     private val queries = SpendingQueries(database)
 
     /** By what was saved, such as the name of who was paid. */
-    val saves = SaveQueue<String, Unit>(scope)
+    val saves = queues.queue<String, Unit>()
 
     fun today(): LocalDate = today.invoke()
 

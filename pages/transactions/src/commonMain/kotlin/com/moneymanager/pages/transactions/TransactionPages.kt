@@ -30,7 +30,7 @@ import com.moneymanager.core.queries.records
 import com.moneymanager.core.queries.totals
 import com.moneymanager.coroutines.ioDispatcher
 import com.moneymanager.pages.parts.SaveOutcome
-import com.moneymanager.pages.parts.SaveQueue
+import com.moneymanager.pages.parts.SaveQueues
 import com.moneymanager.pages.parts.Signs
 import com.moneymanager.pages.parts.TypedAmount
 import com.moneymanager.pages.parts.figure
@@ -39,7 +39,6 @@ import com.moneymanager.pages.parts.typedDate
 import com.moneymanager.pages.why.called
 import com.moneymanager.pages.why.consequences
 import kotlinx.coroutines.CoroutineDispatcher
-import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.withContext
 import kotlinx.datetime.DatePeriod
 import kotlinx.datetime.LocalDate
@@ -114,12 +113,12 @@ data class Purchase(
 
 /**
  * The Transactions place: its list, the form of a payment and what its page can do. It reads through `core/queries` and
- * hands the engine one request for each action. Saves are done one after another on [scope], and nothing waits for them.
+ * hands the engine one request for each action. Saves are done one after another in one of [queues], and nothing waits for them.
  */
 class TransactionPages(
     private val database: MoneyManagerDatabase,
     private val stamp: () -> ChangeStamp,
-    scope: CoroutineScope,
+    queues: SaveQueues,
     private val zone: TimeZone = TimeZoneContext.System.currentTimeZone(),
     private val dispatcher: CoroutineDispatcher = ioDispatcher,
 ) {
@@ -131,7 +130,7 @@ class TransactionPages(
     val joining = Joining(database, stamp, dispatcher)
 
     /** By the transaction, or [ADDING]. What a question shows is what else would change. */
-    val saves = SaveQueue<Long, List<String>>(scope)
+    val saves = queues.queue<Long, List<String>>()
 
     suspend fun choices(): Choices =
         withContext(dispatcher) {
