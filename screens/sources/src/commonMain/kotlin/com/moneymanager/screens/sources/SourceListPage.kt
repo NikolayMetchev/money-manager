@@ -57,7 +57,10 @@ internal fun PaneScope.SourceListPage(
 ) {
     val run by runs.state.collectAsState()
     var changed by rememberSaveable { mutableStateOf(0) }
-    val result by read(pages, run, changed) { pages.list() }
+    val result by read(pages, run, changed) {
+        val list = pages.list()
+        list to pages.nowRead(list)
+    }
     val scope = rememberCoroutineScope()
     val files =
         rememberMultipleBinaryFilePicker(listOf("*/*")) { picked ->
@@ -112,7 +115,19 @@ internal fun PaneScope.SourceListPage(
         }
         RunLine(run) { open(ReportRef) }
         LinkRow("What is covered", { open(CoverageRef) })
-        ReadContent(result) { list -> Sources(list, runs, filter.stillIn(list), onFilter) }
+        ReadContent(result) { [list, readable] ->
+            for (now in readable) {
+                LinkRow(
+                    now.says,
+                    {
+                        runs.readAgain(now.sources)
+                        open(ReportRef)
+                    },
+                    writes = true,
+                )
+            }
+            Sources(list, runs, filter.stillIn(list), onFilter)
+        }
     }
 }
 

@@ -74,6 +74,7 @@ fun AppFrame(
     tasks: TaskManager? = null,
     header: @Composable () -> Unit = {},
     onOpen: (Place) -> Unit = {},
+    drops: @Composable (show: (PageRef) -> Unit) -> Modifier = { Modifier },
 ) {
     var navigation by remember(opensWith) { mutableStateOf(Navigation(Location(opensWith))) }
     var more by remember { mutableStateOf(false) }
@@ -168,9 +169,12 @@ fun AppFrame(
         LaunchedEffect(location, more) {
             if (!focused) focus.requestFocus()
         }
+        // What is dropped is shown beside the list of the place where one is, and going back returns there.
+        val dropped = drops { ref -> moveTo(navigation.open(navigation.current.opened(0, ref))) }
         Surface(
             Modifier
                 .fillMaxSize()
+                .then(dropped)
                 .mouseButtonNavigation(onBack = ::back, onForward = ::forward)
                 .onPreviewKeyEvent { it.navigates(::back, ::forward) || it.searches(::search) }
                 .onFocusChanged { focused = it.hasFocus }

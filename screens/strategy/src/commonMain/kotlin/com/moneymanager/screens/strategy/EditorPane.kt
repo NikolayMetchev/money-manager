@@ -45,6 +45,8 @@ internal val THREE_COLUMNS = 720.dp
 internal fun PaneScope.EditorPane(
     session: EditorSession,
     ref: StrategyRef,
+    /** Told the name under which a proposed strategy was saved. */
+    made: PaneScope.(String) -> Unit,
     onDone: () -> Unit,
 ) {
     val state by session.state.collectAsState()
@@ -81,7 +83,7 @@ internal fun PaneScope.EditorPane(
                 onDone()
                 close()
             }
-            TopLine(state, session)
+            TopLine(state, session) { name -> made(name) }
             if (state.text == null) Choices(sections, shown, { section = it }, { it.title })
         }
         Rule()
@@ -133,6 +135,7 @@ private fun PaneScope.Heading(
 private fun TopLine(
     state: EditorState,
     session: EditorSession,
+    made: (String) -> Unit,
 ) {
     val picker =
         rememberMultipleBinaryFilePicker(listOf("*/*")) { picked ->
@@ -154,7 +157,12 @@ private fun TopLine(
             }
             state.sampleProblem?.let { Words(it, style = Theme.type.small, color = Theme.colours.wrong) }
         }
-        PrimaryButton(PageAction(state.saveLabel, enabled = state.canSave, run = session::save, writes = true))
+        val save = {
+            val new = state.new
+            val name = state.draft?.name.orEmpty()
+            session.save { if (new) made(name) }
+        }
+        PrimaryButton(PageAction(state.saveLabel, enabled = state.canSave, run = save, writes = true))
     }
     FlowRow(horizontalArrangement = Arrangement.spacedBy(20.dp), itemVerticalAlignment = Alignment.CenterVertically) {
         if (state.draft?.api == null) {

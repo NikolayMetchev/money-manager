@@ -25,6 +25,8 @@ import com.moneymanager.core.imports.prepareFolders
 import com.moneymanager.core.imports.prepareReadAgain
 import com.moneymanager.core.imports.preview
 import com.moneymanager.core.imports.previewOnCopy
+import com.moneymanager.core.imports.sourceKey
+import com.moneymanager.core.imports.without
 import com.moneymanager.core.model.AccountRecord
 import com.moneymanager.core.model.ChangeStamp
 import com.moneymanager.core.model.Device
@@ -32,6 +34,7 @@ import com.moneymanager.core.model.Fact
 import com.moneymanager.core.model.SourceKey
 import com.moneymanager.core.queries.HistoryQueries
 import com.moneymanager.core.queries.SetupQueries
+import com.moneymanager.core.queries.SourceQueries
 import com.moneymanager.core.strategy.FolderScanner
 import com.moneymanager.core.strategy.HttpTransport
 import com.moneymanager.core.strategy.SourceFile
@@ -100,6 +103,9 @@ class Runs(
     private var keepBoth = true
     private var onlyNewRemoves = 0
 
+    /** What a person has typed of each PDF and not yet added, by its source, so a report put aside doesn't lose it. */
+    private val drafts = mutableMapOf<Long, Map<Int, List<String>>>()
+
     fun addFiles(files: List<SourceFile>) {
         if (files.isEmpty()) return
         gather("Reading ${count(files.size, "file")}") { run, scope -> run.prepareFiles(scope, files) }
@@ -122,6 +128,57 @@ class Runs(
 
     fun readAgain(sources: Set<SourceKey>) {
         gather("Reading again") { run, scope -> run.prepareReadAgain(scope, sources = sources) }
+    }
+
+    /** Reads the file [source] with the strategy a person chose for it. It can only read what its columns allow. */
+    fun readAs(
+        source: Long,
+        strategy: String,
+    ) = readChosen(source, strategy, drafts[source])
+
+    /**
+     * Reads the PDF [source] with [typed] as the text of those pages, counted from 0. With none typed, each page is read by
+     * itself again.
+     */
+    fun type(
+        source: Long,
+        typed: Map<Int, List<String>>,
+    ) {
+        drafts[source] = typed
+        readChosen(source, strategy = null, typed)
+    }
+
+    /** What was typed of [source] and not added, if anything. */
+    fun typedDraft(source: Long): Map<Int, List<String>>? = drafts[source]?.takeIf { it.isNotEmpty() }
+
+    private fun readChosen(
+        source: Long,
+        strategy: String?,
+        typed: Map<Int, List<String>>?,
+    ) {
+        var key: SourceKey? = null
+        gather("Reading", replaces = { key }) { run, scope ->
+            val found = checkNotNull(SourceQueries(ledger.database).overview(source)) { "The file is gone" }
+            key = found.source.key
+            run.prepareReadAgain(scope, sources = setOf(found.source.key), readAs = strategy, typed = typed)
+        }
+    }
+
+    /** Leaves out a file that isn't added: it is no longer waiting, and is under "Removed". */
+    fun leaveOutFile(source: SourceKey) {
+        work("Leaving it out") {
+            ledger.applyOnly(ImportRequest(time = stamp(), sourceChanges = mapOf(source to SourceChange.REMOVE)))
+            val run = run
+            val current = adding
+            if (run != null && current != null) {
+                val rest = current.without(source)
+                adding = rest
+                shown(run, rest)
+            } else {
+                reset()
+                mutableState.value = RunState.Message("It is left out. It is under Removed, and can be restored.")
+            }
+        }
     }
 
     fun remove(sources: Set<SourceKey>) {
@@ -197,13 +254,15 @@ class Runs(
 
     private fun gather(
         what: String,
+        /** The file that what is read takes the place of in the open report, if it is there. */
+        replaces: () -> SourceKey? = { null },
         read: suspend (ImportRun, TaskScope) -> Adding,
     ) = work(what) { scope ->
         // Any number are added together, so what comes while a report is open goes into it.
         val open = run.takeIf { adding != null && kind == ReportKind.ADDING }
         val current = open ?: ImportRun.start(ledger, device())
         val found = read(current, scope)
-        val before = if (open != null) adding else null
+        val before = if (open != null) adding?.let { old -> replaces()?.let { old.without(it) } ?: old } else null
         val all = current.addUnasked(if (before == null) found else before + found)
         run = current
         adding = all
@@ -280,6 +339,7 @@ class Runs(
                             changeView(report, saved = true, change = saved)
                         }
                     reset()
+                    drafts.clear()
                     mutableState.value = RunState.Shown(done)
                 }
 
@@ -337,13 +397,18 @@ class Runs(
                 emptyList()
             }
         val report = saved?.first ?: shown.report
+        val context = reportContext(ledger.database)
+        val kept =
+            shown.adding.questions
+                .mapNotNull { question -> context.sourceIds[question.sourceKey()]?.let { question to it } }
+                .toMap()
         return reportView(
             ReportKind.ADDING,
             report,
             saved = saved != null,
             questions = shown.adding.questions,
             notes = shown.notes,
-            context = reportContext(ledger.database),
+            context = context.copy(questionSources = kept),
             answers = this,
             extra = only,
             toAgree = shown.adding.toAgree,

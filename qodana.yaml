@@ -213,6 +213,7 @@ exclude:
       # [5] — the LazyListScope.items(List) extension, which the linter doesn't resolve; removing the import breaks the build.
       - screens/search/src/commonMain/kotlin/com/moneymanager/screens/search/SearchScreens.kt
       - screens/sources/src/commonMain/kotlin/com/moneymanager/screens/sources/SourcePageContent.kt
+      - screens/sources/src/commonMain/kotlin/com/moneymanager/screens/sources/UnreadContent.kt
       # Native interop requires this in Bazel, while Qodana analyses the JVM model.
       - utils/parsers/ocr/src/nativeMain/kotlin/com/moneymanager/ocr/Ocr.native.kt
       # [5] — the LazyListScope.items(List) extension, called by employmentBranch on a receiver the linter
@@ -634,7 +635,7 @@ exclude:
     paths:
       # [2] - temporary: saveSecrets, setUnasked, makeSigningKey: used only higher in the stack. This line goes with the first use.
       - core/strategy/src/commonMain/kotlin/com/moneymanager/core/strategy/Connections.kt
-      # [2] - temporary: otherDateFormats, guessStrategy: used only higher in the stack. This line goes with the first use.
+      # [2] - temporary: otherDateFormats: used only higher in the stack. This line goes with the first use.
       - core/strategy/src/commonMain/kotlin/com/moneymanager/core/strategy/Guess.kt
       # [2] - temporary: DownloadFile: used only higher in the stack. This line goes with the first use.
       - core/strategy/src/commonMain/kotlin/com/moneymanager/core/strategy/KeptResponses.kt

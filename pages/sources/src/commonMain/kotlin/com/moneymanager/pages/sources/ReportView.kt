@@ -22,11 +22,16 @@ data class ReportView(
     val undo: PageAction? = null,
 )
 
+/** What a list of accounts to choose from is called. */
+const val MERGE_LABEL = "It is one I have…"
+
 /** A question with its answers, such as which account a file is for. */
 data class ReportQuestion(
     val title: String,
     val about: String,
     val answers: List<PageAction>,
+    /** The page of the file that it is about, where it is kept. */
+    val source: Long? = null,
 )
 
 data class BalanceLine(
@@ -55,4 +60,6 @@ data class ReportRow(
     val transaction: Long? = null,
     val source: Long? = null,
     val actions: List<PageAction> = emptyList(),
+    /** One of these can be chosen from a list that is searched: the accounts that a new one is. */
+    val choices: List<PageAction> = emptyList(),
 )
