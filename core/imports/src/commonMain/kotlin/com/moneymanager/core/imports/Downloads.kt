@@ -33,6 +33,8 @@ suspend fun ImportRun.prepareDownloads(
     strategies: Set<String>,
     full: Boolean,
     clock: () -> Instant = { Clock.System.now() },
+    /** With these, only they are downloaded. */
+    only: Set<String> = emptySet(),
 ): Adding {
     var adding = nothing()
     val apis =
@@ -48,7 +50,11 @@ suspend fun ImportRun.prepareDownloads(
         vault.state.value !is VaultState.NoFile &&
             runCatchingCancellable { connections.restore() }
                 .fold({ false }) { it is CredentialVaultLockedException || throw it }
-    val wanted = connections.list().filter { strategies.isEmpty() || it.strategy.name in strategies }
+    val wanted =
+        connections
+            .list()
+            .filter { strategies.isEmpty() || it.strategy.name in strategies }
+            .filter { only.isEmpty() || it.name in only }
     // One that needs its secrets says so itself.
     if (locked && wanted.none { it.requiredSecrets.isNotEmpty() }) {
         adding +=

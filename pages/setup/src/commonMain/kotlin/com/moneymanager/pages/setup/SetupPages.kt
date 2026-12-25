@@ -1,8 +1,13 @@
 package com.moneymanager.pages.setup
 
 import com.moneymanager.core.db.Ledger
+import com.moneymanager.core.engine.addLocalFolder
 import com.moneymanager.core.model.ChangeStamp
 import com.moneymanager.core.queries.SetupQueries
+import com.moneymanager.core.strategy.StoredStrategy
+import com.moneymanager.core.strategy.StrategyFiles
+import com.moneymanager.credentialvault.CredentialVault
+import com.moneymanager.pages.accounts.counted
 import com.moneymanager.pages.frame.APPEARANCE
 import com.moneymanager.pages.frame.Appearance
 import com.moneymanager.pages.frame.DEVICE_NAME
@@ -15,6 +20,18 @@ data class HomeRow(
     val says: String,
     val ref: PageRef,
     val ofDevice: Boolean,
+    /** [says] is what needs a person, rather than a count. */
+    val attention: Boolean = false,
+)
+
+/** A folder of the list. */
+data class FolderRow(
+    val id: Long,
+    val name: String,
+    val place: String,
+    val files: String,
+    /** It is on another device. */
+    val elsewhere: Boolean,
 )
 
 /** This device and how the app looks on it. */
@@ -31,11 +48,15 @@ data class AppPage(
  */
 class SetupPages(
     ledger: Ledger,
-    stamp: () -> ChangeStamp,
+    private val stamp: () -> ChangeStamp,
     private val memory: DeviceMemory,
     private val computersName: String,
     /** Null where the catalogue can't be read. */
     val catalogue: CataloguePages? = null,
+    /** Where the secrets of connections are. Null where there are none. */
+    vault: CredentialVault? = null,
+    /** Null where nothing can be shared. */
+    val sharing: SharingPages? = null,
     /** Hears of a new look, so that it is shown at once. */
     private val onAppearance: (Appearance) -> Unit = {},
 ) {
@@ -44,9 +65,29 @@ class SetupPages(
     val assets = AssetPages(ledger, stamp)
     val categories = CategoryPages(ledger, stamp)
     val places = PlacePages(ledger, stamp)
+    val strategies = StrategyPages(ledger.database, catalogue)
+    val connections = vault?.let { ConnectionPages(ledger.database, it) }
+    val names = NamesPages(ledger) { stamp().device }
+    private val database = ledger.database
 
-    /** The strategies in use, by name. */
-    suspend fun strategies(): List<String> = queries.strategies().filterNot { it.removed }.map { it.name }
+    suspend fun folders(): List<FolderRow> =
+        queries.folders().map { folder ->
+            // By the installation, as two computers may have one name, and a computer may be renamed.
+            val elsewhere = folder.driveId == null && folder.installation != stamp().device.installation
+            val place =
+                when {
+                    folder.driveId != null -> "Google Drive"
+                    elsewhere -> "On ${folder.device ?: "another device"}, not here"
+                    else -> "On this computer"
+                }
+            FolderRow(folder.id, folder.name, place, counted(folder.files, "file"), elsewhere)
+        }
+
+    /** Adds a folder of this device to look through. */
+    suspend fun addFolder(path: String) {
+        val name = path.trimEnd('/', '\\').substringAfterLast('/').substringAfterLast('\\')
+        database.addLocalFolder(name.ifEmpty { path }, path, stamp().device)
+    }
 
     suspend fun home(): List<HomeRow> {
         val defaults = queries.defaults()
@@ -54,20 +95,41 @@ class SetupPages(
         fun row(
             page: SetupPage,
             says: String,
-        ) = HomeRow(page.title, says, SetupRef(page), page.ofDevice)
+            needs: String? = null,
+        ) = HomeRow(page.title, needs ?: says, SetupRef(page), page.ofDevice, needs != null)
 
         fun count(number: Int) = number.toString()
         return listOf(
             row(SetupPage.PEOPLE, count(queries.peopleToArrange().size)),
             row(SetupPage.ASSETS, count(queries.assetsHeld().size)),
             row(SetupPage.CATEGORIES, count(queries.categories().size)),
-            row(SetupPage.STRATEGIES, count(queries.strategies().count { !it.removed })),
-            row(SetupPage.CONNECTIONS, count(queries.connections().size)),
-            row(SetupPage.FOLDERS, count(queries.folders().size)),
+            row(SetupPage.STRATEGIES, count(strategies.usable()), strategyNeeds()),
+            row(SetupPage.CONNECTIONS, count(queries.connections().size), connectionNeeds()),
+            row(SetupPage.FOLDERS, count(queries.folders().size), folderNeeds()),
             row(SetupPage.LOCATIONS, count(defaults.locations.size)),
             row(SetupPage.DEFAULTS, listOfNotNull(defaults.currency, defaults.location).joinToString()),
             row(SetupPage.APP, ""),
         )
+    }
+
+    private suspend fun strategyNeeds(): String? {
+        val differing = sharing?.differed() ?: 0
+        val unreadable = StrategyFiles(database).stored().count { it is StoredStrategy.Unreadable }
+        return when {
+            differing > 0 -> "$differing differ from the shared ones"
+            unreadable > 0 -> "$unreadable can't be read"
+            else -> null
+        }
+    }
+
+    private suspend fun connectionNeeds(): String? {
+        val failed = connections?.list()?.count { it.problem != null } ?: 0
+        return "$failed failed to download".takeIf { failed > 0 }
+    }
+
+    private suspend fun folderNeeds(): String? {
+        val away = folders().count { it.elsewhere }
+        return "$away not on this device".takeIf { away > 0 }
     }
 
     fun app(): AppPage = AppPage(memory.device[DEVICE_NAME], computersName, memory.device[APPEARANCE])

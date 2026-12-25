@@ -42,14 +42,14 @@ one works in the new design is in the [differences](../differences/).
 - [x] Add one file, or all, with progress, and stop half way: U3, U12
 - [x] Read a file again after a strategy changed, and see what will differ: E4, E10, U12
 - [ ] Remove what a file made, ignore it, restore it: E4, U12, U12d
-- [ ] Folders on disk and on Google Drive, with those inside them: S7, U22a
-- [ ] An account for a folder: S7, U22a
+- [x] Folders on disk and on Google Drive, with those inside them: S7, U22a
+- [x] An account for a folder: S7, U22a
 - [x] Download a folder again: S7, U12d
 - [x] What time is covered by files and downloads, for each account: U12a
 
 ## Downloads
 
-- [ ] Connections, with secrets in the password-protected file: S6, U22a
+- [x] Connections, with secrets in the password-protected file: S6, U22a
 - [x] Download what is new, or everything: S5, U12
 - [x] Download and import everything at once: S5, A5, U12
 - [x] See what was asked and answered: U12b
@@ -59,9 +59,9 @@ one works in the new design is in the [differences](../differences/).
 
 - [x] All 28 for files and 10 for APIs: S10 to S28
 - [ ] Make and change one, and see what it does to a real file: U24, U24c
-- [ ] The published catalogue, with updates: S8, U22a
-- [ ] Share them through Google Drive, and resolve what conflicts: S9, U22a
-- [ ] Give one to somebody as a file: S9, U22a
+- [x] The published catalogue, with updates: S8, U22a
+- [x] Share them through Google Drive, and resolve what conflicts: S9, U22a
+- [x] Give one to somebody as a file: S9, U22a
 
 ## What needs a person
 
@@ -91,7 +91,7 @@ one works in the new design is in the [differences](../differences/).
 - [x] A database on Google Drive, encrypted, that is locked when a newer copy exists: A2, U28
 - [x] Choosing what to keep when closing: A2, U28
 - [ ] A backup of the password-protected file: S6, U22b, A8
-- [ ] The wizard: U28, with the steps for connections and shared strategies in U22a
+- [x] The wizard: U28, with the steps for connections and shared strategies in U22a
 - [x] It remembers filters and the place that was open: A7, U3
 - [ ] What takes up space in a database, and tidying it: D12, U22b
 - [ ] Sample data: A6, U22b

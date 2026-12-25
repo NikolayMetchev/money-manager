@@ -3005,11 +3005,11 @@ app/ui/settings/src/commonTest/kotlin/com/moneymanager/ui/screens/settings/Setti
   updatingTheCryptoListReportsTheCountThenTheFailure
   sampleDataIsGeneratedOnlyAfterTheWarningAndAFailureIsShown
 app/ui/settings/src/commonTest/kotlin/com/moneymanager/ui/screens/settings/StrategyItemListTest.kt
-  rowsAreGroupedAndSyncedStartsCollapsed
-  clickingAGroupHeaderTogglesIt
-  aConflictOffersBothDirectionsAndAPullableRowATickbox
+  rowsAreGroupedAndSyncedStartsCollapsed -> screens/setup/src/jvmTest/kotlin/com/moneymanager/screens/setup/SetupInwardsScreensTest.kt: strategies are in two groups and the unused one opens and closes
+  clickingAGroupHeaderTogglesIt -> screens/setup/src/jvmTest/kotlin/com/moneymanager/screens/setup/SetupInwardsScreensTest.kt: strategies are in two groups and the unused one opens and closes
+  aConflictOffersBothDirectionsAndAPullableRowATickbox -> screens/setup/src/jvmTest/kotlin/com/moneymanager/screens/setup/SetupInwardsScreensTest.kt: a strategy that both sides changed offers to keep this one or take that one
 app/ui/settings/src/commonTest/kotlin/com/moneymanager/ui/screens/settings/StrategyKindDisplayNameTest.kt
-  theAssetListAndADatabasesOwnAssetsReadDifferently
+  theAssetListAndADatabasesOwnAssetsReadDifferently -> differs
 
 == Whole journeys through the app, the wizard, errors
 app/ui/core/src/commonTest/kotlin/com/moneymanager/ui/ErrorScreenTest.kt

@@ -25,7 +25,10 @@ import com.moneymanager.screens.parts.rememberAsking
 import kotlinx.coroutines.launch
 
 @Composable
-internal fun PaneScope.PeoplePane(pages: SetupPages) {
+internal fun PaneScope.PeoplePane(
+    pages: SetupPages,
+    outside: SetupOutside?,
+) {
     val result by read(pages) { pages.people.list() }
     var find by rememberSaveable { mutableStateOf("") }
     var adding by remember { mutableStateOf(false) }
@@ -44,6 +47,7 @@ internal fun PaneScope.PeoplePane(pages: SetupPages) {
                     onClick = { open(PersonRef(person.id)) },
                 )
             }
+            NamesActions(pages, outside)
         }
     }
     if (adding) {

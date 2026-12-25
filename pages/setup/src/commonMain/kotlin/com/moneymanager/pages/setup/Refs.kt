@@ -41,3 +41,13 @@ data class CategoryRef(
 data class LocationRef(
     val location: Long,
 ) : PageRef
+
+/** The page of one strategy. */
+data class StrategyPageRef(
+    val name: String,
+) : PageRef
+
+/** The page of one connection. */
+data class ConnectionRef(
+    val connection: Long,
+) : PageRef

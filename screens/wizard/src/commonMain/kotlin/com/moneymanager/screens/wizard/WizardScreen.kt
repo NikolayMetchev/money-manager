@@ -42,7 +42,9 @@ import com.moneymanager.screens.parts.Theme
 import com.moneymanager.screens.parts.Words
 import com.moneymanager.screens.parts.rememberAsking
 import com.moneymanager.screens.setup.CatalogueContent
+import com.moneymanager.screens.setup.ConnectionsContent
 import com.moneymanager.screens.setup.DefaultsFields
+import com.moneymanager.screens.setup.SharingContent
 import kotlinx.coroutines.launch
 
 /**
@@ -75,7 +77,10 @@ fun WizardScreen(
         Loading(what = "Reading the database")
         return
     }
-    val steps = shown.steps.filter { it != WizardStep.FOLDERS || content.folders }
+    val steps =
+        shown.steps
+            .filter { it != WizardStep.FOLDERS || content.folders }
+            .filter { it != WizardStep.CONNECTIONS || content.connections != null }
     val index = at.coerceIn(0, steps.lastIndex)
     val step = steps[index]
     val last = index == steps.lastIndex
@@ -93,11 +98,30 @@ fun WizardScreen(
             Words(step.title, style = Theme.type.heading)
             Words(step.why)
             when (step) {
-                WizardStep.DATABASE -> Words("It is made, and it is open. Nothing else to do here.")
-                WizardStep.STRATEGIES -> CatalogueContent(content.catalogue)
-                WizardStep.DEFAULTS -> DefaultsStep(pages, content) { move(-1) }
-                WizardStep.FOLDERS -> FoldersStep(pages, content.sources)
-                WizardStep.CLOUD -> CloudStep(pages) { revision++ }
+                WizardStep.DATABASE -> {
+                    Words("It is made, and it is open. Nothing else to do here.")
+                }
+
+                WizardStep.STRATEGIES -> {
+                    content.sharing?.let { SharingContent(it, content.connections?.vault) { revision++ } }
+                    CatalogueContent(content.catalogue)
+                }
+
+                WizardStep.DEFAULTS -> {
+                    DefaultsStep(pages, content) { move(-1) }
+                }
+
+                WizardStep.FOLDERS -> {
+                    FoldersStep(pages, content.sources)
+                }
+
+                WizardStep.CONNECTIONS -> {
+                    content.connections?.let { ConnectionsContent(it, revision, chosen = null, onOpen = null) }
+                }
+
+                WizardStep.CLOUD -> {
+                    CloudStep(pages) { revision++ }
+                }
             }
         }
         Rule()
