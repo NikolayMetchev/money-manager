@@ -269,6 +269,7 @@ Its page opens like any other, with its rows or its text, and says how near it w
 │                                                                    │
 │   Look for a published strategy                                  › │
 │   Read it as …                                                     │
+│   Type it as a payslip or P60                              (a PDF) │
 │   Make a strategy from this file                                 › │
 │   Leave it out                                                     │
 ```
@@ -285,7 +286,8 @@ Its page opens like any other, with its rows or its text, and says how near it w
 
 **When it is the PDF that can't be read,** such as a poor scan, a person types what it says:
 
-- **For a payslip or a P60 that was read** it can also be the [form in Pay](pay.md), beside the page.
+- **A payslip or a P60** can also be typed in the [form in Pay](pay.md#correcting-what-was-misread), beside the page, whether
+  the file was read or not. The page of a PDF that gave no payment offers it.
 - **For any file** it is the text, line by line, beside the page. It starts with what was read, and one page can be corrected
   alone. The strategy reads what was typed as if it had been printed.
 - **It says that it was typed,** and what was read by itself is still there to go back to.

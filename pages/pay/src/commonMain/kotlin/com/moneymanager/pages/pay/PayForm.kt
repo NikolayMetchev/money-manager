@@ -63,6 +63,36 @@ data class NewJob(
     val assets: List<AssetName>,
 )
 
+/** A file that nothing read, which is typed: what kind of document it is and whose is chosen on the form. */
+data class FromFile(
+    val name: String,
+    /** The jobs that there are, to say that it is one of theirs. */
+    val jobs: List<JobName>,
+)
+
+data class JobName(
+    val subject: String,
+    val name: String,
+)
+
+/** What a person chose for a file that is typed. What isn't chosen is what the file's own words say. */
+data class FileChoice(
+    val document: Boolean? = null,
+    /** The subject of a job, or empty for one that isn't here. */
+    val job: String? = null,
+    /** The pay day, or the last day of the year of a P60. */
+    val date: LocalDate? = null,
+)
+
+/** The first day of the year that [date] is in, where years begin on the day of [start]. */
+internal fun yearOfDay(
+    date: LocalDate,
+    start: LocalDate,
+): LocalDate {
+    val same = LocalDate(date.year, start.month, start.day)
+    return if (same <= date) same else LocalDate(date.year - 1, start.month, start.day)
+}
+
 /** The one form of payslips and of the documents of a year. */
 data class PayForm(
     val mode: FormMode,
@@ -92,6 +122,8 @@ data class PayForm(
     val missing: Pair<LocalDate, LocalDate>? = null,
     /** A job that there is nothing of: the person names it, and says when its years begin. */
     val job: NewJob? = null,
+    /** Set where the form types a file that nothing read. */
+    val fromFile: FromFile? = null,
 ) {
     private fun sum(vararg kinds: PayLineKind): BigDecimal =
         lines
@@ -139,7 +171,8 @@ data class PayForm(
                 "Say what each line is"
             }
 
-            lines.any { it.account.isBlank() } -> {
+            // What a new job earns comes from its employer, whatever the name is in the end.
+            lines.any { it.account.isBlank() && (job == null || it.kind in CHOSEN_ACCOUNT) } -> {
                 "Say where each line goes"
             }
 
@@ -171,12 +204,17 @@ data class PayForm(
 
     /** The form with its job named, and its year the one of the pay day. */
     internal fun named(today: LocalDate): PayForm {
-        val new = job ?: return this
-        val starts = typedDate(new.yearStarts, today) ?: return this
         val day = typedDate(date, today) ?: return this
-        val same = LocalDate(day.year, starts.month, starts.day)
-        val start = if (same <= day) same else LocalDate(day.year - 1, starts.month, starts.day)
-        return copy(subject = "${employer.trim()} #${employee.trim()}", yearStart = start)
+        // A typed file says its day last, so the year follows it.
+        val new = job ?: return if (fromFile == null) this else copy(yearStart = yearOfDay(day, yearStart))
+        val starts = typedDate(new.yearStarts, today) ?: return this
+        val from = employer.trim()
+        return copy(
+            subject = "$from #${employee.trim()}",
+            yearStart = yearOfDay(day, starts),
+            lines = lines.map { if (it.kind in CHOSEN_ACCOUNT) it else it.copy(account = from) },
+            totals = totals.map { if (it.account.isEmpty()) it.copy(account = from) else it },
+        )
     }
 
     /** Puts every total that was worked out into its field. */
@@ -200,6 +238,9 @@ data class PayForm(
     }
 
     companion object {
+        /** The kinds of line whose account a person chooses. The others are the employer's. */
+        private val CHOSEN_ACCOUNT = setOf(PayLineKind.DEDUCTION, PayLineKind.ON_TOP)
+
         internal fun value(text: String): BigDecimal? = (typedAmount(text, signed = true) as? TypedAmount.Amount)?.value
     }
 }
