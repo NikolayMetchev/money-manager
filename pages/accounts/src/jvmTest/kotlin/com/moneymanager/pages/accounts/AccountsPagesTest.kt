@@ -209,6 +209,7 @@ class AccountsPagesTest {
             val merging = assertNotNull(pages.merging(old, monzo))
             assertEquals("Monzo", merging.survivor.name)
             confirm(pages.merge(merging.survivor, merging.other, "Monzo"))
+            assertNull(pages.merging(old, monzo))
             val merged = assertNotNull(pages.about(monzo)).sections.single { it.title == "Merged into it" }.lines
             val line = merged.single { it.value == "Old pot" }
             confirm(pages.remove(monzo, assertNotNull(line.removal)))
