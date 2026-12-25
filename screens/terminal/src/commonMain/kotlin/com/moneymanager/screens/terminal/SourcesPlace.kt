@@ -10,11 +10,16 @@ import com.jakewharton.mosaic.modifier.Modifier
 import com.jakewharton.mosaic.ui.Box
 import com.jakewharton.mosaic.ui.Color
 import com.jakewharton.mosaic.ui.Column
+import com.moneymanager.core.queries.SourceKind
 import com.moneymanager.core.queries.SourceState
 import com.moneymanager.core.strategy.SourceFile
 import com.moneymanager.files.expandTilde
+import com.moneymanager.files.freeName
+import com.moneymanager.files.isRegularFile
 import com.moneymanager.files.readBytes
+import com.moneymanager.files.writeAtomically
 import com.moneymanager.pages.parts.Standing
+import com.moneymanager.pages.sources.ExportedSource
 import com.moneymanager.pages.sources.FolderRef
 import com.moneymanager.pages.sources.RunState
 import com.moneymanager.pages.sources.SourceRef
@@ -35,12 +40,35 @@ internal val SOURCES_KEYS =
         KeyBinding("Enter", "Open the source"),
     )
 
+/** What can be saved as a file. */
+private val EXPORTED = setOf(SourceKind.FILE, SourceKind.DOWNLOAD)
+
+/** Asks for a folder and saves the source there. */
+private fun askExport(
+    scope: PlaceScope,
+    source: Long,
+) {
+    scope.ask("Folder to save it in") { typed ->
+        if (typed.isNotBlank()) save(scope.pages.sources.exported(listOf(source)), Path(expandTilde(typed.trim())))
+    }
+}
+
+/** Writes each of [sources] into [folder], in no file's place. */
+private fun save(
+    sources: List<ExportedSource>,
+    folder: Path,
+) = sources.forEach { source ->
+    val name = freeName(source.name) { isRegularFile(Path(folder, it)) }
+    writeAtomically(Path(folder, name), source.bytes)
+}
+
 internal val SOURCE_KEYS =
     listOf(
         KeyBinding("r", "Read it again, or add it"),
         KeyBinding("x", "Remove it, or leave it out"),
         KeyBinding("s", "Read it as a strategy"),
         KeyBinding("t", "Type what a PDF says"),
+        KeyBinding("e", "Export it to a folder"),
         KeyBinding("Esc", "Back"),
     )
 
@@ -262,6 +290,7 @@ internal fun SourcePlace(
             "s read it as".takeIf { page?.unread?.readAs?.isNotEmpty() == true },
             if (waiting) "x leave it out" else "x remove",
             "t type what it says".takeIf { page?.pdf == true },
+            "e export".takeIf { page?.overview?.source?.kind in EXPORTED },
         )
     val header = listOfNotNull(page?.let { heading(it.overview.source.name) }, note(offers.joinToString(" · ")))
 
@@ -297,7 +326,10 @@ internal fun SourcePlace(
             }
 
             else -> {
-                return false
+                // Exporting changes nothing, so no report follows it.
+                val exports = event.key == "e" && current.overview.source.kind in EXPORTED
+                if (exports) askExport(scope, source)
+                return exports
             }
         }
         // What it does is shown as a report, on the place itself.

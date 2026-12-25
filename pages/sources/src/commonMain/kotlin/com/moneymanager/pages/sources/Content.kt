@@ -12,6 +12,8 @@ enum class ContentView(
     val title: String,
 ) {
     ROWS("Rows"),
+    ITEMS("Items"),
+    REQUESTS("Requests"),
     PAGES("Pages"),
     TABLES("Tables"),
 }

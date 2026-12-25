@@ -863,7 +863,67 @@ AND (:words = '' OR EXISTS (
     SELECT 1 FROM sheet_cell
     WHERE sheet_cell.source_id = sheet_row.source_id AND sheet_cell.sheet = sheet_row.sheet
     AND sheet_cell.row_number = sheet_row.row_number AND instr(lower(sheet_cell.value), lower(:words)) > 0))
+AND (:only_sheet < 0 OR sheet_row.sheet = :only_sheet)
+-- Each of the columns that are narrowed holds a ticked value, or is empty where the empty value is ticked. A row has one
+-- cell for a column at most, so counting them says whether all of them do.
+AND (:narrowed = 0 OR :narrowed = (
+    SELECT count(*) FROM sheet_cell
+    WHERE sheet_cell.source_id = sheet_row.source_id AND sheet_cell.sheet = sheet_row.sheet
+    AND sheet_cell.row_number = sheet_row.row_number
+    AND (CAST(sheet_cell.column_number AS TEXT) || ':' || sheet_cell.value) IN :ticked)
+    + :may_be_empty - (
+    SELECT count(*) FROM sheet_cell
+    WHERE sheet_cell.source_id = sheet_row.source_id AND sheet_cell.sheet = sheet_row.sheet
+    AND sheet_cell.row_number = sheet_row.row_number AND sheet_cell.column_number IN :empty_columns))
 ORDER BY sheet_row.sheet, sheet_row.row_number LIMIT :size;
+
+-- The values that a column holds, to choose among.
+columnValues:
+SELECT DISTINCT sheet_cell.value AS cell_text
+FROM sheet_cell LEFT JOIN sheet_column USING (source_id, sheet, column_number)
+WHERE sheet_cell.source_id = :source AND sheet_cell.sheet = :sheet AND sheet_cell.column_number = :column_number
+AND sheet_cell.value <> coalesce(sheet_column.name, '')
+AND (:words = '' OR instr(lower(sheet_cell.value), lower(:words)) > 0)
+ORDER BY sheet_cell.value LIMIT :size;
+
+columnHasEmpty:
+SELECT EXISTS (
+    SELECT 1 FROM sheet_row
+    WHERE sheet_row.source_id = :source AND sheet_row.sheet = :sheet
+    AND EXISTS (
+        SELECT 1 FROM sheet_cell WHERE sheet_cell.source_id = sheet_row.source_id
+        AND sheet_cell.sheet = sheet_row.sheet AND sheet_cell.row_number = sheet_row.row_number)
+    AND NOT EXISTS (
+        SELECT 1 FROM sheet_cell WHERE sheet_cell.source_id = sheet_row.source_id
+        AND sheet_cell.sheet = sheet_row.sheet AND sheet_cell.row_number = sheet_row.row_number
+        AND sheet_cell.column_number = :column_number)
+);
+
+-- What became of the items of a download, by the request and the place of each.
+itemPayments:
+SELECT record_line_json_path.request_id, record_line_json_path.path,
+    coalesce(transaction_record_match.transaction_id, 0) AS transaction_id, coalesce(record_set_aside.reason, '') AS set_aside
+FROM record_line_json_path
+JOIN record_line ON record_line.id = record_line_json_path.line_id
+JOIN transaction_record ON transaction_record.id = record_line.record_id
+LEFT JOIN transaction_record_match ON transaction_record_match.record_id = transaction_record.id
+LEFT JOIN record_set_aside ON record_set_aside.record_id = transaction_record.id
+WHERE record_line_json_path.source_id = ?;
+
+itemsThatAreOrders:
+SELECT DISTINCT order_record_json_path.request_id, order_record_json_path.json_path
+FROM order_record_json_path JOIN api_request ON api_request.id = order_record_json_path.request_id
+WHERE api_request.source_id = ?;
+
+itemFacts:
+SELECT DISTINCT entity_record_fact_json_path.request_id, entity_record_fact_json_path.path
+FROM entity_record_fact_json_path JOIN api_request ON api_request.id = entity_record_fact_json_path.request_id
+WHERE api_request.source_id = ?;
+
+itemsUnread:
+SELECT api_item_error.request_id, api_item_error.path, api_item_error.reason
+FROM api_item_error JOIN api_request ON api_request.id = api_item_error.request_id
+WHERE api_request.source_id = ?;
 
 -- The first bytes of a kept file, which say what kind it is without reading all of it.
 fileStart:

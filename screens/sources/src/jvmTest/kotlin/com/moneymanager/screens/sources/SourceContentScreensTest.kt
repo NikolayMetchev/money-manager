@@ -3,6 +3,7 @@ package com.moneymanager.screens.sources
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.hasScrollToNodeAction
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isToggleable
 import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onFirst
@@ -273,11 +274,51 @@ class SourceContentScreensTest {
             waitForText(download.name)
             onAllNodesWithText(download.name).onLast().performScrollTo().performClick()
             waitForText("Read again")
+            waitUntil(timeoutMillis = 30_000) { runCatching { detail().performScrollToNode(hasText("Requests")) }.isSuccess }
+            onNodeWithText("Requests").performClick()
             waitUntil(timeoutMillis = 30_000) { runCatching { detail().performScrollToNode(hasText(request.title)) }.isSuccess }
             onAllNodesWithText(request.title).onFirst().performClick()
             waitUntil(timeoutMillis = 30_000) {
                 runCatching { detail().performScrollToNode(hasText(request.answer.first())) }.isSuccess
             }
+        }
+
+    @Test
+    fun `the rows of a file are filtered by a column and say what they became`() =
+        shown { app ->
+            app.add(SourceFile("card.pdf", pdf(LINES)))
+            waitForText("card.pdf")
+            onAllNodesWithText("card.pdf").onFirst().performScrollTo().performClick()
+            waitForText("Export")
+            waitForText("Corner Shop")
+            onNodeWithText("description").performClick()
+            waitForText("Show the rows where description is")
+            onNode(hasText("Corner Shop") and isToggleable()).performClick()
+            waitForText("description: Corner Shop")
+            onNodeWithText("Done").performClick()
+            onNodeWithText("description: Corner Shop").performClick()
+            waitUntil(timeoutMillis = 30_000) { onAllNodesWithText("description: Corner Shop").fetchSemanticsNodes().isEmpty() }
+            onNodeWithText("A payment", substring = true).assertExists()
+        }
+
+    @Test
+    fun `a download opens to its items with what became of each`() =
+        shown { app ->
+            generateSampleData(app.ledger.database, SampleSize(0), seed = 1, now = NOW)
+            val download =
+                app.pages
+                    .list()
+                    .sources
+                    .first { it.kind == SourceKind.DOWNLOAD }
+            assertEquals(listOf(ContentView.ITEMS, ContentView.REQUESTS), app.pages.views(download.id))
+            waitForText(download.name)
+            onAllNodesWithText(download.name).onLast().performScrollTo().performClick()
+            waitForText("Export")
+            waitUntil(timeoutMillis = 30_000) {
+                runCatching { detail().performScrollToNode(hasText("tx_api_1", substring = true)) }.isSuccess
+            }
+            onNodeWithText("tx_api_1", substring = true).assertExists()
+            onNodeWithText("A payment", substring = true).assertExists()
         }
 
     @Test

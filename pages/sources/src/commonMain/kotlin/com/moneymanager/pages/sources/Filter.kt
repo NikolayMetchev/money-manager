@@ -120,6 +120,8 @@ data class ChosenSources(
     val readAgain: Set<SourceKey>,
     val remove: Set<SourceKey>,
     val restore: Set<SourceKey>,
+    /** Those that can be saved as files. */
+    val export: List<Long> = emptyList(),
 )
 
 fun chosenSources(
@@ -134,5 +136,6 @@ fun chosenSources(
         keys { it.state != SourceState.REMOVED && it.kind != SourceKind.TYPED },
         keys { it.state == SourceState.IN_USE },
         keys { it.state == SourceState.REMOVED },
+        there.filter { it.kind == SourceKind.FILE || it.kind == SourceKind.DOWNLOAD }.map { it.id },
     )
 }

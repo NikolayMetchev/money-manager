@@ -1,6 +1,7 @@
 package com.moneymanager.core.queries
 
 import app.cash.sqldelight.async.coroutines.awaitAsList
+import app.cash.sqldelight.async.coroutines.awaitAsOne
 import com.moneymanager.core.db.sql.MoneyManagerDatabase
 import kotlin.time.Instant
 
@@ -71,6 +72,9 @@ data class SourceRowEntry(
     val cellColumns: List<Long> = emptyList(),
 )
 
+/** Rows of every sheet. */
+const val ANY_SHEET: Long = -1
+
 /** A row of a source, to read the following ones from. */
 data class RowPosition(
     val sheet: Long,
@@ -135,6 +139,28 @@ class SourceQueries(
             .awaitAsList()
             .associate { it.column_number to it.name }
 
+    /** The sheets of a file with their names, in order. A file that is no workbook has one, or none if nothing read it. */
+    suspend fun sheets(source: Long): List<Pair<Long, String>> =
+        database.filesQueries
+            .sheets(source)
+            .awaitAsList()
+            .map { it.sheet to it.name }
+
+    /** Up to [limit] of the values that a column holds, in order, the empty one first if some row has none. */
+    suspend fun columnValues(
+        source: Long,
+        sheet: Long,
+        column: Long,
+        words: String,
+        limit: Int,
+    ): List<String> =
+        database.transactionWithResult {
+            val queries = database.queriesQueries
+            val empty = words.isBlank() && queries.columnHasEmpty(source, sheet, column).awaitAsOne()
+            listOfNotNull("".takeIf { empty }) +
+                queries.columnValues(source, sheet, column, words.trim(), limit.toLong()).awaitAsList()
+        }
+
     /** What a download asked, in order, with the answer that was kept. */
     suspend fun requests(source: Long): List<SourceRequest> =
         database.transactionWithResult {
@@ -170,18 +196,34 @@ class SourceQueries(
 
     /**
      * The first [limit] rows of a file that are [filter] and hold [words] in some cell, without the row that only names
-     * the columns.
+     * the columns. With [sheet], only those of that sheet. Each column of [values] holds one of its values, of which the
+     * empty one stands for an empty cell.
      */
     suspend fun rowsShown(
         source: Long,
         limit: Int,
         filter: RowFilter,
         words: String,
+        sheet: Long = ANY_SHEET,
+        values: Map<Long, Set<String>> = emptyMap(),
     ): List<SourceRowEntry> =
         database.transactionWithResult {
+            val narrowed = values.filterValues { it.isNotEmpty() }
+            val empty = narrowed.filterValues { "" in it }.keys
             database.queriesQueries
-                .sourceRowsShown(source, -1, -1, filter.name, words.trim(), limit.toLong())
-                .awaitAsList()
+                .sourceRowsShown(
+                    source = source,
+                    sheet = -1,
+                    row = -1,
+                    outcome = filter.name,
+                    words = words.trim(),
+                    only_sheet = sheet,
+                    narrowed = narrowed.size.toLong(),
+                    ticked = narrowed.flatMap { [column, ticked] -> ticked.filter { it.isNotEmpty() }.map { "$column:$it" } },
+                    may_be_empty = empty.size.toLong(),
+                    empty_columns = empty,
+                    size = limit.toLong(),
+                ).awaitAsList()
                 .map { entry(source, it.sheet, it.row_number, it.error) }
         }
 

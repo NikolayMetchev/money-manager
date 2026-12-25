@@ -2810,12 +2810,12 @@ app/ui/imports/csv/src/commonTest/kotlin/com/moneymanager/ui/components/csv/CsvP
   duplicateLink_clickInvokesDuplicateSourceCallbackWithAmountSign
   duplicateLink_withoutDuplicateSourceCallbackIsNotClickable
 app/ui/imports/csv/src/commonTest/kotlin/com/moneymanager/ui/components/csv/CsvRowFilterTest.kt
-  an empty filter keeps every row
-  ticked values of one column keep rows with any of them
-  columns combine with and
-  a blank value can be ticked and status filters too
-  unticking everything in a column removes its filter
-  distinct values are sorted and include blank
+  an empty filter keeps every row -> pages/sources/src/commonTest/kotlin/com/moneymanager/pages/sources/SourceContentTest.kt: the rows of a file are under its columns and the date and the amount stay
+  ticked values of one column keep rows with any of them -> pages/sources/src/commonTest/kotlin/com/moneymanager/pages/sources/SourceContentTest.kt: ticked values narrow by each column and the empty one can be ticked
+  columns combine with and -> pages/sources/src/commonTest/kotlin/com/moneymanager/pages/sources/SourceContentTest.kt: ticked values narrow by each column and the empty one can be ticked
+  a blank value can be ticked and status filters too -> pages/sources/src/commonTest/kotlin/com/moneymanager/pages/sources/SourceContentTest.kt: ticked values narrow by each column and the empty one can be ticked
+  unticking everything in a column removes its filter -> pages/sources/src/commonTest/kotlin/com/moneymanager/pages/sources/SourceContentTest.kt: ticked values narrow by each column and the empty one can be ticked
+  distinct values are sorted and include blank -> pages/sources/src/commonTest/kotlin/com/moneymanager/pages/sources/SourceContentTest.kt: ticked values narrow by each column and the empty one can be ticked
 app/ui/imports/csv/src/commonTest/kotlin/com/moneymanager/ui/screens/csv/BulkFileImportTest.kt
   summarises imported and skipped files
   keeps importing after a failure and reports it

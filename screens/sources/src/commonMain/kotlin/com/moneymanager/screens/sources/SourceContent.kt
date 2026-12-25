@@ -4,7 +4,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.lazy.LazyListScope
-import androidx.compose.foundation.lazy.items
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -14,18 +13,12 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.moneymanager.core.queries.PdfPlace
-import com.moneymanager.core.queries.RowFilter
-import com.moneymanager.pages.frame.PageRef
-import com.moneymanager.pages.frame.TransactionRef
 import com.moneymanager.pages.parts.PageAction
-import com.moneymanager.pages.parts.Standing
 import com.moneymanager.pages.sources.RequestLine
-import com.moneymanager.pages.sources.RowLine
 import com.moneymanager.pages.sources.SourcePages
 import com.moneymanager.pages.sources.TableContent
 import com.moneymanager.screens.frame.PageRead
 import com.moneymanager.screens.frame.PaneScope
-import com.moneymanager.screens.parts.FilterBar
 import com.moneymanager.screens.parts.Folded
 import com.moneymanager.screens.parts.ListRow
 import com.moneymanager.screens.parts.PickerButton
@@ -40,63 +33,7 @@ import com.moneymanager.screens.why.pdfPage
 import com.moneymanager.screens.why.pdfPageCount
 
 /** How many rows of a file are shown at first, and how many more each time. */
-private const val ROWS = 200
-
-private val RowFilter.title: String
-    get() =
-        when (this) {
-            RowFilter.ALL -> "All rows"
-            RowFilter.UNREAD -> "Unread"
-            RowFilter.PAYMENT -> "Payments"
-            RowFilter.WAITING -> "Not counted yet"
-            RowFilter.NOTHING -> "Nothing made of them"
-        }
-
-/** The rows of a file: those that couldn't be read at first, where there are any. */
-@Composable
-internal fun PaneScope.rowsContent(
-    pages: SourcePages,
-    source: Long,
-    unread: Long,
-    version: Any?,
-): LazyListScope.() -> Unit {
-    var picked by rememberSaveable(source) { mutableStateOf<RowFilter?>(null) }
-    var words by rememberSaveable(source) { mutableStateOf("") }
-    var shown by rememberSaveable(source) { mutableIntStateOf(ROWS) }
-    val filter = picked ?: if (unread > 0) RowFilter.UNREAD else RowFilter.ALL
-    val result by read(pages, source, version, shown, filter, words) { pages.rows(source, shown, filter, words) }
-    val rows = (result as? PageRead.Ready)?.value
-    return {
-        item("row filters") {
-            FilterBar(words, { words = it }, "Search the rows", choices = {
-                PickerButton(filter.title, { _ ->
-                    PickerRows(RowFilter.entries.map { PickerRow(it.title, marked = it == filter) { picked = it } })
-                })
-            })
-        }
-        if (rows != null) {
-            if (rows.isEmpty()) item("no rows") { Words("No row is like that") }
-            rows(rows) { open(it) }
-            if (rows.size >= shown) item("more") { TextAction(PageAction("Show more rows") { shown += ROWS }) }
-        }
-    }
-}
-
-private fun LazyListScope.rows(
-    rows: List<RowLine>,
-    openRow: (PageRef) -> Unit,
-) {
-    items(rows, key = { "row ${it.position.sheet} ${it.position.row}" }) { row ->
-        ListRow(
-            row.values.joinToString("  ·  ") { [_, value] -> value },
-            about = row.became,
-            standing = Standing.DIFFERS.takeIf { row.unread },
-            date = row.number,
-            onClick = (row.event ?: row.transaction?.let(::TransactionRef))?.let { to -> ({ openRow(to) }) },
-        )
-        Rule()
-    }
-}
+internal const val ROWS = 200
 
 /** A PDF's pages, one at a time: the page itself, then the text that was read from it. */
 @Composable
