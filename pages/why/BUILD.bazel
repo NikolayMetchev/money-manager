@@ -56,6 +56,7 @@ kmp_test(
         "//core/queries",
         "//core/strategy",
         "@maven_kmp//:kotlinx_datetime",
+        "//utils/bigdecimal",
     ],
     jvm_srcs = glob(["src/jvmTest/kotlin/**/*.kt"]),
 )

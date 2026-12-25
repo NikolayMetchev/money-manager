@@ -52,18 +52,32 @@ class HistoryPages(
     suspend fun choices(): HistoryChoices {
         val accounts = AccountQueries(database).snapshot()
         val setup = SetupQueries(database)
+        val gone = queries.goneEntities().map { Pick(it.first, it.second) }
+        val goneIds = gone.mapTo(mutableSetOf()) { it.id }
         return HistoryChoices(
             accounts =
                 accounts.accounts
                     .mapNotNull { entry -> (entry.account.key as? AccountKey.Linked)?.let { Pick(it.id, entry.account.name) } }
+                    .filterNot { it.id in goneIds }
                     .sortedBy { it.name.lowercase() },
-            people = accounts.people.map { Pick(it.id, it.name) }.sortedBy { it.name.lowercase() },
-            assets = setup.assets().map { Pick(it.id, it.symbol) }.sortedBy { it.name.lowercase() },
+            people =
+                accounts.people
+                    .map { Pick(it.id, it.name) }
+                    .filterNot { it.id in goneIds }
+                    .sortedBy { it.name.lowercase() },
+            assets =
+                setup
+                    .assets()
+                    .map { Pick(it.id, it.symbol) }
+                    .filterNot { it.id in goneIds }
+                    .sortedBy { it.name.lowercase() },
             categories =
                 database.categoriesQueries
                     .activeCategories()
                     .awaitAsList()
                     .map { Pick(it.id, it.name) },
+            gone = gone.sortedBy { it.name.lowercase() },
+            goneCategories = queries.removedCategories().map { Pick(it.first, it.second) },
             sources =
                 SourceQueries(database)
                     .listing()

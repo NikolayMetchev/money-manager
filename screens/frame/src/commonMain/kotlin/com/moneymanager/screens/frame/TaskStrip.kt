@@ -39,6 +39,8 @@ private const val FINISHED_SHOWN = 2
 internal fun TaskStrip(
     manager: TaskManager,
     modifier: Modifier = Modifier,
+    /** What a finished task's message leads to, if anything. */
+    leadsTo: (Long) -> PageAction? = { null },
 ) {
     val tasks by manager.tasks.collectAsState()
     var dismissed by remember { mutableStateOf(emptySet<Long>()) }
@@ -64,7 +66,7 @@ internal fun TaskStrip(
                     val elapsed = remember(task.id, seconds) { formatElapsedTime(task.elapsed()) }
                     RunningTask(task, children, elapsed) { manager.cancel(task.id) }
                 } else {
-                    FinishedTask(task) { dismissed = dismissed + task.id }
+                    FinishedTask(task, leadsTo(task.id)) { dismissed = dismissed + task.id }
                 }
                 children.filter { it.status == TaskStatus.FAILED }.forEach {
                     Verdict(Standing.DIFFERS, it.title, reason = it.progress.detail)
@@ -93,13 +95,14 @@ private fun RunningTask(
 @Composable
 private fun FinishedTask(
     task: TaskState,
+    leads: PageAction?,
     onDismiss: () -> Unit,
 ) {
     val dismiss = PageAction("Dismiss", run = onDismiss)
     val took = "Took ${formatElapsedTime(task.elapsed())}"
     if (task.status == TaskStatus.FAILED) {
-        Verdict(Standing.DIFFERS, task.title, reason = "${task.progress.detail}  ·  $took", actions = listOf(dismiss))
+        Verdict(Standing.DIFFERS, task.title, reason = "${task.progress.detail}  ·  $took", actions = listOfNotNull(leads, dismiss))
     } else {
-        Notice("${task.title}: ${task.progress.detail}  ·  $took", action = dismiss)
+        Notice("${task.title}: ${task.progress.detail}  ·  $took", action = dismiss, leads = leads)
     }
 }

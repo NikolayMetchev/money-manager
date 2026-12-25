@@ -44,6 +44,7 @@ import com.moneymanager.files.lastModifiedEpochMs
 import com.moneymanager.files.readBytes
 import com.moneymanager.localsettings.desktopLocalSettings
 import com.moneymanager.pages.cloud.CloudPages
+import com.moneymanager.pages.frame.ChangeRef
 import com.moneymanager.pages.frame.DeviceMemory
 import com.moneymanager.pages.frame.Opening
 import com.moneymanager.pages.frame.Place
@@ -272,6 +273,7 @@ private fun OpenDatabase(
                 onPeople = session::rememberPeople,
                 changes = session.changes,
                 tasks = session.tasks,
+                leadsTo = { task -> session.changeOf(task)?.let(::ChangeRef) },
                 header = { CloudHeader(cloudPages, session.app.vault) },
                 onOpen = session::opened,
                 drops = { show ->

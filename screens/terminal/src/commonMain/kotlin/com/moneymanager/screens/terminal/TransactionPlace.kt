@@ -2,6 +2,7 @@ package com.moneymanager.screens.terminal
 
 import androidx.compose.runtime.Composable
 import com.moneymanager.core.queries.AccountKey
+import com.moneymanager.pages.sources.SourceRef
 import com.moneymanager.pages.why.FactPart
 import com.moneymanager.pages.why.History
 import com.moneymanager.pages.why.TransactionWhy
@@ -22,6 +23,7 @@ private class TransactionRead(
 internal fun TransactionPlace(
     scope: PlaceScope,
     transaction: Long,
+    change: Long? = null,
 ) {
     val state = scope.session.transactionPages.getOrPut(transaction) { TransactionPageState() }
     val pages = scope.pages
@@ -79,12 +81,27 @@ internal fun TransactionPlace(
                     amount.parts.forEach { [name, figure] -> add(note(columns("    $name", figure.toString(), width))) }
                 }
                 if (value.history.lines.isNotEmpty()) add(heading("History"))
-                for (change in value.history.lines) {
-                    add(Line("${change.title} · ${change.at} · ${change.device}", key = "change ${change.change}"))
-                    change.differences.forEach { add(note("    $it")) }
+                for (entry in value.history.lines) {
+                    add(Line("${entry.title} · ${entry.at} · ${entry.device}", key = "change ${entry.change}"))
+                    entry.differences.forEach { add(note("    $it")) }
+                    entry.copied.forEach { copy ->
+                        add(
+                            Line(
+                                "    ${copy.says}",
+                                key = "copy ${entry.change} ${copy.source}",
+                                open = { scope.session.open(SourceRef(copy.source)) },
+                            ),
+                        )
+                    }
+                    // The entry that a change led here to is unfolded: the payment as it was then.
+                    if (entry.change == change) entry.whole.forEach { [name, said] -> add(note("      $name  $said")) }
                 }
             }
         }
+    if (change != null && change != state.shownChange && value != null) {
+        state.shownChange = change
+        state.cursor.choose(lines, "change $change")
+    }
     val header = listOfNotNull(value?.let { heading(columns(it.why.title, it.why.date, width)) })
 
     Page(header, lines, state.cursor, width, scope.height) { event ->

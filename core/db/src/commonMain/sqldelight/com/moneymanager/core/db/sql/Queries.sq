@@ -284,7 +284,8 @@ changeSources:
 SELECT change_source.source_id, change_source.action FROM change_source WHERE change_source.change_id = ? ORDER BY change_source.source_id;
 
 changeEntities:
-SELECT entity_history.entity_id, entity.name AS entity_name, entity_history.action, entity_history.label, entity_history.value
+SELECT entity_history.entity_id, entity.name AS entity_name, entity.kind, entity_history.action, entity_history.label,
+    entity_history.value
 FROM entity_history LEFT JOIN entity ON entity.id = entity_history.entity_id
 WHERE entity_history.change_id = ? ORDER BY entity_history.id;
 
@@ -473,6 +474,18 @@ WHERE change_source.change_id = ? ORDER BY change_source.source_id;
 
 changeThatMade:
 SELECT change_id FROM transaction_made WHERE transaction_id = ?;
+
+-- The lines that a change started to count from a comparison, among those of one transaction.
+changeCopiedLines:
+SELECT coalesce(min(record_line.id), 0) AS line_id, record_line.source_id
+FROM decision
+JOIN decision_adopt ON decision_adopt.decision_id = decision.id
+JOIN decision_transaction_record ON decision_transaction_record.decision_id = decision.id
+JOIN transaction_record_match ON transaction_record_match.record_id = decision_transaction_record.record_id
+JOIN record_line ON record_line.record_id = decision_transaction_record.record_id
+WHERE decision.change_id = :change AND transaction_record_match.transaction_id = :transaction
+GROUP BY record_line.source_id
+ORDER BY record_line.source_id;
 
 -- Which comparison each file of one is of.
 sourceComparisons:

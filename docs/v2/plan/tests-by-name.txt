@@ -2604,10 +2604,10 @@ app/ui/transactions/src/commonTest/kotlin/com/moneymanager/ui/screens/transactio
 app/ui/audit/src/commonTest/kotlin/com/moneymanager/ui/audit/AuditScreenTest.kt
   showsAnErrorWhenHistoryCannotBeLoaded -> screens/frame/src/commonTest/kotlin/com/moneymanager/screens/frame/AppFrameTest.kt: a_read_that_fails_says_why_and_can_be_tried_again
 app/ui/audit/src/commonTest/kotlin/com/moneymanager/ui/audit/SourceInfoSectionTest.kt
-  sourceAndFieldUpdateIndependently
-  aCopyLinksToTheSourceFileRowItCopies
-  aCopyNamesItsFileWhereNothingOpensIt
-  aReconciliationWriteWithNoCopiedRowSaysOnlyReconciliation
+  sourceAndFieldUpdateIndependently -> differs
+  aCopyLinksToTheSourceFileRowItCopies -> pages/why/src/jvmTest/kotlin/com/moneymanager/pages/why/CopiedHistoryTest.kt: a payment counted from a source says so and leads to the row that it copies
+  aCopyNamesItsFileWhereNothingOpensIt -> differs
+  aReconciliationWriteWithNoCopiedRowSaysOnlyReconciliation -> pages/why/src/jvmTest/kotlin/com/moneymanager/pages/why/CopiedHistoryTest.kt: a payment counted from a source says so and leads to the row that it copies
 
 == Editors of strategies and rules
 app/ui/components/rules/src/commonTest/kotlin/com/moneymanager/ui/components/rules/SettlementWindowEditorTest.kt

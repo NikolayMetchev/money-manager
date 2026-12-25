@@ -22,6 +22,7 @@ import com.jakewharton.mosaic.ui.TextStyle
 import com.moneymanager.credentialvault.VaultState
 import com.moneymanager.files.expandTilde
 import com.moneymanager.pages.accounts.AccountRef
+import com.moneymanager.pages.frame.ChangeRef
 import com.moneymanager.pages.frame.Place
 import com.moneymanager.pages.frame.TransactionRef
 import com.moneymanager.pages.sources.SourceRef
@@ -168,6 +169,7 @@ private fun Body(
                 Place.ACCOUNTS -> AccountsPlace(scope)
                 Place.TRANSACTIONS -> TransactionsPlace(scope)
                 Place.SOURCES -> SourcesPlace(scope)
+                Place.HISTORY -> HistoryPlace(scope)
                 Place.SET_UP -> SetUpPlace(scope)
                 else -> Unit
             }
@@ -176,8 +178,9 @@ private fun Body(
         is Shown.AtPage -> {
             when (val ref = shown.ref) {
                 is AccountRef -> AccountPlace(scope, ref)
-                is TransactionRef -> TransactionPlace(scope, ref.transaction)
+                is TransactionRef -> TransactionPlace(scope, ref.transaction, ref.change)
                 is SourceRef -> SourcePlace(scope, ref.source)
+                is ChangeRef -> ChangePlace(scope, ref.change)
                 else -> Unit
             }
         }
@@ -296,6 +299,7 @@ private fun HelpOverlay(
                     Place.ACCOUNTS -> ACCOUNTS_KEYS
                     Place.TRANSACTIONS -> TRANSACTIONS_KEYS
                     Place.SOURCES -> SOURCES_KEYS
+                    Place.HISTORY -> HISTORY_KEYS
                     else -> SET_UP_KEYS
                 }
             }
@@ -304,6 +308,7 @@ private fun HelpOverlay(
                 when (shown.ref) {
                     is AccountRef -> ACCOUNT_KEYS
                     is TransactionRef -> TRANSACTION_KEYS
+                    is ChangeRef -> CHANGE_KEYS
                     else -> SOURCE_KEYS
                 }
             }

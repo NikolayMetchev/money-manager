@@ -96,6 +96,13 @@ data class Difference(
     val after: String,
 )
 
+/** A file that something was counted from, with a line of it. The name is empty once the file is erased. */
+data class CopiedLine(
+    val source: Long,
+    val name: String,
+    val line: Long,
+)
+
 data class HistoryEntry(
     val cause: ChangeCause,
     /** This change made the transaction. */
@@ -103,6 +110,8 @@ data class HistoryEntry(
     val differences: List<Difference>,
     /** The transaction as this change left it, or as it found it if it took it away. */
     val whole: WholeVersion?,
+    /** What this change started to count from a comparison. */
+    val copied: List<CopiedLine> = emptyList(),
 )
 
 /** A transaction as it was at one time. */
@@ -405,15 +414,25 @@ class WhyQueries(
                         kept.change == made,
                         differences(kept.before, after[index]),
                         (after[index] ?: kept.before).whole(names),
+                        copied(kept.change, transaction),
                     )
                 }
             if (made == null || altered.any { it.cause.change == made }) {
                 altered
             } else {
                 val first = versions.kept.lastOrNull()?.before ?: versions.now
-                altered + HistoryEntry(cause(made, ours), true, emptyList(), first?.whole(names))
+                altered + HistoryEntry(cause(made, ours), true, emptyList(), first?.whole(names), copied(made, transaction))
             }
         }
+
+    private suspend fun copied(
+        change: Long,
+        transaction: Long,
+    ): List<CopiedLine> =
+        database.queriesQueries
+            .changeCopiedLines(change, transaction)
+            .awaitAsList()
+            .map { CopiedLine(it.source_id, sources.require(it.source_id).name, it.line_id) }
 
     private suspend fun cause(
         change: Long,

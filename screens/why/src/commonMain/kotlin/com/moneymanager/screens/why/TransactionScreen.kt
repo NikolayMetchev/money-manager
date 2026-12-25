@@ -42,7 +42,7 @@ internal fun PaneScope.TransactionPage(
     ReadContent(result) { [why, gone, history] ->
         val asking = rememberWhyAsking(pages, ref.transaction)
         if (why == null) {
-            Gone(gone, history, asking)
+            Gone(gone, history, asking, ref.change)
         } else {
             val added = extras?.run { extrasOf(ref.transaction) } ?: PageExtras()
             WhyOf(why, history, asking, ref, added)
@@ -59,6 +59,7 @@ private fun PaneScope.Gone(
     gone: GoneWhy?,
     history: History,
     asking: WhyAsking,
+    change: Long?,
 ) {
     DetailPage(
         "This payment is gone",
@@ -72,7 +73,7 @@ private fun PaneScope.Gone(
                 ),
                 lockedLine(),
             ),
-        history = historyPart(history, asking) { open(ChangeRef(it)) },
+        history = historyPart(history, asking, { open(ChangeRef(it)) }, change) { open(it) },
     ) {
         if (gone != null) {
             items(gone.replacedBy.size) { index ->
@@ -125,7 +126,7 @@ private fun PaneScope.WhyOf(
                 why.didNotHappen.ifEmpty { null }?.let { VerdictLine(Standing.DIFFERS, it) },
                 lockedLine(),
             ),
-        history = historyPart(history, asking) { open(ChangeRef(it)) },
+        history = historyPart(history, asking, { open(ChangeRef(it)) }, ref.change) { open(it) },
     ) {
         extras.details(this)
         val shown = if (all) why.amounts.indices.toList() else why.largest

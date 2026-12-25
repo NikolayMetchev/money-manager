@@ -66,6 +66,9 @@ internal class TransactionPageState {
     val cursor = Cursor()
     var unfolded by mutableStateOf(emptySet<String>())
 
+    /** The change that the page was last opened from, once its entry was brought into sight. */
+    var shownChange: Long? = null
+
     fun toggle(key: String) {
         unfolded = if (key in unfolded) unfolded - key else unfolded + key
     }

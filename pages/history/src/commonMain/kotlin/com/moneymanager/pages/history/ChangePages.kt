@@ -23,10 +23,14 @@ import com.moneymanager.core.queries.HistoryQueries
 import com.moneymanager.core.queries.SetupQueries
 import com.moneymanager.core.queries.SourceAct
 import com.moneymanager.coroutines.ioDispatcher
+import com.moneymanager.pages.accounts.AccountRef
 import com.moneymanager.pages.parts.Figure
 import com.moneymanager.pages.parts.Standing
 import com.moneymanager.pages.parts.VerdictLine
 import com.moneymanager.pages.parts.figure
+import com.moneymanager.pages.setup.AssetPageRef
+import com.moneymanager.pages.setup.CategoryRef
+import com.moneymanager.pages.setup.PersonRef
 import kotlinx.coroutines.withContext
 
 /** Accounts and names that are listed; the rest is counted. */
@@ -78,7 +82,9 @@ class ChangePages(
                 accounts,
                 nameCount,
                 names,
-                facts.categories.map { categoryLine(facts, it) }.distinct(),
+                facts.categories
+                    .zip(facts.categoryIds) { change, category -> NameLine(categoryLine(facts, change), CategoryRef(category)) }
+                    .distinct(),
                 facts.sources
                     .filter { it.kind != ChangedSourceKind.TYPED }
                     .map { SourceLink(it.source, it.name) },
@@ -102,6 +108,8 @@ class ChangePages(
                 payment.description.ifBlank { "A payment" },
                 listOfNotNull(leg?.let { money(it.amount, it.asset, decimals) }),
                 accounts = payment.legs.mapNotNull { it.accountId }.toSet(),
+                day = payment.date,
+                exact = listOfNotNull(leg?.let { it.amount to it.asset }),
             )
         }
     }
@@ -313,18 +321,26 @@ class ChangePages(
             }
         }
 
-    private suspend fun names(change: Long): Pair<Int, List<String>> {
+    private suspend fun names(change: Long): Pair<Int, List<NameLine>> {
         val facts = HistoryQueries(database).change(change).entities
         val lines = facts.take(NAMES_SHOWN).map(::nameLine)
         val more = facts.size - lines.size
-        return facts.size to if (more > 0) lines + "and $more more" else lines
+        return facts.size to if (more > 0) lines + NameLine("and $more more") else lines
     }
 
-    private fun nameLine(fact: EntityChange): String {
+    private fun nameLine(fact: EntityChange): NameLine {
         val did = if (fact.added) "added" else "removed"
         val value = fact.value.takeUnless { fact.label.uppercase().replace(' ', '_') in ID_FACTS || it.toLongOrNull() != null }
         val what = listOfNotNull(fact.label, value).joinToString(" ")
-        return listOfNotNull(fact.name, "$what $did").joinToString(": ")
+        // What is gone altogether has no kind any more, so nothing says which page it had.
+        val ref =
+            when (fact.kind) {
+                "ACCOUNT" -> AccountRef(fact.entity)
+                "PERSON" -> PersonRef(fact.entity)
+                "ASSET" -> AssetPageRef(fact.entity)
+                else -> null
+            }
+        return NameLine(listOfNotNull(fact.name, "$what $did").joinToString(": "), ref)
     }
 
     private fun categoryLine(
@@ -410,6 +426,8 @@ class ChangePages(
             version.description.ifBlank { "A payment" },
             listOfNotNull(leg?.let { money(it.amount, it.asset.orEmpty(), decimals) }),
             accounts = version.legs.mapNotNull { it.accountId }.toSet(),
+            day = version.date,
+            exact = listOfNotNull(leg?.let { it.amount to it.asset.orEmpty() }),
         )
     }
 

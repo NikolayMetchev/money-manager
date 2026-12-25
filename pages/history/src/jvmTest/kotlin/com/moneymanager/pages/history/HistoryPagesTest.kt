@@ -29,6 +29,9 @@ import com.moneymanager.core.queries.ChangeFilter
 import com.moneymanager.core.queries.ChangeQueries
 import com.moneymanager.core.sampledata.SampleSize
 import com.moneymanager.core.sampledata.generateSampleData
+import com.moneymanager.pages.accounts.AccountRef
+import com.moneymanager.pages.frame.PageRef
+import com.moneymanager.pages.setup.CategoryRef
 import com.moneymanager.test.core.db.onTestDevice
 import com.moneymanager.test.core.db.withTestLedger
 import kotlinx.coroutines.test.runTest
@@ -162,6 +165,46 @@ class HistoryPagesTest {
             assertEquals(
                 listOf("You changed Coffee", "You changed Groceries"),
                 open.drop(1).take(2).map { (it as HistoryRow.One).line.title },
+            )
+        }
+
+    @Test
+    fun `what is gone can still be chosen and a change leads to what is still there`() =
+        history {
+            add(file("May.csv", "2026-05-02" to "Shop", "2026-05-03" to "Cafe"))
+            val shop = account("Shop")
+            val cafe = account("Cafe")
+            save(edits = listOf(Edit.Merge(shop, cafe)))
+            val choices = list.choices()
+            assertEquals(listOf("Shop"), choices.gone.map { it.name })
+            assertTrue(choices.accounts.none { it.id == shop })
+            assertEquals(2, titles(HistorySettings(entity = shop)).size)
+            assertEquals(listOf("Shop"), appliedFilters(HistorySettings(entity = shop), choices).map { it.first })
+            val merged = assertNotNull(changes.change(newest()))
+            // The page of a merged account is that of the one that stayed.
+            val kept: PageRef = AccountRef(shop)
+            assertTrue(merged.names.any { it.ref == kept })
+
+            save(edits = listOf(Edit.CreateCategory("Pets")))
+            val pets =
+                list
+                    .choices()
+                    .categories
+                    .single()
+            assertEquals(
+                CategoryRef(pets.id),
+                assertNotNull(changes.change(newest()))
+                    .categories
+                    .single()
+                    .ref,
+            )
+            save(edits = listOf(Edit.RemoveCategory(pets.id, null)))
+            assertEquals(
+                listOf("Pets"),
+                list
+                    .choices()
+                    .goneCategories
+                    .map { it.name },
             )
         }
 
