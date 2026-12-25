@@ -1,5 +1,6 @@
 package com.moneymanager.pages.sources
 
+import com.moneymanager.core.queries.RowPosition
 import com.moneymanager.pages.parts.Figure
 import com.moneymanager.pages.parts.PageAction
 
@@ -59,6 +60,8 @@ data class ReportRow(
     /** The payment it leads to, once it is saved. */
     val transaction: Long? = null,
     val source: Long? = null,
+    /** The row of [source] that it is about, to open it there. */
+    val at: RowPosition? = null,
     val actions: List<PageAction> = emptyList(),
     /** One of these can be chosen from a list that is searched: the accounts that a new one is. */
     val choices: List<PageAction> = emptyList(),

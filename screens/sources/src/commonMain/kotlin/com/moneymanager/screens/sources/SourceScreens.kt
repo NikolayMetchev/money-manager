@@ -14,6 +14,7 @@ import com.moneymanager.pages.sources.Runs
 import com.moneymanager.pages.sources.SourceFilter
 import com.moneymanager.pages.sources.SourcePages
 import com.moneymanager.pages.sources.SourceRef
+import com.moneymanager.pages.sources.SourceRowRef
 import com.moneymanager.pages.sources.TypingRef
 import com.moneymanager.screens.frame.PaneContent
 import com.moneymanager.screens.frame.Screens
@@ -42,6 +43,7 @@ class SourceScreens(
     override fun page(ref: PageRef): PaneContent? =
         when (ref) {
             is SourceRef -> ({ SourcePageContent(pages, runs, ref) })
+            is SourceRowRef -> ({ SourcePageContent(pages, runs, SourceRef(ref.source), ref.at) })
             is FolderRef -> ({ FolderPageContent(pages, runs, ref) })
             is ComparisonFilesRef -> ({ ComparisonFilesPage(pages, ref) })
             is ReportRef -> ({ ReportPage(runs, vault) })

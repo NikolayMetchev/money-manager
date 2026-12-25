@@ -1,5 +1,6 @@
 package com.moneymanager.pages.sources
 
+import com.moneymanager.core.queries.SourceSpot
 import com.moneymanager.pages.frame.FilteredByPerson
 import com.moneymanager.pages.frame.PageRef
 import com.moneymanager.pages.frame.WholeWidth
@@ -7,6 +8,12 @@ import com.moneymanager.pages.frame.WholeWidth
 /** The page of a source. */
 data class SourceRef(
     val source: Long,
+) : PageRef
+
+/** The page of a source, open at one of its rows or items. */
+data class SourceRowRef(
+    val source: Long,
+    val at: SourceSpot,
 ) : PageRef
 
 /** The report of what is being added, or was. There is one at a time. */
