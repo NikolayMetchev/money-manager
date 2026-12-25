@@ -3,6 +3,7 @@ package com.moneymanager.screens.spending
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -10,6 +11,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.moneymanager.pages.spending.CategoryModel
+import com.moneymanager.pages.spending.Period
 import com.moneymanager.pages.spending.SpendingPages
 import com.moneymanager.pages.transactions.TransactionListRef
 import com.moneymanager.screens.frame.PageRead
@@ -27,13 +29,23 @@ import com.moneymanager.screens.parts.Rule
 import com.moneymanager.screens.parts.Section
 import com.moneymanager.screens.parts.Theme
 import com.moneymanager.screens.parts.Words
+import kotlinx.datetime.LocalDate
 
 @Composable
 internal fun PaneScope.CategoryPane(
     pages: SpendingPages,
     state: SpendingState,
     category: Long,
+    day: LocalDate?,
 ) {
+    // Opened from a payment, it starts on the month of it. Another period that is chosen then stays.
+    var moved by rememberSaveable { mutableStateOf(false) }
+    LaunchedEffect(Unit) {
+        if (day != null && !moved) {
+            state.period = Period.month(day)
+            moved = true
+        }
+    }
     val started by read(pages) { pages.start() }
     val period = state.period ?: (started as? PageRead.Ready)?.value
     if (period == null) {

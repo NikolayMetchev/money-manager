@@ -83,6 +83,8 @@ data class UnexplainedPayment(
     val asset: AssetName,
     /** Above zero: what went out, or what came in. */
     val amount: BigDecimal,
+    /** Money came in from an account that was paid before, so it may be a refund. */
+    val paidBefore: Boolean = false,
 )
 
 /** The payments without a category to or from one account. */
@@ -94,4 +96,18 @@ data class UnexplainedGroup(
     val payments: List<UnexplainedPayment>,
     /** What the latest earlier payment to the same account was given. */
     val suggestion: CategoryName?,
+    /** What a bank calls most of these payments, or null if none says. */
+    val bank: BankCategory? = null,
+)
+
+/** The attribute that holds what a bank calls a payment. */
+const val BANK_CATEGORY = "Bank's category"
+
+/** What a bank calls a payment, in its own words. */
+data class BankCategory(
+    val words: String,
+    /** Who says it: the institution, else the strategy that read it. */
+    val saidBy: String,
+    /** The one category of that name, if there is exactly one. */
+    val category: CategoryName?,
 )

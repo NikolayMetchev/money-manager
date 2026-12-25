@@ -25,6 +25,8 @@ data class PaymentLine(
     val date: String,
     val description: String,
     val amount: Figure,
+    /** Money came in from an account that was paid before, so its purchase can be looked for. */
+    val findsPurchase: Boolean = false,
 )
 
 data class PaymentGroup(
@@ -35,6 +37,10 @@ data class PaymentGroup(
     /** One for each currency, the default first. */
     val totals: List<Figure>,
     val suggestion: CategoryName?,
+    /** Who calls it the name of the suggestion, or null if it is what an earlier payment was given. */
+    val accordingTo: String?,
+    /** Such as "Monzo says: Shopping", or null where no bank says or the suggestion already does. */
+    val bankSays: String?,
     /** Nobody has said where this went, so its payments have nothing in common. */
     val unidentified: Boolean,
     val payments: List<PaymentLine>,
@@ -105,12 +111,18 @@ class Uncategorised internal constructor(
         assets: List<AssetName>,
     ): PaymentGroup {
         val unidentified = group.account.key == AccountKey.Named(UNIDENTIFIED_ACCOUNT)
+        val bank = group.bank?.takeUnless { unidentified }
+        val suggestion = group.suggestion ?: bank?.category
+        val accordingTo = bank?.saidBy?.takeIf { group.suggestion == null && bank.category != null }
+        val says = bank?.takeIf { accordingTo == null && (it.category == null || it.category?.id != group.suggestion?.id) }
         return PaymentGroup(
             "${group.wentOut} ${group.account.key}",
             group.account.name,
             group.payments.size,
             totals(group.payments, assets),
-            group.suggestion,
+            suggestion.takeUnless { unidentified },
+            accordingTo,
+            says?.let { "${it.saidBy} says: ${it.words}" },
             unidentified,
             group.payments.map {
                 PaymentLine(
@@ -119,6 +131,7 @@ class Uncategorised internal constructor(
                     dateText(it.date),
                     it.description,
                     it.asset.written(it.amount, Signs.NONE),
+                    it.paidBefore,
                 )
             },
         )

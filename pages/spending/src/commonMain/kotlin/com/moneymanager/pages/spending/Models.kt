@@ -4,10 +4,12 @@ import com.moneymanager.core.queries.AssetKey
 import com.moneymanager.core.queries.TransactionFilter
 import com.moneymanager.pages.frame.PageRef
 import com.moneymanager.pages.parts.Figure
+import kotlinx.datetime.LocalDate
 
-/** The page of a category, for the period and currency that Spending is on. */
+/** The page of a category, for the period and currency that Spending is on, or for the month of [day]. */
 data class SpendingCategoryRef(
     val category: Long,
+    val day: LocalDate? = null,
 ) : PageRef
 
 /** The payments without a category, of the period that Spending is on, or of all time. */
@@ -136,3 +138,10 @@ data class CategoryModel(
     val every: TransactionFilter,
     val payments: Int,
 )
+
+/** One group of payments without a category, as its own page on a small screen. */
+data class UncategorisedGroupRef(
+    val group: String,
+    val wentOut: Boolean,
+    val allTime: Boolean,
+) : PageRef
