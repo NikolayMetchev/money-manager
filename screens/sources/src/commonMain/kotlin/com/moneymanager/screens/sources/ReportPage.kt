@@ -83,8 +83,10 @@ fun PaneScope.ReportContent(
     view: ReportView,
     /** Whether dismissing the report also leaves the page that shows it. */
     closes: Boolean = true,
+    /** Whether its heading leads back, which it doesn't where another page's heading does. */
+    backs: Boolean = true,
 ) {
-    PageHeading(view.title, facts = listOf(view.subtitle).filter { it.isNotEmpty() }, back = back)
+    PageHeading(view.title, facts = listOf(view.subtitle).filter { it.isNotEmpty() }, back = back.takeIf { backs })
     Verdict(if (view.needs) Standing.DIFFERS else Standing.AGREES, view.verdict)
     for (question in view.questions) {
         Section(question.title) {

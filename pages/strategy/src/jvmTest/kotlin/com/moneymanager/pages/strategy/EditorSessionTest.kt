@@ -1,6 +1,5 @@
 package com.moneymanager.pages.strategy
 
-import com.moneymanager.core.db.withInMemoryLedger
 import com.moneymanager.core.engine.ImportRequest
 import com.moneymanager.core.engine.applyRequest
 import com.moneymanager.core.engine.requireSaved
@@ -14,6 +13,7 @@ import com.moneymanager.core.strategy.StrategyJson
 import com.moneymanager.core.strategy.Value
 import com.moneymanager.core.strategy.readFile
 import com.moneymanager.test.core.db.onTestDevice
+import com.moneymanager.test.core.db.withTestLedger
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -66,13 +66,14 @@ private suspend fun EditorSession.settled(wanted: (EditorState) -> Boolean): Edi
 
 private fun editor(test: suspend (EditorSession, EditorPages) -> Unit) =
     runBlocking {
-        withInMemoryLedger { database ->
+        withTestLedger { ledger ->
+            val database = ledger.database
             StrategyFiles(database).add(STRATEGY)
             val account = AccountRecord(listOf(Fact("Example Bank")), emptyList())
             val file = SourceFile("example-june.csv", FILE.encodeToByteArray(), account)
             val read = readFile(file, NOW, listOf(StrategyJson.read(STRATEGY))) as FileReading.Read
             database.applyRequest(ImportRequest(listOf(read.file), NOW.onTestDevice())).requireSaved()
-            val pages = EditorPages(database)
+            val pages = EditorPages(ledger, TEST_STAMP)
             val session = EditorSession(pages, NAME, null, CoroutineScope(Dispatchers.Unconfined), Dispatchers.Unconfined)
             session.settled { it.reading != null }
             test(session, pages)

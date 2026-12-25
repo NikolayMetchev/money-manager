@@ -122,17 +122,23 @@ fun drawnPage(
 }
 
 /** The page itself with the line marked on it, then the text that was read from it with the same line marked. */
-fun LazyListScope.pdfPage(picture: PdfPicture) {
+fun LazyListScope.pdfPage(
+    picture: PdfPicture,
+    /** Whether it says how the page was read. */
+    told: Boolean = true,
+) {
     val place = picture.place
-    item("page") {
-        val how =
-            when (place.method) {
-                "OCR" -> "Read from a picture of the page"
-                "TYPED" -> "Typed by you"
-                "" -> "No text has been read from it yet"
-                else -> "Read from the file's text"
-            }
-        Words("Page ${place.page + 1} · $how", style = Theme.type.small, color = Theme.colours.quiet)
+    if (told) {
+        item("page") {
+            val how =
+                when (place.method) {
+                    "OCR" -> "Read from a picture of the page"
+                    "TYPED" -> "Typed by you"
+                    "" -> "No text has been read from it yet"
+                    else -> "Read from the file's text"
+                }
+            Words("Page ${place.page + 1} · $how", style = Theme.type.small, color = Theme.colours.quiet)
+        }
     }
     item("picture") {
         when (val drawing = picture.drawing) {

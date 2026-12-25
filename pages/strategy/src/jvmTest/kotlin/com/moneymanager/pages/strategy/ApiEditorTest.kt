@@ -1,6 +1,5 @@
 package com.moneymanager.pages.strategy
 
-import com.moneymanager.core.db.withInMemoryLedger
 import com.moneymanager.core.engine.ImportRequest
 import com.moneymanager.core.engine.previewRequest
 import com.moneymanager.core.strategy.Auth
@@ -25,6 +24,7 @@ import com.moneymanager.core.strategy.plan
 import com.moneymanager.core.strategy.problems
 import com.moneymanager.credentialvault.testing.unlockedCredentialVault
 import com.moneymanager.test.core.db.onTestDevice
+import com.moneymanager.test.core.db.withTestLedger
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
@@ -104,7 +104,8 @@ class ApiEditorTest {
         test: suspend (EditorSession, EditorPages, Server, Connections) -> Unit,
     ) {
         runBlocking {
-            withInMemoryLedger { database ->
+            withTestLedger { ledger ->
+                val database = ledger.database
                 StrategyFiles(database).add(BANK)
                 val vault = unlockedCredentialVault()
                 val connections = Connections(database, vault) { NOW }
@@ -117,7 +118,7 @@ class ApiEditorTest {
                     database.previewRequest(request).confirm()
                     server.asked.clear()
                 }
-                val pages = EditorPages(database, vault) { server }
+                val pages = EditorPages(ledger, TEST_STAMP, vault) { server }
                 val session = EditorSession(pages, NAME, null, CoroutineScope(Dispatchers.Unconfined))
                 session.settled { !downloaded || it.reading != null }
                 test(session, pages, server, connections)

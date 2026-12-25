@@ -1,6 +1,5 @@
 package com.moneymanager.pages.strategy
 
-import com.moneymanager.core.db.withInMemoryLedger
 import com.moneymanager.core.strategy.Condition
 import com.moneymanager.core.strategy.Rule
 import com.moneymanager.core.strategy.Sign
@@ -8,6 +7,7 @@ import com.moneymanager.core.strategy.Strategy
 import com.moneymanager.core.strategy.Then
 import com.moneymanager.core.strategy.Value
 import com.moneymanager.core.strategy.builtInStrategies
+import com.moneymanager.test.core.db.withTestLedger
 import kotlinx.coroutines.runBlocking
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -94,8 +94,8 @@ class RulesTest {
     @Test
     fun `every built in strategy is saved as it was opened`() {
         runBlocking {
-            withInMemoryLedger { database ->
-                val pages = EditorPages(database)
+            withTestLedger { ledger ->
+                val pages = EditorPages(ledger, TEST_STAMP)
                 for (strategy in builtInStrategies) {
                     val opened = pages.open(strategy.name)?.strategy
                     assertEquals(strategy, opened, strategy.name)
