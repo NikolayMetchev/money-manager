@@ -66,12 +66,12 @@ internal fun PaneScope.OverviewPane(
         }
     val adding =
         listOfNotNull(
-            PageAction("Add files…") { files.launch() },
-            PageAction("Look for new") {
+            PageAction("Add files…", writes = true) { files.launch() },
+            PageAction("Look for new", writes = true) {
                 runs.lookForNew()
                 open(ReportRef)
             }.takeIf { folders },
-            PageAction("Download") {
+            PageAction("Download", writes = true) {
                 runs.download()
                 open(ReportRef)
             },

@@ -46,7 +46,7 @@ internal fun PaneScope.CountDialog(
                     TextAction(PageAction("Cancel", run = onDismiss))
                     Column(Modifier.weight(1f)) {}
                     PrimaryButton(
-                        PageAction("Count $count", ready) {
+                        PageAction("Count $count", ready, writes = true) {
                             val accounts =
                                 plan.unlinked
                                     .flatMap { name -> name.lines.map { it to chosen.getValue(name.theirs) } }

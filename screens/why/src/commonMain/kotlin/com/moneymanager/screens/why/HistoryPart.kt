@@ -54,7 +54,7 @@ private fun Change(
         if (line.whole.isNotEmpty()) AsItWas(line)
         val undo = line.undo
         if (undo != null) {
-            TextAction(PageAction("Undo", asking.offered) { asking.ask(undo) })
+            TextAction(PageAction("Undo", !asking.busy, writes = true) { asking.ask(undo) })
         } else {
             Words(line.whyNot, style = Theme.type.small, color = Theme.colours.quiet)
         }

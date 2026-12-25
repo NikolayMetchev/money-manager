@@ -32,7 +32,7 @@ internal fun PaneScope.LocationsPane(pages: SetupPages) {
     val scope = rememberCoroutineScope()
     ReadContent(result) { locations ->
         PageColumn {
-            PageHeading("Locations", actions = listOf(PageAction("Add one") { adding = true }), back = back)
+            PageHeading("Locations", actions = listOf(PageAction("Add one", writes = true) { adding = true }), back = back)
             if (locations.isEmpty()) Empty("There are no locations yet. Weekends are the only days off")
             locations.forEach { location ->
                 ListRow(
@@ -63,7 +63,7 @@ private fun AddLocationDialog(
     var zone by remember { mutableStateOf("") }
     AppDialog("Add a location", onDismiss = onClose) {
         Form(
-            PageAction("Add", name.isNotBlank() && zone.isNotBlank()) {
+            PageAction("Add", name.isNotBlank() && zone.isNotBlank(), writes = true) {
                 onClose()
                 onAdd(name, zone)
             },

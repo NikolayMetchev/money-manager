@@ -62,13 +62,13 @@ internal fun PaneScope.LocationPane(
         PageColumn {
             PageHeading(page.name, facts = listOfNotNull("The default".takeIf { page.isDefault }), back = back)
             if (asking.busy) WorkingOut()
-            LinkRow("Time zone", onClick = { dialog = LocationDialog.ZONE }, says = page.zone)
+            LinkRow("Time zone", onClick = { dialog = LocationDialog.ZONE }, says = page.zone, writes = true)
             Section("Weekend") {
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
                     DayOfWeek.entries.forEach { day ->
                         TickBox(day.label, day in page.weekend, { ticked ->
                             save(weekend = if (ticked) page.weekend + day else page.weekend - day)
-                        })
+                        }, writes = true)
                     }
                 }
             }
@@ -78,10 +78,12 @@ internal fun PaneScope.LocationPane(
                 page.accounts.forEach { ListRow(it) }
             }
             if (!page.isDefault) {
-                TextAction(PageAction("Make it the default") { asking.ask { pages.places.defaultLocation(page.id) } })
+                TextAction(PageAction("Make it the default", writes = true) { asking.ask { pages.places.defaultLocation(page.id) } })
             }
             TextAction(
-                PageAction("Remove", enabled = page.kept == null) { asking.ask(onSaved = ::close) { pages.places.remove(page.id) } },
+                PageAction("Remove", enabled = page.kept == null, writes = true) {
+                    asking.ask(onSaved = ::close) { pages.places.remove(page.id) }
+                },
             )
             page.kept?.let { Remark(it) }
         }
@@ -114,11 +116,11 @@ private fun Holidays(
             Folded(year.toString(), open, { open = it }, says = if (days.size == 1) "1 day" else "${days.size} days") {
                 days.forEach { day ->
                     ListRow(dateText(day))
-                    TextAction(PageAction("Remove ${dateText(day)}") { onRemove(day) })
+                    TextAction(PageAction("Remove ${dateText(day)}", writes = true) { onRemove(day) })
                 }
             }
         }
-        TextAction(PageAction("Add a holiday", run = onAdd))
+        TextAction(PageAction("Add a holiday", run = onAdd, writes = true))
     }
 }
 
@@ -132,7 +134,7 @@ private fun HolidayDialog(
     val day = typedDate(date, today)
     AppDialog("Add a holiday", onDismiss = onClose) {
         Form(
-            PageAction("Add", day != null) {
+            PageAction("Add", day != null, writes = true) {
                 onClose()
                 day?.let(onAdd)
             },

@@ -35,10 +35,10 @@ fun DefaultsFields(
     onSaved: () -> Unit = {},
 ) {
     if (asking.busy) WorkingOut()
-    OptionPicker("Currency", page.currencies, page.currency?.name.orEmpty()) { chosen ->
+    OptionPicker("Currency", page.currencies, page.currency?.name.orEmpty(), writes = true) { chosen ->
         if (chosen != null) asking.ask(onSaved) { places.defaultCurrency(chosen.id) }
     }
-    OptionPicker("Location", page.locations, page.location?.name.orEmpty()) { chosen ->
+    OptionPicker("Location", page.locations, page.location?.name.orEmpty(), writes = true) { chosen ->
         if (chosen != null) asking.ask(onSaved) { places.defaultLocation(chosen.id) }
     }
     Remark("Used where nothing else says")

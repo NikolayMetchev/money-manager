@@ -64,7 +64,7 @@ internal fun PaneScope.AssetPane(
         val id = page.id
         DetailPage(
             "${page.symbol} · ${page.name}",
-            actions = listOf(PageAction("Rename") { dialog = AssetDialog.RENAME }),
+            actions = listOf(PageAction("Rename", writes = true) { dialog = AssetDialog.RENAME }),
             back = back,
             answer = {
                 Answer(listOf(page.held))
@@ -79,10 +79,12 @@ internal fun PaneScope.AssetPane(
                     page.names.forEach { line ->
                         ListRow(line.value, about = listOf(line.kind, line.says).filter { it.isNotEmpty() }.joinToString("  ·  "))
                         line.fact?.let { fact ->
-                            TextAction(PageAction("Remove ${line.value}") { asking.ask { pages.assets.removeFact(id, fact) } })
+                            TextAction(
+                                PageAction("Remove ${line.value}", writes = true) { asking.ask { pages.assets.removeFact(id, fact) } },
+                            )
                         }
                     }
-                    TextAction(PageAction("Add a name or code") { dialog = AssetDialog.ADD })
+                    TextAction(PageAction("Add a name or code", writes = true) { dialog = AssetDialog.ADD })
                 }
             }
             item("choices") { Choices(pages, page, asking) }
@@ -92,9 +94,9 @@ internal fun PaneScope.AssetPane(
             mergedLines(page.merged) { decision -> asking.ask { pages.assets.undoMerge(decision) } }
             item("actions") {
                 Column(Modifier.padding(top = 14.dp)) {
-                    TextAction(PageAction("Merge with…") { dialog = AssetDialog.MERGE })
+                    TextAction(PageAction("Merge with…", writes = true) { dialog = AssetDialog.MERGE })
                     if (page.deletable) {
-                        TextAction(PageAction("Delete") { asking.ask(onSaved = ::close) { pages.assets.delete(id) } })
+                        TextAction(PageAction("Delete", writes = true) { asking.ask(onSaved = ::close) { pages.assets.delete(id) } })
                     }
                 }
             }
@@ -149,8 +151,9 @@ private fun Choices(
                     },
                 )
             },
+            writes = true,
         )
-        KindButton(page.kind) { kind -> asking.ask { pages.assets.setKind(page.id, kind) } }
+        KindButton(page.kind, writes = true) { kind -> asking.ask { pages.assets.setKind(page.id, kind) } }
         PickerButton(
             "Decimals: ${page.decimals ?: "not known"}",
             { query ->
@@ -164,6 +167,7 @@ private fun Choices(
                         },
                 )
             },
+            writes = true,
         )
     }
 }
@@ -216,7 +220,7 @@ private fun AddCodeDialog(
     var value by remember { mutableStateOf("") }
     AppDialog("Add a name or code", onDismiss = onClose) {
         Form(
-            PageAction("Add", value.isNotBlank()) {
+            PageAction("Add", value.isNotBlank(), writes = true) {
                 onClose()
                 val typed = value.trim()
                 onAdd(

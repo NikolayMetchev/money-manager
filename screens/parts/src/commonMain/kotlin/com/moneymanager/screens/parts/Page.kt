@@ -17,6 +17,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
@@ -163,12 +164,15 @@ fun <T> Choices(
     modifier: Modifier = Modifier,
     upright: Boolean = false,
     enabled: Boolean = true,
+    writes: Boolean = false,
 ) {
+    val choosable = enabled && offered(writes)
     val one: @Composable (T) -> Unit = { option ->
         val isChosen = option == chosen
         Row(
             Modifier
-                .selectable(selected = isChosen, enabled = enabled, role = Role.RadioButton) { onChoose(option) }
+                .alpha(if (choosable) 1f else DISABLED_ALPHA)
+                .selectable(selected = isChosen, enabled = choosable, role = Role.RadioButton) { onChoose(option) }
                 .touchable(30.dp),
             horizontalArrangement = Arrangement.spacedBy(6.dp),
             verticalAlignment = Alignment.CenterVertically,

@@ -26,14 +26,14 @@ internal fun LazyListScope.details(
 ) {
     item("details") {
         if (details.isEmpty()) {
-            TextAction(PageAction("Add a detail", run = onAdd))
+            TextAction(PageAction("Add a detail", run = onAdd, writes = true))
         } else {
             Section("Details", Modifier.padding(top = 12.dp)) {
                 details.forEach { detail ->
                     ListRow(detail.name, about = detail.value)
-                    TextAction(PageAction("Remove ${detail.name}") { onRemove(detail) })
+                    TextAction(PageAction("Remove ${detail.name}", writes = true) { onRemove(detail) })
                 }
-                TextAction(PageAction("Add a detail", run = onAdd))
+                TextAction(PageAction("Add a detail", run = onAdd, writes = true))
             }
         }
     }

@@ -217,16 +217,16 @@ internal fun LazyListScope.aboutPart(
                     Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
                         line.removal?.let { removal ->
                             TextAction(
-                                PageAction(if (section.title == "Merged into it") "Undo" else "Take away", !asking.busy) {
+                                PageAction(if (section.title == "Merged into it") "Undo" else "Take away", !asking.busy, writes = true) {
                                     asking.ask { pages.remove(shown.account, removal) }
                                 },
                             )
                         }
-                        line.move?.let { TextAction(PageAction("Move", !asking.busy) { onMove(line) }) }
+                        line.move?.let { TextAction(PageAction("Move", !asking.busy, writes = true) { onMove(line) }) }
                     }
                 }
             }
         }
     }
-    item("add fact") { TextAction(PageAction("+ Add a name, number, owner or detail", run = onAdd)) }
+    item("add fact") { TextAction(PageAction("+ Add a name, number, owner or detail", run = onAdd, writes = true)) }
 }

@@ -33,7 +33,7 @@ internal fun PaneScope.PeoplePane(pages: SetupPages) {
     val scope = rememberCoroutineScope()
     ReadContent(result) { people ->
         PageColumn {
-            PageHeading("People", actions = listOf(PageAction("Add a person") { adding = true }), back = back)
+            PageHeading("People", actions = listOf(PageAction("Add a person", writes = true) { adding = true }), back = back)
             FilterBar(find, { find = it }, "Find a person", Modifier.padding(vertical = 4.dp))
             if (people.isEmpty()) Empty("Nothing names an owner yet")
             people.filter { matchesQuery(find, it.name) }.forEach { person ->

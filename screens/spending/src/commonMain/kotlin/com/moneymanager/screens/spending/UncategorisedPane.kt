@@ -110,7 +110,7 @@ internal fun PaneScope.UncategorisedPane(
                     )
                     if (!reviewing) {
                         TextAction(
-                            PageAction("Accept all suggestions") {
+                            PageAction("Accept all suggestions", writes = true) {
                                 leftOut = emptySet()
                                 reviewing = true
                             },
@@ -218,7 +218,7 @@ private fun Review(
     LazyColumn(Modifier.fillMaxWidth()) {
         item("actions") {
             Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                TextAction(PageAction("Give these categories", suggested.any { it.key !in leftOut }, onSave))
+                TextAction(PageAction("Give these categories", suggested.any { it.key !in leftOut }, run = onSave, writes = true))
                 TextAction(PageAction("Cancel", run = onCancel))
             }
         }
@@ -273,7 +273,7 @@ private fun PaneScope.GroupHeading(
                 group.suggestion?.let { suggestion ->
                     Words("Suggested: ${suggestion.name}", style = Theme.type.small)
                     TextAction(
-                        PageAction("Accept") {
+                        PageAction("Accept", writes = true) {
                             pages.give(group.name, listOf(Assignment(group.records(unticked), CategoryChoice.Existing(suggestion.id))))
                         },
                     )

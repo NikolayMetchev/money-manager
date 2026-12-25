@@ -1,5 +1,6 @@
 package com.moneymanager.screens.why
 
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.onAllNodesWithText
@@ -17,6 +18,7 @@ import com.moneymanager.pages.why.WhyPages
 import com.moneymanager.screens.frame.AppFrame
 import com.moneymanager.screens.frame.PaneContent
 import com.moneymanager.screens.frame.Screens
+import com.moneymanager.screens.parts.LocalWriteLock
 import com.moneymanager.screens.parts.PageColumn
 import com.moneymanager.screens.parts.TextAction
 import com.moneymanager.test.core.db.onTestDevice
@@ -75,7 +77,11 @@ class WhyScreensTest {
                     onNodeWithText("Rows around it").assertExists()
                 }
                 runComposeUiTest {
-                    setContent { AppFrame(listOf(OneTransaction(why.id), WhyScreens(pages) { "another program is writing" })) }
+                    setContent {
+                        CompositionLocalProvider(LocalWriteLock provides "another program is writing") {
+                            AppFrame(listOf(OneTransaction(why.id), WhyScreens(pages)))
+                        }
+                    }
                     onNodeWithText("Open it").performClick()
                     waitForText("Nothing can be changed: another program is writing")
                 }

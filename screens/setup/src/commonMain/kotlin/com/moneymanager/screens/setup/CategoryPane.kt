@@ -44,10 +44,10 @@ internal fun PaneScope.CategoryPane(
             )
             if (asking.busy) WorkingOut()
             line.parent?.let { parent -> LinkRow("In ${tree.path(parent)}", onClick = { open(CategoryRef(parent)) }) }
-            LinkRow("Rename", onClick = { dialog = CategoryDialog.RENAME })
-            LinkRow("Move to…", onClick = { dialog = CategoryDialog.MOVE })
-            LinkRow("Add one inside", onClick = { dialog = CategoryDialog.ADD })
-            LinkRow("Remove", onClick = { dialog = CategoryDialog.REMOVE })
+            LinkRow("Rename", onClick = { dialog = CategoryDialog.RENAME }, writes = true)
+            LinkRow("Move to…", onClick = { dialog = CategoryDialog.MOVE }, writes = true)
+            LinkRow("Add one inside", onClick = { dialog = CategoryDialog.ADD }, writes = true)
+            LinkRow("Remove", onClick = { dialog = CategoryDialog.REMOVE }, writes = true)
         }
         dialog?.let { CategoryDialogs(pages, tree, line, it, asking) { dialog = null } }
     }

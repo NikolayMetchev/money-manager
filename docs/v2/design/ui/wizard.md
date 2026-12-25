@@ -228,8 +228,10 @@ page, in the same way:
 | It is being downloaded | "Being replaced by the copy in the cloud" | |
 
 - **The line can't be closed.** It goes when the lock does.
-- **Whatever writes is shown and can't be chosen,** on every page: forms, answers, adding, downloading from a bank, putting a
-  question off, settings, the wizard. Pressing one says why, in the line's words.
+- **Whatever writes is shown greyed and can't be chosen,** on every page: forms, answers, adding, downloading from a bank,
+  putting a question off, settings, moving a category by dragging it, the wizard. What opens a form or a question that could
+  only save is greyed with it. The line above the page says why.
+- **The wizard can still be left** if the database is locked while it runs. It then comes again the next time.
 - **All else works:** reading, filtering, searching, exporting, opening another database, and what is kept on the device.
 - **The lock holds after a restart and without a network,** until the cloud says otherwise.
 - **The way out without the cloud** is to stop keeping a copy there, on Set-up's page. The two then go their own ways.

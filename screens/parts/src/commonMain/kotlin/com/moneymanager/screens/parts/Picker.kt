@@ -29,6 +29,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.focus.FocusDirection
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
@@ -222,9 +223,11 @@ fun Picker(
     focusRequester: FocusRequester? = null,
     onSubmit: (() -> Unit)? = null,
     maxOptions: Int = MAX_PICKER_OPTIONS,
+    writes: Boolean = false,
 ) {
+    val choosable = enabled && offered(writes)
     val state = remember { PickerState() }
-    val open = state.open && enabled
+    val open = state.open && choosable
     val content = if (open) rows(state.query) else PickerRows(emptyList())
     val focusManager = LocalFocusManager.current
     val submit = onSubmit ?: LocalSubmit.current
@@ -236,7 +239,7 @@ fun Picker(
         interactions.interactions.collect { if (it is PressInteraction.Release) state.show(true) }
     }
 
-    Field(label, modifier, error = error) {
+    Field(label, modifier.alpha(if (choosable) 1f else DISABLED_ALPHA), error = error) {
         InputLine(wrong = error != null, modifier = Modifier.onSizeChanged { width = it.width }) {
             // With the keyboard in a closed picker, what is typed replaces what is chosen.
             var focused by remember { mutableStateOf(false) }
@@ -248,9 +251,9 @@ fun Picker(
                     .focusRequester(focus)
                     .onFocusChanged { focused = it.isFocused }
                     .onPreviewKeyEvent { event ->
-                        enabled && state.onKey(event, content, maxOptions, submit) { focusManager.moveFocus(it) }
+                        choosable && state.onKey(event, content, maxOptions, submit) { focusManager.moveFocus(it) }
                     }.semantics { contentDescription = label },
-                enabled = enabled,
+                enabled = choosable,
                 textStyle = Theme.type.name.copy(color = Theme.colours.ink),
                 lineLimits = TextFieldLineLimits.SingleLine,
                 cursorBrush = SolidColor(Theme.colours.accent),
@@ -289,21 +292,23 @@ fun PickerButton(
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
     maxOptions: Int = MAX_PICKER_OPTIONS,
+    writes: Boolean = false,
 ) {
+    val choosable = enabled && offered(writes)
     val state = remember { PickerState() }
-    Column(modifier) {
+    Column(modifier.alpha(if (choosable) 1f else DISABLED_ALPHA)) {
         Row(
             Modifier
-                .clickable(enabled = enabled, role = Role.Button) { state.show(true) }
+                .clickable(enabled = choosable, role = Role.Button) { state.show(true) }
                 .touchable(28.dp),
             horizontalArrangement = Arrangement.spacedBy(5.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            val color = if (enabled) Theme.colours.accent else Theme.colours.quiet
+            val color = if (choosable) Theme.colours.accent else Theme.colours.quiet
             Words(label, style = Theme.type.small, color = color)
             Symbol(Icon.DOWN, color, size = 11.dp)
         }
-        if (state.open) {
+        if (state.open && choosable) {
             val content = rows(state.query)
             val focus = remember { FocusRequester() }
             val focusManager = LocalFocusManager.current

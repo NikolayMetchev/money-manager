@@ -80,7 +80,7 @@ internal fun PaneScope.SourceListPage(
         AskDialog(
             "Download everything again?",
             listOf("It can take a long time. It finds what a provider changed long ago."),
-            PageAction("Download") {
+            PageAction("Download", writes = true) {
                 everything = false
                 runs.download(full = true)
                 open(ReportRef)
@@ -92,23 +92,23 @@ internal fun PaneScope.SourceListPage(
     PageColumn {
         PageHeading("Sources", back = back)
         FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            PrimaryButton(PageAction("Add files…") { files.launch() })
+            PrimaryButton(PageAction("Add files…", writes = true) { files.launch() })
             if (folders) {
                 TextAction(
-                    PageAction("Look through folders") {
+                    PageAction("Look through folders", writes = true) {
                         runs.lookForNew()
                         open(ReportRef)
                     },
                 )
             }
             TextAction(
-                PageAction("Download new") {
+                PageAction("Download new", writes = true) {
                     runs.download()
                     open(ReportRef)
                 },
             )
-            TextAction(PageAction("Download everything again…") { everything = true })
-            if (folders) TextAction(PageAction("Add a folder…") { folder.launch() })
+            TextAction(PageAction("Download everything again…", writes = true) { everything = true })
+            if (folders) TextAction(PageAction("Add a folder…", writes = true) { folder.launch() })
         }
         RunLine(run) { open(ReportRef) }
         LinkRow("What is covered", { open(CoverageRef) })
@@ -216,9 +216,9 @@ private fun PaneScope.Chosen(
     Words("${chosen.count} chosen", style = Theme.type.heading)
     FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
         TextAction(PageAction("All that are shown") { tick((ticked + shown).distinct()) })
-        TextAction(PageAction("Read again", chosen.readAgain.isNotEmpty()) { act { runs.readAgain(chosen.readAgain) } })
-        TextAction(PageAction("Remove…", chosen.remove.isNotEmpty()) { act { runs.remove(chosen.remove) } })
-        TextAction(PageAction("Restore…", chosen.restore.isNotEmpty()) { act { runs.restore(chosen.restore) } })
+        TextAction(PageAction("Read again", chosen.readAgain.isNotEmpty(), writes = true) { act { runs.readAgain(chosen.readAgain) } })
+        TextAction(PageAction("Remove…", chosen.remove.isNotEmpty(), writes = true) { act { runs.remove(chosen.remove) } })
+        TextAction(PageAction("Restore…", chosen.restore.isNotEmpty(), writes = true) { act { runs.restore(chosen.restore) } })
         TextAction(PageAction("Done", run = done))
     }
 }
