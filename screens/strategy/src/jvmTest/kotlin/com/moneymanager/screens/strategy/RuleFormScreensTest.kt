@@ -1,0 +1,123 @@
+package com.moneymanager.screens.strategy
+
+import androidx.compose.ui.test.ComposeUiTest
+import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onFirst
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.v2.runComposeUiTest
+import com.moneymanager.core.db.withInMemoryLedger
+import com.moneymanager.core.engine.ImportRequest
+import com.moneymanager.core.engine.applyRequest
+import com.moneymanager.core.engine.requireSaved
+import com.moneymanager.core.model.AccountRecord
+import com.moneymanager.core.model.Fact
+import com.moneymanager.core.strategy.FileReading
+import com.moneymanager.core.strategy.SourceFile
+import com.moneymanager.core.strategy.StrategyFiles
+import com.moneymanager.core.strategy.StrategyJson
+import com.moneymanager.core.strategy.readFile
+import com.moneymanager.pages.frame.PageRef
+import com.moneymanager.pages.frame.Place
+import com.moneymanager.pages.frame.StrategyRef
+import com.moneymanager.pages.strategy.EditorPages
+import com.moneymanager.screens.frame.AppFrame
+import com.moneymanager.screens.frame.PaneContent
+import com.moneymanager.screens.frame.Screens
+import com.moneymanager.test.core.db.onTestDevice
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.runBlocking
+import kotlin.test.Test
+import kotlin.time.Instant
+
+private const val STRATEGY =
+    """
+    {
+      "name": "Example Bank CSV",
+      "recognise": { "kind": "csv", "columns": ["Date", "Name", "Amount"] },
+      "rules": [
+        { "name": "Everything", "then": {
+            "time": { "read": "{Date}", "formats": ["dd/MM/yyyy"] },
+            "description": "CARD {Name}",
+            "lines": {
+              "own": { "is": "own", "account": "chosen", "asset": { "currency": "GBP" }, "amount": "{Amount}" },
+              "other": { "is": "claimed", "account": { "name": "{Name}" }, "amount": "-{Amount}" }
+            }
+        } }
+      ]
+    }
+    """.trimIndent()
+
+private const val FILE =
+    """
+    Date,Name,Amount
+    30/06/2026,Corner Shop,-8.40
+    """.trimIndent()
+
+private fun ComposeUiTest.waitForText(text: String) =
+    waitUntil(timeoutMillis = 30_000) { onAllNodesWithText(text, substring = true).fetchSemanticsNodes().isNotEmpty() }
+
+private fun ComposeUiTest.click(text: String) {
+    waitForText(text)
+    onAllNodes(hasText(text, substring = true) and hasClickAction()).onFirst().performScrollTo().performClick()
+}
+
+class RuleFormScreensTest {
+    private fun app(test: ComposeUiTest.() -> Unit) {
+        runBlocking {
+            withInMemoryLedger { database ->
+                val now = Instant.parse("2026-12-10T12:00:00Z")
+                StrategyFiles(database).add(STRATEGY)
+                val file = SourceFile("example.csv", FILE.encodeToByteArray(), AccountRecord(listOf(Fact("Example Bank")), emptyList()))
+                val read = readFile(file, now, listOf(StrategyJson.read(STRATEGY))) as FileReading.Read
+                database.applyRequest(ImportRequest(listOf(read.file), now.onTestDevice())).requireSaved()
+                val editor = StrategyScreens(EditorPages(database), CoroutineScope(Dispatchers.Unconfined))
+                val screens =
+                    object : Screens {
+                        override fun list(place: Place): PaneContent? = editor.page(StrategyRef("Example Bank CSV"))
+
+                        override fun page(ref: PageRef) = editor.page(ref)
+                    }
+                runComposeUiTest {
+                    setContent { AppFrame(listOf(screens), Place.SET_UP) }
+                    test()
+                }
+            }
+        }
+    }
+
+    @Test
+    fun `an open rule says what each value gives on the chosen row`() =
+        app {
+            click("Everything")
+            waitForText("Remove rule")
+            waitForText("from Name")
+            waitForText("money out")
+        }
+
+    @Test
+    fun `a copy of a rule is opened and removing it leaves no other open`() =
+        app {
+            click("Everything")
+            click("Copy")
+            waitForText("Remove rule")
+            click("Remove rule")
+            waitUntil(timeoutMillis = 30_000) { onAllNodesWithText("Remove rule").fetchSemanticsNodes().isEmpty() }
+        }
+
+    @Test
+    fun `a rule for rows like one is made from a cell`() =
+        app {
+            waitUntil(timeoutMillis = 30_000) {
+                onAllNodes(hasContentDescription("Use Name")).fetchSemanticsNodes().isNotEmpty()
+            }
+            onAllNodes(hasContentDescription("Use Name")).onFirst().performScrollTo().performClick()
+            waitForText("Add a rule for rows like this")
+            onAllNodes(hasText("Add a rule for rows like this") and hasClickAction()).onFirst().performClick()
+            waitForText("{Name} is Corner Shop")
+        }
+}

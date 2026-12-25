@@ -679,7 +679,7 @@ exclude:
       - app/ui/foundation/src/commonMain/kotlin/com/moneymanager/ui/navigation/Screen.kt
   - name: UnusedSymbol
     paths:
-      # [2] - temporary: saveCopy, sizeBytes, spaceUsed, tidyUp: used only higher in the stack. This line goes with the first use.
+      # [2] - temporary: saveCopy, tidyUp: used only higher in the stack. This line goes with the first use.
       - core/db/src/commonMain/kotlin/com/moneymanager/core/db/SpacePart.kt
       # [2] - temporary: removeImportStrategy: used only higher in the stack. This line goes with the first use.
       - core/db/src/commonMain/kotlin/com/moneymanager/core/db/StrategyStorage.kt
@@ -693,6 +693,8 @@ exclude:
       - core/engine/src/commonMain/kotlin/com/moneymanager/core/engine/Legs.kt
       # [2] - temporary: PdfLineBox, Via, databaseRows, exchangeHalf, landingVariants, landings, passesThrough, variants: used only higher in the stack. This line goes with the first use.
       - core/engine/src/commonMain/kotlin/com/moneymanager/core/engine/Transfer.kt
+      # [2] - temporary: patternFrom, patternOf: used only higher in the stack. This line goes with the first use.
+      - core/strategy/src/commonMain/kotlin/com/moneymanager/core/strategy/Marked.kt
       # [2] - temporary: compareReadings: used only higher in the stack. This line goes with the first use.
       - core/strategy/src/commonMain/kotlin/com/moneymanager/core/strategy/ReadingDifferences.kt
       # [2] - temporary: tryServer: used only higher in the stack. This line goes with the first use.
@@ -701,8 +703,6 @@ exclude:
       - screens/desktop/src/main/kotlin/com/moneymanager/screens/desktop/Session.kt
       # [2] - temporary: otherDateFormats: used only higher in the stack. This line goes with the first use.
       - core/strategy/src/commonMain/kotlin/com/moneymanager/core/strategy/Guess.kt
-      # [2] - temporary: patternFrom: used only higher in the stack. This line goes with the first use.
-      - core/strategy/src/commonMain/kotlin/com/moneymanager/core/strategy/Marked.kt
       # [5] — v2's desktop entry point: main() and the functions it calls in the same file, reported in some scans
       # only.
       - screens/desktop/src/main/kotlin/com/moneymanager/screens/desktop/Main.kt

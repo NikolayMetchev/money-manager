@@ -629,9 +629,9 @@ balances are the same, on the files of the tests and on [real ones](#g-groundwor
   the computer. It has the rows, the rules and what a row becomes side by side, what differs from the saved strategy, which
   files, the query, the order of lines, about, the file as text, undo, saving and saving a copy. It takes the whole width.
   What it can't yet do is in U24a to U24d.
-- [ ] **U24a. The rest of the rules' forms.** The parts of "Then" that are only changed as text (identifiers of an account,
-  bank, owner, through, asset ids, exchanged, figure, orders and the rest), what each value gives on the chosen row, names
-  offered while typing, formats of dates suggested, patterns made from examples, and a condition made from a cell.
+- [x] **U24a. The rest of the rules' forms.** Every part of "Then" is changed in the form, each line, account, person and order
+  in a block of its own. A value says what it gives on the chosen row and offers the columns as they are typed, dates their
+  formats, and a pattern can be made from a selection. A cell of the chosen row makes a condition, a rule, a date or a part.
 - [ ] **U24b. APIs in the editor.** Server, Requests with paging and dates, [trying the
   server](../design/ui/strategy-editor.md#trying-the-server) and a download as the sample. The rules of a request can be
   edited, and nothing tries them. The editor's old tests of APIs go with it.

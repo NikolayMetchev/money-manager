@@ -77,7 +77,7 @@ private fun StrategyOutput.traceOf(request: String): StrategyOutput =
         problems,
         trace?.let { trace ->
             Trace(
-                trace.rows.map { RowTrace(it.rows, request, it.applied, it.parts, it.alreadySaid, it.skippedBy, it.entities) },
+                trace.rows.map { RowTrace(it.rows, request, it.applied, it.parts, it.alreadySaid, it.skippedBy, it.entities, it.sets) },
                 trace.records,
             )
         },

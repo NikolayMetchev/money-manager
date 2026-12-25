@@ -26,6 +26,8 @@ kmp_library(
         "//core/queries",
         "//core/strategy",
         "//pages/parts",
+        "//utils/bigdecimal",
+        "//utils/regex",
         "@maven_kmp//:kotlinx_coroutines_core",
         "@maven_kmp//:kotlinx_datetime",
         "@maven_kmp//:sqldelight_async_extensions",
