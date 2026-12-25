@@ -322,7 +322,8 @@ class ChangePages(
         }
 
     private suspend fun names(change: Long): Pair<Int, List<NameLine>> {
-        val facts = HistoryQueries(database).change(change).entities
+        // Each source that says a thing writes it, and it is said once.
+        val facts = HistoryQueries(database).change(change).entities.distinct()
         val lines = facts.take(NAMES_SHOWN).map(::nameLine)
         val more = facts.size - lines.size
         return facts.size to if (more > 0) lines + NameLine("and $more more") else lines

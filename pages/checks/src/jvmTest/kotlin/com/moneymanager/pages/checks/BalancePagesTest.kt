@@ -2,6 +2,9 @@ package com.moneymanager.pages.checks
 
 import com.moneymanager.pages.frame.BalanceCheckRef
 import com.moneymanager.pages.parts.Standing
+import kotlinx.datetime.DateTimeUnit
+import kotlinx.datetime.LocalDate
+import kotlinx.datetime.plus
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
@@ -82,6 +85,65 @@ class BalancePagesTest {
             assertEquals("Without Paid Cinema, 24 GBP, it would agree", broken.findings.single().says)
             assertNotNull(broken.from.line)
         }
+
+    @Test
+    fun `a break with many payments shows the first and last ten and the rest in parts`() =
+        pages(
+            file(
+                "bank",
+                listOf(balance("2026-01-01", "1000")) +
+                    (2..131).map { payment(day(it), "Shop $it", "1") } +
+                    // The second statement leaves out 7, which one payment of ours in the middle moved.
+                    payment(day(60), "Cinema", "7") +
+                    balance("2026-06-01", "870"),
+            ),
+        ) { pages, _ ->
+            val ref =
+                pages
+                    .balances(emptySet())
+                    .part.lines
+                    .single()
+                    .ref as BalanceCheckRef
+            val broken = assertNotNull(pages.balance(ref)).breaks.single()
+
+            assertEquals(10, broken.rows.size)
+            assertEquals(111, broken.between)
+            assertEquals(10, broken.last.size)
+            assertEquals("Without Paid Cinema, 7 GBP, it would agree", broken.findings.first().says)
+            assertEquals("Paid Shop 131", broken.last.last().description)
+            assertEquals("863", broken.last.last().after)
+
+            val more = assertNotNull(pages.balance(ref, BalanceShown(between = mapOf(broken.key to BETWEEN_PART)))).breaks.single()
+            assertEquals(110, more.rows.size)
+            assertEquals(11, more.between)
+            assertTrue(more.rows.all { it.description.isNotEmpty() })
+            assertEquals(broken.last, more.last)
+
+            val all = assertNotNull(pages.balance(ref, BalanceShown(between = mapOf(broken.key to 2 * BETWEEN_PART)))).breaks.single()
+            assertEquals(131, all.rows.size)
+            assertEquals(0, all.between)
+            assertTrue(all.last.isEmpty())
+        }
+
+    @Test
+    fun `balances that agree are read in parts with the newest first`() =
+        pages(file("bank", (1..60).map { balance(day(it), "100") })) { pages, _ ->
+            val ref =
+                pages
+                    .balances(emptySet())
+                    .part.lines
+                    .single()
+                    .ref as BalanceCheckRef
+            val page = assertNotNull(pages.balance(ref))
+
+            assertEquals(60, page.agreeingCount)
+            assertEquals(AGREEING_PART, page.agreeing.size)
+            assertEquals("Statement of 1 March 2026", page.agreeing.first().title)
+            assertEquals(60, assertNotNull(pages.balance(ref, BalanceShown(agreeing = 2 * AGREEING_PART))).agreeing.size)
+        }
+
+    /** The [number]th day of 2026. */
+    private fun day(number: Int): String = LocalDate(2026, 1, 1).plus(number - 1, DateTimeUnit.DAY).toString()
 
     @Test
     fun `what an account held before the first day is said and is not a break`() =

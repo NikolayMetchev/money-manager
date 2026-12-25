@@ -566,8 +566,10 @@ balances are the same, on the files of the tests and on [real ones](#g-groundwor
   U12a). A statement balance or an event opened at its row. Ours near an event beyond the days that the comparison covers.
   A comparison's row in Sources saying what became of it, and its files shown alone there. The day on which a person made
   a link. `mm checks`. Built; what it leaves out is U18b.
-- [ ] **U18b. What Checks still lacks.** Balance points and the amounts of a break in parts, and the own check replaying
-  names, identifiers and owners from the history, which first has to keep what takes them away.
+- [x] **U18b. What Checks still lacks.** A long page of balances is read in parts: the first and last ten amounts of a break
+  and a hundred more when asked, and the balances that agree fifty at a time. Every change ends by comparing the history of
+  names, identifiers and owners with what there is and writing the difference, so removing a file is in it, erasing one
+  takes its values out, and the app's own check can replay them.
 - [x] **U19. Design:** [History](../design/ui/history.md). One line for each save, named after its cause, never pruned. A
   change of thousands is counted by what differs, undoing previews what it will do, and what can't be undone says why.
 - [x] **U19a. What History needs from the engine.** `planUndo` gives the request that undoes a change or why there is none,

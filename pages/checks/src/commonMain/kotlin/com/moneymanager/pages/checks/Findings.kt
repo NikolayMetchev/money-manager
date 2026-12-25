@@ -57,6 +57,7 @@ internal fun findings(
         }
 
     val exactly = facts.legs.filter { it.amount.sameAs(excess) }
+    // What these two look at is what [candidates] gives, whose descriptions are read.
     if (exactly.isNotEmpty()) {
         val leg = exactly.first()
         val twice = exactly.count { it.description == leg.description } > 1
@@ -102,5 +103,11 @@ internal fun findings(
     }
     return found
 }
+
+/** The amounts of a break that could by themselves be its whole [excess], so that a finding may name them. */
+internal fun candidates(
+    legs: List<CheckLeg>,
+    excess: BigDecimal,
+): List<CheckLeg> = legs.filter { it.amount.sameAs(excess) || (it.amount + it.amount).sameAs(excess) }
 
 internal fun BigDecimal.sameAs(other: BigDecimal): Boolean = compareTo(other) == 0

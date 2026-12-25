@@ -102,6 +102,7 @@ private suspend fun MoneyManagerDatabase.conclude(
     this.replaceConclusions(worked.counted, change)
     this.cleanupUnusedAccountPeople(change)
     this.cleanupUnusedAssets()
+    this.keepFactHistory(change)
     this.keepSuggestions(worked)
     this.ledgerQueries.renewMark()
 }

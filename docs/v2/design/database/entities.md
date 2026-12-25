@@ -513,6 +513,11 @@ Transactions of an account are not in its history. They have [their own](history
 one: change it, replay, and compare. The app's integrity check does the same. A write that forgets the history can't go
 unnoticed, which is more than a list of things to remember could promise.
 
+**Names, identifiers and owners are written by comparing,** not by each way of changing them. Every change ends by
+comparing what the history says with what the entity has, for each source, and writes the difference: a file that is
+removed or restored, a record that is read again, a name that is refused. So a row names the source that says it, or said
+it. The integrity check makes the same comparison, so only a write that goes round the engine can be found by it.
+
 The history is still only a log. The app never reads it to decide anything.
 
 ### Erasing
