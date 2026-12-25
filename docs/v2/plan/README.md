@@ -638,7 +638,10 @@ balances are the same, on the files of the tests and on [real ones](#g-groundwor
   edited, and nothing tries them. The editor's old tests of APIs go with it.
   The server's settings, the requests with their rules beside the items of a download, and Try. A download of the database,
   a download file and the answers of a try are samples.
-- [ ] **U24c. Making a strategy from a file,** from a file that nothing recognises and from Set-up, with the columns found.
+- [x] **U24c. Making a strategy from a file,** from a file that nothing recognises and from Set-up, with the columns found.
+  Both ways say what was guessed or copied. A file that only has new columns is offered to the strategy that lacks them,
+  and "Add a strategy" in Set-up takes a sample of the computer or starts one for an API. A PDF starts with its lines, and
+  those with an amount that no rule catches are marked.
 - [ ] **U24d. The rest of the editor.** Checking all its files and seeing what would be added, a draft that is kept on the
   device and asked about on leaving, the page of a PDF and a rule made from a line, the tables of a SQLite file and
   `rowsFrom`, renaming, going back to the built-in one, a strategy changed elsewhere, a locked database, and stopping a
