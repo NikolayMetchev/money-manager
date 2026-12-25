@@ -9,7 +9,6 @@ import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.v2.runComposeUiTest
-import com.moneymanager.core.db.withInMemoryLedger
 import com.moneymanager.core.engine.ImportRequest
 import com.moneymanager.core.engine.applyRequest
 import com.moneymanager.core.engine.requireSaved
@@ -28,6 +27,7 @@ import com.moneymanager.screens.frame.AppFrame
 import com.moneymanager.screens.frame.PaneContent
 import com.moneymanager.screens.frame.Screens
 import com.moneymanager.test.core.db.onTestDevice
+import com.moneymanager.test.core.db.withTestLedger
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
@@ -69,13 +69,14 @@ private fun ComposeUiTest.click(text: String) {
 class RuleFormScreensTest {
     private fun app(test: ComposeUiTest.() -> Unit) {
         runBlocking {
-            withInMemoryLedger { database ->
+            withTestLedger { ledger ->
+                val database = ledger.database
                 val now = Instant.parse("2026-12-10T12:00:00Z")
                 StrategyFiles(database).add(STRATEGY)
                 val file = SourceFile("example.csv", FILE.encodeToByteArray(), AccountRecord(listOf(Fact("Example Bank")), emptyList()))
                 val read = readFile(file, now, listOf(StrategyJson.read(STRATEGY))) as FileReading.Read
                 database.applyRequest(ImportRequest(listOf(read.file), now.onTestDevice())).requireSaved()
-                val editor = StrategyScreens(EditorPages(database), CoroutineScope(Dispatchers.Unconfined))
+                val editor = StrategyScreens(EditorPages(ledger, TEST_STAMP), CoroutineScope(Dispatchers.Unconfined))
                 val screens =
                     object : Screens {
                         override fun list(place: Place): PaneContent? = editor.page(StrategyRef("Example Bank CSV"))

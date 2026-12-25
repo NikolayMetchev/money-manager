@@ -17,6 +17,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.moneymanager.compose.filepicker.rememberMultipleBinaryFilePicker
+import com.moneymanager.core.db.Ledger
+import com.moneymanager.core.model.SourceKey
+import com.moneymanager.core.strategy.FileKind
 import com.moneymanager.pages.frame.StrategyRef
 import com.moneymanager.pages.parts.PageAction
 import com.moneymanager.pages.setup.ConnectionRef
@@ -48,6 +51,9 @@ internal fun PaneScope.EditorPane(
     ref: StrategyRef,
     /** Told the name under which a proposed strategy was saved. */
     made: PaneScope.(String) -> Unit,
+    /** Reads the files that the saved strategy read, and shows what would differ. */
+    readAgain: PaneScope.(Set<SourceKey>) -> Unit,
+    ledger: Ledger,
     onDone: () -> Unit,
 ) {
     val state by session.state.collectAsState()
@@ -75,23 +81,91 @@ internal fun PaneScope.EditorPane(
             },
         )
     }
+    var renaming by rememberSaveable(ref.name) { mutableStateOf(false) }
+    var leaving by rememberSaveable(ref.name) { mutableStateOf(false) }
+    // A strategy that was made or widened for a file returns to it.
+    val returns = state.new || ref.allowColumns
+    val saved = { if (returns) made(state.draft?.name.orEmpty()) }
+    if (renaming) {
+        NameDialog(
+            "Rename",
+            suffix = "",
+            create = ref.name,
+            onResult = { name ->
+                renaming = false
+                if (name != null) {
+                    session.rename(name) {
+                        onDone()
+                        replace(StrategyRef(it, ref.source))
+                    }
+                }
+            },
+        )
+    }
+    if (leaving) {
+        LeavingDialog(
+            canSave = state.canSave,
+            onSave = {
+                leaving = false
+                session.save {
+                    saved()
+                    if (!returns) close()
+                }
+            },
+            onKeep = {
+                leaving = false
+                back?.run?.invoke()
+            },
+            onThrowAway = {
+                leaving = false
+                session.discard()
+                onDone()
+                close()
+            },
+            onStay = { leaving = false },
+        )
+    }
+    state.elsewhere?.let { elsewhere ->
+        ElsewhereDialog(
+            elsewhere,
+            onKeepMine = { session.save(overwrite = true) { saved() } },
+            onTakeTheirs = session::takeTheirs,
+            onCopy = {
+                session.notElsewhere()
+                copying = true
+            },
+            onDismiss = session::notElsewhere,
+        )
+    }
     val sections = state.sections()
     val shown =
         section?.takeIf { it in sections }
             ?: if (state.draft?.api != null) EditorSection.REQUESTS else EditorSection.RULES
     Column(Modifier.fillMaxSize()) {
         Column(Modifier.padding(horizontal = if (Theme.smallScreen) 20.dp else 36.dp, vertical = 8.dp), Arrangement.spacedBy(8.dp)) {
-            Heading(state, session, onCopy = { copying = true }) {
+            Heading(
+                state,
+                session,
+                back = back?.let { PageAction(it.label) { if (state.changed && !state.new) leaving = true else it.run() } },
+                onCopy = { copying = true },
+                onRename = { renaming = true },
+            ) {
                 session.discard()
                 onDone()
                 close()
             }
-            TopLine(state, session, returnsToFile = ref.allowColumns) { name -> made(name) }
+            TopLine(state, session) { saved() }
+            Kept(state, session) { session.readAgain { readAgain(it) } }
             if (state.notes.isNotEmpty()) MadeNotes(state.notes, session::dismissNotes)
-            if (state.text == null) Choices(sections, shown, { section = it }, { it.title })
+            if (state.text == null) Choices(sections, shown, { section = it }, { section -> section.titleIn(state) })
         }
         Rule()
+        val report = state.wouldAdd
         when {
+            report != null -> {
+                PageColumn(Modifier.fillMaxSize()) { WouldAdd(report, ledger, session.checking::closeReport) }
+            }
+
             state.text != null -> {
                 TextEditor(state, session)
             }
@@ -122,25 +196,33 @@ internal fun PaneScope.EditorPane(
 }
 
 @Composable
-private fun PaneScope.Heading(
+private fun Heading(
     state: EditorState,
     session: EditorSession,
+    back: PageAction?,
     onCopy: () -> Unit,
+    onRename: () -> Unit,
     onCancel: () -> Unit,
 ) {
     val draft = state.draft
+    val tried = draft != null && state.toFix == 0
+    val file = session.sampleFile.takeIf { state.sampleIsFile }
     PageHeading(
         state.name,
         facts = listOfNotNull("Came with the app".takeIf { state.builtIn }),
         back = back,
         actions =
-            listOf(
+            listOfNotNull(
                 PageAction(if (state.text == null) "As text" else "As a form", enabled = draft != null) {
                     session.asText(state.text == null)
                 },
                 PageAction("Undo", enabled = state.canUndo, run = session::undo),
                 PageAction("Redo", enabled = state.canRedo, run = session::redo),
-                PageAction("Save as a copy", enabled = draft != null && state.toFix == 0, run = onCopy, writes = true),
+                PageAction("Check all its files", enabled = tried && state.saved != null, run = session.checking::checkAll),
+                PageAction("See what it would add", enabled = tried && file != null) { file?.let(session.checking::wouldAdd) },
+                PageAction("Save as a copy", enabled = tried, run = onCopy, writes = true),
+                PageAction("Rename", enabled = !state.changed, run = onRename, writes = true).takeIf { state.ownCopy },
+                PageAction("Back to the built-in one", run = session::backToBuiltIn, writes = true).takeIf { state.changedBuiltIn },
                 PageAction("Cancel", run = onCancel),
             ),
     )
@@ -151,8 +233,7 @@ private fun PaneScope.Heading(
 private fun TopLine(
     state: EditorState,
     session: EditorSession,
-    returnsToFile: Boolean,
-    made: (String) -> Unit,
+    onSaved: () -> Unit,
 ) {
     val api = state.draft?.api != null
     val picker =
@@ -175,12 +256,7 @@ private fun TopLine(
             }
             state.sampleProblem?.let { Words(it, style = Theme.type.small, color = Theme.colours.wrong) }
         }
-        val save = {
-            // A strategy that was made or widened for a file returns to it.
-            val returns = state.new || returnsToFile
-            val name = state.draft?.name.orEmpty()
-            session.save { if (returns) made(name) }
-        }
+        val save = { session.save { onSaved() } }
         PrimaryButton(PageAction(state.saveLabel, enabled = state.canSave, run = save, writes = true))
     }
     FlowRow(horizontalArrangement = Arrangement.spacedBy(20.dp), itemVerticalAlignment = Alignment.CenterVertically) {
@@ -206,11 +282,17 @@ private fun TopLine(
         state.changes?.takeIf { it.differences.isNotEmpty() }?.let { changes ->
             TextAction(PageAction("${changes.summary}: ${if (showing) "hide" else "show"}") { showing = !showing })
         }
-        state.readingRows?.let { Words("Reading… $it rows", style = Theme.type.small, color = Theme.colours.quiet) }
+        state.readingRows?.let {
+            Words("Reading… $it rows", style = Theme.type.small, color = Theme.colours.quiet)
+            TextAction(PageAction("Stop", run = session::stopReading))
+        }
     }
     if (showing) state.changes?.takeIf { it.differences.isNotEmpty() }?.let { Changes(it, session) }
     state.notice?.let { Notice(it) }
 }
+
+private fun EditorSection.titleIn(state: EditorState): String =
+    if (this == EditorSection.TEXT && state.draft?.recognise?.kind != FileKind.PDF) "Lines above the heading" else title
 
 /** What was guessed or copied to make a first draft, until it is put away. */
 @Composable

@@ -679,25 +679,19 @@ exclude:
       - app/ui/foundation/src/commonMain/kotlin/com/moneymanager/ui/navigation/Screen.kt
   - name: UnusedSymbol
     paths:
-      # [2] - temporary: removeImportStrategy: used only higher in the stack. This line goes with the first use.
-      - core/db/src/commonMain/kotlin/com/moneymanager/core/db/StrategyStorage.kt
       # [2] - temporary: Adoptions, adoptions: used only higher in the stack. This line goes with the first use.
       - core/engine/src/commonMain/kotlin/com/moneymanager/core/engine/Comparisons.kt
       # [2] - temporary: ShownTransaction: used only higher in the stack. This line goes with the first use.
       - core/engine/src/commonMain/kotlin/com/moneymanager/core/engine/ImportReport.kt
       # [2] - temporary: conclude: used only higher in the stack. This line goes with the first use.
       - core/engine/src/commonMain/kotlin/com/moneymanager/core/engine/Legs.kt
-      # [2] - temporary: PdfLineBox, Via, databaseRows: used only higher in the stack. This line goes with the first use.
+      # [2] - temporary: PdfLineBox, Via: used only higher in the stack. This line goes with the first use.
       - core/engine/src/commonMain/kotlin/com/moneymanager/core/engine/Transfer.kt
-      # [2] - temporary: patternFrom: used only higher in the stack. This line goes with the first use.
-      - core/strategy/src/commonMain/kotlin/com/moneymanager/core/strategy/Marked.kt
-      # [2] - temporary: allowingColumns, copiedFrom, guess, onlyNewColumns: used only higher in the stack. This line goes with the first use.
-      - core/strategy/src/commonMain/kotlin/com/moneymanager/core/strategy/Nearness.kt
-      # [2] - temporary: compareReadings: used only higher in the stack. This line goes with the first use.
-      - core/strategy/src/commonMain/kotlin/com/moneymanager/core/strategy/ReadingDifferences.kt
-      # [2] - temporary: newName: used only higher in the stack. This line goes with the first use.
-      - pages/sources/src/commonMain/kotlin/com/moneymanager/pages/sources/Reading.kt
-      # [2] - temporary: sqlite, views: used only higher in the stack. This line goes with the first use.
+      # [2] - temporary: databaseTables, unnamed: used only higher in the stack. This line goes with the first use.
+      - core/strategy/src/commonMain/kotlin/com/moneymanager/core/strategy/OpenedFile.kt
+      # [2] - temporary: backToBuiltIn: used only higher in the stack. This line goes with the first use.
+      - core/strategy/src/commonMain/kotlin/com/moneymanager/core/strategy/StrategyFiles.kt
+      # [2] - temporary: views: used only higher in the stack. This line goes with the first use.
       - pages/sources/src/commonMain/kotlin/com/moneymanager/pages/sources/SourcePages.kt
       # [2] - temporary: appearance: used only higher in the stack. This line goes with the first use.
       - screens/desktop/src/main/kotlin/com/moneymanager/screens/desktop/Session.kt

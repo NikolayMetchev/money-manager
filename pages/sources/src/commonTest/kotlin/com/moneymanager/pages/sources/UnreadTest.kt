@@ -1,17 +1,20 @@
 package com.moneymanager.pages.sources
 
+import com.moneymanager.core.model.ChangeStamp
 import com.moneymanager.core.queries.SourceState
 import com.moneymanager.core.sampledata.SampleSize
 import com.moneymanager.core.sampledata.generateSampleData
 import com.moneymanager.core.strategy.SourceFile
 import com.moneymanager.core.strategy.StrategyFiles
 import com.moneymanager.pages.strategy.EditorPages
+import com.moneymanager.test.core.db.TEST_DEVICE
 import kotlinx.coroutines.flow.first
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
+import kotlin.time.Clock
 import kotlin.time.Instant
 
 private const val NEW_LINE = "\n"
@@ -165,7 +168,7 @@ class UnreadTest {
         sources {
             generateSampleData(ledger.database, SampleSize(0), seed = 1, now = Instant.parse("2026-12-01T00:00:00Z"))
             val source = kept(SHOP)
-            val editor = EditorPages(ledger.database)
+            val editor = EditorPages(ledger, { ChangeStamp(Clock.System.now(), TEST_DEVICE) })
 
             val opened = assertNotNull(editor.open("shop", source))
 

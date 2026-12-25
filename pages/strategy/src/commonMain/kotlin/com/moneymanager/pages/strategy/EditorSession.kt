@@ -2,6 +2,7 @@ package com.moneymanager.pages.strategy
 
 import com.moneymanager.core.model.AccountRecord
 import com.moneymanager.core.model.Fact
+import com.moneymanager.core.model.SourceKey
 import com.moneymanager.core.model.SourceRow
 import com.moneymanager.core.strategy.DownloadFile
 import com.moneymanager.core.strategy.FileKind
@@ -56,6 +57,13 @@ class EditorSession(
     /** A try of the server, whose answers become the sample. */
     val server = ServerTrying(pages, scope, mutable, ::answered)
 
+    /** What the draft does to every file that was read, and to the database. */
+    val checking = FileChecking(pages, scope, mutable, dispatcher)
+
+    /** The file that is tried, if the sample is a file. */
+    var sampleFile: SourceFile? = null
+        private set
+
     // What the saved strategy makes of the sample, kept until either changes.
     private var savedSample: Sample? = null
     private var reading: Job? = null
@@ -63,9 +71,14 @@ class EditorSession(
     private val redone = ArrayDeque<Strategy>()
 
     init {
+        load()
+    }
+
+    private fun load() {
         scope.launch {
             val opened = pages.open(name, firstSample, allowColumns)
             val strategy = opened?.draft ?: opened?.strategy
+            val kept = pages.drafts.of(name)?.takeIf { opened?.strategy != null && it != strategy }
             mutable.update {
                 it.copy(
                     loaded = true,
@@ -79,6 +92,9 @@ class EditorSession(
                     samples = opened?.samples.orEmpty(),
                     text = opened?.text.takeIf { strategy == null },
                     textProblems = opened?.problems.orEmpty().map { said -> Problem("", said) },
+                    kept = kept,
+                    ownCopy = opened?.ownCopy == true,
+                    changedBuiltIn = opened?.changedBuiltIn == true,
                 )
             }
             if (strategy?.api != null) {
@@ -142,9 +158,18 @@ class EditorSession(
             return
         }
         // A file that says no account is tried as one whose account was chosen.
-        val account = opened.file.account ?: AccountRecord(listOf(Fact("The chosen account")), emptyList())
+        val account = opened.file.account ?: SAMPLE_ACCOUNT
         tried = { strategy, onRow -> opened.sample(strategy, account, onRow) }
+        sampleFile = opened.file
         savedSample = null
+        val tables =
+            try {
+                if (opened.kind == FileKind.SQLITE) withContext(dispatcher) { opened.databaseTables(TABLE_ROWS) } else emptyList()
+            } catch (_: IllegalArgumentException) {
+                emptyList()
+            } catch (_: UnsupportedOperationException) {
+                emptyList()
+            }
         val others =
             try {
                 if (opened.kind == FileKind.PDF || opened.kind == FileKind.SQLITE) {
@@ -163,14 +188,19 @@ class EditorSession(
                 // Trying it says why it can't be read.
                 emptyList()
             }
-        mutable.update { it.copy(otherFits = others, reading = null, changes = null, fits = null) }
+        mutable.update {
+            it.copy(otherFits = others, reading = null, changes = null, fits = null, sampleIsFile = true, tables = tables)
+        }
         read()
     }
 
     private suspend fun openDownload(download: OpenedDownload) {
         tried = { strategy, _ -> download.sample(strategy) }
+        sampleFile = null
         savedSample = null
-        mutable.update { it.copy(otherFits = emptyList(), reading = null, changes = null, fits = null) }
+        mutable.update {
+            it.copy(otherFits = emptyList(), reading = null, changes = null, fits = null, sampleIsFile = false, tables = emptyList())
+        }
         read()
     }
 
@@ -183,7 +213,10 @@ class EditorSession(
 
     private fun fail(reason: String) {
         tried = null
-        mutable.update { it.copy(sampleProblem = reason, reading = null, changes = null, fits = null, otherFits = emptyList()) }
+        sampleFile = null
+        mutable.update {
+            it.copy(sampleProblem = reason, reading = null, changes = null, fits = null, otherFits = emptyList(), sampleIsFile = false)
+        }
     }
 
     private fun read() {
@@ -212,7 +245,9 @@ class EditorSession(
                                 ChangesView(compareReadings(before.output, sample.output, rows)),
                             )
                         }
-                    mutable.update { it.copy(reading = view, changes = changes, fits = sample.fits, readingRows = null) }
+                    mutable.update {
+                        it.copy(reading = view, changes = changes, fits = sample.fits, readingRows = null, unnamed = sample.unnamed)
+                    }
                 } catch (refusal: IllegalArgumentException) {
                     stopReading(refusal.message)
                 } catch (refusal: UnsupportedOperationException) {
@@ -225,6 +260,13 @@ class EditorSession(
         mutable.update {
             it.copy(sampleProblem = reason ?: "The file can't be read", reading = null, changes = null, readingRows = null)
         }
+    }
+
+    /** Stops a reading that takes too long. What was read last stays. */
+    fun stopReading() {
+        val rows = state.value.readingRows ?: return
+        reading?.cancel()
+        mutable.update { it.copy(readingRows = null, sampleProblem = "Stopped after $rows rows. Any change reads it again.") }
     }
 
     /** Changes the draft, which can be undone. */
@@ -250,9 +292,25 @@ class EditorSession(
                 canUndo = undone.isNotEmpty(),
                 canRedo = redone.isNotEmpty(),
                 notice = null,
+                wouldAdd = null,
+                readAgain = emptyList(),
             )
         }
+        checking.closeAll()
+        if (draft == state.value.saved) pages.drafts.drop(name) else pages.drafts.keep(name, draft)
         read()
+    }
+
+    /** Takes the draft that was kept, which can be undone. */
+    fun useKept() {
+        val kept = state.value.kept ?: return
+        mutable.update { it.copy(kept = null) }
+        change { kept }
+    }
+
+    fun throwAwayKept() {
+        pages.drafts.drop(name)
+        mutable.update { it.copy(kept = null) }
     }
 
     fun undo() {
@@ -326,22 +384,100 @@ class EditorSession(
         rule: Int?,
     ) = mutable.update { it.copy(list = list, rule = rule) }
 
-    /** Saves the draft in place of the strategy of its name, and then calls [onSaved]. */
-    fun save(onSaved: () -> Unit = {}) {
+    /**
+     * Saves the draft in place of the strategy of its name, and then calls [onSaved]. One that someone else saved meanwhile
+     * is asked about first, unless [overwrite].
+     */
+    fun save(
+        overwrite: Boolean = false,
+        onSaved: () -> Unit = {},
+    ) {
         val current = state.value
         val draft = current.draft ?: return
         if (!current.canSave) return
         scope.launch {
+            if (!overwrite) {
+                val elsewhere = pages.savedElsewhere(name, current.saved, draft)
+                if (elsewhere != null) {
+                    mutable.update { it.copy(elsewhere = elsewhere) }
+                    return@launch
+                }
+            }
             try {
                 pages.save(draft)
             } catch (refusal: IllegalArgumentException) {
                 mutable.update { it.copy(notice = refusal.message ?: "It couldn't be saved") }
                 return@launch
             }
+            pages.drafts.drop(name)
             savedSample = null
-            mutable.update { it.copy(saved = draft, new = false, builtIn = false, notice = "Saved") }
+            val changedBuiltIn = pages.differsFromBuiltIn(name)
+            val read = pages.readWith(draft.name)
+            mutable.update {
+                it.copy(
+                    saved = draft,
+                    new = false,
+                    builtIn = false,
+                    notice = "Saved",
+                    elsewhere = null,
+                    ownCopy = true,
+                    changedBuiltIn = changedBuiltIn,
+                    readAgain = read,
+                )
+            }
             read()
             onSaved()
+        }
+    }
+
+    /** Takes the strategy that someone else saved, in place of the draft. */
+    fun takeTheirs() {
+        val theirs = state.value.elsewhere?.theirs ?: return
+        mutable.update { it.copy(elsewhere = null, saved = theirs, text = null, textProblems = emptyList()) }
+        savedSample = null
+        undone.clear()
+        redone.clear()
+        put(theirs, remember = null)
+    }
+
+    fun notElsewhere() = mutable.update { it.copy(elsewhere = null) }
+
+    /** Gives the stored strategy another name, and then calls [onRenamed] with it. */
+    fun rename(
+        newName: String,
+        onRenamed: (String) -> Unit,
+    ) {
+        scope.launch {
+            try {
+                pages.rename(name, newName)
+            } catch (refusal: IllegalArgumentException) {
+                mutable.update { it.copy(notice = refusal.message) }
+                return@launch
+            }
+            pages.drafts.drop(name)
+            onRenamed(newName.trim())
+        }
+    }
+
+    /** Takes the built-in strategy again, and shows it. */
+    fun backToBuiltIn() {
+        scope.launch {
+            pages.backToBuiltIn(name)
+            pages.drafts.drop(name)
+            savedSample = null
+            undone.clear()
+            redone.clear()
+            mutable.value = EditorState(name)
+            load()
+        }
+    }
+
+    /** Reads every file that was read with the strategy again, which the report before it shows. */
+    fun readAgain(run: (Set<SourceKey>) -> Unit) {
+        scope.launch {
+            val keys = pages.keys(state.value.readAgain)
+            mutable.update { it.copy(readAgain = emptyList()) }
+            run(keys)
         }
     }
 
@@ -368,7 +504,11 @@ class EditorSession(
         val saved = state.value.saved ?: return
         undone.clear()
         redone.clear()
-        mutable.update { it.copy(text = null, textProblems = emptyList()) }
+        mutable.update { it.copy(text = null, textProblems = emptyList(), kept = null) }
         put(saved, remember = null)
     }
 }
+
+internal val SAMPLE_ACCOUNT = AccountRecord(listOf(Fact("The chosen account")), emptyList())
+
+private const val TABLE_ROWS = 5

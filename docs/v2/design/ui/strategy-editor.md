@@ -449,8 +449,8 @@ no report before it. It has [no history](../database/strategies.md#no-history).
   [reading again](sources.md#reading-again). Nothing is read again by itself.
 - **A built-in strategy is edited like any other.** Saving makes this database's own, under the same name, and "Back to the
   built-in one" removes it.
-- **A draft that wasn't saved is kept on the device,** and offered when the strategy is next opened. Leaving asks whether to
-  save it, keep it or throw it away.
+- **A draft that wasn't saved is kept on the device,** and offered when the strategy is next opened. Going back from the
+  editor asks whether to save it, keep it or throw it away. Going elsewhere in the app keeps it without asking.
 
 ## Where it leads
 

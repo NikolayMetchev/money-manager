@@ -225,7 +225,14 @@ internal class Session(
             AccountsScreens(AccountsPages(ledger, today, stamp), evidence, pay),
             ChecksScreens(ChecksPages(ledger, stamp), ownCheck),
             pay,
-            StrategyScreens(EditorPages(database, app.vault), app.scope) { source, name ->
+            StrategyScreens(
+                EditorPages(ledger, stamp, app.vault, remembered),
+                app.scope,
+                readAgain = { keys ->
+                    sources.runs.readAgain(keys)
+                    open(ReportRef)
+                },
+            ) { source, name ->
                 sources.runs.readAs(source, name)
                 replace(ReportRef)
             },

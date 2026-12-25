@@ -1,6 +1,8 @@
 package com.moneymanager.pages.strategy
 
+import com.moneymanager.core.engine.ImportReport
 import com.moneymanager.core.model.SourceRow
+import com.moneymanager.core.strategy.DatabaseTable
 import com.moneymanager.core.strategy.Problem
 import com.moneymanager.core.strategy.ReadingDifference
 import com.moneymanager.core.strategy.Strategy
@@ -65,6 +67,27 @@ data class EditorState(
     val connections: List<ConnectionChoice> = emptyList(),
     /** A try of the server, while its panel is open. */
     val trying: TryState? = null,
+    /** A draft that this device kept and that wasn't saved, to be used or thrown away. */
+    val kept: Strategy? = null,
+    /** It was saved by someone else since it was opened, and the person has to say which stays. */
+    val elsewhere: Elsewhere? = null,
+    val allFiles: AllFilesView? = null,
+    /** The report of adding the sample as the draft reads it. */
+    val wouldAdd: ImportReport? = null,
+    /** That report is being made. */
+    val workingOut: Boolean = false,
+    /** The files that were read with it, offered to be read again after a save. */
+    val readAgain: List<SampleChoice> = emptyList(),
+    /** This database holds its own copy, which can be renamed. */
+    val ownCopy: Boolean = false,
+    /** It is a built-in strategy that was changed here. */
+    val changedBuiltIn: Boolean = false,
+    /** The sample is a file, so what it would add can be shown. */
+    val sampleIsFile: Boolean = false,
+    /** The tables of a SQLite sample. */
+    val tables: List<DatabaseTable> = emptyList(),
+    /** For each table of `rowsFrom`, how many rows name no row of it. */
+    val unnamed: Map<String, Int> = emptyMap(),
 ) {
     val changed: Boolean get() = draft != saved
 

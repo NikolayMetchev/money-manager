@@ -28,6 +28,8 @@ class Sample(
     internal val inputs: Map<SourceRow, Row> = emptyMap(),
     /** Where each item of a response is. */
     private val itemPaths: Map<SourceRow, Place.JsonPath> = emptyMap(),
+    /** For each table of `rowsFrom`, how many rows of a SQLite file's result name no row of it. */
+    val unnamed: Map<String, Int> = emptyMap(),
 ) {
     internal val traced: Map<SourceRow, RowTrace> by lazy {
         output.trace
@@ -57,6 +59,13 @@ class Sample(
     }
 }
 
+/** A table of a SQLite file and its first rows, to look at while its query is written. */
+class DatabaseTable(
+    val name: String,
+    val columns: List<String>,
+    val rows: List<List<String>>,
+)
+
 /**
  * A file, opened once, so that trying a changed strategy doesn't read again what the change can't touch: a table's rows, a
  * PDF's pages, and a SQLite file's result while its query is the same.
@@ -80,6 +89,17 @@ class OpenedFile(
     internal suspend fun sqliteTables(): Set<String> {
         val files = sqlite ?: throw UnsupportedOperationException("SQLite files can't be read here")
         return files.open(file.bytes) { it.tables().toSet() }
+    }
+
+    /** The tables of a SQLite file with the first [limit] rows of each. */
+    suspend fun databaseTables(limit: Int): List<DatabaseTable> {
+        val files = sqlite ?: throw UnsupportedOperationException("SQLite files can't be read here")
+        return files.open(file.bytes) { opened ->
+            opened.tables().map { name ->
+                val result = opened.rows(name, limit)
+                DatabaseTable(name, result.columns, result.rows.map { row -> row.map { it.orEmpty() } })
+            }
+        }
     }
 
     /** The sheets of a CSV, Excel, QIF or OFX file. */
@@ -173,7 +193,12 @@ class OpenedFile(
         val fits = strategy.recognise?.kind == FileKind.SQLITE && strategy.fits(sheet.rows)
         val cells = sheet.cells.mapIndexed { index, values -> SourceRow(SQLITE_SHEET, index) to values }.toMap()
         val inputs = sheet.rows.mapIndexed { index, row -> SourceRow(SQLITE_SHEET, index) to row }.toMap()
-        return Sample(fits, listOf(SampleSheet(file.name, sheet.columns, cells)), output, inputs)
+        val unnamed =
+            strategy.rowsFrom.keys
+                .associateWith { table ->
+                    sheet.rows.count { row -> sheet.databaseRows[row.rows.single()].orEmpty().none { it.table == table } }
+                }.filterValues { it > 0 }
+        return Sample(fits, listOf(SampleSheet(file.name, sheet.columns, cells)), output, inputs, unnamed = unnamed)
     }
 }
 

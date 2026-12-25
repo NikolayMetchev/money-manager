@@ -89,7 +89,7 @@ A check compares the list with the code and with this page. It fails when
 - [ ] Transactions: the list, the form, links and orders: **62**. U8, U10, U14
 - [ ] Accounts, categories, assets: **82**. U10, U22, U26
 - [x] Audit screens: **8**. U6, U20
-- [ ] Editors of strategies and rules: **92**. U24, U24a, U24b, U24d
+- [x] Editors of strategies and rules: **92**. U24, U24a, U24b, U24d
 - [ ] Files, downloads and the timeline: **111**. U12, U12a, U12b, U12c, U12d, U12e
 - [x] Payslips and P60s: **65**. U16, U16b, S3
 - [ ] Reconciliation: **54**. U14, U18
@@ -142,6 +142,9 @@ differently](../differences/import-engine/README.md#what-will-behave-differently
 | Strategy editor: a file matches when the strategy imported it or selection routes it there | The samples offered are the files that were read with a strategy and those that would be | The files that were read with it are offered, and a waiting one is opened from its own page | A file that waits says on its page how near each strategy is |
 | Strategy editor: editing drops a file name saved as an identification column | A save takes the file name out of the columns | It is kept, and the check says that the file has no such column | A save never changes what wasn't touched |
 | Strategy editor: declared columns a sample lacks are numbered after its own | Columns have numbers | Columns are named, and have none | Nothing is counted that a name says |
+| Strategy editor: with no line rules each line is a row; a new strategy over a PDF import is a PDF strategy over the line columns | A PDF with no line rules has a row for each line | Its lines are shown, and there are no rows until a rule is made from one | A line isn't a payment until a rule says so |
+| Strategy editor: a column keeps its id while the rules change | Columns have ids | Columns are named, and have none | Nothing is counted that a name says |
+| Strategy editor: a CSV strategy has no line rules; the rules tab shows the line rules above the row rules | Line rules are only a PDF's, shown with the row rules | Lines above a heading can have text rules too, and text rules are a section of their own | One kind of rule reads any line |
 | Categories: createCategoryDialog_showsProgressAndLocksTheForm_whileSaving | The dialog stays, locked, until it is saved | The dialog closes, and the page says that it is working | A change is previewed and saved from the page, as everywhere |
 | Categories: categoriesScreen_opensEditDialog_whenEditButtonClicked | A button on each row opens a dialog | The row opens the page of the category | Every thing has a page |
 | Categories: categoriesScreen_doesNotShowEditButton_forUncategorizedCategory; categoriesScreen_displaysUncategorizedCategory | There is a category called Uncategorized that can't be changed | A payment has a category or has none | A category that is none is not a category |

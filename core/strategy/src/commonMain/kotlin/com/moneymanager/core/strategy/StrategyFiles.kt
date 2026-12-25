@@ -1,6 +1,7 @@
 package com.moneymanager.core.strategy
 
 import app.cash.sqldelight.async.coroutines.awaitAsList
+import app.cash.sqldelight.async.coroutines.awaitAsOne
 import com.moneymanager.core.db.removeImportStrategy
 import com.moneymanager.core.db.renameImportStrategy
 import com.moneymanager.core.db.saveImportStrategy
@@ -87,6 +88,28 @@ class StrategyFiles(
                 save(builtIn)
             }
             database.removeImportStrategy(name.trim(), keep = builtIn != null)
+        }
+
+    /**
+     * Goes back to the strategy [name] as it came with the app. A copy that read something, or that a connection uses, is
+     * saved over; any other is taken away. False if no strategy of that name came with the app.
+     */
+    suspend fun backToBuiltIn(name: String): Boolean =
+        database.transactionWithResult {
+            val builtIn =
+                builtInStrategies.firstOrNull { it.name.equals(name.trim(), ignoreCase = true) }
+                    ?: return@transactionWithResult false
+            val id =
+                database.strategiesQueries
+                    .strategyIdByName(builtIn.name)
+                    .awaitAsList()
+                    .singleOrNull()
+            if (id != null && !database.strategiesQueries.strategyIsUsed(id).awaitAsOne()) {
+                database.removeImportStrategy(builtIn.name)
+            } else {
+                save(builtIn)
+            }
+            true
         }
 
     /**

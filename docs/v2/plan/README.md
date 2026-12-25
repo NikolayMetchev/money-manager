@@ -642,10 +642,15 @@ balances are the same, on the files of the tests and on [real ones](#g-groundwor
   Both ways say what was guessed or copied. A file that only has new columns is offered to the strategy that lacks them,
   and "Add a strategy" in Set-up takes a sample of the computer or starts one for an API. A PDF starts with its lines, and
   those with an amount that no rule catches are marked.
-- [ ] **U24d. The rest of the editor.** Checking all its files and seeing what would be added, a draft that is kept on the
+- [x] **U24d. The rest of the editor.** Checking all its files and seeing what would be added, a draft that is kept on the
   device and asked about on leaving, the page of a PDF and a rule made from a line, the tables of a SQLite file and
   `rowsFrom`, renaming, going back to the built-in one, a strategy changed elsewhere, a locked database, and stopping a
   large file.
+  A draft is kept in the device's settings for its database. The report of what would be added is made on a copy of the
+  database and can only be put away. A rule made from a line captures the parts that were marked and named.
+- [ ] **U24e. What the editor still lacks.** An account typed to try a file with, so that what it would add can be shown for
+  one that names none; the same report for a download; the chosen line marked on a PDF's page; and "of 50,000 rows" while
+  a large file is read.
 - [x] **U25. Design:** [Spending](../design/ui/spending.md), with charts. A month or a year by category and currency, payments
   without a category given by who was paid, and bars and columns drawn by the app.
 - [x] **U25a. What Spending needs from the engine.** `Categorise` can name a category that is typed, which is made with the

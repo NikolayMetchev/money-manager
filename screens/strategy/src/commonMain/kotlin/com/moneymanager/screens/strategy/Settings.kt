@@ -50,6 +50,7 @@ internal fun Settings(
                 "Query",
                 hint = "One SELECT. Its result is the rows.",
             )
+            Tables(state, session)
         }
 
         EditorSection.ORDER -> {
@@ -106,7 +107,8 @@ private fun WhichFiles(
         )
     }
     if (recognise.kind == FileKind.SQLITE) {
-        Names("Tables", recognise.tables, emptyList(), "Add a table") { change(recognise.copy(tables = it)) }
+        val offered = state.tables.map { it.name } - recognise.tables.toSet()
+        Names("Tables", recognise.tables, offered, "Add a table") { change(recognise.copy(tables = it)) }
     } else {
         Names("Must have", recognise.columns, inFile - recognise.columns.toSet() - recognise.optional.toSet(), "Add a column") {
             change(recognise.copy(columns = it))

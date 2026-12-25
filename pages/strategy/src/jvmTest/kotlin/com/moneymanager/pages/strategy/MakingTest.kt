@@ -1,7 +1,6 @@
 package com.moneymanager.pages.strategy
 
 import com.moneymanager.core.db.sql.MoneyManagerDatabase
-import com.moneymanager.core.db.withInMemoryLedger
 import com.moneymanager.core.engine.keep
 import com.moneymanager.core.queries.SourceQueries
 import com.moneymanager.core.strategy.FileKind
@@ -9,6 +8,7 @@ import com.moneymanager.core.strategy.SourceFile
 import com.moneymanager.core.strategy.StrategyFiles
 import com.moneymanager.core.strategy.Value
 import com.moneymanager.core.strategy.keptFile
+import com.moneymanager.test.core.db.withTestLedger
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
@@ -53,7 +53,10 @@ private const val EXAMPLE =
 
 private fun making(test: suspend (EditorPages, MoneyManagerDatabase) -> Unit) =
     runBlocking {
-        withInMemoryLedger { database -> test(EditorPages(database), database) }
+        withTestLedger { ledger ->
+            val database = ledger.database
+            test(EditorPages(ledger, TEST_STAMP), database)
+        }
     }
 
 private suspend fun open(
