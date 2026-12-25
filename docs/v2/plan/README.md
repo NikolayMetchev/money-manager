@@ -642,13 +642,9 @@ balances are the same, on the files of the tests and on [real ones](#g-groundwor
 
 **Then what goes across all of them:**
 
-<<<<<<< HEAD
 - [x] **U29. [Search](../design/ui/README.md#search)** over everything. A page that is opened from the places or with Ctrl K
   (`pages/search`, `screens/search`): accounts, people, payments and files, by old names, numbers and amounts. The box of
   Transactions now finds amounts and identifiers too.
-- [ ] **U30. The terminal,** with the pages that make sense there.
-=======
-- [ ] **U29. [Search](../design/ui/README.md#finding-things)** over everything.
 - [x] **U30. The terminal,** with the pages that make sense there. `mm tui` (`screens/terminal`): Accounts and an account,
   Transactions and a transaction with where each figure came from, Sources with adding, looking, downloading, reading again
   and removing and their report, and the database, its cloud copy and the credentials file. What it leaves out is U30a.
@@ -657,7 +653,6 @@ balances are the same, on the files of the tests and on [real ones](#g-groundwor
   questions. On its pages: the actions on a transaction, adding and changing transactions, accounts and balances, the
   unidentified account, orders, and marking several payments. A command that tries a strategy on a file and shows each
   record with its rule numbers. History is U20a.
->>>>>>> 9373f6087 (v2 U30: the terminal)
 - [ ] **U31. The phone and the browser,** gone through page by page.
 - [ ] **U32. Everything by keyboard,** readable by a screen reader, and with large type.
 
