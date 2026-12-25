@@ -45,6 +45,38 @@ class SourcesPlaceTest {
     }
 
     @Test
+    fun aFileThatNothingReadsIsReadAsAStrategyOrLeftOut() {
+        val folder = Path(SystemTemporaryDirectory, "mm-terminal-folder-${Uuid.random()}")
+        SystemFileSystem.createDirectories(folder)
+        writeText(Path(folder, "unknown.csv"), "Foo,Bar\n1,2\n")
+        try {
+            withLedger { ledgers ->
+                terminal(ledgers) { _, _ ->
+                    screen(::databaseOpen)
+                    press("3")
+                    screen { it.contains("No sources.") }
+                    press("a")
+                    screen { it.contains("Path of the file to add") }
+                    type(Path(folder, "unknown.csv").toString())
+                    press("Enter")
+                    screen { it.contains("needs you") }
+                    press("Escape")
+                    screen { it.contains("unknown.csv") && !it.contains("needs you") }
+                    press("Enter")
+                    val page = screen { it.contains("Nothing recognises this file.") }
+                    assertContains(page, "s read it as")
+                    assertContains(page, "x leave it out")
+                    press("x")
+                    screen { it.contains("It is left out.") }
+                }
+            }
+        } finally {
+            SystemFileSystem.list(folder).forEach { SystemFileSystem.delete(it) }
+            SystemFileSystem.delete(folder)
+        }
+    }
+
+    @Test
     fun aLockedDatabaseDoesNotOfferToSaveAReport() =
         withLedger({ it.addStatement(listOf(Paid("2026-03-01", "Coffee", "Monzo", "Cafe", "3.50"))) }) { ledgers ->
             terminal(ledgers) { _, controller ->

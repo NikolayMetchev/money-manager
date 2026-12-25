@@ -3,6 +3,7 @@ package com.moneymanager.core.imports
 import com.moneymanager.core.engine.keep
 import com.moneymanager.core.model.AccountRecord
 import com.moneymanager.core.model.ChangeStamp
+import com.moneymanager.core.model.SourceKey
 import com.moneymanager.core.strategy.FileReading
 import com.moneymanager.core.strategy.FolderScan
 import com.moneymanager.core.strategy.SourceFile
@@ -56,8 +57,8 @@ suspend fun ImportRun.answer(
     strategy: String? = null,
     clock: () -> Instant = { Clock.System.now() },
 ): Adding {
-    val strategies =
-        fileStrategies().filter { strategy == null || it.name.equals(strategy, ignoreCase = true) }
+    val readAs = strategy ?: question.readAs
+    val strategies = fileStrategies().let { all -> readAs?.let { all.chosen(it) } ?: all }
     val chosen = account ?: question.account
     val file = SourceFile(question.file.name, question.file.bytes, chosen, question.file.typed)
     val others = adding.questions.filterNot { it === question }
@@ -71,7 +72,7 @@ suspend fun ImportRun.answer(
         }
 
         else -> {
-            val asked = Question(question.folder, question.path, file, reading, chosen, question.waiting)
+            val asked = Question(question.folder, question.path, file, reading, chosen, question.waiting, readAs)
             adding.with(questions = others + asked)
         }
     }
@@ -79,6 +80,21 @@ suspend fun ImportRun.answer(
 
 /** Why [this] is asked about. */
 fun Question.reason(): String = reading.whyNot()
+
+/** [this] without the file of [source], whether it was read or is asked about. */
+suspend fun Adding.without(source: SourceKey): Adding =
+    leavingOut(source).with(questions = questions.filterNot { it.sourceKey() == source })
+
+/** The source that [this] would be, by which a kept file is known. */
+suspend fun Question.sourceKey(): SourceKey = keptFile(file, Instant.DISTANT_PAST).source
+
+/**
+ * The strategy called [name] alone, to read a file as a person says. Its conditions aren't asked, as a person chose it;
+ * the file's columns still have to be those that it reads.
+ */
+internal fun List<Strategy>.chosen(name: String): List<Strategy> =
+    filter { it.name.equals(name, ignoreCase = true) }
+        .map { it.copy(recognise = it.recognise?.copy(conditions = emptyList())) }
 
 private suspend fun ImportRun.adding(
     file: SourceFile,

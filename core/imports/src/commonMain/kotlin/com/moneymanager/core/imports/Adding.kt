@@ -123,6 +123,8 @@ class Question internal constructor(
     /** The account a person chose for it before. */
     internal val account: AccountRecord? = file.account,
     internal val waiting: WaitingFile? = null,
+    /** The strategy that a person chose to read it with, if any. */
+    internal val readAs: String? = null,
 )
 
 /** A folder of the run: looked through, or with what became of looking. */

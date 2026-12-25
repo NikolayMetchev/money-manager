@@ -59,7 +59,9 @@ class EditorSession(
                 it.copy(
                     loaded = true,
                     draft = strategy,
-                    saved = strategy,
+                    saved = strategy.takeUnless { opened?.new == true },
+                    new = opened?.new == true,
+                    problems = strategy?.takeIf { opened.new }?.problems().orEmpty(),
                     builtIn = opened?.builtIn == true,
                     samples = opened?.samples.orEmpty(),
                     text = opened?.text.takeIf { strategy == null },
@@ -249,8 +251,8 @@ class EditorSession(
         rule: Int?,
     ) = mutable.update { it.copy(list = list, rule = rule) }
 
-    /** Saves the draft in place of the strategy of its name. */
-    fun save() {
+    /** Saves the draft in place of the strategy of its name, and then calls [onSaved]. */
+    fun save(onSaved: () -> Unit = {}) {
         val current = state.value
         val draft = current.draft ?: return
         if (!current.canSave) return
@@ -262,8 +264,9 @@ class EditorSession(
                 return@launch
             }
             savedSample = null
-            mutable.update { it.copy(saved = draft, builtIn = false, notice = "Saved") }
+            mutable.update { it.copy(saved = draft, new = false, builtIn = false, notice = "Saved") }
             read()
+            onSaved()
         }
     }
 

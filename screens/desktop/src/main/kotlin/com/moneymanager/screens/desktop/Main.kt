@@ -50,6 +50,7 @@ import com.moneymanager.pages.frame.Place
 import com.moneymanager.pages.frame.deviceName
 import com.moneymanager.pages.frame.opening
 import com.moneymanager.pages.parts.PageAction
+import com.moneymanager.pages.sources.ReportRef
 import com.moneymanager.pages.wizard.StartPages
 import com.moneymanager.remotestorage.googledrive.GOOGLE_DRIVE_PROVIDER_ID
 import com.moneymanager.remotestorage.googledrive.GoogleOAuthDefaults
@@ -273,6 +274,12 @@ private fun OpenDatabase(
                 tasks = session.tasks,
                 header = { CloudHeader(cloudPages, session.app.vault) },
                 onOpen = session::opened,
+                drops = { show ->
+                    fileDrops { files ->
+                        session.add(files)
+                        show(ReportRef)
+                    }
+                },
             )
         }
     }

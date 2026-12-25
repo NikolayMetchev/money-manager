@@ -18,6 +18,7 @@ import com.moneymanager.core.db.Ledger
 import com.moneymanager.core.engine.ImportRequest
 import com.moneymanager.core.engine.applyRequest
 import com.moneymanager.core.queries.SourceKind
+import com.moneymanager.core.queries.SourceState
 import com.moneymanager.core.sampledata.SampleSize
 import com.moneymanager.core.sampledata.generateSampleData
 import com.moneymanager.core.strategy.FileReading
@@ -189,6 +190,9 @@ class SourceContentScreensTest {
             detail()
                 .performScrollToNode(hasText("Corner Shop", substring = true))
             onNodeWithText("Page 1", substring = true).assertExists()
+            detail().performScrollToNode(hasText("Larger"))
+            onNodeWithText("Larger").performClick()
+            waitForText("Smaller")
         }
 
     @Test
@@ -199,6 +203,40 @@ class SourceContentScreensTest {
             onAllNodesWithText("letter.pdf").onFirst().performScrollTo().performClick()
             waitUntil(timeoutMillis = 30_000) { onAllNodesWithContentDescription("The page").fetchSemanticsNodes().isNotEmpty() }
             onNodeWithText("No text has been read from it yet", substring = true).assertExists()
+        }
+
+    @Test
+    fun `a file that nothing reads offers to be read typed or left out`() =
+        shown { app ->
+            app.keep(SourceFile("letter.pdf", pdf(listOf("Dear customer"))))
+            waitForText("letter.pdf")
+            onAllNodesWithText("letter.pdf").onFirst().performScrollTo().performClick()
+            waitForText("Nothing recognises this file.")
+            onNodeWithText("Look for a published strategy").assertExists()
+            onNodeWithText("Make a strategy from this file").assertExists()
+            onNodeWithText("Read it as…").assertExists()
+            onNodeWithText("Type what it says").performClick()
+            waitForText("Type what letter.pdf says")
+            onNodeWithText("Dear customer").assertExists()
+            onNodeWithText("Read it").assertExists()
+            waitUntil(timeoutMillis = 30_000) { onAllNodesWithContentDescription("The page").fetchSemanticsNodes().isNotEmpty() }
+        }
+
+    @Test
+    fun `a file is left out from its page`() =
+        shown { app ->
+            app.keep(SourceFile("letter.pdf", pdf(listOf("Dear customer"))))
+            waitForText("letter.pdf")
+            onAllNodesWithText("letter.pdf").onFirst().performScrollTo().performClick()
+            waitForText("Leave it out")
+            onNodeWithText("Leave it out").performClick()
+            app.runs.state.first { it is RunState.Message }
+            val left =
+                app.pages
+                    .list()
+                    .sources
+                    .single { it.name == "letter.pdf" }
+            assertEquals(SourceState.REMOVED, left.state)
         }
 
     @Test

@@ -23,6 +23,7 @@ kmp_library(
         "//pages/accounts",
         "//pages/frame",
         "//pages/parts",
+        "//pages/setup",
         "//pages/sources",
         "//screens/frame",
         "//screens/parts",
