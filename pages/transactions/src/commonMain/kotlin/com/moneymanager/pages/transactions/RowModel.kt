@@ -9,6 +9,7 @@ import com.moneymanager.core.queries.TransactionTotals
 import com.moneymanager.core.queries.UNRESOLVED_ASSET
 import com.moneymanager.pages.parts.Figure
 import com.moneymanager.pages.parts.Signs
+import com.moneymanager.pages.parts.counted
 import com.moneymanager.pages.parts.dateText
 import com.moneymanager.pages.parts.figure
 import kotlinx.datetime.LocalDate
@@ -110,9 +111,6 @@ private fun side(names: List<String>): String = if (names.size <= 1) names.first
 private const val ISO_DATE_LENGTH = 10
 
 internal fun day(text: String): String = runCatching { dateText(LocalDate.parse(text.take(ISO_DATE_LENGTH))) }.getOrDefault(text)
-
-/** "1,204" */
-fun counted(number: Int): String = figure(BigDecimal(number.toString()), "", signs = Signs.NONE).number
 
 /** "7 transactions", then what went out and what came in, and how many are [waiting] to be counted. */
 fun totalsSentence(

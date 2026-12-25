@@ -32,6 +32,8 @@ import com.moneymanager.pages.transactions.OpenForm
 import com.moneymanager.pages.transactions.PaymentForm
 import com.moneymanager.pages.transactions.Side
 import com.moneymanager.pages.transactions.TransactionPages
+import com.moneymanager.pages.transactions.carried
+import com.moneymanager.pages.transactions.dated
 import com.moneymanager.pages.transactions.withFee
 import com.moneymanager.pages.transactions.withLine
 import com.moneymanager.pages.transactions.withPart
@@ -65,20 +67,35 @@ internal fun PaneScope.PaymentFormPage(
     val saves by pages.saves.state.collectAsState()
     // What was sent is kept only for a form that couldn't be saved, or was left to look at another payment.
     val kept = remember(transaction) { sent?.takeIf { it.left || (transaction ?: ADDING) in saves.refused } }
-    // Read once: what is typed stays, whatever is saved meanwhile.
+    // What is typed stays, whatever is saved meanwhile. What it wasn't typed into follows the payment.
     var opened by remember(transaction) { mutableStateOf(kept?.open) }
+    val typed = remember(transaction) { mutableStateOf(kept?.form ?: PaymentForm()) }
+    var says by remember(transaction) { mutableStateOf(emptyList<String>()) }
     val result by read(pages, transaction) { pages.openForm(transaction, today) to pages.choices() }
     ReadContent(result) { [open, choices] ->
-        LaunchedEffect(open) { if (opened == null) opened = open }
+        LaunchedEffect(open) {
+            val before = opened
+            if (open == null) return@LaunchedEffect
+            if (before == null) {
+                typed.value = open.form
+                opened = open
+            } else if (transaction != null) {
+                val now = carried(before, typed.value, open, choices)
+                typed.value = now.form
+                opened = now.open
+                if (now.says.isNotEmpty()) says = now.says
+            }
+        }
         val shown = opened
-        // Held here, as the title says which of the two forms this is.
-        val typed = remember(shown) { shown?.let { mutableStateOf(kept?.form ?: it.form) } }
-        val title = title(transaction, typed?.value)
-        if (shown == null || typed == null) {
+        val gone = shown != null && open == null
+        val title = title(transaction, typed.value.takeIf { shown != null })
+        if (shown == null) {
             DetailPage(title, back = back) { if (open == null) item { Words("This payment is gone") } }
         } else {
             DetailPage(title, back = back) {
-                item { Fields(pages, shown, typed, choices, today, onSend) }
+                if (gone) item { Words("This payment is gone, so it can't be saved", color = Theme.colours.wrong) }
+                if (says.isNotEmpty()) item { Notice("It changed while this was open. ${says.joinToString(". ")}.") }
+                item { Fields(pages, shown, typed, choices, today, gone, onSend) }
             }
         }
     }
@@ -99,11 +116,12 @@ private fun PaneScope.Fields(
     typed: MutableState<PaymentForm>,
     choices: Choices,
     today: LocalDate,
+    gone: Boolean,
     onSend: (Sent) -> Unit,
 ) {
     var form by typed
-    var problems by remember(open) { mutableStateOf(FormProblems()) }
-    var asked by remember(open) { mutableStateOf<AccountScope?>(null) }
+    var problems by remember { mutableStateOf(FormProblems()) }
+    var asked by remember { mutableStateOf<AccountScope?>(null) }
     val scope = rememberCoroutineScope()
 
     fun symbol(asset: Long): String =
@@ -145,14 +163,16 @@ private fun PaneScope.Fields(
         )
     }
     val adding = open.transaction == null
-    Form(PageAction(if (adding) "Add" else "Save", run = ::send, writes = true), onCancel = { close() }) {
+    Form(PageAction(if (adding) "Add" else "Save", enabled = !gone, run = ::send, writes = true), onCancel = { close() }) {
         val change = { changed: PaymentForm -> form = changed }
-        Amounts(open, form, choices, problems, change)
+        Amounts(open, form, choices, problems, today, change)
         problems.whole?.let { if (!form.more) Words(it, color = Theme.colours.wrong) }
-        SaidUnder(open, form, FieldAt.Date, change)
-        DateInput(form.date, { form = form.copy(date = it) }, today)
-        TimeInput(form.time, { form = form.copy(time = it) })
-        problems.date?.let { Words(it, color = Theme.colours.wrong) }
+        if (!form.dated) {
+            SaidUnder(open, form, FieldAt.Date(), change)
+            DateInput(form.date, { form = form.copy(date = it) }, today)
+            TimeInput(form.time, { form = form.copy(time = it) })
+            problems.date?.let { Words(it, color = Theme.colours.wrong) }
+        }
         TextInput(form.description, { form = form.copy(description = it) }, "Description", error = problems.description)
         SaidUnder(open, form, FieldAt.Description, change)
         CategoryPicker(form.category, choices) { form = form.copy(category = it) }
@@ -214,7 +234,7 @@ internal fun SaidUnder(
     at: FieldAt,
     onChange: (PaymentForm) -> Unit,
 ) {
-    open.corrections.filter { it.at == at && !form.putBack.containsAll(it.decisions) }.forEach { correction ->
+    open.corrections.filter { it.at == at && it.offeredOn(form) }.forEach { correction ->
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
             Words(correction.says, style = Theme.type.small, color = Theme.colours.quiet)
             TextAction(PageAction("Put back") { onChange(correction.putBack(form)) })

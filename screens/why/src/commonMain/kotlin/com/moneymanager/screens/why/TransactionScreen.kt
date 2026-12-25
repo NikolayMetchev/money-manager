@@ -14,6 +14,7 @@ import com.moneymanager.pages.frame.Place
 import com.moneymanager.pages.frame.TransactionRef
 import com.moneymanager.pages.parts.Standing
 import com.moneymanager.pages.parts.VerdictLine
+import com.moneymanager.pages.parts.counted
 import com.moneymanager.pages.why.GoneWhy
 import com.moneymanager.pages.why.History
 import com.moneymanager.pages.why.SourcePlaceRef
@@ -24,6 +25,7 @@ import com.moneymanager.screens.frame.ReadContent
 import com.moneymanager.screens.parts.DetailPage
 import com.moneymanager.screens.parts.LinkRow
 import com.moneymanager.screens.parts.LocalWriteLock
+import com.moneymanager.screens.parts.Theme
 import com.moneymanager.screens.parts.Words
 
 /** A transaction with its Why, one fact's reasons open at a time, and its History. */
@@ -103,13 +105,21 @@ private fun PaneScope.WhyOf(
     extras: PageExtras,
 ) {
     var open by rememberSaveable(why.id) { mutableStateOf(ref.unfolded?.let { "leg $it" }.orEmpty()) }
+    // Hundreds of amounts, as when small coins are swept, show the largest until the rest are asked for.
+    var all by rememberSaveable(why.id) {
+        mutableStateOf(why.amounts.indexOfFirst { it.leg == ref.unfolded }.let { it >= 0 && it !in why.largest })
+    }
     val toggle = { key: String -> open = if (open == key) "" else key }
     DetailPage(
         why.title,
         facts = listOf(why.date),
         actions = extras.actions,
         back = back,
-        answer = { Words(why.common) },
+        answer = {
+            if (why.exchange.isNotEmpty()) Words(why.exchange, style = Theme.type.name)
+            if (why.price.isNotEmpty()) Words(why.price)
+            Words(why.common)
+        },
         verdict =
             listOfNotNull(
                 why.didNotHappen.ifEmpty { null }?.let { VerdictLine(Standing.DIFFERS, it) },
@@ -118,8 +128,9 @@ private fun PaneScope.WhyOf(
         history = historyPart(history, asking) { open(ChangeRef(it)) },
     ) {
         extras.details(this)
-        items(why.amounts.size) { index ->
-            val amount = why.amounts[index]
+        val shown = if (all) why.amounts.indices.toList() else why.largest
+        items(shown.size) { index ->
+            val amount = why.amounts[shown[index]]
             val key = "leg ${amount.leg}"
             FactReasons(
                 amount.fact,
@@ -130,9 +141,11 @@ private fun PaneScope.WhyOf(
                 figure = amount.figure,
                 under = amount.parts,
                 onName = accountRef(amount.key, amount.account, why.id)?.let { account -> { open(account) } },
+                date = amount.date,
                 onSource = { record -> record.line?.let { open(SourcePlaceRef(amount.leg, it)) } },
             )
         }
+        if (shown.size < why.amounts.size) item { LinkRow("${counted(why.amounts.size - shown.size)} more", { all = true }) }
         val facts = listOfNotNull(why.dateFact, why.descriptionFact, why.happenedFact)
         items(facts.size) { index ->
             val fact = facts[index]

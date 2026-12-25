@@ -7,12 +7,14 @@ import com.moneymanager.core.db.withInMemoryLedger
 import com.moneymanager.core.engine.EntityKind
 import com.moneymanager.core.engine.ImportRequest
 import com.moneymanager.core.engine.applyRequest
+import com.moneymanager.core.engine.createCategory
 import com.moneymanager.core.engine.createEntity
 import com.moneymanager.core.queries.AccountKey
 import com.moneymanager.core.queries.DetailQueries
 import com.moneymanager.core.queries.TransactionDetail
 import com.moneymanager.pages.parts.SaveQueues
 import com.moneymanager.pages.parts.Saves
+import com.moneymanager.test.core.db.PAID_TIME
 import com.moneymanager.test.core.db.PaidFile
 import com.moneymanager.test.core.db.onTestDevice
 import kotlinx.coroutines.CoroutineScope
@@ -392,5 +394,129 @@ class FormTest {
             pages.remove(paid.id)
             settled()
             assertEquals(setOf(paid.id), refusals.keys)
+        }
+
+    private suspend fun FormWorld.twoDates(): TransactionDetail {
+        database.applyRequest(
+            ImportRequest(
+                listOf(
+                    PaidFile("Everyday account", "-640", "CARD PAYMENT", "Everyday card", LocalDate(2026, 12, 5)).batch(),
+                    PaidFile("Everyday card", "640", "PAYMENT RECEIVED", "Everyday account", LocalDate(2026, 12, 2)).batch(),
+                ),
+                PAID_TIME,
+            ),
+        )
+        return assertNotNull(details.transaction(transactions().single()))
+    }
+
+    private fun TransactionDetail.dates() = legs.associate { it.leg.account.name to it.leg.date.take(10) }
+
+    @Test
+    fun `two sides counted on different days each have their date`() =
+        world {
+            val paid = twoDates()
+            val opened = open(paid.id)
+            assertTrue(opened.form.dated)
+            assertEquals(
+                "2026-12-05",
+                opened.form.gave
+                    .single()
+                    .date,
+            )
+            assertEquals(
+                "2026-12-02",
+                opened.form.received
+                    .single()
+                    .date,
+            )
+
+            val changed = save(paid.id) { it.copy(gave = listOf(it.gave.single().copy(date = "2026-12-06"))) }
+            assertEquals(mapOf("Everyday account" to "2026-12-06", "Everyday card" to "2026-12-02"), changed.dates())
+            val again = open(changed.id)
+            val correction = again.corrections.single { it.at is FieldAt.Date }
+            assertEquals("Everyday account.csv says 5 December 2026", correction.says)
+            val back = save(changed.id) { correction.putBack(it) }
+            assertEquals(mapOf("Everyday account" to "2026-12-05", "Everyday card" to "2026-12-02"), back.dates())
+        }
+
+    @Test
+    fun `a fee is paid by an account that is typed with the payment`() =
+        world {
+            val pound = asset("GBP")
+            val card = FormAccount.Typed("Holiday card")
+            val added =
+                save(null) {
+                    it.copy(
+                        date = "2026-12-01",
+                        description = "Dinner",
+                        more = true,
+                        gave = listOf(line(card, "40", pound)),
+                        received = listOf(line(FormAccount.Typed("Trattoria"), "40", pound)),
+                        fees = listOf(FormFee(card, "1.20", pound)),
+                    )
+                }
+            assertEquals(
+                listOf("Holiday card -1.2 GBP", "Holiday card -40 GBP", "Holiday card Fees 1.2 GBP", "Trattoria 40 GBP"),
+                added.ends(),
+            )
+            assertEquals(1, pages.choices().accounts.count { it.name == "Holiday card" })
+        }
+
+    @Test
+    fun `a form says what changed while it was open and keeps what was typed`() =
+        world {
+            val paid = import(PaidFile("Everyday card", "-60", "LUIGIS 0412", "Luigi's"))
+            val food = database.createCategory("Food", null, PAID_TIME)
+            val opened = open(paid.id)
+            val typed = opened.form.copy(description = "Dinner with Jo")
+
+            save(paid.id) { it.amount("64") }
+            pages.categorise(paid.id, food)
+            settled()
+            val carried = carried(opened, typed, open(paid.id), pages.choices())
+            assertEquals(
+                listOf("The amount of Everyday card is now 64 GBP", "The amount of Luigi's is now 64 GBP", "The category is now Food"),
+                carried.says.sorted(),
+            )
+            assertEquals("Dinner with Jo", carried.form.description)
+            assertEquals("64", carried.form.amount)
+            assertEquals(food, carried.form.category)
+
+            pages.save(carried.open, carried.form, TODAY)
+            settled()
+            val saved = assertNotNull(details.transaction(paid.id))
+            assertEquals("Dinner with Jo", saved.description)
+            assertEquals(listOf("Everyday card -64 GBP", "Luigi's 64 GBP"), saved.ends())
+            assertEquals(food, saved.category?.id)
+        }
+
+    @Test
+    fun `what was typed of an amount stays when the payment changed meanwhile`() =
+        world {
+            val paid = import(PaidFile("Everyday card", "-60", "LUIGIS 0412", "Luigi's"))
+            val opened = open(paid.id)
+            val typed = opened.form.amount("70")
+            save(paid.id) { it.copy(description = "Dinner") }
+            val carried = carried(opened, typed, open(paid.id), pages.choices())
+            assertEquals(listOf("The description is now Dinner"), carried.says)
+            assertEquals("70", carried.form.amount)
+            assertEquals("Dinner", carried.form.description)
+        }
+
+    @Test
+    fun `an exchange says its price while it is typed`() =
+        world {
+            val account = known("Coin exchange")
+            val btc = asset("BTC")
+            val eth = asset("ETH")
+            val form =
+                PaymentForm(
+                    exchange = true,
+                    more = true,
+                    gave = listOf(line(account, "1", btc)),
+                    received = listOf(line(account, "15", eth)),
+                )
+            val names = mapOf(btc to "BTC", eth to "ETH")
+            assertEquals("1 BTC was 15 ETH", form.price { names.getValue(it) })
         }
 }

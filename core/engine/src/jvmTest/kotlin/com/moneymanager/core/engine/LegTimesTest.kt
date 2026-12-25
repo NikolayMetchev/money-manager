@@ -61,6 +61,23 @@ class LegTimesTest {
             database.withdrawDecision(decision, TIME)
         }
 
+    @Test
+    fun `each side keeps the date that a person gave it though each record names both`() =
+        times { database ->
+            database.import(statement("Bank", payment("Bank", "Card", "-640", "2026-01-05")))
+            database.import(statement("Card", payment("Card", "Bank", "640", "2026-01-02")))
+            val [bank, card] =
+                database.ledgerQueries
+                    .matchedRecords()
+                    .awaitAsList()
+                    .map { it.record_id }
+                    .sorted()
+            database.correctDate(bank, EventTime.DateOnly(LocalDate(2026, 1, 6)), TIME)
+            database.correctDate(card, EventTime.DateOnly(LocalDate(2026, 1, 3)), TIME)
+            assertEquals("2026-01-03", database.date())
+            assertEquals(mapOf("Bank" to "2026-01-06 null", "Card" to "2026-01-03 null"), database.legTimes())
+        }
+
     private suspend fun MoneyManagerDatabase.date(): String =
         ledgerQueries
             .transaction(transaction())

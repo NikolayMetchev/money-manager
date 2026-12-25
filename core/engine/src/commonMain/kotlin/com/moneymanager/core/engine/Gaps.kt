@@ -39,6 +39,12 @@ sealed interface AnswerAccount {
         val account: Long,
     ) : AnswerAccount
 
+    /** Where the fees of an account go that the answer names, and that may not be there yet. Both are made with it. */
+    @Serializable
+    data class NewFees(
+        val name: String,
+    ) : AnswerAccount
+
     /** Nobody knows where it went. It stays on Unidentified. */
     @Serializable
     data object Unknown : AnswerAccount
@@ -186,5 +192,5 @@ private suspend fun MoneyManagerDatabase.typedAnswer(
     val exchanged = ledger.exchangedLines().awaitAsList().toSet()
     val half = ledger.recordLines(record).awaitAsList().any { it.id in exchanged }
     val typed = lines.map { TypedLine(it.account, it.asset, it.amount, exchanged = half) }
-    return insertTypedRecord(newTypedSource(change, at), TypedRecord(EventTime.DateOnly(date), gap, typed), change)
+    return insertTypedRecord(newTypedSource(change, at), TypedRecord(EventTime.DateOnly(date), gap, typed), change, at)
 }

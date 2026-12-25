@@ -423,10 +423,10 @@ balances are the same, on the files of the tests and on [real ones](#g-groundwor
   account asks whether only this payment or all of them. Adding looks for the same payment first. Under a field that was
   changed, what the source says, with "Put back". A typed payment can be removed. One form does all of it
   (`pages/transactions`: `PaymentForm`, `openForm`, `FormChange`), and types only the amounts that no source has.
-- [ ] **U8d. What the form still lacks.** The price of an exchange ("1 BTC was 15 ETH", which needs a division of
-  amounts), two dates where the two sides differ, a fee paid by an account that is typed in the same save, saying what
-  changed while the form was open, and the largest ten of hundreds of amounts. With many chosen in the list, the
-  category that is suggested. Where nothing fits the filters, how many there are without them.
+- [x] **U8d. What the form still lacks.** The price of an exchange ("1 BTC was 15 ETH") on its page and while it is
+  typed, two dates where the two sides differ, a fee paid by an account that is typed in the same save, a form that says
+  what changed while it was open and keeps what was typed, the largest ten of hundreds of amounts, a suggested category for
+  the chosen payments, and how many there are without filters that nothing fits.
 - [x] **U8c. The rest of the list:** payments that aren't counted yet, and their page. Choosing many and changing them at
   once. A list of a hundred thousand that keeps only what is near in memory, and opening it at one of them. What isn't
   counted is listed at its date and opens its question of To do. "Select" gives the chosen, or all that fit, a category,

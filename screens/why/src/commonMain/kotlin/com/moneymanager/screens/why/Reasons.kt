@@ -49,6 +49,7 @@ fun FactReasons(
     onSource: ((RecordLine) -> Unit)? = null,
     under: List<Pair<String, Figure>> = emptyList(),
     onName: (() -> Unit)? = null,
+    date: String = "",
 ) {
     Column(modifier.fillMaxWidth()) {
         Row(
@@ -72,6 +73,7 @@ fun FactReasons(
                         Words(name, style = Theme.type.name, color = Theme.colours.accent)
                     }
                 }
+                if (date.isNotEmpty()) Words(date, style = Theme.type.small, color = Theme.colours.quiet)
                 if (under.isNotEmpty()) {
                     Words(under.joinToString { "${it.first} ${it.second.number}" }, style = Theme.type.small, color = Theme.colours.quiet)
                 }

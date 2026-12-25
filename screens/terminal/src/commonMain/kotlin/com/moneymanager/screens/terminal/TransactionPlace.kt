@@ -66,6 +66,8 @@ internal fun TransactionPlace(
             buildList {
                 val why = value.why
                 if (why.didNotHappen.isNotEmpty()) add(heading(why.didNotHappen))
+                if (why.exchange.isNotEmpty()) add(heading(why.exchange))
+                if (why.price.isNotEmpty()) add(note(why.price))
                 if (why.common.isNotEmpty()) add(note(why.common))
                 fact("date", "Date", why.dateFact)
                 fact("description", "Description", why.descriptionFact)
@@ -73,6 +75,7 @@ internal fun TransactionPlace(
                 add(heading("Amounts"))
                 for (amount in why.amounts) {
                     fact("amount ${amount.leg}", amount.account, amount.fact)
+                    if (amount.date.isNotEmpty()) add(note("    ${amount.date}"))
                     amount.parts.forEach { [name, figure] -> add(note(columns("    $name", figure.toString(), width))) }
                 }
                 if (value.history.lines.isNotEmpty()) add(heading("History"))

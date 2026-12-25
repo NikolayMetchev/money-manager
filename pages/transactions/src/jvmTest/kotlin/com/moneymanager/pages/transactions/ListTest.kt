@@ -9,6 +9,7 @@ import com.moneymanager.core.engine.ImportRequest
 import com.moneymanager.core.engine.RequestDecision
 import com.moneymanager.core.engine.RequestStatus
 import com.moneymanager.core.engine.applyRequest
+import com.moneymanager.core.engine.createCategory
 import com.moneymanager.core.queries.AttributeFilter
 import com.moneymanager.core.queries.CategoryFilter
 import com.moneymanager.core.queries.TransactionFilter
@@ -212,5 +213,30 @@ class ListTest {
             pages.saves.undo()
             settled()
             assertEquals(struck, rows().filter { it.struck }.map { it.id })
+        }
+
+    @Test
+    fun `a category is suggested for the chosen from where they went`() =
+        world {
+            import(
+                PaidFile("Everyday card", "-50", "TESCO 1", "Tesco"),
+                PaidFile("Everyday card", "-20", "TESCO 2", "Tesco", LocalDate(2026, 11, 1), source = "November"),
+            )
+            val all = pages.list.all(TransactionFilter())
+            assertNull(pages.suggestedFor(all))
+            val food = database.createCategory("Food", null, PAID_TIME)
+            pages.categorise(all.first(), food)
+            settled()
+            assertEquals(food, pages.suggestedFor(all))
+            pages.categoriseAll(all, food)
+            settled()
+            assertNull(pages.suggestedFor(all))
+        }
+
+    @Test
+    fun `where nothing fits the filters the list says how many there are without them`() =
+        world {
+            import(PaidFile("Everyday card", "-50", "TESCO", "Tesco"))
+            assertEquals("Without the filters there is 1", pages.list.unfiltered())
         }
 }
