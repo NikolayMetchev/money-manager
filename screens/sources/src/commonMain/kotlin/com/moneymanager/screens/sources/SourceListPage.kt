@@ -19,6 +19,7 @@ import com.moneymanager.credentialvault.CredentialVault
 import com.moneymanager.pages.parts.PageAction
 import com.moneymanager.pages.parts.Standing
 import com.moneymanager.pages.sources.CoverageRef
+import com.moneymanager.pages.sources.FolderRef
 import com.moneymanager.pages.sources.ReportRef
 import com.moneymanager.pages.sources.RunState
 import com.moneymanager.pages.sources.Runs
@@ -73,11 +74,21 @@ internal fun PaneScope.SourceListPage(
         rememberFolderPicker { picked ->
             if (picked != null) {
                 scope.launch {
-                    pages.addFolder(picked.ref)
+                    pages.folders.addLocal(picked.ref)
                     changed++
                 }
             }
         }
+    var onDrive by rememberSaveable { mutableStateOf(false) }
+    if (onDrive) {
+        DriveFolderDialog(pages, "Which folder of Google Drive?", { onDrive = false }) { chosen ->
+            onDrive = false
+            scope.launch {
+                pages.folders.addDrive(chosen)
+                changed++
+            }
+        }
+    }
     var everything by rememberSaveable { mutableStateOf(false) }
     if (everything) {
         AskDialog(
@@ -112,6 +123,7 @@ internal fun PaneScope.SourceListPage(
             )
             TextAction(PageAction("Download everything again…", writes = true) { everything = true })
             if (folders) TextAction(PageAction("Add a folder…", writes = true) { folder.launch() })
+            if (pages.folders.drive) TextAction(PageAction("Add a Google Drive folder…", writes = true) { onDrive = true })
         }
         RunLine(run) { open(ReportRef) }
         LinkRow("What is covered", { open(CoverageRef) })
@@ -155,7 +167,7 @@ private fun PaneScope.Sources(
     var turned by rememberSaveable { mutableStateOf(emptyList<String>()) }
     var choosing by rememberSaveable { mutableStateOf(false) }
     var ticked by rememberSaveable { mutableStateOf(emptyList<Long>()) }
-    if (list.sources.isEmpty() && list.waiting.isEmpty()) {
+    if (list.sources.isEmpty() && list.waiting.isEmpty() && list.folders.isEmpty()) {
         Empty("Nothing has been added yet. Add a file that your bank gave you.")
         return
     }
@@ -184,6 +196,7 @@ private fun PaneScope.Sources(
         ) {
             Column {
                 if (group.standing.isNotEmpty()) Words(group.standing, style = Theme.type.small, color = Theme.colours.quiet)
+                group.folder?.let { folder -> LinkRow("The folder", { open(FolderRef(folder)) }) }
                 for ([path, reason] in group.waiting) {
                     ListRow(path, about = reason, standing = Standing.DIFFERS)
                     Rule()

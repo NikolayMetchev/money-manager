@@ -44,7 +44,7 @@ one works in the new design is in the [differences](../differences/).
 - [ ] Remove what a file made, ignore it, restore it: E4, U12, U12d
 - [ ] Folders on disk and on Google Drive, with those inside them: S7, U22a
 - [ ] An account for a folder: S7, U22a
-- [ ] Download a folder again: S7, U12d
+- [x] Download a folder again: S7, U12d
 - [x] What time is covered by files and downloads, for each account: U12a
 
 ## Downloads

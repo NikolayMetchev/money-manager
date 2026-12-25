@@ -135,7 +135,8 @@ still shown before, and waits, if:
 - a correction would lose its target,
 - or a row that could be read before no longer can.
 
-What needn't wait is added. What waits is a line at the top of All sources, and in To do.
+What needn't wait is added. If nothing else waits, its report is shown as "What this did", with "Undo". Otherwise the report
+of the rest says how many payments were added without asking. What waits is a line at the top of All sources, and in To do.
 
 ### All sources
 
@@ -148,7 +149,7 @@ What needn't wait is added. What waits is a line at the top of All sources, and 
 │ Search   All kinds ▾   Any account ▾         │ Its last balance agrees: 2,140.18 GBP         │
 │                                              │                                               │
 │ ▾ Statements · on Google Drive     312 files │ Rows   Accounts   History                     │
-│   Looked through today · 2 left out          │                                               │
+│   2 left out                                 │                                               │
 │     santander-2026-06.csv        1–30 June   │ All 42 ▾    Search                            │
 │     card-2026-06.pdf             1–28 June   │   Date    Description        Amount   Balance │
 │     payslip-2026-06.pdf            26 June   │   30/06   CORNER SHOP          -8.40  2140.18 │
@@ -211,38 +212,49 @@ Its verdict, its content, and what became of it. The drawing above shows a file,
 
 ### Folders
 
-The page of a folder opens from its heading. Which folders there are is arranged in [Set-up](setup.md), with the same page.
+The page of a folder opens from the first line under its heading. Which folders there are is arranged in
+[Set-up](setup.md), with the same page.
 
 ```
-│ Statements                                      Look for new files  │
+│ Statements                                                          │
 │ On Google Drive · 312 files in use · 18 March 2024 to 30 June 2026  │
+│ [ Look for new files ]   Download again                             │
 │                                                                     │
 │ New                                                                 │
-│   2026/statement.csv    Replaces the one of 2 May           Compare │
-│   2026/letter.pdf       Nothing recognises it                     › │
+│   2026/letter.pdf       No strategy fits this file                  │
+│                         Try again   Leave it out                    │
 │                                                                     │
-│ ▸ In use                                                        312 │
+│ ▸ Files                                                         312 │
 │ ▾ Left out                                                        2 │
-│     old/, notes.csv                                    Include them │
+│     old                                                 Include it  │
+│ ▸ Folders inside                                                  3 │
 │                                                                     │
-│ Files are for      the account they name                   Change   │
-│   joint/           Joint account                           Change   │
-│ Add without asking    ○                                             │
+│ Files are for      the account they name ▾                          │
+│   joint/           Joint account ▾                                  │
+│ ☐ Add without asking                                                │
+│ It is another Drive folder now…                                     │
+│ Remove…                                                             │
 └─────────────────────────────────────────────────────────────────────┘
 ```
 
 - **"Look for new files" looks and adds in one step:** what is found goes straight to a report. All folders that this device
   can open are looked through together, or one of them alone.
 - **Nothing is fetched until a person asks,** as with a [download](../import-engine/downloads.md#when-it-happens).
-- **A file can be left out for good,** and a folder inside it too. It is then no longer new, and isn't fetched again.
+- **A file that can't be read can be left out for good,** and a folder inside it too. It is then no longer new, and isn't
+  fetched again. "Include it" takes that back.
+- **"Download again" fetches every file once more,** also those that couldn't be read, and reads again what was read before,
+  with the strategies as they are now. What was removed stays removed. Where no payment would differ, it says that nothing
+  is new.
 - **A replaced file is one line of the report:** "statement.csv has been replaced. 38 payments were only in the old one", with
   "Keep both" and "Use only the new one". "Keep both" is chosen at first if any would disappear, since most often it is another
   month under the same name. If none would, the old one goes without a question.
 - **A folder of another device** lists its files, which can all be opened, as the database has them. Only looking for new ones
   is for that device.
-- **"It is somewhere else now"** is offered where a folder can't be found, and in its page. A person chooses the place, and
-  the app says how many of its files are there: "310 of 312 are here". Few or none means it is probably the wrong one. For a
-  folder of another device it says "It is on this device now".
+- **"It is somewhere else now"** is in its page. A person chooses the place, and the app says how many of its files are
+  there: "310 of 312 are here". Few or none means it is probably the wrong one. For a folder of another device it says "It is
+  on this device now", and for one of Google Drive "It is another Drive folder now".
+- **"Remove"** stops the app looking there. What came from the folder stays.
+- **A folder of Google Drive is chosen level by level,** from My Drive or from what was shared with the person.
 
 ### When nothing recognises a file
 
@@ -439,11 +451,11 @@ questions about a file. **A file can be dropped anywhere in the app,** and "Add 
 **The queries** came with the page: the list of sources (U12, `SourceQueries.listing`) and what the page of one says
 (`SourceQueries.overview`), and what is covered (U12a, `SourceQueries.coverage`: for each account the first and last day of
 each source that is its statement, and up to when each download covers), each with a limit in `QuerySpeedTest`. Holes are
-found from these and `checkBalances`. Adding a folder is `addLocalFolder`. The filters are applied to the list by the page
+found from these and `checkBalances`. Adding a folder is `addLocalFolder` or `addDriveFolder`, and its settings are in `FolderSettings.kt`
+(`core/engine`). Its page is `FolderPages` (`pages/sources`). The filters are applied to the list by the page
 (`pages/sources`, `SourceFilter`), a source's rows are filtered by `SourceQueries.rowsShown`, its PDF pages are
 `PdfQueries`, and the tables of a SQLite file are `platformSqliteFiles`. Still to come:
 
-- **A folder's settings and its place** (U12d). The SQL is there (`ImportFolders.sq`). Set-up (U22a) uses the same.
 - **The rest of a source's content** (U12e): what [Why](evidence.md#what-has-to-be-added) adds, the rows under the file's
   columns, and a download's items.
 - **A download as a file** (U12e), written and read back.

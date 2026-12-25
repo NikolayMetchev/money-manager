@@ -9,6 +9,7 @@ import com.github.ajalt.clikt.core.terminal
 import com.moneymanager.core.session.defaultDatabaseFile
 import com.moneymanager.core.strategy.FolderScanner
 import com.moneymanager.pages.frame.DeviceMemory
+import com.moneymanager.pages.sources.FolderSources
 import com.moneymanager.screens.terminal.DialogPrompter
 import com.moneymanager.screens.terminal.NotATerminalException
 import com.moneymanager.screens.terminal.OpenDatabase
@@ -69,6 +70,7 @@ internal class CliTerminalHost(
                         val drive = platform.driveFolder(session.vault, browser)
                         FolderScanner(ledger.database, platform.localFolder, drive, device)
                     },
+                    FolderSources(platform.localFolder, platform.driveFolder(session.vault, browser)),
                     { session.unlockCloud() },
                 ),
             )
