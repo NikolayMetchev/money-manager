@@ -2,6 +2,7 @@ package com.moneymanager.screens.accounts
 
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.test.ComposeUiTest
+import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.hasClickAction
@@ -9,6 +10,7 @@ import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasScrollAction
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isSelected
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onLast
@@ -20,10 +22,20 @@ import androidx.compose.ui.test.v2.runComposeUiTest
 import com.moneymanager.core.db.withInMemoryLedger
 import com.moneymanager.core.sampledata.SampleSize
 import com.moneymanager.core.sampledata.generateSampleData
+import com.moneymanager.pages.accounts.AccountRef
 import com.moneymanager.pages.accounts.AccountsPages
+import com.moneymanager.pages.accounts.Payment
+import com.moneymanager.pages.accounts.PaymentFilter
+import com.moneymanager.pages.accounts.PaymentWindow
+import com.moneymanager.pages.frame.PageRef
 import com.moneymanager.pages.frame.Place
+import com.moneymanager.pages.parts.PageAction
 import com.moneymanager.screens.frame.AppFrame
+import com.moneymanager.screens.frame.PaneContent
+import com.moneymanager.screens.frame.Screens
 import com.moneymanager.screens.parts.LocalWriteLock
+import com.moneymanager.screens.parts.PageColumn
+import com.moneymanager.screens.parts.TextAction
 import com.moneymanager.test.core.db.onTestDevice
 import kotlinx.coroutines.runBlocking
 import kotlinx.datetime.LocalDate
@@ -34,6 +46,14 @@ private val NOW = Instant.parse("2026-12-20T00:00:00Z")
 
 private fun ComposeUiTest.waitForText(text: String) =
     waitUntil(timeoutMillis = 30_000) { onAllNodesWithText(text, substring = true).fetchSemanticsNodes().isNotEmpty() }
+
+/** A list that leads to one page, as a transaction leads to its accounts. */
+private class LeadsTo(
+    private val ref: PageRef,
+) : Screens {
+    override fun list(place: Place): PaneContent? =
+        if (place == Place.OVERVIEW) ({ PageColumn { TextAction(PageAction("Open it") { open(ref) }) } }) else null
+}
 
 class AccountsScreensTest {
     private fun app(
@@ -124,6 +144,32 @@ class AccountsScreensTest {
         app {
             onNode(hasSetTextAction() and hasContentDescription("Find an account")).performTextInput("nothing like it")
             waitForText("No account is called that")
+        }
+
+    @Test
+    fun `an account opened at a payment has it in sight and marked`() =
+        runBlocking {
+            withInMemoryLedger { database ->
+                generateSampleData(database, SampleSize(0), seed = 1, now = NOW)
+                val pages = AccountsPages(database, { LocalDate(2026, 12, 20) }) { NOW.onTestDevice() }
+                val accounts = pages.list(emptySet())
+                val [account, payments] =
+                    accounts.groups
+                        .flatMap { it.accounts }
+                        .mapNotNull { it.ref as? AccountRef }
+                        .map { it.account to pages.payments(it.account, PaymentFilter(), PaymentWindow()) }
+                        .maxBy { it.second.lines.size }
+                // Far enough down that it isn't in sight unless the list goes to it.
+                val old = payments.lines.filterIsInstance<Payment>().let { it[it.size * 2 / 3] }
+                runComposeUiTest {
+                    setContent { AppFrame(listOf(LeadsTo(AccountRef(account, at = old.transaction)), AccountsScreens(pages))) }
+                    onNodeWithText("Open it").performClick()
+
+                    val marked = isSelected() and hasText(old.day) and hasText(old.after)
+                    waitUntil(timeoutMillis = 30_000) { onAllNodes(marked).fetchSemanticsNodes().isNotEmpty() }
+                    onAllNodes(marked).onFirst().assertIsDisplayed()
+                }
+            }
         }
 
     private fun ComposeUiTest.openMonzoAbout() {

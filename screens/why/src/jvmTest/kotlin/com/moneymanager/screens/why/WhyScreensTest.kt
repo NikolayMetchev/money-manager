@@ -1,15 +1,21 @@
 package com.moneymanager.screens.why
 
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.ComposeUiTest
+import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.v2.runComposeUiTest
+import com.moneymanager.core.queries.AccountKey
 import com.moneymanager.core.sampledata.SampleSize
 import com.moneymanager.core.sampledata.generateSampleData
+import com.moneymanager.pages.accounts.AccountRef
+import com.moneymanager.pages.frame.PageRef
 import com.moneymanager.pages.frame.Place
 import com.moneymanager.pages.frame.TransactionRef
 import com.moneymanager.pages.parts.PageAction
@@ -21,10 +27,12 @@ import com.moneymanager.screens.frame.Screens
 import com.moneymanager.screens.parts.LocalWriteLock
 import com.moneymanager.screens.parts.PageColumn
 import com.moneymanager.screens.parts.TextAction
+import com.moneymanager.screens.parts.Words
 import com.moneymanager.test.core.db.onTestDevice
 import com.moneymanager.test.core.db.withTestLedger
 import kotlinx.coroutines.runBlocking
 import kotlin.test.Test
+import kotlin.test.assertIs
 import kotlin.test.assertNotNull
 import kotlin.time.Instant
 
@@ -35,6 +43,15 @@ private class OneTransaction(
     private val id: Long,
 ) : Screens {
     override fun list(place: Place): PaneContent = { PageColumn { TextAction(PageAction("Open it") { open(TransactionRef(id)) }) } }
+}
+
+/** What can be chosen to do [label]. */
+internal fun opens(label: String) = SemanticsMatcher("does ") { it.config.getOrNull(SemanticsActions.OnClick)?.label == label }
+
+/** Stands for the pages of accounts, saying which one was asked for. */
+private class AccountAsked : Screens {
+    override fun page(ref: PageRef): PaneContent? =
+        if (ref is AccountRef) ({ PageColumn { Words("Account ${ref.account} at ${ref.at}") } }) else null
 }
 
 private fun ComposeUiTest.waitForText(text: String) =
@@ -68,13 +85,24 @@ class WhyScreensTest {
                     onNodeWithText("Open it").performClick()
                     waitForText(why.common)
 
-                    onAllNodesWithText(why.amounts.first().account).onFirst().performClick()
+                    // The amounts are the first that open reasons; the name of the account leads elsewhere.
+                    onAllNodes(opens("Why")).onFirst().performClick()
                     waitForText("Used")
                     onNode(hasText(source, substring = true) and hasText("●", substring = true)).performClick()
 
                     waitForText("Row ")
                     onNodeWithText("What it became").assertExists()
                     onNodeWithText("Rows around it").assertExists()
+                }
+                runComposeUiTest {
+                    setContent { AppFrame(listOf(OneTransaction(why.id), WhyScreens(pages), AccountAsked())) }
+                    onNodeWithText("Open it").performClick()
+                    waitForText(why.common)
+
+                    onAllNodes(opens("Open the account")).onFirst().performClick()
+
+                    val account = assertIs<AccountKey.Linked>(why.amounts.first().key).id
+                    waitForText("Account $account at ${why.id}")
                 }
                 runComposeUiTest {
                     setContent {

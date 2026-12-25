@@ -438,7 +438,7 @@ flowchart TD
 | From here | To |
 |---|---|
 | A row, or a trade of an order | [The transaction](transactions.md), and from there [its reasons](evidence.md#why) |
-| The other side of a payment | That account, at the same payment |
+| The other side of a payment, named on [its page](transactions.md#a-transaction) | That account, at the same payment, which is marked |
 | An owner | [The person](setup.md#a-persons-page) |
 | An asset | The account with only that asset. Its own page is in [Set-up](setup.md) |
 | A fact's source | [The source](evidence.md#what-the-source-looks-like), at the place |
