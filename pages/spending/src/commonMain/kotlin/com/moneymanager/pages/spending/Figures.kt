@@ -33,7 +33,7 @@ internal fun AssetName.changeWords(
     than: String,
 ): String {
     val difference = now - before
-    if (difference.isZero()) return "The same $than"
+    if (difference.isZero()) return "The same as ${than.removePrefix("than ")}"
     val more = if (difference > ZERO) "more" else "less"
     return "${written(difference.abs(), Signs.NONE).number} $more $than"
 }

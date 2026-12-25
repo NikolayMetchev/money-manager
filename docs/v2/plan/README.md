@@ -645,9 +645,10 @@ balances are the same, on the files of the tests and on [real ones](#g-groundwor
   read from its own records, not from all of them. The list is in [the design](../design/ui/spending.md#what-has-to-be-added).
 - [x] **U26. Build:** Spending, with charts. A period with its totals, columns, category trees and pay, the page of a category,
   and "No category" by who was paid, with suggestions accepted one or all at once and a new category typed in the picker.
-- [ ] **U26a. What U26 left out of [Spending](../design/ui/spending.md).** What a bank calls a payment, shown and offered as
-  a suggestion; "Find the purchase" for money that came in; a group opening as a page on a phone; and a transaction's
-  category leading to the category's page.
+- [x] **U26a. What U26 left out of [Spending](../design/ui/spending.md).** "No category" says what the bank calls a group,
+  and offers a category of that name, "according to" whoever says it. Money that came in from an account that was paid before
+  offers "Find the purchase". On a phone a group opens as a page, and a transaction's category leads to the category's page
+  for that month. The Curve and Barclaycard strategies now write "Bank's category", as the others do.
 - [x] **U27. Design:** [The wizard, the overview and locking](../design/ui/wizard.md). The dashboard is a place called
   Overview, a locked database says so on every page in the same way, and of two copies that differ one is set aside as a file.
 - [x] **U27a. What the cloud copy needs.** `CloudDatabases.status` is watched and gives the word, the lock and the trouble,

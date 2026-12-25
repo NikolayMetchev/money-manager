@@ -16,6 +16,8 @@ import kotlinx.datetime.LocalDate
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
+import kotlin.test.assertNotNull
+import kotlin.test.assertNull
 
 private val MARCH = LocalDate(2026, 3, 1) to LocalDate(2026, 3, 31)
 private val APRIL = LocalDate(2026, 4, 1) to LocalDate(2026, 4, 30)
@@ -119,6 +121,45 @@ class SpendingQueriesTest {
             assertEquals(listOf("Shop 2 15", "Cafe 1 3"), paid.map { "${it.account.name} ${it.payments} ${it.wentOut}" })
             assertEquals(LocalDate(2026, 3, 4), SpendingQueries(database).paymentDayNear(LocalDate(2026, 5, 1)))
             assertEquals(LocalDate(2026, 3, 1), SpendingQueries(database).paymentDayNear(LocalDate(2026, 1, 1)))
+        }
+
+    private fun called(
+        date: String,
+        other: String,
+        amount: String,
+        words: String,
+    ) = payment(date, other, amount).copy(attributes = mapOf(BANK_CATEGORY to words))
+
+    @Test
+    fun `what a bank calls most of a group is offered where one category has that name`() =
+        spending(
+            called("2026-03-01", "Shop", "40", "eating_out"),
+            called("2026-03-02", "Shop", "10", "eating_out"),
+            called("2026-03-03", "Shop", "5", "Transfers"),
+            called("2026-03-04", "Cafe", "3", "Shopping"),
+            payment("2026-03-05", "Stall", "1"),
+        ) { database ->
+            database.createCategory("Eating out", null, NOW.onTestDevice())
+            val groups = SpendingQueries(database).uncategorised(null).associateBy { it.account.name }
+            val shop = assertNotNull(groups.getValue("Shop").bank)
+            assertEquals("eating_out", shop.words)
+            assertEquals("current", shop.saidBy)
+            assertEquals("Eating out", shop.category?.name)
+            assertNull(groups.getValue("Shop").suggestion)
+            assertNull(assertNotNull(groups.getValue("Cafe").bank).category)
+            assertNull(groups.getValue("Stall").bank)
+        }
+
+    @Test
+    fun `money from an account that was paid before may be a refund`() =
+        spending(
+            payment("2026-03-01", "Shop", "40"),
+            record("2026-03-02", "Back", own("Current", "5"), line("Shop", "-5")),
+            record("2026-03-03", "Gift", own("Current", "9"), line("Aunt", "-9")),
+        ) { database ->
+            val groups = SpendingQueries(database).uncategorised(null).filterNot { it.wentOut }
+            val before = groups.associate { it.account.name to it.payments.single().paidBefore }
+            assertEquals(mapOf("Shop" to true, "Aunt" to false), before)
         }
 
     @Test
