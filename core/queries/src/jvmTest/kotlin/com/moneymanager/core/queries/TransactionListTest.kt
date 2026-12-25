@@ -42,6 +42,14 @@ class TransactionListTest {
         }
 
     @Test
+    fun `an amount that is typed is found whichever way it went`() =
+        ledger(*spent()) {
+            assertEquals(listOf("April"), found(TransactionFilter(text = "-900.00")))
+            assertEquals(listOf("TESCO STORES"), found(TransactionFilter(text = "25")))
+            assertEquals(emptyList(), found(TransactionFilter(text = "24.99")))
+        }
+
+    @Test
     fun `both ends of a date range are in it and no range keeps every row`() =
         ledger(*spent()) {
             assertEquals(listOf("April", "TESCO STORES"), found(TransactionFilter()))

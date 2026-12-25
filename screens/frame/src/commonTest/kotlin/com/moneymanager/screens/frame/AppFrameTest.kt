@@ -18,6 +18,7 @@ import androidx.compose.ui.unit.dp
 import com.moneymanager.pages.frame.PageRef
 import com.moneymanager.pages.frame.PersonChoice
 import com.moneymanager.pages.frame.Place
+import com.moneymanager.pages.frame.SearchRef
 import com.moneymanager.pages.parts.PageAction
 import com.moneymanager.screens.parts.PageColumn
 import com.moneymanager.screens.parts.TextAction
@@ -52,12 +53,16 @@ private class Items(
         }
 
     override fun page(ref: PageRef): PaneContent? =
-        (ref as? Item)?.let { item ->
-            {
-                PageColumn {
-                    Words("Page ${item.id}")
-                    back?.let { TextAction(PageAction("Back from ${item.id}", run = it.run)) }
-                    TextAction(PageAction("On from ${item.id}") { open(Item(item.id * 10)) })
+        if (ref == SearchRef) {
+            { Words("Searching") }
+        } else {
+            (ref as? Item)?.let { item ->
+                {
+                    PageColumn {
+                        Words("Page ${item.id}")
+                        back?.let { TextAction(PageAction("Back from ${item.id}", run = it.run)) }
+                        TextAction(PageAction("On from ${item.id}") { open(Item(item.id * 10)) })
+                    }
                 }
             }
         }
@@ -134,6 +139,21 @@ class AppFrameTest {
 
             onNodeWithText("Back from 1").performClick()
             onNodeWithText("Open one").assertIsDisplayed()
+        }
+
+    @Test
+    fun ctrl_with_k_opens_search_from_a_page_and_back_returns_to_it() =
+        runComposeUiTest {
+            setContent { Box(Modifier.size(375.dp, 640.dp)) { AppFrame(listOf(Items()), Place.ACCOUNTS) } }
+            onNodeWithText("Open one").performClick()
+
+            onRoot().performKeyInput { withKeyDown(Key.CtrlLeft) { pressKey(Key.K) } }
+            onNodeWithText("Searching").assertIsDisplayed()
+
+            // Asking again while it is open opens no second one, so one step back is enough.
+            onRoot().performKeyInput { withKeyDown(Key.CtrlLeft) { pressKey(Key.F) } }
+            onRoot().performKeyInput { withKeyDown(Key.AltLeft) { pressKey(Key.DirectionLeft) } }
+            onNodeWithText("Page 1").assertIsDisplayed()
         }
 
     @Test

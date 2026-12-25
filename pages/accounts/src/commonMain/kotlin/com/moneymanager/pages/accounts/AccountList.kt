@@ -7,6 +7,7 @@ import com.moneymanager.core.queries.AccountKey
 import com.moneymanager.core.queries.AccountSnapshot
 import com.moneymanager.core.queries.Amount
 import com.moneymanager.core.queries.AssetKey
+import com.moneymanager.core.queries.Identifier
 import com.moneymanager.pages.frame.PageRef
 import com.moneymanager.pages.parts.Figure
 import com.moneymanager.pages.parts.Standing
@@ -30,9 +31,21 @@ data class AccountItem(
     val says: String,
     /** Every name, number and owner, for finding it. */
     val findable: String,
+    /** What else it has been called, old names among them. */
+    val alsoCalled: List<String> = emptyList(),
+    val numbers: List<Identifier> = emptyList(),
 ) {
-    fun matches(query: String): Boolean = matchesQuery(query, findable)
+    fun matches(query: String): Boolean = matchesQuery(query, findable) || numbers.any { it.isFoundBy(query) }
 }
+
+/** Whether [words] are in this number, however the two are spaced or hyphenated. */
+fun Identifier.isFoundBy(words: String): Boolean {
+    val typed = words.squashed()
+    return value.contains(words.trim(), ignoreCase = true) ||
+        (typed.isNotEmpty() && value.squashed().contains(typed, ignoreCase = true))
+}
+
+private fun String.squashed(): String = filterNot { it.isWhitespace() || it == '-' }
 
 /** One asset of the accounts shown added up. */
 data class Total(
@@ -109,6 +122,8 @@ internal fun accountList(
                 listOf(entry.account.name, entry.account.told) + entry.otherNames + entry.identifiers.map { it.value } +
                     entry.owners.map { it.name }
             ).joinToString(" "),
+            entry.otherNames,
+            entry.identifiers,
         )
     }
 

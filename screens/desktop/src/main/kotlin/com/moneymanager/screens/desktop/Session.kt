@@ -31,6 +31,7 @@ import com.moneymanager.pages.ledger.LedgerPages
 import com.moneymanager.pages.overview.OverviewPages
 import com.moneymanager.pages.parts.SaveQueues
 import com.moneymanager.pages.pay.PayPages
+import com.moneymanager.pages.search.SearchPages
 import com.moneymanager.pages.setup.CataloguePages
 import com.moneymanager.pages.setup.SetupPages
 import com.moneymanager.pages.sources.SOURCE_FILTER
@@ -47,6 +48,7 @@ import com.moneymanager.screens.frame.Screens
 import com.moneymanager.screens.history.HistoryScreens
 import com.moneymanager.screens.overview.OverviewScreens
 import com.moneymanager.screens.pay.PayScreens
+import com.moneymanager.screens.search.SearchScreens
 import com.moneymanager.screens.setup.SetupScreens
 import com.moneymanager.screens.sources.SourceScreens
 import com.moneymanager.screens.spending.SpendingScreens
@@ -137,6 +139,7 @@ internal class Session(
             OverviewScreens(OverviewPages(database, today, stamp), sources.runs),
             transactions,
             WhyScreens(WhyPages(ledger, stamp), toDo.extras(transactions)) { ledger.writeLock },
+            SearchScreens(SearchPages(database, AccountsPages(database, today, stamp))),
             AccountsScreens(AccountsPages(database, today, stamp)),
             ChecksScreens(ChecksPages(database, stamp), ownCheck),
             PayScreens(PayPages(database, today, stamp)),
