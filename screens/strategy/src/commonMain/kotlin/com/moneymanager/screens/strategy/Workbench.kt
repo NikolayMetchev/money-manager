@@ -103,39 +103,24 @@ private fun Rules(
     session: EditorSession,
     textRules: Boolean,
 ) {
-    val draft = state.draft ?: return
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 8.dp)) {
-        when {
-            textRules -> {
-                RuleListEditor(state, session, RuleList.Text)
-            }
-
-            draft.api != null -> {
-                draft.requests.forEachIndexed { index, request ->
-                    Section(request.name) { RuleListEditor(state, session, RuleList.Request(index)) }
-                }
-            }
-
-            else -> {
-                RuleListEditor(state, session, RuleList.Records)
-            }
-        }
+        RuleListEditor(state, session, if (textRules) RuleList.Text else RuleList.Records)
     }
 }
 
 @Composable
-private fun Rows(
+internal fun Rows(
     state: EditorState,
     session: EditorSession,
     onChosen: () -> Unit,
 ) {
-    val reading = state.reading
+    val reading = state.shown
     if (reading == null) {
-        Empty("There is no file to show rows of.", Modifier.padding(16.dp))
+        Empty("There is no ${if (state.draft?.api != null) "download" else "file"} to show ${state.what}s of.", Modifier.padding(16.dp))
         return
     }
     val changed = state.changes?.rows.orEmpty()
-    val ruled = state.rule.takeIf { state.list == RuleList.Records }
+    val ruled = state.rule.takeIf { state.list == state.records }
     Column(Modifier.fillMaxSize().padding(horizontal = 16.dp)) {
         PickerButton(
             state.filter.label(state),
@@ -148,7 +133,7 @@ private fun Rows(
             },
         )
         val number =
-            TableColumn<RowView>("Row", weight = 0.8f) { row ->
+            TableColumn<RowView>(state.what.replaceFirstChar { it.uppercase() }, weight = 0.8f) { row ->
                 Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
                     Mark(row, row.row in changed)
                     Words(
@@ -184,9 +169,9 @@ private fun Rows(
 }
 
 private fun RowFilter.label(state: EditorState): String {
-    val reading = state.reading
+    val reading = state.shown
     return when (this) {
-        RowFilter.ALL -> "All ${reading?.rows?.size ?: 0} rows"
+        RowFilter.ALL -> "All ${reading?.rows?.size ?: 0} ${state.what}${if (reading?.rows?.size == 1) "" else "s"}"
         RowFilter.LEFT_OUT -> "${reading?.leftOut ?: 0} left out"
         RowFilter.UNREADABLE -> "${reading?.unreadable ?: 0} that can't be read"
         RowFilter.CHANGED -> "${state.changes?.rows?.size ?: 0} changed since saved"
@@ -236,27 +221,27 @@ private fun Lines(state: EditorState) {
 
 /** What the chosen row becomes, each part with the number of the rule that gave it. */
 @Composable
-private fun Record(
+internal fun Record(
     state: EditorState,
     session: EditorSession,
     onRule: () -> Unit = {},
 ) {
-    val detail = state.chosenRow?.let { state.reading?.detail(it) }
+    val detail = state.chosenRow?.let { state.shown?.detail(it) }
     if (detail == null) {
-        Empty("Choose a row to see what it becomes.", Modifier.padding(16.dp))
+        Empty("Choose ${if (state.what == "item") "an item" else "a row"} to see what it becomes.", Modifier.padding(16.dp))
         return
     }
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 8.dp)) {
-        Section("Row ${detail.row.number}") { Cells(detail, state, session, onRule) }
+        Section("${state.what.replaceFirstChar { it.uppercase() }} ${detail.row.number}") { Cells(detail, state, session, onRule) }
         Section(detail.title(), Modifier.padding(top = 14.dp)) {
             if (detail.joined >
                 1
             ) {
-                Words("One record with ${detail.joined - 1} other rows.", style = Theme.type.small, color = Theme.colours.quiet)
+                Words("One record with ${detail.joined - 1} other ${state.what}s.", style = Theme.type.small, color = Theme.colours.quiet)
             }
             detail.parts.forEach { part ->
-                PartLine(part, chosen = state.list == RuleList.Records && part.rule == state.rule) {
-                    session.chooseRule(RuleList.Records, part.rule)
+                PartLine(part, chosen = state.list == state.records && part.rule == state.rule) {
+                    session.chooseRule(state.records, part.rule)
                     onRule()
                 }
             }
@@ -279,14 +264,16 @@ private fun Cells(
     session: EditorSession,
     onRule: () -> Unit,
 ) {
-    val columns = state.reading?.columns.orEmpty()
+    val columns = state.shown?.columns.orEmpty()
+    // The fields of a download have longer names than the columns of a file.
+    val nameWeight = if (state.draft?.api != null) 1.6f else 1f
     // The column a part of whose cell is being taken.
     var taking by remember(detail.row.row) { mutableStateOf<Int?>(null) }
     columns.forEachIndexed { index, name ->
         val used = index in detail.used
         val cell = detail.row.cells.getOrElse(index) { "" }
         Row(Modifier.padding(vertical = 2.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Words(name, Modifier.weight(1f), Theme.type.small, Theme.colours.quiet)
+            Words(name, Modifier.weight(nameWeight), Theme.type.small, Theme.colours.quiet)
             Words(cell, Modifier.weight(2f), Theme.type.small, if (used) Theme.colours.accent else Theme.colours.ink)
             UseCell(state, session, name, cell, onTakePart = { taking = index }, onRule = onRule)
         }
@@ -309,10 +296,10 @@ private fun UseCell(
     onTakePart: () -> Unit,
     onRule: () -> Unit,
 ) {
-    val chosen = state.rule.takeIf { state.list == RuleList.Records }
+    val chosen = state.rule.takeIf { state.list == state.records }
 
     fun make(change: Strategy.() -> Changed) {
-        session.make(change)
+        session.make(state.records, change)
         onRule()
     }
     PickerButton(
@@ -323,12 +310,12 @@ private fun UseCell(
                 emptyList(),
                 pinned =
                     listOfNotNull(
-                        PickerRow("Make a condition of this") { make { withCellCondition(RuleList.Records, chosen, column, cell) } },
-                        PickerRow("Add a rule for rows like this") { make { withRuleForRows(RuleList.Records, column, cell) } },
+                        PickerRow("Make a condition of this") { make { withCellCondition(state.records, chosen, column, cell) } },
+                        PickerRow("Add a rule for rows like this") { make { withRuleForRows(state.records, column, cell) } },
                         PickerRow("Use a part of it") { onTakePart() }.takeIf { cell.isNotBlank() },
                     ) +
                         formats.map { format ->
-                            PickerRow("Read this as a date, $format") { make { withDateFrom(RuleList.Records, chosen, column, format) } }
+                            PickerRow("Read this as a date, $format") { make { withDateFrom(state.records, chosen, column, format) } }
                         },
             )
         },
@@ -337,16 +324,19 @@ private fun UseCell(
 }
 
 /** Changes the draft, and chooses the rule that was changed. */
-private fun EditorSession.make(change: Strategy.() -> Changed) {
+private fun EditorSession.make(
+    list: RuleList,
+    change: Strategy.() -> Changed,
+) {
     var rule: Int? = null
     this.change { strategy -> strategy.change().also { rule = it.rule }.strategy }
-    chooseRule(RuleList.Records, rule)
+    chooseRule(list, rule)
 }
 
 /** The formats that read every date of [column], where the chosen row's cell is one. */
 private fun EditorState.dateFormats(column: String): List<String> {
     val value = Value.Time(Value.Text("{$column}"), emptyList())
-    return reading
+    return shown
         ?.formatAdvice(value, 0)
         ?.fitting
         .orEmpty()
@@ -368,8 +358,8 @@ private fun TakePart(
             PartUse.entries.forEach { use ->
                 TextAction(
                     PageAction("${use.label} from it", enabled = span != null) {
-                        val chosen = state.rule.takeIf { state.list == RuleList.Records }
-                        span?.let { part -> session.make { withPartOf(RuleList.Records, chosen, column, cell, part, use) } }
+                        val chosen = state.rule.takeIf { state.list == state.records }
+                        span?.let { part -> session.make(state.records) { withPartOf(state.records, chosen, column, cell, part, use) } }
                         onDone()
                     },
                 )
@@ -392,3 +382,6 @@ private fun PartLine(
         part.rule?.let { RuleNumber(it, onRule) }
     }
 }
+
+/** What a row of the sample is called: an item, for an API. */
+private val EditorState.what: String get() = if (draft?.api != null) "item" else "row"

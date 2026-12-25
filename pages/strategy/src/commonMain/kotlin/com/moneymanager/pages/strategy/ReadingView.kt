@@ -6,7 +6,6 @@ import com.moneymanager.core.model.EventTime
 import com.moneymanager.core.model.ImportLine
 import com.moneymanager.core.model.ImportRecord
 import com.moneymanager.core.model.Outcome
-import com.moneymanager.core.model.Place
 import com.moneymanager.core.model.SourceRow
 import com.moneymanager.core.model.Standing
 import com.moneymanager.core.model.StatedFigure
@@ -72,9 +71,13 @@ class ReadingView(
     val rows: List<RowView>,
     records: Int,
     val lines: List<TextLineView>,
-    private val output: StrategyOutput,
-    private val results: Map<SourceRow, RowResult>,
+    internal val output: StrategyOutput,
+    internal val results: Map<SourceRow, RowResult>,
     internal val sample: Sample,
+    /** For a download, the request whose items these are. Null for the whole sample. */
+    private val request: String? = null,
+    /** What a row of the sample is called. */
+    val what: String = "row",
 ) {
     val leftOut: Int = rows.count { it.standing == RowStanding.LEFT_OUT }
     val unreadable: Int = rows.count { it.standing == RowStanding.UNREADABLE }
@@ -82,14 +85,15 @@ class ReadingView(
     /** The line at the top: always over the whole sample. */
     val verdict: String =
         listOfNotNull(
-            count(rows.size, "row") + ": " + count(records, "record"),
+            count(rows.size, what) + ": " + count(records, "record"),
             "$leftOut left out".takeIf { leftOut > 0 },
             "$unreadable can't be read".takeIf { unreadable > 0 },
-        ).joinToString(", ") + if (unreadable == 0) ". Every row is read." else "."
+        ).joinToString(", ") + if (unreadable == 0) ". Every $what is read." else "."
 
     /** By rule, over [textRules] or the rules of records. */
     fun ruleUse(textRules: Boolean): Map<Int, RuleUse> {
         val trace = output.trace ?: return emptyMap()
+        val traced = trace.rows.filter { request == null || it.request == request }
         if (textRules) {
             return trace.lines
                 .flatMap { it.applied }
@@ -98,15 +102,15 @@ class ReadingView(
                 .mapValues { RuleUse(it.value, alwaysSaidFirst = false) }
         }
         val applied =
-            trace.rows
+            traced
                 .flatMap { it.applied }
                 .groupingBy { it }
                 .eachCount()
         val gave =
-            trace.rows
+            traced
                 .flatMap { row -> row.parts.values + listOfNotNull(row.skippedBy) + row.entities }
                 .toSet()
-        val shadowed = trace.rows.flatMap { it.alreadySaid.keys }.toSet()
+        val shadowed = traced.flatMap { it.alreadySaid.keys }.toSet()
         return applied.mapValues { [rule, rows] -> RuleUse(rows, rule !in gave && rule in shadowed) }
     }
 
@@ -132,9 +136,7 @@ class ReadingView(
             record.lines
                 .asSequence()
                 .flatMap { it.places }
-                .filterIsInstance<Place.Cell>()
-                .filter { it.sheet == row.sheet && it.row == row.row }
-                .map { it.column }
+                .mapNotNull { sample.columnOf(row, it) }
                 .toSet()
         return RowDetail(view, record.parts(recordTrace?.lines.orEmpty(), ::rule), used, maxOf(rowsOf.size, 1))
     }
@@ -213,7 +215,7 @@ internal fun count(
     what: String,
 ): String = "$number $what${if (number == 1) "" else "s"}"
 
-internal fun Sample.view(): ReadingView {
+internal fun Sample.view(what: String = "row"): ReadingView {
     val columns = sheets.flatMap { it.columns }.distinct()
     val cells = sheets.flatMap { sheet -> sheet.cells.entries.map { it.key to it.value } }
     val results = output.rowResults(cells.map { it.first })
@@ -249,5 +251,43 @@ internal fun Sample.view(): ReadingView {
             ?.lines
             .orEmpty()
             .map { TextLineView(it.line.line, it.line.text, it.applied) }
-    return ReadingView(columns, rows, output.records.size, lines, output, results, this)
+    return ReadingView(columns, rows, output.records.size, lines, output, results, this, what = what)
 }
+
+/** The items of one request of a download, under that request's fields. */
+internal fun ReadingView.ofRequest(name: String): ReadingView {
+    val sheet = sample.sheets.firstOrNull { it.name == name }
+    val items = sheet?.cells?.keys.orEmpty()
+    val made =
+        output.trace
+            ?.records
+            .orEmpty()
+            .count { record ->
+                record.rows.firstOrNull()?.let {
+                    output.trace
+                        ?.rows
+                        ?.getOrNull(it)
+                        ?.request
+                } == name
+            }
+    return ReadingView(
+        sheet?.columns.orEmpty(),
+        rows.filter { it.row in items }.mapIndexed { at, row -> row.copy(number = at + 1) },
+        made,
+        emptyList(),
+        output,
+        results,
+        sample,
+        name,
+        "item",
+    )
+}
+
+/** How many items the sample has of the request called [name]. */
+fun EditorState.itemCount(name: String): Int? =
+    reading
+        ?.sample
+        ?.sheets
+        ?.firstOrNull { it.name == name }
+        ?.cells
+        ?.size

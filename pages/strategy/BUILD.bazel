@@ -27,6 +27,7 @@ kmp_library(
         "//core/strategy",
         "//pages/parts",
         "//utils/bigdecimal",
+        "//utils/credentialvault",
         "//utils/regex",
         "@maven_kmp//:kotlinx_coroutines_core",
         "@maven_kmp//:kotlinx_datetime",
@@ -45,6 +46,7 @@ kmp_test(
         "//core/strategy",
         "//test/core/db",
         "@maven_kmp//:kotlinx_coroutines_core",
+        "//test/utils/credentialvault",
     ],
     jvm_srcs = glob(["src/jvmTest/kotlin/**/*.kt"]),
 )

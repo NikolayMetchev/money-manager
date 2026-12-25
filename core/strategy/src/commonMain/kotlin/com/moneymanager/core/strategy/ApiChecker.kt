@@ -130,7 +130,7 @@ internal class ApiChecker(
     ) {
         if (window.days != null && window.days < 1) fail("$where.days", "at least one")
         if (window.goBack < 1) fail("$where.goBack", "at least one day")
-        if (window.format !in WINDOW_FORMATS) fail("$where.format", "one of ${WINDOW_FORMATS.joinToString()}")
+        if (window.format !in WINDOW_FORMAT_NAMES) fail("$where.format", "one of ${WINDOW_FORMAT_NAMES.joinToString()}")
         window.skip.forEachIndexed { index, condition -> checkCondition("$where.skip[$index]", condition) }
     }
 
@@ -151,7 +151,9 @@ internal class ApiChecker(
 }
 
 private val METHODS = listOf("GET", "POST", "PUT", "DELETE")
-internal val WINDOW_FORMATS = listOf("iso", "seconds", "milliseconds", "date")
+
+/** The ways that a window's dates can be written. */
+val WINDOW_FORMAT_NAMES = listOf("iso", "seconds", "milliseconds", "date")
 
 /** `@deposits[*].coin` reads every item `deposits` ever returned. */
 internal fun listName(column: String): String? =

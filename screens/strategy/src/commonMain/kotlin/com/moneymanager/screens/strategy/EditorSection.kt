@@ -8,6 +8,8 @@ internal enum class EditorSection(
     val title: String,
 ) {
     WHICH_FILES("Which files"),
+    SERVER("Server"),
+    REQUESTS("Requests"),
     TEXT("Text"),
     QUERY("Query"),
     RULES("Rules"),
@@ -21,8 +23,10 @@ internal fun EditorState.sections(): List<EditorSection> {
     return EditorSection.entries.filter {
         when (it) {
             EditorSection.WHICH_FILES -> kind != null
+            EditorSection.SERVER, EditorSection.REQUESTS -> strategy.api != null
             EditorSection.TEXT -> kind == FileKind.PDF || strategy.text.isNotEmpty()
             EditorSection.QUERY -> kind == FileKind.SQLITE
+            EditorSection.RULES -> strategy.api == null
             else -> true
         }
     }

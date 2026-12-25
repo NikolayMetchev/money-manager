@@ -34,7 +34,7 @@ import com.moneymanager.screens.parts.Words
 private enum class Form(
     val title: String,
 ) {
-    TEXT("Text with columns"),
+    TEXT("Text"),
     FIRST("The first that isn't blank"),
     CASES("By pattern"),
     SUM("Added up"),
@@ -42,6 +42,8 @@ private enum class Form(
     MINOR("In pence or cents"),
     TIME("A time"),
 }
+
+private fun Form.titleWith(noun: String) = if (this == Form.TEXT) "$title with ${noun}s" else title
 
 private val Value.form: Form
     get() =
@@ -115,7 +117,7 @@ internal fun ValueEditor(
         FlowRow(horizontalArrangement = Arrangement.spacedBy(16.dp), itemVerticalAlignment = Alignment.CenterVertically) {
             if (value is Value.Text && editing.names.isNotEmpty()) {
                 PickerButton(
-                    "Insert a column",
+                    "Insert a ${editing.noun}",
                     rows = { query ->
                         PickerRows(
                             editing.names
@@ -128,11 +130,11 @@ internal fun ValueEditor(
             // A time that is asked for is always read with formats.
             if (kind != ValueKind.TIME) {
                 PickerButton(
-                    value.form.title,
+                    value.form.titleWith(editing.noun),
                     rows = {
                         PickerRows(
                             Form.entries.map { form ->
-                                PickerRow(form.title, marked = form == value.form) {
+                                PickerRow(form.titleWith(editing.noun), marked = form == value.form) {
                                     if (form != value.form) onChange(value.turnedInto(form))
                                 }
                             },

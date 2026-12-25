@@ -630,9 +630,11 @@ balances are the same, on the files of the tests and on [real ones](#g-groundwor
 - [x] **U24a. The rest of the rules' forms.** Every part of "Then" is changed in the form, each line, account, person and order
   in a block of its own. A value says what it gives on the chosen row and offers the columns as they are typed, dates their
   formats, and a pattern can be made from a selection. A cell of the chosen row makes a condition, a rule, a date or a part.
-- [ ] **U24b. APIs in the editor.** Server, Requests with paging and dates, [trying the
+- [x] **U24b. APIs in the editor.** Server, Requests with paging and dates, [trying the
   server](../design/ui/strategy-editor.md#trying-the-server) and a download as the sample. The rules of a request can be
   edited, and nothing tries them. The editor's old tests of APIs go with it.
+  The server's settings, the requests with their rules beside the items of a download, and Try. A download of the database,
+  a download file and the answers of a try are samples.
 - [ ] **U24c. Making a strategy from a file,** from a file that nothing recognises and from Set-up, with the columns found.
 - [ ] **U24d. The rest of the editor.** Checking all its files and seeing what would be added, a draft that is kept on the
   device and asked about on leaving, the page of a PDF and a rule made from a line, the tables of a SQLite file and

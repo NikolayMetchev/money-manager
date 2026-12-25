@@ -76,11 +76,9 @@ internal fun RuleListEditor(
 ) {
     val rules = state.draft?.rulesOf(list).orEmpty()
     val use =
-        if (list is RuleList.Request) {
-            null
-        } else {
-            state.reading?.ruleUse(textRules = list == RuleList.Text)
-        }
+        state.shown
+            ?.takeIf { list == state.records || list == RuleList.Text }
+            ?.ruleUse(textRules = list == RuleList.Text)
     rules.forEachIndexed { index, rule ->
         val problems = state.problems.filter { it.path == list.path(index) || it.path.startsWith(list.path(index) + ".") }
         val chosen = state.list == list && state.rule == index
@@ -132,20 +130,22 @@ private fun editing(
     index: Int,
 ): Editing {
     val names = state.names(list)
-    // A text rule reads lines rather than rows, and a request's rules have no sample yet.
-    val reading = state.reading.takeIf { list == RuleList.Records }
+    val noun = if (state.draft?.api != null) "field" else "column"
+    // A text rule reads lines rather than rows.
+    val reading = state.shown.takeIf { list == state.records }
     val row = state.chosenRow
-    return remember(reading, row, index, names) {
+    return remember(reading, row, index, names, noun) {
         if (reading == null) {
-            Editing(names)
+            Editing(names, noun = noun)
         } else {
             val number = reading.rows.firstOrNull { it.row == row }?.number
             Editing(
                 names,
-                given = { value, kind -> row?.let { reading.givenView(it, value, index, kind) }?.inWords(number ?: 0) },
+                given = { value, kind -> row?.let { reading.givenView(it, value, index, kind) }?.inWords(number ?: 0, reading.what) },
                 read = { value -> row?.let { reading.textOn(it, value, index) } },
                 advice = { time -> reading.formatAdvice(time, index) },
                 holds = { conditions -> reading.holdsFor(conditions, index) },
+                noun = noun,
             )
         }
     }
@@ -177,7 +177,11 @@ private fun RuleCard(
             Words("${index + 1}", style = Theme.type.heading, color = Theme.colours.accent)
             Words(rule.name ?: rule.ifInWords(), Modifier.weight(1f), Theme.type.name)
             use?.let {
-                Words(it.inWords(), style = Theme.type.small, color = if (it.rows == 0) Theme.colours.wrong else Theme.colours.quiet)
+                Words(
+                    it.inWords(state.shown?.what ?: "row"),
+                    style = Theme.type.small,
+                    color = if (it.rows == 0) Theme.colours.wrong else Theme.colours.quiet,
+                )
             }
         }
         if (open) {
@@ -262,10 +266,10 @@ private fun Rule.summary(): String =
         }.joinToString("  ·  ")
         .ifEmpty { "Nothing yet" }
 
-private fun RuleUse.inWords(): String =
+private fun RuleUse.inWords(what: String): String =
     when {
-        rows == 0 -> "applies to no row"
+        rows == 0 -> "applies to no $what"
         alwaysSaidFirst -> "earlier rules always say this first"
-        rows == 1 -> "applies to 1 row"
-        else -> "applies to $rows rows"
+        rows == 1 -> "applies to 1 $what"
+        else -> "applies to $rows ${what}s"
     }

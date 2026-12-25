@@ -16,6 +16,26 @@ fun Strategy.readDownload(
     earlier: Map<String, List<JsonElement>> = emptyMap(),
     traced: Boolean = false,
 ): StrategyOutput {
+    val outputs =
+        itemRows(exchanges, earlier).filter { it.first.rules.isNotEmpty() }.map { [request, rows] ->
+            copy(rules = request.rules).read(rows, traced = traced).traceOf(request.name)
+        }
+    return StrategyOutput(
+        outputs.flatMap { it.records },
+        outputs.flatMap { it.entities },
+        outputs.flatMap { it.orders },
+        outputs.flatMap { it.unread },
+        outputs.fold(emptyMap()) { all, output -> all + output.skipped },
+        outputs.flatMap { it.problems },
+        if (traced) outputs.mapNotNull { it.trace }.fold(Trace(), Trace::plus) else null,
+    )
+}
+
+/** The rows that each request's rules see in [exchanges], in the order of the requests. */
+internal fun Strategy.itemRows(
+    exchanges: List<Exchange>,
+    earlier: Map<String, List<JsonElement>>,
+): List<Pair<Request, List<ItemRow>>> {
     val parsed = exchanges.map { runCatching { Json.parseToJsonElement(it.body) }.getOrNull() }
     val byRequest = requests.associateBy { it.name }
     val items =
@@ -27,43 +47,32 @@ fun Strategy.readDownload(
         (earlier.keys + exchanges.map { it.request }).associateWith { name ->
             earlier[name].orEmpty().map { Item(it) } + exchanges.indices.filter { exchanges[it].request == name }.flatMap { items[it] }
         }
-    val outputs =
-        requests.filter { it.rules.isNotEmpty() }.map { request ->
-            // An item that two windows or pages both return, under the same parents, is one item with two rows. Two alike in
-            // one response are two.
-            val found =
-                exchanges.indices.filter { exchanges[it].request == request.name }.flatMap { index ->
-                    val seen = mutableMapOf<Pair<JsonElement, String?>, Int>()
-                    items[index].mapIndexed { at, item ->
-                        val itemKey = item.element to item.key
-                        val occurrence = (seen[itemKey] ?: 0) + 1
-                        seen[itemKey] = occurrence
-                        Found(index, item, SourceRow(index, at), Triple(itemKey, exchanges[index].scopes, occurrence))
-                    }
+    return requests.map { request ->
+        // An item that two windows or pages both return, under the same parents, is one item with two rows. Two alike in
+        // one response are two.
+        val found =
+            exchanges.indices.filter { exchanges[it].request == request.name }.flatMap { index ->
+                val seen = mutableMapOf<Pair<JsonElement, String?>, Int>()
+                items[index].mapIndexed { at, item ->
+                    val itemKey = item.element to item.key
+                    val occurrence = (seen[itemKey] ?: 0) + 1
+                    seen[itemKey] = occurrence
+                    Found(index, item, SourceRow(index, at), Triple(itemKey, exchanges[index].scopes, occurrence))
                 }
-            val rows =
-                found.groupBy { it.key }.values.map { same ->
-                    val first = same.first()
-                    ItemRow(
-                        first.item,
-                        same.map { it.row }.toSet(),
-                        exchanges[first.index].scopes.mapValues { Item(it.value) },
-                        lists,
-                        requestContext(request, exchanges[first.index]),
-                    )
-                }
-            val output = copy(rules = request.rules).read(rows, traced = traced)
-            output.traceOf(request.name)
-        }
-    return StrategyOutput(
-        outputs.flatMap { it.records },
-        outputs.flatMap { it.entities },
-        outputs.flatMap { it.orders },
-        outputs.flatMap { it.unread },
-        outputs.fold(emptyMap()) { all, output -> all + output.skipped },
-        outputs.flatMap { it.problems },
-        if (traced) outputs.mapNotNull { it.trace }.fold(Trace(), Trace::plus) else null,
-    )
+            }
+        val rows =
+            found.groupBy { it.key }.values.map { same ->
+                val first = same.first()
+                ItemRow(
+                    first.item,
+                    same.map { it.row }.toSet(),
+                    exchanges[first.index].scopes.mapValues { Item(it.value) },
+                    lists,
+                    requestContext(request, exchanges[first.index]),
+                )
+            }
+        request to rows
+    }
 }
 
 /** The output with its row traces saying that they are of [request]'s rules. */

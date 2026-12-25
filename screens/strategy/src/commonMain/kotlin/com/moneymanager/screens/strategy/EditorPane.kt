@@ -19,6 +19,7 @@ import androidx.compose.ui.unit.dp
 import com.moneymanager.compose.filepicker.rememberMultipleBinaryFilePicker
 import com.moneymanager.pages.frame.StrategyRef
 import com.moneymanager.pages.parts.PageAction
+import com.moneymanager.pages.setup.ConnectionRef
 import com.moneymanager.pages.strategy.EditorSession
 import com.moneymanager.pages.strategy.EditorState
 import com.moneymanager.screens.frame.PaneScope
@@ -61,7 +62,7 @@ internal fun PaneScope.EditorPane(
         }
         return
     }
-    var section by rememberSaveable(ref.name) { mutableStateOf(EditorSection.RULES) }
+    var section by rememberSaveable(ref.name) { mutableStateOf<EditorSection?>(null) }
     var copying by rememberSaveable(ref.name) { mutableStateOf(false) }
     if (copying) {
         NameDialog(
@@ -75,7 +76,9 @@ internal fun PaneScope.EditorPane(
         )
     }
     val sections = state.sections()
-    val shown = section.takeIf { it in sections } ?: EditorSection.RULES
+    val shown =
+        section?.takeIf { it in sections }
+            ?: if (state.draft?.api != null) EditorSection.REQUESTS else EditorSection.RULES
     Column(Modifier.fillMaxSize()) {
         Column(Modifier.padding(horizontal = if (Theme.smallScreen) 20.dp else 36.dp, vertical = 8.dp), Arrangement.spacedBy(8.dp)) {
             Heading(state, session, onCopy = { copying = true }) {
@@ -90,6 +93,18 @@ internal fun PaneScope.EditorPane(
         when {
             state.text != null -> {
                 TextEditor(state, session)
+            }
+
+            state.trying != null -> {
+                TryPane(state, checkNotNull(state.trying), session)
+            }
+
+            shown == EditorSection.REQUESTS -> {
+                BoxWithConstraints(Modifier.fillMaxSize()) { RequestsPane(state, session, wide = maxWidth >= THREE_COLUMNS) }
+            }
+
+            shown == EditorSection.SERVER -> {
+                PageColumn(Modifier.fillMaxSize()) { ServerSettings(state, session) { open(ConnectionRef(it)) } }
             }
 
             shown == EditorSection.RULES || shown == EditorSection.TEXT -> {
@@ -137,6 +152,7 @@ private fun TopLine(
     session: EditorSession,
     made: (String) -> Unit,
 ) {
+    val api = state.draft?.api != null
     val picker =
         rememberMultipleBinaryFilePicker(listOf("*/*")) { picked ->
             picked.firstOrNull()?.let { session.chooseFile(it.fileName, it.bytes) }
@@ -146,7 +162,7 @@ private fun TopLine(
         Column(Modifier.weight(1f), Arrangement.spacedBy(2.dp)) {
             val verdict =
                 state.reading?.verdict
-                    ?: if (state.draft?.api != null) "Trying a download here isn't built yet." else "Choose a file to try it on."
+                    ?: if (api) "Choose a download to try it on, or try the server." else "Choose a file to try it on."
             Words(verdict, style = Theme.type.name)
             if (state.stale) {
                 Words(
@@ -165,19 +181,25 @@ private fun TopLine(
         PrimaryButton(PageAction(state.saveLabel, enabled = state.canSave, run = save, writes = true))
     }
     FlowRow(horizontalArrangement = Arrangement.spacedBy(20.dp), itemVerticalAlignment = Alignment.CenterVertically) {
-        if (state.draft?.api == null) {
+        if (state.draft != null) {
             PickerButton(
-                "Tried on: ${state.sample ?: "no file"}",
+                "Tried on: ${state.sample ?: if (api) "no download" else "no file"}",
                 rows = { query ->
                     PickerRows(
                         state.samples
                             .filter { it.name.contains(query, ignoreCase = true) }
                             .map { sample -> PickerRow(sample.name, marked = sample.name == state.sample) { session.choose(sample) } },
-                        pinned = listOf(PickerRow("A file from this computer…") { picker.launch() }),
+                        pinned =
+                            listOf(
+                                PickerRow(if (api) "A download file from this computer…" else "A file from this computer…") {
+                                    picker.launch()
+                                },
+                            ),
                     )
                 },
             )
         }
+        if (api && state.trying == null) TextAction(PageAction("Try the server", run = session.server::start))
         state.changes?.takeIf { it.differences.isNotEmpty() }?.let { changes ->
             TextAction(PageAction("${changes.summary}: ${if (showing) "hide" else "show"}") { showing = !showing })
         }

@@ -345,6 +345,7 @@ each item of" another request, a [condition](#conditions) on which of those, whe
 it worked, and whether its responses are kept and whether it is signed.
 
 - **Requests are in the order they are asked,** and can be moved. One can only depend on one above it.
+- **Renaming a request** renames it wherever it is named. Responses kept under the old name are no longer read.
 - **Pages and dates are chosen by kind,** and show only the fields of that kind. Under each, a sentence says what will happen,
   with the first two addresses: "The first download asks for 2,000 days, in 23 windows of 90."
 

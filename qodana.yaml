@@ -689,7 +689,7 @@ exclude:
       - core/engine/src/commonMain/kotlin/com/moneymanager/core/engine/EntityEdits.kt
       # [2] - temporary: ShownTransaction: used only higher in the stack. This line goes with the first use.
       - core/engine/src/commonMain/kotlin/com/moneymanager/core/engine/ImportReport.kt
-      # [2] - temporary: WORKED_OUT_SET_ASIDE, claims, conclude: used only higher in the stack. This line goes with the first use.
+      # [2] - temporary: WORKED_OUT_SET_ASIDE, conclude: used only higher in the stack. This line goes with the first use.
       - core/engine/src/commonMain/kotlin/com/moneymanager/core/engine/Legs.kt
       # [2] - temporary: PdfLineBox, Via, databaseRows, exchangeHalf, landingVariants, landings, passesThrough, variants: used only higher in the stack. This line goes with the first use.
       - core/engine/src/commonMain/kotlin/com/moneymanager/core/engine/Transfer.kt
@@ -699,17 +699,15 @@ exclude:
       - core/strategy/src/commonMain/kotlin/com/moneymanager/core/strategy/Marked.kt
       # [2] - temporary: compareReadings: used only higher in the stack. This line goes with the first use.
       - core/strategy/src/commonMain/kotlin/com/moneymanager/core/strategy/ReadingDifferences.kt
-      # [2] - temporary: tryServer: used only higher in the stack. This line goes with the first use.
-      - core/strategy/src/commonMain/kotlin/com/moneymanager/core/strategy/ServerTry.kt
-      # [2] - temporary: AccountQuestionsRef, BalanceCheckRef, CHECKS, ComparedEventRef, ComparisonRef, FIRST, NotCountedRef, OVERVIEW, PAY, StrategyRef, TypePayRef, WholeWidth: used only higher in the stack. This line goes with the first use.
+      # [2] - temporary: AccountQuestionsRef, BalanceCheckRef, CHECKS, ComparedEventRef, ComparisonRef, FIRST, NotCountedRef, OVERVIEW, PAY, TypePayRef, WholeWidth: used only higher in the stack. This line goes with the first use.
       - pages/frame/src/commonMain/kotlin/com/moneymanager/pages/frame/Place.kt
       # [2] - temporary: Correct, FileChoice, Fill, FormLine, FormMode, PayForm, deductions, gross, receivedAgrees, receivedSays, takingWouldBe, withLine: used only higher in the stack. This line goes with the first use.
       - pages/pay/src/commonMain/kotlin/com/moneymanager/pages/pay/PayForm.kt
-      # [2] - temporary: PayPages, blankPayslip, checks, correctYear, details, fillPayslip, fillYear, fromFile, netPay, noPayslip, paidWithout, pay, pension, preview, readAsPdfSays, readYearAsPdfSays, refusal, today: used only higher in the stack. This line goes with the first use.
+      # [2] - temporary: PayPages, blankPayslip, checks, correctYear, details, fillPayslip, fillYear, fromFile, netPay, noPayslip, paidWithout, pay, pension, preview, readAsPdfSays, readYearAsPdfSays, today: used only higher in the stack. This line goes with the first use.
       - pages/pay/src/commonMain/kotlin/com/moneymanager/pages/pay/PayPages.kt
-      # [2] - temporary: newName, reading, told: used only higher in the stack. This line goes with the first use.
+      # [2] - temporary: newName, told: used only higher in the stack. This line goes with the first use.
       - pages/sources/src/commonMain/kotlin/com/moneymanager/pages/sources/Reading.kt
-      # [2] - temporary: SourcePage, coverage, device, sqlite, verdict, views: used only higher in the stack. This line goes with the first use.
+      # [2] - temporary: SourcePage, coverage, device, sqlite, views: used only higher in the stack. This line goes with the first use.
       - pages/sources/src/commonMain/kotlin/com/moneymanager/pages/sources/SourcePages.kt
       # [2] - temporary: appearance, wizard: used only higher in the stack. This line goes with the first use.
       - screens/desktop/src/main/kotlin/com/moneymanager/screens/desktop/Session.kt

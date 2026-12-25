@@ -1,10 +1,13 @@
 package com.moneymanager.pages.strategy
 
 import com.moneymanager.core.model.SourceRow
+import com.moneymanager.core.strategy.DownloadFile
 import com.moneymanager.core.strategy.FileKind
+import com.moneymanager.core.strategy.OpenedDownload
 import com.moneymanager.core.strategy.OpenedFile
 import com.moneymanager.core.strategy.Problem
 import com.moneymanager.core.strategy.Sample
+import com.moneymanager.core.strategy.ServerTry
 import com.moneymanager.core.strategy.SourceFile
 import com.moneymanager.core.strategy.Strategy
 import com.moneymanager.core.strategy.StrategyException
@@ -43,7 +46,11 @@ class EditorSession(
     private val mutable = MutableStateFlow(EditorState(name))
     val state: StateFlow<EditorState> = mutable.asStateFlow()
 
-    private var file: OpenedFile? = null
+    // How the sample is read with a draft: a file, or kept responses.
+    private var tried: (suspend (Strategy, (Int) -> Unit) -> Sample)? = null
+
+    /** A try of the server, whose answers become the sample. */
+    val server = ServerTrying(pages, scope, mutable, ::answered)
 
     // What the saved strategy makes of the sample, kept until either changes.
     private var savedSample: Sample? = null
@@ -59,6 +66,7 @@ class EditorSession(
                 it.copy(
                     loaded = true,
                     draft = strategy,
+                    list = if (strategy?.api != null) RuleList.Request(0) else RuleList.Records,
                     saved = strategy.takeUnless { opened?.new == true },
                     new = opened?.new == true,
                     problems = strategy?.takeIf { opened.new }?.problems().orEmpty(),
@@ -68,6 +76,10 @@ class EditorSession(
                     textProblems = opened?.problems.orEmpty().map { said -> Problem("", said) },
                 )
             }
+            if (strategy?.api != null) {
+                val connections = pages.connections(name)
+                mutable.update { it.copy(connections = connections) }
+            }
             opened?.samples?.firstOrNull()?.let { choose(it) }
         }
     }
@@ -75,7 +87,10 @@ class EditorSession(
     /** Tries the strategy on a file of the database. */
     fun choose(sample: SampleChoice) {
         mutable.update { it.copy(sample = sample.name, row = null) }
-        scope.launch { open(pages.file(sample), sample.name) }
+        scope.launch {
+            val download = pages.download(sample)
+            if (download != null) openDownload(download) else open(pages.file(sample), sample.name)
+        }
     }
 
     /** Tries it on a file of the computer, without adding it. */
@@ -85,6 +100,15 @@ class EditorSession(
     ) {
         mutable.update { it.copy(sample = name, row = null) }
         scope.launch {
+            if (state.value.draft?.api != null) {
+                val content = DownloadFile.read(bytes.decodeToString())
+                if (content == null) {
+                    fail("$name isn't a download file")
+                } else {
+                    openDownload(OpenedDownload(DownloadFile.exchanges(content)))
+                }
+                return@launch
+            }
             val opened =
                 try {
                     OpenedFile(SourceFile(name, bytes))
@@ -104,7 +128,7 @@ class EditorSession(
             fail("$name isn't kept, so it can't be tried")
             return
         }
-        file = opened
+        tried = { strategy, onRow -> opened.sample(strategy, onRow = onRow) }
         savedSample = null
         val others =
             try {
@@ -128,13 +152,27 @@ class EditorSession(
         read()
     }
 
+    private suspend fun openDownload(download: OpenedDownload) {
+        tried = { strategy, _ -> download.sample(strategy) }
+        savedSample = null
+        mutable.update { it.copy(otherFits = emptyList(), reading = null, changes = null, fits = null) }
+        read()
+    }
+
+    /** What a try of the server was answered becomes the sample. */
+    private fun answered(result: ServerTry) {
+        if (result.exchanges.isEmpty()) return
+        mutable.update { it.copy(sample = "A try of the server", row = null) }
+        scope.launch { openDownload(OpenedDownload(result.exchanges)) }
+    }
+
     private fun fail(reason: String) {
-        file = null
+        tried = null
         mutable.update { it.copy(sampleProblem = reason, reading = null, changes = null, fits = null, otherFits = emptyList()) }
     }
 
     private fun read() {
-        val opened = file ?: return
+        val sampled = tried ?: return
         val draft = state.value.draft ?: return
         // Something half typed: what could last be tried stays.
         if (state.value.problems.isNotEmpty()) return
@@ -148,12 +186,16 @@ class EditorSession(
                     val [sample, view, changes] =
                         withContext(dispatcher) {
                             val sample =
-                                opened.sample(draft) { done ->
+                                sampled(draft) { done ->
                                     if (done % ROWS_PER_STEP == 0) mutable.update { it.copy(readingRows = done) }
                                 }
-                            val before = savedSample ?: (if (saved == draft) sample else opened.sample(saved)).also { savedSample = it }
+                            val before = savedSample ?: (if (saved == draft) sample else sampled(saved) {}).also { savedSample = it }
                             val rows = sample.sheets.flatMap { it.cells.keys }
-                            Triple(sample, sample.view(), ChangesView(compareReadings(before.output, sample.output, rows)))
+                            Triple(
+                                sample,
+                                sample.view(if (draft.api != null) "item" else "row"),
+                                ChangesView(compareReadings(before.output, sample.output, rows)),
+                            )
                         }
                     mutable.update { it.copy(reading = view, changes = changes, fits = sample.fits, readingRows = null) }
                 } catch (refusal: IllegalArgumentException) {
@@ -240,6 +282,24 @@ class EditorSession(
         mutable.update { it.copy(textProblems = emptyList()) }
         val draft = state.value.draft
         if (parsed != draft) put(parsed, remember = draft)
+    }
+
+    /** Shows the items and rules of the request at [index]. */
+    fun chooseRequest(index: Int) = mutable.update { it.copy(request = index, list = RuleList.Request(index), rule = null, row = null) }
+
+    /** Removes the request at [index], and shows the one that took its place. */
+    fun removeRequest(index: Int) {
+        change { it.withRequestRemoved(index) }
+        chooseRequest(
+            minOf(
+                index,
+                (
+                    state.value.draft
+                        ?.requests
+                        ?.size ?: 1
+                ) - 1,
+            ).coerceAtLeast(0),
+        )
     }
 
     fun filter(filter: RowFilter) = mutable.update { it.copy(filter = filter) }
