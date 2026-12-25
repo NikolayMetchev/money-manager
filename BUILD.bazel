@@ -353,6 +353,8 @@ kmp_modules(
         "//pages/search:test_module",
         "//screens/search:search_module",
         "//screens/search:test_module",
+        "//screens/terminal:terminal_module",
+        "//screens/terminal:test_module",
     ],
     visibility = ["//visibility:public"],
 )

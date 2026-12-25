@@ -1,0 +1,43 @@
+package com.moneymanager.screens.terminal
+
+import com.moneymanager.core.cloud.CloudDatabases
+import com.moneymanager.core.db.Ledger
+import com.moneymanager.core.model.Device
+import com.moneymanager.core.session.Databases
+import com.moneymanager.core.strategy.FolderScanner
+import com.moneymanager.core.strategy.HttpTransport
+import com.moneymanager.credentialvault.CredentialVault
+import com.moneymanager.pages.frame.DeviceMemory
+
+/** An open database and what the terminal needs beside it. */
+class OpenDatabase(
+    val databases: Databases,
+    val cloud: CloudDatabases,
+    val vault: CredentialVault,
+    val memory: DeviceMemory,
+    val device: () -> Device,
+    val http: () -> HttpTransport,
+    /** Looks through the import folders, on this device and on Google Drive. */
+    val scanner: (Ledger, Device) -> FolderScanner,
+    /** Takes the password of the copy in the cloud until one opens it. */
+    val unlockCloud: suspend () -> Unit,
+)
+
+/**
+ * How the terminal opens and closes databases. The command line supplies it, so that `mm tui` follows the same rules as
+ * every other command: `--db`, the database opened last, cloud copies and `--push`.
+ */
+interface TerminalHost {
+    /**
+     * Opens the database at [location], or the one to start with when null, creating it when a named one isn't there,
+     * runs [use] on it and closes it. Questions go to [prompter]. Returns what went wrong with the cloud on closing.
+     */
+    suspend fun withDatabase(
+        location: String?,
+        prompter: DialogPrompter,
+        use: suspend (OpenDatabase) -> Unit,
+    ): String?
+
+    /** A location to offer for a database to open. */
+    fun suggested(): String?
+}

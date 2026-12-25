@@ -1,0 +1,86 @@
+package com.moneymanager.screens.terminal
+
+import androidx.compose.runtime.Composable
+import com.moneymanager.pages.why.FactPart
+import com.moneymanager.pages.why.History
+import com.moneymanager.pages.why.TransactionWhy
+
+internal val TRANSACTION_KEYS =
+    listOf(
+        KeyBinding("Enter", "Show or hide what a line rests on"),
+        KeyBinding("Esc", "Back"),
+    )
+
+private class TransactionRead(
+    val why: TransactionWhy,
+    val history: History,
+)
+
+@Composable
+internal fun TransactionPlace(
+    scope: PlaceScope,
+    transaction: Long,
+) {
+    val state = scope.session.transactionPages.getOrPut(transaction) { TransactionPageState() }
+    val pages = scope.pages
+    val width = scope.width
+    val read =
+        read(pages.ledger, transaction) {
+            pages.why.transaction(transaction)?.let { TransactionRead(it, pages.why.history(transaction)) }
+        }
+    val value = read.value
+
+    // A line that Enter opens, with what is under it while it is.
+    fun MutableList<Line>.unfolding(
+        key: String,
+        text: String,
+        under: MutableList<Line>.() -> Unit,
+    ) {
+        val mark = if (key in state.unfolded) "▾" else "▸"
+        add(Line("$mark $text", key = key, open = { state.toggle(key) }))
+        if (key in state.unfolded) under()
+    }
+
+    fun MutableList<Line>.fact(
+        key: String,
+        label: String,
+        fact: FactPart,
+    ) = unfolding(key, "$label  ${fact.value}") {
+        if (fact.rests.isNotEmpty()) add(note("    ${fact.rests}"))
+        for (support in fact.supports) {
+            val used = if (support.used) "●" else "○"
+            add(Line("    $used ${support.title} says ${support.says}"))
+            if (support.note.isNotEmpty()) add(note("      ${support.note}"))
+            if (support.joined.isNotEmpty()) add(note("      ${support.joined}"))
+            support.records.forEach { add(note("      ${it.source}: ${it.description}")) }
+        }
+        fact.newer.forEach { add(note("    $it")) }
+    }
+
+    val lines =
+        if (value == null) {
+            if (read.done && read.failure == null) listOf(note("It isn't there any more.")) else waitingLines(read)
+        } else {
+            buildList {
+                val why = value.why
+                if (why.didNotHappen.isNotEmpty()) add(heading(why.didNotHappen))
+                if (why.common.isNotEmpty()) add(note(why.common))
+                fact("date", "Date", why.dateFact)
+                fact("description", "Description", why.descriptionFact)
+                why.happenedFact?.let { fact("happened", "Happened", it) }
+                add(heading("Amounts"))
+                for (amount in why.amounts) {
+                    fact("amount ${amount.leg}", amount.account, amount.fact)
+                    amount.parts.forEach { [name, figure] -> add(note(columns("    $name", figure.toString(), width))) }
+                }
+                if (value.history.lines.isNotEmpty()) add(heading("History"))
+                for (change in value.history.lines) {
+                    add(Line("${change.title} · ${change.at} · ${change.device}", key = "change ${change.change}"))
+                    change.differences.forEach { add(note("    $it")) }
+                }
+            }
+        }
+    val header = listOfNotNull(value?.let { heading(columns(it.why.title, it.why.date, width)) })
+
+    Page(header, lines, state.cursor, width, scope.height)
+}

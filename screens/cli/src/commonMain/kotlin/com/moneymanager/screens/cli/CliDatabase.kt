@@ -20,6 +20,7 @@ import com.moneymanager.credentialvault.vaultPathBesideDatabaseFile
 import com.moneymanager.files.expandTilde
 import com.moneymanager.pages.frame.DeviceMemory
 import com.moneymanager.pages.frame.deviceName
+import com.moneymanager.terminal.Prompter
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
@@ -42,6 +43,8 @@ internal class CliSession(
     val cloud: CloudDatabases,
     val vault: CredentialVault,
     private val console: Console,
+    /** Who is asked: the console, or the dialogs of the full-screen terminal. */
+    private val prompter: Prompter,
     /** The database wasn't here and was fetched from the cloud for this command. */
     val restored: Boolean,
 ) {
@@ -74,14 +77,14 @@ internal class CliSession(
         repeat(Console.MAX_ATTEMPTS) {
             val password =
                 supplied
-                    ?: console.takeIf { asked -> asked.interactive }?.secret("Password of the cloud copy $name")
+                    ?: prompter.takeIf { asked -> asked.interactive }?.secret("Password of the cloud copy $name")
                     ?: throw NeedsAttention(
                         "The password of the cloud copy $name is needed: set ${Console.CLOUD_PASSWORD_ENV} or run in a terminal",
                     )
             val failure = runCatchingCancellable { cloud.unlock(location, password) }.exceptionOrNull() ?: return
             if (failure !is ArchiveDecryptionException) throw failure
             if (supplied != null) needsAttention("The password of the cloud copy $name is wrong")
-            console.error("Wrong password.")
+            prompter.error("Wrong password.")
         }
         needsAttention("The password of the cloud copy $name is wrong")
     }
@@ -116,37 +119,44 @@ internal class CliDatabase(
         dropRestoredCopy: Boolean = false,
         replacing: Boolean = false,
         copy: String? = null,
+        at: String? = null,
+        prompter: Prompter = console,
+        printSignIn: (String) -> Unit = console::error,
         block: suspend (CliSession) -> T,
     ): T =
         coroutineScope {
             val settings = platform.settings()
             val vault = CredentialVaultImpl(platform.vaultStorage, ::vaultPathBesideDatabaseFile, settings)
-            val browser = platform.browser(options.noBrowser, console.interactive, console::error)
+            val browser = platform.browser(options.noBrowser, console.interactive, printSignIn)
             val deviceName = { DeviceMemory(settings).deviceName(console.computersName()) }
             val cloud = CloudDatabases(platform.store, settings, platform.cloud(vault, browser), deviceName)
             val databases = Databases(platform.store, settings, cloud)
-            val location = locate(databases)
+            val location = if (at == null) locate(databases) else platform.store.canonical(at)
             vault.bindToDatabase(location)
-            val unlocker = launch { VaultUnlocker(vault, console).answerRequests() }
+            val unlocker = launch { VaultUnlocker(vault, console, prompter).answerRequests() }
             val restored = cloud.binding(location) != null && !platform.store.exists(location)
-            val session = CliSession(databases, cloud, vault, console, restored)
+            val session = CliSession(databases, cloud, vault, console, prompter, restored)
             try {
                 if (restored) session.restore(location, copy)
-                databases.open(location)
+                if (at != null && !platform.store.exists(location) && cloud.binding(location) == null) {
+                    databases.create(location)
+                } else {
+                    databases.open(location)
+                }
                 var succeeded = false
                 val drop = restored && dropRestoredCopy
                 try {
-                    prepare(session, restored, replacing)
+                    prepare(session, restored, replacing, prompter)
                     val result = block(session)
                     succeeded = true
                     result
                 } finally {
                     withContext(NonCancellable) {
                         if (succeeded) {
-                            close(session, drop, ask = true)
+                            close(session, drop, ask = true, prompter = prompter)
                         } else {
                             // The command's own failure is what is told, and the database here is kept.
-                            val _ = runCatching { close(session, drop, ask = false) }
+                            val _ = runCatching { close(session, drop, ask = false, prompter = prompter) }
                             databases.close()
                         }
                     }
@@ -178,6 +188,7 @@ internal class CliDatabase(
         session: CliSession,
         restored: Boolean,
         replacing: Boolean,
+        prompter: Prompter,
     ) {
         val binding = session.cloud.binding(session.ledger.location)
         if (binding == null) {
@@ -192,9 +203,10 @@ internal class CliDatabase(
         // Without the password nothing is asked of the cloud: what was seen there last still keeps the database locked.
         if (session.cloud.isUnlocked(session.ledger.location) || console.suppliedCloudPassword() != null) {
             runCatchingCancellable { session.cloud.check(session.ledger) }
-                .onFailure { console.warn("Couldn't compare ${binding.name} with the cloud: ${it.message}") }
+                .onFailure { prompter.warn("Couldn't compare ${binding.name} with the cloud: ${it.message}") }
         }
-        session.ledger.writeLock?.let { console.warn("$it Run `mm download`.") }
+        val download = if (prompter === console) "Run `mm download`." else "Press d on Set-up."
+        session.ledger.writeLock?.let { prompter.warn("$it $download") }
     }
 
     private suspend fun download(session: CliSession) {
@@ -207,16 +219,18 @@ internal class CliDatabase(
         session: CliSession,
         binding: CloudBinding,
         ask: Boolean,
+        prompter: Prompter,
     ): String? {
         if (session.cloud.isUnlocked(binding.location)) return null
         return console.suppliedCloudPassword()
-            ?: console.takeIf { ask && it.interactive }?.secret("Password of the cloud copy ${binding.name}")
+            ?: prompter.takeIf { ask && it.interactive }?.secret("Password of the cloud copy ${binding.name}")
     }
 
     private suspend fun close(
         session: CliSession,
         dropRestored: Boolean,
         ask: Boolean,
+        prompter: Prompter,
     ) {
         val databases = session.databases
         val ledger = databases.current.value ?: return
@@ -227,19 +241,19 @@ internal class CliDatabase(
             databases.close()
             return
         }
-        val person = console.takeIf { ask && it.interactive && changed }
+        val person = prompter.takeIf { ask && it.interactive && changed }
         val upload = changed && (options.push ?: (person?.confirm("Upload the changes to ${binding.name}", default = true) == true))
         val keepLocal =
             options.keepLocal
                 ?: if (dropRestored) false else person?.confirm("Keep the database on this device", default = true) != false
-        val password = if (upload) passwordToUpload(session, binding, ask) else null
+        val password = if (upload) passwordToUpload(session, binding, ask, prompter) else null
         val losing = !keepLocal && changed && !upload
         val discard =
             losing && person?.confirm("Delete it here and lose the changes that are not in the cloud", default = false) == true
         val result = session.cloud.close(databases, CloseChoice(upload, keepLocal, password, discardChanges = discard))
-        problem = result.problem?.let { "${binding.name}: ${it.explanation} The database is kept here." }
+        result.problem?.let { problem = "${binding.name}: ${it.explanation} The database is kept here." }
         if (!upload && changed && result.keptLocal) {
-            console.warn("There are changes here that are not uploaded to ${binding.name}; rerun with --push or `mm upload`.")
+            prompter.warn("There are changes here that are not uploaded to ${binding.name}; rerun with --push or `mm upload`.")
         }
     }
 }
