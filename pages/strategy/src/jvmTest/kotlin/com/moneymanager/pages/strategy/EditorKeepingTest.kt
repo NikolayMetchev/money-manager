@@ -173,7 +173,7 @@ class EditorKeepingTest {
             session.chooseFile("example.csv", FILE.encodeToByteArray())
             session.settled { it.reading != null }
 
-            session.checking.wouldAdd(assertNotNull(session.sampleFile))
+            session.checking.wouldAdd(assertNotNull(session.added))
             val shown = session.settled { !it.workingOut }
 
             assertEquals("The file doesn't say which account it is for, so one has to be chosen", shown.notice)

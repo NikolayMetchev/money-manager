@@ -6,6 +6,7 @@ import com.moneymanager.core.strategy.DatabaseTable
 import com.moneymanager.core.strategy.Problem
 import com.moneymanager.core.strategy.ReadingDifference
 import com.moneymanager.core.strategy.Strategy
+import com.moneymanager.pages.parts.counted
 
 /** Which rows of the sample are listed. */
 enum class RowFilter { ALL, LEFT_OUT, UNREADABLE, CHANGED }
@@ -39,8 +40,12 @@ data class EditorState(
     /** The name of the file it is tried on. */
     val sample: String? = null,
     val reading: ReadingView? = null,
+    /** The draft that [reading] was made with. */
+    val readOf: Strategy? = null,
     /** How many rows are done, while the sample is being read. */
     val readingRows: Int? = null,
+    /** How many rows there are to read, once that is known. */
+    val readingOf: Int? = null,
     /** Why the sample couldn't be tried. */
     val sampleProblem: String? = null,
     /** Whether the draft fits the sample. Null without a sample. */
@@ -82,8 +87,12 @@ data class EditorState(
     val ownCopy: Boolean = false,
     /** It is a built-in strategy that was changed here. */
     val changedBuiltIn: Boolean = false,
-    /** The sample is a file, so what it would add can be shown. */
-    val sampleIsFile: Boolean = false,
+    /** What adding the sample would do can be shown. */
+    val addable: Boolean = false,
+    /** The sample is a file that says no account, so one can be typed to try it with. */
+    val asksAccount: Boolean = false,
+    /** The account that was typed to try the sample with. */
+    val account: String = "",
     /** The tables of a SQLite sample. */
     val tables: List<DatabaseTable> = emptyList(),
     /** For each table of `rowsFrom`, how many rows name no row of it. */
@@ -98,8 +107,15 @@ data class EditorState(
 
     val saveLabel: String get() = if (toFix == 0) "Save" else "Save (${count(toFix, "thing")} to fix)"
 
+    /** How far the reading is, such as "Reading… 12,000 of 50,000 rows". */
+    val readingSays: String?
+        get() =
+            readingRows?.let { done ->
+                "Reading… " + (readingOf?.let { "${counted(done)} of ${counted(it)} rows" } ?: "${counted(done)} rows")
+            }
+
     /** The rows and records are those of the last version that could be tried. */
-    val stale: Boolean get() = reading != null && toFix > 0
+    val stale: Boolean get() = reading != null && toFix > 0 && readOf != draft
 
     /** The list of rules whose sample is shown: a file's records, or the chosen request's. */
     val records: RuleList get() = if (draft?.api != null) RuleList.Request(request) else RuleList.Records
@@ -122,4 +138,15 @@ data class EditorState(
             }
 
     val chosenRow: SourceRow? get() = row?.takeIf { chosen -> rows.any { it.row == chosen } } ?: rows.firstOrNull()?.row
+}
+
+/**
+ * Whether the sample is read again for [draft]. With things to fix, what was read stays, unless what makes the rows
+ * (the query or the text rules) has changed and has nothing to fix: a new strategy's rules are made from its rows.
+ */
+internal fun EditorState.rowsToRead(draft: Strategy): Boolean {
+    if (reading == null || problems.isEmpty()) return true
+    val before = readOf ?: return false
+    val changed = before.query != draft.query || before.text != draft.text
+    return changed && problems.none { it.path.startsWith("query") || it.path.startsWith("text") }
 }
