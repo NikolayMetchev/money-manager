@@ -1,5 +1,6 @@
 package com.moneymanager.pages.strategy
 
+import com.moneymanager.core.engine.PdfLineBox
 import com.moneymanager.core.model.AssetIdentifier
 import com.moneymanager.core.model.EntityRecord
 import com.moneymanager.core.model.EventTime
@@ -51,6 +52,8 @@ data class TextLineView(
     val page: Int = 1,
     /** Each value that a rule gave on it, by name. */
     val captured: List<Pair<String, String>> = emptyList(),
+    /** Where it is on the page of a PDF, where that is known. */
+    val box: PdfLineBox? = null,
 ) {
     /** It has something written as money, so a rule that misses it may miss a payment. */
     val looksPaid: Boolean get() = MONEY.containsMatchIn(text)
@@ -263,7 +266,14 @@ internal fun Sample.view(what: String = "row"): ReadingView {
             ?.lines
             .orEmpty()
             .map { line ->
-                TextLineView(line.line.line, line.line.text, line.applied, line.line.page, line.captured.map { it.name to it.value })
+                TextLineView(
+                    line.line.line,
+                    line.line.text,
+                    line.applied,
+                    line.line.page,
+                    line.captured.map { it.name to it.value },
+                    boxes[line.line.row],
+                )
             }
     return ReadingView(columns, rows, output.records.size, lines, output, results, this, what = what)
 }

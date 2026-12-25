@@ -121,6 +121,31 @@ fun drawnPage(
     return PdfPicture(place, drawing, larger) { larger = !larger }
 }
 
+/** The page itself, with the lines that were used marked on it. */
+@Composable
+fun PdfPagePicture(picture: PdfPicture) {
+    when (val drawing = picture.drawing) {
+        null -> {
+            Words("Drawing the page...", style = Theme.type.small, color = Theme.colours.quiet)
+        }
+
+        is PageDrawing.Failed -> {
+            Words("There is no picture: ${drawing.why}")
+        }
+
+        is PageDrawing.Drawn -> {
+            TextAction(PageAction(if (picture.larger) "Smaller" else "Larger") { picture.toggle() })
+            Page(
+                drawing,
+                picture.place.lines
+                    .filter { it.used }
+                    .mapNotNull { it.box },
+                picture.larger,
+            )
+        }
+    }
+}
+
 /** The page itself with the line marked on it, then the text that was read from it with the same line marked. */
 fun LazyListScope.pdfPage(
     picture: PdfPicture,
@@ -140,22 +165,7 @@ fun LazyListScope.pdfPage(
             Words("Page ${place.page + 1} · $how", style = Theme.type.small, color = Theme.colours.quiet)
         }
     }
-    item("picture") {
-        when (val drawing = picture.drawing) {
-            null -> {
-                Words("Drawing the page...", style = Theme.type.small, color = Theme.colours.quiet)
-            }
-
-            is PageDrawing.Failed -> {
-                Words("There is no picture: ${drawing.why}")
-            }
-
-            is PageDrawing.Drawn -> {
-                TextAction(PageAction(if (picture.larger) "Smaller" else "Larger") { picture.toggle() })
-                Page(drawing, place.lines.filter { it.used }.mapNotNull { it.box }, picture.larger)
-            }
-        }
-    }
+    item("picture") { PdfPagePicture(picture) }
     if (place.lines.isEmpty()) return
     item("text") { Words("The text that was read", Modifier.padding(top = 8.dp), Theme.type.heading) }
     items(place.lines.size) { index ->

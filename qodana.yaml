@@ -685,12 +685,8 @@ exclude:
       - core/engine/src/commonMain/kotlin/com/moneymanager/core/engine/ImportReport.kt
       # [2] - temporary: conclude: used only higher in the stack. This line goes with the first use.
       - core/engine/src/commonMain/kotlin/com/moneymanager/core/engine/Legs.kt
-      # [2] - temporary: PdfLineBox, Via: used only higher in the stack. This line goes with the first use.
+      # [2] - temporary: Via: used only higher in the stack. This line goes with the first use.
       - core/engine/src/commonMain/kotlin/com/moneymanager/core/engine/Transfer.kt
-      # [2] - temporary: databaseTables, unnamed: used only higher in the stack. This line goes with the first use.
-      - core/strategy/src/commonMain/kotlin/com/moneymanager/core/strategy/OpenedFile.kt
-      # [2] - temporary: backToBuiltIn: used only higher in the stack. This line goes with the first use.
-      - core/strategy/src/commonMain/kotlin/com/moneymanager/core/strategy/StrategyFiles.kt
       # [2] - temporary: views: used only higher in the stack. This line goes with the first use.
       - pages/sources/src/commonMain/kotlin/com/moneymanager/pages/sources/SourcePages.kt
       # [2] - temporary: appearance: used only higher in the stack. This line goes with the first use.

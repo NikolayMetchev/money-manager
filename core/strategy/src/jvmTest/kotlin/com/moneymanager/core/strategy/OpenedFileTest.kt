@@ -61,7 +61,7 @@ class OpenedFileTest {
             val reading =
                 async {
                     val job = currentCoroutineContext().job
-                    OpenedFile(file).sample(strategy("Type", "Amount", "Name")) {
+                    OpenedFile(file).sample(strategy("Type", "Amount", "Name")) { _, _ ->
                         rows++
                         job.cancel()
                     }

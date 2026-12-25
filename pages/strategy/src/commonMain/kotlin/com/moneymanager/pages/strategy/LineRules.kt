@@ -34,6 +34,8 @@ fun EditorSession.ruleFromLine(
                 },
         )
     }
+    // What was said of the new draft was how to begin, and it has begun.
+    dismissNotes()
     chooseRule(
         RuleList.Text,
         state.value.draft

@@ -96,7 +96,8 @@ fun AskDialog(
 /**
  * Opening one of a set of named things or naming a new one, such as a database where they are names in the app's own
  * folder. [existing] is null where only a new one is asked for; only those that end with [suffix] are offered, and a
- * new name gets it. [create] is null where only one that is there can be opened.
+ * new name gets it. [create] is null where only one that is there can be opened. [field] and [make] say what the name
+ * is for, where it is not for a new one.
  */
 @Composable
 fun NameDialog(
@@ -106,12 +107,14 @@ fun NameDialog(
     existing: List<String>? = null,
     create: String? = null,
     none: String = "None found",
+    field: String = "Name of a new one",
+    make: String = "Create",
 ) {
     var typed by remember { mutableStateOf(create.orEmpty()) }
     val named = newName(typed, suffix)
     val submit = { if (named != null) onResult(named) }
     val cancel = PageAction("Cancel") { onResult(null) }
-    val confirm = create?.let { PageAction("Create", enabled = named != null, run = submit) }
+    val confirm = create?.let { PageAction(make, enabled = named != null, run = submit) }
     AppDialog(title, onDismiss = cancel.run, buttons = { DialogButtons(cancel, confirm) }) {
         if (existing != null) {
             val names = namesWith(existing, suffix)
@@ -121,7 +124,7 @@ fun NameDialog(
             }
         }
         if (create != null) {
-            TextInput(typed, { typed = it }, "Name of a new one", onSubmit = submit)
+            TextInput(typed, { typed = it }, field, onSubmit = submit)
         }
     }
 }

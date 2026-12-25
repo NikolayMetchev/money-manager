@@ -1,5 +1,6 @@
 package com.moneymanager.core.strategy
 
+import com.moneymanager.core.engine.PdfLineBox
 import com.moneymanager.core.engine.PdfPageContent
 import com.moneymanager.core.model.AccountRecord
 import com.moneymanager.core.model.Place
@@ -30,6 +31,8 @@ class Sample(
     private val itemPaths: Map<SourceRow, Place.JsonPath> = emptyMap(),
     /** For each table of `rowsFrom`, how many rows of a SQLite file's result name no row of it. */
     val unnamed: Map<String, Int> = emptyMap(),
+    /** Where each line of a PDF is on its page, by the page and the line, where that is known. */
+    val boxes: Map<SourceRow, PdfLineBox> = emptyMap(),
 ) {
     internal val traced: Map<SourceRow, RowTrace> by lazy {
         output.trace
@@ -116,18 +119,18 @@ class OpenedFile(
         }
 
     /**
-     * Reads the file with [strategy] alone. [onRow] is told how many rows are done. The reading stops when the coroutine is
-     * cancelled, so a newer draft can take its place.
+     * Reads the file with [strategy] alone. [onRow] is told how many rows are done, and of how many. The reading stops when
+     * the coroutine is cancelled, so a newer draft can take its place.
      */
     suspend fun sample(
         strategy: Strategy,
         chosen: AccountRecord? = file.account,
-        onRow: (done: Int) -> Unit = {},
+        onRow: (done: Int, of: Int) -> Unit = { _, _ -> },
     ): Sample {
         val job = currentCoroutineContext()
-        val step = { done: Int ->
+        val step = { done: Int, of: Int ->
             job.ensureActive()
-            onRow(done)
+            onRow(done, of)
         }
         return when (kind) {
             FileKind.PDF -> pdfSample(strategy, chosen, step)
@@ -139,7 +142,7 @@ class OpenedFile(
     private fun tableSample(
         strategy: Strategy,
         chosen: AccountRecord?,
-        onRow: (Int) -> Unit,
+        onRow: (Int, Int) -> Unit,
     ): Sample {
         val all = sheets()
         val fitting = all.filter { strategy.fits(it) }
@@ -150,7 +153,7 @@ class OpenedFile(
                 table to heading
             }
         val rows = read.flatMap { [table, heading] -> strategy.tableRows(table, heading, traced = lines) }
-        val output = strategy.read(rows, chosen, traced = true, onRow = onRow)
+        val output = strategy.read(rows, chosen, traced = true) { onRow(it, rows.size) }
         val sheets =
             read.map { [table, heading] ->
                 SampleSheet(
@@ -168,7 +171,7 @@ class OpenedFile(
     private suspend fun pdfSample(
         strategy: Strategy,
         chosen: AccountRecord?,
-        onRow: (Int) -> Unit,
+        onRow: (Int, Int) -> Unit,
     ): Sample {
         val pages =
             pages { found ->
@@ -176,20 +179,26 @@ class OpenedFile(
             }
         val lines = mutableListOf<LineTrace>()
         val sheet = strategy.pdfSheet(pages, file.name, lines)
-        val output = strategy.read(sheet.rows, chosen, traced = true, onRow = onRow)
+        val output = strategy.read(sheet.rows, chosen, traced = true) { onRow(it, sheet.rows.size) }
         val cells = sheet.cells.mapIndexed { index, values -> SourceRow(PDF_SHEET, index) to values }.toMap()
         val inputs = sheet.rows.mapIndexed { index, row -> SourceRow(PDF_SHEET, index) to row }.toMap()
-        return Sample(strategy.fits(sheet), listOf(SampleSheet(file.name, sheet.columns, cells)), output.withLines(lines), inputs)
+        val boxes =
+            pages
+                .flatMapIndexed { page, content ->
+                    content.lines.mapIndexedNotNull { line, text -> text.box?.let { SourceRow(page, line) to it } }
+                }.toMap()
+        val sheets = listOf(SampleSheet(file.name, sheet.columns, cells))
+        return Sample(strategy.fits(sheet), sheets, output.withLines(lines), inputs, boxes = boxes)
     }
 
     private suspend fun databaseSample(
         strategy: Strategy,
         chosen: AccountRecord?,
-        onRow: (Int) -> Unit,
+        onRow: (Int, Int) -> Unit,
     ): Sample {
         val query = strategy.query ?: return Sample(false, emptyList(), strategy.read(emptyList(), chosen, traced = true))
         val sheet = strategy.databaseSheet(query(query), file.name)
-        val output = strategy.read(sheet.rows, chosen, traced = true, onRow = onRow)
+        val output = strategy.read(sheet.rows, chosen, traced = true) { onRow(it, sheet.rows.size) }
         val fits = strategy.recognise?.kind == FileKind.SQLITE && strategy.fits(sheet.rows)
         val cells = sheet.cells.mapIndexed { index, values -> SourceRow(SQLITE_SHEET, index) to values }.toMap()
         val inputs = sheet.rows.mapIndexed { index, row -> SourceRow(SQLITE_SHEET, index) to row }.toMap()

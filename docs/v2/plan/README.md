@@ -648,9 +648,10 @@ balances are the same, on the files of the tests and on [real ones](#g-groundwor
   large file.
   A draft is kept in the device's settings for its database. The report of what would be added is made on a copy of the
   database and can only be put away. A rule made from a line captures the parts that were marked and named.
-- [ ] **U24e. What the editor still lacks.** An account typed to try a file with, so that what it would add can be shown for
+- [x] **U24e. What the editor still lacks.** An account typed to try a file with, so that what it would add can be shown for
   one that names none; the same report for a download; the chosen line marked on a PDF's page; and "of 50,000 rows" while
-  a large file is read.
+  a large file is read. Also, the rows of a new SQLite query or text rule are shown while other rules are still to be
+  written, so that the rules can be made from them.
 - [x] **U25. Design:** [Spending](../design/ui/spending.md), with charts. A month or a year by category and currency, payments
   without a category given by who was paid, and bars and columns drawn by the app.
 - [x] **U25a. What Spending needs from the engine.** `Categorise` can name a category that is typed, which is made with the

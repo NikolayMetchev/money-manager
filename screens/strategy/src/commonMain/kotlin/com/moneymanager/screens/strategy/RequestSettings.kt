@@ -21,6 +21,7 @@ import com.moneymanager.pages.strategy.EditorState
 import com.moneymanager.pages.strategy.RuleList
 import com.moneymanager.pages.strategy.canMoveRequest
 import com.moneymanager.pages.strategy.names
+import com.moneymanager.pages.strategy.removeRequest
 import com.moneymanager.pages.strategy.sentence
 import com.moneymanager.pages.strategy.withRequest
 import com.moneymanager.pages.strategy.withRequestMoved

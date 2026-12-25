@@ -54,6 +54,7 @@ kmp_test(
         "//pages/frame",
         "//utils/localsettings",
         "//utils/credentialvault",
+        "//test/utils/parsers/pdf",
     ],
     jvm_srcs = glob(["src/jvmTest/kotlin/**/*.kt"]),
 )

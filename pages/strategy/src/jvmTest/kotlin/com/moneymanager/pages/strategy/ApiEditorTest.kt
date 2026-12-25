@@ -81,7 +81,7 @@ private fun downloadFile(): String {
     val at = "\"2026-12-10T12:00:00Z\""
     val request =
         """{"request":"accounts","method":"GET","url":"https://bank.example/accounts","requestedAt":$at,"respondedAt":$at,"body":"$body"}"""
-    return """{"format":"money-manager download","strategy":"$NAME","connection":"Alice","key":"k","producedAt":$at,
+    return """{"format":"money-manager download","strategy":"$NAME","connection":"Alice","key":"download:k","producedAt":$at,
         "requests":[$request]}"""
 }
 
@@ -201,6 +201,37 @@ class ApiEditorTest {
         }
 
     @Test
+    fun `what a changed rule would add to a kept download is shown as a report and nothing is saved`() =
+        bank { session, _, _, _ ->
+            session.chooseRequest(1)
+            session.change { strategy -> strategy.withPayments { it.copy(then = it.then.copy(description = Value.Text("{id}"))) } }
+            session.settled { it.changes?.differences?.isNotEmpty() == true }
+            assertTrue(session.state.value.addable)
+
+            session.checking.wouldAdd(assertNotNull(session.added))
+            val shown = session.settled { !it.workingOut }
+
+            assertNull(shown.notice)
+            val difference = assertNotNull(shown.wouldAdd).differences.single()
+            assertEquals("Corner Shop", difference.before?.description)
+            assertEquals("p1", difference.after?.description)
+        }
+
+    @Test
+    fun `what a download file of the computer would add is shown as a report`() =
+        bank(downloaded = false) { session, _, _, connections ->
+            session.chooseFile("alice.json", downloadFile().encodeToByteArray())
+            session.settled { it.reading != null }
+
+            session.checking.wouldAdd(assertNotNull(session.added))
+            val shown = session.settled { !it.workingOut }
+
+            assertNull(shown.notice)
+            assertEquals(listOf("Current"), assertNotNull(shown.wouldAdd).newAccounts.map { it.name })
+            assertEquals(1, connections.list().size)
+        }
+
+    @Test
     fun `a try of the server sends one page with a connection and becomes the sample`() =
         bank(downloaded = false) { session, _, server, _ ->
             session.server.start()
@@ -216,6 +247,7 @@ class ApiEditorTest {
             val result = assertNotNull(state.trying?.result)
             assertTrue(result.calls.all { it.headers["Authorization"] == "Bearer {token}" })
             assertEquals("A try of the server", state.sample)
+            assertFalse(state.addable)
             assertEquals(2, state.itemCount("payments"))
         }
 
