@@ -683,7 +683,7 @@ exclude:
       - core/db/src/commonMain/kotlin/com/moneymanager/core/db/StrategyStorage.kt
       # [2] - temporary: Adoptions, adoptions: used only higher in the stack. This line goes with the first use.
       - core/engine/src/commonMain/kotlin/com/moneymanager/core/engine/Comparisons.kt
-      # [2] - temporary: NewOwner, refuse, removeEntityFact: used only higher in the stack. This line goes with the first use.
+      # [2] - temporary: NewOwner, refuse: used only higher in the stack. This line goes with the first use.
       - core/engine/src/commonMain/kotlin/com/moneymanager/core/engine/EntityEdits.kt
       # [2] - temporary: ShownTransaction: used only higher in the stack. This line goes with the first use.
       - core/engine/src/commonMain/kotlin/com/moneymanager/core/engine/ImportReport.kt
@@ -701,8 +701,6 @@ exclude:
       - core/strategy/src/commonMain/kotlin/com/moneymanager/core/strategy/ServerTry.kt
       # [2] - temporary: appearance, wizard: used only higher in the stack. This line goes with the first use.
       - screens/desktop/src/main/kotlin/com/moneymanager/screens/desktop/Session.kt
-      # [2] - temporary: insertTestChange: used only higher in the stack. This line goes with the first use.
-      - test/core/db/src/commonMain/kotlin/com/moneymanager/test/core/db/TestChanges.kt
       # [2] - temporary: otherDateFormats: used only higher in the stack. This line goes with the first use.
       - core/strategy/src/commonMain/kotlin/com/moneymanager/core/strategy/Guess.kt
       # [2] - temporary: patternFrom: used only higher in the stack. This line goes with the first use.

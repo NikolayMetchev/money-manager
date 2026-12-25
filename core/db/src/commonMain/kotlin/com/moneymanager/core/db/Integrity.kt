@@ -57,6 +57,16 @@ suspend fun MoneyManagerDatabase.integrityFindings(): List<IntegrityProblem> =
                 IntegrityProblem("A shown name does not match its history", ProblemAbout.ENTITY, id),
             )
         }
+        val unreplayed = integrity.factHistoryDifferences().awaitAsList()
+        for ([fact, entity] in unreplayed.map { it.fact to it.entity_id }.distinct()) {
+            val what =
+                when (fact) {
+                    "IDENTIFIER" -> "An identifier"
+                    "OWNER" -> "An owner"
+                    else -> "A name"
+                }
+            add(IntegrityProblem("$what does not match its history", ProblemAbout.ENTITY, entity))
+        }
         for (id in integrity.feeAccountHistoryIssues().awaitAsList()) {
             add(
                 IntegrityProblem("A fee account does not match its history", ProblemAbout.ENTITY, id),

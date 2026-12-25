@@ -303,6 +303,8 @@ suspend fun MoneyManagerDatabase.deleteEntity(
         }
         removeFeeAccountLinks(entity, change)
         for (record in queries.typedRecordsOf(entity).awaitAsList()) queries.removeEntityRecord(record)
+        // Its names and identifiers go before it does.
+        keepFactHistory(change)
         queries.addNameHistory(change, entity, "REMOVED", name)
         queries.deleteEntity(entity)
     }

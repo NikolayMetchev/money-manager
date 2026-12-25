@@ -25,6 +25,15 @@ INSERT INTO source_removed (source_id, change_id) VALUES (?, ?);
 restoreSource:
 DELETE FROM source_removed WHERE source_id = ?;
 
+-- The facts of entities that only this source gave go with it. One that another source gave has a row of its own.
+eraseSourceFactHistory:
+DELETE FROM entity_history
+WHERE id IN (SELECT entity_history_id FROM entity_history_source WHERE source_id = :source)
+AND NOT EXISTS (
+    SELECT 1 FROM entity_history_source AS other
+    WHERE other.entity_history_id = entity_history.id AND other.source_id <> :source
+);
+
 unlinkSourceHistory:
 DELETE FROM change_source WHERE source_id = ?;
 

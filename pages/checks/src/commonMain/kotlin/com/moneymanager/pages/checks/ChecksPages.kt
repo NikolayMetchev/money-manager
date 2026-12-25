@@ -79,6 +79,18 @@ class ChecksPages(
     private val sources = SourceQueries(database)
     private var reports: Map<String, ComparisonReport> = emptyMap()
     private var reportMark: String = ""
+    private var balanceChecks: List<BalanceCheck>? = null
+    private var balanceMark: String = ""
+
+    /** The working out of all balances is kept until something is saved, so that asking for more of a page is quick. */
+    private suspend fun statementBalances(): List<BalanceCheck> {
+        val mark = database.ledgerQueries.mark().awaitAsOne()
+        balanceChecks?.takeIf { mark == balanceMark }?.let { return it }
+        return queries.statementBalances().also {
+            balanceChecks = it
+            balanceMark = mark
+        }
+    }
 
     private suspend fun report(name: String): ComparisonReport {
         val mark = database.ledgerQueries.mark().awaitAsOne()
@@ -96,7 +108,7 @@ class ChecksPages(
     }
 
     private suspend fun checks(people: Set<Long>): List<BalanceCheck> {
-        val all = queries.statementBalances()
+        val all = statementBalances()
         if (people.isEmpty()) return all
         val shown = shownAccounts(people)
         return all.filter { check -> check.accountId == null || check.accountId in shown }
@@ -111,7 +123,7 @@ class ChecksPages(
 
     /** Our accounts that no statement gives a balance for. */
     suspend fun unchecked(people: Set<Long>): List<CheckLine> {
-        val checked = queries.statementBalances().mapNotNullTo(mutableSetOf()) { it.accountId }
+        val checked = statementBalances().mapNotNullTo(mutableSetOf()) { it.accountId }
         val shown = shownAccounts(people)
         return queries
             .withoutStatements(checked)
@@ -123,13 +135,16 @@ class ChecksPages(
     }
 
     /** Null if nothing states a balance for it any more. */
-    suspend fun balance(ref: BalanceCheckRef): BalancePage? {
+    suspend fun balance(
+        ref: BalanceCheckRef,
+        shown: BalanceShown = BalanceShown(),
+    ): BalancePage? {
         val check =
-            queries.statementBalances().firstOrNull {
+            statementBalances().firstOrNull {
                 it.accountId == ref.account && it.asset == ref.asset && (ref.account != null || it.account == ref.name)
             } ?: return null
         val decimals = decimalsBySymbol()[check.asset] ?: 0
-        val legs = queries.legs(check.breaks.flatMap { it.legs }).associateBy { it.id }
+        val legs = breakLegs(check, shown)
         val amountText = { value: BigDecimal -> figure(value, check.asset, decimals, Signs.NONE).toString() }
         val uncounted =
             check.accountId
@@ -171,7 +186,22 @@ class ChecksPages(
                 queries.firstDay(check.accountId, check.account, check.asset),
                 check.points.firstOrNull()?.let { dayOf(it.time).toString() },
             ).minOrNull()
-        return balancePage(check, BalanceRead(legs, found, adds, later, first, decimals))
+        return balancePage(check, BalanceRead(legs, found, adds, later, first, decimals, shown))
+    }
+
+    /** The amounts of every break, with the descriptions of those that are shown or could be what explains it. */
+    private suspend fun breakLegs(
+        check: BalanceCheck,
+        shown: BalanceShown,
+    ): Map<Long, CheckLeg> {
+        val amounts = queries.legAmounts(check.breaks.flatMap { it.legs }).associateBy { it.id }
+        val described =
+            check.breaks.flatMap { broken ->
+                val legs = broken.legs.mapNotNull(amounts::get)
+                val [first, last] = shownParts(legs.size, shown.between[broken.key] ?: 0)
+                legs.slice(first) + legs.slice(last) + candidates(legs, -broken.change)
+            }
+        return amounts + queries.legs(described.map { it.id }.distinct()).associateBy { it.id }
     }
 
     /** A file that states a balance covers the day that it states it for, even if nothing moved since. */

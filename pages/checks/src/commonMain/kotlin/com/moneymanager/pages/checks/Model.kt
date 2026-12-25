@@ -67,9 +67,15 @@ data class Finding(
 /** Where the difference changed: between the last balance that was right and the first that wasn't. */
 data class BreakView(
     val says: String,
+    /** Tells this break from the others of the account, whatever is shown of it. */
+    val key: Long,
     val from: StatedBalance,
     val to: StatedBalance,
+    /** The first of our amounts between the two statements. */
     val rows: List<BreakRow>,
+    /** How many come between those and [last], and are read when they are asked for. */
+    val between: Int,
+    val last: List<BreakRow>,
     val findings: List<Finding>,
     /** A payment of the difference, to be checked and saved. */
     val add: PaymentForm? = null,
@@ -83,8 +89,27 @@ data class BalancePage(
     val verdict: List<Verdicts>,
     /** The newest first. */
     val breaks: List<BreakView>,
+    /** The newest of the statement balances that agree, as many as were asked for. */
     val agreeing: List<StatedBalance>,
+    /** How many agree in all: a file can state a balance in every row. */
+    val agreeingCount: Int,
 )
+
+/** How much of a long page of balances has been asked for. */
+data class BalanceShown(
+    val agreeing: Int = AGREEING_PART,
+    /** For a break, by its key, how many more of its payments follow the first ones. */
+    val between: Map<Long, Int> = emptyMap(),
+)
+
+/** How many of a break's payments are shown at each end, before the rest are asked for. */
+const val AT_EACH_END = 10
+
+/** How many more of a break's payments each time they are asked for. */
+const val BETWEEN_PART = 100
+
+/** How many statement balances that agree are read at a time. */
+const val AGREEING_PART = 50
 
 data class Verdicts(
     val standing: Standing,

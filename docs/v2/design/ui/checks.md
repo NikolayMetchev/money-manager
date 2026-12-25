@@ -327,12 +327,10 @@ the days that `SourceQueries.coverage` says are covered, and when each decision 
 covers the day of that balance, as far as a break is concerned. The app's own check gives each problem as a kind and what
 it is about, and "Show them" lists them, each leading to that.
 
-**Still to be added** (U18b):
-
-- **Balance points and the amounts of a break in parts,** as a file can state a balance in every row.
-- **The integrity check compares more with the history:** it compares only the shown name, and [names, identifiers and
-  owners](../database/entities.md#knowing-that-nothing-is-missed) have to be replayed too. History doesn't yet keep
-  enough to replay them.
+**A long page is read in parts** (U18b), as a file can state a balance in every row. Every amount of a break is added up,
+but only those shown are written out: the first and last ten, those that could be what explains it, and a hundred more each
+time the rest is asked for. The statement balances that agree are shown fifty at a time, the newest first. The working out
+of all balances is kept until something is saved.
 
 ## What smaller front ends leave out
 

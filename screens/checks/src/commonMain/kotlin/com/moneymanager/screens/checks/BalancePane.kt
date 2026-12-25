@@ -7,12 +7,16 @@ import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.moneymanager.pages.accounts.AccountRef
+import com.moneymanager.pages.checks.AGREEING_PART
+import com.moneymanager.pages.checks.BETWEEN_PART
 import com.moneymanager.pages.checks.BalancePage
+import com.moneymanager.pages.checks.BalanceShown
 import com.moneymanager.pages.checks.BreakRow
 import com.moneymanager.pages.checks.BreakView
 import com.moneymanager.pages.checks.ChecksPages
@@ -39,22 +43,20 @@ import com.moneymanager.screens.parts.TextAction
 import com.moneymanager.screens.parts.TextInput
 import com.moneymanager.screens.parts.rememberAsking
 
-/** How many of a break's payments are shown at each end, before the rest are asked for. */
-private const val AT_EACH_END = 10
-
 /** The statement balances of one account: until when it agrees, and each place where it stops. */
 @Composable
 internal fun PaneScope.BalancePane(
     pages: ChecksPages,
     ref: BalanceCheckRef,
 ) {
-    val result by read(pages, ref) { pages.balance(ref) }
+    var shown by remember(ref) { mutableStateOf(BalanceShown()) }
+    val result by read(pages, ref, shown) { pages.balance(ref, shown) }
     val asking = rememberAsking(ref)
     ReadContent(result) { page ->
         if (page == null) {
             DetailPage("Nothing states this balance any more", back = back)
         } else {
-            Balance(pages, page, asking)
+            Balance(pages, page, asking, shown) { shown = it }
         }
     }
 }
@@ -64,6 +66,8 @@ private fun PaneScope.Balance(
     pages: ChecksPages,
     page: BalancePage,
     asking: Asking,
+    shown: BalanceShown,
+    show: (BalanceShown) -> Unit,
 ) {
     var correcting by rememberSaveable(page.title) { mutableStateOf<Long?>(null) }
     val correction =
@@ -71,7 +75,6 @@ private fun PaneScope.Balance(
             asking.ask(onSaved = { correcting = null }) { pages.correctBalance(line, typed) }
         }
     var agreeingOpen by rememberSaveable(page.title) { mutableStateOf(false) }
-    var unfolded by rememberSaveable(page.title) { mutableStateOf(emptyList<Int>()) }
     val account = page.account
     val actions =
         listOfNotNull(account?.let { PageAction("See the account") { open(AccountRef(it)) } })
@@ -81,14 +84,24 @@ private fun PaneScope.Balance(
         actions = actions,
         verdict = page.verdict.map { VerdictLine(it.standing, it.says) },
     ) {
-        page.breaks.forEachIndexed { index, broken ->
-            breakItems(this@Balance, index, broken, correction, index in unfolded) { unfolded = unfolded + index }
+        page.breaks.forEach { broken ->
+            breakItems(this@Balance, broken, correction) {
+                val more = (shown.between[broken.key] ?: 0) + BETWEEN_PART
+                show(shown.copy(between = shown.between + (broken.key to more)))
+            }
         }
+        val words =
+            if (page.agreeingCount == 1) "1 statement balance agrees" else "${page.agreeingCount} statement balances agree"
         item("agreeing") {
-            val words =
-                if (page.agreeing.size == 1) "1 statement balance agrees" else "${page.agreeing.size} statement balances agree"
-            Folded(words, agreeingOpen, { agreeingOpen = it }, Modifier.padding(top = 14.dp), named = true) {
-                page.agreeing.forEach { StatedRow(it, correction) }
+            Folded(words, agreeingOpen, { agreeingOpen = it }, Modifier.padding(top = 14.dp), named = true) {}
+        }
+        if (agreeingOpen) {
+            items(page.agreeing.size, { "agreeing $it" }) { StatedRow(page.agreeing[it], correction) }
+            val left = page.agreeingCount - page.agreeing.size
+            if (left > 0) {
+                item("more agreeing") {
+                    TextAction(PageAction("$left older ones") { show(shown.copy(agreeing = shown.agreeing + AGREEING_PART)) })
+                }
             }
         }
     }
@@ -96,26 +109,22 @@ private fun PaneScope.Balance(
 
 private fun LazyListScope.breakItems(
     scope: PaneScope,
-    index: Int,
     broken: BreakView,
     correction: Correction,
-    whole: Boolean,
-    showAll: () -> Unit,
+    showMore: () -> Unit,
 ) {
-    item("break $index") {
+    val key = broken.key
+    item("break $key") {
         Section("Between these two", Modifier.padding(top = 14.dp), broken.says) { scope.StatedRow(broken.from, correction) }
     }
-    val rows = broken.rows
-    val cut = if (whole || rows.size <= AT_EACH_END * 2) rows else rows.take(AT_EACH_END)
-    items(cut.size, { "row $index ${cut[it].leg}" }) { scope.Payment(cut[it]) }
-    if (cut.size < rows.size) {
-        val last = rows.takeLast(AT_EACH_END)
-        item("more $index") { TextAction(PageAction("${rows.size - cut.size - last.size} more between them", run = showAll)) }
-        items(last.size, { "row $index ${last[it].leg}" }) { scope.Payment(last[it]) }
+    items(broken.rows.size, { "row $key ${broken.rows[it].leg}" }) { scope.Payment(broken.rows[it]) }
+    if (broken.between > 0) {
+        item("more $key") { TextAction(PageAction("${broken.between} more between them", run = showMore)) }
     }
-    if (rows.isEmpty()) item("no rows $index") { Empty("Nothing of ours is in these days") }
-    item("to $index") { scope.StatedRow(broken.to, correction) }
-    item("could be $index") {
+    items(broken.last.size, { "row $key ${broken.last[it].leg}" }) { scope.Payment(broken.last[it]) }
+    if (broken.rows.isEmpty()) item("no rows $key") { Empty("Nothing of ours is in these days") }
+    item("to $key") { scope.StatedRow(broken.to, correction) }
+    item("could be $key") {
         Section("What it could be", Modifier.padding(top = 10.dp)) {
             if (broken.findings.isEmpty()) Remark("Nothing explains it by itself")
             broken.findings.forEach { finding ->

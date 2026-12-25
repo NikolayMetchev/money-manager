@@ -638,6 +638,12 @@ SELECT leg.id, leg.transaction_id, leg.asset, leg.amount, leg.event_date, leg.ti
 FROM leg JOIN ledger_transaction ON ledger_transaction.id = leg.transaction_id
 WHERE leg.id IN ?;
 
+-- The same without what a row is called, for a check that only adds them up.
+checkLegAmounts:
+SELECT leg.id, leg.transaction_id, leg.asset, leg.amount, leg.event_date, leg.timestamp, leg.date_only
+FROM leg
+WHERE leg.id IN ?;
+
 -- Every amount of the payments that touch one of the accounts, for the payments between a person and us.
 paymentsTouching:
 SELECT leg.transaction_id, t.event_date, t.timestamp, t.description, leg_account.account_id, leg.asset, leg_asset.asset_id, leg.amount
