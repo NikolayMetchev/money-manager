@@ -535,7 +535,8 @@ JOIN import_folder ON import_folder.id = import_folder_file.folder_id
 ORDER BY import_folder.name, import_folder_file.path;
 
 waitingFolderFiles:
-SELECT import_folder.id AS folder_id, import_folder.name AS folder_name, import_folder_not_added.path, import_folder_not_added.reason
+SELECT import_folder.id AS folder_id, import_folder.name AS folder_name, import_folder_not_added.path,
+    import_folder_not_added.reason
 FROM import_folder_not_added JOIN import_folder ON import_folder.id = import_folder_not_added.folder_id
 ORDER BY import_folder.name, import_folder_not_added.path;
 

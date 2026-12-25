@@ -12,15 +12,18 @@ import com.moneymanager.core.engine.QuestionRef
 import com.moneymanager.core.engine.RequestDecision
 import com.moneymanager.core.engine.RequestStatus
 import com.moneymanager.core.engine.SourceChange
+import com.moneymanager.core.engine.TypedRecord
 import com.moneymanager.core.engine.applyRequest
 import com.moneymanager.core.engine.askQuestionAgain
 import com.moneymanager.core.engine.putOffQuestion
 import com.moneymanager.core.engine.suggestedAnswers
+import com.moneymanager.core.engine.typedRecordId
 import com.moneymanager.core.engine.undoRequest
 import com.moneymanager.core.imports.Change
 import com.moneymanager.core.imports.applyUnlessMoreOnCopy
 import com.moneymanager.core.imports.previewOnCopy
 import com.moneymanager.core.model.ChangeStamp
+import com.moneymanager.core.queries.HistoryQueries
 import com.moneymanager.core.queries.Question
 import com.moneymanager.core.queries.QuestionRecord
 import com.moneymanager.core.queries.QuestionSubject
@@ -32,6 +35,7 @@ import com.moneymanager.pages.parts.Preview
 import com.moneymanager.pages.parts.SaveOutcome
 import com.moneymanager.pages.parts.TypedAmount
 import com.moneymanager.pages.parts.typedAmount
+import com.moneymanager.pages.parts.typedDate
 import com.moneymanager.pages.transactions.Joining
 import com.moneymanager.pages.why.consequences
 import kotlinx.coroutines.withContext
@@ -83,7 +87,7 @@ class ToDoPages(
         val [putOff, open] = shown.partition { it.putOffUntil != null }
         val groups =
             ToDoPart.entries.mapNotNull { part ->
-                val of = open.filter { it.part == part }.sortedWith(ORDER)
+                val of = open.filter { it.part == part }.sortedWith(ORDER).accountsFirst()
                 if (of.isEmpty()) null else ToDoGroup(part, lines(of.take(SHOWN + (more[part] ?: 0))), of.size)
             }
         return ToDoList(
@@ -134,6 +138,7 @@ class ToDoPages(
             all
                 .filter { it.putOffUntil == null && (it.ref == ref || it.ref !in skip) }
                 .sortedWith(compareBy<Question> { it.part }.then(ORDER))
+                .accountsFirst()
         val at = open.indexOfFirst { it.ref == ref }
         val next = (open.drop(at + 1) + open.take(maxOf(at, 0))).firstOrNull { it.ref != ref }
         val records = queries.records(question.records)
@@ -268,6 +273,60 @@ class ToDoPages(
         database.putOffQuestion(ref, today().plus(length.period), today())
     }
 
+    /** The day that [PutOff] offers no button for. Null if [date] isn't one after today. */
+    fun putOffDay(date: String): LocalDate? = typedDate(date, today())?.takeIf { it > today() }
+
+    suspend fun putOffUntil(
+        ref: QuestionRef,
+        until: LocalDate,
+    ) {
+        database.putOffQuestion(ref, until, today())
+    }
+
+    fun currentDay(): LocalDate = today()
+
+    /** What the ticked [pairs] answer: each of them is one payment. */
+    fun pairsAnswer(
+        pairs: List<PairLine>,
+        ticked: Set<Int>,
+    ): Answer? {
+        val chosen = pairs.filterIndexed { index, _ -> index in ticked }
+        if (chosen.isEmpty()) return null
+        // Each pair numbers what it types from nothing, so the numbers are moved on as they are put together.
+        val typed = mutableListOf<TypedRecord>()
+        val decisions =
+            chosen.flatMap { line ->
+                val at = typed.size
+                typed += line.yes.typed
+                line.yes.decisions.map { decision ->
+                    if (decision is RequestDecision.SameEvent && decision.record == typedRecordId(0)) {
+                        decision.copy(record = typedRecordId(at))
+                    } else {
+                        decision
+                    }
+                }
+            }
+        return Answer("Yes to ${chosen.size}", decisions = decisions, typed = typed, showFirst = true)
+    }
+
+    /** That none of [pairs] is one payment. */
+    fun noPairs(pairs: List<PairLine>): Answer =
+        Answer(
+            "No, none of them is",
+            decisions = pairs.map { RequestDecision.SameEvent(it.records.first(), it.records.last(), false) },
+            showFirst = true,
+        )
+
+    /** The last change, to say later what has answered a question since. */
+    suspend fun latestChange(): Long = database.ledgerQueries.lastChange().awaitAsOne()
+
+    /** What answered a question, if anything was saved after [since]. */
+    suspend fun answeredBy(since: Long): String? {
+        val change = HistoryQueries(database).changes(1, after = since).firstOrNull() ?: return null
+        val names = change.sourceNames
+        return if (names.isEmpty()) "a change made on ${change.device}" else "adding ${names.joinToString(" and ")}"
+    }
+
     suspend fun askAgain(ref: QuestionRef) {
         database.askQuestionAgain(ref)
     }
@@ -326,6 +385,24 @@ private val Question.part: ToDoPart
         if (kind == QuestionKind.PAY) return ToDoPart.WORTH_A_LOOK
         return if (names) ToDoPart.WORTH_A_LOOK else ToDoPart.NOT_SETTLED
     }
+
+/**
+ * "Are these one account?" comes before the payments that led to it: one yes settles all of them. They follow it, and
+ * stand on their own once it is answered.
+ */
+private fun List<Question>.accountsFirst(): List<Question> {
+    val accounts = filter { (it.subject as? QuestionSubject.SameAccount)?.suggestion?.records?.isNotEmpty() == true }
+    if (accounts.isEmpty()) return this
+    val after =
+        filter { it.kind == QuestionKind.SAME_EVENT || it.kind == QuestionKind.SET_ASIDE }
+            .mapNotNull { question ->
+                accounts
+                    .firstOrNull { account -> question.records.any { it in account.records } }
+                    ?.let { it.ref to question }
+            }.groupBy({ it.first }, { it.second })
+    val moved = after.values.flatten().mapTo(mutableSetOf()) { it.ref }
+    return filterNot { it.ref in moved }.flatMap { listOf(it) + after[it.ref].orEmpty() }
+}
 
 /** Those that settle the most payments first, then the newest. */
 private val ORDER = compareByDescending<Question> { it.settles }.thenByDescending { it.date }.thenBy { it.ref.subject }

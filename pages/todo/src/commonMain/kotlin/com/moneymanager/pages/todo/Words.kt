@@ -91,6 +91,23 @@ internal fun title(
         is QuestionSubject.Pay -> {
             "${jobTitle(subject.job)}: pay isn't complete"
         }
+
+        is QuestionSubject.Pairs -> {
+            "Are these ${subject.suggestions.size} payments from ${subject.from} what ${subject.to} received?"
+        }
+
+        is QuestionSubject.ConnectionFailed -> {
+            "${subject.connection} couldn't be downloaded"
+        }
+
+        is QuestionSubject.FileAccount -> {
+            "Which account is ${subject.name} for?"
+        }
+
+        is QuestionSubject.FolderAccount -> {
+            val one = subject.paths.singleOrNull()?.substringAfterLast('/')
+            if (one != null) "Which account is $one for?" else "Which account are ${subject.paths.size} files for?"
+        }
     }
 }
 
@@ -135,6 +152,22 @@ internal fun about(
 
         is QuestionSubject.NotAdded -> {
             subject.reason
+        }
+
+        is QuestionSubject.Pairs -> {
+            counted(subject.suggestions.size, "payment")
+        }
+
+        is QuestionSubject.ConnectionFailed -> {
+            subject.reason
+        }
+
+        is QuestionSubject.FileAccount -> {
+            "Added by hand"
+        }
+
+        is QuestionSubject.FolderAccount -> {
+            listOf(subject.folderName, subject.directory).filter { it.isNotEmpty() }.joinToString("/")
         }
 
         is QuestionSubject.Pay -> {

@@ -73,6 +73,7 @@ suspend fun ImportRun.answer(
 
         else -> {
             val asked = Question(question.folder, question.path, file, reading, chosen, question.waiting, readAs)
+            database.keepWaitingForAccount(asked)
             adding.with(questions = others + asked)
         }
     }
@@ -111,7 +112,9 @@ private suspend fun ImportRun.adding(
         }
 
         else -> {
-            Adding(FolderScan.of(database, stamp), questions = listOf(Question(null, file.name, file, reading)))
+            val question = Question(null, file.name, file, reading)
+            database.keepWaitingForAccount(question)
+            Adding(FolderScan.of(database, stamp), questions = listOf(question))
         }
     }
 }

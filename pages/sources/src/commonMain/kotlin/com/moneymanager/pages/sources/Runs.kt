@@ -1,5 +1,6 @@
 package com.moneymanager.pages.sources
 
+import app.cash.sqldelight.async.coroutines.awaitAsOneOrNull
 import com.moneymanager.core.db.Ledger
 import com.moneymanager.core.engine.Edit
 import com.moneymanager.core.engine.ImportReport
@@ -21,6 +22,7 @@ import com.moneymanager.core.imports.answer
 import com.moneymanager.core.imports.confirm
 import com.moneymanager.core.imports.prepareDownloads
 import com.moneymanager.core.imports.prepareFiles
+import com.moneymanager.core.imports.prepareFilesFor
 import com.moneymanager.core.imports.prepareFolderAgain
 import com.moneymanager.core.imports.prepareFolders
 import com.moneymanager.core.imports.prepareReadAgain
@@ -143,6 +145,33 @@ class Runs(
         gather("Downloading again", onlyWhatDiffers = true) { run, scope ->
             val entry = checkNotNull(SetupQueries(ledger.database).folders().firstOrNull { it.id == folder }) { "The folder is gone" }
             run.prepareFolderAgain(scope, outside.scanner(device()), entry)
+        }
+    }
+
+    /** Reads the kept file [source] as [account]'s, which a person said it is for. */
+    fun readFileFor(
+        source: Long,
+        account: String,
+    ) {
+        gather("Reading") { run, scope ->
+            val database = ledger.database
+            val found = checkNotNull(SourceQueries(database).overview(source)) { "The file is gone" }
+            val bytes = checkNotNull(database.filesQueries.originalFile(source).awaitAsOneOrNull()) { "The file isn't kept" }
+            val chosen = AccountRecord(listOf(Fact(account)), emptyList())
+            run.prepareFiles(scope, listOf(SourceFile(found.source.name, bytes, chosen)))
+        }
+    }
+
+    /** As [readFileFor], for the files of [folder] at [paths], and with [directory] for all of that. */
+    fun readFolderFor(
+        folder: Long,
+        paths: Set<String>,
+        account: Pair<Long, String>,
+        directory: String?,
+    ) {
+        gather("Reading ${count(paths.size, "file")}") { run, scope ->
+            val entry = checkNotNull(SetupQueries(ledger.database).folders().firstOrNull { it.id == folder }) { "The folder is gone" }
+            run.prepareFilesFor(scope, outside.scanner(device()), entry, paths, account, directory)
         }
     }
 
