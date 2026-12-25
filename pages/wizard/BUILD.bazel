@@ -39,6 +39,8 @@ kmp_library(
         "//pages/setup",
         "//utils/archive",
         "//utils/coroutines",
+        "//utils/files",
+        "@maven_kmp//:kotlinx_io_core",
     ],
 )
 

@@ -190,6 +190,16 @@ database's own, and its schema isn't part of this contract.
 A PDF's lines as a strategy reads them: `[{ page, line, text, method }]`, counted from 1. `method` is `parsed` (the PDF's
 own text) or `ocr`. Needs no database.
 
+### `try-strategy FILE (--strategy NAME | --strategy-file PATH)`
+
+Reads a file with one strategy, a strategy of the database or one in a file, and saves nothing. Rules are numbered from 1,
+as the strategy editor numbers them.
+
+`data`: `strategy`, `fits` (whether the strategy recognises the file, which is read with it either way),
+`records: [{number, rows, time, description, lines: [{name, account, amount}], rules}]`, where `rules` maps each part,
+such as `description` or `lines.own.amount`, to the rule that gave it, and `otherRows: [{row, result, reason, rules}]` for
+the rows that made no record (`left out`, `unreadable` or `nothing`, with the rules whose conditions held).
+
 ### `import dirs [--dir NAME]… [--replaced keep|remove]`
 
 Adds what is new in the import folders: those on Google Drive, and those on this device's disk (folders of other devices

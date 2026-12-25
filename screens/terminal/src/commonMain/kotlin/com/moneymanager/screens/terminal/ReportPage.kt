@@ -14,22 +14,6 @@ import com.moneymanager.pages.sources.ReportSection
 import com.moneymanager.pages.sources.ReportView
 import com.moneymanager.pages.sources.SourceRef
 
-/** What writes can't be chosen while the database is locked, which the footer says. */
-private fun PageAction.choosable(locked: Boolean): Boolean = enabled && !(writes && locked)
-
-/** Chooses one of [actions], and does it. */
-private fun PlaceScope.choose(
-    title: String,
-    actions: List<PageAction>,
-    locked: Boolean,
-) {
-    val offered = actions.filter { it.choosable(locked) }
-    if (offered.isEmpty()) return
-    session.pick(title, offered.indices.map { it to offered[it].label }, emptySet(), single = true) { picked ->
-        picked.singleOrNull()?.let { offered[it].run() }
-    }
-}
-
 /** A report: of what adding, removing or undoing will do, or of what it did. It is confirmed as a whole. */
 @Composable
 internal fun ReportPage(
@@ -41,8 +25,8 @@ internal fun ReportPage(
     val lock by scope.pages.ledger.writeLocks
         .collectAsState()
     val locked = lock != null
-    val confirm = view.confirm?.takeIf { it.choosable(locked) }
-    val undo = view.undo?.takeIf { it.choosable(locked) }
+    val confirm = view.confirm?.takeIf { it.enabled && !(it.writes && locked) }
+    val undo = view.undo?.takeIf { it.enabled && !(it.writes && locked) }
     var unfolded by remember(view.title) { mutableStateOf(emptySet<String>()) }
 
     fun section(section: ReportSection): List<Line> {
@@ -65,7 +49,7 @@ internal fun ReportPage(
                 Line(
                     columns("  $left$choices", right, width),
                     key = "${section.key} $index",
-                    open = { scope.choose(row.text, offered, locked) },
+                    open = { scope.menu(row.text, offered) },
                 )
             }
     }
@@ -85,7 +69,7 @@ internal fun ReportPage(
                     Line(
                         "  " + answers.joinToString("") { "[${it.label}] " },
                         key = "question $index",
-                        open = { scope.choose(question.title, answers, locked) },
+                        open = { scope.menu(question.title, answers) },
                     ),
                 )
             }

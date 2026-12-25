@@ -25,6 +25,7 @@ internal val ACCOUNT_KEYS =
         KeyBinding("a", "Only one asset"),
         KeyBinding("x", "Clear the filters"),
         KeyBinding("Enter", "Open the payment"),
+        KeyBinding("m", "What can be done with the account"),
         KeyBinding("Esc", "Back"),
     )
 
@@ -167,6 +168,10 @@ internal fun AccountPlace(
 
             "x" -> {
                 state.narrow(PaymentFilter())
+            }
+
+            "m" -> {
+                page?.let(scope::accountMenu)
             }
 
             "PageDown" -> {

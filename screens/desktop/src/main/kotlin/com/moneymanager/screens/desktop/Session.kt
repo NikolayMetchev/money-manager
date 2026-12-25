@@ -52,6 +52,7 @@ import com.moneymanager.pages.todo.ToDoPages
 import com.moneymanager.pages.todo.ToDoSaves
 import com.moneymanager.pages.transactions.TransactionPages
 import com.moneymanager.pages.why.WhyPages
+import com.moneymanager.pages.wizard.AppFolderPlaces
 import com.moneymanager.pages.wizard.StartPages
 import com.moneymanager.pages.wizard.WizardPages
 import com.moneymanager.remotestorage.RemoteStorageProviderFactory
@@ -143,8 +144,8 @@ internal class Session(
         DatabasesPages(
             app.databases,
             app.cloud,
-            StartPages(app.databases, app.cloud, DesktopPlaces, app.account),
-            DesktopPlaces,
+            StartPages(app.databases, app.cloud, AppFolderPlaces, app.account),
+            AppFolderPlaces,
             app.scope,
             beforeLeaving = ::leaveProblem,
         )

@@ -1,14 +1,18 @@
 package com.moneymanager.screens.terminal
 
+import com.moneymanager.core.cloud.CloudAccount
 import com.moneymanager.core.cloud.CloudDatabases
 import com.moneymanager.core.db.Ledger
 import com.moneymanager.core.model.Device
 import com.moneymanager.core.session.Databases
+import com.moneymanager.core.strategy.Catalogue
 import com.moneymanager.core.strategy.FolderScanner
 import com.moneymanager.core.strategy.HttpTransport
 import com.moneymanager.credentialvault.CredentialVault
 import com.moneymanager.pages.frame.DeviceMemory
 import com.moneymanager.pages.sources.FolderSources
+import com.moneymanager.pages.wizard.Places
+import com.moneymanager.remotestorage.RemoteStorageProviderFactory
 
 /** An open database and what the terminal needs beside it. */
 class OpenDatabase(
@@ -24,6 +28,13 @@ class OpenDatabase(
     val folders: FolderSources,
     /** Takes the password of the copy in the cloud until one opens it. */
     val unlockCloud: suspend () -> Unit,
+    /** The cloud that a database can be shared through or kept in, or null where there is none. */
+    val account: CloudAccount?,
+    val providers: RemoteStorageProviderFactory,
+    val catalogue: () -> Catalogue,
+    /** Where new databases go. */
+    val places: Places,
+    val computersName: String,
 )
 
 /**

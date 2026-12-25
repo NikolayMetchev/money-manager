@@ -21,7 +21,7 @@ class SourcesPlaceTest {
                 terminal(ledgers) { _, _ ->
                     screen(::databaseOpen)
 
-                    press("3")
+                    press("7")
                     screen { it.contains("No sources.") }
                     press("f")
                     screen { it.contains("Path of the folder to import from") }
@@ -32,9 +32,9 @@ class SourcesPlaceTest {
                     assertContains(report, "Leave this file out")
 
                     // The report outlives the place: another place and back still shows it.
-                    press("1")
+                    press("2")
                     screen { !it.contains("needs you") }
-                    press("3")
+                    press("7")
                     screen { it.contains("unknown.csv isn't added") }
                 }
             }
@@ -53,7 +53,7 @@ class SourcesPlaceTest {
             withLedger { ledgers ->
                 terminal(ledgers) { _, _ ->
                     screen(::databaseOpen)
-                    press("3")
+                    press("7")
                     screen { it.contains("No sources.") }
                     press("a")
                     screen { it.contains("Path of the file to add") }
@@ -85,7 +85,7 @@ class SourcesPlaceTest {
             withLedger { ledgers ->
                 terminal(ledgers) { _, _ ->
                     screen(::databaseOpen)
-                    press("3")
+                    press("7")
                     screen { it.contains("No sources.") }
                     press("f")
                     screen { it.contains("Path of the folder to import from") }
@@ -123,7 +123,7 @@ class SourcesPlaceTest {
         withLedger({ it.addStatement(listOf(Paid("2026-03-01", "Coffee", "Monzo", "Cafe", "3.50"))) }) { ledgers ->
             terminal(ledgers) { _, controller ->
                 screen(::databaseOpen)
-                press("3")
+                press("7")
                 screen { it.contains("statement.csv") }
                 press("Enter")
                 screen { it.contains("Read with") }
@@ -152,7 +152,7 @@ class SourcesPlaceTest {
                 controller.prompter.inform("Sign in to Google", "Open this URL:\nhttps://accounts.example.com/o/oauth2/auth?client_id=abc")
                 assertContains(screen { it.contains("Sign in to Google") }, "https://accounts.example.com/o/oauth2/auth?client_id=abc")
                 // Every key goes to the dialog until it is closed.
-                press("2")
+                press("3")
                 assertContains(screen(), "Sign in to Google")
                 press("Escape")
                 assertFalse(screen { !it.contains("Sign in to Google") }.contains("client_id"))

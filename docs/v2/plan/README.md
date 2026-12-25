@@ -549,7 +549,7 @@ balances are the same, on the files of the tests and on [real ones](#g-groundwor
 - [x] **U16b. A payslip or P60 that nothing reads, [in the form](../design/ui/pay.md#correcting-what-was-misread).** The
   page of a PDF that gave no payment offers "Type it as a payslip or P60". The form starts from the kind, the day and the
   job that can be made out of its text, and the rest from the job's payslips; the kind and the job can be chosen there, and
-  what is typed is saved against the file, as the page in view. The terminal has no Pay, so it isn't there.
+  what is typed is saved against the file, as the page in view.
 - [x] **U17. Design:** [Checks](../design/ui/checks.md). A balance that doesn't agree is shown with what could explain it, and
   a comparison starts with what doesn't agree and counts the rest.
 - [x] **U17a. What comparing needs from the engine.** One of their events agrees with several of ours, what only compares
@@ -673,12 +673,13 @@ balances are the same, on the files of the tests and on [real ones](#g-groundwor
 - [x] **U30. The terminal,** with the pages that make sense there. `mm tui` (`screens/terminal`): Accounts and an account,
   Transactions and a transaction with where each figure came from, Sources with adding, looking, downloading, reading again
   and removing and their report, and the database, its cloud copy and the credentials file. What it leaves out is U30a.
-- [ ] **U30a. The rest of the terminal.** To do, Checks, Pay, Spending, the overview, the rest of Set-up (people, assets,
+- [x] **U30a. The rest of the terminal.** To do, Checks, Pay, Spending, the overview, the rest of Set-up (people, assets,
   categories, locations, connections, the catalogue, what a strategy is and adding one as a file), the database's check,
   size, tidying and copy, the other databases, what the credentials file holds, and the wizard's questions. On its pages:
   the actions on a transaction, adding and changing transactions, accounts and balances, the unidentified account, orders,
   and marking several payments. A command that tries a strategy on a file and shows each record with its rule numbers.
-  History is U20a.
+  History is U20a. Built: `screens/terminal` has a place for each of the ten, on the same `pages` as the windows; what
+  writes isn't offered while the database is locked; `mm try-strategy` is the command.
 - [ ] **U31. The phone and the browser,** gone through page by page.
 - [ ] **U32. Everything by keyboard,** readable by a screen reader, and with large type.
 

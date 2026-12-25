@@ -15,6 +15,8 @@ internal class PlaceScope(
     val width: Int,
     val height: Int,
     private val coroutines: CoroutineScope,
+    /** Nothing that writes is offered while the database is locked. */
+    val locked: Boolean,
 ) {
     /** Does [block], which may ask the person something. What goes wrong is told in the footer. */
     fun act(block: suspend () -> Unit) {
