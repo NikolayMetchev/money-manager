@@ -81,6 +81,19 @@ data class RowPosition(
     val row: Long,
 )
 
+/** A row of a file, or an item of a download, to open its source at. */
+sealed interface SourceSpot {
+    /** A row of a file. Of a download it is the item of the response, both counted in the order that they came. */
+    data class Row(
+        val position: RowPosition,
+    ) : SourceSpot
+
+    data class Item(
+        val request: Long,
+        val path: String,
+    ) : SourceSpot
+}
+
 /** The Sources place: what has the app been told, and by whom? */
 class SourceQueries(
     private val database: MoneyManagerDatabase,
@@ -197,7 +210,7 @@ class SourceQueries(
     /**
      * The first [limit] rows of a file that are [filter] and hold [words] in some cell, without the row that only names
      * the columns. With [sheet], only those of that sheet. Each column of [values] holds one of its values, of which the
-     * empty one stands for an empty cell.
+     * empty one stands for an empty cell. Only those [after] a row are read.
      */
     suspend fun rowsShown(
         source: Long,
@@ -206,6 +219,7 @@ class SourceQueries(
         words: String,
         sheet: Long = ANY_SHEET,
         values: Map<Long, Set<String>> = emptyMap(),
+        after: RowPosition = RowPosition(-1, -1),
     ): List<SourceRowEntry> =
         database.transactionWithResult {
             val narrowed = values.filterValues { it.isNotEmpty() }
@@ -213,8 +227,8 @@ class SourceQueries(
             database.queriesQueries
                 .sourceRowsShown(
                     source = source,
-                    sheet = -1,
-                    row = -1,
+                    sheet = after.sheet,
+                    row = after.row,
                     outcome = filter.name,
                     words = words.trim(),
                     only_sheet = sheet,

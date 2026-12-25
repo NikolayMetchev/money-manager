@@ -28,11 +28,14 @@ import com.moneymanager.core.model.Reading
 import com.moneymanager.core.model.SourceKey
 import com.moneymanager.core.model.SourceRow
 import com.moneymanager.core.model.Unread
+import com.moneymanager.core.queries.RowPosition
+import com.moneymanager.core.queries.SourceSpot
 import com.moneymanager.core.sampledata.SampleSize
 import com.moneymanager.core.sampledata.generateSampleData
 import com.moneymanager.pages.parts.SaveOutcome
 import com.moneymanager.pages.pay.MissingPayRef
 import com.moneymanager.pages.pay.PaidWithoutRef
+import com.moneymanager.pages.sources.SourceRowRef
 import com.moneymanager.test.core.db.TEST_DEVICE
 import kotlinx.datetime.LocalDate
 import kotlin.test.Test
@@ -119,6 +122,9 @@ class ToDoPagesTest : ToDoWorld() {
             )
             val page = pages.only()
             assertEquals(QuestionKind.UNREADABLE, page.ref.kind)
+            val row = page.said.single()
+            assertEquals("Row 2", row.words)
+            assertEquals(SourceSpot.Row(RowPosition(0, 1)), assertIs<SourceRowRef>(row.opens).at)
             pages.save(page.answers.single(), page)
             assertTrue(pages.lines().isEmpty())
         }

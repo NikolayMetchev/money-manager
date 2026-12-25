@@ -205,7 +205,8 @@ Its verdict, its content, and what became of it. The drawing above shows a file,
 
 - **Under each row is [what became of it](evidence.md#the-other-way-round).** The rows can be filtered by that, and by text in
   any column. "Unread" is one of the filters, and is chosen at first when there are some.
-- **A link to a row opens the source there,** in the middle and marked, with the filters off.
+- **A link to a row opens the source there,** in the middle and marked, with the filters off. The rows before it are
+  a button away.
 - **A wide file scrolls sideways,** and its date and amount stay.
 - **A failed download is a source too,** with the requests that worked and the message of the one that didn't, which can be
   copied.

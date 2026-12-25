@@ -65,6 +65,12 @@ data class QuestionRecord(
     val transaction: Long?,
 )
 
+/** A row or item that can't be read: how it is said, and where it is. */
+data class UnreadPlace(
+    val label: String,
+    val spot: SourceSpot,
+)
+
 /** What a question is asked about. */
 sealed interface QuestionSubject {
     /** The gaps of one name on one account, which are answered together. */
@@ -93,8 +99,9 @@ sealed interface QuestionSubject {
     /** Rows or items of a source that can't be read for one reason. */
     data class Unreadable(
         val source: String,
+        val sourceId: Long,
         val reason: String,
-        val places: List<String>,
+        val places: List<UnreadPlace>,
     ) : QuestionSubject
 
     /** A decision that lost its target. */
@@ -561,9 +568,13 @@ class ToDoQueries(
         val closed = database.closedQuestions()
         val rows =
             queries.unreadRows(Long.MAX_VALUE).awaitAsList().map {
-                Triple(it.source_id, it.reason, "${it.name}, row ${it.row_number}")
+                val spot = SourceSpot.Row(RowPosition(it.sheet, it.row_number))
+                Triple(it.source_id, it.reason, UnreadPlace("Row ${it.row_number + 1}", spot))
             }
-        val items = queries.unreadItems(Long.MAX_VALUE).awaitAsList().map { Triple(it.source_id, it.reason, "${it.url} ${it.path}") }
+        val items =
+            queries.unreadItems(Long.MAX_VALUE).awaitAsList().map {
+                Triple(it.source_id, it.reason, UnreadPlace("${it.url} ${it.path}", SourceSpot.Item(it.request_id, it.path)))
+            }
         val names = mutableMapOf<Long, String>()
         return (rows + items)
             .groupBy({ it.first to it.second }, { it.third })
@@ -571,7 +582,7 @@ class ToDoQueries(
                 val [source, reason] = key
                 val name = names.getOrPut(source) { sources.require(source).name }
                 val question = unreadableQuestion(SourceKey(database.sourceLifecycleQueries.sourceKey(source).awaitAsOne()), reason)
-                Draft(QuestionSubject.Unreadable(name, reason, places), emptyList(), question).takeIf { question !in closed }
+                Draft(QuestionSubject.Unreadable(name, source, reason, places), emptyList(), question).takeIf { question !in closed }
             }
     }
 

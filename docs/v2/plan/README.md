@@ -495,8 +495,9 @@ balances are the same, on the files of the tests and on [real ones](#g-groundwor
   download saved as a file and read back, and exporting files, several at once too. Built: `pages/sources` has the grid
   and the items, a column's name opens the values to tick (on a phone, "Filter a column"), a download file (`DownloadFile`
   in `core/strategy`) is added like any other file, and the terminal exports a source with `e`.
-- [ ] **U12f. A link to a row** opens the [source there](../design/ui/sources.md#a-source), in the middle and marked, with
-  the filters off.
+- [x] **U12f. A link to a row** opens the [source there](../design/ui/sources.md#a-source), in the middle and marked, with
+  the filters off. The links are the rows that a report couldn't read and those of a question in To do about them
+  (`SourceRowRef`, with a `SourceSpot` of a file's row or a download's item). The terminal's source page lists no rows.
 - [x] **U13. Design:** [To do](../design/ui/todo.md). One list in three parts, one answer for all that share a question, the
   form of each kind, refusing and putting off, and the same question on the transaction and the account.
 - [x] **U13a. "Are these one?" without matching everything again.** Every change matches everything anyway, so it keeps the

@@ -243,7 +243,7 @@ WHERE NOT EXISTS (SELECT 1 FROM source_removed WHERE source_removed.source_id = 
 ORDER BY sheet_row_error.source_id, sheet_row_error.sheet, sheet_row_error.row_number LIMIT :size;
 
 unreadItems:
-SELECT api_request.source_id, api_request.url, api_item_error.path, api_item_error.reason
+SELECT api_request.source_id, api_item_error.request_id, api_request.url, api_item_error.path, api_item_error.reason
 FROM api_item_error JOIN api_request ON api_request.id = api_item_error.request_id
 WHERE NOT EXISTS (SELECT 1 FROM source_removed WHERE source_removed.source_id = api_request.source_id)
 ORDER BY api_request.source_id, api_item_error.path LIMIT :size;
