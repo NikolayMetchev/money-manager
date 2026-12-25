@@ -131,7 +131,7 @@ private fun PaneScope.Question(
         saidPart(this@Question, page, morePayments)
         if (gap != null) {
             item("gap") { gap.Content(this@Question, pages, save) }
-        } else {
+        } else if (page.answers.isNotEmpty()) {
             item("answers") {
                 Answers(page, chosen, { chosen = it }, find, { find = it })
             }
@@ -168,7 +168,7 @@ private fun LazyListScope.saidPart(
     more: () -> Unit,
 ) {
     if (page.said.isEmpty()) return
-    item("said title") { Section("What each source says", Modifier.padding(top = 8.dp)) {} }
+    item("said title") { Section(page.saidTitle, Modifier.padding(top = 8.dp)) {} }
     items(page.said.size) { index ->
         val said = page.said[index]
         val opens = said.opens

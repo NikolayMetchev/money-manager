@@ -78,7 +78,7 @@ one works in the new design is in the [differences](../differences/).
 - [x] Pay that no payslip explains, and net pay that never arrived: E12, E14, U15a, U16
 - [x] Year-to-date figures checked against the payslips: E14, U15a, U15b, U15c, U16
 - [x] P60s, checked against the year's payslips: E14, S26, U15a, U16
-- [ ] Correct a payslip or P60 beside its PDF: U15b, U16
+- [x] Correct a payslip or P60 beside its PDF: U15b, U16, U16a
 
 ## History
 

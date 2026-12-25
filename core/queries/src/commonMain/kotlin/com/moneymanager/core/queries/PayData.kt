@@ -89,6 +89,8 @@ internal class Payslip(
 internal class YearDocument(
     val record: Long,
     val sourceId: Long,
+    /** Null for one that is in no transaction. */
+    val transaction: Long?,
     val subject: String,
     val name: String,
     val date: LocalDate,
@@ -170,7 +172,7 @@ internal suspend fun MoneyManagerDatabase.loadPay(): PayData {
         if (record.year_start == null) {
             if (subject != null) {
                 val name = record.description.substringBefore(' ')
-                documents += YearDocument(record.id, record.source_id, subject, name, date, detail["Tax code"], totals)
+                documents += YearDocument(record.id, record.source_id, transaction, subject, name, date, detail["Tax code"], totals)
             }
         } else if (record.set_aside || transaction == null) {
             unusable += UnusablePayslip(record.source_id, record.description, date)

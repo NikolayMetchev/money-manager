@@ -376,6 +376,54 @@ data class PayStart(
     val received: PossiblePayment?,
 )
 
+/** What a transaction is, to Pay. */
+sealed interface PayAt {
+    data object Payslip : PayAt
+
+    data class Document(
+        val subject: String,
+        val yearStart: LocalDate,
+    ) : PayAt
+}
+
+/** Where an account is in Pay: a pension by what went into it, or an employer by its newest year. */
+sealed interface PayOfAccount {
+    data object Pension : PayOfAccount
+
+    data class Employer(
+        val subject: String,
+        val yearStart: LocalDate,
+    ) : PayOfAccount
+}
+
+/** What is on some pages of a file: the payslips by their transactions, and the documents of a year. */
+data class PayOnPages(
+    val payslips: List<Long>,
+    val documents: List<PayAt.Document>,
+)
+
+/** A document of a year as it was read, to correct it. */
+data class PayDocument(
+    val record: Long,
+    val sourceId: Long,
+    val transaction: Long?,
+    val pages: List<Int>,
+    val name: String,
+    val taxCode: String?,
+    /** As printed, by figure. */
+    val printed: Map<String, BigDecimal>,
+    val accounts: Map<String, AccountName>,
+    val asset: AssetName,
+    val yearEnd: LocalDate,
+)
+
+/** What a form starts from where no job has a payslip to copy. */
+data class PayBlank(
+    val asset: AssetName?,
+    val assets: List<AssetName>,
+    val accounts: List<AccountName>,
+)
+
 /** What the document of a year starts from: each total as its payslips add it up. */
 data class YearStartForm(
     val subject: String,

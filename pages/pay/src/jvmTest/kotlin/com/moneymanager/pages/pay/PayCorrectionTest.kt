@@ -53,7 +53,7 @@ class PayCorrectionTest {
             addPdf()
             val read = only()
             assertTrue(read.correctable)
-            val form = assertNotNull(pages.correct(read.transaction))
+            val form = pages.correct(read.transaction).single()
             val changed =
                 form.copy(
                     lines = form.lines.map { if (it.description == "Salary") it.copy(amount = "1,100.00") else it },

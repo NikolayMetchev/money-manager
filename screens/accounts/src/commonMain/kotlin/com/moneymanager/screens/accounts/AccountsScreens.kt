@@ -17,12 +17,13 @@ import com.moneymanager.screens.why.EntityEvidence
 class AccountsScreens(
     private val pages: AccountsPages,
     private val evidence: EntityEvidence,
+    private val extras: AccountExtras? = null,
 ) : Screens {
     override fun list(place: Place): PaneContent? = if (place == Place.ACCOUNTS) ({ AccountListPane(pages) }) else null
 
     override fun page(ref: PageRef): PaneContent? =
         when (ref) {
-            is AccountRef -> ({ AccountPane(pages, evidence, ref) })
+            is AccountRef -> ({ AccountPane(pages, evidence, ref, extras) })
             is UnidentifiedRef -> ({ UnidentifiedPane(pages, ref) })
             is MergeRef -> ({ MergePane(pages, ref) })
             is ThroughRef -> ({ ThroughPane(pages, ref) })

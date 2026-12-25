@@ -118,3 +118,36 @@ WHERE source_file.source_id = ?;
 
 paySourceRecords:
 SELECT count(*) FROM transaction_record WHERE source_id = ?;
+
+-- Whether a transaction is a payslip or the document of a year, and which record says so. A year_start of NULL is a
+-- document.
+payRecordOfTransaction:
+SELECT transaction_record.id, record_pay_period.year_start
+FROM transaction_record_match
+JOIN transaction_record ON transaction_record.id = transaction_record_match.record_id
+LEFT JOIN record_pay_period ON record_pay_period.record_id = transaction_record.id
+WHERE transaction_record_match.transaction_id = ?
+AND (record_pay_period.record_id IS NOT NULL OR transaction_record.id IN (
+    SELECT record_attribute.record_id FROM record_attribute
+    JOIN attribute_name ON attribute_name.id = record_attribute.attribute_name_id
+    WHERE attribute_name.name = 'Tax year end'
+))
+AND NOT EXISTS (SELECT 1 FROM source_removed WHERE source_removed.source_id = transaction_record.source_id)
+ORDER BY transaction_record.id;
+
+-- Whether any payslip pays into an account, or out of it, to look further only where there is something.
+payAccountUsed:
+SELECT EXISTS (
+    SELECT 1 FROM record_line_account
+    JOIN record_line ON record_line.id = record_line_account.record_line_id
+    JOIN record_pay_period ON record_pay_period.record_id = record_line.record_id
+    WHERE record_line_account.account_id = ?
+);
+
+-- The source of a record that a person typed. A document of a year is in no transaction, so it is asked for by its record.
+payTypedSource:
+SELECT 'typed:' || source.id AS source_key
+FROM transaction_record
+JOIN source ON source.id = transaction_record.source_id
+WHERE transaction_record.id = ?
+AND EXISTS (SELECT 1 FROM typed_record_content WHERE typed_record_content.source_id = source.id);

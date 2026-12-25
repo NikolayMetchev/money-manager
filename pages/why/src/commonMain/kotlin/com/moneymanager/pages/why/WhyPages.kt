@@ -1,5 +1,6 @@
 package com.moneymanager.pages.why
 
+import app.cash.sqldelight.async.coroutines.awaitAsOneOrNull
 import com.moneymanager.bigdecimal.BigDecimal
 import com.moneymanager.core.db.Ledger
 import com.moneymanager.core.engine.ChosenFact
@@ -163,6 +164,22 @@ class WhyPages(
         at: RowPosition,
         used: Set<Long>,
     ): PdfPlace? = pdfs.place(source, at.sheet, at.row, used)
+
+    /** What a kept file is called. */
+    suspend fun pdfName(source: Long): String =
+        database.payPagesQueries
+            .paySourceName(source)
+            .awaitAsOneOrNull()
+            ?.name
+            .orEmpty()
+
+    /** How many pages were read of a file, and the page at `index`, counted from 0, with its text. */
+    suspend fun pdfPages(source: Long): Int = pdfs.pageCount(source)
+
+    suspend fun pdfPageAt(
+        source: Long,
+        index: Int,
+    ): PdfPlace? = pdfs.page(source, index)
 
     suspend fun pdfBytes(source: Long): ByteArray? = pdfs.bytes(source)
 

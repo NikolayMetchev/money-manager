@@ -87,6 +87,10 @@ internal fun title(
         is QuestionSubject.NotAdded -> {
             "${counted(subject.files.size, "file")} not added"
         }
+
+        is QuestionSubject.Pay -> {
+            "${jobTitle(subject.job)}: pay isn't complete"
+        }
     }
 }
 
@@ -133,11 +137,25 @@ internal fun about(
             subject.reason
         }
 
+        is QuestionSubject.Pay -> {
+            listOfNotNull(
+                subject.missing.size
+                    .takeIf { it > 0 }
+                    ?.let { "${counted(it, "payslip")} missing" },
+                subject.unexplained.size
+                    .takeIf { it > 0 }
+                    ?.let { "${counted(it, "payment")} with no payslip" },
+            ).joinToString(", ")
+        }
+
         else -> {
             listOf(where, many).filter { it.isNotEmpty() }.joinToString(", ")
         }
     }
 }
+
+/** "Acme Ltd #7" as it is said. */
+internal fun jobTitle(subject: String): String = subject.substringBeforeLast(" #") + ", employee " + subject.substringAfterLast(" #", "")
 
 internal fun accountReason(reason: SameAccountReason): String =
     when (reason) {

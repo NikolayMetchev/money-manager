@@ -12,6 +12,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import com.moneymanager.pages.frame.ChangeRef
 import com.moneymanager.pages.frame.TransactionRef
 import com.moneymanager.pages.parts.Figure
 import com.moneymanager.pages.parts.PageAction
@@ -24,14 +25,16 @@ import com.moneymanager.pages.pay.PayVerdict
 import com.moneymanager.pages.pay.PayslipPage
 import com.moneymanager.pages.pay.PayslipRef
 import com.moneymanager.pages.pay.SoFarRow
+import com.moneymanager.pages.why.History
 import com.moneymanager.pages.why.SourcePlaceRef
+import com.moneymanager.pages.why.TransactionWhy
+import com.moneymanager.pages.why.WhyPages
 import com.moneymanager.screens.frame.PaneScope
 import com.moneymanager.screens.frame.ReadContent
 import com.moneymanager.screens.parts.AmountText
 import com.moneymanager.screens.parts.Asking
 import com.moneymanager.screens.parts.DetailPage
 import com.moneymanager.screens.parts.Folded
-import com.moneymanager.screens.parts.LinkRow
 import com.moneymanager.screens.parts.ListRow
 import com.moneymanager.screens.parts.Remark
 import com.moneymanager.screens.parts.Section
@@ -42,29 +45,47 @@ import com.moneymanager.screens.parts.TextAction
 import com.moneymanager.screens.parts.Theme
 import com.moneymanager.screens.parts.Words
 import com.moneymanager.screens.parts.rememberAsking
+import com.moneymanager.screens.why.WhyAsking
+import com.moneymanager.screens.why.historyPart
+import com.moneymanager.screens.why.rememberWhyAsking
+import com.moneymanager.screens.why.whyPart
 
 @Composable
 internal fun PaneScope.PayslipPane(
     pages: PayPages,
+    why: WhyPages,
     ref: PayslipRef,
 ) {
-    val result by read(pages, ref) { pages.payslip(ref.transaction) }
+    val result by read(pages, ref) {
+        pages.payslip(ref.transaction)?.let { Read(it, why.transaction(ref.transaction), why.history(ref.transaction)) }
+    }
     val asking = rememberAsking(ref)
-    ReadContent(result) { page ->
-        if (page == null) {
+    val whyAsking = rememberWhyAsking(why, ref.transaction)
+    ReadContent(result) { read ->
+        if (read == null) {
             DetailPage("This payslip is gone", back = back)
         } else {
-            PayslipDetails(pages, page, asking)
+            PayslipDetails(pages, read, asking, whyAsking)
         }
     }
 }
 
+/** A payslip's page, with its Why and History as a transaction. */
+private class Read(
+    val page: PayslipPage,
+    val why: TransactionWhy?,
+    val history: History,
+)
+
 @Composable
 private fun PaneScope.PayslipDetails(
     pages: PayPages,
-    page: PayslipPage,
+    read: Read,
     asking: Asking,
+    whyAsking: WhyAsking,
 ) {
+    val page = read.page
+    val source = page.source + if (page.typed) ", typed by hand" else ""
     var soFarOpen by rememberSaveable(page.transaction) { mutableStateOf(false) }
     val disagrees = page.soFar.any { !it.agrees }
     val actions =
@@ -90,7 +111,12 @@ private fun PaneScope.PayslipDetails(
             if (page.gross == null) Remark("It gives no gross pay")
         },
         verdict = page.verdicts.map { verdictLine(pages, page, it, asking) },
+        why = read.why?.let { whyPart(it, source, whyAsking) { ref -> open(ref) } },
+        history = historyPart(read.history, whyAsking, { open(ChangeRef(it)) }) { open(it) },
     ) {
+        item("shares") {
+            Section("Where it went") { SharesBar(page.shares, page.sharesSay) }
+        }
         lines("Earnings", page.earnings, page.gross, "Gross", this@PayslipDetails)
         lines("Deductions", page.deductions, page.deducted, "Deductions", this@PayslipDetails)
         if (page.onTop.isNotEmpty()) {
@@ -111,12 +137,6 @@ private fun PaneScope.PayslipDetails(
             }
         }
         netPay(pages, page, asking, this@PayslipDetails)
-        item("source") {
-            Section("Where it was read", Modifier.padding(top = 10.dp)) {
-                Words(page.source + if (page.typed) ", typed by hand" else "")
-                LinkRow("Why and History, as a transaction", { open(TransactionRef(page.transaction)) })
-            }
-        }
     }
 }
 
@@ -131,12 +151,11 @@ private fun LazyListScope.lines(
     item(title) {
         Section(title, Modifier.padding(top = 10.dp)) {
             for (row in rows) {
-                val leg = row.leg
                 ListRow(
                     row.name,
                     about = listOf(row.note, if (title == "Earnings") "" else row.account).filter { it.isNotEmpty() }.joinToString("  ·  "),
                     amounts = listOf(row.amount),
-                    onClick = leg?.let { { scope.open(SourcePlaceRef(it, row.line)) } },
+                    onClick = { scope.open(SourcePlaceRef(row.leg, row.line)) },
                 )
             }
             if (total != null) ListRow(totalName, amounts = listOf(total))
