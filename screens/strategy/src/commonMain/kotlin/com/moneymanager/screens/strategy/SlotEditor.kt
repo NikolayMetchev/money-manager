@@ -66,13 +66,14 @@ internal fun BlockEditor(
 
 /** A line's name is changed when it is said, not letter by letter: a name half typed would be another line's. */
 @Composable
-private fun LineName(
+internal fun LineName(
     name: String,
     rename: (String) -> Unit,
+    label: String = "Line's name",
 ) {
     var typed by remember(name) { mutableStateOf(name) }
     Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
-        TextInput(typed, { typed = it }, "Line's name", Modifier.weight(1f), onSubmit = { rename(typed) })
+        TextInput(typed, { typed = it }, label, Modifier.weight(1f), onSubmit = { rename(typed) })
         TextAction(PageAction("Rename", enabled = typed.isNotBlank() && typed != name) { rename(typed) })
     }
 }

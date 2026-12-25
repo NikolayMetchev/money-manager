@@ -16,6 +16,8 @@ internal class Editing(
     val read: (Value) -> String? = { null },
     val advice: (Value.Time) -> FormatAdvice? = { null },
     val holds: (List<Condition>) -> String? = { null },
+    /** What a `{` names: a column of a file, or a field of an item. */
+    val noun: String = "column",
 )
 
 internal val LocalEditing = compositionLocalOf { Editing() }
