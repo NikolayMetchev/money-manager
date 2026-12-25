@@ -102,12 +102,12 @@ internal suspend fun MoneyManagerDatabase.recordsForMatching(): List<Record> {
                     val account = if (id in adoptions.records) adopted?.let(accountNames::get) ?: UNIDENTIFIED else it.account
                     val correctedAccount =
                         decisions.accounts[it.line_id]?.let { said ->
-                            Decided(Named(said.value, accountNames.getValue(said.value)), said.decision)
+                            Decided(Named(said.value, accountNames.getValue(said.value)), said.word)
                         }
                     val correctedAsset =
                         decisions.assets[it.line_id]?.let { said ->
                             val symbol = assetSymbols.getOrPut(said.value) { assetsQueries.assetSymbol(said.value).awaitAsOne() }
-                            Decided(Named(said.value, symbol), said.decision)
+                            Decided(Named(said.value, symbol), said.word)
                         }
                     Line(
                         if (it.standing == "OWN") Standing.Own else Standing.Claimed,

@@ -401,9 +401,9 @@ chooseLineAccount:
 INSERT INTO decision_account (decision_id, record_line_id, account_id) VALUES (?, ?, ?);
 
 lineAccountsInForce:
-SELECT decision_account.decision_id, decision_account.record_line_id, decision_account.account_id FROM decision_account
+SELECT decision_account.decision_id, decision_in_force.age, decision_account.record_line_id, decision_account.account_id FROM decision_account
 JOIN decision_in_force ON decision_in_force.decision_id = decision_account.decision_id
-ORDER BY decision_account.decision_id;
+ORDER BY decision_in_force.age, decision_account.decision_id;
 
 comparisonOfSource:
 SELECT comparison_id FROM source_comparison WHERE source_id = ?;
@@ -516,12 +516,12 @@ sayNoPayslip:
 INSERT INTO decision_no_payslip (decision_id, first_date, last_date) VALUES (?, ?, ?);
 
 noPayslipsInForce:
-SELECT decision_no_payslip.decision_id, decision_transaction_record.record_id, decision_no_payslip.first_date,
+SELECT decision_no_payslip.decision_id, decision_in_force.age, decision_transaction_record.record_id, decision_no_payslip.first_date,
        decision_no_payslip.last_date
 FROM decision_no_payslip
 JOIN decision_in_force ON decision_in_force.decision_id = decision_no_payslip.decision_id
 JOIN decision_transaction_record ON decision_transaction_record.decision_id = decision_no_payslip.decision_id
-ORDER BY decision_no_payslip.decision_id;
+ORDER BY decision_in_force.age, decision_no_payslip.decision_id;
 
 -- What the Pay place reads. A payslip whose source was removed, or that didn't happen, isn't one.
 payPeriods:
