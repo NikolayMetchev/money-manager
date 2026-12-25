@@ -5,10 +5,15 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.moneymanager.pages.parts.PageAction
+import com.moneymanager.pages.parts.counted
 import com.moneymanager.pages.transactions.Choices
 import com.moneymanager.pages.transactions.FieldAt
 import com.moneymanager.pages.transactions.FormFee
@@ -20,21 +25,26 @@ import com.moneymanager.pages.transactions.OpenForm
 import com.moneymanager.pages.transactions.PaymentForm
 import com.moneymanager.pages.transactions.PutRight
 import com.moneymanager.pages.transactions.Side
+import com.moneymanager.pages.transactions.largestLines
 import com.moneymanager.pages.transactions.missing
 import com.moneymanager.pages.transactions.missingSentence
 import com.moneymanager.pages.transactions.partsSentence
+import com.moneymanager.pages.transactions.price
 import com.moneymanager.pages.transactions.putRight
 import com.moneymanager.pages.transactions.rest
 import com.moneymanager.pages.transactions.withLine
 import com.moneymanager.pages.transactions.withPart
 import com.moneymanager.screens.parts.AmountInput
+import com.moneymanager.screens.parts.DateInput
 import com.moneymanager.screens.parts.Picker
 import com.moneymanager.screens.parts.PickerRow
 import com.moneymanager.screens.parts.PickerRows
 import com.moneymanager.screens.parts.TextAction
 import com.moneymanager.screens.parts.TextInput
 import com.moneymanager.screens.parts.Theme
+import com.moneymanager.screens.parts.TimeInput
 import com.moneymanager.screens.parts.Words
+import kotlinx.datetime.LocalDate
 
 private fun Choices.symbol(asset: Long?): String = assets.firstOrNull { it.id == asset }?.symbol.orEmpty()
 
@@ -45,12 +55,13 @@ internal fun Amounts(
     form: PaymentForm,
     choices: Choices,
     problems: FormProblems,
+    today: LocalDate,
     onChange: (PaymentForm) -> Unit,
 ) {
     if (form.more) {
-        ManyAmounts(open, form, choices, problems, onChange)
+        ManyAmounts(open, form, choices, problems, today, onChange)
     } else {
-        TwoAccounts(open, form, choices, problems, onChange)
+        TwoAccounts(open, form, choices, problems, today, onChange)
     }
 }
 
@@ -60,6 +71,7 @@ private fun TwoAccounts(
     form: PaymentForm,
     choices: Choices,
     problems: FormProblems,
+    today: LocalDate,
     onChange: (PaymentForm) -> Unit,
 ) {
     val legs = listOfNotNull(form.gave.firstOrNull()?.leg, form.received.firstOrNull()?.leg)
@@ -82,6 +94,9 @@ private fun TwoAccounts(
     legs
         .firstOrNull { leg -> open.corrections.any { it.at == FieldAt.Asset(leg) } }
         ?.let { SaidUnder(open, form, FieldAt.Asset(it), onChange) }
+    for ([at, account] in listOf(Side.GAVE to form.from, Side.RECEIVED to form.to)) {
+        DatedAt(open, form, at, 0, "Date at ${account?.name.orEmpty()}", problems, today, onChange)
+    }
     val side =
         if (form.received
                 .firstOrNull()
@@ -125,15 +140,31 @@ private fun ManyAmounts(
     form: PaymentForm,
     choices: Choices,
     problems: FormProblems,
+    today: LocalDate,
     onChange: (PaymentForm) -> Unit,
 ) {
+    // Hundreds of amounts, as when small coins are swept, show the largest until the rest are asked for.
+    var all by remember(open.transaction) { mutableStateOf(false) }
+    val largest = remember(open) { form.largestLines() }
+    val hidden = mutableListOf<Pair<Side, Int>>()
     for (side in Side.entries) {
         Words(if (side == Side.GAVE) "Gave" else "Received", style = Theme.type.name)
-        form.lines(side).indices.forEach { index -> Line(open, form, side, index, choices, problems, onChange) }
+        form.lines(side).indices.forEach { index ->
+            val at = side to index
+            // One that was added, or has something wrong with it, is always shown.
+            val needed = form.lines(side)[index].leg == null || problems.about(at)
+            if (all || at in largest || needed) {
+                Line(open, form, side, index, choices, problems, today, onChange)
+            } else {
+                hidden += at
+            }
+        }
+        if (side == Side.RECEIVED) form.price { choices.symbol(it) }?.let { Words(it, style = Theme.type.small) }
         TextAction(
             PageAction(if (side == Side.GAVE) "Add one that gave" else "Add an account") { onChange(form.withLine(side)) },
         )
     }
+    if (hidden.isNotEmpty()) TextAction(PageAction("${counted(hidden.size)} more") { all = true })
     if (form.fees.isNotEmpty()) Words("Fee", style = Theme.type.name)
     form.fees.forEachIndexed { index, fee -> Fee(open, form, fee, index, choices, problems, onChange) }
     form.missing().forEach { Wanting(form, it, choices, onChange) }
@@ -174,6 +205,7 @@ private fun Line(
     index: Int,
     choices: Choices,
     problems: FormProblems,
+    today: LocalDate,
     onChange: (PaymentForm) -> Unit,
 ) {
     val line = form.lines(side)[index]
@@ -212,6 +244,7 @@ private fun Line(
         SaidUnder(open, form, FieldAt.Amount(leg), onChange)
         SaidUnder(open, form, FieldAt.Asset(leg), onChange)
     }
+    DatedAt(open, form, side, index, "Date", problems, today, onChange)
     if (line.parts.isNotEmpty()) Parts(form, side, index, choices, problems, onChange)
 }
 
@@ -284,3 +317,29 @@ private fun Parts(
         problems.parts?.let { Words(it, color = Theme.colours.wrong) }
     }
 }
+
+/** The date and time of one amount, where the amounts have their own. */
+@Composable
+private fun DatedAt(
+    open: OpenForm,
+    form: PaymentForm,
+    side: Side,
+    index: Int,
+    label: String,
+    problems: FormProblems,
+    today: LocalDate,
+    onChange: (PaymentForm) -> Unit,
+) {
+    val line = form.lines(side).getOrNull(index) ?: return
+    val date = line.date ?: return
+
+    fun change(changed: FormLine) = onChange(form.with(side, form.lines(side).mapIndexed { at, was -> if (at == index) changed else was }))
+    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        DateInput(date, { change(line.copy(date = it)) }, today, Modifier.weight(1f), label = label)
+        TimeInput(line.time, { change(line.copy(time = it)) }, Modifier.weight(1f))
+    }
+    problems.dates[side to index]?.let { Words(it, color = Theme.colours.wrong) }
+    line.leg?.let { SaidUnder(open, form, FieldAt.Date(it), onChange) }
+}
+
+private fun FormProblems.about(at: Pair<Side, Int>): Boolean = listOf(accounts, amounts, assets, dates).any { at in it }

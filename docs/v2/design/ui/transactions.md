@@ -105,7 +105,7 @@ place](evidence.md#why).
 |---|---|
 | **A payment between two accounts** | From, to, one amount, and the date |
 | **More than two** | All that gave, then all that received, each with its amount |
-| **An exchange** | "Gave 100.00 GBP for 115.00 EUR", and the price: "1 GBP was 1.15 EUR". A fee is apart, and isn't part of the price |
+| **An exchange** | "Gave 100.00 GBP for 115.00 EUR", and the price: "1 GBP was 1.15 EUR", said for one of whichever makes it one or more. A fee is apart, and isn't part of the price |
 
 - **Two accounts can have two dates,** when one bank counted it later. Then each amount shows its own. Otherwise the date is
   said once.
@@ -417,8 +417,8 @@ a transaction opens its page.
 | It isn't counted yet | Why, before anything else, and the amounts that disagree, each with "Use this". It has no transaction, so the page is that of its records |
 | It didn't happen | "Didn't happen", with the reason, and the amounts struck through |
 | Its account was merged | The account that stayed. The name that the source used is in Why |
-| Hundreds of amounts, as when small coins are swept | The largest ten, and "214 more" |
-| It changed while the form is open | The form keeps what was typed, says what is different now, and can be saved |
+| Hundreds of amounts, as when small coins are swept | The largest ten, and "214 more". Numbers of different assets can't be compared, so the largest of each comes before the second of any |
+| It changed while the form is open | The form keeps what was typed, takes the new values everywhere else, says what is different now, and can be saved |
 | Something was saved between the preview and the answer (`STALE`) | It is worked out again, and asks again only if the answer would be about something else |
 | The database is locked | Everything can be opened. What can be done is shown, and can't be chosen |
 

@@ -105,7 +105,7 @@ internal suspend fun MoneyManagerDatabase.saveTypedRecord(
     preserveShown(listOf(previous.id), change)
     linkChange(change, source, SourceAction.READ_AGAIN)
     ledgerQueries.updateSourceTime(at.time.toString(), source)
-    writeTypedRecord(source, previous.id, typed, change, previous)
+    writeTypedRecord(source, previous.id, typed, change, at, previous)
     settle(change, listOf(previous.id))
     return SavedTyped(key, previous.id)
 }
@@ -116,7 +116,7 @@ private suspend fun MoneyManagerDatabase.addTypedRecord(
     at: ChangeStamp,
 ): SavedTyped {
     val source = newTypedSource(change, at)
-    val record = insertTypedRecord(source, typed, change)
+    val record = insertTypedRecord(source, typed, change, at)
     settle(change, listOf(record))
     return SavedTyped(SourceKey(sourceLifecycleQueries.sourceKey(source).awaitAsOne()), record)
 }
@@ -145,10 +145,11 @@ internal suspend fun MoneyManagerDatabase.insertTypedRecord(
     source: Long,
     typed: TypedRecord,
     change: Long,
+    at: ChangeStamp,
 ): Long {
     ledgerQueries.insertRecord(source, typed.date().toString(), typed.description)
     val record = ledgerQueries.lastId().awaitAsOne()
-    writeTypedRecord(source, record, typed, change, previous = null)
+    writeTypedRecord(source, record, typed, change, at, previous = null)
     return record
 }
 
@@ -207,6 +208,7 @@ private suspend fun MoneyManagerDatabase.requireKnown(account: AnswerAccount) {
         is AnswerAccount.Known -> requireKind(account.account, EntityKind.ACCOUNT)
         is AnswerAccount.Fees -> requireKind(account.account, EntityKind.ACCOUNT)
         is AnswerAccount.New -> require(account.name.isNotBlank()) { "A new account needs a name" }
+        is AnswerAccount.NewFees -> require(account.name.isNotBlank()) { "A new account needs a name" }
         AnswerAccount.Unknown -> Unit
     }
 }
@@ -230,11 +232,13 @@ private suspend fun MoneyManagerDatabase.typedAccount(
     answer: AnswerAccount,
     asset: Long,
     change: Long,
+    at: ChangeStamp,
 ): TypedAccount {
     val id =
         when (answer) {
             is AnswerAccount.Known -> answer.account
             is AnswerAccount.Fees -> feeAccountOf(answer.account, change)
+            is AnswerAccount.NewFees -> feeAccountOf(namedAccount(answer.name, change, at), change)
             is AnswerAccount.New, AnswerAccount.Unknown -> null
         }
     val text =
@@ -275,12 +279,13 @@ private suspend fun MoneyManagerDatabase.writeTypedRecord(
     record: Long,
     typed: TypedRecord,
     change: Long,
+    at: ChangeStamp,
     previous: Record?,
 ) {
     val ledger = ledgerQueries
     val entities = entitiesQueries
-    val accounts = typed.lines.map { typedAccount(it.account, it.asset, change) }
-    val totalAccounts = typed.totals.map { typedAccount(it.account, it.asset, change) }
+    val accounts = typed.lines.map { typedAccount(it.account, it.asset, change, at) }
+    val totalAccounts = typed.totals.map { typedAccount(it.account, it.asset, change, at) }
     val oldEntities = entities.sourceEntityRecords(source).awaitAsList()
     val kept = keptLines(previous, accounts)
     val keptTotals = keptTotals(previous, typed.totals, totalAccounts)

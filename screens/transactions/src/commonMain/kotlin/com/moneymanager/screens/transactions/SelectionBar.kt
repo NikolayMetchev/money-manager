@@ -10,9 +10,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.unit.dp
 import com.moneymanager.core.queries.TransactionFilter
 import com.moneymanager.pages.parts.PageAction
+import com.moneymanager.pages.parts.counted
 import com.moneymanager.pages.transactions.Choices
 import com.moneymanager.pages.transactions.TransactionPages
-import com.moneymanager.pages.transactions.counted
 import com.moneymanager.screens.frame.PageRead
 import com.moneymanager.screens.frame.PaneScope
 import com.moneymanager.screens.parts.AppDialog
@@ -40,6 +40,7 @@ internal fun PaneScope.SelectionBar(
     val result by read(pages, filter) { pages.list.all(filter) }
     val fitting = (result as? PageRead.Ready)?.value
     var asked by remember { mutableStateOf<ForAll?>(null) }
+    val suggestion by read(pages, picked) { pages.suggestedFor(picked) }
     val title =
         "${counted(picked.size)} selected" + fitting?.let { ", of ${counted(it.size)} that fit" }.orEmpty()
     PageHeading(
@@ -65,6 +66,9 @@ internal fun PaneScope.SelectionBar(
                 listOf(PickerRow("No category") { done { pages.categoriseAll(picked, null) } }),
             )
         }, writes = true)
+        choices.categories.firstOrNull { it.id == (suggestion as? PageRead.Ready)?.value }?.let { category ->
+            TextAction(PageAction("Suggested: ${category.name}", writes = true) { done { pages.categoriseAll(picked, category.id) } })
+        }
         TextAction(PageAction("Set a detail", writes = true) { asked = ForAll.DETAIL })
         TextAction(PageAction("They didn't happen", writes = true) { asked = ForAll.DIDNT_HAPPEN })
     }

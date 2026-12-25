@@ -22,11 +22,11 @@ import com.moneymanager.core.sampledata.SampleSize
 import com.moneymanager.core.sampledata.generateSampleData
 import com.moneymanager.pages.frame.Place
 import com.moneymanager.pages.parts.SaveQueues
+import com.moneymanager.pages.parts.counted
 import com.moneymanager.pages.todo.ToDoPages
 import com.moneymanager.pages.todo.ToDoSaves
 import com.moneymanager.pages.transactions.FormAccount
 import com.moneymanager.pages.transactions.TransactionPages
-import com.moneymanager.pages.transactions.counted
 import com.moneymanager.pages.why.WhyPages
 import com.moneymanager.screens.frame.AppFrame
 import com.moneymanager.screens.todo.ToDoScreens

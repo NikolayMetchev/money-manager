@@ -52,6 +52,10 @@ private const val MOST_SOURCES = 500
 private const val SAME_DAYS = 3
 private const val MOST_SAME = 3
 
+/** How many of the chosen payments, and of those they went to, a category is suggested from. */
+private const val SUGGEST_FROM = 500
+private const val MOST_PAYEES = 20
+
 /** Stands for the payment that is being added, as a key of [TransactionPages.saves]. */
 const val ADDING = -1L
 
@@ -173,7 +177,7 @@ class TransactionPages(
                     ?.time
             val lines = detail.records.flatMap { record -> record.lines.map { it.id } }
             val symbols = SetupQueries(database).assets().associate { it.symbol to it.id }
-            openForm(detail, time, details.corrections(detail.records.map { it.id }, lines), symbols)
+            openForm(detail, time, details.corrections(detail.records.map { it.id }, lines), symbols, zone)
         }
 
     /** Why [form] can't be saved, as far as the form can tell before it closes. */
@@ -456,6 +460,35 @@ class TransactionPages(
             }
         outcome(request, setOf(transaction))
     }
+
+    /**
+     * The category that is suggested for all of [chosen]: what the last payments to those that most of them went to were
+     * given. Null if nothing is known, or if they all have it.
+     */
+    suspend fun suggestedFor(chosen: Set<Long>): Long? =
+        withContext(dispatcher) {
+            val rows = queries.rowsOf(chosen.take(SUGGEST_FROM))
+            val payees =
+                rows
+                    .mapNotNull { row ->
+                        row.legs
+                            .firstOrNull { it.amount > BigDecimal.ZERO }
+                            ?.account
+                            ?.key as? AccountKey.Linked
+                    }.groupingBy { it.id }
+                    .eachCount()
+            val given =
+                payees.entries
+                    .sortedByDescending { it.value }
+                    .take(MOST_PAYEES)
+                    .mapNotNull { [account, count] -> details.lastCategory(account)?.id?.let { it to count } }
+            val likeliest =
+                given
+                    .groupBy({ it.first }, { it.second })
+                    .maxByOrNull { it.value.sum() }
+                    ?.key
+            likeliest?.takeIf { category -> rows.any { it.category?.id != category } }
+        }
 
     /** Gives all of [chosen] a category, or none, as one change. */
     fun categoriseAll(
