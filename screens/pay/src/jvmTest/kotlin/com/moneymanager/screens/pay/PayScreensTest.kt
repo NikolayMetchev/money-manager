@@ -9,13 +9,13 @@ import androidx.compose.ui.test.onLast
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.v2.runComposeUiTest
-import com.moneymanager.core.db.withInMemoryLedger
 import com.moneymanager.core.sampledata.SampleSize
 import com.moneymanager.core.sampledata.generateSampleData
 import com.moneymanager.pages.frame.Place
 import com.moneymanager.pages.pay.PayPages
 import com.moneymanager.screens.frame.AppFrame
 import com.moneymanager.test.core.db.onTestDevice
+import com.moneymanager.test.core.db.withTestLedger
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.runBlocking
 import kotlinx.datetime.LocalDate
@@ -37,11 +37,12 @@ class PayScreensTest {
 
     private fun app(test: ComposeUiTest.() -> Unit) {
         runBlocking {
-            withInMemoryLedger { database ->
+            withTestLedger { ledger ->
+                val database = ledger.database
                 generateSampleData(database, SampleSize(0), seed = 1, now = NOW)
                 var later = 0L
                 val pages =
-                    PayPages(database, { LocalDate(2026, 12, 20) }) {
+                    PayPages(ledger, { LocalDate(2026, 12, 20) }) {
                         Instant.fromEpochMilliseconds(NOW.toEpochMilliseconds() + ++later).onTestDevice()
                     }
                 runComposeUiTest {

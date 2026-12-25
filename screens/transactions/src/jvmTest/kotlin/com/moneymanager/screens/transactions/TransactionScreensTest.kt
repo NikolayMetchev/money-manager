@@ -61,7 +61,7 @@ class TransactionScreensTest {
                 val scope = CoroutineScope(Dispatchers.Unconfined)
                 var later = NOW.toEpochMilliseconds()
                 val stamp = { Instant.fromEpochMilliseconds(++later).onTestDevice() }
-                val pages = TransactionPages(database, stamp, SaveQueues(scope), dispatcher = Dispatchers.Unconfined)
+                val pages = TransactionPages(ledger, stamp, SaveQueues(scope), dispatcher = Dispatchers.Unconfined)
                 val transactions = TransactionScreens(pages) { LocalDate(2026, 12, 20) }
                 val changes = MutableStateFlow("0")
                 runComposeUiTest {
@@ -98,7 +98,7 @@ class TransactionScreensTest {
                 val scope = CoroutineScope(Dispatchers.Unconfined)
                 var later = NOW.toEpochMilliseconds()
                 val stamp = { Instant.fromEpochMilliseconds(++later).onTestDevice() }
-                val pages = TransactionPages(database, stamp, SaveQueues(scope), dispatcher = Dispatchers.Unconfined)
+                val pages = TransactionPages(ledger, stamp, SaveQueues(scope), dispatcher = Dispatchers.Unconfined)
                 val today = LocalDate(2026, 12, 20)
                 generateSampleData(database, SampleSize(0), seed = 1, now = NOW)
                 val asset =
@@ -163,7 +163,7 @@ class TransactionScreensTest {
                 val scope = CoroutineScope(Dispatchers.Unconfined)
                 var later = NOW.toEpochMilliseconds()
                 val stamp = { Instant.fromEpochMilliseconds(++later).onTestDevice() }
-                val pages = TransactionPages(database, stamp, SaveQueues(scope), dispatcher = Dispatchers.Unconfined)
+                val pages = TransactionPages(ledger, stamp, SaveQueues(scope), dispatcher = Dispatchers.Unconfined)
                 val transactions = TransactionScreens(pages) { LocalDate(2026, 12, 20) }
                 val all = pages.list.all(TransactionFilter())
                 val category = pages.choices().categories.first()
@@ -205,9 +205,9 @@ class TransactionScreensTest {
                 val scope = CoroutineScope(Dispatchers.Unconfined)
                 var later = NOW.toEpochMilliseconds()
                 val stamp = { Instant.fromEpochMilliseconds(++later).onTestDevice() }
-                val pages = TransactionPages(database, stamp, SaveQueues(scope), dispatcher = Dispatchers.Unconfined)
+                val pages = TransactionPages(ledger, stamp, SaveQueues(scope), dispatcher = Dispatchers.Unconfined)
                 val transactions = TransactionScreens(pages) { LocalDate(2026, 12, 20) }
-                val toDo = ToDoPages(database, { LocalDate(2026, 12, 20) }, stamp)
+                val toDo = ToDoPages(ledger, { LocalDate(2026, 12, 20) }, stamp)
                 val questions = ToDoScreens(toDo, ToDoSaves(toDo, SaveQueues(scope)))
                 runComposeUiTest {
                     setContent { AppFrame(listOf(transactions, questions), opensWith = Place.TRANSACTIONS) }

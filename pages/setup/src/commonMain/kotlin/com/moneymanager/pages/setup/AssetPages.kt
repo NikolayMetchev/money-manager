@@ -1,6 +1,6 @@
 package com.moneymanager.pages.setup
 
-import com.moneymanager.core.db.sql.MoneyManagerDatabase
+import com.moneymanager.core.db.Ledger
 import com.moneymanager.core.engine.Edit
 import com.moneymanager.core.engine.EntityKind
 import com.moneymanager.core.engine.TypedFact
@@ -14,13 +14,13 @@ import com.moneymanager.pages.parts.Outcome
 
 /** The list of assets and the page of each. */
 class AssetPages internal constructor(
-    database: MoneyManagerDatabase,
+    ledger: Ledger,
     stamp: () -> ChangeStamp,
 ) : EntityPages(
-        Saving(database) { "They were exchanged for each other in ${counted(it.toLong(), "payment")}, so they can't be one." },
+        Saving(ledger) { "They were exchanged for each other in ${counted(it.toLong(), "payment")}, so they can't be one." },
         stamp,
     ) {
-    private val queries = SetupQueries(database)
+    private val queries = SetupQueries(ledger.database)
 
     suspend fun list(): List<AssetGroup> = assetGroups(queries.assetsHeld(), queries.defaults().currency)
 

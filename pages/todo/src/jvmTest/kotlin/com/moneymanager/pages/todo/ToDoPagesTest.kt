@@ -6,7 +6,6 @@ import com.moneymanager.bigdecimal.BigDecimal
 import com.moneymanager.core.db.integrityProblems
 import com.moneymanager.core.db.sql.MoneyManagerDatabase
 import com.moneymanager.core.db.unpairedDecisions
-import com.moneymanager.core.db.withInMemoryLedger
 import com.moneymanager.core.engine.AnswerAccount
 import com.moneymanager.core.engine.Edit
 import com.moneymanager.core.engine.EntityKind
@@ -45,6 +44,7 @@ import com.moneymanager.pages.parts.Outcome
 import com.moneymanager.pages.parts.SaveOutcome
 import com.moneymanager.test.core.db.TEST_DEVICE
 import com.moneymanager.test.core.db.onTestDevice
+import com.moneymanager.test.core.db.withTestLedger
 import kotlinx.coroutines.test.runTest
 import kotlinx.datetime.LocalDate
 import kotlin.test.Test
@@ -66,8 +66,9 @@ class ToDoPagesTest {
 
     private fun ledger(test: suspend (MoneyManagerDatabase, ToDoPages) -> Unit) =
         runTest {
-            withInMemoryLedger { database ->
-                test(database, ToDoPages(database, { TODAY }) { time() })
+            withTestLedger { ledger ->
+                val database = ledger.database
+                test(database, ToDoPages(ledger, { TODAY }) { time() })
                 assertEquals(emptyList(), database.integrityProblems())
             }
         }

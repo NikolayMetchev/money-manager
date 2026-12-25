@@ -98,15 +98,15 @@ internal class Session(
 
     /** Every save that nobody waits for, which closing waits for. */
     val saves = SaveQueues(app.scope)
-    private val toDoPages = ToDoPages(database, today, stamp)
+    private val toDoPages = ToDoPages(ledger, today, stamp)
     private val toDoSaves = ToDoSaves(toDoPages, saves)
-    private val transactionPages = TransactionPages(database, stamp, saves)
+    private val transactionPages = TransactionPages(ledger, stamp, saves)
     private val spendingPages = SpendingPages(database, today, stamp, saves)
     private val sources = sources(ledger, app.vault, app.device, tasks)
     private val why = WhyPages(ledger, stamp)
     private val evidence = EntityEvidence(why)
-    private val catalogue = CataloguePages(database, app.device) { Catalogue() }
-    private val setup = SetupPages(database, stamp, app.memory, computersName(), catalogue) { app.appearance = it }
+    private val catalogue = CataloguePages(ledger, app.device) { Catalogue() }
+    private val setup = SetupPages(ledger, stamp, app.memory, computersName(), catalogue) { app.appearance = it }
 
     val people = LedgerPages(database)::people
     val changes: Flow<String> = ledger.marks()
@@ -136,17 +136,17 @@ internal class Session(
         val toDo = ToDoScreens(toDoPages, toDoSaves)
         val transactions = TransactionScreens(transactionPages)
         val history =
-            HistoryScreens(HistoryPages(database), ChangePages(database, stamp), app.scope, remembered[HISTORY_FILTER]) {
+            HistoryScreens(HistoryPages(database), ChangePages(ledger, stamp), app.scope, remembered[HISTORY_FILTER]) {
                 remembered[HISTORY_FILTER] = it
             }
         return listOf(
-            OverviewScreens(OverviewPages(database, today, stamp), sources.runs),
+            OverviewScreens(OverviewPages(ledger, today, stamp), sources.runs),
             transactions,
             WhyScreens(why, toDo.extras(transactions)),
-            SearchScreens(SearchPages(database, AccountsPages(database, today, stamp))),
-            AccountsScreens(AccountsPages(database, today, stamp), evidence),
-            ChecksScreens(ChecksPages(database, stamp), ownCheck),
-            PayScreens(PayPages(database, today, stamp)),
+            SearchScreens(SearchPages(database, AccountsPages(ledger, today, stamp))),
+            AccountsScreens(AccountsPages(ledger, today, stamp), evidence),
+            ChecksScreens(ChecksPages(ledger, stamp), ownCheck),
+            PayScreens(PayPages(ledger, today, stamp)),
             StrategyScreens(EditorPages(database), app.scope),
             SpendingScreens(spendingPages, remembered),
             SourceScreens(sources.pages, sources.runs, app.vault, remembered = remembered[SOURCE_FILTER]) {

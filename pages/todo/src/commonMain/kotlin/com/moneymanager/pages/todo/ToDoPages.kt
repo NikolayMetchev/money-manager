@@ -2,11 +2,10 @@ package com.moneymanager.pages.todo
 
 import app.cash.sqldelight.async.coroutines.awaitAsOne
 import com.moneymanager.bigdecimal.BigDecimal
-import com.moneymanager.core.db.sql.MoneyManagerDatabase
+import com.moneymanager.core.db.Ledger
 import com.moneymanager.core.engine.AnswerAccount
 import com.moneymanager.core.engine.AnswerLine
 import com.moneymanager.core.engine.Edit
-import com.moneymanager.core.engine.ImportPreview
 import com.moneymanager.core.engine.ImportRequest
 import com.moneymanager.core.engine.QuestionKind
 import com.moneymanager.core.engine.QuestionRef
@@ -14,12 +13,13 @@ import com.moneymanager.core.engine.RequestDecision
 import com.moneymanager.core.engine.RequestStatus
 import com.moneymanager.core.engine.SourceChange
 import com.moneymanager.core.engine.applyRequest
-import com.moneymanager.core.engine.applyUnlessMore
 import com.moneymanager.core.engine.askQuestionAgain
-import com.moneymanager.core.engine.previewRequest
 import com.moneymanager.core.engine.putOffQuestion
 import com.moneymanager.core.engine.suggestedAnswers
 import com.moneymanager.core.engine.undoRequest
+import com.moneymanager.core.imports.Change
+import com.moneymanager.core.imports.applyUnlessMoreOnCopy
+import com.moneymanager.core.imports.previewOnCopy
 import com.moneymanager.core.model.ChangeStamp
 import com.moneymanager.core.queries.Question
 import com.moneymanager.core.queries.QuestionRecord
@@ -59,14 +59,15 @@ enum class PutOff(
  * a person put off is a setting.
  */
 class ToDoPages(
-    private val database: MoneyManagerDatabase,
+    private val ledger: Ledger,
     private val today: () -> LocalDate,
     private val stamp: () -> ChangeStamp,
 ) {
+    private val database = ledger.database
     private val queries = ToDoQueries(database)
     private val setup = SetupQueries(database)
 
-    private val joining = Joining(database, stamp, ioDispatcher)
+    private val joining = Joining(ledger, stamp, ioDispatcher)
 
     /**
      * The questions about [account], or all of them, for the things of [people]. Of each part the first 50, and as many
@@ -157,9 +158,9 @@ class ToDoPages(
             val preview =
                 try {
                     if (answer.showFirst) {
-                        database.previewRequest(request(answer))
+                        ledger.previewOnCopy(request(answer))
                     } else {
-                        database.applyUnlessMore(request(answer), shown.filterNotNullTo(mutableSetOf()))
+                        ledger.applyUnlessMoreOnCopy(request(answer), shown.filterNotNullTo(mutableSetOf()))
                     }
                 } catch (refused: IllegalArgumentException) {
                     return@withContext Outcome.Refused(refused.message.orEmpty())
@@ -173,7 +174,7 @@ class ToDoPages(
         shown: Collection<Long?>,
     ): SaveOutcome<List<String>> =
         withContext(ioDispatcher) {
-            val preview = database.applyUnlessMore(request(answer), shown.filterNotNullTo(mutableSetOf()))
+            val preview = ledger.applyUnlessMoreOnCopy(request(answer), shown.filterNotNullTo(mutableSetOf()))
             val report = preview.report
             when (report.status) {
                 RequestStatus.SAVED -> saved()
@@ -200,7 +201,7 @@ class ToDoPages(
             sourceChanges = answer.removes.associateWith { SourceChange.REMOVE },
         )
 
-    private suspend fun confirmed(preview: ImportPreview): SaveOutcome<List<String>> =
+    private suspend fun confirmed(preview: Change): SaveOutcome<List<String>> =
         withContext(ioDispatcher) {
             val report = preview.confirm()
             if (report.status == RequestStatus.SAVED) {
@@ -271,7 +272,7 @@ class ToDoPages(
         database.askQuestionAgain(ref)
     }
 
-    private fun outcome(preview: ImportPreview): Outcome =
+    private fun outcome(preview: Change): Outcome =
         when (preview.report.status) {
             RequestStatus.SAVED -> {
                 Outcome.Saved

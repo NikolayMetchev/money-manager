@@ -1,7 +1,6 @@
 package com.moneymanager.pages.accounts
 
-import com.moneymanager.core.db.sql.MoneyManagerDatabase
-import com.moneymanager.core.db.withInMemoryLedger
+import com.moneymanager.core.db.Ledger
 import com.moneymanager.core.engine.Setting
 import com.moneymanager.core.engine.TypedFact
 import com.moneymanager.core.model.AccountIdentifier
@@ -15,6 +14,7 @@ import com.moneymanager.pages.transactions.OpenForm
 import com.moneymanager.pages.transactions.PaymentForm
 import com.moneymanager.pages.transactions.TransactionPages
 import com.moneymanager.test.core.db.onTestDevice
+import com.moneymanager.test.core.db.withTestLedger
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.cancel
@@ -38,16 +38,17 @@ private val NOW = Instant.parse("2026-12-20T00:00:00Z")
 class AccountsPagesTest {
     private fun sample(
         size: Int = 0,
-        test: suspend (MoneyManagerDatabase, AccountsPages) -> Unit,
+        test: suspend (Ledger, AccountsPages) -> Unit,
     ) = runTest {
-        withInMemoryLedger { database ->
+        withTestLedger { ledger ->
+            val database = ledger.database
             generateSampleData(database, SampleSize(size), seed = 1, now = NOW)
             var later = 0L
             val pages =
-                AccountsPages(database, { LocalDate(2026, 12, 20) }) {
+                AccountsPages(ledger, { LocalDate(2026, 12, 20) }) {
                     Instant.fromEpochMilliseconds(NOW.toEpochMilliseconds() + ++later).onTestDevice()
                 }
-            test(database, pages)
+            test(ledger, pages)
         }
     }
 
@@ -79,8 +80,8 @@ class AccountsPagesTest {
     @Test
     fun `a database with no accounts lists none`() =
         runTest {
-            withInMemoryLedger { database ->
-                val pages = AccountsPages(database, { LocalDate(2026, 12, 20) }) { NOW.onTestDevice() }
+            withTestLedger { ledger ->
+                val pages = AccountsPages(ledger, { LocalDate(2026, 12, 20) }) { NOW.onTestDevice() }
                 assertTrue(pages.list(emptySet()).isEmpty)
             }
         }
@@ -366,7 +367,8 @@ class AccountsPagesTest {
 
     @Test
     fun `what was held before the first payment is added by a form and offered to be removed when it no longer fits`() =
-        sample { database, pages ->
+        sample { ledger, pages ->
+            val database = ledger.database
             val id = pages.id("Marcus")
             val first = LocalDate.parse(pages.allPayments(id).last().date)
             val saving = CoroutineScope(currentCoroutineContext() + Job())
@@ -374,7 +376,7 @@ class AccountsPagesTest {
                 var later = 1_000_000L
                 val transactions =
                     TransactionPages(
-                        database,
+                        ledger,
                         { Instant.fromEpochMilliseconds(NOW.toEpochMilliseconds() + ++later).onTestDevice() },
                         SaveQueues(saving),
                         TimeZone.UTC,

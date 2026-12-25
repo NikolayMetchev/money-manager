@@ -1,6 +1,6 @@
 package com.moneymanager.pages.setup
 
-import com.moneymanager.core.db.sql.MoneyManagerDatabase
+import com.moneymanager.core.db.Ledger
 import com.moneymanager.core.model.ChangeStamp
 import com.moneymanager.core.queries.SetupQueries
 import com.moneymanager.pages.frame.APPEARANCE
@@ -30,7 +30,7 @@ data class AppPage(
  * each action. What belongs to the device is kept in [memory].
  */
 class SetupPages(
-    database: MoneyManagerDatabase,
+    ledger: Ledger,
     stamp: () -> ChangeStamp,
     private val memory: DeviceMemory,
     private val computersName: String,
@@ -39,11 +39,11 @@ class SetupPages(
     /** Hears of a new look, so that it is shown at once. */
     private val onAppearance: (Appearance) -> Unit = {},
 ) {
-    private val queries = SetupQueries(database)
-    val people = PeoplePages(database, stamp)
-    val assets = AssetPages(database, stamp)
-    val categories = CategoryPages(database, stamp)
-    val places = PlacePages(database, stamp)
+    private val queries = SetupQueries(ledger.database)
+    val people = PeoplePages(ledger, stamp)
+    val assets = AssetPages(ledger, stamp)
+    val categories = CategoryPages(ledger, stamp)
+    val places = PlacePages(ledger, stamp)
 
     /** The strategies in use, by name. */
     suspend fun strategies(): List<String> = queries.strategies().filterNot { it.removed }.map { it.name }

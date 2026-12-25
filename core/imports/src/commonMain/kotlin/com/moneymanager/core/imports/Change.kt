@@ -25,7 +25,7 @@ class Change internal constructor(
 
 /** Works out [request] on a copy of the ledger, so that pages go on showing what is saved meanwhile. */
 suspend fun Ledger.previewOnCopy(request: ImportRequest): Change =
-    onCopyOf {
+    changeOnCopy {
         runCatchingCancellable { it.previewRequest(request) }.getOrElse { failed ->
             if (failed !is IllegalArgumentException) throw failed
             ImportPreview.refused(failed)
@@ -34,14 +34,26 @@ suspend fun Ledger.previewOnCopy(request: ImportRequest): Change =
 
 /**
  * As [previewOnCopy], but what changes no transaction except those of [known] is saved at once, which the report then says.
- * The work is done once either way.
+ * The work is done once, and again if something else was saved while it was done: nobody has been asked anything yet.
  */
 suspend fun Ledger.applyUnlessMoreOnCopy(
     request: ImportRequest,
     known: Set<Long>,
-): Change = onCopyOf { it.applyUnlessMore(request, known) }
+): Change = untilCurrent { changeOnCopy { it.applyUnlessMore(request, known) } }
 
-private suspend fun Ledger.onCopyOf(work: suspend (MoneyManagerDatabase) -> ImportPreview): Change {
+internal suspend fun untilCurrent(work: suspend () -> Change): Change {
+    var change = work()
+    var tries = 1
+    while (change.report.status == RequestStatus.STALE && tries++ < TRIES) {
+        change = work()
+    }
+    return change
+}
+
+private const val TRIES = 3
+
+/** Works out [work] on a copy of the ledger, for what makes its request from what the database holds. */
+suspend fun Ledger.changeOnCopy(work: suspend (MoneyManagerDatabase) -> ImportPreview): Change {
     // The copy has no lock, so it is asked here.
     writeLock?.let {
         val refused = ImportPreview.refused(LedgerLockedException(it)).report

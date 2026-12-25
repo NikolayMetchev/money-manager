@@ -27,6 +27,7 @@ kmp_library(
         "//core/queries",
     ],
     deps = [
+        "//core/imports",
         "//core/model",
         "//pages/accounts",
         "//pages/frame",

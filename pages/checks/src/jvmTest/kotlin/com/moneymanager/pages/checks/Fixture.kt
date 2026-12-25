@@ -2,7 +2,6 @@ package com.moneymanager.pages.checks
 
 import com.moneymanager.bigdecimal.BigDecimal
 import com.moneymanager.core.db.sql.MoneyManagerDatabase
-import com.moneymanager.core.db.withInMemoryLedger
 import com.moneymanager.core.engine.FileBatch
 import com.moneymanager.core.engine.ImportRequest
 import com.moneymanager.core.engine.applyRequest
@@ -23,6 +22,7 @@ import com.moneymanager.core.model.SourceRow
 import com.moneymanager.core.model.Standing
 import com.moneymanager.core.model.StatedFigure
 import com.moneymanager.test.core.db.onTestDevice
+import com.moneymanager.test.core.db.withTestLedger
 import kotlinx.coroutines.test.runTest
 import kotlinx.datetime.LocalDate
 import kotlin.time.Instant
@@ -86,10 +86,11 @@ internal fun pages(
     vararg files: FileBatch,
     test: suspend (ChecksPages, MoneyManagerDatabase) -> Unit,
 ) = runTest {
-    withInMemoryLedger { database ->
+    withTestLedger { ledger ->
+        val database = ledger.database
         database.applyRequest(ImportRequest(files.toList(), NOW.onTestDevice())).requireSaved()
         var later = 0L
-        val pages = ChecksPages(database) { Instant.fromEpochMilliseconds(NOW.toEpochMilliseconds() + ++later).onTestDevice() }
+        val pages = ChecksPages(ledger) { Instant.fromEpochMilliseconds(NOW.toEpochMilliseconds() + ++later).onTestDevice() }
         test(pages, database)
     }
 }

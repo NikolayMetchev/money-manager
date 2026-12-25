@@ -467,9 +467,9 @@ balances are the same, on the files of the tests and on [real ones](#g-groundwor
 - [x] **U11c. What U11b left for the pages.** The previews of Why, and what it saves at once, are worked out on a copy of
   the database. `mm import` holds back what [without asking](../design/ui/sources.md#without-asking) would, adds the rest,
   and lists what waits.
-- [ ] **U11d. The other previews on a copy.** Accounts, Transactions, To do, Checks, Pay, History and Set-up still work
-  theirs out in the database itself. Each should use `Ledger.previewOnCopy` and `applyUnlessMoreOnCopy` (`core/imports`),
-  as Why does. Done after U8a and U10a.
+- [x] **U11d. The other previews on a copy.** Accounts, Transactions, To do, Checks, Pay, History and Set-up work theirs
+  out on a copy of the database, and so does what they save without asking, as Why does. Such a save is worked out again
+  if something else was saved meanwhile. Their pages take the open `Ledger` rather than its database.
 - [x] **U12. Build:** [Sources](../design/ui/sources.md), with adding and the report. The list, a source's page with its rows or
   what its download asked, adding files, looking through folders and downloading, the report before and after with Undo, and
   read again, remove, restore and erase. In `pages/sources` and `screens/sources`; the desktop app shows them.

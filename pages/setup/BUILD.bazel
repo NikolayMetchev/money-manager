@@ -28,6 +28,7 @@ kmp_library(
     ],
     deps = [
         "//core/engine",
+        "//core/imports",
         "//core/model",
         "//core/strategy",
         "//pages/accounts",
@@ -46,7 +47,6 @@ kmp_test(
     associate = ":setup",
     jvm_deps = [
         "//bazel/kmp/deps:kotlin_test",
-        "//core/db",
         "//core/engine",
         "//core/model",
         "//core/sampledata",
@@ -59,6 +59,7 @@ kmp_test(
         "//pages/accounts",
         "//pages/why",
         "@maven_kmp//:sqldelight_async_extensions",
+        "//core/db",
     ],
     jvm_srcs = glob(["src/jvmTest/kotlin/**/*.kt"]),
 )

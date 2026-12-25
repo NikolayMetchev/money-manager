@@ -7,7 +7,6 @@ import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.v2.runComposeUiTest
-import com.moneymanager.core.db.withInMemoryLedger
 import com.moneymanager.core.sampledata.SampleSize
 import com.moneymanager.core.sampledata.generateSampleData
 import com.moneymanager.pages.frame.Place
@@ -15,6 +14,7 @@ import com.moneymanager.pages.history.ChangePages
 import com.moneymanager.pages.history.HistoryPages
 import com.moneymanager.screens.frame.AppFrame
 import com.moneymanager.test.core.db.onTestDevice
+import com.moneymanager.test.core.db.withTestLedger
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
@@ -37,12 +37,13 @@ class HistoryScreensTest {
         test: ComposeUiTest.() -> Unit,
     ) {
         runBlocking {
-            withInMemoryLedger { database ->
+            withTestLedger { ledger ->
+                val database = ledger.database
                 if (sample) generateSampleData(database, SampleSize(0), seed = 1, now = NOW)
                 var later = 0L
                 val stamp = { Instant.fromEpochMilliseconds(NOW.toEpochMilliseconds() + ++later).onTestDevice() }
                 val screens =
-                    HistoryScreens(HistoryPages(database), ChangePages(database, stamp), CoroutineScope(Dispatchers.Unconfined))
+                    HistoryScreens(HistoryPages(database), ChangePages(ledger, stamp), CoroutineScope(Dispatchers.Unconfined))
                 runComposeUiTest {
                     setContent { AppFrame(listOf(screens), Place.HISTORY) }
                     test()
