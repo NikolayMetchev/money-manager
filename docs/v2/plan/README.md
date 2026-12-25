@@ -559,8 +559,9 @@ balances are the same, on the files of the tests and on [real ones](#g-groundwor
 - [x] **U19b. A correction that a removal carried over is undone with its change.** When a source is removed, a decision is made
   again for another record. It now remembers which one it says again, so undoing the change that first made it withdraws
   both, and doesn't take the copy for a later change once the source is back.
-- [ ] **U19c. A removal keeps the latest word.** A decision that a later one had already replaced is carried over too, and its
-  new copy is then the latest: the older description comes back.
+- [x] **U19c. A removal keeps the latest word.** A decision that a removal makes again for another record is as old as the
+  one it says again, so it doesn't replace what was said since, whether that was a description, a chosen record or that it
+  happened.
 - [x] **U20. Build:** History. All changes with their filters, the folding of alike lines and "Go to", the page of one
   change with what it made, changed and removed, and undoing with its preview first. A payment's and a source's history
   lead to it.
