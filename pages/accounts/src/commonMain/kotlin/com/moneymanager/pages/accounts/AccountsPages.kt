@@ -203,6 +203,8 @@ class AccountsPages(
     ): Merging? {
         val first = accounts.account(account) ?: return null
         val second = accounts.account(with) ?: return null
+        // Once merged, both lead to the one that stayed.
+        if (first.account.key == second.account.key) return null
         val firstStays = if (first.own != second.own) first.own else first.payments >= second.payments
         val [survivor, other] = if (firstStays) first to second else second to first
         return Merging(

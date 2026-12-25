@@ -154,11 +154,12 @@ internal fun PaneScope.MergePane(
                 }
                 Form(
                     PageAction("Merge", !asking.busy, writes = true) {
-                        asking.ask(onSaved = { open(AccountRef(merging.survivor.id)) }) {
+                        // The account that this was opened from is part of the other now, or has a new name.
+                        asking.ask(onSaved = { replaceOpener(AccountRef(merging.survivor.id)) }) {
                             pages.merge(merging.survivor, merging.other, shown)
                         }
                     },
-                    onCancel = { open(AccountRef(ref.account)) },
+                    onCancel = ::close,
                 ) {}
             }
         }
