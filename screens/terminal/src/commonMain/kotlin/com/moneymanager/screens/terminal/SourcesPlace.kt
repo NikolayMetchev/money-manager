@@ -18,10 +18,12 @@ import com.moneymanager.files.freeName
 import com.moneymanager.files.isRegularFile
 import com.moneymanager.files.readBytes
 import com.moneymanager.files.writeAtomically
+import com.moneymanager.pages.frame.TypePayRef
 import com.moneymanager.pages.parts.Standing
 import com.moneymanager.pages.sources.ExportedSource
 import com.moneymanager.pages.sources.FolderRef
 import com.moneymanager.pages.sources.RunState
+import com.moneymanager.pages.sources.SourcePage
 import com.moneymanager.pages.sources.SourceRef
 import com.moneymanager.pages.sources.sourceGroups
 import com.moneymanager.pages.sources.waitingCount
@@ -68,6 +70,7 @@ internal val SOURCE_KEYS =
         KeyBinding("x", "Remove it, or leave it out"),
         KeyBinding("s", "Read it as a strategy"),
         KeyBinding("t", "Type what a PDF says"),
+        KeyBinding("p", "Type it as a payslip or P60"),
         KeyBinding("e", "Export it to a folder"),
         KeyBinding("Esc", "Back"),
     )
@@ -290,6 +293,7 @@ internal fun SourcePlace(
             "s read it as".takeIf { page?.unread?.readAs?.isNotEmpty() == true },
             if (waiting) "x leave it out" else "x remove",
             "t type what it says".takeIf { page?.pdf == true },
+            "p type it as a payslip or P60".takeIf { page?.typedAsPay == true && !scope.locked },
             "e export".takeIf { page?.overview?.source?.kind in EXPORTED },
         )
     val header = listOfNotNull(page?.let { heading(it.overview.source.name) }, note(offers.joinToString(" · ")))
@@ -319,10 +323,8 @@ internal fun SourcePlace(
                 if (waiting) runs.leaveOutFile(key) else runs.remove(setOf(key))
             }
 
-            "t" -> {
-                if (!current.pdf) return false
-                scope.session.sourcesState.typing = source
-                return true
+            "t", "p" -> {
+                return scope.typeFrom(source, current, event.key)
             }
 
             else -> {
@@ -338,4 +340,17 @@ internal fun SourcePlace(
     }
 
     Page(header, lines, cursor, width, scope.height, ::keys)
+}
+
+/** The keys that type what a PDF says: into its payments, or into a payslip or P60. */
+private fun PlaceScope.typeFrom(
+    source: Long,
+    page: SourcePage,
+    key: String,
+): Boolean {
+    val typing = key == "t" && page.pdf
+    val asPay = key == "p" && page.typedAsPay && !locked
+    if (typing) session.sourcesState.typing = source
+    if (asPay) session.open(TypePayRef(source))
+    return typing || asPay
 }

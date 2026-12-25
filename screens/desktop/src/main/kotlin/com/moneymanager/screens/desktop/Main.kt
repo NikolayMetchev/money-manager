@@ -52,6 +52,7 @@ import com.moneymanager.pages.frame.deviceName
 import com.moneymanager.pages.frame.opening
 import com.moneymanager.pages.parts.PageAction
 import com.moneymanager.pages.sources.ReportRef
+import com.moneymanager.pages.wizard.AppFolderPlaces
 import com.moneymanager.pages.wizard.StartPages
 import com.moneymanager.remotestorage.googledrive.GOOGLE_DRIVE_PROVIDER_ID
 import com.moneymanager.remotestorage.googledrive.GoogleOAuthDefaults
@@ -158,7 +159,7 @@ private suspend fun run(
             val ledger = checkNotNull(databases.current.value) { "Files are added to a database that is open. Name one with --db." }
             ledger.database.applyRequest(ImportRequest(files, ChangeStamp(Clock.System.now(), app.device()))).requireSaved()
         }
-        val start = StartPages(databases, cloud, DesktopPlaces, account, gone)
+        val start = StartPages(databases, cloud, AppFolderPlaces, account, gone)
         val cloudPages = CloudPages(databases, cloud, memory, scope, leaving::settle)
         application(exitProcessOnExit = false) { MainWindow(app, databases, start, cloudPages, leaving) }
     } finally {

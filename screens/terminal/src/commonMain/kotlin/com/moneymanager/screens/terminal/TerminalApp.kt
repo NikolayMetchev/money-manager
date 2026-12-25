@@ -22,18 +22,55 @@ import com.jakewharton.mosaic.ui.TextStyle
 import com.moneymanager.credentialvault.VaultState
 import com.moneymanager.files.expandTilde
 import com.moneymanager.pages.accounts.AccountRef
+import com.moneymanager.pages.accounts.MergeRef
+import com.moneymanager.pages.accounts.OrderRef
+import com.moneymanager.pages.accounts.ThroughRef
+import com.moneymanager.pages.accounts.UnidentifiedRef
+import com.moneymanager.pages.checks.OwnCheckRef
+import com.moneymanager.pages.checks.UncheckedRef
+import com.moneymanager.pages.frame.AccountQuestionsRef
+import com.moneymanager.pages.frame.BalanceCheckRef
 import com.moneymanager.pages.frame.ChangeRef
+import com.moneymanager.pages.frame.ComparedEventRef
+import com.moneymanager.pages.frame.ComparisonRef
+import com.moneymanager.pages.frame.NotCountedRef
+import com.moneymanager.pages.frame.PageRef
 import com.moneymanager.pages.frame.Place
 import com.moneymanager.pages.frame.TransactionRef
+import com.moneymanager.pages.frame.TypePayRef
+import com.moneymanager.pages.pay.CorrectPayslipRef
+import com.moneymanager.pages.pay.CorrectYearRef
+import com.moneymanager.pages.pay.FillPayslipRef
+import com.moneymanager.pages.pay.FillYearRef
+import com.moneymanager.pages.pay.MissingPayRef
+import com.moneymanager.pages.pay.NewPayslipRef
+import com.moneymanager.pages.pay.PaidWithoutRef
+import com.moneymanager.pages.pay.PayYearRef
+import com.moneymanager.pages.pay.PayslipRef
+import com.moneymanager.pages.pay.PensionRef
+import com.moneymanager.pages.setup.AssetPageRef
+import com.moneymanager.pages.setup.CategoryRef
+import com.moneymanager.pages.setup.ConnectionRef
+import com.moneymanager.pages.setup.LocationRef
+import com.moneymanager.pages.setup.PersonRef
+import com.moneymanager.pages.setup.SetupPage
+import com.moneymanager.pages.setup.SetupRef
+import com.moneymanager.pages.setup.StrategyPageRef
 import com.moneymanager.pages.sources.FolderRef
 import com.moneymanager.pages.sources.SourceRef
+import com.moneymanager.pages.spending.SpendingCategoryRef
+import com.moneymanager.pages.spending.UncategorisedRef
+import com.moneymanager.pages.todo.QuestionPageRef
+import com.moneymanager.pages.transactions.AddPaymentRef
+import com.moneymanager.pages.transactions.ListWindow
+import com.moneymanager.pages.transactions.TransactionListRef
 import com.moneymanager.terminal.fit
 import kotlinx.coroutines.flow.MutableStateFlow
 
 private val GLOBAL_KEYS =
     listOf(
         KeyBinding("Tab  →  ←", "Next / previous place"),
-        KeyBinding("1 … ${PLACES.size}", "Go to a place"),
+        KeyBinding("1 … 9  0", "Go to a place"),
         KeyBinding("↑  ↓  PgUp  PgDn", "Move through a list"),
         KeyBinding("Esc", "Back, or dismiss the message"),
         KeyBinding("o", "Open or create another database"),
@@ -107,16 +144,26 @@ fun TerminalApp(controller: TerminalController) {
 
     fun global(event: KeyEvent): Boolean {
         val current = controller.database?.session ?: return false
-        val tab = event.key.toIntOrNull()
+        val tab = event.key.toIntOrNull()?.let { if (it == 0) 10 else it }
         val at = PLACES.indexOf(current.place)
         when {
             event.key == "?" -> help = true
+
+            // What waits to be agreed to is answered first.
+            current.proposal != null -> return false
+
             event.key == "q" -> controller.quit()
+
             event.key == "o" -> controller.chooseDatabase()
+
             event.key == "Escape" -> if (prompter.notice != null) prompter.notice = null else current.back()
+
             event.key == "Tab" || event.key == "ArrowRight" -> current.goTo(PLACES[(at + 1) % PLACES.size])
+
             event.key == "ArrowLeft" -> current.goTo(PLACES[(at - 1 + PLACES.size) % PLACES.size])
+
             tab != null && tab in 1..PLACES.size -> current.goTo(PLACES[tab - 1])
+
             else -> return false
         }
         return true
@@ -163,29 +210,208 @@ private fun Body(
         .collectAsState()
     val open = ledger ?: return
     val coroutines = rememberCoroutineScope()
-    val scope = PlaceScope(session, session.pages(open), prompter, width, height, coroutines)
+    val locked by open.writeLocks.collectAsState()
+    val pages = session.pages(open)
+    val scope = PlaceScope(session, pages, prompter, width, height, coroutines, locked != null)
+    SaveWatch(scope, pages.payments.saves, "This changes more than this payment") { it }
+    SaveWatch(scope, pages.spending.saves, "This changes more than these payments") { emptyList() }
+    val proposal = session.proposal
+    if (proposal != null) {
+        ProposalPage(scope, proposal)
+        return
+    }
     when (val shown = session.navigation.current) {
-        is Shown.AtPlace -> {
-            when (shown.place) {
-                Place.ACCOUNTS -> AccountsPlace(scope)
-                Place.TRANSACTIONS -> TransactionsPlace(scope)
-                Place.SOURCES -> SourcesPlace(scope)
-                Place.HISTORY -> HistoryPlace(scope)
-                Place.SET_UP -> SetUpPlace(scope)
-                else -> Unit
-            }
+        is Shown.AtPlace -> PlaceBody(scope, shown.place)
+        is Shown.AtPage -> PageBody(scope, shown.ref)
+    }
+}
+
+@Composable
+private fun PlaceBody(
+    scope: PlaceScope,
+    place: Place,
+) {
+    when (place) {
+        Place.OVERVIEW -> OverviewPlace(scope)
+        Place.ACCOUNTS -> AccountsPlace(scope)
+        Place.TRANSACTIONS -> TransactionsPlace(scope)
+        Place.PAY -> PayPlace(scope)
+        Place.SPENDING -> SpendingPlace(scope)
+        Place.TO_DO -> ToDoPlace(scope, account = null)
+        Place.SOURCES -> SourcesPlace(scope)
+        Place.CHECKS -> ChecksPlace(scope)
+        Place.HISTORY -> HistoryPlace(scope)
+        Place.SET_UP -> SetUpPlace(scope)
+    }
+}
+
+@Composable
+private fun PageBody(
+    scope: PlaceScope,
+    ref: PageRef,
+) {
+    when (ref) {
+        is AccountRef -> {
+            AccountPlace(scope, ref)
         }
 
-        is Shown.AtPage -> {
-            when (val ref = shown.ref) {
-                is AccountRef -> AccountPlace(scope, ref)
-                is TransactionRef -> TransactionPlace(scope, ref.transaction, ref.change)
-                is SourceRef -> SourcePlace(scope, ref.source)
-                is ChangeRef -> ChangePlace(scope, ref.change)
-                is FolderRef -> FolderPlacePage(scope, ref.folder)
-                else -> Unit
-            }
+        is TransactionRef -> {
+            TransactionPlace(scope, ref.transaction, ref.change)
         }
+
+        is SourceRef -> {
+            SourcePlace(scope, ref.source)
+        }
+
+        is ChangeRef -> {
+            ChangePlace(scope, ref.change)
+        }
+
+        is FolderRef -> {
+            FolderPlacePage(scope, ref.folder)
+        }
+
+        is QuestionPageRef -> {
+            QuestionPlace(scope, ref)
+        }
+
+        is NotCountedRef -> {
+            NotCountedPlace(scope, ref)
+        }
+
+        is AccountQuestionsRef -> {
+            ToDoPlace(scope, ref.account)
+        }
+
+        is AboutRef -> {
+            AboutPlace(scope, ref)
+        }
+
+        is SetupRef -> {
+            SetupPagePlace(scope, ref)
+        }
+
+        is PersonRef -> {
+            PersonPlace(scope, ref)
+        }
+
+        is AssetPageRef -> {
+            AssetPlace(scope, ref)
+        }
+
+        is CategoryRef -> {
+            CategoryPlace(scope, ref)
+        }
+
+        is LocationRef -> {
+            LocationPlace(scope, ref)
+        }
+
+        is StrategyPageRef -> {
+            StrategyPlace(scope, ref)
+        }
+
+        is ConnectionRef -> {
+            ConnectionPlace(scope, ref)
+        }
+
+        WizardRef -> {
+            WizardPlace(scope)
+        }
+
+        is PayslipRef -> {
+            PayslipPlace(scope, ref)
+        }
+
+        is PayYearRef -> {
+            PayYearPlace(scope, ref)
+        }
+
+        is PensionRef -> {
+            PensionPlace(scope, ref)
+        }
+
+        is MissingPayRef, is PaidWithoutRef -> {
+            MissingPayPlace(scope, ref)
+        }
+
+        is FillPayslipRef, NewPayslipRef, is FillYearRef, is CorrectPayslipRef, is CorrectYearRef, is TypePayRef -> {
+            PayFormPlace(scope, ref)
+        }
+
+        is BalanceCheckRef -> {
+            BalancePlace(scope, ref)
+        }
+
+        is ComparisonRef -> {
+            ComparisonPlace(scope, ref)
+        }
+
+        is ComparedEventRef -> {
+            EventPlace(scope, ref)
+        }
+
+        UncheckedRef -> {
+            UncheckedPlace(scope)
+        }
+
+        OwnCheckRef -> {
+            OwnCheckPlace(scope)
+        }
+
+        is SpendingCategoryRef -> {
+            SpendingCategoryPlace(scope, ref)
+        }
+
+        is UncategorisedRef -> {
+            UncategorisedPlace(scope, ref)
+        }
+
+        is PaymentFormRef -> {
+            PaymentFormPlace(scope, ref)
+        }
+
+        is AddPaymentRef -> {
+            PaymentFormPlace(scope, ref)
+        }
+
+        is JoinRef -> {
+            JoinPlace(scope, ref)
+        }
+
+        is TransactionListRef -> {
+            TransactionsPlace(
+                scope,
+                scope.session.transactionLists.getOrPut(ref) {
+                    TransactionsState().apply {
+                        narrow(ref.filter)
+                        window = ListWindow(at = ref.at)
+                    }
+                },
+            )
+        }
+
+        is MergeRef -> {
+            MergePlace(scope, ref)
+        }
+
+        is OrdersRef -> {
+            OrdersPlace(scope, ref)
+        }
+
+        is OrderRef -> {
+            OrderPlace(scope, ref)
+        }
+
+        is ThroughRef -> {
+            ThroughPlace(scope, ref)
+        }
+
+        is UnidentifiedRef -> {
+            UnidentifiedPlace(scope, ref)
+        }
+
+        else -> {}
     }
 }
 
@@ -217,15 +443,19 @@ private fun TabBar(
     selected: Place?,
     width: Int,
 ) {
-    val labels =
-        listOf(" Money Manager " to TextStyle.Bold) +
-            PLACES.mapIndexed { index, place ->
-                " ${index + 1} ${place.title} " to if (place == selected) TextStyle.Invert else TextStyle.Unspecified
-            }
+    fun labels(titled: (Place) -> Boolean) =
+        PLACES.mapIndexed { index, place ->
+            val number = (index + 1) % PLACES.size
+            val label = if (titled(place)) " $number ${place.title} " else " $number "
+            label to if (place == selected) TextStyle.Invert else TextStyle.Unspecified
+        }
+    val full = listOf(" Money Manager " to TextStyle.Bold) + labels { true }
+    // A narrow terminal names only the place that is open.
+    val shownLabels = if (full.sumOf { it.first.length } <= width) full else labels { it == selected }
     // Cut where the terminal ends rather than wrapping or running off it.
     Row {
         var remaining = width
-        for ([label, style] in labels) {
+        for ([label, style] in shownLabels) {
             if (remaining <= 0) break
             val shown = fit(label, remaining)
             Text(shown, textStyle = style)
@@ -302,7 +532,12 @@ private fun HelpOverlay(
                     Place.TRANSACTIONS -> TRANSACTIONS_KEYS
                     Place.SOURCES -> SOURCES_KEYS
                     Place.HISTORY -> HISTORY_KEYS
-                    else -> SET_UP_KEYS
+                    Place.OVERVIEW -> OVERVIEW_KEYS
+                    Place.PAY -> PAY_KEYS
+                    Place.SPENDING -> SPENDING_KEYS
+                    Place.TO_DO -> TODO_KEYS
+                    Place.CHECKS -> CHECKS_KEYS
+                    Place.SET_UP -> SET_UP_KEYS
                 }
             }
 
@@ -312,7 +547,10 @@ private fun HelpOverlay(
                     is TransactionRef -> TRANSACTION_KEYS
                     is ChangeRef -> CHANGE_KEYS
                     is FolderRef -> FOLDER_KEYS
-                    else -> SOURCE_KEYS
+                    is SourceRef -> SOURCE_KEYS
+                    is QuestionPageRef -> QUESTION_KEYS
+                    is PaymentFormRef, is AddPaymentRef -> PAYMENT_FORM_KEYS
+                    else -> emptyList()
                 }
             }
 
@@ -341,5 +579,27 @@ private fun HelpOverlay(
             Text(fit(line, inner), textStyle = if (title) TextStyle.Bold else TextStyle.Unspecified)
         }
         Text(fit("? or Esc to close", inner), textStyle = TextStyle.Dim)
+    }
+}
+
+@Composable
+private fun SetupPagePlace(
+    scope: PlaceScope,
+    ref: SetupRef,
+) {
+    when (ref.page) {
+        SetupPage.PEOPLE -> PeoplePlace(scope, ref)
+        SetupPage.ASSETS -> AssetsPlace(scope, ref)
+        SetupPage.CATEGORIES -> CategoriesPlace(scope, ref)
+        SetupPage.STRATEGIES -> StrategiesPlace(scope, ref)
+        SetupPage.CONNECTIONS -> ConnectionsPlace(scope, ref)
+        SetupPage.FOLDERS -> FoldersPlace(scope, ref)
+        SetupPage.LOCATIONS -> LocationsPlace(scope, ref)
+        SetupPage.DEFAULTS -> DefaultsPlace(scope, ref)
+        SetupPage.DATABASE -> DatabasePlace(scope, ref)
+        SetupPage.DATABASES -> DatabasesPlace(scope, ref)
+        SetupPage.CREDENTIALS -> CredentialsPlace(scope, ref)
+        SetupPage.APP -> AppPlace(scope, ref)
+        SetupPage.CATALOGUE -> CataloguePlace(scope, ref)
     }
 }

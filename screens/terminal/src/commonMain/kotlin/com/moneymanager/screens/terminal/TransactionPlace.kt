@@ -1,8 +1,13 @@
 package com.moneymanager.screens.terminal
 
 import androidx.compose.runtime.Composable
+import com.jakewharton.mosaic.ui.Color
 import com.moneymanager.core.queries.AccountKey
+import com.moneymanager.pages.parts.PageAction
 import com.moneymanager.pages.sources.SourceRef
+import com.moneymanager.pages.todo.QuestionPageRef
+import com.moneymanager.pages.transactions.RowModel
+import com.moneymanager.pages.transactions.TransactionActions
 import com.moneymanager.pages.why.FactPart
 import com.moneymanager.pages.why.History
 import com.moneymanager.pages.why.TransactionWhy
@@ -11,12 +16,15 @@ internal val TRANSACTION_KEYS =
     listOf(
         KeyBinding("Enter", "Show or hide what a line rests on"),
         KeyBinding("o", "Open the account of an amount, at this payment"),
+        KeyBinding("m", "What can be done with the payment"),
         KeyBinding("Esc", "Back"),
     )
 
 private class TransactionRead(
     val why: TransactionWhy,
     val history: History,
+    val actions: TransactionActions?,
+    val question: QuestionPageRef?,
 )
 
 @Composable
@@ -30,7 +38,14 @@ internal fun TransactionPlace(
     val width = scope.width
     val read =
         read(pages.ledger, transaction) {
-            pages.why.transaction(transaction)?.let { TransactionRead(it, pages.why.history(transaction)) }
+            pages.why.transaction(transaction)?.let {
+                TransactionRead(
+                    it,
+                    pages.why.history(transaction),
+                    pages.payments.actions(transaction),
+                    pages.toDo.aboutTransaction(transaction),
+                )
+            }
         }
     val value = read.value
 
@@ -80,6 +95,17 @@ internal fun TransactionPlace(
                     if (amount.date.isNotEmpty()) add(note("    ${amount.date}"))
                     amount.parts.forEach { [name, figure] -> add(note(columns("    $name", figure.toString(), width))) }
                 }
+                value.actions?.let { actionsSaid(scope, it) }
+                value.question?.let { question ->
+                    add(
+                        Line(
+                            "There is a question about it in To do",
+                            key = "question",
+                            color = Color.Yellow,
+                            open = { scope.session.open(question) },
+                        ),
+                    )
+                }
                 if (value.history.lines.isNotEmpty()) add(heading("History"))
                 for (entry in value.history.lines) {
                     add(Line("${entry.title} · ${entry.at} · ${entry.device}", key = "change ${entry.change}"))
@@ -109,6 +135,89 @@ internal fun TransactionPlace(
         val amount = value?.why?.amounts?.firstOrNull { chosen == "amount ${it.leg}" }
         val account = amount?.key as? AccountKey.Linked
         if (event.key == "o" && account != null) scope.session.openAccount(account.id, transaction)
-        event.key == "o"
+        if (event.key == "m" && value?.actions != null) scope.transactionMenu(value.actions, value.question)
+        event.key == "o" || event.key == "m"
     }
 }
+
+/** The category of a payment, and what it refunds or is refunded by. */
+private fun MutableList<Line>.actionsSaid(
+    scope: PlaceScope,
+    actions: TransactionActions,
+) {
+    actions.category?.let { add(note("Category: $it")) }
+
+    fun linked(row: RowModel) =
+        add(
+            Line(columns("  ${row.name} · ${row.date}", row.amounts.joinToString("  "), scope.width), key = "linked ${row.id}", open = {
+                scope.session.openTransaction(row.id)
+            }),
+        )
+    actions.refundOf?.let {
+        add(heading("Refunds"))
+        linked(it)
+    }
+    if (actions.refunds.isNotEmpty()) add(heading("Refunded by"))
+    actions.refunds.forEach(::linked)
+}
+
+private fun PlaceScope.transactionMenu(
+    found: TransactionActions,
+    question: QuestionPageRef?,
+) {
+    val payments = pages.payments
+    val id = found.id
+    menu(
+        "This payment",
+        listOfNotNull(
+            question?.let { PageAction("See in To do") { session.open(it) } },
+            PageAction("Change", writes = true) { session.open(PaymentFormRef(id)) },
+            if (found.voided) {
+                PageAction("It did happen", writes = true) { payments.happened(id) }
+            } else {
+                PageAction("It didn't happen", writes = true) {
+                    ask("Why it didn't happen") { if (it.isNotBlank()) payments.didNotHappen(id, it) }
+                }
+            },
+            PageAction("Join with another", writes = true) { session.open(JoinRef(id)) }.takeIf { !found.voided },
+            PageAction("Find the purchase that it refunds", writes = true) { findPurchase(id) }
+                .takeIf { found.mayRefund && found.refundOf == null },
+            found.refundOf?.let { purchase ->
+                PageAction("It isn't a refund", writes = true) { payments.refund(id, purchase.id, refunds = false) }
+            },
+            PageAction("Category", writes = true) { pickCategory { payments.categorise(id, it) } },
+            PageAction("Remove", writes = true) {
+                act {
+                    if (prompter.confirm("Remove it? Only you typed it, and it can be undone", default = false)) {
+                        payments.remove(id)
+                        session.back()
+                    }
+                }
+            }.takeIf { found.typed },
+        ),
+    )
+}
+
+private fun PlaceScope.findPurchase(refund: Long) =
+    act {
+        val found = pages.payments.purchases(refund)
+        if (found.isEmpty()) {
+            prompter.warn("No earlier payment fits")
+        } else {
+            val options =
+                found.map { purchase ->
+                    purchase to
+                        listOf(purchase.row.date, purchase.row.name, purchase.row.amounts.joinToString("  "), purchase.refunded)
+                            .filter(String::isNotEmpty)
+                            .joinToString(" · ")
+                }
+            pickOne("What does this refund?", options, null) { pages.payments.refund(refund, it.row.id) }
+        }
+    }
+
+/** Chooses a category, or none. */
+internal fun PlaceScope.pickCategory(apply: (Long?) -> Unit) =
+    act {
+        val categories = pages.payments.choices().categories
+        pickOne("Category", listOf<Pair<Long?, String>>(null to "No category") + categories.map { it.id to it.name }, null, apply)
+    }

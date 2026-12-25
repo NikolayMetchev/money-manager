@@ -539,7 +539,7 @@ The list of strategies, the published catalogue, adding a strategy's file and th
 |---|---|
 | **Phone** | Nothing of the strategy can't be changed. The three things aren't side by side: see below. A PDF's page isn't beside its lines. "As text" shows the file, and editing it there is left out |
 | **Browser** | Trying an API whose server refuses a web page, which is said. SQLite files, where they can't be read |
-| **Terminal** | The editor. A strategy is edited as its file, in the person's own editor. It can be listed and exported, and adding it says what differs and what is wrong. Trying a file and showing each record with its rule numbers needs a command of its own |
+| **Terminal** | The editor. A strategy is edited as its file, in the person's own editor. It can be listed and exported, and adding it says what differs and what is wrong. A command of its own, `mm try-strategy`, tries a file and shows each record with its rule numbers |
 | **Commands** | The same as the terminal |
 
 On a phone the three things follow one another. The rows lead to a row, which shows its record, and each number there leads to

@@ -15,7 +15,7 @@ class HistoryPlaceTest {
             terminal(ledgers) { _, _ ->
                 screen(::databaseOpen)
 
-                press("4")
+                press("9")
                 screen { it.contains("statement.csv was added") }
                 press("Enter")
                 val change = screen { it.contains("u Undo") }
@@ -34,7 +34,7 @@ class HistoryPlaceTest {
             terminal(ledgers) { _, _ ->
                 screen(::databaseOpen)
 
-                press("4")
+                press("9")
                 screen { it.contains("statement.csv was added") }
                 press("Enter")
                 screen { it.contains("Weekly shop") }
