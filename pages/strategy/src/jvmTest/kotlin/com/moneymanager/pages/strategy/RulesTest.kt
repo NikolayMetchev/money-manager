@@ -59,7 +59,7 @@ class RulesTest {
         for (textRule in listOf(false, true)) {
             for (addition in Then().additions(textRule)) {
                 val added = addition.add(Then())
-                val words = added.slots().map { it.label } + added.otherParts()
+                val words = added.slots().map { it.label }
                 assertTrue(words.isNotEmpty() && words.all { it.isNotBlank() }, addition.label)
             }
         }

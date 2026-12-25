@@ -8,6 +8,8 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.Role
@@ -24,12 +26,17 @@ import com.moneymanager.pages.strategy.RuleList
 import com.moneymanager.pages.strategy.RuleUse
 import com.moneymanager.pages.strategy.Slot
 import com.moneymanager.pages.strategy.additions
+import com.moneymanager.pages.strategy.blocks
 import com.moneymanager.pages.strategy.changed
+import com.moneymanager.pages.strategy.formatAdvice
+import com.moneymanager.pages.strategy.givenView
+import com.moneymanager.pages.strategy.holdsFor
 import com.moneymanager.pages.strategy.ifInWords
 import com.moneymanager.pages.strategy.inWords
-import com.moneymanager.pages.strategy.otherParts
+import com.moneymanager.pages.strategy.names
+import com.moneymanager.pages.strategy.renamedLine
 import com.moneymanager.pages.strategy.rulesOf
-import com.moneymanager.pages.strategy.slots
+import com.moneymanager.pages.strategy.textOn
 import com.moneymanager.screens.parts.PickerButton
 import com.moneymanager.screens.parts.PickerRow
 import com.moneymanager.screens.parts.PickerRows
@@ -78,19 +85,35 @@ internal fun RuleListEditor(
         val problems = state.problems.filter { it.path == list.path(index) || it.path.startsWith(list.path(index) + ".") }
         val chosen = state.list == list && state.rule == index
         RuleCard(
+            state,
+            session,
+            list,
             index,
             rule,
             // It stays open while something in it is missing.
-            open = chosen || problems.isNotEmpty() || (rule.then.slots().isEmpty() && rule.then.otherParts().isEmpty()),
+            open = chosen || problems.isNotEmpty() || rule.then.blocks().isEmpty(),
             use = use?.let { it[index] ?: RuleUse(0, false) },
             problems = problems,
-            textRule = list == RuleList.Text,
-            columns = state.columns(),
             onToggle = { session.chooseRule(list, if (chosen) null else index) },
         ) { change ->
             session.change { it.changed(list, change) }
-            if (change is RuleChange.Move) session.chooseRule(list, (index + change.by).coerceIn(rules.indices))
-            if (change is RuleChange.Remove) session.chooseRule(list, null)
+            when (change) {
+                // What is chosen stays with its rule.
+                is RuleChange.Move -> {
+                    session.chooseRule(list, (index + change.by).coerceIn(rules.indices))
+                }
+
+                is RuleChange.Copy -> {
+                    session.chooseRule(list, index + 1)
+                }
+
+                is RuleChange.Remove -> {
+                    state.rule?.takeIf { it != index }?.let { session.chooseRule(list, if (it > index) it - 1 else it) }
+                        ?: session.chooseRule(list, null)
+                }
+
+                else -> {}
+            }
         }
     }
     TextAction(
@@ -101,19 +124,43 @@ internal fun RuleListEditor(
     )
 }
 
-/** What a value can name: the sample's columns, else the strategy's. */
-internal fun EditorState.columns(): List<String> =
-    reading?.columns?.takeIf { it.isNotEmpty() } ?: draft?.recognise?.let { it.columns + it.optional }.orEmpty()
+/** What the form of the rule numbered [index] knows: the columns, and what the chosen row holds. */
+@Composable
+private fun editing(
+    state: EditorState,
+    list: RuleList,
+    index: Int,
+): Editing {
+    val names = state.names(list)
+    // A text rule reads lines rather than rows, and a request's rules have no sample yet.
+    val reading = state.reading.takeIf { list == RuleList.Records }
+    val row = state.chosenRow
+    return remember(reading, row, index, names) {
+        if (reading == null) {
+            Editing(names)
+        } else {
+            val number = reading.rows.firstOrNull { it.row == row }?.number
+            Editing(
+                names,
+                given = { value, kind -> row?.let { reading.givenView(it, value, index, kind) }?.inWords(number ?: 0) },
+                read = { value -> row?.let { reading.textOn(it, value, index) } },
+                advice = { time -> reading.formatAdvice(time, index) },
+                holds = { conditions -> reading.holdsFor(conditions, index) },
+            )
+        }
+    }
+}
 
 @Composable
 private fun RuleCard(
+    state: EditorState,
+    session: EditorSession,
+    list: RuleList,
     index: Int,
     rule: Rule,
     open: Boolean,
     use: RuleUse?,
     problems: List<Problem>,
-    textRule: Boolean,
-    columns: List<String>,
     onToggle: () -> Unit,
     onChange: (RuleChange) -> Unit,
 ) {
@@ -135,25 +182,9 @@ private fun RuleCard(
         }
         if (open) {
             problems.forEach { Words(it.message, style = Theme.type.small, color = Theme.colours.wrong) }
-            TextInput(rule.name.orEmpty(), { replace(rule.copy(name = it.ifBlank { null })) }, "Name")
-            Words("If", style = Theme.type.heading)
-            ConditionsEditor(rule.conditions, columns) { replace(rule.copy(conditions = it)) }
-            Words("Then", style = Theme.type.heading)
-            rule.then.slots().forEach { slot -> SlotEditor(slot, columns) { replace(rule.copy(then = it)) } }
-            rule.then.otherParts().forEach {
-                Words("$it: changed under As text", style = Theme.type.small, color = Theme.colours.quiet)
+            CompositionLocalProvider(LocalEditing provides editing(state, list, index)) {
+                OpenRule(state, session, list, rule, ::replace)
             }
-            PickerButton(
-                "Add to Then",
-                rows = { query ->
-                    PickerRows(
-                        rule.then
-                            .additions(textRule)
-                            .filter { it.label.contains(query, ignoreCase = true) }
-                            .map { addition -> PickerRow(addition.label) { replace(rule.copy(then = addition.add(rule.then))) } },
-                    )
-                },
-            )
             FlowRow(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
                 TextAction(PageAction("Move up") { onChange(RuleChange.Move(index, -1)) })
                 TextAction(PageAction("Move down") { onChange(RuleChange.Move(index, 1)) })
@@ -168,12 +199,67 @@ private fun RuleCard(
     }
 }
 
+@Composable
+private fun OpenRule(
+    state: EditorState,
+    session: EditorSession,
+    list: RuleList,
+    rule: Rule,
+    replace: (Rule) -> Unit,
+) {
+    val textRule = list == RuleList.Text
+    TextInput(rule.name.orEmpty(), { replace(rule.copy(name = it.ifBlank { null })) }, "Name")
+    Words("If", style = Theme.type.heading)
+    ConditionsEditor(rule.conditions) { replace(rule.copy(conditions = it)) }
+    Words("Then", style = Theme.type.heading)
+    val kinds =
+        state.draft
+            ?.rulesOf(list)
+            .orEmpty()
+            .flatMap { it.then.lines.entries }
+            .mapNotNull { [name, line] -> line.standing?.let { it to name } }
+            .groupBy({ it.first }, { it.second })
+            .mapValues { it.value.distinct().size }
+    rule.then.blocks().forEach { block ->
+        val name = block.line
+        val standing = name?.let { rule.then.lines[it]?.standing }
+        BlockEditor(
+            block,
+            rule.then,
+            rename =
+                name?.takeIf { (kinds[standing] ?: 0) > 1 }?.let { from ->
+                    { to -> session.change { it.renamedLine(list, from, to) } }
+                },
+        ) { replace(rule.copy(then = it)) }
+    }
+    PickerButton(
+        "Add to Then",
+        rows = { query ->
+            PickerRows(
+                rule.then
+                    .additions(textRule)
+                    .filter { it.label.contains(query, ignoreCase = true) }
+                    .map { addition -> PickerRow(addition.label) { replace(rule.copy(then = addition.add(rule.then))) } },
+            )
+        },
+    )
+}
+
 private fun Rule.summary(): String =
-    (
-        then.slots().filterIsInstance<Slot.Values>().map { "${it.label}: ${it.value.inWords()}" } +
-            then.slots().filterIsInstance<Slot.Named>().map { "${it.name}: ${it.value.inWords()}" } +
-            then.otherParts()
-    ).joinToString("  ·  ")
+    then
+        .blocks()
+        .flatMap { block ->
+            block.slots
+                .mapNotNull { slot ->
+                    when (slot) {
+                        is Slot.Values -> "${slot.label}: ${slot.value.inWords()}"
+                        is Slot.Named -> "${slot.name}: ${slot.value.inWords()}"
+                        is Slot.Plain -> "${slot.label}: ${slot.text}".takeIf { slot.text.isNotEmpty() }
+                        is Slot.Flag -> slot.label.takeIf { slot.ticked }
+                        is Slot.Choice -> null
+                    }
+                }.ifEmpty { listOfNotNull(block.title) }
+        }.joinToString("  ·  ")
         .ifEmpty { "Nothing yet" }
 
 private fun RuleUse.inWords(): String =

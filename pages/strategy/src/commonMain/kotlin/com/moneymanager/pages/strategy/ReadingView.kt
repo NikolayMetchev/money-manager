@@ -74,6 +74,7 @@ class ReadingView(
     val lines: List<TextLineView>,
     private val output: StrategyOutput,
     private val results: Map<SourceRow, RowResult>,
+    internal val sample: Sample,
 ) {
     val leftOut: Int = rows.count { it.standing == RowStanding.LEFT_OUT }
     val unreadable: Int = rows.count { it.standing == RowStanding.UNREADABLE }
@@ -185,7 +186,7 @@ private fun ImportLine.written(): String {
     return figure(amount, asset.inWords(), decimals, signs).toString()
 }
 
-private fun EventTime.written(): String =
+internal fun EventTime.written(): String =
     when (this) {
         is EventTime.DateOnly -> {
             dateText(date)
@@ -247,5 +248,5 @@ internal fun Sample.view(): ReadingView {
             ?.lines
             .orEmpty()
             .map { TextLineView(it.line.line, it.line.text, it.applied) }
-    return ReadingView(columns, rows, output.records.size, lines, output, results)
+    return ReadingView(columns, rows, output.records.size, lines, output, results, this)
 }
