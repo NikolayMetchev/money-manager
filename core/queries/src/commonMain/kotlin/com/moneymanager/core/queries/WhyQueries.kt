@@ -130,6 +130,43 @@ data class GonePayment(
     val waiting: List<FateWaiting>,
 )
 
+/** Where one fact of an account, a person or an asset was read. */
+data class FactPlace(
+    val source: SourceSummary,
+    /** The cells of a file that were read, by row. */
+    val cells: Map<RowPosition, Set<Long>>,
+    /** The items of a download that it was read from, with the fields that were used marked. */
+    val items: List<ItemAt>,
+)
+
+/** One fact of an entity that was added or removed. */
+data class EntityFactChange(
+    val entity: Long,
+    val added: Boolean,
+    /** As `entity_history.fact` names it, such as `OWNER`. */
+    val fact: String,
+    val label: String,
+    val value: String,
+    /** What the entity is called, or was. */
+    val entityName: String,
+    /** What [value] is called, where it is the id of another entity or of a location. */
+    val valueName: String,
+)
+
+/** One change in the history of an entity. */
+data class EntityHistoryEntry(
+    val cause: ChangeCause,
+    /** This change made the entity. */
+    val made: Boolean,
+    val facts: List<EntityFactChange>,
+)
+
+/** An entity and those merged into it, whose history is one. */
+data class EntityHistory(
+    val entities: Set<Long>,
+    val entries: List<EntityHistoryEntry>,
+)
+
 /** What the pages of Why and History read, beyond [DetailQueries]. */
 class WhyQueries(
     private val database: MoneyManagerDatabase,
@@ -250,6 +287,101 @@ class WhyQueries(
                 item.fields(path, used),
                 database.itemFate(answer.source_id, request, path),
             )
+        }
+
+    /** Where the fact [fact] of an entity was read. Null if it is gone. */
+    suspend fun factPlace(fact: Long): FactPlace? =
+        database.transactionWithResult {
+            val queries = database.accountPagesQueries
+            val source = queries.sourceOfFact(fact).awaitAsOneOrNull() ?: return@transactionWithResult null
+            val cells =
+                queries
+                    .factCells(fact)
+                    .awaitAsList()
+                    .groupBy { RowPosition(it.sheet, it.row_number) }
+                    .mapValues { [_, of] -> of.map { it.column_number }.toSet() }
+            val items =
+                queries
+                    .factPaths(fact)
+                    .awaitAsList()
+                    .groupBy { it.request_id to itemPath(it.path).ifEmpty { "$" } }
+                    .mapNotNull { [place, paths] ->
+                        val [request, path] = place
+                        item(request, path, paths.map { it.path }.toSet())
+                    }
+            FactPlace(sources.require(source), cells, items)
+        }
+
+    /** Every change that added or removed a fact of [entity] or of one merged into it, newest first. */
+    suspend fun entityHistory(entity: Long): EntityHistory =
+        database.transactionWithResult {
+            val queries = database.accountPagesQueries
+            val merges =
+                database.entitiesQueries
+                    .activeMerges()
+                    .awaitAsList()
+                    .associate { it.entity_id to it.into_entity_id }
+
+            fun survivor(id: Long) = generateSequence(id) { merges[it] }.take(merges.size + 1).last()
+            val target = survivor(entity)
+            val members = listOf(target) + merges.keys.filter { survivor(it) == target }
+            val rows = queries.entityHistoryRows(members, members.map { it.toString() }).awaitAsList()
+            val saidBy =
+                rows
+                    .map { it.id }
+                    .chunked(IN_LIMIT)
+                    .flatMap { queries.entityHistorySources(it).awaitAsList() }
+                    .toSet()
+            val calendars =
+                database.settingsQueries
+                    .holidayCalendars()
+                    .awaitAsList()
+                    .associate { it.id.toString() to it.name }
+            val names = mutableMapOf<Long, String>()
+
+            suspend fun named(id: Long): String =
+                names.getOrPut(id) {
+                    database.entitiesQueries.entityName(id).awaitAsOneOrNull()
+                        ?: database.historyQueries.entityNameWas(id).awaitAsOneOrNull()
+                        ?: "Something that is gone"
+                }
+            val made = mutableMapOf<Long, Long>()
+            // The oldest first name of each is the change that made it.
+            for (row in rows) if (row.fact == "SHOWN_NAME") made[row.entity_id] = row.change_id
+            val entries =
+                rows.groupBy { it.change_id }.map { [change, ofChange] ->
+                    val facts =
+                        ofChange.map { row ->
+                            val valueName =
+                                when (row.fact) {
+                                    "OWNER", "NOT_OWNER", "MERGED_INTO", "FEE_ACCOUNT" -> {
+                                        row.value_
+                                            .toLongOrNull()
+                                            ?.let { named(it) }
+                                            .orEmpty()
+                                    }
+
+                                    "LOCATION" -> {
+                                        calendars[row.value_].orEmpty()
+                                    }
+
+                                    else -> {
+                                        ""
+                                    }
+                                }
+                            EntityFactChange(
+                                row.entity_id,
+                                row.action == "ADDED",
+                                row.fact,
+                                row.label,
+                                row.value_,
+                                named(row.entity_id),
+                                valueName,
+                            )
+                        }
+                    EntityHistoryEntry(cause(change, saidBy), made[target] == change, facts)
+                }
+            EntityHistory(members.toSet(), entries)
         }
 
     /** Every change that made or altered a transaction, newest first, with what each altered. */

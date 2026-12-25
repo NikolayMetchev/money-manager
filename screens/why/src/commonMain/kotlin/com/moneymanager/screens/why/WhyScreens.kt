@@ -2,6 +2,7 @@ package com.moneymanager.screens.why
 
 import com.moneymanager.pages.frame.PageRef
 import com.moneymanager.pages.frame.TransactionRef
+import com.moneymanager.pages.why.FactPlaceRef
 import com.moneymanager.pages.why.SourcePlaceRef
 import com.moneymanager.pages.why.WhyPages
 import com.moneymanager.screens.frame.PaneContent
@@ -15,7 +16,8 @@ class WhyScreens(
     override fun page(ref: PageRef): PaneContent? =
         when (ref) {
             is TransactionRef -> ({ TransactionPage(pages, ref, extras) })
-            is SourcePlaceRef -> ({ SourcePage(pages, ref) })
+            is SourcePlaceRef -> ({ SourcePage(pages, ref) { pages.place(ref.leg, ref.line) } })
+            is FactPlaceRef -> ({ SourcePage(pages, ref) { pages.factPlace(ref.fact) } })
             else -> null
         }
 }

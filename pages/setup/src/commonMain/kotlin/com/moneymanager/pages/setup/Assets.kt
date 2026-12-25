@@ -16,6 +16,8 @@ import com.moneymanager.pages.accounts.written
 import com.moneymanager.pages.frame.PageRef
 import com.moneymanager.pages.parts.Figure
 import com.moneymanager.pages.parts.matchesQuery
+import com.moneymanager.pages.why.according
+import com.moneymanager.pages.why.sourcesOf
 
 data class AssetRow(
     val id: Long,
@@ -107,6 +109,8 @@ data class AssetPage(
     /** Every name and code, with who says it. */
     val names: List<NameLine>,
     val symbols: List<Symbol>,
+    /** Who says the name it has. */
+    val why: List<NameLine>,
     val details: List<DetailLine>,
     val merged: List<MergedLine>,
     val deletable: Boolean,
@@ -150,9 +154,12 @@ internal fun assetPage(detail: AssetDetail): AssetPage {
         "Nothing says what kind it is".takeIf { detail.kind == null },
         holding.map { it.second },
         emptied.map { it.second },
-        detail.names.map { NameLine(it.name, "Name", according(it.said), TypedFact.Name(it.name)) } +
-            detail.codes.map { NameLine(it.value, it.type, according(it.said), codeFact(it.type, it.value)) },
+        detail.names.map { NameLine(it.name, "Name", according(it.said), TypedFact.Name(it.name), sourcesOf(it.said)) } +
+            detail.codes.map {
+                NameLine(it.value, it.type, according(it.said), codeFact(it.type, it.value), sourcesOf(it.said))
+            },
         detail.codes.map { Symbol(it.type, it.value) },
+        listOf(NameLine(detail.name, "Name", according(detail.shownName), null, sourcesOf(detail.shownName))),
         detail.details.map { DetailLine(it.type, it.value) },
         detail.merged.map { MergedLine(it.name, "Merged on ${dayText(it.at.take(DAY_LENGTH))}", it.decision) },
         detail.deletable,

@@ -177,6 +177,12 @@ class QuerySpeedTest {
         timed("why, what it rests on", Limits.PART) { database.explainTransaction(detail.id)!! }
         val why = WhyQueries(database)
         timed("history of a transaction", Limits.PART) { why.history(detail.id) }
+        val entity = (ledger.payee.key as AccountKey.Linked).id
+        timed("history of a payee", Limits.PART) { why.entityHistory(entity) }
+        val names = timed("about a payee", Limits.PART) { DetailQueries(database).entity(entity)!! }
+        names.shownName.givers
+            .firstOrNull()
+            ?.let { giver -> timed("where a fact was read", Limits.PART) { why.factPlace(giver.fact) } }
         val sources = SourceQueries(database)
         val list = timed("sources", Limits.PART) { sources.list(100) }
         timed("sources, all of them", Limits.PART) { sources.listing() }

@@ -50,6 +50,7 @@ import com.moneymanager.screens.parts.Section
 import com.moneymanager.screens.parts.TextAction
 import com.moneymanager.screens.parts.Theme
 import com.moneymanager.screens.parts.Words
+import com.moneymanager.screens.why.SaidRow
 
 private val CHART_HEIGHT = 120.dp
 
@@ -214,7 +215,7 @@ internal fun LazyListScope.aboutPart(
                     if (opens != null) {
                         LinkRow(line.value, onClick = { scope.open(opens) })
                     } else {
-                        ListRow(line.value, about = line.says)
+                        with(scope) { SaidRow(line.value, line.says, line.sources) }
                     }
                     Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
                         line.removal?.let { removal ->

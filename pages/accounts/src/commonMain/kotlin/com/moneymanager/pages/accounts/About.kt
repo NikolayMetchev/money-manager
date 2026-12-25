@@ -8,6 +8,10 @@ import com.moneymanager.core.queries.AccountEntry
 import com.moneymanager.core.queries.AccountKey
 import com.moneymanager.core.queries.Said
 import com.moneymanager.pages.frame.PageRef
+import com.moneymanager.pages.why.FactSource
+import com.moneymanager.pages.why.according
+import com.moneymanager.pages.why.day
+import com.moneymanager.pages.why.sourcesOf
 
 /** How one line of About is taken away. */
 sealed interface Removal {
@@ -38,6 +42,8 @@ data class AboutLine(
     val opens: PageRef? = null,
     /** What can be moved to another account. */
     val move: TypedFact? = null,
+    /** Each source that says it, to open at the place. */
+    val sources: List<FactSource> = emptyList(),
 )
 
 data class AboutSection(
@@ -60,8 +66,6 @@ private const val BANK_PARTS = 3
 
 private const val NUMBER_PARTS = 2
 
-private const val SOURCES_NAMED = 2
-
 /** The identifier as the engine keeps it, so that taking it away finds it. */
 internal fun identifier(
     type: String,
@@ -77,14 +81,16 @@ internal fun identifier(
     }
 }
 
-private fun according(said: Said): String {
-    val named = said.sources.take(SOURCES_NAMED)
-    val rest = said.sources.size - named.size
-    val who = named + listOfNotNull(" more".takeIf { rest > 0 }, "you".takeIf { said.byYou })
-    if (who.isEmpty()) return ""
-    val list = if (who.size == 1) who.single() else "${who.dropLast(1).joinToString()} and ${who.last()}"
-    return "According to $list"
-}
+/** A line that sources say, and that a person can take away or move. */
+private fun saidLine(
+    value: String,
+    said: Said,
+    removal: Removal? = null,
+    move: TypedFact? = null,
+): AboutLine = AboutLine(value, according(said), removal, move = move, sources = sourcesOf(said))
+
+/** What a person decided has no source, and says when. */
+private fun decided(at: String): String = "Decided by you on ${day(at)}"
 
 internal fun aboutPage(
     about: AccountAbout,
@@ -93,21 +99,32 @@ internal fun aboutPage(
 ): About {
     val sections =
         listOf(
-            AboutSection("Shown as", listOf(AboutLine(about.name, if (about.nameChosen) "Chosen by you" else according(about.shownName)))),
+            AboutSection(
+                "Shown as",
+                listOf(
+                    if (about.nameChosen) {
+                        AboutLine(about.name, "Chosen by you", sources = sourcesOf(about.shownName))
+                    } else {
+                        saidLine(about.name, about.shownName)
+                    },
+                ),
+            ),
             AboutSection(
                 "Also called",
                 about.names.map {
                     val fact = TypedFact.Name(it.name)
-                    AboutLine(it.name, according(it.said), Removal.Fact(fact), move = fact)
+                    saidLine(it.name, it.said, Removal.Fact(fact), move = fact)
                 } +
-                    about.patterns.map { AboutLine("Any name like ${it.pattern}", "According to you", Removal.Decision(it.decision)) } +
+                    about.patterns.map {
+                        AboutLine("Any name like ${it.pattern}", decided(it.at), Removal.Decision(it.decision))
+                    } +
                     about.institutionNames.map {
-                        AboutLine("When ${it.institution} says ${it.name}", "According to you", Removal.Decision(it.decision))
+                        AboutLine("When ${it.institution} says ${it.name}", decided(it.at), Removal.Decision(it.decision))
                     } +
                     about.through.map {
-                        AboutLine(
+                        saidLine(
                             "When it says ${it.pattern} money goes through this account",
-                            according(it.said),
+                            it.said,
                             Removal.Fact(TypedFact.Through(it.pattern)),
                         )
                     },
@@ -116,10 +133,10 @@ internal fun aboutPage(
                 "Numbers",
                 about.identifiers.map {
                     val fact = TypedFact.AccountId(identifier(it.type, it.value))
-                    AboutLine("${it.type} ${it.value}", according(it.said), Removal.Fact(fact), move = fact)
+                    saidLine("${it.type} ${it.value}", it.said, Removal.Fact(fact), move = fact)
                 },
             ),
-            AboutSection("Owner", about.owners.map { AboutLine(it.name, according(it.said), Removal.Fact(TypedFact.Owner(it.person))) }),
+            AboutSection("Owner", about.owners.map { saidLine(it.name, it.said, Removal.Fact(TypedFact.Owner(it.person))) }),
             AboutSection(
                 "Fees go to",
                 listOfNotNull(
