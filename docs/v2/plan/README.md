@@ -637,8 +637,9 @@ balances are the same, on the files of the tests and on [real ones](#g-groundwor
   two copies and the question before closing, choosing a database, and the wizard with the catalogue, the defaults,
   folders and the copy. The desktop app uses them. The wizard's connections step and shared strategies come with U22a's
   pages.
-- [ ] **U28a. A lock greys out what writes.** Pressing something that writes while the database is locked says why, but it
-  still looks as if it can be chosen.
+- [x] **U28a. A lock greys out what writes.** A page's action says whether it writes, and so do the shared tick box, choices,
+  picker and link row. All of them are greyed while `LocalWriteLock` holds a reason, which the desktop app provides from the
+  database's lock. A dialog that is open when the lock arrives can't be saved either.
 
 **Then what goes across all of them:**
 

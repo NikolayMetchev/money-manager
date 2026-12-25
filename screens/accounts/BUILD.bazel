@@ -54,6 +54,8 @@ kmp_test(
         "@maven_kmp//:kotlinx_coroutines_core",
         "@maven_kmp//:kotlinx_datetime",
         "//pages/frame",
+        "//screens/parts",
+        "@maven_kmp//:androidx_compose_runtime",
     ],
     jvm_flags = [
         "-Djava.awt.headless=true",

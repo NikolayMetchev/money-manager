@@ -71,13 +71,13 @@ fun CatalogueContent(pages: CataloguePages) {
         val lines = shown.matching(search)
         if (lines.isEmpty()) Empty("Nothing matches")
         if (shown.addable.isNotEmpty()) {
-            TextAction(PageAction("Add all (${shown.addable.size})", !working) { add(shown.addable) })
+            TextAction(PageAction("Add all (${shown.addable.size})", !working, writes = true) { add(shown.addable) })
         }
         lines.forEach { line ->
             Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(10.dp), Alignment.CenterVertically) {
                 Words(line.name, Modifier.weight(1f), Theme.type.name)
                 Words(line.says, style = Theme.type.small, color = Theme.colours.quiet)
-                line.offers?.let { offer -> TextAction(PageAction(offer, !working) { add(listOf(line)) }) }
+                line.offers?.let { offer -> TextAction(PageAction(offer, !working, writes = true) { add(listOf(line)) }) }
             }
             Rule()
         }

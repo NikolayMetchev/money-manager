@@ -22,6 +22,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -293,11 +294,14 @@ fun LinkRow(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     says: String = "",
+    writes: Boolean = false,
 ) {
+    val choosable = offered(writes)
     Row(
         modifier
             .fillMaxWidth()
-            .clickable(role = Role.Button, onClick = onClick)
+            .alpha(if (choosable) 1f else DISABLED_ALPHA)
+            .clickable(enabled = choosable, role = Role.Button, onClick = onClick)
             .touchable(38.dp)
             .padding(vertical = 6.dp),
         horizontalArrangement = Arrangement.spacedBy(12.dp),

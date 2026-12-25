@@ -60,10 +60,10 @@ internal fun PaneScope.PersonPane(
             facts = listOfNotNull(page.since.ifEmpty { null }, "A favourite".takeIf { page.favourite }),
             actions =
                 listOf(
-                    PageAction(if (page.favourite) "★ A favourite" else "☆ Make a favourite") {
+                    PageAction(if (page.favourite) "★ A favourite" else "☆ Make a favourite", writes = true) {
                         asking.ask { pages.people.favourite(id, !page.favourite) }
                     },
-                    PageAction("Rename") { dialog = PersonDialog.RENAME },
+                    PageAction("Rename", writes = true) { dialog = PersonDialog.RENAME },
                 ),
             back = back,
             answer = { PersonAnswer(page) },
@@ -71,7 +71,7 @@ internal fun PaneScope.PersonPane(
         ) {
             item("busy") { if (asking.busy) WorkingOut() }
             item("names") {
-                Names("Also called", page.names, "Add a name", { dialog = PersonDialog.NAME }) { fact ->
+                Names(page.names, { dialog = PersonDialog.NAME }) { fact ->
                     asking.ask { pages.people.removeFact(id, fact) }
                 }
             }
@@ -89,7 +89,7 @@ internal fun PaneScope.PersonPane(
                             onClick = { open(account.ref) },
                         )
                     }
-                    TextAction(PageAction("Add one of theirs") { dialog = PersonDialog.ACCOUNT })
+                    TextAction(PageAction("Add one of theirs", writes = true) { dialog = PersonDialog.ACCOUNT })
                 }
             }
             item("payments") { Payments(this@PersonPane, page) }
@@ -97,9 +97,9 @@ internal fun PaneScope.PersonPane(
             item("actions") {
                 Column(Modifier.padding(top = 14.dp)) {
                     TextAction(PageAction("Show only ${page.name}'s in the app") { showOnly(setOf(id)) })
-                    TextAction(PageAction("Merge with…") { dialog = PersonDialog.MERGE })
+                    TextAction(PageAction("Merge with…", writes = true) { dialog = PersonDialog.MERGE })
                     if (page.deletable) {
-                        TextAction(PageAction("Delete") { asking.ask(onSaved = ::close) { pages.people.delete(id) } })
+                        TextAction(PageAction("Delete", writes = true) { asking.ask(onSaved = ::close) { pages.people.delete(id) } })
                     }
                 }
             }
@@ -209,28 +209,26 @@ private fun PaneScope.PersonDialogs(
 /** Names and codes folded under what they are, each with who says it. */
 @Composable
 internal fun Names(
-    title: String,
     names: List<NameLine>,
-    add: String,
     onAdd: () -> Unit,
     onRemove: (TypedFact) -> Unit,
 ) {
-    var open by rememberSaveable(title) { mutableStateOf(false) }
+    var open by rememberSaveable("Also called") { mutableStateOf(false) }
     Column {
         if (names.isEmpty()) {
             Remark("No other names")
         } else {
-            Folded(title, open, { open = it }, says = names.joinToString { it.value }) {
+            Folded("Also called", open, { open = it }, says = names.joinToString { it.value }) {
                 names.forEach { line ->
                     ListRow(
                         line.value,
                         about = listOf(line.kind, line.says).filter { it.isNotEmpty() }.joinToString("  ·  "),
                     )
-                    line.fact?.let { fact -> TextAction(PageAction("Remove ${line.value}") { onRemove(fact) }) }
+                    line.fact?.let { fact -> TextAction(PageAction("Remove ${line.value}", writes = true) { onRemove(fact) }) }
                 }
             }
         }
-        TextAction(PageAction(add, run = onAdd))
+        TextAction(PageAction("Add a name", run = onAdd, writes = true))
     }
 }
 
@@ -241,7 +239,7 @@ internal fun LazyListScope.mergedLines(
     merged.forEach { line ->
         item("merged ${line.decision}") {
             ListRow(line.name, about = line.says)
-            TextAction(PageAction("Undo the merge of ${line.name}") { onUndo(line.decision) })
+            TextAction(PageAction("Undo the merge of ${line.name}", writes = true) { onUndo(line.decision) })
         }
     }
 }

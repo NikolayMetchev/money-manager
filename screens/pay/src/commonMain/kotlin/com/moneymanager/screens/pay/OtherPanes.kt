@@ -57,9 +57,9 @@ internal fun PaneScope.MissingPane(
                 actions =
                     listOfNotNull(
                         PageAction("Add the file") { goTo(Place.SOURCES) },
-                        PageAction("Fill it in") { open(page.fill) },
+                        PageAction("Fill it in", writes = true) { open(page.fill) },
                         missing?.let {
-                            PageAction("There was none", !asking.busy) { asking.ask({ close() }) { pages.noPayslip(it) } }
+                            PageAction("There was none", !asking.busy, writes = true) { asking.ask({ close() }) { pages.noPayslip(it) } }
                         },
                     ),
                 back = back,
@@ -100,7 +100,7 @@ private fun PaneScope.YearDetails(
     DetailPage(
         page.title,
         facts = page.facts,
-        actions = listOfNotNull(fill?.let { PageAction("Fill in the ${page.documentName}") { open(it) } }),
+        actions = listOfNotNull(fill?.let { PageAction("Fill in the ${page.documentName}", writes = true) { open(it) } }),
         back = back,
         verdict = listOf(VerdictLine(page.standing, page.verdict)),
     ) {
@@ -163,7 +163,7 @@ private fun Months(
                 Column {
                     Words(line.label)
                     val fill = line.fill
-                    if (fill != null) TextAction(PageAction("Fill in") { scope.open(fill) })
+                    if (fill != null) TextAction(PageAction("Fill in", writes = true) { scope.open(fill) })
                 }
             },
         ) + figures

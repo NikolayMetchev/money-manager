@@ -19,6 +19,7 @@ import com.moneymanager.screens.frame.PaneScope
 import com.moneymanager.screens.frame.ReadContent
 import com.moneymanager.screens.parts.DetailPage
 import com.moneymanager.screens.parts.LinkRow
+import com.moneymanager.screens.parts.LocalWriteLock
 import com.moneymanager.screens.parts.Words
 
 /** A transaction with its Why, one fact's reasons open at a time, and its History. */
@@ -27,14 +28,13 @@ internal fun PaneScope.TransactionPage(
     pages: WhyPages,
     ref: TransactionRef,
     extras: TransactionExtras?,
-    locked: () -> String?,
 ) {
     val result by read(pages, ref.transaction) {
         val why = pages.transaction(ref.transaction)
         Triple(why, if (why == null) pages.gone(ref.transaction) else null, pages.history(ref.transaction))
     }
     ReadContent(result) { [why, gone, history] ->
-        val asking = rememberWhyAsking(pages, ref.transaction, locked)
+        val asking = rememberWhyAsking(pages, ref.transaction)
         if (why == null) {
             Gone(gone, history, asking)
         } else {
@@ -45,8 +45,8 @@ internal fun PaneScope.TransactionPage(
 }
 
 /** What the page says first while nothing can be saved. */
-private fun lockedLine(asking: WhyAsking): VerdictLine? =
-    asking.locked?.let { VerdictLine(Standing.NOT_CHECKED, "Nothing can be changed: $it") }
+@Composable
+private fun lockedLine(): VerdictLine? = LocalWriteLock.current?.let { VerdictLine(Standing.NOT_CHECKED, "Nothing can be changed: $it") }
 
 @Composable
 private fun PaneScope.Gone(
@@ -64,7 +64,7 @@ private fun PaneScope.Gone(
                     Standing.NOT_CHECKED,
                     gone?.because?.let { "${it.title}, ${it.at}" } ?: "It is no longer in the ledger",
                 ),
-                lockedLine(asking),
+                lockedLine(),
             ),
         history = historyPart(history, asking) { open(ChangeRef(it)) },
     ) {
@@ -91,14 +91,13 @@ private fun PaneScope.WhyOf(
     DetailPage(
         why.title,
         facts = listOf(why.date),
-        // What can be done is shown while locked, and can't be chosen.
-        actions = if (asking.locked == null) extras.actions else extras.actions.map { it.copy(enabled = false) },
+        actions = extras.actions,
         back = back,
         answer = { Words(why.common) },
         verdict =
             listOfNotNull(
                 why.didNotHappen.ifEmpty { null }?.let { VerdictLine(Standing.DIFFERS, it) },
-                lockedLine(asking),
+                lockedLine(),
             ),
         history = historyPart(history, asking) { open(ChangeRef(it)) },
     ) {

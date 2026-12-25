@@ -24,6 +24,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
@@ -68,7 +69,7 @@ fun Form(
     modifier: Modifier = Modifier,
     content: @Composable ColumnScope.() -> Unit,
 ) {
-    val submit = save.run.takeIf { save.enabled }
+    val submit = save.run.takeIf { save.choosable }
     CompositionLocalProvider(LocalSubmit provides submit) {
         Column(
             modifier.onKeyEvent { event ->
@@ -351,9 +352,14 @@ fun TickBox(
     onChange: (Boolean) -> Unit,
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
+    writes: Boolean = false,
 ) {
+    val choosable = enabled && offered(writes)
     Row(
-        modifier.toggleable(ticked, enabled = enabled, role = Role.Checkbox, onValueChange = onChange).touchable(30.dp),
+        modifier
+            .alpha(if (choosable) 1f else DISABLED_ALPHA)
+            .toggleable(ticked, enabled = choosable, role = Role.Checkbox, onValueChange = onChange)
+            .touchable(30.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {

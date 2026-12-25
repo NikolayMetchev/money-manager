@@ -74,7 +74,7 @@ fun CloseDialog(
             Words("There are changes here that the cloud hasn't.")
         }
         Form(
-            PageAction("Close", busy == null && (!asksPassword || password.isNotEmpty()), ::close),
+            PageAction("Close", busy == null && (!asksPassword || password.isNotEmpty()), run = ::close),
             onCancel,
         ) {
             if (changedThere) {

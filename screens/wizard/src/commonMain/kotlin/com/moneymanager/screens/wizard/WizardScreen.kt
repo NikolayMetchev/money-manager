@@ -29,6 +29,7 @@ import com.moneymanager.pages.wizard.WizardPages
 import com.moneymanager.pages.wizard.WizardStep
 import com.moneymanager.screens.parts.Empty
 import com.moneymanager.screens.parts.Loading
+import com.moneymanager.screens.parts.LocalWriteLock
 import com.moneymanager.screens.parts.PageColumn
 import com.moneymanager.screens.parts.PageHeading
 import com.moneymanager.screens.parts.PasswordInput
@@ -59,9 +60,12 @@ fun WizardScreen(
     val wizard by produceState<Wizard?>(null, revision) { value = pages.wizard() }
     val scope = rememberCoroutineScope()
 
+    val locked = LocalWriteLock.current != null
+
     fun finish() {
         scope.launch {
-            pages.finish()
+            // A database that was locked while the wizard ran can still be left for. It comes again next time.
+            if (!locked) pages.finish()
             onDone()
         }
     }
@@ -177,7 +181,7 @@ private fun FoldersStep(
         }
     folders?.forEach { Words(it.path) }
     if (folders?.isEmpty() == true) Empty("No folder has been chosen. Files can also be added one at a time.")
-    TextAction(PageAction("Add a folder…") { folder.launch() })
+    TextAction(PageAction("Add a folder…", writes = true) { folder.launch() })
 }
 
 @Composable

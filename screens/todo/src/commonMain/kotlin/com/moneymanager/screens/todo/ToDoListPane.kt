@@ -106,7 +106,7 @@ private fun Saving(
                     },
             )
         }
-        if (state.saved?.undo != null) Notice("Saved", action = PageAction("Undo") { saves.queue.undo() })
+        if (state.saved?.undo != null) Notice("Saved", action = PageAction("Undo", writes = true) { saves.queue.undo() })
     }
 }
 
@@ -118,7 +118,7 @@ internal fun SaveAsking(saves: ToDoSaves) {
     AskDialog(
         "Save this answer",
         asking.preview,
-        PageAction("Save") { saves.queue.answer(true) },
+        PageAction("Save", writes = true) { saves.queue.answer(true) },
         PageAction("Don't save") { saves.queue.answer(false) },
     )
 }

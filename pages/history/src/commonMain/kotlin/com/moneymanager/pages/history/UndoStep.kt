@@ -56,7 +56,7 @@ internal suspend fun undoReport(
             saved,
             context = reportContext(database),
             extra = extra,
-            confirm = if (saved) null else PageAction(ReportKind.UNDOING.confirm) { confirm() },
+            confirm = if (saved) null else PageAction(ReportKind.UNDOING.confirm, writes = true) { confirm() },
             dismiss = PageAction(if (saved) "Close" else "Cancel") { dismiss() },
         )
     val gone = report.transactionsRemoved.size.toLong()

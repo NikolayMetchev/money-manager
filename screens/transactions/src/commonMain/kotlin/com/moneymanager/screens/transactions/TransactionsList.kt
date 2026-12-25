@@ -87,7 +87,7 @@ internal fun PaneScope.TransactionsList(
                 if (choosing != null) {
                     listOf(choosing.cancel)
                 } else {
-                    listOf(PageAction("Add") { open(PaymentFormRef(null)) }, PageAction("Select") { picked = emptySet() })
+                    listOf(PageAction("Add", writes = true) { open(PaymentFormRef(null)) }, PageAction("Select") { picked = emptySet() })
                 }
             PageHeading(choosing?.title ?: "Transactions", actions = actions, back = back)
         }
@@ -168,7 +168,7 @@ private fun PaneScope.Rows(
         if (narrowed) {
             Empty("Nothing fits", actions = listOf(PageAction("Show everything", run = onClear)))
         } else {
-            Empty("Nothing has been added", actions = listOf(PageAction("Add a payment") { open(PaymentFormRef(null)) }))
+            Empty("Nothing has been added", actions = listOf(PageAction("Add a payment", writes = true) { open(PaymentFormRef(null)) }))
         }
         return
     }
@@ -217,7 +217,7 @@ private fun PaneScope.SaveNotices(pages: TransactionPages) {
                 },
         )
     }
-    if (saves.saved?.undo != null) Notice("Saved", action = PageAction("Undo") { pages.saves.undo() })
+    if (saves.saved?.undo != null) Notice("Saved", action = PageAction("Undo", writes = true) { pages.saves.undo() })
 }
 
 @Composable

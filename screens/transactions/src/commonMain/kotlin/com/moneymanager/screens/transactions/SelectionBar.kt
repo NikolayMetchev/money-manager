@@ -64,9 +64,9 @@ internal fun PaneScope.SelectionBar(
                 },
                 listOf(PickerRow("No category") { done { pages.categoriseAll(picked, null) } }),
             )
-        })
-        TextAction(PageAction("Set a detail") { asked = ForAll.DETAIL })
-        TextAction(PageAction("They didn't happen") { asked = ForAll.DIDNT_HAPPEN })
+        }, writes = true)
+        TextAction(PageAction("Set a detail", writes = true) { asked = ForAll.DETAIL })
+        TextAction(PageAction("They didn't happen", writes = true) { asked = ForAll.DIDNT_HAPPEN })
     }
     when (asked) {
         ForAll.DETAIL -> {
@@ -97,7 +97,7 @@ private fun DetailDialog(
         buttons = {
             TextAction(PageAction("Cancel", run = onDone))
             TextAction(
-                PageAction("Save", enabled = name.isNotBlank() && value.isNotBlank()) {
+                PageAction("Save", enabled = name.isNotBlank() && value.isNotBlank(), writes = true) {
                     onSave(name, value)
                     onDone()
                 },
