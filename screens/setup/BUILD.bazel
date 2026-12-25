@@ -26,6 +26,7 @@ kmp_library(
         "//pages/setup",
         "//screens/frame",
         "//screens/parts",
+        "//screens/why",
         "@maven_kmp//:androidx_compose_runtime",
         "@maven_kmp//:androidx_compose_runtime_runtime_saveable",
         "@maven_kmp//:compose_foundation",
@@ -43,7 +44,6 @@ kmp_test(
     jvm_deps = [
         "//bazel/kmp/deps:compose_desktop_current_os",
         "//bazel/kmp/deps:kotlin_test",
-        "//core/db",
         "//core/sampledata",
         "//pages/frame",
         "//pages/setup",
@@ -54,6 +54,9 @@ kmp_test(
         "@maven_kmp//:compose_ui_test_desktop",
         "@maven_kmp//:kotlinx_coroutines_core",
         "//pages/parts",
+        "//pages/why",
+        "//screens/why",
+        "@maven_kmp//:compose_ui_desktop",
     ],
     jvm_flags = [
         "-Djava.awt.headless=true",

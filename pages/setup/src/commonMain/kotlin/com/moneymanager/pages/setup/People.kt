@@ -8,6 +8,7 @@ import com.moneymanager.core.queries.Amount
 import com.moneymanager.core.queries.PersonDetail
 import com.moneymanager.core.queries.PersonEntry
 import com.moneymanager.core.queries.PersonPayment
+import com.moneymanager.core.queries.Said
 import com.moneymanager.pages.accounts.AccountRef
 import com.moneymanager.pages.accounts.assetOrder
 import com.moneymanager.pages.accounts.counted
@@ -17,6 +18,9 @@ import com.moneymanager.pages.accounts.written
 import com.moneymanager.pages.frame.PageRef
 import com.moneymanager.pages.parts.Figure
 import com.moneymanager.pages.parts.Signs
+import com.moneymanager.pages.why.FactSource
+import com.moneymanager.pages.why.according
+import com.moneymanager.pages.why.sourcesOf
 
 data class PersonRow(
     val id: Long,
@@ -75,6 +79,8 @@ data class PersonPage(
     val names: List<NameLine>,
     val details: List<DetailLine>,
     val accounts: List<TheirAccount>,
+    /** What names them and says what they own, each with its sources. */
+    val why: List<NameLine>,
     val years: List<PaymentYear>,
     val merged: List<MergedLine>,
     val deletable: Boolean,
@@ -86,6 +92,8 @@ data class NameLine(
     val kind: String,
     val says: String,
     val fact: TypedFact?,
+    /** Each source that says it, to open at the place. */
+    val sources: List<FactSource> = emptyList(),
 )
 
 /** A detail that a person typed, such as the branch. */
@@ -94,11 +102,23 @@ data class DetailLine(
     val value: String,
 )
 
+/** Who says the name that something is shown by, or that a person chose it. */
+internal fun shownAs(
+    chosen: Boolean,
+    said: Said,
+): String = if (chosen) "Chosen by you" else according(said)
+
 internal fun personPage(
     detail: PersonDetail,
     defaultCurrency: String?,
 ): PersonPage {
     val ours = detail.accounts.filter { it.own }
+    val why =
+        listOf(NameLine(detail.name, "Shown as", shownAs(detail.nameChosen, detail.shownName), null, sourcesOf(detail.shownName))) +
+            detail.accounts.mapNotNull { entry ->
+                val said = detail.owned[(entry.account.key as AccountKey.Linked).id] ?: return@mapNotNull null
+                NameLine(entry.account.name, "Theirs", according(said), null, sourcesOf(said))
+            }
     val held =
         ours
             .flatMap { it.balances }
@@ -119,9 +139,10 @@ internal fun personPage(
         totals(detail.payments.filter { it.amount > BigDecimal.ZERO }, defaultCurrency),
         totals(detail.payments.filter { it.amount < BigDecimal.ZERO }, defaultCurrency),
         "No account is theirs yet".takeIf { detail.accounts.isEmpty() },
-        detail.names.map { NameLine(it.name, "Name", according(it.said), TypedFact.Name(it.name)) },
+        detail.names.map { NameLine(it.name, "Name", according(it.said), TypedFact.Name(it.name), sourcesOf(it.said)) },
         detail.details.map { DetailLine(it.type, it.value) },
         detail.accounts.map { account(it, detail.id) },
+        why,
         detail.payments
             .groupBy { it.date.take(YEAR_LENGTH) }
             .map { [year, payments] ->

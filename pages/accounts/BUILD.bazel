@@ -5,6 +5,7 @@ load("//bazel/kmp:defs.bzl", "kmp_library", "kmp_test")
 # gazelle:kmp_export //core/db
 # gazelle:kmp_export //core/engine
 # gazelle:kmp_export //core/queries
+# gazelle:kmp_export //pages/why
 
 kmp_library(
     name = "accounts",
@@ -25,6 +26,7 @@ kmp_library(
         "//core/db",
         "//core/engine",
         "//core/queries",
+        "//pages/why",
     ],
     deps = [
         "//core/model",

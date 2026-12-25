@@ -28,6 +28,8 @@ data class PersonDetail(
     val details: List<Identifier>,
     /** Theirs, ours and others. */
     val accounts: List<AccountEntry>,
+    /** Who says that each of [accounts] is theirs, by account. */
+    val owned: Map<Long, Said>,
     /** Newest first. */
     val payments: List<PersonPayment>,
     val merged: List<AboutMerge>,

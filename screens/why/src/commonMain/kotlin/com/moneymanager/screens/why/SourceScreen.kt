@@ -29,9 +29,9 @@ import com.moneymanager.core.queries.ItemAt
 import com.moneymanager.core.queries.RowAt
 import com.moneymanager.core.queries.RowPosition
 import com.moneymanager.core.queries.SourceRowEntry
+import com.moneymanager.pages.frame.PageRef
 import com.moneymanager.pages.parts.PageAction
 import com.moneymanager.pages.why.SourcePlace
-import com.moneymanager.pages.why.SourcePlaceRef
 import com.moneymanager.pages.why.WhyPages
 import com.moneymanager.screens.frame.PageRead
 import com.moneymanager.screens.frame.PaneScope
@@ -54,9 +54,10 @@ private const val NAME_SHARE = 0.4f
 @Composable
 internal fun PaneScope.SourcePage(
     pages: WhyPages,
-    ref: SourcePlaceRef,
+    ref: PageRef,
+    find: suspend () -> SourcePlace?,
 ) {
-    val result by read(pages, ref) { pages.place(ref.leg, ref.line) }
+    val result by read(pages, ref) { find() }
     ReadContent(result) { place ->
         when {
             place == null -> DetailPage("This place is gone", back = back)
@@ -85,7 +86,7 @@ private fun PaneScope.Rows(
             if (found == null) return@DetailPage
             item("where") { Where(found, place.rows, at) { at = it } }
             picture?.let { pdfPage(it) }
-            row(found, used)
+            row(found, used, place.usedFor)
             item("became") { Became(found.fate, leftOut, leads(place.sourceId, place.strategy)) }
             val rows = (around as? PageRead.Ready)?.value
             if (rows != null) rowsAround(rows, at, before, after, { before += ROWS_MORE }, { after += ROWS_MORE }) { at = it }
@@ -124,6 +125,7 @@ private fun Where(
 private fun LazyListScope.row(
     found: RowAt,
     used: Set<Long>,
+    usedFor: String,
 ) {
     val cells = found.row.cells
     items(cells.size) { index ->
@@ -131,7 +133,7 @@ private fun LazyListScope.row(
         Named(cell.name.ifEmpty { "Column ${cell.column + 1}" }, cell.value, cell.column in used)
     }
     item("marked") {
-        val says = if (used.isEmpty()) "Nothing here was used: set by the strategy" else "Marked: was used for this amount"
+        val says = if (used.isEmpty()) "Nothing here was used: set by the strategy" else "Marked: was used for $usedFor"
         Words(says, Modifier.padding(vertical = 8.dp), Theme.type.small, Theme.colours.quiet)
     }
 }

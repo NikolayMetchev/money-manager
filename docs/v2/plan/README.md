@@ -397,8 +397,9 @@ balances are the same, on the files of the tests and on [real ones](#g-groundwor
   that replaced one that is gone, an entry of the history opened whole, and nothing offered while the database is locked.
   Built: `PdfQueries` and the drawn page, what a row became with the rules that left things out (`leftOutOf`), and the
   rows around one. What isn't counted yet is shown on its row and on the page of a transaction that is gone.
-- [ ] **U6b. Why and history of accounts, people and assets:** each name, number and owner with the sources that give it.
-  With U10. The pages of people and assets are there since U22, and say who says each name and code.
+- [x] **U6b. Why and history of accounts, people and assets:** each name, number and owner opens to the sources that give
+  it, newest first, and each source to the row or item. The About tab of an account and the pages of a person and an asset
+  have a History, with Undo, which also shows owners and merges at both ends.
 - [x] **U7. Design:** [Transactions](../design/ui/transactions.md), with the form. The list, the page, one form for every
   transaction, joining two, finding a refund's purchase and changing many at once.
 - [x] **U7a. What the form decides, in the engine.** A request can say which account or asset a line is about, that a

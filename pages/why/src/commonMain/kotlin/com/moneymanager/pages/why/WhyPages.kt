@@ -62,6 +62,8 @@ data class SourcePlace(
     val typed: String,
     /** The strategy that read the source, where one did. */
     val strategy: String? = null,
+    /** What the marked cells and fields were used for. */
+    val usedFor: String = "this amount",
 )
 
 /** The pages of Why and History. They read through `core/queries`, and hand the engine one request for each action. */
@@ -114,6 +116,25 @@ class WhyPages(
             items,
             if (used.isEmpty() && items.isEmpty()) evidence.description else "",
             evidence.source.strategy,
+        )
+    }
+
+    /** The History of an account, a person or an asset: every fact added or removed, newest first. */
+    suspend fun entityHistory(entity: Long): History = History(entityHistoryLines(queries.entityHistory(entity)))
+
+    /** Where the fact [fact] of an account, a person or an asset was read. Null if it is gone. */
+    suspend fun factPlace(fact: Long): SourcePlace? {
+        val place = queries.factPlace(fact) ?: return null
+        return SourcePlace(
+            place.source.called(),
+            moment(place.source.producedAt),
+            place.source.id,
+            place.cells.keys.toList(),
+            place.cells,
+            place.items,
+            "",
+            place.source.strategy,
+            usedFor = "this",
         )
     }
 
@@ -170,12 +191,13 @@ class WhyPages(
     }
 
     /**
-     * Does [action] for the page of [transaction]. It is saved if nothing else changes with it. Otherwise, and always
-     * for what takes a payment apart or a change back, nothing is saved and the [Preview] says what would be.
+     * Does [action] for the page of [transaction], or of an account, a person or an asset, which has none. It is saved
+     * if nothing else changes with it. Otherwise, and always for what takes a payment apart or a change back, nothing is
+     * saved and the [Preview] says what would be.
      * A string is why it couldn't be done.
      */
     suspend fun ask(
-        transaction: Long,
+        transaction: Long?,
         action: WhyAction,
     ): Outcome {
         // Working out what changes can take seconds, so it is never done on the thread that draws.
@@ -188,7 +210,7 @@ class WhyPages(
                 }
             val change =
                 when (action) {
-                    is WhyAction.UseThis, is WhyAction.Withdraw -> ledger.applyUnlessMoreOnCopy(request, setOf(transaction))
+                    is WhyAction.UseThis, is WhyAction.Withdraw -> ledger.applyUnlessMoreOnCopy(request, setOfNotNull(transaction))
                     is WhyAction.NotTheSame, is WhyAction.Undo -> ledger.previewOnCopy(request)
                 }
             result(action, change)

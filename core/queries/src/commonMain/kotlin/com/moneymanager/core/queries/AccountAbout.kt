@@ -10,6 +10,21 @@ import com.moneymanager.core.db.sql.MoneyManagerDatabase
 data class Said(
     val sources: List<String>,
     val byYou: Boolean,
+    /** One for each source that says it, newest first. */
+    val givers: List<Giver> = emptyList(),
+)
+
+/** A source that says a fact, with the [fact] to open its place with. */
+data class Giver(
+    val fact: Long,
+    val source: Long,
+    /** The file's name or the connection's; empty for what a person typed, or what has been erased. */
+    val name: String,
+    /** When the source was made. */
+    val at: String,
+    val typed: Boolean,
+    /** It says where it was read: in a cell or at a path. */
+    val placed: Boolean,
 )
 
 data class AboutName(
@@ -38,12 +53,15 @@ data class AboutThrough(
 data class AboutPattern(
     val pattern: String,
     val decision: Long,
+    /** When it was decided. */
+    val at: String,
 )
 
 data class AboutInstitutionName(
     val institution: String,
     val name: String,
     val decision: Long,
+    val at: String,
 )
 
 data class AboutMerge(
@@ -105,19 +123,9 @@ internal suspend fun accountAbout(
             .associate { it.id to it.name }
     val name = linked[target] ?: return null
     val queries = database.accountPagesQueries
-    val sources = queries.factSources(members).awaitAsList().groupBy { it.fact_id }
+    val facts = factsSaid(database, members)
 
-    fun said(facts: List<Long>): Said {
-        val rows = facts.flatMap { sources[it].orEmpty() }
-        return Said(
-            rows
-                .filter { !it.typed }
-                .map { it.name }
-                .filter { it.isNotEmpty() }
-                .distinct(),
-            rows.any { it.typed },
-        )
-    }
+    fun said(of: List<Long>): Said = facts.said(of)
 
     val names =
         queries
@@ -153,9 +161,9 @@ internal suspend fun accountAbout(
             .awaitAsList()
             .groupBy { it.pattern }
             .map { [pattern, rows] -> AboutThrough(pattern, said(rows.map { it.fact_id })) },
-        queries.patternsOfAccount(members).awaitAsList().map { AboutPattern(it.pattern, it.decision_id) },
+        queries.patternsOfAccount(members).awaitAsList().map { AboutPattern(it.pattern, it.decision_id, it.happened_at) },
         queries.institutionNamesOfAccount(members).awaitAsList().map {
-            AboutInstitutionName(it.institution, it.name_key, it.decision_id)
+            AboutInstitutionName(it.institution, it.name_key, it.decision_id, it.happened_at)
         },
         queries.mergesIntoAccount(members).awaitAsList().map {
             AboutMerge(it.entity_id, it.name, it.decision_id, it.happened_at)

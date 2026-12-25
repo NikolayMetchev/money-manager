@@ -55,6 +55,7 @@ import com.moneymanager.screens.spending.SpendingScreens
 import com.moneymanager.screens.strategy.StrategyScreens
 import com.moneymanager.screens.todo.ToDoScreens
 import com.moneymanager.screens.transactions.TransactionScreens
+import com.moneymanager.screens.why.EntityEvidence
 import com.moneymanager.screens.why.WhyScreens
 import com.moneymanager.screens.wizard.WizardContent
 import com.moneymanager.tasks.TaskManager
@@ -101,6 +102,8 @@ internal class Session(
     private val transactionPages = TransactionPages(database, stamp, saves)
     private val spendingPages = SpendingPages(database, today, stamp, saves)
     private val sources = sources(ledger, app.vault, app.device, tasks)
+    private val why = WhyPages(ledger, stamp)
+    private val evidence = EntityEvidence(why)
     private val catalogue = CataloguePages(database, app.device) { Catalogue() }
     private val setup = SetupPages(database, stamp, app.memory, computersName(), catalogue) { app.appearance = it }
 
@@ -138,9 +141,9 @@ internal class Session(
         return listOf(
             OverviewScreens(OverviewPages(database, today, stamp), sources.runs),
             transactions,
-            WhyScreens(WhyPages(ledger, stamp), toDo.extras(transactions)),
+            WhyScreens(why, toDo.extras(transactions)),
             SearchScreens(SearchPages(database, AccountsPages(database, today, stamp))),
-            AccountsScreens(AccountsPages(database, today, stamp)),
+            AccountsScreens(AccountsPages(database, today, stamp), evidence),
             ChecksScreens(ChecksPages(database, stamp), ownCheck),
             PayScreens(PayPages(database, today, stamp)),
             StrategyScreens(EditorPages(database), app.scope),
@@ -150,7 +153,7 @@ internal class Session(
             },
             toDo,
             history,
-            SetupScreens(setup, runWizard),
+            SetupScreens(setup, evidence, runWizard),
         )
     }
 }

@@ -9,24 +9,9 @@ import com.moneymanager.core.db.sql.MoneyManagerDatabase
 private class Members(
     val target: Long,
     val all: List<Long>,
-    private val facts: Map<Long, List<Fact>>,
+    private val facts: FactsSaid,
 ) {
-    class Fact(
-        val source: String,
-        val typed: Boolean,
-    )
-
-    fun said(of: List<Long>): Said {
-        val rows = of.flatMap { facts[it].orEmpty() }
-        return Said(
-            rows
-                .filter { !it.typed }
-                .map { it.source }
-                .filter { it.isNotEmpty() }
-                .distinct(),
-            rows.any { it.typed },
-        )
-    }
+    fun said(of: List<Long>): Said = facts.said(of)
 }
 
 private suspend fun members(
@@ -42,11 +27,25 @@ private suspend fun members(
     fun survivor(id: Long) = generateSequence(id) { merges[it] }.take(merges.size + 1).last()
     val target = survivor(entity)
     val all = listOf(target) + merges.keys.filter { survivor(it) == target }
-    val facts =
-        database.accountPagesQueries.factSources(all).awaitAsList().groupBy({ it.fact_id }) {
-            Members.Fact(it.name, it.typed)
-        }
-    return Members(target, all, facts)
+    return Members(target, all, factsSaid(database, all))
+}
+
+/** Who says that each of the accounts is [person]'s own, by the account it is after merges. */
+private suspend fun owned(
+    database: MoneyManagerDatabase,
+    person: Members,
+): Map<Long, Said> {
+    val rows = database.accountPagesQueries.ownerFactsOfPerson(person.all).awaitAsList()
+    val merges =
+        database.entitiesQueries
+            .activeMerges()
+            .awaitAsList()
+            .associate { it.entity_id to it.into_entity_id }
+    val accounts = rows.map { it.account_id }.distinct()
+    val facts = factsSaid(database, accounts)
+    return rows
+        .groupBy { row -> generateSequence(row.account_id) { merges[it] }.take(merges.size + 1).last() }
+        .mapValues { [_, of] -> facts.said(of.map { it.fact_id }) }
 }
 
 /** The name it is shown by with who says it, and the other names. */
@@ -122,6 +121,7 @@ internal suspend fun personDetail(
         names,
         details(database, members.target),
         accounts,
+        owned(database, members),
         paymentsBetween(database, snapshot, accounts),
         merged(database, members),
         deletable(database, members.target),

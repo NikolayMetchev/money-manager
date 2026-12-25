@@ -11,16 +11,18 @@ import com.moneymanager.pages.frame.PageRef
 import com.moneymanager.pages.frame.Place
 import com.moneymanager.screens.frame.PaneContent
 import com.moneymanager.screens.frame.Screens
+import com.moneymanager.screens.why.EntityEvidence
 
 /** The Accounts place: the list of accounts, the page of each, its orders and merging two. */
 class AccountsScreens(
     private val pages: AccountsPages,
+    private val evidence: EntityEvidence,
 ) : Screens {
     override fun list(place: Place): PaneContent? = if (place == Place.ACCOUNTS) ({ AccountListPane(pages) }) else null
 
     override fun page(ref: PageRef): PaneContent? =
         when (ref) {
-            is AccountRef -> ({ AccountPane(pages, ref) })
+            is AccountRef -> ({ AccountPane(pages, evidence, ref) })
             is UnidentifiedRef -> ({ UnidentifiedPane(pages, ref) })
             is MergeRef -> ({ MergePane(pages, ref) })
             is ThroughRef -> ({ ThroughPane(pages, ref) })

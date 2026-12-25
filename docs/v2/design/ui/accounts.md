@@ -229,7 +229,7 @@ page's Why:
 
 - **Folded, it is the line under the verdict** that tells the account from others: whose it is, the end of its number, and
   where its fees go.
-- **`›` after a file leads to the place in it.** What was typed or decided has none, and says when on being opened.
+- **`›` after a file leads to the place in it.** What was typed has none, and says when on being opened. What was decided says when.
 - **What is wrong is removed here,** whoever said it. A name that a file gives doesn't come back when the file is read again.
 - **A pattern shows what it does as it is typed:** the names that the app has met which it fits, and whose they are now.
 - **There are two kinds of pattern,** and they are asked for in words:
@@ -471,10 +471,10 @@ names its order. It is what the [wizard](setup.md#the-wizard) ends in.
 | Its transactions, with the balance after each | `TransactionQueries.page`, with `TransactionFilter.account`, and `PageAnchor.At` to open at one | 3 seconds a part |
 | Whether it agrees | `CheckQueries.statementBalances`, for all or for one, by the account's id | 10 seconds for all, 3 for one. It comes after the balances |
 | What it is worth | `CheckQueries.worth` | 1 second |
-| About | `DetailQueries.entity`, which [U6 adds](evidence.md#what-has-to-be-added) | 1 second |
+| About, with who says each thing | `DetailQueries.entity`, and `WhyQueries.factPlace` for the place a source is opened at | 1 second |
 | Could it be another? | `accountSuggestions` in the engine. It matches everything, so it has to be kept, as [the other suggestions](../../plan/README.md#u-pages) are by U13a | 1 second, once kept |
 | Orders | `SetupQueries.orders`, of all accounts at once for now | 1 second a part |
-| History | `HistoryQueries`, for an entity, which U6 adds | 1 second |
+| History | `WhyQueries.entityHistory` | 1 second |
 | A preview, or saving | `previewRequest`, `ImportPreview.confirm` | As for [Why](evidence.md#queries) |
 
 ### What has to be added
