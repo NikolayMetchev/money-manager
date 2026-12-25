@@ -14,6 +14,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.moneymanager.core.engine.TypedFact
 import com.moneymanager.core.model.AssetIdentifier
+import com.moneymanager.core.queries.AssetKey
+import com.moneymanager.core.queries.TransactionFilter
 import com.moneymanager.pages.parts.PageAction
 import com.moneymanager.pages.parts.Standing
 import com.moneymanager.pages.parts.VerdictLine
@@ -22,6 +24,7 @@ import com.moneymanager.pages.setup.AssetPageRef
 import com.moneymanager.pages.setup.Holding
 import com.moneymanager.pages.setup.Option
 import com.moneymanager.pages.setup.SetupPages
+import com.moneymanager.pages.transactions.TransactionListRef
 import com.moneymanager.screens.frame.PageRead
 import com.moneymanager.screens.frame.PaneScope
 import com.moneymanager.screens.frame.ReadContent
@@ -100,6 +103,11 @@ internal fun PaneScope.AssetPane(
             mergedLines(page.merged) { decision -> asking.ask { pages.assets.undoMerge(decision) } }
             item("actions") {
                 Column(Modifier.padding(top = 14.dp)) {
+                    TextAction(
+                        PageAction("Its transactions") {
+                            open(TransactionListRef(TransactionFilter(asset = AssetKey.Linked(id))))
+                        },
+                    )
                     TextAction(PageAction("Merge with…", writes = true) { dialog = AssetDialog.MERGE })
                     if (page.deletable) {
                         TextAction(PageAction("Delete", writes = true) { asking.ask(onSaved = ::close) { pages.assets.delete(id) } })

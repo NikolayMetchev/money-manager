@@ -15,6 +15,8 @@ where from, and locations and defaults fill in what no source says.
 ┌─ Strategies ──────────────────────────────────────────────────────────────────────┐
 │ Find a strategy                               Add from a file    From catalogue   │
 │                                                                                   │
+│ Sharing with other devices: on, through Google Drive         Sync    Turn off     │
+│                                                                                   │
 │ ! Differ from the shared ones                                                     │
 │   Holiday bank          Changed here and on Drive                     Compare   › │
 │                                                                                   │
@@ -24,8 +26,6 @@ where from, and locations and defaults fill in what no source says.
 │   Shop export           Shop                Files                     Update    › │
 │                                                                                   │
 │ ▸ Not used yet                                                                  6 │
-│                                                                                   │
-│ Sharing with other devices: on, to jo@example.com            Sync    Turn off     │
 └───────────────────────────────────────────────────────────────────────────────────┘
 ```
 
@@ -94,7 +94,7 @@ A connection is one login. Its secrets are in the [credentials file](setup-datab
 ```
 ┌─ Exchange ────────────────────────────────────────────────────────────┐
 │ ! Refused on 3 February: "the key has expired"              Replace   │
-│ Exchange (API)   ·   added 2 May 2025        Downloaded 30 January    │
+│ Exchange (API)                               Downloaded 30 January    │
 │                                                                       │
 │ 14 downloads ›                                         Download now   │
 │ Add without asking    ○                                               │
@@ -220,7 +220,7 @@ an import that a strategy left rows out of.
 
 **A location's holidays and weekend days, the default location and the default currency are changes of the engine**
 (`Edit.SaveLocation`, `RemoveLocation`, `DefaultLocation`, `DefaultCurrency`), which matches everything again. The
-catalogue still writes a location without one, until U22a.
+does a location from the catalogue.
 
 **The queries and functions, with the page** (U22a):
 

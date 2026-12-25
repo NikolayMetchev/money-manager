@@ -74,7 +74,7 @@ was first given.
 
 ### The library in the cloud
 
-One person's databases keep the same strategies through a folder on Google Drive, `Money Manager/Strategies`, that holds each
+One person's databases keep the same strategies through a folder on Google Drive, `Money Manager/Strategies 2`, that holds each
 as its file, named for it. Syncing compares each strategy here with its file there, and with what the two held when they last
 agreed, which each database keeps:
 

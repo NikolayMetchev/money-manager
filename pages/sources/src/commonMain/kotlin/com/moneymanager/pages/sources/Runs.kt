@@ -146,12 +146,29 @@ class Runs(
         }
     }
 
-    /** Downloads what is new, or everything again; with [strategies], of those connections only. */
+    /**
+     * Downloads what is new, or everything again; with [strategies], of the connections of those strategies only, and with
+     * [connections], of those only.
+     */
     fun download(
         full: Boolean = false,
         strategies: Set<String> = emptySet(),
+        connections: Set<String> = emptySet(),
     ) {
-        gather("Downloading") { run, scope -> run.prepareDownloads(scope, outside.vault, outside.http(), strategies, full) }
+        gather("Downloading") { run, scope ->
+            run.prepareDownloads(scope, outside.vault, outside.http(), strategies, full, only = connections)
+        }
+    }
+
+    /** A report of what [make] would do, which is saved on confirming: such as adding a list of names. */
+    fun review(make: suspend () -> Change) {
+        work("Working out what it does") {
+            val preview = make()
+            reset()
+            change = preview
+            kind = ReportKind.ADDING
+            mutableState.value = RunState.Shown(changeView(preview.report, saved = false))
+        }
     }
 
     fun readAgain(sources: Set<SourceKey>) {

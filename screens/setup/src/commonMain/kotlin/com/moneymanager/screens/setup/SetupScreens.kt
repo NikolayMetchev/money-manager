@@ -4,21 +4,24 @@ import com.moneymanager.pages.frame.PageRef
 import com.moneymanager.pages.frame.Place
 import com.moneymanager.pages.setup.AssetPageRef
 import com.moneymanager.pages.setup.CategoryRef
+import com.moneymanager.pages.setup.ConnectionRef
 import com.moneymanager.pages.setup.LocationRef
 import com.moneymanager.pages.setup.PersonRef
 import com.moneymanager.pages.setup.SetupPage
 import com.moneymanager.pages.setup.SetupPages
 import com.moneymanager.pages.setup.SetupRef
+import com.moneymanager.pages.setup.StrategyPageRef
 import com.moneymanager.screens.frame.PaneContent
 import com.moneymanager.screens.frame.Screens
 import com.moneymanager.screens.why.EntityEvidence
 
-/** The Set-up place: its list, people, assets, categories, locations, defaults and the app. */
+/** The Set-up place: its list and the pages that it leads to. */
 class SetupScreens(
     private val pages: SetupPages,
     private val evidence: EntityEvidence,
     /** Runs the wizard again. Null where there is none. */
     private val onWizard: (() -> Unit)? = null,
+    private val outside: SetupOutside? = null,
 ) : Screens {
     override fun list(place: Place): PaneContent? = if (place == Place.SET_UP) ({ HomePane(pages, onWizard) }) else null
 
@@ -29,19 +32,22 @@ class SetupScreens(
             is AssetPageRef -> ({ AssetPane(pages, evidence, ref) })
             is CategoryRef -> ({ CategoryPane(pages, ref) })
             is LocationRef -> ({ LocationPane(pages, ref) })
+            is StrategyPageRef -> ({ StrategyPane(pages, ref) })
+            is ConnectionRef -> pages.connections?.let { connections -> ({ ConnectionPane(connections, outside, ref) }) }
             else -> null
         }
 
     private fun setupPage(page: SetupPage): PaneContent? =
         when (page) {
-            SetupPage.PEOPLE -> ({ PeoplePane(pages) })
+            SetupPage.PEOPLE -> ({ PeoplePane(pages, outside) })
             SetupPage.ASSETS -> ({ AssetsPane(pages) })
             SetupPage.CATEGORIES -> ({ CategoriesPane(pages) })
             SetupPage.LOCATIONS -> ({ LocationsPane(pages) })
             SetupPage.DEFAULTS -> ({ DefaultsPane(pages) })
             SetupPage.APP -> ({ AppInfoPane(pages) })
             SetupPage.STRATEGIES -> ({ StrategiesPane(pages) })
-            SetupPage.CATALOGUE -> pages.catalogue?.let { catalogue -> ({ CataloguePane(catalogue) }) }
-            SetupPage.CONNECTIONS, SetupPage.FOLDERS -> null
+            SetupPage.CATALOGUE -> pages.catalogue?.let { catalogue -> ({ CataloguePane(catalogue, outside) }) }
+            SetupPage.CONNECTIONS -> pages.connections?.let { connections -> ({ ConnectionsPane(connections) }) }
+            SetupPage.FOLDERS -> ({ FoldersPane(pages) })
         }
 }

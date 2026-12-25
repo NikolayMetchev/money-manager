@@ -16,6 +16,7 @@ kmp_library(
         "macosArm64",
         "mingwX64",
     ],
+    plugins = ["serialization"],
     visibility = ["//visibility:public"],
     web_targets = [
         "wasmJs",
@@ -27,6 +28,8 @@ kmp_library(
         "//pages/why",
     ],
     deps = [
+        "//app/remotestorage/core",
+        "//core/cloud",
         "//core/engine",
         "//core/imports",
         "//core/model",
@@ -36,8 +39,10 @@ kmp_library(
         "//pages/parts",
         "//utils/bigdecimal",
         "//utils/coroutines",
+        "//utils/credentialvault",
         "@maven_kmp//:kotlinx_coroutines_core",
         "@maven_kmp//:kotlinx_datetime",
+        "@maven_kmp//:kotlinx_serialization_core",
         "@maven_kmp//:sqldelight_async_extensions",
     ],
 )
@@ -60,6 +65,12 @@ kmp_test(
         "//pages/why",
         "@maven_kmp//:sqldelight_async_extensions",
         "//core/db",
+        "//core/cloud",
+        "//core/strategy",
+        "//test/utils/credentialvault",
+        "//utils/credentialvault",
+        "//test/core/cloud",
     ],
     jvm_srcs = glob(["src/jvmTest/kotlin/**/*.kt"]),
+    plugins = ["serialization"],
 )

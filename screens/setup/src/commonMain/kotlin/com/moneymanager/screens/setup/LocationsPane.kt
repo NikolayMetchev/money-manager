@@ -8,7 +8,9 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import com.moneymanager.pages.parts.PageAction
 import com.moneymanager.pages.setup.LocationRef
+import com.moneymanager.pages.setup.SetupPage
 import com.moneymanager.pages.setup.SetupPages
+import com.moneymanager.pages.setup.SetupRef
 import com.moneymanager.screens.frame.PaneScope
 import com.moneymanager.screens.frame.ReadContent
 import com.moneymanager.screens.parts.AppDialog
@@ -32,7 +34,9 @@ internal fun PaneScope.LocationsPane(pages: SetupPages) {
     val scope = rememberCoroutineScope()
     ReadContent(result) { locations ->
         PageColumn {
-            PageHeading("Locations", actions = listOf(PageAction("Add one", writes = true) { adding = true }), back = back)
+            val add = PageAction("Add one", writes = true) { adding = true }
+            val catalogue = PageAction("From catalogue") { open(SetupRef(SetupPage.CATALOGUE)) }
+            PageHeading("Locations", actions = listOfNotNull(add, catalogue.takeIf { pages.catalogue != null }), back = back)
             if (locations.isEmpty()) Empty("There are no locations yet. Weekends are the only days off")
             locations.forEach { location ->
                 ListRow(

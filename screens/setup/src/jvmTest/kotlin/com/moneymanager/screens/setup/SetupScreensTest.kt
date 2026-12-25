@@ -210,8 +210,15 @@ class SetupScreensTest {
     @Test
     fun `the strategies are listed by name`() =
         app { pages ->
-            val name = runBlocking { pages.strategies().first() }
+            val name =
+                runBlocking {
+                    pages.strategies
+                        .list()
+                        .first()
+                        .name
+                }
             click("Strategies")
+            click("Not used yet")
             waitForText(name)
         }
 
