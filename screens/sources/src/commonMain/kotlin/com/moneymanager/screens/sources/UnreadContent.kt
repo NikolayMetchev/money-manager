@@ -28,6 +28,16 @@ internal fun PaneScope.unreadContent(
             Rule()
         }
         if (!unread.readable) {
+            // The usual case of a bank that changed its export, so it is offered first.
+            items(unread.near.filter { it.onlyNewColumns }, key = { "allow ${it.strategy}" }) { near ->
+                LinkRow(
+                    "Allow its new columns in ${near.strategy}",
+                    { open(StrategyRef(near.strategy, source, allowColumns = true)) },
+                    writes = true,
+                )
+            }
+        }
+        if (!unread.readable) {
             item("published") {
                 LinkRow("Look for a published strategy", { open(SetupRef(SetupPage.CATALOGUE)) })
             }

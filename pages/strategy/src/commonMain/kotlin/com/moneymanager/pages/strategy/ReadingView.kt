@@ -47,7 +47,15 @@ data class TextLineView(
     val number: Int,
     val text: String,
     val rules: List<Int>,
-)
+) {
+    /** It has something written as money, so a rule that misses it may miss a payment. */
+    val looksPaid: Boolean get() = MONEY.containsMatchIn(text)
+
+    /** It has an amount, and no rule catches it. */
+    val missed: Boolean get() = rules.isEmpty() && looksPaid
+}
+
+private val MONEY = Regex("""\d[\d,]*\.\d{2}(?!\d)""")
 
 /** One part of what a row becomes, with the rule that gave it, numbered from 0. */
 data class RecordPart(

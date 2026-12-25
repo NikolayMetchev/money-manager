@@ -401,7 +401,8 @@ the form shows it. Text that isn't a strategy stays, with what is wrong and at w
 ### Making one from a file
 
 "Make a strategy from this file" on an [unrecognised file](sources.md#when-nothing-recognises-a-file), or "Add a strategy" in
-Set-up, which asks for a sample first.
+Set-up, which asks for a sample first: a file of the computer, which isn't added, or "one for an API". The name is taken from
+the file's and can be typed. Where a file only has new columns, both offer to allow them.
 
 ```mermaid
 flowchart TD

@@ -12,6 +12,9 @@ class Nearness(
     /** The conditions of its `if` that hold for no row. */
     val failed: List<Condition>,
 ) {
+    /** The file has all that the strategy needs, and columns besides that it was never told of, as after a bank adds one. */
+    val onlyNewColumns: Boolean get() = needed > 0 && missing.isEmpty() && failed.isEmpty() && unknown.isNotEmpty()
+
     /** How much of what the strategy and the file say of each other is right, from 0 to 1. */
     val score: Double
         get() {
@@ -97,6 +100,22 @@ private suspend fun OpenedFile.sqliteNearness(strategies: List<Strategy>): List<
 /** From this score on, a new strategy starts from the nearest one rather than from a guess. */
 private const val NEAR = 0.7
 
+/** This strategy, also reading files that have [columns] besides its own. */
+fun Strategy.allowingColumns(columns: List<String>): Strategy {
+    val recognise = recognise ?: return this
+    val added = columns.filter { it !in recognise.columns && it !in recognise.optional }
+    return copy(recognise = recognise.copy(optional = recognise.optional + added))
+}
+
+/** A strategy to start from, and where it came from. */
+class FirstStrategy(
+    val strategy: Strategy,
+    /** The name of the near strategy that its rules were copied from. */
+    val copiedFrom: String?,
+    /** What was guessed from the file's columns. Null for a copy, and for a file that has no table. */
+    val guess: StrategyGuess?,
+)
+
 /**
  * A strategy to start from for a file that nothing reads, called [name]. A table's columns are the file's, and its date,
  * amount and description are guessed, with [currency] where no column names one. Where one of [strategies] is near, its
@@ -106,23 +125,27 @@ suspend fun OpenedFile.firstStrategy(
     name: String,
     strategies: List<Strategy>,
     currency: String?,
-): Strategy {
+): FirstStrategy {
     val near = nearness(strategies, most = 1).firstOrNull()?.takeIf { it.score >= NEAR }
     val guess =
         when (kind) {
             FileKind.PDF, FileKind.SQLITE -> null
-            else -> sheets().firstOrNull { sheet -> sheet.rows.isNotEmpty() }?.let { guessStrategy(it, name, currency).strategy }
+            else -> sheets().firstOrNull { sheet -> sheet.rows.isNotEmpty() }?.let { guessStrategy(it, name, currency) }
         }
-    if (near == null) return guess ?: Strategy(name, recognise = Recognise(kind), rules = emptyList())
+    if (near == null) {
+        return FirstStrategy(guess?.strategy ?: Strategy(name, recognise = Recognise(kind), rules = emptyList()), null, guess)
+    }
     val theirs = checkNotNull(near.strategy.recognise)
-    val columns = guess?.recognise?.columns
-    return near.strategy.copy(
-        name = name,
-        recognise =
-            theirs.copy(
-                columns = columns ?: theirs.columns,
-                optional = if (columns == null) theirs.optional else emptyList(),
-                conditions = theirs.conditions.filter { it !in near.failed },
-            ),
-    )
+    val columns = guess?.strategy?.recognise?.columns
+    val copy =
+        near.strategy.copy(
+            name = name,
+            recognise =
+                theirs.copy(
+                    columns = columns ?: theirs.columns,
+                    optional = if (columns == null) theirs.optional else emptyList(),
+                    conditions = theirs.conditions.filter { it !in near.failed },
+                ),
+        )
+    return FirstStrategy(copy, near.strategy.name, null)
 }
