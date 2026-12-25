@@ -57,7 +57,10 @@ kmp_test(
     name = "test",
     associate = ":engine",
     common_srcs = glob(["src/commonTest/kotlin/**/*.kt"]),
-    jvm_deps = ["@maven_kmp//:sqldelight_sqlite_driver"],
+    jvm_deps = [
+        "@maven_kmp//:sqldelight_sqlite_driver",
+        "//core/sampledata",
+    ],
     jvm_srcs = glob(["src/jvmTest/kotlin/**/*.kt"]),
     keep_deps = ["@maven_kmp//:sqldelight_sqlite_driver"],
     native_targets = [

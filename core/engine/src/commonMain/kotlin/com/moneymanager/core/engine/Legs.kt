@@ -104,7 +104,7 @@ private fun <T> Record.chosen(
 ): List<Decided<T>> = lines.mapNotNull { line -> line.chosen[fact]?.let { Decided(value(this), it) } }
 
 /** Where the fees of an account go. */
-internal class FeeAccount(
+internal data class FeeAccount(
     /** Null if nobody knows which account was charged. Below zero if the fee account still has to be opened: see [feesOf]. */
     val accountId: Long?,
     val name: String,

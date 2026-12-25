@@ -10,7 +10,7 @@ import kotlinx.datetime.toLocalDateTime
 import kotlin.time.Instant
 
 /** Every decision about records and their lines still in force, the latest one for each fact. */
-internal class DecisionsInForce(
+internal data class DecisionsInForce(
     val amounts: Map<Long, Decided<BigDecimal>>,
     /** The account and the asset that a line is really about, by line. The account is as it is after merges. */
     val accounts: Map<Long, Decided<Long>>,

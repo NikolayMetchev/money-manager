@@ -454,9 +454,15 @@ balances are the same, on the files of the tests and on [real ones](#g-groundwor
 - [x] **U10c. Accounts, from a payment and while scrolling.** An account's name on the page of a transaction leads to that
   account, at that payment, which is in the middle and marked; in the terminal it is `o` on an amount. While the payments
   of an account are scrolled fast, their date is said over them (`DateWhileScrolling`, `screens/parts`). Done before U31.
-- [ ] **U10d. The rest of what a preview costs.** On a large database a change reads every record before and after,
-  works out every transaction again, recognises every account and asset again, copies the database, and reads the whole
-  ledger twice for the report. Do each for only what the change reaches. Done before U31.
+- [x] **U10d. The rest of what a preview costs.** A change of edits and decisions reads the records once and makes again
+  only those it says something else about, keeps the transactions whose records are the same, writes only the links that
+  differ, and reports by comparing only the transactions it wrote. Tests work out each such change whole too and compare.
+  On a sample of 100,000 payments a merge or rename of an account with 4,800 payments takes 9 seconds where it took 22 or
+  more, and saying that one payment didn't happen takes 6 where it took 17 (U10e).
+- [ ] **U10e. A preview that doesn't grow with the database.** A preview still reads every record once, recognises every
+  account and asset again, compares every record with its neighbours to find what the change reaches, and works on a
+  copy of the database (about a second). Keep what was read and indexed from one change to the next, or store it, and
+  preview without a copy. Done before U31.
 - [x] **U11. Design:** [Sources](../design/ui/sources.md), with adding and the report. One report, before and after, for everything
   that is added together: a normal month is a sentence and the balances, and only what isn't normal is unfolded.
 - [x] **U11a. A report of what will be added.** It says what each payment was and is, which sources caused it, each source's

@@ -1,0 +1,313 @@
+package com.moneymanager.core.engine
+
+import app.cash.sqldelight.async.coroutines.awaitAsList
+import app.cash.sqldelight.async.coroutines.awaitAsOne
+import com.moneymanager.bigdecimal.BigDecimal
+import com.moneymanager.core.db.sql.MatchingShape
+import com.moneymanager.core.db.sql.MoneyManagerDatabase
+import com.moneymanager.core.db.sql.RecordsForMatching
+import com.moneymanager.core.model.OrderNumber
+import com.moneymanager.core.model.SourceKey
+import com.moneymanager.core.model.SourceRow
+import com.moneymanager.core.model.Standing
+import com.moneymanager.core.model.TransactionIdentifier
+import kotlinx.datetime.toLocalDateTime
+import kotlin.time.Instant
+
+// Reading the records that matching works on. Most of what they are made of is what their sources said, which only a source
+// changes, so a change that brings none reads it once and afterwards only what edits and decisions can change.
+
+/** What was read and made of it, from which the next read of the same request starts. */
+internal class LoadedRecords(
+    val records: List<Record>,
+    val source: SourceRows,
+    val evidence: Evidence,
+)
+
+/** What only sources change. */
+internal class SourceRows(
+    val shape: MatchingShape,
+    /** The lines of each record, in the order that records are read. */
+    val lines: Map<Long, List<RecordsForMatching>>,
+    val identifiers: Map<Long, Set<TransactionIdentifier>>,
+    val orders: Map<Long, OrderNumber>,
+    val rows: Map<Long, Set<SourceRow>>,
+)
+
+/** What edits and decisions can change about records, besides the account and asset each line is read as. */
+internal class Evidence(
+    val decisions: DecisionsInForce,
+    val exchanged: Set<Long>,
+    val itemising: Set<Long>,
+    val namingOwner: Set<Long>,
+    val institutions: Map<String, String>,
+    val strategies: Map<String, String>,
+    val through: Map<Long, List<Via>>,
+    val subLines: Map<Long, List<SubLine>>,
+    val ranges: Map<Long, List<Pair<String, String>>>,
+    val calendars: MatchingCalendars,
+    val places: CalendarPlaces,
+    val voids: Map<Long, String>,
+    val adoptions: Adoptions,
+    val accountNames: Map<Long, String>,
+    val assetSymbols: Map<Long, String>,
+    val fees: Map<Long, Long>,
+    val feeAccounts: Map<Long, FeeAccount>,
+)
+
+internal suspend fun MoneyManagerDatabase.recordsForMatching(): List<Record> = loadRecords().records
+
+/**
+ * The records as they are now. With what was read [before] in the same request, which brought no source since, only what
+ * has changed is read and made again, and a record that is as it was is the very same one.
+ */
+internal suspend fun MoneyManagerDatabase.loadRecords(before: LoadedRecords? = null): LoadedRecords {
+    val evidence = evidence()
+    val shape = ledgerQueries.matchingShape(WORKED_OUT_SET_ASIDE).awaitAsOne()
+    val kept = before?.takeIf { it.source.shape == shape && it.evidence.adoptions.records == evidence.adoptions.records }
+    if (kept == null) {
+        val source = sourceRows(shape, evidence.adoptions.records)
+        return LoadedRecords(source.lines.map { [id, lines] -> record(id, lines, source, evidence) }, source, evidence)
+    }
+    val lines = recognisedLines(kept.source.lines, evidence)
+    val dirty = evidence.changedSince(kept.evidence)
+    val old = kept.records.associateBy { it.id }
+    val source = SourceRows(shape, lines, kept.source.identifiers, kept.source.orders, kept.source.rows)
+    val records =
+        lines.map { [id, read] ->
+            val previous = old.getValue(id)
+            val same = dirty != null && read === kept.source.lines[id] && id !in dirty.records && read.none { it.line_id in dirty.lines }
+            if (same) previous else record(id, read, source, evidence).takeIf { it != previous } ?: previous
+        }
+    if (NarrowWork.comparedWithWhole) {
+        val whole = loadRecords().records
+        check(records == whole) { "Records read again differ: ${records.zip(whole).filter { it.first != it.second }.take(1)}" }
+    }
+    return LoadedRecords(records, source, evidence)
+}
+
+private suspend fun MoneyManagerDatabase.sourceRows(
+    shape: MatchingShape,
+    adopted: Set<Long>,
+): SourceRows =
+    SourceRows(
+        shape,
+        ledgerQueries.recordsForMatching(WORKED_OUT_SET_ASIDE, adopted).awaitAsList().groupBy { it.id },
+        matchingEvidenceQueries
+            .allIdentifiers()
+            .awaitAsList()
+            .groupBy({ it.record_id }, { TransactionIdentifier(it.name, it.identifier_value) })
+            .mapValues { it.value.toSet() },
+        ordersQueries.recordOrders().awaitAsList().associate { it.record_id to OrderNumber(it.name, it.number) },
+        ledgerQueries
+            .matchingLineRows()
+            .awaitAsList()
+            .groupBy { it.line_id }
+            .mapValues { [_, places] -> places.map { SourceRow(it.sheet.toInt(), it.row_number.toInt()) }.toSet() },
+    )
+
+private suspend fun MoneyManagerDatabase.evidence(): Evidence {
+    val calendars = matchingCalendars()
+    return Evidence(
+        decisionsInForce(),
+        ledgerQueries.exchangedLines().awaitAsList().toSet(),
+        ledgerQueries.onlyItemisingRecords().awaitAsList().toSet(),
+        ledgerQueries.linesNamingOwner().awaitAsList().toSet(),
+        ledgerQueries.sourceInstitutions().awaitAsList().associate { it.checksum to it.institution },
+        ledgerQueries.sourceStrategies().awaitAsList().associate { it.checksum to it.strategy },
+        entitiesQueries.allLineThrough().awaitAsList().groupBy({ it.record_line_id }, { Via(it.account_id, it.name) }),
+        attributesQueries
+            .allSubLines()
+            .awaitAsList()
+            .groupBy({ it.record_line_id }, { SubLine(it.description, fromLedgerUnits(it.amount)) }),
+        attributesQueries.eventTimeRanges().awaitAsList().groupBy({ it.record_id }, { it.name to it.time_bound }),
+        calendars,
+        calendars.everywhere(),
+        ledgerQueries.voidRecords().awaitAsList().associate { it.record_id to it.reason },
+        adoptions(),
+        entitiesQueries.entitiesOfKind("ACCOUNT").awaitAsList().associate { it.id to it.name },
+        ledgerQueries.matchingAssetSymbols().awaitAsList().associate { it.id to it.symbol },
+        ledgerQueries.feeLines().awaitAsList().associate { it.record_line_id to it.charged_line_id },
+        feeAccounts(),
+    )
+}
+
+/** The lines with the account and the asset they are recognised as now. A record whose lines are as they were keeps them. */
+private suspend fun MoneyManagerDatabase.recognisedLines(
+    lines: Map<Long, List<RecordsForMatching>>,
+    evidence: Evidence,
+): Map<Long, List<RecordsForMatching>> {
+    val accounts = ledgerQueries.matchingLineAccounts().awaitAsList().associate { it.record_line_id to it.account_id }
+    val assets = ledgerQueries.matchingLineAssets().awaitAsList().associate { it.record_line_id to it.asset_id }
+
+    fun now(line: RecordsForMatching): RecordsForMatching {
+        val accountId = accounts[line.line_id]
+        val assetId = assets[line.line_id]
+        val account = if (line.reported) accountId?.let(evidence.accountNames::get) ?: UNIDENTIFIED else line.written_account
+        val asset = assetId?.let(evidence.assetSymbols::get) ?: line.written_asset
+        val new = line.copy(account = account, account_id = accountId, asset = asset, asset_id = assetId)
+        return if (new == line) line else new
+    }
+    return lines.mapValues { [_, read] ->
+        val now = read.map(::now)
+        if (now.indices.all { now[it] === read[it] }) read else now
+    }
+}
+
+private suspend fun record(
+    id: Long,
+    lines: List<RecordsForMatching>,
+    source: SourceRows,
+    evidence: Evidence,
+): Record {
+    val decisions = evidence.decisions
+    val adoptions = evidence.adoptions
+    val first = lines.first()
+    val own = lines.firstOrNull { it.standing == "OWN" }
+    val ownAccount = own?.let { decisions.accounts[it.line_id]?.value ?: it.account_id }
+    val calendar = evidence.calendars.of(ownAccount)
+    val instant = first.instant?.let(Instant::parse)
+    // A record is chosen as a whole, so its choice holds for every line.
+    val chosen =
+        lines.flatMap { decisions.chosen[it.line_id].orEmpty().entries }.groupBy({ it.key }, { it.value }).mapValues { [_, ids] ->
+            ids.max()
+        }
+    return Record(
+        SourceKey(first.checksum),
+        if (instant != null && calendar != null) instant.toLocalDateTime(calendar.zone).date.toString() else first.event_date,
+        first.description,
+        lines
+            .map {
+                val adopted = it.line_id.takeIf { id in adoptions.records }?.let { line -> adoptions.accounts[line] }
+                val account = if (id in adoptions.records) adopted?.let(evidence.accountNames::get) ?: UNIDENTIFIED else it.account
+                val correctedAccount =
+                    decisions.accounts[it.line_id]?.let { said ->
+                        Decided(Named(said.value, evidence.accountNames.getValue(said.value)), said.word)
+                    }
+                val correctedAsset =
+                    decisions.assets[it.line_id]?.let { said ->
+                        Decided(Named(said.value, evidence.assetSymbols.getValue(said.value)), said.word)
+                    }
+                Line(
+                    if (it.standing == "OWN") Standing.Own else Standing.Claimed,
+                    Movement(
+                        account,
+                        it.asset,
+                        BigDecimal(it.amount),
+                        accountId = if (id in adoptions.records) adopted else it.account_id,
+                        assetId = it.asset_id,
+                    ),
+                    rows = source.rows[it.line_id].orEmpty(),
+                    id = it.line_id,
+                    exchanged = it.line_id in evidence.exchanged,
+                    decidedExchange = it.line_id in decisions.exchanged,
+                    namesOwner = it.line_id in evidence.namingOwner && correctedAccount == null,
+                    subLines = evidence.subLines[it.line_id].orEmpty(),
+                    through = evidence.through[it.line_id].orEmpty(),
+                    correction = decisions.amounts[it.line_id],
+                    accountCorrection = correctedAccount,
+                    assetCorrection = correctedAsset,
+                    chosen = chosen,
+                )
+            }.chargingFees(evidence.fees, evidence.feeAccounts),
+        id = id,
+        identifiers = source.identifiers[id].orEmpty(),
+        window = first.business_days?.toInt(),
+        instant = instant,
+        attributes = evidence.ranges[id].orEmpty().toMap(),
+        producedAt = Instant.parse(first.produced_at),
+        voidReason = evidence.voids[id],
+        onlyItemises = id in evidence.itemising,
+        fillOf = source.orders[id],
+        holidays = calendar?.holidays.orEmpty(),
+        weekend = calendar?.weekend ?: SATURDAY_SUNDAY,
+        institution = evidence.institutions[first.checksum],
+        strategy = evidence.strategies[first.checksum],
+        decided =
+            decisions.records[id]
+                ?: adoptions.carried[id].orEmpty().firstNotNullOfOrNull { decisions.records[it] }
+                ?: RecordDecisions(),
+    )
+}
+
+/** A fee goes to the fee account of the account its charged line is about, as that account is now. */
+private fun List<Line>.chargingFees(
+    fees: Map<Long, Long>,
+    feeAccounts: Map<Long, FeeAccount>,
+): List<Line> =
+    map { line ->
+        val charged = fees[line.id]?.let { id -> indexOfFirst { it.id == id } }?.takeIf { it >= 0 } ?: return@map line
+        val chargedTo = this[charged].decidedVariants.single()
+        val fee = feeAccounts.feesOf(chargedTo)
+        line.copy(
+            movement = line.movement.copy(account = fee.name, accountId = fee.accountId),
+            feeOf = charged,
+        )
+    }
+
+/** The lines and records that what changed is about. */
+private class Dirty(
+    val lines: Set<Long>,
+    val records: Set<Long>,
+)
+
+private fun <K> differing(
+    old: Map<K, *>,
+    new: Map<K, *>,
+): Set<K> {
+    val found = mutableSetOf<K>()
+    for ([key, value] in new) if (old[key] != value || key !in old) found += key
+    for (key in old.keys) if (key !in new) found += key
+    return found
+}
+
+private fun <T> differing(
+    old: Set<T>,
+    new: Set<T>,
+): Set<T> = (old - new) + (new - old)
+
+/** Null if what changed is not about some records only, and so all are made again. */
+private fun Evidence.changedSince(old: Evidence): Dirty? {
+    val everywhere = listOf(institutions, strategies, places, feeAccounts)
+    if (everywhere != listOf(old.institutions, old.strategies, old.places, old.feeAccounts)) return null
+    val was = old.decisions
+    val accounts = differing(old.accountNames, accountNames)
+    val assets = differing(old.assetSymbols, assetSymbols)
+    val lines = mutableSetOf<Long>()
+    lines += differing(old.exchanged, exchanged)
+    lines += differing(old.namingOwner, namingOwner)
+    lines += differing(old.through, through)
+    lines += differing(old.subLines, subLines)
+    lines += differing(old.fees, fees)
+    lines += differing(was.amounts, decisions.amounts)
+    lines += differing(was.accounts, decisions.accounts)
+    lines += differing(was.assets, decisions.assets)
+    lines += differing(was.chosen, decisions.chosen)
+    lines += differing(was.exchanged, decisions.exchanged)
+    lines += differing(old.adoptions.accounts, adoptions.accounts)
+    // A name or a code that changed is shown by the lines that a decision or an adoption put there.
+    decisions.accounts
+        .filterValues { it.value in accounts }
+        .keys
+        .let(lines::addAll)
+    adoptions.accounts
+        .filterValues { it in accounts }
+        .keys
+        .let(lines::addAll)
+    decisions.assets
+        .filterValues { it.value in assets }
+        .keys
+        .let(lines::addAll)
+    val decided = differing(was.records, decisions.records)
+    val records = mutableSetOf<Long>()
+    records += decided
+    records += differing(old.itemising, itemising)
+    records += differing(old.ranges, ranges)
+    records += differing(old.voids, voids)
+    records += differing(old.adoptions.carried, adoptions.carried)
+    adoptions.carried
+        .filterValues { carried -> carried.any { it in decided } }
+        .keys
+        .let(records::addAll)
+    return Dirty(lines, records)
+}

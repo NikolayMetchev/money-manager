@@ -3,7 +3,6 @@ package com.moneymanager.core.engine
 import app.cash.sqldelight.async.coroutines.awaitAsList
 import app.cash.sqldelight.async.coroutines.awaitAsOne
 import app.cash.sqldelight.async.coroutines.awaitAsOneOrNull
-import com.moneymanager.bigdecimal.BigDecimal
 import com.moneymanager.core.db.preserveTransactionVersion
 import com.moneymanager.core.db.sql.MoneyManagerDatabase
 import com.moneymanager.core.model.AccountRecord
@@ -19,8 +18,6 @@ import com.moneymanager.core.model.SourceKey
 import com.moneymanager.core.model.SourceRow
 import com.moneymanager.core.model.Standing
 import com.moneymanager.core.model.StatedFigure
-import com.moneymanager.core.model.TransactionIdentifier
-import kotlinx.datetime.toLocalDateTime
 import kotlin.time.Instant
 
 /** Reads the request's files, skipping any already read the same way. */
@@ -57,109 +54,13 @@ internal suspend fun MoneyManagerDatabase.applyImport(
     }
 }
 
-internal suspend fun MoneyManagerDatabase.recordsForMatching(): List<Record> {
-    val identifiers = matchingEvidenceQueries.allIdentifiers().awaitAsList().groupBy { it.record_id }
-    val orders = ordersQueries.recordOrders().awaitAsList().associate { it.record_id to OrderNumber(it.name, it.number) }
-    val decisions = this.decisionsInForce()
-    val rowPlaces = ledgerQueries.matchingLineRows().awaitAsList().groupBy { it.line_id }
-    val exchanged = ledgerQueries.exchangedLines().awaitAsList().toSet()
-    val itemising = ledgerQueries.onlyItemisingRecords().awaitAsList().toSet()
-    val namingOwner = ledgerQueries.linesNamingOwner().awaitAsList().toSet()
-    val institutions = ledgerQueries.sourceInstitutions().awaitAsList().associate { it.checksum to it.institution }
-    val strategies = ledgerQueries.sourceStrategies().awaitAsList().associate { it.checksum to it.strategy }
-    val through = entitiesQueries.allLineThrough().awaitAsList().groupBy({ it.record_line_id }, { Via(it.account_id, it.name) })
-    val subLines =
-        attributesQueries
-            .allSubLines()
-            .awaitAsList()
-            .groupBy({ it.record_line_id }, { SubLine(it.description, fromLedgerUnits(it.amount)) })
-    val ranges = attributesQueries.eventTimeRanges().awaitAsList().groupBy({ it.record_id }, { it.name to it.time_bound })
-    val calendars = matchingCalendars()
-    val voids = ledgerQueries.voidRecords().awaitAsList().associate { it.record_id to it.reason }
-    val adoptions = this.adoptions()
-    val accountNames = entitiesQueries.entitiesOfKind("ACCOUNT").awaitAsList().associate { it.id to it.name }
-    val assetSymbols = mutableMapOf<Long, String>()
-    val fees = ledgerQueries.feeLines().awaitAsList().associate { it.record_line_id to it.charged_line_id }
-    val feeAccounts = this.feeAccounts()
-    return ledgerQueries.recordsForMatching(WORKED_OUT_SET_ASIDE, adoptions.records).awaitAsList().groupBy { it.id }.map { [id, lines] ->
-        val first = lines.first()
-        val own = lines.firstOrNull { it.standing == "OWN" }
-        val ownAccount = own?.let { decisions.accounts[it.line_id]?.value ?: it.account_id }
-        val calendar = calendars.of(ownAccount)
-        val instant = first.instant?.let(Instant::parse)
-        // A record is chosen as a whole, so its choice holds for every line.
-        val chosen =
-            lines.flatMap { decisions.chosen[it.line_id].orEmpty().entries }.groupBy({ it.key }, { it.value }).mapValues { [_, ids] ->
-                ids.max()
-            }
-        Record(
-            SourceKey(first.checksum),
-            if (instant != null && calendar != null) instant.toLocalDateTime(calendar.zone).date.toString() else first.event_date,
-            first.description,
-            lines
-                .map {
-                    val adopted = it.line_id.takeIf { id in adoptions.records }?.let { line -> adoptions.accounts[line] }
-                    val account = if (id in adoptions.records) adopted?.let(accountNames::get) ?: UNIDENTIFIED else it.account
-                    val correctedAccount =
-                        decisions.accounts[it.line_id]?.let { said ->
-                            Decided(Named(said.value, accountNames.getValue(said.value)), said.word)
-                        }
-                    val correctedAsset =
-                        decisions.assets[it.line_id]?.let { said ->
-                            val symbol = assetSymbols.getOrPut(said.value) { assetsQueries.assetSymbol(said.value).awaitAsOne() }
-                            Decided(Named(said.value, symbol), said.word)
-                        }
-                    Line(
-                        if (it.standing == "OWN") Standing.Own else Standing.Claimed,
-                        Movement(
-                            account,
-                            it.asset,
-                            BigDecimal(it.amount),
-                            accountId = if (id in adoptions.records) adopted else it.account_id,
-                            assetId = it.asset_id,
-                        ),
-                        rows =
-                            rowPlaces[it.line_id]
-                                .orEmpty()
-                                .map { place -> SourceRow(place.sheet.toInt(), place.row_number.toInt()) }
-                                .toSet(),
-                        id = it.line_id,
-                        exchanged = it.line_id in exchanged,
-                        decidedExchange = it.line_id in decisions.exchanged,
-                        namesOwner = it.line_id in namingOwner && correctedAccount == null,
-                        subLines = subLines[it.line_id].orEmpty(),
-                        through = through[it.line_id].orEmpty(),
-                        correction = decisions.amounts[it.line_id],
-                        accountCorrection = correctedAccount,
-                        assetCorrection = correctedAsset,
-                        chosen = chosen,
-                    )
-                }.chargingFees(fees, feeAccounts),
-            id = id,
-            identifiers = identifiers[id].orEmpty().map { TransactionIdentifier(it.name, it.identifier_value) }.toSet(),
-            window = first.business_days?.toInt(),
-            instant = instant,
-            attributes = ranges[id].orEmpty().toMap(),
-            producedAt = Instant.parse(first.produced_at),
-            voidReason = voids[id],
-            onlyItemises = id in itemising,
-            fillOf = orders[id],
-            holidays = calendar?.holidays.orEmpty(),
-            weekend = calendar?.weekend ?: SATURDAY_SUNDAY,
-            institution = institutions[first.checksum],
-            strategy = strategies[first.checksum],
-            decided =
-                decisions.records[id]
-                    ?: adoptions.carried[id].orEmpty().firstNotNullOfOrNull { decisions.records[it] }
-                    ?: RecordDecisions(),
-        )
-    }
-}
-
 /** Works out every transaction again. Events whose records disagree are set aside instead. */
-internal suspend fun MoneyManagerDatabase.concludeAll(baseline: Baseline? = null): WorkedOut {
+internal suspend fun MoneyManagerDatabase.concludeAll(
+    baseline: Baseline? = null,
+    narrow: Boolean = false,
+): WorkedOut {
     ledgerQueries.clearWorkedOutSetAside(WORKED_OUT_SET_ASIDE)
-    val worked = workOut(baseline)
+    val worked = workOut(baseline, narrow)
     for (conclusion in worked.conclusions) {
         conclusion.setAside?.let { reason ->
             val event = conclusion.records.minOf { it.id }
@@ -175,6 +76,9 @@ internal class WorkedOut(
     val records: List<Record>,
     val matched: Matched,
     val conclusions: List<Conclusion>,
+    /** The stored transactions that are as they were, so no conclusion was made of their records again. */
+    val untouched: Set<Long> = emptySet(),
+    val loaded: LoadedRecords? = null,
 ) {
     /** Those that become transactions. */
     val counted: List<Conclusion> = conclusions.filter { it.setAside == null }
@@ -182,13 +86,57 @@ internal class WorkedOut(
 
 /**
  * Every event worked out from the records, without writing anything. Only a person sets a record aside for good. With what
- * they were matched as before, only what has changed since is matched again, where it can reach few enough.
+ * they were matched as before, only what has changed since is matched again, where it can reach few enough. A [narrow] change
+ * brings no source: only what it may have changed is then read again, and worked out.
  */
-internal suspend fun MoneyManagerDatabase.workOut(baseline: Baseline? = null): WorkedOut {
-    val feeAccounts = this.feeAccounts()
-    val records = recordsForMatching()
+internal suspend fun MoneyManagerDatabase.workOut(
+    baseline: Baseline? = null,
+    narrow: Boolean = false,
+): WorkedOut {
+    val loaded = loadRecords(baseline?.loaded?.takeIf { narrow })
+    val records = loaded.records
     val matched = baseline?.let { matchReached(it, records) } ?: matchAll(records)
-    return WorkedOut(records, matched, matched.groups.map { conclude(it, feeAccounts) })
+    val feeAccounts = loaded.evidence.feeAccounts
+    val untouched =
+        if (narrow && baseline?.loaded?.evidence?.feeAccounts == feeAccounts) untouched(baseline, matched) else emptyMap()
+    if (NarrowWork.comparedWithWhole) requireAsStored(matched, untouched, feeAccounts)
+    val conclusions =
+        matched.groups
+            .filterNot { group -> group.mapTo(mutableSetOf()) { it.id } in untouched.keys }
+            .map { conclude(it, feeAccounts) }
+    return WorkedOut(records, matched, conclusions, untouched.values.toSet(), loaded)
+}
+
+/** For tests: what is taken to be as it is stored is what working it out again would give. */
+private suspend fun MoneyManagerDatabase.requireAsStored(
+    matched: Matched,
+    untouched: Map<Set<Long>, Long>,
+    feeAccounts: Map<Long, FeeAccount>,
+) {
+    for (group in matched.groups) {
+        val ids = group.mapTo(mutableSetOf()) { it.id }
+        val transaction = untouched[ids] ?: continue
+        check(unchanged(transaction, ids, conclude(group, feeAccounts))) { "Transaction $transaction is not as it was" }
+    }
+}
+
+/**
+ * The groups that are a stored transaction of the very records it was made of, so that working it out again would give what is
+ * stored. Those that may say that two accounts keep matching are worked out all the same, as that is asked of their legs.
+ */
+private suspend fun MoneyManagerDatabase.untouched(
+    before: Baseline,
+    matched: Matched,
+): Map<Set<Long>, Long> {
+    val old = before.records.associateBy { it.id }
+    val stored = this.matchedRecordSets()
+    val merges = activeMerges()
+    return matched.groups
+        .mapNotNull { group ->
+            val ids = group.mapTo(mutableSetOf()) { it.id }
+            val transaction = stored[ids] ?: return@mapNotNull null
+            (ids to transaction).takeIf { group.all { record -> old[record.id] === record } && !mayKeepMatching(group, merges) }
+        }.toMap()
 }
 
 private suspend fun MoneyManagerDatabase.write(
@@ -579,18 +527,3 @@ internal suspend fun storeEntities(
         }
     }
 }
-
-/** A fee goes to the fee account of the account its charged line is about, as that account is now. */
-private fun List<Line>.chargingFees(
-    fees: Map<Long, Long>,
-    feeAccounts: Map<Long, FeeAccount>,
-): List<Line> =
-    map { line ->
-        val charged = fees[line.id]?.let { id -> indexOfFirst { it.id == id } }?.takeIf { it >= 0 } ?: return@map line
-        val chargedTo = this[charged].decidedVariants.single()
-        val fee = feeAccounts.feesOf(chargedTo)
-        line.copy(
-            movement = line.movement.copy(account = fee.name, accountId = fee.accountId),
-            feeOf = charged,
-        )
-    }
