@@ -128,7 +128,7 @@ internal class Pages(
     val setup = SetupQueries(database)
     val why = WhyPages(ledger, stamp)
     val people = LedgerPages(database)
-    val sources = SourcePages(database, opened.device)
+    val sources = SourcePages(database, opened.folders, opened.device)
     val runs =
         Runs(
             ledger,

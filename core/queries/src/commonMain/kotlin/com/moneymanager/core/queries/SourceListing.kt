@@ -50,6 +50,7 @@ data class SourceItem(
 
 /** A file of a folder that couldn't be read, so isn't a source yet. */
 data class WaitingFolderFile(
+    val folderId: Long,
     val folder: String,
     val path: String,
     val reason: String,
@@ -72,6 +73,10 @@ data class SourceList(
     val people: Map<Long, String> = emptyMap(),
     /** Up to when each download fetched everything, by its source. */
     val reaches: Map<Long, LocalDate> = emptyMap(),
+    /** Every folder that is looked through, also one that nothing came from. */
+    val folders: List<FolderEntry> = emptyList(),
+    /** The device that asks, by the value that tells it from others. */
+    val installation: String? = null,
 )
 
 data class SourceEvent(
@@ -174,7 +179,7 @@ internal suspend fun MoneyManagerDatabase.sourceList(): SourceList {
     val owning = accounts.flatMapTo(mutableSetOf()) { it.owners }
     return SourceList(
         items,
-        queriesQueries.waitingFolderFiles().awaitAsList().map { WaitingFolderFile(it.folder_name, it.path, it.reason) },
+        queriesQueries.waitingFolderFiles().awaitAsList().map { WaitingFolderFile(it.folder_id, it.folder_name, it.path, it.reason) },
         accounts,
         queriesQueries
             .everyPerson()
@@ -182,6 +187,7 @@ internal suspend fun MoneyManagerDatabase.sourceList(): SourceList {
             .filter { it.id in owning }
             .associate { it.id to it.name },
         reaches(),
+        SetupQueries(this).folders(),
     )
 }
 

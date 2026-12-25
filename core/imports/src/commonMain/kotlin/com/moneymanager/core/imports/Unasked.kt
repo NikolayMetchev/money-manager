@@ -10,7 +10,10 @@ import com.moneymanager.core.strategy.FolderScan
  * before it is added: what was asked for, the questions, and what would do more than add. Preview and confirm what is
  * returned, also when there is nothing to save in it.
  */
-suspend fun ImportRun.addUnasked(adding: Adding): Adding {
+suspend fun ImportRun.addUnasked(
+    adding: Adding,
+    added: suspend (Previewed, ImportReport) -> Unit = { _, _ -> },
+): Adding {
     val wanted = adding.sources() intersect adding.unasked
     if (wanted.isEmpty()) return adding
     val accepted =
@@ -18,8 +21,9 @@ suspend fun ImportRun.addUnasked(adding: Adding): Adding {
             it.doesNoMoreThanAdd()
         } ?: return adding
     // A refused save, as after another write, leaves everything to be shown.
-    val status = confirm(accepted)?.status
-    if (status != null && status != RequestStatus.SAVED) return adding
+    val report = confirm(accepted)
+    if (report != null && report.status != RequestStatus.SAVED) return adding
+    report?.let { added(accepted, it) }
     var rest = adding.found
     accepted.adding.sources().forEach { rest = rest.leaving(it) }
     return adding.with(found = rest)

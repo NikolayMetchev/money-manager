@@ -164,7 +164,7 @@ location of its own is at the default one.
 | Turns sharing on, and syncs | `StrategyLibrary.status` and `sync` | Turning it off keeps both sides |
 | Adds or replaces a connection | `Connections.register`, `saveSecrets` | Removing it |
 | Renames or removes a connection | **New** | Adding it again |
-| Adds or removes a folder | **New** functions over `ImportFolders.sq` | Adding it again |
+| Adds or removes a folder | The functions of `FolderSettings.kt` (`core/engine`) | Adding it again |
 | Adds or changes a location | `saveHolidayCalendar`. Removing is **new** | Changing it back |
 | Chooses a default | `setLedgerDefaultCurrency`, `setLedgerDefaultLocation` | Choosing the other |
 
@@ -228,7 +228,7 @@ catalogue still writes a location without one, until U22a.
 - **`SetupQueries.connections`:** how the last download went, and why it failed, which
   [U11b](sources.md#what-has-to-be-added) stores.
 - **`SetupQueries.folders`:** also what is left out, and the device that has it. The functions for adding, removing and
-  settings are those [U12d adds](sources.md#what-has-to-be-added); adding a local one is there already.
+  settings are in `FolderSettings.kt` (`core/engine`), and what is left out is in `FolderEntry` already.
 - **`SetupQueries.locations`:** each with its holidays, weekend days and the accounts there.
 - **Sharing is remembered for each database on this device:** that it is on, and which account.
 

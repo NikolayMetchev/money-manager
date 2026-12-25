@@ -486,8 +486,10 @@ balances are the same, on the files of the tests and on [real ones](#g-groundwor
   any of one's own, and dropping files on the window. A file's page says how near it was and leads to the published
   strategies, the editor and "Read it as"; a PDF is typed page by page beside its picture; a file is dropped on the desktop
   app, and the terminal does the same but for the picture and the drop.
-- [ ] **U12d. [Folders](../design/ui/sources.md#folders):** a folder's page and settings, Google Drive folders, downloading a
-  folder again, adding without asking, and leaving a file or a folder out.
+- [x] **U12d. [Folders](../design/ui/sources.md#folders):** a folder's page and settings, Google Drive folders, downloading a
+  folder again, adding without asking, and leaving a file or a folder out. A folder's page is in `pages/sources`, shown by
+  the desktop app and the terminal. Folders of Google Drive are browsed and added, every file of a folder can be downloaded
+  again, what was added without asking is shown afterwards, and a moved folder is found again.
 - [ ] **U12e. The rest of a [source's page](../design/ui/sources.md#a-source).** A file's rows under its columns, with an
   Excel file's sheets and filters on a column, a download's items with what became of each, copying why one failed, a
   download saved as a file and read back, and exporting files, several at once too.

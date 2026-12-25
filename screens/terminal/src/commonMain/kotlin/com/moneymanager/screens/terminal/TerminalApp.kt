@@ -25,6 +25,7 @@ import com.moneymanager.pages.accounts.AccountRef
 import com.moneymanager.pages.frame.ChangeRef
 import com.moneymanager.pages.frame.Place
 import com.moneymanager.pages.frame.TransactionRef
+import com.moneymanager.pages.sources.FolderRef
 import com.moneymanager.pages.sources.SourceRef
 import com.moneymanager.terminal.fit
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -181,6 +182,7 @@ private fun Body(
                 is TransactionRef -> TransactionPlace(scope, ref.transaction, ref.change)
                 is SourceRef -> SourcePlace(scope, ref.source)
                 is ChangeRef -> ChangePlace(scope, ref.change)
+                is FolderRef -> FolderPlacePage(scope, ref.folder)
                 else -> Unit
             }
         }
@@ -309,6 +311,7 @@ private fun HelpOverlay(
                     is AccountRef -> ACCOUNT_KEYS
                     is TransactionRef -> TRANSACTION_KEYS
                     is ChangeRef -> CHANGE_KEYS
+                    is FolderRef -> FOLDER_KEYS
                     else -> SOURCE_KEYS
                 }
             }

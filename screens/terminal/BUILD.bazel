@@ -69,6 +69,7 @@ kmp_test(
         "//core/session",
         "//core/strategy",
         "//pages/frame",
+        "//pages/sources",
         "//test/core/cloud",
         "//test/core/db",
         "//test/utils/credentialvault",

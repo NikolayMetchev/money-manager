@@ -30,6 +30,8 @@ data class SourceGroup(
     val count: String = "",
     /** How it stands, such as `Up to date until 1 July`. */
     val standing: String = "",
+    /** The folder that it is of, whose page its heading leads to. */
+    val folder: Long? = null,
 )
 
 /** The list as it is shown: grouped by where each comes from, newest first, narrowed by [query] and [filter]. */
@@ -45,19 +47,31 @@ fun sourceGroups(
             matchesQuery(query, it.path) && filter.copy(state = null) == SourceFilter() &&
                 (filter.state == null || filter.state == ListState.NOT_ADDED)
         }
-    val folderNames = (there.flatMap { source -> source.places.map { it.folderName } } + unreadFiles.map { it.folder }).distinct()
+    val narrowed = query.isNotEmpty() || filter != SourceFilter()
     val folders =
-        folderNames.sorted().map { folder ->
-            val files = there.filter { source -> source.places.any { it.folderName == folder } }
-            val waiting = unreadFiles.filter { it.folder == folder }.map { it.path to it.reason }
+        list.folders.sortedWith(compareBy({ it.name.lowercase() }, { it.id })).mapNotNull { folder ->
+            val files = there.filter { source -> source.places.any { it.folder == folder.id } }
+            val waiting = unreadFiles.filter { it.folderId == folder.id }.map { it.path to it.reason }
+            val where =
+                when {
+                    folder.driveId != null -> "on Google Drive"
+                    list.installation != null && folder.installation != list.installation -> "on ${folder.device}"
+                    else -> null
+                }
             SourceGroup(
-                "folder:$folder",
-                folder,
+                "folder:${folder.id}",
+                folder.name,
                 files.map(::line),
                 waiting = waiting,
                 count = count(files.size + waiting.size, "file"),
-                standing = if (waiting.isEmpty()) "" else "${waiting.size} can't be read",
-            )
+                standing =
+                    listOfNotNull(
+                        where,
+                        "${waiting.size} can't be read".takeIf { waiting.isNotEmpty() },
+                        "${folder.skipped.size} left out".takeIf { folder.skipped.isNotEmpty() },
+                    ).joinToString("  ·  "),
+                folder = folder.id,
+            ).takeUnless { narrowed && files.isEmpty() && waiting.isEmpty() }
         }
     val alone = there.filter { it.places.isEmpty() }
     val connections =
@@ -85,12 +99,14 @@ fun sourceGroups(
         open: Boolean = true,
     ) = SourceGroup(key, title, sources.map(::line), open, count = count(sources.size, what))
 
-    return folders + connections +
-        listOf(
-            group("by hand", "Added by hand", alone.filter { it.kind == SourceKind.FILE }, "file"),
-            group("typed", "Typed by you", alone.filter { it.kind == SourceKind.TYPED }, "source", open = false),
-            group("removed", "Removed", removed, "source", open = false),
-        ).filter { it.lines.isNotEmpty() }
+    val others =
+        connections +
+            listOf(
+                group("by hand", "Added by hand", alone.filter { it.kind == SourceKind.FILE }, "file"),
+                group("typed", "Typed by you", alone.filter { it.kind == SourceKind.TYPED }, "source", open = false),
+                group("removed", "Removed", removed, "source", open = false),
+            )
+    return folders + others.filter { it.lines.isNotEmpty() }
 }
 
 /** What waits for a person before it is added. */

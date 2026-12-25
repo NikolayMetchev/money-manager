@@ -1,7 +1,10 @@
 package com.moneymanager.core.imports
 
 import app.cash.sqldelight.async.coroutines.awaitAsList
+import app.cash.sqldelight.async.coroutines.awaitAsOne
+import app.cash.sqldelight.async.coroutines.awaitAsOneOrNull
 import com.moneymanager.core.model.ChangeStamp
+import com.moneymanager.core.model.SourceKey
 import com.moneymanager.core.queries.FolderEntry
 import com.moneymanager.core.strategy.FolderScan
 import com.moneymanager.core.strategy.FolderScanner
@@ -19,6 +22,7 @@ suspend fun ImportRun.prepareFolders(
     scanner: FolderScanner,
     folders: List<FolderEntry>,
     again: Set<String> = emptySet(),
+    everything: Boolean = false,
 ): Adding {
     val strategies = fileStrategies()
     val here =
@@ -39,9 +43,9 @@ suspend fun ImportRun.prepareFolders(
             scope.child("folder:${folder.id}", folder.name, "Looking through it") {
                 val scan =
                     if (local) {
-                        scanner.scanLocal(folder.id, strategies, again)
+                        scanner.scanLocal(folder.id, strategies, again, everything)
                     } else {
-                        scanner.scanDrive(folder.id, strategies, again)
+                        scanner.scanDrive(folder.id, strategies, again, everything)
                     }
                 adding += scanned(folder, scan)
                 "Done"
@@ -58,6 +62,33 @@ suspend fun ImportRun.prepareFolders(
     }
     return adding
 }
+
+/**
+ * Downloads the files of [folder] again: every file is fetched, also those that couldn't be read before, and what was
+ * read of them before is read again with the strategies as they are now. As with any run, nothing is saved before the
+ * report is confirmed, so what would go is said first.
+ */
+suspend fun ImportRun.prepareFolderAgain(
+    scope: TaskScope,
+    scanner: FolderScanner,
+    folder: FolderEntry,
+): Adding {
+    val found = prepareFolders(scope, scanner, listOf(folder), everything = true)
+    // What a newer file takes the place of is left to the replacement, which a person is asked about.
+    val replaced = found.found.replacements().map { it.previous }
+    val read = sourcesInUse(folder.id) - found.sources() - replaced.toSet()
+    if (read.isEmpty()) return found
+    return found + prepareReadAgain(scope, sources = read)
+}
+
+private suspend fun ImportRun.sourcesInUse(folder: Long): Set<SourceKey> =
+    database.importFoldersQueries
+        .filesInFolder(folder)
+        .awaitAsList()
+        .mapNotNull { database.importFoldersQueries.folderFileSource(it.id).awaitAsOneOrNull() }
+        .filterNot { database.sourceLifecycleQueries.isSourceRemoved(it).awaitAsOne() }
+        .map { SourceKey(database.filesQueries.sourceChecksum(it).awaitAsOne()) }
+        .toSet()
 
 private fun scanned(
     entry: FolderEntry,

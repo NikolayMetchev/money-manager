@@ -59,6 +59,10 @@ data class FolderEntry(
     val added: Long,
     /** The account that the files of a path inside the folder go into; the folder itself is the empty path. */
     val accounts: List<FolderAccount> = emptyList(),
+    /** The value that tells the device that has [localPath] from others. */
+    val installation: String? = null,
+    /** The files and folders inside it that aren't looked at. */
+    val skipped: List<String> = emptyList(),
 )
 
 data class Defaults(
@@ -217,6 +221,8 @@ class SetupQueries(
                     it.files,
                     it.added,
                     accounts[it.id].orEmpty(),
+                    it.installation.ifEmpty { null },
+                    database.importFoldersQueries.skippedFolderPaths(it.id).awaitAsList(),
                 )
             }
         }
