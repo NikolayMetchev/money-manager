@@ -414,11 +414,9 @@ private suspend fun MoneyManagerDatabase.run(
     status: RequestStatus,
 ): ImportReport {
     val matching = this.canChangeMatches(request)
-    // Balances are only checked for the accounts of sources, and a request of edits alone has none.
-    val checked = request.files.isNotEmpty() || request.downloads.isNotEmpty() || request.sourceChanges.isNotEmpty()
-    val typed = request.typed.isNotEmpty()
-    val before = if (matching) this.snapshot(withChecks = checked, withTyped = typed) else null
-    val mark = before?.mark ?: this.mark()
+    val basis = this.reportBasis(request, matching)
+    requestChange()?.narrow = request.bringsNoSource
+    requestChange()?.rewritten = basis.rewritten
     if (matching) requestChange()?.baseline = this.baseline()
     var saved = emptyList<SavedTyped>()
     try {
@@ -455,10 +453,8 @@ private suspend fun MoneyManagerDatabase.run(
         return refusedReport(refused)
     }
     // What only shows differently is not worth reading the whole ledger for.
-    if (before == null) return ImportReport(status, changed = this.mark() != mark)
-    return this
-        .report(status, before, this.snapshot(withChecks = checked, withTyped = typed), request)
-        .copy(typedSources = saved.map { it.key })
+    if (!matching) return ImportReport(status, changed = this.mark() != basis.mark)
+    return basis.report(this, status, request).copy(typedSources = saved.map { it.key })
 }
 
 private suspend fun MoneyManagerDatabase.canChangeMatches(request: ImportRequest): Boolean =

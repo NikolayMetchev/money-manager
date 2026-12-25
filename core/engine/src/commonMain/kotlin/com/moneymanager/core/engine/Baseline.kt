@@ -13,6 +13,8 @@ internal class Baseline(
     val records: List<Record>,
     val groups: List<List<Long>>,
     val suggestions: List<MatchSuggestion>,
+    /** What [records] were read from, to read again only what changed. */
+    val loaded: LoadedRecords? = null,
 )
 
 /** What is stored of the last matching, or null if nothing there can be relied on, as after a location changed. */
@@ -25,13 +27,15 @@ internal suspend fun MoneyManagerDatabase.baseline(): Baseline? {
             .awaitAsList()
             .filter { it.reason in WORKED_OUT_SET_ASIDE }
             .groupBy({ it.event_record_id }, { it.record_id })
-    return Baseline(recordsForMatching(), transactions.values + aside.values, suggestions().matches)
+    val loaded = loadRecords()
+    return Baseline(loaded.records, transactions.values + aside.values, suggestions().matches, loaded)
 }
 
 /** The baseline that the next change of one request starts from, once [matched] is what [records] were matched as. */
 internal fun baselineOf(
     records: List<Record>,
     matched: Matched,
+    loaded: LoadedRecords? = null,
 ): Baseline =
     Baseline(
         records,
@@ -39,6 +43,7 @@ internal fun baselineOf(
         matched.suggestions.map { suggestion ->
             MatchSuggestion(suggestion.kind, suggestion.records.map { it.id }, suggestion.difference)
         },
+        loaded,
     )
 
 /**

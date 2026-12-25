@@ -204,8 +204,16 @@ This is an optimisation, so it has to give the same answer as matching everythin
 on imports, and compare. Whatever a step comes to ask about two records has to be asked here too.
 
 Everything is matched if more than half of the records are reached, after a location changed, and when a new version of
-the engine [works everything out again](../database/history.md#when-the-app-improves). Working out the transactions from the events is still done for all
-of them.
+the engine [works everything out again](../database/history.md#when-the-app-improves).
+
+A change that brings no source, only what a person says, does no more than it must for the rest either:
+
+- The records are read once before the change. After it only those are made again that it says something else about.
+- A transaction whose records are all the same, and that no merge could change, stays as it is without being worked out.
+- The [report](../ui/sources.md) compares only the transactions that were written, and adds up what an account holds
+  only where one of them moved it.
+
+These are optimisations too: tests make a long series of changes both ways and compare.
 
 ### Matching and summing trial
 

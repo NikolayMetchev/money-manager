@@ -41,14 +41,17 @@ internal suspend fun MoneyManagerDatabase.replaceConclusions(
     val kept = keptIds(conclusions, existing)
     val recordsOf = existing.entries.associate { [records, transaction] -> transaction to records }
     val rewritten = linkedSetOf<Int>()
+    val reported = requestChange()?.rewritten
     for ([index, conclusion] in conclusions.withIndex()) {
         val transaction = kept[index] ?: continue
         if (transaction in changedTransactions || !this.unchanged(transaction, recordsOf.getValue(transaction), conclusion)) {
+            reported?.remember(this, transaction)
             if (transaction !in changedTransactions) this.preserveTransactionVersion(transaction, change)
             rewritten += index
         }
     }
     for (transaction in existing.values - kept.values.toSet()) {
+        reported?.remember(this, transaction)
         if (transaction !in changedTransactions) this.preserveTransactionVersion(transaction, change)
         queries.deleteTransaction(transaction)
         this.decisionsQueries.forgetTransactionMade(transaction, change)
@@ -72,11 +75,12 @@ internal suspend fun MoneyManagerDatabase.replaceConclusions(
                 queries.insertTransaction(time.date, time.timestamp, time.dateOnly, conclusion.description)
                 queries.lastId().awaitAsOne().also { this.decisionsQueries.saveTransactionMade(it, change) }
             }
+        if (keptId == null) reported?.made(transaction)
         this.writeConclusion(transaction, conclusion)
     }
 }
 
-private suspend fun MoneyManagerDatabase.unchanged(
+internal suspend fun MoneyManagerDatabase.unchanged(
     transaction: Long,
     records: Set<Long>,
     conclusion: Conclusion,

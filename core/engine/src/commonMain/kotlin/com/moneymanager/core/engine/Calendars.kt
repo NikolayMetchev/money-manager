@@ -28,7 +28,14 @@ internal class MatchingCalendars(
     /** The calendar of the place of [account], else of the default location. Null if there is neither. */
     suspend fun of(account: Long?): MatchingCalendar? {
         val calendar = account?.let { locations[survivorOf(it, merges)] } ?: default ?: return null
-        return calendars.getOrPut(calendar) {
+        return at(calendar)
+    }
+
+    suspend fun everywhere(): CalendarPlaces =
+        CalendarPlaces(locations, merges, default, (locations.values + listOfNotNull(default)).toSet().associateWith { at(it) })
+
+    private suspend fun at(calendar: Long): MatchingCalendar =
+        calendars.getOrPut(calendar) {
             val settings = database.settingsQueries
             MatchingCalendar(
                 TimeZoneContext.System.get(settings.calendarById(calendar).awaitAsOne().time_zone),
@@ -40,7 +47,6 @@ internal class MatchingCalendars(
                 weekendOf(settings.calendarWeekend(calendar).awaitAsList().map { it.toInt() }),
             )
         }
-    }
 }
 
 internal suspend fun MoneyManagerDatabase.matchingCalendars(): MatchingCalendars =
@@ -50,3 +56,11 @@ internal suspend fun MoneyManagerDatabase.matchingCalendars(): MatchingCalendars
         activeMerges(),
         settingsQueries.defaultLocation().awaitAsOneOrNull(),
     )
+
+/** Everything that says where accounts are and which days are closed there. */
+internal data class CalendarPlaces(
+    val locations: Map<Long, Long>,
+    val merges: Map<Long, Long>,
+    val default: Long?,
+    val calendars: Map<Long, MatchingCalendar>,
+)
