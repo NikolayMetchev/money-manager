@@ -78,6 +78,8 @@ kmp_library(
         "//screens/search",
         "@maven_kmp//:compose_foundation",
         "//app/remotestorage/core",
+        "//pages/database",
+        "//screens/database",
     ],
     jvm_srcs = glob(["src/main/kotlin/**/*.kt"]),
     plugins = ["compose"],

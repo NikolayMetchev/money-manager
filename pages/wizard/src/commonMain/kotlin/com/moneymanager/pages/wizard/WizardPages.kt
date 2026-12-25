@@ -2,14 +2,15 @@ package com.moneymanager.pages.wizard
 
 import com.moneymanager.core.cloud.CloudAccount
 import com.moneymanager.core.cloud.CloudDatabases
-import com.moneymanager.core.cloud.CloudNameTaken
 import com.moneymanager.core.db.Ledger
 import com.moneymanager.core.engine.finishSetup
 import com.moneymanager.core.queries.SetupQueries
 import com.moneymanager.core.queries.StatusQueries
 import com.moneymanager.core.strategy.StoredStrategy
 import com.moneymanager.core.strategy.StrategyFiles
-import com.moneymanager.coroutines.runCatchingCancellable
+import com.moneymanager.pages.cloud.Connected
+import com.moneymanager.pages.cloud.databaseName
+import com.moneymanager.pages.cloud.keepCopy
 import com.moneymanager.pages.frame.DeviceMemory
 import com.moneymanager.pages.frame.afterWizard
 import com.moneymanager.pages.setup.PlacePages
@@ -38,18 +39,6 @@ data class Wizard(
 data class WizardFolder(
     val path: String,
 )
-
-/** What became of a try to keep a copy in the cloud. */
-sealed interface Connected {
-    data object Done : Connected
-
-    /** The name is taken: open that one instead, use another, or write over it. */
-    data object NameTaken : Connected
-
-    data class Failed(
-        val says: String,
-    ) : Connected
-}
 
 /**
  * The wizard (docs/v2/design/ui/wizard.md, "The wizard"). Its steps are Set-up's pages, and what a step does is saved at
@@ -109,11 +98,7 @@ class WizardPages(
     suspend fun folders(): List<WizardFolder> = queries.folders().map { WizardFolder(it.localPath ?: it.name) }
 
     /** The name that the copy would have, which is the database's. */
-    fun suggestedName(): String =
-        ledger.location
-            .substringAfterLast('/')
-            .substringAfterLast('\\')
-            .removeSuffix(".db")
+    fun suggestedName(): String = databaseName(ledger.location)
 
     /** Keeps a copy in the cloud under [name]. [replace] writes over what has the name, which is then set aside. */
     suspend fun connect(
@@ -121,17 +106,7 @@ class WizardPages(
         password: String,
         replace: Boolean = false,
         onProgress: (Progress) -> Unit = {},
-    ): Connected {
-        val failure =
-            runCatchingCancellable {
-                cloud.connect(ledger, checkNotNull(account), name.trim(), password, replace, onProgress)
-            }.exceptionOrNull() ?: return Connected.Done
-        return if (failure is CloudNameTaken) {
-            Connected.NameTaken
-        } else {
-            Connected.Failed(failure.message ?: "The copy couldn't be kept")
-        }
-    }
+    ): Connected = cloud.keepCopy(ledger, checkNotNull(account), name, password, replace, onProgress)
 
     /** Finishes or skips: the database is set up, and the app opens on the overview. */
     suspend fun finish() {

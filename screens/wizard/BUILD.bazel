@@ -19,6 +19,7 @@ kmp_library(
     ],
     deps = [
         "//core/cloud",
+        "//pages/cloud",
         "//pages/parts",
         "//pages/setup",
         "//pages/sources",

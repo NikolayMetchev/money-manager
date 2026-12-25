@@ -183,6 +183,26 @@ class CloudDatabases(
 
     fun binding(location: String): CloudBinding? = bindings.of(store.canonical(location))
 
+    /** The database was moved from [from] to [to], and keeps its copy. */
+    fun moved(
+        from: String,
+        to: String,
+    ) {
+        val binding = binding(from) ?: return
+        bindings.remove(binding.location)
+        bindings.save(binding.copy(location = store.canonical(to)))
+    }
+
+    /**
+     * Whether the copy in the cloud, as this device last saw it, has everything that the database at [location] has.
+     * Null when it has no copy, or isn't here.
+     */
+    suspend fun copyHasEverything(location: String): Boolean? {
+        val binding = binding(location) ?: return null
+        if (!store.exists(binding.location)) return null
+        return !binding.behind && store.open(binding.location).use { it.mark() } == binding.syncedMark
+    }
+
     fun isUnlocked(location: String): Boolean = store.canonical(location) in passwords
 
     override suspend fun canBring(location: String): Boolean = binding(location) != null
