@@ -9,16 +9,20 @@ import com.moneymanager.core.db.sql.MoneyManagerDatabase
 import com.moneymanager.core.db.unpairedDecisions
 import com.moneymanager.core.engine.AccountSuggestion
 import com.moneymanager.core.engine.MatchSuggestion
+import com.moneymanager.core.engine.MissingPayslip
 import com.moneymanager.core.engine.NotListed
 import com.moneymanager.core.engine.OpenGap
 import com.moneymanager.core.engine.QuestionKind
 import com.moneymanager.core.engine.QuestionRef
 import com.moneymanager.core.engine.Suggestions
+import com.moneymanager.core.engine.UnexplainedPay
 import com.moneymanager.core.engine.closedQuestions
+import com.moneymanager.core.engine.missingPayslips
 import com.moneymanager.core.engine.notListed
 import com.moneymanager.core.engine.openGaps
 import com.moneymanager.core.engine.putOffQuestions
 import com.moneymanager.core.engine.suggestions
+import com.moneymanager.core.engine.unexplainedPay
 import com.moneymanager.core.engine.unreadableQuestion
 import com.moneymanager.core.model.SourceKey
 import kotlinx.datetime.LocalDate
@@ -118,6 +122,13 @@ sealed interface QuestionSubject {
         val account: String,
     ) : QuestionSubject
 
+    /** A job whose pay isn't complete: payslips that are missing, and pay that none explains. */
+    data class Pay(
+        val job: String,
+        val missing: List<MissingPayslip>,
+        val unexplained: List<UnexplainedPay>,
+    ) : QuestionSubject
+
     /** Files of a folder that wait for one reason, so are no sources yet. */
     data class NotAdded(
         val reason: String,
@@ -152,6 +163,7 @@ data class Question(
                 records.size,
                 (subject as? QuestionSubject.Unreadable)?.places?.size ?: 0,
                 (subject as? QuestionSubject.NotAdded)?.files?.size ?: 0,
+                (subject as? QuestionSubject.Pay)?.let { it.missing.size + it.unexplained.size } ?: 0,
             )
 }
 
@@ -161,8 +173,16 @@ class ToDoQueries(
 ) {
     private val sources = SourceQueries(database)
 
-    /** Every question, the ones that a person put off included. [today] says which of those are due again. */
-    suspend fun questions(today: LocalDate): List<Question> {
+    /**
+     * Every question, the ones that a person put off included. [today] says which of those are due again. With [pay],
+     * also the jobs whose pay isn't complete, which reads every amount of the ledger.
+     */
+    suspend fun questions(
+        today: LocalDate,
+        pay: Boolean = false,
+    ): List<Question> {
+        val holes = if (pay) database.missingPayslips() else emptyList()
+        val paid = if (pay) database.unexplainedPay() else emptyList()
         val gaps = database.openGaps()
         val suggestions = database.suggestions()
         val lost = database.unpairedDecisions()
@@ -178,7 +198,8 @@ class ToDoQueries(
                     whoseQuestions() +
                     assetQuestions() +
                     notListedQuestions(unlisted) +
-                    notAddedQuestions()
+                    notAddedQuestions() +
+                    payQuestions(holes, paid)
             finished(drafts, database.putOffQuestions(today))
         }
     }
@@ -299,11 +320,19 @@ class ToDoQueries(
                     else -> about.flatMap { record -> record.lines.mapNotNull { it.account } }.toSet()
                 }
             val date =
-                about.maxOfOrNull { it.date } ?: (draft.subject as? QuestionSubject.Lost)
-                    ?.content
-                    ?.record
-                    ?.date
-                    .orEmpty()
+                when (val subject = draft.subject) {
+                    is QuestionSubject.Pay -> {
+                        (subject.missing.map { it.payDay } + subject.unexplained.map { it.date }).maxOrNull()?.toString().orEmpty()
+                    }
+
+                    else -> {
+                        about.maxOfOrNull { it.date } ?: (subject as? QuestionSubject.Lost)
+                            ?.content
+                            ?.record
+                            ?.date
+                            .orEmpty()
+                    }
+                }
             Question(ref, draft.subject, draft.records, date, accounts, putOff[ref])
         }
     }
@@ -361,8 +390,23 @@ class ToDoQueries(
             is QuestionSubject.NotAdded -> {
                 QuestionRef(QuestionKind.SOURCE, subject.reason)
             }
+
+            is QuestionSubject.Pay -> {
+                QuestionRef(QuestionKind.PAY, subject.job)
+            }
         }
     }
+
+    private fun payQuestions(
+        missing: List<MissingPayslip>,
+        unexplained: List<UnexplainedPay>,
+    ): List<Draft> =
+        (missing.map { it.subject } + unexplained.map { it.subject }).distinct().map { job ->
+            val holes = missing.filter { it.subject == job }
+            val paid = unexplained.filter { it.subject == job }
+            // The payslip before each hole says whose accounts it is about, and the days say how new it is.
+            Draft(QuestionSubject.Pay(job, holes, paid), holes.map { it.after })
+        }
 
     private suspend fun gapQuestions(gaps: List<OpenGap>): List<Draft> {
         if (gaps.isEmpty()) return emptyList()

@@ -95,11 +95,17 @@ private fun agree(
 /** Each payslip's taxable pay: what it says of itself, else what its total so far added, else its gross pay. */
 private fun taxableOf(payslips: List<Payslip>): BigDecimal {
     var before: BigDecimal? = BigDecimal.ZERO
+    var month = 0
     return payslips.addUp { payslip ->
+        // Over a skipped payslip the difference of two totals is more than this one, and would hide what is missing.
+        val number = payslip.period.substringAfter(' ', "").toIntOrNull()
+        val skipped = payslip.period.startsWith("month") && number != null && month > 0 && number > month + 1
+        month = number ?: month
         val own = payslip.totals.firstOrNull { it.own && it.figure == PayFigures.TAXABLE }?.amount
         val soFar = payslip.printed(PayFigures.TAXABLE)
         val previous = before
-        val added = own ?: if (soFar != null && previous != null) soFar - previous else payslip.gross ?: BigDecimal.ZERO
+        val delta = if (soFar != null && previous != null && !skipped) soFar - previous else null
+        val added = own ?: delta ?: payslip.gross ?: BigDecimal.ZERO
         before = soFar ?: previous?.let { it + added }
         added
     }

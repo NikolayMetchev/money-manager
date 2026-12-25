@@ -12,6 +12,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.moneymanager.pages.frame.Place
 import com.moneymanager.pages.parts.PageAction
+import com.moneymanager.pages.pay.NewPayslipRef
 import com.moneymanager.pages.pay.PayItem
 import com.moneymanager.pages.pay.PayJobItems
 import com.moneymanager.pages.pay.PayList
@@ -61,7 +62,11 @@ private fun PaneScope.PayContent(list: PayList) {
             item("empty") {
                 Empty(
                     "No pay yet. The payslips and documents of a year that you add show here, with whether they add up.",
-                    actions = listOf(PageAction("Add a payslip") { goTo(Place.SOURCES) }),
+                    actions =
+                        listOf(
+                            PageAction("Add a payslip") { goTo(Place.SOURCES) },
+                            PageAction("Fill one in", writes = true) { open(NewPayslipRef) },
+                        ),
                 )
             }
             return@LazyColumn

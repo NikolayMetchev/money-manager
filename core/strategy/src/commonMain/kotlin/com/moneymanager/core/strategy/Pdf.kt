@@ -109,6 +109,7 @@ internal fun Strategy.pdfSheet(
     pages: List<PdfPageContent>,
     fileName: String,
     traced: MutableList<LineTrace>? = null,
+    sheet: Int = PDF_SHEET,
 ): PdfSheet {
     val context = Context(mapOf(FILE to Fact(fileName)))
     val lines =
@@ -116,8 +117,8 @@ internal fun Strategy.pdfSheet(
             content.lines.mapIndexed { line, text -> TextLine(text.text, page + 1, line + 1, SourceRow(page, line)) }
         }
     val made = madeFromText(lines, context, traced)
-    val values = made.rows.map { made.every + it.values }
-    val columns = (made.rows.flatMap { it.values.keys } + made.every.keys).distinct()
+    val values = made.rows.map { it.every + it.values }
+    val columns = (made.rows.flatMap { it.values.keys } + made.rows.flatMap { it.every.keys } + made.every.keys).distinct()
     val cells = values.map { row -> columns.map { row[it]?.value.orEmpty() } }
     val origins =
         buildMap {
@@ -125,7 +126,7 @@ internal fun Strategy.pdfSheet(
                 columns.forEachIndexed { column, name ->
                     // While the rules run, a line's place is its page and line, as a cell.
                     val line = found[name]?.places?.firstOrNull() as? Place.Cell ?: return@forEachIndexed
-                    put(Place.Cell(PDF_SHEET, row, column), PdfLineAddress(line.sheet, line.row))
+                    put(Place.Cell(sheet, row, column), PdfLineAddress(line.sheet, line.row))
                 }
             }
         }
@@ -134,8 +135,8 @@ internal fun Strategy.pdfSheet(
         columns,
         cells,
         origins,
-        cells.mapIndexed { index, row -> TableRow(columns, row, SourceRow(PDF_SHEET, index), context) },
-        TableRow(everyColumns, everyColumns.map { made.every.getValue(it).value }, SourceRow(PDF_SHEET, 0), context),
+        cells.mapIndexed { index, row -> TableRow(columns, row, SourceRow(sheet, index), context) },
+        TableRow(everyColumns, everyColumns.map { made.every.getValue(it).value }, SourceRow(sheet, 0), context),
     )
 }
 

@@ -48,12 +48,20 @@ sealed interface FormMode {
         val key: SourceKey,
     ) : FormMode
 
-    /** Types the page of a file that was misread. */
+    /** Types the page of a file that was misread. A payslip that runs on over more pages is all typed on the first. */
     data class Correct(
         val sourceId: Long,
-        val page: Int,
+        val pages: List<Int>,
     ) : FormMode
 }
+
+/** What the form asks for of a job that there is nothing of yet. */
+data class NewJob(
+    /** The day that its years begin on, as typed. */
+    val yearStarts: String,
+    /** What there is to pay it in. */
+    val assets: List<AssetName>,
+)
 
 /** The one form of payslips and of the documents of a year. */
 data class PayForm(
@@ -82,6 +90,8 @@ data class PayForm(
     val accounts: List<AccountName>,
     /** Days of the period that was missing, if the form was opened for one. */
     val missing: Pair<LocalDate, LocalDate>? = null,
+    /** A job that there is nothing of: the person names it, and says when its years begin. */
+    val job: NewJob? = null,
 ) {
     private fun sum(vararg kinds: PayLineKind): BigDecimal =
         lines
@@ -111,23 +121,62 @@ data class PayForm(
 
     val receivedAgrees: Boolean get() = received != null && received.amount.value.compareTo(net) == 0
 
+    private fun linesProblem(): String =
+        when {
+            lines.any { value(it.amount) == null } -> {
+                "Type every amount, or remove its line"
+            }
+
+            lines.any { value(it.amount)?.compareTo(BigDecimal.ZERO) == 0 } -> {
+                "An amount can't be zero. Remove its line"
+            }
+
+            lines.any { line -> line.kind == PayLineKind.ON_TOP && value(line.amount)?.let { it < BigDecimal.ZERO } == true } -> {
+                "What the employer adds can't be negative"
+            }
+
+            lines.any { it.description.isBlank() && it.figure.isBlank() } -> {
+                "Say what each line is"
+            }
+
+            lines.any { it.account.isBlank() } -> {
+                "Say where each line goes"
+            }
+
+            else -> {
+                ""
+            }
+        }
+
     /** What keeps the form from being saved, in words, or empty. */
     fun problem(today: LocalDate): String {
         val day = typedDate(date, today)
+        val starts = job?.let { typedDate(it.yearStarts, today) }
         return when {
+            job != null && employer.isBlank() -> "Type the employer"
+            job != null && employee.isBlank() -> "Type the employee number"
+            job != null && starts == null -> "Type the day that the year starts, such as 6 April"
+            job != null && asset.symbol.isEmpty() -> "Choose what it was paid in"
             date.isBlank() || day == null -> "Type the pay day"
             dateProblem(date, today) != null -> dateProblem(date, today).orEmpty()
             period.isNotBlank() && period.trim().toIntOrNull() == null -> "The ${if (weekly) "week" else "month"} is a number"
             document && totals.all { it.amount.isBlank() } -> "Type at least one figure"
             !document && lines.isEmpty() -> "A payslip needs a line"
-            lines.any { value(it.amount) == null } -> "Type every amount, or remove its line"
-            lines.any { value(it.amount)?.compareTo(BigDecimal.ZERO) == 0 } -> "An amount can't be zero. Remove its line"
-            lines.any { it.description.isBlank() && it.figure.isBlank() } -> "Say what each line is"
-            lines.any { it.account.isBlank() } -> "Say where each line goes"
+            linesProblem().isNotEmpty() -> linesProblem()
             totals.any { it.amount.isNotBlank() && value(it.amount) == null } -> "A total isn't an amount"
             !document && net <= BigDecimal.ZERO -> "The deductions are more than the pay"
             else -> ""
         }
+    }
+
+    /** The form with its job named, and its year the one of the pay day. */
+    internal fun named(today: LocalDate): PayForm {
+        val new = job ?: return this
+        val starts = typedDate(new.yearStarts, today) ?: return this
+        val day = typedDate(date, today) ?: return this
+        val same = LocalDate(day.year, starts.month, starts.day)
+        val start = if (same <= day) same else LocalDate(day.year - 1, starts.month, starts.day)
+        return copy(subject = "${employer.trim()} #${employee.trim()}", yearStart = start)
     }
 
     /** Puts every total that was worked out into its field. */

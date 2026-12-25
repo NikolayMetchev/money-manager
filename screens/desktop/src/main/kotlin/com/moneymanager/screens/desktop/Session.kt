@@ -142,6 +142,8 @@ internal class Session(
     fun screens(runWizard: () -> Unit): List<Screens> {
         val toDo = ToDoScreens(toDoPages, toDoSaves)
         val transactions = TransactionScreens(transactionPages)
+        val why = WhyPages(ledger, stamp)
+        val pay = PayScreens(PayPages(ledger, today, stamp), why)
         val history =
             HistoryScreens(HistoryPages(database), ChangePages(ledger, stamp), app.scope, remembered[HISTORY_FILTER]) {
                 remembered[HISTORY_FILTER] = it
@@ -149,11 +151,11 @@ internal class Session(
         return listOf(
             OverviewScreens(OverviewPages(ledger, today, stamp), sources.runs),
             transactions,
-            WhyScreens(why, toDo.extras(transactions)),
+            WhyScreens(why, pay.extras(toDo.extras(transactions))),
             SearchScreens(SearchPages(database, AccountsPages(ledger, today, stamp))),
-            AccountsScreens(AccountsPages(ledger, today, stamp), evidence),
+            AccountsScreens(AccountsPages(ledger, today, stamp), evidence, pay),
             ChecksScreens(ChecksPages(ledger, stamp), ownCheck),
-            PayScreens(PayPages(ledger, today, stamp)),
+            pay,
             StrategyScreens(EditorPages(database), app.scope) { source, name ->
                 sources.runs.readAs(source, name)
                 replace(ReportRef)

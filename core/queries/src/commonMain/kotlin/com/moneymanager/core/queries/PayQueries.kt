@@ -288,7 +288,17 @@ class PayQueries(
             val data = database.loadPay()
             val job = data.payslips.filter { it.subject == subject }
             if (job.isEmpty()) return@transactionWithResult null
-            val from = job.lastOrNull { it.date < date } ?: job.first { it.date >= date }
+            val wrong =
+                database
+                    .checkAllTotals()
+                    .of(subject)
+                    .flatMap { check -> check.problems.filter { !it.document }.map { it.record } }
+                    .toSet()
+            // A badly read payslip is never the start for another, and one of the same year is nearer than any other.
+            val good = job.filter { it.record !in wrong && it.gross != null }.ifEmpty { job }
+            val year = yearOf(date, data.yearStartDay(subject))
+            val sameYear = good.filter { data.yearStartOf(it) == year }.ifEmpty { good }
+            val from = sameYear.lastOrNull { it.date < date } ?: sameYear.first()
             val missing =
                 database
                     .missingPayslips()
@@ -315,15 +325,32 @@ class PayQueries(
                 StartLine(it.kind, it.description, it.amount, it.account, it.figures)
             }
         val printed = job.flatMap { slip -> slip.totals.filter { !it.own } }.distinctBy { it.figure }
-        val earlier = job.filter { data.yearStartOf(it) == yearStart && it.date < date }
+        val inYear = job.filter { data.yearStartOf(it) == yearStart }
+        val earlier = inYear.filter { it.date < date }
+        val later = inYear.filter { it.date > date }
         val totals =
             printed
                 .sortedBy { PayFigures.ORDER.indexOf(it.figure) }
                 .map { total ->
                     val added = from.adds(total.figure)
-                    // Only what follows from payslips is offered: a year that we don't have from its start says nothing.
-                    val before = earlier.lastOrNull()?.printed(total.figure)
-                    val wouldBe = before?.plus(added) ?: added.takeIf { earlier.isEmpty() && yearStart >= date.minusDays(DAYS_PER_WEEK) }
+                    // Only what follows from payslips is offered: a year that we don't have from its start says nothing,
+                    // unless a later payslip says what it came to.
+                    val last = earlier.lastOrNull()
+                    val before = last?.printed(total.figure)
+                    val wouldBe =
+                        if (before != null) {
+                            // Every period since the last total is counted, the skipped ones too.
+                            before + added.times(periodsBetween(last.period, period))
+                        } else if (earlier.isEmpty() && yearStart >= date.weekBefore()) {
+                            added
+                        } else {
+                            later.firstOrNull { it.printed(total.figure) != null }?.let { next ->
+                                val between = later.filter { it.date <= next.date }
+                                val skipped = periodsBetween(period, next.period) - between.size
+                                checkNotNull(next.printed(total.figure)) - between.addUp { it.adds(total.figure) } -
+                                    added.times(skipped.coerceAtLeast(0))
+                            }
+                        }
                     StartTotal(total.figure, total.account, wouldBe)
                 }
         val net = from.net
@@ -349,6 +376,100 @@ class PayQueries(
             received,
         )
     }
+
+    /** Whether a transaction is a payslip, or the document of a year. */
+    suspend fun at(transaction: Long): PayAt? =
+        database.transactionWithResult {
+            val record =
+                database.payPagesQueries
+                    .payRecordOfTransaction(transaction)
+                    .awaitAsList()
+                    .firstOrNull() ?: return@transactionWithResult null
+            if (record.year_start != null) return@transactionWithResult PayAt.Payslip
+            val document = database.loadPay().documents.firstOrNull { it.record == record.id }
+            document?.let { PayAt.Document(it.subject, it.yearStart) }
+        }
+
+    /** Where [account] is in Pay, or null if no payslip has it as an employer or a pension. */
+    suspend fun ofAccount(account: Long): PayOfAccount? =
+        database.transactionWithResult {
+            if (!database.payPagesQueries.payAccountUsed(account).awaitAsOne()) return@transactionWithResult null
+            val data = database.loadPay()
+            val key = AccountKey.Linked(account)
+            if (pensionAccounts(data).any { it.key == key }) return@transactionWithResult PayOfAccount.Pension
+            data.payslips
+                .filter { slip -> slip.lines.any { it.kind == PayLineKind.EARNING && it.account.key == key } }
+                .maxByOrNull { it.date }
+                ?.let { PayOfAccount.Employer(it.subject, data.yearStartOf(it)) }
+        }
+
+    /** The payslips and documents of a file that were read from any of [pages]. */
+    suspend fun onPages(
+        sourceId: Long,
+        pages: Set<Int>,
+    ): PayOnPages =
+        database.transactionWithResult {
+            val data = database.loadPay()
+
+            suspend fun on(record: Long) =
+                database.payPagesQueries
+                    .payRecordPages(record)
+                    .awaitAsList()
+                    .any { it.toInt() in pages }
+            PayOnPages(
+                data.payslips.filter { it.sourceId == sourceId && on(it.record) }.map { it.transaction },
+                data.documents.filter { it.sourceId == sourceId && on(it.record) }.map { PayAt.Document(it.subject, it.yearStart) },
+            )
+        }
+
+    /** The document of the year from [start], as it was read. */
+    suspend fun document(
+        subject: String,
+        start: LocalDate,
+    ): PayDocument? =
+        database.transactionWithResult {
+            val data = database.loadPay()
+            val found = data.documentOf(subject, start) ?: return@transactionWithResult null
+            val pages =
+                database.payPagesQueries
+                    .payRecordPages(found.record)
+                    .awaitAsList()
+                    .map { it.toInt() }
+            PayDocument(
+                found.record,
+                found.sourceId,
+                found.transaction,
+                pages,
+                found.name,
+                found.taxCode,
+                found.totals.associate { it.figure to it.amount },
+                found.totals.associate { it.figure to it.account },
+                found.totals.first().asset,
+                yearEnd(start),
+            )
+        }
+
+    /** What a form that nothing can fill in starts from: the currency of the database, and what there is to choose. */
+    suspend fun blank(): PayBlank =
+        database.transactionWithResult {
+            val assets =
+                database.queriesQueries
+                    .everyAsset()
+                    .awaitAsList()
+                    .map { AssetName(AssetKey.Linked(it.id), it.symbol) }
+            val own =
+                database.settingsQueries
+                    .defaultCurrency()
+                    .awaitAsOneOrNull()
+            PayBlank(
+                assets.firstOrNull { (it.key as AssetKey.Linked).id == own },
+                assets,
+                database.queriesQueries
+                    .allAccountNames()
+                    .awaitAsList()
+                    .map { AccountName(AccountKey.Linked(it.id), it.name) },
+            )
+        }
 
     /** The file that a payslip or a document was read from, or null for one that has none. */
     suspend fun file(sourceId: Long): PayFile? =
@@ -386,8 +507,9 @@ class PayQueries(
                     payslips.last().asset,
                     found.totals(),
                     data.documents
-                        .filter { it.subject == subject }
-                        .lastOrNull { it.taxCode != null }
+                        .filter { it.subject == subject && it.taxCode != null }
+                        // The nearest year's, and the earlier one of two that are as near.
+                        .minWithOrNull(compareBy({ abs(it.yearStart.year - start.year) }, { it.yearStart }))
                         ?.taxCode
                         ?: payslips.lastOrNull { it.taxCode != null }?.taxCode,
                     data.documents.firstOrNull { it.subject == subject }?.name ?: "P60",
@@ -407,6 +529,18 @@ class PayQueries(
             }
     }
 
+    /** How many periods there are from [first] to [second], as their numbers count them. One if that isn't known. */
+    private fun periodsBetween(
+        first: String,
+        second: String,
+    ): Int {
+        val from = first.substringAfter(' ', "").toIntOrNull()
+        val to = second.substringAfter(' ', "").toIntOrNull()
+        return if (from != null && to != null && to > from) to - from else 1
+    }
+
+    private fun BigDecimal.times(count: Int): BigDecimal = (1..count).fold(BigDecimal.ZERO) { sum, _ -> sum + this }
+
     /** The period of [date], counted on from that of [from]. */
     private fun shifted(
         from: Payslip,
@@ -416,10 +550,12 @@ class PayQueries(
         val number = from.period.substringAfter(' ', "").toIntOrNull() ?: return ""
         if (from.period.startsWith("week")) return "week ${yearStart.daysUntil(date) / DAYS_PER_WEEK + 1}"
         val months = (date.year - yearStart.year) * MONTHS_PER_YEAR + (date.month.ordinal - yearStart.month.ordinal)
-        return if (from.period.startsWith("month")) "month ${months + 1}" else "month $number"
+        // A month past the end of the year is left for a person to say.
+        if (from.period.startsWith("month")) return if (months < MONTHS_PER_YEAR) "month ${months + 1}" else ""
+        return "month $number"
     }
 
-    private fun LocalDate.minusDays(days: Int): LocalDate = minus(DatePeriod(days = days))
+    private fun LocalDate.weekBefore(): LocalDate = minus(DatePeriod(days = DAYS_PER_WEEK))
 }
 
 private const val MONTHS_PER_YEAR = 12

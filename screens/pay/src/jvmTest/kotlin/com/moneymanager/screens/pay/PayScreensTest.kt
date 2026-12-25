@@ -13,6 +13,7 @@ import com.moneymanager.core.sampledata.SampleSize
 import com.moneymanager.core.sampledata.generateSampleData
 import com.moneymanager.pages.frame.Place
 import com.moneymanager.pages.pay.PayPages
+import com.moneymanager.pages.why.WhyPages
 import com.moneymanager.screens.frame.AppFrame
 import com.moneymanager.test.core.db.onTestDevice
 import com.moneymanager.test.core.db.withTestLedger
@@ -46,7 +47,13 @@ class PayScreensTest {
                         Instant.fromEpochMilliseconds(NOW.toEpochMilliseconds() + ++later).onTestDevice()
                     }
                 runComposeUiTest {
-                    setContent { AppFrame(listOf(PayScreens(pages)), Place.PAY, changes = changes) }
+                    setContent {
+                        AppFrame(
+                            listOf(PayScreens(pages, WhyPages(ledger) { Instant.fromEpochSeconds(0).onTestDevice() })),
+                            Place.PAY,
+                            changes = changes,
+                        )
+                    }
                     waitForText("To check")
                     test()
                 }

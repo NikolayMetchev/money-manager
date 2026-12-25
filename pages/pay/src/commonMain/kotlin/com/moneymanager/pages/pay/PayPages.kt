@@ -1,5 +1,6 @@
 package com.moneymanager.pages.pay
 
+import app.cash.sqldelight.async.coroutines.awaitAsOneOrNull
 import com.moneymanager.core.db.Ledger
 import com.moneymanager.core.engine.ImportReport
 import com.moneymanager.core.engine.ImportRequest
@@ -9,12 +10,18 @@ import com.moneymanager.core.engine.RequestStatus
 import com.moneymanager.core.engine.typedRecordId
 import com.moneymanager.core.imports.Change
 import com.moneymanager.core.imports.previewOnCopy
+import com.moneymanager.core.imports.typedPages
 import com.moneymanager.core.model.ChangeStamp
+import com.moneymanager.core.model.SourceKey
+import com.moneymanager.core.queries.AssetKey
+import com.moneymanager.core.queries.AssetName
 import com.moneymanager.core.queries.CheckQueries
 import com.moneymanager.core.queries.DetailQueries
 import com.moneymanager.core.queries.NetPay
+import com.moneymanager.core.queries.PayAt
 import com.moneymanager.core.queries.PayFile
 import com.moneymanager.core.queries.PayLineKind
+import com.moneymanager.core.queries.PayOfAccount
 import com.moneymanager.core.queries.PayQueries
 import com.moneymanager.core.queries.PayRow
 import com.moneymanager.core.queries.PayslipDetail
@@ -22,6 +29,7 @@ import com.moneymanager.core.strategy.FileReading
 import com.moneymanager.core.strategy.SourceFile
 import com.moneymanager.core.strategy.readFile
 import com.moneymanager.coroutines.ioDispatcher
+import com.moneymanager.pages.frame.PageRef
 import com.moneymanager.pages.parts.Outcome
 import com.moneymanager.pages.parts.Preview
 import com.moneymanager.pages.parts.Signs
@@ -47,14 +55,35 @@ class PayPages(
         val detail = pay.payslip(transaction, today()) ?: return null
         val possible = if (detail.summary.netPay is NetPay.Arrived) emptyList() else pay.possiblePayments(transaction)
         val typed = details.transaction(transaction)?.typed.orEmpty()
-        return payslipPage(detail, possible, correctable(detail) != null, typed.any { it.record == detail.summary.record })
+        val correctable = correctableFile(detail.source.sourceId, detail.source.name, detail.source.pages) != null
+        return payslipPage(detail, possible, correctable, typed.any { it.record == detail.summary.record })
     }
 
-    /** The file of a payslip whose page can be typed: a PDF that gave this record alone, from one page. */
-    private suspend fun correctable(detail: PayslipDetail): PayFile? {
-        if (detail.source.pages.size != 1 || !detail.source.name.endsWith(".pdf", ignoreCase = true)) return null
+    /** Whether a transaction is a payslip or the document of a year, and where its page here is. */
+    suspend fun pageOf(transaction: Long): PageRef? =
+        when (val found = pay.at(transaction)) {
+            null -> null
+            PayAt.Payslip -> PayslipRef(transaction)
+            is PayAt.Document -> PayYearRef(found.subject, found.yearStart)
+        }
+
+    /** Where [account] is in Pay: what went into a pension, or the newest year of the job that it employs. */
+    suspend fun pageOfAccount(account: Long): PageRef? =
+        when (val found = pay.ofAccount(account)) {
+            null -> null
+            PayOfAccount.Pension -> PensionRef(account)
+            is PayOfAccount.Employer -> PayYearRef(found.subject, found.yearStart)
+        }
+
+    /** The file whose pages can be typed: a PDF that is kept. */
+    private suspend fun correctableFile(
+        sourceId: Long,
+        name: String,
+        pages: List<Int>,
+    ): PayFile? {
+        if (pages.isEmpty() || !name.endsWith(".pdf", ignoreCase = true)) return null
         // A file with nothing in it is what its typed page says, so typing it again would be another file.
-        return pay.file(detail.source.sourceId)?.takeIf { it.records == 1L && it.bytes.isNotEmpty() }
+        return pay.file(sourceId)?.takeIf { it.bytes.isNotEmpty() }
     }
 
     suspend fun missing(
@@ -79,7 +108,17 @@ class PayPages(
     suspend fun year(
         subject: String,
         start: LocalDate,
-    ): YearPage? = pay.year(subject, start, today())?.let(::yearPage)
+    ): YearPage? {
+        val detail = pay.year(subject, start, today()) ?: return null
+        val document = pay.document(subject, start)
+        val typed = document?.let { typedKey(it.record) }
+        val file = document?.let { pay.file(it.sourceId) }
+        val pdf = document?.let { found -> file?.let { correctableFile(found.sourceId, it.name, found.pages) } }
+        val onPage =
+            document != null && pdf != null && typed == null &&
+                database.typedPages(document.sourceId).keys.any { it in document.pages }
+        return yearPage(detail, typed != null || pdf != null, onPage)
+    }
 
     suspend fun pension(account: Long): PensionPage? {
         val detail = pay.pension(account, today()) ?: return null
@@ -91,12 +130,12 @@ class PayPages(
         return pensionPage(detail, worth)
     }
 
-    /** The form for a payslip that isn't here, paid on [date]. */
+    /** The form for a payslip that isn't here, paid on [date]. Without one to copy, it starts empty. */
     suspend fun fillPayslip(
         subject: String,
         date: LocalDate,
     ): PayForm? {
-        val start = pay.start(subject, date) ?: return null
+        val start = pay.start(subject, date) ?: return blankPayslip(subject, date)
         val missing =
             pay
                 .overview(today())
@@ -142,6 +181,36 @@ class PayPages(
         )
     }
 
+    /** The form for a payslip of a job that there is no payslip of. [subject] is empty for a job that isn't here at all. */
+    suspend fun blankPayslip(
+        subject: String = "",
+        date: LocalDate? = null,
+    ): PayForm {
+        val blank = pay.blank()
+        val asset = blank.asset ?: AssetName(AssetKey.Named(""), "")
+        return PayForm(
+            mode = FormMode.Fill,
+            document = false,
+            title = "Fill in a payslip",
+            subject = subject,
+            employer = subject.substringBeforeLast(" #"),
+            employee = subject.substringAfterLast(" #", ""),
+            from = "",
+            date = date?.let { dateText(it) }.orEmpty(),
+            period = "",
+            weekly = false,
+            yearStart = date ?: today(),
+            asset = asset,
+            lines = emptyList(),
+            totals = emptyList(),
+            taxCode = "",
+            received = null,
+            takeReceived = false,
+            accounts = blank.accounts,
+            job = NewJob("6 April", blank.assets),
+        )
+    }
+
     /** The form for the document of a year that isn't here. */
     suspend fun fillYear(
         subject: String,
@@ -171,31 +240,55 @@ class PayPages(
     }
 
     /**
-     * The form that starts from what a payslip says now: it changes what was typed, or types the page of a file that was
-     * misread. Null if neither can be done.
+     * The forms that start from what a payslip says now: they change what was typed, or type the page of a file that was
+     * misread. A page is typed whole, so there is one form for each payslip on it. Empty if neither can be done.
      */
-    suspend fun correct(transaction: Long): PayForm? {
-        val detail = pay.payslip(transaction, today()) ?: return null
-        val typed =
-            details
-                .transaction(transaction)
-                ?.typed
-                .orEmpty()
-                .firstOrNull { it.record == detail.summary.record }
-        val mode =
-            when {
-                typed?.content?.key != null -> {
-                    FormMode.Change(checkNotNull(typed.content.key))
-                }
+    suspend fun correct(transaction: Long): List<PayForm> {
+        val detail = pay.payslip(transaction, today()) ?: return emptyList()
+        val typed = typedKey(detail.summary.record)
+        if (typed != null) return listOf(payslipForm(detail, FormMode.Change(typed)))
+        val source = detail.source
+        correctableFile(source.sourceId, source.name, source.pages) ?: return emptyList()
+        return pageForms(source.sourceId, source.pages)
+    }
 
-                correctable(detail) != null -> {
-                    FormMode.Correct(detail.source.sourceId, detail.source.pages.single())
-                }
+    /** The forms for the pages that the document of a year is on, or for what was typed of it. */
+    suspend fun correctYear(
+        subject: String,
+        start: LocalDate,
+    ): List<PayForm> {
+        val found = pay.document(subject, start) ?: return emptyList()
+        val typed = typedKey(found.record)
+        if (typed != null) return listOfNotNull(documentForm(subject, start, FormMode.Change(typed)))
+        val source = pay.file(found.sourceId) ?: return emptyList()
+        correctableFile(found.sourceId, source.name, found.pages) ?: return emptyList()
+        return pageForms(found.sourceId, found.pages)
+    }
 
-                else -> {
-                    return null
-                }
+    /** The source of [record], if a person typed it. */
+    private suspend fun typedKey(record: Long): SourceKey? =
+        database.payPagesQueries
+            .payTypedSource(record)
+            .awaitAsOneOrNull()
+            ?.let(::SourceKey)
+
+    private suspend fun pageForms(
+        sourceId: Long,
+        pages: List<Int>,
+    ): List<PayForm> {
+        val mode = FormMode.Correct(sourceId, pages)
+        val found = pay.onPages(sourceId, pages.toSet())
+        val payslips =
+            found.payslips.mapNotNull { transaction ->
+                pay.payslip(transaction, today())?.let { payslipForm(it, mode) }
             }
+        return payslips + found.documents.mapNotNull { documentForm(it.subject, it.yearStart, mode) }
+    }
+
+    private suspend fun payslipForm(
+        detail: PayslipDetail,
+        mode: FormMode,
+    ): PayForm {
         val summary = detail.summary
         val period = summary.period
         val job = pay.start(detail.subject, summary.date)
@@ -236,17 +329,65 @@ class PayPages(
         )
     }
 
-    /** Saves the form as one change, or says what it would do first. */
-    suspend fun save(form: PayForm): Outcome {
-        val problem = form.problem(today())
-        if (problem.isNotEmpty()) return Outcome.Refused(problem)
-        return when (val mode = form.mode) {
+    private suspend fun documentForm(
+        subject: String,
+        start: LocalDate,
+        mode: FormMode,
+    ): PayForm? {
+        val found = pay.document(subject, start) ?: return null
+        val sums = pay.yearForm(subject, start)?.totals.orEmpty()
+        val figures = (found.printed.keys + sums.map { it.figure }).distinct()
+        val totals =
+            figures.mapNotNull { figure ->
+                val sum = sums.firstOrNull { it.figure == figure }
+                val account = found.accounts[figure] ?: sum?.account ?: return@mapNotNull null
+                val printed = found.printed[figure]?.let { number(it, found.asset) }.orEmpty()
+                FormTotal(figure, account.name, printed, sum?.wouldBe, printed)
+            }
+        val employer = subject.substringBeforeLast(" #")
+        return PayForm(
+            mode = mode,
+            document = true,
+            title = "Correct this ${found.name}",
+            subject = subject,
+            employer = employer,
+            employee = subject.substringAfterLast(" #", ""),
+            from = "",
+            date = dateText(found.yearEnd),
+            period = "",
+            weekly = false,
+            yearStart = start,
+            asset = found.asset,
+            lines = emptyList(),
+            totals = totals,
+            taxCode = found.taxCode.orEmpty(),
+            received = null,
+            takeReceived = false,
+            accounts = found.accounts.values.distinctBy { it.key },
+        )
+    }
+
+    suspend fun save(form: PayForm): Outcome = save(listOf(form))
+
+    /** Saves the forms as one change, or says what it would do first. Several are those of one page. */
+    suspend fun save(forms: List<PayForm>): Outcome {
+        val day = today()
+        forms.firstNotNullOfOrNull { it.problem(day).ifEmpty { null } }?.let { return Outcome.Refused(it) }
+        val first = forms.first()
+        return when (val mode = first.mode) {
             is FormMode.Correct -> {
-                readPage(mode.sourceId, mapOf(mode.page to form.typedPage(today())), "Correct this payslip")
+                val typed =
+                    buildMap {
+                        put(mode.pages.first(), forms.flatMap { it.typedPage(day) })
+                        // What ran over more pages is all on the first now.
+                        for (page in mode.pages.drop(1)) put(page, emptyList())
+                    }
+                readPage(mode.sourceId, first.title) { it + typed }
             }
 
             FormMode.Fill, is FormMode.Change -> {
-                val record = form.typedRecord(today())
+                val form = first.named(day)
+                val record = form.typedRecord(day)
                 val net =
                     form.received
                         ?.takeIf { form.takeReceived && form.receivedAgrees }
@@ -256,20 +397,40 @@ class PayPages(
         }
     }
 
-    /** Reads the file of a payslip again, without what was typed of its page. */
+    /** Reads the file of a payslip again, without what was typed of its pages. */
     suspend fun readAsPdfSays(transaction: Long): Outcome {
         val detail = pay.payslip(transaction, today()) ?: return Outcome.Refused("It isn't a payslip any more")
-        return readPage(detail.source.sourceId, emptyMap(), "Go back to what the PDF says")
+        return readAsSaid(detail.source.sourceId, detail.source.pages)
     }
+
+    /** The same, of the document of a year. */
+    suspend fun readYearAsPdfSays(
+        subject: String,
+        start: LocalDate,
+    ): Outcome {
+        val found = pay.document(subject, start) ?: return Outcome.Refused("There is no document any more")
+        return readAsSaid(found.sourceId, found.pages)
+    }
+
+    private suspend fun readAsSaid(
+        sourceId: Long,
+        pages: List<Int>,
+    ): Outcome =
+        readPage(sourceId, "Go back to what the PDF says") { typed ->
+            // The pages after it that were blanked were part of it.
+            val blanked = generateSequence(pages.last() + 1) { it + 1 }.takeWhile { typed[it]?.isEmpty() == true }
+            typed - pages.toSet() - blanked.toSet()
+        }
 
     private suspend fun readPage(
         sourceId: Long,
-        typed: Map<Int, List<String>>,
         title: String,
+        change: (Map<Int, List<String>>) -> Map<Int, List<String>>,
     ): Outcome =
         withContext(ioDispatcher) {
             val file = pay.file(sourceId) ?: return@withContext Outcome.Refused("There is no file to read again")
             val now = stamp()
+            val typed = change(database.typedPages(sourceId))
             when (val reading = readFile(SourceFile(file.name, file.bytes, typed = typed), now.time)) {
                 is FileReading.Read -> preview(title, ImportRequest(files = listOf(reading.file), time = now))
                 is FileReading.CannotRead -> Outcome.Refused(reading.reason)

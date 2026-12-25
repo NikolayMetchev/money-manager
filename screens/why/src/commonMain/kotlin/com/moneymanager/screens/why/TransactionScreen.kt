@@ -86,7 +86,7 @@ private fun PaneScope.Gone(
 }
 
 /** The page of an account of an amount, opened at the transaction. */
-private fun accountRef(
+internal fun accountRef(
     key: AccountKey,
     name: String,
     transaction: Long,

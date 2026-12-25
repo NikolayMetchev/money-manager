@@ -130,6 +130,8 @@ data class QuestionPage(
     /** What is wrong until it is answered. */
     val meanwhile: String,
     val said: List<Said>,
+    /** What [said] is a list of. */
+    val saidTitle: String = "What each source says",
     /** How many more there are than [said] shows. */
     val more: Int = 0,
     val answers: List<Answer> = emptyList(),

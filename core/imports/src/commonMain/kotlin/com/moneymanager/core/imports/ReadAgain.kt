@@ -181,12 +181,13 @@ suspend fun MoneyManagerDatabase.typedPages(source: Long): Map<Int, List<String>
             .awaitAsList()
             .filter { it.method == "TYPED" }
             .map { it.page }
-            .toSet()
-    return filesQueries
-        .pdfLines(latest)
-        .awaitAsList()
-        .filter { it.page in typed }
-        .groupBy({ it.page.toInt() }, { it.text })
+    val lines =
+        filesQueries
+            .pdfLines(latest)
+            .awaitAsList()
+            .groupBy({ it.page }, { it.text })
+    // A typed page with no lines is one that was blanked, and it stays so.
+    return typed.associate { it.toInt() to lines[it].orEmpty() }
 }
 
 private suspend fun ImportRun.sourcesIn(folder: Long): List<Long> =

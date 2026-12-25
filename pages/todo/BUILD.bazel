@@ -33,6 +33,7 @@ kmp_library(
         "//core/model",
         "//pages/frame",
         "//pages/parts",
+        "//pages/pay",
         "//pages/sources",
         "//pages/why",
         "//utils/bigdecimal",
@@ -61,6 +62,7 @@ kmp_test(
         "@maven_kmp//:kotlinx_datetime",
         "@maven_kmp//:sqldelight_async_extensions",
         "//pages/frame",
+        "//pages/pay",
     ],
     jvm_srcs = glob(["src/jvmTest/kotlin/**/*.kt"]),
 )

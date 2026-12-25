@@ -532,12 +532,18 @@ balances are the same, on the files of the tests and on [real ones](#g-groundwor
 - [x] **U16. Build:** Pay. All pay, a payslip, a year, a pension, and the form that fills in, changes or corrects, each
   saved as one change with a preview. It takes over the old tests about lists and what a form starts from that it covers;
   the rest are U16a.
-- [ ] **U16a. What Pay still lacks** from [its design](../design/ui/pay.md): the PDF beside the payslip and the correction,
-  and the line that a figure was read from; correcting a PDF of several payslips; "This is a payslip" on a transaction;
-  Why and History on the payslip itself, which now lead to the transaction's page; the bar of where the pay went; filling
-  in a job's first payslip, which has none to start from; how much of a year's difference a missing payslip would
-  explain; and coming here from an account, To do and Checks. It takes
-  over the rest of the old tests of payslips and P60s.
+- [x] **U16a. What Pay still lacks** from [its design](../design/ui/pay.md): the PDF beside the correction, correcting a page of
+  several payslips, "This is a payslip" on a transaction, Why and History on the payslip itself, the bar of where the pay
+  went, a job's first payslip, how much of a difference a missing payslip would explain, and the ways here from an account,
+  To do and Checks. It takes over the old tests of payslips and P60s, but those about a PDF that nothing reads, which are
+  U16b's.
+- [ ] **U16b. A payslip or P60 that nothing reads, [in the form](../design/ui/pay.md#correcting-what-was-misread).** The file's page
+  can only have its text typed line by line (U12c). Still to build: reading from its text the kind, the pay day or tax year
+  and the job; opening Pay's form from the file's page, started from the nearest payslip that adds up; choosing payslip or
+  P60 and the job there; and saving what was typed against that file. [Sources](../design/ui/sources.md#when-nothing-recognises-a-file)
+  offers the form only for a file that was read, so it changes with this. It takes over the old tests of `DocumentHints`,
+  `PdfManualEntryRecorder`, `PdfManualEntryScreens` and the rest of `ManualEntryDialog`, `ManualEntryPrefill` and
+  `PayslipEditE2E`.
 - [x] **U17. Design:** [Checks](../design/ui/checks.md). A balance that doesn't agree is shown with what could explain it, and
   a comparison starts with what doesn't agree and counts the rest.
 - [x] **U17a. What comparing needs from the engine.** One of their events agrees with several of ours, what only compares
