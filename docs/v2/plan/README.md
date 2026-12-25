@@ -343,8 +343,8 @@ balances are the same, on the files of the tests and on [real ones](#g-groundwor
 ## A. Around the app
 
 - [x] **A1. Opening, creating and switching databases.** `LedgerStore` (`core/db`) opens a database on every platform and
-  `Databases` (`core/session`) decides which one, switches, and remembers it on the device under its own keys. Until Set-up has
-  its Databases page (U22b), the desktop app offers the default database when the last one is gone.
+  `Databases` (`core/session`) decides which one, switches, and remembers it on the device under its own keys. When the last
+  one is gone, the desktop app offers the default database; the others are on Set-up's Databases page.
 - [x] **A2. A database in the cloud,** encrypted, with its sign-in and the choices when closing. `CloudDatabases` (`core/cloud`)
   uploads, downloads, compares by the [mark](../design/database/history.md#the-copy-in-the-cloud), locks writes while a newer
   copy exists and decides what closing may delete. Asking the person is U28's.
@@ -610,8 +610,10 @@ balances are the same, on the files of the tests and on [real ones](#g-groundwor
   taken to another database or added from one. The assets' and categories' counts lead to their payments. Each
   is a page of `pages/setup` with its screen. The wizard shares the catalogue, sharing and connections with them. A
   folder's own page is U12d's.
-- [ ] **U22b. Build:** [The database and the device](../design/ui/setup-database.md): the database's card with its copy in
-  the cloud, its check, what takes up space and saving a copy, then databases and credentials.
+- [x] **U22b. Build:** [The database and the device](../design/ui/setup-database.md): the database's card with its copy in
+  the cloud, its check, what takes up space and saving a copy, then databases and credentials. Each is a
+  page of `pages/database` with its screen in `screens/database`, reached from Set-up's list, on the desktop. The terminal's
+  share of them is in U30a.
 - [x] **U23. Design:** [The strategy editor](../design/ui/strategy-editor.md). One editor for files and APIs, on a real file,
   with the row, the rules and the record in view, and what each change does to the whole file.
 - [x] **U23a. What the strategy editor needs of the readers.** Which rule gave each part, where a problem is, reading a file
@@ -671,10 +673,11 @@ balances are the same, on the files of the tests and on [real ones](#g-groundwor
   Transactions and a transaction with where each figure came from, Sources with adding, looking, downloading, reading again
   and removing and their report, and the database, its cloud copy and the credentials file. What it leaves out is U30a.
 - [ ] **U30a. The rest of the terminal.** To do, Checks, Pay, Spending, the overview, the rest of Set-up (people, assets,
-  categories, locations, connections, the catalogue, what a strategy is and adding one as a file), and the wizard's
-  questions. On its pages: the actions on a transaction, adding and changing transactions, accounts and balances, the
-  unidentified account, orders, and marking several payments. A command that tries a strategy on a file and shows each
-  record with its rule numbers. History is U20a.
+  categories, locations, connections, the catalogue, what a strategy is and adding one as a file), the database's check,
+  size, tidying and copy, the other databases, what the credentials file holds, and the wizard's questions. On its pages:
+  the actions on a transaction, adding and changing transactions, accounts and balances, the unidentified account, orders,
+  and marking several payments. A command that tries a strategy on a file and shows each record with its rule numbers.
+  History is U20a.
 - [ ] **U31. The phone and the browser,** gone through page by page.
 - [ ] **U32. Everything by keyboard,** readable by a screen reader, and with large type.
 

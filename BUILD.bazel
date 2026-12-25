@@ -355,6 +355,10 @@ kmp_modules(
         "//screens/search:test_module",
         "//screens/terminal:terminal_module",
         "//screens/terminal:test_module",
+        "//pages/database:database_module",
+        "//screens/database:database_module",
+        "//pages/database:test_module",
+        "//screens/database:test_module",
     ],
     visibility = ["//visibility:public"],
 )

@@ -33,6 +33,8 @@ data class OwnFindings(
  * [check] is `Ledger.ownCheck`.
  */
 class OwnCheck(
+    /** Hears how many it found, each time that it ran. */
+    private val ran: (found: Int) -> Unit = {},
     private val check: suspend () -> List<IntegrityProblem>,
 ) {
     private val state = MutableStateFlow<OwnFindings?>(null)
@@ -43,6 +45,7 @@ class OwnCheck(
     suspend fun run() {
         val problems = check()
         state.value = if (problems.isEmpty()) null else findingsOf(problems)
+        ran(problems.size)
     }
 }
 

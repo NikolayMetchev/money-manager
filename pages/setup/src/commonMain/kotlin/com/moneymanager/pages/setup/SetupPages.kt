@@ -24,6 +24,12 @@ data class HomeRow(
     val attention: Boolean = false,
 )
 
+/** What a row that another part of the app fills says, and whether it needs a person. */
+data class RowSays(
+    val says: String,
+    val attention: Boolean = false,
+)
+
 /** A folder of the list. */
 data class FolderRow(
     val id: Long,
@@ -57,6 +63,8 @@ class SetupPages(
     vault: CredentialVault? = null,
     /** Null where nothing can be shared. */
     val sharing: SharingPages? = null,
+    /** Fills the rows of the database and the device, which are left out where it gives null. */
+    private val deviceRows: suspend (SetupPage) -> RowSays? = { null },
     /** Hears of a new look, so that it is shown at once. */
     private val onAppearance: (Appearance) -> Unit = {},
 ) {
@@ -99,7 +107,9 @@ class SetupPages(
         ) = HomeRow(page.title, needs ?: says, SetupRef(page), page.ofDevice, needs != null)
 
         fun count(number: Int) = number.toString()
-        return listOf(
+
+        suspend fun filled(page: SetupPage) = deviceRows(page)?.let { row(page, it.says, it.says.takeIf { _ -> it.attention }) }
+        return listOfNotNull(
             row(SetupPage.PEOPLE, count(queries.peopleToArrange().size)),
             row(SetupPage.ASSETS, count(queries.assetsHeld().size)),
             row(SetupPage.CATEGORIES, count(queries.categories().size)),
@@ -108,6 +118,9 @@ class SetupPages(
             row(SetupPage.FOLDERS, count(queries.folders().size), folderNeeds()),
             row(SetupPage.LOCATIONS, count(defaults.locations.size)),
             row(SetupPage.DEFAULTS, listOfNotNull(defaults.currency, defaults.location).joinToString()),
+            filled(SetupPage.DATABASE),
+            filled(SetupPage.DATABASES),
+            filled(SetupPage.CREDENTIALS),
             row(SetupPage.APP, ""),
         )
     }

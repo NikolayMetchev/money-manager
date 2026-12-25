@@ -87,14 +87,14 @@ one works in the new design is in the [differences](../differences/).
 
 ## The app itself
 
-- [ ] Several databases, and switching between them: A1, U22b
+- [x] Several databases, and switching between them: A1, U22b
 - [x] A database on Google Drive, encrypted, that is locked when a newer copy exists: A2, U28
 - [x] Choosing what to keep when closing: A2, U28
 - [ ] A backup of the password-protected file: S6, U22b, A8
 - [x] The wizard: U28, with the steps for connections and shared strategies in U22a
 - [x] It remembers filters and the place that was open: A7, U3
-- [ ] What takes up space in a database, and tidying it: D12, U22b
-- [ ] Sample data: A6, U22b
+- [x] What takes up space in a database, and tidying it: D12, U22b
+- [x] Sample data: A6, U22b
 - [x] An error in the database is explained instead of crashing: U3
 - [x] Back and forward with the mouse buttons, and the keyboard in every picker: U2, U3
 - [ ] Windows on Linux, macOS and Windows, with installers: X4

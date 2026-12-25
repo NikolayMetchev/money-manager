@@ -5,6 +5,7 @@ import com.moneymanager.core.cloud.ChangesNotInCloud
 import com.moneymanager.core.cloud.CloseChoice
 import com.moneymanager.core.cloud.CloseProblem
 import com.moneymanager.core.cloud.CloseQuestion
+import com.moneymanager.core.cloud.CloudAccount
 import com.moneymanager.core.cloud.CloudCopy
 import com.moneymanager.core.cloud.CloudDatabases
 import com.moneymanager.core.cloud.CloudState
@@ -19,6 +20,7 @@ import com.moneymanager.core.session.Databases
 import com.moneymanager.coroutines.runCatchingCancellable
 import com.moneymanager.pages.frame.DeviceMemory
 import com.moneymanager.pages.parts.dateText
+import com.moneymanager.pages.parts.sizeText
 import com.moneymanager.pages.parts.timeText
 import com.moneymanager.tasks.Progress
 import kotlinx.coroutines.CoroutineScope
@@ -31,10 +33,6 @@ import kotlin.time.Instant
 
 /** How many changes made here are listed, before the rest are counted. */
 private const val CHANGES_SHOWN = 5
-
-private const val BYTES_PER_MB = 1_000_000
-private const val BYTES_PER_KB = 1_000
-private const val BYTES_PER_TENTH = BYTES_PER_MB / 10
 
 /** One copy in the cloud, told apart from the others by when and from which device it was uploaded. */
 data class CopyLine(
@@ -200,6 +198,24 @@ class CloudPages(
         }
     }
 
+    /**
+     * Gives the open database a copy in [account]'s cloud under [name], and uploads it. [replace] writes over what has
+     * the name, which is then set aside.
+     */
+    suspend fun keep(
+        account: CloudAccount,
+        name: String,
+        password: String,
+        replace: Boolean = false,
+        onProgress: (Progress) -> Unit = {},
+    ): Connected {
+        val ledger = ledger ?: return Connected.Done
+        return cloud.keepCopy(ledger, account, name, password, replace, onProgress)
+    }
+
+    /** The name that a copy of the open database would have, which is its file's. */
+    fun suggestedName(): String = databaseName(ledger?.location.orEmpty())
+
     /** Stops keeping a copy. It stays in the cloud. */
     fun stopKeeping() {
         ledger?.let { cloud.disconnect(it.location, it) }
@@ -282,14 +298,7 @@ class CloudPages(
         return "${dateText(local.date, withYear = false)} at ${timeText(local.time)}"
     }
 
-    private fun size(copy: CloudCopy): String {
-        val bytes = copy.sizeBytes ?: return ""
-        return if (bytes >= BYTES_PER_MB) {
-            " · ${bytes / BYTES_PER_MB}.${bytes % BYTES_PER_MB / BYTES_PER_TENTH} MB"
-        } else {
-            " · ${bytes / BYTES_PER_KB} kB"
-        }
-    }
+    private fun size(copy: CloudCopy): String = copy.sizeBytes?.let { " · ${sizeText(it)}" }.orEmpty()
 
     private companion object {
         const val ISO_DATE = 10

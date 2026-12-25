@@ -15,6 +15,9 @@ enum class SetupPage(
     FOLDERS("Folders"),
     LOCATIONS("Locations"),
     DEFAULTS("Defaults"),
+    DATABASE("The database"),
+    DATABASES("Databases", ofDevice = true),
+    CREDENTIALS("Credentials", ofDevice = true),
     APP("The app", ofDevice = true),
 
     /** Reached from Strategies, not from the list. */

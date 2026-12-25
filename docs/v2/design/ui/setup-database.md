@@ -17,7 +17,8 @@ and how the app looks on this device.
 │ 5 accounts of ours · 1,240 transactions · 86 sources                          │
 │                                                                               │
 │ Copy in the cloud                                                             │
-│   ✓ Saved. jo@example.com, as "Home"            Save now   Check   Stop       │
+│   Google Drive, as "Home"                                                     │
+│   Uploaded                                             Check   Stop           │
 │                                                                               │
 │ ✓ The app's own check found nothing, 5 February       Check again             │
 │ ▸ What takes up space                                          Tidy up        │
@@ -38,12 +39,15 @@ who wants to can use their own Google client for the account.
 
 | It says | When | And offers |
 |---|---|---|
-| Saved | Both are the same | "Check" |
-| Changes not saved yet | Only here changed | "Save now" |
-| A newer copy is in the cloud | Only the cloud changed. Nothing can be changed here until it is taken | "Take it" |
-| Both changed | They differ, and each has something the other hasn't | "Choose" |
-| Not checked | No network, or no password yet | "Check" |
-| Signed out | The provider wants a new sign-in | "Sign in again" |
+| Uploaded | Both are the same | |
+| Not uploaded | Only here changed | "Save now" |
+| Not checked | No network, or no password yet | |
+| A newer copy is in the cloud, so nothing can be changed here | Only the cloud changed | "Download" |
+| This database was changed here and on another device. Choose which to keep | They differ, and each has something the other hasn't | "Choose" |
+| (the sign-in is no longer accepted) | The provider wants a new sign-in | "Sign in again" |
+
+These are the words of the line above every page ([locking](README.md#still-to-design)). "Check" and "Stop" are always
+there.
 
 - **The password is never kept,** and is asked once while the app is open.
 - **"Stop"** leaves the copy in the cloud, and this database stays as it is.
@@ -90,7 +94,9 @@ is, and a person chooses:
 ```
 
 - **Choosing one opens it,** and closes this one first. If that has changes that aren't in its copy in the cloud, the app
-  asks first what to do with them, as it does when it is closed.
+  asks first whether to upload them now or later. It doesn't offer to remove this one from the device, as closing does.
+  What is being saved is waited for, and nothing is left while something is running.
+- **One that was removed once the cloud had it** says "only in the cloud", and asks for the password to be taken again.
 - **"Take off the list"** forgets it here, and leaves the file.
 - **"Delete"** says whether a copy is in the cloud and whether it has everything, and asks for the name to be typed. It is one
   of the few things that can't be undone.
@@ -164,7 +170,7 @@ It is reached from Set-up, from the message that the database is locked, and fro
 | The wrong password | "That password doesn't open it" |
 | Two databases have the name in the cloud | Both are offered, with when each was saved |
 | The name is taken | "There is one called Home already", and "Replace it" or another name. What is replaced is set aside, if the password opens it |
-| The network goes while saving | The copy in the cloud is as it was, and it says "Changes not saved yet" |
+| The network goes while saving | The copy in the cloud is as it was, and it says "Not uploaded" |
 | The database is locked | It can be read, copied and switched away from |
 
 ## Queries

@@ -679,6 +679,8 @@ exclude:
       - app/ui/foundation/src/commonMain/kotlin/com/moneymanager/ui/navigation/Screen.kt
   - name: UnusedSymbol
     paths:
+      # [2] - temporary: saveCopy, sizeBytes, spaceUsed, tidyUp: used only higher in the stack. This line goes with the first use.
+      - core/db/src/commonMain/kotlin/com/moneymanager/core/db/SpacePart.kt
       # [2] - temporary: removeImportStrategy: used only higher in the stack. This line goes with the first use.
       - core/db/src/commonMain/kotlin/com/moneymanager/core/db/StrategyStorage.kt
       # [2] - temporary: Adoptions, adoptions: used only higher in the stack. This line goes with the first use.
@@ -689,12 +691,8 @@ exclude:
       - core/engine/src/commonMain/kotlin/com/moneymanager/core/engine/ImportReport.kt
       # [2] - temporary: WORKED_OUT_SET_ASIDE, claims, conclude: used only higher in the stack. This line goes with the first use.
       - core/engine/src/commonMain/kotlin/com/moneymanager/core/engine/Legs.kt
-      # [2] - temporary: DatabaseRow, PdfLineBox, Via, databaseRows, exchangeHalf, landingVariants, landings, passesThrough, variants: used only higher in the stack. This line goes with the first use.
+      # [2] - temporary: PdfLineBox, Via, databaseRows, exchangeHalf, landingVariants, landings, passesThrough, variants: used only higher in the stack. This line goes with the first use.
       - core/engine/src/commonMain/kotlin/com/moneymanager/core/engine/Transfer.kt
-      # [2] - temporary: changing: used only higher in the stack. This line goes with the first use.
-      - core/imports/src/commonMain/kotlin/com/moneymanager/core/imports/Adding.kt
-      # [2] - temporary: ownAccount: used only higher in the stack. This line goes with the first use.
-      - core/queries/src/jvmTest/kotlin/com/moneymanager/core/queries/SpendingQueriesTest.kt
       # [2] - temporary: compareReadings: used only higher in the stack. This line goes with the first use.
       - core/strategy/src/commonMain/kotlin/com/moneymanager/core/strategy/ReadingDifferences.kt
       # [2] - temporary: tryServer: used only higher in the stack. This line goes with the first use.

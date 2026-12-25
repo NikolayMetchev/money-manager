@@ -5,6 +5,7 @@ import com.moneymanager.core.cloud.CloudDatabases
 import com.moneymanager.core.queries.StatusQueries
 import com.moneymanager.core.session.Databases
 import com.moneymanager.localsettings.LocalSettings
+import com.moneymanager.pages.cloud.Connected
 import com.moneymanager.pages.frame.DeviceMemory
 import com.moneymanager.pages.frame.LAST_PLACE
 import com.moneymanager.pages.frame.Place
