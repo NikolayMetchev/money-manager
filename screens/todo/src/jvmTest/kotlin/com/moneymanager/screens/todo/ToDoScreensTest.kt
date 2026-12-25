@@ -12,7 +12,6 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.v2.runComposeUiTest
-import com.moneymanager.core.db.withInMemoryLedger
 import com.moneymanager.core.sampledata.SampleSize
 import com.moneymanager.core.sampledata.generateSampleData
 import com.moneymanager.pages.frame.Place
@@ -21,6 +20,7 @@ import com.moneymanager.pages.todo.ToDoPages
 import com.moneymanager.pages.todo.ToDoSaves
 import com.moneymanager.screens.frame.AppFrame
 import com.moneymanager.test.core.db.onTestDevice
+import com.moneymanager.test.core.db.withTestLedger
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.cancelAndJoin
@@ -38,11 +38,12 @@ private fun ComposeUiTest.waitForText(text: String) =
 class ToDoScreensTest {
     private fun app(test: ComposeUiTest.() -> Unit) {
         runBlocking {
-            withInMemoryLedger { database ->
+            withTestLedger { ledger ->
+                val database = ledger.database
                 generateSampleData(database, SampleSize(0), seed = 1, now = NOW)
                 var later = 0L
                 val pages =
-                    ToDoPages(database, { LocalDate(2026, 12, 20) }) {
+                    ToDoPages(ledger, { LocalDate(2026, 12, 20) }) {
                         Instant.fromEpochMilliseconds(NOW.toEpochMilliseconds() + ++later).onTestDevice()
                     }
                 val scope = CoroutineScope(Dispatchers.Default)

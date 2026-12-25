@@ -1,6 +1,6 @@
 package com.moneymanager.pages.overview
 
-import com.moneymanager.core.db.sql.MoneyManagerDatabase
+import com.moneymanager.core.db.Ledger
 import com.moneymanager.core.model.ChangeStamp
 import com.moneymanager.core.queries.TransactionQueries
 import com.moneymanager.coroutines.ioDispatcher
@@ -50,13 +50,14 @@ data class Have(
  * one that takes long doesn't hold the others back.
  */
 class OverviewPages(
-    private val database: MoneyManagerDatabase,
+    ledger: Ledger,
     private val today: () -> LocalDate,
     stamp: () -> ChangeStamp,
 ) {
-    private val accounts = AccountsPages(database, today, stamp)
-    private val toDo = ToDoPages(database, today, stamp)
-    private val checks = ChecksPages(database, stamp)
+    private val database = ledger.database
+    private val accounts = AccountsPages(ledger, today, stamp)
+    private val toDo = ToDoPages(ledger, today, stamp)
+    private val checks = ChecksPages(ledger, stamp)
     private val transactions = TransactionQueries(database)
 
     suspend fun waiting(people: Set<Long>): Waiting =

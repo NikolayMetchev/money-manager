@@ -7,6 +7,7 @@ import com.github.ajalt.clikt.core.UsageError
 import com.github.ajalt.clikt.core.requireObject
 import com.github.ajalt.clikt.parameters.options.option
 import com.github.ajalt.mordant.table.table
+import com.moneymanager.core.db.Ledger
 import com.moneymanager.core.db.sql.MoneyManagerDatabase
 import com.moneymanager.core.engine.ComparedLeg
 import com.moneymanager.core.model.ChangeStamp
@@ -101,7 +102,7 @@ internal class ChecksCommand : SuspendingCliktCommand(name = "checks") {
     private suspend fun printAll() {
         val checks =
             runtime.database.use { ledger ->
-                val pages = pages(ledger.database)
+                val pages = pages(ledger)
                 val balances = pages.balances(emptySet())
                 val comparisons = pages.comparisons(emptySet())
                 val pay = pages.totals()
@@ -126,7 +127,7 @@ internal class ChecksCommand : SuspendingCliktCommand(name = "checks") {
                 val entry = resolvingNames { AccountQueries(ledger.database).snapshot().resolveAccount(checkNotNull(account)) }
                 val id = (entry.account.key as? AccountKey.Linked)?.id ?: throw UsageError("No statement is of this account")
                 val queries = CheckQueries(ledger.database)
-                val pages = pages(ledger.database)
+                val pages = pages(ledger)
                 val checks =
                     queries.statementBalances().filter { it.accountId == id }.map { check ->
                         val page = pages.balance(BalanceCheckRef(id, check.account, check.asset))
@@ -214,7 +215,7 @@ internal class ChecksCommand : SuspendingCliktCommand(name = "checks") {
     }
 
     /** The pages only read here, so the stamp of a change is never asked for. */
-    private fun pages(database: MoneyManagerDatabase) = ChecksPages(database) { ChangeStamp(Clock.System.now(), Device("mm", "mm")) }
+    private fun pages(ledger: Ledger) = ChecksPages(ledger) { ChangeStamp(Clock.System.now(), Device("mm", "mm")) }
 
     private fun day(at: Instant): String = at.toLocalDateTime(TimeZone.UTC).date.toString()
 }

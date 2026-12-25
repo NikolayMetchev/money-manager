@@ -117,7 +117,7 @@ internal class Pages(
     private val today: () -> LocalDate = { Clock.System.todayIn(TimeZoneContext.System.currentTimeZone()) }
     private val remembered = opened.memory.database(ledger.location)
 
-    val accounts = AccountsPages(database, today, stamp)
+    val accounts = AccountsPages(ledger, today, stamp)
     val transactions = TransactionList(TransactionQueries(database), ioDispatcher)
     val setup = SetupQueries(database)
     val why = WhyPages(ledger, stamp)

@@ -75,7 +75,7 @@ class SetupScreensTest {
                 generateSampleData(database, SampleSize(0), seed = 1, now = NOW)
                 var later = 0L
                 val stamp = { Instant.fromEpochMilliseconds(NOW.toEpochMilliseconds() + ++later).onTestDevice() }
-                val pages = SetupPages(database, stamp, DeviceMemory(Remembered()), "desk")
+                val pages = SetupPages(ledger, stamp, DeviceMemory(Remembered()), "desk")
                 val evidence = EntityEvidence(WhyPages(ledger, stamp))
                 runComposeUiTest {
                     setContent { AppFrame(listOf(SetupScreens(pages, evidence)), Place.SET_UP, changes = changes) }
@@ -87,7 +87,7 @@ class SetupScreensTest {
     }
 
     // The app reads pages again when the ledger says that it changed. It is said seldom, as a page that reads the
-    // in-memory database while something is being saved to it makes the save fail.
+    // database while something is being saved to it can make the save fail.
     private fun ComposeUiTest.waitForSaved(shown: ComposeUiTest.() -> Boolean) {
         var looked = 0
         var said = TimeSource.Monotonic.markNow()

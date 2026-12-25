@@ -2,14 +2,14 @@ package com.moneymanager.pages.transactions
 
 import app.cash.sqldelight.async.coroutines.awaitAsOneOrNull
 import com.moneymanager.bigdecimal.BigDecimal
-import com.moneymanager.core.db.sql.MoneyManagerDatabase
+import com.moneymanager.core.db.Ledger
 import com.moneymanager.core.engine.ImportRequest
 import com.moneymanager.core.engine.RequestDecision
 import com.moneymanager.core.engine.RequestStatus
 import com.moneymanager.core.engine.TypedRecord
 import com.moneymanager.core.engine.feeRecord
-import com.moneymanager.core.engine.previewRequest
 import com.moneymanager.core.engine.typedRecordId
+import com.moneymanager.core.imports.previewOnCopy
 import com.moneymanager.core.model.ChangeStamp
 import com.moneymanager.core.queries.AccountKey
 import com.moneymanager.core.queries.AssetKey
@@ -106,10 +106,11 @@ data class JoinComparison(
  * engine one request, whose preview a person always sees first.
  */
 class Joining(
-    private val database: MoneyManagerDatabase,
+    private val ledger: Ledger,
     private val stamp: () -> ChangeStamp,
     private val dispatcher: CoroutineDispatcher,
 ) {
+    private val database = ledger.database
     private val details = DetailQueries(database)
     private val likely = LikelyQueries(database)
 
@@ -316,7 +317,7 @@ class Joining(
             if (!comparison.ready(answer)) return@withContext Outcome.Refused(comparison.cannot ?: "Say what the difference was")
             val a = requireNotNull(own(first))
             val b = requireNotNull(own(second))
-            val preview = database.previewRequest(request(a, b, answer))
+            val preview = ledger.previewOnCopy(request(a, b, answer))
             val report = preview.report
             if (report.status != RequestStatus.READY) {
                 return@withContext Outcome.Refused(report.problems.joinToString(" ").ifEmpty { "It could not be done" })

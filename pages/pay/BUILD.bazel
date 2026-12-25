@@ -27,6 +27,7 @@ kmp_library(
     ],
     deps = [
         "//core/engine",
+        "//core/imports",
         "//core/model",
         "//core/strategy",
         "//pages/frame",

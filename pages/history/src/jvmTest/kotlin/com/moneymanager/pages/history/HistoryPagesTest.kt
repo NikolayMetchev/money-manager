@@ -3,8 +3,7 @@ package com.moneymanager.pages.history
 import app.cash.sqldelight.async.coroutines.awaitAsList
 import app.cash.sqldelight.async.coroutines.awaitAsOne
 import com.moneymanager.bigdecimal.BigDecimal
-import com.moneymanager.core.db.sql.MoneyManagerDatabase
-import com.moneymanager.core.db.withInMemoryLedger
+import com.moneymanager.core.db.Ledger
 import com.moneymanager.core.engine.Edit
 import com.moneymanager.core.engine.FileBatch
 import com.moneymanager.core.engine.ImportRequest
@@ -31,6 +30,7 @@ import com.moneymanager.core.queries.ChangeQueries
 import com.moneymanager.core.sampledata.SampleSize
 import com.moneymanager.core.sampledata.generateSampleData
 import com.moneymanager.test.core.db.onTestDevice
+import com.moneymanager.test.core.db.withTestLedger
 import kotlinx.coroutines.test.runTest
 import kotlinx.datetime.LocalDate
 import kotlin.test.Test
@@ -75,11 +75,12 @@ private fun file(
 }
 
 private class History(
-    val database: MoneyManagerDatabase,
+    ledger: Ledger,
 ) {
+    val database = ledger.database
     private var later = 0L
     val list = HistoryPages(database)
-    val changes = ChangePages(database, ::stamp)
+    val changes = ChangePages(ledger, ::stamp)
 
     private fun stamp() = Instant.fromEpochMilliseconds(NOW.toEpochMilliseconds() + ++later).onTestDevice()
 
@@ -128,7 +129,7 @@ private class History(
 
 private fun history(test: suspend History.() -> Unit) =
     runTest {
-        withInMemoryLedger { History(it).test() }
+        withTestLedger { History(it).test() }
     }
 
 class HistoryPagesTest {

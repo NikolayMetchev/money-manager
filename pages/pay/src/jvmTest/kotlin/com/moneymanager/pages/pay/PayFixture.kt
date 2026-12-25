@@ -1,8 +1,7 @@
 package com.moneymanager.pages.pay
 
 import com.moneymanager.bigdecimal.BigDecimal
-import com.moneymanager.core.db.sql.MoneyManagerDatabase
-import com.moneymanager.core.db.withInMemoryLedger
+import com.moneymanager.core.db.Ledger
 import com.moneymanager.core.engine.FileBatch
 import com.moneymanager.core.engine.ImportRequest
 import com.moneymanager.core.engine.applyRequest
@@ -30,6 +29,7 @@ import com.moneymanager.core.strategy.TypedPayTotal
 import com.moneymanager.core.strategy.readFile
 import com.moneymanager.pages.parts.Outcome
 import com.moneymanager.test.core.db.onTestDevice
+import com.moneymanager.test.core.db.withTestLedger
 import kotlinx.coroutines.test.runTest
 import kotlinx.datetime.LocalDate
 import kotlin.test.assertIs
@@ -159,11 +159,12 @@ internal fun received(
 }
 
 internal class PayLedger(
-    val database: MoneyManagerDatabase,
+    val ledger: Ledger,
 ) {
+    val database = ledger.database
     private var later = 0L
     val pages =
-        PayPages(database, { TODAY }) { Instant.fromEpochMilliseconds(NOW.toEpochMilliseconds() + ++later).onTestDevice() }
+        PayPages(ledger, { TODAY }) { Instant.fromEpochMilliseconds(NOW.toEpochMilliseconds() + ++later).onTestDevice() }
 
     suspend fun add(vararg typed: TypedPay) = add(typed.map { it.file() })
 
@@ -183,4 +184,4 @@ internal class PayLedger(
     }
 }
 
-internal fun payLedger(test: suspend PayLedger.() -> Unit) = runTest { withInMemoryLedger { PayLedger(it).test() } }
+internal fun payLedger(test: suspend PayLedger.() -> Unit) = runTest { withTestLedger { PayLedger(it).test() } }

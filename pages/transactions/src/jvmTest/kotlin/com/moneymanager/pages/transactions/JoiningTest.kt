@@ -2,9 +2,8 @@ package com.moneymanager.pages.transactions
 
 import app.cash.sqldelight.async.coroutines.awaitAsList
 import com.moneymanager.bigdecimal.BigDecimal
+import com.moneymanager.core.db.Ledger
 import com.moneymanager.core.db.integrityProblems
-import com.moneymanager.core.db.sql.MoneyManagerDatabase
-import com.moneymanager.core.db.withInMemoryLedger
 import com.moneymanager.core.engine.ImportRequest
 import com.moneymanager.core.engine.RequestDecision
 import com.moneymanager.core.engine.RequestStatus
@@ -14,6 +13,7 @@ import com.moneymanager.pages.parts.Outcome
 import com.moneymanager.test.core.db.PAID_TIME
 import com.moneymanager.test.core.db.PaidFile
 import com.moneymanager.test.core.db.onTestDevice
+import com.moneymanager.test.core.db.withTestLedger
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.test.runTest
 import kotlinx.datetime.LocalDate
@@ -30,10 +30,11 @@ private const val CARD = "Card"
 
 class JoiningTest {
     private class World(
-        val database: MoneyManagerDatabase,
+        ledger: Ledger,
     ) {
+        val database = ledger.database
         private var later = PAID_TIME.time.toEpochMilliseconds()
-        val joining = Joining(database, { Instant.fromEpochMilliseconds(++later).onTestDevice() }, Dispatchers.Unconfined)
+        val joining = Joining(ledger, { Instant.fromEpochMilliseconds(++later).onTestDevice() }, Dispatchers.Unconfined)
 
         suspend fun import(vararg files: PaidFile) {
             val report = database.applyRequest(ImportRequest(files.map { it.batch() }, PAID_TIME))
@@ -79,7 +80,7 @@ class JoiningTest {
 
     private fun joiningWorld(block: suspend World.() -> Unit) =
         runTest {
-            withInMemoryLedger { World(it).block() }
+            withTestLedger { World(it).block() }
         }
 
     /** The bank says it sent 650.00 to the card, and the card says that 640.00 arrived, three days earlier. */
