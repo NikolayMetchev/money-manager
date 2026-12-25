@@ -108,7 +108,7 @@ one works in the new design is in the [differences](../differences/).
 - [x] `import dirs`, `import apis`, `import all`, `import read-again`, with exit codes: A5
 - [x] Text or JSON, quiet or verbose, and passwords without typing: A4, A5
 - [x] Showing the lines of a PDF, for someone who writes a strategy: A4
-- [ ] The full-screen terminal: U30
+- [x] The full-screen terminal: U30, with more pages in U30a
 
 ## New in v2
 

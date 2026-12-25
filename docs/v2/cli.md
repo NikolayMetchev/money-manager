@@ -238,6 +238,21 @@ Uploads the database. Prints the same as `download`.
 Checks the passwords of the credentials file and of the cloud copy, and in a terminal creates a credentials file if there is
 none. Nothing stays unlocked afterwards. Prints `{ credentials, cloud }`, each `unlocked` or `none`.
 
+### `tui`
+
+The app full screen in the terminal. It opens the database that the other commands would, and asks for one if there is none:
+a path with no file makes a new database. `o` opens another, `?` lists the keys of the page, `q` quits.
+
+| Place | What it has |
+|---|---|
+| Accounts | every account by who owns it, and an account's page with its payments |
+| Transactions | the list, and a transaction with where each figure came from |
+| Sources | adding a file or a folder by its path, looking for new files, downloading, reading again, removing, and the report |
+| Set-up | the database, its copy in the cloud (check, upload, download) and the credentials file |
+
+It needs a terminal, so it can't be used with `--vault-password-stdin`. It exits `3` if the copy in the cloud couldn't be
+uploaded on the way out.
+
 ## What differs from version 1
 
 - `schemaVersion` is 2. Logs are in `mm2.log`, and the database opened last is v2's own.

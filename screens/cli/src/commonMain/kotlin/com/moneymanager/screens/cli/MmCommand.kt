@@ -87,6 +87,7 @@ internal class MmCommand(
             DownloadCommand(),
             UploadCommand(),
             UnlockCommand(),
+            TuiCommand(),
         )
     }
 
