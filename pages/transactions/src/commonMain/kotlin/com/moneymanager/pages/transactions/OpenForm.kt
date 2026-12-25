@@ -68,6 +68,8 @@ data class OpenForm(
     val supporting: Map<Long, Set<Long>> = emptyMap(),
     /** The account and asset of each amount, for one that no line supports. */
     val ends: Map<Long, String> = emptyMap(),
+    /** For one to add: what it is joined to, if a page offered it that way. */
+    val joins: Joins? = null,
 )
 
 /** What a transaction is made of, as its form needs it. */

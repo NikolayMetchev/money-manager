@@ -157,7 +157,7 @@ internal class Session(
 
     /** The places, as the frame shows them. [runWizard] starts the wizard again. */
     fun screens(runWizard: () -> Unit): List<Screens> {
-        val toDo = ToDoScreens(toDoPages, toDoSaves)
+        val toDo = ToDoScreens(toDoPages, toDoSaves, sources.runs)
         val transactions = TransactionScreens(transactionPages)
         val why = WhyPages(ledger, stamp)
         val pay = PayScreens(PayPages(ledger, today, stamp), why)

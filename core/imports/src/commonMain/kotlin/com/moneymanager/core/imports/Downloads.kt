@@ -1,5 +1,6 @@
 package com.moneymanager.core.imports
 
+import app.cash.sqldelight.async.coroutines.awaitAsOneOrNull
 import com.moneymanager.core.engine.keep
 import com.moneymanager.core.model.ChangeStamp
 import com.moneymanager.core.strategy.Connection
@@ -101,9 +102,30 @@ internal suspend fun ImportRun.prepareOne(
     )
 
     fun held(reason: String) = outcome(RunStatus.HELD, AttentionKind.CONNECTION, reason)
+
+    // Kept, so that To do can ask about it when the report is gone.
+    suspend fun keepProblem(message: String?) {
+        val before =
+            database.strategiesQueries
+                .connectionProblem(connection.id)
+                .awaitAsOneOrNull()
+        if (message == before) return
+        database.transaction {
+            if (message == null) {
+                database.strategiesQueries.clearConnectionProblem(connection.id)
+            } else {
+                database.strategiesQueries.saveConnectionProblem(connection.id, clock().toString(), message)
+            }
+            database.ledgerQueries.renewMark()
+        }
+    }
     if (connection.requiredSecrets.isNotEmpty()) {
         if (vaultLocked) return held("The credentials file is locked")
-        if (vault.state.value is VaultState.NoFile) return held("It has no secrets: there is no credentials file yet")
+        if (vault.state.value is VaultState.NoFile) {
+            val reason = "It has no secrets: there is no credentials file yet"
+            keepProblem(reason)
+            return held(reason)
+        }
     }
 
     // What a server or a library says may quote the request, so anything secret is taken out.
@@ -131,6 +153,8 @@ internal suspend fun ImportRun.prepareOne(
                     }
                 }
             val downloaded = downloaded(connection, prepared, clock(), ::clean)
+            val errors = downloaded.downloads.flatMap { it.errors }
+            keepProblem(errors.joinToString("; ").ifBlank { null })
             // Kept before the report, so that it isn't lost if it isn't added.
             database.keep(downloads = downloaded.found.downloads)
             adding = downloaded
@@ -140,7 +164,9 @@ internal suspend fun ImportRun.prepareOne(
         adding =
             when (failed) {
                 is MissingSecretException -> {
-                    held(clean(failed.message ?: "A secret is missing"))
+                    val reason = clean(failed.message ?: "A secret is missing")
+                    keepProblem(reason)
+                    held(reason)
                 }
 
                 is ServerNotAllowedException -> {
@@ -148,7 +174,9 @@ internal suspend fun ImportRun.prepareOne(
                     val servers =
                         (connections.serversToAgree(connection) + failed.server).filter { serverOf(it) == it }.toSet()
                     val asked = listOfNotNull(ServerAgreement(name, strategy, servers, full).takeIf { servers.isNotEmpty() })
-                    held(clean(failed.message ?: "Its secrets weren't given for that server")).asking(asked)
+                    val reason = clean(failed.message ?: "Its secrets weren't given for that server")
+                    keepProblem(reason)
+                    held(reason).asking(asked)
                 }
 
                 is CredentialVaultLockedException -> {
@@ -156,7 +184,9 @@ internal suspend fun ImportRun.prepareOne(
                 }
 
                 else -> {
-                    outcome(RunStatus.FAILED, AttentionKind.FAILED, clean(failed.message ?: "The download failed"))
+                    val reason = clean(failed.message ?: "The download failed")
+                    keepProblem(reason)
+                    outcome(RunStatus.FAILED, AttentionKind.FAILED, reason)
                 }
             }
     }

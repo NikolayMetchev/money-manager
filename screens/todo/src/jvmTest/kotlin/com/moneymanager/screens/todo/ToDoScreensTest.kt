@@ -2,6 +2,7 @@ package com.moneymanager.screens.todo
 
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasScrollAction
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
@@ -11,6 +12,7 @@ import androidx.compose.ui.test.onLast
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToNode
+import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.v2.runComposeUiTest
 import com.moneymanager.core.sampledata.SampleSize
 import com.moneymanager.core.sampledata.generateSampleData
@@ -88,5 +90,17 @@ class ToDoScreensTest {
                 onAllNodesWithText("Continue").fetchSemanticsNodes().isNotEmpty() ||
                     onAllNodesWithText("None had one").fetchSemanticsNodes().isEmpty()
             }
+        }
+
+    @Test
+    fun `a question is put off until a date`() =
+        app {
+            openFirstQuestion()
+            scrollTo("Until a date")
+            onNodeWithText("Until a date").performClick()
+            scrollTo("Put off")
+            onNode(hasSetTextAction() and hasContentDescription("Until")).performTextInput("2027-03-01")
+            onAllNodesWithText("Put off").onLast().performClick()
+            waitForText("Put off")
         }
 }

@@ -14,6 +14,7 @@ import com.moneymanager.core.engine.NotListed
 import com.moneymanager.core.engine.OpenGap
 import com.moneymanager.core.engine.QuestionKind
 import com.moneymanager.core.engine.QuestionRef
+import com.moneymanager.core.engine.SuggestionKind
 import com.moneymanager.core.engine.Suggestions
 import com.moneymanager.core.engine.UnexplainedPay
 import com.moneymanager.core.engine.closedQuestions
@@ -24,8 +25,12 @@ import com.moneymanager.core.engine.putOffQuestions
 import com.moneymanager.core.engine.suggestions
 import com.moneymanager.core.engine.unexplainedPay
 import com.moneymanager.core.engine.unreadableQuestion
+import com.moneymanager.core.model.ACCOUNT_NOT_CHOSEN
 import com.moneymanager.core.model.SourceKey
 import kotlinx.datetime.LocalDate
+
+/** The length of "2026-12-25", which starts a time. */
+private const val ISO_DATE_LENGTH = 10
 
 /** How many records one query of To do names at most. */
 private const val CHUNK = 500
@@ -129,6 +134,38 @@ sealed interface QuestionSubject {
         val unexplained: List<UnexplainedPay>,
     ) : QuestionSubject
 
+    /** Payments from one account that another received, each with one candidate, which are answered together. */
+    data class Pairs(
+        val from: String,
+        val to: String,
+        val kind: SuggestionKind,
+        val suggestions: List<MatchSuggestion>,
+    ) : QuestionSubject
+
+    /** A connection whose last download went wrong. */
+    data class ConnectionFailed(
+        val connection: String,
+        val strategy: String,
+        val reason: String,
+        val happenedAt: String,
+    ) : QuestionSubject
+
+    /** A file added by hand that waits to be told which account it is for. */
+    data class FileAccount(
+        val source: Long,
+        val name: String,
+        val producedAt: String,
+    ) : QuestionSubject
+
+    /** Files in one directory of a folder that wait to be told which account they are for. */
+    data class FolderAccount(
+        val folder: Long,
+        val folderName: String,
+        /** Empty for the folder itself. */
+        val directory: String,
+        val paths: List<String>,
+    ) : QuestionSubject
+
     /** Files of a folder that wait for one reason, so are no sources yet. */
     data class NotAdded(
         val reason: String,
@@ -163,6 +200,7 @@ data class Question(
                 records.size,
                 (subject as? QuestionSubject.Unreadable)?.places?.size ?: 0,
                 (subject as? QuestionSubject.NotAdded)?.files?.size ?: 0,
+                (subject as? QuestionSubject.FolderAccount)?.paths?.size ?: 0,
                 (subject as? QuestionSubject.Pay)?.let { it.missing.size + it.unexplained.size } ?: 0,
             )
 }
@@ -199,6 +237,8 @@ class ToDoQueries(
                     assetQuestions() +
                     notListedQuestions(unlisted) +
                     notAddedQuestions() +
+                    fileAccountQuestions() +
+                    connectionQuestions() +
                     payQuestions(holes, paid)
             finished(drafts, database.putOffQuestions(today))
         }
@@ -225,7 +265,7 @@ class ToDoQueries(
                     .isNotEmpty()
             }
         val gaps = if (hasGap) database.openGaps() else emptyList()
-        val matches = database.suggestions().matches.filter { suggestion -> suggestion.records.any { it in records } }
+        val suggested = database.suggestions().matches
         val unlisted = database.notListed(transaction)
         return database.transactionWithResult {
             val whose =
@@ -233,7 +273,7 @@ class ToDoQueries(
             val drafts =
                 notListedQuestions(unlisted) +
                     gapQuestions(gaps).filter { draft -> draft.records.any { it in records } } +
-                    matchQuestions(matches) +
+                    matchQuestions(suggested).filter { draft -> draft.records.any { it in records } } +
                     whose
             finished(drafts, database.putOffQuestions(today))
         }
@@ -321,6 +361,14 @@ class ToDoQueries(
                 }
             val date =
                 when (val subject = draft.subject) {
+                    is QuestionSubject.ConnectionFailed -> {
+                        subject.happenedAt.take(ISO_DATE_LENGTH)
+                    }
+
+                    is QuestionSubject.FileAccount -> {
+                        subject.producedAt.take(ISO_DATE_LENGTH)
+                    }
+
                     is QuestionSubject.Pay -> {
                         (subject.missing.map { it.payDay } + subject.unexplained.map { it.date }).maxOrNull()?.toString().orEmpty()
                     }
@@ -394,6 +442,22 @@ class ToDoQueries(
             is QuestionSubject.Pay -> {
                 QuestionRef(QuestionKind.PAY, subject.job)
             }
+
+            is QuestionSubject.Pairs -> {
+                QuestionRef(QuestionKind.SAME_EVENT, listOf("pairs", subject.from, subject.to, subject.kind).joinToString("\n"))
+            }
+
+            is QuestionSubject.ConnectionFailed -> {
+                QuestionRef(QuestionKind.SOURCE, "connection\n${subject.connection}")
+            }
+
+            is QuestionSubject.FileAccount -> {
+                QuestionRef(QuestionKind.SOURCE, "account\n${subject.name}\n${subject.producedAt}")
+            }
+
+            is QuestionSubject.FolderAccount -> {
+                QuestionRef(QuestionKind.SOURCE, "account\n${subject.folderName}\n${subject.directory}")
+            }
         }
     }
 
@@ -431,8 +495,11 @@ class ToDoQueries(
                 Draft(QuestionSubject.SetAside(key.second), records.map { it.record_id })
             }
 
-    /** Suggestions that share a record are one question. */
-    private fun matchQuestions(matches: List<MatchSuggestion>): List<Draft> {
+    /**
+     * Suggestions that share a record are one question. Pairs between the same two accounts, each with one candidate,
+     * are one question together.
+     */
+    private suspend fun matchQuestions(matches: List<MatchSuggestion>): List<Draft> {
         val groups = mutableListOf<MutableList<MatchSuggestion>>()
         val of = mutableMapOf<Long, MutableList<MatchSuggestion>>()
         for (match in matches) {
@@ -446,7 +513,35 @@ class ToDoQueries(
             group += match
             match.records.forEach { of[it] = group }
         }
-        return groups.map { group -> Draft(QuestionSubject.Matches(group), group.flatMap { it.records }.distinct()) }
+        val between = pairsBetween(groups.mapNotNull { it.singleOrNull() })
+        val together = between.flatMapTo(mutableSetOf()) { it.suggestions }
+        return between.map { pairs -> Draft(pairs, pairs.suggestions.flatMap { it.records }) } +
+            groups
+                .filter { group -> group.singleOrNull()?.let { it !in together } != false }
+                .map { group -> Draft(QuestionSubject.Matches(group), group.flatMap { it.records }.distinct()) }
+    }
+
+    /** The pairs of [single] that two or more of are between the same accounts, by who paid and who received. */
+    private suspend fun pairsBetween(single: List<MatchSuggestion>): List<QuestionSubject.Pairs> {
+        val plain = single.filter { it.kind != SuggestionKind.LINES_ADD_UP && it.records.size == 2 }
+        if (plain.size < 2) return emptyList()
+        val records = records(plain.flatMap { it.records }).associateBy { it.id }
+        return plain
+            .mapNotNull { suggestion ->
+                val own = suggestion.records.map { records[it]?.lines?.firstOrNull { line -> line.own } }
+                val paid = own.firstOrNull { it != null && it.amount < BigDecimal.ZERO } ?: return@mapNotNull null
+                val received = own.firstOrNull { it != null && it.amount > BigDecimal.ZERO } ?: return@mapNotNull null
+                val from = paid.account ?: return@mapNotNull null
+                val to = received.account ?: return@mapNotNull null
+                if (from == to) return@mapNotNull null
+                Triple(Triple(from, to, suggestion.kind), paid.accountName.orEmpty() to received.accountName.orEmpty(), suggestion)
+            }.groupBy { it.first }
+            .values
+            .filter { it.size > 1 }
+            .map { same ->
+                val [from, to] = same.first().second
+                QuestionSubject.Pairs(from, to, same.first().third.kind, same.map { it.third })
+            }
     }
 
     private suspend fun accountQuestions(suggestions: List<AccountSuggestion>): List<Draft> {
@@ -522,12 +617,36 @@ class ToDoQueries(
         }
     }
 
-    private suspend fun notAddedQuestions(): List<Draft> =
-        database.queriesQueries
-            .waitingFolderFiles()
+    private suspend fun notAddedQuestions(): List<Draft> {
+        val [unknown, other] =
+            database.queriesQueries
+                .waitingFolderFiles()
+                .awaitAsList()
+                .partition { it.reason == ACCOUNT_NOT_CHOSEN }
+        return unknown
+            .groupBy { Triple(it.folder_id, it.folder_name, it.path.substringBeforeLast('/', "")) }
+            .map { [key, files] ->
+                val [folder, name, directory] = key
+                Draft(QuestionSubject.FolderAccount(folder, name, directory, files.map { it.path }), emptyList())
+            } +
+            other
+                .groupBy({ it.reason }, { "${it.folder_name}/${it.path}" })
+                .map { [reason, files] -> Draft(QuestionSubject.NotAdded(reason, files), emptyList()) }
+    }
+
+    private suspend fun fileAccountQuestions(): List<Draft> =
+        database.filesQueries
+            .waitingAccountFiles()
             .awaitAsList()
-            .groupBy({ it.reason }, { "${it.folder_name}/${it.path}" })
-            .map { [reason, files] -> Draft(QuestionSubject.NotAdded(reason, files), emptyList()) }
+            .map { Draft(QuestionSubject.FileAccount(it.source_id, it.name, it.produced_at), emptyList()) }
+
+    private suspend fun connectionQuestions(): List<Draft> =
+        database.strategiesQueries
+            .connectionProblems()
+            .awaitAsList()
+            .map {
+                Draft(QuestionSubject.ConnectionFailed(it.name, it.strategy_name, it.message, it.happened_at), emptyList())
+            }
 
     private suspend fun whoseQuestions(): List<Draft> {
         val cards =

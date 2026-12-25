@@ -29,6 +29,13 @@ CREATE TABLE api_connection_unasked (
     connection_id INTEGER PRIMARY KEY NOT NULL REFERENCES api_connection(id) ON DELETE CASCADE
 );
 
+-- Its last download went wrong.
+CREATE TABLE api_connection_problem (
+    connection_id INTEGER PRIMARY KEY NOT NULL REFERENCES api_connection(id) ON DELETE CASCADE,
+    happened_at TEXT NOT NULL,
+    message TEXT NOT NULL CHECK (length(trim(message)) > 0)
+);
+
 CREATE TABLE source_reading (
     change_id INTEGER NOT NULL,
     source_id INTEGER NOT NULL,
@@ -211,3 +218,21 @@ DELETE FROM api_connection_removed WHERE connection_id = ?;
 
 deleteConnection:
 DELETE FROM api_connection WHERE id = ?;
+
+-- What went wrong the last time a connection was downloaded, in words that hold no secret. A download that goes well takes it away.
+saveConnectionProblem:
+INSERT INTO api_connection_problem (connection_id, happened_at, message) VALUES (?, ?, ?)
+ON CONFLICT (connection_id) DO UPDATE SET happened_at = excluded.happened_at, message = excluded.message;
+
+clearConnectionProblem:
+DELETE FROM api_connection_problem WHERE connection_id = ?;
+
+connectionProblem:
+SELECT message FROM api_connection_problem WHERE connection_id = ?;
+
+connectionProblems:
+SELECT api_connection.name, import_strategy.name AS strategy_name, api_connection_problem.happened_at, api_connection_problem.message
+FROM api_connection_problem JOIN api_connection ON api_connection.id = api_connection_problem.connection_id
+JOIN import_strategy ON import_strategy.id = api_connection.strategy_id
+WHERE NOT EXISTS (SELECT 1 FROM api_connection_removed WHERE api_connection_removed.connection_id = api_connection.id)
+ORDER BY api_connection.name;
