@@ -18,6 +18,9 @@ internal class RequestChange : AbstractCoroutineContextElement(Key) {
     /** Something was written since the transactions were last worked out. */
     var waiting = false
 
+    /** How the records were matched when they were last worked out, so that only what changed since is matched again. */
+    var baseline: Baseline? = null
+
     /** The records that the request decides about. */
     val about = mutableSetOf<Long>()
 
@@ -90,7 +93,9 @@ private suspend fun MoneyManagerDatabase.conclude(
     change: Long,
     about: Set<Long>,
 ) {
-    val worked = this.concludeAll()
+    val request = requestChange()
+    val worked = this.concludeAll(request?.baseline)
+    request?.baseline = baselineOf(worked.records, worked.matched)
     val disagreeing =
         worked.conclusions.filter { conclusion ->
             conclusion.setAside == SIDES_DISAGREE && conclusion.records.any { it.id in about }

@@ -447,13 +447,16 @@ balances are the same, on the files of the tests and on [real ones](#g-groundwor
   account's payments, older ones by scrolling, what goes through an account, an opening balance, an order's average price,
   moving a name or a number, examples under a pattern, many assets folded, what was held before, and the Unidentified page
   by what is missing. A preview on a hundred thousand payments takes a third less time, which isn't quick yet (U10b).
-- [ ] **U10b. A preview that is quick on a large database.** Every change still matches every record again, so a merge of a
-  hundred thousand payments is previewed in over 20 seconds. Match [only what the change can
-  reach](../design/import-engine/README.md#matching-everything-or-only-what-changed), with a test that both give the same.
-  Done before U31.
+- [x] **U10b. A preview that is quick on a large database.** A request matches [only what its changes can
+  reach](../design/import-engine/README.md#matching-everything-or-only-what-changed), with tests that both give the same.
+  On a sample of 100,000 payments that takes about a quarter off a preview, which is still 20 seconds or more: what is
+  left is not matching (U10d).
 - [x] **U10c. Accounts, from a payment and while scrolling.** An account's name on the page of a transaction leads to that
   account, at that payment, which is in the middle and marked; in the terminal it is `o` on an amount. While the payments
   of an account are scrolled fast, their date is said over them (`DateWhileScrolling`, `screens/parts`). Done before U31.
+- [ ] **U10d. The rest of what a preview costs.** On a large database a change reads every record before and after,
+  works out every transaction again, recognises every account and asset again, copies the database, and reads the whole
+  ledger twice for the report. Do each for only what the change reaches. Done before U31.
 - [x] **U11. Design:** [Sources](../design/ui/sources.md), with adding and the report. One report, before and after, for everything
   that is added together: a normal month is a sentence and the balances, and only what isn't normal is unfolded.
 - [x] **U11a. A report of what will be added.** It says what each payment was and is, which sources caused it, each source's

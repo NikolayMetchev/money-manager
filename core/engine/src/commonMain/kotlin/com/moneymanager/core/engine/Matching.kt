@@ -105,7 +105,7 @@ internal data class Coverage(
     operator fun contains(date: String): Boolean = date in first..last
 }
 
-private fun coverage(records: List<Record>): Map<CoverageKey, Coverage> =
+internal fun coverage(records: List<Record>): Map<CoverageKey, Coverage> =
     records
         .groupBy {
             CoverageKey(it.source.value, it.own.movement.accountKey())
@@ -122,10 +122,18 @@ internal class Matched(
  * Records that speak for an account are matched by the steps. What a person typed as an answer only claims: it joins the
  * event a person said it is part of, else the one whose own line is what it claims, and then a record left on its own whose
  * own line is what it claims joins too.
+ *
+ * [records] matched, as part of [everything]: what a statement covers and which accounts we have statements of are those of
+ * all the records.
  */
-internal fun matchAll(records: List<Record>): Matched {
+internal fun matchAll(
+    records: List<Record>,
+    everything: List<Record> = records,
+): Matched {
     val [speaking, typed] = records.partition { it.speaks }
-    val matched = matchSpeaking(speaking.flatMap { it.halves() }).joiningHalves(speaking.filter { it.passesThrough })
+    val halves = speaking.flatMap { it.halves() }
+    val all = if (everything === records) halves else everything.filter { it.speaks }.flatMap { it.halves() }
+    val matched = matchSpeaking(halves, all).joiningHalves(speaking.filter { it.passesThrough })
     if (typed.isEmpty()) return matched
     val groups = matched.groups.map { it.toMutableList() }.toMutableList()
     for (answer in typed.sortedBy { it.id }) {
@@ -160,7 +168,7 @@ internal fun matchAll(records: List<Record>): Matched {
  * The record speaks for an account, at about the time the answer was given for, and its own line is what the answer claims,
  * or what it claims arrived somewhere nobody knows.
  */
-private fun claimedBy(
+internal fun claimedBy(
     answer: Record,
     record: Record,
 ): Boolean =
@@ -185,15 +193,19 @@ private fun Movement.sameAssetAndAmount(other: Movement): Boolean =
     (if (assetId != null && other.assetId != null) assetId == other.assetId else asset == other.asset) &&
         amount.compareTo(other.amount) == 0
 
-private fun matchSpeaking(records: List<Record>): Matched {
-    val ordered =
-        records.sortedWith(
-            compareByDescending<Record> { it.producedAt }
-                .thenBy { it.source.value }
-                .thenBy { it.firstRow()?.sheet }
-                .thenBy { it.firstRow()?.row }
-                .thenBy { it.id },
-        )
+/** The order records are taken in, which decides between matches that are as good. */
+internal val MATCHING_ORDER: Comparator<Record> =
+    compareByDescending<Record> { it.producedAt }
+        .thenBy { it.source.value }
+        .thenBy { it.firstRow()?.sheet }
+        .thenBy { it.firstRow()?.row }
+        .thenBy { it.id }
+
+private fun matchSpeaking(
+    records: List<Record>,
+    everything: List<Record>,
+): Matched {
+    val ordered = records.sortedWith(MATCHING_ORDER)
     val groups = ordered.indices.associateWith { listOf(it) }.toMutableMap()
     val memberGroup = ordered.indices.toMutableList()
 
@@ -233,7 +245,7 @@ private fun matchSpeaking(records: List<Record>): Matched {
     val byClaim =
         ordered.indices.flatMap { index -> ordered[index].claim.landingVariants.map { it to index } }.groupBy({ it.first }, { it.second })
     val copies = copies(ordered)
-    val coverage = coverage(ordered)
+    val coverage = coverage(everything)
     // Step 2 first joins the records of one strategy: it reads an event the same way in every file, so they are the surest
     // pairs, and three overlapping statements can't then pair them crosswise through another source's copy.
     for ([step, oneStrategyOnly] in listOf(2 to true) + (2..4).map { it to false }) {
@@ -305,12 +317,12 @@ private fun matchSpeaking(records: List<Record>): Matched {
             for (edge in selected) join(edge.first, edge.second)
         }
     }
-    return withLaterSteps(ordered, groups.values.map { indices -> indices.map(ordered::get) })
+    return withLaterSteps(everything, groups.values.map { indices -> indices.map(ordered::get) })
 }
 
 /** Steps 6 and 7 for what steps 1 to 5 left alone. */
 private fun withLaterSteps(
-    ordered: List<Record>,
+    everything: List<Record>,
     existing: List<List<Record>>,
 ): Matched {
     // Overlapping exports repeat a payment or a half of an exchange, and a person may have typed its other half: the repeats
@@ -327,7 +339,7 @@ private fun withLaterSteps(
             .mapValues { it.value.single() }
     val unmatched = existing.filter { it.size == 1 }.flatten() + repeatable.keys
     val whole = { record: Record -> repeatable[record] ?: listOf(record) }
-    val later = laterSteps(ordered, unmatched) { first, second -> refusedBetween(whole(first), whole(second)) }
+    val later = laterSteps(everything, unmatched) { first, second -> refusedBetween(whole(first), whole(second)) }
     val [kept, refused] = later.groups.partition { !refusedBetween(it, it) }
     return Matched(
         existing.filter { group -> group.size > 1 && group !in repeatable.values } + kept.map { group -> group.flatMap(whole) } +
@@ -479,7 +491,7 @@ internal fun partialSweepOf(
         partial.lines.any { it.feeOf?.let(partial.lines::getOrNull) === credit }
 }
 
-private fun Record.tradeDebits(): List<Line> =
+internal fun Record.tradeDebits(): List<Line> =
     if (trade) lines.filter { it.standing == Standing.Own && it.movement.amount < BigDecimal.ZERO } else emptyList()
 
 private fun fits(
@@ -511,7 +523,7 @@ private fun decidedPairs(ordered: List<Record>): List<Pair<Int, Int>> {
 }
 
 /** What makes records of one source copies of each other: nothing a match reads tells them apart. */
-private data class CopyKey(
+internal data class CopyKey(
     val date: String,
     val description: String,
     val lines: List<Movement>,

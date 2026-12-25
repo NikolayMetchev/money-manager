@@ -188,17 +188,24 @@ Every one of these can be tested for any strategy, without knowing what its file
 
 ## Matching everything, or only what changed
 
-Promise 3 is easiest to keep if every import matches all records again and writes only what differs. Matching is mostly
-sorting and looking up. A trial of these rules on a real database of about 70,000 records took two seconds, in a slow language
-and not counting the time to load them.
+Promise 3 is easiest to keep if every change matches all records again and writes only what differs. Matching is mostly
+sorting and looking up, but a person waits for it in every preview, and on a hundred thousand payments it took seconds. So
+a request matches only the records that its changes can reach, and keeps the events and the
+[suggestions](matching.md#kept-with-every-change) of the rest:
 
-So that is the starting point. If it is too slow on a phone, the engine can match only the records that a change can reach:
+1. Start from the new, changed and removed records, and those that no stored event holds.
+2. Add those that what is asked of all the records at once now answers differently: whether a source's statements of an
+   account cover their day, and whether there is a statement of an account in an asset.
+3. Add every record of the same events and questions, and every record that any matching step could pair with one of
+   these. Of the step that [adds up](matching.md#several-that-add-up-to-one), only the lines of a set that does add up.
+4. Repeat until nothing is added.
 
-1. Start from the new, changed and removed records, and those that decisions or changed accounts touch.
-2. Add every record in the same transactions, and every record that any matching step could pair with one of these.
-3. Repeat until nothing is added.
+This is an optimisation, so it has to give the same answer as matching everything. Tests run both on made-up changes and
+on imports, and compare. Whatever a step comes to ask about two records has to be asked here too.
 
-This is an optimisation, so it has to give the same answer as matching everything. Tests run both and compare.
+Everything is matched if more than half of the records are reached, after a location changed, and when a new version of
+the engine [works everything out again](../database/history.md#when-the-app-improves). Working out the transactions from the events is still done for all
+of them.
 
 ### Matching and summing trial
 
@@ -230,8 +237,8 @@ the candidate scan does not measure the more expensive steps or durable writes.
 ### Full-pass baseline
 
 `MatchingSpeedTest` (E17) imports generated statements: four accounts with a file a month each over two years, 50,000
-events between them and 200 outsiders, 69,787 records in all. Every import matches all records again. One run on
-BuildBuddy's JVM:
+events between them and 200 outsiders, 69,787 records in all. One run on BuildBuddy's JVM, when every import matched all
+records:
 
 | Step | Time |
 |---|---:|
@@ -241,8 +248,7 @@ BuildBuddy's JVM:
 | Import one file again, unchanged | 3.6 s |
 | Import the last month's file | 5.8 s |
 
-Matching is at the two seconds the trial found, so the engine matches everything and keeps the closure above for when
-phones show it is needed. Importing one file costs a load and a match, writing what differs and the report. The first
+Matching is at the two seconds the trial found. Importing one file then cost a load and a match, writing what differs and the report. The first
 measurement, before these were in place, was quadratic: 14,000 records did not finish in five minutes. What it took:
 
 - **Indexes for the later steps.** Sums, amount and time alone, and two names that differ look only at records sharing an

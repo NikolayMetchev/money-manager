@@ -17,6 +17,9 @@ internal class Neighbours(
     /** Counting every record's holidays as closed leaves the fewest business days, so it reaches furthest. */
     private val closed = records.flatMapTo(mutableSetOf()) { record -> record.holidays.map { it.toEpochDays() } }
     private val weekends = records.fold(0) { bits, record -> bits or record.weekend }
+
+    /** How far a day reaches, which every lookup asks and is several steps to work out. */
+    private val reaches = mutableMapOf<Long, Long>()
     private val index: Map<Any, DayIndex>
 
     init {
@@ -36,8 +39,8 @@ internal class Neighbours(
         lookup: Collection<Any>,
     ): List<Int> {
         val days = record.epochDays()
-        val from = reach(days.min(), -1)
-        val to = reach(days.max(), 1)
+        val from = reaches.getOrPut(days.min() * 2) { reach(days.min(), -1) }
+        val to = reaches.getOrPut(days.max() * 2 + 1) { reach(days.max(), 1) }
         // A list sorted once is several times cheaper than a set, for the many positions a busy account has.
         val found = mutableListOf<Int>()
         for (key in lookup.toSet()) index[key]?.between(from, to, found)
@@ -95,8 +98,25 @@ private fun Record.epochDays(): List<Long> =
         (LocalDate.parse(it.start).toEpochDays()..LocalDate.parse(it.endInclusive).toEpochDays()).toList()
     } ?: days.map { it.toEpochDays() }
 
+/** What a line says, to be found by another that says the same: see [Neighbours]. */
+internal data class LineKey(
+    val role: LineRole,
+    val account: AccountKeyPart,
+    /** The asset and which way the money went, if the lookup asks for those too. */
+    val asset: AccountKeyPart? = null,
+    val received: Boolean? = null,
+    /** The strategy that read the record, if the lookup asks for that. */
+    val strategy: String? = null,
+)
+
+internal enum class LineRole { OWN, CLAIMED }
+
 /** The keys a movement's account is found by: two movements are about one account only if they share one. */
-internal fun Movement.accountKeys(): List<Any> = listOfNotNull(accountId?.let { AccountKeyPart.Id(it) }, AccountKeyPart.Name(account))
+internal fun Movement.accountKeys(): List<AccountKeyPart> =
+    listOfNotNull(accountId?.let { AccountKeyPart.Id(it) }, AccountKeyPart.Name(account))
+
+/** As [accountKeys], of the asset. */
+internal fun Movement.assetKeys(): List<AccountKeyPart> = listOfNotNull(assetId?.let { AccountKeyPart.Id(it) }, AccountKeyPart.Name(asset))
 
 internal sealed interface AccountKeyPart {
     data class Id(
