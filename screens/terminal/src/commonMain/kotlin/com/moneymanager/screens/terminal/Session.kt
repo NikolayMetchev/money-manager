@@ -69,7 +69,10 @@ internal class Session(
         navigation = navigation.open(Shown.AtPage(place, ref))
     }
 
-    fun openAccount(account: Long) = open(AccountRef(account))
+    fun openAccount(
+        account: Long,
+        at: Long? = null,
+    ) = open(AccountRef(account, at))
 
     fun openTransaction(transaction: Long) = open(TransactionRef(transaction))
 
@@ -95,7 +98,7 @@ internal class Session(
     fun pages(ledger: Ledger): Pages = made?.takeIf { it.ledger === ledger } ?: Pages(this, ledger).also { made = it }
 
     val accountsState = AccountsState()
-    val accountPages = mutableMapOf<Long, AccountPageState>()
+    val accountPages = mutableMapOf<AccountRef, AccountPageState>()
     val transactionPages = mutableMapOf<Long, TransactionPageState>()
     val sourcePageCursors = mutableMapOf<Long, Cursor>()
     val transactionsState = TransactionsState()

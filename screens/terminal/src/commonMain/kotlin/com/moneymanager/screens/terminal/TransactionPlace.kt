@@ -1,6 +1,7 @@
 package com.moneymanager.screens.terminal
 
 import androidx.compose.runtime.Composable
+import com.moneymanager.core.queries.AccountKey
 import com.moneymanager.pages.why.FactPart
 import com.moneymanager.pages.why.History
 import com.moneymanager.pages.why.TransactionWhy
@@ -8,6 +9,7 @@ import com.moneymanager.pages.why.TransactionWhy
 internal val TRANSACTION_KEYS =
     listOf(
         KeyBinding("Enter", "Show or hide what a line rests on"),
+        KeyBinding("o", "Open the account of an amount, at this payment"),
         KeyBinding("Esc", "Back"),
     )
 
@@ -82,5 +84,11 @@ internal fun TransactionPlace(
         }
     val header = listOfNotNull(value?.let { heading(columns(it.why.title, it.why.date, width)) })
 
-    Page(header, lines, state.cursor, width, scope.height)
+    Page(header, lines, state.cursor, width, scope.height) { event ->
+        val chosen = lines.getOrNull(state.cursor.chosen(lines))?.key
+        val amount = value?.why?.amounts?.firstOrNull { chosen == "amount ${it.leg}" }
+        val account = amount?.key as? AccountKey.Linked
+        if (event.key == "o" && account != null) scope.session.openAccount(account.id, transaction)
+        event.key == "o"
+    }
 }
