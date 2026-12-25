@@ -19,13 +19,17 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.moneymanager.core.queries.PayFigures
 import com.moneymanager.core.queries.PayLineKind
+import com.moneymanager.core.queries.PdfPlace
 import com.moneymanager.pages.frame.PageRef
+import com.moneymanager.pages.frame.TypePayRef
 import com.moneymanager.pages.parts.PageAction
 import com.moneymanager.pages.parts.Standing
 import com.moneymanager.pages.parts.typedDate
+import com.moneymanager.pages.pay.FileChoice
 import com.moneymanager.pages.pay.FormLine
 import com.moneymanager.pages.pay.FormMode
 import com.moneymanager.pages.pay.FormTotal
+import com.moneymanager.pages.pay.FromFile
 import com.moneymanager.pages.pay.NewJob
 import com.moneymanager.pages.pay.PayForm
 import com.moneymanager.pages.pay.PayPages
@@ -36,6 +40,7 @@ import com.moneymanager.screens.frame.PaneScope
 import com.moneymanager.screens.frame.ReadContent
 import com.moneymanager.screens.parts.AmountInput
 import com.moneymanager.screens.parts.Asking
+import com.moneymanager.screens.parts.Choices
 import com.moneymanager.screens.parts.DetailPage
 import com.moneymanager.screens.parts.Folded
 import com.moneymanager.screens.parts.Form
@@ -52,6 +57,7 @@ import com.moneymanager.screens.parts.Words
 import com.moneymanager.screens.parts.rememberAsking
 import com.moneymanager.screens.why.drawnPage
 import com.moneymanager.screens.why.pdfPage
+import com.moneymanager.screens.why.pdfPageCount
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.TimeZoneContext
 import kotlinx.datetime.todayIn
@@ -62,33 +68,56 @@ private val BESIDE_FROM = 700.dp
 
 /**
  * The one form of payslips and of the documents of a year, filled in from [load]. Several are the payslips of one page of a
- * PDF, typed together. A page that is corrected is shown with it.
+ * PDF, typed together. A page that is corrected is shown with it. A form that [onChoice] is for starts again when
+ * [variant] changes.
  */
 @Composable
 internal fun PaneScope.FormPane(
     pages: PayPages,
     why: WhyPages,
     ref: PageRef,
+    variant: Any = Unit,
+    onChoice: (FileChoice) -> Unit = {},
     load: suspend () -> List<PayForm>,
 ) {
-    val result by read(pages, ref) { load() }
-    var forms by remember(ref) { mutableStateOf<List<PayForm>?>(null) }
+    val result by read(pages, ref, variant) { variant to load() }
+    var forms by remember(ref, variant) { mutableStateOf<List<PayForm>?>(null) }
     val asking = rememberAsking(ref)
-    ReadContent(result) { loaded ->
+    ReadContent(result) { [of, loaded] ->
         // Once it is filled in, what is read again doesn't undo what was typed.
-        LaunchedEffect(loaded) { if (forms == null && loaded.isNotEmpty()) forms = loaded }
+        LaunchedEffect(loaded, variant) { if (forms == null && of == variant && loaded.isNotEmpty()) forms = loaded }
         val current = forms
         if (loaded.isEmpty()) {
             DetailPage("It can't be filled in", facts = listOf("There is nothing to start it from."), back = back)
         } else if (current != null) {
             val mode = current.first().mode
             if (mode is FormMode.Correct) {
-                BesidePage(why, mode) { page, below -> Forms(pages, current, asking, page, below) { forms = it } }
+                val typed = current.first().fromFile != null
+                BesidePage(
+                    why,
+                    mode,
+                    // A file that nothing read has no page of its own: what is typed is of the one in view.
+                    onTurn = { page ->
+                        if (typed) forms = current.map { it.copy(mode = mode.copy(pages = listOf(page))) }
+                    },
+                    saysKept = typed,
+                ) { page, below -> Forms(pages, current, asking, page, below, onChoice) { forms = it } }
             } else {
-                Forms(pages, current, asking, null, true) { forms = it }
+                Forms(pages, current, asking, null, true, onChoice) { forms = it }
             }
         }
     }
+}
+
+/** The form for a file that nothing read, which starts again when a person chooses its kind, job or day. */
+@Composable
+internal fun PaneScope.TypeFilePane(
+    pages: PayPages,
+    why: WhyPages,
+    ref: TypePayRef,
+) {
+    var choice by remember(ref) { mutableStateOf(FileChoice()) }
+    FormPane(pages, why, ref, choice, { choice = it }) { listOfNotNull(pages.fromFile(ref.source, choice)) }
 }
 
 /** The page of the PDF beside [form], or above it on a small screen, where it can be folded away. */
@@ -96,25 +125,38 @@ internal fun PaneScope.FormPane(
 private fun PaneScope.BesidePage(
     why: WhyPages,
     mode: FormMode.Correct,
+    onTurn: (Int) -> Unit,
+    saysKept: Boolean,
     form: @Composable (page: (LazyListScope.() -> Unit)?, below: Boolean) -> Unit,
 ) {
     var index by remember(mode) { mutableStateOf(mode.pages.first()) }
+
+    fun turn(to: Int) {
+        index = to
+        onTurn(to)
+    }
     var folded by rememberSaveable { mutableStateOf(false) }
     val count by read(why, mode.sourceId) { why.pdfPages(mode.sourceId) }
     val name by read(why, mode.sourceId, "name") { why.pdfName(mode.sourceId) }
     val place by read(why, mode.sourceId, index) { why.pdfPageAt(mode.sourceId, index) }
-    val picture = drawnPage(mode.sourceId, (place as? PageRead.Ready)?.value) { why.pdfBytes(mode.sourceId) }
-    val pageCount = (count as? PageRead.Ready)?.value ?: 0
+    val kept = (count as? PageRead.Ready)?.value
+    // A file that nothing read has pages, though no text of them is kept.
+    val unread = if (kept == 0) pdfPageCount(mode.sourceId) { why.pdfBytes(mode.sourceId) } else 0
+    val shown =
+        (place as? PageRead.Ready)?.value ?: PdfPlace(index.toLong(), "", emptyList()).takeIf { index < unread }
+    val picture = drawnPage(mode.sourceId, shown) { why.pdfBytes(mode.sourceId) }
+    val pageCount = if (kept == 0) unread else kept ?: 0
     val title = listOf((name as? PageRead.Ready)?.value.orEmpty(), "${index + 1} of $pageCount").filter { it.isNotEmpty() }
 
     fun LazyListScope.thePage() {
         item("page title") {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Words(title.joinToString(" · "), Modifier.weight(1f), Theme.type.name)
-                if (index > 0) TextAction(PageAction("Previous") { index-- })
-                if (index + 1 < pageCount) TextAction(PageAction("Next") { index++ })
+                if (index > 0) TextAction(PageAction("Previous") { turn(index - 1) })
+                if (index + 1 < pageCount) TextAction(PageAction("Next") { turn(index + 1) })
             }
         }
+        if (saysKept && pageCount > 1) item("kept") { Words("What you type is kept as what this page says.") }
         if (picture != null) pdfPage(picture)
     }
     BoxWithConstraints {
@@ -141,6 +183,7 @@ private fun PaneScope.Forms(
     asking: Asking,
     page: (LazyListScope.() -> Unit)?,
     showFacts: Boolean,
+    onChoice: (FileChoice) -> Unit,
     change: (List<PayForm>) -> Unit,
 ) {
     val today = remember { Clock.System.todayIn(TimeZoneContext.System.currentTimeZone()) }
@@ -159,6 +202,7 @@ private fun PaneScope.Forms(
                 },
                 onCancel = { close() },
             ) {
+                first.fromFile?.let { FileChoices(first, it, today, onChoice) }
                 for ([index, form] in forms.withIndex()) {
                     if (forms.size > 1) {
                         Words("${index + 1} of ${forms.size}: ${form.employer}", style = Theme.type.heading)
@@ -168,6 +212,42 @@ private fun PaneScope.Forms(
                 if (problem.isNotEmpty()) Remark(problem)
             }
         }
+    }
+}
+
+/** What kind of document a typed file is, and whose. Choosing starts the form again from there. */
+@Composable
+private fun FileChoices(
+    form: PayForm,
+    file: FromFile,
+    today: LocalDate,
+    choose: (FileChoice) -> Unit,
+) {
+    val day = typedDate(form.date, today)
+    val job = file.jobs.firstOrNull { it.subject == form.subject }
+    Choices(
+        listOf(false, true),
+        form.document,
+        { choose(FileChoice(it, job?.subject.orEmpty(), day)) },
+        { if (it) "P60" else "Payslip" },
+    )
+    if (file.jobs.isNotEmpty()) {
+        val none = "A job that isn't here"
+        Picker(
+            "Job",
+            job?.name ?: none,
+            { query ->
+                PickerRows(
+                    file.jobs
+                        .filter { it.name.contains(query.trim(), ignoreCase = true) }
+                        .map { found -> PickerRow(found.name) { choose(FileChoice(form.document, found.subject, day)) } },
+                    listOf(PickerRow(none) { choose(FileChoice(form.document, "", day)) }),
+                )
+            },
+        )
+    }
+    if (job != null && !form.document && day != null) {
+        TextAction(PageAction("Start from the payslip before this day") { choose(FileChoice(false, job.subject, day)) })
     }
 }
 
@@ -203,7 +283,8 @@ private fun FormFields(
         )
         if (form.received != null) {
             Remark(form.receivedSays, standing = if (form.receivedAgrees) Standing.AGREES else Standing.DIFFERS)
-            if (form.receivedAgrees) {
+            // A typed page only says what the paper says, so the payment meets it by itself.
+            if (form.receivedAgrees && form.mode !is FormMode.Correct) {
                 TickBox("This is the net pay", form.takeReceived, { change(form.copy(takeReceived = it)) })
             }
         }

@@ -325,8 +325,10 @@ The same form, beside the page of the PDF. It starts with what was read, and mar
 - **The page is written as plain lines,** one for each thing, with its account, currency, amount and figure. A built-in
   strategy, `Typed pay`, reads them back. So it works for a payroll that no strategy knows, in any country. A payslip
   that was typed and its file get the same identifier, so they are one.
-- **A document that nothing could read opens the same form.** It starts from what can be made out, the kind, the day and the
-  job, and the rest from the nearest payslip that adds up. A badly read one is never the start for another.
+- **A document that nothing could read opens the same form,** from the file's page. It starts from what can be made out, the
+  kind, the day and the job, and the rest from the nearest payslip that adds up. A badly read one is never the start for
+  another. The kind and the job can be chosen there, which starts the form again, and a day that wasn't made out is left
+  empty. What is typed is kept as the page that is in view.
 - **The page stays the one that the PDF has.** Each field that was typed leads to it, unmarked.
 - **On a phone** the page is above the form, and can be folded away.
 - **It is about the whole page.** If two payslips are on it, both are typed, one after the other.

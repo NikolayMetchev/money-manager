@@ -38,6 +38,8 @@ data class SourcePage(
     val unread: UnreadFile? = null,
     /** Whether it is a PDF, whose text a person can correct. */
     val pdf: Boolean = false,
+    /** Whether it is a PDF that gave no payment, which can be typed as a payslip or P60. */
+    val typedAsPay: Boolean = false,
     /** Why its download went wrong, to copy. */
     val errors: List<String> = emptyList(),
 )
@@ -121,6 +123,7 @@ class SourcePages(
                 else -> "${count(overview.payments, "payment")}. ${overview.onlyHere} of them nobody else says"
             }
         val unread = if (source.kind == SourceKind.FILE && source.state == SourceState.NOT_ADDED) unreadFiles.of(source) else null
+        val pdf = source.kind == SourceKind.FILE && pdfs.start(id)?.startsWith(PDF_START) == true
         return SourcePage(
             overview,
             facts,
@@ -131,7 +134,8 @@ class SourcePages(
                 SourceHistoryLine(it.change, "${ACTIONS[it.action] ?: it.action} on ${date(it.happenedAt)}, on ${it.device}")
             },
             unread,
-            pdf = source.kind == SourceKind.FILE && pdfs.start(id)?.startsWith(PDF_START) == true,
+            pdf = pdf,
+            typedAsPay = pdf && source.state != SourceState.REMOVED && overview.payments == 0L,
             errors = if (source.kind == SourceKind.DOWNLOAD) sources.downloadErrors(id) else emptyList(),
         )
     }

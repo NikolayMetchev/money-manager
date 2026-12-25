@@ -3,7 +3,7 @@ package com.moneymanager.pages.sources
 import app.cash.sqldelight.async.coroutines.awaitAsOneOrNull
 import com.moneymanager.core.db.sql.MoneyManagerDatabase
 import com.moneymanager.core.imports.fileStrategies
-import com.moneymanager.core.queries.PdfQueries
+import com.moneymanager.core.imports.pdfText
 import com.moneymanager.core.queries.SourceItem
 import com.moneymanager.core.queries.SourceKind
 import com.moneymanager.core.queries.SourceList
@@ -133,25 +133,7 @@ internal suspend fun MoneyManagerDatabase.typingOf(
     typed: Map<Int, List<String>>,
 ): Typing? {
     val bytes = filesQueries.originalFile(source.id).awaitAsOneOrNull() ?: return null
-    val pdfs = PdfQueries(this)
-    val count = pdfs.pageCount(source.id)
-    val read =
-        if (count > 0) {
-            (0 until count).map { index ->
-                pdfs
-                    .page(source.id, index)
-                    ?.lines
-                    ?.map { it.text }
-                    .orEmpty()
-            }
-        } else {
-            // A file that nothing has read is read now. A page that nothing can read is left to be typed.
-            runCatchingCancellable {
-                withContext(ioDispatcher) {
-                    OpenedFile(SourceFile(source.name, bytes)).pages().map { page -> page.lines.map { it.text } }
-                }
-            }.getOrDefault(emptyList())
-        }
+    val read = withContext(ioDispatcher) { pdfText(source.id, source.name, bytes) }
     val length = maxOf(read.size, (typed.keys.maxOrNull() ?: -1) + 1, 1)
     return Typing(source.name, List(length) { typed[it] ?: read.getOrNull(it).orEmpty() }, typed.keys)
 }
