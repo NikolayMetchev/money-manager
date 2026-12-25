@@ -14,6 +14,16 @@ data class HistoryLine(
     val whyNot: String,
     /** The payment as it was then: names and values. */
     val whole: List<Pair<String, String>> = emptyList(),
+    /** What was copied from a comparison's file, each leading to its place there. */
+    val copied: List<Copy> = emptyList(),
+)
+
+/** A value that was counted from a comparison's file. */
+data class Copy(
+    /** "Copied from koinly.csv". */
+    val says: String,
+    val source: Long,
+    val place: SourcePlaceRef,
 )
 
 /** What a history is shown as: the latest [SHOWN] changes, and how many there are before them. */

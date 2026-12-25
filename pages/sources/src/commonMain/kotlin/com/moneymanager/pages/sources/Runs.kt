@@ -94,6 +94,11 @@ class Runs(
     private val mutableState = MutableStateFlow<RunState>(RunState.Idle)
     val state: StateFlow<RunState> = mutableState.asStateFlow()
 
+    private val saved = MutableStateFlow(emptyMap<Long, Long>())
+
+    /** The change that the task [task] made, which the message that ends it leads to. Null if it saved nothing. */
+    fun changeOf(task: Long): Long? = saved.value[task]
+
     private var run: ImportRun? = null
     private var adding: Adding? = null
     private var previewed: Previewed? = null
@@ -476,7 +481,10 @@ class Runs(
         id =
             tasks.start(key, what, what) {
                 try {
+                    val latest = latestChange()
                     block(this)
+                    val now = latestChange()
+                    if (now > latest) saved.update { it + (taskId to now) }
                 } catch (expected: Exception) {
                     mutableState.value =
                         if (expected is CancellationException) {

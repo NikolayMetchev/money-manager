@@ -118,6 +118,8 @@ internal class Session(
     val changes: Flow<String> = ledger.marks()
     val rememberedPeople get() = remembered[OWNER_FILTER]
 
+    fun changeOf(task: Long): Long? = sources.runs.changeOf(task)
+
     fun rememberPeople(chosen: Set<Long>) {
         remembered[OWNER_FILTER] = chosen
     }

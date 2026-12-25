@@ -248,7 +248,7 @@ and from the message that ends [long work](README.md#long-work).
 | Nothing fits the filters | What the filters are, and "Show all" |
 | Still loading | The titles first, then the counts. A count is never shown before it is right |
 | A change with 100,000 things | The counts, and each list in parts |
-| The thing that it altered is gone | Its name as it was, and its page, which says when and why it went |
+| The thing that it altered is gone | Its name as it was. A merged one leads to the page of the one that stayed; a deleted one is a name alone |
 | Its source was erased | "A source that has been erased", with no name and nothing to open |
 | Something was saved meanwhile | New lines appear above, without moving what is read. An open preview is worked out again (`RequestStatus.STALE`) |
 | Undoing is refused (`REFUSED`) | The reason, in the preview, and nothing is changed |

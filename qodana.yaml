@@ -680,7 +680,7 @@ exclude:
     paths:
       # [2] - temporary: removeImportStrategy: used only higher in the stack. This line goes with the first use.
       - core/db/src/commonMain/kotlin/com/moneymanager/core/db/StrategyStorage.kt
-      # [2] - temporary: Adoptions, adopt, adoptions: used only higher in the stack. This line goes with the first use.
+      # [2] - temporary: Adoptions, adoptions: used only higher in the stack. This line goes with the first use.
       - core/engine/src/commonMain/kotlin/com/moneymanager/core/engine/Comparisons.kt
       # [2] - temporary: NewOwner, refuse, removeEntityFact: used only higher in the stack. This line goes with the first use.
       - core/engine/src/commonMain/kotlin/com/moneymanager/core/engine/EntityEdits.kt
@@ -688,8 +688,6 @@ exclude:
       - core/engine/src/commonMain/kotlin/com/moneymanager/core/engine/ImportReport.kt
       # [2] - temporary: WORKED_OUT_SET_ASIDE, claims, conclude: used only higher in the stack. This line goes with the first use.
       - core/engine/src/commonMain/kotlin/com/moneymanager/core/engine/Legs.kt
-      # [2] - temporary: copied: used only higher in the stack. This line goes with the first use.
-      - core/engine/src/commonMain/kotlin/com/moneymanager/core/engine/Requests.kt
       # [2] - temporary: DatabaseRow, PdfLineBox, PdfMethod, PdfPageContent, Via, databaseRows, exchangeHalf, landingVariants, landings, passesThrough, variants: used only higher in the stack. This line goes with the first use.
       - core/engine/src/commonMain/kotlin/com/moneymanager/core/engine/Transfer.kt
       # [2] - temporary: Origin, PreparedConnection, changing: used only higher in the stack. This line goes with the first use.
@@ -704,16 +702,12 @@ exclude:
       - core/strategy/src/commonMain/kotlin/com/moneymanager/core/strategy/FileReading.kt
       # [2] - temporary: visit, visited: used only higher in the stack. This line goes with the first use.
       - core/strategy/src/commonMain/kotlin/com/moneymanager/core/strategy/FolderScanner.kt
-      # [2] - temporary: firstStrategy: used only higher in the stack. This line goes with the first use.
-      - core/strategy/src/commonMain/kotlin/com/moneymanager/core/strategy/Nearness.kt
       # [2] - temporary: compareReadings: used only higher in the stack. This line goes with the first use.
       - core/strategy/src/commonMain/kotlin/com/moneymanager/core/strategy/ReadingDifferences.kt
       # [2] - temporary: tryServer: used only higher in the stack. This line goes with the first use.
       - core/strategy/src/commonMain/kotlin/com/moneymanager/core/strategy/ServerTry.kt
       # [2] - temporary: captured: used only higher in the stack. This line goes with the first use.
       - core/strategy/src/commonMain/kotlin/com/moneymanager/core/strategy/Trace.kt
-      # [2] - temporary: latest: used only higher in the stack. This line goes with the first use.
-      - pages/why/src/commonMain/kotlin/com/moneymanager/pages/why/HistoryLine.kt
       # [2] - temporary: pdfBytes: used only higher in the stack. This line goes with the first use.
       - pages/why/src/commonMain/kotlin/com/moneymanager/pages/why/WhyPages.kt
       # [2] - temporary: appearance, catalogue, wizard: used only higher in the stack. This line goes with the first use.

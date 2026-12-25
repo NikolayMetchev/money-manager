@@ -51,6 +51,7 @@ kmp_library(
         "//core/strategy",
         "//pages/checks",
         "//pages/frame",
+        "//pages/history",
         "//screens/terminal",
         "//utils/archive",
         "//utils/browser",

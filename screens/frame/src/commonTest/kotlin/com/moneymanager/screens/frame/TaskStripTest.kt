@@ -8,6 +8,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.v2.runComposeUiTest
 import androidx.compose.ui.test.waitUntilExactlyOneExists
+import com.moneymanager.pages.parts.PageAction
 import com.moneymanager.screens.parts.MoneyTheme
 import com.moneymanager.tasks.TaskManager
 import com.moneymanager.tasks.formatElapsedTime
@@ -16,6 +17,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.cancel
 import kotlin.test.Test
+import kotlin.test.assertEquals
 import kotlin.time.Duration.Companion.seconds
 import kotlin.time.TestTimeSource
 
@@ -108,6 +110,32 @@ class TaskStripTest {
             onNodeWithText("Quick 0", substring = true).assertDoesNotExist()
             onNodeWithText("Quick 2", substring = true).assertIsDisplayed()
             release.complete(Unit)
+            scope.cancel()
+        }
+
+    @Test
+    fun the_message_that_ends_a_task_leads_to_what_it_saved() =
+        runComposeUiTest {
+            val scope = CoroutineScope(Dispatchers.Default)
+            val manager = TaskManager(scope)
+            var seen = 0
+            manager.start("saving", "Adding files", "Reading") { "Done" }
+            manager.start("nothing", "Looking", "Reading") { "Nothing new" }
+            waitUntil { !manager.isRunning("saving") && !manager.isRunning("nothing") }
+            val saving =
+                manager.tasks.value
+                    .single { it.title == "Adding files" }
+                    .id
+
+            setContent {
+                MoneyTheme {
+                    TaskStrip(manager, leadsTo = { task -> PageAction("See what changed") { seen++ }.takeIf { task == saving } })
+                }
+            }
+
+            onAllNodesWithText("See what changed").assertCountEquals(1)
+            onNodeWithText("See what changed").performClick()
+            runOnIdle { assertEquals(1, seen) }
             scope.cancel()
         }
 

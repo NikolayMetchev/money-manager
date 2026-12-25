@@ -569,11 +569,11 @@ balances are the same, on the files of the tests and on [real ones](#g-groundwor
 - [x] **U20. Build:** History. All changes with their filters, the folding of alike lines and "Go to", the page of one
   change with what it made, changed and removed, and undoing with its preview first. A payment's and a source's history
   lead to it.
-- [ ] **U20a. The rest of [History](../design/ui/history.md).** `mm history` and the terminal. A payment reached from a
+- [x] **U20a. The rest of [History](../design/ui/history.md).** `mm history` and the terminal. A payment reached from a
   change shows that entry unfolded, the accounts and names of a change lead to their pages, the message that ends long work
   leads to its change, "What" also offers what is gone, and "Undo" can't be chosen in a locked database. The history of a
   value that was copied from a source says so and opens the row, which the four tests of `SourceInfoSectionTest` are
-  about.
+  about. The terminal has a History place; a name leads to a page where one exists, so what was deleted is a name alone.
 - [x] **U21. Design:** [Set-up](../design/ui/setup.md), with people and assets. A list of pages for the database and the device:
   people, assets and categories, [what comes in](../design/ui/setup-imports.md), and [the database and the
   device](../design/ui/setup-database.md), with what is done when two copies in the cloud differ.

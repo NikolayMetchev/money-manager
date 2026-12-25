@@ -88,7 +88,7 @@ A check compares the list with the code and with this page. It fails when
 - [x] Shared parts: pickers, dialogs, going back, passwords: **46**. U2, U3
 - [ ] Transactions: the list, the form, links and orders: **62**. U8, U10, U14
 - [ ] Accounts, categories, assets: **82**. U10, U22, U26
-- [ ] Audit screens: **8**. U6, U20
+- [x] Audit screens: **8**. U6, U20
 - [ ] Editors of strategies and rules: **92**. U24, U24a, U24b, U24d
 - [ ] Files, downloads and the timeline: **111**. U12, U12a, U12b, U12c, U12d, U12e
 - [ ] Payslips and P60s: **65**. U16, S3
@@ -131,6 +131,8 @@ differently](../differences/import-engine/README.md#what-will-behave-differently
 | Terminal: browsesAnAccountFromTheAccountsTabWithPagingRangesJumpsAndDetail | An account opens in the Transactions tab | An account has a page of its own | As in the window |
 | Categories: categoriesScreen_displaysChildCount_whenCategoryHasChildren | A row says how many are inside | A row says how many payments it and those inside it have | The tree already shows what is inside |
 | Assets: assetsScreen_addAlias_keepsTheDialogOpenWithTheReasonWhenRefused; assetsScreen_removeAlias_saysWhyWhenItFails | The dialog says why | The dialog closes and the page says why | A refusal is shown where the change was asked for, as everywhere |
+| Audit screens: sourceAndFieldUpdateIndependently | A field and what it came from are drawn apart, and say that the source is missing until it is read | An entry of the history is read and drawn whole | Every change has its cause, so none is missing |
+| Audit screens: aCopyNamesItsFileWhereNothingOpensIt | A copy names its file as plain words where no screen can open it | The words lead to the source everywhere | Every place that shows a history can open a source |
 | Rules: identical actions in one strategy or several are one definition; actions under one name that differ conflict whichever strategy holds them; the same name under another relationship type is another key | A manual entry is defined by every rule that asks for its name, and rules that disagree are a conflict | A gap is a name and a kind on the record that has it | Nothing defines a gap across rules, so there is nothing to agree on or conflict |
 | a refresh writes only the rows that changed | A refresh of the stored balances writes the rows that changed | Nothing is worked out ahead: balances are added up from the legs when they are read | There is no stored balance to refresh |
 | goToOpensTheFileFilteredToTheCardsRows; cardOwnedByAnAccountIsListedAsAssigned; cardMatchedOnlyByAPatternPointsToTheAccountEditor; explainsWhenNoStrategyReferencesCards | A tab lists every card, assigned or not, with links to its files and to the account editor | To do asks only about a card that no account has, and a card of an account is on the account's page | A question is what waits for a person. What is settled is looked at where it belongs |

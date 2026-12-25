@@ -42,7 +42,7 @@ class EntityEvidence(
         val result by read(pages, entity) { pages.entityHistory(entity) }
         val asking = rememberWhyAsking(pages, null)
         val history = (result as? PageRead.Ready)?.value ?: return null
-        return historyPart(history, asking) { open(ChangeRef(it)) }.takeIf { history.lines.isNotEmpty() }
+        return historyPart(history, asking, { open(ChangeRef(it)) }).takeIf { history.lines.isNotEmpty() }
     }
 }
 

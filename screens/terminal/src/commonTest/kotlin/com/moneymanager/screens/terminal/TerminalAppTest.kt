@@ -27,7 +27,7 @@ class TerminalAppTest {
                 val screen = screen(::databaseOpen)
 
                 assertContains(screen, "1 Accounts")
-                assertContains(screen, "4 Set-up")
+                assertContains(screen, "5 Set-up")
                 assertContains(screen, ledgers.location)
                 assertContains(screen, "? help · q quit")
             }

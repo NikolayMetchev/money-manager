@@ -85,6 +85,8 @@ data class ChangeFacts(
     /** What it did to accounts, people and assets, if no file or download caused it. Only the first of them. */
     val entities: List<ChangedEntityFact>,
     val categories: List<CategoryChange>,
+    /** Which category each of [categories] is of. */
+    val categoryIds: List<Long>,
     /** The version of the app that worked everything out again, if one did. */
     val version: String?,
     /** The change that it undid. */
@@ -201,6 +203,20 @@ class ChangeQueries(
         database.historyQueries
             .changeMonths()
             .awaitAsList()
+
+    /** The accounts, people and assets that were deleted or merged away, by the name that each had. */
+    suspend fun goneEntities(): List<Pair<Long, String>> =
+        database.historyQueries
+            .goneEntities()
+            .awaitAsList()
+            .filter { it.name.isNotEmpty() }
+            .map { it.entity_id to it.name }
+
+    suspend fun removedCategories(): List<Pair<Long, String>> =
+        database.historyQueries
+            .removedCategories()
+            .awaitAsList()
+            .map { it.id to it.name }
 
     suspend fun devices(): List<ChangeDevice> =
         database.historyQueries
@@ -329,6 +345,7 @@ class ChangeQueries(
                 count.gone,
                 if (own.none { it.kind != ChangedSourceKind.TYPED }) entities(id) else emptyList(),
                 categories[id].orEmpty().map { categoryJson.decodeFromString<CategoryChange>(it.content) },
+                categories[id].orEmpty().map { it.category_id },
                 versions[id],
                 undid[id],
                 undone[id],

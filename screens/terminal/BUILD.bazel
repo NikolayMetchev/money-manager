@@ -27,6 +27,7 @@ kmp_library(
         "//pages/accounts",
         "//pages/cloud",
         "//pages/frame",
+        "//pages/history",
         "//pages/ledger",
         "//pages/parts",
         "//pages/sources",
