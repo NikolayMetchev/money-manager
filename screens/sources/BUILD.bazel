@@ -29,6 +29,7 @@ kmp_library(
         "//screens/parts",
         "//screens/why",
         "//utils/compose/filePicker",
+        "//utils/compose/scrollbar",
         "//utils/credentialvault",
         "//utils/coroutines",
         "@maven_kmp//:androidx_compose_runtime",
@@ -39,6 +40,7 @@ kmp_library(
         "@maven_kmp//:kotlinx_datetime",
         "@maven_kmp//:org_jetbrains_compose_foundation_foundation_layout",
         "@maven_kmp//:org_jetbrains_compose_ui_ui_geometry",
+        "@maven_kmp//:org_jetbrains_compose_ui_ui_text",
     ],
 )
 

@@ -9,6 +9,8 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
+import kotlin.test.assertNotNull
+import kotlin.test.assertNull
 import kotlin.test.assertSame
 import kotlin.test.assertTrue
 import kotlin.time.Instant
@@ -82,12 +84,31 @@ class OpenedFileTest {
                 Instant.parse("2026-06-01T00:00:01Z"),
             )
 
-        val read = DownloadFile.read(DownloadFile.write(listOf(exchange))).single()
+        val content =
+            DownloadFile.Content(
+                strategy = "A bank",
+                connection = "Mine",
+                key = "download:1",
+                producedAt = "2026-01-01T00:00:00Z",
+                requests =
+                    listOf(
+                        DownloadFile.Answered(
+                            exchange.request,
+                            exchange.method,
+                            exchange.url,
+                            requestedAt = "${exchange.requestedAt}",
+                            respondedAt = "${exchange.respondedAt}",
+                            body = exchange.body,
+                        ),
+                    ),
+            )
+        val read = DownloadFile.exchanges(assertNotNull(DownloadFile.read(DownloadFile.write(content)))).single()
 
         assertEquals(exchange.url, read.url)
         assertEquals(exchange.body, read.body)
         assertEquals(exchange.requestedAt, read.requestedAt)
-        assertFailsWith<IllegalArgumentException> { DownloadFile.read("nonsense") }
+        assertNull(DownloadFile.read("nonsense"))
+        assertNull(DownloadFile.read("""{ "requests": [] }"""))
     }
 }
 

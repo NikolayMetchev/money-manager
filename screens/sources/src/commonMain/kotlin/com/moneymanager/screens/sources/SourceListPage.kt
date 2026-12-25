@@ -138,7 +138,7 @@ internal fun PaneScope.SourceListPage(
                     writes = true,
                 )
             }
-            Sources(list, runs, filter.stillIn(list), onFilter)
+            Sources(pages, list, runs, filter.stillIn(list), onFilter)
         }
     }
 }
@@ -158,6 +158,7 @@ internal fun RunLine(
 
 @Composable
 private fun PaneScope.Sources(
+    pages: SourcePages,
     list: SourceList,
     runs: Runs,
     filter: SourceFilter,
@@ -177,7 +178,7 @@ private fun PaneScope.Sources(
     val groups = sourceGroups(list, search, filter)
     val shown = groups.flatMap { group -> group.lines.map { it.source } }
     if (choosing) {
-        Chosen(list, runs, shown, ticked, { ticked = it }) {
+        Chosen(pages, list, runs, shown, ticked, { ticked = it }) {
             choosing = false
             ticked = emptyList()
         }
@@ -227,6 +228,7 @@ private fun PaneScope.Sources(
 /** What can be done with the sources that are ticked. */
 @Composable
 private fun PaneScope.Chosen(
+    pages: SourcePages,
     list: SourceList,
     runs: Runs,
     shown: List<Long>,
@@ -235,6 +237,7 @@ private fun PaneScope.Chosen(
     done: () -> Unit,
 ) {
     val chosen = chosenSources(list, ticked.toSet())
+    val export = rememberExport(pages)
 
     fun act(start: () -> Unit) {
         start()
@@ -247,6 +250,7 @@ private fun PaneScope.Chosen(
         TextAction(PageAction("Read again", chosen.readAgain.isNotEmpty(), writes = true) { act { runs.readAgain(chosen.readAgain) } })
         TextAction(PageAction("Remove…", chosen.remove.isNotEmpty(), writes = true) { act { runs.remove(chosen.remove) } })
         TextAction(PageAction("Restore…", chosen.restore.isNotEmpty(), writes = true) { act { runs.restore(chosen.restore) } })
+        TextAction(PageAction("Export", chosen.export.isNotEmpty()) { export(chosen.export) })
         TextAction(PageAction("Done", run = done))
     }
 }

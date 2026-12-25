@@ -4,6 +4,7 @@ import com.moneymanager.core.engine.keep
 import com.moneymanager.core.model.AccountRecord
 import com.moneymanager.core.model.ChangeStamp
 import com.moneymanager.core.model.SourceKey
+import com.moneymanager.core.strategy.DownloadFile
 import com.moneymanager.core.strategy.FileReading
 import com.moneymanager.core.strategy.FolderScan
 import com.moneymanager.core.strategy.SourceFile
@@ -32,8 +33,16 @@ suspend fun ImportRun.prepareFiles(
         scope.report("File ${index + 1} of ${files.size}", index.toFloat() / files.size)
         runCatchingCancellable {
             val time = clock()
-            database.keep(listOf(keptFile(file, time)))
-            adding += adding(file, strategies, time)
+            val download =
+                file.takeIf { it.name.endsWith(".json", ignoreCase = true) }?.let {
+                    DownloadFile.read(it.bytes.decodeToString())
+                }
+            if (download == null) {
+                database.keep(listOf(keptFile(file, time)))
+                adding += adding(file, strategies, time)
+            } else {
+                adding += addingDownload(download, time)
+            }
         }.onFailure { failed ->
             adding +=
                 Adding(

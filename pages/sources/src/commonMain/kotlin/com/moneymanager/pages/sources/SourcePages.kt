@@ -1,10 +1,12 @@
 package com.moneymanager.pages.sources
 
 import app.cash.sqldelight.async.coroutines.awaitAsList
+import app.cash.sqldelight.async.coroutines.awaitAsOneOrNull
 import com.moneymanager.core.db.sql.MoneyManagerDatabase
 import com.moneymanager.core.engine.compare
 import com.moneymanager.core.imports.typedPages
 import com.moneymanager.core.model.Device
+import com.moneymanager.core.queries.ANY_SHEET
 import com.moneymanager.core.queries.CheckQueries
 import com.moneymanager.core.queries.PdfPlace
 import com.moneymanager.core.queries.PdfQueries
@@ -36,6 +38,8 @@ data class SourcePage(
     val unread: UnreadFile? = null,
     /** Whether it is a PDF, whose text a person can correct. */
     val pdf: Boolean = false,
+    /** Why its download went wrong, to copy. */
+    val errors: List<String> = emptyList(),
 )
 
 /** A change to a source, which leads to the page of that change. */
@@ -56,6 +60,8 @@ data class RowLine(
     val unread: Boolean,
     /** What it is in the comparison that the file is of, to open it there. */
     val event: ComparedEventRef? = null,
+    /** Each value by the number of its column: an empty cell isn't there. */
+    val cells: Map<Long, String> = emptyMap(),
 )
 
 /** The reading side of the Sources place. */
@@ -126,6 +132,7 @@ class SourcePages(
             },
             unread,
             pdf = source.kind == SourceKind.FILE && pdfs.start(id)?.startsWith(PDF_START) == true,
+            errors = if (source.kind == SourceKind.DOWNLOAD) sources.downloadErrors(id) else emptyList(),
         )
     }
 
@@ -161,18 +168,26 @@ class SourcePages(
         return errors + rows + balances
     }
 
-    /** The first [limit] rows of a file that are [filter] and hold [words] in some cell, in order. */
+    /**
+     * The first [limit] rows of a file that are [filter] and hold [words] in some cell, in order, of one [sheet] or of all.
+     * Each column of [values] holds one of its ticked values.
+     */
     suspend fun rows(
         source: Long,
         limit: Int,
         filter: RowFilter = RowFilter.ALL,
         words: String = "",
+        sheet: Long = ANY_SHEET,
+        values: Map<Long, Set<String>> = emptyMap(),
     ): List<RowLine> {
-        val rows = sources.rowsShown(source, limit, filter, words)
-        if (rows.isEmpty() && filter == RowFilter.ALL && sources.rows(source, 1).isEmpty()) {
-            val name = sources.overview(source)?.source?.name ?: return emptyList()
-            val bytes = pdfs.bytes(source) ?: return emptyList()
-            return rawRows(name, bytes, limit, words)
+        val rows = sources.rowsShown(source, limit, filter, words, sheet, values)
+        if (rows.isEmpty() && sources.rows(source, 1).isEmpty()) {
+            if (filter != RowFilter.ALL) return emptyList()
+            return unreadSheets(source)
+                .filter { sheet == ANY_SHEET || it.first.sheet == sheet }
+                .flatMap { it.second }
+                .filter { it.holds(words, values) }
+                .take(limit)
         }
         val columns = rows.map { it.sheet }.distinct().associateWith { sources.columns(source, it) }
         val compared = comparedRows(source, rows)
@@ -182,6 +197,68 @@ class SourcePages(
             line.copy(became = says, event = event)
         }
     }
+
+    private suspend fun unreadSheets(source: Long): List<Pair<SheetTab, List<RowLine>>> {
+        val name = sources.overview(source)?.source?.name ?: return emptyList()
+        val bytes = pdfs.bytes(source) ?: return emptyList()
+        return rawSheets(name, bytes)
+    }
+
+    /**
+     * The rows of one sheet of a file under its columns, narrowed as [rows] is. With no [sheet] it is the one that holds
+     * the first row like these, so that what can't be read is seen at once.
+     */
+    suspend fun fileRows(
+        source: Long,
+        limit: Int,
+        filter: RowFilter = RowFilter.ALL,
+        words: String = "",
+        sheet: Long? = null,
+        values: Map<Long, Set<String>> = emptyMap(),
+    ): FileRows {
+        val read = sources.sheets(source).map { SheetTab(it.first, it.second) }
+        val sheets = read.ifEmpty { unreadSheets(source).map { it.first } }
+        val shownSheet =
+            sheet
+                ?: rows(source, 1, filter, words).firstOrNull()?.position?.sheet
+                ?: sheets.firstOrNull()?.sheet
+                ?: 0
+        val rows = rows(source, limit + 1, filter, words, shownSheet, values)
+        val names = if (read.isEmpty()) emptyMap() else sources.columns(source, shownSheet)
+        return FileRows(sheets, shownSheet, gridColumns(names, rows.take(limit)), rows.take(limit), rows.size > limit)
+    }
+
+    /** Up to [limit] of the values that a column holds, to tick among. */
+    suspend fun columnValues(
+        source: Long,
+        sheet: Long,
+        column: Long,
+        words: String,
+        limit: Int,
+    ): List<String> {
+        if (sources.sheets(source).isNotEmpty()) return sources.columnValues(source, sheet, column, words, limit)
+        return unreadSheets(source)
+            .asSequence()
+            .filter { it.first.sheet == sheet }
+            .flatMap { it.second }
+            .map { it.cells[column].orEmpty() }
+            .filter { it.contains(words.trim(), ignoreCase = true) }
+            .distinct()
+            .sorted()
+            .take(limit)
+            .toList()
+    }
+
+    /** The items of a download with what became of each, narrowed as the rows of a file are. */
+    suspend fun items(
+        source: Long,
+        limit: Int,
+        filter: RowFilter = RowFilter.ALL,
+        words: String = "",
+    ): List<ItemLine> = database.itemLines(source, limit, filter, words)
+
+    /** The sources of [ids] as files, to save: a file as it came, a download as its requests and responses. */
+    suspend fun exported(ids: List<Long>): List<ExportedSource> = database.exportedSources(ids)
 
     /** What became of the rows of a file of a comparison, which don't become payments unless one is counted. */
     private suspend fun comparedRows(
@@ -246,6 +323,7 @@ class SourcePages(
             became,
             transaction,
             row.error != null,
+            cells = row.cellColumns.zip(row.cells).toMap(),
         )
     }
 
@@ -254,7 +332,11 @@ class SourcePages(
 
     /** The ways there are to look at what a file holds, which is told by how it starts. */
     suspend fun views(source: Long): List<ContentView> {
-        val start = pdfs.start(source) ?: return listOf(ContentView.ROWS)
+        val start = pdfs.start(source)
+        if (start == null) {
+            if (database.downloadsQueries.downloadOfSource(source).awaitAsOneOrNull() == null) return listOf(ContentView.ROWS)
+            return listOfNotNull(ContentView.ITEMS.takeIf { items(source, 1).isNotEmpty() }, ContentView.REQUESTS)
+        }
         val others =
             listOfNotNull(
                 ContentView.PAGES.takeIf { start.startsWith(PDF_START) },

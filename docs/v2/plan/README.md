@@ -490,9 +490,13 @@ balances are the same, on the files of the tests and on [real ones](#g-groundwor
   folder again, adding without asking, and leaving a file or a folder out. A folder's page is in `pages/sources`, shown by
   the desktop app and the terminal. Folders of Google Drive are browsed and added, every file of a folder can be downloaded
   again, what was added without asking is shown afterwards, and a moved folder is found again.
-- [ ] **U12e. The rest of a [source's page](../design/ui/sources.md#a-source).** A file's rows under its columns, with an
+- [x] **U12e. The rest of a [source's page](../design/ui/sources.md#a-source).** A file's rows under its columns, with an
   Excel file's sheets and filters on a column, a download's items with what became of each, copying why one failed, a
-  download saved as a file and read back, and exporting files, several at once too.
+  download saved as a file and read back, and exporting files, several at once too. Built: `pages/sources` has the grid
+  and the items, a column's name opens the values to tick (on a phone, "Filter a column"), a download file (`DownloadFile`
+  in `core/strategy`) is added like any other file, and the terminal exports a source with `e`.
+- [ ] **U12f. A link to a row** opens the [source there](../design/ui/sources.md#a-source), in the middle and marked, with
+  the filters off.
 - [x] **U13. Design:** [To do](../design/ui/todo.md). One list in three parts, one answer for all that share a question, the
   form of each kind, refusing and putting off, and the same question on the transaction and the account.
 - [x] **U13a. "Are these one?" without matching everything again.** Every change matches everything anyway, so it keeps the

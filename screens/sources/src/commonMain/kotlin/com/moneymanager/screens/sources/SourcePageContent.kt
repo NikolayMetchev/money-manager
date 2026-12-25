@@ -30,6 +30,7 @@ import com.moneymanager.screens.parts.FoldedPart
 import com.moneymanager.screens.parts.LinkRow
 import com.moneymanager.screens.parts.Rule
 import com.moneymanager.screens.parts.Words
+import com.moneymanager.screens.parts.rememberCopy
 
 @Composable
 internal fun PaneScope.SourcePageContent(
@@ -41,10 +42,13 @@ internal fun PaneScope.SourcePageContent(
     var picked by rememberSaveable(ref.source) { mutableStateOf(ContentView.ROWS) }
     val result by read(pages, ref.source, run) {
         val page = pages.source(ref.source)
-        val views = if (page?.overview?.source?.kind == SourceKind.FILE) pages.views(ref.source) else emptyList()
+        val kind = page?.overview?.source?.kind
+        val views = if (kind == SourceKind.FILE || kind == SourceKind.DOWNLOAD) pages.views(ref.source) else emptyList()
         page to views
     }
     var erasing by rememberSaveable(ref.source) { mutableStateOf(false) }
+    val export = rememberExport(pages)
+    val copy = rememberCopy()
     ReadContent(result) { [page, views] ->
         if (page == null) {
             DetailPage("This source is gone", back = back)
@@ -65,7 +69,8 @@ internal fun PaneScope.SourcePageContent(
         val view = picked.takeIf { it in views } ?: views.firstOrNull() ?: ContentView.ROWS
         val content =
             when {
-                source.kind == SourceKind.DOWNLOAD -> requestsContent(pages, ref.source, run)
+                view == ContentView.ITEMS -> itemsContent(pages, ref.source, source.unread, run)
+                view == ContentView.REQUESTS -> requestsContent(pages, ref.source, run)
                 source.kind != SourceKind.FILE -> null
                 view == ContentView.PAGES -> pagesContent(pages, ref.source, run)
                 view == ContentView.TABLES -> tablesContent(pages, ref.source)
@@ -82,6 +87,10 @@ internal fun PaneScope.SourcePageContent(
                         source.strategy?.let { name ->
                             PageAction("How it is read") { open(StrategyRef(name, ref.source)) }
                         },
+                        PageAction("Export") { export(listOf(ref.source)) }
+                            .takeIf { source.kind == SourceKind.FILE || source.kind == SourceKind.DOWNLOAD },
+                        PageAction("Copy what went wrong") { copy(page.errors.joinToString("\n")) }
+                            .takeIf { page.errors.isNotEmpty() },
                     ),
             back = back,
             answer = { Words(page.answer) },
