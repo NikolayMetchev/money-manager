@@ -33,28 +33,42 @@ private const val PLACES_WIDTH = 170
 internal fun PlacesList(
     places: List<Place>,
     chosen: Place,
+    searching: Boolean,
     counts: Map<Place, Int>,
     onChoose: (Place) -> Unit,
+    onSearch: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     Column(modifier.verticalScroll(rememberScrollState()).padding(vertical = 12.dp)) {
+        PlaceRow(name = "Search", icon = Icon.SEARCH, chosen = searching, role = Role.Button, onClick = onSearch)
         places.forEach { place ->
-            val isChosen = place == chosen
-            Row(
-                Modifier
-                    .width(with(LocalDensity.current) { PLACES_WIDTH.sp.toDp() })
-                    .background(if (isChosen) Theme.colours.chosen else Color.Transparent)
-                    .selectable(selected = isChosen, role = Role.Tab) { onChoose(place) }
-                    .heightIn(min = if (Theme.smallScreen) 48.dp else 36.dp)
-                    .padding(horizontal = 16.dp, vertical = 8.dp),
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Symbol(place.icon, if (isChosen) Theme.colours.accent else Theme.colours.quiet, size = 18.dp)
-                Words(place.title, Modifier.weight(1f), Theme.type.name)
-                counts[place]?.takeIf { it > 0 }?.let { Words("$it", style = Theme.type.small, color = Theme.colours.quiet) }
-            }
+            PlaceRow(place.title, place.icon, !searching && place == chosen, Role.Tab, counts[place]) { onChoose(place) }
         }
+    }
+}
+
+@Composable
+private fun PlaceRow(
+    name: String,
+    icon: Icon,
+    chosen: Boolean,
+    role: Role,
+    count: Int? = null,
+    onClick: () -> Unit,
+) {
+    Row(
+        Modifier
+            .width(with(LocalDensity.current) { PLACES_WIDTH.sp.toDp() })
+            .background(if (chosen) Theme.colours.chosen else Color.Transparent)
+            .selectable(selected = chosen, role = role, onClick = onClick)
+            .heightIn(min = if (Theme.smallScreen) 48.dp else 36.dp)
+            .padding(horizontal = 16.dp, vertical = 8.dp),
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Symbol(icon, if (chosen) Theme.colours.accent else Theme.colours.quiet, size = 18.dp)
+        Words(name, Modifier.weight(1f), Theme.type.name)
+        count?.takeIf { it > 0 }?.let { Words("$it", style = Theme.type.small, color = Theme.colours.quiet) }
     }
 }
 

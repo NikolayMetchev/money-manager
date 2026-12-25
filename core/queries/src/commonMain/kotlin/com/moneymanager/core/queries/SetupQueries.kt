@@ -13,6 +13,9 @@ data class PersonEntry(
     val name: String,
     val favourite: Boolean,
     val accounts: List<AccountName>,
+    /** What else they have been called, old names among them. */
+    val otherNames: List<String> = emptyList(),
+    val identifiers: List<Identifier> = emptyList(),
 )
 
 data class AssetEntry(
@@ -75,12 +78,25 @@ class SetupQueries(
                 .everyPerson()
                 .awaitAsList()
                 .associate { it.id to it.favourite }
+        val merges = merges(database)
+        val names =
+            database.queriesQueries
+                .everyName()
+                .awaitAsList()
+                .groupBy({ survivor(it.entity_id, merges) }, { it.name })
+        val identifiers =
+            database.queriesQueries.everyIdentifier().awaitAsList().groupBy(
+                { survivor(it.entity_id, merges) },
+                { Identifier(it.name, it.identifier_value) },
+            )
         return accounts.people.map { person ->
             PersonEntry(
                 person.id,
                 person.name,
                 favourites.getValue(person.id),
                 accounts.accounts.filter { person in it.owners }.map { it.account },
+                names[person.id].orEmpty().filter { it != person.name }.distinct(),
+                identifiers[person.id].orEmpty().distinct(),
             )
         }
     }

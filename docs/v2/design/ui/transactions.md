@@ -89,7 +89,8 @@ On a phone, the list and the form each take the whole screen:
 Account, person, dates, asset, amount, text, source, [category](../database/categories.md) (or none),
 [attribute](../database/attributes.md), and "isn't counted". Each is a chip that can be taken away, and they all have to fit.
 
-- **Text looks in** the description, what every record calls it, the names of the accounts, and the values of attributes.
+- **Text looks in** the description, what every record calls it, the names of the accounts, the values of attributes and
+  the identifiers that records give. An amount that is typed there is found too.
 - **An amount is without a sign,** exact or from and to. It fits if any amount of the transaction does.
 - **A filter that is taken away keeps the place.** The list opens at the payment whose page is open, with those around it.
 - **A filter that finds little may have to look through years.** The list shows what it has found so far, and says how far it

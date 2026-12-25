@@ -220,6 +220,7 @@ exclude:
   - name: KotlinUnusedImport
     paths:
       # [5] — the LazyListScope.items(List) extension, which the linter doesn't resolve; removing the import breaks the build.
+      - screens/search/src/commonMain/kotlin/com/moneymanager/screens/search/SearchScreens.kt
       - screens/sources/src/commonMain/kotlin/com/moneymanager/screens/sources/SourcePageContent.kt
       # Native interop requires this in Bazel, while Qodana analyses the JVM model.
       - utils/parsers/ocr/src/nativeMain/kotlin/com/moneymanager/ocr/Ocr.native.kt
@@ -352,6 +353,7 @@ exclude:
       - screens/checks/src/commonMain/kotlin/com/moneymanager/screens/checks/EventPane.kt
       - screens/pay/src/commonMain/kotlin/com/moneymanager/screens/pay/PayListPane.kt
       - screens/pay/src/commonMain/kotlin/com/moneymanager/screens/pay/PayslipPane.kt
+      - screens/search/src/commonMain/kotlin/com/moneymanager/screens/search/SearchScreens.kt
       - screens/setup/src/commonMain/kotlin/com/moneymanager/screens/setup/Details.kt
       - screens/setup/src/commonMain/kotlin/com/moneymanager/screens/setup/PersonPane.kt
       - screens/todo/src/commonMain/kotlin/com/moneymanager/screens/todo/QuestionPane.kt
@@ -713,7 +715,7 @@ exclude:
       - core/strategy/src/commonMain/kotlin/com/moneymanager/core/strategy/ServerTry.kt
       # [2] - temporary: captured: used only higher in the stack. This line goes with the first use.
       - core/strategy/src/commonMain/kotlin/com/moneymanager/core/strategy/Trace.kt
-      # [2] - temporary: History, HistoryLine, SHOWN, latest: used only higher in the stack. This line goes with the first use.
+      # [2] - temporary: History, HistoryLine, latest: used only higher in the stack. This line goes with the first use.
       - pages/why/src/commonMain/kotlin/com/moneymanager/pages/why/HistoryLine.kt
       # [2] - temporary: moment: used only higher in the stack. This line goes with the first use.
       - pages/why/src/commonMain/kotlin/com/moneymanager/pages/why/Sentences.kt

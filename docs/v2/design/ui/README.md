@@ -164,12 +164,40 @@ thing:
 ## Finding things
 
 - **One search, over everything:** accounts, people, transactions, files. It also finds old names, identifiers and amounts.
-  It is reachable from every page.
+  It is [reachable from every page](#search).
 - **One filter by person, for the whole app.** It starts with the [favourites](../database/accounts.md#owners), and applies to the
   overview, Accounts, Transactions, Pay, Spending, Checks and To do. Each says what it is leaving out, such as "3 accounts have
   no owner". Search and links ignore it.
 - **Other filters belong to a list,** such as dates, an asset or an amount. They are part of where a person is, so going back
   brings them back.
+
+### Search
+
+It is above the places, and behind "More" on a phone. Ctrl or Command with K or F opens it from anywhere. It is a page: going
+back returns to where one was.
+
+```
+┌─ Search ─────────────────────────────────────────┐
+│ 12.50                                            │
+│ Accounts (1)                                     │
+│   Coffee stand                                   │
+│     Also called THE COFFEE STAND LTD             │
+│ Files (1)                                        │
+│   statement-2026-05.csv                          │
+│ Payments                     Also those of 12.50 │
+│   Everyday → Coffee stand             −12.50 GBP │
+│     3 May 2026                                   │
+│   All of these payments                        › │
+└──────────────────────────────────────────────────┘
+```
+
+- **What is found comes in groups:** accounts, people, files and payments. A name that starts with what was typed comes first.
+  A group shows its first few, and the rest on asking.
+- **What was found by something else than its name says so:** "Also called …", or the number with what it is. A number is found
+  however it is spaced or hyphenated.
+- **Payments are found as the box of [Transactions](transactions.md) finds them:** by the description, what a record calls them,
+  an account, a detail, an identifier or an amount, whether it went in or out. The newest are shown, and the rest is that list.
+- **Choosing one opens its page beside.** A chosen payment can also be shown among all payments, to see what was around it.
 
 ## Words
 

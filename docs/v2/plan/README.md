@@ -642,7 +642,9 @@ balances are the same, on the files of the tests and on [real ones](#g-groundwor
 
 **Then what goes across all of them:**
 
-- [ ] **U29. [Search](../design/ui/README.md#finding-things)** over everything.
+- [x] **U29. [Search](../design/ui/README.md#search)** over everything. A page that is opened from the places or with Ctrl K
+  (`pages/search`, `screens/search`): accounts, people, payments and files, by old names, numbers and amounts. The box of
+  Transactions now finds amounts and identifiers too.
 - [ ] **U30. The terminal,** with the pages that make sense there.
 - [ ] **U31. The phone and the browser,** gone through page by page.
 - [ ] **U32. Everything by keyboard,** readable by a screen reader, and with large type.

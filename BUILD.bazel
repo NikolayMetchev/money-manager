@@ -349,6 +349,10 @@ kmp_modules(
         "//screens/cloud:test_module",
         "//screens/wizard:test_module",
         "//utils/compose/bitmap:bitmap_module",
+        "//pages/search:search_module",
+        "//pages/search:test_module",
+        "//screens/search:search_module",
+        "//screens/search:test_module",
     ],
     visibility = ["//visibility:public"],
 )

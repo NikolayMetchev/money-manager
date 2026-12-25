@@ -59,6 +59,9 @@ data class BalanceCheckRef(
 /** A page that the filter by person applies to, though its place as a whole has none. */
 interface FilteredByPerson : PageRef
 
+/** The one search over everything. It takes the whole width until something that it found is opened beside it. */
+data object SearchRef : WholeWidth
+
 /** The page of one change in History. */
 data class ChangeRef(
     val change: Long,
