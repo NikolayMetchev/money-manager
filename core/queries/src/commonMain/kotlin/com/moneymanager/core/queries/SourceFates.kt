@@ -134,4 +134,4 @@ internal suspend fun MoneyManagerDatabase.waitingRecords(records: List<Long>): L
 }
 
 /** What a source is called: a file's or a connection's name. */
-private fun SourceSummary.called(): String = name.ifEmpty { if (kind == SourceKind.TYPED) "Typed by you" else "An erased source" }
+internal fun SourceSummary.called(): String = name.ifEmpty { if (kind == SourceKind.TYPED) "Typed by you" else "An erased source" }

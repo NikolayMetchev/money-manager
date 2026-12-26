@@ -11,16 +11,26 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.v2.runComposeUiTest
+import app.cash.sqldelight.async.coroutines.awaitAsList
+import com.moneymanager.core.engine.ImportRequest
+import com.moneymanager.core.engine.RequestDecision
+import com.moneymanager.core.engine.applyRequest
+import com.moneymanager.core.queries.CategoryFilter
 import com.moneymanager.core.queries.TransactionFilter
 import com.moneymanager.core.queries.TransactionQueries
 import com.moneymanager.core.sampledata.SampleSize
 import com.moneymanager.core.sampledata.generateSampleData
 import com.moneymanager.pages.frame.Place
+import com.moneymanager.pages.todo.ToDoPages
 import com.moneymanager.pages.transactions.FormAccount
 import com.moneymanager.pages.transactions.TransactionPages
+import com.moneymanager.pages.transactions.counted
 import com.moneymanager.pages.why.WhyPages
 import com.moneymanager.screens.frame.AppFrame
+import com.moneymanager.screens.todo.ToDoScreens
 import com.moneymanager.screens.why.WhyScreens
+import com.moneymanager.test.core.db.PAID_TIME
+import com.moneymanager.test.core.db.PaidFile
 import com.moneymanager.test.core.db.onTestDevice
 import com.moneymanager.test.core.db.withTestLedger
 import kotlinx.coroutines.CoroutineScope
@@ -138,6 +148,71 @@ class TransactionScreensTest {
                     1,
                     TransactionQueries(database).page(TransactionFilter(text = "Studio"), limit = 10).rows.size,
                 )
+                scope.cancel()
+            }
+        }
+
+    @Test
+    fun `many payments are chosen and given a category together`() =
+        runBlocking {
+            withTestLedger { ledger ->
+                val database = ledger.database
+                generateSampleData(database, SampleSize(0), seed = 1, now = NOW)
+                val scope = CoroutineScope(Dispatchers.Unconfined)
+                var later = NOW.toEpochMilliseconds()
+                val stamp = { Instant.fromEpochMilliseconds(++later).onTestDevice() }
+                val pages = TransactionPages(database, stamp, scope, dispatcher = Dispatchers.Unconfined)
+                val transactions = TransactionScreens(pages) { LocalDate(2026, 12, 20) }
+                val all = pages.list.all(TransactionFilter())
+                val category = pages.choices().categories.first()
+                runComposeUiTest {
+                    setContent { AppFrame(listOf(transactions), opensWith = Place.TRANSACTIONS) }
+                    waitForText("Select")
+                    onNodeWithText("Select").performClick()
+                    waitForText("0 selected, of ${counted(all.size)} that fit")
+                    onNodeWithText("Select all ${counted(all.size)}").performClick()
+                    waitForText("${counted(all.size)} selected")
+                    onNodeWithText("Give a category").performClick()
+                    onAllNodesWithText(category.name).onLast().performClick()
+                    waitUntil(timeoutMillis = 30_000) { !pages.saves.state.value.busy }
+                    waitForText("Add")
+                }
+                assertEquals(all, pages.list.all(TransactionFilter(category = CategoryFilter.Of(category.id))))
+                scope.cancel()
+            }
+        }
+
+    @Test
+    fun `what isnt counted is listed and leads to its question`() =
+        runBlocking {
+            withTestLedger { ledger ->
+                val database = ledger.database
+                val files =
+                    listOf("Santander" to "-650", "Card" to "-640").map { [source, amount] ->
+                        PaidFile("Everyday", amount, "Card bill", source = source).batch()
+                    }
+                database.applyRequest(ImportRequest(files, PAID_TIME))
+                val records =
+                    database.ledgerQueries
+                        .matchedRecords()
+                        .awaitAsList()
+                        .map { it.record_id }
+                database.applyRequest(
+                    ImportRequest(time = PAID_TIME, decisions = listOf(RequestDecision.SameEvent(records[0], records[1], true))),
+                )
+                val scope = CoroutineScope(Dispatchers.Unconfined)
+                var later = NOW.toEpochMilliseconds()
+                val stamp = { Instant.fromEpochMilliseconds(++later).onTestDevice() }
+                val pages = TransactionPages(database, stamp, scope, dispatcher = Dispatchers.Unconfined)
+                val transactions = TransactionScreens(pages) { LocalDate(2026, 12, 20) }
+                val questions = ToDoScreens(ToDoPages(database, { LocalDate(2026, 12, 20) }, stamp))
+                runComposeUiTest {
+                    setContent { AppFrame(listOf(transactions, questions), opensWith = Place.TRANSACTIONS) }
+                    waitForText("Not counted yet")
+                    onNodeWithText("Card bill", substring = true).performClick()
+                    waitForText("What each source says")
+                    waitForText("is right")
+                }
                 scope.cancel()
             }
         }

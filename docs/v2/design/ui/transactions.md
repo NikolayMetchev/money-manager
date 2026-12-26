@@ -54,7 +54,8 @@ In a window, the list and the chosen transaction are side by side:
   "Acme Ltd → 3 accounts".
 - **An exchange says what was given for what,** with no sign.
 - **What isn't counted is in the list, at its date, and says so.** Without that, a payment whose records disagree would be
-  missing here and only be found in [To do](todo.md).
+  missing here and only be found in [To do](todo.md). Such a row has no amount: it says what each source says. It opens the
+  [question](todo.md) about it, where it is answered, and it can't be chosen with others. The totals count these apart.
 - **The line at the top is about everything that fits,** not only what is on the screen: how many, and what came in and went
   out in each currency, counted as Spending does. It is worked out after the list is shown.
 - **Everything else is quiet.** A row doesn't say which bank it is from, or that it was matched.
@@ -90,6 +91,7 @@ Account, person, dates, asset, amount, text, source, [category](../database/cate
 
 - **Text looks in** the description, what every record calls it, the names of the accounts, and the values of attributes.
 - **An amount is without a sign,** exact or from and to. It fits if any amount of the transaction does.
+- **A filter that is taken away keeps the place.** The list opens at the payment whose page is open, with those around it.
 - **A filter that finds little may have to look through years.** The list shows what it has found so far, and says how far it
   has looked: "Looked back to March 2023". It goes on while the list is open.
 
@@ -294,7 +296,7 @@ A refund takes the category of its purchase, unless it has its own. Both count, 
 │ 412 selected, of 1,204 that fit             Select all 1,204          Done │
 │                                                                            │
 │ Give a category   Suggested: Groceries                           ▾         │
-│ Add a detail · Change a detail · They didn't happen                        │
+│ Set a detail · They didn't happen                                          │
 │                                                                            │
 │ ☑ 28 April   Weekly shop, Tesco          Groceries              −50.00 GBP │
 │ ☑ 21 April   Weekly shop, Tesco          no category            −46.20 GBP │
@@ -302,7 +304,8 @@ A refund takes the category of its purchase, unless it has its own. Both count, 
 └────────────────────────────────────────────────────────────────────────────┘
 ```
 
-- **What can be changed is what many can share:** a category, a detail, and that they didn't happen. Amounts, dates and
+- **What can be changed is what many can share:** a category, a detail, and that they didn't happen. Setting a detail adds
+  it, or changes it where it is there already. Amounts, dates and
   accounts belong to one payment.
 - **"Select all 1,204"** takes everything that fits the filters, also what was never scrolled to.
 - **All of them are one change,** and are undone together.
@@ -417,7 +420,7 @@ a transaction opens its page.
 ## Queries
 
 **The list stays instant on 100,000 transactions,** as it is read in parts of a few hundred rows, along an index. Only the
-rows that are on the screen or near it are kept.
+rows that are on the screen or near it are kept: at most 500, which move with the scrolling.
 
 | For | There is | How fast |
 |---|---|---|
@@ -440,7 +443,9 @@ rows that are on the screen or near it are kept.
   that aren't counted, at their date, with a key of their own.
 - **`TransactionQueries.totals(filter)`:** how many, and what came in and went out in each asset, with the sum that
   `SpendingQueries` uses. 10 seconds.
-- **`TransactionQueries.records(filter)`:** one record of each, for changing all that fit.
+- **`TransactionQueries.ids(filter)` and `records(transactions)`:** all that fit, and their records, for changing them
+  together. 10 seconds.
+- **`TransactionQueries.notCounted(filter)`:** the events that aren't counted. 1 second.
 - **`DetailQueries.transaction`:** what it refunds and its refunds, its order, its open gaps, which amounts are exchanged,
   and which records were typed. The same for an event that isn't counted. The decisions in force come [with
   U6](evidence.md#what-has-to-be-added).

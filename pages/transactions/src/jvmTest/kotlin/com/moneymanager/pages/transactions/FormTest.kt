@@ -12,6 +12,7 @@ import com.moneymanager.core.queries.AccountKey
 import com.moneymanager.core.queries.DetailQueries
 import com.moneymanager.core.queries.TransactionDetail
 import com.moneymanager.pages.parts.Saves
+import com.moneymanager.test.core.db.PaidFile
 import com.moneymanager.test.core.db.onTestDevice
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.first

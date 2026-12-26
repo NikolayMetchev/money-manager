@@ -719,7 +719,7 @@ exclude:
       - pages/why/src/commonMain/kotlin/com/moneymanager/pages/why/HistoryLine.kt
       # [2] - temporary: moment: used only higher in the stack. This line goes with the first use.
       - pages/why/src/commonMain/kotlin/com/moneymanager/pages/why/Sentences.kt
-      # [2] - temporary: SourcePlace, around, historyLine, pdfBytes, pdfs: used only higher in the stack. This line goes with the first use.
+      # [2] - temporary: SourcePlace, historyLine, pdfBytes, pdfs: used only higher in the stack. This line goes with the first use.
       - pages/why/src/commonMain/kotlin/com/moneymanager/pages/why/WhyPages.kt
       # [2] - temporary: driveFolder, localFolder: used only higher in the stack. This line goes with the first use.
       - screens/cli/src/commonMain/kotlin/com/moneymanager/screens/cli/CliPlatform.kt

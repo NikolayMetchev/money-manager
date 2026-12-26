@@ -6,6 +6,7 @@ import com.moneymanager.core.queries.Question
 import com.moneymanager.core.queries.QuestionLine
 import com.moneymanager.core.queries.QuestionRecord
 import com.moneymanager.core.queries.QuestionSubject
+import com.moneymanager.core.queries.UNRESOLVED_ASSET
 import com.moneymanager.pages.parts.Figure
 import com.moneymanager.pages.parts.Signs
 import com.moneymanager.pages.parts.dateText
@@ -112,6 +113,3 @@ private fun matchTitle(
         SuggestionKind.EXCHANGE_HALVES -> "What was $amount exchanged for?"
         SuggestionKind.LINES_ADD_UP -> "Which of these make up $amount?"
     }
-
-/** The reason the engine gives for an event of an asset that it can't tell. */
-internal const val UNRESOLVED_ASSET = "Unresolved asset"

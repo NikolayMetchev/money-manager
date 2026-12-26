@@ -102,6 +102,9 @@ class ToDoPages(
         return lines(about).zip(about.map { it.records.toSet() })
     }
 
+    /** The question about an event that isn't counted, or null if it is counted by now. */
+    suspend fun aboutEvent(record: Long): QuestionPageRef? = queries.aboutEvent(record)?.let { QuestionPageRef(it) }
+
     /** Null if the question has been answered, or is gone. */
     suspend fun question(ref: QuestionRef): QuestionPage? {
         val all = queries.questions(today())

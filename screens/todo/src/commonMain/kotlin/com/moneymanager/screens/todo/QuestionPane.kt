@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -15,6 +16,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import com.moneymanager.pages.frame.NotCountedRef
 import com.moneymanager.pages.frame.TransactionRef
 import com.moneymanager.pages.parts.PageAction
 import com.moneymanager.pages.parts.dateText
@@ -42,6 +44,22 @@ private const val FIND_FROM = 8
 
 /** The most answers that are shown at once. */
 private const val MOST_ANSWERS = 8
+
+/** The page of an event that isn't counted: the question about it, where it is answered. */
+@Composable
+internal fun PaneScope.NotCountedPane(
+    pages: ToDoPages,
+    ref: NotCountedRef,
+) {
+    val result by read(pages, ref) { pages.aboutEvent(ref.record) }
+    // The question stays while its answer is being saved, after which the event is counted and no longer found.
+    var found by remember(ref) { mutableStateOf<QuestionPageRef?>(null) }
+    ReadContent(result) { question ->
+        LaunchedEffect(question) { if (question != null) found = question }
+        val shown = question ?: found
+        if (shown == null) DetailPage("This is counted now", back = back) else QuestionPane(pages, shown)
+    }
+}
 
 /** One question, with what each source says, its answers, and putting it off. */
 @Composable

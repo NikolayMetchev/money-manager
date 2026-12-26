@@ -3,6 +3,7 @@ package com.moneymanager.screens.todo
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import com.moneymanager.pages.frame.AccountQuestionsRef
+import com.moneymanager.pages.frame.NotCountedRef
 import com.moneymanager.pages.frame.PageRef
 import com.moneymanager.pages.frame.Place
 import com.moneymanager.pages.parts.PageAction
@@ -25,6 +26,7 @@ class ToDoScreens(
         when (ref) {
             is AccountQuestionsRef -> ({ ToDoListPane(pages, ref.account) })
             is QuestionPageRef -> ({ QuestionPane(pages, ref) })
+            is NotCountedRef -> ({ NotCountedPane(pages, ref) })
             else -> null
         }
 
