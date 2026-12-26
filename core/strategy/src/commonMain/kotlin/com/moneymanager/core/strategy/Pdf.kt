@@ -108,13 +108,14 @@ internal class PdfSheet(
 internal fun Strategy.pdfSheet(
     pages: List<PdfPageContent>,
     fileName: String,
+    traced: MutableList<LineTrace>? = null,
 ): PdfSheet {
     val context = Context(mapOf(FILE to Fact(fileName)))
     val lines =
         pages.flatMapIndexed { page, content ->
             content.lines.mapIndexed { line, text -> TextLine(text.text, page + 1, line + 1, SourceRow(page, line)) }
         }
-    val made = madeFromText(lines, context)
+    val made = madeFromText(lines, context, traced)
     val values = made.rows.map { made.every + it.values }
     val columns = (made.rows.flatMap { it.values.keys } + made.every.keys).distinct()
     val cells = values.map { row -> columns.map { row[it]?.value.orEmpty() } }

@@ -124,8 +124,15 @@ LEFT JOIN source_reading_matching_window ON source_reading_matching_window.sourc
     AND source_reading_matching_window.change_id = source_reading.change_id
 WHERE source_reading.source_id = ? ORDER BY source_reading.change_id DESC;
 
+-- What was last read by the strategy of this name, whether it is stored or built in.
 sourcesReadWithStrategy:
-SELECT DISTINCT source_id FROM source_reading WHERE strategy_id = ? ORDER BY source_id;
+SELECT source_id FROM source_strategy WHERE strategy = ? ORDER BY source_id;
+
+renameStrategy:
+UPDATE import_strategy SET name = :new_name WHERE id = :id;
+
+renameReadings:
+UPDATE source_strategy SET strategy = :new_name WHERE strategy = :name;
 
 linkDownloadConnection:
 INSERT INTO download_connection (source_id, connection_id) VALUES (?, ?);

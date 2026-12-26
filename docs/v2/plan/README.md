@@ -450,9 +450,14 @@ balances are the same, on the files of the tests and on [real ones](#g-groundwor
   everything again: today it is saved without, so transactions follow it only at the next change.
 - [x] **U23. Design:** [The strategy editor](../design/ui/strategy-editor.md). One editor for files and APIs, on a real file,
   with the row, the rules and the record in view, and what each change does to the whole file.
-- [ ] **U23a. What the strategy editor needs of the readers.** Which rule gave each part, where a problem is, reading a file
+- [x] **U23a. What the strategy editor needs of the readers.** Which rule gave each part, where a problem is, reading a file
   step by step, a try of a provider's server, secrets that only go to their own servers, and renaming. The list is in [the
-  design](../design/ui/strategy-editor.md#what-has-to-be-added). Done before U24.
+  design](../design/ui/strategy-editor.md#what-has-to-be-added). Done before U24. `core/strategy` has `OpenedFile`
+  (a file tried with one draft), `Trace`, `Problem`, `tryServer`, `guessStrategy` and `patternFrom`, and a connection's
+  secrets only go to the [servers they were given for](../design/import-engine/downloads.md).
+- [ ] **U23b. Agreeing to a new server.** A download that names a server the secrets weren't given for is held, and says
+  which. Sources and `mm` need a way to agree, with `Connections.serversToAgree` and `allowServers`, or to type the
+  secrets again. Done before the first front end that downloads replaces the old one.
 - [ ] **U24. Build:** The strategy editor
 - [x] **U25. Design:** [Spending](../design/ui/spending.md), with charts. A month or a year by category and currency, payments
   without a category given by who was paid, and bars and columns drawn by the app.

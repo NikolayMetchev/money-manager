@@ -30,13 +30,14 @@ fun Strategy.tableRows(
     table: Table,
     heading: Int,
     context: Context = Context(),
+    traced: MutableList<LineTrace>? = null,
 ): List<Row> {
     val columns = table.rows[heading].map { it.trim() }
     val above =
         table.rows.take(heading).mapIndexed { index, values ->
             TextLine(values.dropLastWhile { it.isBlank() }.joinToString(","), 1, index + 1, SourceRow(table.sheet, index))
         }
-    val withFile = context + everyRowFromText(above) + mapOf(FILE to Fact(table.fileName))
+    val withFile = context + everyRowFromText(above, traced) + mapOf(FILE to Fact(table.fileName))
     return table.rows
         .withIndex()
         .drop(heading + 1)

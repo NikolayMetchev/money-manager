@@ -11,7 +11,6 @@ import com.moneymanager.credentialvault.StoredApiCredential
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
-import kotlinx.serialization.json.jsonObject
 import kotlin.time.Clock
 import kotlin.time.Instant
 
@@ -80,6 +79,8 @@ class Connections(
                     createdAtEpochMillis = clock().toEpochMilliseconds(),
                     connectionName = connection.name,
                     secrets = secrets.toMap(),
+                    // Given for where the strategy that was shown sends them.
+                    servers = connection.strategy.secretServers().sorted(),
                 ),
             )
         }
@@ -95,24 +96,62 @@ class Connections(
         }
     }
 
+    /**
+     * The servers that [connection]'s strategy, or a [draft] of it, would send its secrets to and that they weren't given
+     * for: a person is told them, and agrees with [allowServers], before anything is sent there.
+     */
+    suspend fun serversToAgree(
+        connection: Connection,
+        draft: Strategy = connection.strategy,
+    ): Set<String> = draft.secretServers() - credential(connection)?.servers.orEmpty().toSet()
+
+    /** Records that a person agreed to [connection]'s secrets being sent to [servers] too, which they were shown. */
+    suspend fun allowServers(
+        connection: Connection,
+        servers: Set<String>,
+    ) {
+        vault.update("Sign in to ${connection.name}") { bundle ->
+            val credential = requireNotNull(bundle.apiCredential(connection.strategy.name, connection.name)) { "It has no secrets" }
+            bundle.withApiCredential(
+                credential.copy(
+                    servers = (credential.servers + servers).distinct().sorted(),
+                    // The newer of two copies wins when they are merged, and this is newer.
+                    createdAtEpochMillis = clock().toEpochMilliseconds(),
+                ),
+            )
+        }
+    }
+
+    private suspend fun credential(connection: Connection): StoredApiCredential? =
+        if (connection.requiredSecrets.isEmpty()) {
+            null
+        } else {
+            vault.requireUnlocked("Download from ${connection.name}").apiCredential(connection.strategy.name, connection.name)
+        }
+
+    /** The secrets of [connection] for [draft], and where they may go. Nothing is given if it would send them elsewhere. */
+    internal suspend fun secretsFor(
+        connection: Connection,
+        draft: Strategy,
+    ): Pair<Map<String, String>, Set<String>> {
+        val required = requireNotNull(draft.api).auth.secrets
+        if (required.isEmpty()) return emptyMap<String, String>() to emptySet()
+        val credential = credential(connection)
+        val secrets = credential?.secrets.orEmpty()
+        required.forEach { name ->
+            if (secrets[name].isNullOrBlank()) throw MissingSecretException(name)
+        }
+        val given = credential?.servers.orEmpty().toSet()
+        (draft.secretServers() - given).firstOrNull()?.let { throw ServerNotAllowedException(it) }
+        return secrets to given
+    }
+
     suspend fun downloader(
         connection: Connection,
         http: HttpTransport = PlatformTransport(),
     ): Downloader {
-        val secrets =
-            if (connection.requiredSecrets.isEmpty()) {
-                emptyMap()
-            } else {
-                vault
-                    .requireUnlocked("Download from ${connection.name}")
-                    .apiCredential(connection.strategy.name, connection.name)
-                    ?.secrets
-                    .orEmpty()
-            }
-        connection.requiredSecrets.forEach { name ->
-            if (secrets[name].isNullOrBlank()) throw MissingSecretException(name)
-        }
-        return Downloader(connection.strategy, secrets, http, clock)
+        val [secrets, servers] = secretsFor(connection, connection.strategy)
+        return Downloader(connection.strategy, secrets, servers, http, clock)
     }
 
     /** Download against the previous responses and their connection-specific coverage. */
@@ -122,21 +161,10 @@ class Connections(
         full: Boolean = false,
     ): PreparedDownload {
         val previous =
-            database.strategiesQueries.downloadsForConnection(connection.id).awaitAsList().flatMap { source ->
-                database.downloadsQueries.storedDownloadRequests(source).awaitAsList().mapNotNull { row ->
-                    val body = row.json ?: return@mapNotNull null
-                    Exchange(
-                        row.request_name,
-                        row.method,
-                        row.url,
-                        emptyMap(),
-                        Instant.fromEpochMilliseconds(row.requested_at),
-                        body,
-                        Instant.fromEpochMilliseconds(checkNotNull(row.responded_at)),
-                        Json.parseToJsonElement(row.scopes).jsonObject,
-                    )
-                }
-            }
+            database.strategiesQueries
+                .downloadsForConnection(connection.id)
+                .awaitAsList()
+                .flatMap { database.keptResponses(it) }
         val earlier = connection.strategy.itemsByRequest(previous)
         val coverage =
             database.downloadsQueries.coverageForConnection(connection.id).awaitAsList().associate { row ->

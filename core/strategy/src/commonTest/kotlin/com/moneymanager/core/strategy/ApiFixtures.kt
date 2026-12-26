@@ -42,4 +42,4 @@ internal fun downloader(
     now: Instant,
     secrets: Map<String, String> = emptyMap(),
     waits: MutableList<Long> = mutableListOf(),
-) = Downloader(strategy, secrets, server, clock = { now }, sleep = { waits += it })
+) = Downloader(strategy, secrets, strategy.secretServers(), server, clock = { now }, sleep = { waits += it })

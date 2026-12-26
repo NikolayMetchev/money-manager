@@ -512,8 +512,8 @@ The list of strategies, the published catalogue, adding a strategy's file and th
 - **A try of the server:** one page and one window of each request, for one item of `for`, with secrets from the vault or from
   memory, giving each request as sent with secrets replaced by their names, the signed text and the answer. `Signer` is
   internal and keeps nothing to show.
-- **Secrets are bound to their servers.** The credentials file keeps, with each connection, the hosts that the secrets were
-  given for. `Downloader` refuses to send them elsewhere until a person agrees.
+- **Secrets are bound to their servers.** The credentials file keeps, with each connection, the servers (scheme, host and
+  port) that the secrets were given for. `Downloader` refuses to send them elsewhere until a person agrees.
 - **Renaming** a stored strategy. `saveImportStrategy` goes by name, so another name is another strategy, and its files and the
   vault's entries stay with the old one.
 - **What a built-in strategy read.** `sourcesReadWithStrategy` goes by the id of a stored strategy. It has to go by name too.
