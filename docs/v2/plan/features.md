@@ -24,8 +24,8 @@ one works in the new design is in the [differences](../differences/).
 - [ ] An account's transactions with the balance after each, filtered by date and asset: U10
 - [ ] Opening at one transaction, and scrolling through a hundred thousand: A3, U8, U10
 - [ ] Add, edit and delete a transfer or a trade by hand, with fees and attributes: E8, U8
-- [ ] Leave one out of the balances, with a reason, and put it back: E8, U8
-- [ ] Refunds linked to their purchase: E11, U8
+- [x] Leave one out of the balances, with a reason, and put it back: E8, U8
+- [x] Refunds linked to their purchase: E11, U8
 - [ ] What a payment was made of, such as a payslip: E7, U8
 - [ ] Say that two records are one payment, or aren't: E8, U8
 - [ ] Orders on an exchange, and the trades that filled them: E11, U10

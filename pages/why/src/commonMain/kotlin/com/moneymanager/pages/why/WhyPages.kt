@@ -210,7 +210,8 @@ private fun title(action: WhyAction): String =
         is WhyAction.Undo -> "Undo"
     }
 
-internal fun consequences(report: ImportReport): List<String> {
+/** What a change would do, in words. */
+fun consequences(report: ImportReport): List<String> {
     fun count(
         number: Int,
         what: String,

@@ -22,6 +22,7 @@ import com.moneymanager.screens.parts.Words
 internal fun PaneScope.TransactionPage(
     pages: WhyPages,
     ref: TransactionRef,
+    extras: TransactionExtras?,
 ) {
     val result by read(pages, ref.transaction) {
         pages.transaction(ref.transaction) to pages.history(ref.transaction)
@@ -31,7 +32,8 @@ internal fun PaneScope.TransactionPage(
         if (why == null) {
             Gone(history, asking)
         } else {
-            WhyOf(why, history, asking, ref)
+            val added = extras?.run { extrasOf(ref.transaction) } ?: PageExtras()
+            WhyOf(why, history, asking, ref, added)
         }
     }
 }
@@ -55,18 +57,21 @@ private fun PaneScope.WhyOf(
     history: History,
     asking: Asking,
     ref: TransactionRef,
+    extras: PageExtras,
 ) {
     var open by rememberSaveable(why.id) { mutableStateOf(ref.unfolded?.let { "leg $it" }.orEmpty()) }
     val toggle = { key: String -> open = if (open == key) "" else key }
     DetailPage(
         why.title,
         facts = listOf(why.date),
+        actions = extras.actions,
         back = back,
         answer = { Words(why.common) },
         verdict =
             listOfNotNull(why.didNotHappen.ifEmpty { null }?.let { VerdictLine(Standing.DIFFERS, it) }),
         history = historyPart(history, asking),
     ) {
+        extras.details(this)
         items(why.amounts.size) { index ->
             val amount = why.amounts[index]
             val key = "leg ${amount.leg}"

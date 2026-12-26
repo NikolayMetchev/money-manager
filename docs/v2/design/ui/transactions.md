@@ -427,7 +427,7 @@ rows that are on the screen or near it are kept.
 
 ### What has to be added
 
-**The queries, with the page** (U8), each with a limit in `QuerySpeedTest`:
+**The queries, with the page** (U8 to U8c), each with a limit in `QuerySpeedTest`:
 
 - **`TransactionFilter`:** person, amount, text, source, category or none, attribute, and "isn't counted". For what has no
   index, a part looks through a limited number of transactions, and `TransactionPage` says how far it got. Each part stays

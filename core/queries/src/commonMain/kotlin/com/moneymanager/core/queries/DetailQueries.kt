@@ -4,7 +4,10 @@ import app.cash.sqldelight.async.coroutines.awaitAsList
 import app.cash.sqldelight.async.coroutines.awaitAsOneOrNull
 import com.moneymanager.bigdecimal.BigDecimal
 import com.moneymanager.core.db.sql.MoneyManagerDatabase
+import com.moneymanager.core.engine.TypedRecord
 import com.moneymanager.core.engine.fromLedgerUnits
+import com.moneymanager.core.model.SourceKey
+import kotlinx.serialization.json.Json
 
 /** Part of an amount, as an item on a receipt. It never counts by itself. */
 data class Part(
@@ -43,6 +46,21 @@ data class CategoryName(
     val name: String,
 )
 
+/** A record of a transaction that a person typed, with what it says now. */
+data class TypedSaid(
+    val record: Long,
+    val content: TypedRecord,
+)
+
+/** One line that supports an amount. */
+data class SupportingLine(
+    val leg: Long,
+    val line: Long,
+    val record: Long,
+    /** It is the line of the account's own statement. */
+    val own: Boolean,
+)
+
 data class TransactionDetail(
     val id: Long,
     val date: String,
@@ -52,6 +70,14 @@ data class TransactionDetail(
     val attributes: List<Identifier>,
     val legs: List<LegDetail>,
     val records: List<RecordDetail>,
+    /** The purchase that it refunds. */
+    val refundOf: Long? = null,
+    val refunds: List<Long> = emptyList(),
+    /** The lines that are one side of an exchange. */
+    val exchanged: Set<Long> = emptySet(),
+    val typed: List<TypedSaid> = emptyList(),
+    /** The line of each account's own statement first, then the newest. */
+    val supporting: List<SupportingLine> = emptyList(),
 )
 
 data class EvidenceCell(
@@ -82,6 +108,8 @@ data class LineEvidence(
     val rows: List<EvidenceRow>,
     val items: List<EvidenceItem>,
 )
+
+private val typedJson = Json
 
 /** The page of one transaction, with Why. */
 class DetailQueries(
@@ -127,8 +155,36 @@ class DetailQueries(
                     .map { Identifier(it.name, it.attribute_value) },
                 legs,
                 records,
+                database.transactionsQueries
+                    .purchaseOfRefund(id)
+                    .awaitAsOneOrNull()
+                    ?.purchase_id,
+                database.transactionsQueries
+                    .refundsOfPurchase(id)
+                    .awaitAsList(),
+                ledger
+                    .exchangedLines()
+                    .awaitAsList()
+                    .toSet()
+                    .intersect(lines.values.flatten().mapTo(mutableSetOf()) { it.id }),
+                database.transactionsQueries.typedRecordsOfTransaction(id).awaitAsList().map {
+                    TypedSaid(it.record_id, typedJson.decodeFromString<TypedRecord>(it.content).copy(key = SourceKey(it.source_key)))
+                },
+                database.transactionsQueries.linesOfTransaction(id).awaitAsList().map {
+                    SupportingLine(it.leg_id, it.line_id, it.record_id, it.standing == "OWN")
+                },
             )
         }
+
+    /** The category that the latest categorised payment of [account] was given. */
+    suspend fun lastCategory(account: Long): CategoryName? =
+        database.transactionsQueries
+            .lastCategoryOfAccount(account)
+            .awaitAsOneOrNull()
+            ?.let { CategoryName(it.id, it.name) }
+
+    /** The names of the details that are in use. */
+    suspend fun attributeNames(): List<String> = database.transactionsQueries.attributeNames().awaitAsList()
 
     /** Every line that supports [leg], down to the cells it was read from. */
     suspend fun evidence(leg: Long): List<LineEvidence> =
