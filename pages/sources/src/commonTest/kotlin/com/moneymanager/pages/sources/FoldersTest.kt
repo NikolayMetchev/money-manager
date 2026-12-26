@@ -115,7 +115,7 @@ private fun folders(test: suspend Folders.() -> Unit) =
         val ledgers = testLedgers()
         val ledger = ledgers.store.open(ledgers.location)
         try {
-            Folders(ledger, backgroundScope, unlockedCredentialVault(), Disk()).test()
+            withTasks { Folders(ledger, it, unlockedCredentialVault(), Disk()).test() }
         } finally {
             ledger.close()
             ledgers.delete()
@@ -126,7 +126,7 @@ private val SAVINGS_TEXT = SAVINGS.bytes.decodeToString()
 
 class FoldersTest {
     @Test
-    fun `a folder lists its files and those it can't read`() =
+    fun `a folder lists its files and those it cannot read`() =
         folders {
             disk.put("bank/2026/savings.csv", SAVINGS_TEXT)
             disk.put("bank/notes.csv", "Foo,Bar\n1,2\n")
@@ -148,7 +148,7 @@ class FoldersTest {
         }
 
     @Test
-    fun `what is left out isn't new until it is included again`() =
+    fun `what is left out is not new until it is included again`() =
         folders {
             disk.put("bank/old/savings.csv", SAVINGS_TEXT)
             disk.put("bank/notes.csv", "Foo,Bar\n1,2\n")
@@ -251,7 +251,7 @@ class FoldersTest {
         }
 
     @Test
-    fun `a file that couldn't be read is tried again when asked`() =
+    fun `a file that could not be read is tried again when asked`() =
         folders {
             disk.put("bank/notes.csv", "Foo,Bar\n1,2\n")
             val folder = addLocal()
