@@ -1,0 +1,96 @@
+package com.moneymanager.screens.spending
+
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
+import com.moneymanager.pages.spending.CategoryModel
+import com.moneymanager.pages.spending.SpendingPages
+import com.moneymanager.pages.transactions.TransactionListRef
+import com.moneymanager.screens.frame.PageRead
+import com.moneymanager.screens.frame.PaneScope
+import com.moneymanager.screens.frame.ReadContent
+import com.moneymanager.screens.parts.Answer
+import com.moneymanager.screens.parts.Empty
+import com.moneymanager.screens.parts.Folded
+import com.moneymanager.screens.parts.LinkRow
+import com.moneymanager.screens.parts.ListRow
+import com.moneymanager.screens.parts.PageColumn
+import com.moneymanager.screens.parts.PageHeading
+import com.moneymanager.screens.parts.Remark
+import com.moneymanager.screens.parts.Rule
+import com.moneymanager.screens.parts.Section
+import com.moneymanager.screens.parts.Theme
+import com.moneymanager.screens.parts.Words
+
+@Composable
+internal fun PaneScope.CategoryPane(
+    pages: SpendingPages,
+    state: SpendingState,
+    category: Long,
+) {
+    val started by read(pages) { pages.start() }
+    val period = state.period ?: (started as? PageRead.Ready)?.value
+    if (period == null) {
+        ReadContent(started) {}
+        return
+    }
+    val result by read(pages, category, period, state.currency, people) {
+        pages.category(category, period, state.currency, people)
+    }
+    ReadContent(result) { model ->
+        PageColumn(Modifier.fillMaxWidth()) {
+            if (model == null) {
+                PageHeading("This category was removed", back = back)
+            } else {
+                CategoryContent(state, model)
+            }
+        }
+    }
+}
+
+@Composable
+private fun PaneScope.CategoryContent(
+    state: SpendingState,
+    model: CategoryModel,
+) {
+    PageHeading(model.name, facts = listOf(model.soFar ?: model.period.title), back = back)
+    val amount = model.amount
+    if (amount == null) {
+        Empty(model.changeWords)
+        return
+    }
+    Answer(listOf(amount), about = model.changeWords)
+    model.chart?.let { chart ->
+        if (Theme.smallScreen) {
+            var open by rememberSaveable { mutableStateOf(false) }
+            Folded("Month by month", open, { open = it }, named = true) { ColumnChart(state, chart) }
+        } else {
+            ColumnChart(state, chart)
+        }
+    }
+    model.usually?.let { Remark("Usually $it") }
+    if (model.smaller.isNotEmpty()) {
+        Section("Smaller categories") { CategoryTree(model.smaller) }
+    }
+    Section("Who was paid") {
+        for (row in model.paid) {
+            val ref = TransactionListRef(row.filter)
+            ListRow(
+                row.name,
+                about = row.about,
+                amounts = listOf(row.amount),
+                chosen = chosen == ref,
+                onClick = { open(ref) },
+            )
+            Rule()
+        }
+        if (model.paid.isEmpty()) Words("Nobody, in this period", Modifier.padding(vertical = 8.dp), color = Theme.colours.quiet)
+    }
+    LinkRow("Every payment (${model.payments})", { open(TransactionListRef(model.every)) })
+}

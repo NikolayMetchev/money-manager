@@ -20,6 +20,8 @@ import kotlin.test.assertIs
 private val MARCH = LocalDate(2026, 3, 1) to LocalDate(2026, 3, 31)
 private val APRIL = LocalDate(2026, 4, 1) to LocalDate(2026, 4, 30)
 
+private fun Pair<LocalDate, LocalDate>.span() = DateSpan(first, second)
+
 class SpendingQueriesTest {
     private val receipt = TransactionIdentifier("Receipt", "R-1")
 
@@ -83,6 +85,40 @@ class SpendingQueriesTest {
             record("2026-03-03", "Pay", own("Current", "100"), line("Employer", "-100")),
         ) { database ->
             assertEquals(listOf("none GBP in 100 out 40", "none USD in 0 out 90"), database.spending(MARCH))
+        }
+
+    @Test
+    fun `several periods are read at once and say what was refunded`() =
+        spending(purchase(), refund("2026-04-09", "15")) { database ->
+            database.categoriseAsFood()
+            val [march, april] = SpendingQueries(database).periods(listOf(MARCH.span(), APRIL.span()))
+            assertEquals(listOf("40 0"), march.lines.map { "${it.wentOut} ${it.refunded}" })
+            assertEquals(listOf("-15 15"), april.lines.map { "${it.wentOut} ${it.refunded}" })
+        }
+
+    @Test
+    fun `payments without a category are by who was paid with what the latest earlier one was given`() =
+        spending(
+            payment("2026-03-01", "Shop", "40"),
+            payment("2026-03-02", "Shop", "10"),
+            payment("2026-03-03", "Shop", "5"),
+            payment("2026-03-04", "Cafe", "3"),
+        ) { database ->
+            database.categoriseAsFood()
+            val groups = SpendingQueries(database).uncategorised(null)
+            assertEquals(
+                listOf("Cafe 3 none", "Shop 5 10 Food"),
+                groups
+                    .sortedBy { it.account.name }
+                    .map { group ->
+                        val amounts = group.payments.joinToString(" ") { it.amount.toString() }
+                        "${group.account.name} $amounts ${group.suggestion?.name ?: "none"}"
+                    },
+            )
+            val paid = SpendingQueries(database).paid(CategoryFilter.None, MARCH.span())
+            assertEquals(listOf("Shop 2 15", "Cafe 1 3"), paid.map { "${it.account.name} ${it.payments} ${it.wentOut}" })
+            assertEquals(LocalDate(2026, 3, 4), SpendingQueries(database).paymentDayNear(LocalDate(2026, 5, 1)))
+            assertEquals(LocalDate(2026, 3, 1), SpendingQueries(database).paymentDayNear(LocalDate(2026, 1, 1)))
         }
 
     @Test

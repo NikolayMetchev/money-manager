@@ -79,7 +79,9 @@ the days between two dates. In a window the period is the list, and what is chos
 - **A refund is said where it was taken off:** "after 10.00 refunded". If more came back than was spent, the figure is below
   nothing, and says "more came back than was spent".
 - **What may be missing is said** under the totals: "Everyday card has nothing after 21 April", or "3 payments of April
-  [aren't counted yet](transactions.md)". Each leads there.
+  [aren't counted yet](transactions.md)". Each leads there. An account ends early if its payments stop more than a week
+  before the latest payment of any account. One that wasn't used for three months before the period isn't named. More than
+  two such lines are folded.
 
 On a phone, the pages are one after the other, and the chart is folded:
 
@@ -243,6 +245,7 @@ It is reached as a place, from the category of a [transaction](transactions.md),
 |---|---|---|
 | The totals of a period by category and currency | `SpendingQueries.period`, with refunds taken off and fees of exchanges | 10 seconds |
 | The tree | `SpendingQueries.categories` | 1 second |
+| What may be missing | `SpendingQueries.gaps` | 10 seconds |
 | The default currency | `SetupQueries.defaults` | 1 second |
 | Which payments are payslips | `PayQueries.overview` | 3 seconds |
 | The payments of a category | `TransactionQueries.page`, with `TransactionFilter` | 1 second a part |
@@ -265,7 +268,7 @@ It is reached as a place, from the category of a [transaction](transactions.md),
   them. It takes the people to look at, so that `ownAccounts` is theirs. 10 seconds.
 - **Pay in `SpendingLine`:** a payslip without a category of its own is under its job, with gross pay and deductions, and
   what went into each of our accounts. The job and figures are those of `PayQueries`.
-- **Also in the answer:** how much of what went out was refunded, how many events of the period aren't counted, and the
+- **Also asked for:** how much of what went out was refunded (in `SpendingLine`), and `SpendingQueries.gaps`: how many events of the period aren't counted, and the
   accounts of ours whose payments end before it does, or begin after it starts.
 - **`SpendingQueries.paid(category, period)`:** each account on the other side, with its number of payments and totals. It
   takes a category with all that is in it. 10 seconds.
