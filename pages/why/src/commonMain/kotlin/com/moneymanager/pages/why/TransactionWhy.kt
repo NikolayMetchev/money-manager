@@ -1,6 +1,7 @@
 package com.moneymanager.pages.why
 
 import com.moneymanager.core.engine.ChosenFact
+import com.moneymanager.core.queries.AccountKey
 import com.moneymanager.pages.parts.Figure
 
 /** What a person can ask for on the page. Each becomes one request of the engine. */
@@ -71,6 +72,8 @@ data class FactPart(
 data class AmountPartModel(
     val leg: Long,
     val account: String,
+    /** Which account that is, to lead to it. */
+    val key: AccountKey,
     val figure: Figure,
     val parts: List<Pair<String, Figure>>,
     val fact: FactPart,

@@ -35,6 +35,7 @@ private const val PART = 10
 /**
  * A fact of a page that opens its reasons in place. Closed, it shows its [name] and [figure] or value, and what it
  * rests on if that is not what everything on the page does. [onSource] opens the source of a record at the place.
+ * [onName] leads to what the name names, such as an account, while the rest of the line opens the reasons.
  */
 @Composable
 fun FactReasons(
@@ -47,6 +48,7 @@ fun FactReasons(
     figure: Figure? = null,
     onSource: ((RecordLine) -> Unit)? = null,
     under: List<Pair<String, Figure>> = emptyList(),
+    onName: (() -> Unit)? = null,
 ) {
     Column(modifier.fillMaxWidth()) {
         Row(
@@ -60,7 +62,16 @@ fun FactReasons(
         ) {
             Symbol(if (open) Icon.DOWN else Icon.RIGHT, Theme.colours.quiet, size = 14.dp)
             Column(Modifier.weight(1f)) {
-                Words(name, style = Theme.type.name)
+                if (onName == null) {
+                    Words(name, style = Theme.type.name)
+                } else {
+                    Box(
+                        Modifier.clickable(role = Role.Button, onClickLabel = "Open the account", onClick = onName).touchable(30.dp),
+                        Alignment.CenterStart,
+                    ) {
+                        Words(name, style = Theme.type.name, color = Theme.colours.accent)
+                    }
+                }
                 if (under.isNotEmpty()) {
                     Words(under.joinToString { "${it.first} ${it.second.number}" }, style = Theme.type.small, color = Theme.colours.quiet)
                 }

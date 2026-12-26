@@ -395,7 +395,7 @@ If more than this transaction changes, it asks:
 
 | From here | To |
 |---|---|
-| An account, in a row or on the page | [Its page](accounts.md), at this transaction |
+| An account's name, on the page | [Its page](accounts.md), at this transaction. A row of the list opens the payment, whose page has them |
 | An amount, the date or the description | [Why](evidence.md#why), in place |
 | "Not counted yet" | The page, with the records that disagree open |
 | The purchase, a refund, another part of a join | That transaction |
