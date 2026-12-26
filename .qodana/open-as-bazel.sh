@@ -13,3 +13,6 @@ fi
 rm -rf /data/cache/idea/*/projects
 # The Android modules' model needs the SDK platform, which Bazel only downloads once its license is accepted.
 sh bazel/ci/accept_android_license.sh
+
+# The IDE's sync builds no jars, so the generated database code has to exist before it looks for it.
+bazel build --keep_going $(bazel query 'filter("_sqldelight_jvm(_compiled)?$", //...)')
