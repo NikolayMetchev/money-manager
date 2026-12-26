@@ -44,19 +44,38 @@ internal class Signer(
     private val http: HttpTransport,
     private val server: String,
     private val clock: () -> Instant,
+    // / The only servers a secret is ever sent to.
+    private val allowed: Set<String>,
 ) {
     private var lastNonce = 0L
+
+    // / What was last signed, readably, and every secret value made or used, by the name to show in its place.
+    var signedText: String? = null
+        private set
+    val concealed = mutableMapOf<String, String>()
     private var timeOffset: Duration? = null
     private var token: String? = null
     private var tokenUntil: Instant = Instant.DISTANT_PAST
 
-    private fun secret(name: String): String = secrets[name]?.takeIf { it.isNotBlank() } ?: throw MissingSecretException(name)
+    private fun secret(name: String): String {
+        val value = secrets[name]?.takeIf { it.isNotBlank() } ?: throw MissingSecretException(name)
+        concealed[value] = name
+        return value
+    }
+
+    /** Throws rather than let anything secret go to [url]. */
+    private fun requireAllowed(url: String) {
+        val server = serverOf(url)
+        if (server == null || server !in allowed) throw ServerNotAllowedException(server ?: url.substringBefore('?'))
+    }
 
     suspend fun sign(request: Unsigned): HttpCall {
         val headers = request.headers.toMutableMap()
         val query = if (request.json == null && !request.formParameters) request.query.toMutableList() else mutableListOf()
         val form = (request.form + if (request.formParameters) request.query else emptyList()).toMutableList()
-        if (request.signed) {
+        signedText = null
+        if (request.signed && auth.secrets.isNotEmpty()) {
+            requireAllowed(request.server + request.path)
             auth.token?.let { headers[it.header] = it.prefix + secret(it.secret) }
             auth.exchange?.let { headers["Authorization"] = "Bearer " + exchangedToken(it) }
             auth.sign?.let { sign(it, request, headers, query, form) }
@@ -80,17 +99,23 @@ internal class Signer(
 
     /** The call again, with the server's challenge signed, if it asked for that. */
     suspend fun answer(
+        request: Unsigned,
         call: HttpCall,
         reply: HttpReply,
     ): HttpCall? {
+        // A request that carries nothing secret never signs what its server asks: that would sign for anybody.
+        if (!request.signed) return null
         val challenge = auth.token?.challenge ?: return null
         val asked = reply.headers[challenge.header.lowercase()]?.takeIf { it.isNotBlank() } ?: return null
+        requireAllowed(call.url)
+        signedText = asked
         val key =
             CryptographyProvider.Default
                 .get(RSA.PKCS1)
                 .privateKeyDecoder(SHA256)
                 .decodeFromByteArray(RSA.PrivateKey.Format.PEM.Generic, normalizePem(secret(challenge.key)).encodeToByteArray())
         val signature = Base64.encode(key.signatureGenerator().generateSignature(asked.encodeToByteArray()))
+        concealed[signature] = "signature"
         return HttpCall(
             call.method,
             call.url,
@@ -108,8 +133,10 @@ internal class Signer(
     private suspend fun exchangedToken(exchange: ExchangeAuth): String {
         val now = clock()
         token?.takeIf { now < tokenUntil }?.let { return it }
-        val basic = Base64.encode((secret(exchange.id) + ":" + secret(exchange.secret)).encodeToByteArray())
         val url = if (exchange.url.startsWith("http")) exchange.url else server + exchange.url
+        requireAllowed(url)
+        val basic = Base64.encode((secret(exchange.id) + ":" + secret(exchange.secret)).encodeToByteArray())
+        concealed[basic] = "${exchange.id} and ${exchange.secret}"
         val reply = http.send(HttpCall("POST", url, mapOf("Authorization" to "Basic $basic"), encode(exchange.form.toList()), FORM))
         val json = runCatching { Json.parseToJsonElement(reply.body) }.getOrNull()
         val read = { template: String ->
@@ -124,6 +151,7 @@ internal class Signer(
         val got = requireNotNull(read(exchange.token)) { "The server gave no token" }
         val lasts = read(exchange.expires)?.toLongOrNull() ?: DEFAULT_TOKEN_SECONDS
         token = got
+        concealed[got] = "token"
         tokenUntil = now + (lasts - TOKEN_MARGIN_SECONDS).coerceAtLeast(0).seconds
         return got
     }
@@ -152,8 +180,11 @@ internal class Signer(
         values["@body"] = request.json?.let { jsonBody(it, request.query, form) } ?: encode(form)
         values["@params"] = params.sortedBy { it.first }.joinToString("") { [name, value] -> name + value }
         val message = sign.message.flatMap { part(it, values).asIterable() }.toByteArray()
+        signedText = sign.message.joinToString("") { readable(it, values) }
         val signature = signature(sign, message)
-        place(sign.signature, if (sign.encoding == Encoding.BASE64) Base64.encode(signature) else signature.toHex(), headers, query, form)
+        val written = if (sign.encoding == Encoding.BASE64) Base64.encode(signature) else signature.toHex()
+        concealed[written] = "signature"
+        place(sign.signature, written, headers, query, form)
     }
 
     private suspend fun signingTime(sign: SignAuth): Instant {
@@ -179,6 +210,15 @@ internal class Signer(
         when (part) {
             is SignPart.Text -> fill(part.template, values).encodeToByteArray()
             is SignPart.Sha256 -> hash(SHA256, part.parts.flatMap { part(it, values).asIterable() }.toByteArray())
+        }
+
+    private fun readable(
+        part: SignPart,
+        values: Map<String, String>,
+    ): String =
+        when (part) {
+            is SignPart.Text -> fill(part.template, values)
+            is SignPart.Sha256 -> "sha256(" + part.parts.joinToString("") { readable(it, values) } + ")"
         }
 
     private suspend fun signature(
@@ -231,7 +271,10 @@ internal class Signer(
                     error("Signing algorithm must be selected")
                 }
             }
-        return signed + "." + URL_BASE64.encode(signature)
+        signedText = signed
+        val document = signed + "." + URL_BASE64.encode(signature)
+        concealed[document] = "signed document"
+        return document
     }
 
     /** A claim that reads as a whole number is written as one. */

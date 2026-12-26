@@ -9,6 +9,7 @@ import com.moneymanager.core.strategy.Connections
 import com.moneymanager.core.strategy.HttpTransport
 import com.moneymanager.core.strategy.MissingSecretException
 import com.moneymanager.core.strategy.PreparedDownload
+import com.moneymanager.core.strategy.ServerNotAllowedException
 import com.moneymanager.core.strategy.StoredStrategy
 import com.moneymanager.core.strategy.StrategyFiles
 import com.moneymanager.coroutines.runCatchingCancellable
@@ -98,7 +99,7 @@ private suspend fun ImportRun.downloadOne(
             val prepared =
                 runCatchingCancellable { connections.prepareDownload(connection, http, full) }.getOrElse { failed ->
                     throw when (failed) {
-                        is MissingSecretException, is CredentialVaultLockedException -> failed
+                        is MissingSecretException, is ServerNotAllowedException, is CredentialVaultLockedException -> failed
                         else -> DownloadFailed(clean(failed.message ?: "The download failed"))
                     }
                 }
@@ -111,6 +112,10 @@ private suspend fun ImportRun.downloadOne(
         when (failed) {
             is MissingSecretException -> {
                 held(clean(failed.message ?: "A secret is missing"))
+            }
+
+            is ServerNotAllowedException -> {
+                held(clean(failed.message ?: "Its secrets weren't given for that server"))
             }
 
             is CredentialVaultLockedException -> {
