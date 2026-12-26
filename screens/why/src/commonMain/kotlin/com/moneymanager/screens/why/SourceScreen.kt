@@ -4,6 +4,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -112,7 +113,7 @@ private fun Where(
     at: RowPosition,
     goTo: (RowPosition) -> Unit,
 ) {
-    Row(Modifier.fillMaxWidth().padding(bottom = 8.dp), Arrangement.spacedBy(14.dp)) {
+    FlowRow(Modifier.fillMaxWidth().padding(bottom = 8.dp), Arrangement.spacedBy(14.dp)) {
         Words("Row ${found.row.row + 1} of ${found.count}", Modifier.weight(1f), Theme.type.heading)
         TextAction(PageAction("Previous row", found.previous != null) { found.previous?.let(goTo) })
         TextAction(PageAction("Next row", found.next != null) { found.next?.let(goTo) })
@@ -209,7 +210,7 @@ private fun Item(
 ) {
     Column(Modifier.fillMaxWidth().padding(bottom = 8.dp)) {
         if (item.count > 1) {
-            Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(14.dp)) {
+            FlowRow(Modifier.fillMaxWidth(), Arrangement.spacedBy(14.dp)) {
                 Words("Item ${item.number} of ${item.count}", Modifier.weight(1f), Theme.type.heading)
                 TextAction(PageAction("Previous item", item.previous != null) { item.previous?.let(goTo) })
                 TextAction(PageAction("Next item", item.next != null) { item.next?.let(goTo) })

@@ -50,7 +50,7 @@ internal fun DatabasePlace(
             val [card, space] = value
             buildList {
                 add(Line(card.name))
-                add(note(card.about))
+                add(note("${card.size}  ·  ${card.location}"))
                 add(Line(card.holds))
                 add(Line(card.check, color = if (card.problems > 0) ALERT else Color.Unspecified))
                 state.said?.let { add(Line(it)) }

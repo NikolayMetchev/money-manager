@@ -2,7 +2,6 @@ package com.moneymanager.screens.strategy
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -180,7 +179,7 @@ private fun LinesOrder(
     )
     if (names.isEmpty()) Words("No rule gives any lines.")
     names.forEachIndexed { index, name ->
-        Row(horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically) {
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(16.dp), itemVerticalAlignment = Alignment.CenterVertically) {
             Words("${index + 1}. $name", style = Theme.type.name)
             TextAction(PageAction("Up", enabled = index > 0) { session.change { it.movedLine(name, -1) } })
             TextAction(PageAction("Down", enabled = index < names.lastIndex) { session.change { it.movedLine(name, 1) } })

@@ -1,0 +1,62 @@
+load("@android_sdk//:versions.bzl", "AGP_VERSION", "COMPILE_SDK", "MIN_SDK", "TARGET_SDK")
+load("//bazel/kmp:defs.bzl", "kmp_library")
+load("//bazel/kmp:optional.bzl", "ANDROID_ONLY")
+load("//bazel/kmp/android:apk.bzl", "android_apk")
+
+# gazelle:kmp_generate true
+# gazelle:kmp_targets android
+# gazelle:kmp_main_platform android
+# gazelle:kmp_plugins compose
+
+# The v2 app on a phone (docs/v2/plan), beside `//app/main/android:debug` until it takes its place:
+# bazel build --config=android //screens/android:debug, then adb install bazel-bin/screens/android/debug.apk
+android_apk(
+    name = "debug",
+    agp_version = AGP_VERSION,
+    application_id = "com.moneymanager.v2",
+    compile_sdk = COMPILE_SDK,
+    keep_rules = [],
+    lib = ":android_android",
+    manifest = "src/main/AndroidManifest.xml",
+    min_sdk = MIN_SDK,
+    namespace = "com.moneymanager.screens.android",
+    release = False,
+    signed = True,
+    target_compatible_with = ANDROID_ONLY,
+    target_sdk = TARGET_SDK,
+    version_code = 1,
+    version_name = "2.0.0",
+)
+
+kmp_library(
+    name = "android",
+    android = True,
+    android_deps = [
+        "//core/cloud",
+        "//core/db",
+        "//core/session",
+        "//core/strategy",
+        "//pages/frame",
+        "//pages/sources",
+        "//pages/wizard",
+        "//screens/database",
+        "//screens/parts",
+        "//screens/shell",
+        "//utils/coroutines",
+        "//utils/credentialvault",
+        "//utils/googledrive",
+        "//utils/importfilesource/localfolder",
+        "//utils/localsettings",
+        "@maven_kmp//:androidx_activity",
+        "@maven_kmp//:androidx_activity_compose",
+        "@maven_kmp//:androidx_compose_foundation_layout",
+        "@maven_kmp//:androidx_compose_runtime",
+        "@maven_kmp//:compose_foundation",
+        "@maven_kmp//:compose_ui",
+        "@maven_kmp//:kotlinx_coroutines_core",
+    ],
+    android_srcs = glob(["src/main/kotlin/**/*.kt"]),
+    jvm = False,
+    plugins = ["compose"],
+    visibility = ["//visibility:public"],
+)

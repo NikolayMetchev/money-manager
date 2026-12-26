@@ -705,7 +705,15 @@ balances are the same, on the files of the tests and on [real ones](#g-groundwor
   and marking several payments. A command that tries a strategy on a file and shows each record with its rule numbers.
   History is U20a. Built: `screens/terminal` has a place for each of the ten, on the same `pages` as the windows; what
   writes isn't offered while the database is locked; `mm try-strategy` is the command.
-- [ ] **U31. The phone and the browser,** gone through page by page.
+- [x] **U31. The phone and the browser,** gone through page by page. `screens/android` and `screens/web` start the new app,
+  which shares `screens/shell` with the desktop one. Actions wrap on a narrow screen, system back and the browser's Back go
+  back, no path is shown, a copy can be saved, shared and dropped files are added, and the browser says that banks refuse
+  it and warns before a tab with changes is closed. `PhoneWidthTest` opens the places at a phone's width. What could not be
+  tried is in U31a.
+- [ ] **U31a. What U31 could not try.** On a real phone: opening a file, saving a copy and choosing a folder through the
+  system's dialogs (the emulator has none), and signing in to Google, which needs an OAuth client for
+  `com.moneymanager.v2`. In a browser: Google sign-in with a web client, and a browser without WasmGC. A tablet and a
+  phone held sideways.
 - [ ] **U32. Everything by keyboard,** readable by a screen reader, and with large type.
 
 ## X. The switch

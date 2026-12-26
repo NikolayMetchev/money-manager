@@ -156,6 +156,6 @@ class SetupInwardsScreensTest {
         app {
             choose("Folders")
             shows("file")
-            shows("Add a folder on this computer")
+            shows("Add a folder on this device")
         }
 }

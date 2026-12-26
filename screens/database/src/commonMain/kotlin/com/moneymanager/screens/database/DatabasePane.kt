@@ -7,6 +7,8 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import com.moneymanager.compose.filepicker.SavedFile
+import com.moneymanager.compose.filepicker.rememberFilesSaver
 import com.moneymanager.core.cloud.CloudAccount
 import com.moneymanager.credentialvault.CredentialVault
 import com.moneymanager.pages.cloud.CloudOffer
@@ -48,11 +50,14 @@ internal fun PaneScope.DatabasePane(
     var said by remember { mutableStateOf<String?>(null) }
     var open by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
+    // For a device without paths, where a copy is handed to its own dialog.
+    val saver = rememberFilesSaver { saved -> said = "Saved a copy".takeIf { saved } }
     val result by read(pages, again) { pages.card() }
     val space by read(pages, again, open) { if (open) pages.space() else emptyList() }
     ReadContent(result) { card ->
         PageColumn {
-            PageHeading(card.name, facts = listOf(card.about, card.holds), back = back)
+            val where = if (outside.showsPaths) "${card.size}  ·  ${card.location}" else card.size
+            PageHeading(card.name, facts = listOf(where, card.holds), back = back)
             CloudSection(pages, vault) { again++ }
             Section("The check") {
                 Words(card.check)
@@ -81,10 +86,13 @@ internal fun PaneScope.DatabasePane(
                     }
                 },
             )
-            outside.chooseNew?.let { choose ->
-                TextAction(
-                    PageAction("Save a copy…") {
-                        scope.launch {
+            TextAction(
+                PageAction("Save a copy…") {
+                    scope.launch {
+                        val choose = outside.chooseNew
+                        if (choose == null) {
+                            saver.launch(listOf(SavedFile("${card.name} copy.db", pages.copy())))
+                        } else {
                             val to = choose("${card.name} copy.db") ?: return@launch
                             said =
                                 when (val done = pages.saveCopy(to)) {
@@ -92,9 +100,9 @@ internal fun PaneScope.DatabasePane(
                                     else -> "Saved a copy at $to"
                                 }
                         }
-                    },
-                )
-            }
+                    }
+                },
+            )
             said?.let { Words(it) }
         }
     }

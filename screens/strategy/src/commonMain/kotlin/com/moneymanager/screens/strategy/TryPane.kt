@@ -19,6 +19,7 @@ import com.moneymanager.pages.strategy.TryState
 import com.moneymanager.pages.strategy.inWords
 import com.moneymanager.pages.strategy.sendingSentence
 import com.moneymanager.screens.parts.CredentialsPrompt
+import com.moneymanager.screens.parts.DownloadNotice
 import com.moneymanager.screens.parts.PageColumn
 import com.moneymanager.screens.parts.PasswordInput
 import com.moneymanager.screens.parts.PrimaryButton
@@ -50,6 +51,7 @@ internal fun TryPane(
     vault?.let { CredentialsPrompt(it) }
     PageColumn(Modifier.fillMaxSize()) {
         Heading("Try the server")
+        DownloadNotice()
         Quiet("One page of each request is sent. Nothing is stored, and no record is made. The provider counts the requests.")
         if (needs.isNotEmpty()) {
             val chosen = state.connections.firstOrNull { it.id == trying.connection }

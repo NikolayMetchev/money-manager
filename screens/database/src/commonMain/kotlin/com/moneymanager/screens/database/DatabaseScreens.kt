@@ -17,6 +17,10 @@ class DatabaseOutside(
     val chooseFile: (suspend () -> String?)? = null,
     /** Where to save, offering `suggested` as the file's name. */
     val chooseNew: (suspend (suggested: String) -> String?)? = null,
+    /** Which credentials file to use instead. Where the app keeps the one there is, it is left out. */
+    val chooseVault: (suspend () -> String?)? = null,
+    /** Whether where a file is means anything to a person. Not where the app keeps its files to itself. */
+    val showsPaths: Boolean = true,
 )
 
 /** The pages of the database, the databases and the credentials file, which Set-up's list leads to. */

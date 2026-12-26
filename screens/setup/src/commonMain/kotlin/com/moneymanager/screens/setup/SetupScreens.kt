@@ -61,7 +61,7 @@ class SetupScreens(
 
             SetupPage.CONNECTIONS -> pages.connections?.let { connections -> ({ ConnectionsPane(connections) }) }
 
-            SetupPage.FOLDERS -> ({ FoldersPane(pages) })
+            SetupPage.FOLDERS -> ({ FoldersPane(pages, outside?.diskFolders != false) })
 
             // Drawn by the screens of the database, which the frame asks too.
             SetupPage.DATABASE, SetupPage.DATABASES, SetupPage.CREDENTIALS -> null
