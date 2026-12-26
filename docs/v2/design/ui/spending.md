@@ -254,7 +254,8 @@ It is reached as a place, from the category of a [transaction](transactions.md),
 **The engine, before the page can be built** (U25a):
 
 - **`Categorise` can name a category that isn't there yet,** by its name and the one it is part of. It is made with the same
-  save, and the change holds both. Two groups of one request with the same new name make one category.
+  save, and the change holds both. Two groups of one request with the same new name make one category. A category that is already
+  there under that name, in that place, is the one that is given.
 - **Thousands of payments at once stay quick.** `Categorise` keeps an earlier version and writes a decision for each,
   one at a time. Giving 5,000 payments a category takes a few seconds at most, with a test.
 

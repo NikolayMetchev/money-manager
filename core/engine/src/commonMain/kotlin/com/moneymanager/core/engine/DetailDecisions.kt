@@ -1,5 +1,6 @@
 package com.moneymanager.core.engine
 
+import app.cash.sqldelight.async.coroutines.awaitAsList
 import app.cash.sqldelight.async.coroutines.awaitAsOne
 import app.cash.sqldelight.async.coroutines.awaitAsOneOrNull
 import com.moneymanager.core.db.sql.MoneyManagerDatabase
@@ -52,17 +53,20 @@ suspend fun MoneyManagerDatabase.categorise(
     records: Collection<Long>,
     category: Long?,
     at: ChangeStamp,
+) = categoriseAs(records, category?.let(CategoryChoice::Existing), at)
+
+/** As [categorise], where the category may be one that is typed and made with the same change. */
+internal suspend fun MoneyManagerDatabase.categoriseAs(
+    records: Collection<Long>,
+    choice: CategoryChoice?,
+    at: ChangeStamp,
 ) {
     if (records.isEmpty()) return
     decideShown(at, records) { change ->
-        category?.let {
-            requireNotNull(categoriesQueries.categoryById(it).awaitAsOneOrNull()) { "There is no category $it" }
-        }
+        val category = choice?.let { categoryOf(it, at) }
         for (record in records) {
             val decision = newDecision(change, record)
-            if (category ==
-                null
-            ) {
+            if (category == null) {
                 categoriesQueries.categoryNoneDecision(decision)
             } else {
                 categoriesQueries.categoryDecision(decision, category)
@@ -70,6 +74,28 @@ suspend fun MoneyManagerDatabase.categorise(
         }
     }
 }
+
+/** The category of [choice], made first if it is named and isn't there. */
+private suspend fun MoneyManagerDatabase.categoryOf(
+    choice: CategoryChoice,
+    at: ChangeStamp,
+): Long =
+    when (choice) {
+        is CategoryChoice.Existing -> {
+            choice.category.also {
+                requireNotNull(categoriesQueries.categoryById(it).awaitAsOneOrNull()) { "There is no category $it" }
+            }
+        }
+
+        is CategoryChoice.Named -> {
+            categoriesQueries
+                .siblingCategories(choice.parent)
+                .awaitAsList()
+                .firstOrNull { it.name.equals(choice.name.trim(), ignoreCase = true) }
+                ?.id
+                ?: createCategory(choice.name, choice.parent, at)
+        }
+    }
 
 /** Like [decide], for decisions that no match reads. */
 internal suspend fun <T> MoneyManagerDatabase.decideShown(

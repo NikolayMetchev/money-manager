@@ -313,3 +313,37 @@ SELECT change_id, content FROM category_version WHERE category_id = ? AND change
 
 categoryInUse:
 SELECT EXISTS (SELECT 1 FROM transaction_category_choice WHERE category_id = ? AND has_category = 1);
+
+-- Read for one transaction after another, thousands in one save (core/db, TransactionCategories.kt). The views above read
+-- everything for some of what they answer, so these say cheaply when there is nothing to ask them.
+
+categoryChoice:
+SELECT category_id, has_category FROM transaction_category_choice WHERE transaction_id = ?;
+
+-- Whether a record of the transaction says it refunds something, or a person did.
+mayRefund:
+SELECT EXISTS (
+    SELECT 1 FROM transaction_record_match
+    JOIN record_refund ON record_refund.record_id = transaction_record_match.record_id
+    WHERE transaction_record_match.transaction_id = :refund
+) OR EXISTS (
+    SELECT 1 FROM transaction_record_match
+    JOIN decision_transaction_record ON decision_transaction_record.record_id = transaction_record_match.record_id
+    JOIN decision_refund ON decision_refund.decision_id = decision_transaction_record.decision_id
+    WHERE transaction_record_match.transaction_id = :refund
+);
+
+-- Every transaction that could be a refund of this one.
+refundCandidates:
+SELECT refunding.transaction_id FROM transaction_record_match AS purchase
+JOIN decision_refund ON decision_refund.purchase_record_id = purchase.record_id
+JOIN decision_transaction_record ON decision_transaction_record.decision_id = decision_refund.decision_id
+JOIN transaction_record_match AS refunding ON refunding.record_id = decision_transaction_record.record_id
+WHERE purchase.transaction_id = :purchase
+UNION
+SELECT refunding.transaction_id FROM transaction_record_match AS purchase
+JOIN transaction_record_identifier ON transaction_record_identifier.record_id = purchase.record_id
+JOIN record_refund ON record_refund.type_id = transaction_record_identifier.type_id
+    AND record_refund.value = transaction_record_identifier.value
+JOIN transaction_record_match AS refunding ON refunding.record_id = record_refund.record_id
+WHERE purchase.transaction_id = :purchase;
