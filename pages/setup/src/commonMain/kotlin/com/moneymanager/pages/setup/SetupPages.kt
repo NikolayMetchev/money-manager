@@ -13,6 +13,8 @@ import com.moneymanager.pages.frame.Appearance
 import com.moneymanager.pages.frame.DEVICE_NAME
 import com.moneymanager.pages.frame.DeviceMemory
 import com.moneymanager.pages.frame.PageRef
+import com.moneymanager.pages.frame.TEXT_SIZE
+import com.moneymanager.pages.frame.TextSize
 
 /** A line of the Set-up list: how many there are, and if something needs a person, that instead. */
 data class HomeRow(
@@ -46,6 +48,7 @@ data class AppPage(
     val deviceName: String,
     val computersName: String,
     val appearance: Appearance,
+    val textSize: TextSize,
 )
 
 /**
@@ -65,6 +68,8 @@ class SetupPages(
     val sharing: SharingPages? = null,
     /** Fills the rows of the database and the device, which are left out where it gives null. */
     private val deviceRows: suspend (SetupPage) -> RowSays? = { null },
+    /** Hears of a new size of text, and [onAppearance] of a new look, so that each is shown at once. */
+    private val onTextSize: (TextSize) -> Unit = {},
     /** Hears of a new look, so that it is shown at once. */
     private val onAppearance: (Appearance) -> Unit = {},
 ) {
@@ -145,7 +150,7 @@ class SetupPages(
         return "$away not on this device".takeIf { away > 0 }
     }
 
-    fun app(): AppPage = AppPage(memory.device[DEVICE_NAME], computersName, memory.device[APPEARANCE])
+    fun app(): AppPage = AppPage(memory.device[DEVICE_NAME], computersName, memory.device[APPEARANCE], memory.device[TEXT_SIZE])
 
     /** Blank to follow the computer's name again. */
     fun nameDevice(name: String) {
@@ -155,5 +160,10 @@ class SetupPages(
     fun look(appearance: Appearance) {
         memory.device[APPEARANCE] = appearance
         onAppearance(appearance)
+    }
+
+    fun textSize(size: TextSize) {
+        memory.device[TEXT_SIZE] = size
+        onTextSize(size)
     }
 }

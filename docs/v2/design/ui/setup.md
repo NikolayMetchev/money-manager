@@ -82,7 +82,7 @@ is kept for that database on this device.
 
 | Kept for | What |
 |---|---|
-| The device, whichever database is open | The place that was [open last](README.md#what-the-app-opens-with), how the app looks (light, dark, or as the system does), what the device is called, and the value that [tells it from other devices](../database/folders.md#devices) |
+| The device, whichever database is open | The place that was [open last](README.md#what-the-app-opens-with), how the app looks (light, dark, or as the system does), how large its text is, what the device is called, and the value that [tells it from other devices](../database/folders.md#devices) |
 | One database on this device | Filters and other choices that name accounts, people, assets or anything else in it |
 
 - **A value that can't be read is forgotten,** and the default is used.

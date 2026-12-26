@@ -363,6 +363,7 @@ kmp_modules(
         "//screens/android:android_module",
         "//screens/web:web_module",
         "//screens/shell:test_module",
+        "//test/screens/usable:usable_module",
     ],
     visibility = ["//visibility:public"],
 )

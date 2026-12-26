@@ -708,20 +708,26 @@ balances are the same, on the files of the tests and on [real ones](#g-groundwor
 - [x] **U31. The phone and the browser,** gone through page by page. `screens/android` and `screens/web` start the new app,
   which shares `screens/shell` with the desktop one. Actions wrap on a narrow screen, system back and the browser's Back go
   back, no path is shown, a copy can be saved, shared and dropped files are added, and the browser says that banks refuse
-  it and warns before a tab with changes is closed. `PhoneWidthTest` opens the places at a phone's width. The Android app asks for the large heap, as
+  it and warns before a tab with changes is closed. `EveryPageTest` opens the places at a phone's width. The Android app asks for the large heap, as
   a preview of [a large database](../design/import-engine/README.md#what-still-grows-with-the-database) needs it. What
   could not be tried is in U31a.
 - [ ] **U31a. What U31 could not try.** On a real phone: opening a file, saving a copy and choosing a folder through the
   system's dialogs (the emulator has none), and signing in to Google, which needs an OAuth client for
   `com.moneymanager.v2`. In a browser: Google sign-in with a web client, and a browser without WasmGC. A tablet and a
   phone held sideways.
-- [ ] **U32. Everything by keyboard,** readable by a screen reader, and with large type.
+- [x] **U32. Everything by keyboard,** readable by a screen reader, and with large type. What has the focus has a ring, Tab
+  leaves a field of several lines, a day of a coverage bar is chosen with the arrow keys, every control has a name, and
+  words wrap rather than being cut in large type. Set-up has a text size, as a computer's Java has none. `EveryPageTest`
+  walks the pages on a phone and in a window, in normal and large type, and fails for what `test/screens/usable` finds.
+  No screen reader was tried: the semantics are tested, and Java has none to offer one on Linux.
 
 ## X. The switch
 
 - [ ] **X1. Every real file gives the same balances,** or the owner agreed to the difference.
 - [ ] **X2. Every box is ticked** in [features](features.md) and [tests](tests.md).
-- [ ] **X3. The programs start the new app:** desktop, Android, browser, `mm` and its terminal.
+- [ ] **X3. The programs start the new app:** desktop, Android, browser, `mm` and its terminal. The desktop installer's
+  runtime includes `jdk.accessibility`, without which a screen reader on Windows hears nothing. With the installed app,
+  try Narrator on Windows, VoiceOver on a Mac, TalkBack on a phone and one in the browser.
 - [ ] **X4. Every platform:** all labels on one pull request, with installers, the smoke test, and a start no slower than on
   `main`.
 - [ ] **X5. Lived with.** The owner uses it for real, beside the old one, until nothing is missing. What comes up becomes an

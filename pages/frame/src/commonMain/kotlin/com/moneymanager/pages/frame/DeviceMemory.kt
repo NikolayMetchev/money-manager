@@ -73,6 +73,22 @@ enum class Appearance {
 
 val APPEARANCE = Remembered("appearance", Appearance.serializer(), Appearance.SYSTEM)
 
+/**
+ * How much larger than the device draws it the text is on this device. A phone and a browser have a setting of their
+ * own, which this comes on top of. A computer's Java has none.
+ */
+@Serializable
+enum class TextSize(
+    val factor: Float,
+) {
+    NORMAL(1f),
+    LARGE(1.3f),
+    LARGER(1.6f),
+    LARGEST(2f),
+}
+
+val TEXT_SIZE = Remembered("textSize", TextSize.serializer(), TextSize.NORMAL)
+
 /** What a person calls this device. Blank while it follows the computer's name. */
 val DEVICE_NAME = Remembered("name", String.serializer(), "")
 

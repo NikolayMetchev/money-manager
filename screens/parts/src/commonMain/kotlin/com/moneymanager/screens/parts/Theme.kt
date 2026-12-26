@@ -2,6 +2,7 @@
 
 package com.moneymanager.screens.parts
 
+import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -176,7 +177,9 @@ fun MoneyTheme(
             LocalTypeScale provides type,
             LocalSmallScreen provides (maxWidth < SMALL_SCREEN),
         ) {
-            MaterialTheme(colorScheme(colours, dark), shapes(), typography(type), content)
+            MaterialTheme(colorScheme(colours, dark), shapes(), typography(type)) {
+                CompositionLocalProvider(LocalIndication provides FocusRing(colours.accent, colours.ink), content = content)
+            }
         }
     }
 }

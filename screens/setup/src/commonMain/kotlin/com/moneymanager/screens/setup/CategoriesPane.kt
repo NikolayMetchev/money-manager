@@ -22,6 +22,8 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.moneymanager.pages.parts.PageAction
 import com.moneymanager.pages.setup.CategoryLine
@@ -38,6 +40,7 @@ import com.moneymanager.screens.parts.PageHeading
 import com.moneymanager.screens.parts.Remark
 import com.moneymanager.screens.parts.TextAction
 import com.moneymanager.screens.parts.WorkingOut
+import com.moneymanager.screens.parts.forType
 import com.moneymanager.screens.parts.offered
 import com.moneymanager.screens.parts.rememberAsking
 
@@ -140,9 +143,13 @@ private fun CategoryRow(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (line.holds) {
-            TextAction(PageAction(if (open) "▾" else "▸", run = onToggle), Modifier.width(INDENT))
+            val says = if (open) "Fold ${line.name}" else "Unfold ${line.name}"
+            TextAction(
+                PageAction(if (open) "▾" else "▸", run = onToggle),
+                Modifier.width(INDENT.forType()).semantics { contentDescription = says },
+            )
         } else {
-            Box(Modifier.width(INDENT))
+            Box(Modifier.width(INDENT.forType()))
         }
         ListRow(
             line.name,
