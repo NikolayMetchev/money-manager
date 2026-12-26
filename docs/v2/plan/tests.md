@@ -84,7 +84,7 @@ A check compares the list with the code and with this page. It fails when
 ### Pages
 
 - [ ] What screens show, apart from how it looks: **29**. U6 to U28
-- [ ] The terminal: **24**. U30
+- [x] The terminal: **24**. U30
 - [x] Shared parts: pickers, dialogs, going back, passwords: **46**. U2, U3
 - [ ] Transactions: the list, the form, links and orders: **62**. U8, U10, U14
 - [ ] Accounts, categories, assets: **82**. U10, U22, U26
@@ -126,6 +126,9 @@ differently](../differences/import-engine/README.md#what-will-behave-differently
 | Categories: createCategoryDialog_showsProgressAndLocksTheForm_whileSaving | The dialog stays, locked, until it is saved | The dialog closes, and the page says that it is working | A change is previewed and saved from the page, as everywhere |
 | Categories: categoriesScreen_opensEditDialog_whenEditButtonClicked | A button on each row opens a dialog | The row opens the page of the category | Every thing has a page |
 | Categories: categoriesScreen_doesNotShowEditButton_forUncategorizedCategory; categoriesScreen_displaysUncategorizedCategory | There is a category called Uncategorized that can't be changed | A payment has a category or has none | A category that is none is not a category |
+| Terminal: listsAccountsLiveAndFiltersThemThroughTheSharedPresenter | A filter can be a pattern, and a shadow account can be shown | A name is looked for as written, and what only compares is in no list of accounts | As in the window |
+| Terminal: picksOwnersAndAssetsAndGroupsByOwner | A key groups by owner, and a joint account is under each of them | Accounts are always grouped by who owns them, and a joint account has a group of its own | As in the window |
+| Terminal: browsesAnAccountFromTheAccountsTabWithPagingRangesJumpsAndDetail | An account opens in the Transactions tab | An account has a page of its own | As in the window |
 | Categories: categoriesScreen_displaysChildCount_whenCategoryHasChildren | A row says how many are inside | A row says how many payments it and those inside it have | The tree already shows what is inside |
 | Assets: assetsScreen_addAlias_keepsTheDialogOpenWithTheReasonWhenRefused; assetsScreen_removeAlias_saysWhyWhenItFails | The dialog says why | The dialog closes and the page says why | A refusal is shown where the change was asked for, as everywhere |
 | Rules: identical actions in one strategy or several are one definition; actions under one name that differ conflict whichever strategy holds them; the same name under another relationship type is another key | A manual entry is defined by every rule that asks for its name, and rules that disagree are a conflict | A gap is a name and a kind on the record that has it | Nothing defines a gap across rules, so there is nothing to agree on or conflict |

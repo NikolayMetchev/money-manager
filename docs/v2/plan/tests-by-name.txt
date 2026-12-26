@@ -2181,8 +2181,8 @@ app/main/cli/src/commonTest/kotlin/com/moneymanager/cli/MmCommandTest.kt
   asksForADatabaseWhenNoneIsRemembered -> screens/cli/src/commonTest/kotlin/com/moneymanager/screens/cli/MmCommandTest.kt: asksForADatabaseWhenNoneIsRemembered
   statusReportsTheDatabaseAndRemembersIt -> screens/cli/src/commonTest/kotlin/com/moneymanager/screens/cli/MmCommandTest.kt: statusReportsTheDatabaseAndRemembersIt
   statusReportsACloudBackedDatabasesCopy -> screens/cli/src/commonTest/kotlin/com/moneymanager/screens/cli/CloudCommandsTest.kt: statusReportsACloudBackedDatabasesCopy
-  tuiNeedsATerminal
-  tuiRefusesTheVaultPasswordOnStdin
+  tuiNeedsATerminal -> screens/cli/src/commonTest/kotlin/com/moneymanager/screens/cli/MmCommandTest.kt: tuiNeedsATerminal
+  tuiRefusesTheVaultPasswordOnStdin -> screens/cli/src/commonTest/kotlin/com/moneymanager/screens/cli/MmCommandTest.kt: tuiRefusesTheVaultPasswordOnStdin
 app/main/cli/src/commonTest/kotlin/com/moneymanager/cli/PdfLinesCommandTest.kt
   aMissingFileIsAUsageError -> screens/cli/src/commonTest/kotlin/com/moneymanager/screens/cli/PdfLinesCommandTest.kt: aMissingFileIsAUsageError
   printsAPdfsLinesInReadingOrder -> screens/cli/src/commonTest/kotlin/com/moneymanager/screens/cli/PdfLinesCommandTest.kt: printsAPdfsLinesInReadingOrder
@@ -2328,35 +2328,35 @@ app/presenter/transactions/src/commonTest/kotlin/com/moneymanager/presenter/tran
 
 == The terminal
 app/tui/src/commonTest/kotlin/com/moneymanager/tui/AccountsScreenTest.kt
-  keysThatArriveTogetherEachSeeTheOneBefore
-  listsAccountsLiveAndFiltersThemThroughTheSharedPresenter
-  picksOwnersAndAssetsAndGroupsByOwner
+  keysThatArriveTogetherEachSeeTheOneBefore -> screens/terminal/src/commonTest/kotlin/com/moneymanager/screens/terminal/AccountsPlaceTest.kt: keysThatArriveTogetherEachSeeTheOneBefore
+  listsAccountsLiveAndFiltersThemThroughTheSharedPresenter -> screens/terminal/src/commonTest/kotlin/com/moneymanager/screens/terminal/AccountsPlaceTest.kt: listsAccountsLiveAndFiltersThem
+  picksOwnersAndAssetsAndGroupsByOwner -> screens/terminal/src/commonTest/kotlin/com/moneymanager/screens/terminal/AccountsPlaceTest.kt: picksOwnersAndAssetsAndGroupsByOwner
 app/tui/src/commonTest/kotlin/com/moneymanager/tui/ImportsScreenTest.kt
-  importsTheDirectoriesAndListsWhatNeedsAPerson
-  aSignInUrlStaysOnScreenUntilDismissed
-  wrapBreaksAtSpacesAndMidWordOnlyWhenItMust
+  importsTheDirectoriesAndListsWhatNeedsAPerson -> screens/terminal/src/commonTest/kotlin/com/moneymanager/screens/terminal/SourcesPlaceTest.kt: importsTheDirectoriesAndListsWhatNeedsAPerson
+  aSignInUrlStaysOnScreenUntilDismissed -> screens/terminal/src/commonTest/kotlin/com/moneymanager/screens/terminal/SourcesPlaceTest.kt: aSignInUrlStaysOnScreenUntilDismissed
+  wrapBreaksAtSpacesAndMidWordOnlyWhenItMust -> screens/terminal/src/commonTest/kotlin/com/moneymanager/screens/terminal/SourcesPlaceTest.kt: wrapBreaksAtSpacesAndMidWordOnlyWhenItMust
 app/tui/src/commonTest/kotlin/com/moneymanager/tui/StatusScreenTest.kt
-  showsTheDatabaseAndLocksAndUnlocksTheVault
+  showsTheDatabaseAndLocksAndUnlocksTheVault -> screens/terminal/src/commonTest/kotlin/com/moneymanager/screens/terminal/SetUpPlaceTest.kt: showsTheDatabaseAndLocksAndUnlocksTheVault
 app/tui/src/commonTest/kotlin/com/moneymanager/tui/TransactionsScreenTest.kt
-  browsesAnAccountFromTheAccountsTabWithPagingRangesJumpsAndDetail
+  browsesAnAccountFromTheAccountsTabWithPagingRangesJumpsAndDetail -> screens/terminal/src/commonTest/kotlin/com/moneymanager/screens/terminal/TransactionsPlaceTest.kt: browsesAnAccountFromTheAccountsPlaceWithPagingRangesJumpsAndDetail
 app/tui/src/commonTest/kotlin/com/moneymanager/tui/TuiAppTest.kt
-  opensTheStartupDatabaseWithTabsAndAFooter
-  switchesTabsAndTogglesTheHelpOverlay
-  withNoDatabaseToOpenTheChooserOpensTheTypedPath
-  quittingClosesTheOpenDatabaseAndEndsTheRun
-  aCloseThatFailedWhileSwitchingFailsTheRunAfterTheLastClose
-  aNarrowTerminalStillFitsEveryLine
+  opensTheStartupDatabaseWithTabsAndAFooter -> screens/terminal/src/commonTest/kotlin/com/moneymanager/screens/terminal/TerminalAppTest.kt: opensTheStartupDatabaseWithTabsAndAFooter
+  switchesTabsAndTogglesTheHelpOverlay -> screens/terminal/src/commonTest/kotlin/com/moneymanager/screens/terminal/TerminalAppTest.kt: switchesTabsAndTogglesTheHelpOverlay
+  withNoDatabaseToOpenTheChooserOpensTheTypedPath -> screens/terminal/src/commonTest/kotlin/com/moneymanager/screens/terminal/TerminalAppTest.kt: withNoDatabaseToOpenTheChooserOpensTheTypedPath
+  quittingClosesTheOpenDatabaseAndEndsTheRun -> screens/terminal/src/commonTest/kotlin/com/moneymanager/screens/terminal/TerminalAppTest.kt: quittingClosesTheOpenDatabaseAndEndsTheRun
+  aCloseThatFailedWhileSwitchingFailsTheRunAfterTheLastClose -> screens/terminal/src/commonTest/kotlin/com/moneymanager/screens/terminal/TerminalAppTest.kt: aCloseThatFailedWhileSwitchingFailsTheRunAfterTheLastClose
+  aNarrowTerminalStillFitsEveryLine -> screens/terminal/src/commonTest/kotlin/com/moneymanager/screens/terminal/TerminalAppTest.kt: aNarrowTerminalStillFitsEveryLine
 app/tui/src/commonTest/kotlin/com/moneymanager/tui/TuiWidgetsTest.kt
-  theLineEditorInsertsAtTheCursorAndDeletesAroundIt
-  aMultiSelectTicksWhatTheFilterLeavesUnderTheCursor
-  aSingleChoicePicksTheHighlightedItemOnEnterAndIgnoresTicks
-  theAccountsSelectionFollowsItsAccountWhenTheListChanges
-  aSecretIsAnsweredFromTheKeysTypedIntoItsDialog
-  escapeDeclinesAndAnEmptyTextAnswerTakesTheDefault
-  questionsFromConcurrentCallersOpenOneDialogAtATime
-  keysOutsideADialogAreLeftToTheScreen
-  onlyKeysMosaicCanNameReachTheComposition
-  aFrameRedrawsEveryRowFromTheTopWithoutScrolling
+  theLineEditorInsertsAtTheCursorAndDeletesAroundIt -> screens/terminal/src/commonTest/kotlin/com/moneymanager/screens/terminal/WidgetsTest.kt: theLineEditorInsertsAtTheCursorAndDeletesAroundIt
+  aMultiSelectTicksWhatTheFilterLeavesUnderTheCursor -> screens/terminal/src/commonTest/kotlin/com/moneymanager/screens/terminal/WidgetsTest.kt: aMultiSelectTicksWhatTheFilterLeavesUnderTheCursor
+  aSingleChoicePicksTheHighlightedItemOnEnterAndIgnoresTicks -> screens/terminal/src/commonTest/kotlin/com/moneymanager/screens/terminal/WidgetsTest.kt: aSingleChoicePicksTheHighlightedItemOnEnterAndIgnoresTicks
+  theAccountsSelectionFollowsItsAccountWhenTheListChanges -> screens/terminal/src/commonTest/kotlin/com/moneymanager/screens/terminal/WidgetsTest.kt: theSelectionFollowsItsLineWhenTheListChanges
+  aSecretIsAnsweredFromTheKeysTypedIntoItsDialog -> screens/terminal/src/commonTest/kotlin/com/moneymanager/screens/terminal/WidgetsTest.kt: aSecretIsAnsweredFromTheKeysTypedIntoItsDialog
+  escapeDeclinesAndAnEmptyTextAnswerTakesTheDefault -> screens/terminal/src/commonTest/kotlin/com/moneymanager/screens/terminal/WidgetsTest.kt: escapeDeclinesAndAnEmptyTextAnswerTakesTheDefault
+  questionsFromConcurrentCallersOpenOneDialogAtATime -> screens/terminal/src/commonTest/kotlin/com/moneymanager/screens/terminal/WidgetsTest.kt: questionsFromConcurrentCallersOpenOneDialogAtATime
+  keysOutsideADialogAreLeftToTheScreen -> screens/terminal/src/commonTest/kotlin/com/moneymanager/screens/terminal/WidgetsTest.kt: keysOutsideADialogAreLeftToTheScreen
+  onlyKeysMosaicCanNameReachTheComposition -> screens/terminal/src/commonTest/kotlin/com/moneymanager/screens/terminal/WidgetsTest.kt: onlyKeysMosaicCanNameReachTheComposition
+  aFrameRedrawsEveryRowFromTheTopWithoutScrolling -> screens/terminal/src/commonTest/kotlin/com/moneymanager/screens/terminal/WidgetsTest.kt: aFrameRedrawsEveryRowFromTheTopWithoutScrolling
 
 == Shared parts: pickers, dialogs, going back, passwords
 app/ui/components/src/commonTest/kotlin/com/moneymanager/ui/components/DateTimePickerFieldTest.kt
