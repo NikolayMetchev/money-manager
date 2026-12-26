@@ -10,12 +10,15 @@ import com.github.ajalt.clikt.parameters.options.multiple
 import com.github.ajalt.clikt.parameters.options.option
 import com.github.ajalt.clikt.parameters.types.enum
 import com.moneymanager.core.db.Ledger
+import com.moneymanager.core.imports.Adding
 import com.moneymanager.core.imports.ImportOutcome
 import com.moneymanager.core.imports.ImportRun
 import com.moneymanager.core.imports.Replaced
-import com.moneymanager.core.imports.addFolders
-import com.moneymanager.core.imports.download
-import com.moneymanager.core.imports.readAgain
+import com.moneymanager.core.imports.confirm
+import com.moneymanager.core.imports.prepareDownloads
+import com.moneymanager.core.imports.prepareFolders
+import com.moneymanager.core.imports.prepareReadAgain
+import com.moneymanager.core.imports.preview
 import com.moneymanager.core.queries.FolderEntry
 import com.moneymanager.core.queries.SetupQueries
 import com.moneymanager.core.strategy.FolderScanner
@@ -72,7 +75,7 @@ internal class ImportDirectoriesCommand : SuspendingCliktCommand(name = "dirs") 
     override fun help(context: Context): String = "Add what is new in the import folders, on this device and on Google Drive"
 
     override suspend fun run() {
-        runtime.import(folderNames = dirs) { it.addFolders(replaced) }
+        runtime.import(folderNames = dirs) { it.add(it.prepareFolders(), replaced) }
     }
 }
 
@@ -85,7 +88,7 @@ internal class ImportApisCommand : SuspendingCliktCommand(name = "apis") {
     override fun help(context: Context): String = "Download from every connection and read what came"
 
     override suspend fun run() {
-        runtime.import(strategyNames = strategies) { it.download(full) }
+        runtime.import(strategyNames = strategies) { it.add(it.prepareDownloads(full)) }
     }
 }
 
@@ -97,10 +100,7 @@ internal class ImportEverythingCommand : SuspendingCliktCommand(name = "all") {
     override fun help(context: Context): String = "Both `import dirs` and `import apis`"
 
     override suspend fun run() {
-        runtime.import {
-            it.addFolders(replaced)
-            it.download(full)
-        }
+        runtime.import { it.add(it.prepareFolders() + it.prepareDownloads(full), replaced) }
     }
 }
 
@@ -116,7 +116,7 @@ internal class ReadAgainCommand : SuspendingCliktCommand(name = "read-again") {
         """.trimIndent()
 
     override suspend fun run() {
-        runtime.import(folderNames = dirs) { it.readAgain(onlyThose = dirs.isNotEmpty()) }
+        runtime.import(folderNames = dirs) { it.add(it.prepareReadAgain(onlyThose = dirs.isNotEmpty())) }
     }
 }
 
@@ -133,19 +133,27 @@ private class Importing(
 ) {
     private val ledger: Ledger get() = session.ledger
 
-    suspend fun addFolders(replaced: ReplacedChoice?) {
+    suspend fun prepareFolders(): Adding {
         val platform = runtime.platform
         val browser = platform.browser(runtime.noBrowser, runtime.console.interactive, runtime.console::error)
         val scanner = FolderScanner(ledger.database, platform.localFolder, platform.driveFolder(session.vault, browser), run.device)
-        run.addFolders(scope, scanner, folders, replaced?.replaced ?: Replaced.ASK)
+        return run.prepareFolders(scope, scanner, folders)
     }
 
-    suspend fun download(full: Boolean) {
-        run.download(scope, session.vault, runtime.platform.http(), strategies, full)
-    }
+    suspend fun prepareDownloads(full: Boolean): Adding =
+        run.prepareDownloads(scope, session.vault, runtime.platform.http(), strategies, full)
 
-    suspend fun readAgain(onlyThose: Boolean) {
-        run.readAgain(scope, folders.takeIf { onlyThose })
+    suspend fun prepareReadAgain(onlyThose: Boolean): Adding = run.prepareReadAgain(scope, folders.takeIf { onlyThose })
+
+    /** Saves what was read as one change. */
+    suspend fun add(
+        adding: Adding,
+        replaced: ReplacedChoice? = null,
+    ) {
+        scope.report("Working out what it changes")
+        val previewed = run.preview(adding, replaced?.replaced ?: Replaced.ASK)
+        scope.report("Saving")
+        run.confirm(previewed)
     }
 }
 

@@ -6,10 +6,13 @@ import app.cash.sqldelight.async.coroutines.awaitAsOneOrNull
 import com.moneymanager.core.db.folderAccountForPath
 import com.moneymanager.core.db.isSkippedFolderPath
 import com.moneymanager.core.db.sql.MoneyManagerDatabase
+import com.moneymanager.core.engine.DownloadBatch
+import com.moneymanager.core.engine.Edit
 import com.moneymanager.core.engine.FileBatch
 import com.moneymanager.core.engine.FolderLink
 import com.moneymanager.core.engine.ImportPreview
 import com.moneymanager.core.engine.ImportRequest
+import com.moneymanager.core.engine.RequestDecision
 import com.moneymanager.core.engine.previewRequest
 import com.moneymanager.core.model.AccountRecord
 import com.moneymanager.core.model.ChangeStamp
@@ -28,9 +31,21 @@ import kotlin.time.Instant
 data class ScanProblem(
     val path: String,
     val reason: String,
+    /** Set when a person's answer lets the file be read. It is kept so that it needn't be fetched again. */
+    val waiting: WaitingFile? = null,
+)
+
+/** A file that was fetched but not read, with the place it would be linked to. */
+class WaitingFile internal constructor(
+    val file: SourceFile,
+    internal val link: FolderLink,
+    /** What was made of it: which strategies to choose from, or why it can't be read. */
+    val reading: FileReading,
 )
 
 class Replacement(
+    /** The new version. */
+    val source: SourceKey,
     val previousSource: Long,
     val previous: SourceKey,
     /** What was read of the new version, or null when it is [stored] already, from another place or time. */
@@ -38,12 +53,32 @@ class Replacement(
     val stored: Long?,
 )
 
-/** A scan is read-only until its preview is confirmed; the caller can keep replaced sources after seeing the report. */
+/**
+ * What folders, a person and connections bring, read and not saved. It is read-only until its preview is confirmed; the
+ * caller can keep replaced sources after seeing the report.
+ */
 class FolderScan internal constructor(
     private val database: MoneyManagerDatabase,
     private val request: ImportRequest,
     val problems: List<ScanProblem>,
 ) {
+    /** When it was read, and by which device. */
+    val time: ChangeStamp get() = request.time
+
+    /** Whether saving this would do nothing at all. */
+    val isEmpty: Boolean
+        get() =
+            with(request) {
+                files.isEmpty() && downloads.isEmpty() && folderLinks.isEmpty() && edits.isEmpty() && decisions.isEmpty()
+            }
+
+    /** The files and downloads that this would save. */
+    val files: List<FileBatch> get() = request.files
+    val downloads: List<DownloadBatch> get() = request.downloads
+
+    /** The files that are new or changed in folders, by the source each becomes, with where in the folder it is. */
+    val places: List<Pair<SourceKey, String>> get() = request.folderLinks.map { it.source to it.path }
+
     /** Where in the folder the files are that this would save. */
     val paths: List<String> get() = request.folderLinks.map { it.path }
 
@@ -56,7 +91,7 @@ class FolderScan internal constructor(
             // The same content at a new path replaces nothing.
             if (stored == previous) return@mapNotNull null
             val checksum = database.filesQueries.sourceChecksum(previous).awaitAsOne()
-            Replacement(previous, SourceKey(checksum), file, stored)
+            Replacement(link.source, previous, SourceKey(checksum), file, stored)
         }
 
     /** The files that are new or changed since the last scan. */
@@ -71,16 +106,83 @@ class FolderScan internal constructor(
      */
     suspend fun without(replaced: Set<SourceKey>): FolderScan {
         val ids = replaced.mapNotNull { database.filesQueries.fileByChecksum(it.value).awaitAsOneOrNull() }.toSet()
-        return only(request.folderLinks.filterNot { it.previousSource in ids && it.source !in replaced })
+        val links = request.folderLinks.filterNot { it.previousSource in ids && it.source !in replaced }
+        return only(links, unlinked(), request.downloads)
     }
 
-    /** One scan for each file, for saving the others when one of them is refused. */
-    fun fileByFile(): List<FolderScan> = request.folderLinks.map { only(listOf(it)) }
+    /** One for each file and download, for saving the others when one of them is refused. */
+    fun itemByItem(): List<FolderScan> =
+        request.folderLinks.map { only(listOf(it), emptyList(), emptyList()) } +
+            unlinked().map { only(emptyList(), listOf(it), emptyList()) } +
+            request.downloads.map { only(emptyList(), emptyList(), listOf(it)) }
 
-    private fun only(links: List<FolderLink>): FolderScan {
+    /** This with more in it. Two of one content are one source. */
+    operator fun plus(other: FolderScan): FolderScan =
+        FolderScan(
+            database,
+            request.copy(
+                files = (request.files + other.request.files).distinctBy { it.batch.source },
+                downloads = request.downloads + other.request.downloads,
+                folderLinks = request.folderLinks + other.request.folderLinks,
+            ),
+            problems + other.problems,
+        )
+
+    /** With the file of [waiting] read as [read], so that it is added with the rest. */
+    fun answered(
+        waiting: WaitingFile,
+        read: FileBatch,
+    ): FolderScan =
+        FolderScan(
+            database,
+            request.copy(
+                files = (request.files + read).distinctBy { it.batch.source },
+                folderLinks = request.folderLinks + waiting.link.copy(source = read.batch.source),
+            ),
+            problems.filterNot { it.waiting === waiting },
+        )
+
+    /** With what a person changes beside adding: saved with it, as one change. */
+    fun changing(
+        edits: List<Edit>,
+        decisions: List<RequestDecision> = emptyList(),
+    ): FolderScan = FolderScan(database, request.copy(edits = request.edits + edits, decisions = request.decisions + decisions), problems)
+
+    /** Without the file or download whose source is [source]. */
+    fun leaving(source: SourceKey): FolderScan =
+        FolderScan(
+            database,
+            request.copy(
+                files = request.files.filterNot { it.batch.source == source },
+                downloads = request.downloads.filterNot { it.batch.source == source },
+                folderLinks = request.folderLinks.filterNot { it.source == source },
+            ),
+            problems,
+        )
+
+    private fun unlinked(): List<FileBatch> {
+        val linked = request.folderLinks.map { it.source }.toSet()
+        return request.files.filterNot { it.batch.source in linked }
+    }
+
+    private fun only(
+        links: List<FolderLink>,
+        files: List<FileBatch>,
+        downloads: List<DownloadBatch>,
+    ): FolderScan {
         val linked = links.map { it.source }.toSet()
-        val files = request.files.filter { it.batch.source in linked }
-        return FolderScan(database, request.copy(files = files, folderLinks = links), problems)
+        val kept = request.files.filter { it.batch.source in linked } + files
+        return FolderScan(database, request.copy(files = kept, downloads = downloads, folderLinks = links), problems)
+    }
+
+    companion object {
+        /** What was brought without a folder. */
+        fun of(
+            database: MoneyManagerDatabase,
+            time: ChangeStamp,
+            files: List<FileBatch> = emptyList(),
+            downloads: List<DownloadBatch> = emptyList(),
+        ): FolderScan = FolderScan(database, ImportRequest(files.distinctBy { it.batch.source }, time, downloads = downloads), emptyList())
     }
 }
 
@@ -214,11 +316,16 @@ class FolderScanner(
                     return
                 }
             }
+            // Its source was erased, so this version of it stays away without even being fetched.
+            val erased = old != null && previous == null
+            if (erased && remoteVersion == old.version) return
             val bytes = source.download(entry.ref)
             val checksum = fileChecksum(bytes)
             val version = remoteVersion ?: "sha256:$checksum"
             val identity = SourceKey(checksum)
             val known = database.filesQueries.fileByChecksum(checksum).awaitAsOneOrNull()
+            // The erased content may also be here under another name. Added again by hand, it is known and only linked.
+            if (known == null && folders.erasedFolderVersion(version).awaitAsOne()) return
             if (known == null || !hasReading(known)) {
                 if (identity !in files) {
                     val account =
@@ -226,25 +333,14 @@ class FolderScanner(
                             val name = database.entitiesQueries.entityName(id).awaitAsOne()
                             AccountRecord(listOf(Fact(name)), emptyList())
                         }
-                    when (val reading = readFile(SourceFile(entry.name, bytes, account), time, strategies)) {
-                        is FileReading.Read -> {
-                            files[identity] = reading.file
-                        }
-
-                        is FileReading.CannotRead -> {
-                            problems += ScanProblem(path, reading.reason)
-                            return
-                        }
-
-                        FileReading.NotRecognised -> {
-                            problems += ScanProblem(path, "No strategy fits this file")
-                            return
-                        }
-
-                        is FileReading.Several -> {
-                            problems += ScanProblem(path, "Several strategies fit: ${reading.strategies.joinToString()}")
-                            return
-                        }
+                    val sourceFile = SourceFile(entry.name, bytes, account)
+                    val reading = readFile(sourceFile, time, strategies)
+                    if (reading is FileReading.Read) {
+                        files[identity] = reading.file
+                    } else {
+                        val link = FolderLink(folder, key, path, version, identity, old?.version, previous)
+                        problems += ScanProblem(path, reading.whyNot(), WaitingFile(sourceFile, link, reading))
+                        return
                     }
                 }
             }
@@ -258,6 +354,15 @@ class FolderScanner(
                 database.sourceLifecycleQueries.isSourceRemoved(source).awaitAsOne()
     }
 }
+
+/** Why a file that wasn't read wasn't, in words for a person. */
+fun FileReading.whyNot(): String =
+    when (this) {
+        is FileReading.Read -> error("It was read")
+        is FileReading.CannotRead -> reason
+        FileReading.NotRecognised -> "No strategy fits this file"
+        is FileReading.Several -> "Several strategies fit: ${strategies.joinToString()}"
+    }
 
 private fun child(
     parent: String,

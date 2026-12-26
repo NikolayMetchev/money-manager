@@ -144,6 +144,13 @@ ON CONFLICT (folder_id, file_key) DO UPDATE SET path = excluded.path, version = 
 folderFile:
 SELECT * FROM import_folder_file WHERE folder_id = ? AND file_key = ?;
 
+-- A file that was added from a folder has a source, until the source is erased.
+erasedFolderVersion:
+SELECT EXISTS (
+    SELECT 1 FROM import_folder_file WHERE version = ?
+    AND NOT EXISTS (SELECT 1 FROM import_folder_file_source WHERE file_id = import_folder_file.id)
+);
+
 linkFolderFile:
 INSERT INTO import_folder_file_source (file_id, source_id) VALUES (?, ?)
 ON CONFLICT (file_id) DO UPDATE SET source_id = excluded.source_id;

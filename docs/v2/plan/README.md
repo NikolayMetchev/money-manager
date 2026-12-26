@@ -420,10 +420,14 @@ balances are the same, on the files of the tests and on [real ones](#g-groundwor
 - [ ] **U10. Build:** Accounts, with orders and merging
 - [x] **U11. Design:** [Sources](../design/ui/sources.md), with adding and the report. One report, before and after, for everything
   that is added together: a normal month is a sentence and the balances, and only what isn't normal is unfolded.
-- [ ] **U11a. What adding needs from the engine.** A report says what its payments are and what caused them, and one report covers
-  files, folders, downloads and reading again before any of it is saved. What can't be read yet is kept, stored downloads can be
-  read again, and an erased file doesn't come back from its folder. The list is in [the
-  design](../design/ui/sources.md#what-has-to-be-added). Done before U12.
+- [x] **U11a. A report of what will be added.** It says what each payment was and is, which sources caused it, each source's
+  payments, the rows left out, the new accounts and the balances of the accounts that have statements. Files added by hand,
+  folders, downloads and files read again, also by strategy, are prepared, previewed and confirmed as one change. A question
+  about a file is answered without reading the rest again. An erased file doesn't come back from its folder.
+- [ ] **U11b. What arrives is kept.** `keep()`, so that a file nothing reads and a download not yet added aren't lost; why a
+  download went wrong; what a folder holds and wasn't added; stored downloads read again; adding without asking, for a
+  connection too; a confirmation that doesn't work it all out again; and pages that read what is saved while a preview runs.
+  The list is in [the design](../design/ui/sources.md#what-has-to-be-added). Done before U12.
 - [ ] **U12. Build:** Sources, with adding and the report
 - [x] **U13. Design:** [To do](../design/ui/todo.md). One list in three parts, one answer for all that share a question, the
   form of each kind, refusing and putting off, and the same question on the transaction and the account.
