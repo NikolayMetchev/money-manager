@@ -5,7 +5,11 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import com.moneymanager.core.queries.AccountKey
+import com.moneymanager.pages.accounts.AccountRef
+import com.moneymanager.pages.accounts.UnidentifiedRef
 import com.moneymanager.pages.frame.ChangeRef
+import com.moneymanager.pages.frame.PageRef
 import com.moneymanager.pages.frame.Place
 import com.moneymanager.pages.frame.TransactionRef
 import com.moneymanager.pages.parts.Standing
@@ -78,6 +82,18 @@ private fun PaneScope.Gone(
     }
 }
 
+/** The page of an account of an amount, opened at the transaction. */
+private fun accountRef(
+    key: AccountKey,
+    name: String,
+    transaction: Long,
+): PageRef? =
+    when (key) {
+        is AccountKey.Linked -> AccountRef(key.id, at = transaction)
+        is AccountKey.Named -> UnidentifiedRef(name)
+        is AccountKey.Comparison -> null
+    }
+
 @Composable
 private fun PaneScope.WhyOf(
     why: TransactionWhy,
@@ -113,6 +129,7 @@ private fun PaneScope.WhyOf(
                 name = amount.account,
                 figure = amount.figure,
                 under = amount.parts,
+                onName = accountRef(amount.key, amount.account, why.id)?.let { account -> { open(account) } },
                 onSource = { record -> record.line?.let { open(SourcePlaceRef(amount.leg, it)) } },
             )
         }

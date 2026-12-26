@@ -156,6 +156,8 @@ internal fun LazyListScope.paymentLines(
     scope: PaneScope,
     read: PageRead<Payments>,
     more: ReadMore,
+    /** The transaction that the list was opened at, which is marked until another is chosen. */
+    at: Long? = null,
 ) {
     val payments = (read as? PageRead.Ready)?.value ?: return
     if (payments.newer) item("newer") { TextAction(PageAction("Show newer", run = more.newer)) }
@@ -173,7 +175,7 @@ internal fun LazyListScope.paymentLines(
                     note = line.note,
                     after = line.after,
                     struck = line.struck,
-                    chosen = scope.chosen == TransactionRef(line.transaction),
+                    chosen = scope.chosen?.let { it == TransactionRef(line.transaction) } ?: (line.transaction == at),
                     onClick = { scope.open(TransactionRef(line.transaction)) },
                 )
             }

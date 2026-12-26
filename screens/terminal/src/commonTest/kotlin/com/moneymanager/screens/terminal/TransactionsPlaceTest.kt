@@ -70,6 +70,14 @@ class TransactionsPlaceTest {
                 val detail = screen { it.contains("According to") }
                 assertContains(detail, "Groceries 20.")
                 assertContains(detail, "History")
+
+                // An amount leads to its account, at this payment.
+                press("ArrowDown")
+                press("ArrowDown")
+                press("o")
+                screen { it.contains("Groceries 20.") && it.contains("Groceries 19.") && !it.contains("According to") }
+                press("Escape")
+                screen { it.contains("According to") }
                 press("Escape")
                 screen { it.contains("Groceries 19.") }
             }

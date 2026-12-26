@@ -121,7 +121,7 @@ class PdfSourceTest {
                     setContent { AppFrame(listOf(Payment(id), WhyScreens(pages))) }
                     onNodeWithText("Open it").performClick()
                     waitUntil(timeoutMillis = 30_000) { onAllNodesWithText("Example card").fetchSemanticsNodes().isNotEmpty() }
-                    onAllNodesWithText("Example card").onFirst().performClick()
+                    onAllNodes(opens("Why")).onFirst().performClick()
                     waitUntil(timeoutMillis = 30_000) { onAllNodesWithText("●", substring = true).fetchSemanticsNodes().isNotEmpty() }
                     onNode(hasText("card.pdf", substring = true) and hasText("●", substring = true)).performClick()
 

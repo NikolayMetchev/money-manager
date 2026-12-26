@@ -46,7 +46,7 @@ internal fun AccountPlace(
     scope: PlaceScope,
     ref: AccountRef,
 ) {
-    val state = scope.session.accountPages.getOrPut(ref.account) { AccountPageState(ref.at) }
+    val state = scope.session.accountPages.getOrPut(ref) { AccountPageState(ref.at) }
     val pages = scope.pages
     val width = scope.width
     val read =

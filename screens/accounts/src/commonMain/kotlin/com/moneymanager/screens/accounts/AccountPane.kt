@@ -27,6 +27,7 @@ import com.moneymanager.pages.accounts.PaymentFilter
 import com.moneymanager.pages.accounts.PaymentWindow
 import com.moneymanager.pages.accounts.Remedy
 import com.moneymanager.pages.accounts.Said
+import com.moneymanager.pages.accounts.dayText
 import com.moneymanager.pages.accounts.removeTyped
 import com.moneymanager.pages.frame.AccountQuestionsRef
 import com.moneymanager.pages.frame.BalanceCheckRef
@@ -42,6 +43,7 @@ import com.moneymanager.screens.parts.Answer
 import com.moneymanager.screens.parts.Asking
 import com.moneymanager.screens.parts.Choices
 import com.moneymanager.screens.parts.DateInput
+import com.moneymanager.screens.parts.DateWhileScrolling
 import com.moneymanager.screens.parts.DetailPage
 import com.moneymanager.screens.parts.Empty
 import com.moneymanager.screens.parts.Folded
@@ -58,6 +60,9 @@ import kotlin.time.Clock
 
 /** How many orders are listed. */
 private const val ORDERS_SHOWN = 200
+
+/** How much of a date and time is its day. */
+private const val DAY_LENGTH = 10
 
 private enum class Tab(
     val label: String,
@@ -117,6 +122,7 @@ private fun PaneScope.AccountDetail(
     val payments = read(pages, ref, filter, window) { pages.payments(ref.account, filter, window) }
     val listed = (payments.value as? PageRead.Ready)?.value
     val scrolling = rememberLazyListState()
+    val dates = remember(listed) { listed?.lines.orEmpty().associate { it.key to dayText(it.date.take(DAY_LENGTH)) } }
     if (tab == Tab.TRANSACTIONS) {
         OlderAsScrolled(scrolling, listed) { older++ }
         ScrolledTo(scrolling, listed, window.at)
@@ -134,76 +140,79 @@ private fun PaneScope.AccountDetail(
             },
             PageAction("Say what it is worth", writes = true) { show(Dialog.WORTH) }.takeIf { page.ours && page.assets.isNotEmpty() },
         )
-    DetailPage(
-        page.title,
-        facts = page.facts + listOfNotNull(page.after.ifEmpty { null }.takeIf { page.balances.isNotEmpty() }),
-        actions = actions,
-        back = back,
-        answer =
-            if (page.balances.isEmpty()) {
-                null
-            } else {
-                { Answer(page.balances) }
-            },
-        verdict = page.verdict.map { verdictLine(pages, page, it, asking, show) },
-        state = scrolling,
-    ) {
-        if (page.uncounted > 0) {
-            item("uncounted") { TextAction(PageAction("Open To do") { goTo(Place.TO_DO) }) }
-        }
-        holdingsPart(page.holdings) {
-            asset = it
-            tab = Tab.TRANSACTIONS
-        }
-        worthPart(page)
-        paidPart(page)
-        chartPart(chart)
-        item("tabs") {
-            val tabs = Tab.entries.filter { it != Tab.ORDERS || page.orders > 0 }
-            Choices(tabs, tab, { tab = it }, { it.label }, Modifier.padding(top = 6.dp, bottom = 8.dp))
-        }
-        when (tab) {
-            Tab.TRANSACTIONS -> {
-                item("filters") {
-                    Column(Modifier.padding(bottom = 6.dp), Arrangement.spacedBy(6.dp)) {
-                        TextInput(words, { words = it }, "Find in these payments")
-                        if (page.assets.size > 1) {
-                            PickerButton(
-                                chosenAsset?.symbol ?: "Asset",
-                                { query ->
-                                    PickerRows(
-                                        page.assets
-                                            .filter { it.symbol.contains(query, ignoreCase = true) }
-                                            .map { option -> PickerRow(option.symbol) { asset = option.symbol } },
-                                        listOf(PickerRow("Every asset") { asset = null }),
-                                    )
-                                },
-                            )
-                        }
-                        Folded(
-                            "Dates",
-                            datesOpen,
-                            { datesOpen = it },
-                            says = listOf(from, to).filter { it.isNotEmpty() }.joinToString(" to "),
-                        ) {
-                            DateInput(from, { from = it }, today, label = "From", onClear = { from = "" })
-                            DateInput(to, { to = it }, today, label = "To", onClear = { to = "" })
-                        }
-                        if (hideVoided || listed?.lines?.any { it is Payment && it.struck } == true) {
-                            val says = if (hideVoided) "Show what didn't happen" else "Hide what didn't happen"
-                            TextAction(PageAction(says) { hideVoided = !hideVoided })
+    // Fast scrolling goes past too many payments to read their dates.
+    DateWhileScrolling(scrolling, { dates[it] }) {
+        DetailPage(
+            page.title,
+            facts = page.facts + listOfNotNull(page.after.ifEmpty { null }.takeIf { page.balances.isNotEmpty() }),
+            actions = actions,
+            back = back,
+            answer =
+                if (page.balances.isEmpty()) {
+                    null
+                } else {
+                    { Answer(page.balances) }
+                },
+            verdict = page.verdict.map { verdictLine(pages, page, it, asking, show) },
+            state = scrolling,
+        ) {
+            if (page.uncounted > 0) {
+                item("uncounted") { TextAction(PageAction("Open To do") { goTo(Place.TO_DO) }) }
+            }
+            holdingsPart(page.holdings) {
+                asset = it
+                tab = Tab.TRANSACTIONS
+            }
+            worthPart(page)
+            paidPart(page)
+            chartPart(chart)
+            item("tabs") {
+                val tabs = Tab.entries.filter { it != Tab.ORDERS || page.orders > 0 }
+                Choices(tabs, tab, { tab = it }, { it.label }, Modifier.padding(top = 6.dp, bottom = 8.dp))
+            }
+            when (tab) {
+                Tab.TRANSACTIONS -> {
+                    item("filters") {
+                        Column(Modifier.padding(bottom = 6.dp), Arrangement.spacedBy(6.dp)) {
+                            TextInput(words, { words = it }, "Find in these payments")
+                            if (page.assets.size > 1) {
+                                PickerButton(
+                                    chosenAsset?.symbol ?: "Asset",
+                                    { query ->
+                                        PickerRows(
+                                            page.assets
+                                                .filter { it.symbol.contains(query, ignoreCase = true) }
+                                                .map { option -> PickerRow(option.symbol) { asset = option.symbol } },
+                                            listOf(PickerRow("Every asset") { asset = null }),
+                                        )
+                                    },
+                                )
+                            }
+                            Folded(
+                                "Dates",
+                                datesOpen,
+                                { datesOpen = it },
+                                says = listOf(from, to).filter { it.isNotEmpty() }.joinToString(" to "),
+                            ) {
+                                DateInput(from, { from = it }, today, label = "From", onClear = { from = "" })
+                                DateInput(to, { to = it }, today, label = "To", onClear = { to = "" })
+                            }
+                            if (hideVoided || listed?.lines?.any { it is Payment && it.struck } == true) {
+                                val says = if (hideVoided) "Show what didn't happen" else "Hide what didn't happen"
+                                TextAction(PageAction(says) { hideVoided = !hideVoided })
+                            }
                         }
                     }
+                    paymentLines(this@AccountDetail, payments.value, ReadMore({ older++ }, { newer++ }), ref.at)
                 }
-                paymentLines(this@AccountDetail, payments.value, ReadMore({ older++ }, { newer++ }))
-            }
 
-            Tab.ORDERS -> {
-                orderList(this@AccountDetail, orders, choice) { choice = it }
-            }
+                Tab.ORDERS -> {
+                    orderList(this@AccountDetail, orders, choice) { choice = it }
+                }
 
-            Tab.ABOUT -> {
-                aboutPart(this@AccountDetail, pages, about.value, asking, moving) { show(Dialog.ADD_FACT) }
+                Tab.ABOUT -> {
+                    aboutPart(this@AccountDetail, pages, about.value, asking, moving) { show(Dialog.ADD_FACT) }
+                }
             }
         }
     }

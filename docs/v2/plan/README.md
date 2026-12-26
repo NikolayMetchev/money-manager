@@ -450,8 +450,9 @@ balances are the same, on the files of the tests and on [real ones](#g-groundwor
   hundred thousand payments is previewed in over 20 seconds. Match [only what the change can
   reach](../design/import-engine/README.md#matching-everything-or-only-what-changed), with a test that both give the same.
   Done before U31.
-- [ ] **U10c. Accounts, from a payment and while scrolling.** The other side of a transaction leads to that account at the
-  same payment (the page can already open there), and the date is shown while scrolling fast. Done before U31.
+- [x] **U10c. Accounts, from a payment and while scrolling.** An account's name on the page of a transaction leads to that
+  account, at that payment, which is in the middle and marked; in the terminal it is `o` on an amount. While the payments
+  of an account are scrolled fast, their date is said over them (`DateWhileScrolling`, `screens/parts`). Done before U31.
 - [x] **U11. Design:** [Sources](../design/ui/sources.md), with adding and the report. One report, before and after, for everything
   that is added together: a normal month is a sentence and the balances, and only what isn't normal is unfolded.
 - [x] **U11a. A report of what will be added.** It says what each payment was and is, which sources caused it, each source's

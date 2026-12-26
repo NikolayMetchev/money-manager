@@ -403,6 +403,7 @@ private fun whyModel(
                 AmountPartModel(
                     leg.leg.id,
                     leg.leg.account.name,
+                    leg.leg.account.key,
                     figure(amount, symbol),
                     // A part is a share of the amount, so it has no direction of its own.
                     leg.parts.map { it.description to figure(it.amount.abs(), symbol, signs = Signs.NONE) },
