@@ -28,6 +28,10 @@ class Previewed internal constructor(
 
     /** What the request can't take, by its name, and why. It is left out of the report. */
     val refusals: List<Pair<String, String>> get() = refused.map { it.origin.name to it.reason }
+
+    /** Everything that a person is told besides the report, by what it is about: what was left out or held back, and why. */
+    val notes: List<Pair<String, String>>
+        get() = adding.attention.map { it.subject to it.reason } + held.map { it.second.subject to it.second.reason } + refusals
 }
 
 /** One try at saving: what it would do, and doing it. */

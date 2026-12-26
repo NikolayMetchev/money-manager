@@ -236,3 +236,13 @@ internal suspend fun fileChecksum(bytes: ByteArray): String =
         .hasher()
         .hash(bytes)
         .toHexString()
+
+/**
+ * A file that says nothing only because it isn't known which account it is for is one a person is asked about, rather
+ * than one that is added with all its rows unread.
+ */
+fun FileReading.askingForAccount(chosen: AccountRecord?): FileReading {
+    if (this !is FileReading.Read || chosen != null || file.batch.records.isNotEmpty()) return this
+    val noAccount = file.batch.unread.any { it.reason == ACCOUNT_NOT_CHOSEN }
+    return if (noAccount) FileReading.CannotRead(ACCOUNT_NOT_CHOSEN) else this
+}

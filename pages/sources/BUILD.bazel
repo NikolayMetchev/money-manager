@@ -1,0 +1,67 @@
+load("//bazel/kmp:defs.bzl", "kmp_library", "kmp_test")
+
+# gazelle:kmp_generate true
+# gazelle:kmp_targets android linuxArm64 linuxX64 macosArm64 mingwX64 web
+
+kmp_library(
+    name = "sources",
+    android = True,
+    common_srcs = glob(["src/commonMain/kotlin/**/*.kt"]),
+    native_targets = [
+        "linuxArm64",
+        "linuxX64",
+        "macosArm64",
+        "mingwX64",
+    ],
+    visibility = ["//visibility:public"],
+    web_targets = [
+        "wasmJs",
+        "js",
+    ],
+    deps = [
+        "//app/tasks",
+        "//core/db",
+        "//core/engine",
+        "//core/imports",
+        "//core/model",
+        "//core/queries",
+        "//core/strategy",
+        "//pages/frame",
+        "//pages/parts",
+        "//utils/bigdecimal",
+        "//utils/credentialvault",
+        "@maven_kmp//:kotlinx_coroutines_core",
+        "@maven_kmp//:kotlinx_datetime",
+    ],
+)
+
+kmp_test(
+    name = "test",
+    android = True,
+    associate = ":sources",
+    common_srcs = glob(["src/commonTest/kotlin/**/*.kt"]),
+    native_targets = [
+        "linuxArm64",
+        "linuxX64",
+        "macosArm64",
+        "mingwX64",
+    ],
+    web_targets = [
+        "wasmJs",
+        "js",
+    ],
+    deps = [
+        "//app/tasks",
+        "//bazel/kmp/deps:kotlin_test",
+        "//core/db",
+        "//core/queries",
+        "//core/strategy",
+        "//pages/parts",
+        "//test/core/db",
+        "//test/utils/credentialvault",
+        "//utils/credentialvault",
+        "//utils/importfilesource/core",
+        "@maven_kmp//:kotlinx_coroutines_core",
+        "@maven_kmp//:kotlinx_coroutines_test",
+    ],
+)

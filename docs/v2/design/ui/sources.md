@@ -424,21 +424,18 @@ questions about a file. **A file can be dropped anywhere in the app,** and "Add 
 - **A preview is worked out on a copy** of the database, so the pages show what is saved meanwhile. Confirming writes what
   was previewed, without working it out again. If anything was saved in between, it says so and writes nothing.
 
-**The queries, with the page** (U12), each with a limit in `QuerySpeedTest`:
+**The queries** came with the page: the list of sources (U12, `SourceQueries.listing`) and what the page of one says
+(`SourceQueries.overview`), each with a limit in `QuerySpeedTest`. Adding a folder is `addLocalFolder`. Still to come:
 
-- **`SourceQueries.list`:** by folder, connection or neither, with the filters above, sorted by the days covered, and with the
-  folders, device, day added, accounts, state and `SourceKey` of each. The count of each group. Those not read yet.
-- **`SourceQueries.source`:** one of them, for its page: its accounts and what it says of each, its stated balances with
-  whether they agree, and how many payments only it has.
-- **Its content:** what [Why](evidence.md#what-has-to-be-added) adds, and besides: rows filtered by outcome and text, a PDF's
-  lines and pages, the tables of a SQLite file (`platformSqliteFiles`), and a download's requests, with headers.
-- **`SourceQueries.coverage`:** for each account, the first and last day of each source that is its statement. A download
-  covers up to `api_download_coverage.covers_until`. Holes are found from these and `checkBalances`.
-- **How near a file is to each strategy:** a function beside `recognise` (`Table.kt`), which gives the missing and the unknown
-  columns, and the condition that failed.
-- **A download as a file,** written and read back.
-- **Functions for a folder's settings and its place.** The SQL is there (`ImportFolders.sq`), and only tests use it. Set-up
-  (U22) uses the same.
+- **What is covered** (U12a): `SourceQueries.coverage`, for each account the first and last day of each source that is its
+  statement. A download covers up to `api_download_coverage.covers_until`. Holes are found from these and `checkBalances`.
+- **The rest of the list** (U12b): the filters above, and the count of each group.
+- **The rest of a source's content** (U12b): what [Why](evidence.md#what-has-to-be-added) adds, rows filtered by outcome and
+  text, a PDF's lines and pages, the tables of a SQLite file (`platformSqliteFiles`), and a download's headers.
+- **How near a file is to each strategy** (U12b): a function beside `recognise` (`Table.kt`), which gives the missing and the
+  unknown columns, and the condition that failed.
+- **A download as a file** (U12b), written and read back.
+- **A folder's settings and its place** (U12b). The SQL is there (`ImportFolders.sq`). Set-up (U22) uses the same.
 
 ## What smaller front ends leave out
 
