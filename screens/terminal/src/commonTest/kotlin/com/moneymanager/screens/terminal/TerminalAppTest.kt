@@ -81,6 +81,8 @@ class TerminalAppTest {
                 val host = FakeHost(ledgers)
                 val controller = TerminalController(host)
                 runMosaicTest {
+                    // Wide enough for the footer to say all it says after a long temporary path, as Windows has.
+                    state.size.value = Terminal.Size(columns = 240, rows = 24)
                     val running = scope.launch { controller.run() }
                     setContentAndSnapshot { TerminalApp(controller) }
                     screen(::databaseOpen)

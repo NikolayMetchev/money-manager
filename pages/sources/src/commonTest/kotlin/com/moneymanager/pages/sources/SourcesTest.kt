@@ -13,7 +13,11 @@ import com.moneymanager.tasks.TaskManager
 import com.moneymanager.test.core.db.TEST_DEVICE
 import com.moneymanager.test.core.db.testLedgers
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.job
+import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -72,10 +76,23 @@ internal fun sources(
     val ledgers = testLedgers()
     val ledger = ledgers.store.open(ledgers.location)
     try {
-        Sources(ledger, backgroundScope, unlockedCredentialVault(), http).test()
+        withTasks { Sources(ledger, it, unlockedCredentialVault(), http).test() }
     } finally {
         ledger.close()
         ledgers.delete()
+    }
+}
+
+/**
+ * Gives [block] a scope for tasks, and stops them before it returns. A task that has said what came of it may not quite
+ * be over, and runs on another thread: a native program crashes if the database closes under it.
+ */
+internal suspend fun TestScope.withTasks(block: suspend (CoroutineScope) -> Unit) {
+    val job = Job(backgroundScope.coroutineContext.job)
+    try {
+        block(CoroutineScope(backgroundScope.coroutineContext + job))
+    } finally {
+        job.cancelAndJoin()
     }
 }
 

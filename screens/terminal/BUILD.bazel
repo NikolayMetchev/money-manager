@@ -3,7 +3,8 @@ load("//bazel/kmp:defs.bzl", "kmp_library", "kmp_test")
 # gazelle:kmp_generate true
 # gazelle:kmp_targets linuxArm64 linuxX64 macosArm64 mingwX64
 # gazelle:kmp_plugins compose
-# gazelle:kmp_test_size large
+# The native tests open a database each and take 7 minutes on Linux and more than 15 on a macOS runner.
+# gazelle:kmp_test_size enormous
 
 kmp_library(
     name = "terminal",
@@ -62,7 +63,7 @@ kmp_library(
 
 kmp_test(
     name = "test",
-    size = "large",
+    size = "enormous",
     associate = ":terminal",
     common_srcs = glob(["src/commonTest/kotlin/**/*.kt"]),
     native_targets = [
