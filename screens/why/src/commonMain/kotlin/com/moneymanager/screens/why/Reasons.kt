@@ -35,7 +35,7 @@ fun FactReasons(
     fact: FactPart,
     open: Boolean,
     onToggle: () -> Unit,
-    asking: Asking,
+    asking: WhyAsking,
     modifier: Modifier = Modifier,
     name: String = fact.name,
     figure: Figure? = null,
@@ -86,7 +86,7 @@ fun FactReasons(
 @Composable
 private fun SupportLines(
     support: Support,
-    asking: Asking,
+    asking: WhyAsking,
     onSource: ((RecordLine) -> Unit)?,
 ) {
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(2.dp)) {

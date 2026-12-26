@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.itemsIndexed
@@ -280,7 +281,7 @@ fun ListRow(
             if (about.isNotEmpty()) Remark(about, standing = standing)
         }
         if (after.isNotEmpty()) {
-            Words(after, Modifier.width(72.sp.asDp()), Theme.type.amount.copy(textAlign = TextAlign.End), Theme.colours.quiet)
+            Words(after, Modifier.widthIn(min = 72.sp.asDp()), Theme.type.amount.copy(textAlign = TextAlign.End), Theme.colours.quiet)
         }
     }
 }

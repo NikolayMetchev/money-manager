@@ -3,6 +3,7 @@ package com.moneymanager.core.queries
 import app.cash.sqldelight.async.coroutines.awaitAsList
 import com.moneymanager.bigdecimal.BigDecimal
 import com.moneymanager.core.db.sql.MoneyManagerDatabase
+import com.moneymanager.core.engine.fromLedgerUnits
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.atStartOfDayIn
@@ -448,6 +449,22 @@ class TransactionQueries(
             .map { it.asset to BigDecimal(it.amount) }
     }
 
+    /** Up to [limit] payments that went through [account] to somebody else, newest first. They don't change what it holds. */
+    suspend fun through(
+        account: Long,
+        limit: Int = MAX_PAGE_ROWS,
+    ): List<TransactionRow> =
+        database.transactionWithResult {
+            val ids =
+                database.accountPagesQueries
+                    .transactionsThroughAccount(account)
+                    .awaitAsList()
+                    .take(IN_LIMIT)
+            val positions =
+                positions(ids).sortedWith(compareByDescending<TransactionPosition> { it.date }.thenByDescending { it.id }).take(limit)
+            rows(TransactionFilter(), positions)
+        }
+
     /** The id of the newest transaction, for a list that starts there. */
     suspend fun newest(filter: TransactionFilter = TransactionFilter()): Long? =
         database.transactionWithResult { older(filter, NEWEST, 1).firstOrNull()?.id }
@@ -473,18 +490,26 @@ private fun startOfDay(date: String): Long = parseDate(date).atStartOfDayIn(Time
 internal suspend fun legLines(
     database: MoneyManagerDatabase,
     transactions: List<Long>,
-): Map<Long, List<LegLine>> =
-    transactions
+): Map<Long, List<LegLine>> {
+    val told = toldApart(database)
+    val parts =
+        transactions
+            .chunked(IN_LIMIT)
+            .flatMap { database.accountPagesQueries.subLegsByTransactions(it).awaitAsList() }
+            .groupBy({ it.leg_id }, { Part(it.description, fromLedgerUnits(it.amount)) })
+    return transactions
         .chunked(IN_LIMIT)
         .flatMap { database.queriesQueries.legsByTransactions(it).awaitAsList() }
         .groupBy({ it.transaction_id }) {
             val assetKey = assetKey(it.asset_id, it.asset)
             LegLine(
                 it.id,
-                AccountName(accountKey(it.account_id, it.account), it.account_name ?: it.account),
+                AccountName(accountKey(it.account_id, it.account), it.account_name ?: it.account, told[it.account_id].orEmpty()),
                 AssetName(assetKey, it.symbol ?: it.asset),
                 BigDecimal(it.amount),
                 it.event_date,
                 instantOf(it.timestamp, it.date_only),
+                parts = parts[it.id].orEmpty(),
             )
         }
+}

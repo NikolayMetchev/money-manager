@@ -28,7 +28,7 @@ internal fun PaneScope.TransactionPage(
         pages.transaction(ref.transaction) to pages.history(ref.transaction)
     }
     ReadContent(result) { [why, history] ->
-        val asking = rememberAsking(pages, ref.transaction)
+        val asking = rememberWhyAsking(pages, ref.transaction)
         if (why == null) {
             Gone(history, asking)
         } else {
@@ -41,7 +41,7 @@ internal fun PaneScope.TransactionPage(
 @Composable
 private fun PaneScope.Gone(
     history: History,
-    asking: Asking,
+    asking: WhyAsking,
 ) {
     DetailPage(
         "This payment is gone",
@@ -55,7 +55,7 @@ private fun PaneScope.Gone(
 private fun PaneScope.WhyOf(
     why: TransactionWhy,
     history: History,
-    asking: Asking,
+    asking: WhyAsking,
     ref: TransactionRef,
     extras: PageExtras,
 ) {

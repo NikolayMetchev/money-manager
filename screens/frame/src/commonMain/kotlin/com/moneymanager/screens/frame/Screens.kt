@@ -42,7 +42,7 @@ class PaneScope internal constructor(
 
     fun goTo(place: Place) = goes(place)
 
-    /** Leaves this page for the one it was opened from, as a form does once it is sent. */
+    /** Puts this page away, as after a form is sent or left: also when the page it was opened from is in sight beside it. */
     fun close() = closes()
 
     /**
