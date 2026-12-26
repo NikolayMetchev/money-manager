@@ -11,6 +11,7 @@ import com.moneymanager.core.db.ownCheck
 import com.moneymanager.core.model.ChangeStamp
 import com.moneymanager.core.model.Device
 import com.moneymanager.core.queries.StatusQueries
+import com.moneymanager.core.session.Databases
 import com.moneymanager.core.strategy.Catalogue
 import com.moneymanager.core.strategy.SourceFile
 import com.moneymanager.coroutines.ioDispatcher
@@ -18,6 +19,12 @@ import com.moneymanager.credentialvault.CredentialVault
 import com.moneymanager.pages.accounts.AccountsPages
 import com.moneymanager.pages.checks.ChecksPages
 import com.moneymanager.pages.checks.OwnCheck
+import com.moneymanager.pages.cloud.CloudPages
+import com.moneymanager.pages.database.CredentialsPages
+import com.moneymanager.pages.database.DatabasePages
+import com.moneymanager.pages.database.DatabasesPages
+import com.moneymanager.pages.database.DeviceRows
+import com.moneymanager.pages.database.rememberCheck
 import com.moneymanager.pages.frame.APPEARANCE
 import com.moneymanager.pages.frame.DeviceMemory
 import com.moneymanager.pages.frame.LAST_PLACE
@@ -44,10 +51,15 @@ import com.moneymanager.pages.todo.ToDoPages
 import com.moneymanager.pages.todo.ToDoSaves
 import com.moneymanager.pages.transactions.TransactionPages
 import com.moneymanager.pages.why.WhyPages
+import com.moneymanager.pages.wizard.StartPages
 import com.moneymanager.pages.wizard.WizardPages
 import com.moneymanager.remotestorage.RemoteStorageProviderFactory
+import com.moneymanager.remotestorage.googledrive.GOOGLE_DRIVE_PROVIDER_ID
+import com.moneymanager.remotestorage.googledrive.GoogleDriveCredentials
 import com.moneymanager.screens.accounts.AccountsScreens
 import com.moneymanager.screens.checks.ChecksScreens
+import com.moneymanager.screens.database.DatabaseOutside
+import com.moneymanager.screens.database.DatabaseScreens
 import com.moneymanager.screens.frame.Screens
 import com.moneymanager.screens.history.HistoryScreens
 import com.moneymanager.screens.overview.OverviewScreens
@@ -83,6 +95,9 @@ internal class App(
     val account: CloudAccount?,
     val providers: RemoteStorageProviderFactory,
     val scope: CoroutineScope,
+    val databases: Databases,
+    /** Waits for what is being saved. False when the person wants to stay. */
+    val settle: suspend () -> Boolean,
 ) {
     var appearance by mutableStateOf(memory.device[APPEARANCE])
 
@@ -101,7 +116,9 @@ internal class Session(
     private val today = { Clock.System.todayIn(TimeZoneContext.System.currentTimeZone()) }
     private val remembered = app.memory.database(ledger.location)
     val tasks = TaskManager(app.scope)
-    private val ownCheck = OwnCheck { ledger.ownCheck() }.also { check -> app.scope.launch(ioDispatcher) { check.run() } }
+    private val ownCheck =
+        OwnCheck(ran = { remembered.rememberCheck(today(), it) }) { ledger.ownCheck() }
+            .also { check -> app.scope.launch(ioDispatcher) { check.run() } }
 
     /** Every save that nobody waits for, which closing waits for. */
     val saves = SaveQueues(app.scope)
@@ -114,8 +131,34 @@ internal class Session(
     private val evidence = EntityEvidence(why)
     private val catalogue = CataloguePages(ledger, app.device) { Catalogue() }
     private val sharing = SharingPages(database, remembered, app.account, app.providers)
+    private val databasePages =
+        DatabasePages(ledger, remembered, ownCheck, CloudPages(app.databases, app.cloud, app.memory, app.scope, app.settle), app.account) {
+            id,
+            secret,
+            ->
+            CloudAccount(GOOGLE_DRIVE_PROVIDER_ID, GoogleDriveCredentials(id, secret).toConfig())
+        }
+    private val databasesPages =
+        DatabasesPages(
+            app.databases,
+            app.cloud,
+            StartPages(app.databases, app.cloud, DesktopPlaces, app.account),
+            DesktopPlaces,
+            app.scope,
+            beforeLeaving = ::leaveProblem,
+        )
+    private val deviceRows = DeviceRows(ledger, databasePages, databasesPages, app.cloud, app.vault)
     private val setup =
-        SetupPages(ledger, stamp, app.memory, computersName(), catalogue, app.vault, sharing) { app.appearance = it }
+        SetupPages(
+            ledger,
+            stamp,
+            app.memory,
+            computersName(),
+            catalogue,
+            app.vault,
+            sharing,
+            deviceRows::row,
+        ) { app.appearance = it }
 
     private val setupOutside =
         SetupOutside(
@@ -125,6 +168,13 @@ internal class Session(
         )
 
     val people = LedgerPages(database)::people
+
+    private suspend fun leaveProblem(): String? =
+        when {
+            tasks.tasks.value.any { it.isRunning } -> "Wait for what is running to finish, or stop it"
+            !app.settle() -> "Something is still being saved"
+            else -> null
+        }
 
     /** Reads files that a person dropped on the window, for a report of what adding them would do. */
     fun add(files: List<SourceFile>) = sources.runs.addFiles(files)
@@ -183,7 +233,13 @@ internal class Session(
             },
             toDo,
             history,
-            SetupScreens(setup, evidence, runWizard, setupOutside),
+            SetupScreens(setup, evidence, runWizard, setupOutside, app.vault.state),
+            DatabaseScreens(
+                databasePages,
+                databasesPages,
+                CredentialsPages(app.vault),
+                DatabaseOutside({ chooseDatabase(save = false) }, { chooseDatabase(save = true, suggested = it) }),
+            ),
         )
     }
 }

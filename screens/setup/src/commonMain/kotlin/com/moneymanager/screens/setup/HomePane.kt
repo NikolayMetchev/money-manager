@@ -1,6 +1,7 @@
 package com.moneymanager.screens.setup
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import com.moneymanager.pages.parts.PageAction
 import com.moneymanager.pages.setup.SetupPages
@@ -11,13 +12,16 @@ import com.moneymanager.screens.parts.PageColumn
 import com.moneymanager.screens.parts.PageHeading
 import com.moneymanager.screens.parts.Section
 import com.moneymanager.screens.parts.TextAction
+import kotlinx.coroutines.flow.Flow
 
 @Composable
 internal fun PaneScope.HomePane(
     pages: SetupPages,
     onWizard: (() -> Unit)?,
+    deviceChanges: Flow<Any>,
 ) {
-    val result by read(pages) { pages.home() }
+    val device by deviceChanges.collectAsState(Unit)
+    val result by read(pages, device) { pages.home() }
     ReadContent(result) { rows ->
         PageColumn {
             PageHeading("Set-up")

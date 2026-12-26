@@ -19,10 +19,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.moneymanager.compose.filepicker.rememberFolderPicker
+import com.moneymanager.pages.cloud.Connected
 import com.moneymanager.pages.parts.PageAction
 import com.moneymanager.pages.setup.DefaultsPage
 import com.moneymanager.pages.sources.SourcePages
-import com.moneymanager.pages.wizard.Connected
 import com.moneymanager.pages.wizard.Wizard
 import com.moneymanager.pages.wizard.WizardFolder
 import com.moneymanager.pages.wizard.WizardPages

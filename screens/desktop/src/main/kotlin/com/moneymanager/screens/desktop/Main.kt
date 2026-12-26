@@ -129,7 +129,8 @@ private suspend fun run(
         )
     val databases = Databases(store, settings, cloud)
     val account = CloudAccount(GOOGLE_DRIVE_PROVIDER_ID).takeIf { GoogleOAuthDefaults.isConfigured }
-    val app = App(memory, cloud, vault, account, providers, scope)
+    val leaving = Leaving()
+    val app = App(memory, cloud, vault, account, providers, scope, databases, leaving::settle)
 
     // What can be opened without asking is opened before the window; anything else is chosen in it.
     var gone: String? = null
@@ -158,7 +159,6 @@ private suspend fun run(
             ledger.database.applyRequest(ImportRequest(files, ChangeStamp(Clock.System.now(), app.device()))).requireSaved()
         }
         val start = StartPages(databases, cloud, DesktopPlaces, account, gone)
-        val leaving = Leaving()
         val cloudPages = CloudPages(databases, cloud, memory, scope, leaving::settle)
         application(exitProcessOnExit = false) { MainWindow(app, databases, start, cloudPages, leaving) }
     } finally {

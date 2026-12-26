@@ -38,6 +38,7 @@ import com.moneymanager.screens.parts.Symbol
 import com.moneymanager.screens.parts.TextAction
 import com.moneymanager.screens.parts.Theme
 import com.moneymanager.screens.parts.Words
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 import kotlin.time.Duration.Companion.hours
 import kotlin.time.TimeSource
@@ -56,12 +57,7 @@ fun CloudHeader(
     vault: CredentialVault,
 ) {
     val state by pages.status().collectAsState(null)
-    var busy by remember { mutableStateOf<String?>(null) }
-    var failed by remember { mutableStateOf<String?>(null) }
-    var choosing by remember { mutableStateOf(false) }
-    var password by remember { mutableStateOf<CloudOffer?>(null) }
-    var wrong by remember { mutableStateOf(false) }
-    val scope = rememberCoroutineScope()
+    val acting = rememberCloudActing(pages, vault)
     val focused = LocalWindowInfo.current.isWindowFocused
     var looked by remember { mutableStateOf<TimeSource.Monotonic.ValueTimeMark?>(null) }
 
@@ -72,14 +68,38 @@ fun CloudHeader(
             val seen = pages.look() ?: return@LaunchedEffect
             // The sign-in is in the credentials file, so opening such a database asks for its password, once.
             if (seen.trouble == CloudTrouble.CREDENTIALS_LOCKED) {
-                busy = "Looking in the cloud"
-                pages.check()
-                busy = null
+                acting.look()
             }
         }
     }
 
-    fun run(
+    val lines = state?.let(::cloudLines) ?: return
+    CloudBar(lines, acting.busy, acting.failed, acting::start)
+    acting.Questions()
+}
+
+/** What the offers of a database with a copy in the cloud do, with what they ask. The header and Set-up share it. */
+class CloudActing internal constructor(
+    private val pages: CloudPages,
+    private val vault: CredentialVault,
+    private val scope: CoroutineScope,
+) {
+    var busy by mutableStateOf<String?>(null)
+        private set
+    var failed by mutableStateOf<String?>(null)
+        private set
+    private var choosing by mutableStateOf(false)
+    private var password by mutableStateOf<CloudOffer?>(null)
+    private var wrong by mutableStateOf(false)
+
+    /** Looks, which signs in if need be. */
+    internal suspend fun look() {
+        busy = "Looking in the cloud"
+        pages.check()
+        busy = null
+    }
+
+    private fun run(
         what: String,
         work: suspend () -> CloudDone,
     ) {
@@ -130,18 +150,29 @@ fun CloudHeader(
         }
     }
 
-    val lines = state?.let(::cloudLines) ?: return
-    if (busy != null) CredentialsPrompt(vault)
-    CloudBar(lines, busy, failed, ::start)
-    password?.let { offer ->
-        PasswordDialog(offer.label, wrong, onClose = {
-            password = null
-            wrong = false
-        }) { typed ->
-            run(offer.label) { if (offer == CloudOffer.UPLOAD) pages.upload(typed) else pages.download(typed) }
+    /** The dialogs that an offer opens. Draw them once, wherever [start] is called from. */
+    @Composable
+    fun Questions() {
+        if (busy != null) CredentialsPrompt(vault)
+        password?.let { offer ->
+            PasswordDialog(offer.label, wrong, onClose = {
+                password = null
+                wrong = false
+            }) { typed ->
+                run(offer.label) { if (offer == CloudOffer.UPLOAD) pages.upload(typed) else pages.download(typed) }
+            }
         }
+        if (choosing) TwoCopiesDialog(pages) { choosing = false }
     }
-    if (choosing) TwoCopiesDialog(pages) { choosing = false }
+}
+
+@Composable
+fun rememberCloudActing(
+    pages: CloudPages,
+    vault: CredentialVault,
+): CloudActing {
+    val scope = rememberCoroutineScope()
+    return remember(pages, vault) { CloudActing(pages, vault, scope) }
 }
 
 @Composable

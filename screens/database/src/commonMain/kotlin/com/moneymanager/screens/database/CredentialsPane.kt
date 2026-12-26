@@ -1,0 +1,124 @@
+package com.moneymanager.screens.database
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Row
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.unit.dp
+import com.moneymanager.pages.database.CredentialsPages
+import com.moneymanager.pages.parts.Outcome
+import com.moneymanager.pages.parts.PageAction
+import com.moneymanager.screens.frame.PaneScope
+import com.moneymanager.screens.parts.AppDialog
+import com.moneymanager.screens.parts.CredentialsPrompt
+import com.moneymanager.screens.parts.Form
+import com.moneymanager.screens.parts.PageColumn
+import com.moneymanager.screens.parts.PageHeading
+import com.moneymanager.screens.parts.PasswordInput
+import com.moneymanager.screens.parts.Problem
+import com.moneymanager.screens.parts.Remark
+import com.moneymanager.screens.parts.Section
+import com.moneymanager.screens.parts.TextAction
+import com.moneymanager.screens.parts.Words
+import kotlinx.coroutines.launch
+
+@Composable
+internal fun PaneScope.CredentialsPane(
+    pages: CredentialsPages,
+    outside: DatabaseOutside,
+) {
+    val state by pages.state.collectAsState()
+    var failed by remember { mutableStateOf<String?>(null) }
+    var changing by remember { mutableStateOf(false) }
+    // The file that a person chose to use instead, until its password is typed.
+    var another by remember { mutableStateOf<String?>(null) }
+    val scope = rememberCoroutineScope()
+    val card = pages.card(state)
+
+    fun work(run: suspend () -> Outcome) {
+        failed = null
+        scope.launch {
+            val done = run()
+            if (done is Outcome.Refused) failed = done.why
+        }
+    }
+
+    CredentialsPrompt(pages.vault)
+    PageColumn {
+        PageHeading("Credentials", back = back)
+        Words(card.stands)
+        card.file?.let { Remark(it) }
+        Remark("Keys and sign-ins are kept in a file of their own, encrypted with a password, so that a new database keeps them.")
+        failed?.let { Problem(it) }
+        Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+            when {
+                card.unlocked -> TextAction(PageAction("Lock now") { work { pages.lock() } })
+                card.exists -> TextAction(PageAction("Unlock") { work { pages.unlock() } })
+                card.file != null -> TextAction(PageAction("Make one") { work { pages.unlock() } })
+            }
+            outside.chooseNew?.takeIf { card.unlocked }?.let { choose ->
+                TextAction(
+                    PageAction("Move…") {
+                        scope.launch { choose("money-manager.credentials")?.let { work { pages.move(it) } } }
+                    },
+                )
+            }
+            outside.chooseFile?.let { choose ->
+                TextAction(PageAction("Use another…") { scope.launch { another = choose() } })
+            }
+        }
+        card.holds?.let { holds ->
+            Section("What is in it", aside = holds) {
+                card.connections.forEach { Words(it) }
+            }
+            TextAction(PageAction("Change the password…") { changing = true })
+        }
+    }
+    if (changing) {
+        ChangePasswordDialog({ changing = false }) { password ->
+            changing = false
+            work { pages.changePassword(password) }
+        }
+    }
+    another?.let { path ->
+        var password by remember(path) { mutableStateOf("") }
+        AppDialog("Use another file", onDismiss = { another = null }) {
+            Form(
+                PageAction("Use it", password.isNotEmpty()) {
+                    another = null
+                    work { pages.useAnother(path, password) }
+                },
+                { another = null },
+            ) {
+                Remark(path)
+                PasswordInput(password, { password = it }, "Its password")
+            }
+        }
+    }
+}
+
+@Composable
+private fun ChangePasswordDialog(
+    onClose: () -> Unit,
+    onChange: (String) -> Unit,
+) {
+    var password by remember { mutableStateOf("") }
+    var again by remember { mutableStateOf("") }
+    AppDialog("Change the password", onDismiss = onClose) {
+        Form(PageAction("Change it", password.isNotEmpty() && password == again) { onChange(password) }, onClose) {
+            PasswordInput(password, { password = it }, "New password")
+            PasswordInput(
+                again,
+                { again = it },
+                "New password again",
+                error = "They aren't the same".takeIf { again.isNotEmpty() && again != password },
+            )
+            Remark("A forgotten password can't be got back.")
+        }
+    }
+}

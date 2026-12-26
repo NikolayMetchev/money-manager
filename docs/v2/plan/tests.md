@@ -93,7 +93,7 @@ A check compares the list with the code and with this page. It fails when
 - [ ] Files, downloads and the timeline: **111**. U12, U12a, U12b, U12c, U12d, U12e
 - [ ] Payslips and P60s: **65**. U16, U16b, S3
 - [ ] Reconciliation: **54**. U14, U18
-- [ ] Settings: **9**. U22a, U22b
+- [x] Settings: **9**. U22a, U22b
 - [ ] Whole journeys through the app, the wizard, errors: **87**. The page where each journey ends
 
 ## New kinds of test
@@ -163,6 +163,9 @@ differently](../differences/import-engine/README.md#what-will-behave-differently
 | Strategy library: busy flag is cleared when a sync operation fails; reconnect forces a fresh sign-in even when already signed in; reconnect fails when the library is not connected | The library keeps a busy flag and signs in again | The library is given a folder that is signed in | Signing in and showing that it is busy are the screen's (U22a), and the Drive connection's that the folder comes from |
 | Settings: aConflictOffersBothDirectionsAndAPullableRowATickbox | A row that only Drive has is ticked to be taken | Sync takes every strategy that only one side changed | [Sharing](../design/ui/setup-imports.md#sharing-between-devices) asks only about what both changed |
 | Settings: theAssetListAndADatabasesOwnAssetsReadDifferently | The library holds the asset list and a database's own assets, told apart by name | The library holds strategies only; own names are a file taken from People, and the published list is in the catalogue | [Taking names to another database](../design/database/entities.md#taking-names-to-another-database) |
+| Settings: truncatesToOneDecimalPlace | What takes up space is shown in percent of the file | Each part is shown with its size | A person asks how large it is, not what share |
+| Settings: maintenanceOperationsShowHowLongTheyTook | Buttons to reindex, vacuum, analyze and refresh the views, each with how long it took | One button, Tidy up, which says how much smaller the database is | v2 has no views to refresh, and the rest is not a person's to do |
+| Settings: updatingTheCryptoListReportsTheCountThenTheFailure | A button updates the list of coins | The list comes with the catalogue | [The catalogue](../design/ui/setup-imports.md#the-catalogue) is where published lists are taken from |
 | Starling: a reported balance in an unknown currency fails its item only; an item in an unknown currency fails on its own and the rest still import | A currency code no asset has fails the item | It is a new asset, shown by its code | [When nothing fits, the asset is new](../design/import-engine/accounts.md#assets): only an amount with no asset at all is set aside, and a code is one |
 | Wise: a refunded row imports as a zero-amount transfer | A refunded row books a transfer of nothing | It is left out | A line of nothing moves no money, so it is no event; the rows that refunded it are what happened |
 | Wise statement: a payee name already in use gets the account number in its name; a new account takes a name nothing holds even when the name with the number is taken | A new account's name is made unique by adding its number | Two accounts may share a name | An account is known by its identifiers, not its name, so a name never has to be unique and nothing is renamed to make it so |

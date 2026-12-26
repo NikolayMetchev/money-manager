@@ -89,7 +89,7 @@ app/model/core/src/webTest/kotlin/com/moneymanager/domain/DeviceInfoProviderTest
 
 == Creating, opening, backing up and shrinking a database, and its drivers
 app/db/core/src/commonTest/kotlin/com/moneymanager/database/DatabaseSizeBreakdownTest.kt
-  getDbSizeBreakdownReturnsSortedRowsWhenDbstatIsAvailable
+  getDbSizeBreakdownReturnsSortedRowsWhenDbstatIsAvailable -> core/db/src/commonTest/kotlin/com/moneymanager/core/db/SpaceTest.kt: the_size_is_told_in_parts_with_the_largest_first
 app/db/core/src/commonTest/kotlin/com/moneymanager/database/DatabaseSnapshotAndShrinkTest.kt
   truncateEmptiesMaterializedViewsAndFullRefreshRebuilds -> differs
   truncateDropsTransferAttributeIndexesAndFullRefreshRestoresThemAsInTheSchema -> differs
@@ -2998,12 +2998,12 @@ app/ui/imports/reconciliation/src/commonTest/kotlin/com/moneymanager/ui/screens/
 
 == Settings
 app/ui/settings/src/commonTest/kotlin/com/moneymanager/ui/screens/settings/DatabaseSizePercentageTest.kt
-  truncatesToOneDecimalPlace
+  truncatesToOneDecimalPlace -> differs
 app/ui/settings/src/commonTest/kotlin/com/moneymanager/ui/screens/settings/SettingsCardsTest.kt
-  maintenanceOperationsShowHowLongTheyTook
-  maintenanceFailuresSayWhichOperationFailed
-  updatingTheCryptoListReportsTheCountThenTheFailure
-  sampleDataIsGeneratedOnlyAfterTheWarningAndAFailureIsShown
+  maintenanceOperationsShowHowLongTheyTook -> differs
+  maintenanceFailuresSayWhichOperationFailed -> pages/database/src/jvmTest/kotlin/com/moneymanager/pages/database/DatabasePagesTest.kt: a locked database cannot be tidied but can be copied
+  updatingTheCryptoListReportsTheCountThenTheFailure -> differs
+  sampleDataIsGeneratedOnlyAfterTheWarningAndAFailureIsShown -> pages/database/src/jvmTest/kotlin/com/moneymanager/pages/database/DatabasePagesTest.kt: making sample data says why when it cannot be made
 app/ui/settings/src/commonTest/kotlin/com/moneymanager/ui/screens/settings/StrategyItemListTest.kt
   rowsAreGroupedAndSyncedStartsCollapsed -> screens/setup/src/jvmTest/kotlin/com/moneymanager/screens/setup/SetupInwardsScreensTest.kt: strategies are in two groups and the unused one opens and closes
   clickingAGroupHeaderTogglesIt -> screens/setup/src/jvmTest/kotlin/com/moneymanager/screens/setup/SetupInwardsScreensTest.kt: strategies are in two groups and the unused one opens and closes
