@@ -4,9 +4,10 @@ import app.cash.sqldelight.async.coroutines.awaitAsList
 import app.cash.sqldelight.async.coroutines.awaitAsOne
 import app.cash.sqldelight.async.coroutines.awaitAsOneOrNull
 import com.moneymanager.bigdecimal.BigDecimal
-import com.moneymanager.core.db.calendarForAccount
+import com.moneymanager.core.db.accountLocationsInForce
 import com.moneymanager.core.db.preserveTransactionVersion
 import com.moneymanager.core.db.sql.MoneyManagerDatabase
+import com.moneymanager.core.db.survivorOf
 import com.moneymanager.core.model.AccountRecord
 import com.moneymanager.core.model.AssetRecord
 import com.moneymanager.core.model.ChangeStamp
@@ -75,7 +76,8 @@ internal suspend fun MoneyManagerDatabase.recordsForMatching(): List<Record> {
             .groupBy({ it.record_line_id }, { SubLine(it.description, fromLedgerUnits(it.amount)) })
     val ranges = attributesQueries.eventTimeRanges().awaitAsList().groupBy({ it.record_id }, { it.name to it.time_bound })
     val calendars = mutableMapOf<Long, MatchingCalendar>()
-    val accountCalendars = mutableMapOf<Long, Long?>()
+    val locations = accountLocationsInForce()
+    val merges = activeMerges()
     val default = settingsQueries.defaultLocation().awaitAsOneOrNull()
     val voids = ledgerQueries.voidRecords().awaitAsList().associate { it.record_id to it.reason }
     val adoptions = this.adoptions()
@@ -85,7 +87,7 @@ internal suspend fun MoneyManagerDatabase.recordsForMatching(): List<Record> {
     return ledgerQueries.recordsForMatching(WORKED_OUT_SET_ASIDE, adoptions.records).awaitAsList().groupBy { it.id }.map { [id, lines] ->
         val first = lines.first()
         val own = lines.firstOrNull { it.standing == "OWN" }
-        val calendarId = own?.account_id?.let { accountCalendars.getOrPut(it) { this.calendarForAccount(it) } } ?: default
+        val calendarId = own?.account_id?.let { locations[survivorOf(it, merges)] } ?: default
         val calendar =
             calendarId?.let { calendar ->
                 calendars.getOrPut(calendar) {

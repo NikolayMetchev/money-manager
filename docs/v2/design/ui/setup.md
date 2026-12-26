@@ -341,7 +341,7 @@ People, assets and categories are reached from Set-up, from any mention of them,
 - **A favourite can be set and cleared.** `person_favourite` is read and never written. It becomes `Edit.Favourite`.
 - **An asset's kind, decimals and symbol can be chosen.** Kind and decimals are typed facts, as a source's are. The symbol
   is a decision, whose SQL is there and has no function (`chooseAssetSymbol`).
-- **Details of a person and an asset** are written by the edit that [U9a adds](accounts.md#what-has-to-be-added) for accounts.
+- **Details of a person and an asset** are written by `Edit.Set`, with `Setting.Detail`, as an account's are.
 - **A category is removed with those inside it moved up, as one change.** `removeCategory` refuses while it has any.
 
 **The queries, with the page** (U22), each with a limit in `QuerySpeedTest`:

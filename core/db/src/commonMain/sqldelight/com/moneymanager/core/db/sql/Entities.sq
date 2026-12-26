@@ -78,7 +78,7 @@ CREATE TABLE entity_history (
     fact TEXT NOT NULL CHECK (fact IN (
         'SHOWN_NAME', 'NAME', 'NOT_NAME', 'PATTERN', 'INSTITUTION_NAME', 'IDENTIFIER', 'NOT_IDENTIFIER',
         'ATTRIBUTE', 'MERGED_INTO',
-        'OWNER', 'NOT_OWNER', 'THROUGH', 'FEE_ACCOUNT', 'LOCATION',
+        'OWNER', 'NOT_OWNER', 'THROUGH', 'NOT_THROUGH', 'FEE_ACCOUNT', 'LOCATION',
         'FAVOURITE',
         'SHOWN_SYMBOL', 'ASSET_KIND', 'DECIMALS'
     )),
@@ -300,7 +300,12 @@ FROM account_record_through AS said
 JOIN entity_record_fact ON entity_record_fact.id = said.fact_id
 JOIN active_entity_record ON active_entity_record.id = entity_record_fact.entity_record_id
 JOIN entity_record_entity ON entity_record_entity.entity_record_id = entity_record_fact.entity_record_id
-JOIN account ON account.id = entity_record_entity.entity_id;
+JOIN account ON account.id = entity_record_entity.entity_id
+WHERE NOT EXISTS (
+    SELECT 1 FROM decision_account_not_through AS refused
+    JOIN decision_in_force ON decision_in_force.decision_id = refused.decision_id
+    WHERE refused.account_id = entity_record_entity.entity_id AND refused.pattern = said.pattern
+);
 
 insertAccount:
 INSERT INTO account (id) VALUES (?);
@@ -539,11 +544,51 @@ JOIN entity_record_fact ON entity_record_fact.id = account_record_owner.fact_id
 JOIN active_entity_record ON active_entity_record.id = entity_record_fact.entity_record_id
 ORDER BY entity_record_fact.id;
 
+-- Without the ways that a person refused. A record is about the account refused them if it was taken to be it, or shares a
+-- name or an identifier with it.
 identityReportThrough:
 SELECT entity_record_fact.entity_record_id, account_record_through.pattern FROM account_record_through
 JOIN entity_record_fact ON entity_record_fact.id = account_record_through.fact_id
 JOIN active_entity_record ON active_entity_record.id = entity_record_fact.entity_record_id
+WHERE NOT EXISTS (
+    SELECT 1 FROM decision_account_not_through AS refused
+    JOIN decision_in_force ON decision_in_force.decision_id = refused.decision_id
+    WHERE refused.pattern = account_record_through.pattern AND (
+        EXISTS (
+            SELECT 1 FROM entity_record_entity
+            WHERE entity_record_entity.entity_record_id = active_entity_record.id AND entity_record_entity.entity_id = refused.account_id
+        )
+        OR EXISTS (
+            SELECT 1 FROM entity_record_fact AS said
+            JOIN entity_record_name ON entity_record_name.fact_id = said.id
+            JOIN entity_name ON entity_name.name_key = entity_record_name.name_key
+            WHERE said.entity_record_id = active_entity_record.id AND entity_name.entity_id = refused.account_id
+        )
+        OR EXISTS (
+            SELECT 1 FROM entity_record_fact AS said
+            JOIN entity_record_identifier ON entity_record_identifier.fact_id = said.id
+            JOIN entity_identifier ON entity_identifier.type_id = entity_record_identifier.type_id
+                AND entity_identifier.value = entity_record_identifier.value
+            WHERE said.entity_record_id = active_entity_record.id AND entity_identifier.entity_id = refused.account_id
+        )
+    )
+)
 ORDER BY entity_record_fact.id;
+
+typedThroughFacts:
+SELECT account_record_through.fact_id FROM typed_entity_record
+JOIN active_entity_record ON active_entity_record.id = typed_entity_record.entity_record_id
+JOIN entity_record_fact ON entity_record_fact.entity_record_id = active_entity_record.id
+JOIN account_record_through ON account_record_through.fact_id = entity_record_fact.id
+WHERE typed_entity_record.entity_id = ? AND account_record_through.pattern = ?;
+
+throughSaidBySources:
+SELECT COUNT(*) FROM account_record_through
+JOIN entity_record_fact ON entity_record_fact.id = account_record_through.fact_id
+JOIN active_entity_record ON active_entity_record.id = entity_record_fact.entity_record_id
+JOIN entity_record_entity ON entity_record_entity.entity_record_id = active_entity_record.id
+WHERE entity_record_entity.entity_id = ? AND account_record_through.pattern = ?
+AND NOT EXISTS (SELECT 1 FROM typed_entity_record WHERE typed_entity_record.entity_record_id = active_entity_record.id);
 
 institutionNames:
 SELECT institution, name_key, entity_id FROM institution_entity_name WHERE kind = ? ORDER BY institution, name_key;
@@ -561,13 +606,40 @@ ORDER BY decision_entity_name.entity_id;
 -- An entity gone in this change: its last shown name was taken away, and not replaced.
 entitiesGoneInChange:
 SELECT DISTINCT entity_id FROM entity_history
-WHERE change_id = ? AND fact = 'SHOWN_NAME' AND action = 'REMOVED'
-AND NOT EXISTS (SELECT 1 FROM entity WHERE entity.id = entity_history.entity_id);
+WHERE change_id = :change_id AND fact = 'SHOWN_NAME' AND action = 'REMOVED'
+AND NOT EXISTS (SELECT 1 FROM entity WHERE entity.id = entity_history.entity_id)
+-- A fee account that went because another was chosen in its place: undoing opens one again if a fee needs it.
+AND NOT EXISTS (
+    SELECT 1 FROM entity_history AS replaced
+    JOIN entity_history AS chosen ON chosen.entity_id = replaced.entity_id AND chosen.change_id = replaced.change_id
+    WHERE replaced.change_id = :change_id AND replaced.fact = 'FEE_ACCOUNT' AND replaced.action = 'REMOVED'
+        AND chosen.fact = 'FEE_ACCOUNT' AND chosen.action = 'ADDED' AND replaced.value = CAST(entity_history.entity_id AS TEXT)
+);
+
+-- What was set about an entity in this change: what it has only one of. In the order it was written.
+settingsOfChange:
+SELECT entity_id, fact, label, action, value FROM entity_history
+WHERE change_id = ? AND fact IN ('LOCATION', 'FEE_ACCOUNT', 'ATTRIBUTE')
+AND NOT EXISTS (SELECT 1 FROM entity_history_source WHERE entity_history_source.entity_history_id = entity_history.id)
+AND EXISTS (SELECT 1 FROM entity WHERE entity.id = entity_history.entity_id)
+ORDER BY entity_history.id;
+
+-- The accounts that the person owns only by what was typed in this change.
+ownershipsTypedInChange:
+SELECT COUNT(*) FROM account_owner
+JOIN entity_record_fact ON entity_record_fact.id = account_owner.fact_id
+JOIN entity_record ON entity_record.id = entity_record_fact.entity_record_id
+JOIN change_source ON change_source.source_id = entity_record.source_id
+WHERE account_owner.person_id = ? AND change_source.change_id = ?;
+
+-- When an entity was first shown, which is the change that made it.
+entityMadeBy:
+SELECT MIN(change_id) FROM entity_history WHERE entity_id = ? AND fact = 'SHOWN_NAME';
 
 -- What a person took away from an entity in this change. What a source said, or stopped saying, names the source.
 factsTakenAwayInChange:
 SELECT entity_id, fact, label, value FROM entity_history
-WHERE change_id = ? AND action = 'REMOVED' AND fact IN ('NAME', 'IDENTIFIER', 'OWNER')
+WHERE change_id = ? AND action = 'REMOVED' AND fact IN ('NAME', 'IDENTIFIER', 'OWNER', 'THROUGH')
 AND NOT EXISTS (SELECT 1 FROM entity_history_source WHERE entity_history_source.entity_history_id = entity_history.id)
 AND EXISTS (SELECT 1 FROM entity WHERE entity.id = entity_history.entity_id)
 ORDER BY entity_history.id;
@@ -617,6 +689,7 @@ AND NOT EXISTS (SELECT 1 FROM leg_account WHERE account_id = entity.id)
 AND NOT EXISTS (SELECT 1 FROM record_line_through WHERE account_id = entity.id)
 AND NOT EXISTS (SELECT 1 FROM decision_account WHERE account_id = entity.id)
 AND NOT EXISTS (SELECT 1 FROM decision_account_not_owner WHERE account_id = entity.id OR person_id = entity.id)
+AND NOT EXISTS (SELECT 1 FROM decision_account_not_through WHERE account_id = entity.id)
 AND NOT EXISTS (SELECT 1 FROM decision_entity_name WHERE entity_id = entity.id)
 AND NOT EXISTS (SELECT 1 FROM decision_entity_not_name WHERE entity_id = entity.id)
 AND NOT EXISTS (SELECT 1 FROM decision_entity_not_identifier WHERE entity_id = entity.id)

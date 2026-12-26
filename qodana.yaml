@@ -611,8 +611,6 @@ exclude:
     paths:
       # [2] - temporary: foreignKeyProblems: used only higher in the stack. This line goes with the first use.
       - core/db/src/commonMain/kotlin/com/moneymanager/core/db/Integrity.kt
-      # [2] - temporary: typedSourceKey: used only higher in the stack. This line goes with the first use.
-      - core/engine/src/commonMain/kotlin/com/moneymanager/core/engine/SourceChange.kt
       # [2] - temporary: saveSecrets, forgetSecrets, serversToAgree: used only higher in the stack. This line goes with the first use.
       - core/strategy/src/commonMain/kotlin/com/moneymanager/core/strategy/Connections.kt
       # [2] - temporary: otherDateFormats, guessStrategy: used only higher in the stack. This line goes with the first use.

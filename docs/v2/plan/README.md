@@ -233,7 +233,7 @@ Each item brings its tables, queries and rules, on every platform.
 - [x] **E18. The [fee account](../design/database/accounts.md#fees) of an account.** The first fee that counts opens it, whether
   a source states the fee, the engine works it out or a person answers with it (`AnswerAccount.Fees`). It is found by its link
   and never by its name, follows a rename and a merge, and comes back when the merge is undone. Spending takes a fee to be what
-  went to a fee account, and the integrity check compares each link with its history. An edit to choose another one is still to add, before U10.
+  went to a fee account, and the integrity check compares each link with its history. A person chooses another one with an edit (U9a).
 
 ## S. Sources and strategies
 
@@ -397,10 +397,11 @@ balances are the same, on the files of the tests and on [real ones](#g-groundwor
 - [ ] **U8. Build:** Transactions, with the form
 - [x] **U9. Design:** [Accounts](../design/ui/accounts.md), with orders and merging. Ours by owner, a page for a shop or a
   friend that says what was paid there, orders, telling apart what has one name, and merging with a preview.
-- [ ] **U9a. What Accounts needs from the engine.** An account is made with its owner and numbers in one edit. Its location, fee
-  account and details are edits with a history, and follow a merge. Balances and worth are checked by account, not by name. A
-  typed worth and a way through can be removed. The report says which balances change. The list is in [the
-  design](../design/ui/accounts.md#what-has-to-be-added). Done before U10.
+- [x] **U9a. What Accounts needs from the engine.** An account is made with its owner, numbers, location and details in one
+  edit. Its location, fee account and details are edits with a history (`Edit.Set`), follow a merge and are undone by
+  `undoRequest`. Balances and worth are checked by account, not by name. A typed worth and a way through can be removed,
+  also one that a file gives. The report says which balances change, which accounts go and where two met. Editing a detail
+  works for people and assets too, which U21a needn't add.
 - [ ] **U10. Build:** Accounts, with orders and merging
 - [x] **U11. Design:** [Sources](../design/ui/sources.md), with adding and the report. One report, before and after, for everything
   that is added together: a normal month is a sentence and the balances, and only what isn't normal is unfolded.
@@ -442,10 +443,11 @@ balances are the same, on the files of the tests and on [real ones](#g-groundwor
 - [x] **U21. Design:** [Set-up](../design/ui/setup.md), with people and assets. A list of pages for the database and the device:
   people, assets and categories, [what comes in](../design/ui/setup-imports.md), and [the database and the
   device](../design/ui/setup-database.md), with what is done when two copies in the cloud differ.
-- [ ] **U21a. What Set-up needs from the engine.** A favourite, what an asset is shown as, removing a category with those
-  inside it, what the catalogue added, renaming and removing connections and weekend days of a location. What the cloud copy
-  needs came with U27a. The lists are in [Set-up](../design/ui/setup.md#what-has-to-be-added),
-  [what comes in](../design/ui/setup-imports.md#what-has-to-be-added) and [the database
+- [ ] **U21a. What Set-up needs from the engine.** Details of people and assets are done with U9a (`Setting.Detail`). A
+  favourite, what an asset is shown as, removing a category with those inside it, what the catalogue added, renaming and
+  removing connections and weekend days of a location. What the cloud copy needs came with U27a. The lists are in
+  [Set-up](../design/ui/setup.md#what-has-to-be-added), [what comes
+  in](../design/ui/setup-imports.md#what-has-to-be-added) and [the database
   page](../design/ui/setup-database.md#what-has-to-be-added). Done before U22.
 - [ ] **U22. Build:** Set-up, with people and assets. Changing a location becomes a change of the engine, which matches
   everything again: today it is saved without, so transactions follow it only at the next change.

@@ -28,6 +28,8 @@ erDiagram
     decision ||--o| decision_account_not_owner : "refuses an owner"
     decision_account_not_owner }o--|| account : ""
     decision_account_not_owner }o--|| person : ""
+    decision ||--o| decision_account_not_through : "refuses a way through"
+    decision_account_not_through }o--|| account : ""
 ```
 
 ```sql
@@ -120,11 +122,27 @@ CREATE TABLE account_record_through (
     FOREIGN KEY (fact_id) REFERENCES entity_record_fact(id) ON DELETE CASCADE
 );
 
+-- A source says that money is written going through the account like this, and it is wrong.
+CREATE TABLE decision_account_not_through (
+    decision_id INTEGER PRIMARY KEY NOT NULL,
+    account_id INTEGER NOT NULL,
+    pattern TEXT NOT NULL CHECK (length(trim(pattern)) > 0),
+    FOREIGN KEY (decision_id) REFERENCES decision(id) ON DELETE CASCADE,
+    FOREIGN KEY (account_id) REFERENCES account(id) ON DELETE RESTRICT
+);
+
+CREATE INDEX idx_decision_account_not_through ON decision_account_not_through(account_id, pattern);
+
 CREATE VIEW account_through AS
 SELECT entity_record_entity.entity_id AS account_id, said.pattern, said.fact_id
 FROM account_record_through AS said
 JOIN entity_record_fact ON entity_record_fact.id = said.fact_id
-JOIN entity_record_entity USING (entity_record_id);
+JOIN entity_record_entity USING (entity_record_id)
+WHERE NOT EXISTS (
+    SELECT 1 FROM decision_account_not_through AS refused
+    JOIN decision_in_force USING (decision_id)
+    WHERE refused.account_id = entity_record_entity.entity_id AND refused.pattern = said.pattern
+);
 
 -- The accounts that a line's money passes through, in order, before the one in record_line_account. This is a conclusion,
 -- and is worked out again when accounts change.
@@ -160,7 +178,7 @@ for many names.
 
 A source says that it charged a fee, not who received it. The fee goes to the fee account of the account that was charged. If
 there is none yet, the app makes one, called after it: `Binance Fees`. A person can choose another, and several accounts can
-share one.
+share one. Choosing confirms both accounts, so neither goes by itself. Cleared, the next fee opens a new one.
 
 - **An account has at most one.** It is found by that link, never by its name. An account that a file calls `Binance Fees` is
   another account.

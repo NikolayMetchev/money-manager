@@ -5,7 +5,6 @@ import app.cash.sqldelight.async.coroutines.awaitAsOne
 import com.moneymanager.bigdecimal.BigDecimal
 import com.moneymanager.core.db.integrityProblems
 import com.moneymanager.core.db.saveHolidayCalendar
-import com.moneymanager.core.db.setAccountHolidayCalendar
 import com.moneymanager.core.db.setLedgerDefaultLocation
 import com.moneymanager.core.db.sql.MoneyManagerDatabase
 import com.moneymanager.core.db.withInMemoryLedger
@@ -175,7 +174,7 @@ class SuggestionsTest {
                     location(List(3) { DAYS_FROM.plus(random.nextInt(DAYS), DateTimeUnit.DAY) }.toSet())
                 } else {
                     val calendar = saveHolidayCalendar("Away", TimeZone.UTC, setOf(DAYS_FROM.plus(random.nextInt(DAYS), DateTimeUnit.DAY)))
-                    setAccountHolidayCalendar(accounts.random(random), calendar)
+                    changeSetting(accounts.random(random), Setting.Location(calendar), TIME)
                 }
             }
 

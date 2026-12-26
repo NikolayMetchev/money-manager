@@ -47,17 +47,8 @@ suspend fun MoneyManagerDatabase.setLedgerDefaultLocation(calendar: Long): Unit 
         }
     }
 
-suspend fun MoneyManagerDatabase.setAccountHolidayCalendar(
-    account: Long,
-    calendar: Long?,
-): Unit =
-    this.transaction {
-        if (settingsQueries.accountLocation(account).awaitAsOneOrNull() != calendar) {
-            if (calendar != null) settingsQueries.setAccountLocation(account, calendar) else settingsQueries.clearAccountLocation(account)
-            suggestionsQueries.outdateSuggestions()
-            ledgerQueries.renewMark()
-        }
-    }
-
-suspend fun MoneyManagerDatabase.calendarForAccount(account: Long): Long? =
-    this.settingsQueries.accountLocation(account).awaitAsOneOrNull() ?: settingsQueries.defaultLocation().awaitAsOneOrNull()
+/** The location that counts for an account: the one of [accountLocationsInForce], else the database's. */
+suspend fun MoneyManagerDatabase.calendarForAccount(account: Long): Long? {
+    val merges = entitiesQueries.activeMerges().awaitAsList().associate { it.entity_id to it.into_entity_id }
+    return accountLocationsInForce()[survivorOf(account, merges)] ?: settingsQueries.defaultLocation().awaitAsOneOrNull()
+}
