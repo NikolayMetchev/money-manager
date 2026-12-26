@@ -34,7 +34,7 @@ import kotlinx.coroutines.runBlocking
 import kotlinx.io.files.Path
 import kotlinx.io.files.SystemTemporaryDirectory
 import kotlin.random.Random
-import kotlin.time.Duration.Companion.milliseconds
+import kotlin.time.Duration
 import kotlin.time.Duration.Companion.seconds
 import kotlin.time.TimeSource
 
@@ -197,6 +197,12 @@ internal suspend fun TestMosaic<String>.pressCtrl(key: Char) {
 internal suspend fun TestMosaic<String>.type(text: String) = text.forEach { press(it.toString()) }
 
 /**
+ * How long to wait for a redraw. A key that changes nothing on screen waits all of it, and most of the time the tests
+ * take is spent there. Too short and the screen is read before the key has taken hold, so it differs by platform.
+ */
+internal expect val redrawWait: Duration
+
+/**
  * The screen once it matches [until]; fails with the last screen after a while. Generous, since creating a test
  * database on a loaded CI runner (Windows native especially) can take over ten seconds, and a pass returns at once.
  */
@@ -204,7 +210,7 @@ internal suspend fun TestMosaic<String>.screen(until: (String) -> Boolean = { tr
     val deadline = TimeSource.Monotonic.markNow() + 30.seconds
     var last =
         try {
-            awaitSnapshot(200.milliseconds)
+            awaitSnapshot(redrawWait)
         } catch (_: TimeoutCancellationException) {
             draw().render(AnsiLevel.NONE, false)
         }
@@ -212,7 +218,7 @@ internal suspend fun TestMosaic<String>.screen(until: (String) -> Boolean = { tr
         check(deadline.hasNotPassedNow()) { "Timed out waiting for the screen. It shows:\n$last" }
         last =
             try {
-                awaitSnapshot(200.milliseconds)
+                awaitSnapshot(redrawWait)
             } catch (_: TimeoutCancellationException) {
                 last
             }

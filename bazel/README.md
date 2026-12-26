@@ -433,7 +433,8 @@ SDK platform, and `user.bazelrc`). CI uses BuildBuddy: the Linux jobs run every 
 `compiles_klibs` exec constraint, which the bare host `rbe-mac` lists first lacks, so klibs resolve the Linux toolchain
 on `rbe_linux_x64` and `--strategy=KotlinNativeCompile=remote` runs them there, sharing the Linux job's cache. To use it
 locally, copy `user.bazelrc.example` to `user.bazelrc` and put your API key in `~/.bazelrc`
-(`common --remote_header=x-buildbuddy-api-key=…`). Without a key, pass neither config: invocations would still stream
+(`common --remote_header=x-buildbuddy-api-key=…`, and `common --bes_header=…` with the same value, or BuildBuddy records
+no invocation). Without a key, pass neither config: invocations would still stream
 to BuildBuddy, anonymously. The executors run our image, `bazel/platforms/rbe/Dockerfile`: BuildBuddy's Ubuntu 24.04
 one plus Skiko's libraries (so the Compose UI tests run remotely) and lld (a C toolchain configured on a machine with
 lld links with it). `.github/workflows/rbe-image.yml` publishes it to ghcr.io from any branch that changes it and

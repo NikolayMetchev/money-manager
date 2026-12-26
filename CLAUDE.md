@@ -90,7 +90,8 @@ Flags and configs:
   a stub. `--config=cache` only uses its cache (any OS), and
   `--config=rbe-mac` (macOS) runs only the Kotlin/Native klib compiles there, on its Linux toolchain. Copy
   `user.bazelrc.example` to `user.bazelrc` and put your API key in `~/.bazelrc`
-  (`common --remote_header=x-buildbuddy-api-key=…`). Without a key pass neither: invocations would still stream to
+  (`common --remote_header=x-buildbuddy-api-key=…`, and `common --bes_header=…` with the same value, or BuildBuddy
+  records no invocation). Without a key pass neither config: invocations would still stream to
   BuildBuddy, anonymously. The executors run our image (`bazel/platforms/rbe/Dockerfile`, published by
   `rbe-image.yml`, its digest pinned in `//bazel/platforms:rbe_linux_x64`), so the Compose UI tests run remotely too.
 - `--stamp` writes the git commit into the release APK (`META-INF/version-control-info.textproto`); releases pass it.

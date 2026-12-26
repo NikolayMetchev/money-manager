@@ -45,8 +45,11 @@ class SetUpOtherSavingTest {
             val sharing = assertNotNull(pages.setupPages.sharing)
             go(SetupRef(SetupPage.STRATEGIES), "[Add one from a file]")
 
-            key("End")
-            check("[Share the strategies]" in text()) { "available ${sharing.available}\n${text()}" }
+            // One redraw may not have reached the end yet, which a slow machine shows.
+            until("the line that shares") {
+                key("End")
+                "[Share the strategies]" in text()
+            }
             enter("[Share the strategies]")
             saved("sharing to be on") { sharing.page().on }
             enter("[Sync now]")

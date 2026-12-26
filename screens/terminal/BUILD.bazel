@@ -67,6 +67,8 @@ kmp_test(
     size = "enormous",
     associate = ":terminal",
     common_srcs = glob(["src/commonTest/kotlin/**/*.kt"]),
+    jvm_srcs = glob(["src/jvmTest/kotlin/**/*.kt"]),
+    native_srcs = glob(["src/nativeTest/kotlin/**/*.kt"]),
     native_targets = [
         "linuxArm64",
         "linuxX64",
