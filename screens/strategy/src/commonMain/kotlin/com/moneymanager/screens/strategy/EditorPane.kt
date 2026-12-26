@@ -1,13 +1,18 @@
 package com.moneymanager.screens.strategy
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -47,6 +52,9 @@ import com.moneymanager.screens.parts.Words
 
 /** From this width on, the rows, the rules and the record are side by side. */
 internal val THREE_COLUMNS = 720.dp
+
+/** Under this height the editor scrolls as a whole. */
+private val SHORT_WINDOW = 560.dp
 
 @Composable
 internal fun PaneScope.EditorPane(
@@ -146,55 +154,65 @@ internal fun PaneScope.EditorPane(
     val shown =
         section?.takeIf { it in sections }
             ?: if (state.draft?.api != null) EditorSection.REQUESTS else EditorSection.RULES
-    Column(Modifier.fillMaxSize()) {
-        AboveList(Modifier.padding(horizontal = if (Theme.smallScreen) 20.dp else 36.dp, vertical = 8.dp)) {
-            Heading(
-                state,
-                session,
-                back = back?.let { PageAction(it.label) { if (state.changed && !state.new) leaving = true else it.run() } },
-                onCopy = { copying = true },
-                onRename = { renaming = true },
-            ) {
-                session.discard()
-                onDone()
-                close()
-            }
-            TopLine(state, session) { saved() }
-            Kept(state, session) { session.readAgain { readAgain(it) } }
-            if (state.notes.isNotEmpty()) MadeNotes(state.notes, session::dismissNotes)
-            if (state.text == null) Choices(sections, shown, { section = it }, { section -> section.titleIn(state) })
-        }
-        Rule()
-        val report = state.wouldAdd
-        when {
-            report != null -> {
-                PageColumn(Modifier.fillMaxSize()) { WouldAdd(report, ledger, session.checking::closeReport) }
-            }
-
-            state.text != null -> {
-                TextEditor(state, session)
-            }
-
-            state.trying != null -> {
-                TryPane(state, checkNotNull(state.trying), session)
-            }
-
-            shown == EditorSection.REQUESTS -> {
-                BoxWithConstraints(Modifier.fillMaxSize()) { RequestsPane(state, session, wide = maxWidth >= THREE_COLUMNS) }
-            }
-
-            shown == EditorSection.SERVER -> {
-                PageColumn(Modifier.fillMaxSize()) { ServerSettings(state, session) { open(ConnectionRef(it)) } }
-            }
-
-            shown == EditorSection.RULES || shown == EditorSection.TEXT -> {
-                BoxWithConstraints(Modifier.fillMaxSize()) {
-                    Workbench(state, session, textRules = shown == EditorSection.TEXT, wide = maxWidth >= THREE_COLUMNS)
+    BoxWithConstraints(Modifier.fillMaxSize()) {
+        // In a short window, such as a phone held sideways, the heading would leave the rows no room: it scrolls away.
+        val short = maxHeight < SHORT_WINDOW
+        val body = if (short) Modifier.height(maxHeight) else Modifier
+        Column(if (short) Modifier.verticalScroll(rememberScrollState()) else Modifier.fillMaxSize()) {
+            val padding = Modifier.padding(horizontal = if (Theme.smallScreen) 20.dp else 36.dp, vertical = 8.dp)
+            val above: @Composable ColumnScope.() -> Unit = {
+                Heading(
+                    state,
+                    session,
+                    back = back?.let { PageAction(it.label) { if (state.changed && !state.new) leaving = true else it.run() } },
+                    onCopy = { copying = true },
+                    onRename = { renaming = true },
+                ) {
+                    session.discard()
+                    onDone()
+                    close()
                 }
+                TopLine(state, session) { saved() }
+                Kept(state, session) { session.readAgain { readAgain(it) } }
+                if (state.notes.isNotEmpty()) MadeNotes(state.notes, session::dismissNotes)
+                if (state.text == null) Choices(sections, shown, { section = it }, { section -> section.titleIn(state) })
             }
+            // Where the whole editor scrolls, what is above needs no scrolling of its own.
+            if (short) Column(padding, Arrangement.spacedBy(8.dp), content = above) else AboveList(padding, above)
+            Rule()
+            val report = state.wouldAdd
+            Box(if (short) body else Modifier.weight(1f)) {
+                when {
+                    report != null -> {
+                        PageColumn(Modifier.fillMaxSize()) { WouldAdd(report, ledger, session.checking::closeReport) }
+                    }
 
-            else -> {
-                PageColumn(Modifier.fillMaxSize()) { Settings(shown, state, session) }
+                    state.text != null -> {
+                        TextEditor(state, session)
+                    }
+
+                    state.trying != null -> {
+                        TryPane(state, checkNotNull(state.trying), session)
+                    }
+
+                    shown == EditorSection.REQUESTS -> {
+                        BoxWithConstraints(Modifier.fillMaxSize()) { RequestsPane(state, session, wide = maxWidth >= THREE_COLUMNS) }
+                    }
+
+                    shown == EditorSection.SERVER -> {
+                        PageColumn(Modifier.fillMaxSize()) { ServerSettings(state, session) { open(ConnectionRef(it)) } }
+                    }
+
+                    shown == EditorSection.RULES || shown == EditorSection.TEXT -> {
+                        BoxWithConstraints(Modifier.fillMaxSize()) {
+                            Workbench(state, session, textRules = shown == EditorSection.TEXT, wide = maxWidth >= THREE_COLUMNS)
+                        }
+                    }
+
+                    else -> {
+                        PageColumn(Modifier.fillMaxSize()) { Settings(shown, state, session) }
+                    }
+                }
             }
         }
     }

@@ -4,6 +4,7 @@ import com.moneymanager.core.cloud.CloudAccount
 import com.moneymanager.core.cloud.CloudDatabases
 import com.moneymanager.core.db.Ledger
 import com.moneymanager.core.engine.finishSetup
+import com.moneymanager.core.engine.readablePath
 import com.moneymanager.core.queries.SetupQueries
 import com.moneymanager.core.queries.StatusQueries
 import com.moneymanager.core.strategy.StoredStrategy
@@ -95,7 +96,7 @@ class WizardPages(
         }
     }
 
-    suspend fun folders(): List<WizardFolder> = queries.folders().map { WizardFolder(it.localPath ?: it.name) }
+    suspend fun folders(): List<WizardFolder> = queries.folders().map { WizardFolder(it.localPath?.let(::readablePath) ?: it.name) }
 
     /** The name that the copy would have, which is the database's. */
     fun suggestedName(): String = databaseName(ledger.location)

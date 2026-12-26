@@ -28,6 +28,7 @@ import com.moneymanager.pages.frame.Appearance
 import com.moneymanager.pages.sources.ReportRef
 import com.moneymanager.pages.wizard.StartPages
 import com.moneymanager.screens.parts.Loading
+import com.moneymanager.screens.parts.LocalFingers
 import com.moneymanager.screens.parts.LocalSystemBack
 import com.moneymanager.screens.shell.AppContent
 import com.moneymanager.screens.shell.Plain
@@ -50,7 +51,10 @@ class MainActivity : ComponentActivity() {
         setContent {
             val app = phone.app
             SystemBars(app.appearance)
-            CompositionLocalProvider(LocalSystemBack provides { enabled, back -> BackHandler(enabled, back) }) {
+            CompositionLocalProvider(
+                LocalSystemBack provides { enabled, back -> BackHandler(enabled, back) },
+                LocalFingers provides true,
+            ) {
                 Plain(app) {
                     // Behind the bars of the system is the page's own ground, and nothing of the page.
                     Box(Modifier.safeDrawingPadding()) {
