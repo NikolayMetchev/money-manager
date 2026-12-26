@@ -49,7 +49,7 @@ private const val PAGE_PIXELS = 1400
 private const val HUNDREDTHS = 100f
 
 /** A page as it was drawn, or why it couldn't be. */
-internal sealed interface PageDrawing {
+sealed interface PageDrawing {
     class Drawn(
         val image: ImageBitmap,
         val size: PdfPageSize,
@@ -60,7 +60,7 @@ internal sealed interface PageDrawing {
     ) : PageDrawing
 }
 
-internal class PdfPicture(
+class PdfPicture(
     val place: PdfPlace,
     val drawing: PageDrawing?,
     val larger: Boolean,
@@ -76,17 +76,44 @@ internal fun PaneScope.pdfPicture(
     used: Set<Long>,
 ): PdfPicture? {
     val result by read(pages, source, at, used) { pages.pdf(source, at, used) }
+    val place = (result as? PageRead.Ready)?.value
+    return drawnPage(source, place) { pages.pdfBytes(source) }
+}
+
+/** How many pages the PDF that [bytes] reads has, for one that no text was read of; 0 until it is known. */
+@Composable
+fun pdfPageCount(
+    source: Long,
+    bytes: suspend () -> ByteArray?,
+): Int {
+    val renderer = remember { createPdfRenderer() }
+    val count by produceState(0, source) {
+        value =
+            withContext(ioDispatcher) {
+                runCatchingCancellable { bytes()?.let { renderer.pageSizes(it).size } ?: 0 }.getOrDefault(0)
+            }
+    }
+    return count
+}
+
+/** The picture of [place], a page of the PDF that [bytes] reads. Null while there is no place. */
+@Composable
+fun drawnPage(
+    source: Long,
+    place: PdfPlace?,
+    bytes: suspend () -> ByteArray?,
+): PdfPicture? {
     var larger by remember(source) { mutableStateOf(false) }
-    val place = (result as? PageRead.Ready)?.value ?: return null
+    if (place == null) return null
     val renderer = remember { createPdfRenderer() }
     val drawing by produceState<PageDrawing?>(null, source, place.page) {
         value =
             withContext(ioDispatcher) {
                 runCatchingCancellable {
-                    val bytes = requireNotNull(pages.pdfBytes(source)) { "The file isn't kept" }
-                    val size = renderer.pageSizes(bytes)[place.page.toInt()]
+                    val file = requireNotNull(bytes()) { "The file isn't kept" }
+                    val size = renderer.pageSizes(file)[place.page.toInt()]
                     val height = (PAGE_PIXELS * size.height / size.width).toInt()
-                    val page = renderer.render(bytes, place.page.toInt(), PAGE_PIXELS, height)
+                    val page = renderer.render(file, place.page.toInt(), PAGE_PIXELS, height)
                     PageDrawing.Drawn(rgbaImageBitmap(page.width, page.height, page.rgba), size)
                 }.getOrElse { PageDrawing.Failed(it.message ?: "It can't be drawn") }
             }
@@ -95,13 +122,14 @@ internal fun PaneScope.pdfPicture(
 }
 
 /** The page itself with the line marked on it, then the text that was read from it with the same line marked. */
-internal fun LazyListScope.pdfPage(picture: PdfPicture) {
+fun LazyListScope.pdfPage(picture: PdfPicture) {
     val place = picture.place
     item("page") {
         val how =
             when (place.method) {
                 "OCR" -> "Read from a picture of the page"
                 "TYPED" -> "Typed by you"
+                "" -> "No text has been read from it yet"
                 else -> "Read from the file's text"
             }
         Words("Page ${place.page + 1} · $how", style = Theme.type.small, color = Theme.colours.quiet)
@@ -122,6 +150,7 @@ internal fun LazyListScope.pdfPage(picture: PdfPicture) {
             }
         }
     }
+    if (place.lines.isEmpty()) return
     item("text") { Words("The text that was read", Modifier.padding(top = 8.dp), Theme.type.heading) }
     items(place.lines.size) { index ->
         val line = place.lines[index]

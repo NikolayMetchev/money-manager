@@ -30,6 +30,7 @@ import com.moneymanager.pages.overview.OverviewPages
 import com.moneymanager.pages.pay.PayPages
 import com.moneymanager.pages.setup.CataloguePages
 import com.moneymanager.pages.setup.SetupPages
+import com.moneymanager.pages.sources.SOURCE_FILTER
 import com.moneymanager.pages.spending.SpendingPages
 import com.moneymanager.pages.strategy.EditorPages
 import com.moneymanager.pages.todo.ToDoPages
@@ -130,7 +131,9 @@ internal class Session(
             PayScreens(PayPages(database, today, stamp)),
             StrategyScreens(EditorPages(database), app.scope),
             SpendingScreens(SpendingPages(database, today, stamp, app.scope), remembered),
-            SourceScreens(sources.pages, sources.runs, app.vault),
+            SourceScreens(sources.pages, sources.runs, app.vault, remembered = remembered[SOURCE_FILTER]) {
+                remembered[SOURCE_FILTER] = it
+            },
             toDo,
             history,
             SetupScreens(setup, runWizard),

@@ -4,15 +4,18 @@ import com.moneymanager.core.db.sql.MoneyManagerDatabase
 import com.moneymanager.core.engine.addLocalFolder
 import com.moneymanager.core.model.Device
 import com.moneymanager.core.queries.CheckQueries
+import com.moneymanager.core.queries.PdfPlace
+import com.moneymanager.core.queries.PdfQueries
+import com.moneymanager.core.queries.RowFilter
 import com.moneymanager.core.queries.RowPosition
 import com.moneymanager.core.queries.SetupQueries
 import com.moneymanager.core.queries.SourceKind
 import com.moneymanager.core.queries.SourceList
 import com.moneymanager.core.queries.SourceOverview
 import com.moneymanager.core.queries.SourceQueries
-import com.moneymanager.core.queries.SourceRequest
 import com.moneymanager.core.queries.SourceRowEntry
 import com.moneymanager.core.queries.SourceState
+import com.moneymanager.core.strategy.platformSqliteFiles
 import com.moneymanager.pages.parts.Standing
 import com.moneymanager.pages.parts.VerdictLine
 import com.moneymanager.pages.parts.dateText
@@ -52,6 +55,8 @@ class SourcePages(
     private val device: () -> Device,
 ) {
     private val sources = SourceQueries(database)
+    private val pdfs = PdfQueries(database)
+    private val sqlite = platformSqliteFiles()
 
     suspend fun list(): SourceList = sources.listing()
 
@@ -93,8 +98,15 @@ class SourcePages(
 
     private suspend fun verdict(overview: SourceOverview): List<VerdictLine> {
         val source = overview.source
+        val errors =
+            if (source.kind == SourceKind.DOWNLOAD) {
+                sources.downloadErrors(source.id).map { VerdictLine(Standing.DIFFERS, it) }
+            } else {
+                emptyList()
+            }
         if (source.state != SourceState.IN_USE) {
-            return listOf(VerdictLine(Standing.NOT_CHECKED, if (source.state == SourceState.REMOVED) "Removed" else "Not added yet"))
+            val says = if (source.state == SourceState.REMOVED) "Removed" else "Not added yet"
+            return errors + VerdictLine(Standing.NOT_CHECKED, says)
         }
         val rows =
             if (source.unread > 0) {
@@ -113,18 +125,19 @@ class SourcePages(
                     VerdictLine(Standing.DIFFERS, "A balance of ${check.account} doesn't agree")
                 }
             }
-        return listOf(rows) + balances
+        return errors + rows + balances
     }
 
-    /** The first [limit] rows of a file, in order. */
+    /** The first [limit] rows of a file that are [filter] and hold [words] in some cell, in order. */
     suspend fun rows(
         source: Long,
         limit: Int,
+        filter: RowFilter = RowFilter.ALL,
+        words: String = "",
     ): List<RowLine> {
-        val rows = sources.rows(source, limit)
+        val rows = sources.rowsShown(source, limit, filter, words)
         val columns = rows.map { it.sheet }.distinct().associateWith { sources.columns(source, it) }
-        // The heading names the columns, so it isn't a row to show.
-        return rows.map { line(it, columns.getValue(it.sheet)) }.filterNot { row -> row.values.all { it.first == it.second } }
+        return rows.map { line(it, columns.getValue(it.sheet)) }
     }
 
     private fun line(
@@ -155,7 +168,49 @@ class SourcePages(
     }
 
     /** What a download asked and was answered. */
-    suspend fun requests(source: Long): List<SourceRequest> = sources.requests(source)
+    suspend fun requests(source: Long): List<RequestLine> = sources.requests(source).map(::requestLine)
+
+    /** The ways there are to look at what a file holds, which is told by how it starts. */
+    suspend fun views(source: Long): List<ContentView> {
+        val start = pdfs.start(source) ?: return listOf(ContentView.ROWS)
+        val others =
+            listOfNotNull(
+                ContentView.PAGES.takeIf { start.startsWith(PDF_START) },
+                ContentView.TABLES.takeIf { start.startsWith(SQLITE_START) && sqlite != null },
+            )
+        // A file that nothing has read has no rows to show before its pages or tables.
+        val rows = others.isEmpty() || sources.rows(source, 1).isNotEmpty()
+        return listOfNotNull(ContentView.ROWS.takeIf { rows }) + others
+    }
+
+    suspend fun pageCount(source: Long): Int = pdfs.pageCount(source)
+
+    suspend fun page(
+        source: Long,
+        index: Int,
+    ): PdfPlace? = pdfs.page(source, index)
+
+    suspend fun fileBytes(source: Long): ByteArray? = pdfs.bytes(source)
+
+    /**
+     * The first [limit] rows of the table [name] of a database file, or of its first table if it has none of that name.
+     * Null if the file can't be opened here or has no tables.
+     */
+    suspend fun table(
+        source: Long,
+        name: String,
+        limit: Int,
+    ): TableContent? {
+        val files = sqlite ?: return null
+        val bytes = pdfs.bytes(source) ?: return null
+        return files.open(bytes) { file ->
+            val tables = file.tables()
+            val table = name.takeIf { it in tables } ?: tables.firstOrNull() ?: return@open null
+            val result = file.rows(table, limit + 1)
+            val rows = result.rows.take(limit).map { row -> result.columns.zip(row.map(String?::orEmpty)) }
+            TableContent(tables, table, rows, result.rows.size > limit)
+        }
+    }
 
     /** Adds a folder of this device to look through. */
     suspend fun addFolder(path: String) {
@@ -165,6 +220,10 @@ class SourcePages(
 
     private fun date(moment: String): String = dateText(day(Instant.parse(moment).toString()))
 }
+
+/** "%PDF" and "SQLite format 3" as a file starts with them, in hexadecimal. */
+private const val PDF_START = "25504446"
+private const val SQLITE_START = "53514C69746520666F726D61742033"
 
 private val ACTIONS =
     mapOf("ADDED" to "Added", "READ_AGAIN" to "Read again", "REMOVED" to "Removed", "RESTORED" to "Restored")

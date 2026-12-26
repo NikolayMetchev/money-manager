@@ -69,6 +69,44 @@ class PdfQueries(
             PdfPlace(page, method, lines)
         }
 
+    /** How many pages were read of a file, by its last reading. */
+    suspend fun pageCount(source: Long): Int =
+        database.transactionWithResult {
+            val reading = reading(source) ?: return@transactionWithResult 0
+            database.filesQueries
+                .pdfPages(reading)
+                .awaitAsList()
+                .size
+        }
+
+    /** The page at [index], counted from 0, with its text. Null if there is none. */
+    suspend fun page(
+        source: Long,
+        index: Int,
+    ): PdfPlace? =
+        database.transactionWithResult {
+            val reading = reading(source) ?: return@transactionWithResult null
+            val page =
+                database.filesQueries
+                    .pdfPages(reading)
+                    .awaitAsList()
+                    .getOrNull(index) ?: return@transactionWithResult null
+            val lines =
+                database.queriesQueries.pdfPageLines(reading, page.page).awaitAsList().map {
+                    val box = PageBox(it.left_edge, it.top_edge, it.right_edge, it.bottom_edge).takeIf { box -> box.left >= 0 }
+                    PageLine(it.line, it.text, box, used = false)
+                }
+            PdfPlace(page.page, page.method, lines)
+        }
+
+    /** The reading that the rows were made of, or else the latest, as of a file that nothing recognised. */
+    private suspend fun reading(source: Long): Long? =
+        database.filesQueries.pdfSheetReading(source, 0).awaitAsOneOrNull()
+            ?: database.queriesQueries.latestPdfReading(source).awaitAsOneOrNull()
+
+    /** The first bytes of the file in hexadecimal, or null if it isn't kept. */
+    suspend fun start(source: Long): String? = database.queriesQueries.fileStart(source).awaitAsOneOrNull()
+
     /** The file as it arrived. */
     suspend fun bytes(source: Long): ByteArray? = database.filesQueries.originalFile(source).awaitAsOneOrNull()
 }

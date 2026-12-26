@@ -1,6 +1,5 @@
 package com.moneymanager.screens.sources
 
-import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
@@ -14,9 +13,8 @@ import com.moneymanager.pages.accounts.AccountRef
 import com.moneymanager.pages.accounts.UnidentifiedRef
 import com.moneymanager.pages.frame.ChangeRef
 import com.moneymanager.pages.frame.StrategyRef
-import com.moneymanager.pages.frame.TransactionRef
 import com.moneymanager.pages.parts.PageAction
-import com.moneymanager.pages.parts.Standing
+import com.moneymanager.pages.sources.ContentView
 import com.moneymanager.pages.sources.ReportRef
 import com.moneymanager.pages.sources.Runs
 import com.moneymanager.pages.sources.SourcePage
@@ -25,16 +23,12 @@ import com.moneymanager.pages.sources.SourceRef
 import com.moneymanager.screens.frame.PaneScope
 import com.moneymanager.screens.frame.ReadContent
 import com.moneymanager.screens.parts.AskDialog
+import com.moneymanager.screens.parts.Choices
 import com.moneymanager.screens.parts.DetailPage
 import com.moneymanager.screens.parts.FoldedPart
 import com.moneymanager.screens.parts.LinkRow
-import com.moneymanager.screens.parts.ListRow
 import com.moneymanager.screens.parts.Rule
-import com.moneymanager.screens.parts.TextAction
 import com.moneymanager.screens.parts.Words
-
-/** How many rows of a file are shown at first, and how many more each time. */
-private const val ROWS = 200
 
 @Composable
 internal fun PaneScope.SourcePageContent(
@@ -43,18 +37,14 @@ internal fun PaneScope.SourcePageContent(
     ref: SourceRef,
 ) {
     val run by runs.state.collectAsState()
-    var shown by rememberSaveable(ref.source) { mutableStateOf(ROWS) }
-    val result by read(pages, ref.source, run, shown) {
+    var picked by rememberSaveable(ref.source) { mutableStateOf(ContentView.ROWS) }
+    val result by read(pages, ref.source, run) {
         val page = pages.source(ref.source)
-        val kind = page?.overview?.source?.kind
-        Triple(
-            page,
-            if (kind == SourceKind.FILE) pages.rows(ref.source, shown) else emptyList(),
-            if (kind == SourceKind.DOWNLOAD) pages.requests(ref.source) else emptyList(),
-        )
+        val views = if (page?.overview?.source?.kind == SourceKind.FILE) pages.views(ref.source) else emptyList()
+        page to views
     }
     var erasing by rememberSaveable(ref.source) { mutableStateOf(false) }
-    ReadContent(result) { [page, rows, requests] ->
+    ReadContent(result) { [page, views] ->
         if (page == null) {
             DetailPage("This source is gone", back = back)
             return@ReadContent
@@ -71,6 +61,15 @@ internal fun PaneScope.SourcePageContent(
                 PageAction("Cancel") { erasing = false },
             )
         }
+        val view = picked.takeIf { it in views } ?: views.firstOrNull() ?: ContentView.ROWS
+        val content =
+            when {
+                source.kind == SourceKind.DOWNLOAD -> requestsContent(pages, ref.source, run)
+                source.kind != SourceKind.FILE -> null
+                view == ContentView.PAGES -> pagesContent(pages, ref.source, run)
+                view == ContentView.TABLES -> tablesContent(pages, ref.source)
+                else -> rowsContent(pages, ref.source, source.unread, run)
+            }
         DetailPage(
             source.name,
             facts = page.facts,
@@ -99,29 +98,12 @@ internal fun PaneScope.SourcePageContent(
                     Rule()
                 }
             }
-            items(rows, key = { "row ${it.position.sheet} ${it.position.row}" }) { row ->
-                ListRow(
-                    row.values.joinToString("  ·  ") { [_, value] -> value },
-                    about = row.became,
-                    standing = Standing.DIFFERS.takeIf { row.unread },
-                    date = row.number,
-                    onClick = row.transaction?.let { id -> ({ open(TransactionRef(id)) }) },
-                )
-                Rule()
+            if (views.size > 1) {
+                item("views") { Choices(views, view, { picked = it }, { it.title }) }
             }
-            if (rows.size >= shown - 1) more { shown += ROWS }
-            items(requests) { request ->
-                ListRow("${request.method} ${request.url}", about = request.response?.take(ANSWER) ?: "The answer isn't kept")
-                Rule()
-            }
+            content?.invoke(this)
         }
     }
-}
-
-private const val ANSWER = 400
-
-private fun LazyListScope.more(show: () -> Unit) {
-    item("more") { TextAction(PageAction("Show more rows", run = show)) }
 }
 
 private fun PaneScope.actions(
@@ -138,7 +120,7 @@ private fun PaneScope.actions(
     return when (source.state) {
         SourceState.REMOVED -> {
             listOf(
-                PageAction("Restore…") { report { runs.restore(source.key) } },
+                PageAction("Restore…") { report { runs.restore(setOf(source.key)) } },
                 PageAction("Erase…", run = erase),
             )
         }
@@ -146,7 +128,7 @@ private fun PaneScope.actions(
         else -> {
             listOfNotNull(
                 PageAction("Read again") { report { runs.readAgain(setOf(source.key)) } },
-                PageAction("Remove…") { report { runs.remove(source.key) } }.takeIf { source.state == SourceState.IN_USE },
+                PageAction("Remove…") { report { runs.remove(setOf(source.key)) } }.takeIf { source.state == SourceState.IN_USE },
             )
         }
     }

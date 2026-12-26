@@ -424,7 +424,7 @@ class CoverageOfDatabaseTest {
                     .sources
                     .single()
                     .key
-            report { runs.remove(key) }.let { view -> report { view.confirm.press() } }
+            report { runs.remove(setOf(key)) }.let { view -> report { view.confirm.press() } }
 
             assertTrue(
                 pages

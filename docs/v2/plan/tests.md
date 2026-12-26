@@ -90,7 +90,7 @@ A check compares the list with the code and with this page. It fails when
 - [ ] Accounts, categories, assets: **82**. U10, U22, U26
 - [ ] Audit screens: **8**. U6, U20
 - [ ] Editors of strategies and rules: **92**. U24, U24a, U24b, U24d
-- [ ] Files, downloads and the timeline: **111**. U12, U12a, U12b
+- [ ] Files, downloads and the timeline: **111**. U12, U12a, U12b, U12c, U12d, U12e
 - [ ] Payslips and P60s: **65**. U16, S3
 - [ ] Reconciliation: **54**. U14, U18
 - [ ] Settings: **9**. U22a, U22b
@@ -121,6 +121,7 @@ differently](../differences/import-engine/README.md#what-will-behave-differently
 | Breakdown: aBreakdownIsImportedWhenAnItemCameFromAnImport | Items that a source gave are marked as imported, and can't be edited as typed ones can | What a person types about an amount is shown instead of what a source itemised, which stays in Why | The form edits every amount the same way |
 | Timeline: accountModeFallsBackToUnknownAccountLabel | A file of an account that is gone has the row "Unknown account" | There is no such row | A line of a statement can only be in an account that exists |
 | Timeline: axisExtendsToTodayAndRowsGetLeadingAndTrailingGaps | Every row has a gap from the first day of any row to its own first | An account has no hole before its first source | Nothing says that an account was open before it |
+| Files: strategy reads the applied strategy else the matched one and null means none | A file that waits is listed under the strategy that would read it | It is listed under the strategy that read it, else under none | Nothing is kept of how a file would be read until it is read |
 | Database shrinking: truncateEmptiesMaterializedViewsAndFullRefreshRebuilds; truncateDropsTransferAttributeIndexesAndFullRefreshRestoresThemAsInTheSchema | An upload empties the balance views and drops indexes, and both are rebuilt afterwards | A copy is compacted and nothing is emptied or rebuilt | v2 stores no views that a balance is read from, so a copy has nothing derived to take out |
 | Categories: createCategoryDialog_showsProgressAndLocksTheForm_whileSaving | The dialog stays, locked, until it is saved | The dialog closes, and the page says that it is working | A change is previewed and saved from the page, as everywhere |
 | Categories: categoriesScreen_opensEditDialog_whenEditButtonClicked | A button on each row opens a dialog | The row opens the page of the category | Every thing has a page |

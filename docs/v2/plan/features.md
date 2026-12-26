@@ -35,24 +35,24 @@ one works in the new design is in the [differences](../differences/).
 ## Files
 
 - [ ] CSV, Excel, QIF, OFX, PDF and SQLite files: S2, S3, S4
-- [ ] Scanned PDFs, and typing in what can't be read: S3, U12b, U16
-- [ ] Seeing a file as it is: its rows, its PDF, its text, its tables: U12b
+- [ ] Scanned PDFs, and typing in what can't be read: S3, U12c, U16
+- [x] Seeing a file as it is: its rows, its PDF, its text, its tables: U12b
 - [x] From a row to its transaction, and back: U6, U12
-- [ ] Finding the strategy for a file, or choosing one: S1, U12b
+- [ ] Finding the strategy for a file, or choosing one: S1, U12c
 - [x] Add one file, or all, with progress, and stop half way: U3, U12
 - [x] Read a file again after a strategy changed, and see what will differ: E4, E10, U12
-- [ ] Remove what a file made, ignore it, restore it: E4, U12b
+- [ ] Remove what a file made, ignore it, restore it: E4, U12, U12d
 - [ ] Folders on disk and on Google Drive, with those inside them: S7, U22a
 - [ ] An account for a folder: S7, U22a
-- [ ] Download a folder again: S7, U12b
+- [ ] Download a folder again: S7, U12d
 - [x] What time is covered by files and downloads, for each account: U12a
 
 ## Downloads
 
 - [ ] Connections, with secrets in the password-protected file: S6, U22a
-- [ ] Download what is new, or everything: S5, U12b
-- [ ] Download and import everything at once: S5, A5, U12b
-- [ ] See what was asked and answered: U12b
+- [x] Download what is new, or everything: S5, U12
+- [x] Download and import everything at once: S5, A5, U12
+- [x] See what was asked and answered: U12b
 - [ ] Wise's signed requests, and the notice where a provider refuses a browser: S5, S15, U31
 
 ## Strategies

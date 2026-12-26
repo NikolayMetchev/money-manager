@@ -2731,17 +2731,17 @@ app/ui/components/imports/src/commonTest/kotlin/com/moneymanager/ui/components/i
   oneTransaction
 app/ui/components/imports/src/commonTest/kotlin/com/moneymanager/ui/components/imports/StagedImportCardTest.kt
   unmatchedFile_warnsThatNoStrategyMatches -> pages/sources/src/commonTest/kotlin/com/moneymanager/pages/sources/SourcesTest.kt: a file nothing reads stands out and is left out
-  matchedFile_namesItsStrategy
+  matchedFile_namesItsStrategy -> screens/sources/src/jvmTest/kotlin/com/moneymanager/screens/sources/SourceContentScreensTest.kt: the pages of a PDF show the page and the text of each line
 app/ui/components/imports/src/commonTest/kotlin/com/moneymanager/ui/components/imports/StagedImportFilterTest.kt
-  no filter keeps every file
-  search matches part of the file name ignoring case
-  file type keeps the chosen kinds
-  strategy reads the applied strategy else the matched one and null means none
+  no filter keeps every file -> pages/sources/src/commonTest/kotlin/com/moneymanager/pages/sources/ListTest.kt: the list is narrowed by account and days and kind and state
+  search matches part of the file name ignoring case -> pages/sources/src/commonTest/kotlin/com/moneymanager/pages/sources/ListTest.kt: the list is narrowed by account and days and kind and state
+  file type keeps the chosen kinds -> pages/sources/src/commonTest/kotlin/com/moneymanager/pages/sources/ListTest.kt: the list is narrowed by account and days and kind and state
+  strategy reads the applied strategy else the matched one and null means none -> differs
   a top-level directory keeps the files of its subfolders
   a subfolder keeps the files of the folders nested beneath it
   null directory keeps the files added by hand
-  filters combine
-  dates keep imported files whose range overlaps and leave unimported ones
+  filters combine -> pages/sources/src/commonTest/kotlin/com/moneymanager/pages/sources/ListTest.kt: the list is narrowed by account and days and kind and state
+  dates keep imported files whose range overlaps and leave unimported ones -> pages/sources/src/commonTest/kotlin/com/moneymanager/pages/sources/ListTest.kt: the days filter keeps what overlaps the days and either end may be left open
   options list what the files have
   a top-level folder is an option when only its subfolders have files
 app/ui/components/imports/src/commonTest/kotlin/com/moneymanager/ui/components/imports/StagedImportGroupsTest.kt
@@ -2760,10 +2760,10 @@ app/ui/components/imports/src/commonTest/kotlin/com/moneymanager/ui/components/i
 app/ui/components/imports/src/commonTest/kotlin/com/moneymanager/ui/components/imports/StagedImportsTabsTest.kt
   unimportedFiles_areGroupedByFolderThenStrategy
   importedFiles_areGroupedByAppliedStrategy_withoutUnimportWhenTheFormatHasNone
-  ignoredFiles_canAllBeRestoredAtOnce
+  ignoredFiles_canAllBeRestoredAtOnce -> pages/sources/src/commonTest/kotlin/com/moneymanager/pages/sources/ListTest.kt: several sources are removed and restored together
   aFilter_narrowsTheCountsTheListAndImportAll
-  aDateFilter_keepsImportedFilesWhoseRangeOverlapsAndLeavesUnimportedOnes
-  aFilterNothingMatches_saysSo
+  aDateFilter_keepsImportedFilesWhoseRangeOverlapsAndLeavesUnimportedOnes -> pages/sources/src/commonTest/kotlin/com/moneymanager/pages/sources/ListTest.kt: the days filter keeps what overlaps the days and either end may be left open
+  aFilterNothingMatches_saysSo -> screens/sources/src/jvmTest/kotlin/com/moneymanager/screens/sources/SourceContentScreensTest.kt: what narrowed the list is shown and can be taken away
 app/ui/components/imports/src/commonTest/kotlin/com/moneymanager/ui/components/imports/StrategyListScreenTest.kt
   deleting asks first and removes only once confirmed
   an export that fails says why
@@ -2821,7 +2821,7 @@ app/ui/imports/csv/src/commonTest/kotlin/com/moneymanager/ui/screens/csv/BulkFil
   keeps importing after a failure and reports it
   uses the singular form for a single file
 app/ui/imports/csv/src/commonTest/kotlin/com/moneymanager/ui/screens/csv/ImportFileCardUnimportTest.kt
-  importedFile_offersUnimport
+  importedFile_offersUnimport -> screens/sources/src/jvmTest/kotlin/com/moneymanager/screens/sources/SourceContentScreensTest.kt: the pages of a PDF show the page and the text of each line
   unimportedFile_saysSoInsteadOfNotImportedYet
 app/ui/imports/csv/src/commonTest/kotlin/com/moneymanager/ui/screens/csv/PdfLinesTableTest.kt
   showsEachLineWithItsPageAndNumber
